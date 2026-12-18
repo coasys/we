@@ -5,11 +5,13 @@
  */
 
 import type { TemplateSchema } from '@we/schema-shared';
+import { MEMBERS } from '@we/template-kit';
 
 import { agentModal } from './AgentModal.ts';
 import { spaceModal } from './SpaceModal.ts';
 
 export const globeView: TemplateSchema = {
+  schemaVersion: 2,
   meta: {
     name: 'Globe',
     description: 'Members and spaces placed on the earth',
@@ -19,6 +21,19 @@ export const globeView: TemplateSchema = {
     // The narrow case `keepAlive` exists for: rebuilding a Cesium viewer on every return to this
     // section costs a visible reload of the whole globe.
     keepAlive: true,
+    // Its button for a new space opens the host's dialog, where the host has one; and which listed
+    // spaces the person has joined is the host's list of them, which only a host drawing app chrome has.
+    requires: {
+      recordTypes: { EventBlock: 'we://EventBlock', SignalType: 'we://SignalType', Space: 'we://Space' },
+      operations: {
+        'core.upsertSignal': 'we://operations/upsertSignal',
+        'core.withdrawSignal': 'we://operations/withdrawSignal',
+      },
+      catalogs: { core: '^1' },
+      contracts: { navigation: '^0.5', 'view-state': '^0.4', identity: '^0.5', 'space-settings': '^0.6' },
+      optionalContracts: { shell: '^0.7' },
+      optionalModules: { globe: '*' },
+    },
   },
   type: 'Column',
   props: { width: '100%', height: '100%' },
@@ -27,7 +42,7 @@ export const globeView: TemplateSchema = {
     spaceRows: {
       entity: 'Space',
       where: {
-        url: { not: { $: 'datasetStore.currentDatasetCid' } },
+        url: { not: { $: 'spaceSettings.currentSpace.url' } },
         name: { contains: { $: 'local.searchText' } },
       },
       include: { location: true },
@@ -256,13 +271,13 @@ export const globeView: TemplateSchema = {
                       {
                         $if: {
                           condition: { $: 'local.showTimeline' },
-                          then: { $invoke: 'clockStore.pause', args: ['globe'] },
+                          then: { $invoke: 'viewState.pause', args: ['globe'] },
                         },
                       },
                       {
                         $if: {
                           condition: { $: 'local.showTimeline' },
-                          then: { $invoke: 'clockStore.seek', args: ['globe', null] },
+                          then: { $invoke: 'viewState.seek', args: ['globe', null] },
                         },
                       },
                       { $toggleLocal: 'showTimeline' },
@@ -278,14 +293,20 @@ export const globeView: TemplateSchema = {
                     onSearch: { $setLocal: 'searchText', value: { $: 'event' } },
                   },
                 },
-                // Create Space Button
+                // Create Space Button, where the host has a dialog to make one
                 {
-                  type: 'we-button',
+                  type: '$if',
                   props: {
-                    text: 'Create New Space',
-                    variant: 'solid',
-                    height: '40px',
-                    onClick: { $invoke: 'shellStore.setCreateSpaceOpen', args: [true] },
+                    condition: { $: 'shell' },
+                    then: {
+                      type: 'we-button',
+                      props: {
+                        text: 'Create New Space',
+                        variant: 'solid',
+                        height: '40px',
+                        onClick: { $invoke: 'shell.openCreateSpace' },
+                      },
+                    },
                   },
                 },
               ],
@@ -346,7 +367,7 @@ export const globeView: TemplateSchema = {
             id: 'locations',
             options: {
               data: {
-                $: "distinct(local.showSpaceLocations ? local.spaceRows.map(s, { id: s.id, kind: 'space', name: s.name, latitude: s.location.latitude, longitude: s.location.longitude, avatar: s.avatar, createdAt: s.createdAt }) : [], local.showUserLocations ? filter(spaceStore.members, { location: { exists: true }, handle: { contains: local.searchText } }).map(item, { id: item.did, kind: 'agent', name: item.name, latitude: item.location.latitude, longitude: item.location.longitude, avatar: item.avatar }) : [])",
+                $: `distinct(local.showSpaceLocations ? local.spaceRows.map(s, { id: s.id, kind: 'space', name: s.name, latitude: s.location.latitude, longitude: s.location.longitude, avatar: s.avatar, createdAt: s.createdAt }) : [], local.showUserLocations ? filter(${MEMBERS}, local.searchText ? { location: { exists: true }, handle: { contains: local.searchText } } : { location: { exists: true } }).map(item, { id: item.did, kind: 'agent', name: item.name, latitude: item.location.latitude, longitude: item.location.longitude, avatar: item.avatar }) : [])`,
               },
               label: 'name',
               cluster: true,
@@ -494,7 +515,7 @@ export const globeView: TemplateSchema = {
               type: '$if',
               props: {
                 // Until a layer with dates has given the clock a range, there is nothing to play.
-                condition: { $: 'clockStore.clocks.globe.canPlay' },
+                condition: { $: 'viewState.clocks.globe.canPlay' },
                 then: {
                   type: 'Row',
                   props: {
@@ -516,14 +537,14 @@ export const globeView: TemplateSchema = {
                         variant: 'ghost',
                         size: 'sm',
                         square: true,
-                        label: { $: "clockStore.clocks.globe.playing ? 'Pause' : 'Play'" },
-                        onClick: { $invoke: 'clockStore.toggle', args: ['globe'] },
+                        label: { $: "viewState.clocks.globe.playing ? 'Pause' : 'Play'" },
+                        onClick: { $invoke: 'viewState.toggle', args: ['globe'] },
                       },
                       children: [
                         {
                           type: 'we-icon',
                           props: {
-                            name: { $: "clockStore.clocks.globe.playing ? 'pause' : 'play'" },
+                            name: { $: "viewState.clocks.globe.playing ? 'pause' : 'play'" },
                             weight: 'fill',
                           },
                         },
@@ -541,28 +562,28 @@ export const globeView: TemplateSchema = {
                         max: 1,
                         step: 0.001,
                         label: 'Moment shown on the globe',
-                        value: { $: 'clockStore.clocks.globe.progress' },
+                        value: { $: 'viewState.clocks.globe.progress' },
                         valueText: {
-                          $: "clockStore.clocks.globe.atLabel ? clockStore.clocks.globe.atLabel : 'Everything'",
+                          $: "viewState.clocks.globe.atLabel ? viewState.clocks.globe.atLabel : 'Everything'",
                         },
                         marks: {
-                          $: 'clockStore.clocks.globe.ticks.map(tick, { value: tick.fraction, label: tick.label })',
+                          $: 'viewState.clocks.globe.ticks.map(tick, { value: tick.fraction, label: tick.label })',
                         },
-                        onInput: { $invoke: 'clockStore.seekProgress', args: ['globe', { $: 'event.detail' }] },
+                        onInput: { $invoke: 'viewState.seekProgress', args: ['globe', { $: 'event.detail' }] },
                       },
                     },
                     {
                       type: 'we-text',
                       props: { color: 'text-muted', whiteSpace: 'nowrap' },
                       children: [
-                        { $: "clockStore.clocks.globe.atLabel ? clockStore.clocks.globe.atLabel : 'Everything'" },
+                        { $: "viewState.clocks.globe.atLabel ? viewState.clocks.globe.atLabel : 'Everything'" },
                       ],
                     },
                     // Back to showing everything, as before anybody pressed play.
                     {
                       type: '$if',
                       props: {
-                        condition: { $: 'clockStore.clocks.globe.atIso' },
+                        condition: { $: 'viewState.clocks.globe.atIso' },
                         then: {
                           type: 'we-button',
                           props: {
@@ -571,8 +592,8 @@ export const globeView: TemplateSchema = {
                             square: true,
                             label: 'Show everything',
                             onClick: [
-                              { $invoke: 'clockStore.pause', args: ['globe'] },
-                              { $invoke: 'clockStore.seek', args: ['globe', null] },
+                              { $invoke: 'viewState.pause', args: ['globe'] },
+                              { $invoke: 'viewState.seek', args: ['globe', null] },
                             ],
                           },
                           children: [{ type: 'we-icon', props: { name: 'x' } }],

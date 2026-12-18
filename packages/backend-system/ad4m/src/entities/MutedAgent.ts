@@ -2,7 +2,7 @@
  * GENERATED from src/manifest/MutedAgent.ts — do not edit here.
  *
  * The manifest module is the source of truth: its schema, hints and prose. Rebuild with
- * `pnpm --filter @we/entities generate:classes` after changing it.
+ * `pnpm --filter @we/backend-ad4m generate:classes` after changing it.
  */
 import { Flag, Model, Property } from '@coasys/ad4m';
 
@@ -18,7 +18,7 @@ import { WeNode } from './WeNode';
  * retrofitting it across shipped fragments is exactly the drift the kit exists to prevent.
  *
  * **Held in the root dataset, never in a space** — the `SpacePreference` rule. Written into a
- * shared perspective it would tell the whole community, including the muted agent, who has muted
+ * shared dataset it would tell the whole community, including the muted agent, who has muted
  * whom. That is worse than not having the feature: it converts a quiet act of self-protection into
  * a public one, and gives the person being avoided a notification about it.
  *
@@ -42,9 +42,9 @@ import { WeNode } from './WeNode';
  * array on `AgentSettings` would be a read-modify-write, and two tabs muting two different people
  * would lose one of them.
  */
-@Model({ name: 'MutedAgent' })
+@Model({ name: 'MutedAgent', namespace: 'we://' })
 export class MutedAgent extends WeNode {
-  @Flag({ through: 'we://flag', value: 'we://muted_agent' })
+  @Flag({ through: 'http://www.w3.org/1999/02/22-rdf-syntax-ns#type', value: 'we://MutedAgent' })
   flag: string = '';
 
   /** DID of the muted agent. */

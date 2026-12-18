@@ -122,7 +122,7 @@ describe('the move a drag makes', () => {
     await Collection.setRelation(dataset, column.id, 'arranges', [cards[0].id, cards[1].id]);
     await Collection.setRelation(dataset, other.id, 'arranges', [cards[2].id]);
 
-    // What `moveCardToColumn` writes: the target's whole new order, then the removal.
+    // What `core.moveCard` writes: the target's whole new order, then the removal.
     await Collection.setRelation(dataset, other.id, 'arranges', [cards[1].id, cards[2].id]);
     await Collection.removeRelation(dataset, column.id, 'arranges', cards[1].id);
 

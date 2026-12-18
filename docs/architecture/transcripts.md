@@ -1,6 +1,6 @@
 # Transcripts
 
-What a call's transcript **is**, as data — written down because four things now read this shape and
+What a call's transcript **is**, as data — written down because several packages read this shape and
 nothing enforces any of it.
 
 ## The shape
@@ -19,17 +19,17 @@ CollectionBlock                    ← one call's transcript
 
 A reply to a line is a child of nothing: it answers the line and is in the line's `thread`. So the
 whole transcript is the call's children plus their threads, read as one page with
-`include: { thread: true }` — the transcript panel, the Feed, the extraction gather and the watch's
+`include: { thread: true }` — the transcript panel, the Feed, the interpretation gather and the watch's
 SPARQL all read it that way. See `docs/architecture/relations.md`.
 
-Created by `@we/module-call`, which owns `CALL_KIND` and `RESPONSE_PREDICATE` in its `protocol.ts`;
-the utterances inside it are written by `@we/module-transcribe`.
+Created by `@we/module-call`, which owns `CALL_KIND` in its `protocol.ts`; the utterances inside it are
+written by `@we/module-transcribe`.
 
 ## The three behaviours that are not in the shape
 
 - **The record is created when the call starts**, and it _is_ the call's identity: the call id is
   `call:<recordId>`, published on the call's presence activity. That is what lets a space hold
-  several calls at once, and what gives a live call somewhere to keep its extraction targets before
+  several calls at once, and what gives a live call somewhere to keep its interpretation targets before
   anybody has spoken.
 - **Nothing deletes an empty one.** A call somebody opened and closed leaves a record behind, and
   that is deliberate: telling "nobody spoke" from "I cannot see what they said" needs a view of the
@@ -65,23 +65,31 @@ collection must set it.
 
 ## Who reads this shape
 
-Five consumers, and none of them can import the constants from the module that writes them:
-`templates → modules` and `modules → modules` are both sideways edges (see
-`package-conventions.md`), so each spells `'call'` itself.
+None of the readers can import the constant from the module that writes it: `templates → modules` and
+`modules → modules` are both sideways edges (see `package-conventions.md`), so each spells `'call'`
+itself.
 
-| Reader                            | What it does                                          |
-| --------------------------------- | ----------------------------------------------------- |
-| `@we/module-transcribe`'s panel   | the live transcript, drilled down from the collection |
-| `CardsView/CallsList`             | a finished meeting, with its findings                 |
-| `CardsView/Header`                | starts a call, which creates the collection           |
-| `views/RecordPage`                | one call's own page, at `/record/CollectionBlock/:id` |
-| `@we/module-graph`'s fragments    | styles a call node on a graph                         |
-| `spaceStore.exportCallTranscript` | writes a `.txt` with real speaker names               |
+| Reader                                         | What it does                                                                                                                                                                                        |
+| ---------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@we/module-transcribe`'s panel                | the live transcript, drilled down from the collection                                                                                                                                               |
+| `CardsView/CallsList`                          | a finished meeting, with its findings                                                                                                                                                               |
+| `CardsView/Header`                             | starts a call, which creates the collection                                                                                                                                                         |
+| `@we/module-feed`                              | calls in the feed, with their lines                                                                                                                                                                 |
+| the host's `interpretation/transcriptTurns.ts` | the lines and their threads, as turns for an interpretation pass                                                                                                                                    |
+| `views/RecordPage`                             | one call's own page, at `/record/CollectionBlock?kind=call&id=<id>`                                                                                                                                 |
+| Coasys call page's Transcript pane             | the Feed on the call, with Export in its own header; a side pane beside the page's main view (the call's media or its canvas; over the canvas the call's floating stage shows people in its corner) |
+| `@we/module-graph`'s fragments                 | styles a call node on a graph                                                                                                                                                                       |
+| `modules.transcribe.exportTranscript`          | writes a `.txt` with real speaker names                                                                                                                                                             |
 
-That duplication is deliberate rather than tolerated. The alternative — a shared kind registry — is
-the wrong shape: a free-text `kind` on a generic container is a symptom, and the answer is a
-declared content type (a manifest plus fragments), not a lookup table of magic strings. Until then,
-this page is the contract, and a change to the shape means changing every row above.
+Other code only recognises a call, by its `kind`: the graph view and its canvas, the canvas expander, the
+workshop template, the Coasys cartridge, and the host's evidence subjects and record links. A change to
+the kind's name reaches those too. Find them all by searching for `kind: 'call'`, `kind == 'call'` and
+`'data.kind': 'call'`.
+
+That duplication is deliberate rather than tolerated. The alternative — a shared kind registry — is the
+wrong shape: a free-text `kind` on a generic container is a symptom, and the answer is a declared content
+type (a manifest plus fragments), not a lookup table of magic strings. Until then, this page is the
+contract, and a change to the shape means changing every reader above.
 
 ## Reading it
 
@@ -100,6 +108,6 @@ the children:
 }
 ```
 
-Then `threadLines({ rows, newestFirst })` flattens the threads in, sorts by when each line was said,
+Then `threadLines({ rows, newestFirst })` (lent to templates as `transcribeThreadLines`) flattens the threads in, sorts by when each line was said,
 and gives each reply the quote of what it answers. The transcript panel reads exactly this, windowed
 by `modules.transcribe.transcriptShown`; see `Panel.schema.ts`.

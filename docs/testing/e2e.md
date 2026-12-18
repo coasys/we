@@ -24,10 +24,10 @@ given container width, whether something sits in the top layer, and how wide a p
 run in real Chrome against code bundled from source. They use no executor and no built app, so they
 are not end to end, and each keeps its own runner.
 
-| Suite                | Where                                                   | Runner · suffix                                                                             | CI                       |
-| -------------------- | ------------------------------------------------------- | ------------------------------------------------------------------------------------------- | ------------------------ |
-| `browser-layout`     | `packages/app-shell/tests/browser/` (cases in `cases/`) | its own `run.mjs`: bundles, serves under the production CSP, sweeps each case across widths | `build.yaml`, `test` job |
-| `primitives-browser` | `packages/design-system/3-primitives/src/`              | vitest (`vitest.browser.config.ts`) · `*.browser.test.ts`                                   | `build.yaml`, `test` job |
+| Suite                | Where                                                   | Runner · suffix                                                                             | CI                          |
+| -------------------- | ------------------------------------------------------- | ------------------------------------------------------------------------------------------- | --------------------------- |
+| `browser-layout`     | `packages/app-shell/tests/browser/` (cases in `cases/`) | its own `run.mjs`: bundles, serves under the production CSP, sweeps each case across widths | `build.yaml`, `layout` jobs |
+| `primitives-browser` | `packages/design-system/3-primitives/src/`              | vitest (`vitest.browser.config.ts`) · `*.browser.test.ts`                                   | `build.yaml`, `browser` job |
 
 Run them with `pnpm e2e browser-layout` and `pnpm e2e primitives-browser`, or with the packages'
 `test:browser` scripts. `run.mjs` lists its own diagnostics (`WE_BROWSER_ONLY`, `WE_BROWSER_SHOTS`
@@ -38,21 +38,18 @@ and others) in its header.
 These hold one surface to its contract against a real executor: the AD4M adapter through the
 backend ports, and the desktop custody service through its screens. They use no built app.
 
-| Suite          | Where                                      | Runner · suffix                                | CI                                                 |
-| -------------- | ------------------------------------------ | ---------------------------------------------- | -------------------------------------------------- |
-| `backend-live` | `packages/backend-system/ad4m/tests/live/` | vitest (`vitest.live.config.ts`) · `*.live.ts` | `ad4m-live.yaml`, `live` job                       |
-| `custody-live` | `crates/custody/tests/live.rs`             | cargo, skipped unless `CUSTODY_LIVE=1`         | none: run it by hand when the custody flows change |
+| Suite          | Where                                      | Runner · suffix                                | CI                           |
+| -------------- | ------------------------------------------ | ---------------------------------------------- | ---------------------------- |
+| `backend-live` | `packages/backend-system/ad4m/tests/live/` | vitest (`vitest.live.config.ts`) · `*.live.ts` | `ad4m-live.yaml`, `live` job |
 
-`pnpm e2e backend-live` is `pnpm verify:ad4m`. What each of its files checks, and what a failure means
+`pnpm e2e backend-live` is `pnpm verify:ad4m`. What it checks, and what a failure means
 for an ad4m bump, is in [ad4m and Deploys](../contributing/ad4m-and-deploys.md#what-pnpm-verifyad4m-checks).
 Its setup (`tests/live/executor.ts`) starts one multi-user executor and signs up one account for the
 whole run. `AD4M_LIVE_URL` with `AD4M_LIVE_TOKEN` (and `AD4M_LIVE_MCP_URL`) point it at an executor
 that is already running instead.
 
-`pnpm e2e custody-live` takes its executors from the same chooser as every other live test. It also
-needs an ad4m checkout at the pinned commit (`AD4M_REPO`, default `../ad4m` beside this repository)
-for two things nothing else provides: the identity-store binary and the language directories under
-`tests/js`. The header of `live.rs` lists what to build there.
+The custody service's live test (`ad4m-custody/tests/live.rs`) moved to ad4m with the crate, and runs from
+there (`CUSTODY_LIVE=1`, see its header); WE has no suite for it.
 
 ### Journeys
 
@@ -60,17 +57,26 @@ These follow a person's path through the built web app: real Chrome, a real exec
 people on it. They are the only tests that use the app as it ships, with its CSP, its connect flow and
 its bundle.
 
-| Suite    | Where                            | Runner · suffix             | CI                                                                           |
-| -------- | -------------------------------- | --------------------------- | ---------------------------------------------------------------------------- |
-| `calls`  | `apps/we-web/e2e/calls.e2e.mjs`  | `node --test` · `*.e2e.mjs` | `ad4m-live.yaml`, `calls` job                                                |
-| `spaces` | `apps/we-web/e2e/coasys-spaces/` | `node --test` · `*.e2e.mjs` | stub tier: `ad4m-live.yaml`, `spaces` job. Real tier: ad4m's nightly (below) |
+| Suite        | Where                            | Runner · suffix             | CI                                                                           |
+| ------------ | -------------------------------- | --------------------------- | ---------------------------------------------------------------------------- |
+| `calls`      | `apps/we-web/e2e/calls.e2e.mjs`  | `node --test` · `*.e2e.mjs` | `ad4m-live.yaml`, `calls` job                                                |
+| `spaces`     | `apps/we-web/e2e/coasys-spaces/` | `node --test` · `*.e2e.mjs` | stub tier: `ad4m-live.yaml`, `spaces` job. Real tier: ad4m's nightly (below) |
+| `feed-scale` | `apps/we-web/e2e/feed-scale/`    | `node --test` · `*.e2e.mjs` | ad4m's nightly, `scripts/feed-scale.sh` there (below)                        |
 
 Steps more than one journey takes, such as making a space or reading the call bar, live in
 `apps/we-web/e2e/steps/`. A step belongs there once a second journey needs it. The package scripts
-run the suites without building anything first: `pnpm --filter @we/app-web test:live` (calls) and
-`test:spaces`. `pnpm e2e calls` builds the default app first. `pnpm e2e spaces` builds the Coasys app
-(`WE_SEED=seeds/coasys.seed.json`) first. Both serve `apps/we-web/dist`, so after running one, run the
-other without `--no-build`.
+run the suites without building anything first: `pnpm --filter @we/app-web test:live` (calls),
+`test:spaces` and `test:feed-scale`. `pnpm e2e calls` builds the default app first; the spaces and
+feed-scale suites build the Coasys app (`WE_SEED=seeds/coasys.seed.json`). All three serve
+`apps/we-web/dist`, so after running one, run another without `--no-build`.
+
+A shared space syncs through a link server, by default the public `https://link.ad4m.dev`, so a local
+run of `calls` or `spaces` needs that host to answer. When it is slow, spaces time out being shared and
+people who joined never appear to each other. In CI both jobs run their own server on the runner
+(`.github/actions/ad4m-link-server`), built from ad4m's `link-server/` at the executor's commit, and
+build the app from a copy of the seed whose `ad4m.linkServerUrl` names it. To do the same locally,
+start that server with `--auto-admit` and build with such a seed (`WE_SEED=<file> pnpm build:web`),
+then run the suite with `--no-build`.
 
 The spaces suite has two tiers. The **stub** tier uses a scripted model and typed call lines, so its
 results are exact. It is the gate for product breaks. The **real** tier uses a model endpoint and a
@@ -86,6 +92,13 @@ client from the commit under test and builds the executor from that same commit.
 llama.cpp server, `COASYS_SPACES_LLM_ENDPOINT_KIND`, `COASYS_SPACES_LLM_NATIVE_TOOLS`,
 `COASYS_SPACES_LLM_REQUEST_TIMEOUT_SECS` and `COASYS_SPACES_LLM_MAX_NUM_CTX`. That script,
 its name and those variables are a contract with that repository: keep them working.
+
+**The feed-scale suite runs in ad4m's nightly the same way** (`scripts/feed-scale.sh` there): a
+Coasys build, `pnpm --filter @we/app-web test:feed-scale` with `AD4M_EXECUTOR`, `FEED_SCALE_*` for
+the run's size and timeouts, `FEED_SCALE_ARTIFACTS` for its results and `PERF_RESULTS_DIR` for the
+metrics file ad4m's `scripts/perf/record` reads. That script, its name and those variables are the
+same kind of contract. The suite's own README (`apps/we-web/e2e/feed-scale/README.md`) covers what
+it measures and how it reads the numbers.
 
 ## `@we/e2e`: what the live tests share
 
@@ -135,7 +148,6 @@ journey wraps every step this way, and the spaces suite captures every page of t
 | `AD4M_LIVE_URL`, `AD4M_LIVE_TOKEN`, `AD4M_LIVE_MCP_URL` | `backend-live`         | An executor already running, instead of a fresh one.                                                                   |
 | `AD4M_LIVE_OPERATOR_TOKEN`                              | `backend-live`         | With `AD4M_LIVE_URL`: the operator's credential, for reading the configuration and registering models. Else the token. |
 | `COASYS_SPACES_*`                                       | `spaces`               | Tier, verticals, model and artifacts: see the suite's README. `COASYS_SPACES_ARTIFACTS` overrides `WE_E2E_ARTIFACTS`.  |
-| `CUSTODY_LIVE`, `AD4M_REPO`                             | `custody-live`         | Turns the test on, and names the ad4m checkout for the identity store and `tests/js`.                                  |
 | `GITHUB_TOKEN` / `GH_TOKEN`                             | `pnpm ad4m:executor`   | Raises GitHub's rate limit for the executor download.                                                                  |
 
 ## Adding a test

@@ -21,6 +21,47 @@ describe('a tree row', () => {
     expect(item.slot).toBeUndefined();
   });
 
+  it('passes a switch row its on state, and says nothing for a row that is not one', () => {
+    expect(row({ value: 'r', label: 'Row', pressed: true }).props?.pressed).toBe(true);
+    expect(row({ value: 'r', label: 'Row', pressed: false }).props?.pressed).toBe(false);
+    const expr = { $: "'canvas' in panes" };
+    expect(row({ value: 'r', label: 'Row', pressed: expr }).props?.pressed).toEqual(expr);
+    expect(row({ value: 'r', label: 'Row' }).props).not.toHaveProperty('pressed');
+  });
+
+  it('marks a heading for the tree item, which then cannot be chosen', () => {
+    expect(row({ value: 'h', label: 'Shapes', heading: true }).props?.heading).toBe(true);
+    expect(row({ value: 'r', label: 'Row' }).props).not.toHaveProperty('heading');
+  });
+
+  it("draws a dim row's label faint and gives it the hint as its tip", () => {
+    const item = row({ value: 'r', label: 'Ref', icon: 'circle', dim: true, hint: 'Also here' });
+    expect(item.props?.title).toBe('Also here');
+    const text = item.children?.[0].children?.find((c) => c.type === 'we-text');
+    expect(text?.props?.color).toBe('text-faint');
+    const plain = row({ value: 'r', label: 'Row' });
+    expect(plain.props).not.toHaveProperty('title');
+    expect(plain.children?.[0].children?.find((c) => c.type === 'we-text')?.props).not.toHaveProperty('color');
+  });
+
+  it('makes only its glyph and label the grab area of a sortable when told it is grabbed', () => {
+    const grabbed = row({
+      value: 'v',
+      label: 'Map',
+      icon: 'map-trifold',
+      grab: true,
+      actions: [{ icon: 'x', tooltip: 'Remove', onClick: { $invoke: 'a.b' } }],
+    });
+    const [first, ...rest] = grabbed.children?.[0].children ?? [];
+    expect(first.type).toBe('div');
+    expect(first.props).toHaveProperty('data-we-handle', '');
+    expect((first.children ?? []).map((c) => c.type)).toEqual(['we-icon', 'we-text']);
+    // The action stays outside the handle, so pressing it never starts a drag.
+    expect(rest.map((c) => c.type)).toEqual(['we-tooltip']);
+    const plain = row({ value: 'v', label: 'Map', icon: 'map-trifold' }).children?.[0].children ?? [];
+    expect(JSON.stringify(plain)).not.toContain('data-we-handle');
+  });
+
   it('puts itself in its parent’s children slot when nested', () => {
     expect(row({ value: 'a', label: 'A', nested: true }).slot).toBe('children');
   });

@@ -2,17 +2,18 @@
 
 How work is arranged in WE, and why the arrangement is a different fact from the work.
 
-This is the reasoning behind `taskBoard` in `@we/template-kit`, `arrangedBoard` in the app shell's
-host sources, the board actions on `spaceStore`, and the `Boards` view. Read it before changing any of
-them — most of what follows is decisions that look arbitrary from the code alone, and three of them
-are the difference between a board that loses work and one that cannot.
+This is the reasoning behind `taskBoard` in `@we/template-kit`, `arrangedBoard` in the app shell's host
+sources, the board operations (`ops.core.*`), and the `Boards` view. Read it before changing any of them
+— most of what follows is decisions that look arbitrary from the code alone, and three of them are the
+difference between a board that loses work and one that cannot.
 
 ## The founding decision
 
 > **State is a fact about the work. Position is a fact about the pair.**
 
-A `TaskBlock.status` is read by every surface in WE — the boards, an agent through MCP, a peer's
-node, a view written next year. Where that task sits on _one_ board is that board's business alone.
+A task's state is read by every surface in WE — the boards, an agent through MCP, a peer's node, a
+view written next year. Where that task sits on _one_ board is that board's business alone. The state
+is the task's `status`, or, once a workflow governs the task, where its run stands ([below](#when-a-state-asks-for-agreement)).
 
 The scenario that settles it: the same task on a community sprint board and somebody's personal
 board. One person drags it to Done. On the other board it sits under "Thursday". Is it done?
@@ -25,8 +26,8 @@ Everything below follows from that one sentence.
 
 > **A board is the record. Kanban is the arrangement.**
 
-A board is a `CollectionBlock` holding columns — the thing `spaceStore.createBoard` makes,
-`openBoardFor` finds, `addBoardColumn` adds to and `arrangedBoard` works out. Kanban is one way of
+A board is a `CollectionBlock` holding columns — the thing `ops.core.createBoard` makes,
+`ops.core.makeSpaceBoard` and `ops.core.openBoardFor` find, `ops.core.addBoardColumn` adds to and `arrangedBoard` works out. Kanban is one way of
 _reading_ one: cards in columns standing for states, moved across as the work moves. `KIND.board`
 has said so all along, calling it "a kanban board holding columns" — kanban is the adjective and
 board is the noun.
@@ -70,7 +71,7 @@ board and the columns should go.
 live — loose in the space, or as a call's children — and the column holds an ordered list of them.
 Deleting the column therefore cannot reach a card, by construction rather than by any code being
 careful. Before `arranges` existed a column's cards sat in its `children`, and the only thing saying
-"these are not owned" was `kind: 'column'`, a free label registered nowhere. `deleteCollection` on a
+"these are not owned" was `kind: 'column'`, a free label registered nowhere. A recursive delete of a
 call whose board held a card from elsewhere would have deleted that card. A fact that changes what
 code may do to a record travels with the record, or the link — the same argument the `mode` field
 makes — and this is that fact, on the link.
@@ -87,7 +88,7 @@ were one card set with different column headings.
 | **A container's board** | that container                      | that container's own work                       |
 | **One somebody made**   | nothing                             | only what somebody put on it                    |
 
-Extraction files what every call finds into the space collection, with the call as its provenance
+Interpretation files what every call finds into the space collection, with the call as its provenance
 (`extractedFrom`), so a call's finds are on **Everything** and a call needs no board of its own. A
 view that wants one call's work picks it out of Everything by provenance rather than by board. A space
 made before spaces had a collection keeps an Everything that gathers from the `Space` record, which a
@@ -111,27 +112,27 @@ cards **directly** is how a made board keeps work that is on it but in no column
 column leaves behind.
 
 **Curating is safe only because Everything exists.** It gathers, it is unanchored, and nothing in the
-space can hide from it — so a card nobody has triaged is always somewhere, and every other board is
-free to hold only what it is about. That is the whole reason the catch-all is a _board_ rather than a
-fallback inside every board. It is also why a board with no record shows **nothing** rather than
-everything: the view gates on `boardLoaded`, so that state reads as loading, and an empty made board
-stays distinguishable from a broken one.
+space can hide from it — so a card nobody has triaged is always somewhere, and every other board is free
+to hold only what it is about. That is the whole reason the catch-all is a _board_ rather than a fallback
+inside every board. It is also why a board with no record shows **nothing** rather than everything: the
+fragment waits for its board query to answer (`answered(local.boardStatus)`), so that state reads as
+loading, and an empty made board stays distinguishable from a broken one.
 
 ## Two kinds of column
 
 A column carries a **`slug`**: the `status` value it stands for. That single field is what makes a
 column one of two quite different things.
 
-|                   | **Bound column** (`slug` set)                           | **Local lane** (`slug` empty)                       |
-| ----------------- | ------------------------------------------------------- | --------------------------------------------------- |
-| What is in it     | every task whose `status` matches, plus its arrangement | only what somebody put there                        |
-| Dropping a card   | writes `status` — **every board follows**               | writes one link — this board only                   |
-| New matching work | arrives on its own                                      | never arrives on its own                            |
-| On other boards   | their column for that slug shows it                     | invisible there; the card sits in its status column |
+|                   | **Bound column** (`slug` set)                        | **Local lane** (`slug` empty)                       |
+| ----------------- | ---------------------------------------------------- | --------------------------------------------------- |
+| What is in it     | every task whose state matches, plus its arrangement | only what somebody put there                        |
+| Dropping a card   | changes the state — **every board follows**          | writes one link — this board only                   |
+| New matching work | arrives on its own                                   | never arrives on its own                            |
+| On other boards   | their column for that slug shows it                  | invisible there; the card sits in its status column |
 
 A lane is how somebody organises without imposing: "Thursday", "Waiting on Ana", "Discuss at
 standup". Never filling itself is the price of claiming no shared meaning, and it is the right
-price — a lane called "Thursday" has no business collecting extracted work. A lane that turns out to
+price — a lane called "Thursday" has no business collecting interpreted work. A lane that turns out to
 matter is **promoted** by naming it in Settings → Vocabulary, which makes it a slug and gives it a
 `semantic`; from then on it behaves like any other bound column, on every board.
 
@@ -151,14 +152,14 @@ board. Storing the name at creation froze the vocabulary as of the day each boar
 ## Why a _gathering_ board's membership is a query and not containment
 
 The obvious design is pure containment: a card is in To-do because To-do's list holds a link to it.
-It is rejected, and not because the link is hard to write — an extraction pass knows which call it
+It is rejected, and not because the link is hard to write — an interpretation pass knows which call it
 ran on and could write it in a few lines. It is rejected for four reasons that all follow from
 membership _being_ the link:
 
 1. **Membership would have to be maintained per board, forever.** A board created tomorrow is empty
    of yesterday's work unless creating a board backfills links from every existing task. Every new
    board is a backfill; every new task is a fan-out across every board that should show it.
-2. **The fan-out is one member's node writing into everybody's containers.** Extraction runs
+2. **The fan-out is one member's node writing into everybody's containers.** Interpretation runs
    wherever the election lands. That node would write into boards it has not synced, or that were
    made while it was offline.
 3. **The failure modes are opposite, and this is what decides it.** When containment goes wrong the
@@ -177,6 +178,14 @@ state is named is the write pattern above. Instead the space's own board gains t
 state is named — one write, by the one person who acted, on the one board whose job is to show all
 the work — and every other board offers "add a column for this state" from its Unplaced column the
 first time work in that state turns up there. A board somebody made is theirs to shape.
+
+The column is the naming's own: `core.createTaskState` finds the board the space's `board` landmark
+names and calls `core.addStateColumn` for it in the same transaction, so whoever names a state —
+Settings, an agent, a template — gets the column, and a space with no board landmark gets none. It hands
+the column the states in the community's order (`Space.taskStates`), then any it has not placed, with
+withdrawn ones left out and the new one last, which is what decides whether the column stores a title
+of its own. The nested call joins no queue of its own, so a column added at the same moment for the same
+state can make a second one, which the board tolerates like any duplicate.
 
 ## Why this survives a partition
 
@@ -228,15 +237,15 @@ state changed elsewhere) follow after it; where they sit cannot matter, since no
 What to avoid is writing an order that moves cards nobody touched, which claims positions and can
 overwrite somebody else's concurrent drag.
 
-**The whole order is not always what `we-sortable` hands over.** A column showing all of itself
-hands over all of itself, and that used to be the only case. A column showing _part_ of itself —
-the people filter hiding cards, or one person's row — hands over only the part, and "that, then
-everything else" sends every card the reader could not see to the bottom of the column, for
-everyone, with nothing on screen to say so. So every drag also passes the column's order as the
-board draws it unfiltered (`contents[column].order`), and `spliceSubsetOrder` puts the moved cards
-back into the slots they occupied: hidden cards keep theirs, and a card arriving from another column
-is seated beside the visible neighbour it was dropped next to. A column showing everything hands
-over the same list either way, so the splice changes nothing there.
+**The whole order is not always what `we-sortable` hands over.** A column showing all of itself hands
+over all of itself, and that used to be the only case. A column showing _part_ of itself — the people
+filter hiding cards, or one person's row — hands over only the part, and "that, then everything else"
+sends every card the reader could not see to the bottom of the column, for everyone, with nothing on
+screen to say so. So every drag also passes the column's order as the board draws it unfiltered
+(`contents[column].order`), as the `order` param of `core.arrangeColumn`. The operation puts the moved
+cards back into the slots the shown ones occupied, and hidden cards keep theirs. A card arriving from
+another column is seated by the fragment, beside the visible neighbour it was dropped next to. A column
+showing everything hands over the same list either way, so this changes nothing there.
 
 **A move is one transaction.** Leaving one column, joining another and — for a bound column — the
 status write land as a batch, so no reader catches the card in two columns or in none. Removing a
@@ -290,10 +299,10 @@ A board with `people` also reads the `Involvement` records — one person's part
 The decisions that look arbitrary from the code:
 
 **The creator is not on a card.** Every board that has settled this puts only whoever is on the work
-on a card's face; who made it is history, and lives on the extracted mark's tooltip and at the foot of the
+on a card's face; who made it is history, and lives on the interpreted mark's tooltip and at the foot of the
 inspector. On an
-extracted card the author is whichever member's node ran the pass, not who proposed the work, so the
-name was false as well as prominent — an `extracted` mark says what is true.
+interpreted card the author is whichever member's node ran the pass, not who proposed the work, so the
+name was false as well as prominent — an interpreted mark says what is true.
 
 **Declined is not being on it.** A "not going" never matches a filter, and never puts somebody in a
 row.
@@ -336,54 +345,106 @@ is drawn ahead: the card stays in its column and gains a line saying where it as
 of the approvals it has and whose they are. Somebody whose approval would count sees Approve;
 somebody who asked sees Withdraw. When enough people have asked, the move happens on every device.
 
-**State is read from the workflow, where it can say.** A task enters the workflow the first time anybody moves
-it. `arrangedBoard` reads a card's state from the workflow and falls back to `status` for a task the workflow
-has not seen, or whose state the backend cannot say yet (`WorkflowItem.state` is `null`). `status` goes on
-being written, by whoever's action made a move, so every surface that reads it keeps working without
-knowing workflows exist.
+**A task's state is its run's, once it has one.** A task enters the workflow the first time anybody moves
+it, and from then on its state is where its run stands, and nothing writes it to the task: `status` is
+no longer written after a move. Where no workflow governs a task (no state asks for agreement, or the
+task has never moved since one did), `status` is a plain field, written as before. So the read rule is
+one line, `recordState` in `packages/app-shell/src/shared/runStates.ts`: the run's state where the task
+has one, otherwise the field's. Every read a template makes gets it already applied: the host lays each
+governed task's run state over its `status` in every row a read answers (`withRunStateReads`, beside
+the predictions over the same bindings), so a card, a filter, a list of open work or a canvas colour
+that reads `status` reads the task's state without knowing workflows exist. A read whose `where` names
+`status` at its top level is asked of the backend without that condition, and judged on the filled
+rows. `arrangedBoard` reads the run first itself. Turning agreement on needs nothing done to the tasks
+already there: each keeps the state its field says until its next move puts it into the workflow there.
+Turning it off hands each governed task's state back to its field, written by whoever administers the
+space, so no task steps back to where it stood before its first move.
 
 **A task enters the workflow where it already stands.** By the time anybody moves a task it already has a
 state, so every move passes it as `from`, and a task the workflow has not seen enters there rather than
 restarting in the first column. How a backend does that is its own: the AD4M adapter keeps an entry
 state no board shows and places the run out of it. A task made straight into a column that asks for
-agreement starts in the first column that does not, and asks.
+agreement starts in the first column that does not, and asks: the template makes it with
+`ops.core.addTaskToColumn` in the state the `entryFor` host function names, arranged into the column
+it was made in, and asks for the column's state once it exists. Until the move happens that
+arrangement is a stale hint the board passes over, so the card is drawn in its entry state's column;
+once it happens the card is in the column it was made in, where it was put.
+
+**A task's state changes through one ask.** The drop, the Approve and Withdraw on a card, an agent
+acting for somebody, and Keep on a suggestion all call `workflows.move(vocabulary.taskFlow, task, to)`. It runs one move of one card at a time,
+in the order they were asked for (`stores/workflow/taskStateWorkflow.ts`): it waits while the space's
+states have not been read, refuses a move the rule forbids before sending anything, settles a staged
+suggestion for the task's state, and asks the workflow. Once the move has happened the task's state is
+its run's, and every read has it at once: the move this agent's ask made is believed until the watch
+reports it. A board then chains `core.moveCard` on `moved` with `keepState`, with the column the card
+joins, the column it leaves and where it was dropped, which places it and writes no state. Where the space's states ask for
+no agreement there is no workflow to ask (`vocabulary.taskFlow` has no value), and a drop is
+`core.moveCard` alone: the state and the arrangement in one write. A move that is waiting writes nothing, so nothing is drawn ahead
+of it. The outcome is said once, there.
+
+**A write of a task's state settles a staged suggestion for it first**, whoever makes it: the host's
+own work around `core.setTaskState`, and around `core.moveCard` into a column bound to a state, drops
+an interpretation pass's staged value for the state before the write, so a later Keep cannot put the
+older suggestion back over a person's decision. A drop into a lane says nothing about the state and
+leaves the suggestion.
+
+The board fragment (`taskBoard` in `@we/template-kit`) asks this way for a drop into a column bound to a
+state. A drop into a lane writes the card's place alone, with `ops.core.moveCard`: from another column
+the card leaves it as a move (an `unlink` with `moveTo`), so the host does not ask about the drag, and
+from Unplaced or a picker it is only placed. Where the column shows only part of itself — people
+hidden, or one person's row — the fragment seats the card in the column's whole order
+(`arrangedBoard`'s `contents[column].order`) beside the card it was dropped next to, so the cards the
+reader could not see keep their places.
+
+**The write check refuses the rest.** Beside the space's policy, the one write check every backend asks
+before a write holds a rule of its own (`taskStatusWrite`, a kernel with recorded vectors): a create or an
+edit that sets a task's state into a state asking for agreement, past the workflow, is refused with
+"Moving this to Review needs agreement. Ask for the move instead." It matches the field whose declaration
+names the `taskState` vocabulary, not the entity's name, so a model a community defines with such a
+field is held to it too. It reads only what the host holds — never the workflow port — so it answers
+the same while an operation is worked out ahead of its run as in the run. It believes a move happened
+where the workflow's watch has the task in that state, or where this agent's own ask just made it
+happen and the watch has not reported on the task since; any later report about the task is believed
+instead, so somebody else's move cannot leave a stale "agreed" behind. While the space's states have not
+been read, or could not be, a write changing a task's state is refused as unreadable, as the policy
+refuses what it cannot judge: a read that has not answered must not count as "nothing asks".
+
+**What moving into a state asks for is changed only by whoever administers the space.** Otherwise, where
+the policy lets every member edit anything, a member could lower a state's approvals, write the state,
+and put them back. So `core.updateTaskState` (when it is given approvals, an approver kind or evidence),
+`core.addTaskStateEvidence`, `core.removeTaskStateEvidence` and `core.setTaskWorkflowRule` (which moves
+between states the space allows) are for admins only. The write check holds this for every write, and
+those operations say it first (`notAdmin`), where the backend enforces the space's rules; a rename or a
+colour needs no admin. On AD4M the rules are not enforced yet, so any member can change what a state asks
+for. See [space-policy.md](./space-policy.md), "What agreement asks for".
+
+**A suggestion is kept by asking.** A pass's writes and a backend's own `accept` of a staged suggestion are
+made by the backend, and on a backend whose accept commits the staged values itself they never reach the
+write check. So the host's one wrapper of `accept` (`interpretation.accept` in `moduleHostServices`) is the
+only guard there: where the staged values put a task into a state asking for agreement, it keeps the
+other values, asks for the move as whoever pressed Keep, and drops the staged state only once the ask has
+answered, so a failed ask leaves the suggestion where it was. A record the suggestion makes is kept
+property by property, standing where it would have started until the move happens. And the hint a pass
+is given offers only the states that ask for nothing. This covers this app's Keep and its passes; another
+app's accept is unguarded, as `peers` enforcement says.
+
+**Undoing a move is a move.** A task's move is undone by asking for the move back through `workflows.move`,
+never by writing the old state: a raw write of `status` back into a state that asks for agreement is
+refused like any other, and one into a state that asks for nothing changes a field nobody reads while
+the task has a run.
 
 **What this does and does not protect.** A move nobody agreed to is one nobody's board shows. How far
 a rule holds beyond that is the backend's to say, and it says so in `WorkflowCapabilities.enforcement`.
 On a peer-to-peer backend (`peers`) the rules are data in the space like everything else, and a member
-with a modified client can still rewrite them or write `status` directly — which other surfaces would
-then show: a board a group moves forward together, not enforcement. A backend with one authority
-(`server`) can refuse such a write outright. Either way, writing `status` past the workflow is something
-every surface that reads `status` has to live with until it moves through the workflow too.
+with a modified client can still rewrite them, or write `status` directly — which WE's reads pass over
+for a task with a run, and show for one without: a board a group moves forward together, not
+enforcement. A backend with one authority
+(`server`) can refuse such a write outright. The write check holds for every writer in this app; a write
+made by other software is judged by nothing but that software.
 
-**Not built yet:** other writers of `status` — the inspector, extraction's suggestions — still write
-it directly in a space with a workflow, so such an edit shows everywhere except the board. Routing them
-through the workflow is the natural next step.
-
-## Boards a person does not create
-
-- **Everything** — the space's own board, gathering from the space collection and named by the
-  space's `board` role. A new space's starter writes it, with a column per state the starter seeds;
-  in a space whose starter made none, it is made the first time somebody presses "make a board".
-- **A call's board** — gathering from the call, parented to it so an anchored Boards view lists it,
-  and pointed at by the call's `board`. Made by **the first extraction pass that leaves the call
-  holding a task** — not when somebody opens the route.
-
-Neither is created on a route mounting. Writing records into a space everybody shares as a side
-effect of navigating would have every member who opened the tab racing to create the same board; a
-pass runs on exactly one node, and Everything is made once, by the person creating the space or by a
-deliberate click.
-
-The rule for a call's board is "once it holds a task" rather than "once a pass produced anything", so
-an events-only call does not get an empty kanban nobody can explain. `InterpretationResult` carries
-ids and no types, so one query decides it — after an LLM round trip, where its cost is nothing. See
-`ensureBoardFor`, reached through the host's pass-settled hook, which names a collection and nothing
-else like every other member of that surface.
-
-Two people clicking at the same moment on two nodes still create two records — there is no
-coordination point — but only one is ever _the_ board, because `CollectionBlock.board` is
-single-valued and converges, and two `board` roles resolve to the newest. The loser is indistinguishable from a board
-somebody made, which is a harmless outcome rather than one needing a rule nobody would remember.
+A move is one act. Nothing is written to the task after it, so there is no second write to fail and
+no field to lag behind the run; `status` on a governed task says where it stood before its first move
+through the workflow, and no reader takes it for its state.
 
 ## Rules that are easy to break
 
@@ -394,7 +455,7 @@ walker follows it — but only so long as a column's cards stay _there_. Never p
 **And on a made board the cards must be handed up to the board first.** On a gathering board deleting
 a column loses nothing on its own, because the board draws from everything in scope. On a made board
 membership _is_ arrangement, so the column being deleted held the only record that its cards were on
-the board at all. `removeBoardColumn` moves them to the board's own `arranges` in the same batch that
+the board at all. `core.removeBoardColumn` moves them to the board's own `arranges` in the same batch that
 removes the column. Nothing decides which column they belong in, because nothing has to: a column
 bound to their state gathers them back as unarranged, and Unplaced catches the rest.
 
@@ -425,8 +486,9 @@ module writing `tag: 'transcript'` into `TextBlock.style`. Which board is canoni
   partition this entry predicted: no data, a second argument to `arrangedBoard`. Rows by priority are
   the same move over a scalar. Arbitrary named rows ("Design", "Backend") still need row records and
   a second binding on the group — additive, not a restructure.
-- **WIP limits, per-board filters, saved views.** Single-setter config; see the table above. A saved
-  view is where `gathers` is heading: a board whose pool is a query rather than a container.
+- **WIP limits, per-board filters, saved arrangements.** Single-setter config; see the table above. A
+  saved arrangement is where `gathers` is heading: a board whose pool is a query rather than a
+  container.
 - **Moving cards between boards in bulk.** The add-card modal pulls one card in at a time. The Pocket
   is the right surface for several, and is closed to a template on purpose: `modules.pocket.gather`
   is chrome-only because the Pocket writes to the agent's own root dataset, and a space template
@@ -444,15 +506,15 @@ module writing `tag: 'transcript'` into `TextBlock.style`. Which board is canoni
 
 ## Where the pieces are
 
-| Piece              | File                                                                                                                                                                                                                                           |
-| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| The board fragment | `packages/templates/kit/src/we/taskBoard.ts`                                                                                                                                                                                                   |
-| The working out    | `packages/app-shell/src/shared/sources/arrangedBoard.ts`                                                                                                                                                                                       |
-| The view           | `packages/templates/views/src/views/BoardsView/index.ts`                                                                                                                                                                                       |
-| The writes         | `packages/app-shell/src/shared/boards.ts`, surfaced on `spaceStore` — `createBoard`, `openBoardFor`, `addBoardColumn`, `removeBoardColumn`, `renameBoardColumn`, `reorderBoardColumns`, `arrangeColumn`, `moveCardToColumn`, `addTaskToColumn` |
-| The vocabulary     | `packages/entities/src/manifest/TaskState.ts`, and Settings → Vocabulary                                                                                                                                                                       |
-| Who is on the work | `packages/entities/src/manifest/Involvement.ts` and `InvolvementType.ts`; the writes in `packages/app-shell/src/shared/involvements.ts`; the read in `sources/involvement.ts`; the filter in `packages/templates/kit/src/we/peopleFilter.ts`   |
-| Agreement          | `packages/app-shell/src/shared/taskWorkflow.ts` (what task states mean as a workflow), the workflow port in `packages/backend-system/shared/src/workflows.ts`, and its AD4M and in-memory implementations                                      |
-| The order splice   | `packages/app-shell/src/shared/shapes/subsetOrder.ts`                                                                                                                                                                                          |
-| The anchor         | `packages/templates/kit/src/we/anchor.ts`                                                                                                                                                                                                      |
-| The showcase       | `packages/templates/showcase/src/TrelloTemplate.schema.ts` — the same fragment, over posts, as lanes                                                                                                                                           |
+| Piece                    | File                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The board fragment       | `packages/templates/kit/src/we/taskBoard.ts`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| The working out          | `packages/app-shell/src/shared/kernels/boardArrangement.ts` (the pure kernel, with recorded vectors) and `packages/app-shell/src/shared/sources/arrangedBoard.ts` (people, workflow, vocabulary)                                                                                                                                                                                                                                                                                                                                                                  |
+| The view                 | `packages/templates/views/src/views/BoardsView/index.ts`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| The writes               | Declared operations in `packages/entities/src/manifest/operations/boards.ts` (`core.createBoard`, `core.makeSpaceBoard`, `core.openBoardFor`, `core.moveCard` …), which a template invokes itself; a task's move into a state that asks for agreement through `workflows.move` (`stores/workflow/taskStateWorkflow.ts`). The board write nobody asks for — a board for a container once extraction leaves work in it — is the host's, in `packages/app-shell/src/shared/boards.ts`; a column on the space's board for a new state is `core.createTaskState`'s own |
+| The vocabulary           | `packages/entities/src/manifest/TaskState.ts`, and Settings → Vocabulary                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| Who is on the work       | `packages/entities/src/manifest/Involvement.ts` and `InvolvementType.ts`; the writes in `packages/app-shell/src/shared/involvements.ts`; the read in `sources/involvement.ts`; the filter in `packages/templates/kit/src/we/peopleFilter.ts`                                                                                                                                                                                                                                                                                                                      |
+| Agreement                | `packages/app-shell/src/shared/taskWorkflow.ts` (what task states mean as a workflow), `packages/app-shell/src/shared/stores/workflow/taskStateWorkflow.ts` (the one ask, and the rule beside the policy in the write check), `packages/app-shell/src/shared/kernels/taskStatusWrite.ts` (the rule, with recorded vectors), and the workflow port in `packages/backend-system/shared/src/workflows.ts` with its implementations                                                                                                                                   |
+| A partial column's order | `core.arrangeColumn` in `packages/entities/src/manifest/operations/boards.ts`, and `dropOrder` in `packages/templates/kit/src/we/taskBoard.ts` for a card arriving from another column                                                                                                                                                                                                                                                                                                                                                                            |
+| The anchor               | `packages/templates/kit/src/we/anchor.ts`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| The showcase             | `packages/templates/showcase/src/TrelloTemplate.schema.ts` — the same fragment, over posts, as lanes                                                                                                                                                                                                                                                                                                                                                                                                                                                              |

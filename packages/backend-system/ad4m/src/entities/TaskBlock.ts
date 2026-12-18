@@ -2,7 +2,7 @@
  * GENERATED from src/manifest/TaskBlock.ts — do not edit here.
  *
  * The manifest module is the source of truth: its schema, hints and prose. Rebuild with
- * `pnpm --filter @we/entities generate:classes` after changing it.
+ * `pnpm --filter @we/backend-ad4m generate:classes` after changing it.
  */
 import { Flag, Model, Property } from '@coasys/ad4m';
 
@@ -39,11 +39,12 @@ import { WeNode } from './WeNode';
  */
 @Model({
   name: 'TaskBlock',
+  namespace: 'we://',
   interpretationHint:
     'A piece of work the speakers say needs doing and that is not done yet. Includes anything phrased as "we need to…", "one task is…", "someone should…", or a commitment like "I\'ll do X" — an owner is not required, and neither is a deadline. It must be work in the world that outlives this conversation. Exclude work described as already finished, work raised purely to rule it out, and anything about the act of talking or testing itself — "let me add another one", "I need to say more to trigger this" and the like are about the conversation, not work anybody committed to.',
 })
 export class TaskBlock extends WeNode {
-  @Flag({ through: 'we://flag', value: 'we://task_block' })
+  @Flag({ through: 'http://www.w3.org/1999/02/22-rdf-syntax-ns#type', value: 'we://TaskBlock' })
   flag: string = '';
 
   /**
@@ -52,7 +53,7 @@ export class TaskBlock extends WeNode {
    * `identity` is what makes extraction *converge*. A class that declares none is skipped when
    * the executor assembles the "instances that already exist" block, so the model is never
    * shown it, the deterministic dedup net has nothing to compare against, and every pass mints
-   * fresh copies of everything it finds. Without this, pressing Extract twice on one call
+   * fresh copies of everything it finds. Without this, pressing Interpret twice on one call
    * produced two of every task.
    *
    * It is not what admits a class to extraction — `extractable` on the entity is (a class
@@ -100,6 +101,10 @@ export class TaskBlock extends WeNode {
    * A slug this list does not contain is not an error — a community's own state, or one since
    * retired, reads exactly the same way. What must never happen is a task being dropped for
    * holding a state nothing recognises, which would hide work rather than show it oddly.
+   *
+   * Where the space's states ask for agreement, a task's state is its run in the space's workflow
+   * once it has moved, and this field is not written after that: the host fills a governed task's
+   * state from its run in every read (`runStates.ts` in the app shell).
    */
   @Property({
     through: 'we://status',
@@ -109,6 +114,7 @@ export class TaskBlock extends WeNode {
 
   @Property({
     through: 'we://priority',
+    options: [{ value: 'low' }, { value: 'medium' }, { value: 'high' }],
     interpretationHint:
       'Exactly one of: "low", "medium", "high". Use "medium" unless urgency is stated; do not infer it from tone.',
   })
@@ -128,6 +134,10 @@ export class TaskBlock extends WeNode {
   })
   assignee: string = '';
 
-  @Property({ through: 'we://version', interpretationHint: 'Bookkeeping. Never set this — WE maintains it.' })
+  @Property({
+    through: 'we://version',
+    datatype: 'http://www.w3.org/2001/XMLSchema#decimal',
+    interpretationHint: 'Bookkeeping. Never set this — WE maintains it.',
+  })
   version: number = 0;
 }

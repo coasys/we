@@ -204,6 +204,9 @@ export function selectBehaviour(rawOptions?: Record<string, unknown>): Behaviour
   const options = { emitClick: true, ...(rawOptions as SelectOptions) };
   let pressedAt: { x: number; y: number } | null = null;
   let pressedId: string | null = null;
+  // Whether the pointer went past the drag threshold at any point while pressed. The release point
+  // alone cannot say: a pan that comes back to where it began ends where a click would.
+  let wandered = false;
 
   return {
     id: 'select',
@@ -211,18 +214,27 @@ export function selectBehaviour(rawOptions?: Record<string, unknown>): Behaviour
     onPointerDown(input, ctx) {
       pressedAt = input.at;
       pressedId = ctx.hitTest(ctx.toWorld(input.at))[0] ?? null;
+      wandered = false;
+    },
+    // Watches without claiming, so the behaviour after it (pan-zoom, drag-node) still gets the move.
+    onPointerMove(input) {
+      if (pressedAt && Math.hypot(input.at.x - pressedAt.x, input.at.y - pressedAt.y) > DRAG_THRESHOLD) {
+        wandered = true;
+      }
     },
     onPointerCancel() {
       pressedAt = null;
       pressedId = null;
+      wandered = false;
     },
     onPointerUp(input, ctx) {
       if (!pressedAt) return;
       const travelled = Math.hypot(input.at.x - pressedAt.x, input.at.y - pressedAt.y);
       pressedAt = null;
-      // A drag that happens to end on a node is not a click on it.
-      if (travelled > DRAG_THRESHOLD) {
+      // A drag that happens to end on a node is not a click on it, nor is one that came back.
+      if (travelled > DRAG_THRESHOLD || wandered) {
         pressedId = null;
+        wandered = false;
         return;
       }
       const id = pressedId;
@@ -239,6 +251,7 @@ export function selectBehaviour(rawOptions?: Record<string, unknown>): Behaviour
           return true;
         }
         ctx.select([]);
+        ctx.emit({ type: 'canvasClick', at: ctx.toWorld(input.at) });
         return;
       }
       ctx.select([id], input.shiftKey ? 'toggle' : 'replace');
@@ -344,10 +357,13 @@ export function connectNodesBehaviour(rawOptions?: Record<string, unknown>): Beh
       reset(ctx);
       // A click, not a drag: nothing to connect, and the press is still this gesture's to end.
       if (!moved) return true;
-      // A node cannot be connected to itself, and a release on empty canvas is an abandoned
-      // gesture rather than a connection to nothing. Both end quietly: the line goes and no event
-      // is emitted, so nothing opens a dialog about a connection the user did not make.
-      if (!target || target === source) return;
+      // A release on empty canvas asks for a new node there, connected to this one: `edgeDrop`.
+      if (!target) {
+        ctx.emit({ type: 'edgeDrop', source: { id: source, kind: 'entity', type: '' }, at: ctx.toWorld(input.at) });
+        return true;
+      }
+      // A node cannot be connected to itself: the line goes and no event is emitted.
+      if (target === source) return;
       ctx.emit({
         type: 'edgeCreate',
         source: { id: source, kind: 'entity', type: '' },

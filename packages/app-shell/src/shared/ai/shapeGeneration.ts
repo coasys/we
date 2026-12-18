@@ -34,7 +34,7 @@ const defineEntityTool = {
       classHint: {
         type: 'string' as const,
         description:
-          'Guidance for AI extraction: when should something in a conversation count as one of these? One to three sentences.',
+          'Guidance for AI interpretation: when should something in a conversation count as one of these? One to three sentences.',
       },
       identityField: {
         type: 'string' as const,
@@ -58,7 +58,7 @@ const defineEntityTool = {
             hint: {
               type: 'string' as const,
               description:
-                'AI-extraction guidance for this field: exact allowed values, formats (dates as YYYY-MM-DD), what to omit.',
+                'AI-interpretation guidance for this field: exact allowed values, formats (dates as YYYY-MM-DD), what to omit.',
             },
             options: {
               type: 'array' as const,
@@ -143,6 +143,7 @@ function toolInputToDraft(input: ToolInput): ShapeDraft {
 
   return {
     name: input.name ?? '',
+    label: '',
     description: input.description ?? '',
     icon: input.icon ?? '',
     classHint: input.classHint ?? '',
@@ -160,7 +161,7 @@ function toolInputToDraft(input: ToolInput): ShapeDraft {
     // Off, even though the generation writes interpretation hints. Whether an interpreter may mint
     // rows into a model is the author's decision and not a property of the description they typed —
     // the wizard offers the switch beside the hint the generation just wrote, which is where the
-    // question belongs. `generateShapeFields` merges over an existing draft and leaves this alone.
+    // question belongs. `generateFields` merges over an existing draft and leaves this alone.
     extractable: false,
     members,
   };
@@ -200,7 +201,7 @@ Design rules:
   attached content: a photo is a relationship to ImageBlock, a place is one to LocationBlock. Only
   when the description calls for it, and only to a target listed as available.
 - Write interpretation hints the way a careful prompt engineer would: exact allowed values, exact
-  formats, what to omit. Hints are prompt payload for AI extraction, not documentation.`;
+  formats, what to omit. Hints are prompt payload for AI interpretation, not documentation.`;
 
 /** One exchange in the repair loop, in provider-neutral form. */
 interface ChatTurn {

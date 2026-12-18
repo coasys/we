@@ -12,6 +12,13 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { compileEntities } from '../src/entities';
 
+/** Ask this check before every write, in place of the one this file registered before. */
+let releaseWriteCheck = (): void => {};
+const useWriteCheck = (check: Parameters<typeof registerEntityWriteCheck>[0]): void => {
+  releaseWriteCheck();
+  releaseWriteCheck = registerEntityWriteCheck(check);
+};
+
 const MANIFEST: EntityManifest = {
   version: '1',
   entities: {
@@ -33,13 +40,13 @@ beforeEach(() => {
   dataset = { id: 'ds-checks', tables: {} };
   writes = [];
   refuse = () => false;
-  registerEntityWriteCheck(async (write) => {
+  useWriteCheck(async (write) => {
     writes.push(write);
     if (refuse(write)) throw new Error(`refused ${write.entity}.${write.kind}`);
   });
 });
 
-afterEach(() => registerEntityWriteCheck(null));
+afterEach(() => releaseWriteCheck());
 
 const kinds = () => writes.map((w) => `${w.entity}.${w.kind}${w.relation ? `:${w.relation}` : ''}`);
 

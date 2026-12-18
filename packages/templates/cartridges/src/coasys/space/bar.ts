@@ -1,7 +1,5 @@
 import type { SchemaNode, SchemaProp } from '@we/schema-shared';
 
-import { DNA_FOCUS, dnaPage, IN_CANVAS, ON_DNA_PAGE, VIEW_PARAM } from './paths.ts';
-
 /**
  * The bar across the top of every view beside the tree: the way back to a folded sidebar, what the
  * view is, and whatever it offers. Shared by the channel views and the pages a tree group opens.
@@ -14,7 +12,7 @@ import { DNA_FOCUS, dnaPage, IN_CANVAS, ON_DNA_PAGE, VIEW_PARAM } from './paths.
 const showTree: SchemaNode = {
   type: '$if',
   props: {
-    condition: { $: "'tree' in shellStore.collapsedLanes" },
+    condition: { $: "'tree' in layout.collapsedLanes" },
     then: {
       type: 'we-tooltip',
       props: { content: 'Show the sidebar', placement: 'bottom' },
@@ -26,7 +24,7 @@ const showTree: SchemaNode = {
             size: 'md',
             square: true,
             label: 'Show the sidebar',
-            onClick: { $invoke: 'shellStore.setLaneCollapsed', args: ['tree', false] },
+            onClick: { $invoke: 'layout.setLaneCollapsed', args: ['tree', false] },
           },
           children: [{ type: 'we-icon', props: { name: 'sidebar-simple' } }],
         },
@@ -53,8 +51,8 @@ const backToTree: SchemaNode = {
         square: true,
         label: 'Back',
         onClick: [
-          { $invoke: 'shellStore.setLaneCollapsed', args: ['tree', false] },
-          { $invoke: 'shellStore.focusInLane', args: ['tree'] },
+          { $invoke: 'layout.setLaneCollapsed', args: ['tree', false] },
+          { $invoke: 'layout.focusInLane', args: ['tree'] },
         ],
       },
       children: [{ type: 'we-icon', props: { name: 'arrow-left' } }],
@@ -62,43 +60,12 @@ const backToTree: SchemaNode = {
   ],
 };
 
-/**
- * Page or Canvas, at the end of every bar, in the same place whatever is chosen — see `canvas.ts`. Into
- * the address, which every navigation then carries. A Social DNA focus is kept either way: from the
- * canvas, Page goes to the Social DNA page with it; from that page, Canvas draws it over the canvas.
- */
-const modeSwitch: SchemaNode = {
-  type: 'Row',
-  props: { gap: '100', p: '100', r: 'control', bg: 'surface-sunken', flexShrink: 0 },
-  children: [
-    { icon: 'file-text', label: 'Page', canvas: false },
-    { icon: 'squares-four', label: 'Canvas', canvas: true },
-  ].map(({ icon, label, canvas }) => ({
-    type: 'we-button',
-    props: {
-      size: 'sm',
-      variant: { $: `${canvas ? '' : '!'}(${IN_CANVAS}) ? 'soft' : 'ghost'` },
-      onClick: canvas
-        ? { $invoke: 'routeStore.setParam', args: [VIEW_PARAM, 'canvas'] }
-        : {
-            // Decided before anything moves: the page's address carries no `view`, so it is Page mode too.
-            $if: {
-              condition: { $: `${DNA_FOCUS} && !(${ON_DNA_PAGE})` },
-              then: dnaPage(DNA_FOCUS),
-              else: { $invoke: 'routeStore.setParam', args: [VIEW_PARAM, null] },
-            },
-          },
-    },
-    children: [{ type: 'we-icon', props: { name: icon } }, label],
-  })),
-};
-
 /** What a node's children hold: text, a node, or an expression. */
 type Child = NonNullable<SchemaNode['children']>[number];
 
 /**
  * One step of where a view is: Calls, then the call. `when` is an expression for a step that is only
- * sometimes there — the definition under a kind of Social DNA, the workflow open on the flows page.
+ * sometimes there — the definition under a kind of Social DNA, the flow open on the flows page.
  * `onClick` goes there; the last step shown is where somebody already is, and is not a button.
  */
 export interface Crumb {
@@ -114,11 +81,15 @@ const crumbText = (label: Child, extra: Record<string, unknown> = {}): SchemaNod
   children: [label],
 });
 
+/** The least a step on the way keeps (`crumbStep`), and the least the step somebody is on keeps, in rem. */
+const STEP_FLOOR = 3;
+const TITLE_FLOOR = 3.5;
+
 /** A step on the way here: muted, a button where it goes somewhere, and the caret to the next. */
 const crumbStep = (crumb: Crumb): SchemaNode => ({
   type: 'Row',
   // Shrinks before the step somebody is on, but only so far: each keeps a word or two.
-  props: { gap: '100', ay: 'center', minWidth: '0', maxWidth: '40%', flexShrink: 1 },
+  props: { gap: '100', ay: 'center', minWidth: `${STEP_FLOOR}rem`, maxWidth: '40%', flexShrink: 1 },
   children: [
     crumb.onClick
       ? {
@@ -179,7 +150,16 @@ export const viewBar = (
   covering?: SchemaProp,
 ): SchemaNode => ({
   type: 'Row',
-  props: { gap: '300', ay: 'center', px: '500', py: '300', borderBottom: '1px solid border', minHeight: '56px' },
+  // Wraps: when the title keeps its minimum and what the view offers no longer fits beside it, that drops to a line of its own.
+  props: {
+    gap: '300',
+    ay: 'center',
+    wrap: true,
+    px: '500',
+    py: '300',
+    borderBottom: '1px solid border',
+    minHeight: '56px',
+  },
   children: [
     covering === undefined
       ? showTree
@@ -187,10 +167,12 @@ export const viewBar = (
     { type: 'we-icon', props: { name: icon, color: 'text-muted' } },
     {
       type: 'Row',
-      props: { flex: '1', minWidth: '0', gap: '100', ay: 'center' },
+      // The title gives way with an ellipsis, but only to a few letters: below that the bar wraps instead.
+      // The floor counts every step before the title, so the trail never runs past its row. A step that
+      // is only sometimes there (`when`) counts too: the bar then wraps a little early, never late.
+      props: { flex: '1', minWidth: `${TITLE_FLOOR + STEP_FLOOR * (crumbs.length - 1)}rem`, gap: '100', ay: 'center' },
       children: [...trail(crumbs), ...beside],
     },
     ...aside,
-    modeSwitch,
   ],
 });

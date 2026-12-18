@@ -3,7 +3,7 @@
  *
  * Two roles, from `hostStore`. As a **tenant** the person sees what they use on a host (Coasys cloud,
  * or one they name), can save everything to a file, load such a file, or leave it keeping their data or
- * deleting it. A host that holds them (`hostStore.held`) allows reading, exporting, usage and leaving
+ * deleting it. A host that holds them (`weApp.host.held`) allows reading, exporting, usage and leaving
  * only, so those are the buttons left. As the **operator** of the host this computer runs, they choose
  * who may join, send invites and see who is on it.
  *
@@ -53,15 +53,23 @@ const usageRows: SchemaNode = {
   type: 'Column',
   props: { gap: '200' },
   children: [
-    row('Host', { $: 'hostStore.usage.host' }),
-    row('Cost', { $: 'hostStore.usage.spend' }),
-    row('Storage', { $: 'hostStore.usage.storage' }),
-    row('AI', { $: 'hostStore.usage.aiRuns' }),
-    row('Private spaces', { $: 'hostStore.usage.privateSpaces' }),
+    row('Host', { $: 'weApp.host.usage.host' }),
+    row('Cost', { $: 'weApp.host.usage.spend' }),
+    row('Storage', { $: 'weApp.host.usage.storage' }),
+    row('AI', { $: 'weApp.host.usage.aiRuns' }),
+    row('Private spaces', { $: 'weApp.host.usage.privateSpaces' }),
     {
-      type: '$each',
-      props: { items: { $: 'hostStore.usage.spaces' }, as: 'space' },
-      children: [row('', { $: "space.name + ': ' + space.shared" })],
+      type: '$if',
+      props: {
+        // "No spaces" only after a read that worked: not while one runs, not beside its error.
+        condition: { $: "weApp.host.usage.spaces.length > 0 || weApp.host.busy || weApp.host.error != ''" },
+        then: {
+          type: '$each',
+          props: { items: { $: 'weApp.host.usage.spaces' }, as: 'space' },
+          children: [row('', { $: "space.name + ': ' + space.shared" })],
+        },
+        else: { type: 'we-text', props: { color: 'text-muted' }, children: ['No spaces on this host yet.'] },
+      },
     },
   ],
 };
@@ -70,7 +78,7 @@ const usageRows: SchemaNode = {
 const heldNotice: SchemaNode = {
   type: '$if',
   props: {
-    condition: { $: 'hostStore.held' },
+    condition: { $: 'weApp.host.held' },
     then: {
       type: 'Column',
       props: { gap: '100' },
@@ -89,7 +97,7 @@ const heldNotice: SchemaNode = {
 const welcome: SchemaNode = {
   type: '$if',
   props: {
-    condition: { $: 'hostStore.isCoasysCloud' },
+    condition: { $: 'weApp.host.isCoasysCloud' },
     then: {
       type: 'Column',
       props: { gap: '100' },
@@ -108,8 +116,8 @@ const welcome: SchemaNode = {
 const leaveModal: SchemaNode = confirmModal({
   open: { $: 'local.leaveOpen' },
   close: { $setLocal: 'leaveOpen', value: false },
-  title: { $: "'Leave ' + hostStore.usage.host + '?'" },
-  body: 'This device stops working with the host. Your other devices are not affected.',
+  title: { $: "'Leave ' + weApp.host.usage.host + '?'" },
+  body: 'Leaving applies to your whole account, on all your devices, not only this one.',
   children: [
     {
       type: 'we-checkbox',
@@ -148,15 +156,15 @@ const leaveModal: SchemaNode = confirmModal({
   ],
   confirmLabel: 'Leave',
   confirm: {
-    $invoke: 'hostStore.leave',
+    $invoke: 'weApp.host.leave',
     args: [{ $: '!local.deleteData' }, { $: 'local.exportFirst' }],
   },
-  busy: { $: 'hostStore.busy' },
+  busy: { $: 'weApp.host.busy' },
 });
 
 /** What the person uses on a host, and what they can do there. */
 export const cloudUsageCard: SchemaNode = comingSoon({
-  available: { $: 'hostStore.canViewHost' },
+  available: { $: 'weApp.host.canViewHost' },
   icon: 'chart-bar',
   title: 'Cloud usage',
   description: 'See what you use on a host, save your data or leave it.',
@@ -198,20 +206,20 @@ export const cloudUsageCard: SchemaNode = comingSoon({
               type: 'we-button',
               props: {
                 size: 'sm',
-                loading: { $: 'hostStore.busy' },
-                disabled: { $: 'hostStore.busy' },
-                onClick: { $invoke: 'hostStore.openHost', args: [{ $: 'local.hostAddress' }] },
+                loading: { $: 'weApp.host.busy' },
+                disabled: { $: 'weApp.host.busy' },
+                onClick: { $invoke: 'weApp.host.openHost', args: [{ $: 'local.hostAddress' }] },
               },
               children: ['View usage'],
             },
           ],
         },
-        problem('hostStore.error'),
-        notice('hostStore.notice'),
+        problem('weApp.host.error'),
+        notice('weApp.host.notice'),
         {
           type: '$if',
           props: {
-            condition: { $: '!!hostStore.usage' },
+            condition: { $: '!!weApp.host.usage' },
             then: {
               type: 'Column',
               props: { gap: '300' },
@@ -228,22 +236,22 @@ export const cloudUsageCard: SchemaNode = comingSoon({
                       props: {
                         size: 'sm',
                         variant: 'soft',
-                        disabled: { $: 'hostStore.busy' },
-                        onClick: { $invoke: 'hostStore.exportData' },
+                        disabled: { $: 'weApp.host.busy' },
+                        onClick: { $invoke: 'weApp.host.exportData' },
                       },
                       children: ['Export data'],
                     },
                     {
                       type: '$if',
                       props: {
-                        condition: { $: '!hostStore.held' },
+                        condition: { $: '!weApp.host.held' },
                         then: {
                           type: 'we-button',
                           props: {
                             size: 'sm',
                             variant: 'soft',
-                            disabled: { $: 'hostStore.busy' },
-                            onClick: { $invoke: 'hostStore.importData' },
+                            disabled: { $: 'weApp.host.busy' },
+                            onClick: { $invoke: 'weApp.host.importData' },
                           },
                           children: ['Import data'],
                         },
@@ -255,7 +263,7 @@ export const cloudUsageCard: SchemaNode = comingSoon({
                         size: 'sm',
                         variant: 'soft',
                         color: 'danger-text',
-                        disabled: { $: 'hostStore.busy' },
+                        disabled: { $: 'weApp.host.busy' },
                         onClick: { $setLocal: 'leaveOpen', value: true },
                       },
                       children: ['Leave'],
@@ -277,9 +285,10 @@ export const cloudUsageCard: SchemaNode = comingSoon({
 const signupChoice: SchemaNode = {
   type: 'we-select',
   props: {
-    value: { $: "hostStore.policy ? hostStore.policy.signup : ''" },
-    options: { $: 'hostStore.signupOptions' },
-    onChange: { $invoke: 'hostStore.setSignup', args: [{ $: 'event.detail' }] },
+    value: { $: "weApp.host.policy ? weApp.host.policy.signup : ''" },
+    options: { $: 'weApp.host.signupOptions' },
+    disabled: { $: 'weApp.host.operatorBusy' },
+    onChange: { $invoke: 'weApp.host.setSignup', args: [{ $: 'event.detail' }] },
   },
 };
 
@@ -308,8 +317,8 @@ const inviteRow: SchemaNode = {
           props: {
             size: 'sm',
             variant: 'soft',
-            disabled: { $: 'hostStore.operatorBusy' },
-            onClick: { $invoke: 'hostStore.revokeInvite', args: [{ $: 'invite.id' }] },
+            disabled: { $: 'weApp.host.operatorBusy' },
+            onClick: { $invoke: 'weApp.host.revokeInvite', args: [{ $: 'invite.id' }] },
           },
           children: ['Revoke'],
         },
@@ -344,8 +353,8 @@ const personRow: SchemaNode = {
             size: 'sm',
             variant: 'soft',
             color: 'danger-text',
-            disabled: { $: 'hostStore.operatorBusy' },
-            onClick: { $invoke: 'hostStore.removePerson', args: [{ $: 'person.id' }] },
+            disabled: { $: 'weApp.host.operatorBusy' },
+            onClick: { $invoke: 'weApp.host.removePerson', args: [{ $: 'person.id' }] },
           },
           children: ['Remove'],
         },
@@ -358,7 +367,7 @@ const personRow: SchemaNode = {
 export const signupsCard: SchemaNode = {
   type: '$if',
   props: {
-    condition: { $: 'hostStore.canOperate' },
+    condition: { $: 'weApp.host.canOperate' },
     then: {
       type: 'Card',
       props: { bg: 'surface', gap: '300' },
@@ -368,11 +377,11 @@ export const signupsCard: SchemaNode = {
         {
           type: '$if',
           props: {
-            condition: { $: 'hostStore.choiceNeeded' },
+            condition: { $: 'weApp.host.choiceNeeded' },
             then: {
               type: 'we-text',
               props: { color: 'warning-text' },
-              children: [{ $: 'hostStore.choiceNeededText' }],
+              children: [{ $: 'weApp.host.choiceNeededText' }],
             },
           },
         },
@@ -402,9 +411,9 @@ export const signupsCard: SchemaNode = {
               type: 'we-button',
               props: {
                 size: 'sm',
-                loading: { $: 'hostStore.operatorBusy' },
-                disabled: { $: 'hostStore.operatorBusy' },
-                onClick: { $invoke: 'hostStore.createInvite', args: [{ $: 'local.inviteNote' }] },
+                loading: { $: 'weApp.host.operatorBusy' },
+                disabled: { $: 'weApp.host.operatorBusy' },
+                onClick: { $invoke: 'weApp.host.createInvite', args: [{ $: 'local.inviteNote' }] },
               },
               children: ['Create invite'],
             },
@@ -413,20 +422,54 @@ export const signupsCard: SchemaNode = {
         {
           type: '$if',
           props: {
-            condition: { $: "hostStore.newInvite != ''" },
+            condition: { $: "weApp.host.newInvite != ''" },
             then: {
               type: 'Column',
               props: { gap: '100' },
               children: [
                 { type: 'we-text', props: { fontWeight: 'semibold' }, children: ['Invite code'] },
-                { type: 'we-text', props: { variant: 'code' }, children: [{ $: 'hostStore.newInvite' }] },
+                { type: 'we-text', props: { variant: 'code' }, children: [{ $: 'weApp.host.newInvite' }] },
                 footnote("Copy it now. It isn't shown again."),
+                {
+                  type: 'we-button',
+                  props: { size: 'sm', variant: 'soft', onClick: { $invoke: 'weApp.host.dismissInvite' } },
+                  children: ['Done'],
+                },
               ],
             },
           },
         },
-        problem('hostStore.operatorError'),
-        { type: '$each', props: { items: { $: 'hostStore.invites' }, as: 'invite' }, children: [inviteRow] },
+        problem('weApp.host.operatorError'),
+        {
+          type: '$if',
+          props: {
+            condition: { $: "weApp.host.operatorError != ''" },
+            then: {
+              type: 'we-button',
+              props: {
+                size: 'sm',
+                variant: 'soft',
+                disabled: { $: 'weApp.host.operatorBusy' },
+                onClick: { $invoke: 'weApp.host.refreshOperator' },
+              },
+              children: ['Try again'],
+            },
+          },
+        },
+        {
+          type: '$if',
+          props: {
+            condition: {
+              $: "weApp.host.invites.length > 0 || weApp.host.operatorBusy || weApp.host.operatorError != ''",
+            },
+            then: {
+              type: '$each',
+              props: { items: { $: 'weApp.host.invites' }, as: 'invite' },
+              children: [inviteRow],
+            },
+            else: { type: 'we-text', props: { color: 'text-muted' }, children: ['No invites yet.'] },
+          },
+        },
       ],
     },
   },
@@ -436,7 +479,7 @@ export const signupsCard: SchemaNode = {
 export const peopleCard: SchemaNode = {
   type: '$if',
   props: {
-    condition: { $: 'hostStore.canOperate' },
+    condition: { $: 'weApp.host.canOperate' },
     then: {
       type: 'Card',
       props: { bg: 'surface', gap: '300' },
@@ -445,8 +488,11 @@ export const peopleCard: SchemaNode = {
         {
           type: '$if',
           props: {
-            condition: { $: 'hostStore.people.length > 0' },
-            then: { type: '$each', props: { items: { $: 'hostStore.people' }, as: 'person' }, children: [personRow] },
+            // "No one has joined" only after a read that worked: a failed one says so above, with Try again.
+            condition: {
+              $: "weApp.host.people.length > 0 || weApp.host.operatorBusy || weApp.host.operatorError != ''",
+            },
+            then: { type: '$each', props: { items: { $: 'weApp.host.people' }, as: 'person' }, children: [personRow] },
             else: { type: 'we-text', props: { color: 'text-muted' }, children: ['No one has joined yet.'] },
           },
         },

@@ -202,7 +202,7 @@ describe('call transcripts in the Feed', () => {
     expect(props.label).toBe('Show call transcripts');
     expect(props.checked).toEqual({ $: 'modules.feed.showCallTranscripts' });
     expect(props.onChange).toMatchObject({
-      $invoke: 'spaceStore.setMyModuleSetting',
+      $invoke: 'spaceSettings.setMyModuleSetting',
       args: ['feed', 'showCallTranscripts', { $: 'event.detail' }],
     });
     for (const json of [panel, view]) expect(json).toContain('Show call transcripts');
@@ -221,11 +221,11 @@ describe('the Feed of one call', () => {
 
   it('is a part a page places, pointed at a call, and kept live while it is drawn', () => {
     expect(feedModule.contributes?.parts?.callFeed).toMatchObject({
-      subject: 'routeStore.params.call',
+      subject: 'navigation.params.call',
       whileShown: { show: 'watchCallFeed', hide: 'unwatchCallFeed' },
     });
     // The subject is a whole token in the part, so a placement pointing it elsewhere reaches it.
-    expect(callView).toContain('{"$":"routeStore.params.call"}');
+    expect(callView).toContain('{"$":"navigation.params.call"}');
   });
 
   it('draws everything said and written in the call under Everything, whatever the space’s transcript choice', () => {
@@ -262,5 +262,29 @@ describe('the Feed of one call', () => {
     expect(callView).toContain(`"condition":{"$":"modules.feed.replyingTo.surface == 'callFeed'"}`);
     expect(callView).toContain("surface: 'callFeed'");
     expect(callView).toContain('"$invoke":"modules.feed.showMoreCallFeed"');
+  });
+});
+
+describe('sending from the composer', () => {
+  /*
+    The line is drawn as it is sent, so the box is not held while the write runs: a second message
+    can be typed at once, and both show.
+  */
+  it('does not hold the next message behind the write', () => {
+    for (const json of [panel, view, callView]) {
+      expect(json).not.toContain('!local.sending');
+      expect(json).not.toContain('"$setLocal":"sending"');
+    }
+  });
+});
+
+describe('pressing Reply on a line', () => {
+  it('asks the composer of the same list to take focus', () => {
+    expect(view).toContain(
+      `"focusToken":{"$":"modules.feed.replyingTo.surface == 'feed' ? modules.feed.replyStarts : 0"}`,
+    );
+    expect(callView).toContain(
+      `"focusToken":{"$":"modules.feed.replyingTo.surface == 'callFeed' ? modules.feed.replyStarts : 0"}`,
+    );
   });
 });

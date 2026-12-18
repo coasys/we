@@ -8,9 +8,10 @@ import {
   selectBootSnapshot,
   writeBootSnapshot,
 } from '@shared/bundles/bootSnapshot';
+import { createTestPlatform, type TestStorage } from '@shared/platform/testPlatform';
 import type { ThemeData } from '@we/entities';
 import type { TemplateSchema } from '@we/schema-shared';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 
 const template = (id: string, extra: Partial<TemplateSchema> = {}): TemplateSchema =>
   ({ id, type: 'Column', meta: { name: id, description: '', icon: 'x' }, ...extra }) as TemplateSchema;
@@ -42,7 +43,7 @@ describe('selectBootSnapshot', () => {
   it('keeps the app in use, the rest of its bundle, and the themes they name', () => {
     const snapshot = selectBootSnapshot({
       appTemplateId: 'field-guide--app',
-      installedBundles: '[]',
+      installedBundles: [],
       library,
       installedThemes: [theme('ad4m://moss'), theme('ad4m://other')],
     });
@@ -55,7 +56,7 @@ describe('selectBootSnapshot', () => {
   });
 
   it('keeps no templates for WE’s own app, which is built in', () => {
-    const snapshot = selectBootSnapshot({ appTemplateId: '', installedBundles: '', library, installedThemes: [] });
+    const snapshot = selectBootSnapshot({ appTemplateId: '', installedBundles: [], library, installedThemes: [] });
     expect(snapshot.templates).toEqual([]);
   });
 
@@ -63,7 +64,7 @@ describe('selectBootSnapshot', () => {
     const own = template('my-app', { meta: { name: 'Mine', description: '', icon: 'x', role: 'app' } });
     const snapshot = selectBootSnapshot({
       appTemplateId: 'my-app',
-      installedBundles: '',
+      installedBundles: [],
       library: [...library, own],
       installedThemes: [],
     });
@@ -72,53 +73,50 @@ describe('selectBootSnapshot', () => {
 });
 
 describe('reading and writing it', () => {
-  // These tests run in Node, which has no storage; a Map is all the module asks of one.
+  // The device's storage, as the platform hands it to the stores.
+  let storage: TestStorage;
   beforeEach(() => {
-    const items = new Map<string, string>();
-    vi.stubGlobal('localStorage', {
-      getItem: (key: string) => items.get(key) ?? null,
-      setItem: (key: string, value: string) => void items.set(key, value),
-      removeItem: (key: string) => void items.delete(key),
-    });
+    storage = createTestPlatform().storage;
   });
 
   const kept = selectBootSnapshot({
     appTemplateId: 'field-guide--app',
-    installedBundles: '[]',
+    installedBundles: [],
     library,
     installedThemes: [theme('ad4m://moss')],
   });
 
   it('reads back what was written, for the same agent only', () => {
-    writeBootSnapshot('did:key:anna', kept);
-    expect(readBootSnapshot('did:key:anna')).toEqual(kept);
-    expect(readBootSnapshot('did:key:ben')).toBeNull();
-    expect(readBootSnapshot(undefined)).toBeNull();
+    writeBootSnapshot(storage, 'did:key:anna', kept);
+    expect(readBootSnapshot(storage, 'did:key:anna')).toEqual(kept);
+    expect(readBootSnapshot(storage, 'did:key:ben')).toBeNull();
+    expect(readBootSnapshot(storage, undefined)).toBeNull();
   });
 
   it('refuses something it did not write', () => {
-    localStorage.setItem('we:boot-snapshot:did:key:anna', JSON.stringify({ ...kept, v: 99 }));
-    expect(readBootSnapshot('did:key:anna')).toBeNull();
-    localStorage.setItem('we:boot-snapshot:did:key:anna', '{not json');
-    expect(readBootSnapshot('did:key:anna')).toBeNull();
-    localStorage.setItem('we:boot-snapshot:did:key:anna', JSON.stringify({ ...kept, templates: 'x' }));
-    expect(readBootSnapshot('did:key:anna')).toBeNull();
+    storage.setItem('we:boot-snapshot:did:key:anna', JSON.stringify({ ...kept, v: 99 }));
+    expect(readBootSnapshot(storage, 'did:key:anna')).toBeNull();
+    storage.setItem('we:boot-snapshot:did:key:anna', '{not json');
+    expect(readBootSnapshot(storage, 'did:key:anna')).toBeNull();
+    storage.setItem('we:boot-snapshot:did:key:anna', JSON.stringify({ ...kept, templates: 'x' }));
+    expect(readBootSnapshot(storage, 'did:key:anna')).toBeNull();
   });
 
   it('forgets it once the agent is back in WE’s own app', () => {
-    writeBootSnapshot('did:key:anna', kept);
+    writeBootSnapshot(storage, 'did:key:anna', kept);
     writeBootSnapshot(
+      storage,
       'did:key:anna',
-      selectBootSnapshot({ appTemplateId: '', installedBundles: '[]', library, installedThemes: [] }),
+      selectBootSnapshot({ appTemplateId: '', installedBundles: [], library, installedThemes: [] }),
     );
-    expect(readBootSnapshot('did:key:anna')).toBeNull();
+    expect(readBootSnapshot(storage, 'did:key:anna')).toBeNull();
   });
 
   it('forgets one agent’s on request — leaving safe mode into another app — and no one else’s', () => {
-    writeBootSnapshot('did:key:anna', kept);
-    writeBootSnapshot('did:key:ben', kept);
-    forgetBootSnapshot('did:key:anna');
-    expect(readBootSnapshot('did:key:anna')).toBeNull();
-    expect(readBootSnapshot('did:key:ben')).toEqual(kept);
+    writeBootSnapshot(storage, 'did:key:anna', kept);
+    writeBootSnapshot(storage, 'did:key:ben', kept);
+    forgetBootSnapshot(storage, 'did:key:anna');
+    expect(readBootSnapshot(storage, 'did:key:anna')).toBeNull();
+    expect(readBootSnapshot(storage, 'did:key:ben')).toEqual(kept);
   });
 });

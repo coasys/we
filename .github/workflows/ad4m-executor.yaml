@@ -35,6 +35,8 @@ jobs:
     concurrency:
       group: ad4m-executor-${{ inputs.commit }}
       cancel-in-progress: false
+      # Every waiter queues (we#612); by default a newer pending run cancels the older one.
+      queue: max
     steps:
       # A short sha or a branch name would build, but under a concurrency group no other run names,
       # so a PR on the same commit would build its own copy beside this one.

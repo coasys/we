@@ -4,7 +4,7 @@
  * `BaseBoot` is what a host renders in place of `<PlatformProvider><App/></PlatformProvider>` when its
  * deployment's app brings a `base` template (a bundle's, `meta.role: 'base'`). It draws that template
  * with `BaseApp` — the same renderer, component registry and design system as everything else, against
- * a bag holding `baseStore` alone at the chrome tier — until the person has chosen where to connect.
+ * a bag holding `baseStore` alone at `BASE_TIER` — until the person has chosen where to connect.
  * Then, in the same page, it mounts WE's `App` with the connector the host made for that choice. A
  * deployment whose app has no `base` skips straight to the hand-off with the first connection the host
  * offers, so nothing changes for it.
@@ -20,12 +20,20 @@
  * (`BaseHost.isUnreachable`).
  */
 import type { BackendConnector } from '@shared/backend/types';
-import { svgDataUrl, WE_PRODUCT_NAME } from '@shared/bundles/brand';
+import { setCurrentProductName, svgDataUrl, WE_PRODUCT_NAME } from '@shared/bundles/brand';
 import { type BundlePieces } from '@shared/bundles/bundlePieces';
 import type { BaseConnection, BaseHost } from '@shared/platform/baseHost';
 import type { PlatformAdapter } from '@shared/platform/types';
 import { seedBundlePieces } from '@shared/registries/seedBundles';
-import { buildTemplateBag, CHROME_TIER } from '@shared/registries/templateSurface';
+import { BASE_TIER, buildTemplateBag } from '@shared/registries/templateSurface';
+import {
+  type BaseBrand,
+  type BaseHandBack,
+  type BaseStore,
+  createBaseStore,
+  unreachableWords,
+} from '@shared/stores/BaseStore';
+import { solidReactivity } from '@we/reactivity-solid';
 import { applyThemeVars, installGestureTracking, parseOverrides, type TemplateSchema } from '@we/schema-shared';
 import { RenderSchema } from '@we/schema-solid';
 import { baseFallback } from '@we/template-shell';
@@ -36,13 +44,6 @@ import type { WeSeedFile } from '../../../types/seed';
 import App from '../App';
 import { PlatformProvider } from '../providers/PlatformProvider';
 import { componentRegistry } from '../registries/componentRegistry';
-import {
-  type BaseBrand,
-  type BaseHandBack,
-  type BaseStore,
-  createBaseStore,
-  unreachableWords,
-} from '../stores/BaseStore';
 
 /** The theme a base template is drawn in: the bundle's first, as it is the app's default. */
 export interface BaseTheme {
@@ -81,7 +82,7 @@ export interface BaseBundle {
 /**
  * The deployment's base, if its app brings one: the seed's `host.ui.app`, else the first seed bundle
  * with an app — the same rule that picks the app a session opens in. `undefined` for a deployment
- * whose app has none (WE's own seed), which then boots as it always has.
+ * whose app has none, which then goes straight to a session.
  */
 export function deploymentBase(
   seed: WeSeedFile,
@@ -97,11 +98,19 @@ export function deploymentBase(
   };
 }
 
-/** Draws a base template against `baseStore`, at the chrome tier, gestures enforced. */
+/**
+ * What a base template can name: `weApp.start`, WE's start contract held by `baseStore`, and nothing
+ * else — before a session there is nothing else to be about — cut to `BASE_TIER`, with gestures
+ * enforced.
+ */
+export function baseBag(store: BaseStore) {
+  return buildTemplateBag({ baseStore: store }, { grants: BASE_TIER, gesture: 'enforce' });
+}
+
+/** Draws a base template against {@link baseBag}. */
 export function BaseApp(props: { store: BaseStore; template: TemplateSchema; theme?: BaseTheme }): JSX.Element {
-  // Only this store: before a session there is nothing else for a template to name.
   // The store is the boot's for its life: read once.
-  const bag = buildTemplateBag({ baseStore: untrack(() => props.store) }, { grants: CHROME_TIER, gesture: 'enforce' });
+  const bag = baseBag(untrack(() => props.store));
   onMount(() => {
     onCleanup(installGestureTracking(window));
     if (props.theme) onCleanup(applyBaseTheme(props.theme));
@@ -159,6 +168,7 @@ export function BaseBoot(props: BaseBootProps): JSX.Element {
   // A boot's host, base and seed are fixed for its life: read once.
   const host = untrack(() => props.host);
   const base = untrack(() => (props.base === undefined ? deploymentBase(props.seed) : props.base));
+  const platform = untrack(() => props.platform);
   const [session, setSession] = createSignal<BackendConnector | null>(null);
 
   /*
@@ -168,6 +178,13 @@ export function BaseBoot(props: BaseBootProps): JSX.Element {
     failing to, and a place that could not be reached.
   */
   const brand = base?.brand ?? { name: WE_PRODUCT_NAME, mark: '' };
+  // Words a host writes outside a template name the app too, before a session's stores can say it.
+  setCurrentProductName(brand.name);
+  // So does the window. A session starts from these, and wears its own app's face over them.
+  if (base) {
+    platform.document.setTitle(brand.name);
+    if (brand.mark) platform.document.setIconHref(brand.mark);
+  }
   const store = createBaseStore(base ? host : { ...host, identity: undefined }, {
     brand,
     onHandOff: async (connection, how) => {
@@ -175,6 +192,8 @@ export function BaseBoot(props: BaseBootProps): JSX.Element {
       setSession(() => handBackOnFailure(connector, host, connection, back, brand.name));
     },
     takeFirst: !base,
+    reactivity: solidReactivity,
+    platform,
   });
   function back(reason: string, to: BaseHandBack) {
     setSession(null);

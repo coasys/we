@@ -27,7 +27,7 @@ export const profileEditor: SchemaNode = {
         { type: 'we-icon', props: { name: 'pencil' } },
         {
           type: 'we-text',
-          children: ['Edit Profile'],
+          children: ['Edit profile'],
         },
       ],
     },
@@ -37,15 +37,15 @@ export const profileEditor: SchemaNode = {
       children: [
         {
           type: 'we-form-field',
-          props: { label: 'First Name' },
+          props: { label: 'First name' },
           children: [
             {
               type: 'we-input',
               props: {
                 placeholder: 'First name',
-                value: { $: 'profileStore.ownProfile.firstName' },
+                value: { $: 'identity.ownProfile.firstName' },
                 onChange: {
-                  $invoke: 'profileStore.updateOwnProfile',
+                  $invoke: 'identity.updateOwnProfile',
                   args: [{ firstName: { $: 'arg.detail' } }],
                 },
               },
@@ -54,15 +54,15 @@ export const profileEditor: SchemaNode = {
         },
         {
           type: 'we-form-field',
-          props: { label: 'Last Name' },
+          props: { label: 'Last name' },
           children: [
             {
               type: 'we-input',
               props: {
                 placeholder: 'Last name',
-                value: { $: 'profileStore.ownProfile.lastName' },
+                value: { $: 'identity.ownProfile.lastName' },
                 onChange: {
-                  $invoke: 'profileStore.updateOwnProfile',
+                  $invoke: 'identity.updateOwnProfile',
                   args: [{ lastName: { $: 'arg.detail' } }],
                 },
               },
@@ -79,9 +79,9 @@ export const profileEditor: SchemaNode = {
           type: 'we-input',
           props: {
             placeholder: 'yourhandle',
-            value: { $: 'profileStore.ownProfile.handle' },
+            value: { $: 'identity.ownProfile.handle' },
             onChange: {
-              $invoke: 'profileStore.updateOwnProfile',
+              $invoke: 'identity.updateOwnProfile',
               args: [{ handle: { $: 'arg.detail' } }],
             },
           },
@@ -96,9 +96,9 @@ export const profileEditor: SchemaNode = {
           type: 'we-textarea',
           props: {
             placeholder: 'Tell us about yourself...',
-            value: { $: 'profileStore.ownProfile.bio' },
+            value: { $: 'identity.ownProfile.bio' },
             onChange: {
-              $invoke: 'profileStore.updateOwnProfile',
+              $invoke: 'identity.updateOwnProfile',
               args: [{ bio: { $: 'arg.detail' } }],
             },
           },
@@ -112,11 +112,11 @@ export const profileEditor: SchemaNode = {
         {
           type: 'we-location-picker',
           props: {
-            latitude: { $: 'profileStore.ownProfile.location.latitude' },
-            longitude: { $: 'profileStore.ownProfile.location.longitude' },
+            latitude: { $: 'identity.ownProfile.location.latitude' },
+            longitude: { $: 'identity.ownProfile.location.longitude' },
             placeholder: 'Pin your location on the globe…',
             onChange: {
-              $invoke: 'profileStore.updateOwnLocation',
+              $invoke: 'identity.updateOwnLocation',
               args: [
                 {
                   latitude: { $: 'arg.detail.latitude' },
@@ -134,7 +134,7 @@ export const profileEditor: SchemaNode = {
     {
       type: '$if',
       props: {
-        condition: { $: 'profileStore.ownProfile.location' },
+        condition: { $: 'identity.ownProfile.location' },
         then: {
           type: 'Row',
           props: { gap: '300', wrap: true },
@@ -147,9 +147,9 @@ export const profileEditor: SchemaNode = {
                   type: 'we-input',
                   props: {
                     placeholder: 'City',
-                    value: { $: 'profileStore.ownProfile.location.city' },
+                    value: { $: 'identity.ownProfile.location.city' },
                     onChange: {
-                      $invoke: 'profileStore.updateOwnLocation',
+                      $invoke: 'identity.updateOwnLocation',
                       args: [{ city: { $: 'arg.detail' } }],
                     },
                   },
@@ -164,9 +164,9 @@ export const profileEditor: SchemaNode = {
                   type: 'we-input',
                   props: {
                     placeholder: 'Country',
-                    value: { $: 'profileStore.ownProfile.location.country' },
+                    value: { $: 'identity.ownProfile.location.country' },
                     onChange: {
-                      $invoke: 'profileStore.updateOwnLocation',
+                      $invoke: 'identity.updateOwnLocation',
                       args: [{ country: { $: 'arg.detail' } }],
                     },
                   },
@@ -232,8 +232,8 @@ export function profilePage({ as, editable }: ProfilePageOptions): SchemaNode {
             placeholderIcon: 'panorama',
             uploadLabel: 'Upload cover image',
             editLabel: 'Change cover image',
-            onImageChange: { $invoke: 'profileStore.updateProfileImage', args: ['coverImage', { $: 'arg' }] },
-            onImageRemove: { $invoke: 'profileStore.clearProfileImage', args: ['coverImage'] },
+            onImageChange: { $invoke: 'identity.setOwnProfileImage', args: ['coverImage', { $: 'arg' }] },
+            onImageRemove: { $invoke: 'identity.setOwnProfileImage', args: ['coverImage', null] },
           },
         },
       ),
@@ -275,8 +275,8 @@ export function profilePage({ as, editable }: ProfilePageOptions): SchemaNode {
                 uploadLabel: 'Add photo',
                 editLabel: 'Change photo',
                 fontSize: '200',
-                onImageChange: { $invoke: 'profileStore.updateProfileImage', args: ['avatar', { $: 'arg' }] },
-                onImageRemove: { $invoke: 'profileStore.clearProfileImage', args: ['avatar'] },
+                onImageChange: { $invoke: 'identity.setOwnProfileImage', args: ['avatar', { $: 'arg' }] },
+                onImageRemove: { $invoke: 'identity.setOwnProfileImage', args: ['avatar', null] },
               },
             },
           ),

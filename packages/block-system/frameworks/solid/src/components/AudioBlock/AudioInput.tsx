@@ -144,7 +144,7 @@ export function AudioInput(props: AudioInputProps) {
             <Show
               when={pendingPreviewUrl()}
               fallback={
-                <we-file-upload accept="audio/*" on:change={handleModalFileChange} width="100%">
+                <we-file-upload raw accept="audio/*" on:change={handleModalFileChange} width="100%">
                   <we-icon name="music-note" color="text-muted" size="lg" />
                   <we-text color="text-muted" fontSize="400">
                     Drop an audio file or click to browse

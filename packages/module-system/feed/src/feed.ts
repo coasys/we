@@ -54,18 +54,20 @@ export interface FeedLine {
   updatedAt: string;
   author: string;
   text: string;
-  marks: string;
+  marks: unknown[];
   /** `spoken`, `typed`, `corrected`, or `''` — which, for a line WE did not write, is a bot's. */
   source: string;
   /** The call it was said in, or `''` for a message typed straight into the space. */
   call: string;
   callTitle: string;
   replyTo: { id: string; author: string; text: string } | null;
-  /** The line as one block for a renderer, when it has marks — see `lineContent`. */
+  /** The line as the blocks a renderer draws, or `null` for a line with no words — see `lineContent`. */
   content: Record<string, unknown>[] | null;
+  /** Sent from here and not yet read back — drawn at once, dimmed, until a read of the window has it. */
+  sending: boolean;
 }
 
-/** One thing extracted or made, grouped — see the module comment. */
+/** One thing interpretation found or somebody made, grouped — see the module comment. */
 export interface FeedActivity {
   kind: 'activity';
   id: string;
@@ -94,7 +96,7 @@ export interface FeedWindowOptions {
   root: string;
   /**
    * Where what extraction found is kept, when that is not `root` — the space collection, for the
-   * Feed of one call. Then only what was extracted from `root` is drawn: the same groups the space's
+   * Feed of one call. Then only what was interpreted from `root` is drawn: the same groups the space's
    * Feed draws for that call, read by the ids the call's own `extracted` names.
    */
   activityRoot?: string;
@@ -121,6 +123,11 @@ export interface FeedWindowOptions {
    * {@link FeedReadStopped}.
    */
   stopped?: () => boolean;
+  /**
+   * The person an author speaks for (`ModuleIdentity.person`), so what one person made from two
+   * computers is one activity row rather than two. Each author is their own person without it.
+   */
+  personOf?: (author: string) => string;
 }
 
 /** What {@link readFeedWindow} rejects with when `stopped` says its answer is no longer wanted. */
@@ -156,7 +163,8 @@ export function nounFor(entity: string, count: number): string {
   return count === 1 ? base : `${base}s`;
 }
 
-function summarise(items: { entity: string }[]): string {
+/** How many of each kind a set of records holds, in a sentence: "2 tasks and 1 question". */
+export function summarise(items: { entity: string }[]): string {
   const counts = new Map<string, number>();
   for (const item of items) counts.set(item.entity, (counts.get(item.entity) ?? 0) + 1);
   const parts = [...counts].map(([entity, n]) => `${n} ${nounFor(entity, n)}`);
@@ -172,12 +180,13 @@ function toLine(row: Row, call: string, callTitle: string): FeedLine {
     updatedAt: text(row.updatedAt),
     author: text(row.author),
     text: text(row.text),
-    marks: text(row.marks),
+    marks: Array.isArray(row.marks) ? row.marks : [],
     source: text(row.source),
     call,
     callTitle,
     replyTo: (row.replyTo as FeedLine['replyTo']) ?? null,
     content: lineContent(row),
+    sending: false,
   };
 }
 
@@ -186,12 +195,13 @@ export function groupActivity(
   records: { row: Row; entity: string }[],
   titles: ReadonlyMap<string, string>,
   pending: ReadonlySet<string> = new Set(),
+  personOf: (author: string) => string = (author) => author,
 ): FeedActivity[] {
   const sorted = [...records].sort((a, b) => timeOf(a.row) - timeOf(b.row));
   const groups: { key: string; last: number; rows: { row: Row; entity: string }[] }[] = [];
   for (const record of sorted) {
     const origin = idOf(record.row.extractedFrom);
-    const key = origin ? `from:${origin}` : `by:${text(record.row.author)}`;
+    const key = origin ? `from:${origin}` : `by:${personOf(text(record.row.author))}`;
     const at = timeOf(record.row);
     const open = groups.find((g) => g.key === key && at - g.last <= ACTIVITY_GROUP_MS);
     if (open) {
@@ -249,12 +259,11 @@ export const CALL_FIELDS = ['title', 'createdAt'];
 export async function readFeedWindow(
   find: FeedFind,
   options: FeedWindowOptions,
-): Promise<{ rows: FeedRow[]; hasMore: boolean }> {
+): Promise<{ rows: FeedRow[]; hasMore: boolean; parts?: FeedWindowParts }> {
   const { root, shown, fromStart } = options;
   if (!root) return { rows: [], hasMore: false };
   const activityRoot = options.activityRoot || root;
   const order: 'asc' | 'desc' = fromStart ? 'asc' : 'desc';
-  const before = (a: number, b: number) => (fromStart ? a < b : a > b);
   const page = (within: string): RecordQuery => ({
     within,
     order: { createdAt: order },
@@ -371,8 +380,41 @@ export async function readFeedWindow(
     );
   }
 
-  const activity = groupActivity(extracted.flat(), titles, options.pending);
+  const parts: FeedWindowParts = {
+    lines,
+    records: extracted.flat(),
+    titles,
+    shown,
+    fromStart: !!fromStart,
+    more: filled || reachedCalls < calls.length || calls.length >= CALL_WINDOW,
+  };
+  return { ...arrangeFeedWindow(parts, options.pending, options.personOf), parts };
+}
+
+/**
+ * What one read of the window found, before it was grouped and cut to size — kept so the window can
+ * be arranged again (a person arriving for two devices' records) without asking the backend again.
+ */
+export interface FeedWindowParts {
+  lines: FeedLine[];
+  /** The extracted and hand-made records, ungrouped. */
+  records: { row: Row; entity: string }[];
+  titles: ReadonlyMap<string, string>;
+  shown: number;
+  fromStart: boolean;
+  /** A source held more than the read took, whatever the arrangement. */
+  more: boolean;
+}
+
+/** The rows a read's parts draw as: activity grouped, merged with the lines, in window order, cut to `shown`. */
+export function arrangeFeedWindow(
+  parts: FeedWindowParts,
+  pending?: ReadonlySet<string>,
+  personOf?: (author: string) => string,
+): { rows: FeedRow[]; hasMore: boolean } {
+  const { lines, records, titles, shown, fromStart } = parts;
+  const before = (a: number, b: number) => (fromStart ? a < b : a > b);
+  const activity = groupActivity(records, titles, pending, personOf);
   const merged: FeedRow[] = [...lines, ...activity].sort((a, b) => (before(timeOf(a), timeOf(b)) ? -1 : 1));
-  const hasMore = merged.length > shown || filled || reachedCalls < calls.length || calls.length >= CALL_WINDOW;
-  return { rows: merged.slice(0, shown), hasMore };
+  return { rows: merged.slice(0, shown), hasMore: merged.length > shown || parts.more };
 }

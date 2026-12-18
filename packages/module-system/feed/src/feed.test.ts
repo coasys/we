@@ -472,6 +472,21 @@ describe('grouping and naming', () => {
     expect(groups).toHaveLength(2);
   });
 
+  it("groups one person's work from two computers as one, keeping the signing device on the row", () => {
+    const records = [
+      { row: { id: 'a', createdAt: t(0), author: 'did:key:laptop' }, entity: 'TaskBlock' },
+      { row: { id: 'b', createdAt: t(0.5), author: 'did:key:desktop' }, entity: 'TaskBlock' },
+    ];
+    // Without a person to answer, two keys are two authors.
+    expect(groupActivity(records, new Map())).toHaveLength(2);
+
+    const personOf = (author: string) => (author.startsWith('did:key:') ? 'did:scid:robin' : author);
+    const groups = groupActivity(records, new Map(), new Set(), personOf);
+    expect(groups).toHaveLength(1);
+    expect(groups[0].items.map((i) => i.id)).toEqual(['a', 'b']);
+    expect(groups[0].author).toBe('did:key:laptop');
+  });
+
   it('names a kind of record the way a sentence would', () => {
     expect(nounFor('TaskBlock', 2)).toBe('tasks');
     expect(nounFor('EventBlock', 1)).toBe('event');
@@ -521,13 +536,16 @@ describe('grouping and naming', () => {
     expect(line).toMatchObject({ id: 'msg-1', author: 'did:ann', text: 'lunch?' });
   });
 
-  it('draws a line with marks from one block, and leaves plain text as text', () => {
-    const marks = '[{"start":0,"end":4,"type":"mention","did":"did:ann"}]';
+  it('draws every line from one block, marked or not', () => {
+    const marks = [{ start: 0, end: 4, type: 'mention', did: 'did:ann' }];
     expect(lineContent({ text: '@Ann can you?', marks })).toEqual([
       { _type: 'block', text: '@Ann can you?', marks: [{ start: 0, end: 4, type: 'mention', did: 'did:ann' }] },
     ]);
-    expect(lineContent({ text: 'plain' })).toBeNull();
-    expect(lineContent({ text: 'broken', marks: '[{' })).toBeNull();
+    // Plain text is a block too, so its line breaks are kept; what is not a mark is left out.
+    expect(lineContent({ text: 'plain\nlines' })).toEqual([{ _type: 'block', text: 'plain\nlines', marks: [] }]);
+    expect(lineContent({ text: 'broken', marks: [{ start: 0 }] })).toEqual([
+      { _type: 'block', text: 'broken', marks: [] },
+    ]);
   });
 });
 

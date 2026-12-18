@@ -18,15 +18,15 @@ import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
-import uniffi.we_phone_custody.ClaimProgress
-import uniffi.we_phone_custody.DeviceKeys
-import uniffi.we_phone_custody.PhoneKeyException
-import uniffi.we_phone_custody.SealException
-import uniffi.we_phone_custody.SessionPurpose
-import uniffi.we_phone_custody.SessionRequest
+import uniffi.ad4m_phone_custody.ClaimProgress
+import uniffi.ad4m_phone_custody.DeviceKeys
+import uniffi.ad4m_phone_custody.PhoneKeyException
+import uniffi.ad4m_phone_custody.SealException
+import uniffi.ad4m_phone_custody.SessionPurpose
+import uniffi.ad4m_phone_custody.SessionRequest
 
 /**
- * The plugin's sealer and the Rust it is handed to, on the JVM: the real `we_phone_custody`
+ * The plugin's sealer and the Rust it is handed to, on the JVM: the real `ad4m_phone_custody`
  * library (its host build, `build/host-lib`), through the same uniffi bindings the app uses, with
  * a software AES key in place of the Keystore's. The Keystore itself is the instrumented test's
  * (`src/androidTest`).
@@ -114,11 +114,11 @@ class DeviceKeysJvmTest {
     // The store's answers, as the plugin hands them over.
     assertEquals(
       ClaimProgress.Waiting("claimed"),
-      keys.claimAnswer(201u, """{"state":"claimed","kind":"node","expires":1}"""),
+      keys.claimAnswer(offer.offerId, 201u, """{"state":"claimed","kind":"node","expires":1}"""),
     )
     assertEquals(ClaimProgress.Waiting("unreachable-or-busy").javaClass,
-      keys.claimAnswer(503u, "").javaClass)
-    val joined = keys.claimAnswer(200u, """{"state":"spent","seq":4}""") as ClaimProgress.Joined
+      keys.claimAnswer(offer.offerId, 503u, "").javaClass)
+    val joined = keys.claimAnswer(offer.offerId, 200u, """{"state":"spent","seq":4}""") as ClaimProgress.Joined
     assertEquals(offer.scid, joined.member.scid)
     assertEquals(4uL, joined.member.seq)
     assertNull(keys.status().pending)

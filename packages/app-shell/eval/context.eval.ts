@@ -174,7 +174,8 @@ for (const model of models) {
           it(`${evalCase.id}${repeat > 1 ? ` #${run}` : ''}`, async () => {
             const start = startingTemplate(evalCase.template);
             /*
-              One tree, compacted and aliased once, exactly as `EditorStore.sendMessage` does.
+              One tree, compacted and aliased once, exactly as the editing session's `sendMessage`
+              (`@we/editor/session`) does.
 
               This harness exists so a result describes what the editor actually does, and the
               editor stopped sending the authored template when `$defs` landed — it sends a

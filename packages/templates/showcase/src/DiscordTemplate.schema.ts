@@ -45,11 +45,11 @@ const rail: SchemaNode = {
       type: 'Row',
       props: { ay: 'center', gap: '300', px: '200' },
       children: [
-        { type: 'we-avatar', props: { image: { $: 'spaceStore.currentSpace.avatar' }, size: 'sm' } },
+        { type: 'we-avatar', props: { image: { $: 'spaceSettings.currentSpace.avatar' }, size: 'sm' } },
         {
           type: 'we-text',
-          props: { fontWeight: 'bold', truncate: true, loading: { $: '!spaceStore.currentSpace' } },
-          children: [{ $: 'spaceStore.currentSpace.name' }],
+          props: { fontWeight: 'bold', truncate: true, loading: { $: '!spaceSettings.currentSpace' } },
+          children: [{ $: 'spaceSettings.currentSpace.name' }],
         },
       ],
     },
@@ -162,7 +162,7 @@ const channelRoute: RouteSchema = {
         item: {
           $query: {
             entity: 'CollectionBlock',
-            where: { id: { $: 'routeStore.params.id' } },
+            where: { id: { $: 'navigation.params.id' } },
             limit: 1,
           },
         },
@@ -190,7 +190,7 @@ const channelRoute: RouteSchema = {
             },
             // Who is looking at this channel right now, from presence. Free — nothing here writes
             // it; the shell already publishes focus, so the roster is a read.
-            peopleRow({ items: { $: 'presenceStore.onlineHere' }, dids: true, max: 5, noun: 'here' }),
+            peopleRow({ items: { $: 'presence.onlineHere' }, dids: true, max: 5, noun: 'here' }),
           ],
         },
       ],
@@ -202,7 +202,7 @@ const channelRoute: RouteSchema = {
       children: [
         collectionFeed({
           kind: KIND.message,
-          anchorId: { $: 'routeStore.params.id' },
+          anchorId: { $: 'navigation.params.id' },
           as: 'message',
           // Oldest first: a channel reads as a transcript, where a timeline reads newest-first.
           order: 'asc',
@@ -236,13 +236,14 @@ const channelRoute: RouteSchema = {
       openLocal: 'composeOpen',
       title: 'New message',
       kind: KIND.message,
-      parentId: { $: 'routeStore.params.id' },
+      parentId: { $: 'navigation.params.id' },
       saveLabel: 'Send',
     }),
   ],
 };
 
 export const discordTemplate: TemplateSchema = {
+  schemaVersion: 2,
   meta: {
     name: 'Discord',
     description: 'Categories, channels and messages — a Discord-shaped community space.',
@@ -250,6 +251,15 @@ export const discordTemplate: TemplateSchema = {
     // A theme built from measurements of a real chat client rather than the stock dark preset —
     // near-neutral surfaces, and rails that sit *below* the page rather than above it.
     themeId: 'discord',
+    requires: {
+      recordTypes: { CollectionBlock: 'we://CollectionBlock', SignalType: 'we://SignalType' },
+      operations: {
+        'core.upsertSignal': 'we://operations/upsertSignal',
+        'core.withdrawSignal': 'we://operations/withdrawSignal',
+      },
+      catalogs: { core: '^1' },
+      contracts: { navigation: '^0.5', presence: '^0.1', identity: '^0.5', 'space-settings': '^0.6' },
+    },
   },
   type: 'Row',
   props: { bg: 'page', width: '100%', minHeight: '100%', ay: 'stretch' },

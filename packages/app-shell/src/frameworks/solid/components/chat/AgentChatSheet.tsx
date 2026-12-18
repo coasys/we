@@ -1,7 +1,7 @@
 /**
  * The chats on a phone: a sheet over the space instead of a window beside it.
  *
- * `chatStore.openChat` sends everything narrow here rather than to a panel — on a phone the global
+ * `shell.openChat` sends everything narrow here rather than to a panel — on a phone the global
  * chat and a space's chat are the same shape: the sheet, dragged up for the full screen, or down to
  * put it away. Rendered at the app template's root so it can cover everything but the rail.
  *
@@ -11,7 +11,7 @@
  */
 import { createSignal, onCleanup, Show } from 'solid-js';
 
-import { useChatStore } from '../../stores/ChatStore';
+import { useStore } from '../../stores/useStore';
 import AgentChat from './AgentChat';
 
 /** How tall the sheet sits before being pulled up — most of the screen, the space still behind it. */
@@ -22,7 +22,7 @@ const FOCUSABLE =
   'button, [href], input, textarea, select, details, [tabindex]:not([tabindex="-1"]), we-button, we-input';
 
 export function AgentChatSheet() {
-  const chat = useChatStore();
+  const chat = useStore('chatStore');
   const [raised, setRaised] = createSignal(false);
   let sheet!: HTMLDivElement;
 

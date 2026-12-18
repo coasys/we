@@ -1,0 +1,4 @@
+# The Kotlin bindings load the library this crate builds (`libwe_phone_library.so`), not one named
+# after the crate that defines the interface (`ad4m_phone_custody`): see Cargo.toml.
+[crates.ad4m_phone_custody.bindings.kotlin]
+cdylib_name = "we_phone_library"

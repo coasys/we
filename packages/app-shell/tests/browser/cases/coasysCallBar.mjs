@@ -1,13 +1,12 @@
 /**
- * A running call's bar: the Live badge and the transcript export beside the Page / Canvas switch.
+ * A running call's bar: the Live badge beside Join, and a switch for each pane of the call's page.
  *
- * The badge was `md`, which in Glow is exactly the height of the switch's track — and so a size
- * bigger than the Page and Canvas pills inside it, which are what the eye compares it with. An md
- * badge also had no gap, so its dot touched the word. Measured rather than asserted from props,
- * because both are arithmetic a browser does: a badge's height is its size's component height plus
- * the theme's offset.
+ * The badge was `md`, a size bigger than the `sm` Join pill beside it, which is what the eye compares
+ * it with. An md badge also had no gap, so its dot touched the word. Measured rather than asserted from
+ * props, because both are arithmetic a browser does: a badge's height is its size's component height
+ * plus the theme's offset.
  */
-export const name = "a call's bar: Live and the export beside Page and Canvas";
+export const name = "a call's bar: Live as tall as Join, and switches for the panes";
 export const scenario = 'coasys:call-bar';
 export const widths = [900];
 
@@ -22,59 +21,54 @@ export async function check({ evaluate, partStyle, screenshot }) {
       return { top: r.top, h: r.height, mid: r.top + r.height / 2 };
     };
     const badge = document.querySelector('we-badge');
-    const page = [...document.querySelectorAll('we-button')].find((b) => (b.textContent ?? '').trim() === 'Page');
-    // The switch is the first box around Page taller than Page itself; a renderer wrapper in
-    // between is `display: contents` and has none.
-    let around = page?.parentElement;
-    while (around && around.getBoundingClientRect().height <= page.getBoundingClientRect().height)
-      around = around.parentElement;
-    return { badge: box(badge), pill: box(page), switch: box(around), dot: !!badge?.querySelector('we-animated-icon') };
+    const join = [...document.querySelectorAll('we-button')].find((b) => (b.textContent ?? '').trim() === 'Join');
+    return { badge: box(badge), button: box(join), dot: !!badge?.querySelector('we-animated-icon') };
   });
   if (!boxes.badge) return ['no Live badge'];
-  if (!boxes.switch) return ['no Page / Canvas switch'];
+  if (!boxes.button) return ['no Join button'];
   if (!boxes.dot) problems.push('the Live badge has no animated dot');
-  if (Math.abs(boxes.badge.h - boxes.pill.h) > 1) {
-    problems.push(`the Live badge is ${boxes.badge.h}px tall beside ${boxes.pill.h}px Page and Canvas pills`);
+  if (Math.abs(boxes.badge.h - boxes.button.h) > 1) {
+    problems.push(`the Live badge is ${boxes.badge.h}px tall beside a ${boxes.button.h}px Join pill`);
   }
-  if (Math.abs(boxes.badge.mid - boxes.switch.mid) > 1) {
-    problems.push(`the badge's middle is ${Math.round(boxes.badge.mid - boxes.switch.mid)}px off the switch's`);
+  if (Math.abs(boxes.badge.mid - boxes.button.mid) > 1) {
+    problems.push(`the badge's middle is ${Math.round(boxes.badge.mid - boxes.button.mid)}px off the button's`);
   }
 
   const gap = await partStyle('we-badge', 'column-gap');
   if (!gap || gap === '0px' || gap === 'normal') problems.push(`no gap between the dot and Live (${gap})`);
 
-  // The export asks for this call's transcript.
-  const exported = await evaluate(async () => {
-    const button = [...document.querySelectorAll('we-button')].find(
-      (b) => b.getAttribute('label') === 'Export the transcript' || b.label === 'Export the transcript',
-    );
-    if (!button) return 'no button';
-    button.click();
-    await new Promise((r) => setTimeout(r, 50));
-    return globalThis.__exported ?? 'not called';
-  });
-  if (exported !== 'call-1') problems.push(`the export button gave ${exported}, not call-1`);
+  // The bar has no export of its own: the transcript pane's header carries it.
+  const exports = await evaluate(
+    () =>
+      [...document.querySelectorAll('we-button')].filter(
+        (b) => b.getAttribute('label') === 'Export the transcript' || b.label === 'Export the transcript',
+      ).length,
+  );
+  if (exports !== 0) problems.push(`the bar has ${exports} Export button(s), wanted none`);
 
-  // The Interpretation button does what its rail entry does in WE: it launches the panel's dock.
-  const launched = await evaluate(async () => {
-    const button = [...document.querySelectorAll('we-button')].find(
-      (b) => b.getAttribute('label') === 'Interpretation' || b.label === 'Interpretation',
-    );
+  // The Interpretation switch is on while its pane is (a live call shows all three), and a press turns it off and on.
+  const flipped = await evaluate(async () => {
+    const find = () =>
+      [...document.querySelectorAll('we-button')].find((b) =>
+        (b.getAttribute('label') || b.label || '').startsWith('Interpretation'),
+      );
+    const button = find();
     if (!button) return 'no button';
-    const expanded = button.expanded;
+    const read = () => [find().pressed, find().shadowRoot?.querySelector('button')?.getAttribute('aria-pressed')];
+    const before = read();
     button.click();
-    await new Promise((r) => setTimeout(r, 50));
-    return { id: globalThis.__launched ?? 'not called', expanded };
+    await new Promise((r) => setTimeout(r, 100));
+    const off = read();
+    find().click();
+    await new Promise((r) => setTimeout(r, 100));
+    return { before, off, on: read() };
   });
-  if (launched === 'no button') {
-    problems.push('no Interpretation button');
-  } else {
-    if (launched.id !== 'transcribe:extraction') {
-      problems.push(`the Interpretation button launched ${launched.id}, not transcribe:extraction`);
-    }
-    if (launched.expanded !== false) {
-      problems.push(`the Interpretation button's expanded is ${launched.expanded}, not false`);
-    }
+  if (flipped === 'no button') {
+    problems.push('no Interpretation switch');
+  } else if (
+    JSON.stringify(flipped) !== JSON.stringify({ before: [true, 'true'], off: [false, 'false'], on: [true, 'true'] })
+  ) {
+    problems.push(`the Interpretation switch went ${JSON.stringify(flipped)}`);
   }
 
   return problems;

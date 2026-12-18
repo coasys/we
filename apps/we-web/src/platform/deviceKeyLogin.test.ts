@@ -60,8 +60,9 @@ describe('deviceKeyPlugin', () => {
     await plugin!.waitJoined({ seconds: 5 });
     await plugin!.status();
     expect(calls).toEqual([
-      ['DeviceKey', 'waitJoined', { seconds: 5 }],
-      ['DeviceKey', 'status', {}],
+      // Every call carries this document's mark (`deviceKey.ts`).
+      ['DeviceKey', 'waitJoined', { seconds: 5, document: expect.any(String) }],
+      ['DeviceKey', 'status', { document: expect.any(String) }],
     ]);
   });
 });

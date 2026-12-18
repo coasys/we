@@ -15,6 +15,9 @@
  */
 import { z } from 'zod';
 
+import type { ConsensusRule, Who } from './consensus';
+import { RECORD_BASE_FIELDS } from './recordContract';
+
 // Zod's JIT probe trips Electron's production CSP — see the note in queryIR.ts. Repeated per
 // module because the probe fires on the first `z.object()`, and nothing orders these two.
 z.config({ jitless: true });
@@ -239,6 +242,14 @@ export interface RelationSchema {
  */
 export const CONTAINMENT_PREDICATE = 'we://child';
 
+/** An IRI prefix: a scheme, then nothing or a path ending in "/" or "#" ("conv://", "https://x.org/ns#"). */
+const IRI_PREFIX = /^[a-z][a-z0-9+.-]*:\/\/([^\s]*[/#])?$/i;
+
+/** Whether `value` is usable as a namespace (a type's, a document's) — see `recordIris.ts`. */
+export function isIriPrefix(value: string): boolean {
+  return IRI_PREFIX.test(value);
+}
+
 export function resolvesPolymorphically(rel: RelationSchema): boolean {
   return rel.polymorphic ?? rel.target === '';
 }
@@ -260,17 +271,30 @@ export interface EntitySchema {
   description?: string;
 
   /**
-   * How instances of this entity are told apart from everything else in the same dataset.
+   * `false`: records of this type carry no type statement. A record is of the type when it has the
+   * type's required fields, so the type must declare at least one.
    *
-   * Backends that store entities in their own container (a SQL table) can ignore it; graph
-   * backends need a marker, and WE's is a fixed predicate/value pair written on every instance.
-   * Declared rather than derived because the value is part of the vocabulary — `we://space` is
-   * not something a compiler should invent.
+   * Absent, every record says what it is the way the Records spec's RDF reading has it (`rdf:type`
+   * and the type's IRI, `docs/spec/records/rdf.md`): a graph backend writes that statement, and a
+   * backend that keeps each type in a container of its own (a SQL table) needs none. A type from a
+   * vocabulary outside WE is usually written with no such statement, and declaring it so lets the type
+   * match records another app wrote under that vocabulary.
    */
-  flag?: { predicate: string; value: string };
+  typed?: false;
 
   /**
-   * Name of an entity whose properties, relations and flag this one also has.
+   * The vocabulary the type's class belongs to, as an IRI prefix: `'conv://'` makes `Question` the
+   * class `conv://Question`. Absent, the document's {@link EntityManifest.namespace} applies, and
+   * failing that its author's (see `recordIris.ts`).
+   *
+   * For a type that is part of a vocabulary from outside WE — a cartridge bringing shapes of its own,
+   * records another app already holds — whose name has to stay that vocabulary's.
+   */
+  namespace?: string;
+
+  /**
+   * Name of an entity whose properties and relations this one also has, and its `typed: false`
+   * where it says so.
    *
    * WE's content entities all extend a common node — comments and signals attach to anything —
    * and repeating that on twenty-odd entities would be the kind of duplication that drifts.
@@ -285,6 +309,19 @@ export interface EntitySchema {
    * everything.
    */
   abstract?: boolean;
+
+  /**
+   * Once written, a record of this type is never edited or deleted, and nothing is added to or taken
+   * from its relations. What would change it is a new record instead: a role is taken back by a
+   * revocation, never by editing or removing the grant.
+   *
+   * For records whose history is what they are worth — who was granted what, who agreed, who held
+   * something when — where a later write erasing an earlier one would rewrite that history. Every
+   * write passes `checkEntityWrite`, which refuses the change on every backend; a backend whose own
+   * storage can also refuse it (a server, validators, links its peers will not remove) holds it there
+   * too, and says how strongly in what it declares.
+   */
+  appendOnly?: boolean;
 
   /**
    * What an LLM is told this entity *is* when it is an interpretation/extraction target — the
@@ -324,7 +361,7 @@ export interface EntitySchema {
    * ## What it does not decide
    *
    * Whether a *pass* targets it. The space's declared targets are the default set; a call may
-   * narrow that (see the transcribe module), and a space may switch auto-extraction off entirely.
+   * narrow that (see the transcribe module), and a space may switch auto-interpretation off entirely.
    * This says only that the entity is eligible.
    *
    * Absent means no, which is the right default: an entity becomes an extraction target by
@@ -418,6 +455,11 @@ export interface EntitySchema {
    * the guess is wrong, which is exactly what `control` is for on a property.
    */
   display?: {
+    /**
+     * What the type is called on screen, when its class name is not the word people use: a class
+     * `StateOfAffair` shown as "Goal". Display only — the class name stays the type's identity.
+     */
+    label?: string;
     /** Property that names the instance. */
     title?: string;
     /** Property shown beneath the title, one line. */
@@ -431,8 +473,339 @@ export interface EntitySchema {
 
 export interface EntityManifest {
   version: string;
+  /**
+   * The IRI prefix of this document's record types and fields, as the Records spec defines it: a
+   * type `T` is the class `<namespace>T`, and a field with no `predicate` is `<namespace><field>`.
+   * A type's own {@link EntitySchema.namespace} overrides it.
+   *
+   * Absent, the host gives the document its author's namespace: `we://` for WE's built-ins, a
+   * module's `we://module/<id>/`, a shape's `we://shape/<uuid>/`, a bundle's id. Never a backend's own
+   * choice: every IRI is derived by `classIri` / `fieldIri` (`recordIris.ts`), so two backends holding
+   * one manifest name its types the same way.
+   */
+  namespace?: string;
   /** Entities keyed by name (the key IS the entity name). */
   entities: Record<string, EntitySchema>;
+  /**
+   * Declared operations: named compound writes over these entities (and any the host already has),
+   * keyed by bare name. The host assigns the namespace from whoever declared the manifest — `core`
+   * for WE's own, a module's id, a bundle's id — so a manifest cannot claim another's names.
+   *
+   * Only their structure is checked here. Whether every name an operation reads is bound, every
+   * entity and field it writes is known and every call resolves is judged by `validateOperations` in
+   * `@we/entities`, which has the expression language this package cannot depend on.
+   */
+  operations?: Record<string, OperationDefinition>;
+}
+
+// ─── Declared operations (the format) ──────────────────────────────────────────
+
+/**
+ * A value in an operation: a plain JSON value is a literal, `{ $: '<expression>' }` an expression
+ * over the operation's bound names, and an object or list may nest either.
+ */
+export type OperationValue = unknown;
+
+/** `{ $: '<expression>' }` — the only spelling of an expression, as in templates. */
+export interface OperationExpression {
+  $: string;
+}
+
+export type OperationParamType = 'string' | 'number' | 'boolean' | 'list' | 'object' | 'json';
+
+export interface OperationParam {
+  /** `json` is anything. */
+  type: OperationParamType;
+  /** Defaults to false. A missing optional param is absent, and an absent value matches no comparison. */
+  required?: boolean;
+  description?: string;
+}
+
+/**
+ * A closed set of entity categories an operation may name in `oneOf`. A category is resolved against
+ * the entities the host has registered when the step runs, so a block type a module brings is one
+ * without the operation naming it.
+ *
+ * - `blockable` is every entity whose schema says {@link EntitySchema.blockable}.
+ * - `any` is every record type the dataset the operation runs in can read and write — WE's own, a
+ *   module's, a community's shape, a foreign app's model. For the generic writes a form or an
+ *   inspector makes on whatever record is in front of it, which no list could name. The entities
+ *   that decide who may write what are never in it: an operation cannot write them at all.
+ */
+export const OPERATION_CATEGORIES = ['blockable', 'any'] as const;
+export type OperationCategory = (typeof OPERATION_CATEGORIES)[number];
+
+/** One entry of a `oneOf`: an entity by name, or every entity in a category. */
+export type OneOfEntry = string | { category: OperationCategory };
+
+/** Whether an entity's schema puts it in a category. Abstract entities are in none: nothing is ever one. */
+export function inCategory(entity: EntitySchema, category: OperationCategory): boolean {
+  if (entity.abstract) return false;
+  switch (category) {
+    case 'blockable':
+      return Boolean(entity.blockable);
+    case 'any':
+      return true;
+  }
+}
+
+/**
+ * Records under one, by the parent's relation — the `$query` scope with a single anchor. `levels`
+ * walks the relation depth by depth, keeping that many per anchor at each; `transitive` walks it to
+ * the bottom. Either answers flat, every record under the anchor at any depth it reached.
+ */
+export interface OperationScope {
+  anchor: string;
+  via: string;
+  anchorId: OperationValue;
+  levels?: number[];
+  transitive?: boolean;
+}
+
+export interface FindStep {
+  as: string;
+  entity: string;
+  /** The `$query` where-object, with values in value positions. */
+  where?: Record<string, OperationValue>;
+  order?: Record<string, 'asc' | 'desc'>;
+  limit?: OperationValue;
+  scope?: OperationScope;
+  /** Exactly one record, or the precondition error `notFound` / `ambiguous`. Otherwise a list. */
+  one?: boolean;
+  /** Read again at the end of the operation; `expectChanged` if the ids differ. */
+  expect?: boolean;
+}
+
+export interface CreateStep {
+  as?: string;
+  /** A literal name, or an expression whose value must be one of `oneOf`. */
+  entity: string | OperationExpression;
+  oneOf?: OneOfEntry[];
+  /** The fields, or one expression giving them all — for a record whose entity is chosen at run time. */
+  fields: Record<string, OperationValue> | OperationExpression;
+  parent?: { id: OperationValue; relation: string; entity?: string };
+  /**
+   * The fields whose values are the record's identity: its id derives from the entity and these
+   * values rather than from the invocation, so every create of the same identity, anywhere, names
+   * the same record, and a second is refused as `recordExists`.
+   */
+  identity?: string[];
+  /**
+   * The run may record what undoes this create: deleting the record again, guarded on its fields
+   * being as made. Allowed only on an entity nothing can point at or hold anything (a leaf), so the
+   * undo can take nothing else with it.
+   */
+  inverse?: true;
+}
+
+/**
+ * What a delete keeps so the run can make the record again on an undo: these fields as they stood,
+ * the record it was under, and a where that, matching anything under that parent, says the record
+ * has been put back already.
+ */
+export interface DeleteInverse {
+  fields: string[];
+  parent?: { id: OperationValue; relation: string; entity?: string };
+  unless?: Record<string, OperationValue>;
+}
+
+export interface UpdateStep {
+  /** A literal name, or an expression whose value must be one of `oneOf`. */
+  entity: string | OperationExpression;
+  oneOf?: OneOfEntry[];
+  id: OperationValue;
+  fields?: Record<string, OperationValue> | OperationExpression;
+  /** Fields to clear. */
+  unset?: string[];
+}
+
+export interface DeleteStep {
+  /** A literal name, or an expression whose value must be one of `oneOf`. */
+  entity: string | OperationExpression;
+  oneOf?: OneOfEntry[];
+  id: OperationValue;
+  /**
+   * Only the invoker's own record: with `true`, one the invoker made; with a field's name, one that
+   * field says is about the invoker, whoever made it — an involvement somebody else put them on. The
+   * run refuses (`notOwn`) any other. So the step takes back the invoker's own part and nobody else's,
+   * and the effect summary does not count it as destructive.
+   */
+  own?: boolean | string;
+  /**
+   * What the run keeps so an undo can make the record again. Allowed only on an entity nothing can
+   * point at or hold anything (a leaf); the effect summary then counts the step as a restorable
+   * delete (`deleteRestorable`), which is not destructive.
+   */
+  inverse?: DeleteInverse;
+  /**
+   * The record is a duplicate of this one, which stays: the run refuses (`notDuplicate`) unless both
+   * are of the entity, both are found under `under`, and they are equal on every field of `same`. So
+   * what the step removes is said again by a record that stays, and the effect summary counts it as
+   * `deleteDuplicate`, which is not destructive.
+   */
+  duplicateOf?: OperationValue;
+  /** With `duplicateOf`: the fields the two records must hold alike. */
+  same?: string[];
+  /** With `duplicateOf`: the parent both are found under, as a find's scope names one. */
+  under?: OperationScope;
+  /**
+   * The record holds nothing in any of these relations, or the run refuses (`answered`): nobody has
+   * answered it or reacted to it. They must be every to-many relation the entity has, so the step
+   * deletes only a record holding nothing at all, and the effect summary counts it as `detach`, which
+   * is not destructive.
+   */
+  unanswered?: string[];
+}
+
+export interface LinkStep {
+  /**
+   * A literal name, or an expression whose value must be one of `oneOf` — for a record whose entity
+   * the caller knows and the definition cannot, such as the subject of a thread.
+   */
+  entity: string | OperationExpression;
+  oneOf?: OneOfEntry[];
+  id: OperationValue;
+  /**
+   * A literal name, or an expression giving one — for a record the definition cannot name, whose
+   * relations it cannot either. An expression's value is judged by the backend when the step runs,
+   * which refuses a relation the record does not declare, or one holding a single record.
+   */
+  relation: string | OperationExpression;
+  target: OperationValue;
+  /** Strict link fails with `alreadyLinked` when present; strict unlink with `notLinked` when absent. */
+  strict?: boolean;
+}
+
+export interface UnlinkStep extends LinkStep {
+  /**
+   * A record of the same entity that holds the target through the same relation once the step has
+   * run: the target leaves `id` and is held by this one, in the one step, so it never leaves the
+   * graph and the effect summary counts a move (`move:<relation>`), not a removal. Linked at the end
+   * only when it does not hold the target already, so a place an earlier step gave it is kept. With
+   * it, `id` may come out absent, which only links.
+   */
+  moveTo?: OperationValue;
+}
+
+export interface SetRelationStep {
+  /** A literal name, or an expression whose value must be one of `oneOf`. */
+  entity: string | OperationExpression;
+  oneOf?: OneOfEntry[];
+  id: OperationValue;
+  /** A literal name, or an expression giving one — see {@link LinkStep.relation}. */
+  relation: string | OperationExpression;
+  /** The whole ordered list. */
+  targets: OperationValue;
+  /**
+   * Members the list leaves out stay, after it, in the order they held — so the step orders and adds,
+   * and never removes. The effect summary records it as an addition only.
+   */
+  keep?: boolean;
+}
+
+export interface ForEachStep {
+  in: OperationValue;
+  as: string;
+  /** The item's stable identity. Default `item.id`, else `item.key`. */
+  key?: OperationExpression;
+  steps: OperationStep[];
+}
+
+export interface CheckStep {
+  condition: OperationValue;
+  /** A name in the operation's `errors`. */
+  error: string;
+}
+
+export interface CallStep {
+  as?: string;
+  /** `<namespace>.<name>`. */
+  operation: string;
+  args?: Record<string, OperationValue>;
+}
+
+/** What every step may carry beside its verb: a guard, skipping the step when falsy. */
+interface StepGuard {
+  when?: OperationValue;
+}
+
+/** A step: exactly one verb key, plus an optional `when`. A closed union — an unknown verb is refused. */
+export type OperationStep = StepGuard &
+  (
+    | { find: FindStep }
+    | { create: CreateStep }
+    | { update: UpdateStep }
+    | { delete: DeleteStep }
+    | { link: LinkStep }
+    | { unlink: UnlinkStep }
+    | { setRelation: SetRelationStep }
+    | { forEach: ForEachStep }
+    | { check: CheckStep }
+    | { call: CallStep }
+  );
+
+export type OperationVerb =
+  'find' | 'create' | 'update' | 'delete' | 'link' | 'unlink' | 'setRelation' | 'forEach' | 'check' | 'call';
+
+export const OPERATION_VERBS: readonly OperationVerb[] = [
+  'find',
+  'create',
+  'update',
+  'delete',
+  'link',
+  'unlink',
+  'setRelation',
+  'forEach',
+  'check',
+  'call',
+];
+
+/** The verb of a step, read off its one verb key. */
+export function stepVerb(step: OperationStep): OperationVerb {
+  return OPERATION_VERBS.find((verb) => verb in step)!;
+}
+
+export interface OperationDefinition {
+  /** One sentence, for the AI context and the install screen. */
+  description: string;
+  params?: Record<string, OperationParam>;
+  /** Named precondition errors a `check` may raise, each with a person-readable message. */
+  errors?: Record<string, string>;
+  steps: OperationStep[];
+  /** Evaluated after the last step and handed to the caller. */
+  returns?: OperationValue;
+  /**
+   * The queue an invocation joins, as an expression over the params: invocations whose key comes out
+   * the same run one after another in the dataset, each starting once the one before it has finished.
+   * For an operation that reads before it writes, where two calls racing would both read the state
+   * before either wrote — two presses of one reaction making two reactions. An absent key queues
+   * nothing. Operations that share a key text share the queue.
+   */
+  serial?: { $: string };
+  /**
+   * Others must agree before it runs. Invoking it then writes nothing: it opens a run of the one-step
+   * workflow it is short for, keeping the args, and answers pending; once the agreement holds, the ask
+   * that makes it hold runs the operation with those args, as the person who made it. See
+   * {@link OperationAgreement}.
+   */
+  agreement?: OperationAgreement;
+}
+
+/**
+ * What an operation needing agreement needs: a count of people (`count`, from `from`), or a consensus
+ * rule (`rule`), never both. The invoker's own call is the first vote for it. `on` names the param
+ * holding the record the operation is invoked on — what its run is about, whose part-holders a
+ * `{ part }` counts, and the first record of its closed list.
+ */
+export interface OperationAgreement {
+  /** At least 1. Absent when `rule` says what is needed. */
+  count?: number;
+  /** Who counts toward `count`: a role, a part, a slot, a query, or `members` (absent: anybody). */
+  from?: Who;
+  /** A consensus rule, in place of `count` and `from`. */
+  rule?: ConsensusRule;
+  /** The record the operation is on: the param naming it, and the kind of record it is. */
+  on?: { param: string; entity: string };
 }
 
 // ─── Zod schema (structural validation) ────────────────────────────────────────
@@ -464,9 +837,11 @@ const relationSchema = z.object({
 const entitySchema = z.object({
   properties: z.record(z.string(), propertySchema),
   relations: z.record(z.string(), relationSchema),
-  flag: z.object({ predicate: z.string(), value: z.string() }).optional(),
+  typed: z.literal(false).optional(),
+  namespace: z.string().optional(),
   extends: z.string().optional(),
   abstract: z.boolean().optional(),
+  appendOnly: z.boolean().optional(),
   interpretationHint: z.string().optional(),
   description: z.string().optional(),
   extractable: z.boolean().optional(),
@@ -475,6 +850,7 @@ const entitySchema = z.object({
   composed: z.boolean().optional(),
   display: z
     .object({
+      label: z.string().optional(),
       title: z.string().optional(),
       summary: z.string().optional(),
       media: z.string().optional(),
@@ -483,9 +859,162 @@ const entitySchema = z.object({
     .optional(),
 });
 
+// Steps are strict objects: a key the format does not have is refused rather than dropped, because
+// an implementation that silently ignored one (a misspelt `when`) would run a different operation
+// from the one written.
+const IDENTIFIER = /^[A-Za-z_][A-Za-z0-9_]*$/;
+const name = z.string().regex(IDENTIFIER, 'must be a name: letters, digits and _, not starting with a digit');
+const expressionToken = z.strictObject({ $: z.string() });
+const value = z.unknown();
+// `z.unknown()` admits a missing key, so a value the step cannot run without says it is required.
+const present = z.unknown().refine((v) => v !== undefined, 'is required');
+const valueMap = z.record(z.string(), value);
+const guard = { when: value.optional() };
+const oneOf = z.array(z.union([z.string(), z.strictObject({ category: z.enum(OPERATION_CATEGORIES) })])).optional();
+const linkBody = z.strictObject({
+  entity: z.union([z.string(), expressionToken]),
+  oneOf,
+  id: present,
+  relation: z.union([z.string(), expressionToken]),
+  target: present,
+  strict: z.boolean().optional(),
+});
+
+const operationStepSchema: z.ZodType<OperationStep> = z.lazy(() =>
+  z.union([
+    z.strictObject({
+      ...guard,
+      find: z.strictObject({
+        as: name,
+        entity: z.string(),
+        where: valueMap.optional(),
+        order: z.record(z.string(), z.enum(['asc', 'desc'])).optional(),
+        limit: value.optional(),
+        scope: z
+          .strictObject({
+            anchor: z.string(),
+            via: z.string(),
+            anchorId: present,
+            levels: z.array(z.number().int().positive()).min(1).optional(),
+            transitive: z.boolean().optional(),
+          })
+          .refine((scope) => !(scope.levels && scope.transitive), 'takes levels or transitive, not both')
+          .optional(),
+        one: z.boolean().optional(),
+        expect: z.boolean().optional(),
+      }),
+    }),
+    z.strictObject({
+      ...guard,
+      create: z.strictObject({
+        as: name.optional(),
+        entity: z.union([z.string(), expressionToken]),
+        oneOf,
+        fields: z.union([expressionToken, valueMap]),
+        parent: z.strictObject({ id: present, relation: z.string(), entity: z.string().optional() }).optional(),
+        identity: z.array(z.string()).min(1).optional(),
+        inverse: z.literal(true).optional(),
+      }),
+    }),
+    z.strictObject({
+      ...guard,
+      update: z.strictObject({
+        entity: z.union([z.string(), expressionToken]),
+        oneOf,
+        id: present,
+        fields: z.union([expressionToken, valueMap]).optional(),
+        unset: z.array(z.string()).optional(),
+      }),
+    }),
+    z.strictObject({
+      ...guard,
+      delete: z.strictObject({
+        entity: z.union([z.string(), expressionToken]),
+        oneOf,
+        id: present,
+        own: z.union([z.boolean(), z.string().min(1)]).optional(),
+        inverse: z
+          .strictObject({
+            fields: z.array(z.string()).min(1),
+            parent: z.strictObject({ id: present, relation: z.string(), entity: z.string().optional() }).optional(),
+            unless: valueMap.optional(),
+          })
+          .optional(),
+        duplicateOf: value.optional(),
+        same: z.array(z.string()).min(1).optional(),
+        under: z.strictObject({ anchor: z.string(), via: z.string(), anchorId: present }).optional(),
+        unanswered: z.array(z.string()).min(1).optional(),
+      }),
+    }),
+    z.strictObject({ ...guard, link: linkBody }),
+    // `moveTo` is the unlink's alone: a link or a setRelation carrying one is refused as an unknown key.
+    z.strictObject({ ...guard, unlink: linkBody.extend({ moveTo: value.optional() }) }),
+    z.strictObject({
+      ...guard,
+      setRelation: z.strictObject({
+        entity: z.union([z.string(), expressionToken]),
+        oneOf,
+        id: present,
+        relation: z.union([z.string(), expressionToken]),
+        targets: present,
+        keep: z.boolean().optional(),
+      }),
+    }),
+    z.strictObject({
+      ...guard,
+      forEach: z.strictObject({
+        in: present,
+        as: name,
+        key: expressionToken.optional(),
+        steps: z.array(operationStepSchema),
+      }),
+    }),
+    z.strictObject({ ...guard, check: z.strictObject({ condition: present, error: name }) }),
+    z.strictObject({
+      ...guard,
+      call: z.strictObject({
+        as: name.optional(),
+        operation: z.string().regex(/^[a-z][a-z0-9-]*\.[A-Za-z_][A-Za-z0-9_]*$/, 'must be "<namespace>.<name>"'),
+        args: valueMap.optional(),
+      }),
+    }),
+  ]),
+);
+
+export const operationDefinitionSchema = z.strictObject({
+  description: z.string(),
+  params: z
+    .record(
+      name,
+      z.strictObject({
+        type: z.enum(['string', 'number', 'boolean', 'list', 'object', 'json']),
+        required: z.boolean().optional(),
+        description: z.string().optional(),
+      }),
+    )
+    .optional(),
+  errors: z.record(name, z.string()).optional(),
+  steps: z.array(operationStepSchema),
+  returns: value.optional(),
+  serial: expressionToken.optional(),
+  // The rule and who counts are checked whole by the static checks, which say what is wrong in words.
+  agreement: z
+    .strictObject({
+      count: z.number().optional(),
+      from: z.custom<Who>().optional(),
+      rule: z.custom<ConsensusRule>().optional(),
+      on: z.strictObject({ param: name, entity: z.string().min(1) }).optional(),
+    })
+    .optional(),
+});
+
+export const operationsSchema = z.record(name, operationDefinitionSchema);
+
 export const modelManifestSchema = z.object({
   version: z.string(),
+  namespace: z.string().optional(),
   entities: z.record(z.string(), entitySchema),
+  operations: operationsSchema.optional(),
 });
 
 // ─── Validation (structure + referential integrity) ────────────────────────────
@@ -522,6 +1051,12 @@ export function validateManifest(
   const external = new Set(opts?.externalEntities ?? []);
   const known = (name: string) => entityNames.has(name) || external.has(name);
 
+  if (manifest.namespace !== undefined && !isIriPrefix(manifest.namespace)) {
+    errors.push({
+      path: 'namespace',
+      message: `"${manifest.namespace}" is not an IRI prefix — ending in "://", "/" or "#", as "conv://" or "https://example.org/ns#"`,
+    });
+  }
   for (const [entityName, entity] of Object.entries(manifest.entities)) {
     if (entity.extends && !known(entity.extends)) {
       errors.push({ path: `entities.${entityName}.extends`, message: `unknown entity "${entity.extends}"` });
@@ -539,12 +1074,26 @@ export function validateManifest(
       });
     }
     // Nothing is ever *of* an abstract entity, so nothing could be minted as one — and a target
-    // list built by collecting the flag would carry a name the executor cannot resolve to a shape,
+    // list built by collecting type IRIs would carry a name the executor cannot resolve to a shape,
     // failing the whole pass rather than the one entry.
     if (entity.extractable && entity.abstract) {
       errors.push({
         path: `entities.${entityName}.extractable`,
-        message: 'an abstract entity cannot be an extraction target — nothing is ever an instance of it',
+        message: 'an abstract entity cannot be an interpretation target — nothing is ever an instance of it',
+      });
+    }
+    // With no type statement, a record is of the type when it has the type's required fields. With
+    // none required, every record in the dataset would be one.
+    if (entity.typed === false && !entity.abstract && !Object.values(entity.properties).some((p) => p.required)) {
+      errors.push({
+        path: `entities.${entityName}.typed`,
+        message: 'an untyped type needs a required property — it is how a record is known to be one',
+      });
+    }
+    if (entity.namespace !== undefined && !isIriPrefix(entity.namespace)) {
+      errors.push({
+        path: `entities.${entityName}.namespace`,
+        message: `"${entity.namespace}" is not an IRI prefix — ending in "://", "/" or "#", as "conv://" or "https://example.org/ns#"`,
       });
     }
     // A block is edited collaboratively inside a document, so resolving two concurrent edits needs
@@ -557,7 +1106,28 @@ export function validateManifest(
           'a blockable entity needs a `version` property — it is what resolves concurrent edits inside a document',
       });
     }
+    for (const propName of Object.keys(entity.properties)) {
+      /*
+        Every record already carries these, whatever its kind (`RECORD_BASE_FIELDS`). A property
+        of the same name would be shadowed by the record's own, or would shadow it, depending on the
+        backend — so it is refused here, once, rather than by whichever backend notices.
+      */
+      if ((RECORD_BASE_FIELDS as readonly string[]).includes(propName))
+        errors.push({
+          path: `entities.${entityName}.properties.${propName}`,
+          message: `"${propName}" is a field every record already has (${RECORD_BASE_FIELDS.join(', ')}) — pick another name`,
+        });
+    }
     for (const [propName, spec] of Object.entries(entity.properties)) {
+      // A `json` property holds a structured value and a default here is a scalar, so the two
+      // cannot agree. Absent is the only starting point a value field has; a reader that wants
+      // "none yet" to look like an empty list says so where it reads.
+      if (spec.type === 'json' && spec.default !== undefined) {
+        errors.push({
+          path: `entities.${entityName}.properties.${propName}.default`,
+          message: 'a json property has no default — absent is how a value field starts',
+        });
+      }
       if (!spec.options) continue;
       const base = `entities.${entityName}.properties.${propName}.options`;
       if (spec.options.length === 0) {
@@ -610,6 +1180,26 @@ export function validateManifest(
           path: `${base}.reverseOf`,
           message: `"${rel.reverseOf}" is not a relation on "${rel.target}"`,
         });
+        continue;
+      }
+      /*
+        Two relations each naming the other as `reverseOf`: neither is the forward one, so neither owns
+        the link and nothing can be written through either. Reported once, on the end that sorts first.
+      */
+      const own = `${entityName}.${relName}`;
+      const other = `${rel.target}.${rel.reverseOf}`;
+      if (
+        rel.reverseOf &&
+        manifest.entities[rel.target].relations[rel.reverseOf].reverseOf === relName &&
+        own <= other
+      ) {
+        errors.push({
+          path: `${base}.reverseOf`,
+          message:
+            own === other
+              ? `"${own}" names itself as reverseOf, so nothing owns its link`
+              : `"${own}" and "${other}" each name the other as reverseOf, so neither owns the link and nothing can be written through either — drop reverseOf from the one that holds it`,
+        });
       }
     }
   }
@@ -642,7 +1232,7 @@ export function getRelation(manifest: EntityManifest, entity: string, relation: 
  * own shapes are both manifests, so "what may be extracted here" is this run twice and concatenated
  * — which is exactly what keeps a shape defined this morning on equal footing with `TaskBlock`.
  */
-export function extractableEntities(manifest: EntityManifest): string[] {
+export function interpretableEntities(manifest: EntityManifest): string[] {
   return Object.entries(manifest.entities)
     .filter(([, entity]) => entity.extractable && !entity.abstract)
     .map(([name]) => name)
@@ -653,7 +1243,7 @@ export function extractableEntities(manifest: EntityManifest): string[] {
  * Names of the entities whose records can be authored inline in a document — see
  * {@link EntitySchema.blockable}.
  *
- * Sorted for the same reason {@link extractableEntities} is: the answer is compared between peers
+ * Sorted for the same reason {@link interpretableEntities} is: the answer is compared between peers
  * and between runs, and two orderings of one set read as a change.
  */
 export function blockableEntities(manifest: EntityManifest): string[] {

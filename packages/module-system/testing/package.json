@@ -24,7 +24,8 @@
   ],
   "dependencies": {
     "@we/backend-shared": "workspace:*",
-    "@we/module-shared": "workspace:*"
+    "@we/module-shared": "workspace:*",
+    "@we/query": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "^26.6.6",
@@ -33,5 +34,8 @@
     "typescript": "^6.0.3",
     "vitest": "^5.0.5"
   },
-  "sideEffects": false
+  "sideEffects": false,
+  "we": {
+    "neutral": true
+  }
 }

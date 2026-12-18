@@ -44,14 +44,6 @@ import { LOG_WORDS, startFailureWords, stoppedWords } from './executorWords.js';
 import { createIdentity, IDENTITY_PAGE, IDENTITY_SCHEME, identityFile, isIdentityPage } from './identityWindow.js';
 import { executorSpawnEnv, handleFromWindow, isFromWindow } from './ipcSender.js';
 import {
-  agentPasswordFits,
-  ensureMainAgent,
-  executorRpc,
-  giveAgentPassword,
-  keptMarker,
-  walletKeyring,
-} from './mainAgent.js';
-import {
   allowMediaPermission,
   isExternallyOpenable,
   isTrusted,
@@ -61,7 +53,6 @@ import {
   trustedOrigins,
 } from './navigationPolicy.js';
 import { setupSeedServers } from './seed-servers.js';
-import { storageKeystore, storageShown, unlockStorage } from './storageUnlock.js';
 import { closeHides, createTray, setTrayMenu, trayHostPresent } from './tray.js';
 
 // Enable right-click context menu with inspect element in dev mode
@@ -82,8 +73,10 @@ const __dirname = dirname(__filename);
 let mainWindow;
 let ad4mPort = null;
 let ad4mToken = null;
-// The custody channel's own credential: the executor and the custody sidecar get it, the window
-// never does (`get-token` hands it `ad4mToken`). The executor's `--custody-channel` admits only it.
+/**
+ * The credential the executor's custody channel admits, and the custody sidecar presents: its own,
+ * never the admin credential the window holds. See `startExecutorOnce`.
+ */
 let custodyToken = null;
 let executorProcess = null;
 /** Set while an account switch is tearing the executor down on purpose. */
@@ -109,20 +102,6 @@ let executorLog = null;
 */
 let executorUp = false;
 let executorState = { phase: 'starting' };
-/**
- * The main agent as last read (`mainAgent.js`): `'unlocked'`, `'locked'` (nothing kept for it, left to
- * sign-in), `'needs-new-password'` / `'needs-password'` (no keyring to use: the WE password is asked
- * for, `executor-agent-password`), or null where the supervisor does not make it (no custody). Set by
- * each start, and read again when the window asks for `executor-state` (`refreshMainAgent`), since
- * sign-in unlocks a locked one later. Told to the window with `ready`, as `agent`: the identity doors
- * need it unlocked.
- */
-let mainAgent = null;
-/** The data folder of the executor `mainAgent` was read from: where its kept passphrase is noted. */
-let mainAgentFolder = null;
-/** The agent states the WE password is asked for in. */
-const ASKS_PASSWORD = new Set(['needs-new-password', 'needs-password']);
-const readyState = () => (mainAgent ? { phase: 'ready', agent: mainAgent } : { phase: 'ready' });
 /** The start running now, so a second "Try again" waits on it rather than starting another. */
 let executorBooting = null;
 
@@ -146,7 +125,7 @@ function bootExecutor() {
       await stopExecutor();
       await startExecutor();
       executorUp = true;
-      setExecutorState(readyState());
+      setExecutorState({ phase: 'ready' });
     } catch (err) {
       console.error('[main] The executor did not start:', err);
       setExecutorState({ phase: 'failed', reason: startFailure(err) });
@@ -216,10 +195,32 @@ function seedExecutorPath() {
 }
 
 /*
-  A seed that names its own product (`desktop.productName`) runs under that name, so its config
-  directory — and the account registry in it — is its own rather than WE's. A packaged build already
-  has the name from electron-builder; this is for a development run. Before `userData` is first read.
+  A development run takes the product name of its seed and network (`seed-runtime.json`; a staging
+  build's name ends in " Staging"), so its config directory, and the account registry in it, is that
+  app's own. A packaged build already has the name from electron-builder. Before `userData` is first read.
 */
+const seedNetwork = (() => {
+  try {
+    return JSON.parse(readFileSync(join(__dirname, 'seed-runtime.json'), 'utf8')).network;
+  } catch {
+    return undefined;
+  }
+})();
+/**
+ * The port the packaged app serves its UI on, from `seed-runtime.json` (`launcherPort`, per network:
+ * production 9080, staging 9081, development 9082). The address is also the renderer's localStorage
+ * origin, so two networks' apps on one machine need two ports. Every build writes the file, so only
+ * a broken build lacks it; that build takes development's port, never production's.
+ */
+const launcherPort = (() => {
+  try {
+    const port = JSON.parse(readFileSync(join(__dirname, 'seed-runtime.json'), 'utf8')).launcherPort;
+    if (Number.isInteger(port) && port > 0 && port < 65536) return port;
+  } catch {
+    // Generated file missing or unreadable — fall through to development's port.
+  }
+  return 9082;
+})();
 const seedProductName = (() => {
   try {
     return JSON.parse(readFileSync(join(__dirname, 'seed-runtime.json'), 'utf8')).productName;
@@ -233,9 +234,8 @@ if (seedProductName && !app.isPackaged) app.setName(seedProductName);
   One instance per app. A second launch would start its own executor on the data path the first
   one's holds, which refuses to start (exit 79): a second window over a dead backend. The lock is
   per `userData` directory, and a seed product runs under its own name (above) and so its own
-  directory: different products still run side by side. Taken before the registry and any executor work, and a refused launch exits at
-  once: `app.quit()` would let the rest of this module run, and the registry migrates account
-  directories when it is created.
+  directory: different products still run side by side. Taken before the registry and any executor
+  work, and a refused launch exits at once: `app.quit()` would let the rest of this module run.
 */
 const singleInstance = app.requestSingleInstanceLock();
 if (!singleInstance) {
@@ -248,11 +248,7 @@ if (!singleInstance) {
   });
 }
 
-// The registry needs the app's config directory, which is available before `ready`.
-const accounts = createAccountRegistry({
-  configDir: app.getPath('userData'),
-  defaultPath: seedDataPath(),
-});
+const accounts = createAccountRegistry({ defaultPath: seedDataPath() });
 
 /**
  * Where the executor keeps its data this launch.
@@ -541,11 +537,6 @@ async function startExecutorOnce({ samePort }) {
     }
 
     console.log('AD4M executor ready');
-    // It starts sealed: nothing of it but its storage answers until the secret is handed over.
-    await unlockStorageFor(ad4mPort, ad4mToken, ad4mDataPath);
-    mainAgent = null;
-    mainAgentFolder = ad4mDataPath;
-    mainAgent = await ensureMainAgentFor(ad4mPort, ad4mToken, ad4mDataPath);
     startCustodyFor(ad4mPort, custodyToken);
   } catch (error) {
     console.error('Error starting executor:', error);
@@ -593,149 +584,14 @@ const rendererDir = () => (app.isPackaged ? join(process.resourcesPath, 'app', '
 let custodySupervisor = null;
 const custody = () => custodySupervisor?.current() ?? null;
 
-/** The `we-custody` binary: beside the executor when packaged, the crate's release build otherwise. */
+/**
+ * The `ad4m-custody` binary: beside the executor when packaged, the one `scripts/build-custody.mjs`
+ * left in `.custody/` otherwise.
+ */
 const custodyBinary = () =>
-  app.isPackaged
-    ? join(process.resourcesPath, 'we-custody')
-    : join(__dirname, '..', '..', '..', 'crates', 'custody', 'target', 'release', 'we-custody');
+  app.isPackaged ? join(process.resourcesPath, 'ad4m-custody') : join(__dirname, '..', '.custody', 'ad4m-custody');
 
-/** The `we-custody` binary where identity is on, else null: never on Windows, and only if built. */
-const custodyBinaryHere = () => {
-  if (process.platform === 'win32') return null;
-  const binary = custodyBinary();
-  return existsSync(binary) ? binary : null;
-};
-
-/**
- * Opens the executor's storage (`storageUnlock.js`) with the secret this computer's keyring keeps for
- * `dataPath`, made on the folder's first start, or with the storage passphrase in the identity window
- * where there is no keyring. Every start waits on it: until it is open the executor answers nothing
- * else. Throws, in words for the window, where it cannot be opened; the start then fails with "Try
- * again". Without the custody binary nothing can keep the secret, so a sealed executor fails the start,
- * and says so; one already open (its secret given it otherwise) needs nothing.
- */
-async function unlockStorageFor(port, token, dataPath) {
-  const binary = custodyBinaryHere();
-  const rpc = executorRpc({ port, token, timeoutMs: 120_000 });
-  try {
-    const { how } = await unlockStorage({
-      call: rpc.call,
-      keystore: binary ? storageKeystore({ binary, dataFolder: dataPath }) : null,
-      askPassphrase: (step) => identity.openStorage(step),
-      showMigration: (step) => identity.openStorage(step),
-    });
-    console.log('[main] The executor’s storage is open', how === 'already' ? '(it already was)' : `(${how})`);
-  } finally {
-    rpc.close();
-  }
-}
-
-/**
- * Makes the executor's main agent, or unlocks it, with the passphrase this computer's keyring keeps
- * for `dataPath` (`mainAgent.js`): the identity doors run against it. A stopgap: slice 3's AR-06
- * (`storage.unlock`) replaces it. Where identity is off there is nothing to make it for, and WE's own
- * create and sign-in make and unlock it, as they always have: null. Throws, in words for the window,
- * when the keyring refuses for an agent whose passphrase it keeps, or is there but locked or failing
- * where there is no agent yet. No keyring at all on a first start is `needs-new-password`; a keyring
- * that refuses for an agent with nothing kept for it is `needs-password`.
- */
-async function ensureMainAgentFor(port, token, dataPath) {
-  const binary = custodyBinaryHere();
-  if (!binary) return null;
-  const rpc = executorRpc({ port, token });
-  try {
-    const agent = await ensureMainAgent({
-      call: rpc.call,
-      keyring: walletKeyring({ binary, dataFolder: dataPath }),
-      marker: keptMarker(dataPath),
-    });
-    console.log('[main] The main agent is', agent);
-    return agent;
-  } finally {
-    rpc.close();
-  }
-}
-
-/** How many reads of the main agent `refreshMainAgent` has begun: the newest is the one told. */
-let mainAgentReads = 0;
-
-/**
- * Reads the main agent again where the executor is ready and the supervisor made it (`mainAgent` set),
- * and tells the window if it has changed: a WE password's agent is unlocked by sign-in, after the
- * start. A read that fails, or a start begun meanwhile, leaves the state as it was. Never throws.
- */
-async function refreshMainAgent() {
-  if (!mainAgent || executorBooting || executorState.phase !== 'ready' || !ad4mPort || !ad4mToken) return;
-  // What it was asked of: an answer from an executor started since is not this one's.
-  const asked = { state: executorState, port: ad4mPort, token: ad4mToken };
-  // Which read this is: two can be in flight (the window asks again while one is), and the older can
-  // answer last. Only the newest is told; an older one answering after it would undo what it found.
-  const read = ++mainAgentReads;
-  const rpc = executorRpc({ port: asked.port, token: asked.token, timeoutMs: 5_000 });
-  let now;
-  try {
-    const status = await rpc.call('agent.status');
-    // Still locked, an agent the WE password is asked for is still asked it: never `locked`.
-    now = status?.isUnlocked ? 'unlocked' : ASKS_PASSWORD.has(mainAgent) ? mainAgent : 'locked';
-  } catch (err) {
-    console.error('[main] Could not read the main agent again:', err?.message);
-    return;
-  } finally {
-    rpc.close();
-  }
-  const same = executorState === asked.state && ad4mPort === asked.port && ad4mToken === asked.token;
-  if (read !== mainAgentReads || !same || executorBooting || !mainAgent || now === mainAgent) return;
-  console.log('[main] The main agent is now', now);
-  mainAgent = now;
-  setExecutorState(readyState());
-}
-
-/**
- * The WE password, sent by the window's password step where the start answered `needs-new-password` or
- * `needs-password` (`executor-agent-password`). Answers `'unlocked'` (the window hears `ready` with the
- * agent unlocked), `'wrong'` (it stays as it was, and the step asks again), `'refused'` (no password is
- * asked for now, or this is not one) or `'failed'` (the executor could not make or unlock it: the
- * window hears the start failed, with "Try again").
- *
- * The password goes to the executor in this one call and nowhere else: it is not logged, kept, or put
- * in an argument or the environment of any process.
- */
-let agentPasswordBusy = false;
-async function takeAgentPassword(password) {
-  // Text, within the ceiling, and a new one over the floor (`agentPasswordFits`): what is not is
-  // refused here, before it is held or sent anywhere.
-  if (!agentPasswordFits(password, mainAgent)) return 'refused';
-  if (agentPasswordBusy || executorBooting || executorState.phase !== 'ready' || !ASKS_PASSWORD.has(mainAgent))
-    return 'refused';
-  agentPasswordBusy = true;
-  const asked = { state: executorState, need: mainAgent };
-  const rpc = executorRpc({ port: ad4mPort, token: ad4mToken });
-  try {
-    const answer = await giveAgentPassword({
-      call: rpc.call,
-      need: asked.need,
-      password,
-      marker: keptMarker(mainAgentFolder),
-    });
-    if (answer === 'unlocked' && executorState === asked.state) {
-      mainAgent = 'unlocked';
-      setExecutorState(readyState());
-    }
-    return answer;
-  } catch (err) {
-    // The executor's own words, which carry no password.
-    console.error('[main] The WE password could not make or unlock the main agent:', err?.message);
-    if (executorState === asked.state) setExecutorState({ phase: 'failed', reason: AGENT_PASSWORD_FAILED });
-    return 'failed';
-  } finally {
-    agentPasswordBusy = false;
-    rpc.close();
-  }
-}
-
-const AGENT_PASSWORD_FAILED = `Something went wrong. Try again.\n\n${LOG_WORDS}`;
-
-/** Starts the sidecar against the executor on `port`, whose custody credential is `credential`. */
+/** Starts the sidecar against the executor on `port`, whose custody channel admits `credential`. */
 function startCustodyFor(port, credential) {
   if (process.platform === 'win32') return;
   const binary = custodyBinary();
@@ -743,21 +599,16 @@ function startCustodyFor(port, credential) {
     console.error(
       '[main] No custody sidecar at',
       binary,
-      '— identity is off. Build it: cargo build --release in crates/custody',
+      '— identity is off. Build it: node scripts/build-custody.mjs in apps/we-electron',
     );
     return;
   }
   // A new supervisor per executor start, so the restarts it allows are counted afresh. Its first
-  // start runs here: a sidecar that cannot start (a credential `custodySpawn` refuses) is a missing
-  // sidecar, not a failed app — thrown on, it would end `whenReady` before the window opens.
-  try {
-    custodySupervisor = superviseCustody({
-      start: ({ onExit }) => startCustody({ binary, executorPort: port, credential, onExit }),
-    });
-  } catch (err) {
-    custodySupervisor = null;
-    console.error('[main] The custody sidecar could not start —', err.message, '— identity is off');
-  }
+  // start runs here: one that throws (a credential `custodySpawn` refuses) is logged by the
+  // supervisor and leaves identity off, a missing sidecar rather than a failed app.
+  custodySupervisor = superviseCustody({
+    start: ({ onExit }) => startCustody({ binary, executorPort: port, network: seedNetwork, credential, onExit }),
+  });
 }
 
 /** Closes the identity window and stops the sidecar: its step cannot outlive the executor it runs against. */
@@ -836,11 +687,11 @@ function startAppServer() {
   // Setup seed-based app servers (Flux, Playground, etc.)
   setupSeedServers();
 
-  // Setup launcher (WE app itself) on port 9080
+  // Setup launcher (WE app itself) on this network's port
   const launcherDir = rendererDir();
 
   if (existsSync(launcherDir)) {
-    console.log('📦 Starting WE launcher server on http://localhost:9080');
+    console.log(`📦 Starting WE launcher server on http://localhost:${launcherPort}`);
     console.log('   Serving from:', launcherDir);
 
     const launcherApp = express();
@@ -863,8 +714,15 @@ function startAppServer() {
       res.sendFile('index.html', { root: launcherDir });
     });
 
-    launcherApp.listen(9080, () => {
-      console.log('   ✓ WE launcher listening on port 9080\n');
+    const server = launcherApp.listen(launcherPort, () => {
+      console.log(`   ✓ WE launcher listening on port ${launcherPort}\n`);
+    });
+    // Without a handler a taken port ends in an uncaught exception and no hint of which port.
+    server.on('error', (error) => {
+      console.error(
+        `[we] the launcher could not listen on port ${launcherPort} (${error.code ?? error.message}): ` +
+          'another copy of this network’s app, or another program, holds it. The window will not load.',
+      );
     });
   } else {
     console.warn('⚠️  WE launcher directory not found at:', launcherDir);
@@ -872,8 +730,9 @@ function startAppServer() {
 }
 
 /**
- * What `navigationPolicy` needs to work out the trusted set: where the app is served from, and the
- * ports the build assigned the seed's embedded apps.
+ * What `navigationPolicy` needs to work out the trusted set: where the app is served from, the ports
+ * the build assigned the seed's embedded apps, and, in a development run only, the servers those apps
+ * are developed on.
  *
  * `readFileSync` rather than a JSON import, to match how `seedDataPath` already reads its generated
  * runtime file and to avoid depending on import-attribute support in whichever Node the packaged
@@ -886,7 +745,16 @@ function policyOptions() {
   } catch {
     // No port map means no embedded apps to trust, which is the safe reading.
   }
-  return { appUrl: appUrl(), seedPorts };
+  const development = !app.isPackaged && Boolean(process.env.VITE_DEV_SERVER_URL);
+  let appDevServers = [];
+  if (development) {
+    try {
+      appDevServers = JSON.parse(readFileSync(join(__dirname, 'seed-runtime.json'), 'utf8')).appDevServers ?? [];
+    } catch {
+      // The same safe reading: no servers known, none trusted.
+    }
+  }
+  return { appUrl: appUrl(), seedPorts, launcherPort, development, appDevServers };
 }
 
 const trusted = (url) => isTrusted(url, trustedOrigins(policyOptions()));
@@ -1128,7 +996,7 @@ function contentSecurityPolicy(dev) {
  * over HTTP rather than file:// so it shares a protocol with the app iframes.
  */
 function appUrl() {
-  return process.env.VITE_DEV_SERVER_URL || 'http://localhost:9080';
+  return process.env.VITE_DEV_SERVER_URL || `http://localhost:${launcherPort}`;
 }
 
 /**
@@ -1188,10 +1056,12 @@ handle('get-dev-link-language-bundle', () => {
 
 // ── Identity channels ────────────────────────────────────────────────────────
 // The main window may open the identity window on a step (answered with how the step ended, never a
-// screen) and read public custody state. Only the identity window runs the flow.
+// screen), read public custody state, and have the master key of an identity this computer left
+// deleted. Only the identity window runs the flow.
 
 handle('identity-open', (_event, step) => identity.open(step));
 handle('identity-public-state', () => identity.publicState());
+handle('identity-forget-unlinked', () => identity.forgetUnlinked());
 
 const handleIdentity = (channel, handler) =>
   handleFromWindow(ipcMain, () => identity.window(), isIdentityPage, channel, handler);
@@ -1210,6 +1080,16 @@ handle('accounts-create', () => accounts.create());
 handle('accounts-display', (_event, id, display) => accounts.setDisplay(id, display));
 handle('accounts-select', (_event, id) => accounts.select(id));
 handle('accounts-remove', (_event, id) => accounts.remove(id));
+
+// ── Which device serves the account ──────────────────────────────────────────
+// The signed-in account's servers, kept on its registry entry. The renderer logs in to a server with
+// this computer's device key before adding it, and reloads after choosing one: the connector reads
+// the choice at start, so nothing here touches the executor.
+
+handle('servers-list', () => accounts.servers());
+handle('servers-add', (_event, server) => accounts.addServer(server));
+handle('servers-remove', (_event, address) => accounts.removeServer(address));
+handle('servers-choose', (_event, address) => accounts.chooseServer(address ?? null));
 
 /**
  * Make the newly selected account take effect.
@@ -1242,40 +1122,8 @@ handle('accounts-apply', () => restartExecutorAndReload());
  */
 handle('executor-restart', () => restartExecutorAndReload());
 
-/**
- * The executor as the window last heard it: `{ phase: 'starting' | 'ready' | 'failed', reason?, agent? }`.
- * Ready, its agent is read again first (`agent.status`): WE's sign-in unlocks a locked one after the
- * start that reported it, and the base app asks again when it is shown, to open its doors then.
- */
-handle('executor-state', async () => {
-  await refreshMainAgent();
-  return executorState;
-});
-
-/**
- * The WE password, from the base app's password step, where no keyring could be used: see
- * `takeAgentPassword`. Only the main window may send it (`handle`).
- */
-handle('executor-agent-password', (_event, password) => takeAgentPassword(password));
-
-/**
- * How the running executor keeps its data on this computer's disk (`runtime.storageStatus`), for the
- * device settings page's storage line: `storageShown`'s projection, or null while no executor is up
- * or it does not answer. Asked with the operator credential here, so the window never holds it, and
- * stripped of everything but what the line is drawn from.
- */
-handle('executor-storage-status', async () => {
-  if (executorBooting || executorState.phase !== 'ready' || !ad4mPort || !ad4mToken) return null;
-  const rpc = executorRpc({ port: ad4mPort, token: ad4mToken, timeoutMs: 5_000 });
-  try {
-    return storageShown(await rpc.call('runtime.storageStatus'));
-  } catch (err) {
-    console.error('[main] Could not read the executor’s storage:', err?.message);
-    return null;
-  } finally {
-    rpc.close();
-  }
-});
+/** The executor as the window last heard it: `{ phase: 'starting' | 'ready' | 'failed', reason?, stopped? }`. */
+handle('executor-state', () => executorState);
 
 /**
  * Try again after a start failed. Answers at once; the window hears how it went as `executor-state`.
@@ -1396,7 +1244,7 @@ async function restartExecutorAndReloadOnce({ samePort = false } = {}) {
     await startExecutor({ samePort });
     started = true;
     executorUp = true;
-    setExecutorState(readyState());
+    setExecutorState({ phase: 'ready' });
   } catch (err) {
     console.error('[main] Could not start the executor for the selected account:', err);
     setExecutorState({ phase: 'failed', reason: startFailure(err) });
@@ -1595,9 +1443,7 @@ function installApplicationMenu() {
 }
 
 // Stop the executor and the custody sidecar beside it.
-const stopExecutor = () => {
-  return Promise.all([stopCustody(), stopExecutorProcess()]);
-};
+const stopExecutor = () => Promise.all([stopCustody(), stopExecutorProcess()]);
 
 // Stop the executor and wait for it to exit: closing its stdin (`--watch-stdin true`) lets it shut
 // the Holochain conductor down and exit 0; SIGTERM, then SIGKILL to its process group (spawned

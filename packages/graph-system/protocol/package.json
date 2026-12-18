@@ -22,6 +22,9 @@
   "files": [
     "dist"
   ],
+  "dependencies": {
+    "@we/query": "workspace:*"
+  },
   "devDependencies": {
     "@types/node": "^26.6.6",
     "@we/cli": "workspace:*",

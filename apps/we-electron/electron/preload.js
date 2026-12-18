@@ -40,12 +40,18 @@ contextBridge.exposeInMainWorld('electron', {
   removeAccount: (id) => ipcRenderer.invoke('accounts-remove', id),
   applyAccountSelection: () => ipcRenderer.invoke('accounts-apply'),
 
+  // The signed-in account's servers, and which device serves it. A choice takes effect at the next
+  // start of the renderer, which the connector's `choose` does by reloading.
+  servers: {
+    list: () => ipcRenderer.invoke('servers-list'),
+    add: (server) => ipcRenderer.invoke('servers-add', server),
+    remove: (address) => ipcRenderer.invoke('servers-remove', address),
+    choose: (address) => ipcRenderer.invoke('servers-choose', address),
+  },
+
   // Start the executor over (a new port and credential) and reload the window.
   restartExecutor: () => ipcRenderer.invoke('executor-restart'),
   chooseFile: (options) => ipcRenderer.invoke('executor-choose-file', options),
-  // How the executor keeps its data on this computer's disk, for the device settings page; null
-  // while it is not up. Only the state and each store's: the main process asks with the credential.
-  storageStatus: () => ipcRenderer.invoke('executor-storage-status'),
 
   /*
     The executor this app runs, as the app before a session reads it: starting, ready, or failed and
@@ -73,8 +79,6 @@ contextBridge.exposeInMainWorld('electron', {
       }
       return () => openSettingsListeners.delete(listener);
     },
-    // The WE password, where no keyring could be used: sent once, from the host's own field.
-    password: (password) => ipcRenderer.invoke('executor-agent-password', password),
   },
 
   // Every download in the app: the main process asks where, and writes it. See `save-file` in main.js.
@@ -82,8 +86,9 @@ contextBridge.exposeInMainWorld('electron', {
 
   /*
     The custody sidecar: open its window on a change to the identity, which resolves with how the
-    change ended, and read its public state. No word, passphrase or key comes this way. Absent on
-    Windows, where there is no custody service.
+    change ended, read its public state, and have it delete the master key of an identity this
+    computer left. No word, passphrase or key comes this way. Absent on Windows, where there is no
+    custody service.
   */
   custody:
     process.platform === 'win32'
@@ -91,5 +96,6 @@ contextBridge.exposeInMainWorld('electron', {
       : {
           open: (step) => ipcRenderer.invoke('identity-open', step),
           publicState: () => ipcRenderer.invoke('identity-public-state'),
+          forgetUnlinked: () => ipcRenderer.invoke('identity-forget-unlinked'),
         },
 });

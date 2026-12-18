@@ -130,7 +130,7 @@ async function until(check, ms = 10_000) {
   throw new Error('timed out waiting');
 }
 
-/** A `we-custody` that would run: present and executable, so `main.js` goes on to start it. */
+/** An `ad4m-custody` that would run: present and executable, so `main.js` goes on to start it. */
 const fakeCustody = `#!${process.execPath}
 process.stdin.on('end', () => process.exit(0));
 process.stdin.resume();
@@ -145,8 +145,8 @@ describe.skipIf(process.platform === 'win32')('an external executor with a blank
     state.root = mkdtempSync(join(tmpdir(), 'we-external-custody-'));
     const resources = join(state.root, 'resources');
     mkdirSync(resources);
-    writeFileSync(join(resources, 'we-custody'), fakeCustody);
-    chmodSync(join(resources, 'we-custody'), 0o755);
+    writeFileSync(join(resources, 'ad4m-custody'), fakeCustody);
+    chmodSync(join(resources, 'ad4m-custody'), 0o755);
 
     process.on('unhandledRejection', onRejection);
     consoleError = vi.spyOn(console, 'error').mockImplementation((...args) => state.errors.push(args.join(' ')));
@@ -177,7 +177,7 @@ describe.skipIf(process.platform === 'win32')('an external executor with a blank
     expect(rejections.map(String)).toEqual([]);
     expect(state.windows).toHaveLength(1);
     expect(state.windows[0].loads).toHaveLength(1);
-    expect(state.errors.some((line) => /custody sidecar could not start.*identity is off/.test(line))).toBe(true);
+    expect(state.errors.some((line) => /\[custody\] could not start.*identity is off/.test(line))).toBe(true);
     // Not a failure of the app: no error box, no quit.
     expect(state.errorBoxes).toEqual([]);
     expect(state.quits).toBe(0);

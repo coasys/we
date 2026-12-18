@@ -20,9 +20,9 @@ function recorder() {
   const writes: Array<{ model: string; data: Record<string, unknown> }> = [];
   const links: Array<[string, string]> = [];
   const getEntity = (model: string) => ({
-    async create(_handle: unknown, data: Record<string, unknown>) {
+    async create(_handle: unknown, data: Record<string, unknown>, options?: { id?: string }) {
       writes.push({ model, data });
-      const id = (data.id as string) ?? `minted-${writes.length}`;
+      const id = options?.id ?? `minted-${writes.length}`;
       return {
         id,
         async addChildren(related: unknown) {
@@ -71,7 +71,7 @@ describe('what it writes', () => {
   it('gives the space the url the template resolver matches on', async () => {
     const { writes } = await apply(discordFixture);
     const space = writes.find((w) => w.model === 'Space')!.data;
-    // `resolveSpaceFromPerspective` matches a *shared* dataset by `url === sharedId` and only falls
+    // `resolveSpaceFor` matches a *shared* dataset by `url === sharedId` and only falls
     // back to `uuid` for a personal one. Without `url` the space renders under the default template.
     expect(space.url).toBe('preview-discord');
     expect(space.uuid).toBe('preview-discord');
@@ -119,11 +119,39 @@ describe('editor state', () => {
   });
 
   it('encodes UTF-8 the way the app does, and the app decodes it back exactly', () => {
-    // `createBlocks` writes base64 of the UTF-8 bytes; `decodeEditorState` reads it with a
+    // Writing a post stores base64 of the UTF-8 bytes; `decodeEditorState` reads it with a
     // TextDecoder. A bare `atob` — what the app used to do — yields Latin-1 mojibake, which is why
     // fixture bodies were kept ASCII for a while. They need not be any more.
     const bytes = atob(editorState(['Sørensen']).split(';base64,')[1]);
     const utf8 = new TextDecoder().decode(Uint8Array.from(bytes, (c) => c.charCodeAt(0)));
     expect(JSON.parse(utf8)[0].text).toBe('Sørensen');
+  });
+});
+
+describe('where a record stands in a workflow', () => {
+  it('casts the votes a run carries, the last of those for it after any against', async () => {
+    const cast: string[] = [];
+    const { getEntity } = recorder();
+    const fixture: Fixture = {
+      ...discordFixture,
+      workflows: [{ name: 'Consent' }],
+      runs: [
+        { workflow: 'Consent', record: 'r', at: 'open', votes: { to: 'agreed', for: ['a', 'b'], against: ['c'] } },
+      ],
+    };
+    await applyFixture(
+      {
+        getEntity,
+        dataset: {},
+        datasetId: datasetIdFor(fixture),
+        workflows: {
+          install: async () => {},
+          start: async () => {},
+          vote: async (did, _workflow, _record, to, value) => cast.push(`${did} ${value} ${to}`),
+        },
+      },
+      fixture,
+    );
+    expect(cast).toEqual(['a accept agreed', 'c reject agreed', 'b accept agreed']);
   });
 });

@@ -4,8 +4,8 @@ import java.nio.ByteBuffer
 import javax.crypto.Cipher
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
-import uniffi.we_phone_custody.SealException
-import uniffi.we_phone_custody.Sealer
+import uniffi.ad4m_phone_custody.SealException
+import uniffi.ad4m_phone_custody.Sealer
 
 /**
  * Seals the phone's seeds with AES-256-GCM under [key], the label as associated data, so a seed

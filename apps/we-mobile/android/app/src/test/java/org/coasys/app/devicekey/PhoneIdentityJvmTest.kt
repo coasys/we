@@ -5,6 +5,7 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
 import java.net.InetAddress
+import java.net.InetSocketAddress
 import java.net.ServerSocket
 import java.net.Socket
 import java.nio.file.Files
@@ -21,22 +22,22 @@ import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
-import uniffi.we_phone_custody.ClaimProgress
-import uniffi.we_phone_custody.DeviceKeys
-import uniffi.we_phone_custody.Header
-import uniffi.we_phone_custody.MasterSealException
-import uniffi.we_phone_custody.MasterSealer
-import uniffi.we_phone_custody.PhoneIdentity
-import uniffi.we_phone_custody.PhoneKeyException
-import uniffi.we_phone_custody.StoreConfig
-import uniffi.we_phone_custody.StoreRequest
-import uniffi.we_phone_custody.TransportException
+import uniffi.ad4m_phone_custody.ClaimProgress
+import uniffi.ad4m_phone_custody.DeviceKeys
+import uniffi.ad4m_phone_custody.Header
+import uniffi.ad4m_phone_custody.MasterSealException
+import uniffi.ad4m_phone_custody.MasterSealer
+import uniffi.ad4m_phone_custody.PhoneIdentity
+import uniffi.ad4m_phone_custody.PhoneKeyException
+import uniffi.ad4m_phone_custody.StoreConfig
+import uniffi.ad4m_phone_custody.StoreRequest
+import uniffi.ad4m_phone_custody.TransportException
 
 /**
- * Phase 2b's Kotlin half on the JVM: [StoreHttp.Transport], the `StoreTransport` the Rust side's
- * `ViaStore` speaks through, against a real HTTP server, and the real `we_phone_custody` library's
+ * The Kotlin half of the identity through the store, on the JVM: [StoreHttp.Transport], the `StoreTransport` the Rust side's
+ * `ViaStore` speaks through, against a real HTTP server, and the real `ad4m_phone_custody` library's
  * `PhoneIdentity` over it. The whole flows (take, ask, answer, link) run against a real identity
- * store in `crates/phone-custody/tests/store.rs`; here is what the app adds: the bytes, headers
+ * store in ad4m's `ad4m-phone-custody/tests/store.rs`; here is what the app adds: the bytes, headers
  * and statuses the transport carries, and what a store that is down or failing becomes on the
  * way back up (`Unavailable`, which the page shows as offline, never as a refusal).
  */
@@ -153,14 +154,18 @@ class PhoneIdentityJvmTest {
 
   @Test
   fun aRequestWithNoAnswerOrAnOversizedOneIsATransportError() {
-    val port = server.port
-    server.stop()
-    val down = assertThrows(TransportException.Failed::class.java) {
-      StoreHttp.Transport.send(StoreRequest("GET", "http://127.0.0.1:$port/v1/logs/x", emptyList(), ByteArray(0)))
+    // A port held by a socket that is bound but does not listen: the host refuses every connection
+    // to it, and no other process can take it while the test runs. A port freed by stopping a
+    // server could be taken and answered by another test's server, and then nothing failed.
+    val down = Socket().use { held ->
+      held.bind(InetSocketAddress(InetAddress.getLoopbackAddress(), 0))
+      assertThrows(TransportException.Failed::class.java) {
+        StoreHttp.Transport.send(
+          StoreRequest("GET", "http://127.0.0.1:${held.localPort}/v1/logs/x", emptyList(), ByteArray(0)),
+        )
+      }
     }
-    // The reason names the IOException. Which one depends on the host: usually a refused
-    // connection, but on a busy machine another process may take the freed port and answer or
-    // reset it.
+    // The reason names the IOException.
     assertTrue(down.reason, Regex("^\\w+(Exception|Error): .+").matches(down.reason))
 
     assertThrows(TransportException.Failed::class.java) {
@@ -239,6 +244,10 @@ class PhoneIdentityJvmTest {
     assertEquals(before, seen.size)
   }
 
+  /**
+   * A key file that names no identity, on a phone where the person made and restored none, is in
+   * no identity: the store is not asked which log lists this phone's key.
+   */
   @Test
   fun aPhoneInNoIdentityHasNoIdentityToShow() {
     val keys = DeviceKeys.open(dir.absolutePath, AesGcmSealer { key })
@@ -246,7 +255,7 @@ class PhoneIdentityJvmTest {
     val identity = PhoneIdentity(keys, StoreHttp.Transport, SoftMaster(), StoreConfig(store, emptyList()))
     assertThrows(PhoneKeyException.NoIdentity::class.java) { identity.status() }
     assertThrows(PhoneKeyException.NoIdentity::class.java) { identity.askForMaster() }
-    assertTrue(seen.isEmpty())
+    assertEquals(0, seen.size)
   }
 
   /** A phone with a device key, joined to an identity at [store] by the 2a claim. */
@@ -261,21 +270,22 @@ class PhoneIdentityJvmTest {
     val s = DeviceKeysJvmTest.base58(ByteArray(32).also(random::nextBytes))
     val json = """{"offerId":"$offerId","s":"$s","scid":"$scid","store":"$store"}"""
     keys.prepareClaim("coasys:offer:1:" + DeviceKeysJvmTest.base58(json.toByteArray()), "Test phone")
-    val joined = keys.claimAnswer(200u, """{"state":"spent","seq":1}""") as ClaimProgress.Joined
+    val joined = keys.claimAnswer(offerId, 200u, """{"state":"spent","seq":1}""") as ClaimProgress.Joined
     assertEquals(scid, joined.member.scid)
     return keys to scid
   }
 
   /**
    * The app's master sealer without the Keystore and the prompt: the same sealed form, a list of
-   * the prompts it would have shown, and a refusal to answer with.
+   * the prompts it would have shown, and a refusal to answer with. [protection] is the word the
+   * Keystore would report (`tee`, `strongbox`, or `software` for an emulator's).
    */
-  private class SoftMaster : MasterSealer {
+  internal class SoftMaster(private val protection: String = "tee") : MasterSealer {
     private val key = DeviceKeysJvmTest.aesKey()
     val prompts = Collections.synchronizedList(mutableListOf<String>())
     @Volatile var refuse: MasterSealException? = null
 
-    override fun protection(): String = "tee"
+    override fun protection(): String = protection
 
     override fun seal(label: String, plaintext: ByteArray, prompt: String): ByteArray {
       prompts.add(prompt)

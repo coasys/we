@@ -1,11 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import {
-  type CoordinatorChannel,
-  createTabCoordinator,
-  type FocusSource,
-  type TabCoordinator,
-} from '../src/shared/tabCoordinator';
+import type { PlatformChannel, PlatformFocus } from '../src/shared/platform/port';
+import { createTestPlatform } from '../src/shared/platform/testPlatform';
+import { createTabCoordinator, type TabCoordinator } from '../src/shared/tabCoordinator';
 
 const HEARTBEAT_INTERVAL = 5_000;
 const LEADER_TIMEOUT = 15_000;
@@ -19,7 +16,7 @@ function createBus(delivery: 'sync' | 'queued' = 'sync') {
   const ports = new Map<string, (message: unknown) => void>();
   const dead = new Set<string>();
   return {
-    channelFor(tabId: string): CoordinatorChannel {
+    channelFor(tabId: string): PlatformChannel {
       return {
         post(message) {
           if (dead.has(tabId)) return;
@@ -67,7 +64,7 @@ function createFocus(initial = false) {
         hidden.push(cb);
         return () => {};
       },
-    } satisfies FocusSource,
+    } satisfies PlatformFocus,
     gainFocus() {
       focused = true;
       gained.forEach((cb) => cb());
@@ -85,8 +82,7 @@ describe('createTabCoordinator', () => {
   function tab(id: string, focused = false) {
     const focus = createFocus(focused);
     const coordinator = createTabCoordinator({
-      channel: bus.current.channelFor(id),
-      focus: focus.source,
+      platform: createTestPlatform({ channel: () => bus.current.channelFor(id), focus: focus.source }),
       tabId: id,
     });
     open.push(coordinator);
@@ -106,7 +102,7 @@ describe('createTabCoordinator', () => {
 
   describe('with no transport', () => {
     it('is permanently the leader — correct for a single-window electron/tauri host', () => {
-      const solo = createTabCoordinator({ channel: null });
+      const solo = createTabCoordinator({ platform: createTestPlatform() });
       expect(solo.isLeader()).toBe(true);
 
       const seen = vi.fn();
@@ -595,51 +591,54 @@ describe('createTabCoordinator', () => {
   /**
    * Leadership is contended per agent, not per origin.
    *
-   * The default channel is exercised here rather than the injected one, because the scoping *is* the
-   * channel name — an injected bus would test the fake. Two agents on one machine is the ordinary
+   * Channels here are opened by name, as the platform opens a `BroadcastChannel`, rather than one bus
+   * per tab, because the scoping *is* the channel name — a bus that ignored it would test the fake.
+   * Two agents on one machine is the ordinary
    * development setup, and getting this wrong has no error and no log: the agent you are not looking
    * at simply stops publishing, which reads as a slow network.
    */
   describe('scope', () => {
-    /** A `BroadcastChannel` that, like the real one, only reaches instances sharing its name. */
-    function stubBroadcastChannel() {
-      const byName = new Map<string, Set<{ deliver: (message: unknown) => void }>>();
-      class FakeBroadcastChannel {
-        private listeners = new Set<(event: { data: unknown }) => void>();
-        private peer = { deliver: (message: unknown) => this.listeners.forEach((cb) => cb({ data: message })) };
-        constructor(public name: string) {
-          if (!byName.has(name)) byName.set(name, new Set());
-          byName.get(name)!.add(this.peer);
-        }
-        postMessage(message: unknown) {
-          for (const other of byName.get(this.name) ?? []) if (other !== this.peer) other.deliver(message);
-        }
-        addEventListener(_type: string, cb: (event: { data: unknown }) => void) {
-          this.listeners.add(cb);
-        }
-        removeEventListener(_type: string, cb: (event: { data: unknown }) => void) {
-          this.listeners.delete(cb);
-        }
-        close() {
-          byName.get(this.name)?.delete(this.peer);
-        }
-      }
-      vi.stubGlobal('BroadcastChannel', FakeBroadcastChannel);
-      return { names: () => [...byName.keys()] };
+    /** Channels by name that, like `BroadcastChannel`, only reach the ones sharing their name. */
+    function namedChannels() {
+      const byName = new Map<string, Set<(message: unknown) => void>>();
+      const open = (name: string): PlatformChannel => {
+        if (!byName.has(name)) byName.set(name, new Set());
+        const peers = byName.get(name)!;
+        let own: ((message: unknown) => void) | null = null;
+        return {
+          post: (message) => {
+            for (const deliver of peers) if (deliver !== own) deliver(message);
+          },
+          subscribe: (listener) => {
+            own = listener;
+            peers.add(listener);
+            return () => peers.delete(listener);
+          },
+          close: () => {
+            if (own) peers.delete(own);
+          },
+        };
+      };
+      return { open, names: () => [...byName.keys()] };
     }
 
-    afterEach(() => vi.unstubAllGlobals());
+    let channels = namedChannels();
+    beforeEach(() => {
+      channels = namedChannels();
+    });
 
     function scopedTab(id: string, scope: string) {
       const focus = createFocus(true);
-      const coordinator = createTabCoordinator({ focus: focus.source, tabId: id, scope });
+      const coordinator = createTabCoordinator({
+        platform: createTestPlatform({ channel: channels.open, focus: focus.source }),
+        tabId: id,
+        scope,
+      });
       open.push(coordinator);
       return coordinator;
     }
 
     it('lets two agents on one machine both publish', () => {
-      stubBroadcastChannel();
-
       const alice = scopedTab('a', 'did:key:alice');
       const bob = scopedTab('b', 'did:key:bob');
       vi.advanceTimersByTime(CLAIM_TIMEOUT);
@@ -652,8 +651,6 @@ describe('createTabCoordinator', () => {
 
     it('still elects one leader among tabs holding the same agent', () => {
       // The behaviour scoping must not cost: N tabs showing one agent still publish once.
-      stubBroadcastChannel();
-
       const one = scopedTab('a', 'did:key:alice');
       const two = scopedTab('b', 'did:key:alice');
       vi.advanceTimersByTime(CLAIM_TIMEOUT + HEARTBEAT_INTERVAL);
@@ -662,10 +659,9 @@ describe('createTabCoordinator', () => {
     });
 
     it('names the channel after the scope', () => {
-      const bc = stubBroadcastChannel();
       scopedTab('a', 'did:key:alice');
 
-      expect(bc.names()).toEqual(['we-tab-coordinator:did:key:alice']);
+      expect(channels.names()).toEqual(['we-tab-coordinator:did:key:alice']);
     });
   });
 

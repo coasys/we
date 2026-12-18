@@ -1,5 +1,5 @@
 /**
- * Reading a record's place in a workflow, through the same port the app's Workflows page reads.
+ * Reading a record's place in a workflow, through the same port the app's Flows page reads.
  */
 import { until } from '@we/e2e/waits';
 

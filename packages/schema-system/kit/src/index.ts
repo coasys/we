@@ -24,7 +24,7 @@
  * `kit.test.ts` in that package enforces it twice: it walks every expansion for a `$store` a fragment
  * introduced itself, and it reads this package's own source for the same thing. The second check is
  * what the first could not do — the collection fragments (`collectionFeed`, `commentThread`,
- * `channelRail`, `mediaGrid`) all filter on `spaceStore.mutedDids` and came within one commit of
+ * `channelRail`, `mediaGrid`) all filter on `identity.mutedDids` and came within one commit of
  * being moved here, because no fixture covered them.
  *
  * ## Why a module may depend on it
@@ -79,6 +79,8 @@ export type { PickerRowOptions, RowAction } from './lists/pickerRow.ts';
 export { attributeRow } from './layout/attributeRow.ts';
 export type { AttributeRowOptions } from './layout/attributeRow.ts';
 export { badgedAvatar } from './layout/badgedAvatar.ts';
+export { cardFace, DIN_RATIO, perforatedOutline, stampFrame } from './layout/cardFace.ts';
+export type { CardFaceOptions, StampFrameOptions } from './layout/cardFace.ts';
 export type { BadgedAvatarOptions } from './layout/badgedAvatar.ts';
 export { CARET_SIZE, foldingBody, foldingSectionLabel, isOpen } from './layout/foldingSection.ts';
 export type { FoldingBodyOptions, FoldingSectionLabelOptions, FoldState } from './layout/foldingSection.ts';

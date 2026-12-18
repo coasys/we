@@ -11,10 +11,10 @@ import { extractEntities } from '../extractors/entities.js';
 import { foreignElementsFromManifest } from '../extractors/foreignElements.js';
 import { extractTokens } from '../extractors/tokens.js';
 import { extractComponentProps } from '../extractors/typescript.js';
-import { architecture } from '../fragments/architecture.js';
+import { architecture, packageArchitecture } from '../fragments/architecture.js';
 import { contributionSurfaces } from '../fragments/contribution-surfaces.js';
 import { designSystemProps } from '../fragments/design-system-props.js';
-import { devPatterns } from '../fragments/dev-patterns.js';
+import * as devPatterns from '../fragments/dev-patterns.js';
 import { panels } from '../fragments/panels.js';
 import { patterns } from '../fragments/patterns.js';
 import { routing } from '../fragments/routing.js';
@@ -136,6 +136,7 @@ describe('assembleReference', { timeout: TYPESCRIPT_PROGRAM_TIMEOUT }, () => {
         panels: 'panels content',
         stores: 'stores content',
         storePatterns: 'store patterns content',
+        recipes: 'recipes content',
         patterns: 'patterns content',
         rules: 'rules content',
       },
@@ -172,6 +173,7 @@ describe('assembleReference', { timeout: TYPESCRIPT_PROGRAM_TIMEOUT }, () => {
         panels: '',
         stores: '',
         storePatterns: '',
+        recipes: '',
         patterns: '',
         rules: '',
       },
@@ -181,6 +183,40 @@ describe('assembleReference', { timeout: TYPESCRIPT_PROGRAM_TIMEOUT }, () => {
     expect(reference).toContain('we-button');
     expect(reference).toContain('we-text');
     expect(reference).toContain('we-icon');
+  });
+});
+
+describe('the package map', () => {
+  const manifests = globSync('{packages,apps}/**/package.json', {
+    cwd: repoRoot,
+    exclude: (path) => /(^|\/)(node_modules|dist|playgrounds)(\/|$)/.test(path),
+  });
+  const names = (folder: string) =>
+    manifests
+      .filter((path) => path.startsWith(`${folder}/`))
+      .map((path) => ({
+        dir: dirname(path),
+        name: (JSON.parse(readFileSync(resolve(repoRoot, path), 'utf-8')) as { name?: string }).name ?? '',
+      }))
+      .filter(({ name }) => name.startsWith('@we/'));
+
+  it('names every package in the workspace', () => {
+    const packages = names('packages');
+    expect(packages.length).toBeGreaterThan(50);
+    const missing = packages.filter(({ name }) => !packageArchitecture.includes(`\`${name}\``)).map(({ name }) => name);
+    expect(missing, 'add these to the table in packages/ai-context/src/fragments/architecture.ts').toEqual([]);
+  });
+
+  it('names no package the workspace does not have', () => {
+    const known = new Set(names('packages').map(({ name }) => name));
+    const rows = packageArchitecture.split('\n').filter((line) => line.startsWith('| `@we/'));
+    const named = rows.flatMap((row) => [...row.split('|')[1].matchAll(/`(@we\/[\w-]+)`/g)].map((match) => match[1]));
+    expect(named.filter((name) => !known.has(name))).toEqual([]);
+  });
+
+  it('names every host app', () => {
+    const missing = names('apps').filter(({ dir }) => !packageArchitecture.includes(`\`${dir}\``));
+    expect(missing.map(({ dir }) => dir)).toEqual([]);
   });
 });
 
@@ -276,7 +312,7 @@ describe('contribution surfaces', () => {
 
   it('keeps the router and the guide agreeing about which surfaces exist', () => {
     /*
-      The router in CLAUDE.md is the compressed copy, and a surface added to one and not the other is
+      The router in docs/reference/contribution-surfaces.md is the compressed copy, and a surface added to one and not the other is
       how the two start describing different repositories. Section headings in the guide are the
       source; the router must mention each by name.
     */
@@ -339,6 +375,7 @@ describe('foreign elements from a custom-elements manifest', () => {
         panels: '',
         stores: '',
         storePatterns: '',
+        recipes: '',
         patterns: '',
         rules: '',
       },
@@ -364,9 +401,10 @@ describe('the colours the reference teaches', () => {
   */
   const fragmentSources = Object.entries({
     architecture,
+    packageArchitecture,
     contributionSurfaces,
     designSystemProps,
-    devPatterns,
+    ...devPatterns,
     panels,
     patterns,
     routing,

@@ -22,8 +22,8 @@ export const WE_VOCABULARY: WeVocabularyClass[] = (
   [
     { name: 'SignalType', bucket: 'signals', icon: 'heart' },
     { name: 'RelationshipType', bucket: 'connections', icon: 'arrows-left-right' },
-    { name: 'TaskState', bucket: 'states', icon: 'circle-half', list: 'spaceStore.taskStates' },
-    { name: 'InvolvementType', bucket: 'kinds', icon: 'hand-waving', list: 'spaceStore.involvementTypes' },
+    { name: 'TaskState', bucket: 'states', icon: 'circle-half', list: 'vocabulary.taskStates' },
+    { name: 'InvolvementType', bucket: 'kinds', icon: 'hand-waving', list: 'vocabulary.involvementKinds' },
     { name: 'Topic', bucket: 'topics', icon: 'hash' },
   ] as const
 ).map((cls) => ({ ...cls, label: SOCIAL_DNA_LABELS[cls.bucket] }));

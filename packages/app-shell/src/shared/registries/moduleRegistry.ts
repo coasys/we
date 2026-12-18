@@ -24,7 +24,7 @@
  */
 import type { EntityManifestEntry, SchemaPort } from '@we/backend-shared';
 import { type BlockEntityStatic, registerBlock, unregisterBlock } from '@we/block-shared';
-import { unregisterEntity } from '@we/entities';
+import { registerOperations, unregisterEntity, unregisterOperations } from '@we/entities';
 import { CORE_MANIFEST } from '@we/entities/manifest';
 import {
   type Activity,
@@ -51,6 +51,7 @@ import {
 } from '@we/module-shared';
 import {
   collectComponentTypes,
+  declaredModules,
   EDIT_SURFACE_ATTR,
   OWNER_ATTR,
   OWNER_NAME_ATTR,
@@ -60,6 +61,7 @@ import {
 
 import type { SettingGroup, SettingValue } from '../moduleSettings';
 import { type DockEntry, dockFrame, dockRegistry, dockTitle } from './dockRegistry';
+import { unknownGroups } from './grants';
 import { notePublisher } from './moduleHostServices';
 import { slotRegistry } from './slotRegistry';
 
@@ -167,7 +169,14 @@ const modules = new Map<string, RegisteredModule>();
  * has not wired it hands every module its declared defaults. Read at *call* time, not at
  * registration: a module store is built once at boot and the space it is in changes all day.
  */
-let readSettings: (group: string) => Record<string, SettingValue> = () => ({});
+type SettingsReader = (group: string) => Record<string, SettingValue>;
+/*
+  Every reader provided and not yet taken back, oldest first; the newest is the one asked. A stack
+  because more than one composition can be alive in a process and they do not end in the order they
+  began: one ending takes back its own reader and leaves a newer one's in place.
+*/
+const settingsReaders: SettingsReader[] = [];
+const readSettings: SettingsReader = (group) => settingsReaders[settingsReaders.length - 1]?.(group) ?? {};
 
 /**
  * Wrap a module's chrome so it only renders where the community has the module turned on.
@@ -179,7 +188,7 @@ let readSettings: (group: string) => Record<string, SettingValue> = () => ({});
  * enabled it. See `ModuleContributions.holds`.
  */
 function gateOnSpace(moduleId: string, node: SchemaNode, holds?: string): SchemaNode {
-  const enabledHere = `'${moduleId}' in spaceStore.activeModules`;
+  const enabledHere = `'${moduleId}' in weApp.spaces.activeModules`;
   return {
     type: '$if',
     props: {
@@ -273,6 +282,7 @@ function registerModuleBlocks(definition: ModuleDefinition, compiled: Record<str
       nodeTypes: [moduleBlockNodeType(block)],
       model: model as BlockEntityStatic,
       entity: block.entity,
+      schema: definition.contributes?.entities?.manifest.entities[block.entity],
       ...(input ? { input: input as (props: unknown) => unknown } : {}),
     });
   }
@@ -290,7 +300,7 @@ function suppliedOrOwn(moduleId: string, dockId: string, dock: string, own: Sche
   return {
     type: '$if',
     props: {
-      condition: { $: `shellStore.panelSupplied['${dockId}']` },
+      condition: { $: `weApp.layout.panelSupplied['${dockId}']` },
       then: { type: 'TemplatePanelBody', props: { moduleId, dock } },
       /*
         The module's own composition, marked as the module's.
@@ -312,6 +322,19 @@ function suppliedOrOwn(moduleId: string, dockId: string, dock: string, own: Sche
       },
     },
   };
+}
+
+/**
+ * The chrome a module's panel is drawn in: its frame, the interface's composition or the module's
+ * own inside it, and the gate that keeps it to spaces running the module. Exported so what the host
+ * builds here can be measured with the rest of WE's chrome (`schemas/hostBuilt.schema.ts`).
+ */
+export function moduleDockNode(entry: DockEntry, dock: string, holds?: string): SchemaNode {
+  return gateOnSpace(
+    entry.moduleId,
+    dockFrame(entry, suppliedOrOwn(entry.moduleId, entry.id, dock, entry.node, dockTitle(entry))),
+    holds,
+  );
 }
 
 /** A signal for a host that lent none — tests, and a module registered before any framework exists. */
@@ -495,9 +518,9 @@ function depsFor(
     kernels.presence = {
       peers: base.peers,
       clearActivity: base.clearActivity,
-      setActivity: (activity) => {
+      setActivity: (activity, options) => {
         checkActivity(id, activity);
-        base.setActivity(activity);
+        base.setActivity(activity, options);
       },
     };
   }
@@ -571,6 +594,9 @@ export const moduleRegistry = {
       }
     }
 
+    const unknown = unknownGroups(manifest.requires?.groups ?? []);
+    if (unknown.length) return refuse([`asks for capability groups this host does not have: ${unknown.join(', ')}`]);
+
     const compatibility = checkModuleCompatibility(definition, host);
     if (!compatibility.compatible) return refuse(compatibility.problems);
 
@@ -592,6 +618,19 @@ export const moduleRegistry = {
 
     modules.set(id, { definition, store, disposers, panels });
     if (store) moduleStores[id] = store;
+
+    /*
+      Its declared operations, under its id — the namespace is the host's to give, so a module can
+      only bring operations under the name it registered as. `lintModule` ran the static checks above.
+      Its entities go in with them even when it declares no operations: a block type it brings is
+      then one any operation's `{ category: 'blockable' }` admits, so a post can hold it.
+    */
+    const declaredManifest = contributes?.entities?.manifest;
+    if (declaredManifest)
+      registerOperations(id, declaredManifest.operations, {
+        version: declaredManifest.version,
+        entities: declaredManifest.entities,
+      });
 
     const holds = contributes?.holds;
     for (const [index, slot] of (contributes?.slots ?? []).entries()) {
@@ -625,7 +664,7 @@ export const moduleRegistry = {
         // The module's own close where it owns the flag; the host's where it does not. A panel that
         // owns its flag and names no close gets no button, as before.
         ...(controls.hostOwned
-          ? { closeAction: { $invoke: 'shellStore.closeModulePanel', args: [dockId] } }
+          ? { closeAction: { $invoke: 'weApp.layout.closeModulePanel', args: [dockId] } }
           : panel.close
             ? { close: panel.close }
             : {}),
@@ -635,11 +674,7 @@ export const moduleRegistry = {
         anchor: 'dock-right',
         order: panel.order,
         id: `dock:${dockId}`,
-        node: gateOnSpace(
-          id,
-          dockFrame(entry, suppliedOrOwn(id, dockId, panel.name, panel.node, dockTitle(entry))),
-          holds,
-        ),
+        node: moduleDockNode(entry, panel.name, holds),
       });
     }
 
@@ -647,12 +682,18 @@ export const moduleRegistry = {
   },
 
   /**
-   * Say what each module's settings resolve to. Returns a function that takes it back.
+   * Say what each module's settings resolve to. Returns a function that takes it back — this reader
+   * and no other, so a newer one provided meanwhile stays the one asked.
    */
-  provideSettings(reader: (group: string) => Record<string, SettingValue>): () => void {
-    readSettings = reader;
+  provideSettings(reader: SettingsReader): () => void {
+    settingsReaders.push(reader);
+    let provided = true;
     return () => {
-      if (readSettings === reader) readSettings = () => ({});
+      // Once: a second call must not take back another provision of the same reader.
+      if (!provided) return;
+      provided = false;
+      const at = settingsReaders.lastIndexOf(reader);
+      if (at >= 0) settingsReaders.splice(at, 1);
     };
   },
 
@@ -705,6 +746,7 @@ export const moduleRegistry = {
     for (const entityName of Object.keys(contributes?.entities?.manifest.entities ?? {})) unregisterEntity(entityName);
     for (const block of contributes?.blocks ?? []) unregisterBlock(moduleBlockNodeType(block));
     compiledEntities.delete(id);
+    unregisterOperations(id);
     delete moduleStores[id];
     modules.delete(id);
 
@@ -770,7 +812,7 @@ export const moduleRegistry = {
 
   /**
    * The modules a schema needs in order to render — the ones it declares in `meta.requires.modules`,
-   * plus the ones providing the components it mounts.
+   * plus the ones providing the components it mounts, less any it lists in `optionalModules`.
    *
    * Both, because each misses what the other sees: a declaration catches every `modules.<id>.*`
    * expression and `$part`, which no walk of component types can; the walk catches a component a
@@ -779,12 +821,14 @@ export const moduleRegistry = {
    */
   requiredBy(schema: SchemaNode | TemplateSchema): string[] {
     const providers = this.componentProviders();
+    const declared = declaredModules(schema);
     const required = new Set<string>();
     for (const name of collectComponentTypes(schema)) {
       const moduleId = providers.get(name);
-      if (moduleId) required.add(moduleId);
+      // A module the template says it does without is not needed, whatever it mounts from it.
+      if (moduleId && !declared.optional.includes(moduleId)) required.add(moduleId);
     }
-    for (const id of (schema as TemplateSchema).meta?.requires?.modules ?? []) required.add(id);
+    for (const id of declared.required) required.add(id);
     return [...required];
   },
 
@@ -880,12 +924,12 @@ export const moduleRegistry = {
   /**
    * Every module-declared entity as a neutral manifest entry, whatever scope it installs into — what a
    * `scope` drill-down is resolved against. Both scopes, because which dataset an entity is installed
-   * into says nothing about where a query naming it runs from.
+   * into says nothing about where a query naming it runs from. `of` narrows it to some modules.
    */
-  entityEntries(schemas: SchemaPort): EntityManifestEntry[] {
+  entityEntries(schemas: SchemaPort, of?: (moduleId: string) => boolean): EntityManifestEntry[] {
     return moduleRegistry.all().flatMap(({ definition }) => {
       const entities = definition.contributes?.entities;
-      return entities
+      return entities && (!of || of(definition.manifest.id))
         ? schemas.entries(entities.manifest, { moduleId: definition.manifest.id, predicates: entities.predicates })
         : [];
     });

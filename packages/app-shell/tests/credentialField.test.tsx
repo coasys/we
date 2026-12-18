@@ -13,7 +13,7 @@ import { cleanup, render } from '@solidjs/testing-library';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import CredentialField from '../src/frameworks/solid/components/CredentialField';
-import { credential, PASSWORD_MAX_LENGTH } from '../src/frameworks/solid/credential';
+import { credential } from '../src/frameworks/solid/credential';
 
 /** Type into one of the field's inputs the way `we-input` reports it — a bubbling, composed event. */
 function type(input: Element, value: string) {
@@ -78,10 +78,10 @@ describe('signing in', () => {
 });
 
 /*
-  The password is cleared once it is sent (`sessionStore.unlock`, `baseStore.submitPassword`), and a
-  wrong one leaves the screen up. The field kept showing what was typed: Continue was disabled beside a
-  full field, and what was typed next was added to the old text, so the right password was sent as
-  the wrong one followed by it. Found on the no-keyring password step in a real Electron run.
+  The password is cleared once it is sent (`sessionStore.unlock`), and a
+  wrong one leaves the screen up. The field kept showing what was typed: the button was disabled beside
+  a full field, and what was typed next was added to the old text, so the right password was sent as
+  the wrong one followed by it.
 */
 describe('a password that has been sent', () => {
   /** As `we-input` does it: the element's value is what is in the box, and `input` carries it. */
@@ -138,51 +138,51 @@ describe('choosing a new password', () => {
     expect(credential.read()).toBe('correct horse');
   });
 
-  /*
-    Lal's review of #438 at e4d38fc84: every password field stops at the ceiling, and a new one given
-    a floor says when it is under it. Typing it twice only catches a typo; it says nothing of strength.
-  */
-  it('stops every field at the ceiling', () => {
-    for (const purpose of ['unlock', 'new'] as const) {
-      const { container, unmount } = render(() => <CredentialField purpose={purpose} />);
-      const inputs = [...container.querySelectorAll('we-input')];
-      expect(inputs.length).toBe(purpose === 'new' ? 2 : 1);
-      for (const input of inputs)
-        expect((input as unknown as { maxlength: number }).maxlength).toBe(PASSWORD_MAX_LENGTH);
-      unmount();
-    }
-  });
-
-  it('says a new password is under its floor once asked, and is confirmed only over it', () => {
-    const { container } = render(() => <CredentialField purpose="new" minLength={8} />);
-    const [first, second] = container.querySelectorAll('we-input');
-    const [password] = container.querySelectorAll('we-form-field');
-    const errorOf = (field: Element) => (field as unknown as { error: string }).error;
-
-    type(first, 'seven77');
-    type(second, 'seven77');
-    expect(errorOf(password)).toBe('');
-    credential.touch();
-    expect(errorOf(password)).toBe('Use at least 8 characters');
-    expect(credential.longEnough(8)).toBe(false);
-
-    type(first, 'eight888');
-    type(second, 'eight888');
-    expect(errorOf(password)).toBe('');
-    expect(credential.longEnough(8)).toBe(true);
-  });
-
-  it('counts characters, not code units, against the floor', () => {
-    credential.set('\u{1F511}'.repeat(4));
-    expect(credential.longEnough(8)).toBe(false);
-    credential.set('\u{1F511}'.repeat(8));
-    expect(credential.longEnough(8)).toBe(true);
-  });
-
   it('asks for the password when nothing was typed', () => {
     const { container } = render(() => <CredentialField purpose="new" />);
     credential.touch();
     const [password] = container.querySelectorAll('we-form-field');
     expect((password as unknown as { error: string }).error).toBe('Enter a password');
+  });
+
+  it('states the length rule before anything is typed, and keeps a line for each error', () => {
+    const { container } = render(() => <CredentialField purpose="new" />);
+    const [password, confirmation] = [...container.querySelectorAll('we-form-field')] as unknown as {
+      description: string;
+      error: string;
+      reserveError: boolean;
+    }[];
+    expect(password!.description).toBe('Use at least 8 characters.');
+    expect(password!.error).toBe('');
+    expect([password!.reserveError, confirmation!.reserveError]).toEqual([true, true]);
+  });
+
+  it('does not confirm a password shorter than 8, even typed twice the same', () => {
+    const { container } = render(() => <CredentialField purpose="new" />);
+    const [first, second] = container.querySelectorAll('we-input');
+    const [password] = container.querySelectorAll('we-form-field');
+
+    type(first, 'short');
+    type(second, 'short');
+    expect(credential.matching()).toBe(true);
+    expect(credential.longEnough()).toBe(false);
+    expect(credential.confirmed()).toBe(false);
+
+    credential.touch();
+    expect((password as unknown as { error: string }).error).toBe('Use at least 8 characters');
+
+    type(first, 'eight chars');
+    type(second, 'eight chars');
+    expect(credential.confirmed()).toBe(true);
+    expect((password as unknown as { error: string }).error).toBe('');
+  });
+
+  it('asks for the confirmation in the same voice as the rest, with no "please"', () => {
+    const { container } = render(() => <CredentialField purpose="new" />);
+    credential.touch();
+    const [, confirmation] = container.querySelectorAll('we-form-field');
+    const error = (confirmation as unknown as { error: string }).error;
+    expect(error).toBe('Confirm your password');
+    expect(error.toLowerCase()).not.toContain('please');
   });
 });

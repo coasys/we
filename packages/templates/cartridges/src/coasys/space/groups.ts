@@ -1,15 +1,15 @@
 import type { RouteSchema, SchemaNode, SchemaProp } from '@we/schema-shared';
-import { emptyNote } from '@we/template-kit';
+import { emptyNote, MEMBERS } from '@we/template-kit';
 
 import { viewBar } from './bar.ts';
 import { exportTranscriptButton, liveDot } from './marks.ts';
-import { callPath, channelPath, personPath } from './paths.ts';
+import { callPath, channelPath, personPath, slotIcon, slotTitle, SPACE_SUBJECT, viewSlot } from './paths.ts';
 import { CALLS, LIVE, SUB_CHANNELS } from './tree.ts';
 
 /**
- * The pages a tree group opens: a full view of what the group lists. The tree is a list a line per
- * thing; a page has room to say more about each — when a call was, who is in the space — and to be
- * browsed rather than scanned. Pressing a group's row opens its page; its caret folds the group.
+ * The pages a group opens: a full view of what it lists — the channels, the calls, the people. The tree
+ * is a list a line per thing; a page has room to say more about each — when a call was, who is in the
+ * space — and to be browsed rather than scanned.
  *
  * Each is a grid of cards, the same card for every kind, so the pages read as one family.
  */
@@ -126,10 +126,17 @@ const groupPage = (opts: {
   props: { width: '100%', height: '100%' },
   ...(opts.queries ? { $queries: opts.queries } : {}),
   children: [
-    viewBar([{ label: opts.title }], opts.icon),
-    {
+    // A view chosen for the page's part names the bar, as the page's own name does without one.
+    viewBar(
+      [{ label: { $: slotTitle(opts.path.slice(1), `'${opts.title}'`) } }],
+      { $: slotIcon(opts.path.slice(1), `'${opts.icon}'`) },
+      [],
+    ),
+    // Each group's page is a view of the whole space, which another can take — a map of the calls,
+    // a directory of the people. Keyed by the page's address, which names the group.
+    viewSlot(opts.path.slice(1), opts.title, { subject: 'space' }, SPACE_SUBJECT, {
       type: 'Column',
-      props: { flex: '1', minHeight: '0', overflowY: 'auto', px: '500', py: '500' },
+      props: { flex: '1', minHeight: '0', overflowY: 'auto', px: '500', py: '500', gap: '400' },
       children: [
         opts.empty
           ? {
@@ -138,7 +145,7 @@ const groupPage = (opts: {
             }
           : grid(opts.cards),
       ],
-    },
+    }),
   ],
 });
 
@@ -154,7 +161,7 @@ const channelsPage = groupPage({
       lead: glyph('hash'),
       title: 'General',
       detail: detail('Everyone in the space'),
-      onClick: { $invoke: 'routeStore.navigate', args: [{ $: channelPath('spaceStore.root') }] },
+      onClick: { $invoke: 'navigation.navigate', args: [{ $: channelPath('spaceSettings.currentSpace.root') }] },
     }),
     {
       type: '$each',
@@ -167,7 +174,7 @@ const channelsPage = groupPage({
             type: 'we-timestamp',
             props: { value: { $: 'channel.createdAt' }, dateStyle: 'medium', color: 'text-muted', fontSize: '100' },
           },
-          onClick: { $invoke: 'routeStore.navigate', args: [{ $: channelPath('channel.id') }] },
+          onClick: { $invoke: 'navigation.navigate', args: [{ $: channelPath('channel.id') }] },
         }),
       ],
     },
@@ -180,7 +187,10 @@ const callsPage = groupPage({
   title: 'Calls',
   icon: 'phone',
   queries: { calls: { ...CALLS, limit: 100 } },
-  empty: { when: 'local.callsLoaded && !count(local.calls)', note: 'No calls yet. Start one from the sidebar.' },
+  empty: {
+    when: 'answered(local.callsStatus) && !count(local.calls)',
+    note: 'No calls yet. Start one from the sidebar.',
+  },
   cards: [
     {
       type: '$each',
@@ -208,8 +218,8 @@ const callsPage = groupPage({
               then: { type: 'we-badge', props: { tone: 'success', size: 'xs' }, children: [liveDot, 'Live'] },
             },
           },
-          onClick: { $invoke: 'routeStore.navigate', args: [{ $: callPath('call.id') }] },
-          action: exportTranscriptButton('call.id', 'sm', "call.title ? call.title : 'Call'"),
+          onClick: { $invoke: 'navigation.navigate', args: [{ $: callPath('call.id') }] },
+          action: exportTranscriptButton('call.id', "call.title ? call.title : 'Call'"),
         }),
       ],
     },
@@ -221,11 +231,11 @@ const peoplePage = groupPage({
   path: '/people',
   title: 'People',
   icon: 'users',
-  empty: { when: '!count(spaceStore.members)', note: 'Nobody here yet.' },
+  empty: { when: `!count(${MEMBERS})`, note: 'Nobody here yet.' },
   cards: [
     {
       type: '$each',
-      props: { items: { $: 'spaceStore.members' }, as: 'person' },
+      props: { items: { $: MEMBERS }, as: 'person' },
       children: [
         tile({
           lead: {
@@ -239,11 +249,28 @@ const peoplePage = groupPage({
           },
           title: { $: 'person.name' },
           detail: detail({ $: "person.handle ? '@' + person.handle : ''" }),
-          onClick: { $invoke: 'routeStore.navigate', args: [{ $: personPath('person.did') }] },
+          onClick: { $invoke: 'navigation.navigate', args: [{ $: personPath('person.did') }] },
         }),
       ],
     },
   ],
 });
 
-export const groupRoutes: RouteSchema[] = [channelsPage, callsPage, peoplePage];
+/**
+ * The plan: the part of the space a project-management bundle's views are drawn in — the goals, the
+ * backlog, the board and a work item. Without a view chosen it says where they are, since the views
+ * are the bundle's and a space without the bundle has none.
+ */
+const planPage = groupPage({
+  path: '/plan',
+  title: 'Plan',
+  icon: 'kanban',
+  empty: { when: 'true', note: 'Choose a view of the plan under Social DNA, in the Project management bundle.' },
+  cards: [],
+});
+
+/*
+  No page lists the space's shapes, flows, templates or views: the sidebar lists them under Social DNA,
+  and each opens its own page. The plan is the one page that is only a slot, for the views of a bundle.
+*/
+export const groupRoutes: RouteSchema[] = [channelsPage, callsPage, peoplePage, planPage];

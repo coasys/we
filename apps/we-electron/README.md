@@ -1,6 +1,10 @@
 # WE Electron App
 
-Electron desktop application for the WE platform. This launcher uses the `@we/app-shell` package to provide a cross-platform AD4M-powered interface, with Electron-specific platform adapters.
+Electron desktop application for the WE platform.
+
+**Status:** this is the supported desktop app. The Tauri app (`apps/we-tauri`) is maintained, but not fully tested or offered to users.
+
+This launcher uses the `@we/app-shell` package to provide a cross-platform AD4M-powered interface, with Electron-specific platform adapters.
 
 ## Installation
 
@@ -9,7 +13,7 @@ Electron desktop application for the WE platform. This launcher uses the `@we/ap
 pnpm install
 ```
 
-**Note:** The `.npmrc` file in the workspace root enables lifecycle scripts for Electron binary download. The `postinstall` script in `package.json` ensures this works correctly in pnpm workspaces.
+**Note:** The `.npmrc` file in the workspace root enables lifecycle scripts for Electron binary download. The `postinstall` script (`scripts/ensure-electron.cjs`) checks that the binary is there and unpacks it if Electron's own installer failed.
 
 ## What This App Does
 
@@ -26,19 +30,20 @@ The WE Electron launcher:
   - Starts the AD4M executor as a child process
   - Manages HTTP servers for launcher and embedded apps
   - Handles IPC for AD4M connection details (port/token)
-  - Implements screen sharing polyfill for embedded apps
+  - Answers screen-sharing requests, from WE and from embedded apps
 - **Preload Script** (`electron/preload.js`): Exposes secure IPC bridge via `window.electron`
 - **Renderer** (`src/`): SolidJS app using the shared `@we/app-shell`. It renders `BaseBoot` with the
-  desktop host from `@we/app-coasys/hosts/desktop`: the deployment's app before a session (first run,
+  shell's desktop host (`desktopBaseHost`): the deployment's app before a session (first run,
   where to connect, the executor starting or failed), then WE's app once a place is chosen
-- **Platform Adapter** (`src/platform/electronAdapter.ts`): Implements AD4M connection using Electron IPC
+- **Platform Adapter** (`src/platform/electronPlatform.ts`): what this host can do, over Electron IPC
+- **Backend Connector** (`src/platform/ad4mConnector.ts`): connects to the executor the main process runs
 
 ## How it Works
 
 Unlike the Tauri app which embeds the Rust executor as a library, the Electron app:
 
 1. Spawns the `ad4m-executor` binary as a separate child process
-2. Passes configuration via command-line arguments (port, token, data path)
+2. Passes the port and data path as arguments, and the admin credential in the environment, where `ps` does not show it
 3. Waits until the executor's `GET /health` answers `{"status":"ok"}`, then communicates with the frontend via IPC to provide connection details
 4. The renderer uses these details to connect to the executor's WebSocket RPC API (`/api/v1/ws` on the executor's port)
 
@@ -49,67 +54,15 @@ app with "Try again", not a dialog and a quit. `main.executor-failed.test.js` co
 reason's words come from `electron/executorWords.js`: a system error (a data folder it cannot write)
 is told by its code, and any other message has its paths replaced (`executorWords.test.js`).
 
-### The main agent, made and unlocked with no password (a stopgap until AR-06)
+### The main agent, and the identity steps
 
-The identity window's steps run in custody against the executor's main agent, so it must exist and
-be unlocked before the app before a session opens a door. Once the executor answers, the supervisor
-makes sure of that (`electron/mainAgent.js`): on the first start it keeps a random passphrase in this
-computer's keyring and makes the agent with it (`agent.generate`); on every start after, it reads the
-passphrase and unlocks the agent (`agent.unlock`), with no prompt. The keyring is custody's own
-(`we-custody wallet-passphrase`, `crates/custody/src/wallet.rs`): the Secret Service on Linux, with
-the same 90 s bound on a locked keyring; the login keychain on macOS. There is one item per executor
-data folder. `ready` then carries `agent: 'unlocked'`, and the desktop host opens the doors only then.
-Anyone who can run the app as this OS user gets an unlocked agent, with no password asked.
-
-What it leaves alone, and what follows:
-
-- **What the keyring answers when it will not give a passphrase.** `wallet-passphrase` says one of
-  three things: `unavailable`, there is no keyring at all (no session bus, no Secret Service on it,
-  no keychain); `locked`, it is there and stayed locked (its prompt dismissed, or unanswered for
-  90 s); `failed`, it is there and the call failed (and the supervisor says `failed` for a helper that
-  did not start or answer). A refused read also says `kept` where it found the item all the same.
-- **No keyring at all, on a first start** asks for a new WE password instead, as a step of the app
-  before a session: `ready` carries `agent: 'needs-new-password'`. Only `unavailable` does this. An
-  agent made with the WE password is that password's for good, so a keyring that is there but locked,
-  dismissed or failing fails a first start in words (`NEW_AGENT_KEYRING_WORDS`) and "Try again" asks
-  it again.
-- **A keyring that refuses for an agent with nothing kept for it** asks for that agent's WE password:
-  `ready` carries `agent: 'needs-password'`. For either, the window sends what the host's password
-  field holds over `executor-agent-password`. The supervisor makes the agent with it
-  (`agent.generate`) or unlocks it (`agent.unlock`) — `giveAgentPassword` in `mainAgent.js` — and
-  answers `wrong` for a password that does not unlock it, so the step asks again. Any password longer
-  than 1024 (`AGENT_PASSWORD_MAX`) is answered `refused`, and so is a new one under 8 characters
-  (`NEW_AGENT_PASSWORD_MIN`); a password an agent was already made with is never held to the floor,
-  so one made before it still opens it. The new one is typed twice, which only catches a typo: it says
-  nothing of how strong the password is. The password is never logged, stored, or put in argv or the
-  environment, and the field is cleared once it is sent. The agent is then protected by the WE
-  password, as before this stopgap.
-- **A keyring that refuses for an agent whose passphrase it keeps** fails the start, in words with no
-  path and no secret (`KEYRING_WORDS`), and "Try again" asks again: no password unlocks that agent,
-  only the keyring's passphrase does. The supervisor knows which agents those are from a marker in the
-  data folder, `we-agent-passphrase-kept`, written before one is made with a kept passphrase and when
-  one is unlocked with it, and removed when one is made with the WE password; it holds no secret. A
-  read the keyring refused that says `kept` counts as the marker, and writes it.
-- **An agent made before this, with a WE password**, has no item, and nor does one whose item was
-  lost; the two cannot be told apart. It stays locked, and `ready` carries `agent: 'locked'`. WE's
-  sign-in unlocks the first as before; the doors stay closed until then, with a note that says to
-  sign in with the WE password, or, with none ever set, to restore with the 12 words. The window
-  asks for `executor-state` again when the app before a session is shown and before a door opens,
-  and the supervisor reads the agent again to answer, so the doors open once sign-in has unlocked it.
-- **An agent made while the keyring was asked** (a prompt can wait) is not made over: the agent is
-  read again before `agent.generate`. That read and the call are not atomic, so the executor refuses
-  `agent.generate` for an agent already made (409), and one made in between is unlocked, not made over.
-- **Two reads of the agent in flight at once** (the window asks `executor-state` again while one is):
-  only the newest is told to the window, so an older one that answers last does not undo it. `wallet-passphrase make` is read-then-write with no lock of
-  its own, and relies on Electron's single-instance lock for there being one supervisor.
-- **Signing out** restarts the executor, which unlocks the agent again: on the desktop, sign-out no
-  longer leaves it locked.
-- **Windows, or a build with no `we-custody`**: identity is off and nothing is made; WE's own create
-  and sign-in make and unlock the agent, as they always did.
-
-This is a stopgap. Slice 3's AR-06 replaces it: the executor's storage is unlocked by a secret of its
-own (`storage.unlock`), and `mainAgent.js`, the keyring item and `wallet-passphrase` go.
-`electron/mainAgent.test.js` and `main.main-agent.test.js` cover it.
+The identity window's steps run in custody against the executor's main agent. WE's own "Create
+account" makes that agent and "Sign in" unlocks it, with the password the person types; the
+supervisor does neither. So before a session the app offers the identity steps only while that agent
+is unlocked. On a computer with no agent yet the first run shows "Create account" instead, and on one
+whose executor has not been signed in to since it started, "Sign in". Both go to WE's own screen, and
+the identity steps are offered after it (and in Settings → Devices). The window reads this from the
+executor's `agent.status` (`readLocalAgent`). The same holds for the Tauri app.
 
 ## Embedding External Apps
 
@@ -119,30 +72,21 @@ This launcher can embed external apps (like Flux) via iframe. The embedded apps 
 
 ### Electron-Specific Considerations
 
-**Screen Sharing:** Electron requires a polyfill for `getDisplayMedia()` to work in iframes:
-
-- The polyfill is injected into embedded apps' HTML at runtime
-- Uses Electron's `desktopCapturer` API under the hood
-- Requires `webSecurity: false` to allow iframe access to parent's Electron API
-- See `electron/main.js` for implementation details
+**Screen Sharing:** apps listed in the seed may share the screen; other embedded pages are refused. See [Screen sharing](./DEVELOPMENT.md#screen-sharing).
 
 **HTTP Servers:** In production, both the launcher and embedded apps are served via Express:
 
-- Launcher: `http://localhost:9080`
-- Embedded apps (e.g., Flux): `http://localhost:8080`
+- Launcher: `http://localhost:9080` (production; staging 9081, development 9082)
+- Embedded apps: one port each, counting up from the seed's `electron.basePort` (8080 by default)
 - This avoids cross-origin issues between iframe and parent
 
 ## Prerequisites
 
-The Electron app requires the AD4M executor binary to be built. Build it from the ad4m repo:
+- **The executor.** `pnpm electron:dev` downloads the one WE pins; if it is missing, run `pnpm ad4m:executor`. On macOS, where none is published, or to run your own build, see [The executor you run locally](../../docs/contributing/ad4m-and-deploys.md#the-executor-you-run-locally).
+- **Rust**, for the custody service, which is built with cargo on the first run. Without Rust the app starts with identity off.
 
-```bash
-cd ../../ad4m/cli
-cargo build --release
-```
-
-This will create the `ad4m-executor` binary at `ad4m/cli/target/release/ad4m-executor`.
+The rest of the setup is in [developer setup](../../docs/getting-started/developer-setup.md).
 
 ## Development
 
-See [DEVELOPMENT.md](./DEVELOPMENT.md) for setup instructions and optional Flux integration example.
+See [DEVELOPMENT.md](./DEVELOPMENT.md) for the development workflow, packaging, the executor, identity and troubleshooting.

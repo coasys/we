@@ -44,9 +44,9 @@ import type { CoreEntityDef } from './defs';
  * ## Why `appliesTo`
  *
  * A community naming "Shepherd" wants it offered on a task and not on an event, and a picker that
- * offered every kind on everything would put "Going" in a task's assign menu. Entity names, joined
- * with commas — an entity name cannot contain one — and empty for every kind of record. A list in a
- * string rather than a relation because nothing queries by it; it is read to build a menu.
+ * offered every kind on everything would put "Going" in a task's assign menu. A list of entity names,
+ * empty or unwritten for every kind of record. A value rather than a relation because nothing queries
+ * by it; it is read whole to build a menu.
  *
  * ## No explicit order
  *
@@ -62,7 +62,6 @@ export const InvolvementType: CoreEntityDef = {
     },
   },
   entity: {
-    flag: { predicate: 'we://flag', value: 'we://involvement_type' },
     // What a kind of involvement is, as its settings form asks it — the fields an inspector and a map's card show.
     display: { fields: ['name', 'description', 'semantic', 'reflexive', 'appliesTo', 'retired'] },
     properties: {
@@ -81,8 +80,8 @@ export const InvolvementType: CoreEntityDef = {
       },
       /** Only the agent it is about may write it, and each agent holds at most one — see above. */
       reflexive: { type: 'boolean', predicate: 'we://reflexive', default: false },
-      /** Entity names this kind is offered on, comma-separated; empty for all — see above. */
-      appliesTo: { type: 'string', predicate: 'we://applies_to', default: '' },
+      /** The entity names this kind is offered on, as a list; empty or unwritten for all — see above. */
+      appliesTo: { type: 'json', predicate: 'we://applies_to' },
       /** Withdrawn from use without stranding anybody holding it — see `SignalType.retired`. */
       retired: { type: 'boolean', predicate: 'we://retired', default: false },
       schemaVersion: { type: 'number', predicate: 'we://schema_version', default: 1 },

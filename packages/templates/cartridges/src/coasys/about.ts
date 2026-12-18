@@ -716,7 +716,7 @@ const hero: SchemaNode = {
             {
               type: 'we-button',
               // As on the site: down to what the app is, where its own film and the way in are.
-              props: { variant: 'outline', size: 'lg', onClick: { $invoke: 'shellStore.scrollToId', args: ['app'] } },
+              props: { variant: 'outline', size: 'lg', onClick: { $invoke: 'viewState.scrollToId', args: ['app'] } },
               children: ['See the app'],
             },
           ],
@@ -871,7 +871,7 @@ const appSection = section('app', { bgImage: APP_WASH }, [
     children: [
       {
         type: 'we-button',
-        props: { variant: 'solid', size: 'lg', onClick: { $invoke: 'shellStore.closeShellView', args: [] } },
+        props: { variant: 'solid', size: 'lg', onClick: { $invoke: 'shell.closeView', args: [] } },
         children: ['Open your spaces'],
       },
     ],
@@ -993,6 +993,7 @@ const layersSection = section('layers', {}, [
 ]);
 
 export const coasysAbout: TemplateSchema & { id: string } = {
+  schemaVersion: 2,
   id: 'about',
   meta: {
     name: 'About Coasys',

@@ -9,6 +9,7 @@
  * what the registry builds for it (panel plumbing, the deps a store is handed), and what a template
  * can then reach.
  */
+import { listOperations, operationsVersion } from '@we/entities';
 import type { ModuleDefinition, ModuleStoreDeps } from '@we/module-shared';
 import { markAction, markState } from '@we/module-shared';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -75,6 +76,7 @@ describe('slotRegistry — faithful generalisation of shellRegistry', () => {
       'core:removeAccount',
       'core:createSpace',
       'core:joinSpace',
+      'core:modelEditor',
       'core:templateNameDialog',
       'core:themeNameDialog',
       'core:screenSource',
@@ -82,8 +84,13 @@ describe('slotRegistry — faithful generalisation of shellRegistry', () => {
       'core:bundlePrompt',
       'core:installPrompt',
       'core:destructivePrompt',
+      'core:joinPrompt',
+      'core:leavePrompt',
       'core:safeModeBanner',
+      'core:assistantSpotlight',
       'core:sidebar',
+      // The assistant holds the right edge: before every other dock (`ASSISTANT_DOCK_ORDER`).
+      'dock:shell:assistant',
       'core:templateEditor',
       'core:chromeRail',
       'dock:editor:inspector',
@@ -157,6 +164,52 @@ describe('moduleRegistry — registration', () => {
 
     expect(moduleStores.notes).toEqual({ open: true });
     expect(slotRegistry.get('notes:0')?.anchor).toBe('dock-right');
+  });
+
+  it('registers a module’s declared operations under its id, and withdraws them with it', async () => {
+    const tallies = () => listOperations().filter((name) => name.startsWith('tally.'));
+    let deps: ModuleStoreDeps | undefined;
+    const result = moduleRegistry.register(
+      mod('tally', {
+        contributes: {
+          entities: {
+            manifest: {
+              version: '2',
+              entities: { Tally: { properties: { count: { type: 'number', default: 0 } }, relations: {} } },
+              operations: {
+                start: {
+                  description: 'Start a tally.',
+                  steps: [{ create: { as: 'tally', entity: 'Tally', fields: { count: 1 } } }],
+                  returns: { $: 'tally.id' },
+                },
+              },
+            },
+          },
+        },
+        createStore: (d) => {
+          deps = d;
+          return {};
+        },
+      }),
+      host,
+      storeDeps,
+    );
+    expect(result.problems).toEqual([]);
+    expect(tallies()).toEqual(['tally.start']);
+    expect(operationsVersion('tally')).toBe('2');
+
+    // A store reaches them through its deps, run by whatever the host binds.
+    const run = vi.fn(async () => 'tally-1');
+    const unbind = provideModuleHostServices({ runOperation: run });
+    try {
+      await expect(deps!.operations!.run('tally.start', {}, { dataset: 'uri' })).resolves.toBe('tally-1');
+      expect(run).toHaveBeenCalledWith('tally.start', {}, { dataset: 'uri' });
+    } finally {
+      unbind();
+    }
+
+    moduleRegistry.unregister('tally');
+    expect(tallies()).toEqual([]);
   });
 
   it('leaves the module key absent until it registers, so $if on modules.<id> works', () => {
@@ -484,13 +537,13 @@ describe('a module that is holding something live', () => {
 
   it('is gated on the space alone when it holds nothing', () => {
     moduleRegistry.register(mod('plain', { contributes: { slots: [chrome] } }), host);
-    expect(gateOf('plain:0')).toEqual({ $: "'plain' in spaceStore.activeModules" });
+    expect(gateOf('plain:0')).toEqual({ $: "'plain' in weApp.spaces.activeModules" });
   });
 
   it('also renders wherever its own key says it is holding something', () => {
     // A bare key now: the registry builds the `modules.<id>.<key>` path rather than the module.
     moduleRegistry.register(mod('held', { contributes: { slots: [chrome], holds: 'active' } }), host);
-    expect(gateOf('held:0')).toEqual({ $: "'held' in spaceStore.activeModules || modules.held.active" });
+    expect(gateOf('held:0')).toEqual({ $: "'held' in weApp.spaces.activeModules || modules.held.active" });
   });
 
   it('gates a panel the same way as a slot', () => {
@@ -522,7 +575,7 @@ describe('panels — the host’s half', () => {
     controls.toggle();
     expect(read(entry.edge)).toBeNull();
     // The titlebar's close goes through the host's action, since the module has no such member.
-    expect(JSON.stringify(entry.closeAction)).toContain('shellStore.closeModulePanel');
+    expect(JSON.stringify(entry.closeAction)).toContain('weApp.layout.closeModulePanel');
   });
 
   it('honours a static bid', () => {
@@ -611,7 +664,7 @@ describe('panels — the host’s half', () => {
         contributes: {
           panels: [
             { name: 'transcript', title: 'T', node: { type: 'we-text', children: ['first'] } },
-            { name: 'extraction', title: 'E', node: { type: 'we-text', children: ['second'] } },
+            { name: 'interpretation', title: 'E', node: { type: 'we-text', children: ['second'] } },
           ],
         },
       }),
@@ -620,9 +673,9 @@ describe('panels — the host’s half', () => {
     const frames = slotRegistry.all().filter((entry) => entry.id.startsWith('dock:twin'));
     // What each frame shows is registered with the panel host, beside the gated frame — see `PanelHost`.
     const json = frames.map((entry) => JSON.stringify([entry.node, panelContent(entry.id.replace(/^dock:/, ''))]));
-    expect(frames.map((f) => f.id)).toEqual(['dock:twin:transcript', 'dock:twin:extraction']);
-    expect(json[0]).toContain("shellStore.panelSupplied['twin:transcript']");
-    expect(json[1]).toContain('"dock":"extraction"');
+    expect(frames.map((f) => f.id)).toEqual(['dock:twin:transcript', 'dock:twin:interpretation']);
+    expect(json[0]).toContain("weApp.layout.panelSupplied['twin:transcript']");
+    expect(json[1]).toContain('"dock":"interpretation"');
     for (const entry of json) expect(entry).not.toContain("panelSupplied['twin']");
     // The module's own contents remain on the other side of the gate.
     expect(json[0]).toContain('first');
@@ -698,7 +751,7 @@ describe('what a store is handed, and what it publishes', () => {
 
   it('keeps secret settings out of deps.settings and reaches them through the kernel', () => {
     let seen: ModuleStoreDeps | undefined;
-    moduleRegistry.provideSettings(() => ({ token: 'shh', verbose: true }));
+    const release = moduleRegistry.provideSettings(() => ({ token: 'shh', verbose: true }));
     moduleRegistry.register(
       mod('sec', {
         manifest: { id: 'sec', name: 'Sec', requires: { kernels: ['secrets'] } },
@@ -721,13 +774,13 @@ describe('what a store is handed, and what it publishes', () => {
     expect(seen!.kernels.secrets?.get('verbose')).toBeUndefined();
     // The host's own read — for a component it lends the module — answers what the store got.
     expect(moduleRegistry.settingsOf('sec')).toEqual({ verbose: true });
-    moduleRegistry.provideSettings(() => ({}));
+    release();
   });
 
   it('answers nothing for the settings of a module nobody registered', () => {
-    moduleRegistry.provideSettings(() => ({ leaked: 'yes' }));
+    const release = moduleRegistry.provideSettings(() => ({ leaked: 'yes' }));
     expect(moduleRegistry.settingsOf('nobody')).toEqual({});
-    moduleRegistry.provideSettings(() => ({}));
+    release();
   });
 
   it('derives capabilities from the manifest and contributions', () => {
@@ -794,6 +847,28 @@ describe('what a template needs', () => {
       children: [{ type: 'CesiumGlobe' }],
     } as never;
     expect(moduleRegistry.requiredBy(schema).sort()).toEqual(['call', 'globe']);
+  });
+
+  it('leaves out a module the template does without, even one whose component it mounts', () => {
+    moduleRegistry.register(
+      mod('globe', {
+        manifest: { id: 'globe', name: 'Globe', requires: { frameworks: ['solid'] } },
+        contributes: { components: { CesiumGlobe: () => null } },
+      }),
+      host,
+    );
+    moduleRegistry.register(mod('call'), host);
+    const schema = {
+      type: 'Column',
+      meta: {
+        name: 'x',
+        description: '',
+        icon: '',
+        requires: { modules: ['call'], optionalModules: ['globe', 'flux'] },
+      },
+      children: [{ type: 'CesiumGlobe' }],
+    } as never;
+    expect(moduleRegistry.requiredBy(schema)).toEqual(['call']);
   });
 
   it('catalogues contributed views', () => {

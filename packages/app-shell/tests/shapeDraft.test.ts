@@ -34,6 +34,7 @@ function sightingDraft(): ShapeDraft {
   const species = { ...emptyDraftProperty(), name: 'species', type: 'text' as const, required: true };
   const draft: ShapeDraft = {
     name: 'Sighting',
+    label: '',
     description: 'A bird sighting',
     icon: 'binoculars',
     classHint: 'A specific observation of a bird.',
@@ -67,7 +68,8 @@ describe('draftToManifest', () => {
     const entity = result.manifest.entities.Sighting;
     // A community's model is a node, so it can be commented on and reacted to like any post.
     expect(entity.extends).toBe('WeNode');
-    expect(entity.flag).toEqual({ predicate: 'we://flag', value: 'we://shape/abc-123/sighting' });
+    // Its records say what they are with `rdf:type` and its class IRI, which the backend writes.
+    expect(entity).not.toHaveProperty('typed');
     expect(entity.interpretationHint).toBe('A specific observation of a bird.');
     expect(entity.properties.species).toMatchObject({
       type: 'string',
@@ -76,7 +78,7 @@ describe('draftToManifest', () => {
       interpretationHint: 'The common name.',
       predicate: 'we://shape/abc-123/species',
     });
-    expect(entity.properties.seenAt).toMatchObject({ type: 'datetime', predicate: 'we://shape/abc-123/seen_at' });
+    expect(entity.properties.seenAt).toMatchObject({ type: 'datetime', predicate: 'we://shape/abc-123/seenAt' });
     expect(entity.properties.certainty).toMatchObject({
       options: ['certain', 'probable', 'unsure'],
       default: 'certain',
@@ -92,20 +94,20 @@ describe('draftToManifest', () => {
   });
 
   /*
-    Extraction eligibility survives the round trip, and is absent rather than false when off.
+    Interpretation eligibility survives the round trip, and is absent rather than false when off.
 
     The whole point of the flag is that a community can mark its own model as something an
     interpreter may write into — so a form that took the tick and dropped it at lowering would
     reproduce, one layer down, the exact gap it exists to close.
   */
-  it('carries the extraction flag onto the entity when it is set', () => {
+  it('carries the interpretation flag onto the entity when it is set', () => {
     const draft = { ...sightingDraft(), extractable: true };
     const result = draftToManifest(draft, UUID);
     expect(result.ok).toBe(true);
     if (result.ok) expect(result.manifest.entities.Sighting.extractable).toBe(true);
   });
 
-  it('omits the extraction flag rather than writing false', () => {
+  it('omits the interpretation flag rather than writing false', () => {
     const result = draftToManifest(sightingDraft(), UUID);
     expect(result.ok).toBe(true);
     // Same rule as `required` and `identity`: a stored definition reads as the declarations
@@ -358,10 +360,10 @@ describe('manifestToDraft', () => {
     if (second.ok) expect(second.manifest).toEqual(first.manifest);
   });
 
-  it('lifts the extraction flag back onto the draft, so editing does not silently clear it', () => {
+  it('lifts the interpretation flag back onto the draft, so editing does not silently clear it', () => {
     const first = draftToManifest({ ...sightingDraft(), extractable: true }, UUID);
     if (!first.ok) throw new Error('fixture failed');
-    // Opening a stored model in the wizard and saving it again must not turn extraction off — the
+    // Opening a stored model in the wizard and saving it again must not turn interpretation off — the
     // one direction this could fail in that nobody would notice until a pass stopped finding things.
     expect(manifestToDraft('Sighting', first.manifest).extractable).toBe(true);
   });

@@ -4,9 +4,27 @@ What a language model can do with WE: the tools, their handlers, and the rules t
 Framework-free, so the editor's AI panel and any host that runs an agent use the same code.
 
 - **`@we/ai-context`** is what the model _knows_ about WE: the reference and the catalogue.
-- **`@we/agent-tools`** (this package) is what it can _do_: create and edit templates, and edit
-  themes.
+- **`@we/agent-tools`** (this package) is what it can _do_: create and edit templates and themes,
+  work with a space's records, and act on the person's screen.
 - **`@we/schema-shared`** holds the rules both use: validation, the catalogue, tree utilities.
+
+## Where things are
+
+The source is laid out by where a tool can run, since that decides whether it can move to a
+backend that runs the agent:
+
+| Folder                | Holds                                                                                                                                        | Runs                                |
+| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------- |
+| `src/core/`           | the shapes every tool takes; `runAgentConversation`, WE's own loop                                                                           | anywhere                            |
+| `src/records/<kind>/` | record toolsets (`template`, `theme`): handed the stored record, they answer the properties to write                                         | anywhere; what the bundle exports   |
+| `src/space/`          | tools over the space the person is in: its records (`createDataToolset`), flows, policy, sharing, and creating a theme                       | only where WE runs the conversation |
+| `src/session/`        | tools only the person's screen can carry out: `show`, choices, pointing, undo, the library, the app's own actions, and reading documentation | declared here, done by the client   |
+| `src/assistant/`      | the space's assistant: what it is told, and which of these tools it is given                                                                 | only where WE runs the conversation |
+
+A tool is a **record toolset** when it can be handed one stored record and answer with the properties to
+write, as `template` and `theme` do. It is a **space tool** when the write is the host's to make: flows
+(`flowToolset.ts`) and the policy (`policyToolset.ts`) check the model's definition here, then save it
+through functions the host supplies.
 
 ## Two ways in
 
@@ -62,18 +80,26 @@ const result = await runAgentConversation({
   converse, // LanguageModelPort.converse
   system,
   turns, // the conversation so far, the request last
-  toolsets: [createDataToolset({ dataset, models }), bindRecordToolset(toolsets.template, host)],
+  toolsets: [createDataToolset({ dataset, models, invoker: me, invoke }), bindRecordToolset(toolsets.template, host)],
   mayWrite: true, // absent: tools that write are not offered at all
   confirm: (question) => askThePerson(question), // absent: nothing that asks runs
 });
 // result.text, result.actions (offer as "Show me" buttons), result.wrote (what changed)
 ```
 
+`invoker` is the person's id, and `invoke` is how the host runs a declared operation, the same call a
+button in a template reaches.
+
 - **`createDataToolset`** is a space's records: describe, find, read, create, update, delete, over
   the entity proxies and so through the app's own write path, the space's policy included. Beside
-  them, WE's conventions: `write_post` writes a composition, and a reply as a response threaded under
-  its subject; `in` puts a record in a collection. `define_model` is offered when the host can define
-  one.
+  them, WE's conventions: `write_post` writes a composition through `core.createPost`, and a reply as
+  a response threaded under its subject; `in` puts a record in a collection; `create_record` for an
+  entity whose creation has rules (a Signal, an Involvement) runs the operation that holds them.
+  `define_model` is offered when the host can define one, and `move_record` when the host can ask for
+  a record's move through a workflow — the person's vote, so it asks them first. Everything runs as `invoker` (the person's
+  id), and the declared operations are offered too: `list_operations` reads them from the registry
+  with their params and what each may write, and `run_operation` runs one through `runOperation` as
+  that person, asking first when it deletes.
 - **`bindRecordToolset`** runs a record toolset in the same conversation: each tool gains an `id`,
   and the host's `read`, `write` and `create` stand where a backend's host would.
 - **The loop's guards** hold whatever the model asks for: a tool that writes is neither offered nor

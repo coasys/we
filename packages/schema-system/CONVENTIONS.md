@@ -4,12 +4,15 @@ Rules and patterns for building and maintaining the schema-driven rendering syst
 
 ## Package Structure
 
-| Directory | Package             | Purpose                                                         |
-| --------- | ------------------- | --------------------------------------------------------------- |
-| `shared/` | `@we/schema-shared` | Framework-agnostic types, prop resolvers, validators, mutations |
-| `solid/`  | `@we/schema-solid`  | SolidJS renderer implementation                                 |
+| Directory           | Package                    | Purpose                                                         |
+| ------------------- | -------------------------- | --------------------------------------------------------------- |
+| `expressions/`      | `@we/expressions`          | The expression language and its core functions                  |
+| `shared/`           | `@we/schema-shared`        | Framework-agnostic types, prop resolvers, validators, mutations |
+| `kit/`              | `@we/schema-kit`           | Portable fragments                                              |
+| `frameworks/solid/` | `@we/schema-solid`         | SolidJS renderer implementation                                 |
+| `conformance/`      | `@we/template-conformance` | Vectors recorded from this implementation                       |
 
-All operator resolution logic lives in `shared/` — the renderer layer (`solid/`) only handles DOM construction and framework-specific reactivity.
+All operator resolution logic lives in `shared/` — the renderer layer (`frameworks/solid/`) only handles DOM construction and framework-specific reactivity.
 
 ## Four Layers, One Grammar
 
@@ -23,10 +26,13 @@ tokens:
 | Handlers  | `$invoke`, `$setLocal`, `$toggleLocal`, `$toggleLocalIn`, `$callLocal`, `$touch`, `$resetLocal`                       | A closed set of verbs; grants and `destructive` flags attach to verbs |
 | Values    | `{ $: "count(local.rows) > 0 && local.search != ''" }`                                                                | One expression language — closed grammar, open function library       |
 
-The value layer lives in `shared/src/expressions/`: `ast.ts` (the grammar and why it is closed),
-`lexer.ts`/`parser.ts`, `printer.ts` (canonical round trip for the editor), `evaluate.ts` (total,
-inert, reactive), `check.ts` (column-precise static checking), `functions.ts` (the library).
-`propResolvers/expression.ts` is the dispatcher branch that evaluates it.
+The value layer is its own package, `@we/expressions` (`expressions/src/`), so that something with
+no renderer — the entity layer evaluating a declared operation — can run it without the schema
+engine: `ast.ts` (the grammar and why it is closed), `lexer.ts`/`parser.ts`, `printer.ts` (canonical
+round trip for the editor), `evaluate.ts` (total, inert, reactive), `check.ts` (column-precise
+static checking), `functions.ts` (the core library). `shared/src/propResolvers/expression.ts` is
+the dispatcher branch that evaluates it, and `shared/src/rendererFunctions.ts` registers the
+form-state readers, `formatJson` and `spanningForest`, which are the renderer's and so not core.
 
 **Rules:**
 
@@ -43,22 +49,27 @@ inert, reactive), `check.ts` (column-precise static checking), `functions.ts` (t
 A function is code, and gets the bar code gets: **three real uses**, or a divergence that is already
 a bug. Then:
 
-1. **Define it** in `shared/src/expressions/functions.ts` with `defineFunction({ name, category,
+1. **Define it** in `expressions/src/functions.ts` with `defineFunction({ name, category,
 params, doc, example, impl })`. `params` in the library notation (`limit?`, `...values`); `doc`
    one sentence saying what it answers and what it does with bad input.
 2. **Keep it pure and total.** No I/O, no throwing. Wrong-typed input answers with the empty value
    of its kind (`[]`, `''`, `0`, `false`, `undefined`) — a template that renders too little is
    recoverable, one that throws mid-paint takes the tree with it.
-3. **Test it** in `shared/src/expressions/expressions.test.ts`.
+3. **Test it** in `expressions/src/expressions.test.ts`. Every function defined there is **core**
+   (`CORE_FUNCTIONS`): callable from a declared operation as well as a template, so it must mean the
+   same on every host.
 4. **Regenerate the context** — `pnpm --filter @we/ai-context generate-context`. The reference
    lists the library from the registry; there is no doc to edit. `OPERATORS.md` and `README.md`
    describe the layers, not the functions.
 
 Nothing else changes: not the parser, not the validator, not the renderer, not the zod union.
 
-A function only one deployment needs is a **host source** — an entry in
-`packages/app-shell/src/shared/sources/index.ts`, catalogued into the context and known to the
-validator the same way.
+A function the host provides, rather than the language, is a **catalog function**:
+
+1. **Describe it** in `shared/src/catalogs/functions.ts`: what it reads, what it answers, an example.
+2. **Implement it** under `packages/app-shell/src/shared/sources/`, and map its name to the code in
+   `index.ts` there. `catalogFunctions.test.ts` fails when a function has only one of the two.
+3. **Regenerate the context**, which also prints the description into `docs/spec/host-functions/`.
 
 ## Adding a Handler Token
 
@@ -123,10 +134,13 @@ The renderer resolves `node.type` to a component using these rules (in order):
 
 1. **Operator** — `$each`, `$if`, `$routes`, `$animate`, `$single` are handled as special cases.
 2. **Registry lookup** — check the component registry by exact name.
-3. **Native element** — lowercase single-word (`div`, `span`) → HTML element; hyphenated (`we-button`) → web component.
-4. **Error** — unknown type throws.
+3. **Native element** — a lowercase single word (`div`, `span`) on the allowlist in `shared/src/templateElements.ts`. One that is not on it draws nothing, with one warning.
+4. **Web component** — any hyphenated name (`we-button`), registered or not.
+5. **Anything else** — an unknown PascalCase or `$` type draws a missing-component marker and logs an error. It never throws, so one bad node costs that node and not the page.
 
-**Naming convention:** PascalCase names (e.g. `AppShell`) are expected to be registered components. Lowercase/hyphenated names are native elements.
+**Naming convention:** PascalCase names (e.g. `AppShell`) are expected to be registered components.
+
+The node types the host resolves before rendering (`$part` and others) are in [OPERATORS.md](./OPERATORS.md).
 
 ## Schema Structure
 

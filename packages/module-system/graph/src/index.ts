@@ -21,21 +21,35 @@
  * graphs on one page share an expansion state, which is not a thing anyone wants.
  */
 import { defineModule, type ModuleDefinition, type ModuleHost } from '@we/module-shared';
+import type { SchemaNode } from '@we/schema-shared';
 
 import { contentTree, knowledgeMap, schemaMap, staticDiagram } from './fragments';
+import { graphFunctions } from './functions';
+import { GRAPH_LIBRARY_PARTS } from './parts';
 
 export { contentTree, knowledgeMap, schemaMap, staticDiagram } from './fragments';
 export { GRAPH_PLUGIN_CATALOG } from './catalog';
+export * from './library';
+export { GRAPH_LIBRARY_PARTS } from './parts';
+export type { GraphLibraryPart } from './parts';
+export * from './samples';
+
+/**
+ * A graph as it is placed: with a height of its own. The fragments fill whatever box they are given,
+ * which is right in a page built round one and draws nothing at all where the box has no height.
+ */
+const placed = (graph: SchemaNode): SchemaNode => ({ ...graph, props: { ...graph.props, height: '420px' } });
 
 /**
  * Build the module definition.
  *
- * A factory taking the component, for the reason in the file header. Backend-agnostic: everything the
+ * A factory taking the component and the host's halves of the functions, for the reason in the file
+ * header and in `functions.ts`. Backend-agnostic: everything the
  * graph reads goes through the host's query binding, so `requires.backends` stays omitted — the
  * portable default. `frameworks` names solid because the *component* is Solid, even though this file
  * is not.
  */
-export function createGraphModule(graphViewComponent: unknown): ModuleDefinition {
+export function createGraphModule(graphViewComponent: unknown, functions?: ModuleHost['functions']): ModuleDefinition {
   return defineModule({
     manifest: {
       id: 'graph',
@@ -48,6 +62,8 @@ export function createGraphModule(graphViewComponent: unknown): ModuleDefinition
     },
     contributes: {
       components: { GraphView: graphViewComponent },
+      /** Weighing voices on a canvas, and the spines a tree can follow. See `functions.ts`. */
+      functions: graphFunctions(functions),
       /**
        * Placeable graphs. Named rather than parameterised where a fragment is genuinely fixed, and a
        * function where the only thing that varies is the entity — `knowledgeMap({ entity: 'Belief' })`
@@ -55,21 +71,31 @@ export function createGraphModule(graphViewComponent: unknown): ModuleDefinition
        */
       parts: {
         schemaMap: {
-          node: schemaMap,
+          node: placed(schemaMap),
           label: 'Schema map',
           description: 'The kinds of thing this space holds, and how they connect.',
         },
-        contentTree: { node: contentTree, label: 'Content tree', description: 'What this space holds, as a tree.' },
-        staticDiagram: { node: staticDiagram, label: 'Diagram', description: 'A small fixed diagram, to start from.' },
+        contentTree: {
+          node: placed(contentTree),
+          label: 'Content tree',
+          description: 'What this space holds, as a tree.',
+        },
+        staticDiagram: {
+          node: placed(staticDiagram),
+          label: 'Diagram',
+          description: 'A small fixed diagram, to start from.',
+        },
         knowledgeMapPosts: {
-          node: knowledgeMap({ entity: 'Post' }),
-          label: 'Knowledge map',
+          node: placed(knowledgeMap({ entity: 'CollectionBlock', where: { kind: 'post' } })),
+          label: 'Post map',
           description: 'The posts here and what connects them.',
         },
+        ...GRAPH_LIBRARY_PARTS,
       },
     },
   });
 }
 
 /** The one factory shape every module package exports — the generated registry imports it. */
-export const createModule = (host: ModuleHost): ModuleDefinition => createGraphModule(host.components.GraphView);
+export const createModule = (host: ModuleHost): ModuleDefinition =>
+  createGraphModule(host.components.GraphView, host.functions);

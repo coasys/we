@@ -1,0 +1,293 @@
+/**
+ * RuntimeStore — the backend process's own settings, and the consent prompts it raises.
+ *
+ * The store over `RuntimeAdminPort`, in parts: how the backend is started (`runtime/executor.ts`), who
+ * and what it lets in (`runtime/access.ts`), its peer network (`runtime/network.ts`), the consent
+ * requests it raises (`runtime/consent.ts`), and what an earlier version stored (`runtime/recordUpgrade.ts`). One call runner (`runtime/calls.ts`) serves them all, so
+ * the runtime's settings have one error line and each control spins for its own call. This file is the
+ * interface and the composition. Administering models — the other port, `ModelAdminPort` — is
+ * `ModelAdminStore`'s, with an error line of its own.
+ *
+ * Both jobs are things the launcher used to do on WE's behalf, and both stopped happening when the
+ * desktop hosts started bundling the backend instead of shelling out to it.
+ *
+ * **Settings** are loaded when the settings overlay opens rather than at boot: a user who never opens
+ * settings should not pay round trips for them, and the data is stale the moment it lands anyway.
+ *
+ * **Consent** requests are not optional to handle; see `runtime/consent.ts`. What the consent dialog
+ * shows is held by the host's prompts (`prompts.ts`) with every other safety prompt's, so this store
+ * holds no prompt state of its own.
+ *
+ * Every capability is feature-detected against the port, so a backend supplying none of it leaves
+ * `canManageTrust` and friends false and the settings template renders nothing for that section.
+ * The in-memory backend supplies no runtime port at all, which is the case that keeps this honest.
+ *
+ * Written against the reactivity port.
+ */
+import type { AuthorizedApp, ConsentRequest, InstalledLanguage, UnsupportedCapability } from '@we/backend-shared';
+import type { Accessor, ReactivityPort } from '@we/reactivity';
+
+import { distinctSignal } from '../distinctSignal';
+import type { PlatformAdapter } from '../platform/types';
+import type { Toasts } from '../toasts';
+import type { HostPrompts } from './prompts';
+import { createRuntimeAccess } from './runtime/access';
+import { createRuntimeCalls } from './runtime/calls';
+import { createRuntimeConsent } from './runtime/consent';
+import { createExecutorAdmin, type ExecutorConfigRow } from './runtime/executor';
+import { createNetworkDiagnostics } from './runtime/network';
+import { createRecordUpgrades, type RecordUpgradeRow, type UpgradableDataset } from './runtime/recordUpgrade';
+import type { SessionStore } from './SessionStore';
+
+export interface RuntimeStore {
+  // ── Capability flags (schemas gate sections on these) ────────────────────────
+  /** True when this backend exposes any runtime administration at all. */
+  canAdminister: Accessor<boolean>;
+  canManageTrust: Accessor<boolean>;
+  canManageNetwork: Accessor<boolean>;
+  /**
+   * The networking layer can be restarted from here. Separate from `canManageNetwork` because a
+   * backend can offer the diagnostics without a restart that actually does anything.
+   */
+  canRestartNetwork: Accessor<boolean>;
+  canManageApps: Accessor<boolean>;
+  canManageLanguages: Accessor<boolean>;
+  /**
+   * How the backend starts can be changed: this host starts it, or it is a server this person
+   * operates and reached by its address. False on web, where the app connects to an executor someone
+   * else started, and on a server where this person is only an agent.
+   */
+  canConfigureExecutor: Accessor<boolean>;
+  /**
+   * The backend is a server reached by its address, not one this computer runs. The executor
+   * settings are that server's, and what only its own machine may change is shown and not offered.
+   */
+  executorOnServer: Accessor<boolean>;
+
+  // ── State ────────────────────────────────────────────────────────────────────
+  /**
+   * Capabilities this backend was asked for and does not have, each as `{ name, firstSeen }`.
+   *
+   * What a stale node looks like from inside the app. The adapter degrades rather than failing when
+   * the backend predates a feature, so the symptom reaches a person as a part of the app quietly
+   * doing less — a review list with no model names, a card with no icon — with nothing connecting
+   * it to the node. This is the connection, and `name` is the backend's own word for the capability
+   * so it can be searched for in that backend's source.
+   *
+   * **Empty means nothing has been refused yet, not that the backend is current.** Nothing is
+   * recorded until something asks, so a screen showing this should say so rather than reporting
+   * silence as health.
+   */
+  unsupportedCapabilities: Accessor<UnsupportedCapability[]>;
+  languages: Accessor<InstalledLanguage[]>;
+  trustedAgents: Accessor<string[]>;
+  authorizedApps: Accessor<AuthorizedApp[]>;
+  /** Backend diagnostic blob, displayed verbatim. Empty until requested. */
+  networkMetrics: Accessor<string>;
+  /** The peer records this node holds, exactly as the backend gave them — what gets copied. */
+  peerInfos: Accessor<string[]>;
+  /** The same records decoded for reading, as JSON. Display only; empty until loadPeerInfos(). */
+  peerInfosReadable: Accessor<string>;
+  /**
+   * The actions with a runtime call in flight, by name — `'loadNetworkMetrics' in runtimeStore.pending`.
+   * What a control's spinner should read, so it spins for its own call and not for everyone's.
+   */
+  pending: Accessor<string[]>;
+  /** True while any runtime call is in flight. Prefer `pending`: a spinner on this lies about which. */
+  loading: Accessor<boolean>;
+  /** Last runtime error, for display. Cleared at the start of each call. */
+  error: Accessor<string>;
+  /** True when a database export/import can be offered: the backend does it, the host names the file. */
+  canBackUp: Accessor<boolean>;
+  /** Per-crate log levels the user has set, as rows. Empty means the backend's own defaults. */
+  logLevels: Accessor<{ crate: string; level: string }[]>;
+  /** What the last export or import did, for display. Empty until one runs. */
+  backupStatus: Accessor<string>;
+  /** Whether the backend serves MCP on its next start, and on which port. */
+  mcpEnabled: Accessor<boolean>;
+  mcpPort: Accessor<number>;
+  /** Settings have been changed that the running backend has not picked up. */
+  executorRestartPending: Accessor<boolean>;
+  /**
+   * The backend's config file, where it keeps one this app may write (the desktop app's own
+   * executor): its path, empty otherwise. Gate the config rows on it.
+   */
+  executorConfigFile: Accessor<string>;
+  /**
+   * Every key of that file, as rows: `value` ready to show, `kind` the control it takes
+   * (`boolean`, `number`, `text`, or `fixed` for one only shown), `editable`, and `note` saying
+   * why one is not (a flag of this start sets it).
+   */
+  executorConfigRows: Accessor<ExecutorConfigRow[]>;
+  /** The newest lines of this run's backend log, oldest first, one string. Empty until loaded. */
+  executorLogTail: Accessor<string>;
+  /**
+   * Restart can be offered: the host starts the backend, or the server has not refused it. A server
+   * restarts only from its own machine by default, and once it has said so Restart is not offered.
+   */
+  canRestartExecutor: Accessor<boolean>;
+  /** The backend can bring records an earlier version stored up to date. */
+  canUpgradeRecords: Accessor<boolean>;
+  /** The datasets the last check found something in. Empty until one runs. */
+  recordUpgrades: Accessor<RecordUpgradeRow[]>;
+  /** What the last check or upgrade did, for display. Empty until one runs. */
+  recordUpgradeStatus: Accessor<string>;
+  /** The consent request awaiting a decision, if any. Schemas render a modal on this. */
+  pendingConsent: Accessor<ConsentRequest | null>;
+  /** A secret returned by an approval that must be relayed to the asker by hand. */
+  consentSecret: Accessor<string>;
+
+  // ── Actions ──────────────────────────────────────────────────────────────────
+  loadLanguages: () => Promise<void>;
+  installLanguage: (address: string) => Promise<void>;
+  removeLanguage: (address: string) => Promise<void>;
+  loadTrustedAgents: () => Promise<void>;
+  trustAgent: (id: string) => Promise<void>;
+  untrustAgent: (id: string) => Promise<void>;
+  loadAuthorizedApps: () => Promise<void>;
+  revokeApp: (id: string) => Promise<void>;
+  removeApp: (id: string) => Promise<void>;
+  /** Fetch the metrics. Clears what was there first, so a stale snapshot never stands in for this one. */
+  loadNetworkMetrics: () => Promise<void>;
+  /** Copy the metrics currently loaded to the clipboard, with a toast either way. */
+  copyNetworkMetrics: () => Promise<void>;
+  restartNetwork: () => Promise<void>;
+  loadPeerInfos: () => Promise<void>;
+  /** Copy the peer records currently loaded, as a JSON array `addPeerInfos` accepts. */
+  copyPeerInfos: () => Promise<void>;
+  /** Add pasted peer records. Resolves whether they were added — clear the paste box on `result`. */
+  addPeerInfos: (infos: string) => Promise<boolean>;
+  setMcpEnabled: (enabled: boolean) => Promise<void>;
+  /** Set one crate's level. Adds it when it is not already set — one action for both. */
+  setLogLevel: (crate: string, level: string) => Promise<void>;
+  /** Drop an override, returning that crate to the backend's default. */
+  removeLogLevel: (crate: string) => Promise<void>;
+  /** Ask for a file, then have the backend write everything to it. */
+  exportDatabase: () => Promise<void>;
+  /** Ask for a file, then have the backend read it back in. */
+  importDatabase: () => Promise<void>;
+  setMcpPort: (port: number) => Promise<void>;
+  /**
+   * Start the backend over so the written settings take effect. On this computer the window reloads,
+   * so it does not return; on a server it asks the server's supervisor and returns, with no reload.
+   */
+  restartExecutor: () => Promise<void>;
+  /** Write one key of the config file. Takes the row's key and the control's value; empty clears it. */
+  setExecutorConfigValue: (key: string, value: unknown) => Promise<void>;
+  /** Read the newest lines of the backend's log. */
+  loadExecutorLogTail: () => Promise<void>;
+  /** Look through every dataset for records in an earlier form. Writes nothing. */
+  checkRecordUpgrades: () => Promise<void>;
+  /** Upgrade one dataset's records, for everybody who shares it. */
+  upgradeRecords: (datasetId: string) => Promise<void>;
+  approveConsent: () => Promise<void>;
+  denyConsent: () => Promise<void>;
+  dismissConsentSecret: () => void;
+}
+
+/** What the runtime store reads of the session. */
+export type RuntimeSession = Pick<SessionStore, 'backendPorts'>;
+
+/** What it reads of the shell store: whether the settings overlay is open. */
+export interface RuntimeShell {
+  activeView: Accessor<string | null>;
+}
+
+export interface RuntimeStoreDeps {
+  reactivity: ReactivityPort;
+  toasts: Pick<Toasts, 'success' | 'error'>;
+  /** The host's hold on the backend it starts, where it starts one, and the clipboard. */
+  platform: Pick<PlatformAdapter, 'executor' | 'copyText'>;
+  sessionStore: RuntimeSession;
+  shellStore: RuntimeShell;
+  /** The host's safety prompts, where the consent dialog's state is held. */
+  prompts: Pick<HostPrompts, 'cell'>;
+  /** Every dataset this agent holds, read when an upgrade of their records is asked for. */
+  datasets: () => readonly UpgradableDataset[];
+}
+
+/*
+  The parts, in the order they are built: the call runner every part shares; who and what the node
+  lets in, how it is started, its network, and the consent requests it raises, which read the app list
+  again after an approval.
+*/
+export function createRuntimeStore(deps: RuntimeStoreDeps): RuntimeStore {
+  const { reactivity, toasts, platform, prompts } = deps;
+  const { memo, effect, untrack, onCleanup } = reactivity;
+  const session = deps.sessionStore;
+  const shell = deps.shellStore;
+  const calls = createRuntimeCalls(reactivity);
+  const runtime = () => session.backendPorts()?.runtime;
+
+  const canAdminister = memo(() => !!runtime());
+
+  /**
+   * What the backend turned out not to support, kept current as more of it is discovered.
+   *
+   * A signal fed by the port's own subscription rather than a memo over `runtime()`: the list grows
+   * when some unrelated call is refused, which changes nothing a memo could be tracking. Without
+   * the subscription a settings page would render whatever was known when it mounted — and for the
+   * first gap of a session that is an empty list, which is exactly the reader who went looking.
+   *
+   * Re-read wholesale on each notification rather than appended to, so the port stays the one
+   * answer to what is missing and the handler carries no payload to get out of step with it.
+   */
+  const [unsupportedCapabilities, setUnsupportedCapabilities] = distinctSignal<UnsupportedCapability[]>(reactivity, []);
+  effect(() => {
+    const port = runtime();
+    setUnsupportedCapabilities(port?.unsupported?.() ?? []);
+    // A backend that reports gaps but cannot say when a new one appears is still worth showing;
+    // it is simply a snapshot, which is what an absent subscription honestly is.
+    const stop = port?.onUnsupported?.(() => setUnsupportedCapabilities(port.unsupported?.() ?? []));
+    if (stop) onCleanup(stop);
+  });
+
+  const access = createRuntimeAccess({ reactivity, calls, runtime });
+  const executor = createExecutorAdmin({ reactivity, calls, runtime, platform });
+  const network = createNetworkDiagnostics({ reactivity, toasts, calls, runtime, platform });
+  const consent = createRuntimeConsent({ reactivity, calls, runtime, prompts, access });
+
+  const recordUpgrades = createRecordUpgrades({
+    reactivity,
+    calls,
+    port: () => session.backendPorts()?.recordUpgrade,
+    datasets: deps.datasets,
+  });
+
+  // ── On-demand loading ────────────────────────────────────────────────────────
+  // The schema language has no mount hook, and the alternatives are both worse than this: loading
+  // at boot spends round trips on data most sessions never look at, while a "Load" button in each
+  // section makes the page start empty and asks the user to do the app's job. Opening the settings
+  // overlay is the actual demand signal, and it is already reactive state. The model-admin store
+  // keeps its own, since its sections are also on a first run's AI step.
+  effect(() => {
+    if (shell.activeView() !== 'settings') return;
+    // A new backend is read afresh; the reads themselves are not what the effect follows.
+    void session.backendPorts();
+    const wanted = {
+      trust: access.canManageTrust(),
+      apps: access.canManageApps(),
+      languages: access.canManageLanguages(),
+      executor: executor.members.canConfigureExecutor(),
+    };
+    untrack(() => {
+      if (wanted.trust) void access.loadTrustedAgents();
+      if (wanted.apps) void access.loadAuthorizedApps();
+      if (wanted.languages) void access.loadLanguages();
+      if (wanted.executor) void executor.loadExecutorSettings();
+    });
+  });
+
+  return {
+    ...access,
+    ...executor.members,
+    ...network,
+    ...consent,
+    ...recordUpgrades,
+    canAdminister,
+    unsupportedCapabilities,
+    pending: calls.pending,
+    loading: calls.loading,
+    error: calls.error,
+  };
+}

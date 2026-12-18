@@ -11,7 +11,7 @@ export const marketplaceBrowser: SchemaNode = marketplaceList({
   card: {
     mode: 'compact',
     installLabel: 'Install to Space',
-    installed: { $: 'count(filter(templateStore.spaceTemplates, { id: marketplaceTemplate.slug }))' },
-    onInstall: { $invoke: 'templateStore.installToSpace', args: [{ $: 'marketplaceTemplate.id' }] },
+    installed: { $: 'count(filter(weApp.templates.spaceTemplates, { id: marketplaceTemplate.slug }))' },
+    onInstall: { $invoke: 'weApp.templates.installToSpace', args: [{ $: 'marketplaceTemplate.id' }] },
   },
 });

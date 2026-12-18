@@ -24,21 +24,21 @@ export interface AgentSettingsRecord extends RecordInstance {
   currentTemplateId: string;
   defaultTemplateId: string;
   appTemplateId: string;
-  installedBundles: string;
+  installedBundles?: unknown;
   currentThemeId: string;
   defaultThemeId: string;
   systemLightThemeId: string;
   systemDarkThemeId: string;
-  displayPreferences: string;
-  datasetOrder: string;
+  displayPreferences?: unknown;
+  datasetOrder?: unknown;
   globalSpaceJoined: boolean;
   globalSpaceUrl: string;
   useSpaceTemplate: boolean;
   useTemplateTheme: boolean;
   followTemplateUpdates: boolean;
   themeScope: string;
-  installedModules: string;
-  moduleSettings: string;
+  installedModules?: unknown;
+  moduleSettings?: unknown;
   hiddenTemplates: TemplateRecord[];
   installedThemes: ThemeRecord[];
   spaceTemplatePreferences: SpaceTemplatePreferenceRecord[];
@@ -60,6 +60,22 @@ export interface AudioBlockRecord extends WeNodeRecord {
   duration: number;
   albumArt: string;
   version: number;
+}
+
+export interface BundleListingRecord extends WeNodeRecord {
+  name: string;
+  description: string;
+  icon: string;
+  origin: string;
+  slug: string;
+  version: number;
+  bundleId: string;
+  kind: string;
+  bundle: string | null;
+  screenshots: string[];
+  addScreenshots(value: string | { id: string }, batch?: string): Promise<unknown>;
+  removeScreenshots(value: string | { id: string }, batch?: string): Promise<unknown>;
+  setScreenshots(values: (string | { id: string })[], batch?: string): Promise<unknown>;
 }
 
 export interface CalloutBlockRecord extends WeNodeRecord {
@@ -88,7 +104,7 @@ export interface CollectionBlockRecord extends WeNodeRecord {
   sourceRef: string;
   sourceName: string;
   autoExtract?: boolean;
-  extractionTargets: string;
+  extractionTargets?: unknown;
   children: string[];
   arranges: string[];
   gathers?: string;
@@ -113,7 +129,7 @@ export interface DividerBlockRecord extends WeNodeRecord {
 export interface EdgeRouteRecord extends RecordInstance {
   sourceAnchor: string;
   targetAnchor: string;
-  points: string;
+  points?: unknown;
   connection?: string;
 }
 
@@ -173,7 +189,7 @@ export interface InvolvementTypeRecord extends WeNodeRecord {
   color: string;
   semantic: 'responsible' | 'reviewing' | 'committed' | 'interested' | 'declined';
   reflexive: boolean;
-  appliesTo: string;
+  appliesTo?: unknown;
   retired: boolean;
   schemaVersion: number;
 }
@@ -254,11 +270,19 @@ export interface RoleRecord extends RecordInstance {
 export interface RoleGrantRecord extends RecordInstance {
   role: string;
   agent: string;
-  revokedAt: string;
+}
+
+export interface RoleRevocationRecord extends RecordInstance {
+  grant: string;
+}
+
+export interface WiringRecord extends RecordInstance {
+  bundle: string;
+  slots?: unknown;
 }
 
 export interface PolicyRecord extends RecordInstance {
-  document: string;
+  document?: unknown;
 }
 
 export interface ShapeRecord extends WeNodeRecord {
@@ -304,13 +328,16 @@ export interface SpaceRecord extends WeNodeRecord {
   coverImage?: string;
   defaultTemplateId: string;
   defaultThemeId: string;
-  enabledModules: string;
-  enabledViews: string;
-  extractionTargets: string;
+  enabledModules?: unknown;
+  enabledViews?: unknown;
+  slotViews?: unknown;
+  calendars?: unknown;
+  placedViews?: unknown;
+  extractionTargets?: unknown;
   autoInterpret: boolean;
   threadMode: string;
-  moduleSettings: string;
-  archivedWorkflows: string;
+  moduleSettings?: unknown;
+  archivedWorkflows?: unknown;
   taskWorkflowRule: string;
   location?: LocationBlockRecord;
   taskStates: string[];
@@ -326,9 +353,9 @@ export interface SpaceRecord extends WeNodeRecord {
 
 export interface SpacePreferenceRecord extends WeNodeRecord {
   spaceUuid: string;
-  mutedModules: string;
-  moduleSettings: string;
-  hiddenViews: string;
+  mutedModules?: unknown;
+  moduleSettings?: unknown;
+  hiddenViews?: unknown;
   templateId: string;
   themeId: string;
 }
@@ -369,7 +396,7 @@ export interface TaskStateRecord extends WeNodeRecord {
   retired: boolean;
   approvals: number;
   approverKind: string;
-  evidence: string;
+  evidence?: unknown;
   schemaVersion: number;
 }
 
@@ -389,6 +416,12 @@ export interface TemplateRecord extends WeNodeRecord {
   setScreenshots(values: (string | { id: string })[], batch?: string): Promise<unknown>;
 }
 
+export interface TemplateVersionRecord extends RecordInstance {
+  template: string;
+  version: number;
+  schema: string | null;
+}
+
 export interface TextBlockRecord extends WeNodeRecord {
   style: string;
   listItem: string;
@@ -397,7 +430,7 @@ export interface TextBlockRecord extends WeNodeRecord {
   align: string;
   direction: string;
   text: string;
-  marks: string;
+  marks?: unknown;
   source: string;
   version: number;
 }
@@ -441,7 +474,7 @@ export interface ModelRunRecord extends RecordInstance {
   outcome: string;
   error: string;
   recordCount: number;
-  detail: string;
+  detail?: unknown;
   prompt: string;
   output: string;
 }
@@ -449,9 +482,9 @@ export interface ModelRunRecord extends RecordInstance {
 export interface TypeStyleRecord extends RecordInstance {
   nodeType: string;
   color: string;
-  display: string;
-  controls: string;
-  authoring: string;
+  display?: unknown;
+  controls?: unknown;
+  authoring?: unknown;
 }
 
 export interface VideoBlockRecord extends WeNodeRecord {

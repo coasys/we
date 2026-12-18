@@ -6,8 +6,9 @@
 import assert from 'node:assert/strict';
 
 import { createSpace } from '../steps/space.mjs';
+import { showCanvas } from './canvas.mjs';
 import { CALL_STEP, SLOW, STUB, until, vertical } from './context.mjs';
-import { DNA, installDnaThroughUi, installFlows, spacePerspective } from './dna.mjs';
+import { DNA, installDnaThroughUi, expectWorkflows, spacePerspective } from './dna.mjs';
 import { untilItem } from './flows.mjs';
 import {
   callThatFinds,
@@ -17,10 +18,12 @@ import {
   openOnCanvas,
   openSpacePath,
   recordOf,
+  treeRow,
 } from './steps.mjs';
+import { V4_CALL } from './stub-llm.mjs';
 
 const SPACE = 'Decide together';
-const FLOW = DNA.flows.find((f) => f.name === 'Decide') ?? DNA.flows[0];
+const FLOW = DNA.workflows.find((f) => f.name === 'Decide') ?? DNA.workflows[0];
 const CLASS = FLOW?.entities[0];
 const [FIRST, ...REST] = (FLOW?.states ?? []).map((s) => s.name);
 const GATED = FLOW?.states.find((s) => s.requires?.some((r) => r.kind === 'approvals' && r.count >= 2))?.name;
@@ -29,7 +32,7 @@ const BEFORE_GATE = REST[REST.indexOf(GATED) - 1] ?? FIRST;
 vertical('V4 decide flow: two approvals', (v) => {
   let alice, bob, shared, perspective, bobPerspective, question;
 
-  v.step('the package and its flows are installed, and the flows page lists them', async () => {
+  v.step('the package and its flows are installed, and each flow opens at /workflows?flow=<name>', async () => {
     assert.ok(GATED, `the package has a flow with a two-approval state (${FLOW?.name})`);
     alice = await v.person('Alice');
     shared = await createSpace(alice.page, alice.account, SPACE, 'mesh');
@@ -41,17 +44,20 @@ vertical('V4 decide flow: two approvals', (v) => {
       DNA.classes.map((c) => c.name),
       perspective,
     );
-    await installFlows(alice.ports, perspective);
-    // Loaded, not reached through the tree: the app reads a space's workflows when the space opens
-    // and after its own writes, so flows another client installed show on the next load.
-    await openSpacePath(alice.page, shared, '/workflows');
-    // The page's own list: each flow is a button named for it and its record count. The space tree lists
-    // the flows too, as tree items under Social DNA, so a bare text match can land on a row there.
-    for (const flow of DNA.flows)
-      await alice.page
-        .getByRole('button', { name: new RegExp(`^${flow.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s+\\d+$`) })
+    await expectWorkflows(alice.ports, perspective);
+    // Loaded first: the app reads a space's flows when the space opens and after its own writes, so
+    // flows another client installed show on the next load. Each flow is a row under Social DNA, in the
+    // bundle that brings it, and opens a page of its own, which names it.
+    await openSpacePath(alice.page, shared);
+    await treeRow(alice.page, new RegExp(`^${DNA.name}\\b`), 'Social DNA')
+      .first()
+      .press('ArrowRight', { timeout: 60_000 });
+    for (const flow of DNA.workflows) {
+      await treeRow(alice.page, new RegExp(`^${flow.label ?? flow.name}$`), 'Social DNA')
         .first()
-        .waitFor({ timeout: 60_000 });
+        .click({ timeout: 60_000 });
+      await alice.page.waitForURL((url) => url.searchParams.get('flow') === flow.name, { timeout: 60_000 });
+    }
   });
 
   v.step('Bob joins the space', async () => {
@@ -63,7 +69,10 @@ vertical('V4 decide flow: two approvals', (v) => {
     `a call finds a ${CLASS}, and Alice accepts it`,
     async () => {
       await openSpacePath(alice.page, shared);
-      const { found } = await callThatFinds(alice, perspective, [CLASS]);
+      // One question, not the film: a decision, a risk or a task in the same call is what left the
+      // real tier with no TeamQuestion (nightly 2026-11-26, #93214). V4_CALL is the object the
+      // unit test reads, so this call site cannot drift back to the film on its own.
+      const { found } = await callThatFinds(alice, perspective, [CLASS], V4_CALL);
       question = recordOf(found, CLASS);
       assert.ok(question, `a ${CLASS} was found`);
       await alice.ports.interpretation.accept(perspective, question.id);
@@ -72,8 +81,8 @@ vertical('V4 decide flow: two approvals', (v) => {
   );
 
   v.step(`Alice starts ${FLOW.name} on the ${CLASS} from its inspector`, async () => {
-    await openOnCanvas(alice.page, question.title);
-    await alice.page.getByRole('button', { name: 'Start a workflow on this' }).first().click({ timeout: 60_000 });
+    await openOnCanvas(alice.page, question.title, { type: CLASS });
+    await alice.page.getByRole('button', { name: 'Start a flow' }).first().click({ timeout: 60_000 });
     await alice.page.getByRole('menuitem', { name: FLOW.name }).click();
     const item = await untilItem(
       alice.ports,
@@ -123,7 +132,7 @@ vertical('V4 decide flow: two approvals', (v) => {
     'Bob agrees, and the run moves on with two approvals',
     async () => {
       await openSpacePath(bob.page, shared);
-      await openOnCanvas(bob.page, question.title);
+      await openOnCanvas(bob.page, question.title, { type: CLASS });
       await openInspectorWorkflows(bob.page);
       await bob.page.getByRole('button', { name: 'Agree', exact: true }).first().click({ timeout: 120_000 });
       await untilItem(
@@ -165,10 +174,11 @@ vertical('V4 decide flow: two approvals', (v) => {
       .waitFor({ state: 'detached', timeout: 120_000 });
     // The record's card on the canvas names its workflow and the state it is in: "Decide · Decided".
     await openSpacePath(alice.page, shared);
-    await alice.page.getByRole('button', { name: 'Canvas', exact: true }).click();
-    const canvas = alice.page.locator('.we-graph');
-    if (STUB) await canvas.getByText(question.title).first().waitFor({ timeout: 60_000 });
-    await canvas.getByText(`${FLOW.name} · ${GATED}`).first().waitFor({ timeout: 60_000 });
+    await showCanvas(alice.page);
+    // The space's canvas holds what the call found, in its tray until somebody places it. A call is
+    // not a card there.
+    await alice.page.getByText(question.title).first().waitFor({ timeout: 60_000 });
+    await alice.page.getByText(`${FLOW.name} · ${GATED}`).first().waitFor({ timeout: 60_000 });
   });
 
   v.todo('the ring diagram of the flow, with "YOU ARE HERE" on the current step');

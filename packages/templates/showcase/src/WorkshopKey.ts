@@ -71,7 +71,7 @@ export const LENS_PARAM = 'colour';
  * What the address says, with absent meaning the default. A ternary rather than `??`, because the
  * switcher carries the parameter from page to page and an empty one must read as the default too.
  */
-const LENS = `(routeStore.params.${LENS_PARAM} ? routeStore.params.${LENS_PARAM} : 'kind')`;
+const LENS = `(navigation.params.${LENS_PARAM} ? navigation.params.${LENS_PARAM} : 'kind')`;
 
 /** Whether each lens is on — expressions, readable wherever the address is. */
 export const BY_KIND = `contains(${LENS}, 'kind')`;
@@ -85,7 +85,7 @@ export const NO_LENS = `!(${BY_KIND} || ${BY_STATE} || ${BY_ORDER})`;
  * explicit `?` drops whatever the address held, so each one has to carry this or the lens is lost
  * on the first click between pages.
  */
-export const LENS_QUERY = `\${routeStore.params.${LENS_PARAM} ? '&${LENS_PARAM}=' + routeStore.params.${LENS_PARAM} : ''}`;
+export const LENS_QUERY = `\${navigation.params.${LENS_PARAM} ? '&${LENS_PARAM}=' + navigation.params.${LENS_PARAM} : ''}`;
 
 /**
  * The kinds a reader has put away from the canvas, held in the address beside the lenses — a panel
@@ -95,13 +95,13 @@ export const LENS_QUERY = `\${routeStore.params.${LENS_PARAM} ? '&${LENS_PARAM}=
 export const HIDE_PARAM = 'hide';
 
 /** The hidden kinds, as a list. */
-export const HIDDEN_KINDS = `split(routeStore.params.${HIDE_PARAM})`;
+export const HIDDEN_KINDS = `split(navigation.params.${HIDE_PARAM})`;
 
 /** Put one kind away, or bring it back. Showing the last hidden kind writes nothing at all. */
 export function toggleKindShown(kind: string): SchemaProp {
   const hidden = `(${kind} in ${HIDDEN_KINDS})`;
   return {
-    $invoke: 'routeStore.setParam',
+    $invoke: 'navigation.setParam',
     args: [
       HIDE_PARAM,
       {
@@ -123,7 +123,7 @@ export function toggleKindShown(kind: string): SchemaProp {
 export const FOLD_PARAM = 'fold';
 
 /** The folded cards, as a list — what the canvas hands to the graph. */
-export const FOLDED_CARDS = `split(routeStore.params.${FOLD_PARAM})`;
+export const FOLDED_CARDS = `split(navigation.params.${FOLD_PARAM})`;
 
 /** How many cards are folded, for a reader who has lost track of one. */
 export const FOLD_COUNT = `count(${FOLDED_CARDS})`;
@@ -137,7 +137,7 @@ export const FOLD_COUNT = `count(${FOLDED_CARDS})`;
  * nobody has folded has a clean address.
  */
 export const FOLD_FROM_GRAPH: SchemaProp = {
-  $invoke: 'routeStore.setParam',
+  $invoke: 'navigation.setParam',
   args: [
     FOLD_PARAM,
     {
@@ -159,10 +159,10 @@ export const FOLD_FROM_GRAPH: SchemaProp = {
  * Ids from another call are no trouble: a fold naming a card this canvas does not hold is ignored,
  * so carrying the parameter across a change of call costs a long address and nothing else.
  */
-export const FOLD_QUERY = `\${routeStore.params.${FOLD_PARAM} ? '&${FOLD_PARAM}=' + routeStore.params.${FOLD_PARAM} : ''}`;
+export const FOLD_QUERY = `\${navigation.params.${FOLD_PARAM} ? '&${FOLD_PARAM}=' + navigation.params.${FOLD_PARAM} : ''}`;
 
 /** Bring every folded card back — see `foldSection` for why this exists at all. */
-export const UNFOLD_ALL: SchemaProp = { $invoke: 'routeStore.setParam', args: [FOLD_PARAM, null] };
+export const UNFOLD_ALL: SchemaProp = { $invoke: 'navigation.setParam', args: [FOLD_PARAM, null] };
 
 /**
  * Turn one lens on or off, leaving the other as it is.
@@ -179,7 +179,7 @@ export function toggleLens(lens: 'kind' | 'state' | 'order'): SchemaProp {
     replaces the heat map — which the arithmetic below already does, since neither is in `order`.
   */
   if (lens === 'order') {
-    return { $invoke: 'routeStore.setParam', args: [LENS_PARAM, { $: `${BY_ORDER} ? '' : 'order'` }] };
+    return { $invoke: 'navigation.setParam', args: [LENS_PARAM, { $: `${BY_ORDER} ? '' : 'order'` }] };
   }
   const other = lens === 'kind' ? 'state' : 'kind';
   const on = `contains(${LENS}, '${lens}')`;
@@ -189,7 +189,7 @@ export function toggleLens(lens: 'kind' | 'state' | 'order'): SchemaProp {
   const onlyOther = other === 'kind' ? "''" : `'${other}'`;
   const onlyThis = lens === 'kind' ? "''" : `'${lens}'`;
   return {
-    $invoke: 'routeStore.setParam',
+    $invoke: 'navigation.setParam',
     args: [LENS_PARAM, { $: `${on} ? (${otherOn} ? ${onlyOther} : 'none') : (${otherOn} ? ${both} : ${onlyThis})` }],
   };
 }
@@ -221,7 +221,7 @@ export function placementsQuery(call: Record<string, unknown>) {
 
 /*
  * What a kind is drawn in before the community says otherwise is the kind's own palette hue —
- * `recordStore.kinds[].hue`, drawn through the theme's roles by the kit (`kindColour.ts`). It was a
+ * `recordTypes.kinds[].hue`, drawn through the theme's roles by the kit (`kindColour.ts`). It was a
  * table of hexes here, which the canvas shared with nothing and no theme could reach: a pastel chosen
  * against one theme sat pasted onto the next. The Coasys canvas draws kinds by the same rule.
  */
@@ -257,7 +257,7 @@ export const LINK_DEFAULT = 'var(--we-color-accent-300)';
  * Held as `TypeStyle` rows on the space like every other colour here, under a name no entity can
  * have. A `TypeStyle` is already "a colour the community keeps on its space under a name", which is
  * exactly what these are — and storing them the same way means they arrive in the same
- * subscription, clear the same way (`setSpaceTypeColor` with an empty colour deletes the row), and
+ * subscription, clear the same way (`colorSpaceType` with an empty colour takes the colour away), and
  * need no field on `Space`, no store action and no migration for three more colours.
  *
  * The `@` is what keeps them out of everything that reads the key *as* a key. A model name is a bare
@@ -401,7 +401,7 @@ export function lensNodeRules(): SchemaProp[] {
     { $: `${BY_KIND} ? ${(KIND_CARD_RULES as ExpressionToken).$} : []` },
     // By state: one rule per state the community has, matched on the record's own field.
     {
-      $: `${BY_STATE} ? spaceStore.taskStates.map(s, { when: { 'data.status': s.slug }, style: { color: ${stateFill('s')} } }) : []`,
+      $: `${BY_STATE} ? vocabulary.taskStates.map(s, { when: { 'data.status': s.slug }, style: { color: ${stateFill('s')} } }) : []`,
     },
     // Freeform: the card's own colour, and only when nothing else claims the card.
     { $: `${NO_LENS} ? [{ style: { color: { from: 'data.canvasColor' } } }] : []` },
@@ -644,15 +644,17 @@ function canvasRow(opts: {
   icon: string;
   label: string | ExpressionToken;
 }): SchemaNode {
-  const write = (color: SchemaProp): SchemaProp => ({
-    $invoke: 'recordStore.setSpaceTypeColor',
-    args: [{ $: 'spaceStore.currentSpace.id' }, opts.key, color],
+  // `color` is an expression: the op takes one object, and an event read nested in a literal one would
+  // be read when the row is drawn rather than when the colour is picked.
+  const write = (color: string): SchemaProp => ({
+    $invoke: 'ops.core.colorSpaceType',
+    args: [{ $: `{ space: spaceSettings.currentSpace.id, nodeType: '${opts.key}', color: ${color} }` }],
   });
   return keyRow({
-    mark: picker({ $: opts.fill }, write({ $: 'event.detail' })),
+    mark: picker({ $: opts.fill }, write('event.detail')),
     icon: opts.icon,
     label: opts.label,
-    trailing: resetButton({ $: opts.chosen }, write('')),
+    trailing: resetButton({ $: opts.chosen }, write("''")),
   });
 }
 
@@ -684,7 +686,7 @@ const canvasRows: SchemaNode = {
  * What the tree is ordered by, from the address — the canvas's own `order`, which it keeps there so a
  * panel can read it. Absent is the canvas's default, as arranged.
  */
-const TREE_ORDER = `(routeStore.params.order ? routeStore.params.order : 'manual')`;
+const TREE_ORDER = `(navigation.params.order ? navigation.params.order : 'manual')`;
 const BY_DATE = `(${TREE_ORDER} == 'date' || ${TREE_ORDER} == 'newest')`;
 
 /** What the two ends of the scale are, in words — dates run old to new, a reaction least to most. */
@@ -789,8 +791,8 @@ function kindRow(kind: string): SchemaNode {
     mark: picker(
       { $: kindColour(kind) },
       {
-        $invoke: 'recordStore.setSpaceTypeColor',
-        args: [{ $: 'spaceStore.currentSpace.id' }, { $: kind }, { $: 'event.detail' }],
+        $invoke: 'ops.core.colorSpaceType',
+        args: [{ $: `{ space: spaceSettings.currentSpace.id, nodeType: ${kind}, color: event.detail }` }],
       },
     ),
     icon: { $: kindIcon(kind) },
@@ -804,8 +806,8 @@ function kindRow(kind: string): SchemaNode {
           // Only once the community has chosen one: every kind has a hue of its own to go back to.
           { $: kindChosen(kind) },
           {
-            $invoke: 'recordStore.setSpaceTypeColor',
-            args: [{ $: 'spaceStore.currentSpace.id' }, { $: kind }, ''],
+            $invoke: 'ops.core.colorSpaceType',
+            args: [{ $: `{ space: spaceSettings.currentSpace.id, nodeType: ${kind}, color: '' }` }],
           },
         ),
         shownToggle(kind),
@@ -859,7 +861,7 @@ function shownToggle(kind: string): SchemaNode {
 /**
  * The kinds on this canvas, each once — not every kind the space has.
  *
- * Two sources make up "on the canvas". What extraction wrote for this call — the `onCall` query in
+ * Two sources make up "on the canvas". What interpretation wrote for this call — the `onCall` query in
  * `keyPanel`, one question over every kind extraction may write, answering with only the records
  * that exist, each tagged with its kind. And whatever has been *placed*, which is how a note, a
  * dropped record or a shape this community defined gets here. `distinct` makes the two one list.
@@ -886,10 +888,10 @@ const kindRows: SchemaNode = {
       type: '$if',
       props: {
         // Both answered and neither holds a kind: "loaded and empty", never "not asked yet".
-        condition: { $: `local.onCallLoaded && local.placementsLoaded && !count(${KINDS})` },
+        condition: { $: `answered(local.onCallStatus) && answered(local.placementsStatus) && !count(${KINDS})` },
         then: {
           /*
-            Faded in late, the way the kit's empty state is. The extraction targets this reads are
+            Faded in late, the way the kit's empty state is. The interpretation targets this reads are
             themselves loaded after the panel mounts, and until they are the query has no kinds to
             ask about — an answer, and an empty one — so without the delay the sentence would blink
             on every open of a call that does have cards.
@@ -910,16 +912,14 @@ const kindRows: SchemaNode = {
 };
 
 /**
- * What a pick and a reset on a state row write.
- *
- * By slug, because that is how `updateTaskState` addresses a state: the three a space starts with
- * are *virtual* until somebody acts on one, and colouring "To do" is one of the acts that writes it
- * down. An empty colour clears the field rather than storing an empty one, which is what takes the
- * state back to the template's default without deleting anything.
+ * What a pick and a reset on a state row write: `core.updateTaskState`, by slug, which is how a state
+ * is named everywhere a task holds one. `color` is an expression for the colour; an empty one clears
+ * the field rather than storing an empty one, which takes the state back to the template's default
+ * without deleting anything.
  */
-const setStateColor = (color: SchemaProp): SchemaProp => ({
-  $invoke: 'spaceStore.updateTaskState',
-  args: [{ $: 'state.slug' }, { color }],
+const setStateColor = (color: string): SchemaProp => ({
+  $invoke: 'ops.core.updateTaskState',
+  args: [{ $: `{ slug: state.slug, color: ${color} }` }],
 });
 
 /**
@@ -941,12 +941,12 @@ const setStateColor = (color: SchemaProp): SchemaProp => ({
  * says so out loud.
  */
 const stateRow: SchemaNode = keyRow({
-  mark: picker({ $: stateFill('state') }, setStateColor({ $: 'event.detail' })),
+  mark: picker({ $: stateFill('state') }, setStateColor('event.detail')),
   icon: { $: stateIcon('state') },
   label: { $: 'state.name' },
   // A state nobody has coloured has nothing to reset: its fill is the template's, and the row would
   // otherwise offer to undo a choice that was never made. Same rule as a kind's.
-  trailing: resetButton({ $: 'state.color' }, setStateColor('')),
+  trailing: resetButton({ $: 'state.color' }, setStateColor("''")),
 });
 
 /**
@@ -955,7 +955,7 @@ const stateRow: SchemaNode = keyRow({
  * The colours are the canvas's now — the board and the calendar draw plain cards — so the lenses and
  * the legend answer nothing on the other two pages.
  */
-const ON_CANVAS = "'canvas' in routeStore.segments";
+const ON_CANVAS = "'canvas' in navigation.segments";
 
 /**
  * The key, as a panel.
@@ -1017,7 +1017,7 @@ const suggestionsSection: SchemaNode = {
   children: [
     sectionLabel({
       label: 'Suggestions',
-      help: 'Pending acceptance is a record extraction made that nobody has accepted yet: dashed, faded and badged "suggested", and hidden with the switch. A pending change is an accepted record a later pass wants to change: it keeps its colour, gains an amber edge and is never hidden — open it to accept or reject the change.',
+      help: 'Pending acceptance is a record interpretation made that nobody has accepted yet: dashed, faded and badged "suggested", and hidden with the switch. A pending change is an accepted record a later pass wants to change: it keeps its colour, gains an amber edge and is never hidden — open it to accept or reject the change.',
       aside: suggestionsToggle({ count: `count(local.onCall.filter(r, r.id in ${UNCONFIRMED}))`, labelled: false }),
     }),
     {
@@ -1095,7 +1095,7 @@ export function keyPanel(opts: {
   /** The canvas the key is about — its placements are what the key lists. */
   call: Record<string, unknown>;
   callExpr: string;
-  extracted: string;
+  interpretable: string;
   /**
    * Where the canvas's records live, when not in the canvas itself — a space canvas's are the space
    * collection's children. Defaults to the canvas.
@@ -1116,7 +1116,7 @@ export function keyPanel(opts: {
       The key's own subscriptions: what is placed here, and what extraction wrote here — the two
       halves of the kinds list, see `kindRows`.
 
-      `onCall` is one query over every kind this call extracts, less `LINK_ENTITY`, which is a line
+      `onCall` is one query over every kind this call interprets, less `LINK_ENTITY`, which is a line
       rather than a card. Only its kinds are read, but a kind is only known from a record of it, and
       `limit` applies to the whole answer, so it has to be room for every record rather than one.
     */
@@ -1124,7 +1124,7 @@ export function keyPanel(opts: {
       typeStyles: TYPE_STYLES_QUERY,
       placements: placementsQuery(opts.call),
       onCall: {
-        entity: { $: `(${opts.extracted}).filter(k, k != '${LINK_ENTITY}')` },
+        entity: { $: `(${opts.interpretable}).filter(k, k != '${LINK_ENTITY}')` },
         scope: anchorScope(opts.members ?? opts.call),
         limit: 200,
         when: opts.members ?? opts.call,
@@ -1210,13 +1210,13 @@ export function keyPanel(opts: {
                     aside: {
                       type: '$if',
                       props: {
-                        condition: { $: 'spaceStore.canAdministerCurrentSpace' },
+                        condition: { $: 'spaceSettings.canAdministerCurrentSpace && shell' },
                         then: {
                           type: 'we-button',
                           props: {
                             size: 'xs',
                             variant: 'ghost',
-                            onClick: { $invoke: 'shellStore.openSpaceSettings', args: ['vocabulary'] },
+                            onClick: { $invoke: 'shell.openSpaceSettings', args: ['vocabulary'] },
                           },
                           children: ['Edit'],
                         },
@@ -1227,7 +1227,7 @@ export function keyPanel(opts: {
                     // sentence explained one part of the key using another part two inches above it.
                     body: {
                       type: '$each',
-                      props: { items: { $: 'spaceStore.offeredTaskStates' }, as: 'state' },
+                      props: { items: { $: 'vocabulary.offeredTaskStates' }, as: 'state' },
                       children: [stateRow],
                     },
                   }),

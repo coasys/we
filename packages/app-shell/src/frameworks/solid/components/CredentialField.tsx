@@ -25,13 +25,13 @@
  * Two purposes: `unlock` is one field, for signing in; `new` is a password and its confirmation, for
  * creating an account, with the confirmation checked here rather than by a validation rule a
  * template would have to hold the value to run. Typing it twice only catches a typo; it says nothing
- * of how strong the password is. A `new` field may be given a floor (`minLength`) and says when what
- * is typed is under it; every field stops at {@link PASSWORD_MAX_LENGTH}.
+ * of how strong the password is.
  */
+import { MIN_PASSWORD_LENGTH } from '@shared/credential';
 import { Column } from '@we/components/solid';
 import { createEffect, createSignal, onCleanup, onMount, Show } from 'solid-js';
 
-import { credential, PASSWORD_MAX_LENGTH } from '../credential';
+import { credential } from '../credential';
 
 export interface CredentialFieldProps {
   /** `unlock` — one field, for signing in (the default). `new` — a password typed twice. */
@@ -44,11 +44,6 @@ export interface CredentialFieldProps {
   confirmLabel?: string;
   /** The `unlock` field's width. A `new` field fills the column it is placed in. */
   width?: string;
-  /**
-   * For `new`: the fewest characters the password may have. The field says when it is under it, once
-   * asked (`credential.touch`) or once the field is left. A floor, not a strength check. Absent: none.
-   */
-  minLength?: number;
   /** The text changed. Carries nothing. */
   onEdit?: () => void;
   /** Enter, with something typed. Carries nothing — wire it to `sessionStore.unlock`. */
@@ -80,7 +75,6 @@ const isEnter = (event: Event) =>
 export default function CredentialField(props: CredentialFieldProps) {
   let boundary: HTMLDivElement | undefined;
   const [confirmLeft, setConfirmLeft] = createSignal(false);
-  const [passwordLeft, setPasswordLeft] = createSignal(false);
 
   onMount(() => {
     const el = boundary;
@@ -113,16 +107,15 @@ export default function CredentialField(props: CredentialFieldProps) {
     props.onEdit?.();
   };
 
+  // One voice: what to do, in the imperative, with no "please".
   const passwordError = () => {
-    if (credential.touched() && !credential.entered()) return 'Enter a password';
-    const min = props.minLength ?? 0;
-    if ((credential.touched() || passwordLeft()) && credential.entered() && !credential.longEnough(min))
-      return `Use at least ${min} characters`;
-    return '';
+    if (!credential.touched()) return '';
+    if (!credential.entered()) return 'Enter a password';
+    return credential.longEnough() ? '' : `Use at least ${MIN_PASSWORD_LENGTH} characters`;
   };
   const confirmError = () => {
-    if (credential.touched() && !credential.confirmationEntered()) return 'Please confirm your password';
-    if ((credential.touched() || confirmLeft()) && credential.confirmationEntered() && !credential.confirmed())
+    if (credential.touched() && !credential.confirmationEntered()) return 'Confirm your password';
+    if ((credential.touched() || confirmLeft()) && credential.confirmationEntered() && !credential.matching())
       return 'Passwords do not match';
     return '';
   };
@@ -136,7 +129,6 @@ export default function CredentialField(props: CredentialFieldProps) {
             type="password"
             revealable
             autocomplete="current-password"
-            maxlength={PASSWORD_MAX_LENGTH}
             width={props.width}
             placeholder={props.placeholder ?? 'Password...'}
             on:input={(e: CustomEvent) => edit(String(e.detail ?? ''), 'secret')}
@@ -147,25 +139,30 @@ export default function CredentialField(props: CredentialFieldProps) {
         }
       >
         <Column gap="400" width="100%">
-          <we-form-field label={props.label ?? 'Password'} error={passwordError()}>
+          <we-form-field
+            label={props.label ?? 'Password'}
+            description={`Use at least ${MIN_PASSWORD_LENGTH} characters.`}
+            error={passwordError()}
+            prop:reserveError={true}
+          >
             <we-input
               type="password"
               revealable
               autocomplete="new-password"
-              maxlength={PASSWORD_MAX_LENGTH}
-              minlength={props.minLength}
               width="100%"
               placeholder={props.placeholder ?? 'Password...'}
               on:input={(e: CustomEvent) => edit(String(e.detail ?? ''), 'secret')}
-              on:blur={() => setPasswordLeft(true)}
             />
           </we-form-field>
-          <we-form-field label={props.confirmLabel ?? 'Confirm password'} error={confirmError()}>
+          <we-form-field
+            label={props.confirmLabel ?? 'Confirm password'}
+            error={confirmError()}
+            prop:reserveError={true}
+          >
             <we-input
               type="password"
               revealable
               autocomplete="new-password"
-              maxlength={PASSWORD_MAX_LENGTH}
               width="100%"
               placeholder={props.confirmPlaceholder ?? 'Confirm password...'}
               on:input={(e: CustomEvent) => edit(String(e.detail ?? ''), 'confirmation')}

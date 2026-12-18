@@ -56,7 +56,7 @@ export interface BotWatchDeps {
   readingLive: (lines: { id: string; call: string }[]) => boolean;
   /** Whether the Feed keeps spoken lines out of view — a hidden line is not unseen activity. */
   spokenHidden: () => boolean;
-  /** Show the Feed at its newest line: the notice's Open. */
+  /** Show the Feed at its newest line — its page where the space has one, else its panel: the notice's Open. */
   open: () => void;
 }
 
@@ -139,7 +139,7 @@ export function watchBotMessages(deps: BotWatchDeps): void {
     // Known not to be a bot: nothing to hold. Not known yet: ask, and judge it when the burst ends.
     const who = identities?.get(line.author);
     if (who && who.kind !== 'bot') return;
-    if (!who) identities?.fetch(line.author);
+    if (!who) void identities?.fetch(line.author);
     const burst = held.get(line.author);
     const where = { id: line.id, call: line.call };
     if (burst) {

@@ -38,6 +38,22 @@ runs:
         key: pnpm-store-${{ hashFiles('pnpm-lock.yaml') }}
         restore-keys: pnpm-store-
 
+    # Electron's binary is not in the store: its install script fetches it from GitHub's releases, and
+    # a 504 there failed the install, and with it jobs that never run Electron. Keyed by the version the
+    # lockfile holds. The two paths are where Linux and macOS keep the download.
+    - name: Get the Electron version
+      id: electron
+      shell: bash
+      run: echo "version=$(sed -n 's/^  electron@\([0-9.]*\):.*/\1/p' pnpm-lock.yaml | head -1)" >> "$GITHUB_OUTPUT"
+
+    - name: Cache the Electron download
+      uses: actions/cache@v6
+      with:
+        path: |
+          ~/.cache/electron
+          ~/Library/Caches/electron
+        key: electron-${{ runner.os }}-${{ runner.arch }}-${{ steps.electron.outputs.version }}
+
     # Frozen, and nothing rewrites it afterwards.
     #
     # The build job used to clone the AD4M repo, build its SDK from source, and point

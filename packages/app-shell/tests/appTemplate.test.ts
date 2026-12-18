@@ -27,7 +27,7 @@ const builtIn = appTemplateRegistry[DEFAULT_APP_ID];
 describe('which app is drawn', () => {
   it('is WE’s own until somebody chooses', () => {
     expect(resolveAppTemplate({ safe: false, own: [] })).toBe(builtIn);
-    expect(builtIn.meta).toMatchObject({ role: 'app', frame: { left: 80, right: 56 } });
+    expect(builtIn.meta).toMatchObject({ role: 'app', frame: { left: 80 } });
   });
 
   it('is the agent’s own app when they chose it, over the deployment’s', () => {
@@ -91,7 +91,7 @@ describe('WE’s chrome as host parts', () => {
     missing from an app that leaves that part out — so it has to be drawn by the host, beside them.
   */
   it('draws the dialog the editor names a fork in outside every piece an app places', () => {
-    const opensPicker = (node: unknown) => JSON.stringify(node ?? null).includes('editorStore.pickerOpen');
+    const opensPicker = (node: unknown) => JSON.stringify(node ?? null).includes('weApp.editor.pickerOpen');
     for (const slot of HOST_PART_SLOTS) expect(opensPicker(slotRegistry.nodeOf(slot))).toBe(false);
     expect(slotRegistry.nodes({ except: HOST_PART_SLOTS }).some(opensPicker)).toBe(true);
   });
@@ -100,7 +100,8 @@ describe('WE’s chrome as host parts', () => {
     const { meta: _meta, ...app } = builtIn;
     const expanded = resolveParts(app as SchemaNode) as SchemaNode;
     const frames = (expanded.children as SchemaNode[]).filter((child) => child.type === 'PartFrame');
-    expect(frames.map((frame) => (frame.props as { part: string }).part)).toEqual(['host.sidebar', 'host.rail']);
+    // The rail is WE's part still, for an app that places it; WE's own app does not.
+    expect(frames.map((frame) => (frame.props as { part: string }).part)).toEqual(['host.sidebar']);
     for (const frame of frames) expect((frame.children as SchemaNode[]).length).toBe(1);
   });
 });

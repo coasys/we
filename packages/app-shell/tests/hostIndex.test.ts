@@ -10,8 +10,10 @@ import {
   canJoin,
   chargeLine,
   hostRow,
+  listingLabel,
   listingLine,
   listingProblem,
+  listingTone,
   rateLines,
   signupLine,
   trimmedListing,
@@ -161,6 +163,11 @@ describe('listing words', () => {
     expect(listingLine({ state: 'delisted', reason: 'key-refused', url: 'https://a.example' })).toMatch(
       /key was removed/,
     );
+    for (const reason of ['constructor', '__proto__', 'toString', 'hasOwnProperty']) {
+      expect(listingLine({ state: 'delisted', reason, url: 'https://a.example' })).toBe(
+        'The hosting index removed this listing.',
+      );
+    }
     expect(listingLine({ state: 'delisted', reason: 'a-reason-from-later', url: 'https://a.example' })).toBe(
       'The hosting index removed this listing.',
     );
@@ -172,6 +179,12 @@ describe('listing words', () => {
     );
     expect(listingLine({ state: 'listed', reason: null, url: '' })).toMatch(/^Listed/);
     expect(listingLine({ state: 'withdrawn', reason: null, url: '' })).toBe('Not listed.');
+  });
+
+  it('asks to withdraw again while the index has not confirmed a withdrawal', () => {
+    expect(listingLine({ state: 'withdrawing', reason: null, url: '' })).toMatch(/Withdraw again/);
+    expect(listingLabel('withdrawing')).toBe('Removing');
+    expect(listingTone('withdrawing')).toBe('warning');
   });
 });
 

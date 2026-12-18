@@ -25,6 +25,43 @@ export const rules = `
 - To make a block of content clickable **without any button appearance**, use \`we-button\` with \`variant: 'bare'\` — never a \`Column\`/\`Row\` with an \`onClick\`. \`bare\` is the appearance-free variant: no background, no hover, no padding, no radius, inherited colour — but still a real \`<button>\`, so it keeps keyboard activation, the \`disabled\` prop, and the accessibility role that a clickable \`Column\` silently loses. Do not use \`ghost\` for this: ghost's hover background is deliberate, and it paints a rectangle over content that supplies its own affordance. Example: \`{ type: 'we-button', props: { variant: 'bare', disabled: { $: 'someStore.busy' }, onClick }, children: [{ type: 'Column', props: { gap: '100', ax: 'center' }, children: [...] }] }\`.
 - For card-like layouts, compose from \`Column\` with DS props (bg, r, border, p, gap). This gives full control over spacing and appearance.
 - When rendering lists of similar items (posts, cards, users, etc.), ALWAYS use \`$each\` with a single template child — never duplicate the same node structure multiple times. Use literal arrays in \`items\` for static data, or a store read/\`$query\` for dynamic data.
+- All schemas must be valid JSON with property names and string values in double quotes.
+- The meta property at the root is required: { "meta": { "name": "...", "description": "...", "icon": "..." } }
+- Always set \`bg: 'page'\` on root-level schema nodes (templates, pages). Without a background, dark mode renders white. Use the role, not \`neutral-50\`: the role is what a theme redefines, and a theme that wants a page darker than its cards cannot say so through a scale position.
+- Colour every \`bg\`, \`color\` and border with a **semantic role** — \`surface\`, \`text-muted\`, \`border\`, \`accent-text\`, \`danger-text\` — rather than a scale position. See "Semantic Colour Roles" in the Design System Props section for the full table and what each is for. Scale positions are for palettes (a graph's node colours by category, a chart series), not for meanings.
+- Use \`we-text\`'s \`loading\` prop for text bound to data that has not arrived — never a hand-authored \`$if\` + \`we-skeleton\` beside it. A separate placeholder needs a height nobody can derive from the schema, and any value you measure drifts the moment a theme changes \`fontScale\` or the type scale. \`we-text\` sizes its own placeholder from the line it would occupy, so it stays right. Set \`loadingWidth\` (default \`'100%'\`) for the one thing the element cannot infer: how wide the absent text would have been.
+- An empty \`we-text\` already reserves one line, so text that simply arrives late does not shift the layout even without \`loading\`. Only \`inline\` text still collapses, which is correct for a run inside a sentence.
+- Distinguish "not loaded yet" from "loaded and empty" when the difference is visible. A condition like \`{ $: 'spaceSettings.currentSpace.description' }\` is falsy in both cases, so an \`else\` branch saying "No description" asserts it about a space that has not arrived. Test the container first (\`currentSpace\`), then its field.
+- Prefer intrinsic sizing to a fixed pixel width. A wrapping \`Row\` whose children carry \`flex: '1'\` and \`minWidth: '0'\`, or a \`Grid\` with \`minChildWidth\`, adapts at every width rather than at three thresholds and cannot overflow a narrow surface. An unconditional \`minWidth: '500px'\` inside a non-wrapping row pushes the whole route sideways on a phone or in a docked panel. Where the layout must genuinely change its mind rather than merely stretch, reach for \`mdUpProps\` — and write the narrow value at base, since every tier is min-width.
+- A set of same-shaped things filling a box — video tiles, a photo wall, a board of cards — wants \`Grid\` with \`childAspect: '16 / 9'\`, which solves for the arrangement that makes them largest in the box it is given. \`columns\` is fixed and letterboxes; \`minChildWidth\` uses width alone and gives columns of postage stamps in a tall box.
+- Size a template root with \`minHeight\`, never \`height\`. \`height: '100%'\` makes the root exactly as tall as the viewport, so a route with more content than that overflows the *box* — and the root's background stops at the fold while the content keeps scrolling. \`minHeight: '100%'\` fills the viewport when a route is short and grows when it is long, which is what a page background needs. The same applies to \`'100vh'\` — and prefer \`'100dvh'\` to \`'100vh'\` anywhere a full-viewport height is meant: on a phone the address bar makes \`vh\` taller than what is actually visible, so the last rows of the page sit under the browser chrome. Identical on a desktop.
+
+Most @we/primitives inherit all Design System Props (layout, visual, flex, typography, state).
+Some layout-only primitives (we-avatar, we-icon, we-image, we-animated-icon, etc.) only accept Layout props — see the Design System Props section for the full list.
+
+Native HTML elements (lowercase tags render directly without registry entries):
+- Layout: div, section, article, aside, main, nav, header, footer
+- Text: p, span, h1-h6, pre, code, blockquote
+- Lists: ul, ol, li
+- Forms: form, input, button, label, select, textarea
+- Media: img, video, audio, canvas, figure, figcaption
+- Other: a, table, tr, td, th, details, summary, dialog
+
+A we- name is the design system's: one it does not define draws a dashed "Unknown element" box in
+its place, as an unknown component does, and the validator reports it. Copy primitive names from the
+Component Registry rather than guessing one. A custom element under any other prefix is a library's,
+which a deployment adds to its seed's elements list.
+
+Only elements that display, group or take input may be mounted; the full list is
+TEMPLATE_HTML_ELEMENTS in @we/schema-shared. Anything else renders nothing and the validator reports
+it — script, style, link, meta, base, iframe, object, embed, template, svg among them, because each
+runs code, loads something into the page or makes a document of its own. For an embedded page use
+we-iframe; for formatted markup use we-html or we-markdown.
+
+A URL prop (href, src, action, poster and the like) may not hold a javascript: URL, or a data: URL
+other than an image, audio or video — it is dropped, whether written out or built by an expression.
+srcdoc is dropped everywhere, and a lowercase on… prop such as onerror is dropped from a native
+element: handlers are written onError and hold a handler token, never a string.
 
 ### Icon Names (Phosphor Icons)
 
@@ -53,46 +90,13 @@ WRONG icon names (Heroicons/Material — do NOT use):
 - "search" → use "magnifying-glass"
 - "close" → use "x"
 - "menu" → use "list"
-- All schemas must be valid JSON with property names and string values in double quotes.
-- The meta property at the root is required: { "meta": { "name": "...", "description": "...", "icon": "..." } }
-- Always set \`bg: 'page'\` on root-level schema nodes (templates, pages). Without a background, dark mode renders white. Use the role, not \`neutral-50\`: the role is what a theme redefines, and a theme that wants a page darker than its cards cannot say so through a scale position.
-- Colour every \`bg\`, \`color\` and border with a **semantic role** — \`surface\`, \`text-muted\`, \`border\`, \`accent-text\`, \`danger-text\` — rather than a scale position. See "Semantic Colour Roles" in the Design System Props section for the full table and what each is for. Scale positions are for palettes (a graph's node colours by category, a chart series), not for meanings.
-- Use \`we-text\`'s \`loading\` prop for text bound to data that has not arrived — never a hand-authored \`$if\` + \`we-skeleton\` beside it. A separate placeholder needs a height nobody can derive from the schema, and any value you measure drifts the moment a theme changes \`fontScale\` or the type scale. \`we-text\` sizes its own placeholder from the line it would occupy, so it stays right. Set \`loadingWidth\` (default \`'100%'\`) for the one thing the element cannot infer: how wide the absent text would have been.
-- An empty \`we-text\` already reserves one line, so text that simply arrives late does not shift the layout even without \`loading\`. Only \`inline\` text still collapses, which is correct for a run inside a sentence.
-- Distinguish "not loaded yet" from "loaded and empty" when the difference is visible. A condition like \`{ $: 'spaceStore.currentSpace.description' }\` is falsy in both cases, so an \`else\` branch saying "No description" asserts it about a space that has not arrived. Test the container first (\`currentSpace\`), then its field.
-- Prefer intrinsic sizing to a fixed pixel width. A wrapping \`Row\` whose children carry \`flex: '1'\` and \`minWidth: '0'\`, or a \`Grid\` with \`minChildWidth\`, adapts at every width rather than at three thresholds and cannot overflow a narrow surface. An unconditional \`minWidth: '500px'\` inside a non-wrapping row pushes the whole route sideways on a phone or in a docked panel. Where the layout must genuinely change its mind rather than merely stretch, reach for \`mdUpProps\` — and write the narrow value at base, since every tier is min-width.
-- A set of same-shaped things filling a box — video tiles, a photo wall, a board of cards — wants \`Grid\` with \`childAspect: '16 / 9'\`, which solves for the arrangement that makes them largest in the box it is given. \`columns\` is fixed and letterboxes; \`minChildWidth\` uses width alone and gives columns of postage stamps in a tall box.
-- Size a template root with \`minHeight\`, never \`height\`. \`height: '100%'\` makes the root exactly as tall as the viewport, so a route with more content than that overflows the *box* — and the root's background stops at the fold while the content keeps scrolling. \`minHeight: '100%'\` fills the viewport when a route is short and grows when it is long, which is what a page background needs. The same applies to \`'100vh'\` — and prefer \`'100dvh'\` to \`'100vh'\` anywhere a full-viewport height is meant: on a phone the address bar makes \`vh\` taller than what is actually visible, so the last rows of the page sit under the browser chrome. Identical on a desktop.
-
-Most @we/primitives inherit all Design System Props documented above (layout, visual, flex, typography, state).
-Some layout-only primitives (we-avatar, we-icon, we-image, we-animated-icon, etc.) only accept Layout props — see the Design System Props section for the full list.
-
-Native HTML elements (lowercase tags render directly without registry entries):
-- Layout: div, section, article, aside, main, nav, header, footer
-- Text: p, span, h1-h6, pre, code, blockquote
-- Lists: ul, ol, li
-- Forms: form, input, button, label, select, textarea
-- Media: img, video, audio, canvas, figure, figcaption
-- Other: a, table, tr, td, th, details, summary, dialog
-
-Only elements that display, group or take input may be mounted; the full list is
-TEMPLATE_HTML_ELEMENTS in @we/schema-shared. Anything else renders nothing and the validator reports
-it — script, style, link, meta, base, iframe, object, embed, template, svg among them, because each
-runs code, loads something into the page or makes a document of its own. For an embedded page use
-we-iframe; for formatted markup use we-html or we-markdown.
-
-A URL prop (href, src, action, poster and the like) may not hold a javascript: URL, or a data: URL
-other than an image, audio or video — it is dropped, whether written out or built by an expression.
-srcdoc is dropped everywhere, and a lowercase on… prop such as onerror is dropped from a native
-element: handlers are written onError and hold a handler token, never a string.
 
 ## Schema Validation
 
-Run \`we-validate-schemas\` (or \`node packages/schema-system/shared/dist/cli/we-validate-schemas.js\`) from the monorepo root to validate all \`.schema.ts\` files.
-For a specific file: \`we-validate-schemas packages/app-shell/src/shared/schemas/MyTemplate.schema.ts\`
-
-After creating or modifying a \`.schema.ts\` file, always run validation to catch:
+Validation catches:
 - Unknown component types (typos, missing registry entries)
+- A \`$ref\` naming no definition in the root's \`$defs\`, or a definition that contains itself
+- Children on \`$if\` (it draws \`then\` or \`else\`), and a \`$slot\` in a template (it is module chrome only)
 - Invalid or misspelled props (with "did you mean?" suggestions)
 - Prop type mismatches (e.g., number where string expected)
 - Missing required \`meta\` field on root TemplateSchema nodes

@@ -1,7 +1,7 @@
 /**
  * Which sections a space has, resolved — as pure functions.
  *
- * Pure for the reason `dockGeometry` is: this is the part with real edge cases and no way to see
+ * Pure for the reason the dock layout kernel is: this is the part with real edge cases and no way to see
  * them in a render. A section list that silently drops an id, loses its order, or hands two views
  * the same segment produces a page that looks fine and navigates wrongly, and the difference between
  * right and wrong is never visible on screen — only in the list.
@@ -27,15 +27,15 @@ export interface ViewSetting {
 }
 
 /**
- * Parse a stored JSON id list, or fall back.
+ * The sections a stored `Space.enabledViews` value says, or the fallback.
  *
  * Three rules, and each exists because of what its opposite would do:
  *
  * - **Unset means "not decided", never "none".** Every space predating views has no value here, so
  *   reading empty as "none" would land as every existing space losing every tab at once.
- * - **Malformed is a corrupt setting, not a decision.** Same fallback, plus a warning — an
- *   unparseable value is a bug somewhere, and answering it with "this space has no sections" hides
- *   the bug behind a plausible-looking empty nav.
+ * - **Not a list is a corrupt setting, not a decision.** Same fallback, plus a warning — such a
+ *   value is a bug somewhere, and answering it with "this space has no sections" hides the bug
+ *   behind a plausible-looking empty nav.
  * - **Order is content.** The stored list is the nav order, so it is preserved exactly rather than
  *   sorted or re-derived.
  *
@@ -45,19 +45,13 @@ export interface ViewSetting {
  * view exists and it is back. Pruning the stored list here would make that one-way.
  */
 export function resolveEnabledViews(
-  raw: string | undefined,
+  stored: unknown,
   known: (id: string) => boolean,
   fallbackOrder: string[],
 ): string[] {
-  if (raw) {
-    try {
-      const parsed: unknown = JSON.parse(raw);
-      if (Array.isArray(parsed)) {
-        return parsed.filter((id): id is string => typeof id === 'string').filter(known);
-      }
-    } catch {
-      console.warn('space.enabledViews is not valid JSON; falling back to the bundled set');
-    }
+  if (Array.isArray(stored)) return stored.filter((id): id is string => typeof id === 'string').filter(known);
+  if (stored !== undefined && stored !== null && stored !== '') {
+    console.warn('space.enabledViews is not a list; falling back to the bundled set');
   }
   return fallbackOrder.filter(known);
 }
@@ -96,15 +90,9 @@ export function preserveUnknownViews(next: string[], stored: string[], known: (i
   return out;
 }
 
-/** Parse a stored JSON id list of exclusions. A malformed one excludes nothing. */
-export function parseIdList(raw: string | undefined): string[] {
-  if (!raw) return [];
-  try {
-    const parsed: unknown = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed.filter((id): id is string => typeof id === 'string') : [];
-  } catch {
-    return [];
-  }
+/** The ids a stored list holds — of exclusions, say. Anything that is not a list holds none. */
+export function idListOf(stored: unknown): string[] {
+  return Array.isArray(stored) ? stored.filter((id): id is string => typeof id === 'string') : [];
 }
 
 /**
@@ -124,38 +112,51 @@ export function parseIdList(raw: string | undefined): string[] {
  * from the first and filtering it with the second means a toggle costs a re-render of a nav strip
  * and nothing else.
  *
- * Segments are assigned over the whole available set in a stable order, so a view's address never
- * depends on what else happens to be enabled — the property that makes a shared link keep working
- * after the community reorganises.
+ * Segments are assigned over the whole available set in a stable order, so a view's address does
+ * not move when the community reorganises — the property that makes a shared link keep working.
+ *
+ * `claimFirst` is the space's own sections, in the space's order. They take their segments before
+ * anything else, because what else is available differs from member to member: it includes the
+ * designs each person has installed. Without it, a member who had installed Everyday found
+ * Slackwater's Programme at `slackwater--programme` while everybody else had it at `programme`, and
+ * a link one of them shared opened the wrong page for the other.
  */
-export function routableSections(available: Map<string, TemplateSchema>, order: string[]): ResolvedView[] {
+export function resolveRoutableViews(
+  available: Map<string, TemplateSchema>,
+  order: string[],
+  claimFirst: readonly string[] = [],
+): ResolvedView[] {
   // Registry order first, then anything installed beyond it, so the dedup below is deterministic.
   const ids = [
     ...order.filter((id) => available.has(id)),
     ...[...available.keys()].filter((id) => !order.includes(id)),
   ];
   const taken = new Set<string>();
-
-  return ids.map((id) => {
-    const schema = available.get(id)!;
-    /*
-      Two views can want the same segment — one installed beside a built-in that already has it, or a
-      fork that kept its parent's. First keeps it; the later one falls back to its id, unique by
-      construction. Renaming silently beats the alternative: a duplicate path makes the router match
-      whichever route it reaches first, so one section would be unreachable with nothing on screen to
-      say which, or why.
-    */
-    let segment = schema.meta?.segment || id;
+  const segments = new Map<string, string>();
+  /*
+    Two views can want the same segment — one installed beside a built-in that already has it, or a
+    fork that kept its parent's. First keeps it; the later one falls back to its id, unique by
+    construction. Renaming silently beats the alternative: a duplicate path makes the router match
+    whichever route it reaches first, so one section would be unreachable with nothing on screen to
+    say which, or why.
+  */
+  const claim = (id: string) => {
+    if (segments.has(id) || !available.has(id)) return;
+    let segment = available.get(id)!.meta?.segment || id;
     if (taken.has(segment)) segment = id;
     taken.add(segment);
-    return { id, segment, schema };
-  });
+    segments.set(id, segment);
+  };
+  claimFirst.forEach(claim);
+  ids.forEach(claim);
+
+  return ids.map((id) => ({ id, segment: segments.get(id)!, schema: available.get(id)! }));
 }
 
 /**
  * The sections this space actually offers this agent, in the order it wants them.
  *
- * Community layer, minus this agent's hidden ones. Segments come from {@link routableSections}
+ * Community layer, minus this agent's hidden ones. Segments come from {@link resolveRoutableViews}
  * rather than being re-derived, so the nav strip cannot link somewhere the route table has no route
  * for — which is exactly what re-deriving them from a filtered list would eventually produce.
  *
@@ -164,16 +165,17 @@ export function routableSections(available: Map<string, TemplateSchema>, order: 
  * missing personal install remove one would mean two members opening the same URL and one of them
  * getting a 404.
  */
-export function activeSections(opts: {
+export function resolveSpaceViews(opts: {
   routable: ResolvedView[];
-  enabledRaw: string | undefined;
+  /** `Space.enabledViews` as stored. */
+  enabled: unknown;
   hidden: string[];
   fallbackOrder: string[];
 }): ResolvedView[] {
   const byId = new Map(opts.routable.map((view) => [view.id, view]));
   const hidden = new Set(opts.hidden);
 
-  return resolveEnabledViews(opts.enabledRaw, (id) => byId.has(id), opts.fallbackOrder)
+  return resolveEnabledViews(opts.enabled, (id) => byId.has(id), opts.fallbackOrder)
     .filter((id) => !hidden.has(id))
     .map((id) => byId.get(id)!);
 }
@@ -187,13 +189,14 @@ export function activeSections(opts: {
  * wrong, fix for both.
  */
 export function viewSettings(opts: {
-  enabledRaw: string | undefined;
+  /** `Space.enabledViews` as stored. */
+  enabled: unknown;
   hidden: string[];
   available: Map<string, TemplateSchema>;
   fallbackOrder: string[];
   isBuiltIn: (id: string) => boolean;
 }): ViewSetting[] {
-  const enabledOrder = resolveEnabledViews(opts.enabledRaw, (id) => opts.available.has(id), opts.fallbackOrder);
+  const enabledOrder = resolveEnabledViews(opts.enabled, (id) => opts.available.has(id), opts.fallbackOrder);
   const enabled = new Set(enabledOrder);
   const hidden = new Set(opts.hidden);
 

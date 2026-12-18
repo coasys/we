@@ -6,6 +6,7 @@ import {
   BASE_TYPOGRAPHY_SPECS as BASE_TYPOGRAPHY,
   BASE_VISUAL_SPECS as BASE_VISUAL,
   bgImageLayer,
+  BLEND_MODES,
   borderParts,
   composeTransform,
   computeBgImageComposite,
@@ -25,6 +26,8 @@ import {
   resolveFontFamily,
   resolveFontWeight,
   resolveLineHeight,
+  safeClip,
+  safeFilter,
   TIER_PROP_KEYS,
   tierBagOf,
   tierQuery,
@@ -579,6 +582,20 @@ function applyInlineStyles(el: HTMLElement, styles?: Record<string, string | num
 }
 
 /**
+ * The shrink factor a `flex` shorthand sets: 0 for `none`, its second number, else 1. Reads the
+ * grow-first literals the templates write (`'none'`, `'0 0 auto'`, `'1 1 0'`, `'auto'`, `'1'`); a
+ * basis-first form (`'100px 1 0'`) or a `var(...)` reads as 1. A template written as JSON can give
+ * `flex` as a number (`"flex": 1`), which the style itself has always accepted, so it reads as text.
+ */
+export function flexShrinkOf(flex: string | number | undefined): string | undefined {
+  if (flex === undefined || flex === null || flex === '') return undefined;
+  const [first, second] = String(flex).trim().split(/\s+/);
+  if (first === 'none') return '0';
+  const factor = (token: string | undefined) => token !== undefined && /^\d*\.?\d+$/.test(token);
+  return factor(first) && factor(second) ? second : '1';
+}
+
+/**
  * Set or clear a single `--we-*` custom property.
  *
  * The early return on the clear path is the point. `updateCustomVars` walks a fixed list of ~59
@@ -680,6 +697,7 @@ function updateCustomVars(
   setProperty(el, `${prefix}max-width`, props.maxWidth);
   setProperty(el, `${prefix}max-height`, props.maxHeight);
   setProperty(el, `${prefix}aspect-ratio`, props.aspectRatio);
+  setProperty(el, `${prefix}container-type`, props.containerUnits ? 'inline-size' : undefined);
   setProperty(el, `${prefix}position`, props.position);
   /*
     Offsets resolve space tokens, exactly as margin, padding and gap do.
@@ -713,7 +731,14 @@ function updateCustomVars(
     the offsets above record, one concept along: two hand-written implementations of one job, and a
     prop added to the key list reaches CSS only if somebody remembers both.
   */
-  setProperty(el, `${prefix}flex-shrink`, props.flexShrink === undefined ? undefined : String(props.flexShrink));
+  /*
+    With no `flexShrink`, the shrink half of `flex`. The host rule declares `flex-shrink` after the
+    `flex` shorthand, so an unset `flex-shrink` variable resets the shrink to its initial 1 and undoes
+    every `flex: 'none'` or `'0 0 auto'`: an avatar whose default is `0 0 auto` was squeezed to a
+    sliver in a tight row.
+  */
+  const shrink = props.flexShrink ?? flexShrinkOf(props.flex);
+  setProperty(el, `${prefix}flex-shrink`, shrink === undefined ? undefined : String(shrink));
   setProperty(el, `${prefix}align-self`, props.alignSelf);
 
   // Visual
@@ -780,6 +805,14 @@ function updateCustomVars(
   // `BASE_VISUAL_SPECS`, so every prefix this function writes under already declares it.
   setProperty(el, `${prefix}transform`, composeTransform(props));
   setProperty(el, `${prefix}transition`, parseTransition(props.transition));
+  // Checked as the Solid path checks them (`computeStyles`): a value that could fetch is dropped.
+  setProperty(el, `${prefix}filter`, safeFilter(props.filter));
+  setProperty(
+    el,
+    `${prefix}blend`,
+    props.blend && (BLEND_MODES as readonly string[]).includes(props.blend) ? props.blend : undefined,
+  );
+  setProperty(el, `${prefix}clip`, safeClip(props.clip));
   setProperty(el, `${prefix}cursor`, props.cursor);
   setProperty(el, `${prefix}pointer-events`, props.pointerEvents);
   setProperty(el, `${prefix}visibility`, props.visibility);
@@ -802,6 +835,7 @@ function updateCustomVars(
   setProperty(el, `${prefix}overflow-y`, props.overflowY);
   setProperty(el, `${prefix}scrollbar-width`, props.scrollbarWidth);
   setProperty(el, `${prefix}scrollbar-gutter`, props.scrollbarGutter);
+  setProperty(el, `${prefix}zoom`, props.zoom === undefined ? undefined : String(props.zoom));
 
   // Flex
   const { main, cross } = mapFlexAxes(props, props.direction ?? 'row');
@@ -835,6 +869,7 @@ function updateCustomVars(
   );
   setProperty(el, `${prefix}text-decoration`, props.textDecoration);
   setProperty(el, `${prefix}text-transform`, props.textTransform);
+  setProperty(el, `${prefix}font-stretch`, props.fontStretch);
   // Declared by the static sheet from the same spec table and, until these two lines, never written:
   // `whiteSpace` and `overflowWrap` typechecked, validated and did nothing on every primitive, while
   // the same props worked on a Column. (`font-style` is in the table too, and is not a prop — a
@@ -971,6 +1006,14 @@ const THEMED_KEYS: ThemedKey[] = [
     roleKey: 'textTransform',
     value: (p) => p.textTransform,
     explicit: (raw) => raw.textTransform !== undefined,
+  },
+  {
+    prop: 'fontStretch',
+    suffix: 'font-stretch',
+    key: 'fontStretch',
+    roleKey: 'stretch',
+    value: (p) => p.fontStretch,
+    explicit: (raw) => raw.fontStretch !== undefined,
   },
 ];
 

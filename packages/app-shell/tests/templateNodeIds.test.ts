@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { deriveNodeIds, ensureNodeIds, forEachNode, isNodeId, type SchemaNode } from '@we/schema-shared';
@@ -8,8 +8,10 @@ import { bundledTemplates } from '../src/shared/registries/bundledTemplates.gene
 import { templateRegistry } from '../src/shared/registries/templateRegistry';
 import { viewRegistry } from '../src/shared/registries/viewRegistry';
 
-const STORE = join(__dirname, '../src/frameworks/solid/stores/TemplateStore.tsx');
-const EDITOR_STORE = join(__dirname, '../src/frameworks/solid/stores/EditorStore.tsx');
+const STORE = join(__dirname, '../src/shared/stores/TemplateStore.ts');
+/** The template store's parts, each a file of its own. */
+const STORE_PARTS = join(__dirname, '../src/shared/stores/template');
+const EDITOR_SESSION = join(__dirname, '../../editor/src/session/createEditorSession.ts');
 
 /**
  * `node.id` is the visual editor's only handle on the tree.
@@ -28,20 +30,26 @@ const EDITOR_STORE = join(__dirname, '../src/frameworks/solid/stores/EditorStore
  * catches one — a store with a template nobody can select still returns the right template.
  */
 describe('every schema that becomes the live template gets node ids', () => {
-  const source = readFileSync(STORE, 'utf8');
+  // The store and every part of it, read as one: a setter in any part counts.
+  const source = [
+    STORE,
+    ...readdirSync(STORE_PARTS)
+      .filter((file) => file.endsWith('.ts'))
+      .map((file) => join(STORE_PARTS, file)),
+  ]
+    .map((file) => readFileSync(file, 'utf8'))
+    .join('\n');
 
-  it('setCurrentTemplate is called from exactly one place', () => {
-    const calls = source.match(/setCurrentTemplate\(/g) ?? [];
-    // The destructured signal declaration, plus the single call inside commitTemplate.
-    expect(calls.length, 'a new setCurrentTemplate call bypasses ensureNodeIds — route it through commitTemplate').toBe(
-      1,
-    );
+  it('the live document is replaced from exactly one place', () => {
+    const calls = source.match(/live\.replace\(/g) ?? [];
+    // The single call inside commitTemplate.
+    expect(calls.length, 'a new live.replace call bypasses ensureNodeIds — route it through commitTemplate').toBe(1);
   });
 
   it('that one place ensures ids before it sets', () => {
     const body = /function commitTemplate\([\s\S]*?\n  \}/.exec(source)?.[0] ?? '';
     expect(body, 'commitTemplate not found').toContain('ensureNodeIds');
-    expect(body.indexOf('ensureNodeIds')).toBeLessThan(body.indexOf('setCurrentTemplate'));
+    expect(body.indexOf('ensureNodeIds')).toBeLessThan(body.indexOf('live.replace'));
   });
 
   it('the boot template is ensured too, being the one tree no setter ever touches', () => {
@@ -56,7 +64,7 @@ describe('every schema that becomes the live template gets node ids', () => {
  */
 describe('the starter template', () => {
   it('carries no ids in source, and gets a full set from ensureNodeIds', () => {
-    const source = readFileSync(EDITOR_STORE, 'utf8');
+    const source = readFileSync(EDITOR_SESSION, 'utf8');
     const starter = /const starterTemplate: SchemaNode = \{[\s\S]*?\n\};/.exec(source)?.[0] ?? '';
     expect(starter, 'starterTemplate not found').toBeTruthy();
     expect(starter).not.toMatch(/\bid:\s*'/);

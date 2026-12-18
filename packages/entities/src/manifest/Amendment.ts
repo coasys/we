@@ -32,13 +32,12 @@ import type { CoreEntityDef } from './defs';
 export const Amendment: CoreEntityDef = {
   base: 'Ad4mModel',
   entity: {
-    flag: { predicate: 'we://flag', value: 'we://amendment' },
     properties: {
       /**
        * The property that changed, by its name on the model — `status`, `dueDate`.
        *
        * The name rather than the predicate, because every surface that would read this speaks
-       * property names: `recordStore.displays` is keyed by them, and the proposal it came from
+       * property names: `recordTypes.displays` is keyed by them, and the proposal it came from
        * carried them. A predicate would have to be translated back through the dataset's shapes at
        * every read, and one-to-many at that — see `NameTables` in `interpretationAdapter.ts`.
        */
@@ -66,7 +65,7 @@ export const Amendment: CoreEntityDef = {
        * type, and a reader needs one to know how to draw the row or what to query.
        *
        * Empty where the backend could not classify the record, which is the executor gap the rest
-       * of the extraction panel already degrades around.
+       * of the interpretation panel already degrades around.
        */
       nodeType: { type: 'string', predicate: 'we://node_type', default: '' },
     },

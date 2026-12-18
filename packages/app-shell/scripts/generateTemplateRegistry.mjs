@@ -6,9 +6,8 @@
  * showcase template, in a deployment that wanted none of them. Generating the imports means an
  * unselected template is never referenced, so the bundler never reaches it.
  *
- * The generated file is committed and diffed in CI, like `coreManifest.ts` and the ai-context
- * outputs: a generated artifact that is not committed is one that differs between two developers'
- * checkouts for reasons neither can see.
+ * The generated file is gitignored: `pnpm build` writes it from the seed, so it is never a
+ * merge conflict between two branches, and CI builds it before anything reads it.
  *
  * Run: `pnpm --filter @we/app-shell generate-templates`
  */
@@ -35,9 +34,9 @@ const outPath = seedFile.generatedPath(
  * developer features (`DEV_FEATURES` in `@we/module-shared` — a dev server, the staging
  * build), whatever a seed asks for. Marked here, where the template is registered, rather than in
  * a seed, which would have to repeat it in every seed, or in its `meta`, which travels with a shared
- * template to somebody for whom it means nothing. Every showcase template is marked: they are
- * studies of what the template and theme systems can express, not yet things to ship, and only
- * `default` and `workshop` are in a production build. Shipping one is one edit: drop the mark, and
+ * template to somebody for whom it means nothing. Most showcase templates are marked: they are
+ * studies of what the template and theme systems can express, not yet things to ship. The unmarked
+ * ones are what a production build can contain. Shipping one is one edit: drop the mark, and
  * give a template named after a product it imitates a descriptive name in the picker, since that
  * name is fine only while it ships to nobody.
  *
@@ -49,6 +48,7 @@ const outPath = seedFile.generatedPath(
  */
 const CATALOGUE = {
   default: { module: '@we/template-default', export: 'defaultTemplate' },
+  'blank-slate': { module: '@we/template-default', export: 'blankSlateTemplate' },
   discord: { module: '@we/template-showcase', export: 'discordTemplate', dev: true },
   twitter: { module: '@we/template-showcase', export: 'twitterTemplate', dev: true },
   instagram: { module: '@we/template-showcase', export: 'instagramTemplate', dev: true },
@@ -143,9 +143,8 @@ export const devOnlyTemplateIds: ReadonlySet<string> = new Set();
 /*
   Formatted before writing, following `@we/ai-context`'s generator.
 
-  Not cosmetic: this file is committed and CI diffs generated output against a fresh run. Emitted
-  unformatted, `lint --fix` rewrites it, and the next regeneration then differs from the committed
-  copy — so the diff check fails on a file nobody edited. The other convention in this repo is to
+  Not cosmetic: this file is linted and format-checked in the tree. Emitted unformatted, the format
+  check fails on a file nobody edited, and `lint --fix` rewrites it. The other convention in this repo is to
   put generated sources under `src/generated/**` and lint-ignore them; formatting here is the better
   half of that trade for a file this small, since it stays readable in review.
 */

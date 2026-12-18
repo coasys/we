@@ -22,12 +22,14 @@
  * of its own. Frames remain available through `we-iframe`, which owns its own sandbox.
  *
  * Props are checked by value as well as by name, because an expression can produce `javascript:` as
- * easily as a literal can: a URL-bearing prop refuses a script scheme, and a `data:` URL that is not an
- * image, audio or video.
+ * easily as a literal can: a URL-bearing prop refuses a script scheme, and a `data:` URL that is neither
+ * media nor a plain-data file (a calendar event, a contact, CSV, plain text).
  *
  * The CSP is the second layer under this one. Either alone would hold; both are here so that a
  * misconfigured policy, or a host that cannot set one, does not reopen the hole.
  */
+
+import { DESIGN_SYSTEM_ELEMENTS } from './generated/designSystemElements';
 
 /** Native elements a schema may mount. Everything here only displays, groups, or takes input. */
 export const TEMPLATE_HTML_ELEMENTS: ReadonlySet<string> = new Set([
@@ -134,16 +136,44 @@ export const TEMPLATE_HTML_ELEMENTS: ReadonlySet<string> = new Set([
   'dialog',
 ]);
 
+/**
+ * Whether a `we-*` type names an element nobody has defined — one the renderer draws the missing
+ * marker for rather than mounting.
+ *
+ * The `we-` prefix is the design system's own namespace, so a name in it that the design system
+ * does not define is a mistake the page should show, the way an unknown component is shown: as a
+ * custom element it would mount empty, never upgrade, and leave a blank where something was meant.
+ *
+ * Known means either of two things. The design system's catalogue, so a primitive is never marked
+ * because its definition has not run yet in this document (a test, a host that loads the library
+ * late). Or the document's own registry, so an element defined under the prefix by something else —
+ * a module, a test — counts the moment it exists. A renderer that marks one should replace the
+ * marker once it is defined.
+ *
+ * Any other custom element (a library's `x-rating`) is outside this rule: it is the seed's to name.
+ */
+export function isUndefinedWeElement(type: string): boolean {
+  if (!type.startsWith('we-')) return false;
+  if (DESIGN_SYSTEM_TAGS.has(type)) return false;
+  return typeof customElements === 'undefined' || !customElements.get(type);
+}
+
+const DESIGN_SYSTEM_TAGS: ReadonlySet<string> = new Set(DESIGN_SYSTEM_ELEMENTS);
+
 /** Whether a lowercase type is a native element a schema may mount. */
 export function isTemplateElement(type: string): boolean {
   return TEMPLATE_HTML_ELEMENTS.has(type);
 }
 
-/** Props that hold a URL the browser will load or navigate to. */
+/**
+ * Props that hold a URL the browser will load or navigate to. `image` is the design system's own
+ * picture prop (`we-avatar`, `we-live-cursor`): a URL it loads like any `src`.
+ */
 const URL_PROPS = new Set([
   'href',
   'src',
   'srcset',
+  'image',
   'action',
   'formaction',
   'formAction',
@@ -158,30 +188,73 @@ const URL_PROPS = new Set([
   'xlink:href',
 ]);
 
+/**
+ * Props that say where, and how, a native form sends what was typed into it — or put a field into a
+ * form somewhere else on the page. A template's form is something to type into and press, its
+ * submission is the host's to stop (the renderer does), and none of these has a use left but to send
+ * the fields somewhere.
+ */
+const SUBMISSION_PROPS = new Set([
+  'action',
+  'formaction',
+  'formAction',
+  'method',
+  'formmethod',
+  'formMethod',
+  'enctype',
+  'formenctype',
+  'formEnctype',
+  'formtarget',
+  'formTarget',
+  'form',
+]);
+
 /** A scheme that runs code when loaded or followed. */
 const SCRIPT_SCHEME = /^\s*(javascript|vbscript):/i;
-/** A `data:` URL — permitted only when it is something to look at or listen to. */
+/**
+ * A `data:` URL — permitted only when it is something to look at or listen to, or a plain-data file
+ * to save: an event for a calendar, a contact, a table, some text. Those are read by another program
+ * as data and run nothing, which is the line; HTML, script, XML and every other type stay refused.
+ */
 const DATA_SCHEME = /^\s*data:/i;
-const MEDIA_DATA = /^\s*data:(image|audio|video)\//i;
+const MEDIA_DATA = /^\s*data:((image|audio|video)\/|text\/(calendar|vcard|csv|plain)[;,])/i;
+
+/** Why a URL may not be loaded or followed, or null when it may. */
+function refusedUrl(value: string): string | null {
+  if (SCRIPT_SCHEME.test(value)) return 'a script URL';
+  if (DATA_SCHEME.test(value) && !MEDIA_DATA.test(value)) return 'a data URL that is not media or a plain-data file';
+  return null;
+}
 
 /**
  * Why a prop may not reach an element, or null when it may.
  *
  * Checked against the RESOLVED value, so an expression that builds `javascript:` is caught as surely as
- * a literal. Three refusals:
+ * a literal. Four refusals:
  *
  * - **`srcdoc`, on anything** — it is a whole document, inline.
  * - **A string in a lowercase `on…` prop of a native element** — `onerror`, `onclick`. The handler
  *   shape is `onError`, built by the renderer from a handler token; spread onto a native element, a
  *   lowercase one carrying a string is an inline script, and it throws while mounting and takes the
  *   whole render down. Native only, because a component's prop called `only` or `once` is innocent.
- * - **A URL prop with a script scheme, or a `data:` URL that is not media.**
+ * - **A URL prop with a script scheme, or a `data:` URL that is not media** — a track's `src` in a
+ *   video's `tracks` included.
+ * - **Where a native form sends its fields** (`action`, `method`, `enctype`, and the `form…` versions
+ *   on a button or field), and a field's `form`, which joins it to a form elsewhere on the page.
  */
 export function refusedProp(key: string, value: unknown, native: boolean): string | null {
   if (key === 'srcdoc') return 'an inline document';
   if (native && /^on[a-z]/.test(key) && typeof value === 'string') return 'an inline event handler';
+  if (native && SUBMISSION_PROPS.has(key)) return 'where a form sends its fields';
+  // A video's text tracks, each with a URL of its own (`we-video`).
+  if (key === 'tracks' && Array.isArray(value)) {
+    for (const track of value as unknown[]) {
+      const src = track && typeof track === 'object' ? (track as { src?: unknown }).src : undefined;
+      const why = typeof src === 'string' ? refusedUrl(src) : null;
+      if (why) return why;
+    }
+    return null;
+  }
   if (typeof value !== 'string' || !URL_PROPS.has(key)) return null;
-  if (SCRIPT_SCHEME.test(value)) return 'a script URL';
-  if (DATA_SCHEME.test(value) && !MEDIA_DATA.test(value)) return 'a data URL that is not an image, audio or video';
-  return null;
+  return refusedUrl(value);
 }

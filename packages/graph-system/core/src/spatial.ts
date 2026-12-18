@@ -33,6 +33,8 @@ export interface IndexedNode {
   halfHeight?: number;
   /** Stacking order — see `NodeStyle.z`. The node drawn in front is the one a press lands on. */
   z?: number;
+  /** Drawn, never picked — see `NodeStyle.passive`. Still found by {@link SpatialIndex.within}, for culling. */
+  passive?: boolean;
 }
 
 const DEFAULT_CELL = 120;
@@ -83,6 +85,7 @@ export class SpatialIndex {
         const cell = this.cells.get(`${cx + dx},${cy + dy}`);
         if (!cell) continue;
         for (const node of cell) {
+          if (node.passive) continue;
           const distance = Math.hypot(node.x - at.x, node.y - at.y);
           const inside =
             node.halfWidth !== undefined && node.halfHeight !== undefined
@@ -98,10 +101,14 @@ export class SpatialIndex {
     return hits.sort((a, b) => b.z - a.z || a.distance - b.distance).map((h) => h.id);
   }
 
-  /** Ids intersecting a world rectangle — marquee selection, and viewport culling. */
-  within(bounds: Bounds): string[] {
+  /**
+   * Ids intersecting a world rectangle — marquee selection, and viewport culling. `pickable` leaves out
+   * the passive nodes, which a marquee must not catch and culling must still draw.
+   */
+  within(bounds: Bounds, pickable = false): string[] {
     const result: string[] = [];
     for (const node of this.items) {
+      if (pickable && node.passive) continue;
       const halfWidth = node.halfWidth ?? node.radius;
       const halfHeight = node.halfHeight ?? node.radius;
       if (

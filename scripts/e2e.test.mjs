@@ -47,6 +47,14 @@ describe('plan', () => {
     assert.equal(steps.at(-1).args.at(-1), 'test:spaces');
   });
 
+  it('runs feed-scale with the Coasys seed on the build and the run step', () => {
+    const steps = plan(parseArgs(['feed-scale']));
+    const build = steps.find((s) => s.args.includes('build:web'));
+    assert.deepEqual(build.env, { WE_SEED: 'seeds/coasys.seed.json' });
+    assert.deepEqual(steps.at(-1).env, { WE_SEED: 'seeds/coasys.seed.json' });
+    assert.equal(steps.at(-1).args.at(-1), 'test:feed-scale');
+  });
+
   it('skips the build with --no-build, and the executor for a suite that runs none', () => {
     assert.deepEqual(shown(plan(parseArgs(['calls', '--no-build']))), [
       'executor pnpm ad4m:executor',
@@ -57,12 +65,9 @@ describe('plan', () => {
     ]);
   });
 
-  it('runs the custody test with cargo, in its crate, switched on', () => {
-    const run = plan(parseArgs(['custody-live'])).at(-1);
-    assert.equal(run.command, 'cargo');
-    assert.equal(run.cwd, 'crates/custody');
-    assert.deepEqual(run.env, { CUSTODY_LIVE: '1' });
-    assert.ok(run.args.includes('cheap-kdf'));
+  // The custody crates and their live test moved to ad4m (`ad4m-custody/tests/live.rs`).
+  it('has no custody suite: its test runs in ad4m', () => {
+    assert.throws(() => plan(parseArgs(['custody-live'])), /custody-live/);
   });
 
   it('refuses a suite that does not exist, and the spaces flags on another suite', () => {

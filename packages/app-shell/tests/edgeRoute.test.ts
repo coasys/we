@@ -9,9 +9,9 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import { routeWrite } from '../src/shared/edgeRoute';
+import { rerouteWrite, routeWrite } from '../src/shared/edgeRoute';
 
-const BENT = '[{"along":0.5,"across":0.2}]';
+const BENT = [{ along: 0.5, across: 0.2 }];
 
 describe('pinning a side', () => {
   it('creates a route when there is none', () => {
@@ -39,7 +39,7 @@ describe('clearing a side', () => {
   it('treats an empty point list as nothing drawn', () => {
     // `rerouteOnCanvas` writes `[]` to straighten a line, because an update skips `''` — so the
     // absence of bends reaches here spelled two different ways.
-    expect(routeWrite({ sourceAnchor: 'n', points: '[]' }, 'source', '')).toEqual({ action: 'delete' });
+    expect(routeWrite({ sourceAnchor: 'n', points: [] }, 'source', '')).toEqual({ action: 'delete' });
   });
 
   it('keeps the other end when only one is cleared', () => {
@@ -78,5 +78,24 @@ describe('clearing a side', () => {
 
     expect(write.action).toBe('replace');
     expect(write).not.toHaveProperty('fields.sourceAnchor');
+  });
+});
+
+describe('rerouteWrite', () => {
+  it('makes a route only for a bend, and makes nothing for a straight line nobody had bent', () => {
+    expect(rerouteWrite(undefined, BENT)).toEqual({ action: 'create', fields: { points: BENT } });
+    expect(rerouteWrite(undefined, [])).toEqual({ action: 'none' });
+  });
+
+  it('deletes a straightened route with no anchors left, and keeps one still pinned', () => {
+    expect(rerouteWrite({ points: BENT }, [])).toEqual({ action: 'delete' });
+    expect(rerouteWrite({ sourceAnchor: 'n', points: BENT }, [])).toEqual({ action: 'update', fields: { points: '' } });
+  });
+
+  it('writes the whole list over the old one', () => {
+    expect(rerouteWrite({ points: BENT }, [{ t: 0.2, d: 4 }])).toEqual({
+      action: 'update',
+      fields: { points: [{ t: 0.2, d: 4 }] },
+    });
   });
 });

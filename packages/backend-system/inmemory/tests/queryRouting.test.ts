@@ -18,7 +18,8 @@
  * drill-down it listed as "check on real screens". What it could not cover here is liveness, which
  * needs a subscription rather than a comparison.
  */
-import { type EntityManifest, routeQuery } from '@we/backend-shared';
+import { type EntityManifest } from '@we/backend-shared';
+import { routeQuery } from '@we/query';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { compileEntities } from '../src/entities';

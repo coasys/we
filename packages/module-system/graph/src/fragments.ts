@@ -49,12 +49,17 @@ export const schemaMap: SchemaNode = {
 export interface KnowledgeMapOptions {
   /** The entity type the map is seeded from and highlights. */
   entity: string;
+  /** Which of them, as a query's `where` says it. */
+  where?: Record<string, unknown>;
 }
 
 export const knowledgeMap = (opts: KnowledgeMapOptions): SchemaNode => ({
   type: 'GraphView',
   props: {
-    seeds: { source: 'query', options: { entity: opts.entity, limit: 60 } },
+    seeds: {
+      source: 'query',
+      options: { entity: opts.entity, ...(opts.where ? { where: opts.where } : {}), limit: 60 },
+    },
     expansion: { defaultDepth: 1, direction: 'both', limit: 25, maxNodes: 600 },
     layout: { type: 'force' },
     nodeStyle: [
@@ -63,7 +68,7 @@ export const knowledgeMap = (opts: KnowledgeMapOptions): SchemaNode => ({
       { when: { unresolved: true }, style: { color: 'neutral-200' } },
     ],
     edgeStyle: [{ style: { curve: 'arc', arrow: 'target' } }],
-    behaviours: ['pan-zoom', 'select', 'expand-on-double-click', { type: 'drag-node' }],
+    behaviours: ['select', 'pan-zoom', 'expand-on-double-click', { type: 'drag-node' }],
     height: '100%',
   },
 });
@@ -114,7 +119,7 @@ export const staticDiagram: SchemaNode = {
     },
     layout: { type: 'tree', options: { direction: 'right' } },
     nodeStyle: [{ style: { shape: 'rect', size: 22, color: 'accent-500' } }],
-    behaviours: ['pan-zoom', 'select'],
+    behaviours: ['select', 'pan-zoom'],
     height: '100%',
   },
 };

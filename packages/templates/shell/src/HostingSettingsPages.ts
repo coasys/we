@@ -5,15 +5,15 @@
  * "Another host", the hosts the index lists, then "Add by its address", an address typed in. The index
  * is a convenience and never the only way to a host, so the address field stays when the index does
  * not answer.
- * Choosing an entry calls `hostingStore.choose` (or `chooseAddress`), which records it in
- * `hostingStore.chosen` and starts "Add a cloud device" with that host (`deviceStore.addCloudDevice`).
+ * Choosing an entry calls `weApp.hosting.choose` (or `chooseAddress`), which records it in
+ * `weApp.hosting.chosen` and starts "Add a cloud device" with that host (`weApp.devices.addCloudDevice`).
  * This is the one place an address is typed; the Add a cloud device card has none.
  *
  * **Earn with it** — for an operator's device: the text of its listing, List, Withdraw, and what the
  * index says about it now (listed, can't be reached, removed and why).
  *
- * Every word comes worded from `hostingStore`, so these nodes only arrange. Nothing here is offered
- * to a space template: `hostingStore` is chrome only.
+ * Every word comes worded from the `weApp.hosting` contract, so these nodes only arrange. Nothing here
+ * is offered to a space template: `hosting` is in the chrome tier only.
  */
 import type { SchemaNode } from '@we/schema-shared';
 
@@ -72,8 +72,8 @@ const hostRow: SchemaNode = {
           props: {
             variant: 'soft',
             size: 'sm',
-            disabled: { $: '!host.joinable || !deviceStore.canAddCloudDevice' },
-            onClick: { $invoke: 'hostingStore.choose', args: [{ $: 'host.id' }] },
+            disabled: { $: '!host.joinable || !weApp.devices.canAddCloudDevice' },
+            onClick: { $invoke: 'weApp.hosting.choose', args: [{ $: 'host.id' }] },
           },
           children: ['Choose'],
         },
@@ -101,11 +101,11 @@ const anotherHost: SchemaNode = card([
     props: {
       label: 'Address',
       placeholder: 'riverbank.example',
-      value: { $: 'hostingStore.address' },
-      onInput: { $invoke: 'hostingStore.setAddress', args: [{ $: 'event.detail' }] },
+      value: { $: 'weApp.hosting.address' },
+      onInput: { $invoke: 'weApp.hosting.setAddress', args: [{ $: 'event.detail' }] },
     },
   },
-  alert("hostingStore.addressProblem != ''", 'warning', 'hostingStore.addressProblem'),
+  alert("weApp.hosting.addressProblem != ''", 'warning', 'weApp.hosting.addressProblem'),
   {
     type: 'Row',
     props: { ax: 'end' },
@@ -116,9 +116,9 @@ const anotherHost: SchemaNode = card([
           variant: 'soft',
           size: 'sm',
           disabled: {
-            $: "hostingStore.address == '' || hostingStore.addressProblem != '' || !deviceStore.canAddCloudDevice",
+            $: "weApp.hosting.address == '' || weApp.hosting.addressProblem != '' || !weApp.devices.canAddCloudDevice",
           },
-          onClick: { $invoke: 'hostingStore.chooseAddress' },
+          onClick: { $invoke: 'weApp.hosting.chooseAddress' },
         },
         children: ['Choose this host'],
       },
@@ -129,14 +129,14 @@ const anotherHost: SchemaNode = card([
 const chosenCard: SchemaNode = {
   type: '$if',
   props: {
-    condition: { $: 'hostingStore.chosen' },
+    condition: { $: 'weApp.hosting.chosen' },
     then: card([
       { type: 'we-text', props: { fontWeight: 'semibold' }, children: ['Host chosen'] },
       {
         type: 'we-text',
         props: { fontFamily: 'mono', variant: 'footnote' },
         children: [
-          { $: "hostingStore.chosen.kind == 'listed' ? hostingStore.chosen.host.url : hostingStore.chosen.url" },
+          { $: "weApp.hosting.chosen.kind == 'listed' ? weApp.hosting.chosen.host.url : weApp.hosting.chosen.url" },
         ],
       },
       {
@@ -145,7 +145,7 @@ const chosenCard: SchemaNode = {
         children: [
           {
             type: 'we-button',
-            props: { variant: 'ghost', size: 'sm', onClick: { $invoke: 'hostingStore.clearChoice' } },
+            props: { variant: 'ghost', size: 'sm', onClick: { $invoke: 'weApp.hosting.clearChoice' } },
             children: ['Choose another'],
           },
         ],
@@ -164,7 +164,7 @@ export const findHostSection: SchemaNode = {
     {
       type: '$if',
       props: {
-        condition: { $: "hostingStore.hostListState == 'unconfigured'" },
+        condition: { $: "weApp.hosting.hostListState == 'unconfigured'" },
         then: muted(['This app is not set up to read the hosting index. "Add by its address" still works.']),
         else: {
           type: 'Column',
@@ -179,12 +179,12 @@ export const findHostSection: SchemaNode = {
                   props: {
                     variant: 'soft',
                     size: 'sm',
-                    loading: { $: "hostingStore.hostListState == 'loading'" },
-                    onClick: { $invoke: 'hostingStore.loadHosts' },
+                    loading: { $: "weApp.hosting.hostListState == 'loading'" },
+                    onClick: { $invoke: 'weApp.hosting.loadHosts' },
                   },
                   children: [
                     {
-                      $: "hostingStore.hostListState == 'idle' ? 'Show hosts' : 'Refresh the list'",
+                      $: "weApp.hosting.hostListState == 'idle' ? 'Show hosts' : 'Refresh the list'",
                     },
                   ],
                 },
@@ -193,15 +193,15 @@ export const findHostSection: SchemaNode = {
             {
               type: '$if',
               props: {
-                condition: { $: "hostingStore.hostListState == 'down'" },
+                condition: { $: "weApp.hosting.hostListState == 'down'" },
                 then: {
                   type: 'we-alert',
                   props: { tone: 'warning' },
                   children: [
-                    { $: 'hostingStore.hostListError' },
+                    { $: 'weApp.hosting.hostListError' },
                     {
                       type: 'we-button',
-                      props: { variant: 'ghost', size: 'sm', onClick: { $invoke: 'hostingStore.loadHosts' } },
+                      props: { variant: 'ghost', size: 'sm', onClick: { $invoke: 'weApp.hosting.loadHosts' } },
                       children: ['Try again'],
                     },
                   ],
@@ -211,7 +211,7 @@ export const findHostSection: SchemaNode = {
             {
               type: '$if',
               props: {
-                condition: { $: "hostingStore.hostListState == 'ready' && hostingStore.hosts.length == 0" },
+                condition: { $: "weApp.hosting.hostListState == 'ready' && weApp.hosting.hosts.length == 0" },
                 then: muted(['The hosting index lists no hosts yet.']),
               },
             },
@@ -219,7 +219,7 @@ export const findHostSection: SchemaNode = {
               type: 'Column',
               props: { gap: '200' },
               children: [
-                { type: '$each', props: { items: { $: 'hostingStore.hosts' }, as: 'host' }, children: [hostRow] },
+                { type: '$each', props: { items: { $: 'weApp.hosting.hosts' }, as: 'host' }, children: [hostRow] },
               ],
             },
           ],
@@ -233,51 +233,58 @@ export const findHostSection: SchemaNode = {
 
 // ─── Earn with it ───────────────────────────────────────────────────────────────
 
+/** A labelled field of the listing: `we-input` draws no label of its own, so `we-form-field` holds it. */
 const field = (label: string, name: string, placeholder: string, multiline = false): SchemaNode => ({
-  type: multiline ? 'we-textarea' : 'we-input',
-  props: {
-    label,
-    placeholder,
-    ...(multiline ? { rows: 3 } : {}),
-    value: { $: `hostingStore.draft.${name}` },
-    onInput: { $invoke: 'hostingStore.setDraftField', args: [name, { $: 'event.detail' }] },
-  },
+  type: 'we-form-field',
+  props: { label },
+  children: [
+    {
+      type: multiline ? 'we-textarea' : 'we-input',
+      props: {
+        placeholder,
+        ...(multiline ? { rows: 3 } : {}),
+        value: { $: `weApp.hosting.draft.${name}` },
+        onInput: { $invoke: 'weApp.hosting.setDraftField', args: [name, { $: 'event.detail' }] },
+      },
+    },
+  ],
 });
 
 const listingState: SchemaNode = {
   type: '$if',
   props: {
-    condition: { $: 'hostingStore.listing' },
+    condition: { $: 'weApp.hosting.listing' },
     then: card([
       {
         type: 'Row',
         props: { gap: '200', ay: 'center', wrap: true },
         children: [
-          { type: 'we-text', props: { fontWeight: 'semibold' }, children: [{ $: 'hostingStore.listing.name' }] },
+          { type: 'we-text', props: { fontWeight: 'semibold' }, children: [{ $: 'weApp.hosting.listing.name' }] },
           {
             type: 'we-badge',
-            props: { tone: { $: 'hostingStore.listing.tone' } },
-            children: [{ $: 'hostingStore.listing.label' }],
+            props: { tone: { $: 'weApp.hosting.listing.tone' } },
+            children: [{ $: 'weApp.hosting.listing.label' }],
           },
         ],
       },
-      muted([{ $: 'hostingStore.listing.line' }]),
+      muted([{ $: 'weApp.hosting.listing.line' }]),
+      muted([{ $: 'weApp.hosting.listing.address' }]),
       {
         type: '$if',
         props: {
-          condition: { $: "hostingStore.listing.models != ''" },
-          then: muted([{ $: '`Runs ${hostingStore.listing.models}`' }]),
+          condition: { $: "weApp.hosting.listing.models != ''" },
+          then: muted([{ $: '`Runs ${weApp.hosting.listing.models}`' }]),
         },
       },
       {
         type: '$each',
-        props: { items: { $: 'hostingStore.listing.rates' }, as: 'rate' },
+        props: { items: { $: 'weApp.hosting.listing.rates' }, as: 'rate' },
         children: [muted([{ $: 'rate' }])],
       },
       {
         type: '$if',
         props: {
-          condition: { $: '!hostingStore.listing.confirmed' },
+          condition: { $: '!weApp.hosting.listing.confirmed' },
           then: muted(['Shown from what this device remembers. The index has not confirmed it.']),
         },
       },
@@ -289,7 +296,7 @@ const listingState: SchemaNode = {
 export const earnWithItSection: SchemaNode = {
   type: '$if',
   props: {
-    condition: { $: 'hostingStore.available' },
+    condition: { $: 'weApp.hosting.available' },
     then: {
       type: 'Column',
       props: { gap: '300' },
@@ -299,19 +306,19 @@ export const earnWithItSection: SchemaNode = {
           'List this device on the hosting index so people can find it and add it as a cloud device.',
         ),
         alert(
-          "hostingStore.indexError != ''",
+          "weApp.hosting.indexError != ''",
           'warning',
-          '`The hosting index does not answer. ${hostingStore.indexError}`',
+          '`The hosting index does not answer. ${weApp.hosting.indexError}`',
         ),
         {
           type: '$if',
           props: {
-            condition: { $: 'hostingStore.noOperator' },
+            condition: { $: 'weApp.hosting.noOperator' },
             then: muted(['This identity cannot offer devices yet.']),
             else: {
               type: '$if',
               props: {
-                condition: { $: 'hostingStore.notAllowed' },
+                condition: { $: 'weApp.hosting.notAllowed' },
                 then: muted(['This identity cannot offer devices yet. The hosting index does not list it.']),
                 else: {
                   type: 'Column',
@@ -323,11 +330,11 @@ export const earnWithItSection: SchemaNode = {
                     field('Address', 'url', 'riverbank.example'),
                     field('Listing text', 'description', 'Who it is for and what it offers', true),
                     alert(
-                      "hostingStore.problem != '' && hostingStore.draft.name != ''",
+                      "weApp.hosting.problem != '' && weApp.hosting.draft.name != ''",
                       'warning',
-                      'hostingStore.problem',
+                      'weApp.hosting.problem',
                     ),
-                    alert("hostingStore.error != ''", 'danger', 'hostingStore.error'),
+                    alert("weApp.hosting.error != ''", 'danger', 'weApp.hosting.error'),
                     {
                       type: 'Row',
                       props: { gap: '200', ax: 'end' },
@@ -335,14 +342,14 @@ export const earnWithItSection: SchemaNode = {
                         {
                           type: '$if',
                           props: {
-                            condition: { $: 'hostingStore.isListed' },
+                            condition: { $: 'weApp.hosting.isListed' },
                             then: {
                               type: 'we-button',
                               props: {
                                 variant: 'ghost',
                                 size: 'sm',
-                                loading: { $: 'hostingStore.withdrawing' },
-                                onClick: { $invoke: 'hostingStore.withdraw' },
+                                loading: { $: 'weApp.hosting.withdrawing' },
+                                onClick: { $invoke: 'weApp.hosting.withdraw' },
                               },
                               children: ['Withdraw'],
                             },
@@ -353,11 +360,11 @@ export const earnWithItSection: SchemaNode = {
                           props: {
                             variant: 'solid',
                             size: 'sm',
-                            disabled: { $: "hostingStore.problem != ''" },
-                            loading: { $: 'hostingStore.publishing' },
-                            onClick: { $invoke: 'hostingStore.publish' },
+                            disabled: { $: "weApp.hosting.problem != ''" },
+                            loading: { $: 'weApp.hosting.publishing' },
+                            onClick: { $invoke: 'weApp.hosting.publish' },
                           },
-                          children: [{ $: "hostingStore.isListed ? 'Update the listing' : 'List'" }],
+                          children: [{ $: "weApp.hosting.isListed ? 'Update the listing' : 'List'" }],
                         },
                       ],
                     },

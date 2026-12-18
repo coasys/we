@@ -23,9 +23,10 @@
  *
  * Derived rather than random, so a fork stays recognisably a fork of what it came from — in a URL,
  * in a log, and in the record itself. Idempotent in the way that matters: a derived id is itself
- * free, so forking a fork does not grow a tail of suffixes.
+ * free, so forking a fork does not grow a tail of suffixes. The suffix is the first eight
+ * characters of `randomId()`, the platform's fresh id.
  */
-export function reserveId(requested: string, reserved: readonly string[]): string {
+export function reserveId(requested: string, reserved: readonly string[], randomId: () => string): string {
   if (!reserved.includes(requested)) return requested;
-  return `${requested}-${crypto.randomUUID().slice(0, 8)}`;
+  return `${requested}-${randomId().slice(0, 8)}`;
 }

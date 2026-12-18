@@ -5,6 +5,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
+import { liveHostNames } from '@shared/bundles/hostNames';
 import { judgeBundle } from '@shared/bundles/judgeBundle';
 import { CORE_MANIFEST } from '@we/entities/manifest';
 import { readBundle } from '@we/schema-shared';
@@ -20,18 +21,19 @@ describe.each(files)('%s', (file) => {
     expect(read.problems).toEqual([]);
   });
 
-  it('would install with nothing refused', () => {
+  it('would install with nothing refused, every name its templates use listed and provided', () => {
     const judged = judgeBundle(read.bundle!, {
       requiredBy: () => [],
       hasModule: () => true,
       moduleInstalled: () => true,
       moduleName: (id) => id,
-      knownEntities: Object.keys(CORE_MANIFEST.entities),
+      vocabulary: CORE_MANIFEST.entities,
+      names: liveHostNames(() => true),
     });
     expect(judged.refusals).toEqual([]);
   });
 
-  // Before a session there is only `baseStore`: a base naming anything else would draw nothing there.
+  // Before a session there is only `weApp.start`: a base naming anything else would draw nothing there.
   it.skipIf(!read.bundle?.base)('has an app before a session that names nothing past its tier', () => {
     const { app: _app, templates: _templates, pages: _pages, display: _display, ...rest } = read.bundle!;
     const judged = judgeBundle(rest, {
@@ -39,11 +41,12 @@ describe.each(files)('%s', (file) => {
       hasModule: () => true,
       moduleInstalled: () => true,
       moduleName: (id) => id,
-      knownEntities: Object.keys(CORE_MANIFEST.entities),
+      vocabulary: CORE_MANIFEST.entities,
     });
     expect(judged.refusals).toEqual([]);
     expect(judged.blocked).toEqual([]);
-    const named = JSON.stringify(read.bundle!.base).match(/\b[a-z]+Store\b/g) ?? [];
-    expect([...new Set(named)]).toEqual(['baseStore']);
+    const named = [...JSON.stringify(read.bundle!.base).matchAll(/\bweApp\.(\w+)/g)].map(([, area]) => area);
+    expect([...new Set(named)]).toEqual(['start']);
+    expect(JSON.stringify(read.bundle!.base)).not.toMatch(/\b[a-z]+Store\./);
   });
 });

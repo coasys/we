@@ -2,7 +2,7 @@ import type { EntitySchema } from '@we/backend-shared';
 import { CORE_MANIFEST } from '@we/entities/manifest';
 import { describe, expect, it } from 'vitest';
 
-import { displayFor, kindFor, modelLabel } from '../src/shared/shapes/recordDisplay';
+import { displayFor, fieldEditValue, kindFor, modelLabel, typeLabel } from '../src/shared/shapes/recordDisplay';
 
 const sighting: EntitySchema = {
   properties: {
@@ -126,7 +126,7 @@ describe('kindFor', () => {
  * A connection is shown even though it cannot be created from the picker.
  *
  * These are two questions and the store answered them with one list. `Relationship` is excluded from
- * `creatableEntities` on purpose — a connection is *drawn* between two things rather than filled in
+ * `creatable` on purpose — a connection is *drawn* between two things rather than filled in
  * from a form, so offering it there would offer two endpoints nobody had chosen — and `displays` was
  * derived from that list, which quietly made "cannot be created here" mean "cannot be displayed".
  *
@@ -311,5 +311,32 @@ describe("a node's own relations", () => {
     const event = displayFor({ entity: 'EventBlock', schema: CORE_MANIFEST.entities.EventBlock, authorable: false });
     const relations = event.fields.filter((f) => f.kind === 'relation').map((f) => f.name);
     expect(relations).toEqual(['location']);
+  });
+});
+
+describe('fieldEditValue', () => {
+  it('unwraps a picker’s detail and coerces by the field’s kind', () => {
+    expect(fieldEditValue('number', { detail: '12' })).toBe(12);
+    expect(fieldEditValue('number', '')).toBeUndefined();
+    expect(fieldEditValue('number', 'twelve')).toBeUndefined();
+    expect(fieldEditValue('boolean', 'yes')).toBe(true);
+    expect(fieldEditValue('text', { a: 1 })).toBe('{"a":1}');
+    expect(fieldEditValue('text', 7)).toBe('7');
+    expect(fieldEditValue(undefined, 'kept')).toBe('kept');
+  });
+});
+
+describe('typeLabel', () => {
+  it('prefers the declared display.label, whatever the class is called', () => {
+    const schema = { display: { label: 'Goal' } };
+    expect(typeLabel('StateOfAffair', schema, true)).toBe('Goal');
+    expect(typeLabel('StateOfAffair', schema)).toBe('Goal');
+  });
+
+  it('falls back to the class name for a community type and to modelLabel for a built-in', () => {
+    const bare = {};
+    expect(typeLabel('UfoSighting', bare, true)).toBe('UfoSighting');
+    expect(typeLabel('EventBlock', bare)).toBe('Event');
+    expect(typeLabel('Sighting', { display: { label: '  ' } }, true)).toBe('Sighting');
   });
 });

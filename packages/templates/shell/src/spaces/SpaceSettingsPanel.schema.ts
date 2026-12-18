@@ -3,7 +3,7 @@
  *
  * ## Why a panel and not the settings overlay
  *
- * The chrome rail's gear used to call `openShellView('settings', '/spaces/<id>')` — which is to say
+ * The chrome rail's gear used to call `openView('settings', '/spaces/<id>')` — which is to say
  * it opened *global* settings and then navigated, inside that overlay's own router, to the page for
  * the space you happened to be in. Everything about that read as an exit: the "Settings" heading and
  * its Account / Appearance / Spaces & data nav appeared, the space vanished behind a full-window
@@ -87,13 +87,13 @@ export const spaceSettingsPanel: SchemaNode = {
     {
       type: '$if',
       props: {
-        condition: { $: 'datasetStore.currentDataset' },
+        condition: { $: 'currentDataset' },
         /*
           Keyed on the open dataset, so this panel is always about where you are standing. That is
           what lets it survive walking between spaces: the `$each` re-points at the new row and the
           controls beneath it rewrite themselves, where the overlay it replaces simply closed.
         */
-        then: spaceSettingsBody({ $: 'datasetStore.currentDataset.id' }, [spaceIdentity], true),
+        then: spaceSettingsBody({ $: 'weApp.spaces.currentDataset.id' }, [spaceIdentity], true),
         else: noSpaceOpen,
       },
     },

@@ -186,7 +186,7 @@ carry forward from it:
 
 ---
 
-## 2026-10-03 — the current baseline (scale: `small`)
+## 2026-10-03 — superseded by 2026-10-26 (scale: `small`)
 
 `6788c202a`, the commit that made the harness send what the editor sends. 17 cases × 3 strategies
 × **3 repeats** = 153 runs. Model: the node's `Claude`, which is `claude-sonnet-5` over the
@@ -225,7 +225,8 @@ task", never "broke the schema", so validation is not what separates these.
 
 ### What it decides
 
-`lookup` stays the editor's strategy, now on the payload the editor actually sends. It is also the
+`lookup` stayed the editor's strategy until the 2026-10-26 run above moved it to `toolset`. This run
+confirmed it on the payload the editor actually sends. It was also the
 cheaper of the two serious options — 86K per case against `full`'s 207K — so the better answer and
 the smaller one are the same, which is not what the context plan assumed.
 

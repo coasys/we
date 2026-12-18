@@ -1,9 +1,10 @@
 # Agents
 
 What a language model can do with WE, and where each rule it works under lives. The tools are in
-`packages/agent-tools/`, and its README is the reference for a host that offers them. This page is
-the reasoning: which rules are WE's, where what an agent makes ends up, and who holds the
-conversation.
+`packages/agent-tools/`, and its README is the reference for a host that offers them. This page is the
+reasoning: which rules are WE's, where what an agent makes ends up, and who holds the conversation. Why
+AI features run on the node's model is in [a decision
+record](./decisions/2026-04-15-ai-through-the-node.md).
 
 ## Two kinds of rule
 
@@ -44,8 +45,8 @@ Templates, themes and apps belong to the person ([apps-as-data.md](apps-as-data.
 agent makes for them does too:
 
 - **The person's library by default.** "Make me a dark theme" is theirs.
-- **The space only when the request says so** ("for this space"), and only where the person may
-  make that change there. The write check judges it as it would the person's own.
+- **The space only when the request says so** ("for this space"), and only where the person may make that
+  change there. The write check treats it as it would the person's own.
 - **An app is always the person's.** It is the chrome around every space they open, never one
   space's.
 
@@ -66,15 +67,45 @@ and two descriptions of the same graph, and nobody reading the outcome could say
 
 When WE runs it, the conversation has what a backend's agent would: the space's records, through
 `createDataToolset`, over the same entity proxies and write path everything else in the app uses,
-with WE's conventions beside them as tools of their own (`write_post` threads a reply under its
-subject); and the record toolsets, bound to the place the person is working in by
+with WE's conventions beside them as tools of their own (`write_post` writes a post through
+`core.createPost`, the composer's own operation, so a reply is threaded under its subject exactly as
+a person's is); and the record toolsets, bound to the place the person is working in by
 `bindRecordToolset`. The loop (`runAgentConversation`) holds the guards: nothing that writes is
 offered to a request that only reads, a delete or anything put in a space asks the person first, and
 what a read answers reaches the model fenced as other people's writing.
 
+Declared operations are WE's in the same sense. A vote, a board with its columns, a post with its
+blocks: which records such a write makes and how they link is a WE convention, and an operation is
+that convention written down as data ([capabilities-and-surfaces.md](capabilities-and-surfaces.md)).
+So the data toolset offers them as `list_operations` and `run_operation`, and runs them through the
+`invoke` its host injects — the host's own `operations.invoke`, the one a template's press reaches —
+with the person as invoker, so an agent's write is queued behind the person's own presses and drawn
+before it lands. `update_record` is the app's own `core.editRecord` through the same `invoke`, and
+answers a refusal with the write check's reason. `create_record` does too, for an
+entity whose creation has rules: a reaction goes through `core.upsertSignal` (one per person per
+type) and an involvement through `core.setInvolvement`, by a table in the toolset mapping each such
+entity to its operation, so an agent's record meets the rules a person's press does. The tool lists what each
+operation may write from its definition, and asks the person before one that deletes, in words
+worked out from its effects rather than the model's account of them. A task's state that asks for
+agreement is moved with `move_record`, over the host's `workflows.move`: the ask is the person's vote, so the
+tool asks them first ("…? This counts as your vote."), and a `status` written with `update_record` into
+such a state is refused by the write check like any other.
+
 Which side is decided by what the backend provides. A backend that runs agents provides the `agents`
 port; one built before it could answers `AgentUnavailableError`, and the request falls back to WE's
 own conversation. The same choice is what lets a backend that runs no agents at all still offer them.
+
+### The three places a person talks to an agent
+
+| Surface                                                                                                                          | Who runs it                                                                                                                                       |
+| -------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **The assistant**, the panel that builds a space as somebody talks to it (`assistantStore`, `runAssistant` in `@we/agent-tools`) | Always WE, whatever the backend offers. A space's conversations are kept as records in the space; the person's own are kept in their own dataset. |
+| **The AI chat** (`AgentChat`)                                                                                                    | The backend, through `agents.conversations`: it keeps the history and runs each reply, so a reply survives the client going away.                 |
+| **The template and theme editor's panel**                                                                                        | The backend's agent where there is one, and WE's own conversation on `AgentUnavailableError`.                                                     |
+
+The assistant offers a tool only for a change the person may make, asking the policy before each reply.
+It can also light up part of the screen, put options in front of the person and wait for their pick, and
+take back what a reply changed.
 
 ### Help only the client can give
 
@@ -88,9 +119,10 @@ They need the backend's agent to be able to pause and ask the client, which it c
 
 Every write an agent makes goes out as the person, with the person's permissions, so letting an agent
 write adds no authority: it only stops narrowing what the agent may do. In WE's own conversation the
-write goes through the same write path as any other, so the space's policy judges it
-([space-policy.md](space-policy.md)). An agent the backend runs writes through the backend's own path,
-so policy has to be enforced there too before such an agent is given records to write.
+write goes through the same write path as any other, so the space's policy judges it where the backend
+enforces the space's rules, which AD4M does not yet ([space-policy.md](space-policy.md)). An agent the
+backend runs, a bot included, writes through the backend's own path and never meets WE's write check, so
+the policy has to be enforced there: the executor will check writes.
 
 What an agent writes is marked as a model's (`packages/entities/CONVENTIONS.md`, "What a model
 made"). In WE's own conversation the host gives the data tools the conversation's `ModelRun`

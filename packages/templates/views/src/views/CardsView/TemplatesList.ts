@@ -8,10 +8,9 @@ export const templatesList: SchemaNode = installedList({
   emptyIcon: 'layout',
   avatarIcon: 'layout',
   key: { $: 'template.slug' },
-  activeStorePath: 'templateStore.currentTemplate.id',
-  applyAction: 'templateStore.switchTemplate',
+  activeStorePath: 'weApp.templates.currentTemplate.id',
+  applyAction: 'appearance.switchTemplate',
   defaultField: 'defaultTemplateId',
-  refreshAction: 'templateStore.refreshSpaceTemplates',
   // A section copied into the space is placed in Space settings → Sections, never applied.
   sectionWhen: "template.role == 'view'",
 });

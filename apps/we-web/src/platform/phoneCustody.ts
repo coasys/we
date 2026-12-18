@@ -1,6 +1,6 @@
 /**
  * The phone's custody service, as WE's Settings reaches it: the `DeviceKey` plugin, which keeps the
- * master key behind the biometric (`crates/phone-custody`).
+ * master key behind the biometric (ad4m's `ad4m-phone-custody`).
  *
  * The reads are the plugin's, from the store: who this phone is, the devices and who keeps the
  * master key, the requests it can answer, and whether a master key waits for it. A change runs on
@@ -8,9 +8,12 @@
  * opens), so `open` leaves for that page with the change and where to come back to; WE boots again
  * when it returns, and Settings reads the state afresh.
  *
- * The phone takes no 12 words ({@link Ad4mCustodyHost.takesWords} `false`): replacing the master key
- * and restoring are a computer's. It runs no email check either ({@link Ad4mCustodyHost.checksEmail}
- * `false`).
+ * The phone takes the 12 words as a computer does: making an identity, restoring one and rotating
+ * the master key run on the identity page too. An identity made here whose publish did not go through
+ * is published again each time the state is read (`finishPending`), as the desktop's custody service
+ * does; until it is, the state names it as `pending`. Finishing a publish is the identity page's to
+ * ask, not an app page's: from Settings the plugin refuses (`NotAllowed`), so the state stays
+ * `pending` there until a make on the identity page publishes it (its try again).
  */
 import type { Ad4mCustodyHost, Ad4mCustodyState } from '@we/backend-ad4m';
 
@@ -52,15 +55,35 @@ function messageOf(error: unknown): string {
   return typeof error === 'string' ? error : 'no details';
 }
 
-/** The kind the private record gives a phone (`crates/phone-custody`). */
+/** The kind the private record gives a phone (ad4m's `ad4m-phone-custody`). */
 export const PHONE_KIND = 'phone-app';
 
 /** The custody service over the phone's plugin. */
 export function phoneCustodyHost(plugin: DeviceKeyPlugin, nav: PageNav = browserNav): Ad4mCustodyHost {
-  return {
-    takesWords: false,
-    // The email check runs in the desktop custody service only.
-    checksEmail: false,
+  /**
+   * An identity made here and not published yet is published now: `published` when it went through
+   * (the store lists the phone now, so the state is read again), its DID when it is still pending,
+   * `null` when there is none.
+   */
+  async function finishMade(): Promise<'published' | string | null> {
+    // A plugin that cannot say has nothing to publish this read: the phone is in no identity.
+    const { did } = await plugin.pendingIdentity().catch(() => ({ did: null }));
+    if (did === null) return null;
+    try {
+      return (await plugin.finishPending()).did === null ? null : 'published';
+    } catch {
+      // The store did not answer, or this page may not finish it: it stays pending, and is
+      // published again at the next read from a page that may.
+      return did;
+    }
+  }
+
+  // Read again once a made identity is published: the store lists the phone now. A second read finds
+  // nothing pending, so this runs once.
+  const publishedState = () => host.publicState();
+
+  const host: Ad4mCustodyHost = {
+    // A phone signs in to a host with its device key; adding one is the desktop custody service's step.
     addsHost: false,
 
     open(change) {
@@ -72,7 +95,7 @@ export function phoneCustodyHost(plugin: DeviceKeyPlugin, nav: PageNav = browser
     async publicState(): Promise<Ad4mCustodyState> {
       // This device is the phone, whatever the executor it reaches calls its own key: Settings
       // marks the phone's key "This phone", and the executor's computer is one more device.
-      // The phone's key path keeps no custody enc key of the desktop's kind (`crates/phone-custody`
+      // The phone's key path keeps no custody enc key of the desktop's kind (ad4m's `ad4m-phone-custody`
       // opens what is sealed to the phone with the phone's own key), so it can never lose one.
       const encMismatch = false;
       let status;
@@ -80,7 +103,15 @@ export function phoneCustodyHost(plugin: DeviceKeyPlugin, nav: PageNav = browser
         status = await plugin.identityStatus();
       } catch (error) {
         const thisDevice = { keyId: null, kind: PHONE_KIND };
-        if ((error as DeviceKeyError).code === 'NoIdentity' || (error as DeviceKeyError).code === 'NoKeys') {
+        const code = (error as DeviceKeyError).code;
+        // Any refusal but `NoKeys` can stand over an identity made here and not published: offline, the
+        // phone says it could not tell (`Unavailable`), not that it is in none.
+        const made = code === 'NoKeys' ? null : await finishMade();
+        if (made === 'published') return publishedState();
+        if (made !== null) {
+          return { did: null, pending: made, holdsMaster: null, unlock: null, thisDevice, encMismatch };
+        }
+        if (code === 'NoIdentity' || code === 'NoKeys') {
           return { did: null, holdsMaster: null, unlock: null, thisDevice, encMismatch };
         }
         return {
@@ -103,15 +134,16 @@ export function phoneCustodyHost(plugin: DeviceKeyPlugin, nav: PageNav = browser
       if (status.revoked !== null) {
         return { ...base, blocked: 'This phone was removed. It can’t make changes to your identity.' };
       }
-      const [devices, requests, waiting] = await Promise.all([
+      const [devices, requests, custody] = await Promise.all([
         plugin.devices().then((r) => r.devices),
         plugin.requests().then((r) => r.requests),
-        // Asked where the key is kept too: a newer master key can wait, and a mark the record is
-        // still owed for the kept one (a take whose record write was cancelled or failed) is made
-        // by the same "Take the master key". A question that cannot be answered offers nothing.
+        // Asked where the key is kept too: a newer master key can wait (`waiting`), and a mark the
+        // record is still owed for the kept one (`owed`: a take whose record write was cancelled or
+        // failed) is the other fact; the same "Take the master key" answers both. A question that
+        // cannot be answered offers nothing.
         plugin.masterWaiting().then(
-          (r) => r.waiting,
-          () => false,
+          (r) => r,
+          () => ({ waiting: false, owed: false }),
         ),
       ]);
       return {
@@ -131,8 +163,10 @@ export function phoneCustodyHost(plugin: DeviceKeyPlugin, nav: PageNav = browser
         // Revoked keys only: the plugin's device view carries no unlink or rotation, so unlinked keys and
         // a rotation that cleared the copy are not told here (the desktop's `endedHolders` tells both).
         endedHolders: devices.filter((d) => d.revokedSeq !== null && d.mayKeepMaster).map((d) => d.keyId),
-        masterWaiting: waiting,
+        masterWaiting: custody.waiting,
+        recordOwed: custody.owed,
       };
     },
   };
+  return host;
 }

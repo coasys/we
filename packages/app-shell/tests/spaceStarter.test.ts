@@ -15,6 +15,7 @@ import {
   linkSpaceRelations,
   type RelationWrites,
   type SpaceStarter,
+  splitStarter,
   STARTER_KEYS,
   starterProblems,
   starterSettings,
@@ -63,12 +64,12 @@ const STARTER: SpaceStarter = {
     { $id: 'todo', entity: 'TaskState', fields: { slug: 'todo' } },
     { $id: 'done', entity: 'TaskState', fields: { slug: 'done' } },
     { $id: 'canvas', entity: 'CollectionBlock', fields: { kind: 'canvas' }, in: '$root' },
-    { $id: 'board', entity: 'CollectionBlock', fields: { kind: 'board', gathers: ['$root'] }, in: '$root' },
+    { $id: 'board', entity: 'CollectionBlock', fields: { kind: 'board', gathers: '$root' }, in: '$root' },
     { entity: 'CollectionBlock', fields: { kind: 'column', slug: 'todo' }, in: '$board' },
     { $id: 'post', entity: 'CollectionBlock', fields: { kind: 'post' }, in: '$root' },
     {
       entity: 'TextBlock',
-      fields: { text: 'Welcome to {{space.name}}, $5 well spent', marks: '[{"type":"strong","start":0,"end":7}]' },
+      fields: { text: 'Welcome to {{space.name}}, $5 well spent', marks: [{ type: 'strong', start: 0, end: 7 }] },
       in: '$post',
     },
   ],
@@ -77,10 +78,10 @@ const STARTER: SpaceStarter = {
 };
 
 describe('starter settings', () => {
-  it('sets the space’s settings, stores lists as the fields hold them, and never its identity', () => {
+  it('sets the space’s settings, lists as lists, and never its identity', () => {
     expect(starterSettings(STARTER)).toEqual({
       defaultTemplateId: 'workshop',
-      enabledModules: '["call"]',
+      enabledModules: ['call'],
     });
   });
 
@@ -113,10 +114,10 @@ describe('applying a starter', () => {
   it('resolves references in fields, to one record or a list of them, and leaves other strings alone', async () => {
     const { created, writer } = recorder();
     await applyStarterRecords(STARTER, TARGET, writer);
-    expect(created[4].fields.gathers).toEqual(['root-1']);
-    // `$5` is not a whole-string reference, and a reference inside a JSON value is text.
+    expect(created[4].fields.gathers).toBe('root-1');
+    // `$5` is not a whole-string reference, and a structured value is written as it is.
     expect(created[7].fields.text).toBe('Welcome to Acme, $5 well spent');
-    expect(created[7].fields.marks).toBe('[{"type":"strong","start":0,"end":7}]');
+    expect(created[7].fields.marks).toEqual([{ type: 'strong', start: 0, end: 7 }]);
   });
 
   it('writes the space’s relations once the records exist, in order', async () => {
@@ -207,7 +208,7 @@ describe('checking a starter', () => {
         records: [
           { $id: 'a', entity: 'NoSuchThing' },
           { entity: 'CollectionBlock', in: '$later' },
-          { $id: 'later', entity: 'CollectionBlock', fields: { gathers: ['$after'], title: '{{space.owner}}' } },
+          { $id: 'later', entity: 'CollectionBlock', fields: { gathers: '$after', title: '{{space.owner}}' } },
           { $id: 'a', entity: 'CollectionBlock' },
           { entity: 'CollectionBlock', in: '$space' },
           { entity: 'CollectionBlock', fields: { kind: 'column', slug: 'blocked' } },
@@ -247,7 +248,7 @@ describe('checking a starter', () => {
           { entity: 'CollectionBlock', in: '$board' },
           { $id: 'canvas', entity: 'CollectionBlock', in: '$root' },
           { $id: 'gathered', entity: 'CollectionBlock', in: '$root' },
-          { entity: 'CollectionBlock', fields: { gathers: ['$gathered'] }, in: '$root' },
+          { entity: 'CollectionBlock', fields: { gathers: '$gathered' }, in: '$root' },
           { $id: 'lonely', entity: 'SignalType' },
         ],
         landmarks: { canvas: '$canvas' },
@@ -265,7 +266,7 @@ describe('checking a starter', () => {
 
   it('refuses a key nothing reads, and a policy that is not one', () => {
     expect(starterProblems({ id: 'x', roles: {} } as unknown as SpaceStarter, vocabulary)).toEqual([
-      'roles is not part of a starter (id, name, description, icon, settings, records, landmarks, policy, input)',
+      'roles is not part of a starter (id, name, description, icon, settings, records, landmarks, policy, input, template)',
     ]);
     expect(starterProblems({ id: 'x', policy: 'closed' } as unknown as SpaceStarter, vocabulary)).toEqual([
       'policy must be "open" or "community": closed',
@@ -282,7 +283,7 @@ describe('checking a starter', () => {
     const withStarters = seedBundlePieces.filter((pieces) => pieces.starters.length);
     expect(withStarters.map((pieces) => pieces.bundleId)).toContain('coasys');
     for (const pieces of withStarters) {
-      const templates = new Set([...(seed.templates ?? []), ...pieces.shells.map((t) => t.id)]);
+      const templates = new Set([...(seed.templates ?? []), ...pieces.spaceTemplates.map((t) => t.id)]);
       for (const starter of pieces.starters) {
         expect(unreferencedIds(starter)).toEqual([]);
         expect(starterProblems(starter, { ...vocabulary, templates, modules: new Set(modules) })).toEqual([]);
@@ -332,7 +333,7 @@ describe('checking a starter', () => {
       expect(new Set(states.map((s) => s.slug)).size).toBe(states.length);
     });
 
-    it('names the states the extraction hint offers a model, so what it extracts lands in a column', () => {
+    it('names the states the interpretation hint offers a model, so what it extracts lands in a column', () => {
       const status = CORE_MANIFEST.entities.TaskBlock.properties.status as { options?: string[] };
       expect(states.map((s) => s.slug).sort()).toEqual([...(status.options ?? [])].sort());
     });
@@ -350,5 +351,32 @@ describe('linking the space', () => {
     // One at a time, an ordered relation holds the members and no positions, and the backend's
     // read order comes back instead — which is how a space's states read Done, Doing, To do.
     expect(calls).toEqual(['set space-1.taskStates todo,doing,done', 'add space-1.root root-1']);
+  });
+});
+
+describe('a starter with records of its app’s own kinds', () => {
+  it('holds back those records, and what names them, for after the kinds are added', async () => {
+    const starter: SpaceStarter = {
+      id: 'house',
+      records: [
+        { $id: 'board', entity: 'CollectionBlock', fields: { title: 'Board' } },
+        { $id: 'bins', entity: 'Chore', in: '$board', fields: { title: 'Bins out' } },
+        { entity: 'TextBlock', in: '$bins', fields: { text: 'Thursdays' } },
+      ],
+    };
+    const { now, later } = splitStarter(starter, (entity) => entity !== 'Chore');
+    expect(now.records?.map((r) => r.entity)).toEqual(['CollectionBlock']);
+    expect(later.map((r) => r.entity)).toEqual(['Chore', 'TextBlock']);
+
+    // The second writing still finds what the first one wrote.
+    const { created, writer } = recorder();
+    const wrote = new Map<string, string>();
+    await applyStarterRecords(now, { ...TARGET, wrote }, writer);
+    await applyStarterRecords({ id: 'house', records: later }, { ...TARGET, known: wrote }, writer);
+    expect(created.map((r) => [r.entity, r.parent])).toEqual([
+      ['CollectionBlock', null],
+      ['Chore', 'CollectionBlock-1'],
+      ['TextBlock', 'Chore-2'],
+    ]);
   });
 });

@@ -12,9 +12,12 @@
  *
  * Environment:
  * - `WE_BROWSER_ONLY=<text>` — run only the cases whose file name contains it.
- * - `WE_BROWSER_SHOTS=<dir>` — let a case photograph the page (`screenshot(label)`); off otherwise.
+ * - `WE_BROWSER_PART=<n>/<parts>` — run only part n of the case files (every parts-th, from the nth).
+ * - `WE_BROWSER_SHOTS=<dir>` — let a case photograph the page (`screenshot(label)`) or one element of it
+ *   (`screenshot(label, selector)`); off otherwise.
  * - `WE_BROWSER_CPU=1` — profile each case and print where the time went.
  * - `WE_BROWSER_CHAIN`, `WE_BROWSER_MEASURE`, `WE_BROWSER_DUMP` — layout diagnostics; see below.
+ * - Chrome runs with its fake microphone and camera, granted without a prompt.
  * - `WE_CHROME`, `WE_BROWSER_PORT` — which browser (else the one `chromePath()` in `@we/e2e`
  *   finds), and where to serve.
  *
@@ -183,8 +186,17 @@ async function main() {
   });
   await new Promise((r) => server.listen(PORT, r));
 
-  const browser = await chromium.launch({ executablePath: CHROME });
-  const page = await browser.newPage();
+  /*
+    Chrome's fake microphone and camera, granted without asking: a case about recording drives the
+    real MediaRecorder on a steady tone rather than stubbing the browser out. Nothing else reaches for
+    a device, so the flags change nothing for the rest.
+  */
+  const browser = await chromium.launch({
+    executablePath: CHROME,
+    args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'],
+  });
+  // `WE_BROWSER_DPR=2` photographs at a retina density, for side-by-sides against targets shot so.
+  const page = await browser.newPage({ deviceScaleFactor: Number(process.env.WE_BROWSER_DPR ?? 1) });
   // The window a case did not move is put back this way — see `setViewport` below.
   const defaultViewport = page.viewportSize();
   const pageErrors = [];
@@ -211,7 +223,17 @@ async function main() {
 
   // `WE_BROWSER_ONLY=themeLab` runs the cases whose file name contains it, for iterating on one.
   const only = process.env.WE_BROWSER_ONLY;
-  const files = (await readdir(join(HERE, 'cases'))).filter((f) => f.endsWith('.mjs') && (!only || f.includes(only)));
+  // `WE_BROWSER_PART=2/3` runs the second of three parts of the case files, for CI's parallel jobs.
+  const [part, parts] = (process.env.WE_BROWSER_PART ?? '1/1').split('/').map(Number);
+  const files = (await readdir(join(HERE, 'cases')))
+    .filter((f) => f.endsWith('.mjs') && (!only || f.includes(only)))
+    .sort()
+    .filter((_, index) => index % parts === part - 1);
+  // A part that cannot be, or a filter that matches nothing, would otherwise pass with no case run.
+  if (!(Number.isInteger(part) && Number.isInteger(parts) && part >= 1 && part <= parts)) {
+    throw new Error(`WE_BROWSER_PART must be <n>/<parts> with 1 <= n <= parts, not "${process.env.WE_BROWSER_PART}"`);
+  }
+  if (files.length === 0) throw new Error('No browser case to run: check WE_BROWSER_ONLY and WE_BROWSER_PART.');
   let failures = 0;
   for (const file of files) {
     const mod = await import(join(HERE, 'cases', file));
@@ -235,11 +257,15 @@ async function main() {
       const viewport = page.viewportSize();
       if (viewport) await page.mouse.move(viewport.width - 1, viewport.height - 1);
       let viewportMoved = false;
+      // What a case remembers on the device (`$localState` `persist`) is its own: a row the last case opened
+      // is not open for this one. A case that remounts does so itself, through `call('mount', …)`.
+      await page.evaluate(() => localStorage.clear());
       await page.evaluate(([s, w, n]) => window.__harness.mount(s, w, n), [mod.scenario, width, scale]);
       // One frame for the primitives to upgrade and lay out.
       await page.waitForTimeout(250);
       /** Lines a case wants printed under its label — a measurement is a report, not a verdict. */
       const notes = [];
+      let caseCdp;
       const api = {
         measure: (sel) => page.evaluate((s) => window.__harness.measure(s), sel),
         measureAll: (sel) => page.evaluate((s) => window.__harness.measureAll(s), sel),
@@ -266,9 +292,17 @@ async function main() {
           A picture of the page, for a case whose subject is how something looks — written only when
           `WE_BROWSER_SHOTS` names a directory, so an ordinary run stays a check rather than a camera.
         */
-        screenshot: async (label) => {
+        // With a selector, the picture is of that element alone.
+        screenshot: async (label, selector) => {
           const dir = process.env.WE_BROWSER_SHOTS;
           if (!dir) return;
+          if (selector) {
+            await page
+              .locator(selector)
+              .first()
+              .screenshot({ path: join(dir, `${label}-${width}.png`) });
+            return;
+          }
           // The app's base rules hold the document to the viewport, so a full-page shot stops at the
           // fold. Grow the viewport to the mount for the shot, then put it back.
           const before = page.viewportSize();
@@ -284,6 +318,8 @@ async function main() {
         // `nth` because a control can be several elements that share a name — a fold is a caret and
         // a line, and which of them answers the pointer is exactly the sort of thing worth asking.
         hover: (sel, nth = 0) => page.locator(sel).nth(nth).hover({ timeout: 3000 }),
+        // The pointer to a page point, over whatever is there — for things with no box of their own to hover.
+        pointTo: (x, y) => page.mouse.move(x, y),
         /*
           How many of something there are, through Playwright's own engine rather than the page's.
 
@@ -321,6 +357,14 @@ async function main() {
           // case's own mistake or the very absence it is testing for, and both want saying quickly.
           await page.click(sel, { timeout: 3000 });
           await page.waitForTimeout(120);
+        },
+        /** Choose a file in a file input, as the picker's answer does: the input's `change` is the browser's. */
+        upload: async (sel, { name, mimeType, base64 }) => {
+          await page
+            .locator(sel)
+            .first()
+            .setInputFiles({ name, mimeType, buffer: Buffer.from(base64, 'base64') }, { timeout: 3000 });
+          await page.waitForTimeout(200);
         },
         // Replace what a field holds, as typing would: a form's state follows its input events.
         type: async (sel, text) => {
@@ -459,6 +503,7 @@ async function main() {
                 resize: () => h.resizeMount(...rest),
                 addRow: () => h.addRow(...rest),
                 addProfile: () => h.addProfile(...rest),
+                act: () => h.act(...rest),
                 // Nothing at all, for the same number of frames — the baseline every other figure
                 // is read against. See `idleFrames` for why it has to match the shape of what it is
                 // compared with rather than being a single frame.
@@ -477,6 +522,13 @@ async function main() {
          * when it passes cannot be used to watch a number move.
          */
         note: (text) => notes.push(text),
+        /** The keyboard, for real key presses on whatever has focus — a run of typing, an arrow key. */
+        keyboard: page.keyboard,
+        /*
+          The protocol, for what only the browser can do to a page: throttle its CPU, or compose text
+          as an input method does. One session per case, opened when first asked for.
+        */
+        cdp: async () => (caseCdp ??= await page.context().newCDPSession(page)),
         /** Run a function in the page, for a probe no helper covers. */
         evaluate: (fn, arg) => page.evaluate(fn, arg),
         /*
@@ -522,6 +574,9 @@ async function main() {
         await cdp.send('Profiler.start');
       }
       const problems = (await mod.check(api, width, scale)) ?? [];
+      // A case that throttled the CPU leaves the next one at full speed whatever it did.
+      if (caseCdp) await caseCdp.send('Emulation.setCPUThrottlingRate', { rate: 1 }).catch(() => undefined);
+      await caseCdp?.detach().catch(() => undefined);
       await page.emulateMedia({ reducedMotion: 'no-preference' });
       if (viewportMoved && defaultViewport) await page.setViewportSize(defaultViewport);
       if (cdp) {

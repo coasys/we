@@ -84,7 +84,8 @@ function named(
  */
 export function panelHeader(opts: PanelHeaderOptions): SchemaNode {
   // `flex: '1'` on the name so an `aside` sits at the right-hand edge rather than beside the word.
-  const title = named(PANEL_TITLE_PROPS, opts.title, opts.help);
+  // One line, ellipsed where it cannot fit: a panel's name that wraps goes one letter per line in a narrow panel.
+  const title = named({ ...PANEL_TITLE_PROPS, truncate: true }, opts.title, opts.help);
 
   return {
     type: 'Row',
@@ -128,7 +129,7 @@ export interface SectionLabelOptions {
 /**
  * A named region inside a panel — quieter than the panel's own name, so the two do not compete.
  *
- * Its absence is why the workshop's extraction panel had no title: the caps line in it said
+ * Its absence is why the workshop's interpretation panel had no title: the caps line in it said
  * "Extracted", which is what the list below it holds rather than what the panel is, and having only
  * one caps treatment made that read as the name.
  */

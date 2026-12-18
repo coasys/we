@@ -8,22 +8,22 @@ silently hide content.
 
 ## The four tiers
 
-**1. Location — what am I looking at → the path.**
-Entity identity and page structure: `/space/:spaceId`, `/post/:id`, tab-like
-sub-pages as child routes. The tabs-and-routing pattern in the generated
-reference is the canonical shape. Back/Forward must work; every path is a
-shareable address.
+**1. Location — what am I looking at → the path.** Which space and which page:
+`/space/:spaceId`, `/posts`, tab-like sub-pages as child routes. A record's id is the
+exception: it goes in the query, `/record/:entity?id=…` (below). The tabs-and-routing
+pattern in the generated reference is the canonical shape. Back/Forward must work;
+every path is a shareable address.
 
-A space's own sections are tier 1, and that is the reason they are routes rather
-than panels: which section you are looking at is a location, so a link carries
-it. Their _arrangement_ — which sections a space has, and in what order — is not
+A space's own views are tier 1, and that is the reason they are routes rather
+than panels: which view you are looking at is a location, so a link carries
+it. Their _arrangement_ — which views a space has, and in what order — is not
 view state either; it is a property of the space, stored on it and shared with
-every member. Each agent's private hiding of a section is tier 3. See
-`views.md`.
+every member. Each agent's private hiding of a view is tier 3. See
+[`views.md`](./views.md), which also says
+[when to use a route, `$views`, a view slot or a record's page](./views.md#which-one-do-i-use).
 
 **One record is tier 1 too**, at `/record/:entity?id=…` — injected by the host
-wherever a shell puts its sections, so it nests under whatever the sections nest
-under. "Look at this one thing" is a location and needs an address; expanding a
+into every space template that has routes, beside the space's views where it has them. "Look at this one thing" is a location and needs an address; expanding a
 card is not one, and cannot be sent to anybody. The entity is in the path because
 a schema cannot ask what type an id is: `$query` needs an entity to query.
 
@@ -33,7 +33,7 @@ segment it is five segments and the route does not match. Percent-encoding it
 would work, and would need an encode in the schema layer and a matching decode
 on the way out (Solid Router does not decode route params), where a mismatch is
 another silently wrong page. A query value takes `:` and `/` literally. Read it
-with `routeStore.params.id`. See `views/RecordPage`.
+with `navigation.params.id`. See `views/RecordPage`.
 
 **A set of ids lives there too, comma-joined.** The workshop canvas holds the
 cards a reader has _folded_ in `?fold=`, and the kinds they have put away in
@@ -64,6 +64,10 @@ Semantics:
 - **Clean URLs:** a field back at its declared `initial` removes its param.
   Defaults are never spelled out in the address.
 - **Precedence on mount:** URL param > persisted value > declared `initial`.
+- **The field follows the address:** when a link, Back or Forward changes the
+  param, the field is set again by the same precedence, so a template root's
+  field (mounted across pages) follows `?shelf=mine` rather than keeping what
+  it mounted with.
 - Param names are short and per-view (`type`, `sort`, `dir`, `q`); two lists
   on one page must not share names.
 - The machinery is the host's `$routeParams` binding (app shell wires it from
@@ -78,7 +82,8 @@ Semantics:
 **3. Preferences — how I like things → `persist` (device) or AgentSettings (agent).**
 Display density, collapsed rails, panel widths. A shared link must NOT impose
 these on its recipient, so they stay out of the URL. `persist: '<key>'` keeps
-them on the device (explicit namespaced key, e.g. `'cards.displayMode'`);
+them on the device, for the signed-in agent (explicit namespaced key, e.g. `'cards.displayMode'`, stored as
+`we-local:<did>:cards.displayMode`);
 promote to `AgentSettings` when a preference should follow the agent across
 devices.
 
@@ -93,7 +98,8 @@ tier 3. No one → tier 4.
 
 **The host owns `/space/:spaceId`. A template owns everything below it.**
 
-The URL is what answers "which space am I in" — `SpaceStore`'s dataset effect
+The URL is what answers "which space am I in" — the space store's route effect
+(`shared/stores/space/navigation.ts`)
 reads `segments[0] === 'space'` and does nothing otherwise — so a template
 mounted anywhere else has no space at all, whatever its content assumes. That is
 a property of the prefix, not of routing your own screens, so the host supplies
@@ -101,7 +107,7 @@ it to every template rather than each one remembering: a template that declares
 the prefix (the `$views` kind) matches it, and one that routes itself is wrapped
 in it. `SPACE_ROUTE_PATH` is the single literal.
 
-`$views` therefore means one thing only: **the community picks the sections
+`$views` therefore means one thing only: **the community picks the views
 here.** It is not a statement about where the template lives. A template that
 declares its own screens (`/canvas`, `/channel`) is still a space template
 and still lives under the prefix; it simply names its children itself.
@@ -113,7 +119,7 @@ Two consequences worth stating, because both were learned the hard way:
   parent an absolute `redirect` is joined to the _pattern_, producing a literal
   `/space/:spaceId/…` that matches nothing. See "Where a relative path leads"
   below.
-- **A template reads positions from `routeStore.templateSegments`, not
+- **A template reads positions from `navigation.templateSegments`, not
   `segments`.** The latter is the whole URL, so an index into it is pinned to
   wherever the host mounts things; the former is relative to the template's own
   root, so a template's first screen is `[0]` regardless of the prefix.
@@ -123,7 +129,7 @@ Two consequences worth stating, because both were learned the hard way:
   its fallback and nothing says why. The record page shipped it twice, and five
   showcase templates after it. So a detail page is opened with
   `navigate('./board', { query: { id: board.id } })` and reads
-  `routeStore.params.id`; `navigate` writes the value, so an id holding `&`, `#`,
+  `navigation.params.id`; `navigate` writes the value, so an id holding `&`, `#`,
   `+` or `%` still reads back exactly, with its `:` and `/` left readable. `id` is
   the one query value that names the page's subject rather than a view of it.
   The validator warns about an id put into a path. Where the id appears is
@@ -183,12 +189,12 @@ boot still gets honored.
 ## Where a relative path leads
 
 One rule, `resolvePath` in `@we/schema-shared`, for every path a template writes:
-a `routeStore.navigate` target and a link's `href` alike, in the main router and
+a `navigation.navigate` target and a link's `href` alike, in the main router and
 in the shell overlay's.
 
 - **Relative to the route the node is rendered in**, as in most routers. `.` is
   that route itself, `..` the route above it, `./board` a page below it. This is
-  what makes a section portable: its links are to its own pages, wherever a
+  what makes a view portable: its links are to its own pages, wherever a
   space mounts it.
 - **`~/board` is from the template's root, from anywhere in it.** Write it for
   home (`~/`) and for links between a template's screens: it means the same in a
@@ -207,8 +213,10 @@ How it is wired, in case it needs changing: the renderer knows which route a
 node is in (`$nav`, from `buildRoutes`) and hands that depth to `navigate` at the
 moment of the press, so a path that arrives with the event resolves too. The
 router resolves it against its own address, never the browser's. A relative
-`href` goes through `routeStore.resolve`, the same resolution without the
-navigation.
+`href` is resolved by the renderer itself (`resolveHref` in `@we/schema-shared`),
+by the same rule, from the navigation contract's `currentPath`, `segments` and
+`templateSegments`: no host router is asked, so another host draws the same
+links.
 
 **After a template changes**, the address goes to its root when it is not one of
 the new template's pages (forking a template from one of the old one's pages,
@@ -218,12 +226,11 @@ a broken link is what the template's own catch-all is for.
 
 ## Store surface
 
-`routeStore.params` (reactive `Record<string, string>`, readable from schemas
-as `{ $: 'routeStore.params.<name>' }`),
-`routeStore.setParam(name, value | null, { push? })`, and
-`routeStore.navigate(to, { query? })`, which resolves a relative `to` (above)
-and writes `query` the way `setParam` writes a value, and `routeStore.resolve(to)`,
-the address `navigate` would go to. `setParam` writes
+`navigation.params` (reactive `Record<string, string>`, readable from schemas
+as `{ $: 'navigation.params.<name>' }`),
+`navigation.setParam(name, value | null, { push? })`, and
+`navigation.navigate(to, { query? })`, which resolves a relative `to` (above)
+and writes `query` the way `setParam` writes a value. `setParam` writes
 history directly — the path doesn't change, so the route tree must not
 re-resolve.
 

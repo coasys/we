@@ -8,7 +8,7 @@
 import { errorReason } from '../webViewFloor';
 import { errorMessage } from './message';
 
-const message = errorMessage(errorReason(navigator.userAgent));
+const message = errorMessage(errorReason(navigator.userAgent), document.title);
 const main = document.getElementById('message');
 if (main) {
   const title = document.createElement('h1');

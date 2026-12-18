@@ -1,4 +1,4 @@
-import type { BlockDataset, MentionCandidate } from '@we/block-shared';
+import type { BlockDataset, ComposerWrites, MentionCandidate } from '@we/block-shared';
 import { createContext, type JSX, untrack, useContext } from 'solid-js';
 
 import type { CollabSession, CollabUser } from '../editor/collab';
@@ -75,6 +75,11 @@ export interface BlockHostValue {
    * the host's cache is, may start a fetch, and `undefined` for somebody not known yet.
    */
   person?: (did: string) => { name?: string; avatar?: string } | undefined;
+  /**
+   * How a composer writes a post itself — see `ComposerWrites`. Absent where nothing is written from
+   * here (the editor's preview, a screenshot harness): a composer then hands its document to `onSave`.
+   */
+  writes?: ComposerWrites;
 }
 
 const NONE: BlockHostValue = {
@@ -94,6 +99,7 @@ export function BlockHostProvider(props: {
   openRef?: (ref: string) => void;
   personName?: (did: string) => string | undefined;
   person?: (did: string) => { name?: string; avatar?: string } | undefined;
+  writes?: ComposerWrites;
   children: JSX.Element;
 }) {
   const parent = useContext(BlockHostContext);
@@ -107,6 +113,7 @@ export function BlockHostProvider(props: {
     openRef: untrack(() => props.openRef) ?? parent.openRef,
     personName: untrack(() => props.personName) ?? parent.personName,
     person: untrack(() => props.person) ?? parent.person,
+    writes: untrack(() => props.writes) ?? parent.writes,
   };
   return <BlockHostContext.Provider value={value}>{props.children}</BlockHostContext.Provider>;
 }

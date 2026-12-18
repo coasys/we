@@ -14,7 +14,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { type CallConfigState, createCallStore } from './store';
 
-const baseDeps = { state: markState, action: markAction, kernels: {} } as const;
+const baseDeps = { state: markState, action: markAction, selfIds: () => [], kernels: {} } as const;
 
 /** The `call` kernel with only the policy half wired — what these tests are about. */
 function withCall(policy: Partial<CallKernel>) {
@@ -68,6 +68,7 @@ const READ_CONFIG = {
   sfuPeers: ['did:key:z6MkPeer'],
   maxParticipantsPerNode: 20,
   preferredSfuDid: 'did:key:z6MkPreferred',
+  iceServers: [{ urls: ['turn:relay.example.org:3478'], username: 'alice', credential: 's3cret' }],
 };
 
 describe('call config — store integration', () => {
@@ -276,15 +277,11 @@ describe('call config — store integration', () => {
     expect(info.configMode).toBe('mesh');
   });
 
-  it('quality can be set directly instead of cycling', async () => {
-    const store = createCallStore({ ...baseDeps, signal });
+  it('has no manual quality control: quality follows the participant count on its own', () => {
+    const store = createCallStore({ ...baseDeps, signal }) as unknown as Record<string, unknown>;
 
-    expect(store.qualityPreference()).toBe('high');
-
-    await store.setQualityPreference('low');
-    expect(store.qualityPreference()).toBe('low');
-
-    await store.setQualityPreference('medium');
-    expect(store.qualityPreference()).toBe('medium');
+    for (const gone of ['setQualityPreference', 'cycleQuality', 'qualityPreference']) {
+      expect(store[gone], gone).toBeUndefined();
+    }
   });
 });

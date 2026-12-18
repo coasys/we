@@ -17,11 +17,15 @@ export * from '../../shared/platform';
 export * from './providers/PlatformProvider';
 export type { WeSeedFile } from '../../types/seed';
 
-// Stores
-export * from './stores';
+// Stores: the neutral stores and their types, and Solid's way of reaching them
+export * from '../../shared/stores';
+// The modules this build activated: a host writing records before boot reads their kinds here.
+export { moduleRegistry } from '../../shared/registries/moduleRegistry';
+export { useStore } from './stores/useStore';
+export { ShellRouterRoot } from './layouts/ShellRouterRoot';
 
 // Providers
-export { default as StoreProvider } from './providers/StoreProvider';
+export { BootController } from './providers/BootController';
 export { default as TemplateProvider } from './providers/TemplateProvider';
 
 // Registries
@@ -38,9 +42,6 @@ export { registerHostChromeReserve } from '../../shared/registries/dockRegistry'
 
 // Schemas
 export * from '../../shared/schemas';
-
-// Types
-export * from './types';
 
 // Utils
 export * from '../../shared/utils';

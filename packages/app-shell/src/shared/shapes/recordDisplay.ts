@@ -1,11 +1,11 @@
 /**
- * Turning a model into a display — the read-side counterpart of `recordDraft.ts`.
+ * Turning a model into a display — the read-side counterpart of the record form (`kernels/recordForm.ts`).
  *
  * ## Why this exists
  *
  * A content type in WE is a model and two components: one to show an instance, one to edit it. The
  * model is a declaration — a manifest, or a shape a community wrote — and can arrive from anyone.
- * The two components are Solid code, and are the only reason a content type cannot. `recordDraft`
+ * The two components are Solid code, and are the only reason a content type cannot. The record form
  * already replaced the *input* component for any declared model: a form exists for a model nobody
  * wrote a form for. This replaces the *display* one — a card exists for a model nobody wrote a card
  * for — which is what lets a content type be manifest + fragments all the way down, and cross the
@@ -18,13 +18,13 @@
  *
  * Pure and framework-free, for the same reason its sibling is: the mapping from a declaration to
  * something on screen is the part with rules in it, and it is worth testing without mounting
- * anything. A template reads the result through `recordStore.displays` and renders it with ordinary
+ * anything. A template reads the result through `recordTypes.displays` and renders it with ordinary
  * `$each` and `$if` — see the "A record of any type" pattern in the generated reference.
  */
 import { type EntitySchema, namePropertyOf, type PropertySchema } from '@we/backend-shared';
 import { WE_NODE_RELATIONS } from '@we/entities/manifest';
 
-import { humanise } from './recordDraft';
+import { humanise } from '../kernels/recordForm';
 
 /**
  * How a field is shown. Resolved once, here, so a template switches on one word rather than
@@ -143,6 +143,19 @@ export interface RecordDisplay {
 export function modelLabel(entity: string): string {
   const bare = entity.endsWith('Block') && entity !== 'Block' ? entity.slice(0, -'Block'.length) : entity;
   return humanise(bare);
+}
+
+/**
+ * What a record type is called on screen: the label its declaration gives (`display.label`), else
+ * the name as its author wrote it for a community's own type, else {@link modelLabel} for a built-in.
+ *
+ * The one place that decides, so the sidebar, the shape page, pickers and kind labels agree. The class
+ * name stays the type's identity; a label only changes what a person reads.
+ */
+export function typeLabel(entity: string, schema?: Pick<EntitySchema, 'display'>, community = false): string {
+  const declared = schema?.display?.label?.trim();
+  if (declared) return declared;
+  return community ? entity : modelLabel(entity);
 }
 
 /** Property names that read as a picture when the declaration only says "a file". */
@@ -334,4 +347,30 @@ export function displayFor(source: DisplaySource): RecordDisplay {
     mediaRelation,
     fields,
   };
+}
+
+/**
+ * A value from a control bound to one field, as the edit writes it — or undefined for nothing to write.
+ *
+ * A picker's `{ detail }` is unwrapped, and the value coerced by the kind the display gives the field,
+ * since a number input hands back a string and a switch a boolean. An empty number is nothing to write,
+ * as is one that will not parse. An object (a component's event detail, say) is kept as JSON rather
+ * than stored as "[object Object]", and any other scalar as its text.
+ */
+export function fieldEditValue(kind: DisplayKind | undefined, value: unknown): unknown {
+  const raw = value !== null && typeof value === 'object' && 'detail' in value ? value.detail : value;
+  let next: unknown = raw;
+  if (kind === 'number') next = raw === '' || raw === null || raw === undefined ? undefined : Number(raw);
+  else if (kind === 'boolean') next = Boolean(raw);
+  else if (raw !== null && typeof raw === 'object') next = JSON.stringify(raw);
+  else if (typeof raw === 'number' || typeof raw === 'boolean' || typeof raw === 'bigint') next = String(raw);
+  return typeof next === 'number' && Number.isNaN(next) ? undefined : next;
+}
+
+/**
+ * The property an extraction prompt names a record by — its dedup key, which the backend lists an
+ * existing entry under as `title` — or its display name where it declares none.
+ */
+export function titleFieldOf(schema: EntitySchema): string {
+  return Object.entries(schema.properties).find(([, spec]) => spec.identity)?.[0] ?? namePropertyOf(schema);
 }

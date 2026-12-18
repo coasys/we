@@ -25,7 +25,7 @@
 import { Column, Row } from '@we/components/solid';
 import { colorValueCss } from '@we/design-utils';
 import { type DragItem, dragSession } from '@we/drag';
-import type { EdgeWaypoint } from '@we/graph-core';
+import type { Bounds, EdgeWaypoint } from '@we/graph-core';
 import {
   bendPoints,
   connectionTarget,
@@ -40,8 +40,6 @@ import {
   FOLD_BUNDLE,
   GraphEngine,
   matches,
-  PENDING_EDGE_PREFIX,
-  PENDING_EDGE_TYPE,
   PluginRegistry,
   polyline,
   readField,
@@ -61,7 +59,6 @@ import type {
   ControlContext,
   EdgeGeometry,
   EdgeSide,
-  GraphEdge,
   GraphNode,
   GraphValue,
   NodeVisual,
@@ -84,22 +81,45 @@ import {
 import { createStore, reconcile, type SetStoreFunction } from 'solid-js/store';
 import { Dynamic } from 'solid-js/web';
 
+import {
+  boxMeets,
+  CONTENT_CULL_MARGIN,
+  CONTENT_FRAME_BUDGET_MS,
+  CONTENT_GRANT_CHUNK,
+  NODE_CULL_MARGIN,
+  routeBox,
+  sameSet,
+} from './cull';
 import { createFocusFollow } from './focusFollow';
-import type { GraphBackdrop, GraphViewProps, NodeBadge, NodeContent } from './GraphView.types';
-import { isSettled, patched } from './pending';
+import type {
+  GraphBackdrop,
+  GraphPresence,
+  GraphViewProps,
+  NodeAction,
+  NodeBadge,
+  NodeContent,
+} from './GraphView.types';
 import { isRecordAddress } from './recordAddress';
 import { type Grip, HANDLES, resizeBox } from './resize';
 
 /** Matches the engine's own floor, so a drag cannot leave a card the style layer would refuse. */
 const MIN_CARD = 40;
+/** Most faces a card shows for the people on its record; the rest are a count. */
+const PRESENCE_MAX = 3;
 /** Only reached by a card whose style names no size — the engine's defaults, kept in step. */
 const DEFAULT_CARD_WIDTH = 160;
 const DEFAULT_CARD_HEIGHT = 120;
 
 export type * from './GraphView.types';
 
-/** Sensible without being opinionated: look around, select things, open things. */
-const DEFAULT_BEHAVIOURS = ['pan-zoom', 'select', 'expand-on-double-click'];
+/**
+ * Sensible without being opinionated: look around, select things, open things.
+ *
+ * `select` before `pan-zoom`, which claims a press on anything that is not a card. Behind it, `select`
+ * never saw a press on a line or the background, so `onEdgeClick` could not fire and a background
+ * click cleared nothing. `select` claims no press, so the pan still starts. Exported for its test.
+ */
+export const DEFAULT_BEHAVIOURS = ['select', 'pan-zoom', 'expand-on-double-click'];
 
 /**
  * A route, as an SVG path.
@@ -298,6 +318,9 @@ const SELECTION_FRAME_ID = 'we-graph://selection';
  */
 const CLEAR_ANCHOR_WITHIN = 0.45;
 
+/** What the fold control says on a graph that offers no fold: nothing, and nothing computed to say it. */
+const NO_FOLD_SAYS = { show: false, enabled: false, hides: 0, held: 0 } as const;
+
 /** Radius of an edge's endpoint grip, in screen pixels. Divided by the camera where it is drawn. */
 const ANCHOR_HANDLE_R = 5;
 
@@ -418,6 +441,35 @@ function readableFields(node: GraphNode): { name: string; value: string }[] {
  * Lives in `@we/design-utils` as `colorValueCss`, so the globe resolves the same values the same way.
  */
 export const color = colorValueCss;
+
+/**
+ * A region's outline as a closed path with its corners rounded — a hull drawn with sharp corners reads
+ * as a polygon somebody drew rather than the area a group occupies. Each corner is cut back along both
+ * of its edges and joined with a curve through the corner.
+ */
+export function hullPath(points: readonly { x: number; y: number }[], round = 18): string {
+  const n = points.length;
+  if (n < 3) return '';
+  const parts: string[] = [];
+  for (let i = 0; i < n; i += 1) {
+    const prev = points[(i - 1 + n) % n];
+    const at = points[i];
+    const next = points[(i + 1) % n];
+    const cut = (to: { x: number; y: number }) => {
+      const dx = to.x - at.x;
+      const dy = to.y - at.y;
+      const length = Math.hypot(dx, dy) || 1;
+      const r = Math.min(round, length / 2);
+      return { x: at.x + (dx / length) * r, y: at.y + (dy / length) * r };
+    };
+    const a = cut(prev);
+    const b = cut(next);
+    parts.push(
+      `${i ? 'L' : 'M'} ${a.x.toFixed(1)} ${a.y.toFixed(1)} Q ${at.x.toFixed(1)} ${at.y.toFixed(1)} ${b.x.toFixed(1)} ${b.y.toFixed(1)}`,
+    );
+  }
+  return `${parts.join(' ')} Z`;
+}
 
 /**
  * The arrowhead a line in this colour uses — an id per colour rather than per edge, since a marker
@@ -598,6 +650,9 @@ export function GraphView(props: GraphViewProps) {
       ...(untrack(() => props.host?.watch) && {
         watch: (request, onChange) => props.host!.watch!(request, onChange),
       }),
+      ...(untrack(() => props.host?.watch && props.host?.watchRead) && {
+        watchRead: (request, onChange) => props.host!.watchRead!(request, onChange),
+      }),
       defaultDataset: () => props.host?.defaultDataset() ?? null,
       models: (dataset) => props.host?.models(dataset) ?? [],
       warn: () => undefined,
@@ -620,7 +675,7 @@ export function GraphView(props: GraphViewProps) {
             ...node,
             // `recordType` beside `recordId`, as every other payload here carries them — a template
             // that wants to *do* something with the record needs its class: `$query` cannot ask what
-            // type an id is, and neither can `recordStore.displays`. Double-click and the node
+            // type an id is, and neither can `recordTypes.displays`. Double-click and the node
             // actions both carried it already; this was the one that made a caller reach for the
             // double-click handler to answer a single click's question.
             ...(isRecordAddress(at) && { recordId: at.id, recordType: at.type }),
@@ -679,8 +734,25 @@ export function GraphView(props: GraphViewProps) {
           });
           break;
         }
+        case 'edgeDrop': {
+          // The same parsing as `edgeCreate`, for its one end: only an entity node stands for a record.
+          const source = engine.store.node(event.source.id);
+          const from = source ? parseAddress(source.id) : null;
+          if (!source || from?.kind !== 'entity') break;
+          props.onEdgeDrop?.({
+            x: event.at.x,
+            y: event.at.y,
+            sourceId: from.id ?? '',
+            sourceType: from.type ?? source.type,
+            sourceLabel: source.label ?? source.type,
+          });
+          break;
+        }
         case 'canvasDoubleClick':
           props.onCanvasDoubleClick?.({ x: event.at.x, y: event.at.y });
+          break;
+        case 'canvasClick':
+          props.onCanvasClick?.({ x: event.at.x, y: event.at.y });
           break;
         case 'selectionChange':
           // Not while `focus` is selecting: the interface asked for this selection, and hearing it
@@ -727,6 +799,19 @@ export function GraphView(props: GraphViewProps) {
               engine.foldedUnder(id).flatMap((row) => asRecord(row.id, row.x, row.y)),
             ),
           ];
+          /*
+            Every card the gesture moved, each once — the one under the pointer first and at its own
+            position, since a fold's contents can be in the selection too — for a consumer writing
+            them all in one go. An opened card's own position is the opening's, so it is left out.
+          */
+          const grabbed =
+            isRecordAddress(at) && at.id && !engine.expansion.heldOnlyByOpening(event.node.id)
+              ? [{ recordId: at.id, recordType: at.type ?? '', x: event.position.x, y: event.position.y }]
+              : [];
+          const seen = new Set<string>();
+          const cards = [...grabbed, ...carried].filter(
+            (card) => !seen.has(card.recordId) && !!seen.add(card.recordId),
+          );
           props.onNodeDragEnd?.({
             id: event.node.id,
             x: event.position.x,
@@ -734,6 +819,7 @@ export function GraphView(props: GraphViewProps) {
             ...(isRecordAddress(at) && { recordId: at.id, recordType: at.type }),
             ...(engine.expansion.heldOnlyByOpening(event.node.id) && { opened: true }),
             ...(carried.length ? { carried } : {}),
+            cards,
           });
           break;
         }
@@ -922,6 +1008,7 @@ export function GraphView(props: GraphViewProps) {
     nodeStyle: props.nodeStyle,
     edgeStyle: props.edgeStyle,
     live: props.live,
+    fitMargin: props.fitMargin,
   });
 
   /**
@@ -1144,16 +1231,42 @@ export function GraphView(props: GraphViewProps) {
     const clear = engine.viewport.visibleRect();
     if (!clear.width || !clear.height) return;
     const screen = engine.viewport.toScreen(world);
-    const inside =
-      screen.x >= clear.x + REVEAL_MARGIN &&
-      screen.x <= clear.x + clear.width - REVEAL_MARGIN &&
-      screen.y >= clear.y + REVEAL_MARGIN &&
-      screen.y <= clear.y + clear.height - REVEAL_MARGIN;
-    if (inside && !centre) return;
+    if (comfortablyInside(world) && !centre) return;
     const dx = clear.x + clear.width / 2 - screen.x;
     const dy = clear.y + clear.height / 2 - screen.y;
     if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5) return;
     engine.behaviourContext().pan(dx, dy);
+  }
+
+  /** Whether a point is on screen with room around it: what `revealPoint` leaves alone. */
+  function comfortablyInside(world: Point): boolean {
+    const clear = engine.viewport.visibleRect();
+    if (!clear.width || !clear.height) return false;
+    const screen = engine.viewport.toScreen(world);
+    return (
+      screen.x >= clear.x + REVEAL_MARGIN &&
+      screen.x <= clear.x + clear.width - REVEAL_MARGIN &&
+      screen.y >= clear.y + REVEAL_MARGIN &&
+      screen.y <= clear.y + clear.height - REVEAL_MARGIN
+    );
+  }
+
+  /**
+   * The focus, if it is in view now: what a resize has to keep in view, and whether centred.
+   *
+   * A focus is revealed once, against the size the graph had then. Selecting a card often narrows the
+   * graph a moment later (an inspector opens beside it), and a card that was comfortably inside the
+   * old width can be outside the new one. Only a focus that *was* in view is brought back, so one the
+   * person has panned away from stays where they put it. A centred card is followed already (see
+   * `follow`); a centred line is not, so it is centred again here.
+   */
+  function focusInView(): { at: Point; centre: boolean } | undefined {
+    if (!applied) return undefined;
+    const target = focusTarget(applied);
+    if (!target || target.kind === 'folded') return undefined;
+    const centre = !!props.focusCentre;
+    if (centre && target.kind === 'node') return undefined;
+    return comfortablyInside(target.at) ? { at: target.at, centre } : undefined;
   }
 
   /**
@@ -1408,7 +1521,9 @@ export function GraphView(props: GraphViewProps) {
     const observer = new ResizeObserver((entries) => {
       const box = entries[0]?.contentRect;
       if (!box) return;
+      const kept = focusInView();
       engine.resize(box.width, box.height);
+      if (kept) revealPoint(kept.at, kept.centre);
       setViewportVersion((n) => n + 1);
     });
     observer.observe(surface);
@@ -1440,6 +1555,52 @@ export function GraphView(props: GraphViewProps) {
     return [...engine.getLayoutRegions()];
   });
 
+  /**
+   * The world the camera shows, grown by `margin` of its own size on every side — or `null` before
+   * the surface has been measured.
+   *
+   * The whole viewport rather than `visibleWorldRect`, which leaves out what an overlay covers: a card
+   * under a panel is still on screen, and culling it would leave a hole the moment the panel moved.
+   *
+   * `null` is the answer that keeps everything drawn. Before the first measurement there is no view to
+   * cull against, and a graph drawn into a surface that never measures — a test's DOM, a hidden tab —
+   * draws exactly what it always did.
+   */
+  function viewBounds(margin: number): Bounds | null {
+    const { x, y, zoom: scale, width, height } = engine.viewport.get();
+    if (!(width > 0 && height > 0 && scale > 0)) return null;
+    const w = width / scale;
+    const h = height / scale;
+    const minX = -x / scale;
+    const minY = -y / scale;
+    return {
+      minX: minX - w * margin,
+      minY: minY - h * margin,
+      maxX: minX + w * (1 + margin),
+      maxY: minY + h * (1 + margin),
+    };
+  }
+
+  /**
+   * The cards near enough the view to be drawn: what the camera shows plus half a screen each way, so
+   * a pan reveals cards that are already there rather than ones mounting under the pointer.
+   *
+   * Asked of the engine's spatial index, which is what picking uses, so a card is drawn wherever it
+   * can be pressed. Kept as the same set while it has not changed — most frames of a pan move no card
+   * across the margin, and an unchanged set is what lets everything below skip the frame.
+   *
+   * `null`, which draws every card, where they are pressable: a card with no DOM is one that Tab and a
+   * screen reader cannot find. Its content is still only mounted in view.
+   */
+  const nodeView = createMemo<ReadonlySet<string> | null>((previous) => {
+    viewportVersion();
+    version();
+    const bounds = props.pressableCards ? null : viewBounds(NODE_CULL_MARGIN);
+    if (!bounds) return null;
+    const next = new Set(engine.index.within(bounds));
+    return previous && sameSet(previous, next) ? previous : next;
+  });
+
   const nodes = createMemo(() => {
     version();
     const placed = engine.getPositions();
@@ -1447,13 +1608,9 @@ export function GraphView(props: GraphViewProps) {
     const held = engine.heldCard();
     // Whether letting go of the held card would change anything — see `getArrangePreview`.
     const heldIdle = held ? engine.getArrangePreview()?.change === false : false;
-    return [...engine.store.nodes()].flatMap((rawNode) => {
-      const at = placed.get(rawNode.id);
+    return [...engine.store.nodes()].flatMap((node) => {
+      const at = placed.get(node.id);
       if (!at) return [];
-      // The overlay comes back out of the engine rather than being applied again here — see the
-      // effect below. Hit-testing and edge routing resolve from the same values, so a card cannot be
-      // drawn at one size and picked at another.
-      const node = patched(rawNode, engine.overlayFor(rawNode.id));
       return [
         {
           node,
@@ -1466,7 +1623,7 @@ export function GraphView(props: GraphViewProps) {
             blend has to happen where that invariant is kept. See `GraphEngine.visualOf`. It also means
             the renderer is no longer the only thing that knows how to read a style rule.
           */
-          visual: engine.visualOf(rawNode),
+          visual: engine.visualOf(node),
           selected: selected.has(node.id),
           // In the hand during a rearranging drag — read onto the row like `selected`, so it repaints.
           held: held === node.id,
@@ -1512,6 +1669,17 @@ export function GraphView(props: GraphViewProps) {
   const nodeRows = createMemo(() => {
     const fresh = nodes();
     const seen = new Set<string>();
+    /*
+      Only the rows that can be seen, or that something else reads, are brought up to date.
+
+      Reconciling is a deep walk of the entry, and on a canvas of thousands it was most of the cost of
+      every drag frame — paid for cards with no DOM. A row off screen keeps what it last said and is
+      reconciled when it comes back into view. The ones that cannot wait are those read away from the
+      cards' own layer: the selection (its chrome and its drag items), the card in the hand, the
+      hovered one, a card wearing a fold count, and one in mid-fold.
+    */
+    const view = nodeView();
+    const hover = hovered();
     const rows = fresh.map((entry) => {
       const id = entry.node.id;
       seen.add(id);
@@ -1520,7 +1688,17 @@ export function GraphView(props: GraphViewProps) {
         const [store, set] = createStore(entry);
         row = { entry: store, set };
         rowsById.set(id, row);
-      } else {
+      } else if (
+        !view ||
+        view.has(id) ||
+        entry.selected ||
+        entry.held ||
+        id === hover ||
+        entry.foldedCount > 0 ||
+        entry.foldScale !== 1 ||
+        row.entry.selected ||
+        row.entry.foldedCount > 0
+      ) {
         row.set(reconcile(entry));
       }
       return row;
@@ -1563,10 +1741,14 @@ export function GraphView(props: GraphViewProps) {
     );
   });
 
-  /** Every selected node that stands for a record — what a selection-wide action is reported with. */
+  /**
+   * Every selected node that stands for a record — what a selection-wide action is reported with. A
+   * cluster is left out even at a record's address: it stands for what the record holds, and deleting
+   * the record would take more than the node a reader selected.
+   */
   const selectedRecords = createMemo(() =>
     selectedRows().flatMap(({ entry }) => {
-      const at = parseAddress(entry.node.id);
+      const at = entry.node.kind === 'cluster' ? null : parseAddress(entry.node.id);
       return isRecordAddress(at) && at.id ? [{ recordId: at.id, recordType: at.type ?? '' }] : [];
     }),
   );
@@ -1664,115 +1846,6 @@ export function GraphView(props: GraphViewProps) {
   );
 
   /*
-    The host's optimistic fields, handed to the engine keyed by node.
-
-    Translated here because the host thinks in records and the engine thinks in nodes — and given to
-    the engine rather than applied at paint time because drawing is only one of three things resolved
-    from a node's data. Hit-testing and edge routing are the others, and a card drawn at its new size
-    but picked and pointed at at its old one is a graph disagreeing with itself.
-  */
-  createEffect(() => {
-    const pending = props.host?.pendingData?.();
-    const overlay = new Map<string, Record<string, GraphValue>>();
-    if (pending && Object.keys(pending).length) {
-      for (const node of engine.store.nodes()) {
-        const at = parseAddress(node.id);
-        const patch = at?.kind === 'entity' && at.id ? pending[at.id] : undefined;
-        if (patch) overlay.set(node.id, patch);
-      }
-    }
-    // Untracked so this reads the store without re-running on every graph change — the effect is
-    // about the host's map, and `version()` below is what redraws when the graph itself moves.
-    if (overlay.size || engine.hasDataOverlay()) engine.setDataOverlay(overlay);
-  });
-
-  /*
-    Tell the host which optimistic fields the data has caught up with.
-
-    Here rather than where the host read the rows, because this is the only place that can see both
-    at once — and the difference is visible: clearing when the *read* landed put the old value back
-    for the rest of the seed, so an edit flashed to its new size, snapped back, and arrived again a
-    moment later. A node whose own data already says what the patch says can lose the patch with
-    nothing moving on screen.
-
-    An effect rather than part of the memo: telling somebody something is not deriving a value, and a
-    store write inside a memo would run during render.
-  */
-  createEffect(() => {
-    const pending = props.host?.pendingData?.();
-    if (!pending || !Object.keys(pending).length) return;
-    const settled = nodes().flatMap((entry) => {
-      const at = parseAddress(entry.node.id);
-      const patch = at?.kind === 'entity' && at.id ? pending[at.id] : undefined;
-      // The *raw* node, not `entry.node` — that one already carries the overlay, so asking it
-      // would report every patch settled the instant it was applied.
-      const raw = engine.store.node(entry.node.id);
-      return patch && raw && at?.id && isSettled(raw, patch) ? [at.id] : [];
-    });
-    if (settled.length) props.host?.confirmPending?.(settled);
-  });
-
-  /*
-    The host's pending connections, turned from records into this graph's nodes and edges.
-
-    Records the graph is not showing are skipped rather than guessed at: a line to a card that is not
-    on the canvas has nowhere to be drawn, and a connection the canvas does not show has nothing to
-    hide. Tracks `version()` so a card arriving after the hold went up is picked up when it does.
-  */
-  createEffect(() => {
-    version();
-    const pending = props.host?.pendingConnections?.();
-    if (!pending) return;
-    const nodeOf = new Map<string, string>();
-    const edgeOf = new Map<string, string>();
-    untrack(() => {
-      for (const node of engine.store.nodes()) {
-        const at = parseAddress(node.id);
-        if (at?.kind === 'entity' && at.id) nodeOf.set(at.id, node.id);
-      }
-      for (const edge of engine.store.edges()) {
-        const at = edge.reifiedAs ? parseAddress(edge.reifiedAs) : null;
-        if (at?.kind === 'entity' && at.id) edgeOf.set(at.id, edge.id);
-      }
-    });
-    const added: GraphEdge[] = pending.added.flatMap((line) => {
-      const [source, target] = [nodeOf.get(line.source), nodeOf.get(line.target)];
-      return source && target
-        ? [{ id: `${PENDING_EDGE_PREFIX}${line.key}`, source, target, type: PENDING_EDGE_TYPE, data: line.data ?? {} }]
-        : [];
-    });
-    const patches = new Map<string, Record<string, GraphValue>>();
-    for (const move of pending.moved) {
-      const [edge, to] = [edgeOf.get(move.id), nodeOf.get(move.to)];
-      if (edge && to) patches.set(edge, { ...patches.get(edge), [move.end]: to });
-    }
-    const removed = new Set(pending.removed.flatMap((id) => (edgeOf.has(id) ? [edgeOf.get(id)!] : [])));
-    engine.setPendingEdges({ added, patches, removed });
-  });
-
-  /*
-    What the graph is drawing from its own data, in records, for the host to judge its pending
-    connections against. Only while something is pending, and from the store rather than the drawn
-    list — the drawn list already carries the promises, and asking it would call every one kept.
-  */
-  createEffect(() => {
-    version();
-    const pending = props.host?.pendingConnections?.();
-    const report = props.host?.observeConnections;
-    if (!report || !pending || !(pending.added.length + pending.moved.length + pending.removed.length)) return;
-    const observed = untrack(() =>
-      [...engine.store.edges()].flatMap((edge) => {
-        const record = edge.reifiedAs ? parseAddress(edge.reifiedAs) : null;
-        const [source, target] = [parseAddress(edge.source), parseAddress(edge.target)];
-        return record?.kind === 'entity' && record.id && source?.id && target?.id
-          ? [{ id: record.id, source: source.id, target: target.id }]
-          : [];
-      }),
-    );
-    report(observed);
-  });
-
-  /*
     The anchor draft, handed to the engine so the line follows it, and dropped once it is redundant.
 
     The same shape as the node overlay above and settled by the same question — asked of the edge's
@@ -1853,7 +1926,19 @@ export function GraphView(props: GraphViewProps) {
       // The gap is the arrowhead's own length, in world units — the marker scales with stroke width,
       // so the stroke has to give up the same amount it takes.
       const gap = visual.arrow === 'none' ? 0 : ARROW_LENGTH * visual.width;
-      return [{ edge, route, path: pathFrom(route, gap), visual }];
+      // Built when drawn rather than here: on a canvas of thousands most lines are culled, and the
+      // path — trimming a cubic to its arrowhead — was the dearest part of every drag frame.
+      let path: string | undefined;
+      return [
+        {
+          edge,
+          route,
+          get path() {
+            return (path ??= pathFrom(route, gap));
+          },
+          visual,
+        },
+      ];
     });
   });
 
@@ -2175,6 +2260,14 @@ export function GraphView(props: GraphViewProps) {
   }
 
   /** The badge a card's style names, when the host supplies one — see `NodeStyle.badge`. */
+  /** The people on a card's record, or nothing — empty lists are not drawn. */
+  const cardPeople = (nodeId: string): GraphPresence[] | undefined => {
+    const all = props.presence;
+    if (!all) return undefined;
+    const at = parseAddress(nodeId);
+    const people = isRecordAddress(at) && at.id ? all[at.id] : undefined;
+    return people?.length ? people : undefined;
+  };
   const cardBadge = (visual: { badge?: string }): NodeBadge | undefined =>
     visual.badge ? props.host?.nodeBadges?.[visual.badge] : undefined;
 
@@ -2184,6 +2277,150 @@ export function GraphView(props: GraphViewProps) {
     return props.host?.nodeContent?.[visual.content];
   };
 
+  // ─── Culling ─────────────────────────────────────────────────────────────────
+
+  /**
+   * The rows actually drawn.
+   *
+   * A card off screen has no DOM. Mounting all of them was what made a canvas of thousands slow to
+   * pan once it was readable: every card's content was a document, and the page held every one.
+   *
+   * Some cards are drawn wherever they are, because something is happening to them that the reader
+   * would see stop: the selection (its chrome is anchored to it), the card in the hand, the hovered
+   * one, and a card in mid-fold — which the index leaves out on purpose, since a moving card is not
+   * one to pick, and which has to finish its travel rather than vanish halfway.
+   */
+  /**
+   * The neighbourhood `emphasis` lights up — see `GraphSpec.emphasis`. The focus is the hovered node or
+   * the selected one; the set is everything within `depth` hops of it, and the lines are the ones with
+   * both ends in the set and one end on the way out from the focus. Null while nothing is focused, so
+   * an unfocused graph pays one comparison.
+   */
+  const emphasised = createMemo<{ focus: string; nodes: Set<string>; edges: Set<string> } | null>(() => {
+    const spec = props.emphasis;
+    if (!spec) return null;
+    version();
+    const focus = spec.on === 'select' ? (engine.getSelection()[0] ?? null) : hovered();
+    if (!focus) return null;
+    const depth = Math.max(1, spec.depth ?? 1);
+    const nodes = new Set([focus]);
+    const edges = new Set<string>();
+    let frontier = [focus];
+    const all = [...engine.store.edges()];
+    for (let hop = 0; hop < depth; hop += 1) {
+      const next: string[] = [];
+      for (const edge of all) {
+        const from = frontier.includes(edge.source) ? edge.target : frontier.includes(edge.target) ? edge.source : null;
+        if (from === null) continue;
+        edges.add(edge.id);
+        if (!nodes.has(from)) {
+          nodes.add(from);
+          next.push(from);
+        }
+      }
+      frontier = next;
+    }
+    return { focus, nodes, edges };
+  });
+
+  const drawnRows = createMemo(() => {
+    const view = nodeView();
+    const rows = nodeRows();
+    if (!view) return rows;
+    const hover = hovered();
+    return rows.filter(
+      ({ entry }) =>
+        view.has(entry.node.id) || entry.selected || entry.held || entry.foldScale !== 1 || entry.node.id === hover,
+    );
+  });
+
+  /**
+   * The lines drawn: those whose route comes near the view, by the box around its points.
+   *
+   * The box is the route's control points, which a curve never leaves, so a line crossing the screen
+   * between two cards that are both off it is still drawn.
+   */
+  const edgeBoxes = createMemo(() => new Map(edges().map((entry) => [entry, routeBox(entry.route)] as const)));
+  const drawnEdges = createMemo(() => {
+    const all = edges();
+    const view = nodeView();
+    const bounds = view && viewBounds(NODE_CULL_MARGIN);
+    if (!bounds) return all;
+    // Boxes worked out once per layout rather than per pan.
+    const boxes = edgeBoxes();
+    return all.filter((entry) => boxMeets(boxes.get(entry)!, bounds));
+  });
+
+  /**
+   * The cards whose content is wanted now: on screen, and at a zoom where their style shows content.
+   *
+   * Tighter than {@link nodeView}. A card in the margin is drawn so a pan finds it there, but its
+   * label stands in until it is actually in view — content is the expensive part, and a card body
+   * nobody can see yet is the cost culling exists to avoid. `null` before the view is measured, which
+   * means "all of it, at once", as before.
+   */
+  const contentWanted = createMemo<ReadonlySet<string> | null>((previous) => {
+    // Read before the bounds, which can answer `null` on the first run: a memo that returned before
+    // reading a signal would never run again.
+    viewportVersion();
+    version();
+    const bounds = viewBounds(CONTENT_CULL_MARGIN);
+    if (!bounds) return null;
+    const inView = new Set(engine.index.within(bounds));
+    const next = new Set<string>();
+    for (const { entry } of drawnRows()) {
+      if (inView.has(entry.node.id) && cardContent(entry.visual)) next.add(entry.node.id);
+    }
+    return previous && sameSet(previous, next) ? previous : next;
+  });
+
+  /*
+    Content mounts a few frames at a time rather than all in one.
+
+    Zooming past a card style's `contentMinZoom` asks for every card on screen at once, and each is a
+    component tree — about a millisecond apiece for a record card. Granted in one go, that is a frame
+    of a second or more on a full screen, with the zoom frozen under the wheel. So the wanted cards
+    are granted in turn, within a budget per frame, and each shows its label until its turn comes.
+    Leaving the view takes a card's grant away again, so panning back mounts it afresh rather than
+    the page keeping every body it ever drew.
+  */
+  const [contentGranted, setContentGranted] = createStore<Record<string, boolean | undefined>>({});
+  const granted = new Set<string>();
+  let grantQueue: string[] = [];
+  let grantFrame = 0;
+  const grantSome = () => {
+    grantFrame = 0;
+    const began = performance.now();
+    while (grantQueue.length && performance.now() - began < CONTENT_FRAME_BUDGET_MS) {
+      const chunk = grantQueue.splice(0, CONTENT_GRANT_CHUNK);
+      batch(() => {
+        for (const id of chunk) {
+          granted.add(id);
+          setContentGranted(id, true);
+        }
+      });
+    }
+    if (grantQueue.length) grantFrame = requestAnimationFrame(grantSome);
+  };
+  createEffect(() => {
+    const wanted = contentWanted();
+    if (!wanted) return;
+    batch(() => {
+      for (const id of granted) {
+        if (wanted.has(id)) continue;
+        granted.delete(id);
+        setContentGranted(id, undefined);
+      }
+    });
+    grantQueue = [...wanted].filter((id) => !granted.has(id));
+    if (grantQueue.length && !grantFrame) grantFrame = requestAnimationFrame(grantSome);
+  });
+  onCleanup(() => cancelAnimationFrame(grantFrame));
+
+  /** Whether a card may draw its content yet. The selected card never waits its turn. */
+  const contentMayMount = (entry: { node: GraphNode; selected: boolean }) =>
+    contentWanted() === null || entry.selected || contentGranted[entry.node.id] === true;
+
   /**
    * Which of the offered controls this node gets.
    *
@@ -2191,7 +2428,23 @@ export function GraphView(props: GraphViewProps) {
    * this costs less than the map that would key it — and it is only ever called for the selection,
    * which is one node.
    */
-  const actionsFor = (node: GraphNode) => (props.nodeActions ?? []).filter((action) => matches(node, action.when));
+  const offeredTo = (node: GraphNode) => (props.nodeActions ?? []).filter((action) => matches(node, action.when));
+  /** Whether an action sits in the card's corner rather than in its bar — see `NodeAction.corner`. */
+  const inCorner = (entry: NodeEntry, action: NodeAction) =>
+    Boolean(action.corner) && !action.control && entry.visual.shape === 'card';
+  const cornerActions = (entry: NodeEntry) => offeredTo(entry.node).filter((action) => inCorner(entry, action));
+  const actionsFor = (entry: NodeEntry) => offeredTo(entry.node).filter((action) => !inCorner(entry, action));
+  const reportAction = (entry: NodeEntry, action: NodeAction, extra: { value?: unknown; preview?: boolean } = {}) => {
+    const at = parseAddress(entry.node.id);
+    props.onNodeAction?.({
+      action: action.id,
+      id: entry.node.id,
+      x: entry.at.x,
+      y: entry.at.y,
+      ...(isRecordAddress(at) && { recordId: at.id, recordType: at.type }),
+      ...extra,
+    });
+  };
 
   /**
    * What the fold control has to say about itself — how much it would take, and how much it cannot.
@@ -2208,16 +2461,30 @@ export function GraphView(props: GraphViewProps) {
    * cannot fold" rather than as "there is nothing here a fold may take".
    *
    * So the control appears whenever there is anything under the card at all, and says which case it
-   * is in. Asked of the engine for the selected card only, like `canFold`.
+   * is in.
+   *
+   * It is asked of EVERY card, not only the selected one: the caret in a card's corner asks
+   * `caretSays`, which asks this. Each answer walks the whole graph, so on every version bump the
+   * cost was cards × graph — 5 s to dim a 5,000-card canvas, and most of a 12 s mount — on canvases
+   * that never offered a fold at all. So a graph with no `onNodeFold` asks nothing, and `hides`, which
+   * only a tooltip reads, is worked out when it is read.
    */
   const foldSays = (entry: NodeEntry) => {
     version();
-    const hides = engine.foldImpact(entry.node.id);
-    const held = engine.foldHeldElsewhere(entry.node.id);
-    const enabled = engine.canFold(entry.node.id);
-    // The counts are true whether or not anybody is listening — a folded card still has to be able
-    // to say what it is holding. Only the *control* depends on the handler.
-    return { show: !!props.onNodeFold && (enabled || held > 0), enabled, hides, held };
+    // A folded card still answers without the handler: it has to be able to say what it is holding.
+    if (!props.onNodeFold && !entry.folded) return NO_FOLD_SAYS;
+    const id = entry.node.id;
+    const held = engine.foldHeldElsewhere(id);
+    const enabled = engine.canFold(id);
+    // Only the *control* depends on the handler; the counts are true either way.
+    return {
+      show: !!props.onNodeFold && (enabled || held > 0),
+      enabled,
+      get hides() {
+        return engine.foldImpact(id);
+      },
+      held,
+    };
   };
 
   /** "1 card" / "3 cards" — the graph says what it is about in its own tooltips. */
@@ -2308,10 +2575,7 @@ export function GraphView(props: GraphViewProps) {
    */
   const caretInCorner = (entry: NodeEntry): boolean =>
     // A card has a corner; a dot does not, and keeps its caret in the bar.
-    entry.visual.shape === 'card' &&
-    caretSays(entry).mode !== null &&
-    actionsFor(entry.node).length === 0 &&
-    !props.carry;
+    entry.visual.shape === 'card' && caretSays(entry).mode !== null && actionsFor(entry).length === 0 && !props.carry;
 
   /*
     Which cards' content runs past the bottom of the card — the only ones the fade there is for.
@@ -2338,11 +2602,18 @@ export function GraphView(props: GraphViewProps) {
   onCleanup(() => overflowWatch?.disconnect());
   function watchOverflow(scale: HTMLElement): void {
     if (!overflowWatch) return;
-    overflowWatch.observe(scale);
+    const watch = overflowWatch;
+    watch.observe(scale);
     // Its content is drawn after this ref runs.
     queueMicrotask(() => {
-      for (const child of Array.from(scale.children)) overflowWatch.observe(child);
+      for (const child of Array.from(scale.children)) watch.observe(child);
       markOverflow(scale);
+    });
+    // A card leaves the DOM whenever it scrolls out of view, so the observer lets go of it then rather
+    // than holding every card the canvas ever drew.
+    onCleanup(() => {
+      watch.unobserve(scale);
+      for (const child of Array.from(scale.children)) watch.unobserve(child);
     });
   }
 
@@ -2565,6 +2836,15 @@ export function GraphView(props: GraphViewProps) {
       // The gesture owned the mark; it does not own what happens next. The surface re-establishes it
       // on the next move, and a drop that opens a dialog leaves no card lit behind it.
       setHovered(null);
+      // A release on empty canvas, away from the handle, asks for a new card there: `edgeDrop`.
+      // A press that never left the handle is a click, and says nothing.
+      if (!hit) {
+        const drop = at(ended);
+        const start = at(event);
+        if (Math.hypot(drop.x - start.x, drop.y - start.y) < 4) return;
+        ctx.emit({ type: 'edgeDrop', source: { id: source, kind: 'entity', type: '' }, at: ctx.toWorld(drop) });
+        return;
+      }
       const target = connectionTarget(hit, source);
       if (!target) return;
       ctx.emit({
@@ -3202,6 +3482,17 @@ export function GraphView(props: GraphViewProps) {
   function onKeyDown(event: KeyboardEvent) {
     if (typingIn(event)) return;
     /*
+      Escape, reported for the interface to put something away — an inspector beside the canvas.
+      Skipped while typing (above), so Escape in the chrome's own field is that field's.
+    */
+    if (event.key === 'Escape') {
+      const report = props.onEscape;
+      if (!report) return;
+      event.preventDefault();
+      report();
+      return;
+    }
+    /*
       Undo and redo, on the surface for exactly the reason delete is.
 
       A document-level listener would revert a card move while somebody is typing a label into the
@@ -3254,13 +3545,12 @@ export function GraphView(props: GraphViewProps) {
     // Only an entity node stands for a record. A property, a literal or a synthetic cluster has
     // nothing to delete, so it is left out of `records` rather than reported as an empty one.
     const records = selectedRecords();
-    const at = ids.length === 1 ? parseAddress(ids[0]) : null;
     event.preventDefault();
     report({
       count: ids.length,
       kind: 'node',
       // Still filled for a selection of one, which is what every existing consumer reads.
-      ...(isRecordAddress(at) && { recordId: at.id, recordType: at.type }),
+      ...(ids.length === 1 ? records[0] : undefined),
       ...(records.length ? { records } : {}),
     });
   }
@@ -3360,6 +3650,13 @@ export function GraphView(props: GraphViewProps) {
     if (pointerFrame !== null) cancelAnimationFrame(pointerFrame);
   });
 
+  /** A card pressed without a pointer (`pressableCards`): what `select` does with a click. */
+  function pressCard(id: string): void {
+    follow.stop();
+    engine.select([id]);
+    engine.emit({ type: 'nodeClick', node: { id, kind: 'entity', type: '' } });
+  }
+
   function onPointerMove(event: PointerEvent) {
     carryTo(event);
     dispatch('onPointerMove', event);
@@ -3436,6 +3733,16 @@ export function GraphView(props: GraphViewProps) {
       */
       onKeyDown={onKeyDown}
       /*
+        The graph never scrolls: its camera pans. But the browser scrolls the nearest box to show a
+        focused element, `overflow: hidden` or not, so tabbing to a card out of view scrolled this
+        root and carried the legend and controls away with it. A card's `onFocus` pans the camera to
+        it; this takes the browser's scroll back.
+      */
+      onScroll={(event) => {
+        event.currentTarget.scrollTop = 0;
+        event.currentTarget.scrollLeft = 0;
+      }}
+      /*
         The pointer left the graph, so there is nothing to report about it.
 
         On the **root**, not on `.we-graph__surface`, for the reason the keyboard is: the node layer,
@@ -3488,7 +3795,7 @@ export function GraphView(props: GraphViewProps) {
           nothing. `0` rather than `-1` so the keyboard can reach it at all: a canvas only a mouse can
           focus is a canvas only a mouse can delete from.
         */
-        tabIndex={props.onDeleteSelection || props.onUndo || props.onRedo ? 0 : undefined}
+        tabIndex={props.onDeleteSelection || props.onUndo || props.onRedo || props.onEscape ? 0 : undefined}
         onPointerDown={(event) => {
           (event.currentTarget as HTMLElement).setPointerCapture?.(event.pointerId);
           /*
@@ -3587,11 +3894,33 @@ export function GraphView(props: GraphViewProps) {
           nothing when the reader zoomed out to see the whole forest would vanish exactly when it is
           most needed.
         */}
+        {/*
+          A region with an outline of its own — the hull round a cluster — is drawn as that shape, in
+          its colour where it has one; its caption still hangs off the div below.
+        */}
+        <svg class="we-graph__edges we-graph__hulls" aria-hidden="true">
+          <For each={regions().filter((region) => region.outline && region.outline.length > 2)}>
+            {(region) => (
+              <path
+                class="we-graph__hull"
+                d={hullPath(region.outline ?? [])}
+                style={region.color ? { '--region-color': color(region.color, '') } : {}}
+              />
+            )}
+          </For>
+        </svg>
         <For each={regions()}>
           {(region) => (
             <div
               class="we-graph__region"
+              classList={{
+                'we-graph__region--hull': !!region.outline && region.outline.length > 2,
+                'we-graph__region--coloured': !!region.color,
+                'we-graph__region--inside': region.caption === 'inside',
+                'we-graph__region--header': region.caption === 'header',
+              }}
               style={{
+                ...(region.color ? { '--region-color': color(region.color, '') } : {}),
                 transform: `translate(${region.bounds.minX}px, ${region.bounds.minY}px)`,
                 width: `${Math.max(0, region.bounds.maxX - region.bounds.minX)}px`,
                 height: `${Math.max(0, region.bounds.maxY - region.bounds.minY)}px`,
@@ -3605,7 +3934,7 @@ export function GraphView(props: GraphViewProps) {
         </For>
 
         <svg class="we-graph__edges" aria-hidden="true">
-          <For each={edges()}>
+          <For each={drawnEdges()}>
             {(entry) => (
               <g>
                 {/*
@@ -3633,16 +3962,30 @@ export function GraphView(props: GraphViewProps) {
                   />
                 </Show>
                 <path
+                  classList={{
+                    'we-graph__edge--near': !!emphasised()?.edges.has(entry.edge.id),
+                    'we-graph__edge--dimmed': !!emphasised() && !emphasised()?.edges.has(entry.edge.id),
+                  }}
                   d={entry.path}
                   fill="none"
-                  stroke={color(entry.visual.color, 'neutral-300')}
+                  stroke={
+                    emphasised()?.edges.has(entry.edge.id)
+                      ? 'var(--we-role-accent)'
+                      : color(entry.visual.color, 'neutral-300')
+                  }
                   stroke-width={entry.visual.width}
-                  stroke-opacity={entry.visual.opacity ?? 1}
+                  // The element's opacity, not the stroke's: an arrowhead is a marker, drawn apart from
+                  // the stroke, and a faded line with a whole arrowhead still pointed somewhere.
+                  opacity={entry.visual.opacity ?? 1}
                   stroke-dasharray={entry.visual.dashed ? '4 4' : undefined}
                   // SVG's own answer to "keep this stroke a constant width whatever the transform".
                   vector-effect={entry.visual.scaleWithZoom ? undefined : 'non-scaling-stroke'}
                   marker-start={entry.visual.arrow === 'both' ? `url(#${arrowId(entry.visual.color)})` : undefined}
-                  marker-end={entry.visual.arrow === 'none' ? undefined : `url(#${arrowId(entry.visual.color)})`}
+                  marker-end={
+                    entry.visual.arrow === 'none'
+                      ? undefined
+                      : `url(#${emphasised()?.edges.has(entry.edge.id) ? 'we-graph-arrow-pending' : arrowId(entry.visual.color)})`
+                  }
                 />
                 {/*
                   A grip on each end, for dragging the attachment around the node's rim.
@@ -3908,10 +4251,11 @@ export function GraphView(props: GraphViewProps) {
 
           Only labelled edges produce an element, so an unlabelled graph pays nothing.
         */}
-        <For each={edges().filter((entry) => entry.visual.label)}>
+        <For each={drawnEdges().filter((entry) => entry.visual.label)}>
           {(entry) => (
             <span
               class="we-graph__edge-label"
+              classList={{ 'we-graph__edge-label--plate': entry.visual.labelPlate }}
               style={{
                 // Second translate centres the element on the midpoint. A percentage *margin* would
                 // resolve against the containing block's width rather than the label's own, which is
@@ -4003,7 +4347,7 @@ export function GraphView(props: GraphViewProps) {
           it among the other cards and can never lift it over the selection chrome drawn after this.
         */}
         <div class="we-graph__nodes">
-          <For each={nodeRows()}>
+          <For each={drawnRows()}>
             {({ entry }) => (
               <div
                 class="we-graph__node"
@@ -4012,6 +4356,11 @@ export function GraphView(props: GraphViewProps) {
                   'we-graph__node--hovered': hovered() === entry.node.id,
                   'we-graph__node--unresolved': entry.node.unresolved === true,
                   'we-graph__node--card': entry.visual.shape === 'card',
+                  'we-graph__node--chip': entry.visual.shape === 'chip',
+                  'we-graph__node--focus': emphasised()?.focus === entry.node.id,
+                  'we-graph__node--near':
+                    !!emphasised() && emphasised()?.focus !== entry.node.id && !!emphasised()?.nodes.has(entry.node.id),
+                  'we-graph__node--dimmed': !!emphasised() && !emphasised()?.nodes.has(entry.node.id),
                   // Held state has to be visible — a node the layout will not move, looking exactly
                   // like one it will, is a graph behaving differently for no reason you can see, and
                   // the reason is usually a drag somebody forgot making. Only where it is an exception,
@@ -4085,10 +4434,20 @@ export function GraphView(props: GraphViewProps) {
                   small. Multiplied rather than replaced: a suggestion is already half-faded and
                   folding one should not restore it to full strength on the way past.
                 */
-                  '--node-opacity': String((entry.visual.opacity ?? 1) * entry.foldScale),
+                  '--node-opacity': String(
+                    (entry.visual.opacity ?? 1) *
+                      entry.foldScale *
+                      (emphasised() && !emphasised()?.nodes.has(entry.node.id) ? 0.2 : 1),
+                  ),
                 }}
                 title={entry.visual.label}
+                data-id={entry.node.id}
+                data-type={entry.node.type || undefined}
               >
+                {/*
+                  The record's class, as `data-type`. The header draws a label, and `modelLabel` turns
+                  `TaskBlock` into "Task", so the words on the card cannot tell the two apart.
+                */}
                 {/*
                 A card carries its text *inside* the box — the post-it, where the content is the node
                 rather than a caption attached to a mark. Everything else keeps the label underneath,
@@ -4097,19 +4456,89 @@ export function GraphView(props: GraphViewProps) {
                 <Show
                   when={entry.visual.shape === 'card'}
                   fallback={
-                    <>
-                      <div class="we-graph__dot">
-                        <Show when={entry.visual.image}>
-                          <img class="we-graph__image" src={entry.visual.image} alt="" />
-                        </Show>
-                        <Show when={!entry.visual.image && entry.hasMore}>
-                          {/* An open node with more to give says so — otherwise a paged expansion looks
+                    <Show
+                      when={entry.visual.shape === 'chip'}
+                      fallback={
+                        <>
+                          <div class="we-graph__dot">
+                            <Show when={entry.visual.image}>
+                              <img class="we-graph__image" src={entry.visual.image} alt="" />
+                            </Show>
+                            <Show when={!entry.visual.image && entry.hasMore}>
+                              {/* An open node with more to give says so — otherwise a paged expansion looks
                             identical to one that returned everything. */}
-                          <span class="we-graph__more">+</span>
+                              <span class="we-graph__more">+</span>
+                            </Show>
+                          </div>
+                          <span class="we-graph__label">{entry.visual.label}</span>
+                        </>
+                      }
+                    >
+                      {/*
+                        A chip: the label in a box as wide as it, which the engine sized — see
+                        `NodeStyle.lead`. The lead is a dot or a person's initials on a disc.
+                      */}
+                      <div
+                        class="we-graph__chip"
+                        style={
+                          entry.visual.labelWeight
+                            ? { '--chip-label-weight': String(entry.visual.labelWeight) }
+                            : undefined
+                        }
+                        classList={{
+                          'we-graph__chip--solid': entry.visual.fill === 'solid',
+                          'we-graph__chip--surface': entry.visual.fill === 'surface',
+                          'we-graph__chip--bordered': (entry.visual.borderWidth ?? 0) > 0,
+                          'we-graph__chip--edge': entry.visual.accent === 'edge',
+                          'we-graph__chip--dashed': entry.visual.borderStyle === 'dashed',
+                        }}
+                      >
+                        <Show when={entry.visual.lead === 'dot'}>
+                          <span class="we-graph__chip-dot" />
+                        </Show>
+                        <Show when={entry.visual.lead === 'initials'}>
+                          <span class="we-graph__chip-initials">{entry.visual.initials}</span>
+                        </Show>
+                        <Show when={entry.visual.lead === 'mark'}>
+                          <span class="we-graph__chip-mark" data-mark={entry.visual.mark} />
+                        </Show>
+                        <Show
+                          when={entry.visual.detail}
+                          fallback={
+                            <span class="we-graph__chip-label">
+                              {entry.visual.label}
+                              <Show when={entry.visual.meta}>
+                                <span class="we-graph__chip-meta">{entry.visual.meta}</span>
+                              </Show>
+                            </span>
+                          }
+                        >
+                          <span class="we-graph__chip-text">
+                            <span class="we-graph__chip-label">
+                              {entry.visual.label}
+                              <Show when={entry.visual.meta}>
+                                <span class="we-graph__chip-meta">{entry.visual.meta}</span>
+                              </Show>
+                            </span>
+                            <span class="we-graph__chip-detail">
+                              <Show when={entry.visual.avatars}>
+                                {(people) => (
+                                  <span class="we-graph__chip-avatars">
+                                    <For each={people()}>
+                                      {(letter) => <span class="we-graph__chip-avatar">{letter}</span>}
+                                    </For>
+                                  </span>
+                                )}
+                              </Show>
+                              {entry.visual.detail}
+                            </span>
+                          </span>
+                        </Show>
+                        <Show when={entry.visual.trailing}>
+                          <span class="we-graph__chip-badge">{entry.visual.trailing}</span>
                         </Show>
                       </div>
-                      <span class="we-graph__label">{entry.visual.label}</span>
-                    </>
+                    </Show>
                   }
                 >
                   {/*
@@ -4137,9 +4566,33 @@ export function GraphView(props: GraphViewProps) {
                       'we-graph__card--cut': nodeClip(entry.visual) !== 'none' && !entry.visual.morph,
                       'we-graph__card--morphing': !!entry.visual.morph,
                       'we-graph__card--flow': nodeFlow(entry.visual).left !== 'none',
+                      'we-graph__card--centred': entry.visual.labelAlign === 'center',
+                      'we-graph__card--unfaded': entry.visual.fade === false,
+                      // A card with no fill is text on the board, and a shadow would draw the box it does not have.
+                      'we-graph__card--clear': entry.visual.color === 'transparent',
                     }}
                   >
-                    <div class="we-graph__card-shape">
+                    <div
+                      class="we-graph__card-shape"
+                      /*
+                        The button is the shape rather than the card, which also holds the badge and the
+                        caret. A pointer never reaches it — the surface beneath takes presses — so its
+                        click is a screen reader's.
+                      */
+                      role={props.pressableCards ? 'button' : undefined}
+                      tabIndex={props.pressableCards ? 0 : undefined}
+                      onClick={() => props.pressableCards && pressCard(entry.node.id)}
+                      onKeyDown={(event) => {
+                        if (!props.pressableCards || (event.key !== 'Enter' && event.key !== ' ')) return;
+                        event.preventDefault();
+                        if (!event.repeat) pressCard(entry.node.id);
+                      }}
+                      // Tabbing to a card out of view brings it into view.
+                      onFocus={() => {
+                        follow.stop();
+                        revealPoint(entry.at);
+                      }}
+                    >
                       {/*
                     The card's real content, when a style rule named one and the host supplies it.
 
@@ -4170,8 +4623,16 @@ export function GraphView(props: GraphViewProps) {
                             <div class="we-graph__card-flow we-graph__card-flow--right" />
                           </Show>
                           <Show
-                            when={cardContent(entry.visual)}
-                            fallback={<span class="we-graph__card-text">{entry.visual.label}</span>}
+                            when={contentMayMount(entry) && cardContent(entry.visual)}
+                            fallback={
+                              <span class="we-graph__card-text">
+                                {/* Inline, so the label wraps beside it and under it like a word. */}
+                                <Show when={entry.visual.icon}>
+                                  <we-icon class="we-graph__card-icon" name={entry.visual.icon} />
+                                </Show>
+                                <span class="we-graph__card-label">{entry.visual.label}</span>
+                              </span>
+                            }
                           >
                             {(Content) => <Dynamic component={Content()} node={entry.node} />}
                           </Show>
@@ -4190,28 +4651,73 @@ export function GraphView(props: GraphViewProps) {
                       the surface beneath the drawn layers, which are inert, so a badge that takes the
                       pointer is the only thing a press on it reaches.
                     */}
-                    <Show when={caretInCorner(entry)}>
+                    <Show when={caretInCorner(entry) || cornerActions(entry).length > 0}>
                       {/*
                         Its presses are its own for the badge's reason below: the canvas takes presses
-                        on the surface beneath the drawn layers, which are inert. Down to open, up to
-                        close, since what it opens grows below the card.
+                        on the surface beneath the drawn layers, which are inert.
                       */}
-                      <div class="we-graph__corner-caret">
-                        <we-tooltip content={caretTitle(entry)}>
-                          <we-button
-                            variant="ghost"
-                            size="xs"
-                            square
-                            label={caretLabel(entry)}
-                            disabled={!caretSays(entry).enabled}
-                            color="text-muted"
-                            prop:hoverProps={{ color: 'text' }}
-                            onClick={() => pressCaret(entry)}
-                          >
-                            <we-icon name={caretSays(entry).mode === 'close' ? 'caret-up' : 'caret-down'} />
-                          </we-button>
-                        </we-tooltip>
+                      <div class="we-graph__corner">
+                        <For each={cornerActions(entry)}>
+                          {(action) => (
+                            <we-tooltip content={action.title ?? action.id}>
+                              <we-button
+                                variant="ghost"
+                                size="xs"
+                                square
+                                label={action.title ?? action.id}
+                                color="text-muted"
+                                prop:hoverProps={{ color: 'text' }}
+                                onClick={() => reportAction(entry, action)}
+                              >
+                                <we-icon name={action.icon ?? 'dot'} />
+                              </we-button>
+                            </we-tooltip>
+                          )}
+                        </For>
+                        <Show when={caretInCorner(entry)}>
+                          {/* Down to open, up to close, since what it opens grows below the card. */}
+                          <we-tooltip content={caretTitle(entry)}>
+                            <we-button
+                              variant="ghost"
+                              size="xs"
+                              square
+                              label={caretLabel(entry)}
+                              disabled={!caretSays(entry).enabled}
+                              color="text-muted"
+                              prop:hoverProps={{ color: 'text' }}
+                              onClick={() => pressCaret(entry)}
+                            >
+                              <we-icon name={caretSays(entry).mode === 'close' ? 'caret-up' : 'caret-down'} />
+                            </we-button>
+                          </we-tooltip>
+                        </Show>
                       </div>
+                    </Show>
+                    {/*
+                      The people whose sidebar row is this record, small, on the top-left corner. Only
+                      reads `presence` for this card, so somebody moving redraws two cards' faces and
+                      nothing else.
+                    */}
+                    <Show when={cardPeople(entry.node.id)}>
+                      {(people) => (
+                        <div class="we-graph__presence">
+                          <For each={people().slice(0, PRESENCE_MAX)}>
+                            {(person) => (
+                              <we-avatar
+                                class="we-graph__presence-face"
+                                size="xxs"
+                                title={person.name || 'Someone'}
+                                hash={person.did}
+                                image={person.image}
+                                initials={Array.from((person.name || '').trim())[0]?.toUpperCase() ?? ''}
+                              />
+                            )}
+                          </For>
+                          <Show when={people().length > PRESENCE_MAX}>
+                            <span class="we-graph__presence-count">+{people().length - PRESENCE_MAX}</span>
+                          </Show>
+                        </div>
+                      )}
                     </Show>
                     <Show when={cardBadge(entry.visual)}>
                       {(Badge) => {
@@ -4363,7 +4869,7 @@ export function GraphView(props: GraphViewProps) {
               </Show>
               <Show
                 when={
-                  actionsFor(entry.node).length > 0 ||
+                  actionsFor(entry).length > 0 ||
                   (caretSays(entry).mode !== null && !caretInCorner(entry)) ||
                   props.carry
                 }
@@ -4437,19 +4943,10 @@ export function GraphView(props: GraphViewProps) {
                         </we-button>
                       </we-tooltip>
                     </Show>
-                    <For each={actionsFor(entry.node)}>
+                    <For each={actionsFor(entry)}>
                       {(action) => {
-                        const report = (extra: { value?: unknown; preview?: boolean } = {}) => {
-                          const at = parseAddress(entry.node.id);
-                          props.onNodeAction?.({
-                            action: action.id,
-                            id: entry.node.id,
-                            x: entry.at.x,
-                            y: entry.at.y,
-                            ...(isRecordAddress(at) && { recordId: at.id, recordType: at.type }),
-                            ...extra,
-                          });
-                        };
+                        const report = (extra: { value?: unknown; preview?: boolean } = {}) =>
+                          reportAction(entry, action, extra);
                         const control = () => (action.control ? props.host?.nodeControls?.[action.control] : undefined);
                         return (
                           <Show

@@ -11,6 +11,8 @@ export type EntityManifestProperty = {
   name: string;
   predicate: string;
   type: 'string' | 'number' | 'boolean' | 'uri';
+  /** Holds a list or an object rather than words: declared `json`, and stored as text. */
+  json?: boolean;
   isCollection: boolean;
   required: boolean;
   writable: boolean;
@@ -20,6 +22,12 @@ export type EntityManifestProperty = {
   interpretationHint?: string;
   /** This property is the entity's interpretation dedup key — see `PropertySchema.identity`. */
   identity?: boolean;
+  /**
+   * Closed set of allowed values — see `PropertySchema.options`. SHACL carries them as `sh:in`,
+   * in the same `{ value, label? }` form AD4M's decorator takes, so an entry reads them
+   * identically whether it was projected from a declaration or read back off a stored shape.
+   */
+  options?: { value: string; label?: string }[];
   /** Relations only: the members are in a chosen order — see `RelationSchema.ordered`. */
   ordered?: boolean;
   /**
@@ -110,9 +118,9 @@ export function manifestEntries(
     const nameProperty = namePropertyOf(entity);
     return {
       name,
-      // The graph marker, where the entity declares one. Empty is legitimate — a backend that keeps
-      // entities in their own container has no use for it.
-      targetClass: entity.flag?.value ?? '',
+      // The class IRI is a backend's to form (its namespace is the declaring author's, which a
+      // declaration alone does not say), so a declared entry names none.
+      targetClass: '',
       ...(entity.interpretationHint ? { interpretationHint: entity.interpretationHint } : {}),
       ...(nameProperty ? { nameProperty } : {}),
       properties: [
@@ -127,8 +135,10 @@ export function manifestEntries(
             isCollection: false,
             required: spec.required ?? false,
             writable: true,
+            ...(spec.type === 'json' ? { json: true } : {}),
             ...(spec.interpretationHint ? { interpretationHint: spec.interpretationHint } : {}),
             ...(spec.identity ? { identity: true } : {}),
+            ...(spec.options?.length ? { options: spec.options.map((value) => ({ value: String(value) })) } : {}),
           })),
         ...Object.entries(entity.relations)
           // Containment needs no predicate named: it has one, on every backend.

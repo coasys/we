@@ -30,14 +30,21 @@ export function relationsOf(entity: string): EntitySchema['relations'] {
  * the predicate the schema port assigned. Global like the entity registry they sit beside: a name
  * is one entity whichever dataset it was declared for.
  */
-const declared = new Map<string, Map<string, string>>();
+const declared = new Map<string, Map<string, { predicate: string; reverse: boolean }>>();
 
-/** Record what a declared manifest's relations are stored under — see the schema port's `declare`. */
+/**
+ * Record what a declared manifest's relations are stored under — see the schema port's `declare`.
+ *
+ * A `reverse` one (a `reverseOf` relation) is held as read backwards, as a core one is: it names its
+ * forward's predicate, and a write or a guard through it would follow that link the wrong way round.
+ */
 export function registerDeclaredRelations(entries: readonly EntityManifestEntry[]): void {
   for (const entry of entries) {
-    const relations = declared.get(entry.name) ?? new Map<string, string>();
+    const relations = declared.get(entry.name) ?? new Map<string, { predicate: string; reverse: boolean }>();
     for (const property of entry.properties) {
-      if (property.predicate) relations.set(property.name, property.predicate);
+      if (property.predicate) {
+        relations.set(property.name, { predicate: property.predicate, reverse: property.reverse === true });
+      }
     }
     declared.set(entry.name, relations);
   }
@@ -78,7 +85,8 @@ export function predicateOfRelation(relation: string, entity?: string, among?: r
       continue;
     }
     const assigned = declared.get(name)?.get(relation);
-    if (assigned) note(toAd4mPredicate(assigned), name);
+    if (assigned?.reverse) backwards ??= name;
+    else if (assigned) note(toAd4mPredicate(assigned.predicate), name);
   }
   if (found.size === 1) return [...found.keys()][0];
   if (found.size > 1) {
@@ -96,13 +104,17 @@ export function predicateOfRelation(relation: string, entity?: string, among?: r
 
 /**
  * A relation's name, from the predicate it is stored under — {@link predicateOfRelation} backwards.
- * Containment is found under either spelling.
+ * Containment is found under either spelling, and a relation an app's own type declares as well as a
+ * core one's.
  */
 export function relationOfPredicate(predicate: string, among?: readonly string[]): string | undefined {
   const stored = toAd4mPredicate(predicate);
   for (const name of among?.length ? among : coreEntities()) {
     for (const [relation, spec] of Object.entries(relationsOf(name))) {
       if (storedAs(spec) === stored) return relation;
+    }
+    for (const [relation, assigned] of declared.get(name) ?? []) {
+      if (!assigned.reverse && toAd4mPredicate(assigned.predicate) === stored) return relation;
     }
   }
   return undefined;

@@ -25,7 +25,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 import { Ad4mClient, Ad4mModel, type PerspectiveProxy } from '@coasys/ad4m';
-import { executeQueryIR, type InMemoryDataset, planQuery, type QueryIR, type Row } from '@we/backend-shared';
+import { executeQueryIR, type InMemoryDataset, planQuery, type QueryIR, type Row } from '@we/query';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 
 import {
@@ -362,11 +362,10 @@ describe('ad4mCapabilities against the executor', () => {
     client = new Ad4mClient(url, token);
     perspective = await client.perspective.add(`we-verify-${Date.now()}`);
 
-    const flag = (value: string) => ({ through: 'ad4m://type', value });
     const classes: Record<string, ModelClass> = {};
-    classes.VerifyGroup = buildEntityFromEntry(ENTRIES[0], { flag: flag(`${P}group`) }) as ModelClass;
+    classes.VerifyGroup = buildEntityFromEntry(ENTRIES[0], { classIri: `${P}group` }) as ModelClass;
     classes.VerifyItem = buildEntityFromEntry(ENTRIES[1], {
-      flag: flag(`${P}item`),
+      classIri: `${P}item`,
       classResolver: (name: string) => classes[name],
     }) as ModelClass;
     await Ad4mModel.registerAll(perspective, [classes.VerifyGroup, classes.VerifyItem]);

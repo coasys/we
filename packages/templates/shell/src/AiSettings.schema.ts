@@ -13,13 +13,13 @@ import { adminSection, confirmModal, discardGuard, emptyNote } from '@we/templat
  * OpenAI, Anthropic). So the page has two lists and two forms: the servers, with their addresses,
  * keys and health; and the models, each naming its server and the id the server knows it by.
  *
- * Where the backend can install and run model servers itself (local AI), "This device" comes first:
+ * Where the backend can install and run model servers itself (local AI), "Local AI" comes first:
  * the machine it found, the models and programs fitted to it, an install with its progress, and how
  * the servers run. Those servers are listed with the rest but are the backend's — edited and removed
- * only through "This device". Before anything is set up, the page asks which of three ways to go
- * (this device, a model server, or skip), the choice the launcher's onboarding offers.
+ * only through "Local AI". Before anything is set up, the page asks which of three ways to go
+ * (local, an external endpoint, or skip), the choice the launcher's onboarding offers.
  *
- * Both forms live in `runtimeStore` rather than in `$localState`: their fields depend on each other
+ * Both forms live in `modelAdminStore` rather than in `$localState`: their fields depend on each other
  * (the kind of model decides which servers fit, the server decides which models are listed), and a
  * schema can express that only as nested conditionals over state it cannot compute from. With the
  * form in the store, each input reads one field and writes one field.
@@ -45,8 +45,8 @@ function endpointField(label: string, name: string, placeholder = ''): SchemaNod
         type: 'we-input',
         props: {
           placeholder,
-          value: { $: `runtimeStore.aiEndpointForm.${name}` },
-          onInput: { $invoke: 'runtimeStore.setAiEndpointField', args: [name, { $: 'event.detail' }] },
+          value: { $: `weApp.ai.aiEndpointForm.${name}` },
+          onInput: { $invoke: 'weApp.ai.setAiEndpointField', args: [name, { $: 'event.detail' }] },
         },
       },
     ],
@@ -62,8 +62,8 @@ function formFooter(close: SchemaProp, save: string, complete: string): SchemaNo
       // calls run: a pull can run for twenty minutes, and `run` clears the error as a call starts.
       type: '$if',
       props: {
-        condition: { $: 'runtimeStore.error' },
-        then: { type: 'we-alert', props: { tone: 'danger' }, children: [{ $: 'runtimeStore.error' }] },
+        condition: { $: 'weApp.ai.error' },
+        then: { type: 'we-alert', props: { tone: 'danger' }, children: [{ $: 'weApp.ai.error' }] },
       },
     },
     {
@@ -76,9 +76,9 @@ function formFooter(close: SchemaProp, save: string, complete: string): SchemaNo
           type: 'we-button',
           props: {
             text: 'Save',
-            loading: { $: `'${save}' in runtimeStore.pending` },
-            disabled: { $: `!runtimeStore.${complete}` },
-            onClick: { $invoke: `runtimeStore.${save}` },
+            loading: { $: `'${save}' in weApp.ai.pending` },
+            disabled: { $: `!weApp.ai.${complete}` },
+            onClick: { $invoke: `weApp.ai.${save}` },
           },
         },
       ],
@@ -98,9 +98,9 @@ const apiKeyField: SchemaNode = {
   type: 'we-form-field',
   props: {
     label: 'API key',
-    error: { $: 'runtimeStore.aiApiKeyError' },
+    error: { $: 'weApp.ai.aiApiKeyError' },
     description: {
-      $: "!runtimeStore.aiEndpointForm.apiKeyStored ? 'Only a hosted service or a server started with one needs a key.' : runtimeStore.aiEndpointForm.apiKey ? 'Replaces the key that is set when you save.' : runtimeStore.aiEndpointForm.apiKeyRemoved ? 'The key that is set is removed when you save.' : 'A key is set. The node keeps it and never shows it — type a new one to replace it.'",
+      $: "!weApp.ai.aiEndpointForm.apiKeyStored ? 'Only a hosted service or a server started with one needs a key.' : weApp.ai.aiEndpointForm.apiKey ? 'Replaces the key that is set when you save.' : weApp.ai.aiEndpointForm.apiKeyRemoved ? 'The key that is set is removed when you save.' : 'A key is set. The node keeps it and never shows it — type a new one to replace it.'",
     },
   },
   children: [
@@ -115,24 +115,24 @@ const apiKeyField: SchemaNode = {
             minWidth: '0',
             type: 'password',
             placeholder: {
-              $: "runtimeStore.aiEndpointForm.apiKeyStored ? 'Leave empty to keep the key that is set' : 'None'",
+              $: "weApp.ai.aiEndpointForm.apiKeyStored ? 'Leave empty to keep the key that is set' : 'None'",
             },
-            value: { $: 'runtimeStore.aiEndpointForm.apiKey' },
-            onInput: { $invoke: 'runtimeStore.setAiEndpointField', args: ['apiKey', { $: 'event.detail' }] },
+            value: { $: 'weApp.ai.aiEndpointForm.apiKey' },
+            onInput: { $invoke: 'weApp.ai.setAiEndpointField', args: ['apiKey', { $: 'event.detail' }] },
           },
         },
         {
           type: '$if',
           props: {
-            condition: { $: 'runtimeStore.aiEndpointForm.apiKeyStored && !runtimeStore.aiEndpointForm.apiKey' },
+            condition: { $: 'weApp.ai.aiEndpointForm.apiKeyStored && !weApp.ai.aiEndpointForm.apiKey' },
             then: {
               type: 'we-button',
               props: {
                 variant: 'ghost',
-                text: { $: "runtimeStore.aiEndpointForm.apiKeyRemoved ? 'Keep key' : 'Remove key'" },
+                text: { $: "weApp.ai.aiEndpointForm.apiKeyRemoved ? 'Keep key' : 'Remove key'" },
                 onClick: {
-                  $invoke: 'runtimeStore.setAiEndpointField',
-                  args: ['apiKeyRemoved', { $: '!runtimeStore.aiEndpointForm.apiKeyRemoved' }],
+                  $invoke: 'weApp.ai.setAiEndpointField',
+                  args: ['apiKeyRemoved', { $: '!weApp.ai.aiEndpointForm.apiKeyRemoved' }],
                 },
               },
             },
@@ -149,8 +149,8 @@ const apiKeyField: SchemaNode = {
   taken when the form opened, so opening a server to look at it and closing again asks nothing.
 */
 const endpointGuard = discardGuard({
-  dirty: { $: 'runtimeStore.aiEndpointFormDirty' },
-  close: { $invoke: 'runtimeStore.closeAiEndpointForm' },
+  dirty: { $: 'weApp.ai.aiEndpointFormDirty' },
+  close: { $invoke: 'weApp.ai.closeAiEndpointForm' },
   title: 'Discard these settings?',
   body: 'The changes you have made to this server will be lost.',
 });
@@ -167,7 +167,7 @@ const endpointForm: SchemaNode = {
         {
           type: 'we-text',
           props: { variant: 'heading-md' },
-          children: [{ $: "runtimeStore.aiEndpointForm.id ? 'Edit model server' : 'Add a model server'" }],
+          children: [{ $: "weApp.ai.aiEndpointForm.id ? 'Edit model server' : 'Add a model server'" }],
         },
         {
           type: 'we-form-field',
@@ -176,9 +176,9 @@ const endpointForm: SchemaNode = {
             {
               type: 'we-select',
               props: {
-                value: { $: 'runtimeStore.aiEndpointForm.service' },
-                options: { $: 'runtimeStore.aiServiceOptions' },
-                onChange: { $invoke: 'runtimeStore.setAiService', args: [{ $: 'event.detail' }] },
+                value: { $: 'weApp.ai.aiEndpointForm.service' },
+                options: { $: 'weApp.ai.aiServiceOptions' },
+                onChange: { $invoke: 'weApp.ai.setAiService', args: [{ $: 'event.detail' }] },
               },
             },
           ],
@@ -194,12 +194,12 @@ const endpointForm: SchemaNode = {
         {
           type: '$if',
           props: {
-            condition: { $: "runtimeStore.aiEndpointForm.kind == 'ollama'" },
+            condition: { $: "weApp.ai.aiEndpointForm.kind == 'ollama'" },
             then: {
               type: 'we-form-field',
               props: {
                 label: 'Context limit',
-                error: { $: 'runtimeStore.aiMaxContextError' },
+                error: { $: 'weApp.ai.aiMaxContextError' },
                 description:
                   'The most tokens of context to load a model with — a limit, not a request. Ollama reserves memory for the whole window up front, so a model advertising a long one can spill off a small graphics card onto the CPU and answer several times slower. Leave empty for the default.',
               },
@@ -211,9 +211,9 @@ const endpointForm: SchemaNode = {
                     min: '1',
                     step: '1024',
                     placeholder: 'e.g. 32768',
-                    value: { $: 'runtimeStore.aiEndpointForm.maxContext' },
+                    value: { $: 'weApp.ai.aiEndpointForm.maxContext' },
                     onInput: {
-                      $invoke: 'runtimeStore.setAiEndpointField',
+                      $invoke: 'weApp.ai.setAiEndpointField',
                       args: ['maxContext', { $: 'event.detail' }],
                     },
                   },
@@ -231,8 +231,8 @@ const endpointForm: SchemaNode = {
 };
 
 const modelGuard = discardGuard({
-  dirty: { $: 'runtimeStore.aiFormDirty' },
-  close: { $invoke: 'runtimeStore.closeAiForm' },
+  dirty: { $: 'weApp.ai.aiFormDirty' },
+  close: { $invoke: 'weApp.ai.closeAiForm' },
   title: 'Discard these settings?',
   body: 'The changes you have made to this model will be lost.',
 });
@@ -249,7 +249,7 @@ const modelForm: SchemaNode = {
         {
           type: 'we-text',
           props: { variant: 'heading-md' },
-          children: [{ $: "runtimeStore.aiForm.id ? 'Edit model' : 'Add a model'" }],
+          children: [{ $: "weApp.ai.aiForm.id ? 'Edit model' : 'Add a model'" }],
         },
         {
           type: 'we-form-field',
@@ -258,14 +258,14 @@ const modelForm: SchemaNode = {
             {
               type: 'we-select',
               props: {
-                value: { $: 'runtimeStore.aiForm.kind' },
+                value: { $: 'weApp.ai.aiForm.kind' },
                 options: [
-                  { label: 'Language model', value: 'llm' },
-                  { label: 'Embeddings', value: 'embedding' },
+                  { label: 'Chat', value: 'llm' },
+                  { label: 'Search', value: 'embedding' },
                   { label: 'Transcription', value: 'transcription' },
                   { label: 'Speech', value: 'speech' },
                 ],
-                onChange: { $invoke: 'runtimeStore.setAiFormField', args: ['kind', { $: 'event.detail' }] },
+                onChange: { $invoke: 'weApp.ai.setAiFormField', args: ['kind', { $: 'event.detail' }] },
               },
             },
           ],
@@ -275,18 +275,18 @@ const modelForm: SchemaNode = {
           props: {
             label: 'Server',
             description: {
-              $: "count(runtimeStore.aiEndpointOptions) ? '' : 'No added server can serve this. Add one under Model servers first.'",
+              $: "count(weApp.ai.aiEndpointOptions) ? '' : 'No added server can serve this. Add one under Model servers first.'",
             },
           },
           children: [
             {
               type: 'we-select',
               props: {
-                value: { $: 'runtimeStore.aiForm.endpointId' },
+                value: { $: 'weApp.ai.aiForm.endpointId' },
                 placeholder: 'Choose a server',
-                options: { $: 'runtimeStore.aiEndpointOptions' },
-                disabled: { $: '!count(runtimeStore.aiEndpointOptions)' },
-                onChange: { $invoke: 'runtimeStore.setAiFormField', args: ['endpointId', { $: 'event.detail' }] },
+                options: { $: 'weApp.ai.aiEndpointOptions' },
+                disabled: { $: '!count(weApp.ai.aiEndpointOptions)' },
+                onChange: { $invoke: 'weApp.ai.setAiFormField', args: ['endpointId', { $: 'event.detail' }] },
               },
             },
           ],
@@ -298,7 +298,7 @@ const modelForm: SchemaNode = {
             // What the server knows the model by. Listed once the server has answered, and typed
             // where it has not — a model an Ollama does not have yet can be named and downloaded.
             description: {
-              $: "runtimeStore.aiDiscoveredModelHint ? runtimeStore.aiDiscoveredModelHint : runtimeStore.aiRecommendedModel ? `Recommended: ${runtimeStore.aiRecommendedModel}` : ''",
+              $: "weApp.ai.aiDiscoveredModelHint ? weApp.ai.aiDiscoveredModelHint : weApp.ai.aiRecommendedModel ? `Recommended: ${weApp.ai.aiRecommendedModel}` : ''",
             },
           },
           children: [
@@ -311,16 +311,16 @@ const modelForm: SchemaNode = {
                   props: {
                     flex: '1',
                     minWidth: '0',
-                    value: { $: 'runtimeStore.aiForm.remoteModel' },
+                    value: { $: 'weApp.ai.aiForm.remoteModel' },
                     placeholder: 'e.g. qwen3:8b',
-                    options: { $: 'runtimeStore.aiDiscoveredModelOptions' },
-                    onChange: { $invoke: 'runtimeStore.setAiFormField', args: ['remoteModel', { $: 'arg' }] },
+                    options: { $: 'weApp.ai.aiDiscoveredModelOptions' },
+                    onChange: { $invoke: 'weApp.ai.setAiFormField', args: ['remoteModel', { $: 'arg' }] },
                   },
                 },
                 {
                   type: '$if',
                   props: {
-                    condition: { $: 'runtimeStore.canDiscoverAiModels && runtimeStore.aiForm.endpointId' },
+                    condition: { $: 'weApp.ai.canDiscoverAiModels && weApp.ai.aiForm.endpointId' },
                     then: {
                       type: 'we-tooltip',
                       props: { content: 'Ask the server again which models it has' },
@@ -329,8 +329,8 @@ const modelForm: SchemaNode = {
                           type: 'we-button',
                           props: {
                             variant: 'ghost',
-                            loading: { $: "'discoverAiModels' in runtimeStore.pending" },
-                            onClick: { $invoke: 'runtimeStore.discoverAiModels' },
+                            loading: { $: "'discoverAiModels' in weApp.ai.pending" },
+                            onClick: { $invoke: 'weApp.ai.discoverAiModels' },
                           },
                           children: [{ type: 'we-icon', props: { name: 'arrows-clockwise' } }],
                         },
@@ -350,19 +350,19 @@ const modelForm: SchemaNode = {
         {
           type: '$if',
           props: {
-            condition: { $: 'runtimeStore.aiPullText' },
+            condition: { $: 'weApp.ai.aiPullText' },
             then: {
               type: 'Row',
               props: { gap: '200', ay: 'center' },
               children: [
                 { type: 'we-animated-icon', props: { name: 'spinner', size: 'sm' } },
-                footnote({ $: 'runtimeStore.aiPullText' }),
+                footnote({ $: 'weApp.ai.aiPullText' }),
               ],
             },
             else: {
               type: '$if',
               props: {
-                condition: { $: 'runtimeStore.aiCanPull' },
+                condition: { $: 'weApp.ai.aiCanPull' },
                 then: {
                   type: 'Row',
                   props: { gap: '300', ay: 'center', wrap: true },
@@ -374,7 +374,7 @@ const modelForm: SchemaNode = {
                         size: 'sm',
                         variant: 'soft',
                         text: 'Download it to the server',
-                        onClick: { $invoke: 'runtimeStore.pullAiModel' },
+                        onClick: { $invoke: 'weApp.ai.pullAiModel' },
                       },
                       children: [{ type: 'we-icon', props: { name: 'download-simple' } }],
                     },
@@ -392,8 +392,8 @@ const modelForm: SchemaNode = {
               type: 'we-input',
               props: {
                 placeholder: 'The model’s id when left empty',
-                value: { $: 'runtimeStore.aiForm.name' },
-                onInput: { $invoke: 'runtimeStore.setAiFormField', args: ['name', { $: 'event.detail' }] },
+                value: { $: 'weApp.ai.aiForm.name' },
+                onInput: { $invoke: 'weApp.ai.setAiFormField', args: ['name', { $: 'event.detail' }] },
               },
             },
           ],
@@ -413,7 +413,7 @@ function rowActions(edit: string, remove: string, id: string, also = ''): Schema
   return {
     type: '$if',
     props: {
-      condition: { $: also ? `runtimeStore.canConfigureAi && ${also}` : 'runtimeStore.canConfigureAi' },
+      condition: { $: also ? `weApp.ai.canConfigureAi && ${also}` : 'weApp.ai.canConfigureAi' },
       then: {
         type: 'Row',
         props: { gap: '200', ay: 'center' },
@@ -450,12 +450,12 @@ const endpointCard: SchemaNode = {
             { type: 'we-badge', props: { size: 'xs' }, children: [{ $: 'endpoint.kindLabel' }] },
           ],
         },
-        rowActions('runtimeStore.editAiEndpoint', 'runtimeStore.removeAiEndpoint', 'endpoint.id', 'endpoint.editable'),
+        rowActions('weApp.ai.editAiEndpoint', 'weApp.ai.removeAiEndpoint', 'endpoint.id', 'endpoint.editable'),
       ],
     },
     // Its address is a port the backend chose and may change at the next start: what it is matters more.
     footnote({
-      $: "endpoint.managed ? 'Run by local AI on this device. Start, stop or remove it under This device.' : endpoint.baseUrl",
+      $: "endpoint.managed ? 'Runs on this computer. Start, stop or remove it under Local AI.' : endpoint.baseUrl",
     }),
     {
       type: 'Row',
@@ -499,15 +499,15 @@ const detectedRow: SchemaNode = {
     {
       type: '$if',
       props: {
-        condition: { $: 'runtimeStore.canConfigureAi' },
+        condition: { $: 'weApp.ai.canConfigureAi' },
         then: {
           type: 'we-button',
           props: {
             size: 'sm',
             variant: 'soft',
             text: 'Add',
-            loading: { $: "'addDetectedEndpoint' in runtimeStore.pending" },
-            onClick: { $invoke: 'runtimeStore.addDetectedEndpoint', args: [{ $: 'found.baseUrl' }] },
+            loading: { $: "'addDetectedEndpoint' in weApp.ai.pending" },
+            onClick: { $invoke: 'weApp.ai.addDetectedEndpoint', args: [{ $: 'found.baseUrl' }] },
           },
           children: [{ type: 'we-icon', props: { name: 'plus' } }],
         },
@@ -519,23 +519,23 @@ const detectedRow: SchemaNode = {
 const endpointsSection: SchemaNode = {
   type: '$if',
   props: {
-    condition: { $: 'runtimeStore.canManageAiEndpoints' },
+    condition: { $: 'weApp.ai.canManageAiEndpoints' },
     then: adminSection({
       title: 'Model servers',
       icon: 'hard-drives',
-      refresh: 'runtimeStore.loadAiModels',
+      refresh: 'weApp.ai.loadAiModels',
       children: [
         {
           type: '$if',
           props: {
-            condition: { $: 'count(runtimeStore.aiEndpoints)' },
+            condition: { $: 'count(weApp.ai.aiEndpoints)' },
             then: {
               type: 'Column',
               props: { gap: '200' },
               children: [
                 {
                   type: '$each',
-                  props: { items: { $: 'runtimeStore.aiEndpoints' }, as: 'endpoint' },
+                  props: { items: { $: 'weApp.ai.aiEndpoints' }, as: 'endpoint' },
                   children: [endpointCard],
                 },
               ],
@@ -547,7 +547,7 @@ const endpointsSection: SchemaNode = {
         {
           type: '$if',
           props: {
-            condition: { $: 'count(runtimeStore.aiDetectedEndpoints)' },
+            condition: { $: 'count(weApp.ai.aiDetectedEndpoints)' },
             then: {
               type: 'Column',
               props: { gap: '200' },
@@ -555,7 +555,7 @@ const endpointsSection: SchemaNode = {
                 { type: 'we-text', props: { variant: 'overline', color: 'text-muted' }, children: ['On this machine'] },
                 {
                   type: '$each',
-                  props: { items: { $: 'runtimeStore.aiDetectedEndpoints' }, as: 'found' },
+                  props: { items: { $: 'weApp.ai.aiDetectedEndpoints' }, as: 'found' },
                   children: [detectedRow],
                 },
               ],
@@ -564,15 +564,15 @@ const endpointsSection: SchemaNode = {
             else: {
               type: '$if',
               props: {
-                condition: { $: '!count(runtimeStore.aiEndpoints) && count(runtimeStore.aiInstallLinks)' },
+                condition: { $: '!count(weApp.ai.aiEndpoints) && count(weApp.ai.aiInstallLinks)' },
                 then: {
                   type: 'Row',
                   props: { gap: '200', ay: 'center', wrap: true },
                   children: [
-                    footnote('No model server is running on the node’s machine. Install one, then look again:'),
+                    footnote('No model server found. Install one, then look again:'),
                     {
                       type: '$each',
-                      props: { items: { $: 'runtimeStore.aiInstallLinks' }, as: 'link' },
+                      props: { items: { $: 'weApp.ai.aiInstallLinks' }, as: 'link' },
                       children: [
                         {
                           type: 'we-link',
@@ -590,7 +590,7 @@ const endpointsSection: SchemaNode = {
         {
           type: '$if',
           props: {
-            condition: { $: 'runtimeStore.canConfigureAi' },
+            condition: { $: 'weApp.ai.canConfigureAi' },
             then: {
               type: 'Row',
               props: { gap: '200' },
@@ -601,7 +601,7 @@ const endpointsSection: SchemaNode = {
                     text: 'Add a server',
                     size: 'sm',
                     variant: 'soft',
-                    onClick: { $invoke: 'runtimeStore.newAiEndpoint' },
+                    onClick: { $invoke: 'weApp.ai.newAiEndpoint' },
                   },
                   children: [{ type: 'we-icon', props: { name: 'plus' } }],
                 },
@@ -611,8 +611,8 @@ const endpointsSection: SchemaNode = {
                     text: 'Look on this machine',
                     size: 'sm',
                     variant: 'ghost',
-                    loading: { $: "'detectAiEndpoints' in runtimeStore.pending" },
-                    onClick: { $invoke: 'runtimeStore.detectAiEndpoints' },
+                    loading: { $: "'detectAiEndpoints' in weApp.ai.pending" },
+                    onClick: { $invoke: 'weApp.ai.detectAiEndpoints' },
                   },
                   children: [{ type: 'we-icon', props: { name: 'magnifying-glass' } }],
                 },
@@ -656,19 +656,19 @@ const modelCard: SchemaNode = {
             {
               type: '$if',
               props: {
-                condition: { $: 'runtimeStore.canConfigureAi && !model.isDefault' },
+                condition: { $: 'weApp.ai.canConfigureAi && !model.isDefault' },
                 then: {
                   type: 'we-button',
                   props: {
                     text: 'Make default',
                     variant: 'ghost',
                     size: 'sm',
-                    onClick: { $invoke: 'runtimeStore.setDefaultAiModel', args: [{ $: 'model.id' }] },
+                    onClick: { $invoke: 'weApp.ai.setDefaultAiModel', args: [{ $: 'model.id' }] },
                   },
                 },
               },
             },
-            rowActions('runtimeStore.editAiModel', 'runtimeStore.removeAiModel', 'model.id'),
+            rowActions('weApp.ai.editAiModel', 'weApp.ai.removeAiModel', 'model.id'),
           ],
         },
       ],
@@ -706,13 +706,13 @@ const taskCard: SchemaNode = {
         {
           type: '$if',
           props: {
-            condition: { $: 'runtimeStore.canConfigureAi' },
+            condition: { $: 'weApp.ai.canConfigureAi' },
             then: {
               type: 'we-button',
               props: {
                 variant: 'ghost',
                 size: 'sm',
-                onClick: { $invoke: 'runtimeStore.removeAiTask', args: [{ $: 'task.id' }] },
+                onClick: { $invoke: 'weApp.ai.removeAiTask', args: [{ $: 'task.id' }] },
               },
               children: [{ type: 'we-icon', props: { name: 'trash' } }],
             },
@@ -736,10 +736,10 @@ const taskCard: SchemaNode = {
   ],
 };
 
-// ── This device ─────────────────────────────────────────────────────────────────
+// ── Local AI ─────────────────────────────────────────────────────────────────
 
 /** Nothing is set up yet: no server, and local AI not installed. When Settings offers the choice. */
-const UNSET = '!runtimeStore.localAi.installed && !count(runtimeStore.aiEndpoints)';
+const UNSET = '!weApp.ai.localAi.installed && !count(weApp.ai.aiEndpoints)';
 
 /**
  * One of the three ways to get AI, as a card that is chosen by pressing it. A bare button around a
@@ -747,11 +747,11 @@ const UNSET = '!runtimeStore.localAi.installed && !count(runtimeStore.aiEndpoint
  * holding an icon, a title and two lines of text overflows it.
  */
 function setupChoice(value: string, icon: string, title: string, text: string): SchemaNode {
-  // Offered only where this connection can act on it — see `runtimeStore.aiSetupOptions`.
+  // Offered only where this connection can act on it — see `weApp.ai.aiSetupOptions`.
   return {
     type: '$if',
     props: {
-      condition: { $: `'${value}' in runtimeStore.aiSetupOptions` },
+      condition: { $: `'${value}' in weApp.ai.aiSetupOptions` },
       then: setupCard(value, icon, title, text),
     },
   };
@@ -813,10 +813,10 @@ export function aiSetupHeading(variant: 'settings' | 'step'): SchemaNode {
             type: 'we-text',
             props: { color: 'text-muted' },
             children: [
-              'Nothing answers prompts or transcribes yet. Choose where the models run. You can change this later in Settings.',
+              { $: '`Choose where ${appearance.brand.name} runs AI. You can change this later in Settings.`' },
             ],
           }
-        : footnote('Nothing answers prompts or transcribes yet. Choose where the models run.'),
+        : footnote({ $: '`Choose where ${appearance.brand.name} runs AI.`' }),
     ],
   };
 }
@@ -837,16 +837,18 @@ const setupChooser = (choosing: string, heading: boolean): SchemaNode => ({
             setupChoice(
               'local',
               'cpu',
-              'This device',
-              'Recommended. Models fitted to this computer run on it, and nothing leaves it.',
+              'Local (recommended)',
+              'Sets up a private AI server on this computer. Nothing leaves it.',
             ),
             setupChoice(
               'server',
               'hard-drives',
-              'A model server',
-              'One on this computer (Ollama, llama-server, a speech server) or an API such as OpenAI, with your key.',
+              'External endpoint',
+              'Use a model server by its address, or a service such as OpenAI with your key.',
             ),
-            setupChoice('skip', 'x', 'Skip', 'No AI for now. Come back here when you want it.'),
+            // The first run has its own "Skip for now" beside Continue: a card for it as well is two
+            // ways to say the same thing.
+            ...(heading ? [setupChoice('skip', 'x', 'Skip', 'No AI for now. Come back here when you want it.')] : []),
           ],
         },
         {
@@ -873,8 +875,8 @@ const planRow: SchemaNode = {
           type: 'Row',
           props: { gap: '200', ay: 'center', minWidth: '0' },
           children: [
-            { type: 'we-text', props: { variant: 'label', color: 'text-muted' }, children: [{ $: 'item.label' }] },
-            { type: 'we-text', props: { truncate: true }, children: [{ $: 'item.name' }] },
+            // The kind, not the model's own id: the id means nothing to read.
+            { type: 'we-text', props: { variant: 'label', truncate: true }, children: [{ $: 'item.label' }] },
           ],
         },
         // A model's licence and memory: part of what an install agrees to.
@@ -925,11 +927,11 @@ function lines(items: string, color: string | { $: string } = 'text-muted'): Sch
 const installButton: SchemaNode = {
   type: 'we-button',
   props: {
-    text: { $: 'runtimeStore.localAi.installLabel' },
+    text: { $: 'weApp.ai.localAi.installLabel' },
     size: 'sm',
-    disabled: { $: '!runtimeStore.localAi.canInstall' },
-    loading: { $: 'runtimeStore.localAi.installing' },
-    onClick: { $invoke: 'runtimeStore.installLocalAi' },
+    disabled: { $: '!weApp.ai.localAi.canInstall' },
+    loading: { $: 'weApp.ai.localAi.installing' },
+    onClick: { $invoke: 'weApp.ai.installLocalAi' },
   },
   children: [{ type: 'we-icon', props: { name: 'download' } }],
 };
@@ -943,7 +945,7 @@ const installButton: SchemaNode = {
 const localActions: SchemaNode = {
   type: '$if',
   props: {
-    condition: { $: 'runtimeStore.canConfigureLocalAi' },
+    condition: { $: 'weApp.ai.canConfigureLocalAi' },
     else: footnote('Set up local AI in the ADAM launcher on this node, or ask its operator.'),
     then: {
       type: 'Row',
@@ -952,7 +954,7 @@ const localActions: SchemaNode = {
         {
           type: '$if',
           props: {
-            condition: { $: 'runtimeStore.localAi.installed' },
+            condition: { $: 'weApp.ai.localAi.installed' },
             // A failed server is offered both: Start tries it again, Stop lets it go.
             then: {
               type: 'Row',
@@ -961,17 +963,17 @@ const localActions: SchemaNode = {
                 {
                   type: '$if',
                   props: {
-                    condition: { $: 'runtimeStore.localAi.anyRunning' },
+                    condition: { $: 'weApp.ai.localAi.anyRunning' },
                     then: {
                       type: 'we-button',
                       props: {
                         text: 'Stop',
                         size: 'sm',
                         variant: 'soft',
-                        loading: { $: "'stopLocalAi' in runtimeStore.pending" },
+                        loading: { $: "'stopLocalAi' in weApp.ai.pending" },
                         // An install stops and starts the servers itself.
-                        disabled: { $: 'runtimeStore.localAi.installing' },
-                        onClick: { $invoke: 'runtimeStore.stopLocalAi' },
+                        disabled: { $: 'weApp.ai.localAi.installing' },
+                        onClick: { $invoke: 'weApp.ai.stopLocalAi' },
                       },
                       children: [{ type: 'we-icon', props: { name: 'stop' } }],
                     },
@@ -980,15 +982,15 @@ const localActions: SchemaNode = {
                 {
                   type: '$if',
                   props: {
-                    condition: { $: 'runtimeStore.localAi.canStart' },
+                    condition: { $: 'weApp.ai.localAi.canStart' },
                     then: {
                       type: 'we-button',
                       props: {
                         text: 'Start',
                         size: 'sm',
-                        loading: { $: "'startLocalAi' in runtimeStore.pending" },
-                        disabled: { $: 'runtimeStore.localAi.installing' },
-                        onClick: { $invoke: 'runtimeStore.startLocalAi' },
+                        loading: { $: "'startLocalAi' in weApp.ai.pending" },
+                        disabled: { $: 'weApp.ai.localAi.installing' },
+                        onClick: { $invoke: 'weApp.ai.startLocalAi' },
                       },
                       children: [{ type: 'we-icon', props: { name: 'play' } }],
                     },
@@ -1007,14 +1009,14 @@ const localActions: SchemaNode = {
         {
           type: '$if',
           props: {
-            condition: { $: 'runtimeStore.localAi.installed && runtimeStore.localAi.incomplete' },
+            condition: { $: 'weApp.ai.localAi.installed && weApp.ai.localAi.incomplete' },
             then: installButton,
           },
         },
         {
           type: '$if',
           props: {
-            condition: { $: 'runtimeStore.localAi.installed && !runtimeStore.localAi.installing' },
+            condition: { $: 'weApp.ai.localAi.installed && !weApp.ai.localAi.installing' },
             then: {
               type: 'we-button',
               props: {
@@ -1057,8 +1059,8 @@ const removeLocalModal: SchemaNode = confirmModal({
     ),
   ],
   confirmLabel: 'Remove',
-  confirm: { $invoke: 'runtimeStore.removeLocalAi', args: [{ $: 'local.removeLocalFiles' }] },
-  busy: { $: "'removeLocalAi' in runtimeStore.pending" },
+  confirm: { $invoke: 'weApp.ai.removeLocalAi', args: [{ $: 'local.removeLocalFiles' }] },
+  busy: { $: "'removeLocalAi' in weApp.ai.pending" },
 });
 
 const localSection = (shown: string): SchemaNode => ({
@@ -1073,14 +1075,14 @@ const localSection = (shown: string): SchemaNode => ({
       },
       children: [
         adminSection({
-          title: 'This device',
+          title: 'Local AI',
           icon: 'cpu',
-          refresh: 'runtimeStore.loadLocalAi',
+          refresh: 'weApp.ai.loadLocalAi',
           children: [
             {
               type: '$if',
               props: {
-                condition: { $: 'runtimeStore.localAi.loaded' },
+                condition: { $: 'weApp.ai.localAi.loaded' },
                 then: {
                   type: 'Column',
                   props: { gap: '300' },
@@ -1093,12 +1095,12 @@ const localSection = (shown: string): SchemaNode => ({
                         {
                           type: 'we-text',
                           props: { variant: 'label' },
-                          children: [{ $: 'runtimeStore.localAi.device' }],
+                          children: [{ $: 'weApp.ai.localAi.device' }],
                         },
-                        lines('runtimeStore.localAi.gpus'),
-                        footnote({ $: 'runtimeStore.localAi.compute' }),
-                        footnote({ $: 'runtimeStore.localAi.budget' }),
-                        lines('runtimeStore.localAi.notes', 'text-faint'),
+                        lines('weApp.ai.localAi.gpus'),
+                        footnote({ $: 'weApp.ai.localAi.compute' }),
+                        footnote({ $: 'weApp.ai.localAi.budget' }),
+                        lines('weApp.ai.localAi.notes', 'text-faint'),
                       ],
                     },
                     // What an install brings, and whether it fits.
@@ -1108,29 +1110,31 @@ const localSection = (shown: string): SchemaNode => ({
                       children: [
                         {
                           type: '$each',
-                          props: { items: { $: 'runtimeStore.localAi.items' }, as: 'item' },
+                          props: { items: { $: 'weApp.ai.localAi.items' }, as: 'item' },
                           children: [planRow],
                         },
-                        lines('runtimeStore.localAi.planNotes', 'text-muted'),
-                        lines('runtimeStore.localAi.unavailable', 'warning-text'),
-                        lines('runtimeStore.localAi.reasons', {
-                          $: "runtimeStore.localAi.fits ? 'text-muted' : 'danger-text'",
+                        lines('weApp.ai.localAi.planNotes', 'text-muted'),
+                        lines('weApp.ai.localAi.unavailable', 'warning-text'),
+                        lines('weApp.ai.localAi.reasons', {
+                          $: "weApp.ai.localAi.fits ? 'text-muted' : 'danger-text'",
                         }),
                         {
                           type: 'we-text',
                           props: {
                             variant: 'label',
-                            color: { $: "runtimeStore.localAi.fits ? 'text' : 'danger-text'" },
+                            color: { $: "weApp.ai.localAi.fits ? 'text' : 'danger-text'" },
                           },
-                          children: [{ $: 'runtimeStore.localAi.summary' }],
+                          children: [{ $: 'weApp.ai.localAi.summary' }],
                         },
                         {
                           type: '$if',
                           props: {
                             // Said before the rest of a partial install too: it is the same install.
-                            condition: { $: '!runtimeStore.localAi.installed || runtimeStore.localAi.incomplete' },
+                            condition: {
+                              $: '!weApp.ai.localAi.installed || weApp.ai.localAi.incomplete',
+                            },
                             then: footnote(
-                              'An install cannot be cancelled, and it continues if you close Settings. When it is installed, the model servers start each time the node starts.',
+                              'An install cannot be cancelled, and it continues if you close Settings. When it is installed, the model servers start with Coasys.',
                             ),
                           },
                         },
@@ -1139,7 +1143,7 @@ const localSection = (shown: string): SchemaNode => ({
                     {
                       type: '$if',
                       props: {
-                        condition: { $: 'runtimeStore.localAi.progress' },
+                        condition: { $: 'weApp.ai.localAi.progress' },
                         then: {
                           type: 'Column',
                           props: { gap: '200' },
@@ -1147,15 +1151,15 @@ const localSection = (shown: string): SchemaNode => ({
                             {
                               type: 'we-progress-bar',
                               props: {
-                                value: { $: 'runtimeStore.localAi.progress.percent' },
+                                value: { $: 'weApp.ai.localAi.progress.percent' },
                                 max: 100,
                                 size: 'sm',
-                                tone: { $: "runtimeStore.localAi.progress.failed ? 'danger' : 'accent'" },
+                                tone: { $: "weApp.ai.localAi.progress.failed ? 'danger' : 'accent'" },
                               },
                             },
                             footnote(
-                              { $: 'runtimeStore.localAi.progress.text' },
-                              { $: "runtimeStore.localAi.progress.failed ? 'danger-text' : 'text-muted'" },
+                              { $: 'weApp.ai.localAi.progress.text' },
+                              { $: "weApp.ai.localAi.progress.failed ? 'danger-text' : 'text-muted'" },
                             ),
                           ],
                         },
@@ -1165,14 +1169,16 @@ const localSection = (shown: string): SchemaNode => ({
                     {
                       type: '$if',
                       props: {
-                        condition: { $: 'runtimeStore.localAi.installed && count(runtimeStore.localAi.runtimes)' },
+                        condition: {
+                          $: 'weApp.ai.localAi.installed && count(weApp.ai.localAi.runtimes)',
+                        },
                         then: {
                           type: 'Column',
                           props: { gap: '200' },
                           children: [
                             {
                               type: '$each',
-                              props: { items: { $: 'runtimeStore.localAi.runtimes' }, as: 'runtime' },
+                              props: { items: { $: 'weApp.ai.localAi.runtimes' }, as: 'runtime' },
                               children: [runtimeRow],
                             },
                           ],
@@ -1188,14 +1194,14 @@ const localSection = (shown: string): SchemaNode => ({
           ],
         }),
         // The operator's, as the button that opens it is: never mounted where Remove could not work.
-        { type: '$if', props: { condition: { $: 'runtimeStore.canConfigureLocalAi' }, then: removeLocalModal } },
+        { type: '$if', props: { condition: { $: 'weApp.ai.canConfigureLocalAi' }, then: removeLocalModal } },
       ],
     },
   },
 });
 
 /**
- * "Set up AI": the choice between this device, a model server and nothing for now, and what each
+ * "Set up AI": the choice between local AI, an external endpoint and nothing for now, and what each
  * choice opens — the device and its plan, or the servers. One fragment for the two places that ask
  * the question: the AI settings, and a first run's AI step (`aiSetupStep` in the sign-in screen).
  *
@@ -1205,45 +1211,62 @@ const localSection = (shown: string): SchemaNode => ({
  * choice's own heading; the step draws a larger one above it instead (`aiSetupHeading('step')`).
  */
 export function aiSetupFlow(settled: string, heading = true): SchemaNode[] {
-  const choosing = `!(${settled}) && count(runtimeStore.aiSetupOptions) > 1`;
+  const choosing = `!(${settled}) && count(weApp.ai.aiSetupOptions) > 1`;
   return [
     setupChooser(choosing, heading),
-    localSection(`runtimeStore.canUseLocalAi && ((${settled}) || local.aiSetup == 'local')`),
+    localSection(`weApp.ai.canUseLocalAi && ((${settled}) || local.aiSetup == 'local')`),
     // The model servers, unless the choice went another way.
     { type: '$if', props: { condition: { $: `!(${choosing}) || local.aiSetup == 'server'` }, then: endpointsSection } },
   ];
 }
 
 /** The models, each with what it is for and the server that serves it, and a way to add one. */
+/**
+ * The AI sections' own error slot: every model-admin action routes through it, as every runtime action
+ * routes through `runtimeError`. A page carrying an AI section carries this one; a refused install or
+ * a server that would not answer says so here, and not on the runtime's line.
+ */
+export const modelAdminError: SchemaNode = {
+  type: '$if',
+  props: {
+    condition: { $: 'weApp.ai.error' },
+    then: {
+      type: 'we-alert',
+      props: { tone: 'danger' },
+      children: [{ $: 'weApp.ai.error' }],
+    },
+  },
+};
+
 export const aiModelsSection: SchemaNode = adminSection({
   title: 'Models',
   icon: 'sparkle',
-  refresh: 'runtimeStore.loadAiModels',
+  refresh: 'weApp.ai.loadAiModels',
   children: [
     {
       type: '$if',
       props: {
-        condition: { $: 'count(runtimeStore.aiModels)' },
+        condition: { $: 'count(weApp.ai.aiModels)' },
         then: {
           type: 'Column',
           props: { gap: '200' },
           children: [
             {
               type: '$each',
-              props: { items: { $: 'runtimeStore.aiModels' }, as: 'model' },
+              props: { items: { $: 'weApp.ai.aiModels' }, as: 'model' },
               children: [modelCard],
             },
           ],
         },
         else: emptyNote(
-          'No models are configured. Apps asking for one will have nothing to use. Models that once ran inside the node itself are no longer supported and were removed on purpose: every model now runs on a server.',
+          'No models are set up. Apps that ask for one have nothing to use. Add a model server, then pick its models here.',
         ),
       },
     },
     {
       type: '$if',
       props: {
-        condition: { $: 'runtimeStore.canConfigureAi' },
+        condition: { $: 'weApp.ai.canConfigureAi' },
         then: {
           type: 'Row',
           children: [
@@ -1254,8 +1277,8 @@ export const aiModelsSection: SchemaNode = adminSection({
                 size: 'sm',
                 variant: 'soft',
                 // A model names a server, so with none to name there is nothing to add yet.
-                disabled: { $: 'runtimeStore.canManageAiEndpoints && !count(runtimeStore.aiEndpoints)' },
-                onClick: { $invoke: 'runtimeStore.newAiModel' },
+                disabled: { $: 'weApp.ai.canManageAiEndpoints && !count(weApp.ai.aiEndpoints)' },
+                onClick: { $invoke: 'weApp.ai.newAiModel' },
               },
               children: [{ type: 'we-icon', props: { name: 'plus' } }],
             },
@@ -1268,14 +1291,14 @@ export const aiModelsSection: SchemaNode = adminSection({
 
 /** The model form and the server form, each while it is open. Place once, beside the sections. */
 export const aiForms: SchemaNode[] = [
-  { type: '$if', props: { condition: { $: 'runtimeStore.aiForm' }, then: modelForm } },
-  { type: '$if', props: { condition: { $: 'runtimeStore.aiEndpointForm' }, then: endpointForm } },
+  { type: '$if', props: { condition: { $: 'weApp.ai.aiForm' }, then: modelForm } },
+  { type: '$if', props: { condition: { $: 'weApp.ai.aiEndpointForm' }, then: endpointForm } },
 ];
 
 export const aiSection: SchemaNode = {
   type: '$if',
   props: {
-    condition: { $: 'runtimeStore.canManageAi' },
+    condition: { $: 'weApp.ai.canManageAi' },
     then: {
       type: 'Column',
       props: { gap: '600' },
@@ -1291,19 +1314,19 @@ export const aiSection: SchemaNode = {
         adminSection({
           title: 'Tasks',
           icon: 'list-checks',
-          refresh: 'runtimeStore.loadAiTasks',
+          refresh: 'weApp.ai.loadAiTasks',
           children: [
             {
               type: '$if',
               props: {
-                condition: { $: 'count(runtimeStore.aiTasks)' },
+                condition: { $: 'count(weApp.ai.aiTasks)' },
                 then: {
                   type: 'Column',
                   props: { gap: '200' },
                   children: [
                     {
                       type: '$each',
-                      props: { items: { $: 'runtimeStore.aiTasks' }, as: 'task' },
+                      props: { items: { $: 'weApp.ai.aiTasks' }, as: 'task' },
                       children: [taskCard],
                     },
                   ],

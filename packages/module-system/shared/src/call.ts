@@ -56,8 +56,10 @@ export interface CallSession {
   readonly participants: ReadonlyArray<CallParticipant>;
   getState(): string;
   /**
-   * Session events. `replaced` says this device joined the call again from another tab: this
-   * session's call has ended, it is idle, and it does not rejoin by itself.
+   * Session events. `ended` says the session ended the call itself: it is idle, and it does not
+   * rejoin by itself. `{ reason }` is `replaced` when this device joined the call again from
+   * another tab, `gave-up` when the backend's rebuilds ran out, `refused` when the call server
+   * disowned the session.
    */
   on(event: string, cb: (...args: unknown[]) => void): void;
   off(event: string, cb?: (...args: unknown[]) => void): void;
@@ -73,8 +75,6 @@ export interface CallSession {
 
 /** What a session is asked for beyond its call id. */
 export interface CallSessionRequest {
-  /** The ICE servers to use. */
-  iceServers?: RTCIceServer[];
   /** The topology a running call is on, which wins over the space's policy. */
   topology?: 'mesh' | 'sfu';
   /**

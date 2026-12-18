@@ -12,7 +12,7 @@
  * Positioning mirrors TemplateLayout's content viewport (same left/right offsets)
  * so the active app iframe lines up with the same viewport the template occupies.
  */
-import type { Stores } from '@solid/types';
+import type { Stores } from '@shared/stores/storeBag';
 import { Column } from '@we/components/solid';
 import { panelResizing } from '@we/editor/runtime';
 import { For, untrack } from 'solid-js';
@@ -34,7 +34,7 @@ export function PersistentAppFrames(props: { stores: Stores }) {
       // Suspended during either kind of drag, so the viewport edge tracks the cursor exactly rather
       // than lagging a third of a second behind it.
       transition={
-        panelResizing() || stores.shellStore.dockResizing()
+        panelResizing() || stores.layoutStore.dockResizing()
           ? 'none'
           : 'top 300ms ease, right 300ms ease, bottom 300ms ease, left 300ms ease'
       }

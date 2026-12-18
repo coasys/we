@@ -60,6 +60,14 @@ export interface LayoutInput {
   /** The area to lay out into, in world units. */
   viewport: { width: number; height: number };
   /**
+   * Each node's drawn box, in world units, by address — what the style rules made of it.
+   *
+   * For a layout that has to keep boxes apart or line them up by their edges rather than their
+   * centres: a chip is as wide as its label, so two of them a fixed distance apart overlap whenever
+   * one has a long name. Absent for a node drawn as a mark, whose `size` the layout already guesses.
+   */
+  sizes?: ReadonlyMap<string, { width: number; height: number }>;
+  /**
    * The world rectangle currently on screen.
    *
    * For a layout that has to *put* something rather than derive where it goes. A node with no
@@ -131,10 +139,55 @@ export interface LayoutRegion {
   label?: string;
   /** World bounds, as {@link Bounds}. */
   bounds: Bounds;
+  /**
+   * The area's own shape, when a rectangle would claim space that is not in it: the hull round a
+   * cluster of a force layout, which is wherever its members settled. World points, in order. The
+   * renderer draws this instead of the bounds; the bounds still say where the area is.
+   */
+  outline?: Point[];
+  /**
+   * Where the caption sits: `above` the area (the default), or `inside` its top-left corner — for
+   * areas stacked edge to edge, like the rows of a grid, where there is no room above.
+   */
+  caption?: 'above' | 'inside' | 'header';
+  /**
+   * A colour that says which group this is — a design token or CSS colour, like a node's. Absent,
+   * the region is drawn in the page's quiet tones. Present where the members are coloured by the same
+   * thing the region groups them by, so a reader matches the two.
+   */
+  color?: string;
+}
+
+/** How a layout wants one line drawn, where the router's own way would run behind a node. */
+export interface LayoutRoute extends EdgeAnchors {
+  /** World points the line runs through, joined straight. */
+  through?: Point[];
+  /**
+   * How far along its node's face each end sits from the face's middle, in world units — so lines that
+   * share a face do not share a point on it. Across for an end on `n` or `s`, down for one on `e` or `w`.
+   * Holds with or without `through` points.
+   */
+  shift?: { source: number; target: number };
+}
+
+/** What fitting a layout brings into view, where the node centres alone would not say. */
+export interface LayoutFrame {
+  bounds: Bounds;
+  /**
+   * The least zoom a fit goes to. Content larger than that holds starts at the top left, for the reader
+   * to pan through, rather than being drawn too small to read.
+   */
+  minZoom: number;
 }
 
 export interface LayoutResult {
   positions: Map<string, Placement>;
+  /**
+   * Routes by edge id. A style rule's anchors and anything the edge's own data says come first.
+   */
+  routes?: Map<string, LayoutRoute>;
+  /** See {@link LayoutFrame}. Absent, a fit frames the node centres. */
+  frame?: LayoutFrame;
   /**
    * Areas of the arrangement worth naming — see {@link LayoutRegion}. Absent for the layouts where
    * position says everything, which is most of them.

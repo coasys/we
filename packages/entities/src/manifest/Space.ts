@@ -6,31 +6,36 @@ export const Space: CoreEntityDef = {
   // `setTaskStates` is how a column drag writes the community's order — see the relation below.
   methodRelations: ['taskStates'],
   entity: {
-    flag: { predicate: 'we://flag', value: 'we://space' },
     properties: {
       uuid: { type: 'string', predicate: 'we://uuid', default: '' },
       url: { type: 'string', predicate: 'we://url' },
       name: { type: 'string', predicate: 'we://name', required: true, default: '' },
-      description: { type: 'string', predicate: 'we://description', required: true, default: '' },
+      /**
+       * Not `required`, deliberately. Required would mean the constructor writing the literal
+       * `uninitialized` for every space made without a description, and that text then shows under the
+       * space's name and in its settings. Left unset, nothing is written and the space reads empty.
+       */
+      description: { type: 'string', predicate: 'we://description', default: '' },
       discovery: { type: 'string', predicate: 'we://discovery', default: 'hidden' },
       avatar: { type: 'string', predicate: 'we://image', format: 'file', readAs: 'dataUri' },
       coverImage: { type: 'string', predicate: 'we://thumbnail', format: 'file', readAs: 'dataUri' },
       defaultTemplateId: { type: 'string', predicate: 'we://default_template_id', default: '' },
       defaultThemeId: { type: 'string', predicate: 'we://default_theme_id', default: '' },
       /**
-       * Which feature modules this community has turned on, as a JSON array of module ids.
+       * Which feature modules this community has turned on, as a list of module ids.
        *
        * **Empty means "not decided", not "none".** A space created before this field existed, or by an
        * agent who never opened the setting, must keep rendering the chrome it always had — so an unset
        * value falls back to the modules the deployment's seed activated. Treating empty as "none" would
        * silently strip existing spaces of every module the moment this shipped.
        *
-       * A JSON string rather than a relation because the values are ids from the seed, not entities in
-       * the perspective — the same shape `AgentSettings.datasetOrder` uses for an ordered id list.
+       * A value rather than a relation because the values are ids from the seed, not records in the
+       * space. Written whole, so two people toggling at the same moment keep only the later list — the
+       * trade every setting here makes, and the right one for something pressed occasionally.
        */
-      enabledModules: { type: 'string', predicate: 'we://enabled_modules', default: '' },
+      enabledModules: { type: 'json', predicate: 'we://enabled_modules' },
       /**
-       * Which sections this community's spaces have, and in what order — a JSON array of view ids.
+       * Which sections this community's spaces have, and in what order — a list of view ids.
        *
        * The community's decision, exactly as `enabledModules` is: every member sees the same
        * sections, because "what is in this space" is a fact about the space rather than a preference
@@ -42,13 +47,37 @@ export const Space: CoreEntityDef = {
        * as every existing space silently losing every tab.
        *
        * Ordered, and the order is the nav order: this is the one field a community reorders its own
-       * sections by. A JSON string rather than a relation because the values are ids from a registry
-       * or a marketplace, not entities in the perspective — the shape `datasetOrder` already uses.
+       * sections by. A value rather than a relation because the values are ids from a registry or a
+       * marketplace, not records in the space.
        */
-      enabledViews: { type: 'string', predicate: 'we://enabled_views', default: '' },
+      enabledViews: { type: 'json', predicate: 'we://enabled_views' },
+      /**
+       * Which view each of the space template's view slots shows here when a reader has chosen none —
+       * slot id to view id. The community's rung of a slot's choice, between a reader's (in the
+       * address) and the template's own default. A slot that takes any record keys its choice by
+       * type, `<slot>:<Entity>[:<kind>]`. Empty, or a slot missing from it, means the template's own.
+       */
+      slotViews: { type: 'json', predicate: 'we://slot_views' },
+      /**
+       * The space's own calendars, id to calendar document: the units of time it keeps besides the
+       * Gregorian one (a festival year, a sprint cycle, a school's terms). Read by templates through
+       * the `calendar` host functions, which take a document or the id of a shipped example. A value
+       * rather than records because a calendar is read whole, every time, by everyone, and changed
+       * rarely, as one thing. A document that does not read is kept but places nothing.
+       */
+      calendars: { type: 'json', predicate: 'we://calendars' },
+      /**
+       * The views the space has put in its sidebar's Space list, under the Feed and the calls, in order
+       * — each as `<slot id>|<view id>`, the pair a view row names. Every member sees the same list: what the
+       * space lists is a fact about the space, as `enabledViews` is. Not `enabledViews`: that list is the
+       * space's routable sections, and a slot's view is not one — a view a slot shows has no section of
+       * its own, and putting its id there would add a tab. A value rather than a relation, for the same
+       * reason as there: the ids come from a registry, not from records in the space. Empty means none placed.
+       */
+      placedViews: { type: 'json', predicate: 'we://placed_views' },
       /**
        * Whether calls in this space are interpreted as they happen, rather than only when somebody
-       * presses Extract.
+       * presses Interpret.
        *
        * A property of the *space* rather than of the agent, because the consequences are the
        * community's: a standing watch spends an LLM call on whichever member's node wins the election,
@@ -56,11 +85,11 @@ export const Space: CoreEntityDef = {
        * rest up to both.
        *
        * Defaults off, and that default is the point — joining a space should never be the same act as
-       * volunteering to run its extraction.
+       * volunteering to run its interpretation.
        */
       /**
-       * Which candidate models a new collection here starts out extracting — a call, a channel, the
-       * space's own collection — as a JSON array of entity names.
+       * Which candidate models a new collection here starts out interpreting — a call, a channel, the
+       * space's own collection — as a list of entity names.
        *
        * The middle of three layers. `EntitySchema.extractable` says what is a candidate at all —
        * a question about whether an LLM *could* mint one, answered by the codebase; this says which
@@ -80,10 +109,10 @@ export const Space: CoreEntityDef = {
        * nothing regresses; the first toggle writes the resolved list and the community owns it
        * thereafter.
        *
-       * A JSON string rather than a relation because the values are entity *names* — there is
-       * nothing in the perspective to point at. Same shape as `enabledModules` and `enabledViews`.
+       * A value rather than a relation because the values are entity *names* — there is no record
+       * to point at. Same shape as `enabledModules` and `enabledViews`.
        */
-      extractionTargets: { type: 'string', predicate: 'we://extraction_targets', default: '' },
+      extractionTargets: { type: 'json', predicate: 'we://extraction_targets' },
       /**
        * Whether a new collection here is interpreted as it grows — a call as it happens, a channel as
        * messages arrive. A default, copied onto each collection when it is made
@@ -128,7 +157,7 @@ export const Space: CoreEntityDef = {
         options: ['fractal', 'flat'],
       },
       /**
-       * What this community decides about each capability's settings, as JSON.
+       * What this community decides about each capability's settings, as an object keyed by group.
        *
        * `{ "<group>": { "<key>": value } }`, where a group is a module id or a capability the host
        * declares. One field rather than one per setting: `autoInterpret` and `extractionTargets` are
@@ -155,18 +184,18 @@ export const Space: CoreEntityDef = {
        * column coming. **Revisit the subject axis when a second capability wants a per-subject
        * override** — one is not evidence the resolver needs one. Recording is the one to watch.
        */
-      moduleSettings: { type: 'string', predicate: 'we://module_settings', default: '' },
+      moduleSettings: { type: 'json', predicate: 'we://module_settings' },
       /**
-       * The workflows this space has put away, by name — a JSON list. An archived workflow is kept, so the
+       * The workflows this space has put away, by name — a list. An archived workflow is kept, so the
        * records going through it still show and can still finish, but it is not offered for starting
        * on anything new and is listed apart.
        *
        * A property of the space rather than of the workflow, because archiving is how this community
        * arranges its workflows, not part of what a workflow is: the backend holds the definition, and a
-       * definition knows nothing about being put away. A JSON string for `enabledViews`' reason —
-       * the values are names, not entities.
+       * definition knows nothing about being put away. A value rather than a relation for
+       * `enabledViews`' reason — the values are names, not records.
        */
-      archivedWorkflows: { type: 'string', predicate: 'we://archived_workflows', default: '' },
+      archivedWorkflows: { type: 'json', predicate: 'we://archived_workflows' },
       /**
        * How a task may move between this space's states, in their order: empty for anywhere (a board
        * lets a card go to any column), `next` for on to the next state only, `next-and-back` for on or
@@ -212,7 +241,7 @@ export const Space: CoreEntityDef = {
        * of these; this is what they fall back to. The same shape as `taskStates` — a vocabulary
        * decision, one record per fact, so two people colouring two kinds at once are two writes.
        *
-       * The predicate is the record's own flag value, as `we://signal` is for a node's signals.
+       * The predicate is `we://type_style`, the way `we://signal` is for a node's signals.
        */
       typeStyles: { target: 'TypeStyle', cardinality: 'many', predicate: 'we://type_style' },
       /**

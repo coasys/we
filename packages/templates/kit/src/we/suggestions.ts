@@ -50,7 +50,7 @@ export const CHANGED = 'modules.transcribe.changedIds';
 export const SUGGESTIONS_PARAM = 'suggestions';
 
 /** Whether the reader has put unconfirmed records away, as expression source. */
-export const SUGGESTIONS_HIDDEN = `routeStore.params.${SUGGESTIONS_PARAM} == 'hide'`;
+export const SUGGESTIONS_HIDDEN = `navigation.params.${SUGGESTIONS_PARAM} == 'hide'`;
 
 /**
  * A list of records without the ones nobody has kept, while the reader has hidden them — expression
@@ -72,7 +72,7 @@ export const changesOf = (record: string) =>
 
 /** A value as a reader knows it: a state by its community's name rather than its slug. */
 const readable = (field: string, value: string) =>
-  `(${field} == 'status' ? (find(spaceStore.taskStates, { slug: ${value} }).name ?? ${value}) : ${value})`;
+  `(${field} == 'status' ? (find(vocabulary.taskStates, { slug: ${value} }).name ?? ${value}) : ${value})`;
 
 /** A round yes-or-no button in the success or danger role, the pair every suggestion is answered with. */
 export function answerButton(opts: { tone: 'success' | 'danger'; label: string; onClick: SchemaProp }): SchemaNode {
@@ -339,7 +339,7 @@ export function suggestionsToggle(opts: SuggestionsToggleOptions): SchemaNode {
                   label: 'Pending acceptance',
                   checked: { $: `!(${SUGGESTIONS_HIDDEN})` },
                   onChange: {
-                    $invoke: 'routeStore.setParam',
+                    $invoke: 'navigation.setParam',
                     args: [SUGGESTIONS_PARAM, { $: "event.detail ? null : 'hide'" }],
                   },
                 },

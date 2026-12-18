@@ -16,44 +16,62 @@ import '@we/primitives';
 // The block system's stylesheet, as the app imports it (`@solid/index.ts`): a composer or a
 // renderer measured without it is measured without its padding, its placeholder and its field.
 import '@we/block-solid/styles';
+import '@we/graph-solid/styles';
 
-import { edgeOfSnap, NARROW_WINDOW_PX } from '@shared/dockGeometry';
-import { appFrame, declareAppFrame } from '@shared/registries/appFrame';
-import {
-  dockFrame,
-  dockRegistry,
-  registerHostDockStore,
-  unregisterHostDockStore,
-} from '@shared/registries/dockRegistry';
+import { edgeOfSnap, NARROW_WINDOW_PX } from '@shared/kernels/dockLayout';
+import { createLeaveGuards } from '@shared/leaveGuards';
+import { dockFrame, dockRegistry, registerHostDockStore } from '@shared/registries/dockRegistry';
+import { registerShellDocks, SHELL_DOCK_STORE_ID, SPACE_SETTINGS_DOCK_ID } from '@shared/registries/shellDocks';
 import { provideChromeBag, provideTemplateBag } from '@shared/registries/templateBag';
 import { setTemplatePanels } from '@shared/registries/templatePanels';
-import { buildTemplateBag, CHROME_TIER, SPACE_TIER } from '@shared/registries/templateSurface';
-import { hostSourceBag } from '@shared/sources';
-import { chromeCovered, COVER_ATTR, installWindowCover } from '@shared/windowCover';
+import {
+  buildTemplateBag,
+  CHROME_TIER,
+  CONTRACT_HOMES,
+  SPACE_TIER,
+  WE_APP_HOMES,
+} from '@shared/registries/templateSurface';
+import { graphModuleFunctions, hostSourceBag } from '@shared/sources';
+import { createLayoutStore, type LayoutStore } from '@shared/stores/LayoutStore';
+import { createShellStore, type ShellStore } from '@shared/stores/ShellStore';
+import { readPage } from '@solid/components/assistant/pageLook';
 import { EdgeLanes } from '@solid/components/EdgeLanes';
 import { PanelHost } from '@solid/components/PanelHost';
 import PanelLane from '@solid/components/PanelLane';
 import { MissingMarker, PresentPart } from '@solid/components/PartFrame';
+import { TemplateBoundary } from '@solid/components/TemplateBoundary';
 import { injectDSInteropStyles } from '@solid/dsInterop';
-import { componentRegistry } from '@solid/registries/componentRegistry';
-import { ShellStoreProvider, useShellStore } from '@solid/stores/ShellStore';
+import { askBeforeLeaving } from '@solid/layouts/askBeforeLeaving';
+import {
+  chromeComponentRegistry,
+  componentRegistry,
+  registerModuleComponents,
+} from '@solid/registries/componentRegistry';
+import { GraphViewOnDemand } from '@solid/registries/moduleComponents';
+import { StoreRegistryContext, useStore } from '@solid/stores/useStore';
+import { buildRoutes } from '@solid/utils/buildRoutes';
+import { chromeCovered, COVER_ATTR, installWindowCover } from '@solid/windowCover';
+import { Router, useNavigate } from '@solidjs/router';
 import { createInMemoryBackend } from '@we/backend-inmemory';
 import { BlockHostProvider } from '@we/block-solid';
+import { ClockRegistry } from '@we/clock';
 import type { ToastLook } from '@we/components/solid';
 import { ToastContainer, toastService } from '@we/components/solid';
 import {
   CopiedPartNote,
-  EditingSectionBar,
+  EditingViewBar,
   EditorHostProvider,
   EditorOverlay,
   EditTargetSwitch,
   OwnerCard,
   PartCard,
   PartsPalette,
-  SectionOnItsOwnBar,
   SuppliedPanelNote,
   ThemePanel,
+  ViewOnItsOwnBar,
 } from '@we/editor';
+import { GraphView } from '@we/graph-solid';
+import { solidReactivity } from '@we/reactivity-solid';
 import {
   EDIT_SURFACE_ATTR,
   installGestureTracking,
@@ -65,17 +83,47 @@ import {
   VIEW_BOUNDARY_ATTR,
   VIEW_BOUNDARY_NAME_ATTR,
 } from '@we/schema-shared';
-import { applyThemeVars, clearThemeVars, setDisplayPreferences, setThemeLive } from '@we/schema-shared';
+import {
+  applyThemeVars,
+  clearThemeVars,
+  expandViewSlots,
+  setDisplayPreferences,
+  setThemeLive,
+} from '@we/schema-shared';
 import { RenderSchema } from '@we/schema-solid';
 import { VisualEditorProvider } from '@we/schema-solid';
+import { leavePrompt } from '@we/template-shell';
 import { THEME_PRESETS } from '@we/themes/presets';
-import { createComponent, createEffect, createSignal, onCleanup } from 'solid-js';
+import { VisChart } from '@we/vis-solid';
+import { createComponent, createEffect, createSignal, type JSX, onCleanup } from 'solid-js';
 import { createStore } from 'solid-js/store';
 import { insert, render } from 'solid-js/web';
 
 import { CHAT_COVERS } from '../../../templates/cartridges/src/coasys/space/paths.ts';
+import { createBrowserPlatform } from '../../src/shared/platform/browser';
+import { createHostPrompts } from '../../src/shared/stores/prompts';
 import { installLayoutCounter, profile } from './instrument';
+import { operationsHold, operationsInvoke, operationsLand, operationsProbe } from './operationsProbe';
+import * as recordForms from './recordFormProbe';
 import { type Scenario, scenarios } from './scenarios';
+
+// The graph module's view, as the module contributes it when the host registers modules: a page that
+// draws a graph, like Coasys's spec map, needs it to be measured at all.
+registerModuleComponents({ GraphView: GraphViewOnDemand });
+/*
+  The engine's own view, with no host: a graph whose seeds are written out reads no records, so it
+  needs neither the stores nor the host bindings the app's view lends — which a page here composes
+  none of. The graph library's scenario draws its parts through this.
+*/
+registerModuleComponents({ PlainGraphView: GraphView as never });
+/*
+  The chart, with clocks of its own: the host's version reads the app's clocks, which only the composed
+  stores lend, and a page here composes none. A spec naming a clock still binds to one.
+*/
+const harnessClocks = new ClockRegistry();
+registerModuleComponents({
+  VisChart: (props: Record<string, unknown>) => VisChart({ ...props, clocks: harnessClocks } as never),
+});
 
 installLayoutCounter();
 // As the app does, so a scenario rendered against a gated bag is judged by the same tracker.
@@ -105,13 +153,44 @@ let arriveProfile: ((profile: { did: string } & Record<string, unknown>) => void
 /** Store members every schema reads, whatever it is. A scenario overrides what it cares about. */
 function defaultStores(): Record<string, unknown> {
   return {
+    // As the session answers without a key log: the device is the person, and `identity.ownDids`
+    // is that one DID.
     $me: { did: 'did:me' },
-    $sources: hostSourceBag(),
+    sessionStore: { ownDids: ['did:me'] },
+    // The catalog functions, and the graph module's, as the host installs them.
+    $sources: { ...hostSourceBag(), ...graphModuleFunctions },
     spaceStore: { mutedDids: [], currentSpace: { id: 'space-1' }, members: [] },
     profileStore: { profiles: [] },
     routeStore: { params: {}, currentPath: '/', segments: [], templateSegments: [] },
     recordStore: { displays: {} },
   };
+}
+
+/**
+ * A scenario's stores as a template names them, for a scenario drawn without a bag: each profile
+ * namespace over the members a scenario keeps in their stores, as the host does. Only the naming the
+ * bag does — nothing is filtered, tagged or copied, so a fake store's plain values still read and a
+ * scenario that changes one is followed. (The stores themselves are left whole; keeping a profile
+ * member from its store's name is the bag's job, which the `space` scenarios run.)
+ */
+function underTemplateNames(stores: Record<string, unknown>): Record<string, unknown> {
+  const out: Record<string, unknown> = { ...stores };
+  const face = (homes: Readonly<Record<string, readonly string[]>>) => {
+    const members: Record<string, unknown> = {};
+    for (const [store, names] of Object.entries(homes)) {
+      const source = stores[store] as Record<string, unknown> | undefined;
+      if (!source || typeof source !== 'object') continue;
+      for (const name of names)
+        if (name in source) Object.defineProperty(members, name, { enumerable: true, get: () => source[name] });
+    }
+    return members;
+  };
+  for (const [namespace, homes] of Object.entries(CONTRACT_HOMES)) out[namespace] = face(homes);
+  // WE's own app contracts, one segment deeper: `weApp.bundles.pendingInstall` from `bundleStore`.
+  const weApp: Record<string, unknown> = {};
+  for (const [area, homes] of Object.entries(WE_APP_HOMES)) weApp[area.slice(area.indexOf('.') + 1)] = face(homes);
+  out.weApp = weApp;
+  return out;
 }
 
 let disposeMount: (() => void) | undefined;
@@ -125,13 +204,28 @@ let disposeMount: (() => void) | undefined;
  */
 let mountedBackend: ReturnType<typeof createInMemoryBackend> | undefined;
 
+/** What the mounted scenario lets a profiled interaction do to it — see `Scenario.actions`. */
+let mountedActions: Scenario['actions'];
+
+/** The chrome bag lent for the mounted scenario, when it draws WE's own parts — see `Scenario.registry`. */
+let releaseChromeBag: (() => void) | undefined;
+let releasePageBag: (() => void) | undefined;
+
 function mount(name: string, width: number, scale?: number): void {
   disposeMount?.();
+  releaseChromeBag?.();
+  releaseChromeBag = undefined;
+  releasePageBag?.();
+  releasePageBag = undefined;
+  // A toast is the app's, not the mount's: raised by one case's store, it outlives that case in its own
+  // container and its buttons would count as the next case's. Each case starts with none.
+  for (const toast of toastService.toasts()) toastService.remove(toast.id);
   const make = scenarios[name];
   if (!make) throw new Error(`unknown scenario "${name}" — have: ${Object.keys(scenarios).join(', ')}`);
   // A scenario that takes a scale seeds that many rows; one that does not ignores it, so every
   // existing layout case is untouched by the axis being there.
   const scenario: Scenario = make(scale);
+  mountedActions = scenario.actions;
 
   const backend = createInMemoryBackend({
     id: 'space-1',
@@ -173,7 +267,10 @@ function mount(name: string, width: number, scale?: number): void {
     fetch: () => {},
   };
   // A scenario about the trust boundary renders against what a space template is actually handed.
-  const bag = scenario.bag === 'space' ? buildTemplateBag(stores, { grants: SPACE_TIER, gesture: 'enforce' }) : stores;
+  const bag =
+    scenario.bag === 'space'
+      ? buildTemplateBag(stores, { grants: SPACE_TIER, gesture: 'enforce' })
+      : underTemplateNames(stores);
   /*
     The block host, as the app gives one (`TemplateProvider`): who a mention names, from the same
     profiles the scenario seeds. Without it a mention's hover card has nobody to show.
@@ -182,6 +279,12 @@ function mount(name: string, width: number, scale?: number): void {
     const known = identityOf[did] as { name?: string; avatar?: string } | undefined;
     return known ? { name: known.name, avatar: known.avatar } : undefined;
   };
+  // A placed part of WE's own (`HostPartBody`) draws with the chrome bag, as the app lends it.
+  const chrome = scenario.registry === 'chrome';
+  if (chrome) releaseChromeBag = provideChromeBag(buildTemplateBag(stores, { grants: CHROME_TIER }) as never);
+  // A part drawn small (`TemplatePreview`) reads the page's bag, as the app provides it.
+  if (scenario.pageBag) releasePageBag = provideTemplateBag(buildTemplateBag(stores, { grants: SPACE_TIER }) as never);
+  const registry = chrome ? chromeComponentRegistry : componentRegistry;
   /*
     What the app's layer has (`TemplateProvider`): an element that covers the window — a phone's
     menu, open — holds the rest inert and Tab inside it. Without it a case about that would be judging
@@ -193,7 +296,16 @@ function mount(name: string, width: number, scale?: number): void {
       createComponent(BlockHostProvider, {
         person,
         get children() {
-          return RenderSchema({ node: scenario.node, stores: bag, registry: componentRegistry } as never) as never;
+          // View slots expanded as the host expands them, with no view installed: what the template draws.
+          const draw = () =>
+            RenderSchema({ node: expandViewSlots(scenario.node, []), stores: bag, registry } as never) as never;
+          if (!scenario.hostStores) return draw();
+          return createComponent(StoreRegistryContext.Provider, {
+            value: scenario.hostStores as never,
+            get children() {
+              return draw();
+            },
+          });
         },
       }),
     host,
@@ -504,6 +616,13 @@ function addRow(table: string, row: Record<string, unknown>): void {
   });
 }
 
+/** Run one of the mounted scenario's own actions — a store answering again, say. */
+function act(name: string, ...args: unknown[]): void {
+  const run = mountedActions?.[name];
+  if (!run) throw new Error(`the mounted scenario has no action "${name}"`);
+  run(...args);
+}
+
 /** Make a peer's profile land, the way a fetch resolving does mid-call. */
 function addProfile(did: string, name: string): void {
   if (!arriveProfile) throw new Error('nothing mounted to receive a profile');
@@ -711,7 +830,7 @@ function editorProbe(): void {
     ],
   };
   const [selected, setSelected] = createSignal<string | null>(null);
-  const [editingSection, setEditingSection] = createSignal<{ id: string; name: string } | null>(null);
+  const [editingView, setEditingView] = createSignal<{ id: string; name: string } | null>(null);
   const [editingApp, setEditingApp] = createSignal(false);
   const appTemplate = {
     id: 'my-app',
@@ -762,17 +881,17 @@ function editorProbe(): void {
     // The template being edited: the one on screen, or the About section once it is gone into.
     template: {
       get currentTemplate() {
-        return editingApp() ? appTemplate : editingSection() ? aboutSection : template;
+        return editingApp() ? appTemplate : editingView() ? aboutSection : template;
       },
       updateTemplate: () => record('__probeUpdated', true),
     },
     // About is a section this agent may change, so a press can go into it and edit it where it is.
     targets: {
-      section: editingSection,
-      canEditSection: (id: string) => id === 'about',
-      enterSection: (id: string) => {
-        setEditingSection({ id, name: 'About' });
-        record('__probeTarget', `section:${id}`);
+      view: editingView,
+      canEditView: (id: string) => id === 'about',
+      enterView: (id: string) => {
+        setEditingView({ id, name: 'About' });
+        record('__probeTarget', `view:${id}`);
         return true;
       },
       app: () => (editingApp() ? { name: 'My app' } : null),
@@ -782,8 +901,8 @@ function editorProbe(): void {
         return true;
       },
       leave: () => {
-        if (editingSection() || editingApp()) record('__probeTarget', 'screen');
-        setEditingSection(null);
+        if (editingView() || editingApp()) record('__probeTarget', 'screen');
+        setEditingView(null);
         setEditingApp(false);
       },
     },
@@ -841,7 +960,8 @@ function ownerCardProbe(
     | 'copied-inner'
     | 'copied-outer'
     | 'section-alone'
-    | 'targets',
+    | 'targets'
+    | 'targets-view',
 ): void {
   const record = (key: string, value: unknown) => {
     const bag = globalThis as unknown as Record<string, unknown[]>;
@@ -888,13 +1008,17 @@ function ownerCardProbe(
     template.children = [feed];
   }
   const [barApp, setBarApp] = createSignal<{ name: string } | null>(null);
+  // A session opened on a view: scoped to it until it is left.
+  const [barView, setBarView] = createSignal<{ id: string; name: string } | null>(
+    kind === 'targets-view' ? { id: 'channel-view', name: 'Channel view' } : null,
+  );
   const host = {
     targets: {
-      section: () => null,
+      view: barView,
       // Only the copy, and only where the shell draws it so it can be edited in place.
-      canEditSection: (id: string) => kind === 'view-editable' && id === 'about-yours',
-      enterSection: (id: string) => {
-        record('__probeTarget', `section:${id}`);
+      canEditView: (id: string) => kind === 'view-editable' && id === 'about-yours',
+      enterView: (id: string) => {
+        record('__probeTarget', `view:${id}`);
         return true;
       },
       app: barApp,
@@ -904,6 +1028,7 @@ function ownerCardProbe(
       },
       leave: () => {
         setBarApp(null);
+        setBarView(null);
         record('__probeLeft', true);
       },
     },
@@ -1021,9 +1146,9 @@ function ownerCardProbe(
               if (kind === 'arranged' || kind === 'arranged-placed')
                 return createComponent(SuppliedPanelNote, { nodeId: 'bbbbbbbbbb' });
               if (kind.startsWith('copied-')) return createComponent(CopiedPartNote, { nodeId: 'vvvvvvvvvv' });
-              if (kind === 'section-alone') return createComponent(SectionOnItsOwnBar, {});
-              if (kind === 'targets')
-                return [createComponent(EditTargetSwitch, {}), createComponent(EditingSectionBar, {})];
+              if (kind === 'section-alone') return createComponent(ViewOnItsOwnBar, {});
+              if (kind === 'targets' || kind === 'targets-view')
+                return [createComponent(EditTargetSwitch, {}), createComponent(EditingViewBar, {})];
               if (kind === 'part-node')
                 return createComponent(OwnerCard, {
                   owner: {
@@ -1130,10 +1255,35 @@ const [probeOpen, setProbeOpen] = createSignal<Record<string, boolean>>({});
 function dockProbeOpen(id: string): void {
   setProbeOpen((open) => ({ ...open, [id]: true }));
 }
-let dockProbeShell: ReturnType<typeof useShellStore> | undefined;
+/**
+ * A shell store, composed as the host composes it, with what `render` builds reading it through
+ * `useStore` as the app's components do.
+ */
+function withShellStore(build: (shellStore: ShellStore & LayoutStore) => JSX.Element): JSX.Element {
+  const shellStore = createShellStore({
+    reactivity: solidReactivity,
+    platform: createBrowserPlatform(),
+    prompts: createHostPrompts(solidReactivity),
+  });
+  const layoutStore = createLayoutStore({
+    reactivity: solidReactivity,
+    platform: createBrowserPlatform(),
+    shellStore,
+    host: { chromeCovered },
+  });
+  const both = { ...shellStore, ...layoutStore };
+  return createComponent(StoreRegistryContext.Provider, {
+    value: { shellStore, layoutStore },
+    get children() {
+      return createComponent(() => build(both), {});
+    },
+  });
+}
+
+let dockProbeShell: (ShellStore & LayoutStore) | undefined;
 function dockProbe(panels: DockProbePanel[]): void {
   // A clean arrangement: what an earlier probe left stored (a stowed lane, a dragged card) is not this one's.
-  for (const key of Object.keys(localStorage)) if (key.startsWith('we-local:shell.')) localStorage.removeItem(key);
+  for (const key of Object.keys(localStorage)) if (key.startsWith('we-local:layout.')) localStorage.removeItem(key);
   // In a space: at the root address the shell opens its landing page, and panels stand aside for it.
   const address = window.location.pathname;
   window.history.replaceState({}, '', '/space/probe');
@@ -1145,7 +1295,7 @@ function dockProbe(panels: DockProbePanel[]): void {
     keys[`size:${panel.id}`] = () => 'md';
     keys[`float:${panel.id}`] = () => !panel.displace;
   }
-  registerHostDockStore('probe', keys);
+  const releaseKeys = registerHostDockStore('probe', keys);
   const entries = panels.map((panel) => {
     const entry = {
       id: `probe:${panel.id}`,
@@ -1183,14 +1333,14 @@ function dockProbe(panels: DockProbePanel[]): void {
     window.history.replaceState({}, '', address);
     setTemplatePanels(undefined);
     for (const entry of entries) dockRegistry.remove(entry.id);
-    unregisterHostDockStore('probe');
+    releaseKeys();
     dockProbeShell = undefined;
   });
-  const Chrome = () => {
-    const shellStore = useShellStore();
+  const Chrome = (shellStore: ShellStore & LayoutStore) => {
+    const layoutStore = shellStore;
     dockProbeShell = shellStore;
     // Wrapped as the app wraps chrome's stores, so an expression reads a member's value, not its accessor.
-    const bag = buildTemplateBag({ shellStore } as never, { grants: CHROME_TIER }) as never;
+    const bag = buildTemplateBag({ shellStore, layoutStore } as never, { grants: CHROME_TIER }) as never;
     provideChromeBag(bag);
     const frames = entries.map((entry) =>
       RenderSchema({
@@ -1207,7 +1357,7 @@ function dockProbe(panels: DockProbePanel[]): void {
     space.id = 'probe-space';
     space.style.position = 'fixed';
     createEffect(() => {
-      const inset = shellStore.contentInset();
+      const inset = layoutStore.contentInset();
       Object.assign(space.style, {
         left: `${inset.left}px`,
         right: `${inset.right}px`,
@@ -1235,16 +1385,52 @@ function dockProbe(panels: DockProbePanel[]): void {
     insert(lane, () => laneChildren);
     return [space, lane, ...frames, createComponent(EdgeLanes, {}), createComponent(PanelHost, {})];
   };
-  const dispose = render(
-    () =>
-      createComponent(ShellStoreProvider, {
-        get children() {
-          return createComponent(Chrome, {});
-        },
-      }),
-    root,
-  );
+  const dispose = render(() => withShellStore(Chrome), root);
   probeDisposers.unshift(dispose);
+}
+
+let spaceSettingsShell: (ShellStore & LayoutStore) | undefined;
+/**
+ * Space settings' dock as the shell registers it — its frame and the close button the host writes
+ * into it — drawn with chrome's bag over a real shell store, as the slot registry draws every dock,
+ * and open.
+ */
+function spaceSettingsDockProbe(): void {
+  const address = window.location.pathname;
+  window.history.replaceState({}, '', '/space/probe');
+  if (!dockRegistry.get(SPACE_SETTINGS_DOCK_ID)) registerShellDocks();
+  const entry = dockRegistry.get(SPACE_SETTINGS_DOCK_ID)!;
+  const root = document.createElement('div');
+  document.body.append(root);
+  const Chrome = (shellStore: ShellStore & LayoutStore) => {
+    spaceSettingsShell = shellStore;
+    // The keys a dock reads in TypeScript, from the shell store, as `wireHost` registers them.
+    probeDisposers.push(registerHostDockStore(SHELL_DOCK_STORE_ID, shellStore as never));
+    const bag = buildTemplateBag({ shellStore, layoutStore: shellStore } as never, { grants: CHROME_TIER }) as never;
+    provideChromeBag(bag);
+    shellStore.openSpaceSettings();
+    return [
+      RenderSchema({
+        node: dockFrame(entry, { type: 'Column', props: { id: 'space-settings-body', height: '100%' } }),
+        stores: bag,
+        registry: componentRegistry,
+      }),
+      createComponent(EdgeLanes, {}),
+      createComponent(PanelHost, {}),
+    ];
+  };
+  const dispose = render(() => withShellStore(Chrome), root);
+  probeDisposers.unshift(() => {
+    dispose();
+    root.remove();
+    spaceSettingsShell = undefined;
+    window.history.replaceState({}, '', address);
+  });
+}
+
+/** Whether space settings is open, as the rail's gear reads it. */
+function spaceSettingsDockOpen(): boolean {
+  return spaceSettingsShell?.spaceSettingsOpen() ?? false;
 }
 
 /** A shell store action, by name — `toggleStowLane`, `toggleCollapseDock`, … — on a probe panel. */
@@ -1358,9 +1544,10 @@ function dockProbeBoxes(): Record<
  * The window's width is the case's to set first (`setViewport` — `narrowWindow` reads
  * `window.innerWidth`, not the mount). Disposed by `editorProbeDispose`.
  */
-let coverProbeShell: ReturnType<typeof useShellStore> | undefined;
+let coverProbeShell: (ShellStore & LayoutStore) | undefined;
 function coverProbe(dock = false): void {
-  for (const key of Object.keys(localStorage)) if (key.startsWith('we-local:shell.')) localStorage.removeItem(key);
+  // `we-local:shell.<key>`, or `we-local:<did>:shell.<key>` once a field is kept for the signed-in agent.
+  for (const key of Object.keys(localStorage)) if (/^we-local:(.+:)?shell\./.test(key)) localStorage.removeItem(key);
   const address = window.location.pathname;
   window.history.replaceState({}, '', '/space/probe');
   const entry = {
@@ -1374,11 +1561,13 @@ function coverProbe(dock = false): void {
     node: { type: 'Column' },
   };
   if (dock) {
-    registerHostDockStore('probe', {
-      'edge:dock': () => 'right',
-      'size:dock': () => 'md',
-      'float:dock': () => false,
-    });
+    probeDisposers.push(
+      registerHostDockStore('probe', {
+        'edge:dock': () => 'right',
+        'size:dock': () => 'md',
+        'float:dock': () => false,
+      }),
+    );
     dockRegistry.register(entry as never);
   }
   // As the Coasys space declares them: the tree at home on the left, the dock the `dock` asks for.
@@ -1407,19 +1596,22 @@ function coverProbe(dock = false): void {
   const root = document.createElement('div');
   document.body.append(root);
   const Chrome = () => {
-    const shellStore = useShellStore();
-    coverProbeShell = shellStore;
-    const bag = buildTemplateBag({ shellStore } as never, { grants: SPACE_TIER }) as never;
+    const shellStore = useStore('shellStore');
+    const layoutStore = useStore('layoutStore');
+    coverProbeShell = { ...shellStore, ...layoutStore };
+    const bag = buildTemplateBag({ shellStore, layoutStore } as never, { grants: SPACE_TIER }) as never;
     // Panel frames draw with the chrome's bag (`PanelFrame`) and a template panel's body with the
     // template's (`TemplatePanelBody`) — both provided, as the app provides them, or a lane's
     // sections render nothing at all.
     probeDisposers.push(provideChromeBag(bag) as () => void, provideTemplateBag(bag) as () => void);
     // The frame's own wiring, as `TemplateProvider` has it — the bands a whole-window cover takes.
-    createEffect(() => declareAppFrame({ left: 72 }, shellStore.narrowWindow(), shellStore.chromeCovered()));
+    createEffect(() =>
+      layoutStore.declareAppFrame({ left: 72 }, layoutStore.narrowWindow(), layoutStore.chromeCovered()),
+    );
     const app = document.createElement('div');
     app.id = 'probe-app';
     Object.assign(app.style, { position: 'fixed', inset: '0' });
-    onCleanup(installWindowCover(app, shellStore.narrowWindow));
+    onCleanup(installWindowCover(app, layoutStore.narrowWindow));
     // What the declared band draws: the chrome a "window" cover would hold inert over everything.
     const band = document.createElement('button');
     band.id = 'probe-band';
@@ -1433,14 +1625,14 @@ function coverProbe(dock = false): void {
       border: '0',
     });
     createEffect(() => {
-      band.style.width = `${appFrame().left}px`;
+      band.style.width = `${layoutStore.appFrame().left}px`;
     });
     const space = document.createElement('div');
     space.id = 'probe-space';
     space.style.position = 'fixed';
     createEffect(() => {
-      const inset = shellStore.contentInset();
-      const frame = appFrame();
+      const inset = layoutStore.contentInset();
+      const frame = layoutStore.appFrame();
       Object.assign(space.style, {
         left: `${frame.left + inset.left}px`,
         right: `${frame.right + inset.right}px`,
@@ -1488,8 +1680,8 @@ function coverProbe(dock = false): void {
                           props: {
                             label: 'Back',
                             onClick: [
-                              { $invoke: 'shellStore.setLaneCollapsed', args: ['tree', false] },
-                              { $invoke: 'shellStore.focusInLane', args: ['tree'] },
+                              { $invoke: 'layout.setLaneCollapsed', args: ['tree', false] },
+                              { $invoke: 'layout.focusInLane', args: ['tree'] },
                             ],
                           },
                         },
@@ -1527,30 +1719,18 @@ function coverProbe(dock = false): void {
       );
     return [app, createComponent(EdgeLanes, {}), createComponent(PanelHost, {})];
   };
-  const dispose = render(
-    () =>
-      createComponent(ShellStoreProvider, {
-        get children() {
-          return createComponent(Chrome, {});
-        },
-      }),
-    root,
-  );
+  const dispose = render(() => withShellStore(() => createComponent(Chrome, {})), root);
   probeDisposers.unshift(dispose);
   probeDisposers.push(() => {
     root.remove();
     window.history.replaceState({}, '', address);
-    declareAppFrame(undefined);
     setTemplatePanels(undefined);
-    if (dock) {
-      dockRegistry.remove(entry.id);
-      unregisterHostDockStore('probe');
-    }
+    if (dock) dockRegistry.remove(entry.id);
     coverProbeShell = undefined;
   });
 }
 
-/** A shell store action on the cover probe's store — `setLaneCollapsed('tree', true)`, … */
+/** A shell or layout store action on the cover probe's stores — `setLaneCollapsed('tree', true)`, … */
 function coverProbeAct(action: string, ...args: unknown[]): unknown {
   const fn = (coverProbeShell as unknown as Record<string, (...a: unknown[]) => unknown> | undefined)?.[action];
   return fn?.(...args);
@@ -1579,7 +1759,7 @@ function coverProbeState(): {
     flag, where a person is kept out by any inert above them.
   */
   return {
-    frame: appFrame().left,
+    frame: coverProbeShell?.appFrame().left ?? 0,
     covered: chromeCovered(),
     mark: document.getElementById('probe-thread')?.getAttribute(COVER_ATTR) ?? null,
     tier: (document.getElementById('probe-tier')?.textContent ?? '').trim(),
@@ -1674,7 +1854,7 @@ function editorProbeSelect(id: string | null): void {
  * reading how far a lane can be dragged. Disposed by `editorProbeDispose`.
  */
 function laneRoomProbe(): void {
-  for (const key of Object.keys(localStorage)) if (key.startsWith('we-local:shell.')) localStorage.removeItem(key);
+  for (const key of Object.keys(localStorage)) if (key.startsWith('we-local:layout.')) localStorage.removeItem(key);
   const root = document.createElement('div');
   root.id = 'room-row';
   Object.assign(root.style, {
@@ -1694,15 +1874,11 @@ function laneRoomProbe(): void {
   };
   const dispose = render(
     () =>
-      createComponent(ShellStoreProvider, {
-        get children() {
-          return [
-            createComponent(PanelLane, { lane: 'room-a', width: '280px', minWidth: '220px', resize: 'end' }),
-            view(),
-            createComponent(PanelLane, { lane: 'room-b', width: '300px', minWidth: '220px', resize: 'start' }),
-          ];
-        },
-      }),
+      withShellStore(() => [
+        createComponent(PanelLane, { lane: 'room-a', width: '280px', minWidth: '220px', resize: 'end' }),
+        view(),
+        createComponent(PanelLane, { lane: 'room-b', width: '300px', minWidth: '220px', resize: 'start' }),
+      ]),
     root,
   );
   probeDisposers.push(() => {
@@ -1768,7 +1944,7 @@ async function themeDrag(steps: number, roots: number, live = false): Promise<{ 
  */
 function themePanelProbe(overrides = '{"themeName":"dark"}'): void {
   const [editing, setEditing] = createSignal({ id: 'probe', name: 'Probe', icon: 'palette', overrides, css: '' });
-  const theme = {
+  const session = {
     editingTheme: editing,
     focusedRole: () => '',
     saveEditingTheme: async () => null,
@@ -1784,7 +1960,7 @@ function themePanelProbe(overrides = '{"themeName":"dark"}'): void {
   const dispose = render(
     () =>
       createComponent(EditorHostProvider, {
-        value: { theme } as never,
+        value: { session } as never,
         get children() {
           return createComponent(ThemePanel, {});
         },
@@ -1810,9 +1986,166 @@ function toastProbe(message: string, actionLabel = '', look?: ToastLook): string
   return id;
 }
 
+/**
+ * `TemplateBoundary` around a child that throws `message`, in a box of a stated size, with an action
+ * beside the retry as an overlay gives it one. The boundary reports what it caught to the console,
+ * which the runner counts as a page error, so that one report is dropped while it mounts.
+ */
+function errorFallbackProbe(message: string, width: number, height: number): void {
+  const root = document.createElement('div');
+  root.id = 'fallback-box';
+  Object.assign(root.style, { width: `${width}px`, height: `${height}px` });
+  // Inside the mount, which is what a screenshot sizes the page to.
+  const host = document.getElementById('mount') as HTMLElement;
+  host.innerHTML = '';
+  host.append(root);
+  const action = document.createElement('we-button');
+  action.id = 'fallback-action';
+  action.textContent = 'Close';
+  const Throws = (): never => {
+    throw new Error(message);
+  };
+  const logged = console.error;
+  console.error = (...args: unknown[]) => {
+    if (args[0] !== '[we] the probe failed to render:') logged(...args);
+  };
+  try {
+    const dispose = render(
+      () =>
+        createComponent(TemplateBoundary, {
+          what: 'the probe',
+          action,
+          get children() {
+            return createComponent(Throws, {});
+          },
+        }),
+      root,
+    );
+    probeDisposers.push(dispose, () => root.remove());
+  } finally {
+    console.error = logged;
+  }
+}
+
+/** Where the leave-guard probe's router navigates, once it has mounted. */
+let leaveGuardGo: ((to: string) => void) | undefined;
+
+/**
+ * A template routed by a real browser router, with a half-fillable form guarded by `leaveGuard`, as
+ * `TemplateLayout` mounts one: the renderer holding guards in a real leave-guard registry, the
+ * router asking through the same `askBeforeLeaving` the layout calls, and the host's real
+ * `core:leavePrompt` drawn against the chrome bag over a real shell store. What it leaves out is the
+ * rest of the layout — the chrome, the docks and the route store — which the question does not pass
+ * through.
+ */
+function leaveGuardProbe(): void {
+  window.history.replaceState({}, '', '/leave/start');
+  const host = document.getElementById('mount') as HTMLElement;
+  host.innerHTML = '';
+  const shellStore = createShellStore({
+    reactivity: solidReactivity,
+    platform: createBrowserPlatform(),
+    prompts: createHostPrompts(solidReactivity),
+  });
+  const leaveGuards = createLeaveGuards();
+  const stores = { ...defaultStores(), $leaveGuards: { hold: leaveGuards.hold } } as never;
+  const routes = [
+    { path: '/leave/start', type: 'Column', children: [{ type: 'we-text', children: ['Start page'] }] },
+    {
+      path: '/leave/form',
+      type: 'Column',
+      $localState: { draft: { type: 'string', initial: '' } },
+      leaveGuard: { when: { $: "local.draft != ''" }, message: 'Your note is not saved.' },
+      children: [
+        {
+          type: 'input',
+          props: { 'data-leave': 'draft', onInput: { $setLocal: 'draft', value: { $: 'event.target.value' } } },
+        },
+      ],
+    },
+    { path: '/leave/elsewhere', type: 'Column', children: [{ type: 'we-text', children: ['Elsewhere page'] }] },
+  ];
+  const Root = (props: { children?: JSX.Element }) => {
+    const navigate = useNavigate();
+    leaveGuardGo = (to) => navigate(to);
+    askBeforeLeaving(leaveGuards, (message) => shellStore.requestLeave(message));
+    return RenderSchema({
+      node: { type: 'Column', children: [{ type: '$routes' }] },
+      stores,
+      registry: componentRegistry,
+      get children() {
+        return props.children;
+      },
+    });
+  };
+  const prompt = buildTemplateBag({ shellStore } as never, { grants: CHROME_TIER });
+  const dispose = render(
+    () => [
+      createComponent(Router, {
+        root: Root,
+        get children() {
+          return buildRoutes(stores, routes as never, '', [], componentRegistry);
+        },
+      }),
+      RenderSchema({ node: leavePrompt, stores: prompt as never, registry: chromeComponentRegistry }),
+    ],
+    host,
+  );
+  probeDisposers.unshift(() => {
+    leaveGuardGo = undefined;
+    window.history.replaceState({}, '', '/');
+  });
+  probeDisposers.unshift(dispose);
+}
+
+/** Navigate the leave-guard probe's router, as a link or a store's `navigate` does. */
+function leaveGuardNavigate(to: string): void {
+  leaveGuardGo?.(to);
+}
+
+/** Back, as the browser's button does: the router hears it as a `popstate`. */
+function leaveGuardBack(): void {
+  window.history.back();
+}
+
+/** Where the window is, for a case asking whether a navigation went ahead. */
+function leaveGuardPath(): string {
+  return window.location.pathname;
+}
+
+/** The assistant's reading of a page: `html` drawn in a page-sized box over a plain ground, and read. */
+async function pageLookProbe(html: string) {
+  const page = document.createElement('div');
+  page.style.cssText = 'position:fixed;inset:0;width:900px;height:700px;overflow:auto;background:#fff;color:#111';
+  page.innerHTML = html;
+  document.body.append(page);
+  await new Promise((resolve) => setTimeout(resolve, 150));
+  try {
+    const before = page.getAttribute('style');
+    return { ...readPage(page), restored: page.getAttribute('style') === before };
+  } finally {
+    page.remove();
+  }
+}
+
 (window as unknown as Record<string, unknown>).__harness = {
+  pageLookProbe,
+  leaveGuardProbe,
+  leaveGuardNavigate,
+  leaveGuardBack,
+  leaveGuardPath,
   toastProbe,
+  errorFallbackProbe,
+  // Declared operations invoked as the host invokes them, with the real run held — see `operationsProbe`.
+  operationsProbe,
+  // The three ways of drawing a record form, over one kind, and what a case reads of them.
+  ...recordForms,
+  operationsInvoke,
+  operationsLand,
+  operationsHold,
   dockProbe,
+  spaceSettingsDockProbe,
+  spaceSettingsDockOpen,
   laneRoomProbe,
   dockProbeAct,
   dockProbeBoxes,
@@ -1846,6 +2179,7 @@ function toastProbe(message: string, actionLabel = '', look?: ToastLook): string
   resizeMount,
   addRow,
   addProfile,
+  act,
   idleFrames,
   measure,
   measureAll,

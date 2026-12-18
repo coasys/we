@@ -21,7 +21,7 @@ describe('the executor config rows', () => {
     executorSettings,
     (r) =>
       (r.type === 'we-select' || r.type === 'we-input') &&
-      JSON.stringify(r.props ?? null).includes('runtimeStore.setExecutorConfigValue'),
+      JSON.stringify(r.props ?? null).includes('weApp.runtime.setExecutorConfigValue'),
   );
 
   it('name each control by the key it sets', () => {

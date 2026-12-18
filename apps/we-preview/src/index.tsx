@@ -2,9 +2,9 @@
 import '@we/app-shell/shared/index.scss';
 
 import {
+  BootController,
   componentRegistry,
   PlatformProvider,
-  StoreProvider,
   TemplateProvider,
   templateRegistry,
   type WeSeedFile,
@@ -136,6 +136,9 @@ function reportSchemaFindings(template: unknown): void {
  *   same template differ from the last. A fixture that needs one names it in `modules`.
  * - **`apps: []`** — embedded apps are iframes onto other dev servers that are not running here.
  * - **no `ad4m` block** — there is no executor to point at, which is the entire premise.
+ * - **WE's own app** — a fixture is a space drawn in its own template. The root seed's built-in
+ *   bundle brings an app of its own, which would otherwise be the one in use and draw every space
+ *   in its shell.
  */
 const previewSeed: WeSeedFile = {
   ...(rootSeed as unknown as WeSeedFile),
@@ -144,6 +147,12 @@ const previewSeed: WeSeedFile = {
   modules: requestedFixture().modules ?? [],
   apps: [],
   ad4m: undefined,
+  // This preview's own origin: "Find a host" reads `/v1/index/hosts` from `public/`, with no network.
+  platformApiUrl: window.location.origin,
+  host: {
+    ...(rootSeed as unknown as WeSeedFile).host,
+    ui: { ...(rootSeed as unknown as WeSeedFile).host?.ui, app: 'we-app' },
+  },
 };
 
 const fixture = requestedFixture();
@@ -152,7 +161,7 @@ const routeOverride = params.get('route');
 /**
  * The root, composed rather than the packaged `<App/>`.
  *
- * `<App/>` is exactly `StoreProvider > TemplateProvider + ToastContainer`; spelling it out is what
+ * `<App/>` is exactly `BootController > TemplateProvider + ToastContainer`; spelling it out is what
  * lets {@link PreviewBootstrap} sit *inside* the store scope, which it has to, because selecting the
  * fixture's dataset and route is store work. See its docstring for why a URL cannot do it.
  */
@@ -185,11 +194,11 @@ if (bare) {
   render(
     () => (
       <PlatformProvider seed={previewSeed} platform={previewPlatform} backend={inMemoryConnector}>
-        <StoreProvider>
+        <BootController>
           <PreviewBootstrap datasetId={datasetIdFor(fixture)} route={startRoute(fixture)} />
           <TemplateProvider />
           <ToastContainer />
-        </StoreProvider>
+        </BootController>
       </PlatformProvider>
     ),
     document.getElementById('root')!,

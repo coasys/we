@@ -3,24 +3,27 @@
  * shell store: kept per template, kept across a reload, part of a saved layout, and undone by a reset.
  */
 import { cleanup, render } from '@solidjs/testing-library';
+import { solidReactivity } from '@we/reactivity-solid';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import PanelLane from '../src/frameworks/solid/components/PanelLane';
-import type { ShellStore } from '../src/frameworks/solid/stores/ShellStore';
-import { ShellStoreProvider, useShellStore } from '../src/frameworks/solid/stores/ShellStore';
+import { StoreRegistryContext } from '../src/frameworks/solid/stores/useStore';
+import { createBrowserPlatform } from '../src/shared/platform/browser';
 import { setTemplatePanels } from '../src/shared/registries/templatePanels';
+import type { LayoutStore } from '../src/shared/stores/LayoutStore';
+import { createHostPrompts } from '../src/shared/stores/prompts';
+import type { ShellStore } from '../src/shared/stores/ShellStore';
+import { shellAndLayout } from './support/shellPorts';
 
-function mountShellStore(): ShellStore {
-  let store!: ShellStore;
-  const Grab = () => {
-    store = useShellStore();
+function mountShellStore(): ShellStore & LayoutStore {
+  let store!: ShellStore & LayoutStore;
+  render(() => {
+    store = shellAndLayout(solidReactivity, {
+      platform: createBrowserPlatform(),
+      prompts: createHostPrompts(solidReactivity),
+    });
     return null;
-  };
-  render(() => (
-    <ShellStoreProvider>
-      <Grab />
-    </ShellStoreProvider>
-  ));
+  });
   return store;
 }
 
@@ -110,17 +113,18 @@ describe('customising the layout', () => {
 */
 describe('a home lane folding', () => {
   function mountLane() {
-    let store!: ShellStore;
-    const Grab = () => {
-      store = useShellStore();
-      return null;
-    };
-    const { container } = render(() => (
-      <ShellStoreProvider>
-        <Grab />
-        <PanelLane lane="side" width="280px" resize="end" />
-      </ShellStoreProvider>
-    ));
+    let store!: ShellStore & LayoutStore;
+    const { container } = render(() => {
+      store = shellAndLayout(solidReactivity, {
+        platform: createBrowserPlatform(),
+        prompts: createHostPrompts(solidReactivity),
+      });
+      return (
+        <StoreRegistryContext.Provider value={{ shellStore: store, layoutStore: store }}>
+          <PanelLane lane="side" width="280px" resize="end" />
+        </StoreRegistryContext.Provider>
+      );
+    });
     const lane = container.firstElementChild as HTMLElement;
     const content = lane.firstElementChild!.firstElementChild as HTMLElement;
     return { store, lane, content };

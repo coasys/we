@@ -1,0 +1,440 @@
+/**
+ * Mine and the Marketplace: the Library's other two sources, laid out as the Examples are.
+ *
+ * One page for both, and for every shelf: the same header, search, tabs, sections and cards. What
+ * differs is where the rows are read from (the person's own dataset, or the marketplace's) and what
+ * a card offers (install and delete on the marketplace; on their own things, only a look, since
+ * using one of them is the assistant's to do, in a space).
+ *
+ * The shelf shown is the address's first segment (`/parts`), not a query field, because the
+ * assistant opens a shelf by its path: `/` is all of them, each with its first few.
+ */
+import type { SchemaNode, SchemaProp } from '@we/schema-shared';
+import { gatePrompt } from '@we/template-kit';
+
+import { libraryHeader, MEASURE, sectionHead, shelfTab } from './examples/pieces';
+import { marketplaceGate } from './MarketplaceGate';
+
+/** Which source the page shows: the marketplace's, or the person's own library. In the address as `?shelf=mine`. */
+export const SHELF_STATE = { shelf: { type: 'string', initial: 'marketplace', syncParam: 'shelf' } } as const;
+
+type Source = 'mine' | 'marketplace';
+
+interface ShelfSpec {
+  /** Its path, and the name its rows are hoisted under (`<key>Items`). */
+  key: string;
+  label: string;
+  icon: string;
+  subtitle: string;
+  entity: string;
+  /** The context key for one row, as its card's expressions name it. */
+  as: string;
+  where?: Record<string, unknown>;
+  include?: Record<string, unknown>;
+  /** A drawing of each row, given to its card in place of screenshots. */
+  preview?: SchemaNode;
+  /** The card's props on the marketplace, beyond the row itself. */
+  card: Record<string, SchemaProp>;
+  marketEmpty: string;
+  mineEmpty: string;
+}
+
+/** Templates, views and parts are all `Template` records: install, delete and versions are theirs alike. */
+const templateCard: Record<string, SchemaProp> = {
+  mode: 'marketplace',
+  // Slug *and* author: a marketplace is a shared space, so two agents can publish under the same
+  // slug and only one of them is the one installed.
+  installed: { $: 'find(weApp.templates.myTemplates, { id: template.slug, author: template.author }).templateVersion' },
+  onInstall: { $invoke: 'weApp.templates.installFromMarketplace', args: [{ $: 'template.id' }] },
+  onDelete: { $invoke: 'weApp.templates.deleteMarketplaceTemplate', args: [{ $: 'template.id' }] },
+  isLoading: { $: 'weApp.templates.operationLoading == `marketplace-install:${template.id}`' },
+};
+
+const recordPreview: SchemaNode = { type: 'TemplateRecordPreview', props: { schema: { $: 'template.schema' } } };
+
+/** A listing that brings one kind of thing a space has: a kind of record, a flow, its rules. */
+function listing(
+  key: string,
+  kind: string,
+  label: string,
+  icon: string,
+  subtitle: string,
+  mineEmpty: string,
+  installable = true,
+): ShelfSpec {
+  return {
+    key,
+    label,
+    icon,
+    subtitle,
+    entity: 'BundleListing',
+    as: 'app',
+    where: { kind },
+    card: installable
+      ? {
+          mode: 'marketplace',
+          installed: { $: 'find(weApp.bundles.installed, { id: app.bundleId }) ? 1 : 0' },
+          onInstall: { $invoke: 'weApp.bundles.installFromMarketplace', args: [{ $: 'app.id' }] },
+          isLoading: { $: 'weApp.bundles.marketplaceLoading == `marketplace-install:${app.id}`' },
+        }
+      : { mode: 'preview' },
+    marketEmpty: `Nobody has shared ${label.toLowerCase()} in the marketplace yet.`,
+    mineEmpty,
+  };
+}
+
+export const SOURCE_SHELVES: ShelfSpec[] = [
+  {
+    key: 'templates',
+    label: 'Templates',
+    icon: 'layout',
+    subtitle: 'Whole interfaces for a space.',
+    entity: 'Template',
+    as: 'template',
+    // Not views or parts, rather than `'shell'`: every template published before views existed has no
+    // role stored, and asking for the positive value would empty the shelf of everything already on it.
+    where: { role: { not: ['view', 'part'] } },
+    include: { screenshots: true },
+    card: templateCard,
+    marketEmpty: 'Be the first to publish a template to the marketplace.',
+    mineEmpty: 'Templates you make or install are kept here.',
+  },
+  {
+    key: 'views',
+    label: 'Views',
+    icon: 'squares-four',
+    subtitle: 'What a space can show: a calendar, a board, a feed.',
+    entity: 'Template',
+    as: 'template',
+    // A view is an ordinary `Template`, one `where` from the templates shelf. It earns a shelf of its
+    // own because "what should this space look like" and "what should it have in it" are not
+    // alternatives.
+    where: { role: 'view' },
+    include: { screenshots: true },
+    preview: recordPreview,
+    card: templateCard,
+    marketEmpty: 'Be the first to publish a view to the marketplace.',
+    mineEmpty: 'Views you make or install are kept here.',
+  },
+  {
+    key: 'themes',
+    label: 'Themes',
+    icon: 'palette',
+    subtitle: 'Fonts, colours and textures.',
+    entity: 'Theme',
+    as: 'theme',
+    include: { screenshots: true },
+    card: {
+      mode: 'marketplace',
+      installed: { $: 'find(appearance.installedThemes, { name: theme.name }).version' },
+      onInstall: { $invoke: 'weApp.themes.installFromMarketplace', args: [{ $: 'theme.id' }] },
+      onDelete: { $invoke: 'weApp.themes.deleteMarketplaceTheme', args: [{ $: 'theme.id' }] },
+      isLoading: { $: 'weApp.themes.operationLoading == `marketplace-install:${theme.id}`' },
+    },
+    marketEmpty: 'Be the first to publish a theme to the marketplace.',
+    mineEmpty: 'Looks you keep from a space, or make in settings, are kept here.',
+  },
+  {
+    key: 'parts',
+    label: 'Parts',
+    icon: 'puzzle-piece',
+    subtitle: 'Pieces of a layout to put into one of yours.',
+    entity: 'Template',
+    as: 'template',
+    where: { role: 'part' },
+    preview: recordPreview,
+    card: templateCard,
+    marketEmpty: 'Be the first to share a part in the marketplace.',
+    mineEmpty: 'Ask the assistant to keep a part of a space’s layout, and it is kept here, to use in another.',
+  },
+  {
+    key: 'apps',
+    label: 'Apps',
+    icon: 'package',
+    subtitle: 'A space’s layout, look, kinds of record and flows, as one.',
+    entity: 'BundleListing',
+    as: 'app',
+    // Whole apps: a listing that brings one kind, flow or set of rules is on its own shelf.
+    where: { kind: { not: ['recordType', 'workflow', 'policy'] } },
+    include: { screenshots: true },
+    card: {
+      mode: 'marketplace',
+      // A number, as the card counts versions: this listing's when the installed bundle came from this
+      // publish of it, else 1: installed, with an update.
+      installed: {
+        $: 'find(weApp.bundles.installed, { id: app.bundleId, version: `${app.version}` }) ? app.version : find(weApp.bundles.installed, { id: app.bundleId }) ? 1 : 0',
+      },
+      onInstall: { $invoke: 'weApp.bundles.installFromMarketplace', args: [{ $: 'app.id' }] },
+      isLoading: { $: 'weApp.bundles.marketplaceLoading == `marketplace-install:${app.id}`' },
+    },
+    marketEmpty: 'Share a space as an app from its settings, and it appears here.',
+    mineEmpty: 'Apps you save are kept here.',
+  },
+  listing(
+    'kinds',
+    'recordType',
+    'Kinds',
+    'database',
+    'Shapes of record: books, events, plots.',
+    'Ask the assistant to keep a kind of record from a space (books, events) and it is kept here.',
+  ),
+  listing(
+    'flows',
+    'workflow',
+    'Flows',
+    'flow-arrow',
+    'How a record moves from one step to the next.',
+    'Ask the assistant to keep a flow from a space, and it is kept here with the kinds of record it moves.',
+  ),
+  listing(
+    'rules',
+    'policy',
+    'Rules',
+    'shield-check',
+    'Who may post, and who may change things.',
+    'Ask the assistant to keep a space’s rules (who may post, who may change things) and they are kept here.',
+    // Rules are a space's to set, against the roles it has: the assistant puts them in, reading the
+    // space's own first, rather than an install replacing them unseen.
+    false,
+  ),
+];
+
+/** The shelf in the address, or all of them. */
+const SHOWN = "(navigation.segments[0] ? navigation.segments[0] : 'all')";
+
+/** How many of a shelf's cards "All" shows: one row on a wide page. */
+const PREVIEW = 3;
+
+const COLUMNS = "surface.tier == 'lg' ? 3 : surface.tier == 'base' ? 1 : 2";
+
+/** A shelf's rows as shown: what the search leaves of them. */
+const shown = (spec: ShelfSpec) => `filter(local.${spec.key}Items, local.q ? { name: { contains: local.q } } : {})`;
+
+/** Go to a shelf, or to all of them, staying on the same source. */
+const toShelf = (path: string): SchemaProp => ({
+  $invoke: 'navigation.navigate',
+  args: [path, { query: { shelf: { $: 'local.shelf' } } }],
+});
+
+const SUBTITLE: Record<Source, string> = {
+  mine: 'What you have kept from your spaces, to use in another.',
+  marketplace: 'What people have shared, to install in your spaces.',
+};
+
+const PLACEHOLDER: Record<Source, string> = {
+  mine: 'Search what you have kept…',
+  marketplace: 'Search the marketplace…',
+};
+
+/** The header; without counts where the source cannot be read, rather than a row of noughts. */
+function header(source: Source, counted = true): SchemaNode {
+  return libraryHeader({
+    subtitle: SUBTITLE[source],
+    placeholder: PLACEHOLDER[source],
+    onExamples: false,
+    tabs: [
+      shelfTab({ label: 'All', selected: `${SHOWN} == 'all'`, onClick: toShelf('/') }),
+      ...SOURCE_SHELVES.map((spec) =>
+        shelfTab({
+          label: spec.label,
+          ...(counted && { count: `count(local.${spec.key}Items)` }),
+          selected: `${SHOWN} == '${spec.key}'`,
+          onClick: toShelf(`/${spec.key}`),
+        }),
+      ),
+    ],
+  });
+}
+
+function section(spec: ShelfSpec, source: Source): SchemaNode {
+  const items = shown(spec);
+  return {
+    type: '$if',
+    props: {
+      condition: { $: `(${SHOWN} == 'all' || ${SHOWN} == '${spec.key}') && count(${items}) > 0` },
+      then: {
+        type: 'Column',
+        props: { mb: '700' },
+        children: [
+          sectionHead({
+            icon: spec.icon,
+            title: spec.label,
+            subtitle: spec.subtitle,
+            seeAll: {
+              shelf: spec.key,
+              count: `count(${items})`,
+              when: `${SHOWN} == 'all' && count(${items}) > ${PREVIEW}`,
+              onClick: toShelf(`/${spec.key}`),
+            },
+          }),
+          {
+            type: 'Grid',
+            props: { columns: { $: COLUMNS }, gap: '400', smUpProps: { gap: '500' }, width: '100%' },
+            children: [
+              {
+                type: '$each',
+                props: { items: { $: `${SHOWN} == 'all' ? slice(${items}, 0, ${PREVIEW}) : ${items}` }, as: spec.as },
+                children: [
+                  {
+                    type: 'TemplateCard',
+                    // On their own things the card only shows it: what they kept is already theirs.
+                    props: { template: { $: spec.as }, ...(source === 'mine' ? { mode: 'preview' } : spec.card) },
+                    ...(spec.preview ? { children: [spec.preview] } : {}),
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+    },
+  };
+}
+
+const prompt = (icon: string, title: string, body: string): SchemaNode =>
+  gatePrompt({ icon, iconColor: 'text-faint', title, body, fill: false, gap: '300', bodyWidth: '360px' });
+
+/** One shelf open and empty: said differently for a search that found nothing and a shelf with nothing on it. */
+function emptyShelf(spec: ShelfSpec, source: Source): SchemaNode {
+  return {
+    type: '$if',
+    props: {
+      condition: {
+        $: `${SHOWN} == '${spec.key}' && answered(local.${spec.key}ItemsStatus) && count(${shown(spec)}) == 0`,
+      },
+      then: {
+        type: '$if',
+        props: {
+          condition: { $: 'local.q' },
+          then: prompt(
+            'magnifying-glass',
+            `No ${spec.label.toLowerCase()} match your search`,
+            'Try a different word, or clear the search to see everything.',
+          ),
+          else: prompt(
+            spec.icon,
+            source === 'mine'
+              ? `No ${spec.label.toLowerCase()} kept yet`
+              : `No ${spec.label.toLowerCase()} available yet`,
+            source === 'mine' ? spec.mineEmpty : spec.marketEmpty,
+          ),
+        },
+      },
+    },
+  };
+}
+
+const ALL_LOADED = SOURCE_SHELVES.map((s) => `answered(local.${s.key}ItemsStatus)`).join(' && ');
+const ALL_SHOWN = SOURCE_SHELVES.map((s) => `count(${shown(s)})`).join(' + ');
+
+/** "All" open with nothing on any shelf. */
+function emptyAll(source: Source): SchemaNode {
+  return {
+    type: '$if',
+    props: {
+      condition: { $: `${SHOWN} == 'all' && ${ALL_LOADED} && ${ALL_SHOWN} == 0` },
+      then: {
+        type: '$if',
+        props: {
+          condition: { $: 'local.q' },
+          then: prompt('magnifying-glass', 'Nothing here matches', 'Try a different word, or clear the search.'),
+          else:
+            source === 'mine'
+              ? prompt(
+                  'archive',
+                  'Nothing kept yet',
+                  'Ask the assistant to keep a part, a look or a kind of record from one of your spaces, and it is kept here to use in another.',
+                )
+              : prompt('storefront', 'Nothing shared yet', 'Templates, themes and apps people share appear here.'),
+        },
+      },
+    },
+  };
+}
+
+const sortBar: SchemaNode = {
+  type: 'Row',
+  props: { gap: '300', ay: 'center', ax: 'end', mb: '500' },
+  children: [
+    {
+      type: 'we-select',
+      props: {
+        size: 'sm',
+        value: { $: 'local.sort' },
+        options: [
+          { value: 'desc', label: 'Newest first' },
+          { value: 'asc', label: 'Oldest first' },
+        ],
+        onChange: { $setLocal: 'sort', value: { $: 'event.detail' } },
+      },
+    },
+  ],
+};
+
+function page(source: Source): SchemaNode {
+  return {
+    type: 'Column',
+    props: { width: '100%', minHeight: '100%', bg: 'chrome' },
+    $localState: {
+      q: { type: 'string', initial: '', syncParam: 'q' },
+      sort: { type: 'string', initial: 'desc' },
+    },
+    $queries: Object.fromEntries(
+      SOURCE_SHELVES.map((spec) => [
+        `${spec.key}Items`,
+        {
+          entity: spec.entity,
+          dataset: source === 'mine' ? 'weApp.spaces.rootDataset' : 'weApp.spaces.marketplaceDataset',
+          subscribe: true,
+          order: { createdAt: { $: 'local.sort' } },
+          ...(spec.where && { where: spec.where }),
+          ...(spec.include && { include: spec.include }),
+        },
+      ]),
+    ),
+    children: [
+      header(source),
+      {
+        type: 'Column',
+        props: { px: '400', py: '500', smUpProps: { px: '600', py: '600' } },
+        children: [
+          {
+            type: 'Column',
+            props: { ...MEASURE, gap: '0' },
+            children: [
+              { type: '$if', props: { condition: { $: `${ALL_SHOWN} > 0` }, then: sortBar } },
+              ...SOURCE_SHELVES.map((spec) => section(spec, source)),
+              ...SOURCE_SHELVES.map((spec) => emptyShelf(spec, source)),
+              emptyAll(source),
+            ],
+          },
+        ],
+      },
+    ],
+  };
+}
+
+/** Their own things are theirs with or without a marketplace to share them in. */
+export const sourceBrowseRoute: SchemaNode = {
+  type: '$if',
+  props: {
+    condition: { $: "local.shelf == 'mine'" },
+    then: page('mine'),
+    else: {
+      type: '$if',
+      props: {
+        condition: { $: 'weApp.spaces.marketplaceJoined' },
+        then: page('marketplace'),
+        else: {
+          type: 'Column',
+          props: { width: '100%', minHeight: '100%', bg: 'chrome' },
+          $localState: { q: { type: 'string', initial: '' } },
+          children: [
+            header('marketplace', false),
+            { type: 'Column', props: { flex: '1' }, children: [marketplaceGate] },
+          ],
+        },
+      },
+    },
+  },
+};

@@ -65,16 +65,16 @@
  * pass that builds a knowledge map from this text, and it would rather re-segment raw utterances than
  * unpick someone else's structure. It now has somewhere to hang that summary when it arrives.
  */
-import { threadLinesFunction } from '@we/messages';
-import { defineModule, type ModuleHost, type ModuleStoreDeps } from '@we/module-shared';
+import { threadLines } from '@we/messages';
+import { defineModule, type ModuleFunction, type ModuleHost, type ModuleStoreDeps } from '@we/module-shared';
 
 import { CALL_CONTROLS_ANCHOR, callControl } from './CallControl.schema';
 import {
   captureMeter,
   captureStatus,
   coverage,
-  extractionPanel,
-  extractionTargets,
+  interpretationPanel,
+  interpretationTargets,
   panel,
   pendingUtterance,
   SUBJECT_EXPR,
@@ -86,12 +86,12 @@ import { createTranscribeStore, TRANSCRIBE_ACTIVITY } from './store';
 import { tiedDecisionModals } from './TiedDecision.schema';
 
 export { CALL_CONTROLS_ANCHOR, callControl } from './CallControl.schema';
-export { extractionActivity } from './ExtractionStatus.schema';
+export { interpretationActivity } from './InterpretationStatus.schema';
 export {
   captureMeter,
   captureStatus,
   coverage,
-  extractionTargets,
+  interpretationTargets,
   panel,
   pendingUtterance,
   transcriptComposer,
@@ -100,6 +100,22 @@ export {
 } from './Panel.schema';
 export { createTranscribeStore, TRANSCRIBE_ACTIVITY, type TranscribeStatus } from './store';
 export { WORKLET_NAME, WORKLET_SOURCE } from './workletSource';
+
+/**
+ * `threadLines` from `@we/messages`, lent to expressions under this module's name. The Feed reads the
+ * same function from code; the transcript's fragments call it from a template.
+ */
+const transcribeThreadLinesFunction: ModuleFunction = {
+  name: 'transcribeThreadLines',
+  options: [
+    { name: 'rows', type: 'Line[]', doc: 'The page, read with `include: { thread: true }`.' },
+    { name: 'newestFirst', type: 'boolean', optional: true, doc: 'Newest first rather than oldest.' },
+  ],
+  answers: 'Line[]',
+  doc: 'A page of a conversation’s lines with every reply to them, each once, in time order. A reply is a child of nothing: it is in the `thread` of the line it answers, and this flattens each line’s thread in beside it, leaving out any call held about a line. Each reply carries `replyTo: { id, author, text }`, its direct parent, for the quote drawn above it, and a line with marks carries `content`, the one block a BlockRenderer draws it from.',
+  example: 'transcribeThreadLines({ rows: local.utterances, newestFirst: !modules.transcribe.transcriptFromStart })',
+  fn: threadLines,
+};
 
 export const transcribeModule = defineModule({
   manifest: {
@@ -201,27 +217,47 @@ export const transcribeModule = defineModule({
       // typing now, not about whichever call is being read — so there is nothing to point elsewhere.
       transcriptComposer: {
         node: transcriptComposer,
+        control: true,
         label: 'Write into the transcript',
         description: 'A box for typing a line into the call’s transcript.',
       },
-      captureMeter: { node: captureMeter, label: 'Microphone level', description: 'How loud your microphone is.' },
+      captureMeter: {
+        node: captureMeter,
+        control: true,
+        label: 'Microphone level',
+        description: 'How loud your microphone is.',
+      },
       captureStatus: {
         node: captureStatus,
+        control: true,
         label: 'Recording status',
         description: 'Whether your microphone is being transcribed, and why not.',
       },
       coverage: {
         node: coverage,
+        control: true,
         label: 'Who is recorded',
         description: 'Who in the call is being transcribed and who is not.',
       },
-      extractionTargets: {
-        node: extractionTargets,
-        label: 'What to extract',
+      interpretationTargets: {
+        node: interpretationTargets,
+        control: true,
+        label: 'What to interpret',
         description: 'Which kinds of thing a call is turned into.',
+      },
+      /*
+        The interpretation panel's body, so a page can hold it as a pane of its own (the call's
+        page does, beside the canvas) rather than the user docking the panel. Same node as the panel — one UI, two homes.
+        No `subject`: the panel follows the call the address names, which is the page's call.
+      */
+      interpretation: {
+        node: interpretationPanel,
+        label: 'Interpretation',
+        description: 'What a call is turned into, and the suggestions waiting to be kept or dropped.',
       },
       pendingUtterance: {
         node: pendingUtterance,
+        control: true,
         label: 'Being heard',
         description: 'What has been said and is not in the transcript yet.',
       },
@@ -233,12 +269,12 @@ export const transcribeModule = defineModule({
         Only the record button. The bar is for what a person does to themselves right now — mute,
         camera, transcribe-me — and this is the one control of that kind this module has.
 
-        Extraction had a square here too, in three lives: a readout on a second anchor under the
-        bar, then a way into the panel, then the switch for automatic extraction with a spinner while
+        Interpretation had a square here too, in three lives: a readout on a second anchor under the
+        bar, then a way into the panel, then the switch for automatic interpretation with a spinner while
         a pass ran. Each was a fair answer to "how does somebody see a pass is running without opening
         anything", and each put a group decision beside a personal one in a row that reads as one set
-        of controls. The rail answers the visibility question now — see `busyWhen` on the extraction
-        panel below — and the switch lives in the extraction panel, which has room to say whose
+        of controls. The rail answers the visibility question now — see `busyWhen` on the interpretation
+        panel below — and the switch lives in the interpretation panel, which has room to say whose
         decision it is. The call module's `call-status` anchor has nothing left to hold.
       */
       { anchor: CALL_CONTROLS_ANCHOR, node: callControl, order: 10 },
@@ -290,7 +326,7 @@ export const transcribeModule = defineModule({
      * being open is a fact about the screen. These two are the exception the contract describes.
      * Pressing record opens the transcript, because starting something invisible and saying nothing
      * about it is how a feature comes to look broken; a pass *starting* — anybody's — opens the
-     * extraction panel, because the four people in five who did not start it are the ones who need
+     * interpretation panel, because the four people in five who did not start it are the ones who need
      * telling; and the store reads `open` to keep polling for a model while the panel says there is
      * none. Each of those is the module changing or reading the flag, which a host-held flag would
      * leave it no way to do. So both name `open`, and with it `show` and `close`, which the rail and
@@ -300,7 +336,7 @@ export const transcribeModule = defineModule({
      *
      * Derived from the panels — a panel with an `icon` gets one — so the two launchers this used to
      * declare are gone. The transcript's is the plain module entry it has always been; the
-     * extraction's spins while any peer's pass runs, which is the glance the call bar's square used
+     * interpretation's spins while any peer's pass runs, which is the glance the call bar's square used
      * to give, in the place that outlives the call and opens the panel that explains it.
      */
     panels: [
@@ -319,21 +355,21 @@ export const transcribeModule = defineModule({
         order: 90,
       },
       {
-        name: 'extraction',
-        title: 'Extraction',
+        name: 'interpretation',
+        title: 'Interpretation',
         icon: 'sparkle',
         busyWhen: 'passRunning',
-        node: extractionPanel,
+        node: interpretationPanel,
         bid: { edge: 'right', size: 'sm' },
-        open: 'extractionOpen',
-        show: 'openExtractionPanel',
-        close: 'closeExtractionPanel',
+        open: 'interpretationOpen',
+        show: 'openInterpretationPanel',
+        close: 'closeInterpretationPanel',
         order: 91,
       },
     ],
 
-    // Lines with their replies flattened in, for any template drawing a conversation — see `thread.ts`.
-    functions: [threadLinesFunction],
+    // Lines with their replies flattened in, for any template drawing a conversation.
+    functions: [transcribeThreadLinesFunction],
 
     /**
      * What a space, and an agent, may decide about recording.
@@ -402,3 +438,5 @@ export const transcribeModule = defineModule({
  * framework component lent to it.
  */
 export const createModule = (_host: ModuleHost) => transcribeModule;
+
+export { type Dictation, type DictationOptions, DictationUnavailable, startDictation } from './dictation';

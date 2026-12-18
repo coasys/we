@@ -1,5 +1,7 @@
 import type { HostFileSaver } from '@we/design-utils';
 
+import type { PlatformPort } from './port';
+
 export type { HostFileSaver };
 
 export interface AppConfig {
@@ -178,33 +180,15 @@ export interface ExecutorHost {
    * take a path on *its* filesystem, so a browser File, which carries no path, cannot serve them.
    */
   chooseFile?(options: { save: boolean; defaultName?: string }): Promise<string | null>;
-  /**
-   * How the backend this host started keeps its data on this device's disk, as the backend reports
-   * it; null while it is not running. Where the host does not start one, absent.
-   */
-  storageStatus?(): Promise<StorageStatus | null>;
-}
-
-/** One store's state on disk: under its key, still being moved under it, or not. */
-export type StoreAtRest = 'plain' | 'migrating' | 'encrypted';
-
-/**
- * The backend's storage as its host reads it: `sealed` until the host gives it its secret,
- * `unlocking` while it opens, `migrating` while data it kept before it was encrypted moves under its
- * keys, `open` once it serves. `stores` is null until it is open. Only what a person is told; nothing
- * of where the secret came from.
- */
-export interface StorageStatus {
-  state: 'sealed' | 'unlocking' | 'migrating' | 'open';
-  /** Every store is under its key, and the secret is not on the data's disk. */
-  encryptedAtRest: boolean;
-  stores: { database: StoreAtRest; languageStorage: StoreAtRest; links: StoreAtRest } | null;
-  /** While `migrating`: how many of the stores are under their keys so far. Absent or null otherwise. */
-  migration?: { storesDone: number; storesTotal: number } | null;
 }
 
 /**
  * Where the host is running, and what that implies for locating things.
+ *
+ * It is a {@link PlatformPort} too: the environment the stores run in (storage, the address, the
+ * window, the drawn document) is part of where the app is running, so the app that says it supplies
+ * it, and the stores take this one object as `platform`. A browser renderer spreads
+ * `createBrowserPlatform()` into its adapter; a host that is not a browser supplies its own.
  *
  * Deliberately knows nothing about the data layer — obtaining a client is `BackendConnector`'s job
  * (`shared/backend/types.ts`). The two were one interface until they proved to vary independently:
@@ -212,7 +196,7 @@ export interface StorageStatus {
  * without reference to the other. The practical symptom was that this file imported `@coasys/ad4m`
  * purely for a return type, so every host that wanted `isDesktop` also named the data layer.
  */
-export interface PlatformAdapter {
+export interface PlatformAdapter extends PlatformPort {
   // Resolve app URL for iframes (platform-specific)
   // - Dev mode: Returns devServer URL (http://localhost:PORT)
   // - Production: Platform-specific resolution

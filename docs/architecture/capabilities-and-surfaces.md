@@ -37,12 +37,117 @@ Work down the list and stop at the first that fits.
 the contract, and `@we/module-transcribe`'s is the largest store in the repo. "It has a lot of
 state" is not an argument for the host. Nor is "it needs a device" or "it needs the model": those
 are **kernels** (`packages/module-system/shared/src/kernels.ts`), which a module asks for by name
-in its manifest and the host hands to its store — `records`, `presence`, `view`, `ephemeral`,
-`media`, `peerConnection`, `transcription`, `languageModel`, `interpretation`, `secrets`. A capability
-that is only a kernel plus a declaration is a module.
+in its manifest and the host hands to its store: `records`, `presence` and `media`, for example
+(`KERNEL_NAMES` is the whole list). A capability that is only a kernel plus a declaration is a
+module.
 
 **Neither does how core it feels.** Calls are as central to WE as anything and are a module, because
 a deployment can ship without them and nothing else calls them.
+
+### A write of several records: a declared operation
+
+| The intent                                                | The surface                                                     |
+| --------------------------------------------------------- | --------------------------------------------------------------- |
+| One record written, read or deleted                       | `record.*` from a template, the `records` kernel from a module  |
+| A write of several records, or a read deciding a write    | **Declared operation** — `operations` in the declaring manifest |
+| Behaviour that is not a write: a device, a timer, a model | A store action (host or module), as above                       |
+
+A vote that must not count twice, a board with its columns, a post with its blocks: these are one
+act made of several writes, and a store method doing them one by one leaves half of them behind
+when the third fails, and gives every other caller its own copy of the steps to keep in agreement.
+An operation is that act declared as data (`@we/entities`' `operations/`, the format in
+`backend-shared/src/manifest.ts`) and run by one runner in one transaction, through the backend's own
+write path, so the write check judges each write as it would one made by hand.
+
+Everything that writes reaches the same runner: a template with
+`{ "$invoke": "ops.<namespace>.<name>", "args": [{ …params }] }`, a module store with
+`deps.operations.run(name, args)`, an agent with `run_operation`. The namespace is whoever declared
+it, assigned by the host: `core` for WE's own manifest, a module's id for what its
+`contributes.entities.manifest` declares (registered while the module is), a bundle's id for an
+app's. What a template may invoke is **derived**, never written: the effect summary says which
+entities it writes, `operationGroups.ts` maps those to the narrowest capability group that covers
+them, and a destructive one (a delete, an unlink that puts the record nowhere) is confirmed by the
+host as `record.delete` is; a move from one holder to another (`unlink` with `moveTo`) is not. An
+operation that writes counts as a write for the gesture rule; one that only reads does not.
+
+An entity the operation **chooses when it is called** (`oneOf` with a category: any record type, any
+block type) is not in that group, because nothing knows it before the call. The bag hands the runner
+a judgement instead (`admitsChosen`), asked with the entity actually passed, from the same table and
+the template's own grants: `core.deleteRecords` held by a template granted only `content` deletes a
+post and is refused a task state (`notGranted`), and no space template reaches the agent's own
+records through it, whatever the operation names. A category never stands for the widest group it
+might reach, which would make a generic delete need settings permission to delete a post.
+
+Every one of those callers reaches the runner through the host's operation runner,
+`operations.invoke` (`createOperations` in `app-shell/src/shared/invokeOperation.ts`), which does
+the same things for every operation, so no store wraps one to do them. There is one runner per composed
+store graph, made by `composeStores` with its own queues and its own predictions (`createPredictions`
+in `@we/entities`), and the stores, the renderer's bindings and the components that invoke an
+operation are handed it; the entity stand-ins draw the predictions of the composition bound to them.
+So two compositions in one process never wait on, or draw, each other's writes.
+
+- **It draws the writes before they land.** The operation is run once speculatively, over the
+  dataset as the host sees it, recording its writes instead of making them; those writes are laid
+  over every read the host makes (the entity proxies' reads, and the renderer's data bindings through
+  `predictedBindings.ts`) until the real run, made with the same invocation id, has written rows of
+  the same ids and they have arrived. A failed run withdraws what was drawn. This replaced the
+  per-store holds (a board's, an involvement's, a reaction's): one mechanism, built on
+  `@we/optimism`'s rules for when to stop believing a held value, judged per read.
+- **It previews, on the surface that asked.** An invocation with `preview: { key }` runs the
+  speculation alone — no real run, no queue — and draws its writes into the caller's own preview
+  layer (`createPreviewLayer` in `@we/entities`; one per template bag, made by `buildTemplateBag`,
+  and the canvas's own for `recordStore.previewCardStyle`). Only that surface's reads lay it over
+  theirs, and no speculation reads it, so a commit is predicted from what is real. A real call with
+  `replacesPreview` draws its prediction and takes the preview away in one change, so the surface
+  never shows the old value between them. The same mechanism as the prediction, scoped to one
+  surface: there is no store-side preview of its own.
+- **It queues by the operation's `serial` key**, so two presses that both read before either wrote
+  run one after another, whatever called them.
+- **It says a failure once**: an error the operation declares in its own words, a refusal not at all
+  (the write check said it), anything else in the caller's.
+- **It reads the files an invocation carries.** An operation's params are closed types, so it sees a
+  file only as `FileData` JSON. A file control (`we-file-upload`) hands what is picked to the
+  composition's file table (`fileTable.ts`, answered from the document through `@we/design-utils`'
+  `fileHold`) and reports a token, `{ fileToken, name, type, size, preview? }`: plain data a template
+  holds and passes on, with nothing to read the bytes with. The table refuses a file too large to
+  store where it was picked (a picture over 25 MB, anything else over 7 MB, since a file travels as
+  base64 inside a request the backend limits to 10 MB), re-encodes a picture through the platform's
+  codec, and makes the token's `preview` from that re-encoded copy. The runner's adapter
+  (`createOperations(predictions, { prepareArgs, landed })`) replaces each token with its file's
+  `FileData` once per invocation, before the speculation and the real run, which are still queued in
+  press order and wait for it; a token whose file is gone fails with "That file is no longer
+  available. Pick it again." A held file is let go once a run carrying it succeeds, or when the
+  draft holding it is thrown away, and after an hour nothing used it; a failed save keeps it.
+- **It does the host's work around the operation, for every caller.** What only this host can do
+  before an operation runs, or after it lands — the modules and sections a space has before its
+  community decides, the spaces list and the discovery listing for a space nobody is looking at, a
+  vocabulary nothing follows live read again, extraction told which states a task may be put in, a
+  post's blocks read for a caller that holds none — is a _host step_, registered once against the
+  operation's name (`operations.hostSteps(name, { prepare, landed })`, from `wireHost`, taken away
+  with the composition). `prepare` turns the args as given into the args the operation reads, inside
+  the same shared preparation as the files, so press order holds and the speculation draws what the
+  real run will write. It runs for a preview as well, told so (`preview: true`): a `prepare` with a
+  side effect — installing the shape a place is written with — skips it there, since a preview writes
+  nothing, and one that only reads runs as for a real call, so the preview draws what the call
+  would. `landed` runs after a real run that succeeded, with the prepared args and the
+  result, and is awaited before the invocation answers; what it throws is logged, never the
+  caller's, since the operation succeeded. So a template, WE's own settings, a module and an agent
+  invoking `core.updateSpaceMeta` all get the same follow-on work, and no store action exists only to
+  do it.
+
+Every caller goes through `operations.invoke`, an agent included: WE's own conversation runs
+`run_operation`, `update_record` and a `create_record` with rules through the `invoke` its host
+injects into the data toolset, so an agent's write queues behind the person's own presses.
+
+A store action that wraps an operation is kept only for host work around it that is not about the
+operation alone — asking a workflow, settling a staged suggestion, keeping an undo history, an
+upload — or for a caller that names a space the way the store does. Work that belongs to the
+operation itself, whoever calls it, is a host step. See the
+[operations spec](../spec/operations/execution.md#running-speculatively) for what a host may draw.
+
+Reach for one when a store method would otherwise be a sequence of writes with a precondition
+between them. Do not reach for one for behaviour the step set cannot say — a device, the clock, a
+model call — which stays a store action.
 
 ### Called versus observed
 
@@ -62,8 +167,8 @@ Three things it can be, and it is always one of them. The rule that forbids a mo
 module is what forces the question, and answering it has produced better structure every time:
 
 1. **A port is missing.** The capability is really the backend's, and both modules want it. WebRTC is
-   the case: the call module owns the peer connections, so nothing else can carry data between agents,
-   and the answer is a port in `@we/backend-shared` plus a kernel — not code moving sideways into
+   the case: the call module owned the peer connections, so nothing else could work with a call's
+   session, and the answer was a port in `@we/backend-shared` (`CallPort`) plus the `call` kernel — not code moving sideways into
    another module.
 2. **A medium is missing.** They want to _meet_, and there is nowhere to do it. Live cursors wanted to
    know where somebody is looking; the answer was the `view` kernel, not a reference to whatever
@@ -106,7 +211,7 @@ widget). That is packaging; the modules still do not reach for each other at run
 
 ## A join between two capabilities is a policy, and policies live with the state they read
 
-"While a call's transcript is growing, keep extracting from it" is not transcription and not
+"While a call's transcript is growing, keep interpreting it" belongs to neither transcription nor
 interpretation. It is a **policy**, and putting it inside either capability is what creates a
 dependency between them — which is exactly how `@we/module-transcribe` came to hold the watch
 lifecycle and re-publish nine of interpretation's members.
@@ -164,7 +269,7 @@ Modules ship presentation, as data. `@we/module-notes` and `@we/module-call` con
 code at all; every piece of their UI is a schema fragment. That is right and does not change.
 
 What is wrong is presentation being _only_ available whole. A module's panel is usually several
-surfaces in one — the transcribe panel is a feed, a record control, an extraction readout, a
+surfaces in one — the transcribe panel is a feed, a record control, an interpretation readout, a
 proposals review and a target list — and an interface that wants them arranged differently can today
 only hand-write copies. So:
 
@@ -212,7 +317,10 @@ other.
 
 What a node may name is decided by **who wrote it**. Repo-authored chrome gets chrome grants
 wherever it renders; a template's node gets template grants wherever it renders — including inside a
-dock frame, which is itself chrome and needs `host-layout` members the template must not have.
+dock frame, which is itself chrome and needs `chrome-only` members the template must not have. The
+same holds the other way round: WE's own part placed inside an installed app (`host.signIn.form`) is
+drawn with chrome grants, though the app around it is drawn at the narrower app tier (see
+`apps-as-data.md`, "What an installed app may do").
 
 ## What is refused, and why
 
@@ -230,7 +338,9 @@ dock frame, which is itself chrome and needs `host-layout` members the template 
   trigger: records changed. Anything periodic — a digest, a nightly re-index — has no medium.
 - **Declared shapes.** The media are typed by convention: `type: 'call'` on an activity, `kind:
 'call'` on a collection, an anchor string. `anchors` is declared and a contribution to an anchor
-  nobody opened is reported; records and activities have no equivalent. Wires need this, or an
+  nobody opened is reported, and a module declares the `activities` it publishes; records have no
+  equivalent. A module cannot say "I produce collections of this kind" or "I consume them", so two
+  capabilities agreeing about a record agree by copying each other's guesses. Wires need this, or an
   unmatched wire fails as silence — the failure this codebase keeps meeting.
 - **Consent for wires.** A wire is shared, so joining a space inherits its automations, and one
   spends an LLM budget on whichever peer runs it. `autoInterpret` already has this property; a wire
@@ -250,19 +360,16 @@ dock frame, which is itself chrome and needs `host-layout` members the template 
   and intents are in Android, and it is the biggest single lever on composability here. Unbuilt
   because nothing in the repo has yet wanted one badly enough to pin the shape down, and an
   extension point with no consumer is the globe's catalogue again.
-- **Declared record kinds.** `type: 'call'` on an activity now has a declaration to check against;
-  `kind: 'call'` on a collection does not. A module cannot say "I produce collections of this kind" or
-  "I consume them", so two capabilities agreeing about a record agree by copying each other's guesses —
-  and an unmatched consumer fails as silence, which is the failure this codebase keeps meeting.
 - **A vocabulary rung.** The globe family shares packages at build time and it works, but nothing
   names it as a legitimate way for two modules to agree on a shape. Naming it is most of what stops
   the next author reaching for a runtime dependency instead.
 - **Soft `uses`.** A module declaring which others it works better with, for the install screen and
   the linter only — never a requirement and never a runtime call. It would let a settings screen say
   "polls works with calls" without turning a toggle into a dependency graph.
-- **Space presets.** A space's setup is already a bundle of records — template, theme, enabled
-  modules and views, shapes, signal types — with no name, so every space is assembled by hand. Seed
-  is to deployment as preset would be to space. Worth naming once wires exist and not before.
+
+A space's setup as a whole does have a name: a **space starter**, which a seed or an app offers when
+somebody makes a space. See [Apps as data](apps-as-data.md) and
+[`spaceStarters`](../getting-started/seed-system.md#spacestarters).
 
 A template must **not** carry wires. It is the thing you install from a stranger, and the worst an
 installed template can do today is name capabilities you granted; carrying wires would let one start

@@ -3,25 +3,23 @@
  *
  * A recorded cold open sent `agent.status`, `agent.get`, `ai.models` and `identity.status` twice
  * each: the connection had already read the status, and two stores asked each of the others at the
- * same moment. These pin one request per question, and that a question asked after the answer came
- * back still reaches the executor — sharing is for callers in flight together, not a cache.
+ * same moment. These pin one request per question. `agent.get` is the SDK's to share, and it keeps
+ * the answer. For `ai.models` and `identity.status`, which it does not keep, a question asked after
+ * the answer came back still reaches the executor — sharing is for callers in flight together.
  */
 import { describe, expect, it, vi } from 'vitest';
 
 import { createAd4mIdentityPort } from '../src/identityPort';
 import { createAd4mLanguageModelPort } from '../src/languageModelPort';
-import { createAd4mAgentSession, createAd4mDatasetLifecycle } from '../src/lifecycleAdapter';
-
-const DID = 'did:key:zAgent';
+import { createAd4mAgentSession } from '../src/lifecycleAdapter';
+import { connectToFakeExecutor, DID } from './support/executorSocket';
 
 /** A client that answers the startup reads and counts them. */
 function fakeClient() {
   const client = {
     agent: {
       status: vi.fn(async () => ({ did: DID, isInitialized: true, isUnlocked: true })),
-      me: vi.fn(async () => ({ did: DID, perspective: { uuid: 'own-profile', links: [] } })),
     },
-    perspective: { all: vi.fn(async () => []) },
     ai: { getModels: vi.fn(async () => [{ modelType: 'LLM' }]) },
     identity: { status: vi.fn(async () => ({ did: DID, devices: [] })) },
     // The ports install file storage after an unlock; a fake that cannot is a warning, not a failure.
@@ -57,18 +55,15 @@ describe('startup reads — one request each', () => {
     vi.restoreAllMocks();
   });
 
-  it('the session and the dataset list share one agent.get', async () => {
-    const client = fakeClient();
-    const session = createAd4mAgentSession(client);
-    const lifecycle = createAd4mDatasetLifecycle(client);
+  it('the session sends one agent.get for callers together, and a later question is answered from it', async () => {
+    const executor = connectToFakeExecutor();
+    const session = createAd4mAgentSession(executor.client);
 
-    const [me] = await Promise.all([session.me(), lifecycle.list()]);
+    const [me] = await Promise.all([session.me(), session.me()]);
     expect(me.id).toBe(DID);
-    expect(client.agent.me).toHaveBeenCalledTimes(1);
-
-    // Settled, so the next question is asked again.
-    await session.me();
-    expect(client.agent.me).toHaveBeenCalledTimes(2);
+    expect((await session.me()).id).toBe(DID);
+    expect(executor.count('agent.get')).toBe(1);
+    executor.client.close();
   });
 
   it('identity capabilities and status share one identity.status', async () => {

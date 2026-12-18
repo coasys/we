@@ -66,6 +66,10 @@ describe('readListing', () => {
     expect(readListing({ ...listing, state: 'banned' })).toBeNull();
   });
 
+  it('keeps a withdrawal the index has not confirmed', () => {
+    expect(readListing({ ...listing, state: 'withdrawing' })?.state).toBe('withdrawing');
+  });
+
   it('has no reason once the listing is listed', () => {
     expect(readListing({ ...listing, state: 'listed', reason: null })?.reason).toBeNull();
   });
@@ -85,6 +89,7 @@ describe('readHostingStatus', () => {
         reason: null,
         publishedAt: 1,
         ratesHash: 'ab',
+        indexUrl: 'https://api.example/v1/index',
       },
       indexError: 'the index did not answer',
     });

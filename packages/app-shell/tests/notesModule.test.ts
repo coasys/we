@@ -104,7 +104,7 @@ describe('notes module — contributions', () => {
     const button = JSON.stringify(
       moduleRegistry.parts()['notes.toggleButton'] ?? notesModule.contributes?.parts?.toggleButton,
     );
-    expect(button).toContain('spaceStore.launchModule');
+    expect(button).toContain('shell.launchModule');
     expect(button).toContain('notes:main');
   });
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// A stand-in for the `we-custody` sidecar in `custodySidecar.test.js`: reads the custody credential
+// A stand-in for the `ad4m-custody` sidecar in `custodySidecar.test.js`: reads the custody credential
 // from the first line of its stdin, as the real one does, then answers each request with what it
 // was started with, and exits when its stdin closes.
 import { createInterface } from 'readline';

@@ -140,8 +140,8 @@ Two things to know before reaching for any of them:
   `overflow: hidden` box — a no-op for height, and not a no-op for anything that needs to escape
   it. Check what the component does in the mode you are collapsing INTO rather than assuming.
 - **This is not the same as deduplicating a fragment.** A fragment called ten times produces ten
-  copies because a tree cannot name a shape and point at it; that is the data model, and nothing
-  you write here fixes it. This rule is only about one `$if` saying the same thing twice.
+  copies, unless the shape is put in the template's `$defs` and each place points at it with `$ref`.
+  This rule is only about one `$if` saying the same thing twice.
 
 `pnpm --filter @we/schema-shared size-audit` reports both, separately — a branch pair that shares
 content, and a shape that merely recurs.
@@ -198,9 +198,10 @@ costs them the one time it was about something real.
   blank forms use `{ $: 'local.name || …' }`; an edit form uses
   `{ $: 'local.titleDraft != call.title' }`. Getting this backwards means an edit modal
   reports unsaved work before anybody has touched it.
-- **Where the fields are not known in advance, the store answers.** A record form's fields come from
-  the model, so no set of local names exists to test — `recordStore.recordDraftDirty` and
-  `runtimeStore.aiFormDirty` are the two of these, and both are derived, not stored.
+- **Where the fields are not known in advance, ask a function of the values.** A record form's fields
+  come from the model, so no set of local names exists to test: its values are one object local, and
+  `recordFormChanged` answers over them. `weApp.ai.aiFormDirty` is the one store-held draft left
+  that answers the same question itself, and it is derived, not stored.
 - **Content inside a component is the component's to report.** A `BlockComposer`'s document lives in
   the editor and no local can see it; it pushes `onDirtyChange` instead. Any component that owns
   editable content and can appear in a modal owes the same.
@@ -213,7 +214,7 @@ site so the omission reads as a decision rather than an oversight.
 
 ## Panels open with `panelShell`
 
-Anything rendered as a docked panel — a module's `docks` node, a template's `meta.panels` body —
+Anything rendered as a docked panel — a module's `panels` node, a template's `meta.panels` body —
 opens with `panelHeader` or `panelShell` from `@we/schema-kit`, and names regions inside itself with
 `sectionLabel`. The host's titlebar draws no text, so the name is the panel's to draw; it is not the
 panel's to design, and seventeen of them had arrived at five treatments before the fragment existed.

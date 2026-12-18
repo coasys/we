@@ -15,6 +15,7 @@ import { SECTION_LABEL_PROPS } from '@we/schema-kit';
 import {
   evaluateExpression,
   getFunction,
+  listFunctions,
   markReactive,
   namespace,
   parseCached,
@@ -23,17 +24,20 @@ import {
 import { describe, expect, it } from 'vitest';
 
 import { CALL_CONTROLS_ANCHOR, callControl } from './CallControl.schema';
-import { extractionActivity } from './ExtractionStatus.schema';
 import { transcribeModule } from './index';
+import { interpretationActivity } from './InterpretationStatus.schema';
 import {
   captureMeter,
   captureStatus,
   coverage,
-  EXTRACTION_SUBJECT_EXPR,
-  extractionPanel,
-  extractionTargets,
+  INTERPRETATION_SUBJECT_EXPR,
+  interpretationPanel,
+  interpretationTargets,
   panel,
   pendingUtterance,
+  PROPOSAL_SHAPES,
+  PROPOSALS_OF_SHAPE,
+  SHOWN_NEW_PROPOSALS,
   SUBJECT_EXPR,
   transcriptComposer,
   transcriptFeed,
@@ -60,6 +64,7 @@ function bareStore() {
     },
     state: markState,
     action: markAction,
+    selfIds: () => [],
     kernels: {},
   });
 }
@@ -88,7 +93,7 @@ describe('the module declaration', () => {
   it('owns whether each panel is open, and names how to open and close it', () => {
     /*
       The exception the contract describes rather than the default it offers. The store opens the
-      transcript on a record press and the extraction panel when auto-extraction is switched on, and
+      transcript on a record press and the interpretation panel when auto-extraction is switched on, and
       reads `open` to keep polling for a model — none of which a host-held flag would let it do.
       Owning the flag means owning `show` and `close` too, or the rail and the titlebar have nothing
       to call.
@@ -96,7 +101,7 @@ describe('the module declaration', () => {
     const panels = transcribeModule.contributes?.panels ?? [];
     const surface = storeSurface(bareStore());
 
-    expect(panels.map((p) => p.name)).toEqual(['transcript', 'extraction']);
+    expect(panels.map((p) => p.name)).toEqual(['transcript', 'interpretation']);
     for (const p of panels) {
       expect(p.icon).toBeTruthy();
       expect(surface[p.open ?? '']?.kind).toBe('state');
@@ -151,7 +156,7 @@ describe('which call the panel is about', () => {
       copy drifted, never gaining the coverage readout or the capture status.
     */
     expect(feedJson).toContain(SUBJECT_EXPR);
-    expect(SUBJECT_EXPR).toContain('routeStore.params.call');
+    expect(SUBJECT_EXPR).toContain('navigation.params.call');
     expect(SUBJECT_EXPR).toContain('modules.transcribe.collectionId');
   });
 
@@ -211,13 +216,13 @@ describe('a transcript with nothing in it', () => {
       here" about a transcript that is still arriving — which on a long one is the wrong sentence
       for as long as it takes to fetch.
     */
-    expect(linesJson).toContain('local.utterancesLoaded');
+    expect(linesJson).toContain('answered(local.utterancesStatus)');
   });
 
   it('gates on the flag alone, naming no subject a `$part` would have to rewrite', () => {
     /*
       THE regression, and one the assertion above cannot catch: it was
-      `local.utterancesLoaded && modules.transcribe.collectionId`, which contains that string and
+      `answered(local.utterancesStatus) && modules.transcribe.collectionId`, which contains that string and
       still never showed the placeholder on the transcripts it was written for.
 
       Substitution is whole-token — `moduleParts` rewrites a `{ $ }` whose expression IS the
@@ -229,8 +234,8 @@ describe('a transcript with nothing in it', () => {
       Nothing is lost by dropping the term — `when` (asserted below) refuses the query without a
       subject, and a query never asked never reports itself loaded.
     */
-    expect(linesJson).toContain('"condition":{"$":"local.utterancesLoaded"}');
-    expect(linesJson).not.toContain('local.utterancesLoaded &&');
+    expect(linesJson).toContain('"condition":{"$":"answered(local.utterancesStatus)"}');
+    expect(linesJson).not.toContain('answered(local.utterancesStatus) &&');
   });
 
   /**
@@ -268,7 +273,7 @@ describe('a transcript with nothing in it', () => {
   it('draws the window the reader’s way round, with the replies flattened in', () => {
     // Reversed exactly when the anchored end is the bottom — see `timelineOrder` in the schema kit.
     expect(linesJson).toContain(
-      '? reverse(threadLines({ rows: local.utterances, newestFirst: !modules.transcribe.transcriptFromStart })) :',
+      '? reverse(transcribeThreadLines({ rows: local.utterances, newestFirst: !modules.transcribe.transcriptFromStart })) :',
     );
     // Each line arrives with its thread: a reply is a child of nothing, so this is where it comes from.
     expect(linesJson).toContain('"include":{"thread":true}');
@@ -281,7 +286,7 @@ describe('a transcript with nothing in it', () => {
    */
   it('subscribes to a call only while it is live, and to anything else always', () => {
     expect(linesJson).toContain(
-      `"subscribe":{"$":"modules.transcribe.callOnScreenLive || (local.subjectKindLoaded && (first(local.subjectKind).kind != 'call' || first(local.subjectKind).id in modules.transcribe.liveCallRecords))"}`,
+      `"subscribe":{"$":"modules.transcribe.callOnScreenLive || (answered(local.subjectKindStatus) && (first(local.subjectKind).kind != 'call' || first(local.subjectKind).id in modules.transcribe.liveCallRecords))"}`,
     );
     // The kind is read through the subject token, so a placement's substitution reaches it.
     expect(linesJson).toContain(
@@ -318,7 +323,7 @@ describe('a transcript with nothing in it', () => {
             : undefined,
         ),
         local: {
-          subjectKindLoaded: over.subject !== null,
+          subjectKindStatus: { state: over.subject !== null ? 'ready' : 'loading' },
           subjectKind: over.subject ? [over.subject] : [],
         },
       };
@@ -392,7 +397,7 @@ describe('a transcript with nothing in it', () => {
     */
     const gate = linesJson.indexOf('"condition":{"$":"modules.transcribe.collectionId"}');
     expect(gate).toBeGreaterThan(-1);
-    expect(gate).toBeLessThan(linesJson.indexOf('"condition":{"$":"local.utterancesLoaded"}'));
+    expect(gate).toBeLessThan(linesJson.indexOf('"condition":{"$":"answered(local.utterancesStatus)"}'));
   });
 
   it('says what to do next, which is different in each of the six situations', () => {
@@ -491,7 +496,7 @@ describe('what belongs to the live microphone only', () => {
   it('keeps the meter, the coverage readout and the status notes off a call being read back', () => {
     // All three are about the microphone this agent is running now, which says nothing about a
     // meeting somebody opened from a link. A bar moving beside it would measure the wrong thing.
-    const live = '{"$":"!routeStore.params.call || routeStore.params.call == modules.transcribe.callId"}';
+    const live = '{"$":"!navigation.params.call || navigation.params.call == modules.transcribe.callId"}';
     // Placed as parts, so a template arranging the panel keeps them the module's — found by the ids
     // they are placed under.
     const meter = panelJson.indexOf('"transcribe.captureMeter"');
@@ -639,7 +644,7 @@ describe('what belongs to the live microphone only', () => {
       it by hand, and nothing would have said so if it had been forgotten.
     */
     expect(JSON.stringify(pendingUtterance)).toContain(
-      'modules.transcribe.pending && (!routeStore.params.call || routeStore.params.call == modules.transcribe.callId)',
+      'modules.transcribe.pending && (!navigation.params.call || navigation.params.call == modules.transcribe.callId)',
     );
   });
 
@@ -687,7 +692,7 @@ describe('what belongs to the live microphone only', () => {
     expect(panelJson).not.toContain('modules.call.continueCall');
     // The three-action chain it replaced, still gone. Adoption happens on its own now.
     expect(panelJson).not.toContain('modules.transcribe.resume');
-    expect(panelJson).not.toContain('{"$invoke":"routeStore.setParam","args":["call",null]}');
+    expect(panelJson).not.toContain('{"$invoke":"navigation.setParam","args":["call",null]}');
   });
 
   it('still says in words what a past call can be picked back up', () => {
@@ -715,7 +720,7 @@ describe('which call is live', () => {
     // `callId` rather than `collectionId`: the collection appears on the first utterance, so the
     // panel would call a joined-but-silent call a past one until somebody spoke.
     expect(VIEWING_LIVE_EXPR).toContain('modules.transcribe.callId');
-    expect(VIEWING_LIVE_EXPR).toContain('!routeStore.params.call');
+    expect(VIEWING_LIVE_EXPR).toContain('!navigation.params.call');
     // The test it used to make, which is true of a live call the address happens to name.
     expect(VIEWING_LIVE_EXPR).not.toContain('? false : true');
   });
@@ -725,8 +730,8 @@ describe('which call is live', () => {
       Five surfaces gated on it and four of them had spelled it out for themselves, so the fix had
       to land in five places or in none. They read the shared expression now.
     */
-    for (const json of [panelJson, JSON.stringify(pendingUtterance), JSON.stringify(extractionActivity)]) {
-      expect(json).not.toContain("!routeStore.params.call'");
+    for (const json of [panelJson, JSON.stringify(pendingUtterance), JSON.stringify(interpretationActivity)]) {
+      expect(json).not.toContain("!navigation.params.call'");
     }
     expect(panelJson).toContain(VIEWING_LIVE_EXPR);
   });
@@ -828,7 +833,7 @@ describe('the feed', () => {
       here would unmount and rebuild every row the moment a call ended.
     */
     expect(linesJson).toContain(
-      '"relative":{"$":"!routeStore.params.call || routeStore.params.call == modules.transcribe.callId"}',
+      '"relative":{"$":"!navigation.params.call || navigation.params.call == modules.transcribe.callId"}',
     );
     expect(linesJson).toContain('"timeStyle":"short"');
   });
@@ -1006,34 +1011,34 @@ describe('the recording indicator', () => {
   });
 });
 
-describe('the extraction panel', () => {
-  const json = JSON.stringify(extractionPanel);
+describe('the interpretation panel', () => {
+  const json = JSON.stringify(interpretationPanel);
 
   it('asks about the call on screen, in every one of the three answers', () => {
     /*
       The gap that made the workshop's own copy wrong in two directions at once. It asked these about
       the *live* call and drew the results of the addressed one, so the chips said what one call was
-      looking for above a list of what a different call had found — and the Extract button was hidden
+      looking for above a list of what a different call had found — and the Interpret button was hidden
       by a guard about the wrong record even though the action behind it takes an id.
 
       Keyed rather than three accessors, because an expression cannot pass an argument to a store
-      member. Same shape as `recordStore.displays[row.type]`.
+      member. Same shape as `recordTypes.displays[row.type]`.
     */
-    for (const field of ['targets', 'canExtract']) {
-      expect(json).toContain(`modules.transcribe.extractionFor[${EXTRACTION_SUBJECT_EXPR}].${field}`);
+    for (const field of ['targets', 'canInterpret']) {
+      expect(json).toContain(`modules.transcribe.interpretationFor[${INTERPRETATION_SUBJECT_EXPR}].${field}`);
     }
 
     // The chips are a `$part`, so the third answer is asked in the fragment rather than here.
-    const chips = JSON.stringify(extractionTargets);
-    expect(chips).toContain(`modules.transcribe.extractionFor[${EXTRACTION_SUBJECT_EXPR}].canChoose`);
-    expect(chips).toContain(`modules.transcribe.extractionFor[${EXTRACTION_SUBJECT_EXPR}].targets`);
+    const chips = JSON.stringify(interpretationTargets);
+    expect(chips).toContain(`modules.transcribe.interpretationFor[${INTERPRETATION_SUBJECT_EXPR}].canChoose`);
+    expect(chips).toContain(`modules.transcribe.interpretationFor[${INTERPRETATION_SUBJECT_EXPR}].targets`);
   });
 
   it('changes the list of the call it is showing, not the one this agent is in', () => {
-    const chips = JSON.stringify(extractionTargets);
+    const chips = JSON.stringify(interpretationTargets);
 
-    expect(chips).toContain('"$invoke":"modules.transcribe.toggleExtractionTarget"');
-    expect(chips).toContain(`{"$":"target.entity"},{"$":"${EXTRACTION_SUBJECT_EXPR}"}`);
+    expect(chips).toContain('"$invoke":"modules.transcribe.toggleInterpretationTarget"');
+    expect(chips).toContain(`{"$":"target.entity"},{"$":"${INTERPRETATION_SUBJECT_EXPR}"}`);
   });
 
   it('falls back to the call’s own record rather than the transcript’s', () => {
@@ -1043,24 +1048,24 @@ describe('the extraction panel', () => {
       earlier than that, because choosing what a meeting will look for — before the meeting — is
       exactly when somebody wants to.
     */
-    expect(EXTRACTION_SUBJECT_EXPR).toContain('routeStore.params.call');
-    expect(EXTRACTION_SUBJECT_EXPR).toContain('modules.transcribe.callId');
-    expect(EXTRACTION_SUBJECT_EXPR).not.toContain('collectionId');
+    expect(INTERPRETATION_SUBJECT_EXPR).toContain('navigation.params.call');
+    expect(INTERPRETATION_SUBJECT_EXPR).toContain('modules.transcribe.callId');
+    expect(INTERPRETATION_SUBJECT_EXPR).not.toContain('collectionId');
     // And outside any call, the space's own collection — the messages typed there — so the panel is
     // always about something and never asks somebody to join a call first.
-    expect(EXTRACTION_SUBJECT_EXPR.endsWith('spaceStore.root)')).toBe(true);
+    expect(INTERPRETATION_SUBJECT_EXPR.endsWith('spaceSettings.currentSpace.root)')).toBe(true);
   });
 
   it('runs a pass over that call rather than over the one this agent is in', () => {
-    expect(json).toContain('modules.transcribe.extractCollection');
-    expect(json).not.toContain('"$invoke":"modules.transcribe.extract"');
+    expect(json).toContain('modules.transcribe.interpretCollection');
+    expect(json).not.toContain('"$invoke":"modules.transcribe.interpret"');
   });
 
   it('offers the switch on any call, not only the one this agent is in', () => {
     // The answer is stored on the call, so a call opened from a link can be decided too — it is what
     // applies when the call is next live. Only the read-back gate on everything else stays.
-    const header = JSON.stringify((extractionPanel.children as SchemaNode[])[0]);
-    expect(header).toContain('"$invoke":"modules.transcribe.toggleAutoExtract"');
+    const header = JSON.stringify((interpretationPanel.children as SchemaNode[])[0]);
+    expect(header).toContain('"$invoke":"modules.transcribe.toggleAutoInterpret"');
     expect(header).not.toContain(VIEWING_LIVE_EXPR);
   });
 
@@ -1073,31 +1078,31 @@ describe('the extraction panel', () => {
     */
     expect(json).not.toContain('"spaceStore.setAutoInterpret"');
     expect(json).toContain(
-      `"onChange":{"$invoke":"modules.transcribe.toggleAutoExtract","args":[{"$":"${EXTRACTION_SUBJECT_EXPR}"}]}`,
+      `"onChange":{"$invoke":"modules.transcribe.toggleAutoInterpret","args":[{"$":"${INTERPRETATION_SUBJECT_EXPR}"}]}`,
     );
-    expect(json).toContain('!spaceStore.canAdministerCurrentSpace');
+    expect(json).toContain('!spaceSettings.canAdministerCurrentSpace');
     expect(json).toContain('Set by whoever administers this space');
   });
 
   it('says what the header switch does, and for whom', () => {
     /*
       A `we-switch`'s `label` is only an aria-label, so on its own it is an unlabelled toggle beside
-      a button reading "Extract now". The words beside it say what it does and to what, and the
+      a button reading "Interpret now". The words beside it say what it does and to what, and the
       tooltip says it is everybody's, since the record button one panel over looks similar and is
       only this agent's microphone.
     */
     expect(json).toContain('"we-switch"');
-    expect(json).toContain('Auto-extract this call');
-    expect(json).toContain('Auto-extract outside calls');
+    expect(json).toContain('Auto-interpret this call');
+    expect(json).toContain('Auto-interpret outside calls');
     expect(json).toContain('for everyone in it');
-    expect(json).toContain('Extract now');
+    expect(json).toContain('Interpret now');
     // The collection's own answer, read for the collection on screen.
-    expect(json).toContain(`modules.transcribe.extractionFor[${EXTRACTION_SUBJECT_EXPR}].auto`);
+    expect(json).toContain(`modules.transcribe.interpretationFor[${INTERPRETATION_SUBJECT_EXPR}].auto`);
   });
 
   it('says the node has no model, rather than that nothing has been said', () => {
     /*
-      `extractable` is `interpretation.available()` — a fact about the node, saying nothing about
+      `interpretable` is `interpretation.available()` — a fact about the node, saying nothing about
       whether a call exists. The copy answered the other question ("Nothing to read yet. What a call
       produces appears here as it is found."), so somebody on a node with no model waited for a
       conversation that was never going to help.
@@ -1109,8 +1114,8 @@ describe('the extraction panel', () => {
   it('shows what the passes wrote, rather than counting them and pointing elsewhere', () => {
     // It ended at "N records written. Open the graph to see them." — a count and an errand, while
     // the records were a query away from the surface already being looked at.
-    expect(json).toContain('"anchorId":{"$":"' + EXTRACTION_SUBJECT_EXPR + '"}');
-    expect(json).toContain('recordStore.displays[item.__subjectClass].title');
+    expect(json).toContain('"anchorId":{"$":"' + INTERPRETATION_SUBJECT_EXPR + '"}');
+    expect(json).toContain('recordTypes.displays[item.__subjectClass].title');
   });
 
   it('asks about a new record and a change to an agreed one as two different questions', () => {
@@ -1150,8 +1155,8 @@ describe('the extraction panel', () => {
     );
     // Keyed on the class each row turned out to be. Not `item.type`, which is a real property on a
     // CollectionBlock and so means something else on some of the rows a call can hold.
-    expect(json).toContain('recordStore.displays[item.__subjectClass]');
-    expect(json).not.toContain('recordStore.displays[target]');
+    expect(json).toContain('recordTypes.displays[item.__subjectClass]');
+    expect(json).not.toContain('recordTypes.displays[target]');
   });
 
   it('explains itself behind the glyph, not in the body', () => {
@@ -1243,7 +1248,7 @@ describe('the extraction panel', () => {
     */
     expect(json).not.toContain('records written.');
     expect(json).toContain('Reading the transcript…');
-    expect(json).toContain("modules.transcribe.extractStatus == 'error'");
+    expect(json).toContain("modules.transcribe.interpretStatus == 'error'");
   });
 
   it('draws a closed vocabulary as plain text, like every other detail on the card', () => {
@@ -1320,17 +1325,17 @@ describe('the extraction panel', () => {
     expect(json).toContain('{"variant":"label","fontWeight":"600"}');
   });
 
-  it('gives the actual reason Extract now cannot be pressed', () => {
+  it('gives the actual reason Interpret now cannot be pressed', () => {
     /*
-      `canExtract` folds three reasons into one boolean — no models in the space, nothing ticked on
+      `canInterpret` folds three reasons into one boolean — no models in the space, nothing ticked on
       this call, nothing said yet — so a tooltip reading it alone can only guess, and it guessed the
       last one. Somebody who had just unticked the final chip was told the call was silent, which is
       wrong and unfixable by anything they would then try.
     */
-    const targets = `modules.transcribe.extractionFor[${EXTRACTION_SUBJECT_EXPR}].targets`;
-    const order = ['No models are set up here', 'Nothing is selected to extract', 'Nothing has been said yet'];
+    const targets = `modules.transcribe.interpretationFor[${INTERPRETATION_SUBJECT_EXPR}].targets`;
+    const order = ['No models are set up here', 'Nothing is selected to interpret', 'Nothing has been said yet'];
 
-    expect(json).toContain(`!${targets}.exists(t, t.selected) ? 'Nothing is selected to extract'`);
+    expect(json).toContain(`!${targets}.exists(t, t.selected) ? 'Nothing is selected to interpret'`);
     expect(json).toContain("!count(local.spoken) ? 'Nothing has been said yet'");
     // Tested in the order they rule each other out: a space with no models has nothing to tick, and
     // a call with nothing ticked cannot be fixed by waiting for somebody to speak.
@@ -1341,7 +1346,7 @@ describe('the extraction panel', () => {
 
   it('asks the record whether anybody has spoken, rather than trusting adoption', () => {
     /*
-      `canExtract` reads `hasTranscript`, which infers words from *adoption* — and that inference
+      `canInterpret` reads `hasTranscript`, which infers words from *adoption* — and that inference
       stopped being true the moment continuing a call adopted its record straight away. Continue a
       conversation nobody spoke in and Extract went live over nothing.
 
@@ -1350,14 +1355,14 @@ describe('the extraction panel', () => {
     */
     expect(json).toContain('"spoken":{"entity":"TextBlock"');
     // Scoped to the call on screen, through the relation its utterances hang off.
-    expect(json).toContain(`"via":"children","anchorId":{"$":"${EXTRACTION_SUBJECT_EXPR}"}`);
+    expect(json).toContain(`"via":"children","anchorId":{"$":"${INTERPRETATION_SUBJECT_EXPR}"}`);
     expect(json).toContain('!count(local.spoken) || !');
     // `when`, for the reason every scoped query here carries it: an unresolved anchor is pruned
     // rather than sent, and pruning widens to every TextBlock in the space.
-    expect(json).toContain(`"limit":1,"when":{"$":"${EXTRACTION_SUBJECT_EXPR}"}`);
+    expect(json).toContain(`"limit":1,"when":{"$":"${INTERPRETATION_SUBJECT_EXPR}"}`);
   });
 
-  it('offers a way to lengthen the list of things it can extract', () => {
+  it('offers a way to lengthen the list of things it can interpret', () => {
     /*
       What a call can extract is whatever this space has models for, and the panel could only ever
       say so: the chips were a closed list with no visible route to a longer one, and the only
@@ -1369,24 +1374,24 @@ describe('the extraction panel', () => {
       decision about the community, with its own screen, and a panel about one call is the wrong
       place to make it.
     */
-    const chips = JSON.stringify(extractionTargets);
-    const add = '{"$invoke":"shellStore.openSpaceSettings","args":["vocabulary"]}';
+    const chips = JSON.stringify(interpretationTargets);
+    const add = '{"$invoke":"shell.openSpaceSettings","args":["vocabulary"]}';
 
     // In the section's heading, about the list rather than one more thing in it — and not among the chips.
     expect(chips).not.toContain(add);
-    const label = json.indexOf('"Things to extract"');
+    const label = json.indexOf('"Things to interpret"');
     expect(json.indexOf(add, label)).toBeGreaterThan(label);
-    expect(json.indexOf(add, label)).toBeLessThan(json.indexOf('transcribe.extractionTargets'));
+    expect(json.indexOf(add, label)).toBeLessThan(json.indexOf('transcribe.interpretationTargets'));
   });
 
-  it('keeps Extract now at one weight, whatever the automatic pass is doing', () => {
+  it('keeps Interpret now at one weight, whatever the automatic pass is doing', () => {
     /*
       It dropped to `ghost` while automatic extraction was on, on the reasoning that a press is then
       the backfill rather than the usual way a pass starts. But this is the only control in the panel
       that does anything on a press, and a button that fades because a setting elsewhere is on reads
       as unavailable rather than as unnecessary.
     */
-    expect(json).not.toContain("modules.transcribe.autoExtract ? 'ghost' : 'soft'");
+    expect(json).not.toContain("modules.transcribe.autoInterpret ? 'ghost' : 'soft'");
   });
 
   it('names the chips, then puts the press that acts on them underneath', () => {
@@ -1396,14 +1401,14 @@ describe('the extraction panel', () => {
       the confusion that had Extract looking like a fourth chip when it lived in the row itself.
 
       Then they were a row above the box, together. That pairing was the next thing to go: they look
-      alike and answer different questions. Extract now is the one that acts on the list, so it sits
+      alike and answer different questions. Interpret now is the one that acts on the list, so it sits
       at the end of it; the standing decision went to the header.
     */
-    const label = json.indexOf('"Things to extract"');
-    const chips = json.indexOf('transcribe.extractionTargets');
-    // The action, not the words: "Extract now" also appears in the panel's help text, which is in
+    const label = json.indexOf('"Things to interpret"');
+    const chips = json.indexOf('transcribe.interpretationTargets');
+    // The action, not the words: "Interpret now" also appears in the panel's help text, which is in
     // the header and so earlier in the string whatever the layout does.
-    const press = json.indexOf('modules.transcribe.extractCollection');
+    const press = json.indexOf('modules.transcribe.interpretCollection');
 
     expect(label).toBeLessThan(chips);
     expect(chips).toBeLessThan(press);
@@ -1412,17 +1417,17 @@ describe('the extraction panel', () => {
   it('puts the standing decision in its header, where the transcript keeps its own', () => {
     /*
       Transcribe and Continue sit at the top right of the panel one over, and both are modes — a
-      state a press changes and which then persists. "Auto extract" is that shape; "Extract now" is
+      state a press changes and which then persists. "Auto-interpret" is that shape; "Interpret now" is
       an action, and it lives with the list it acts on.
 
       Asserted against the header row rather than by string order, since "before the body" is also
       true of anything that merely happens to be written first.
     */
-    const header = JSON.stringify((extractionPanel.children as SchemaNode[])[0]);
-    expect(header).toContain('modules.transcribe.toggleAutoExtract');
+    const header = JSON.stringify((interpretationPanel.children as SchemaNode[])[0]);
+    expect(header).toContain('modules.transcribe.toggleAutoInterpret');
     // Again the action rather than the label, since the header also carries the help text and that
     // names both buttons by name.
-    expect(header).not.toContain('modules.transcribe.extractCollection');
+    expect(header).not.toContain('modules.transcribe.interpretCollection');
   });
 
   it('needs no paging control, because it no longer asks an unbounded question', () => {
@@ -1435,19 +1440,19 @@ describe('the extraction panel', () => {
       wanted — through `children` an unbounded read means the whole transcript — and the provenance
       link asks for exactly the records a pass wrote, which is small by construction.
     */
-    expect(findNode(extractionPanel, (n) => declares(n.$localState, 'shown'))).toBeUndefined();
+    expect(findNode(interpretationPanel, (n) => declares(n.$localState, 'shown'))).toBeUndefined();
     expect(json).not.toContain('local.found');
   });
 
   it('declares the spoken query where the button reading it sits', () => {
     /*
-      Extract now is disabled until somebody has spoken, and a `$queries` entry is only readable
+      Interpret now is disabled until somebody has spoken, and a `$queries` entry is only readable
       inside the node declaring it — so the two have to stay together. They came apart once, when
       the button was in the header and the query had to be hoisted to the panel root to reach it;
       both are back in the well now, which is also the node already gated on this node having a
       model at all.
     */
-    const owner = findNode(extractionPanel, (n) => declares(n.$queries, 'spoken'));
+    const owner = findNode(interpretationPanel, (n) => declares(n.$queries, 'spoken'));
     expect(owner).toBeDefined();
     expect(JSON.stringify(owner)).toContain('!count(local.spoken)');
   });
@@ -1464,10 +1469,10 @@ describe('the extraction panel', () => {
     const heading = (label: string) =>
       JSON.stringify({ ...SECTION_LABEL_PROPS, flex: '1' }) + `,"children":["${label}"]`;
 
-    for (const label of ['Things to extract', 'Logs', 'Pending acceptance', 'Pending changes', 'Accepted']) {
+    for (const label of ['Things to interpret', 'Logs', 'Pending acceptance', 'Pending changes', 'Accepted']) {
       expect(json).toContain(heading(label));
     }
-    expect(json).not.toContain('Things to extract:');
+    expect(json).not.toContain('Things to interpret:');
   });
 
   it('hides a section rather than heading an empty one', () => {
@@ -1497,7 +1502,7 @@ describe('the extraction panel', () => {
     */
     const historyGate = json.indexOf('"condition":{"$":"count(local.passes) ||');
     expect(historyGate).toBeGreaterThan(-1);
-    expect(json.slice(historyGate, historyGate + 200)).toContain('interpretationStore.runningCount');
+    expect(json.slice(historyGate, historyGate + 200)).toContain('weApp.content.runningCount');
     expect(json.indexOf('"Logs"')).toBeGreaterThan(historyGate);
 
     /*
@@ -1529,10 +1534,10 @@ describe('the extraction panel', () => {
       test that navigates by a background colour is a test that fails when somebody changes a
       background colour, which says nothing about whether the section is gated.
     */
-    const chips = json.indexOf('"id":"transcribe.extractionTargets"');
+    const chips = json.indexOf('"id":"transcribe.interpretationTargets"');
     expect(chips, 'the chips are not drawn at all').toBeGreaterThan(-1);
     expect(
-      json.lastIndexOf(`"condition":{"$":"${EXTRACTION_SUBJECT_EXPR}"}`, chips),
+      json.lastIndexOf(`"condition":{"$":"${INTERPRETATION_SUBJECT_EXPR}"}`, chips),
       'the chips are not behind the same "are we in a call" gate as everything else here',
     ).toBeGreaterThan(-1);
   });
@@ -1546,7 +1551,7 @@ describe('the extraction panel', () => {
     */
     // Only where there is no collection at all: the panel otherwise falls back to the messages
     // outside calls, so "join a call" is never the thing it has to say.
-    expect(json).toContain('This space has nothing to extract from.');
+    expect(json).toContain('This space has nothing to interpret.');
     expect(json).not.toContain('Join a call to start extracting');
     expect(json).not.toContain('Start a call.');
     // `emptyState`'s own shape: the larger padding, no `variant` on the sentence, and the delay.
@@ -1568,7 +1573,7 @@ describe('the extraction panel', () => {
 
     expect(scroller).toBeGreaterThan(-1);
     expect(json.indexOf('"we-scroll-area"', scroller + 1)).toBe(-1);
-    expect(scroller).toBeLessThan(json.indexOf('transcribe.extractionTargets'));
+    expect(scroller).toBeLessThan(json.indexOf('transcribe.interpretationTargets'));
   });
 
   it('folds either list away, and remembers which', () => {
@@ -1588,9 +1593,9 @@ describe('the extraction panel', () => {
 
   it('leaves the panel’s own openness to the host', () => {
     // The dock's `edge` returns null while closed and the host gates on the space, so the
-    // `$if datasetStore.currentDataset && extractionOpen` this carried was a second copy of both.
-    expect(json).not.toContain('modules.transcribe.extractionOpen');
-    expect(json).not.toContain('datasetStore.currentDataset');
+    // `$if datasetStore.currentDataset && interpretationOpen` this carried was a second copy of both.
+    expect(json).not.toContain('modules.transcribe.interpretationOpen');
+    expect(json).not.toContain('currentDataset');
   });
 });
 
@@ -1598,7 +1603,7 @@ describe('the extraction panel', () => {
  * The expressions the panel is built from, actually evaluated.
  *
  * Every other assertion in this file reads the serialised schema — does the token appear — and that
- * is the right test for an arrangement. It is the wrong test for a *shape*: `extractionFor` was a
+ * is the right test for an arrangement. It is the wrong test for a *shape*: `interpretationFor` was a
  * `Proxy` first, every string assertion passed, and the panel rendered "No models are set up for AI
  * extraction here" against a space that had several. The expression resolved to `undefined`, and a
  * missing path is undefined by design, so nothing anywhere said a word.
@@ -1609,26 +1614,26 @@ describe('the extraction panel', () => {
 describe('the panel’s reads reach the store', () => {
   const CALL = 'we://a-call-from-last-month';
 
-  /** The extraction half of a transcribe store, in the shape the module publishes it. */
+  /** The interpretation half of a transcribe store, in the shape the module publishes it. */
   const storeBag = (targets: string[]) => ({
     modules: namespace((id) =>
       id === 'transcribe'
         ? namespace((member) =>
             member === 'callId'
               ? markReactive(() => 'we://the-live-call')
-              : member === 'extractionFor'
+              : member === 'interpretationFor'
                 ? markReactive(() =>
                     namespace((collection: string) => ({
                       targets: targets.map((entity) => ({ entity, label: entity, selected: true })),
                       canChoose: true,
-                      canExtract: collection === CALL,
+                      canInterpret: collection === CALL,
                     })),
                   )
                 : undefined,
           )
         : undefined,
     ),
-    routeStore: namespace((member) => (member === 'params' ? markReactive(() => ({ call: CALL })) : undefined)),
+    navigation: namespace((member) => (member === 'params' ? markReactive(() => ({ call: CALL })) : undefined)),
   });
 
   // `markReactive` is the host's own — the tag is a unique symbol, so a hand-rolled stand-in with
@@ -1642,7 +1647,7 @@ describe('the panel’s reads reach the store', () => {
     });
 
   it('resolves the subject to the call in the address', () => {
-    expect(run(EXTRACTION_SUBJECT_EXPR, storeBag(['TaskBlock']))).toBe(CALL);
+    expect(run(INTERPRETATION_SUBJECT_EXPR, storeBag(['TaskBlock']))).toBe(CALL);
   });
 
   /**
@@ -1659,7 +1664,7 @@ describe('the panel’s reads reach the store', () => {
         .map((v) => find(v, type))
         .find(Boolean);
     };
-    const header = (extractionPanel.children as SchemaNode[])[0];
+    const header = (interpretationPanel.children as SchemaNode[])[0];
     const toggle = find(header, 'we-switch')!.props as { disabled: { $: string } };
     // The tooltip round the switch, not the first one in the header (the help's).
     const tooltips: Record<string, unknown>[] = [];
@@ -1679,25 +1684,25 @@ describe('the panel’s reads reach the store', () => {
           ? namespace((member) =>
               member === 'callId'
                 ? markReactive(() => '')
-                : member === 'extractionFor'
+                : member === 'interpretationFor'
                   ? markReactive(() =>
-                      namespace(() => ({ targets: [], canChoose: true, canExtract: false, auto: true })),
+                      namespace(() => ({ targets: [], canChoose: true, canInterpret: false, auto: true })),
                     )
                   : undefined,
             )
           : undefined,
       ),
-      routeStore: namespace((member) => (member === 'params' ? markReactive(() => ({})) : undefined)),
-      spaceStore: namespace((member) =>
-        member === 'root'
-          ? markReactive(() => 'the-space-collection')
-          : member === 'canAdministerCurrentSpace'
-            ? markReactive(() => admin)
+      navigation: namespace((member) => (member === 'params' ? markReactive(() => ({})) : undefined)),
+      spaceSettings: namespace((member) =>
+        member === 'canAdministerCurrentSpace'
+          ? markReactive(() => admin)
+          : member === 'currentSpace'
+            ? markReactive(() => ({ root: 'the-space-collection' }))
             : undefined,
       ),
     });
 
-    expect(run(EXTRACTION_SUBJECT_EXPR, outsideCalls(false))).toBe('the-space-collection');
+    expect(run(INTERPRETATION_SUBJECT_EXPR, outsideCalls(false))).toBe('the-space-collection');
     expect(run(toggle.disabled.$, outsideCalls(false))).toBe(true);
     expect(run(tooltip.content.$, outsideCalls(false))).toBe('Set by whoever administers this space');
     expect(run(toggle.disabled.$, outsideCalls(true))).toBe(false);
@@ -1705,7 +1710,7 @@ describe('the panel’s reads reach the store', () => {
 
   it('finds that call’s targets, which is what the chips count', () => {
     const roots = storeBag(['TaskBlock', 'EventBlock']);
-    const targets = `modules.transcribe.extractionFor[${EXTRACTION_SUBJECT_EXPR}].targets`;
+    const targets = `modules.transcribe.interpretationFor[${INTERPRETATION_SUBJECT_EXPR}].targets`;
 
     expect(run(`count(${targets})`, roots)).toBe(2);
     expect(run(`${targets}.map(t, t.entity)`, roots)).toEqual(['TaskBlock', 'EventBlock']);
@@ -1713,8 +1718,8 @@ describe('the panel’s reads reach the store', () => {
 
   it('finds that call’s answer, not the live call’s', () => {
     const roots = storeBag(['TaskBlock']);
-    const forSubject = `modules.transcribe.extractionFor[${EXTRACTION_SUBJECT_EXPR}].canExtract`;
-    const forLive = 'modules.transcribe.extractionFor[modules.transcribe.callId].canExtract';
+    const forSubject = `modules.transcribe.interpretationFor[${INTERPRETATION_SUBJECT_EXPR}].canInterpret`;
+    const forLive = 'modules.transcribe.interpretationFor[modules.transcribe.callId].canInterpret';
 
     expect(run(forSubject, roots)).toBe(true);
     expect(run(forLive, roots)).toBe(false);
@@ -1786,7 +1791,7 @@ describe('the panel’s reads reach the store', () => {
             ? {}
             : undefined,
       ),
-      routeStore: namespace((member) =>
+      navigation: namespace((member) =>
         member === 'params' ? markReactive(() => ({ call: over.address ?? '' })) : undefined,
       ),
     });
@@ -1905,7 +1910,7 @@ function findNode(
 }
 
 describe('the history of what was read', () => {
-  const json = JSON.stringify(extractionPanel);
+  const json = JSON.stringify(interpretationPanel);
 
   it('reads passes written down against the call on screen', () => {
     /*
@@ -1917,7 +1922,7 @@ describe('the history of what was read', () => {
     expect(json).toContain('"entity":"ModelRun"');
     expect(json).toContain('"via":"runs"');
     expect(json).toContain('"kind":"extraction"');
-    expect(json).toContain(`"anchorId":{"$":"${EXTRACTION_SUBJECT_EXPR}"}`);
+    expect(json).toContain(`"anchorId":{"$":"${INTERPRETATION_SUBJECT_EXPR}"}`);
   });
 
   it('draws the outcome rather than a tick on everything', () => {
@@ -1931,7 +1936,7 @@ describe('the history of what was read', () => {
   it('says what a pass found in the words the chips use', () => {
     /*
       "Things", not "records" — a record is what the graph stores, and the list above these rows is
-      already headed "Things to extract". "No records" also read as a failure to write rather than
+      already headed "Things to interpret". "No records" also read as a failure to write rather than
       as a pass that looked and found nothing, which is an ordinary outcome and the one this line
       reports most often.
     */
@@ -1989,8 +1994,8 @@ describe('the history of what was read', () => {
       extraction `ModelRun` listed under "Logs" in the same panel, the settled half of this feed was the
       same rows again a few hundred pixels higher with no heading to tell them apart.
     */
-    expect(JSON.stringify(extractionActivity)).toContain(
-      'interpretationStore.runningCount && (!routeStore.params.call || routeStore.params.call == modules.transcribe.callId)',
+    expect(JSON.stringify(interpretationActivity)).toContain(
+      'weApp.content.runningCount && (!navigation.params.call || navigation.params.call == modules.transcribe.callId)',
     );
   });
 
@@ -2000,7 +2005,7 @@ describe('the history of what was read', () => {
       its whole line: it ran off the panel, and the row took the room out of the elapsed clock
       instead, folding "1:23" onto two lines.
     */
-    const activity = JSON.stringify(extractionActivity);
+    const activity = JSON.stringify(interpretationActivity);
     expect(activity).toContain('{"type":"we-text","props":{"fontSize":"200","flex":"1","minWidth":"0"}');
     expect(activity).toContain('"flexShrink":"0","whiteSpace":"nowrap"');
   });
@@ -2014,7 +2019,7 @@ describe('the history of what was read', () => {
       the log carried the pressed ones, so between them they showed each pass once; making both
       complete made them duplicates.
     */
-    const activity = JSON.stringify(extractionActivity);
+    const activity = JSON.stringify(interpretationActivity);
     expect(activity).not.toContain('interpretationStore.settledPasses');
     expect(activity).not.toContain('extractions processed');
     // The log keeps its own count, which is the one that survives a reload. On the heading's badge
@@ -2064,7 +2069,7 @@ describe('the history of what was read', () => {
       }
       Object.values(n).forEach(walk);
     };
-    walk(extractionPanel);
+    walk(interpretationPanel);
 
     expect(Object.keys(found).sort()).toEqual([...fields].sort());
 
@@ -2089,7 +2094,7 @@ describe('the history of what was read', () => {
       tree, because what is being asserted is the order of four siblings in one array and every one
       of them is identified by a string that appears exactly once.
     */
-    const chips = json.indexOf('"Things to extract"');
+    const chips = json.indexOf('"Things to interpret"');
     const logs = json.indexOf('"Logs"');
     const awaiting = json.indexOf('"Pending acceptance"');
     const changes = json.indexOf('"Pending changes"');
@@ -2103,28 +2108,28 @@ describe('the history of what was read', () => {
   });
 });
 
-describe('the things to extract fold like every other section', () => {
+describe('the things to interpret fold like every other section', () => {
   /*
     It was the one section in this panel with a heading that did not fold and no count — which is
     also the section a reader most often wants out of the way, since it is settings rather than
     findings.
   */
   it('folds, and counts what is ticked rather than what exists', () => {
-    const json = JSON.stringify(extractionPanel);
+    const json = JSON.stringify(interpretationPanel);
     expect(json).toContain('"$toggleLocal":"targetsOpen"');
     expect(json, 'the count is of every model, not the ticked ones').toContain('.filter(t, t.selected))');
     expect(json).toContain('"persist":"transcribe.targetsOpen"');
   });
 
   it('gives running a pass the same weight as keeping them running', () => {
-    // `secondary` read as the lesser of the two beside an "Auto extract: on" switch, when it is the
+    // `secondary` read as the lesser of the two beside an "Auto-interpret: on" switch, when it is the
     // one that does something this instant.
-    expect(JSON.stringify(extractionPanel)).toContain('"variant":"solid"');
+    expect(JSON.stringify(interpretationPanel)).toContain('"variant":"solid"');
   });
 });
 
 describe('a pass that is running is part of the log', () => {
-  const json = JSON.stringify(extractionPanel);
+  const json = JSON.stringify(interpretationPanel);
   /** Where the Logs heading is, which is where its section begins. */
   const logs = json.indexOf('"Logs"');
   /** Where the stored passes are drawn — the `$each` over the query, inside the same fold. */
@@ -2132,7 +2137,7 @@ describe('a pass that is running is part of the log', () => {
 
   /*
     It used to sit between the chips and this section, where it read as the output of "Things to
-    extract" rather than as the newest entry of the log it becomes one of a second later. It was
+    interpret" rather than as the newest entry of the log it becomes one of a second later. It was
     also the one region in a panel that folds section by section with no heading over it, so a
     readout somebody found distracting had nowhere to go.
   */
@@ -2172,14 +2177,14 @@ describe('a pass that is running is part of the log', () => {
     // From the heading rather than from the top: the panel has a spinner of its own further up —
     // searching the whole document finds that one and says nothing about this section.
     const spinner = json.indexOf('"we-animated-icon"', logs);
-    const exportButton = json.indexOf('"Export the extraction log"', logs);
+    const exportButton = json.indexOf('"Export the interpretation log"', logs);
     expect(spinner, 'the Logs heading has a spinner').toBeGreaterThan(-1);
     expect(spinner, 'the spinner comes before the export button, not after it').toBeLessThan(exportButton);
     expect(spinner, 'the heading spins before the rows are reached — it is in the header').toBeLessThan(storedRows);
   });
 });
 
-describe('the extraction chips say what they are', () => {
+describe('the interpretation chips say what they are', () => {
   /*
     They read as a row of small buttons: the same radius as every other control in the panel, with
     the state carried by weight alone. Weight is a comparison — it means something once the row
@@ -2187,20 +2192,30 @@ describe('the extraction chips say what they are', () => {
     read against.
   */
   it('are pills, and tick the ones that are on', () => {
-    const chips = JSON.stringify(extractionTargets);
+    const chips = JSON.stringify(interpretationTargets);
     expect(chips).toContain('"r":"pill"');
     const tick = chips.indexOf('"name":"check"');
     expect(tick, 'a selected chip says nothing about itself').toBeGreaterThan(-1);
-    expect(
-      chips.lastIndexOf('"condition":{"$":"target.selected"}', tick),
-      'the tick is drawn whether or not the chip is on',
-    ).toBeGreaterThan(-1);
+    // In a slot that is always there, hidden by opacity: a tick that came and went widened the chip
+    // and moved every chip after it on each press.
+    expect(chips.lastIndexOf('"opacity":{"$":"target.selected ? 1 : 0"}', tick)).toBeGreaterThan(-1);
+    expect(chips.lastIndexOf('"condition":{"$":"target.selected"}', tick)).toBe(-1);
+  });
+
+  it('are grouped by the bundle that brought them, with the space’s own last and one switch for each', () => {
+    const chips = JSON.stringify(interpretationTargets);
+    expect(chips).toContain('weApp.bundles.installed');
+    expect(chips).toContain('t.entity in bundle.shapes');
+    expect(chips).toContain('This space');
+    expect(chips.indexOf('bundle.name')).toBeLessThan(chips.indexOf('This space'));
+    expect(chips).toContain('modules.transcribe.toggleInterpretationGroup');
+    expect(chips).toContain('"label":"Interpret all"');
   });
 
   it('sit in no well', () => {
     // A row of pills is already a group; the box drew a second boundary round it and took the room
     // the chips wrap in. It is also where a colour with no role to name it was being reached for.
-    expect(JSON.stringify(extractionPanel)).not.toContain('surface-sunken');
+    expect(JSON.stringify(interpretationPanel)).not.toContain('surface-sunken');
   });
 });
 
@@ -2225,7 +2240,7 @@ describe('the composer', () => {
 
   it('appears only with a call on screen, and writes into that call — never the space', () => {
     /*
-      The extraction subject falls back to the space collection outside any call, so the extraction
+      The interpretation subject falls back to the space collection outside any call, so the interpretation
       panel can show loose messages. The composer used to share it, which put a box under "start or
       join a call" that wrote whatever was typed into the space. Messages typed outside a call are
       the Feed's.
@@ -2235,9 +2250,9 @@ describe('the composer', () => {
       (n) => n.type === '$if' && String((n.props as { condition?: { $?: string } })?.condition?.$).includes('callId'),
     ) as { props: { condition: { $: string } } } | undefined;
     const condition = gate?.props.condition.$ ?? '';
-    expect(condition).toContain('routeStore.params.call');
+    expect(condition).toContain('navigation.params.call');
     expect(condition).toContain('modules.transcribe.callId');
-    expect(condition).not.toContain('spaceStore.root');
+    expect(condition).not.toContain('spaceSettings.currentSpace.root');
     const send = (composer?.props.onSubmit as { $if: { then: Record<string, unknown>[] } }).$if.then;
     const branch = (send.find((step) => '$if' in step) as { $if: { else: { args: { $: string }[] } } }).$if;
     expect(branch.else.args[0].$).toBe(condition);
@@ -2287,7 +2302,7 @@ describe('the composer', () => {
     expect(branch.then.$invoke).toBe('modules.transcribe.reply');
     expect(branch.else.$invoke).toBe('modules.transcribe.addMessage');
     expect(branch.else.args).toEqual([
-      { $: 'routeStore.params.call ? routeStore.params.call : modules.transcribe.callId' },
+      { $: 'navigation.params.call ? navigation.params.call : modules.transcribe.callId' },
       { $: 'event.text' },
       { $: 'event.marks' },
     ]);
@@ -2321,7 +2336,7 @@ describe("the transcript's reply", () => {
   are linked as `recognised` now, and drawn in their own section, saying where they were first found.
 */
 describe('records a conversation recognised', () => {
-  const panelJson = JSON.stringify(extractionPanel);
+  const panelJson = JSON.stringify(interpretationPanel);
 
   it('reads them beside what it made, and lists them apart from Accepted', () => {
     expect(panelJson).toContain('"recognised":{"order":{"createdAt":"desc"}}');
@@ -2338,7 +2353,7 @@ describe('records a conversation recognised', () => {
 });
 
 describe('the way to AI settings', () => {
-  const opensAiSettings = '{"$invoke":"shellStore.openShellView","args":["settings","/ai"]}';
+  const opensAiSettings = '{"$invoke":"shell.openView","args":["settings","/ai"]}';
   const statusJson = JSON.stringify(captureStatus);
 
   it('is offered only to a connection that can change the models', () => {
@@ -2346,8 +2361,8 @@ describe('the way to AI settings', () => {
     // with nothing on it they could do.
     const offers = statusJson.split(opensAiSettings).length - 1;
     expect(offers).toBeGreaterThan(0);
-    expect(statusJson).not.toContain('runtimeStore.canManageAi');
-    expect(statusJson.split('{"$":"runtimeStore.canConfigureAi"}').length - 1).toBe(offers);
+    expect(statusJson).not.toContain('weApp.ai.canManageAi');
+    expect(statusJson.split('{"$":"weApp.ai.canConfigureAi"}').length - 1).toBe(offers);
   });
 
   it('is offered beside a model that cannot run, which waiting may never fix', () => {
@@ -2360,5 +2375,77 @@ describe('the way to AI settings', () => {
           '{"$":"modules.transcribe.modelUnready"}',
     );
     expect(JSON.stringify(unready)).toContain(opensAiSettings);
+  });
+});
+
+/**
+ * Narrowing the suggestions to some shapes: the counts the chips show and the list that is left. The
+ * panel's own expressions, evaluated by the real expression functions against a call with a mixed bag
+ * of suggestions.
+ */
+describe('the shape filter on the suggestions', () => {
+  const rows = [
+    { id: 'g1', kind: 'create', entity: 'StateOfAffair' },
+    { id: 'g2', kind: 'create', entity: 'StateOfAffair' },
+    { id: 'q1', kind: 'create', entity: 'Question' },
+    { id: 'w1', kind: 'create', entity: 'WorkItem' },
+    // A suggested change to an agreed record is not a new suggestion: not counted, not filtered.
+    { id: 'w2', kind: 'update', entity: 'WorkItem' },
+  ];
+
+  const read = (source: string, hidden: string[], shape?: string) =>
+    evaluateExpression(parseCached(source), {
+      root: (name) => {
+        const roots: Record<string, unknown> = {
+          navigation: { params: { call: 'c1' } },
+          modules: { transcribe: { callId: '', proposalsFor: { c1: rows } } },
+          spaceSettings: { currentSpace: { root: 'space' } },
+          local: { hiddenShapes: hidden },
+          shape,
+        };
+        return name in roots ? { bound: true, value: roots[name] } : { bound: false, value: undefined };
+      },
+      call: (name, args) =>
+        listFunctions()
+          .find((f) => f.name === name)
+          ?.impl(args, { context: {}, stores: {} }),
+    });
+
+  it('lists each shape once, in the order they arrived, leaving out suggested changes', () => {
+    expect(read(PROPOSAL_SHAPES, [])).toEqual(['StateOfAffair', 'Question', 'WorkItem']);
+  });
+
+  it('counts the new suggestions of each shape', () => {
+    expect(read(PROPOSALS_OF_SHAPE, [], 'StateOfAffair')).toBe(2);
+    expect(read(PROPOSALS_OF_SHAPE, [], 'Question')).toBe(1);
+    // The change to a work item is not a new work item.
+    expect(read(PROPOSALS_OF_SHAPE, [], 'WorkItem')).toBe(1);
+  });
+
+  it('shows every new suggestion until a shape is switched off', () => {
+    expect((read(SHOWN_NEW_PROPOSALS, []) as { id: string }[]).map((p) => p.id)).toEqual(['g1', 'g2', 'q1', 'w1']);
+  });
+
+  it('puts away only the suggestions of the shapes switched off', () => {
+    expect((read(SHOWN_NEW_PROPOSALS, ['StateOfAffair']) as { id: string }[]).map((p) => p.id)).toEqual(['q1', 'w1']);
+    expect(read(SHOWN_NEW_PROPOSALS, ['StateOfAffair', 'Question', 'WorkItem'])).toEqual([]);
+  });
+
+  it('keeps counting a shape that is switched off, so its chip says what is waiting behind it', () => {
+    expect(read(PROPOSALS_OF_SHAPE, ['StateOfAffair'], 'StateOfAffair')).toBe(2);
+  });
+
+  it('offers the chips and a second reading beside them, filtering the list the cards are drawn from', () => {
+    const json = JSON.stringify(interpretationPanel);
+    expect(json).toContain('Interpret again');
+    expect(json).toContain('"$toggleLocalIn":"hiddenShapes"');
+    expect(json).toContain('"hiddenShapes":{"type":"array","initial":[]}');
+    // The new-suggestions grid draws the filtered list, not the whole one.
+    expect(json).toContain(`"items":{"$":${JSON.stringify(SHOWN_NEW_PROPOSALS)}},"as":"proposal"`);
+  });
+
+  it('reads the call again with the shapes chosen under Things to interpret, as Interpret now does', () => {
+    const again = JSON.stringify(interpretationPanel).split('Interpret again')[0].split('"type":"we-button"').pop()!;
+    expect(again).toContain('modules.transcribe.interpretCollection');
   });
 });

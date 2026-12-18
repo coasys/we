@@ -1,7 +1,7 @@
 /**
  * A rail button says when something is happening behind it.
  *
- * The signal that "somebody's extraction pass is running" used to be a square in the call bar,
+ * The signal that "somebody's interpretation pass is running" used to be a square in the call bar,
  * which only exists during a call and doubled as the switch that stops the pass. The rail is where
  * the panel is opened from and outlives the call, so the glance moved here — and it is asserted on
  * the expansion because the failure mode is silent: a button with no busy state simply never spins.
@@ -23,11 +23,19 @@ describe('a rail button', () => {
     expect(glyph(button)).toEqual({ type: 'we-icon', props: { name: 'gear' } });
   });
 
+  it('names the button for assistive tech with the same words as its tooltip', () => {
+    const button = railButton({ icon: 'gear', tooltip: 'Settings' }) as Node;
+    const inner = button.children?.[0] as Node;
+
+    expect(button.props?.content).toBe('Settings');
+    expect(inner.props?.label).toBe('Settings');
+  });
+
   it('swaps the icon for a spinner while busy, rather than adding one beside it', () => {
     // A rail button is a square with one glyph in it. A second object beside the icon makes the
     // column's width a lie, exactly as a label would.
     const busy = { $: 'mod.busy' };
-    const button = railButton({ icon: 'sparkle', tooltip: 'Extraction', busy }) as Node;
+    const button = railButton({ icon: 'sparkle', tooltip: 'Interpretation', busy }) as Node;
     const swap = glyph(button);
 
     expect(swap.type).toBe('$if');
@@ -213,7 +221,7 @@ describe('a compact rail', () => {
 
   it('draws not even its bar while something has the whole window', () => {
     /*
-      `barHidden` — the caller's read of `shellStore.chromeCovered`, a store-free stand-in here —
+      `barHidden` — the caller's read of `layoutStore.chromeCovered`, a store-free stand-in here —
       takes the shut bar away while a cover holds the whole window, chrome and all. A bar left
       drawn would stand over a cover it can no longer be cleared of.
     */
@@ -250,7 +258,7 @@ describe('a compact rail', () => {
 
   it('shuts what a caller calls shut — a lane is not the rail’s local', () => {
     // The Coasys tree is a PanelLane on a phone: its rows fold the lane, not `expanded`.
-    const fold = { $invoke: 'shellStore.setLaneCollapsed', args: ['tree', true] };
+    const fold = { $invoke: 'layout.setLaneCollapsed', args: ['tree', true] };
     expect(closeWhenCompact(compact, fold)).toEqual({ $if: { condition: compact, then: fold } });
   });
 });

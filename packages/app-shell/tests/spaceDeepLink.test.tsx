@@ -23,6 +23,7 @@ const about: ResolvedView = {
   id: 'about',
   segment: 'about',
   schema: {
+    schemaVersion: 1,
     id: 'about',
     meta: { name: 'About', description: '', icon: '', role: 'view', segment: 'about' },
     type: 'span',
@@ -31,7 +32,7 @@ const about: ResolvedView = {
   },
 };
 
-const gate: ViewGate = { activeIds: 'spaceStore.enabledViewIds', notInSpace: { type: 'span', children: [] } };
+const gate: ViewGate = { activeIds: 'weApp.spaces.enabledViewIds', notInSpace: { type: 'span', children: [] } };
 
 /** The default template's shape: a space layout holding the join prompt, over the space's sections. */
 function table(withGate: ViewGate = gate): RouteSchema[] {

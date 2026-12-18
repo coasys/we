@@ -3,18 +3,18 @@ package org.coasys.app.devicekey
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
-import uniffi.we_phone_custody.Header
-import uniffi.we_phone_custody.StoreReply
-import uniffi.we_phone_custody.StoreRequest
-import uniffi.we_phone_custody.StoreTransport
-import uniffi.we_phone_custody.TransportException
+import uniffi.ad4m_phone_custody.Header
+import uniffi.ad4m_phone_custody.StoreReply
+import uniffi.ad4m_phone_custody.StoreRequest
+import uniffi.ad4m_phone_custody.StoreTransport
+import uniffi.ad4m_phone_custody.TransportException
 
 /**
  * The plugin's requests to an identity store. Plain `HttpURLConnection`, so the platform's TLS and
  * the app's network security config apply. What the store answered, any status, goes back to the
  * Rust side to read; only a request that got no answer throws.
  *
- * [post] and [get] are a claim's two requests (phase 2a). [send] is everything else, the
+ * [post] and [get] are a claim's two requests, for joining. [send] is everything else, the
  * [StoreTransport] the Rust side's `ViaStore` speaks through ([Transport]): any method, the headers
  * the Rust side signed, and bytes both ways.
  *
@@ -142,7 +142,7 @@ internal object StoreHttp {
 
   /**
    * The identity store as the Rust side's HTTP. Blocking: the Rust side calls it on the thread
-   * that called into Rust, which is never the main thread (see `crates/phone-custody/src/ports.rs`
+   * that called into Rust, which is never the main thread (see ad4m's `ad4m-phone-custody/src/ports.rs`
    * for why the port is blocking rather than async).
    */
   object Transport : StoreTransport {

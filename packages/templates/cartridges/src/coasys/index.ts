@@ -14,18 +14,22 @@ import { coasysApp } from './app.ts';
 import { coasysBase } from './base.ts';
 import { coasysBootScreen } from './boot.ts';
 import { coasysBrand } from './brand.ts';
-import { coasysSpace } from './space/shell.ts';
+import { conversationShapes, conversationTopicWorkflow, deliveryWorkflow } from './conversation.ts';
+import { coasysSpace } from './space/template.ts';
+import { specMapPage } from './specMap.ts';
 import { coasysStarter } from './starter.ts';
 import { coasysTheme, glowTheme } from './themes.ts';
 
 export const coasys: Cartridge = {
   id: 'coasys',
-  name: 'Coasys',
-  description: 'Your community’s conversations, calls and the work that comes out of them, on devices you run.',
+  // The bundle's name, which the Social DNA list, the tree and the interpretation groups show. The
+  // app calls itself Coasys through `brand`.
+  name: 'Discussions',
+  description: 'Your community’s conversations, calls and the work that comes out of them.',
   app: coasysApp,
-  shell: coasysSpace,
-  sections: [],
-  pages: [coasysAbout],
+  spaceTemplate: coasysSpace,
+  views: [],
+  pages: [coasysAbout, specMapPage],
   // Nico's look leads: what a new Coasys space and the app wear until somebody chooses.
   theme: glowTheme,
   // Josh's, with a light and a dark side, to switch to in Appearance.
@@ -34,7 +38,10 @@ export const coasys: Cartridge = {
   bootScreen: coasysBootScreen,
   // Before a session, on every platform: the first run, where to connect, offline.
   base: coasysBase,
-  shapes: [],
+  // What a call is interpreted into, and how a topic and an action item move: the app's own
+  // vocabulary, not WE's.
+  shapes: conversationShapes,
+  workflows: [conversationTopicWorkflow, deliveryWorkflow],
   modules: ['call', 'transcribe', 'feed', 'graph'],
   // Every space a member opens in Coasys is drawn as a Coasys space.
   display: 'ours',
@@ -65,7 +72,7 @@ export const coasys: Cartridge = {
           children: ['coasys-canvas', 'card-brief', 'card-pilot', 'card-venue', 'card-invites'],
         },
       },
-      // The canvas itself, named by the landmark the shell reads as `spaceStore.landmarks.canvas`.
+      // The canvas itself, named by the landmark a template reads from its `SpaceLandmark` query.
       // Its children are the placements — the canvas's membership.
       {
         entity: 'CollectionBlock',
@@ -206,6 +213,6 @@ export const coasys: Cartridge = {
         relations: { source: 'card-pilot', target: 'card-venue' },
       },
     ],
-    route: '/space/preview-coasys?view=canvas',
+    route: '/space/preview-coasys/canvas',
   },
 };

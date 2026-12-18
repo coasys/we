@@ -22,7 +22,7 @@ describe('the task board', () => {
     expect(queries.boardOnlySource.when).toEqual({ $: 'false' });
     // Declared so every list can name it. On a board that does not read people it is asked only where
     // the space's states ask for agreement, since whose approval counts can be read off it.
-    expect(queries.involvements.when).toEqual({ $: 'spaceStore.taskWorkflowEnabled' });
+    expect(queries.involvements.when).toEqual({ $: 'vocabulary.taskFlow' });
     expect(queries.board.include).toEqual({ children: true });
     expect(queries.pool.entity).toBe('TaskBlock');
     // A limit here was the one place the design broke its own rule: the card past it did not land
@@ -31,11 +31,13 @@ describe('the task board', () => {
     expect(queries.columns.limit).toBeUndefined();
     // And the pool waits for the board: its anchor is read off the board record, and an unresolved
     // anchor would be pruned into "the whole space" for a frame.
-    expect(queries.pool.when).toEqual({ $: 'local.boardLoaded' });
+    expect(queries.pool.when).toEqual({ $: 'answered(local.boardStatus)' });
   });
 
   it('holds a loading state until every subscription has answered, then fades the board in', () => {
-    expect(json).toContain('"condition":{"$":"local.boardLoaded && local.columnsLoaded && local.poolLoaded"}');
+    expect(json).toContain(
+      '"condition":{"$":"answered(local.boardStatus) && answered(local.columnsStatus) && answered(local.poolStatus)"}',
+    );
     expect(json).toContain('"enterTransition":{"type":"fade"');
     expect(json).toContain('"type":"we-animated-icon"');
   });
@@ -59,7 +61,7 @@ describe('the task board', () => {
   it('draws from the pool less what nobody has kept, while the reader hides it', () => {
     // Before the board is worked out, so the counts and Unplaced agree with what is shown.
     expect(json).toContain(
-      "records: ((routeStore.params.suggestions == 'hide') ? local.pool.filter(r, !(r.id in modules.transcribe.unconfirmedIds)) : local.pool)",
+      "records: ((navigation.params.suggestions == 'hide') ? local.pool.filter(r, !(r.id in modules.transcribe.unconfirmedIds)) : local.pool)",
     );
   });
 
@@ -164,7 +166,7 @@ describe('a board read by who is on the work', () => {
   it('hands every drag the column’s whole order, so a filtered column cannot reorder what it hides', () => {
     // Both the reorder inside a column and the move into one.
     expect(text).toContain(
-      '"$invoke":"spaceStore.arrangeColumn","args":[{"$":"col.id"},{"$":"arg.detail"},{"$":"arrangedBoard(',
+      '"$invoke":"ops.core.arrangeColumn","args":[{"$":"{ column: col.id, ids: arg.detail, order: arrangedBoard(',
     );
     expect(text.match(/\.contents\[arg\.detail\.to\]\.order/g)?.length).toBeGreaterThanOrEqual(2);
   });
@@ -174,7 +176,9 @@ describe('a board read by who is on the work', () => {
   });
 
   it('draws who is on a card as one stack of three that opens the picker, and never the creator', () => {
-    expect(text).toContain('"$invoke":"spaceStore.setInvolvement"');
+    // Your own part with no question, anybody else's through the operation the host confirms.
+    expect(text).toContain('"$invoke":"ops.core.setOwnInvolvement"');
+    expect(text).toContain('"$invoke":"ops.core.setInvolvement"');
     expect(text).toContain('involvementMenu({');
     expect(text).toContain('"max":3');
     // A reviewer is told apart by the ring the host gives the part, not by a second glyph.
@@ -185,7 +189,8 @@ describe('a board read by who is on the work', () => {
       '"type":"$agent","props":{"did":{"$":"card.author"},"as":"author"},"children":[{"type":"Row","props":{"ay":"center"',
     );
     // And a board without people keeps the name the conversation said, and nothing else.
-    expect(json).not.toContain('spaceStore.setInvolvement');
+    expect(json).not.toContain('ops.core.setInvolvement');
+    expect(json).not.toContain('ops.core.setOwnInvolvement');
   });
 
   it('gives each stack a hovercard of its own, and keeps where the card came from off them', () => {
@@ -195,9 +200,9 @@ describe('a board read by who is on the work', () => {
     // One hovercard per stack, each listing only its own people.
     expect(extracted.match(/"slot":"content"/g)?.length).toBeGreaterThanOrEqual(3);
     expect(extracted).toContain("p.semantic == 'reviewing').filter(p, p.kind == part.slug)");
-    // Provenance is the extracted mark's to say, never a people hovercard's.
-    expect(extracted).toContain('Extracted from the conversation');
-    expect(extracted).toContain('generatedRun({ record: card }) || (card.x)');
+    // Provenance is the interpreted mark's to say, never a people hovercard's.
+    expect(extracted).toContain('Interpreted from the conversation');
+    expect(extracted).toContain('(card.generatedBy.id ?? card.generatedBy) || (card.x)');
     expect(extracted).not.toContain('Added by');
   });
 
@@ -220,22 +225,63 @@ describe('a board read by who is on the work', () => {
 
 describe('selecting a card, and adding a column', () => {
   const select = {
-    selected: 'routeStore.params.card',
-    onSelect: { $invoke: 'routeStore.setParam', args: ['card', { $: 'card.id' }] },
+    selected: 'navigation.params.card',
+    onSelect: { $invoke: 'navigation.setParam', args: ['card', { $: 'card.id' }] },
   };
   const selectable = JSON.stringify(taskBoard({ boardId: { $: 'local.boardId' }, empty: { type: 'Column' }, select }));
 
   it('selects on a press and draws the selected card in the accent', () => {
-    expect(selectable).toContain('"onClick":{"$invoke":"routeStore.setParam","args":["card",{"$":"card.id"}]}');
-    expect(selectable).toContain("(card.id == routeStore.params.card) ? '1px solid accent'");
+    expect(selectable).toContain('"onClick":{"$invoke":"navigation.setParam","args":["card",{"$":"card.id"}]}');
+    expect(selectable).toContain("(card.id == navigation.params.card) ? '1px solid accent'");
     // And a board that selects nothing has no press to answer.
-    expect(json).not.toContain('routeStore.params.card');
+    expect(json).not.toContain('navigation.params.card');
   });
 
   it('offers a new column after the last one, and in the empty state, never under the board', () => {
     expect(json).toContain('"label":"Add column"');
     expect(json).not.toContain('Columns are this board’s own');
     expect(json.match(/"\$setLocal":"addColumnOpen","value":true/g)?.length).toBeGreaterThanOrEqual(3);
+  });
+
+  it('adds and renames a column through the column operations, one params object each', () => {
+    const calls: { $invoke: string; args: unknown[] }[] = [];
+    const walk = (value: unknown): void => {
+      if (Array.isArray(value)) value.forEach(walk);
+      else if (value && typeof value === 'object') {
+        const node = value as Record<string, unknown>;
+        if (typeof node.$invoke === 'string' && node.$invoke.startsWith('ops.core.'))
+          calls.push(node as { $invoke: string; args: unknown[] });
+        Object.values(node).forEach(walk);
+      }
+    };
+    walk(board);
+    const named = (name: string) => calls.filter((call) => call.$invoke === `ops.core.${name}`);
+    const states = { $: 'vocabulary.offeredTaskStates.map(s, { slug: s.slug, name: s.name })' };
+
+    // From Unplaced, a column bound to the state whose work turned up there; from the form, a lane
+    // unless a state was picked — an empty pick is sent as no slug, not stored as an empty one.
+    const adds = named('addBoardColumn').map((call) => call.args);
+    expect(adds).toHaveLength(2);
+    expect(adds).toEqual(
+      expect.arrayContaining([
+        [{ board: { $: 'local.boardId' }, name: { $: 'state.name' }, slug: { $: 'state.slug' }, states }],
+        [
+          {
+            board: { $: 'local.boardId' },
+            name: { $: 'local.columnName' },
+            slug: { $: 'local.columnSlug ? local.columnSlug : null' },
+            states,
+          },
+        ],
+      ]),
+    );
+    // The rename sheet is drawn wherever a column's menu is, each the same call.
+    const renames = named('renameBoardColumn');
+    expect(renames.length).toBeGreaterThan(0);
+    for (const call of renames)
+      expect(call.args).toEqual([{ column: { $: 'col.id' }, name: { $: 'local.renameTitle' }, states }]);
+    expect(json).not.toContain('spaceStore.addBoardColumn');
+    expect(json).not.toContain('spaceStore.renameBoardColumn');
   });
 
   it('draws nobody on a card as a dashed face the size of a real one', () => {
@@ -249,14 +295,33 @@ describe('selecting a card, and adding a column', () => {
 describe('a task board in a space that asks for agreement', () => {
   it('reads each card’s waiting move off the board once, and offers Approve and Withdraw on it', () => {
     expect(json).toContain('.workflow[card.id]].filter(w, w)');
-    expect(json).toContain('"$invoke":"spaceStore.approveTaskMove"');
-    expect(json).toContain('"$invoke":"spaceStore.withdrawTaskMove"');
+    // Agreeing is asking for the same move; withdrawing takes this agent's vote back.
+    expect(json).toContain(
+      '"$invoke":"workflows.move","args":[{"$":"vocabulary.taskFlow"},{"$":"card.id"},{"$":"wait.to"}]',
+    );
+    expect(json).toContain('"$invoke":"workflows.withdraw","args":[{"$":"vocabulary.taskFlow"},{"$":"card.id"}]');
+    // The runs the board reads its waiting moves from are the task workflow's, through the contract.
+    expect(json).toContain('runs: workflows.runs[vocabulary.taskFlow]');
+    expect(json).not.toContain('spaceStore.taskRuns');
+  });
+
+  it('asks for a drop into a bound column, and places the card only once the move has happened', () => {
+    // Where the space's states ask for agreement: the task workflow is asked, and the card placed once
+    // the move is done — a move waiting for agreement ends pending, so nothing is placed.
+    expect(json).toContain(
+      '"$invoke":"workflows.move","args":[{"$":"vocabulary.taskFlow"},{"$":"arg.detail.id"},{"$":"find(local.columns, { id: arg.detail.to }).slug"}]',
+    );
+    expect(json).toContain('"onSuccess":[{"$invoke":"ops.core.moveCard"');
+    // Where they ask for none, and into a lane, the drop is the card's move alone.
+    expect(json).toContain(
+      '"condition":{"$":"find(local.columns, { id: arg.detail.to }).slug && vocabulary.taskFlow"}',
+    );
     expect(json).toContain('"condition":{"$":"wait.canApprove"}');
     expect(json).toContain('"condition":{"$":"wait.mine"}');
   });
 
   it('can draw only the cards waiting on the viewer, and offers that only in a space with a workflow', () => {
     expect(json).toContain('awaitingMe: local.boardAwaiting');
-    expect(json).toContain('spaceStore.taskWorkflowEnabled && (count(');
+    expect(json).toContain('vocabulary.taskFlow && (count(');
   });
 });

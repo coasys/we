@@ -21,7 +21,8 @@ import {
   type KeySigner,
   loginWithDeviceKey,
   type Renewal,
-} from './keySession';
+} from './deviceKeySession';
+import { requireEncrypted } from './keySession';
 
 /** A tenant's open session on one host. */
 interface OpenSession {
@@ -33,14 +34,28 @@ interface OpenSession {
 export interface HostPortDeps {
   connect?: (url: string, token?: string) => Ad4mClient;
   signer?: KeySigner;
+  /**
+   * This computer's own executor, which holds the device key and signs a tenant login. It is not the
+   * operator half's `client` when another host serves this computer: the key stays here, the page
+   * (and so the operator surface) is the serving host's. Absent means `client` is both.
+   */
+  signerClient?: Ad4mClient;
+  /**
+   * Whether this computer operates the executor `client` reaches. False where a host serves it as a
+   * tenant: the port then has no operator half. Absent means it does.
+   */
+  operates?: boolean;
 }
 
 export function createAd4mHostPort(client: Ad4mClient, deps: HostPortDeps = {}): HostPort {
   const connect = deps.connect ?? ((url: string, token?: string) => new Ad4mClient(url, token));
-  const signer = deps.signer ?? executorSigner(client.agent);
+  const signer = deps.signer ?? executorSigner((deps.signerClient ?? client).agent);
 
   /** Logs in to the host at `url` as the person, and keeps the session renewed. */
   async function login(url: string, ended: () => void): Promise<OpenSession> {
+    // Before anything is sent: the challenge and the proof, and then the token in the socket's URL, would
+    // cross the network unencrypted. The address keeps its path, which the executor's address includes.
+    requireEncrypted(new URL(url));
     // A challenge and a login need no token: a client of this try's own, closed once it has answered.
     const anonymous = connect(url);
     let session: KeySession;
@@ -61,14 +76,24 @@ export function createAd4mHostPort(client: Ad4mClient, deps: HostPortDeps = {}):
         ended();
       },
     });
+    // The host revoked the grant: renewing it cannot work, so end this session and let the next call
+    // log in again. Nothing is replayed.
+    tenant.onAuthFailed(() => {
+      renewal.stop();
+      tenant.close();
+      ended();
+    });
     return { client: tenant, renewal };
   }
 
   function tenant(url: string): TenantHostPort {
     let open: Promise<OpenSession> | null = null;
 
-    /** The session, opened on first use; one that failed or ended is opened afresh by the next call. */
-    const session = (): Promise<Ad4mClient> => {
+    /**
+     * Runs `call` on the session, opened on first use; one that failed or ended is opened afresh by the
+     * next call.
+     */
+    const onSession = <T>(call: (client: Ad4mClient) => Promise<T>): Promise<T> => {
       if (!open) {
         const attempt = login(url, () => {
           if (open === attempt) open = null;
@@ -78,19 +103,26 @@ export function createAd4mHostPort(client: Ad4mClient, deps: HostPortDeps = {}):
           if (open === attempt) open = null;
         });
       }
-      return open.then((s) => s.client);
+      const mine = open;
+      return mine.then((s) => {
+        // `close()` (or the end of the session) ran while this call waited for the login: the client is
+        // closed or closing, and calling it would open a connection nobody owns.
+        // The check and the call run in one continuation, so no `close()` falls between them.
+        if (open !== mine) throw new Error('The host session was closed.');
+        return call(s.client);
+      });
     };
 
     return {
-      usage: async () => (await session()).host.usage(),
+      usage: () => onSession((c) => c.host.usage()),
       leave: async (keepData) => {
-        const left = await (await session()).host.leave(keepData);
+        const left = await onSession((c) => c.host.leave(keepData));
         // The session belongs to a tenant that is no longer there.
         close();
         return left;
       },
-      exportFile: async () => (await session()).data.exportFile(),
-      importFile: async (file) => (await session()).data.importFile(file),
+      exportFile: () => onSession((c) => c.data.exportFile()),
+      importFile: (file) => onSession((c) => c.data.importFile(file)),
       close,
     };
 
@@ -107,6 +139,7 @@ export function createAd4mHostPort(client: Ad4mClient, deps: HostPortDeps = {}):
     }
   }
 
+  if (deps.operates === false) return { tenant };
   return {
     operator: {
       info: () => client.host.info(),

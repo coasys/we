@@ -17,10 +17,11 @@ export function PublishToMarketplaceModal(props: Props) {
   const identity = useEditorHost().identity;
   const templateStore = useEditorHost().template;
   const themeStore = useEditorHost().theme;
+  const session = useEditorHost().session;
 
   const isTheme = () => props.type === 'theme';
 
-  const baseTheme = () => themeStore.editingTheme() ?? themeStore.currentTheme();
+  const baseTheme = () => session.editingTheme() ?? themeStore.currentTheme();
 
   const [name, setName] = createSignal(
     isTheme() ? (baseTheme().name ?? '') : (templateStore.currentTemplate.meta?.name ?? ''),

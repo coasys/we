@@ -18,14 +18,15 @@ import { applyThemeVars, registerNamedThemes, themeParametersToStyle } from './t
   registers for every theme it holds that this package does not. `discord` is the preset that pins
   its own roles, which several tests below need.
 */
-beforeAll(() =>
-  registerNamedThemes((name) =>
+let releaseNamedThemes: () => void = () => {};
+beforeAll(() => {
+  releaseNamedThemes = registerNamedThemes((name) =>
     name in SHOWCASE_THEME_PRESETS
       ? SHOWCASE_THEME_PRESETS[name as keyof typeof SHOWCASE_THEME_PRESETS].parameters
       : undefined,
-  ),
-);
-afterAll(() => registerNamedThemes(undefined));
+  );
+});
+afterAll(() => releaseNamedThemes());
 
 /** A minimal stand-in for an element's inline style, so this needs no DOM. */
 function fakeRoot() {

@@ -75,7 +75,7 @@ describe('a panel’s titlebar in full screen', () => {
     // on that panel's own maximised flag. Hidden rather than disabled, which is the choice `fitButton`
     // already makes for a module publishing no aspect: a control that does nothing is worse than one
     // that is not there.
-    const maximised = gates(frame).filter((path) => path === `shellStore.dockPlacement['${entry.id}'].maximised`);
+    const maximised = gates(frame).filter((path) => path === `weApp.layout.dockPlacement['${entry.id}'].maximised`);
     expect(maximised).toHaveLength(5);
 
     // Named, for the one whose tooltip is a plain string — the others write theirs conditionally,
@@ -130,13 +130,13 @@ describe('the way back to the layout an interface declared', () => {
   it('is disabled rather than absent when there is nothing to go back to', () => {
     // The same choice displaceButton makes: a control that vanishes when you move a panel is one you
     // stop looking for, and the disabled state carries the actual rule.
-    expect(reset?.disabled).toEqual({ $: `!shellStore.layoutPinned['${entry.id}']` });
+    expect(reset?.disabled).toEqual({ $: `!weApp.layout.layoutPinned['${entry.id}']` });
   });
 
   it('forgets the stored placement rather than writing the declared one', () => {
     // Deleting is what keeps the panel following the layout afterwards, including when the template
     // changes it. Writing the declared placement would pin it to today's version for ever.
-    expect(reset?.onAction).toEqual({ $invoke: 'shellStore.resetDockToLayout', args: [entry.id] });
+    expect(reset?.onAction).toEqual({ $invoke: 'weApp.layout.resetDockToLayout', args: [entry.id] });
   });
 
   it('comes before the eight positions, not among them', () => {
@@ -155,26 +155,26 @@ describe('the way back to the layout an interface declared', () => {
  * module's store has it. A template panel's keys are minted per panel into `hostDockStores` — where
  * the shell reads `edge`/`size`/`float` in TypeScript — and the close button is not read that way:
  * it is a schema `$invoke`, resolved against the real `shellStore` surface, which has no
- * `close:extraction`. So the button rendered, took the click, and logged
- * `method "close:extraction" not found on store "shellStore"`: an authored panel could not be
+ * `close:interpretation`. So the button rendered, took the click, and logged
+ * `method "close:interpretation" not found on store "shellStore"`: an authored panel could not be
  * closed at all, and the log was the only sign.
  */
 describe('a dock whose close takes an argument', () => {
   const authored = {
-    id: 'template:extraction',
+    id: 'template:interpretation',
     moduleId: 'template',
-    edge: 'edge:extraction',
+    edge: 'edge:interpretation',
     storeRef: 'shellStore',
-    closeAction: { $invoke: 'shellStore.closeTemplatePanel', args: ['extraction'] },
+    closeAction: { $invoke: 'viewState.closeTemplatePanel', args: ['interpretation'] },
   } as unknown as DockEntry;
 
   const frame = dockFrame(authored, { type: 'Column' });
 
   it('renders the button on the written-out action alone, with no close key', () => {
     expect(names(frame, 'Close')).toBe(true);
-    expect(JSON.stringify(frame)).toContain('shellStore.closeTemplatePanel');
+    expect(JSON.stringify(frame)).toContain('viewState.closeTemplatePanel');
     // The failing spelling, which would be built from a `close` key it does not have.
-    expect(JSON.stringify(frame)).not.toContain('close:extraction');
+    expect(JSON.stringify(frame)).not.toContain('close:interpretation');
   });
 
   it('leaves a module’s own close exactly as it was', () => {
@@ -203,7 +203,7 @@ function gatedOn(node: unknown, condition: string): Record<string, unknown> | un
   return undefined;
 }
 
-const geo = (field: string) => `shellStore.dockGeometry['${entry.id}'].${field}`;
+const geo = (field: string) => `weApp.layout.dockGeometry['${entry.id}'].${field}`;
 
 /**
  * A folded panel says what it is.
@@ -238,14 +238,14 @@ describe('putting a lane away to its edge', () => {
     const button = gatedOn(frame, geo('canStow'));
 
     expect(button).toBeDefined();
-    expect(JSON.stringify(button)).toContain('shellStore.toggleStowLane');
+    expect(JSON.stringify(button)).toContain('weApp.layout.toggleStowLane');
   });
 
   it('comes first on the bar, ahead of the tabs and the grip', () => {
     const text = JSON.stringify(frame);
 
-    expect(text.indexOf('shellStore.toggleStowLane')).toBeLessThan(text.indexOf('"label":"Move panel"'));
-    expect(text.indexOf('shellStore.toggleStowLane')).toBeLessThan(text.indexOf('shellStore.beginTabDrag'));
+    expect(text.indexOf('weApp.layout.toggleStowLane')).toBeLessThan(text.indexOf('"label":"Move panel"'));
+    expect(text.indexOf('weApp.layout.toggleStowLane')).toBeLessThan(text.indexOf('weApp.layout.beginTabDrag'));
   });
 });
 
@@ -261,7 +261,7 @@ describe('the displace control, by where the panel is', () => {
     const displace = items.find((item) => item.id === 'displace');
 
     expect(displace?.hidden).toEqual({ $: geo('floating') });
-    expect(displace?.onToggle).toEqual({ $invoke: 'shellStore.toggleDockDisplace', args: [entry.id] });
+    expect(displace?.onToggle).toEqual({ $invoke: 'weApp.layout.toggleDockDisplace', args: [entry.id] });
   });
 });
 
@@ -292,5 +292,56 @@ describe('a panel easing in or out of its strip', () => {
 
   it('fades the whole frame when every panel is put away', () => {
     expect(text).toContain(JSON.stringify(`|| ${geo('awayFaded')} ? 0 :`).slice(1, -1));
+  });
+});
+
+/** Every icon-only `we-button` in the tree that carries no `label` — each is unnamed to a screen reader. */
+function unlabelledIconButtons(node: unknown, found: unknown[] = []): unknown[] {
+  if (Array.isArray(node)) {
+    for (const item of node) unlabelledIconButtons(item, found);
+    return found;
+  }
+  if (!node || typeof node !== 'object') return found;
+  const record = node as Record<string, unknown>;
+  const props = (record.props ?? {}) as Record<string, unknown>;
+  if (record.type === 'we-button' && props.square === true && !props.label && !props.ariaLabel) found.push(record);
+  for (const value of Object.values(record))
+    if (value && typeof value === 'object') unlabelledIconButtons(value, found);
+  return found;
+}
+
+/** Each `we-tooltip` whose child is an icon-only `we-button`: the tooltip's text and the button's name. */
+function tooltipButtons(node: unknown, found: { content: unknown; label: unknown }[] = []) {
+  if (Array.isArray(node)) {
+    for (const item of node) tooltipButtons(item, found);
+    return found;
+  }
+  if (!node || typeof node !== 'object') return found;
+  const record = node as Record<string, unknown>;
+  if (record.type === 'we-tooltip') {
+    const button = ((record.children ?? []) as Record<string, unknown>[]).find(
+      (child) => child?.type === 'we-button' && (child.props as Record<string, unknown>)?.square === true,
+    );
+    if (button)
+      found.push({
+        content: (record.props as Record<string, unknown>)?.content,
+        label: (button.props as Record<string, unknown>).label,
+      });
+  }
+  for (const value of Object.values(record)) if (value && typeof value === 'object') tooltipButtons(value, found);
+  return found;
+}
+
+describe('a panel’s titlebar icons', () => {
+  it('names every icon-only button, for a screen reader as well as the tooltip', () => {
+    const frame = dockFrame(entry as unknown as DockEntry, { type: 'Column' } as never);
+    expect(unlabelledIconButtons(frame)).toEqual([]);
+  });
+
+  it('names each icon button the way its own tooltip does', () => {
+    const frame = dockFrame(entry as unknown as DockEntry, { type: 'Column' } as never);
+    const pairs = tooltipButtons(frame);
+    expect(pairs.length).toBeGreaterThan(0);
+    for (const { content, label } of pairs) expect(label).toEqual(content);
   });
 });

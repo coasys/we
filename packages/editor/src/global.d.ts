@@ -29,3 +29,8 @@ declare module '*.webp' {
 }
 
 declare module 'globe-threejs';
+
+/** What a bundler tells the editing session about the build: development lines are logged in development only. */
+interface ImportMeta {
+  readonly env?: { readonly DEV?: boolean };
+}

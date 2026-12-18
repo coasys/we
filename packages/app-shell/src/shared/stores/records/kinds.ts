@@ -1,0 +1,183 @@
+/**
+ * The record store's kinds: what a name means here, the class a record of it is written through, and
+ * the space's own layer over how each kind is laid out — its key, `Space.typeStyles`. The lists of
+ * kinds themselves, worked out from all of that, are the catalog part's (`./catalog.ts`), built here
+ * over the key this part reads.
+ *
+ * Every other part asks this one what a name means (`schemaFor`) and writes through the class it names
+ * (`entityClass`), so it is built first.
+ */
+import { getEntity, getEntityForDataset, TypeStyle } from '@we/entities';
+
+import { followLive } from '../../followLive';
+import { hostSlot } from '../../hostSlot';
+import { type KindSchema, kindSchemaOf } from '../../kernels/recordCatalog';
+import { presentationFields, presentationOf, type TypePresentation } from '../../shapes/presentation';
+import { titleFieldOf } from '../../shapes/recordDisplay';
+import { CORE_CATALOG } from '../../shapes/spaceShapes';
+import type { RecordStore } from '../RecordStore';
+import type { ShapeStore } from '../ShapeStore';
+import { createRecordCatalog, type RecordCatalogPart } from './catalog';
+import type { AnyEntity, RecordContext } from './context';
+
+export interface RecordKindsDeps extends RecordContext {
+  /** The space's own models, which it offers forms and displays for beside WE's, and whether they have answered. */
+  shapeStore: Pick<ShapeStore, 'spaceDefined' | 'shapesLoaded'>;
+}
+
+/** The members templates read, and what the other parts ask of the kinds. */
+export interface RecordKinds
+  extends
+    RecordCatalogPart,
+    Pick<RecordStore, 'provideVocabularies' | 'provideSpaceRecord' | 'setSpaceTypePresentation'> {
+  /** The schema behind a model's name here — see `kindSchemaOf`. */
+  schemaFor: (entity: string) => KindSchema | undefined;
+  /**
+   * The class a record of `entity` is written through, in the dataset on screen.
+   *
+   * `getEntity` alone reads the global registry, which holds WE's own models and the modules'. A
+   * model a community defined is registered *per dataset* on some backends — that is how two spaces
+   * can each have a `Sighting` — so saving one through the form failed with "Model "UfoSighting" not
+   * found in registry" while the model sat listed in the space's settings. The per-dataset lookup
+   * prefers the global class and falls back to the space's own, so every caller goes through it.
+   */
+  entityClass: (entity: string, handle: unknown) => AnyEntity;
+  /** The property an extraction prompt names a record of `entity` by, or '' for a model this space lacks. */
+  titleField: (entity: string) => string;
+}
+
+/** A row of the space's key, as read: what it styles, its colour, and how it lays the type out. */
+type KeyRow = {
+  id: string;
+  nodeType?: string;
+  color?: string;
+  display?: string;
+  controls?: string;
+  authoring?: string;
+};
+
+/** The space's own `TypeStyle` records, as a parent scope. */
+const spaceTypeStyles = (spaceId: string) => ({ id: spaceId, relation: 'typeStyles', entity: 'Space' });
+
+export function createRecordKinds(deps: RecordKindsDeps): RecordKinds {
+  const { reactivity, toasts, datasetStore, shapeStore, runOp } = deps;
+
+  const schemaFor = (entity: string) => kindSchemaOf(CORE_CATALOG, shapeStore.spaceDefined(), entity);
+
+  function entityClass(entity: string, handle: unknown): AnyEntity {
+    // The same reading of the registry's loose entries as `entityNamed`.
+    return (getEntityForDataset(entity, handle) ?? getEntity(entity)) as unknown as AnyEntity;
+  }
+
+  const vocabularies = hostSlot<(vocabulary: string) => string[] | undefined>();
+
+  /** The space's layer of each type's presentation, by type — filled by the follow below. */
+  const [spacePresentation, setSpacePresentation] = reactivity.signal<Record<string, TypePresentation>>({});
+
+  // The kinds there are — see `./catalog.ts`.
+  const catalog = createRecordCatalog({
+    reactivity,
+    datasetStore,
+    shapeStore,
+    typeStyles: spacePresentation,
+    vocabulary: () => vocabularies.get() ?? undefined,
+  });
+
+  function titleField(entity: string): string {
+    const schema = schemaFor(entity)?.schema;
+    return schema ? titleFieldOf(schema) : '';
+  }
+
+  /**
+   * The id of the space on screen's own record, lent by the space store (`provideSpaceRecord`), which
+   * holds it: built after this one, so it is handed over by the composition. Held in a signal, so the
+   * follow below asks again when it is lent and when the space changes.
+   */
+  const [spaceRecordLend, setSpaceRecordLend] = reactivity.signal<(() => string) | null>(null);
+  function provideSpaceRecord(read: () => string): () => void {
+    setSpaceRecordLend(read);
+    return () => {
+      // Only if it is still ours — see `hostSlot`.
+      if (reactivity.untrack(spaceRecordLend) === read) setSpaceRecordLend(null);
+    };
+  }
+
+  /** The id alone, so the space's record being read again under the same id asks nothing again. */
+  const spaceRecordId = reactivity.memo(() => spaceRecordLend()?.() ?? '');
+
+  /** The space's layer, from its `TypeStyle` rows. */
+  function applySpacePresentation(rows: readonly KeyRow[]): void {
+    const out: Record<string, TypePresentation> = {};
+    for (const row of rows) {
+      const layer = presentationOf(row);
+      if (row.nodeType && Object.keys(layer).length) out[row.nodeType] = layer;
+    }
+    setSpacePresentation(out);
+  }
+
+  /*
+    The space's layer of a type's presentation — see `shared/shapes/presentation.ts`. Followed live, as
+    the space's key is drawn, scoped to the space on screen's own styles (not every canvas's): a change
+    somebody else makes reaches every card here, and this agent's own is drawn by its operation's
+    prediction from the moment it is invoked. The same question as any other reader of it, so one
+    subscription; and the space's record is the one the space store already holds, never read again
+    here.
+  */
+  reactivity.effect(() => {
+    const dataset = datasetStore.currentDataset();
+    const spaceId = spaceRecordId();
+    setSpacePresentation({});
+    if (!dataset || !spaceId) return;
+    const scoped = { parent: spaceTypeStyles(spaceId) };
+    followLive(reactivity, TypeStyle.query(dataset.handle, scoped), {
+      store: 'RecordStore',
+      what: "the space's types",
+      apply: (rows) => applySpacePresentation(rows as KeyRow[]),
+      stored: { read: () => TypeStyle.findAll(dataset.handle, scoped) },
+    });
+  });
+
+  async function setSpaceTypePresentation(
+    spaceId: string,
+    nodeType: string,
+    presentation: TypePresentation | null,
+  ): Promise<void> {
+    const dataset = datasetStore.currentDataset();
+    if (!dataset || !spaceId || !nodeType) return;
+    try {
+      const existing = (await TypeStyle.findAll(dataset.handle, { parent: spaceTypeStyles(spaceId) })) as KeyRow[];
+      const rows = existing.filter((row) => row.nodeType === nodeType);
+      const color = rows.find((row) => row.color)?.color ?? '';
+      const fields = presentationFields(presentation ?? {});
+      // Written whole: a field cannot be emptied in place (the model layer skips `''`), so the row is
+      // made again with exactly what it should say — the colour it had, and the presentation given.
+      const keep = Object.fromEntries(Object.entries({ color, ...fields }).filter(([, v]) => v));
+      await runOp('core.restyleSpaceType', { space: spaceId, nodeType, fields: keep }, dataset.handle);
+      /*
+        Read once more after the write, as well as followed. A restyle deletes the type's styles and
+        makes one afresh, and the predictions of the writes before it on the same rows are not all
+        retired by the rows that land (a style's presentation is predicted as written and read back
+        as stored), so the follow alone can draw a style that is gone until their backstop passes.
+        A one-shot read draws only predictions still running.
+      */
+      if (datasetStore.currentDataset()?.id === dataset.id) {
+        applySpacePresentation(
+          (await TypeStyle.findAll(dataset.handle, { parent: spaceTypeStyles(spaceId) })) as KeyRow[],
+        );
+      }
+    } catch (error) {
+      console.error('RecordStore: saving how the space presents a type failed', error);
+      toasts.error('Could not save how that type is shown.');
+    }
+  }
+
+  return {
+    ...catalog,
+    provideVocabularies: vocabularies.provide,
+    provideSpaceRecord,
+    setSpaceTypePresentation,
+    schemaFor,
+    entityClass,
+    titleField,
+  };
+}

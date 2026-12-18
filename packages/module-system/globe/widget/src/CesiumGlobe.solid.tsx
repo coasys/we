@@ -5,17 +5,19 @@
  * Cesium's runtime files are served by the host app — see `CESIUM_BASE_URL` below.
  */
 
-import { Cartesian3, type ImageryLayer, VERSION, Viewer } from 'cesium';
-import { createEffect, createMemo, createSignal, onCleanup, onMount } from 'solid-js';
+import { Cartesian3, type ImageryLayer, Math as CesiumMath, Rectangle, VERSION, Viewer } from 'cesium';
+import { createEffect, createMemo, createSignal, onCleanup, onMount, Show } from 'solid-js';
 
 export type * from './CesiumGlobe.types';
-import { ClockLink, EventBus, LayerSet } from '@we/globe-core';
+import { ClockLink, EventBus, FrameLink, LayerSet, normaliseArea } from '@we/globe-core';
 import type { CesiumRendererContext, LayerKind } from '@we/globe-protocol';
 
 import type {} from './cesium-env';
 import type { CesiumGlobeProps, ImageryChoice } from './CesiumGlobe.types';
 import { followClock } from './clock';
 import { baseImagery, detailImagery } from './imagery';
+import { altitudeForZoom, followView, viewEventOf, zoomForAltitude } from './view';
+import { ZoomControl } from './ZoomControl.solid';
 
 /**
  * Where Cesium's workers, wasm, widget CSS and textures are served from.
@@ -57,6 +59,20 @@ export function CesiumGlobe(props: CesiumGlobeProps) {
   const clock = new ClockLink();
   // eslint-disable-next-line solid/reactivity -- followClock reads the accessor inside its own effect
   followClock(props, clock, viewerReady);
+  /** Where the layers' data is, for `fit`. See `./view.ts`. */
+  const frame = new FrameLink();
+  // eslint-disable-next-line solid/reactivity -- followView reads the props inside its own effects
+  followView(props, frame, viewerReady, {
+    look: (target, fly) => {
+      if (!viewer || viewer.isDestroyed()) return;
+      const destination =
+        'west' in target
+          ? Rectangle.fromDegrees(target.west, target.south, target.east, target.north)
+          : Cartesian3.fromDegrees(target.longitude, target.latitude, altitudeForZoom(target.zoom));
+      if (fly) viewer.camera.flyTo({ destination, duration: 1.5 });
+      else viewer.camera.setView({ destination });
+    },
+  });
 
   onMount(() => {
     if (!containerRef) return;
@@ -143,6 +159,33 @@ export function CesiumGlobe(props: CesiumGlobeProps) {
         destination: Cartesian3.fromDegrees(0, 20, 20000000),
       });
 
+      // What is in view, for `onView`: when the camera stops, and once now. The area is what the
+      // camera sees of the ground, or the whole earth when it sees past the limb.
+      const camera = viewer.camera;
+      const reportView = () => {
+        const handler = props.onView;
+        if (!handler || !viewer || viewer.isDestroyed()) return;
+        const position = camera.positionCartographic;
+        const seen = camera.computeViewRectangle();
+        const area = seen
+          ? normaliseArea(
+              CesiumMath.toDegrees(seen.west),
+              CesiumMath.toDegrees(seen.south),
+              CesiumMath.toDegrees(seen.east) + (seen.east < seen.west ? 360 : 0),
+              CesiumMath.toDegrees(seen.north),
+            )
+          : { west: -180, south: -90, east: 180, north: 90 };
+        handler(
+          viewEventOf(
+            area,
+            { longitude: CesiumMath.toDegrees(position.longitude), latitude: CesiumMath.toDegrees(position.latitude) },
+            zoomForAltitude(position.height),
+          ),
+        );
+      };
+      camera.moveEnd.addEventListener(reportView);
+      queueMicrotask(reportView);
+
       // The layer system: one bus for both lists, and a layer set per list. See `LayerSet`.
       const events = new EventBus();
       const ready = viewer;
@@ -154,6 +197,7 @@ export function CesiumGlobe(props: CesiumGlobeProps) {
           events,
           available: (kind) => !needsMissingIon(kind),
           clock,
+          frame,
         });
       planet = layers();
       background = layers();
@@ -242,6 +286,17 @@ export function CesiumGlobe(props: CesiumGlobeProps) {
     planet?.sync(props.planetLayers);
   });
 
+  /** Moves the camera to `factor` times its height above the ground, as a web map's zoom button does. */
+  const zoomBy = (factor: number) => {
+    if (!viewer || viewer.isDestroyed()) return;
+    const { longitude, latitude, height } = viewer.camera.positionCartographic;
+    viewer.camera.flyTo({
+      destination: Cartesian3.fromRadians(longitude, latitude, Math.max(50, height * factor)),
+      orientation: { heading: viewer.camera.heading, pitch: viewer.camera.pitch, roll: viewer.camera.roll },
+      duration: 0.4,
+    });
+  };
+
   // Cleanup on component unmount - MUST happen after layer cleanup
   onCleanup(() => {
     // Before anything else: stop the deferred construction, and tell it so. Cancelling is not on its
@@ -290,6 +345,9 @@ export function CesiumGlobe(props: CesiumGlobeProps) {
       }}
     >
       <div ref={containerRef} style={{ position: 'absolute', inset: '0' }} />
+      <Show when={props.controls?.zoom}>
+        <ZoomControl zoomIn={() => zoomBy(0.5)} zoomOut={() => zoomBy(2)} />
+      </Show>
     </div>
   );
 }

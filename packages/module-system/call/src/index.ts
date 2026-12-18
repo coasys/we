@@ -18,12 +18,14 @@
  *
  * ## What it does not do
  *
- * - **No TURN server.** Peers behind symmetric NAT will not connect. TURN is infrastructure someone
- *   has to run, so it is a deployment decision rather than a module one.
+ * - **No TURN server.** TURN is infrastructure someone has to run, so a deployment configures it on
+ *   its backend, which the backend's session reads. The module's own mesh has public STUN only, and
+ *   peers behind symmetric NAT will not connect over it.
  * - **Session backend.** Where the `call` kernel says the backend can run a call, the call is a
  *   {@link CallBackend} session the backend runs, and it delegates topology, signalling and roster
  *   management to it.
- *   The store exposes `topology` and `qualityPreference` for the template to surface the mode.
+ *   The store exposes `topology` for the template to surface the mode; video quality follows the
+ *   participant count on its own.
  * - **No camera *and* screen at once.** Sharing replaces the camera track — see `media.ts`.
  */
 import { defineModule, type ModuleHost } from '@we/module-shared';
@@ -327,7 +329,7 @@ const hasVideo = stateOf('hasPicture');
  * named nothing, and is doing nothing that needs explaining still deserves a word, or the chip
  * collapses to an avatar with a blank beside it — which is what this replaced.
  */
-const tileLabel = expr`tile.isSelf ? 'You'
+const tileLabel = expr`tile.isSelf ? (${stateOf('audioEnabled')} ? 'You' : "You're muted")
   : ${faceOf('name')} ? ${faceOf('name')}
   : ${stateOf('retrying')} ? 'Reconnecting…'
   : ${stateOf('failed')} ? 'Not connected'
@@ -340,11 +342,11 @@ const tileLabel = expr`tile.isSelf ? 'You'
  * The one diagnostic that separates the two failures that look identical from outside: a pair whose
  * handshake was lost, and a pair that cannot traverse its NAT. Nothing in the app could tell them
  * apart before, which is why "it doesn't connect" had no next question — and the second one has a
- * fix (a relay, in the `iceServers` setting) that the first one does not.
+ * fix (a relay, configured on the backend) that the first one does not.
  *
  * `relay` is the interesting word: it means this pair only works *because* a TURN server is carrying
  * it, so a deployment seeing it everywhere is a deployment whose relay is load-bearing. Nothing at
- * all means no route was ever selected, which is the case where the setting is worth reading about.
+ * all means no route was ever selected, which is the case where a relay is worth checking.
  */
 const transportTip = expr`${stateOf('transport')}
   ? 'Connected over ' + ${stateOf('transport')} + (${stateOf('attempts')} ? ' · retried ' + ${stateOf('attempts')} : '')
@@ -362,6 +364,8 @@ const transportTip = expr`${stateOf('transport')}
 const tile: SchemaNode = {
   type: 'Column',
   props: {
+    // A stable hook for the end-to-end steps, which count the people the stage shows (`inTheCall`).
+    'data-call-tile': 'true',
     ax: 'center',
     ay: 'center',
     /**
@@ -1100,6 +1104,39 @@ function menuAction(opts: { icon: string; label: string; action: string; args?: 
 }
 
 /**
+ * Relay on or off: how this call is carried, for everyone in it, for this call only. One line of
+ * {@link moreMenu}, drawn like {@link menuAction}; its label names what choosing it does ("Turn on
+ * relay" on a direct call, "Turn off relay" on a relayed one), and choosing it switches the call
+ * (`switchTopology`) so everyone reconnects. Disabled where the backend cannot switch, and while a
+ * switch is under way.
+ */
+const topologyItem: SchemaNode = {
+  type: 'we-menu-item',
+  props: {
+    dismiss: true,
+    disabled: {
+      $: '!(modules.call.hasSessionBackend && modules.call.callConfigSupported) || modules.call.switchingTopology',
+    },
+    onSelect: {
+      $invoke: 'modules.call.switchTopology',
+      args: [{ $: "modules.call.topology == 'sfu' ? 'mesh' : 'sfu'" }],
+    },
+    px: '300',
+    py: '100',
+    gap: '200',
+    fontSize: '200',
+  },
+  children: [
+    { type: 'we-icon', props: { name: 'broadcast', size: 'sm' } },
+    {
+      type: 'we-text',
+      props: { fontSize: '200' },
+      children: [{ $: "modules.call.topology == 'sfu' ? 'Turn off relay' : 'Turn on relay'" }],
+    },
+  ],
+};
+
+/**
  * The bar's secondary controls: everything that is not a device the call cannot run without.
  *
  * A `we-popover` around a ghost square rather than the design system's `DropdownMenu`, and this
@@ -1115,7 +1152,10 @@ function menuAction(opts: { icon: string; label: string; action: string; args?: 
  * lines that never had a square: choosing a device, and starting a second call from inside one.
  * Mute, camera and hang-up are not here: they are the call, and a menu between a person and their
  * microphone is a step too many at the moment they need it. Screen share is here only below `base`,
- * as the gear is, because its square would cost Leave at 390px.
+ * because its square would cost Leave at 390px. The relay line turns the relay on or off.
+ *
+ * The menu is a popover (`popover="auto"`), so it is drawn in the top layer and the small call
+ * window's `overflow: hidden` does not cut it off.
  */
 const moreMenu: SchemaNode = {
   type: 'we-popover',
@@ -1148,22 +1188,8 @@ const moreMenu: SchemaNode = {
         // module's toggles and its actions, inside the same `we-menu` they are written for.
         { type: '$slot', props: { anchor: CALL_MENU_ANCHOR } },
         { type: 'we-divider' },
-        /*
-          The gear, folded in. Below `base` the row drops it — at 390px a square that is not mute,
-          camera or Leave is a square too many, and its seat is what clipped Leave beside the
-          back-to-call control. The same tier, negated, so exactly one of gear and line exists.
-        */
-        {
-          type: '$if',
-          props: {
-            condition: { $: "surface.tier == 'base'" },
-            then: menuAction({
-              icon: 'gear',
-              label: 'Call settings…',
-              action: 'modules.call.toggleCallSettings',
-            }),
-          },
-        },
+        // How the call is carried: one line that turns the relay on or off. See `topologyItem`.
+        topologyItem,
         /*
           Which microphone and camera this agent is sending.
 
@@ -1195,307 +1221,6 @@ const moreMenu: SchemaNode = {
       ],
     },
   ],
-};
-
-/**
- * Switch this call between mesh and SFU — for everyone in it, for this call only.
- *
- * A switch drops every participant's audio and video until the new connections come up, so it is
- * never automatic and never one click: the button asks, and the confirmation says what happens before
- * anyone is disconnected. Offered only on a session backend whose executor has an SFU to switch to.
- * Uses the popover's `confirmSwitch` local state.
- */
-const topologySwitch: SchemaNode = {
-  type: '$if',
-  props: {
-    condition: {
-      $: 'modules.call.hasSessionBackend && modules.call.callConfigSupported && !modules.call.switchingTopology',
-    },
-    then: {
-      type: '$if',
-      props: {
-        condition: { $: 'local.confirmSwitch' },
-        then: {
-          type: 'Column',
-          props: { gap: '200', p: '300', bg: 'surface', r: '200', border: '1px solid border' },
-          children: [
-            {
-              type: 'we-text',
-              props: { variant: 'body' },
-              children: [
-                {
-                  $: "modules.call.topology == 'sfu' ? 'Switch this call to a peer-to-peer mesh?' : 'Switch this call to the SFU relay?'",
-                },
-              ],
-            },
-            {
-              type: 'we-text',
-              props: { variant: 'footnote', color: 'text-faint' },
-              children: [
-                "Everyone in the call disconnects and reconnects now. Audio and video stop for a few seconds. Only this call changes; the space's setting stays the same.",
-              ],
-            },
-            {
-              type: 'Row',
-              props: { gap: '200', ax: 'end' },
-              children: [
-                {
-                  type: 'we-button',
-                  props: { size: 'sm', variant: 'ghost', onClick: { $setLocal: 'confirmSwitch', value: false } },
-                  children: ['Cancel'],
-                },
-                {
-                  type: 'we-button',
-                  props: {
-                    size: 'sm',
-                    variant: 'solid',
-                    onClick: [
-                      { $setLocal: 'confirmSwitch', value: false },
-                      {
-                        $invoke: 'modules.call.switchTopology',
-                        args: [{ $: "modules.call.topology == 'sfu' ? 'mesh' : 'sfu'" }],
-                      },
-                    ],
-                  },
-                  children: ['Reconnect everyone'],
-                },
-              ],
-            },
-          ],
-        },
-        else: {
-          type: 'we-button',
-          props: { size: 'sm', variant: 'soft', onClick: { $setLocal: 'confirmSwitch', value: true } },
-          children: [{ $: "modules.call.topology == 'sfu' ? 'Switch to mesh…' : 'Switch to SFU relay…'" }],
-        },
-      },
-    },
-  },
-};
-
-/**
- * In-call settings popover — topology info and quality selection.
- *
- * Triggered by a gear icon in the call bar.  Shows the current topology with the switch to the other
- * one ({@link topologySwitch}), and offers a proper three-option quality selector (replacing the
- * cycling button with a deliberate choice).  Participants and connection summary fill the rest.
- *
- * Uses `$localState` for open/close rather than `we-popover`, which `moreMenu` shows the alternative
- * to: this one hosts a whole settings form with its own dismissals, not a list of one-press lines.
- * The popover anchors to its trigger button, so it floats above the call bar without taking layout
- * space.
- */
-const callSettingsPopover: SchemaNode = {
-  type: '$if',
-  props: {
-    condition: { $: 'modules.call.active' },
-    then: {
-      type: 'Column',
-      /*
-        Only `confirmSwitch` is local: `open` moved to the store as `settingsOpen`, because the
-        gear is not the popover's only opener any more — below `base` the More menu's "Call
-        settings…" is, and a menu line cannot write a `$localState` declared here.
-      */
-      $localState: { confirmSwitch: { type: 'boolean', initial: false } },
-      children: [
-        // Trigger button — gear icon, while the row has room for it. Below `base` it folds into
-        // the More menu, which is where its seat went: at 390px a square that is not mute, camera
-        // or Leave is a square too many.
-        whenRoomy({
-          type: 'we-tooltip',
-          props: { content: 'Call settings', placement: 'bottom' },
-          children: [
-            {
-              type: 'we-button',
-              props: {
-                square: true,
-                variant: 'ghost',
-                onClick: { $invoke: 'modules.call.toggleCallSettings' },
-              },
-              children: [{ type: 'we-icon', props: { name: 'gear' } }],
-            },
-          ],
-        }),
-        // Popover body
-        {
-          type: '$if',
-          props: {
-            condition: { $: 'modules.call.settingsOpen' },
-            then: {
-              type: 'Column',
-              props: {
-                position: 'absolute',
-                bottom: '60px',
-                right: '0',
-                width: '280px',
-                p: '400',
-                gap: '300',
-                bg: 'surface-raised',
-                r: '300',
-                border: '1px solid border',
-                shadow: 'lg',
-                zIndex: '100',
-              },
-              children: [
-                // ── Header ──
-                {
-                  type: 'Row',
-                  props: { width: '100%', ax: 'between', ay: 'center' },
-                  children: [
-                    { type: 'we-text', props: { variant: 'label' }, children: ['Call settings'] },
-                    {
-                      type: 'we-button',
-                      props: {
-                        square: true,
-                        size: 'xs',
-                        variant: 'ghost',
-                        onClick: { $invoke: 'modules.call.closeCallSettings' },
-                      },
-                      children: [{ type: 'we-icon', props: { name: 'x' } }],
-                    },
-                  ],
-                },
-
-                // ── Topology info ──
-                {
-                  type: 'Column',
-                  props: { gap: '100' },
-                  children: [
-                    { type: 'we-text', props: { variant: 'footnote', color: 'text-faint' }, children: ['Topology'] },
-                    {
-                      type: 'Row',
-                      props: { gap: '200', ay: 'center' },
-                      children: [
-                        {
-                          type: '$if',
-                          props: {
-                            condition: { $: "modules.call.topology == 'sfu'" },
-                            then: {
-                              type: 'we-icon',
-                              props: { name: 'broadcast', size: 'sm', color: 'text-muted' },
-                            },
-                            else: {
-                              type: 'we-icon',
-                              props: { name: 'graph', size: 'sm', color: 'text-muted' },
-                            },
-                          },
-                        },
-                        {
-                          type: 'we-text',
-                          props: { variant: 'body' },
-                          children: [
-                            {
-                              $: "modules.call.switchingTopology ? 'Reconnecting everyone…' : modules.call.topology == 'sfu' ? 'SFU relay' : 'Peer-to-peer mesh'",
-                            },
-                          ],
-                        },
-                      ],
-                    },
-                    {
-                      type: '$if',
-                      props: {
-                        condition: { $: 'modules.call.topologySwitchedBy && !modules.call.switchingTopology' },
-                        then: {
-                          type: 'we-text',
-                          props: { variant: 'footnote', color: 'text-faint' },
-                          children: ["Switched for this call only. The space's setting is unchanged."],
-                        },
-                      },
-                    },
-                    topologySwitch,
-                  ],
-                },
-
-                { type: 'we-divider' },
-
-                // ── Quality preference ──
-                {
-                  type: 'Column',
-                  props: { gap: '200' },
-                  children: [
-                    {
-                      type: 'we-text',
-                      props: { variant: 'footnote', color: 'text-faint' },
-                      children: ['Quality preference'],
-                    },
-                    {
-                      type: 'Row',
-                      props: { gap: '200', width: '100%' },
-                      children: [
-                        {
-                          type: 'we-button',
-                          props: {
-                            size: 'sm',
-                            flex: '1',
-                            variant: expr`${{ $: 'modules.call.qualityPreference' }} == "high" ? "solid" : "ghost"`,
-                            onClick: { $invoke: 'modules.call.setQualityPreference', args: ['high'] },
-                          },
-                          children: ['High'],
-                        },
-                        {
-                          type: 'we-button',
-                          props: {
-                            size: 'sm',
-                            flex: '1',
-                            variant: expr`${{ $: 'modules.call.qualityPreference' }} == "medium" ? "solid" : "ghost"`,
-                            onClick: { $invoke: 'modules.call.setQualityPreference', args: ['medium'] },
-                          },
-                          children: ['Medium'],
-                        },
-                        {
-                          type: 'we-button',
-                          props: {
-                            size: 'sm',
-                            flex: '1',
-                            variant: expr`${{ $: 'modules.call.qualityPreference' }} == "low" ? "solid" : "ghost"`,
-                            onClick: { $invoke: 'modules.call.setQualityPreference', args: ['low'] },
-                          },
-                          children: ['Low'],
-                        },
-                      ],
-                    },
-                  ],
-                },
-
-                { type: 'we-divider' },
-
-                // ── Connection summary ──
-                {
-                  type: 'Column',
-                  props: { gap: '100' },
-                  children: [
-                    {
-                      type: 'we-text',
-                      props: { variant: 'footnote', color: 'text-faint' },
-                      children: ['Connection'],
-                    },
-                    {
-                      type: 'we-text',
-                      props: { variant: 'body' },
-                      children: [
-                        expr`${{ $: 'modules.call.tiles.length' }} + " participant" + (${{ $: 'modules.call.tiles.length' }} == 1 ? "" : "s")`,
-                      ],
-                    },
-                    {
-                      type: '$if',
-                      props: {
-                        condition: { $: 'modules.call.connectionInfo.meshLimitReached' },
-                        then: {
-                          type: 'we-text',
-                          props: { variant: 'footnote', color: 'warning' },
-                          children: ['Mesh participant limit reached — call quality may degrade.'],
-                        },
-                      },
-                    },
-                  ],
-                },
-              ],
-            },
-          },
-        },
-      ],
-    },
-  },
 };
 
 /**
@@ -1592,7 +1317,7 @@ const controls: SchemaNode = {
             it grows into empty space.
 
             Renders nothing at all when nobody has contributed, so the bar keeps its own shape —
-            which is what it does today: transcription's extraction readout was the one contributor
+            which is what it does today: transcription's interpretation readout was the one contributor
             and became a *control* in the bar itself once extraction had a panel of its own. Kept
             rather than removed with it. It is a general affordance — anything that takes minutes and
             wants a sentence above the controls belongs here — and an unfilled slot costs nothing.
@@ -1626,7 +1351,7 @@ const controls: SchemaNode = {
           tip: { on: 'Turn camera off', off: 'Turn camera on' },
         }),
         // Beside the devices it sends with: sharing is reached for mid-call, not set and left. Below
-        // `base` it folds into More, as the gear does: its seat would cost Leave at 390px.
+        // `base` it folds into More: its seat would cost Leave at 390px.
         whenRoomy(mediaToggle(SCREEN_SHARE)),
         {
           // Where other modules put their call controls — see `anchors` below. The marker is replaced
@@ -1647,12 +1372,6 @@ const controls: SchemaNode = {
             */
         moreMenu,
         /*
-          Call settings — the gear — where the route and the quality live as words rather than as a
-          broadcast glyph and a signal-strength glyph nobody could press. The two icons duplicated
-          this popover's own text, and a glyph with a tooltip is a sentence hiding behind a hover.
-        */
-        callSettingsPopover,
-        /*
               Development only, and last, which is the whole arrangement in one line: a shipped bar and
               a developer's bar differ by this trailing group and nothing else. Absent rather than inert
               in a production build — see `devPeerControls` and `CALL_DEV_ANCHOR`.
@@ -1671,7 +1390,7 @@ const controls: SchemaNode = {
               {
                 type: '$if',
                 props: {
-                  condition: { $: 'sessionStore.testPeople' },
+                  condition: { $: 'weApp.session.testPeople' },
                   then: {
                     type: 'Row',
                     /*
@@ -1724,6 +1443,57 @@ const controls: SchemaNode = {
           ],
         },
       ],
+    },
+  ],
+};
+
+/**
+ * What a call with nobody else in it says, and the one thing to do about it.
+ *
+ * A call that has just started shows one picture of yourself and nothing to say why it is quiet. The
+ * hint names that and offers the space's own invite — `weApp.spaces.copyShareLink`, the action the
+ * space's settings use, so there is one way to invite and one place it is defined. The button is
+ * offered only where there is a link to copy (`spaceInvites[id].shareLink`): a personal space, or a
+ * space still being shared, has none, and a button that cannot work is worse than no button.
+ *
+ * Not shown while the call is open in another tab (`elsewhere`), where this tab is not the one
+ * being heard.
+ *
+ * It takes the place of the pictures, and only while there is no picture worth showing: you are
+ * alone and your camera and screen share are off, so your own tile would be your initials. A row
+ * of its own beside the tiles took its height from the pictures, and in the small floating window
+ * your tile shrank to a sliver. With your camera on you keep your picture and no hint.
+ *
+ * Only in the floating window. The call's own page (`stageOnPage`) has room for your tile, and the
+ * hint alone there left the page empty.
+ */
+export const SOLO_HINT_WHEN =
+  'modules.call.active && !modules.call.elsewhere && !modules.call.stageOnPage && count(modules.call.tiles) == 1 && !modules.call.media.videoEnabled && !modules.call.media.screenShareEnabled';
+export const INVITE_LINK = 'weApp.spaces.spaceInvites[weApp.spaces.currentDataset.id].shareLink';
+
+export const soloHint: SchemaNode = {
+  type: 'Column',
+  props: { flex: '1', minHeight: '0', width: '100%', gap: '200', ay: 'center', ax: 'center' },
+  children: [
+    {
+      type: 'we-text',
+      props: { variant: 'footnote', color: 'text-muted' },
+      children: ["Only you're here."],
+    },
+    {
+      type: '$if',
+      props: {
+        condition: { $: INVITE_LINK },
+        then: {
+          type: 'we-button',
+          props: {
+            size: 'sm',
+            variant: 'soft',
+            onClick: { $invoke: 'weApp.spaces.copyShareLink', args: [{ $: 'weApp.spaces.currentDataset.id' }] },
+          },
+          children: [{ type: 'we-icon', props: { name: 'user-plus', slot: 'start' } }, 'Copy invite link'],
+        },
+      },
     },
   ],
 };
@@ -1799,7 +1569,7 @@ const stage: SchemaNode = {
               */
           type: '$if',
           props: {
-            condition: { $: '!modules.call.tilesHidden' },
+            condition: { $: `!modules.call.tilesHidden && !(${SOLO_HINT_WHEN})` },
             then: {
               type: 'Grid',
               props: {
@@ -1867,6 +1637,8 @@ const stage: SchemaNode = {
                 },
               ],
             },
+            // Alone with no picture to show: the hint stands where your own initials would be.
+            else: { type: '$if', props: { condition: { $: SOLO_HINT_WHEN }, then: soloHint } },
           },
         },
         /*
@@ -1967,7 +1739,9 @@ const problem: SchemaNode = {
  * while — and only while — that is the case. Same strip the bar sat in when it was chrome, so it
  * centres on the content and clears a panel docked along the edge; and the same gate as the audio,
  * narrowed by `!stageOpen`, so it is never up while the stage is there to take its place — nothing
- * reserved, nothing overlapped, and no second set of controls on screen.
+ * reserved, nothing overlapped, and no second set of controls on screen. Also not while the call's
+ * own page is on screen (`stageOnPage`): the page holds the stage, and `stageOpen` is false there
+ * only because the floating copy is put away.
  *
  * Three buttons rather than the whole bar: the strip's job is reach, not parity — everything the
  * full bar offers is one press on "Back to the call" away.
@@ -1975,7 +1749,7 @@ const problem: SchemaNode = {
 const stageStrip: SchemaNode = {
   type: '$if',
   props: {
-    condition: { $: 'modules.call.active && !modules.call.stageOpen' },
+    condition: { $: 'modules.call.active && !modules.call.stageOpen && !modules.call.stageOnPage' },
     then: contentCentred('bottom', {
       type: 'Row',
       props: { ...BAR_SURFACE, r: BAR_RADIUS, p: '200', gap: '200', ay: 'center', pointerEvents: 'auto' },
@@ -2063,7 +1837,7 @@ const anchoredCallButton: SchemaNode = {
  * The same fallback every other surface about a call uses, which is what keeps this button talking
  * about the thing beside it rather than about the address.
  */
-const CALL_ON_SCREEN = 'routeStore.params.call ? routeStore.params.call : modules.call.callRecordId';
+const CALL_ON_SCREEN = 'navigation.params.call ? navigation.params.call : modules.call.callRecordId';
 
 /**
  * Whether this agent is in the call being shown.
@@ -2343,33 +2117,48 @@ export const callModule = defineModule({
     parts: {
       anchoredCallButton: {
         node: anchoredCallButton,
+        control: true,
         label: 'Call about this',
         description: 'Joins the call about the record it sits beside, or starts one.',
         inputs: { node: { description: 'the record the call is about — anything with an id' } },
       },
       continueCallButton: {
         node: continueCallButton,
+        control: true,
         label: 'Continue call',
         description: 'Picks a past call on screen back up, joining anyone already in it.',
       },
       renameCallButton: {
         node: renameCallButton,
         subject: CALL_ON_SCREEN,
+        control: true,
         label: 'Name this call',
         description: "A pencil that edits the call's title and description.",
       },
       deviceSettings: {
         node: deviceSettings,
+        control: true,
         label: 'Camera and microphone',
         description: 'Chooses which camera and microphone the call uses.',
       },
       startCallButton: {
         node: startCallButton,
+        control: true,
         label: 'Start call',
         description: 'Starts a call in the space on screen, or goes to the one running.',
       },
+      stage: {
+        node: stage,
+        label: 'Call stage',
+        description:
+          "The call itself: everyone's video and the controls. A page that places it (the call's own page, in its " +
+          'media view) holds the call; the floating stage steps aside while one is drawn.',
+        // The page is what holds the call, so the floating stage follows what a page draws, not an address.
+        whileShown: { show: 'stageDrawn', hide: 'stageUndrawn' },
+      },
       tile: {
         node: tile,
+        control: true,
         label: 'Participant tile',
         description: 'One person in the call: their video, or their face when it is off.',
         inputs: { tile: { description: 'the participant to show — one of modules.call.tiles' } },
@@ -2409,6 +2198,7 @@ export const callModule = defineModule({
         action: 'goToCall',
         activeWhen: 'active',
         availableWhen: 'canCall',
+        starts: 'a call in this space, with your microphone on',
       },
     ],
 
@@ -2462,7 +2252,7 @@ export const callModule = defineModule({
      *
      * One bid and no geometry. The module cannot see the sidebar's width, the module rail's, or the
      * size of the window, and the previous version's `right: '72px'` was a copy of one of those that
-     * nothing kept in step. Saying "the bottom edge, small, floating" and letting the host answer is
+     * nothing kept in step. Saying "the right edge, small, floating" and letting the host answer is
      * what makes the same declaration inset on a monitor and float on a laptop. `bid` is a store key
      * rather than a static object because the aspect it carries depends on who is in the call.
      *
@@ -2510,45 +2300,6 @@ export const callModule = defineModule({
         topology: 'object',
       },
     },
-
-    /**
-     * Where to find NAT traversal.
-     *
-     * The module ships public STUN and no TURN, and that is a real ceiling rather than a
-     * conservative default: two peers behind symmetric NAT — ordinary on mobile carriers and
-     * corporate networks — cannot reach each other without a relay, however healthy the signalling
-     * is. It is also invisible, because a pair that cannot traverse looks exactly like a pair whose
-     * handshake was lost. (`modules.call.tileTransport` is what tells them apart.)
-     *
-     * A module still must not *require* infrastructure, so it does not ship a relay. What it had no
-     * business doing was making one unreachable. Flux had this right and WE lost it on the way over:
-     * Flux shipped `turn:relay.ad4m.dev` as a default and let anybody add their own in settings. That
-     * relay is decommissioned now, which argues against shipping a default and not at all against the
-     * setting — a deployment that runs a relay declares it in its seed, and a community or a person
-     * who has one can say so without waiting for a release.
-     *
-     * Three levels and no `agent-in-space`: which relay reaches you is a fact about your network, not
-     * about the room you are in.
-     *
-     * Deliberately `string` rather than `secret`. TURN credentials are commonly ephemeral and
-     * shared — Flux's were literally `openrelay`/`openrelay` in a constants file — and a `secret` is
-     * agent-level only, which would take the deployment and space levels away. A relay whose
-     * credentials are worth protecting should mint short-lived ones, which is a property of the
-     * relay rather than of this field.
-     */
-    settings: [
-      {
-        key: 'iceServers',
-        label: 'ICE servers',
-        description:
-          'Where calls look for NAT traversal, one per line — stun:host:port, or ' +
-          'turn:user:password@host:port for a relay. Empty uses public STUN, which cannot connect ' +
-          'every pair of networks. A JSON array of RTCIceServer objects is also accepted.',
-        type: 'string',
-        default: '',
-        levels: ['deployment', 'space', 'agent'],
-      },
-    ],
   },
 
   // ── The one piece that is code ───────────────────────────────────────────

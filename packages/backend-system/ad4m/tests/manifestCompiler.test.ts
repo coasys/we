@@ -5,8 +5,8 @@
  * subset: predicates, scalar types, required/writable, resolveLanguage, typed relations and
  * cardinality), compiled back into a dynamic class through the public decorator API, and the
  * compiled class's own generated shape is projected again — the two projections must be
- * identical. Flags, defaults, and enums are outside the projection by design (the module
- * compile path mints its own type flag; models needing the rest stay decorated).
+ * identical. Type statements, defaults, and enums are outside the projection by design (the
+ * module compile path writes its own; models needing the rest stay decorated).
  */
 import type { Ad4mModel, SHACLShape } from '@coasys/ad4m';
 import { CONTAINMENT_PREDICATE, type EntityManifest } from '@we/backend-shared';
@@ -14,6 +14,7 @@ import { FILE_STORAGE_LANGUAGE, getEntityPredicates } from '@we/entities';
 import { describe, expect, it } from 'vitest';
 
 import { AD4M_CONTAINMENT_PREDICATE } from '../src/containment';
+import { WeNode } from '../src/entities';
 import { buildEntityFromEntry, compileManifest, CORE_VOCABULARY, manifestToEntries } from '../src/manifestCompiler';
 import { buildEntityManifest } from '../src/perspectiveHelpers';
 import { ROOT_MODELS, SPACE_MODELS } from '../src/sdnaEntities';
@@ -177,7 +178,7 @@ describe('compileManifest — module-declared entities', () => {
     expect(byName.title).toBe('we://module/notes/title');
     expect(byName.content).toBe('we://module/notes/content');
     expect(byName.pinned).toBe('we://module/notes/pinned');
-    expect(byName.viewCount).toBe('we://module/notes/view_count');
+    expect(byName.viewCount).toBe('we://module/notes/viewCount');
     expect(byName.attachments).toBe('we://module/notes/attachments');
   });
 
@@ -202,6 +203,63 @@ describe('compileManifest — module-declared entities', () => {
     );
     const book = entries.find((e) => e.name === 'Chapter')!.properties.find((p) => p.name === 'book');
     expect(book).toMatchObject({ reverse: true, reverseOf: 'chapters', relatedEntity: 'Book' });
+  });
+
+  it("stores a reverse relation with no predicate of its own under its forward's", () => {
+    // Minted under its own name, the reverse read a predicate nothing writes, and an include of it
+    // read null.
+    const entries = manifestToEntries(
+      {
+        version: '1',
+        entities: {
+          Book: {
+            properties: {},
+            relations: {
+              chapters: { target: 'Chapter', cardinality: 'many' as const },
+              shelf: { target: 'Shelf', cardinality: 'one' as const, predicate: 'test://on_shelf' },
+            },
+          },
+          Chapter: {
+            properties: {},
+            relations: { book: { target: 'Book', cardinality: 'one' as const, reverseOf: 'chapters' } },
+          },
+          Shelf: {
+            properties: {},
+            relations: { books: { target: 'Book', cardinality: 'many' as const, reverseOf: 'shelf' } },
+          },
+        },
+      },
+      { moduleId: 'notes' },
+    );
+    const predicate = (entity: string, relation: string) =>
+      entries.find((e) => e.name === entity)!.properties.find((p) => p.name === relation)!.predicate;
+    expect(predicate('Chapter', 'book')).toBe('we://module/notes/chapters');
+    expect(predicate('Chapter', 'book')).toBe(predicate('Book', 'chapters'));
+    // A forward with a predicate of its own lends that one.
+    expect(predicate('Shelf', 'books')).toBe('test://on_shelf');
+  });
+
+  it('gives both ends of a pair that each name the other as reverseOf the same predicate', () => {
+    const entries = manifestToEntries(
+      {
+        version: '1',
+        entities: {
+          Book: {
+            properties: {},
+            relations: { author: { target: 'Author', cardinality: 'one' as const, reverseOf: 'books' } },
+          },
+          Author: {
+            properties: {},
+            relations: { books: { target: 'Book', cardinality: 'many' as const, reverseOf: 'author' } },
+          },
+        },
+      },
+      { moduleId: 'notes' },
+    );
+    const predicate = (entity: string, relation: string) =>
+      entries.find((e) => e.name === entity)!.properties.find((p) => p.name === relation)!.predicate;
+    expect(predicate('Author', 'books')).toBe('we://module/notes/books');
+    expect(predicate('Book', 'author')).toBe('we://module/notes/books');
   });
 
   it('stores a containment relation as the one containment predicate, whatever it would have minted', () => {
@@ -261,15 +319,16 @@ describe('compileManifest — module-declared entities', () => {
     expect(note.properties.find((p) => p.name === 'pinned')!.predicate).toBe('we://module/notes/is_pinned');
   });
 
-  it('compiles installable classes with a type flag and typed relations', () => {
+  it('compiles installable classes with a type statement and typed relations', () => {
     const classes = compileManifest(manifest, { moduleId: 'notes' });
     expect(Object.keys(classes).sort()).toEqual(['Attachment', 'Note']);
 
     const noteShape = (classes.Note as unknown as Shaped).generateSHACL().shape!;
-    // The type flag: fixed-value property under the module subtree.
-    const flag = noteShape.properties.find((p) => p.hasValue !== undefined);
-    expect(flag?.path).toBe('we://flag');
-    expect(flag?.hasValue).toBe('we://module/notes/note');
+    // The type statement: `rdf:type` and the class IRI, under the module subtree.
+    const typeStatement = noteShape.properties.find((p) => p.hasValue !== undefined);
+    expect(typeStatement?.path).toBe('http://www.w3.org/1999/02/22-rdf-syntax-ns#type');
+    expect(typeStatement?.hasValue).toBe('we://module/notes/Note');
+    expect(noteShape.targetClass).toBe('we://module/notes/Note');
 
     // Typed relation carries its target class for include/conformance.
     const attachments = noteShape.properties.find((p) => p.name === 'attachments');
@@ -282,10 +341,13 @@ describe('compileManifest — module-declared entities', () => {
     expect(viewCount?.minCount).toBe(1);
 
     // Every predicate the compiled class writes is inside the module subtree or core vocabulary —
-    // i.e. it would pass the module registry's predicate enforcement.
+    // i.e. it would pass the module registry's predicate enforcement — or is the type statement.
     const predicates = getEntityPredicates(classes.Note);
     for (const predicate of predicates) {
-      const allowed = predicate.startsWith('we://module/notes/') || /^we:\/\/[a-z_]+$/.test(predicate);
+      const allowed =
+        predicate.startsWith('we://module/notes/') ||
+        /^we:\/\/[a-z_]+$/.test(predicate) ||
+        predicate === 'http://www.w3.org/1999/02/22-rdf-syntax-ns#type';
       expect(allowed, `unexpected predicate ${predicate}`).toBe(true);
     }
   });
@@ -337,5 +399,204 @@ describe('a manifest extending the core vocabulary', () => {
     for (const name of ['partOf', 'respondsTo', 'inThread', 'extractedFrom', 'responses', 'thread', 'signals']) {
       expect(compiled[name], name).toBe(handWritten[name]);
     }
+  });
+});
+
+describe('extends — the parent as a shape the child names', () => {
+  const shapeOf = (cls: unknown) => (cls as Shaped).generateSHACL().shape!;
+
+  const manifest: EntityManifest = {
+    version: '1',
+    entities: {
+      // Declared after its child on purpose: build order must come from `extends`, not order.
+      Sighting: {
+        extends: 'BirdBase',
+        properties: { species: { type: 'string' } },
+        relations: {},
+      },
+      BirdBase: {
+        abstract: true,
+        properties: { wingspan: { type: 'number' } },
+        relations: { sightings: { target: '', cardinality: 'many' } },
+      },
+    },
+  };
+
+  it('marks an abstract entity’s shape abstract', () => {
+    const classes = compileManifest(manifest, { moduleId: 'birds' });
+    expect(shapeOf(classes.BirdBase).isAbstract).toBe(true);
+    expect(shapeOf(classes.Sighting).isAbstract).not.toBe(true);
+  });
+
+  it('declares the abstract parent through `implements` — proved by what fails without it', () => {
+    /*
+      `implements` asserts structure rather than writing a link, so its presence shows only in
+      `checkImplements` refusing a child that lacks a name of the parent's. Flattening is what
+      makes the positive case pass; the negative build below is what proves `implements` was
+      declared at all — without it nothing checks, and nothing throws.
+    */
+    const classes = compileManifest(manifest, { moduleId: 'birds' });
+    const [sighting] = manifestToEntries(manifest, { moduleId: 'birds' });
+    const broken = {
+      ...sighting,
+      properties: sighting.properties.filter((p) => p.name !== 'wingspan'),
+    };
+    expect(() => buildEntityFromEntry(broken, { classResolver: () => classes.BirdBase })).toThrow(
+      /implements BirdBase.*`wingspan`/,
+    );
+  });
+
+  it('keeps the parent’s members flattened onto the child', () => {
+    const classes = compileManifest(manifest, { moduleId: 'birds' });
+    const names = shapeOf(classes.Sighting).properties.map((p) => p.name);
+    expect(names).toContain('species');
+    expect(names).toContain('wingspan');
+    expect(names).toContain('sightings');
+  });
+
+  it('names an abstract parent by http://www.w3.org/ns/shacl#node, and a second generateSHACL writes that link once', () => {
+    // `implements` still checks the child's names. It writes no link, so the parent's shape URI
+    // is added on the compiled shape itself. Sighting is declared before BirdBase; the link does
+    // not depend on that order. Calling generateSHACL again must not add a second link.
+    const classes = compileManifest(manifest, { moduleId: 'birds' });
+    const child = shapeOf(classes.Sighting);
+    const parent = shapeOf(classes.BirdBase);
+    expect(child.parentShapes).toContain(parent.nodeShapeUri);
+    const targets = () =>
+      shapeOf(classes.Sighting)
+        .toLinks()
+        .filter((l) => l.predicate === 'http://www.w3.org/ns/shacl#node')
+        .map((l) => l.target);
+    expect(targets()).toContain(parent.nodeShapeUri);
+    expect(targets().filter((target) => target === parent.nodeShapeUri)).toHaveLength(1);
+  });
+
+  /** Parent `sh:class` and target class name for one relation, and the child's parent link, twice. */
+  function keepsTypedParentRelation(
+    classes: Record<string, unknown>,
+    parentName: string,
+    relationName: string,
+    targetName: string,
+    childName: string,
+  ) {
+    const read = () => {
+      const parent = shapeOf(classes[parentName]);
+      const target = shapeOf(classes[targetName]);
+      const child = shapeOf(classes[childName]);
+      const relation = parent.properties.find((property) => property.name === relationName);
+      return { parent, target, child, relation };
+    };
+    const first = read();
+    expect(first.relation?.class).toBe(first.target.nodeShapeUri);
+    expect(first.relation?.targetClassName).toBe(targetName);
+    expect(first.child.parentShapes).toContain(first.parent.nodeShapeUri);
+    const second = read();
+    expect(second.relation?.class).toBe(second.target.nodeShapeUri);
+    expect(second.relation?.targetClassName).toBe(targetName);
+    expect(second.child.parentShapes.filter((uri) => uri === second.parent.nodeShapeUri)).toHaveLength(1);
+  }
+
+  it('keeps a typed relation from an abstract parent to the child that extends it', () => {
+    // Sighting is not in the class map while it is being built. Generating BirdBase then, to learn
+    // its URI, resolves `sightings` to nothing, and the SDK keeps that shape.
+    const classes = compileManifest(
+      {
+        version: '1',
+        entities: {
+          Sighting: {
+            extends: 'BirdBase',
+            properties: { species: { type: 'string' } },
+            relations: {},
+          },
+          BirdBase: {
+            abstract: true,
+            properties: { wingspan: { type: 'number' } },
+            relations: { sightings: { target: 'Sighting', cardinality: 'many' } },
+          },
+        },
+      },
+      { moduleId: 'birds' },
+    );
+    keepsTypedParentRelation(classes, 'BirdBase', 'sightings', 'Sighting', 'Sighting');
+  });
+
+  it('keeps a typed relation from an abstract parent to a class compiled later', () => {
+    // Build order is BirdBase, then Sighting, then FieldNote. Generating BirdBase while Sighting
+    // is still being built asks for FieldNote before that class exists.
+    const classes = compileManifest(
+      {
+        version: '1',
+        entities: {
+          Sighting: {
+            extends: 'BirdBase',
+            properties: { species: { type: 'string' } },
+            relations: {},
+          },
+          BirdBase: {
+            abstract: true,
+            properties: { wingspan: { type: 'number' } },
+            relations: { notes: { target: 'FieldNote', cardinality: 'many' } },
+          },
+          FieldNote: {
+            properties: { text: { type: 'string' } },
+            relations: {},
+          },
+        },
+      },
+      { moduleId: 'birds' },
+    );
+    keepsTypedParentRelation(classes, 'BirdBase', 'notes', 'FieldNote', 'Sighting');
+  });
+
+  it('extends a concrete parent in the TypeScript sense, so the shape names it by http://www.w3.org/ns/shacl#node', () => {
+    const classes = compileManifest(
+      {
+        version: '1',
+        entities: {
+          Base: { properties: { shared: { type: 'string' } }, relations: {} },
+          Kid: { extends: 'Base', properties: { own: { type: 'string' } }, relations: {} },
+        },
+      },
+      { moduleId: 'kids' },
+    );
+    const kid = shapeOf(classes.Kid);
+    const base = shapeOf(classes.Base);
+    expect(kid.parentShapes).toContain(base.nodeShapeUri);
+    expect(
+      kid
+        .toLinks()
+        .filter((l) => l.predicate === 'http://www.w3.org/ns/shacl#node')
+        .map((l) => l.target),
+    ).toContain(base.nodeShapeUri);
+    // Flattening still stands — the link names the parent on top of carrying its members.
+    expect(kid.properties.map((p) => p.name)).toEqual(expect.arrayContaining(['shared', 'own']));
+  });
+
+  it('binds a core parent the manifest does not declare through the resolver, as the generated classes do', () => {
+    // `WeNode` is the case every space shape hits: abstract in the manifest, but its hand-written
+    // class is deliberately not AD4M-abstract — so the child extends it in the TypeScript sense,
+    // which is exactly what every generated class's `extends WeNode` already is.
+    const classes = compileManifest(
+      {
+        version: '1',
+        entities: {
+          Sighting: { extends: 'WeNode', properties: { species: { type: 'string' } }, relations: {} },
+        },
+      },
+      { moduleId: 'shape/abc', resolveExternal: (name) => (name === 'WeNode' ? WeNode : undefined) },
+    );
+    const sighting = shapeOf(classes.Sighting);
+    const weNode = shapeOf(WeNode);
+    expect(sighting.parentShapes).toContain(weNode.nodeShapeUri);
+  });
+});
+
+describe('a class built from its entry alone', () => {
+  it('takes its namespace from the class IRI its records are typed with', () => {
+    const topic = buildEntityFromEntry(
+      { name: 'Topic', properties: [{ name: 'title', predicate: 'flux://title', type: 'string' }] } as never,
+      { classIri: 'flux://Topic' },
+    );
+    expect((topic as unknown as { getTargetClass(): string }).getTargetClass()).toBe('flux://Topic');
   });
 });

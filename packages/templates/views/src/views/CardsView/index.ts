@@ -34,6 +34,7 @@ const NON_BLOCK_CONTENT_TYPES = [
 ];
 
 export const cardsView: TemplateSchema = {
+  schemaVersion: 2,
   meta: {
     name: 'Cards',
     description: 'Everything in the space as a filterable, sortable feed — posts, people, calls and the rest',
@@ -42,12 +43,62 @@ export const cardsView: TemplateSchema = {
     segment: 'cards',
     /*
       The modules this section reaches by name — `modules.call.*` in the header's Call button and the
-      calls list, `modules.transcribe.*` on each call's card. Declared because nothing can derive it:
+      calls list, `modules.transcribe.*` on each call's card, `modules.flux.*` in a Flux space's
+      conversation list. Declared because nothing can derive it:
       the host walks the component types a schema mounts, and an expression naming a store is
-      invisible to that walk. A deployment shipping neither module sees the reason instead of a blank
+      invisible to that walk. A deployment shipping no call module sees the reason instead of a blank
       button, and `spaceStore.missingModules` can say which.
+
+      Transcribe and Flux are optional. A call's card offers interpreting its transcript and
+      exporting it only where transcribe is, and Flux's list fills a disclosure in a Flux space and
+      stays empty anywhere else, so Cards installs without either and never stops anybody turning
+      them off.
     */
-    requires: { modules: ['call', 'transcribe'] },
+    requires: {
+      recordTypes: {
+        AudioBlock: 'we://AudioBlock',
+        CalloutBlock: 'we://CalloutBlock',
+        CodeBlock: 'we://CodeBlock',
+        CollectionBlock: 'we://CollectionBlock',
+        EmbedBlock: 'we://EmbedBlock',
+        EventBlock: 'we://EventBlock',
+        FileBlock: 'we://FileBlock',
+        ImageBlock: 'we://ImageBlock',
+        LinkBlock: 'we://LinkBlock',
+        LocationBlock: 'we://LocationBlock',
+        SignalType: 'we://SignalType',
+        Space: 'we://Space',
+        TagBlock: 'we://TagBlock',
+        TaskBlock: 'we://TaskBlock',
+        Template: 'we://Template',
+        TextBlock: 'we://TextBlock',
+        Theme: 'we://Theme',
+        VideoBlock: 'we://VideoBlock',
+      },
+      operations: {
+        'core.createSignalType': 'we://operations/createSignalType',
+        'core.deletePost': 'we://operations/deletePost',
+        'core.deleteRecords': 'we://operations/deleteRecords',
+        'core.upsertSignal': 'we://operations/upsertSignal',
+        'core.withdrawSignal': 'we://operations/withdrawSignal',
+      },
+      catalogs: { core: '^1' },
+      contracts: {
+        navigation: '^0.5',
+        'view-state': '^0.4',
+        presence: '^0.1',
+        identity: '^0.5',
+        'space-settings': '^0.6',
+        appearance: '^0.4',
+        'record-types': '^0.6',
+        'we://app/content': '^0.1',
+        'we://app/templates': '^0.1',
+      },
+      optionalContracts: { shell: '^0.7' },
+      functions: { reactions: '^0.1', permissions: '^0.6' },
+      modules: { call: '*' },
+      optionalModules: { transcribe: '*', flux: '*' },
+    },
   },
   $localState: {
     createPostOpen: { type: 'boolean', initial: false },

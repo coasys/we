@@ -121,6 +121,59 @@ export async function pinCommit(pin) {
   return commit;
 }
 
+/**
+ * The Rust manifests in WE that take ad4m crates by git commit, relative to the repository: the
+ * Tauri app's template (`ad4m-custody`, the custody service it links) and the phone app's Rust
+ * library (`ad4m-phone-custody`). The crates themselves are ad4m's; WE has no Rust crate of its own
+ * that names ad4m. `bump:ad4m` moves the revs in these.
+ */
+export const RUST_MANIFESTS = ['apps/we-tauri/src-tauri/Cargo.toml.template', 'apps/we-mobile/rust/Cargo.toml'];
+
+/** The ad4m dependencies of those manifests: the rev is group 2. `bump:ad4m` writes it. */
+export const AD4M_REV = /(git = "https:\/\/github\.com\/coasys\/ad4m", rev = ")([0-9a-f]+)(")/g;
+
+/**
+ * The ad4m commit the Rust manifests build against, which `bump:ad4m` moves with every pin, or
+ * undefined when their ad4m dependencies name none or disagree.
+ */
+export function rustCommit(text = RUST_MANIFESTS.map((path) => readFileSync(join(ROOT, path), 'utf8')).join('\n')) {
+  const revs = new Set([...text.matchAll(AD4M_REV)].map((m) => m[2]));
+  return revs.size === 1 ? [...revs][0] : undefined;
+}
+
+/** An ad4m package's source in a Cargo.lock; the group is the rev it was resolved from. */
+const LOCKED_AD4M_REV = /git\+https:\/\/github\.com\/coasys\/ad4m\?rev=([0-9a-f]+)#/g;
+
+/**
+ * Whether a Rust crate builds against `commit`: every ad4m rev its manifest names, and every ad4m
+ * source its lockfile resolved. The lockfile is read as well because a crate takes the revs of a
+ * crate it depends on by path, which move without its own manifest changing.
+ */
+export function crateOnRev(manifest, lockfile, commit) {
+  const named = [...manifest.matchAll(AD4M_REV)].map((m) => m[2]);
+  const locked = [...lockfile.matchAll(LOCKED_AD4M_REV)].map((m) => m[1]);
+  return locked.length > 0 && [...named, ...locked].every((rev) => rev === commit);
+}
+
+/**
+ * The commit whose executor WE runs: the pin's commit, as `pinCommit`. A version's commit needs
+ * npm, so with npm out of reach (a network error, not an answer) a version falls back to the
+ * commit the Rust manifests build against. npm stays the authority whenever it answers: an
+ * unknown version still fails rather than running the Rust manifests' commit.
+ */
+export async function executorCommit(pin, rust = rustCommit) {
+  try {
+    return await pinCommit(pin);
+  } catch (error) {
+    const local = !(error instanceof PinError) && rust();
+    if (!local) throw error;
+    console.warn(
+      `npm is out of reach (${error.message}); running the ad4m commit the Rust manifests pin, ${local.slice(0, 9)}.`,
+    );
+    return local;
+  }
+}
+
 /** The pin in words, for a log line or a PR description. */
 export function describePin(pin) {
   return pin.kind === 'snapshot' ? `the ad4m snapshot of ${pin.commit.slice(0, 9)}` : `ad4m ${pin.version}`;

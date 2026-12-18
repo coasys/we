@@ -207,6 +207,9 @@ export default [
       // generator's output has never been prettier-clean; the copy in the tree was hand-fixed once
       // and stayed that way only because nothing regenerated it in the root build.
       'apps/we-electron/electron/seed-*',
+      // The seed's whole examples, pictures included: several megabytes written unformatted and
+      // gitignored, as the icon bundle is.
+      'packages/app-shell/src/shared/registries/seedExampleData.generated.ts',
       // The branch-aware ad4m build (scripts/build-with-ad4m-link.sh) and
       // its CI counterpart clone the matching ad4m branch into ./ad4m and
       // link it via pnpm.overrides.  ESLint must not walk into that
@@ -365,7 +368,7 @@ export default [
   {
     // Design-system props over the style/styles escape hatch.
     //
-    // CLAUDE.md ("Using the Design System in TypeScript Components") says to use `styles`
+    // packages/app-shell/AGENTS.md ("Using the Design System in TypeScript Components") says to use `styles`
     // only for CSS with no DS equivalent — but that only held while people remembered it,
     // and the editor panels drifted a long way. This makes the common half mechanical:
     // if a CSS property has a DS prop of the same meaning, writing it through style/styles
@@ -398,6 +401,69 @@ export default [
   },
   {
     /*
+      The query language is `@we/query`'s, and the backend contract re-exports none of it.
+
+      It used to re-export all of it, so code that only spoke the query language depended on the
+      contract, and every name `@we/query` added became contract API without anybody deciding so.
+      Importing a query name through `@we/backend-shared` is now a type error by itself; what this
+      catches is the re-export coming back. Carries the href selectors, since a file matching two
+      blocks gets one `no-restricted-syntax` setting: the later one's.
+    */
+    name: 'backend-shared/no-query-re-exports',
+    files: ['packages/backend-system/shared/src/**/*.ts'],
+    ignores: ['**/*.test.ts'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        ...hrefSelectors(),
+        {
+          selector: "ExportAllDeclaration[source.value='@we/query'], ExportNamedDeclaration[source.value='@we/query']",
+          message:
+            'The backend contract does not re-export the query language. Import it from @we/query where it is used.',
+        },
+      ],
+    },
+  },
+  {
+    /*
+      AD4M's packages are the backend's, and everything else reaches the backend through the ports in
+      `@we/backend-shared`. Who may import them, and why, is docs/architecture/package-conventions.md
+      ("Who may import `@coasys/*`"); the ignores below are that list. Type-only imports count: a type
+      from the SDK in a contract ties the contract to it as surely as a value does.
+
+      It reads `import` and `export … from`, not a dynamic `import()` or a `require`.
+    */
+    name: 'we/coasys-imports',
+    files: ['{packages,apps}/**/*.{ts,tsx,js,jsx,mjs,cjs}'],
+    ignores: [
+      'packages/backend-system/ad4m/**',
+      // Each app's platform connector opens the connection the backend is given.
+      'apps/*/src/platform/**',
+      // Tests, and the tooling that drives a real executor.
+      '**/*.test.{ts,tsx,mjs}',
+      '**/tests/**',
+      'packages/e2e/**',
+      'apps/*/e2e/**',
+      // Modules whose manifest declares `requires: { backends: ['ad4m'] }`, named one by one.
+      'packages/module-system/flux/**',
+    ],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: ['@coasys/*'],
+              message:
+                'Reach the backend through the ports in @we/backend-shared. Who may import @coasys/* is in docs/architecture/package-conventions.md.',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    /*
       `console.log` is a debugging statement that got committed.
 
       Twenty of them sat in library source across three audits, saying things like
@@ -414,8 +480,8 @@ export default [
       "DatasetStore: creating root dataset" to anybody who happened to open devtools, which is the
       noise a real warning has to be found in.
 
-      Scoped to library source. A CLI's whole output is `console.log` (`seed/cli.ts`, the context
-      generator, the schema validator), a test may print, and a playground is not shipped.
+      Scoped to library source. A CLI's whole output is `console.log` (the context generator, the
+      schema validator), a test may print, and a playground is not shipped.
     */
     name: 'we/no-console-log-in-library-source',
     files: ['packages/**/src/**/*.ts', 'packages/**/src/**/*.tsx'],
@@ -424,7 +490,6 @@ export default [
       '**/*.test.tsx',
       '**/src/cli/**',
       '**/cli/src/**',
-      '**/app-shell/src/seed/cli.ts',
       // A component whose entire purpose is to print when it re-renders.
       '**/RerenderLog/**',
       '**/ai-context/src/**',

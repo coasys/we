@@ -108,7 +108,7 @@ const timelineOrderButton: SchemaNode = {
         variant: 'ghost',
         label: 'Newest at the top or the bottom',
         onClick: {
-          $invoke: 'spaceStore.setAgentModuleSetting',
+          $invoke: 'weApp.spaces.setAgentModuleSetting',
           args: [
             'feed',
             'timelineOrder',
@@ -158,7 +158,7 @@ const origin: SchemaNode = {
             size: 'xs',
             variant: 'ghost',
             // Into the call it was said in — the address the transcript and the space's views follow.
-            onClick: { $invoke: 'routeStore.setParam', args: ['call', { $: 'row.call' }] },
+            onClick: { $invoke: 'navigation.setParam', args: ['call', { $: 'row.call' }] },
           },
           children: [{ $: 'row.callTitle' }],
         },
@@ -200,7 +200,7 @@ const line = (scope: FeedScope): SchemaNode =>
 
 /**
  * What extraction found, or somebody made, grouped — "3 tasks and 1 event, from Monday sync" — with
- * whether it has been kept yet, and the records it is about a press away.
+ * whether it has been added yet, and the records it is about a press away.
  */
 const activity: SchemaNode = {
   type: 'Column',
@@ -217,14 +217,14 @@ const activity: SchemaNode = {
           props: { variant: 'body', flex: '1', minWidth: '0', truncate: true },
           children: [
             {
-              $: "row.origin ? row.summary + ' extracted from ' + row.originTitle : row.summary + ' added'",
+              $: "row.origin ? row.summary + ' from ' + row.originTitle : row.summary + ' added'",
             },
           ],
         },
         {
           type: 'we-badge',
           props: { size: 'sm', tone: { $: "row.suggested ? 'warning' : 'success'" } },
-          children: [{ $: "row.suggested ? row.suggested + ' suggested' : 'kept'" }],
+          children: [{ $: "row.suggested ? row.suggested + ' suggested' : 'Added'" }],
         },
         {
           type: 'we-button',
@@ -271,7 +271,6 @@ const activity: SchemaNode = {
 const composer = (scope: FeedScope): SchemaNode => ({
   type: 'Column',
   props: { gap: '100', width: '100%', mt: '100' },
-  $localState: { sending: { type: 'boolean', initial: false } },
   children: [
     {
       type: '$if',
@@ -298,28 +297,23 @@ const composer = (scope: FeedScope): SchemaNode => ({
     // The block composer in its one-line mode, as the transcript's — see `lineComposer`.
     lineComposer({
       placeholder: `Write to ${scope.of}…`,
+      // Pressing Reply on a line of this list puts the caret here, so what is typed goes into the reply.
+      focusToken: { $: `${replyHere(scope)} ? modules.feed.replyStarts : 0` },
       sendLabel: `Send to ${scope.of}`,
+      /*
+        Each submit writes at once, drawn before the write resolves, and the composer empties
+        itself on submit, so one submit does not send the same text twice. There is no in-flight
+        guard; a failed write is reported by the store (the line comes down) rather than held in
+        the box.
+      */
       onSubmit: {
         $if: {
-          condition: { $: '!local.sending' },
-          then: [
-            { $setLocal: 'sending', value: true },
-            {
-              $if: {
-                condition: { $: replyHere(scope) },
-                then: {
-                  $invoke: 'modules.feed.reply',
-                  args: [{ $: 'modules.feed.replyingTo.id' }, { $: 'event.text' }, { $: 'event.marks' }],
-                  onFinally: [{ $setLocal: 'sending', value: false }],
-                },
-                else: {
-                  $invoke: scope.send,
-                  args: [{ $: 'event.text' }, { $: 'event.marks' }],
-                  onFinally: [{ $setLocal: 'sending', value: false }],
-                },
-              },
-            },
-          ],
+          condition: { $: replyHere(scope) },
+          then: {
+            $invoke: 'modules.feed.reply',
+            args: [{ $: 'modules.feed.replyingTo.id' }, { $: 'event.text' }, { $: 'event.marks' }],
+          },
+          else: { $invoke: scope.send, args: [{ $: 'event.text' }, { $: 'event.marks' }] },
         },
       },
     }),
@@ -406,9 +400,14 @@ const showButton = (value: string, label: string): SchemaNode => ({
 */
 const transcriptsSwitch: SchemaNode = {
   type: 'Row',
-  props: { gap: '100', ay: 'center', ml: 'auto' },
+  // Whole or on a line of its own: the controls wrap, so this never gives its words up to a squeeze.
+  props: { gap: '100', ay: 'center', ml: 'auto', flexShrink: 0 },
   children: [
-    { type: 'we-text', props: { variant: 'footnote', color: 'text-muted' }, children: ['Show call transcripts'] },
+    {
+      type: 'we-text',
+      props: { variant: 'footnote', color: 'text-muted', whiteSpace: 'nowrap' },
+      children: ['Show call transcripts'],
+    },
     {
       type: 'we-switch',
       props: {
@@ -416,7 +415,7 @@ const transcriptsSwitch: SchemaNode = {
         label: 'Show call transcripts',
         checked: { $: 'modules.feed.showCallTranscripts' },
         onChange: {
-          $invoke: 'spaceStore.setMyModuleSetting',
+          $invoke: 'spaceSettings.setMyModuleSetting',
           args: ['feed', 'showCallTranscripts', { $: 'event.detail' }],
         },
       },
@@ -427,7 +426,8 @@ const transcriptsSwitch: SchemaNode = {
 /** What the Feed shows — everything, messages, or bots' messages — and which way round: the reader's own. */
 const feedControls = (scope: FeedScope): SchemaNode => ({
   type: 'Row',
-  props: { gap: '100', ay: 'center' },
+  // Wraps onto a second line at a narrow width rather than squeezing a control.
+  props: { gap: '100', ay: 'center', wrap: true },
   children: [
     showButton('all', 'Everything'),
     showButton('messages', 'Messages'),
@@ -487,14 +487,14 @@ export const feedView: SchemaNode = {
 
 /**
  * The Feed of one call, for a page to place: the same stream and box, read from and written into the
- * call the part is pointed at — its subject, `routeStore.params.call` unless the placement points it
+ * call the part is pointed at — its subject, `navigation.params.call` unless the placement points it
  * elsewhere. The host hands that call to the store as the part is drawn and takes it back as it goes
  * (`whileShown`), so this reads only while it is on screen, and only that call.
  */
 export const callFeedView: SchemaNode = {
   type: '$if',
   props: {
-    condition: { $: 'routeStore.params.call' },
+    condition: { $: 'navigation.params.call' },
     then: {
       type: 'Column',
       props: { width: '100%', height: '100%', gap: '200' },

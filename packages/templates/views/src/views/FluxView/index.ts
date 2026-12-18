@@ -4,12 +4,20 @@ import { channelList } from './ChannelList.ts';
 import { conversationList } from './ConversationList.ts';
 
 export const fluxView: TemplateSchema = {
+  schemaVersion: 2,
   meta: {
     name: 'Flux',
     description: "A Flux community's own channels and conversations, read natively",
     icon: 'chat-circle',
     role: 'view',
     segment: 'flux',
+    /*
+      Portable: it reads a Flux community's records through `$query`, and who wrote a message from
+      the identity contract, and names no module or member of WE's own, so it runs on any host with
+      that contract. Declaring it is what lets the validator hold it there — a contract added later is
+      reported until it is listed.
+    */
+    requires: { catalogs: { core: '^1' }, contracts: { identity: '^0.5' } },
   },
   type: 'Column',
   props: { p: '600', gap: '600', bg: 'page' },

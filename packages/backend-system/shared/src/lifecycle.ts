@@ -27,14 +27,85 @@ export interface DatasetRef {
    * The scheme-less global id — what shared records store and compare. Minted by the adapter alongside `sharedUri` so no consumer ever parses a URI.
    */
   sharedId?: string;
+  /**
+   * Where a shared dataset's sync stands, as the backend last reported it. Absent on a backend whose
+   * datasets never sync.
+   */
+  syncState?: DatasetSyncState;
   /** The opaque handle query/model calls consume. See `DatasetHandle`. */
   handle: DatasetHandle;
+}
+
+/**
+ * Where a dataset's sync stands: `local` is never shared; `creating` and `joining` are on their way
+ * to sharing; `syncing` is shared but has not caught up yet; `synced` has; `failed` could not start
+ * the code that syncs it.
+ */
+export type DatasetSyncState = 'local' | 'creating' | 'joining' | 'syncing' | 'synced' | 'failed';
+
+/** How sync of one shared dataset is going, as `DatasetLifecyclePort.status` reports it. Times are Unix ms. */
+export interface DatasetStatus {
+  id: string;
+  state: DatasetSyncState;
+  sync: { lastAt?: number; lastErrorAt?: number; lastError?: string; nextAt?: number };
+  /** Local changes on their way to the other members. */
+  outbound: {
+    queuedDiffs: number;
+    queuedBytes: number;
+    /** Changes set aside after they failed to send. */
+    parkedDiffs: number;
+    lastCommitAt?: number;
+    lastCommitError?: string;
+  };
+  /** When changes from the other members last arrived. */
+  inbound: { lastDiffAt?: number };
+  /**
+   * The links held, and the links added and removed since the backend started: by local changes and
+   * by changes that arrived alike, each counted only when it changed what is held.
+   */
+  store: { links: number; sharedLinks: number; linksAdded: number; linksRemoved: number };
+  /** The code that syncs the dataset. Absent until the backend has one for it. */
+  language?: {
+    address: string;
+    loaded: boolean;
+    heap?: { usedBytes: number; limitBytes: number };
+    /** Absent when the backend stopped measuring before the answer was due. */
+    storageBytes?: number;
+    calls: number;
+    errors: number;
+    inFlight: number;
+    meanCallMs: number;
+    /** What that code reports of itself, keyed by its own names. */
+    report?: Record<string, string | number | boolean>;
+  };
+  /** Agents on this backend that hold the same dataset. */
+  sharedWith: number;
+  lastActivityAt?: number;
+}
+
+export type DatasetLogLevel = 'error' | 'warn' | 'info' | 'debug' | 'trace';
+
+export interface DatasetLogLine {
+  /** Rises by one per line, so `after` can ask for only what is new. */
+  seq: number;
+  at: number;
+  level: DatasetLogLevel;
+  text: string;
+}
+
+/** Lines the code that syncs a dataset logged, oldest first. */
+export interface DatasetLog {
+  lines: DatasetLogLine[];
+  /** What to pass as `after` to get only lines that come later. */
+  next: number;
+  /** True when lines were dropped before they could be read. */
+  dropped: boolean;
 }
 
 export interface DatasetChangeHandlers {
   /** A dataset appeared (created locally or synced in from another client/peer). */
   onAdded?: (ref: DatasetRef) => void;
-  /** A dataset's metadata changed (rename, share-state transition). */
+  /** What a ref says of a dataset changed (a rename, or becoming shared). */
   onUpdated?: (ref: DatasetRef) => void;
   /** A dataset was removed, by any client. */
   onRemoved?: (id: string) => void;
@@ -83,12 +154,17 @@ export function parseServerUrl(url: string): string | null {
  */
 export interface DatasetLifecyclePort {
   /**
-   * Every dataset this agent holds. A backend may answer from what it has already heard rather than
-   * asking again; `fresh` asks again. Pass it where the question is whether something arrived that
-   * an event may not have announced — a join the transport gave up on, say.
+   * Every dataset this agent holds. A backend may answer from what it keeps current rather than
+   * asking again, as long as the answer includes what arrived while its connection was down.
    */
-  list(options?: { fresh?: boolean }): Promise<DatasetRef[]>;
+  list(): Promise<DatasetRef[]>;
   get(id: string): Promise<DatasetRef | null>;
+  /**
+   * The scheme-less shared id a shared dataset's full URI names — the `sharedId` a ref for it
+   * carries. For a URI a deployment was configured with before anything is joined, which the shell
+   * compares with what records and refs hold; a string that is already a bare id comes back as it is.
+   */
+  sharedIdOf(uri: string): string;
   create(name: string): Promise<DatasetRef>;
   remove(id: string): Promise<void>;
   /**
@@ -118,7 +194,21 @@ export interface DatasetLifecyclePort {
    * given none. An option needing settings this deployment has not supplied is left out.
    */
   sharingOptions?(): Promise<SharingOption[]>;
-  /** Subscribe to change events. Returns an unsubscribe function. */
+  /**
+   * How sync of a shared dataset is going. Absent on a backend whose datasets never sync. Rejects
+   * for a dataset this agent does not hold.
+   */
+  status?(id: string): Promise<DatasetStatus>;
+  /**
+   * The log of the code that syncs a shared dataset: lines after `after`, at `minLevel` or more
+   * severe. Absent on a backend whose datasets never sync. Null when this agent may not read that log.
+   */
+  languageLog?(id: string, options?: { after?: number; minLevel?: DatasetLogLevel }): Promise<DatasetLog | null>;
+  /**
+   * Announce changes to the datasets `list` answers with, those made while the backend's connection
+   * was down included. Called before a `list`, no change falls between the two. Returns an
+   * unsubscribe function.
+   */
   subscribe(handlers: DatasetChangeHandlers): () => void;
 }
 
@@ -156,11 +246,30 @@ export function isSessionTimeout(err: unknown): err is SessionTimeoutError {
 }
 
 /**
+ * The backend that was reached is not one this build can be used with, and its adapter has handed out
+ * no dataset. The message says why, in words for whoever is signing in.
+ *
+ * Its own type because every other failure to read the datasets is survived: the app opens on what it
+ * has. Here there is nothing to open, and an app that opened empty would not say why.
+ */
+export class BackendUnsupportedError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'BackendUnsupportedError';
+  }
+}
+
+/** By name as well as by class, so a second copy of this package in a bundle still matches. */
+export function isBackendUnsupported(err: unknown): err is BackendUnsupportedError {
+  return err instanceof BackendUnsupportedError || (err instanceof Error && err.name === 'BackendUnsupportedError');
+}
+
+/**
  * Signing up was refused because this backend already has an agent.
  *
  * Its own type so the shell can send the person to sign in, rather than show a refusal they cannot
  * act on. A backend must never make a new agent over one that exists: that would replace its keys.
- * Adapters translate their own signal for it (AD4M's executor answers 409) into this.
+ * Each adapter translates its backend's own signal for it (an HTTP-style conflict, say) into this.
  */
 export class AgentExistsError extends Error {
   constructor(message = 'An agent already exists on this backend') {

@@ -17,6 +17,7 @@ import {
   CAPABILITY_REFUSAL,
   lastAsk,
   refusalOf,
+  replyPieces,
   replyRunning,
   unfinishedWords,
 } from '../src/frameworks/solid/components/chat/chatState';
@@ -80,9 +81,9 @@ describe('a refused step inside a space chat — foreign reach or boundary doing
   ];
 
   it('shows the card only when the refused step reached past the space on screen', () => {
-    // A step refused for an agent-wide tool names no perspective — the reply answered anyway.
+    // A step refused for an agent-wide tool names no dataset — the reply answered anyway.
     expect(refusalOf(replied('Capability is not matched: agent'), SPACE)).toBeNull();
-    // A step refused for the space's own perspective is the boundary in the right place.
+    // A step refused for the space's own dataset is the boundary in the right place.
     expect(refusalOf(replied(`capability domain perspective pointer ${SPACE} is not covered`), SPACE)).toBeNull();
     // Naming another space is the reach the card describes.
     expect(refusalOf(replied(`capability domain perspective pointer ${OTHER} is not covered`), SPACE)).toBe(
@@ -92,7 +93,7 @@ describe('a refused step inside a space chat — foreign reach or boundary doing
 
   it("reads the step's target before its error — the executor dumps the session's own capabilities into the error", () => {
     // The live refusal: describe_perspective aimed at another space failed, and the error text
-    // only ever named the chat's own perspective. Reading the error alone never showed the card.
+    // only ever named the chat's own dataset. Reading the error alone never showed the card.
     const messages = [
       msg({ role: 'user', text: 'look at the other space' }),
       msg({
@@ -157,5 +158,34 @@ describe('the unfinished reply and its resend', () => {
         msg({ role: 'assistant', status: 'failed' }),
       ]),
     ).toBe('second');
+  });
+});
+
+describe('replyPieces', () => {
+  const step = (tool: string, at?: number) => ({ tool, outcome: 'ok' as const, ...(at === undefined ? {} : { at }) });
+
+  it('cuts the words where the reply stopped to act, and puts the steps there', () => {
+    const text = 'Making it.\n\nDone — have a look.';
+    expect(replyPieces(text, [step('a', 10), step('b', 10), step('c', 31)])).toEqual([
+      { text: 'Making it.' },
+      { steps: [step('a', 10), step('b', 10)] },
+      { text: '\n\nDone — have a look.' },
+      { steps: [step('c', 31)] },
+    ]);
+  });
+
+  it('puts the steps first when the reply acted before saying anything', () => {
+    expect(replyPieces('Done.', [step('a', 0)])).toEqual([{ steps: [step('a', 0)] }, { text: 'Done.' }]);
+  });
+
+  it('puts steps with no place before the words, as they always were', () => {
+    expect(replyPieces('Done.', [step('a'), step('b')])).toEqual([
+      { steps: [step('a'), step('b')] },
+      { text: 'Done.' },
+    ]);
+  });
+
+  it('holds a place past the words to their end', () => {
+    expect(replyPieces('Hi', [step('a', 40)])).toEqual([{ text: 'Hi' }, { steps: [step('a', 40)] }]);
   });
 });

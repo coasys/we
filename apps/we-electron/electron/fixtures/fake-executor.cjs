@@ -15,35 +15,9 @@
 // custody credential as the first line of stdin before it listens, and exits 78 when stdin closes
 // before a non-blank line ends. What it was started with — `argv`, `env` and that line — is written
 // to `<data>/fake-executor.start-<n>.json`.
-//
-// With `ws-lite.cjs` beside it, it also answers the agent calls the supervisor makes on
-// `/api/v1/ws?token=<admin credential>` (`mainAgent.js`): `agent.status`, `agent.generate` and
-// `agent.unlock`. The agent is `<data>/fake-executor.agent.json` (`{passphrase}`, made by generate),
-// locked at every start; a wrong passphrase is an error; `agent.lock` locks it again. Each is a line in
-// the log: `<n> agent generated`, `<n> agent unlocked`, `<n> agent unlock refused`, `<n> agent locked`.
-// Another credential is refused (401). With `<data>/fake-executor.status-delay` holding a number of
-// milliseconds, the next `agent.status` is read when it arrives and answered that much later, and the
-// file is removed (`<n> agent status delayed`): an answer that is already old when it lands.
-//
-// Its storage starts sealed at every start, as the executor's does: until `storage.unlock` is given
-// the secret (64 hex) it answers `runtime.storageStatus` and `storage.unlock` and refuses every other
-// call 503 `storage-sealed`. The first secret makes `<data>/ad4m/keyring.json` (here, the secret in
-// plain JSON: a fake keyring) and opens it; after that only the same secret opens it (403 otherwise;
-// 400 for one that is not 64 hex). The status is the executor's shape, with a fixed keyring id; open,
-// the database and language storage are encrypted and the links plain. Log lines: `<n> storage
-// unlocked`, `<n> storage unlock refused`. A plan step `{ "serve": true, "storage": "open" }` starts
-// open, as an executor given its secret otherwise does; `"storage": "open"` on the plan itself opens
-// every start.
 const fs = require('fs');
 const http = require('http');
 const path = require('path');
-
-let wsLite = null;
-try {
-  wsLite = require(path.join(__dirname, 'ws-lite.cjs'));
-} catch {
-  // No agent API: the tests that need none copy only this file.
-}
 
 const args = process.argv.slice(2);
 const flag = (name) => {
@@ -101,7 +75,6 @@ const serve = () => {
     res.writeHead(404, { 'Content-Type': 'text/plain' });
     res.end('not found');
   });
-  if (wsLite) server.on('upgrade', agentApi);
   // A taken port is exit 80, as for the executor (`BindFailed`).
   server.on('error', (err) => {
     process.stderr.write(`fake executor: cannot listen on ${port}: ${err.code}\n`);
@@ -110,98 +83,6 @@ const serve = () => {
   });
   server.listen(port, '127.0.0.1', () => log('ready'));
 };
-
-const KEYRING_ID = '00112233445566778899aabbccddeeff';
-const keyringFile = path.join(data, 'ad4m', 'keyring.json');
-let storageOpen = plan.storage === 'open' || !!(step && typeof step === 'object' && step.storage === 'open');
-const storageStatus = () => ({
-  state: storageOpen ? 'open' : 'sealed',
-  encryptedAtRest: false,
-  stores: storageOpen ? { database: 'encrypted', languageStorage: 'encrypted', links: 'plain' } : null,
-  keyringId: KEYRING_ID,
-  keyringExists: fs.existsSync(keyringFile),
-  secretSource: storageOpen ? 'operator' : null,
-  secretOnDataDisk: false,
-  rootGeneration: fs.existsSync(keyringFile) ? 1 : 0,
-  lastError: null,
-});
-const unlockStorage = (secret) => {
-  if (typeof secret !== 'string' || !/^[0-9a-fA-F]{64}$/.test(secret))
-    return { error: { code: 400, message: 'the storage secret is not 64 hex characters' } };
-  const created = !fs.existsSync(keyringFile);
-  if (created) {
-    fs.mkdirSync(path.dirname(keyringFile), { recursive: true });
-    fs.writeFileSync(keyringFile, JSON.stringify({ secret: secret.toLowerCase() }));
-  } else if (JSON.parse(fs.readFileSync(keyringFile, 'utf8')).secret !== secret.toLowerCase()) {
-    return { error: { code: 403, message: 'the storage secret does not open this keyring' } };
-  }
-  storageOpen = true;
-  return { result: { status: storageStatus(), fingerprint: 'fake', created } };
-};
-
-const agentFile = path.join(data, 'fake-executor.agent.json');
-let unlocked = false;
-const agentStatus = () => {
-  const made = fs.existsSync(agentFile);
-  return { did: made ? 'did:key:z6MkFakeAgent' : null, isInitialized: made, isUnlocked: made && unlocked, error: null };
-};
-
-function agentApi(req, socket) {
-  const url = new URL(req.url, 'http://127.0.0.1');
-  if (url.pathname !== '/api/v1/ws' || url.searchParams.get('token') !== process.env.AD4M_ADMIN_CREDENTIAL) {
-    socket.end('HTTP/1.1 401 Unauthorized\r\nContent-Length: 0\r\n\r\n');
-    return;
-  }
-  socket.write(
-    `HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${wsLite.wsAccept(req.headers['sec-websocket-key'])}\r\n\r\n`,
-  );
-  const send = (value) => socket.write(wsLite.textFrame(JSON.stringify(value)));
-  wsLite.readFrames(socket, (text) => {
-    const { id, type, params = {} } = JSON.parse(text);
-    const fail = (message, code = 500) => send({ id, error: { code, message } });
-    if (type === 'runtime.storageStatus') return send({ id, result: storageStatus() });
-    if (type === 'storage.unlock') {
-      const answer = unlockStorage(params.secret);
-      log(answer.error ? 'storage unlock refused' : 'storage unlocked');
-      return send({ id, ...answer });
-    }
-    if (!storageOpen) return fail('storage-sealed: the storage is sealed until storage.unlock', 503);
-    if (type === 'agent.status') {
-      const delayFile = path.join(data, 'fake-executor.status-delay');
-      if (!fs.existsSync(delayFile)) return send({ id, result: agentStatus() });
-      const ms = Number(fs.readFileSync(delayFile, 'utf8'));
-      fs.unlinkSync(delayFile);
-      const status = agentStatus();
-      log('agent status delayed');
-      return setTimeout(() => send({ id, result: status }), ms);
-    }
-    if (type === 'agent.lock') {
-      unlocked = false;
-      log('agent locked');
-      return send({ id, result: agentStatus() });
-    }
-    if (type === 'agent.generate') {
-      // As the executor does: 409, never a new agent over the one there is.
-      if (fs.existsSync(agentFile))
-        return fail('the agent is already initialised; unlock it with agent.unlock instead', 409);
-      fs.writeFileSync(agentFile, JSON.stringify({ passphrase: params.passphrase }));
-      unlocked = true;
-      log('agent generated');
-      return send({ id, result: agentStatus() });
-    }
-    if (type === 'agent.unlock') {
-      if (!fs.existsSync(agentFile)) return fail('Agent not initialized');
-      if (JSON.parse(fs.readFileSync(agentFile, 'utf8')).passphrase !== params.passphrase) {
-        log('agent unlock refused');
-        return fail('Failed to decrypt the agent keys');
-      }
-      unlocked = true;
-      log('agent unlocked');
-      return send({ id, result: agentStatus() });
-    }
-    fail(`unknown method ${type}`);
-  });
-}
 
 // The custody credential first, as the executor reads it before it starts anything.
 let pending = custodyChannel ? '' : null;

@@ -42,7 +42,7 @@
 import type { GraphEdge, GraphNode, GraphValue, MatchClause, SeedSource } from '@we/graph-protocol';
 import { entityAddress, heldByChild, matches, NODE_TYPE_KEY, parseAddress, treeEnds } from '@we/graph-protocol';
 
-import { rowToNode } from './nodes';
+import { labelProperty, rowToNode } from './nodes';
 import { placementsFor, resolvePlacement } from './placements';
 import { type FollowedRelation, followedRelations, idsAt, readRelations, type RelationLink } from './relations';
 import { type Pretend, pretendVotes, readVotes, voicesOf, type Vote, weighVotes } from './weighing';
@@ -75,6 +75,22 @@ export interface CanvasSeedOptions {
    * where it came from, since the link is owned by the source.
    */
   origin?: string;
+  /**
+   * Draw what came from one record as that record, closed — WE passes the space's calls, so each call
+   * is one node and what it found is not loose among the rest. Needs `origin`.
+   *
+   * A card whose origin is a record of `entity` matching `where` is left off, with its lines, even one
+   * with a placement here, and that record is drawn once instead, as a `cluster` node at the record's
+   * own address: so it takes a placement like any card, and one it already had still holds. What is
+   * inside is seen on the record's own canvas (`canvas` the record, `members` what it holds), whose
+   * placements are its own. Where the record is itself put away — `hidden`, `hiddenTypes`, or
+   * `hideWhere` judged on the node that would stand for it — its cards stay loose.
+   *
+   * The node is labelled with the record's own name, or `untitled`. Its data says what the host needs
+   * to draw it closed: `holds`, how many cards are inside; `holding`, the kind of each, space
+   * separated; `suggested`, how many of them are still `pending`; and `icon` as given here.
+   */
+  group?: { entity: string; where?: Record<string, unknown>; untitled?: string; icon?: string };
   /**
    * The relation naming what made each record, read onto its card as `madeBy` — WE passes
    * `generatedBy`, so a card a model wrote can say so. Its id only: a card draws a mark, and the
@@ -137,11 +153,11 @@ export interface CanvasSeedOptions {
    *
    * ## Children nobody placed
    *
-   * Extracted items often never get a `Placement` — the records a call's extraction wrote point at
+   * Extracted items often never get a `Placement` — the records a call's interpretation wrote point at
    * one that was placed, but sit in the space rather than on the canvas. With `children` on (the
    * default), every drawn card is also asked "what points at you", the answers are drawn as unplaced
    * cards — the layout positions them — and the walk repeats down the tree until it stops producing
-   * new cards or `max` nodes is hit. Cycle-safe by the same set the canvas dedups with.
+   * new cards or it has pulled in `max` of them. Cycle-safe by the same set the canvas dedups with.
    *
    * Untyped relations are left alone: one without a declared target could point at anything, and
    * walking `children`-of-anything or `respondsTo` under every card is the tangle the entity
@@ -152,9 +168,27 @@ export interface CanvasSeedOptions {
     | {
         /** Pull in unplaced children — records that point at a drawn card — recursively. Default true. */
         children?: boolean;
-        /** The most nodes the graph may hold once the pull is done, placements included. Default 500. */
+        /**
+         * The most cards the pull may add, on top of what the canvas already draws. Default 500.
+         *
+         * Counted apart from the canvas's own cards, which have caps of their own. It used to bound the
+         * whole graph, which was the same thing while a canvas drew at most a few hundred cards; once
+         * one could draw thousands, a canvas past 500 never took a step of the walk and warned that it
+         * had stopped.
+         */
         max?: number;
       };
+  /**
+   * Also draw what the canvas's own cards relate to, one hop out, in both directions.
+   *
+   * A canvas over one call's finds is closed on that call, so a find's relation to a goal or a work item
+   * of the space would end nowhere. With this on, every card the canvas draws is asked through all the
+   * relations its class declares (and through what points at it), and the records found that are not
+   * on the canvas yet are drawn as unplaced cards marked `data.neighbour: true`, with the line to the
+   * card that led there. Only one hop: neighbours are not walked from. The call that `members` names is
+   * never one, and neither is a record in `hidden` or of a type in `hiddenTypes`.
+   */
+  neighbours?: boolean;
   /**
    * Entity holding this canvas's per-type colours, if any — WE passes `TypeStyle`.
    *
@@ -280,8 +314,12 @@ export interface CanvasSeedOptions {
     mode?: string;
     /** DIDs whose reactions are ignored — a reader's muted list. */
     excludeAuthors?: string[];
-    /** The reader's DID, so each card also carries what they themselves gave — `weightMine`. */
-    me?: string;
+    /**
+     * The reader's DIDs (`identity.ownDids`, this device first) or one DID, so each card also carries what they
+     * themselves gave — `weightMine` — and their devices count as one voice, kept under their person
+     * (the last DID) so a weight or a mute reads the same on every one of their computers.
+     */
+    me?: string | readonly string[];
     /** The type's range, which a pretend person's made-up answers are drawn from — see `simulate`. */
     rangeMin?: number;
     rangeMax?: number;
@@ -298,8 +336,16 @@ export interface CanvasSeedOptions {
    * without several real agents. See `Pretend` in `weighing.ts`. A production build never passes it.
    */
   simulate?: Pretend;
+  /**
+   * How many cards of each kind the canvas reads — 200 when unset. The placements are bounded at
+   * this times the kinds the canvas holds, the tray (cards owned but not yet placed) the same, and
+   * the lines at three per card drawn. The graph's own `expansion.maxNodes` still caps the total.
+   */
   limit?: number;
 }
+
+/** Lines a canvas reads per card it draws — a bound, not an estimate of how many there are. */
+const LINES_PER_CARD = 3;
 
 /**
  * Types checked for *owned but unplaced* records — the tray.
@@ -310,6 +356,9 @@ export interface CanvasSeedOptions {
  * looking for what cannot be there.
  */
 const DEFAULT_CONTAINS = ['CollectionBlock'];
+
+/** The `type` of a node standing for what came from one record — see `group`. */
+const GROUP_TYPE = 'origin';
 
 interface Placed {
   x: number;
@@ -415,8 +464,8 @@ export function placementPosition(row: Record<string, unknown>): Record<string, 
  * What each person answered on one card, for `derive` to weigh — see `weighing.ts`. Stamped as JSON because
  * a node's data holds only scalars; nothing but the seed's own `derive` reads it.
  */
-function answersOn(rows: unknown, type: string): Record<string, GraphValue> {
-  const votes = readVotes(rows, type);
+function answersOn(rows: unknown, type: string, me?: string | readonly string[]): Record<string, GraphValue> {
+  const votes = readVotes(rows, type, me);
   return votes ? { weightType: type, weightVotes: JSON.stringify(votes) } : {};
 }
 
@@ -495,7 +544,7 @@ export function canvasSeed(): SeedSource {
         edges: fragment.edges,
         summary: {
           type: weigh.signalTypeId,
-          voices: voicesOf(everyone, weigh.excludeAuthors ?? [], pretend),
+          voices: voicesOf(everyone, weigh.excludeAuthors ?? [], pretend, weigh.me),
           unplaced,
         },
       };
@@ -535,7 +584,9 @@ export function canvasSeed(): SeedSource {
           })
           .catch((error: unknown) => {
             const named = Array.isArray(entity) ? entity.join(', ') : entity;
-            context.warn(`canvas: cannot read ${named}: ${error instanceof Error ? error.message : String(error)}`);
+            // A read replaced by a newer one is stopped on purpose: nothing went wrong.
+            if (!signal?.aborted)
+              context.warn(`canvas: cannot read ${named}: ${error instanceof Error ? error.message : String(error)}`);
             return [] as Record<string, unknown>[];
           });
 
@@ -578,6 +629,17 @@ export function canvasSeed(): SeedSource {
         ...(weighed && options.weigh?.signalTypeId ? { signals: true } : {}),
       });
       const orNothing = (fields: Record<string, unknown>) => (Object.keys(fields).length ? fields : undefined);
+      /**
+       * {@link cardFields} for a read of `entity` alone, kept to the relations it declares: a count over a
+       * relation it does not have refuses a one-entity read, and that would lose every row to save a number.
+       */
+      const declaredFields = (entity: string, weighed: boolean) => {
+        const relations = new Set((shapes.find((s) => s.name === entity)?.relations ?? []).map((r) => r.name));
+        const kept = Object.entries(cardFields(weighed)).filter(([key, spec]) =>
+          relations.has(key.startsWith('$') ? (spec as { from: string }).from : key),
+        );
+        return kept.length ? Object.fromEntries(kept) : undefined;
+      };
 
       /*
         The declared relations being followed — see `relations` in the options.
@@ -587,7 +649,7 @@ export function canvasSeed(): SeedSource {
         forward pass already declines to walk. The placement's own `node` is a relation in this
         sense too, and likewise left out — it is the canvas's furniture rather than its content.
       */
-      const followRelations = Boolean(options.relations);
+      const followRelations = Boolean(options.relations) || Boolean(options.neighbours);
       const pullChildren =
         followRelations &&
         (options.relations === true ||
@@ -622,7 +684,7 @@ export function canvasSeed(): SeedSource {
       const includeFor = (entity: string) =>
         orNothing(Object.fromEntries((heldBy.get(entity) ?? []).map((relation) => [relation.name, true])));
       /*
-        Round one: everything this canvas says about itself, and everything it owns. Two reads, together.
+        Round one: everything this canvas says about itself, and everything it owns. Three reads, together.
 
         Every read here is a round trip to a peer-to-peer data layer, and each one is also a standing
         subscription, since the engine watches the reads its seeds make. So what decides how long a
@@ -630,22 +692,24 @@ export function canvasSeed(): SeedSource {
         while it is open is the number of reads. A canvas used to take three rounds and up to eleven
         reads: its placements, then the records they named one query per kind, then the connections.
 
-        The first read is the canvas's own furniture — its placements, colours and routes — in one
-        query over all three. Each placement brings the card it positions, with that card's counts:
+        The first read is the placements. Each brings the card it positions, with that card's counts:
         placement is what puts a record on a canvas, so the placements already name every card, and
         asking for the cards again by id was a whole round spent learning what the first one held.
+        The second is the canvas's colours and routes, in one query over both. They once shared the
+        placements' read, which saved a subscription and cost a shared bound: whichever filled it
+        crowded the others out.
 
-        The second is the tray: what the canvas owns and nobody has positioned, by containment, in
-        one query over every kind it can hold. It needs nothing the first one answers, so they go
-        together. Only the connections are left for a round of their own, since they cannot be asked
-        for until the ends are known.
+        The third is the tray: what the canvas owns and nobody has positioned, by containment, in
+        one query over every kind it can hold. None needs what another answers, so they go together.
+        Only the connections are left for a round of their own, since they cannot be asked for until
+        the ends are known — and, below, any placed card the first read answered as something else.
       */
       const furniture = [...new Set([placementEntity, options.typeStyles, options.routes].filter(declared))];
       const trayTypes = [
         ...new Set(
           (options.contains ?? DEFAULT_CONTAINS).filter(
             // Never the entity drawn as lines: a connection is not also a card. The workshop passes the
-            // call's extraction targets here, and a call can extract connections as well as things.
+            // call's interpretation targets here, and a call can extract connections as well as things.
             (entity) =>
               entity !== options.connections &&
               entity !== placementEntity &&
@@ -654,8 +718,15 @@ export function canvasSeed(): SeedSource {
           ),
         ),
       ];
-      const origin = options.origin ? { [options.origin]: true } : undefined;
-      const madeBy = options.madeBy ? { [options.madeBy]: true } : undefined;
+      /*
+        By id alone: a card draws its source and its maker as ids (`idAt`). Asked for whole, each card
+        carried its source record with that record's relation lists — a call's list of everything
+        extracted from it, on every one of those cards: 84 KB a card where the card was 0.4 KB.
+      */
+      const origin = options.origin ? { [options.origin]: { select: ['id'] } } : undefined;
+      const madeBy = options.madeBy ? { [options.madeBy]: { select: ['id'] } } : undefined;
+      /** What a card of any kind is read with, in one read over several. */
+      const unionInclude = orNothing({ ...cardFields(), ...relationInclude, ...origin, ...madeBy });
       /*
         A child the pull draws is read the way every card is — counts, reactions, where it came
         from and what made it, and the relation fields its edges are read back off. Reading less
@@ -664,52 +735,60 @@ export function canvasSeed(): SeedSource {
       */
       const pullInclude = (entity: string) =>
         orNothing({ ...cardFields(), ...includeFor(entity), ...origin, ...madeBy });
-      const [furnished, owned] = await Promise.all([
-        furniture.length
+      /*
+        The bound on the cards, the same for the placed and the unplaced: `limit` of each kind the
+        canvas holds. The placements get it to themselves. They used to share one read with the
+        colours and routes at `limit` × 3 — three because there were three entities in it, not
+        because a canvas holds three kinds — so a canvas stopped at ~600 cards whatever it held, and
+        a full read cut the colours and routes as readily as the cards.
+      */
+      const cardCap = limit * Math.max(1, trayTypes.length);
+      const decor = furniture.filter((entity) => entity !== placementEntity);
+      const [placements, decorated, owned] = await Promise.all([
+        furniture.includes(placementEntity)
           ? read(
-              furniture,
+              // A list of one, so the read takes the path it always took: over several kinds, where a
+              // count below an untyped `node` is asked of each card's own kind rather than refused.
+              [placementEntity],
               undefined,
               { node: { include: { ...cardFields(), ...relationInclude, ...origin, ...madeBy } } },
               scope,
-              limit * furniture.length,
+              cardCap,
             )
           : [],
-        trayTypes.length
-          ? read(
-              trayTypes,
-              undefined,
-              orNothing({ ...cardFields(), ...relationInclude, ...origin, ...madeBy }),
-              membersScope,
-              limit * trayTypes.length,
-            )
-          : [],
+        // A colour per kind and a route per line — bounded by what can be drawn, not by the cards.
+        decor.length ? read(decor, undefined, undefined, scope, cardCap * LINES_PER_CARD) : [],
+        trayTypes.length ? read(trayTypes, undefined, unionInclude, membersScope, cardCap) : [],
       ]);
-      const placements = furnished.filter((row) => typeOfRow(row) === placementEntity);
-      const styles = furnished.filter((row) => typeOfRow(row) === options.typeStyles);
-      const routes = furnished.filter((row) => typeOfRow(row) === options.routes);
+      const styles = decorated.filter((row) => typeOfRow(row) === options.typeStyles);
+      const routes = decorated.filter((row) => typeOfRow(row) === options.routes);
 
       /*
-        The one cap worth saying out loud.
+        The caps worth saying out loud.
 
-        Every read here is bounded, and for most of them hitting the bound means some cards of that
-        kind are missing — visible, and obviously a truncation. The placements are not like the
-        others: they are the membership, so exceeding the bound does not drop the overflow cards, it
-        makes them *invisible to the rest of the load entirely*. Nothing else ever learns they exist.
-
-        What that looks like from the outside is a canvas that silently stops at some number of cards
-        and a person wondering where the rest of their work went. A warning cannot fetch them, but it
-        can say which of those two things happened — and the status strip already has somewhere to
-        put it. The placements share a read with the canvas's colours and routes, so the read coming
-        back full says the same thing: something in it was cut, and it may have been a placement.
+        The placements are the membership, so exceeding their bound does not drop the overflow
+        cards, it makes them *invisible to the rest of the load entirely*. Nothing else ever learns
+        they exist. The tray is the same for cards nobody has placed yet — which, on a space an
+        interpretation pass has been filling, is most of them. What that looks like from the outside
+        is a canvas that silently stops at some number of cards and a person wondering where the rest
+        of their work went. A warning cannot fetch them, but it can say so, and the status strip
+        already has somewhere to put it — with the number that actually cut, which once said 200
+        while the cut fell at 600.
 
         Compared with `>=` rather than `>`: a read that came back exactly at its limit is a read that
         was cut off, or one that happened to fill it exactly, and nothing here can tell those apart.
         Saying so on the boundary is the honest side to err on.
       */
-      if (placements.length >= limit || (furniture.length && furnished.length >= limit * furniture.length)) {
+      if (placements.length >= cardCap) {
         context.warn(
-          `canvas: stopped at ${limit} placed cards — anything beyond that is not on this canvas. ` +
-            `Raise the seed's \`limit\` to see the rest.`,
+          `canvas: stopped at ${cardCap} placed cards — anything beyond that is not on this canvas. ` +
+            `Raise the seed's \`limit\` (${limit} of each kind) to see the rest.`,
+        );
+      }
+      if (owned.length >= cardCap) {
+        context.warn(
+          `canvas: stopped at ${cardCap} cards not yet placed — the rest are not on this canvas. ` +
+            `Raise the seed's \`limit\` (${limit} of each kind) to see them.`,
         );
       }
 
@@ -726,9 +805,26 @@ export function canvasSeed(): SeedSource {
         round — see `placements.ts` for why it is worth the extra line now. No tier is passed
         because a seed runs in the data layer and cannot see the box its nodes will be drawn in.
       */
-      for (const [node, rows] of placementsFor(placements)) {
-        const row = resolvePlacement(rows);
+      const resolved = [...placementsFor(placements)].map(([node, rows]) => [node, resolvePlacement(rows)] as const);
+      /*
+        A card read as a kind this canvas has no shape for is read again, as the kind its placement
+        says it placed. A backend can answer a record with something written over it — AD4M answers a
+        suggestion's placement with the interpretation overlay, which has none of the record's fields —
+        and the card would lose the place somebody gave it.
+      */
+      const misread = new Map<string, string>();
+      for (const [node, row] of resolved) {
         const card = row?.node;
+        const kind = card && typeof card === 'object' ? typeOfRow(card as Record<string, unknown>) : '';
+        const claimed = typeof row?.nodeType === 'string' ? row.nodeType : '';
+        if (kind && !declared(kind) && declared(claimed) && !hiddenTypes.has(claimed)) misread.set(node, claimed);
+      }
+      const reread = misread.size
+        ? await read([...new Set(misread.values())], { id: [...misread.keys()] }, unionInclude, scope, cardCap)
+        : [];
+      const rereadById = new Map(reread.map((row) => [row.id, row]));
+      for (const [node, row] of resolved) {
+        const card = rereadById.get(node) ?? row?.node;
         // A placement whose node never linked names a type and points at nothing, and one whose card
         // has since been deleted points at a record that is not there. Both are skipped rather than
         // half-drawn, and left for a sweep — the record either meant is not knowable from here.
@@ -773,10 +869,9 @@ export function canvasSeed(): SeedSource {
         // the other free is the ordinary case, and passing `''` on would be a side nobody named.
         if (typeof row.sourceAnchor === 'string' && row.sourceAnchor) anchors.sourceAnchor = row.sourceAnchor;
         if (typeof row.targetAnchor === 'string' && row.targetAnchor) anchors.targetAnchor = row.targetAnchor;
-        // The waypoints travel as the stored blob. A data bag holds scalars, and parsing here to
-        // re-serialise for the edge would be work done twice — `waypointsOf` does it once, where the
-        // router needs them.
-        if (typeof row.points === 'string' && row.points) anchors.waypoints = row.points;
+        // A data bag holds scalars, so the stored list travels in it as JSON text, which
+        // `waypointsOf` reads where the router needs it.
+        if (Array.isArray(row.points) && row.points.length) anchors.waypoints = JSON.stringify(row.points);
         if (Object.keys(anchors).length) routeFor.set(connection, anchors);
       }
 
@@ -788,7 +883,7 @@ export function canvasSeed(): SeedSource {
        * Filled as the cards are made rather than from the placements, so it holds exactly what is
        * drawn: the tray as well as the board, and less anything hidden or no longer there. The tray
        * counts because it is on the canvas — a row of cards somebody can see and drag — and it is
-       * where everything a call extracts lands. Counting only placed cards meant a connection the
+       * where everything a call interprets lands. Counting only placed cards meant a connection the
        * extraction drew between two of them was never drawn at all, in either reading of the canvas.
        */
       const onCanvas = new Set<string>();
@@ -800,7 +895,7 @@ export function canvasSeed(): SeedSource {
       /*
         The type of the card actually drawn wins over the one the connection stored. Both ends are
         known to be on the canvas by the time this is asked, so the drawn type is always there — and
-        it is a fact, where the stored one is a claim: a connection an extraction pass wrote carries
+        it is a fact, where the stored one is a claim: a connection an interpretation pass wrote carries
         whatever class name the model spelled, and a misspelt one addressed a node that does not
         exist, so the line was silently dropped.
       */
@@ -856,7 +951,7 @@ export function canvasSeed(): SeedSource {
           // Beside the counts, and for the same reason they are before the canvas's own fields: a
           // weight is a fact about the record rather than about this canvas's arrangement of it.
           // What each person answered, weighed by `derive` — see `answersOn`.
-          ...(options.weigh?.signalTypeId ? answersOn(row.signals, options.weigh.signalTypeId) : {}),
+          ...(options.weigh?.signalTypeId ? answersOn(row.signals, options.weigh.signalTypeId, options.weigh.me) : {}),
           // Type colour first, so a card's own colour lands in front of it — and both are dropped
           // when unset, which is what lets a style rule defer to the one above it.
           ...(typeColor ? { canvasTypeColor: typeColor } : {}),
@@ -969,6 +1064,70 @@ export function canvasSeed(): SeedSource {
         round's parents, until a round produces nothing new or `max` is hit. `onCanvas` doubles as
         the visited set, so a loop in the data terminates rather than walking forever.
       */
+      /*
+        One hop of neighbours — see `neighbours`. Taken from the cards drawn so far, before any pull, so
+        what the walk below finds is never itself walked from. Every declared relation, either way: a
+        find's `partOf` goal, a work item that points at it. Drawn as unplaced cards, flagged so a style
+        can mark them as belonging elsewhere.
+      */
+      if (options.neighbours && onCanvas.size) {
+        const members = [...onCanvas].map((id) => ({ id, type: typeOf.get(id)! }));
+        const parentsByType = new Map<string, string[]>();
+        for (const { id, type } of members) parentsByType.set(type, [...(parentsByType.get(type) ?? []), id]);
+        const found: { entity: string; row: Record<string, unknown> }[] = [];
+        const links: RelationLink[] = [];
+        await Promise.all(
+          [...parentsByType.entries()].map(([type, ids]) =>
+            readRelations({
+              context,
+              dataset,
+              type,
+              ids,
+              forward: followed.filter((relation) => relation.holder === type && !hiddenTypes.has(relation.target)),
+              backward: followed.filter((relation) => relation.target === type && !hiddenTypes.has(relation.holder)),
+              include: pullInclude,
+              limit: maxNodes + 1,
+              signal,
+            }).then((answer) => {
+              found.push(...answer.rows);
+              links.push(...answer.links);
+            }),
+          ),
+        );
+        const anchor = options.members?.id;
+        let added = 0;
+        for (const { entity, row } of found.sort((a, b) => String(a.row.id).localeCompare(String(b.row.id)))) {
+          const id = typeof row.id === 'string' ? row.id : undefined;
+          if (!id || onCanvas.has(id) || hidden.has(id) || id === anchor || hiddenTypes.has(entity)) continue;
+          // A call or a canvas is the container being read, not a record the finds relate to.
+          if (entity === 'CollectionBlock' && (row.kind === 'call' || row.kind === 'canvas')) continue;
+          if (added >= maxNodes) {
+            context.warn(`canvas: stopped after ${maxNodes} neighbours — the rest are not drawn.`);
+            break;
+          }
+          const node = rowToNode(
+            row,
+            entity,
+            dataset,
+            shapes.find((s) => s.name === entity),
+            'canvas',
+          );
+          if (!node || seen.has(node.id)) {
+            dropped++;
+            continue;
+          }
+          seen.add(node.id);
+          const data = { ...cardData(entity, row, node), neighbour: true };
+          if (leftOff({ ...node, data })) continue;
+          nodes.push({ ...node, data });
+          onCanvas.add(id);
+          typeOf.set(id, entity);
+          cardRows.set(id, { entity, row });
+          added++;
+        }
+        for (const link of links) addRelationEdge(link);
+      }
+
       if (pullChildren && onCanvas.size) {
         let frontier = [...onCanvas].map((id) => ({ id, type: typeOf.get(id)! }));
         // Found but not yet drawn — the walk's backlog, and all the cap is counting against.
@@ -977,7 +1136,9 @@ export function canvasSeed(): SeedSource {
           row: Record<string, unknown>;
         }
         const pending = new Map<string, Found>();
-        while (frontier.length && nodes.length + pending.size < maxNodes) {
+        // What the canvas holds before the walk adds anything, which `max` is counted on top of.
+        const budget = nodes.length + maxNodes;
+        while (frontier.length && nodes.length + pending.size < budget) {
           const next: { id: string; type: string }[] = [];
           const found: Found[] = [];
           const level: RelationLink[] = [];
@@ -1007,7 +1168,9 @@ export function canvasSeed(): SeedSource {
                   (relation) => relation.target === type && heldByChild(relation) && !hiddenTypes.has(relation.holder),
                 ),
                 include: pullInclude,
-                limit: maxNodes,
+                // One past what can be drawn, so the id order below picks the survivors rather than
+                // whichever rows the backend happened to return first, and a cut is seen as one.
+                limit: maxNodes + 1,
                 signal,
               }).then(({ rows, links }) => {
                 found.push(...rows);
@@ -1027,7 +1190,7 @@ export function canvasSeed(): SeedSource {
             five hundred.
           */
           for (const [id, { entity, row }] of [...pending.entries()].sort(([a], [b]) => a.localeCompare(b))) {
-            if (nodes.length >= maxNodes) break;
+            if (nodes.length >= budget) break;
             pending.delete(id);
             const node = rowToNode(
               row,
@@ -1054,9 +1217,13 @@ export function canvasSeed(): SeedSource {
           for (const link of level) addRelationEdge(link);
           frontier = next;
         }
-        if (nodes.length + pending.size >= maxNodes) {
+        /*
+          Only when something was left: a card found and not drawn, or a level not asked because the
+          budget ran out. A walk that ended on its own says nothing, however large the canvas.
+        */
+        if (pending.size || (frontier.length && nodes.length >= budget)) {
           context.warn(
-            `canvas: stopped at ${maxNodes} cards while pulling in what points at them — ` +
+            `canvas: stopped after pulling in ${maxNodes} cards that point at what is drawn — ` +
               `raise the seed's \`relations.max\` to see the rest.`,
           );
         }
@@ -1098,20 +1265,22 @@ export function canvasSeed(): SeedSource {
           remove one can tell, before it is let go, that this one has been discussed. Not weighed: a weight
           is what orders cards, and nothing orders lines.
         */
-        // Read alone, so asked only for what the type declares: a count over a relation it does not
-        // have refuses a one-entity read, and that would take every line off the canvas to save a number.
-        const relations = new Set((shapes.find((s) => s.name === connections)?.relations ?? []).map((r) => r.name));
-        const counted = Object.entries(cardFields(false)).filter(([key, spec]) =>
-          relations.has(key.startsWith('$') ? (spec as { from: string }).from : key),
-        );
-        const include = counted.length ? Object.fromEntries(counted) : undefined;
-        for (const row of await read(connections, { source: ends }, include)) {
+        // Read alone, so asked only for what the type declares — see `declaredFields`.
+        const include = declaredFields(connections, false);
+        // Bounded by the cards drawn rather than by `limit`, which is per kind of card: at 200 a canvas
+        // of a thousand cards showed a fifth of its lines, and nothing said so.
+        const lineCap = Math.max(limit, ends.length * LINES_PER_CARD);
+        const lines = await read(connections, { source: ends }, include, scope, lineCap);
+        if (lines.length >= lineCap) {
+          context.warn(`canvas: stopped at ${lineCap} connections — some lines between these cards are not drawn.`);
+        }
+        for (const row of lines) {
           const source = typeof row.source === 'string' ? row.source : undefined;
           const target = typeof row.target === 'string' ? row.target : undefined;
           if (!source || !target || !onCanvas.has(source) || !onCanvas.has(target)) continue;
           /*
             A connection from a card to itself is left off. A canvas has nothing sensible to draw for
-            it, and it is not a claim anybody makes by hand: an extraction pass writes one when dedup
+            it, and it is not a claim anybody makes by hand: an interpretation pass writes one when dedup
             resolves both ends of a "this leads to that" to the same record. Drawn, it was a line
             looping back into its own card.
           */
@@ -1150,6 +1319,72 @@ export function canvasSeed(): SeedSource {
         }
       }
 
+      /*
+        What came from each group record is put away inside it — see `group`. Over the finished drawing,
+        so what the node counts is what would otherwise be loose.
+      */
+      let drawn = { nodes, edges };
+      const group = options.group;
+      if (group && declared(group.entity) && !hiddenTypes.has(group.entity)) {
+        const cardsOf = new Map<string, GraphNode[]>();
+        for (const card of nodes) {
+          const from = card.data?.origin;
+          if (typeof from !== 'string') continue;
+          cardsOf.set(from, [...(cardsOf.get(from) ?? []), card]);
+        }
+        // The clause may name ids of its own, and then both lists must name a record. Met before the
+        // read rather than after it, since the read is bounded.
+        const own = group.where?.id;
+        const named = typeof own === 'string' || Array.isArray(own) ? new Set([own].flat()) : null;
+        const wanted = [...cardsOf.keys()].filter((id) => !named || named.has(id));
+        const records = wanted.length
+          ? await read(
+              group.entity,
+              // A clause of another shape on the id is the read's to answer, as every other field is.
+              named ? { ...group.where, id: wanted } : { id: wanted, ...group.where },
+              declaredFields(group.entity, true),
+              scope,
+              cardCap,
+            )
+          : [];
+        const shape = shapes.find((s) => s.name === group.entity);
+        const closed: GraphNode[] = [];
+        const gone = new Set<string>();
+        for (const row of records) {
+          const record = String(row.id);
+          const node = rowToNode(row, group.entity, dataset, shape, 'canvas');
+          const cards = cardsOf.get(record);
+          if (!node || !cards || hidden.has(record)) continue;
+          const title = row[labelProperty(shape) ?? 'title'];
+          const standIn: GraphNode = {
+            ...node,
+            kind: 'cluster',
+            type: GROUP_TYPE,
+            label: (typeof title === 'string' && title) || group.untitled || node.label,
+            data: {
+              ...cardData(group.entity, row, node, positions.get(record)),
+              // Its own origin, so a lens scoped to this record keeps the node that stands for it.
+              origin: record,
+              holds: cards.length,
+              holding: cards.map((card) => card.type).join(' '),
+              suggested: cards.filter((card) => card.data?.pending === true).length,
+              ...(group.icon ? { icon: group.icon } : {}),
+            },
+          };
+          // The record's own card, where it had one, is this node, and is put away with it.
+          gone.add(node.id);
+          if (leftOff(standIn)) continue;
+          closed.push(standIn);
+          for (const card of cards) gone.add(card.id);
+        }
+        const standing = new Set(closed.map((node) => node.id));
+        drawn = {
+          nodes: [...nodes.filter((node) => !gone.has(node.id)), ...closed],
+          // No line runs to a card inside; one to the record itself stays with its node.
+          edges: edges.filter((edge) => [edge.source, edge.target].every((end) => !gone.has(end) || standing.has(end))),
+        };
+      }
+
       context.trace?.('canvas:built', {
         canvas: options.canvas,
         placements: placements.length,
@@ -1159,13 +1394,13 @@ export function canvasSeed(): SeedSource {
             new Map<string, number>(),
           ),
         ),
-        nodes: nodes.length,
-        edges: edges.length,
+        nodes: drawn.nodes.length,
+        edges: drawn.edges.length,
         routes: routeFor.size,
         dropped,
       });
 
-      return { nodes, edges, total: nodes.length };
+      return { ...drawn, total: drawn.nodes.length };
     },
   };
 }

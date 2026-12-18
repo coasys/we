@@ -2,7 +2,7 @@
  * GENERATED from src/manifest/CollectionBlock.ts — do not edit here.
  *
  * The manifest module is the source of truth: its schema, hints and prose. Rebuild with
- * `pnpm --filter @we/entities generate:classes` after changing it.
+ * `pnpm --filter @we/backend-ad4m generate:classes` after changing it.
  */
 import { Flag, HasMany, HasManyMethods, HasOne, Model, Property } from '@coasys/ad4m';
 import { FILE_STORAGE_LANGUAGE } from '@we/entities';
@@ -10,9 +10,9 @@ import { FILE_STORAGE_LANGUAGE } from '@we/entities';
 import { Amendment } from './Amendment';
 import { WeNode } from './WeNode';
 
-@Model({ name: 'CollectionBlock' })
+@Model({ name: 'CollectionBlock', namespace: 'we://' })
 export class CollectionBlock extends WeNode {
-  @Flag({ through: 'we://flag', value: 'we://collection_block' })
+  @Flag({ through: 'http://www.w3.org/1999/02/22-rdf-syntax-ns#type', value: 'we://CollectionBlock' })
   flag: string = '';
 
   /**
@@ -114,7 +114,7 @@ export class CollectionBlock extends WeNode {
   @Property({ through: 'we://text_content' })
   textContent: string = '';
 
-  @Property({ through: 'we://version' })
+  @Property({ through: 'we://version', datatype: 'http://www.w3.org/2001/XMLSchema#decimal' })
   version: number = 0;
 
   /**
@@ -139,8 +139,8 @@ export class CollectionBlock extends WeNode {
   sourceName: string = '';
 
   /**
-   * Whether this collection is extracted as it grows — a call as it happens, a channel as
-   * messages arrive — rather than only when somebody presses Extract.
+   * Whether this collection is interpreted as it grows — a call as it happens, a channel as
+   * messages arrive — rather than only when somebody presses Interpret.
    *
    * Copied from the space's default (`Space.autoInterpret`) when the collection is made, and the
    * collection's own from then on. A copy rather than a live fallback, so that a community
@@ -159,18 +159,18 @@ export class CollectionBlock extends WeNode {
    * On every collection rather than on a subclass for collections that are extracted, because
    * any collection can be extracted, and one that never is simply never has it written.
    */
-  @Property({ through: 'we://auto_extract' })
+  @Property({ through: 'we://auto_extract', datatype: 'http://www.w3.org/2001/XMLSchema#boolean' })
   autoExtract?: boolean;
 
   /**
-   * The models this collection looks for, as a JSON array of entity names — copied from the
+   * The models this collection looks for, as a list of entity names — copied from the
    * space's default (`Space.extractionTargets`) when the collection is made, for `autoExtract`'s
    * reason.
    *
-   * **`'[]'` means none, and that is different from unset.** Unset is a collection made without
-   * a copy, and reads as the space's default; `'[]'` is a conversation whose participants turned
-   * everything off, and extracts nothing. A string rather than one link per model for exactly
-   * that: zero links could not tell the two apart.
+   * **An empty list means none, and that is different from unset.** Unset is a collection made
+   * without a copy, and reads as the space's default; `[]` is a conversation whose participants
+   * turned everything off, and extracts nothing. A value rather than one link per model for
+   * exactly that: zero links could not tell the two apart.
    *
    * Always intersected with the candidates when read, so a model since deleted narrows the list
    * rather than failing the pass. Rewritten whole, so two people toggling in the same instant
@@ -178,7 +178,7 @@ export class CollectionBlock extends WeNode {
    * presses occasionally.
    */
   @Property({ through: 'we://extraction_targets' })
-  extractionTargets: string = '';
+  extractionTargets?: unknown;
 
   /**
    * What is in this collection, in the order somebody put it there.
@@ -267,7 +267,7 @@ export class CollectionBlock extends WeNode {
   board?: CollectionBlock;
 
   /**
-   * What a model wrote from reading this collection — the provenance of an extracted record.
+   * What a model wrote from reading this collection — the provenance of an interpreted record.
    *
    * ## Why this is not a subset of `children` doing double duty
    *

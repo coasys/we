@@ -2,7 +2,7 @@
  * GENERATED from src/manifest/ReadMarker.ts — do not edit here.
  *
  * The manifest module is the source of truth: its schema, hints and prose. Rebuild with
- * `pnpm --filter @we/entities generate:classes` after changing it.
+ * `pnpm --filter @we/backend-ad4m generate:classes` after changing it.
  */
 import { Flag, Model, Property } from '@coasys/ad4m';
 
@@ -19,7 +19,7 @@ import { WeNode } from './WeNode';
  * to exist first.
  *
  * **Held in the root dataset, never in the space** — the `SpacePreference` rule, and for the same
- * reason. Written into the shared perspective, my read position would sync to every member of the
+ * reason. Written into the shared dataset, my read position would sync to every member of the
  * community, which is both a privacy leak and wrong: read state is per-agent by definition, and two
  * members of a channel have different ones.
  *
@@ -39,9 +39,9 @@ import { WeNode } from './WeNode';
  * `spaceUuid` rides along anyway, so a template can scope its query to the space it is rendering
  * without first resolving every node id in it.
  */
-@Model({ name: 'ReadMarker' })
+@Model({ name: 'ReadMarker', namespace: 'we://' })
 export class ReadMarker extends WeNode {
-  @Flag({ through: 'we://flag', value: 'we://read_marker' })
+  @Flag({ through: 'http://www.w3.org/1999/02/22-rdf-syntax-ns#type', value: 'we://ReadMarker' })
   flag: string = '';
 
   /**

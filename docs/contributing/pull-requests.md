@@ -104,7 +104,7 @@ The line under the heading is yours: say what a reviewer of this PR should and s
 where it merges if that is not `dev`. The PR template carries the block, commented out.
 
 GitHub shows a PR's base branch on its own page, as a branch name, and nowhere in the list. So the
-`PR stacking` workflow labels every PR based on anything but `dev` or `main` as `stacked`, which the
+`PR stacking` workflow labels every PR based on anything but `dev`, `staging` or `main` as `stacked`, which the
 list shows beside the title, and checks the block against the base. It also ends the title with
 `(stacked on #N)`, naming the PR whose branch the base is, since a label can't say which one. Don't
 type the suffix yourself: the workflow writes it from the base, corrects it after a rebase onto
@@ -122,6 +122,10 @@ Merge the stack from the bottom. When the PR below merges and its branch is dele
 the next one at `dev`, and the label, the block and the title's suffix go by themselves.
 
 ## Merging
+
+A pull request into `dev` or `main` needs these checks to pass: **Lint**, **Build**, **Typecheck**,
+**Test**, **Rust formatting**, **Validate schemas** and **Not waiting on ad4m**. The others do not block
+a merge, so read a red one before merging past it. An unticked box turns `Every task is ticked` red.
 
 | Merge with         | When                                                                                              |
 | ------------------ | ------------------------------------------------------------------------------------------------- |

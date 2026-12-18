@@ -13,9 +13,10 @@
  *
  * ## Reverse adjacency is not optional
  *
- * WE's relations are one-directional by construction: the neutral manifest does not emit `reverseOf`,
- * and the query IR only walks forward. So "what points at this node" cannot be answered by the data
- * layer alone for anything already loaded, and a map that can only be walked in one direction is a
+ * A relation's link is stored from one end, and most relations declare no way to read it from the
+ * other (`reverseOf` does, for the few that have it). The expanders hand over each link once, as its
+ * forward relation gives it. So "what points at this node" has to be answered from here for anything
+ * already loaded, and a map that can only be walked in one direction is a
  * tree with extra steps. The store keeps both directions; the cost is one extra `Set` per node.
  */
 import type { GraphEdge, GraphFragment, GraphNode } from '@we/graph-protocol';

@@ -9,7 +9,7 @@
  * every site renders one author's work.
  *
  * A **template panel** is not such a site. Its frame is chrome — the grip, the snap menu and the
- * reset all name `host-layout` members a template must never have — and its *contents* are the
+ * reset all name `chrome-only` members a template must never have — and its *contents* are the
  * template's. One tree, two authors. Rendered whole through the chrome bag, as it was, a template's
  * panel node could name `runtimeStore`, `editorStore` and every other chrome-only member: a
  * capability escalation through `meta.panels`, reached by declaring a panel rather than by being
@@ -22,8 +22,9 @@
  * A module-scoped lender rather than a context, for the same reason `hostDockStores` is one: the
  * consumer is reached through the slot registry, which is not a descendant of anything.
  */
-import type { Stores } from '@solid/types';
-import type { SurfaceState } from '@we/schema-solid';
+import type { RouteStore } from '@shared/stores/RouteStore';
+import type { Stores } from '@shared/stores/storeBag';
+import type { RouteSchema } from '@we/schema-shared';
 
 let lent: Stores | null = null;
 
@@ -46,6 +47,39 @@ export function templateBag(): Stores | null {
   return lent;
 }
 
+/**
+ * What a `$page` needs of the template it draws a page of: its routes, and its bag over another
+ * address.
+ *
+ * `bag` is the template's own bag made again over the host's stores with `routeStore` in the route
+ * store's place, so a page's `navigation.params`, `navigate` and `setParam` are its own while its
+ * grants, its undo stacks and its `navigation.spacePath` are the template's. `routes` is the route
+ * table the main router is built from — the same one, `$views` and `$part` already expanded.
+ * Lent for the reason the bag is: the page is drawn inside a panel, which is not a descendant of the
+ * provider.
+ */
+export interface TemplatePages {
+  bag: (routeStore: RouteStore) => Stores;
+  routes: () => RouteSchema[];
+  /** Let go of what a bag made by `bag` holds — its previews. */
+  release: (bag: Stores) => void;
+}
+
+let pages: TemplatePages | null = null;
+
+/** Publish what a page needs. Returns the take-back, which the provider calls on unmount. */
+export function provideTemplatePages(host: TemplatePages): () => void {
+  pages = host;
+  return () => {
+    if (pages === host) pages = null;
+  };
+}
+
+/** What a page needs, or `null` before a template is mounted. */
+export function templatePages(): TemplatePages | null {
+  return pages;
+}
+
 /*
   The same reach for the template's surface. A route gets it through `RouteSurface` because routes
   run under the layout's owner; a panel body does not — it is drawn under `PanelHost`, beside the
@@ -53,6 +87,11 @@ export function templateBag(): Stores | null {
   had before `buildRoutes` carried it. Lent here rather than through a context for the reason above:
   the consumer is reached through the slot registry, which is not a descendant of anything.
 */
+/*
+  The surface is the renderer's, and opaque here: the shared half lends it on to the routes without
+  reading it, as \`RouteSurface\` does, so it names no framework's type.
+*/
+type SurfaceState = unknown;
 let lentSurface: SurfaceState | null = null;
 
 /** Publish the template's surface. Returns the take-back, which the layout calls on unmount. */
@@ -69,13 +108,14 @@ export function templateSurface(): SurfaceState | null {
 }
 
 /*
-  The chrome bag, lent for the mirror-image case.
+  The chrome bag, lent for the mirror-image cases.
 
-  A module's declared card — the part a block contribution names — is module-authored, and a module
-  renders against the chrome bag exactly as its panels do. But the card is drawn *inside* a
-  template's post, by the block renderer, which is reached through the component registry rather
-  than as a descendant of anything the provider owns. Grants follow authorship, so the card takes
-  the chrome bag from here, the way a panel body takes the template's from above.
+  WE's own parts placed by an app (`host.sidebar`, `host.signIn.form`) are host-authored, and an app
+  somebody installed is drawn with a narrower bag than chrome. `HostPartBody` draws each such part
+  with this one, so the sign-in form inside an installed app's screen keeps its AI setup step though
+  the app could not name one member of it.
+
+  A module's declared card is not drawn with this: see `moduleCardBag` below.
 */
 let chrome: Stores | null = null;
 
@@ -90,4 +130,71 @@ export function provideChromeBag(bag: Stores): () => void {
 /** The chrome bag, or `null` before the provider has built one. */
 export function chromeBag(): Stores | null {
   return chrome;
+}
+
+/*
+  The pre-sign-in bag, for an installed app's own sign-in screen.
+
+  The screen is placed in the boot-screen slot, which is drawn with the chrome bag; the screen itself
+  is a stranger's, so `AppSignInScreen` draws it with this instead. WE's sign-in form inside it is a
+  host part, and goes back to the chrome bag through `HostPartBody`.
+*/
+let signIn: Stores | null = null;
+
+/** Publish the pre-sign-in bag. Returns the take-back. */
+export function provideSignInBag(bag: Stores): () => void {
+  signIn = bag;
+  return () => {
+    if (signIn === bag) signIn = null;
+  };
+}
+
+/** The pre-sign-in bag, or `null` before the provider has built one. */
+export function signInBag(): Stores | null {
+  return signIn;
+}
+
+/*
+  The bag WE's own built-in sections and templates are drawn with where they hold more than the space
+  tier — see `builtInGrants.ts`. The Cards and Globe sections are drawn inside a template's routes, so
+  `GrantedView` takes this one from here, the way a panel body takes the template's.
+*/
+let builtIn: Stores | null = null;
+
+/** Publish the built-ins' bag. Returns the take-back. */
+export function provideBuiltInBag(bag: Stores): () => void {
+  builtIn = bag;
+  return () => {
+    if (builtIn === bag) builtIn = null;
+  };
+}
+
+/** The built-ins' bag, or `null` before the provider has built one. */
+export function builtInBag(): Stores | null {
+  return builtIn;
+}
+
+/*
+  The bag a module's declared card is drawn with — the part a block contribution names, drawn inside
+  a template's post by the block renderer, which is reached through the component registry rather
+  than as a descendant of anything the provider owns.
+
+  The card is two authors at once: the module's, drawn where a template's post put it. So it gets
+  the template's grants ∩ the groups the module asks for (`ModuleRequirements.groups`) — see
+  `grants.ts` — never the chrome bag, which a module from a stranger would otherwise reach through
+  any post that holds one of its blocks. The provider builds one per module and lends the lookup.
+*/
+let cardBags: ((moduleId: string) => Stores | null) | null = null;
+
+/** Publish the lookup of a module card's bag. Returns the take-back. */
+export function provideModuleCardBags(lookup: (moduleId: string) => Stores | null): () => void {
+  cardBags = lookup;
+  return () => {
+    if (cardBags === lookup) cardBags = null;
+  };
+}
+
+/** The bag a module's card is drawn with, or `null` before the provider has built them. */
+export function moduleCardBag(moduleId: string): Stores | null {
+  return cardBags?.(moduleId) ?? null;
 }

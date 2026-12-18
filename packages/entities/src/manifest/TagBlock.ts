@@ -5,7 +5,6 @@ export const TagBlock: CoreEntityDef = {
   entity: {
     blockable: true,
     description: 'A label to mark things with',
-    flag: { predicate: 'we://flag', value: 'we://tag_block' },
     authoring: { fields: ['name', 'color'] },
     properties: {
       name: { type: 'string', predicate: 'we://name', required: true, default: '' },

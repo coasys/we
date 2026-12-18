@@ -33,9 +33,6 @@ function seedWindowIcon() {
   return icon && fs.existsSync(icon) ? icon : null;
 }
 
-/** Where the executor keeps its data when the seed says nothing. Also the launcher's location. */
-const DEFAULT_AD4M_DATA_PATH = '~/.ad4m';
-
 function main() {
   console.log('🔧 Generating Electron seed configuration...\n');
 
@@ -142,10 +139,17 @@ function main() {
   // Write runtime settings. Separate from the port map because the main process needs these
   // before any window (or renderer, or seed loader) exists — it starts the executor first.
   const runtime = {
-    ad4mDataPath: seed.ad4m?.dataPath || DEFAULT_AD4M_DATA_PATH,
-    // Only when the seed names its own product: a development run then keeps its config (the
-    // account registry) under that name rather than WE's. Absent, nothing changes for WE.
-    ...(seed.desktop?.productName ? { productName: seed.desktop.productName } : {}),
+    // The seed's, on this build's network: a staging app keeps its own executor data folder.
+    ad4mDataPath: require('../../../scripts/seed.cjs').ad4mDataPathOf(seed),
+    // The network this build belongs to: its custody sidecar's folder and secret-store names.
+    network: require('../../../scripts/seed.cjs').networkOf(),
+    // The port the packaged app serves its UI on, which is also its localStorage origin: one per
+    // network (production 9080, staging 9081, development 9082), so the copies on one machine do not
+    // fight over it. Read by `launcherPort` in electron/main.js.
+    launcherPort: require('../../../scripts/seed.cjs').launcherPortOf(),
+    // A development run keeps its config (the account registry) under the product's name, which
+    // is the packaged app's, so each network's app has its own.
+    productName: require('../../../scripts/seed.cjs').desktopOf(seed).productName,
     // Development only: another seed's window icon, as `@we/brand` rendered it. A packaged build
     // copies the same file in beside the executor (electron-builder.config.js), so the two agree.
     ...(seedWindowIcon() ? { windowIcon: seedWindowIcon() } : {}),
@@ -156,6 +160,10 @@ function main() {
     // running whichever executor happened to be built next door. Absolute, because the main process
     // resolves it relative to nothing it can rely on.
     ad4mExecutorPath: executorPath,
+    // Development only, like the executor path: where each app's own dev server runs. The renderer
+    // loads an app from there in development, so the main process has to trust the same address —
+    // see `trustedOrigins` in electron/navigationPolicy.js.
+    ...(hasApps ? { appDevServers: seed.apps.map((app) => app.paths.devServer).filter(Boolean) } : {}),
     // Development only, like the executor path: the main process hands the renderer the local
     // server link language build from this checkout, so it can be tried before the node's seed
     // ships one. See `get-dev-link-language-bundle` in main.js.

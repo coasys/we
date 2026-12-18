@@ -161,7 +161,8 @@ export async function startExecutor({
     const status = await admin.agent.status();
     if (!status.isInitialized) await within(admin.agent.generate(passphrase), 120_000, 'agent.generate');
     const mcpUrl = mcpPort ? `http://127.0.0.1:${mcpPort}/mcp` : undefined;
-    return { url, adminCredential, admin, mcpUrl, multiUser, dataPath, output, log, stop };
+    // `pid` lets a suite read the executor's own CPU and memory (`/proc/<pid>` on Linux).
+    return { url, adminCredential, admin, mcpUrl, multiUser, dataPath, pid: child.pid, output, log, stop };
   } catch (error) {
     await stop();
     throw new Error(`${error.message}\n--- executor output ---\n${log().slice(-8_000)}`);
@@ -169,15 +170,16 @@ export async function startExecutor({
 }
 
 /**
- * An account on a multi-user executor, signed in: a user made on the node, and the token it
- * logs in with. No email is sent, and none is needed: the admin client grants the account free access.
+ * An account on a multi-user executor, signed in: what the email and password sign-in ends
+ * with. No email is sent, and none is needed: the admin client grants the account free access,
+ * keyed by the DID the account signs in as.
  */
 export async function signUp(executor, email, password = 'test123') {
   await within(executor.admin.agent.createUser(email, password), 120_000, 'agent.createUser');
-  await executor.admin.runtime.setUserFreeAccess?.(email, true);
   const token = await within(executor.admin.agent.loginUser(email, password), 60_000, 'agent.loginUser');
   const client = new Ad4mClient(executor.url, token);
   const { did } = await within(client.agent.me(), 60_000, 'agent.me');
+  await within(executor.admin.runtime.setUserFreeAccess(did, true), 60_000, 'runtime.setUserFreeAccess');
   return { email, password, token, did, client };
 }
 
@@ -226,7 +228,7 @@ export async function registerModel(
 
 /**
  * Makes a model on an OpenAI-compatible server (`/v1/chat/completions`) the executor's default
- * language model: the one that call extraction runs on. `kind` names the server (default
+ * language model: the one that call interpretation runs on. `kind` names the server (default
  * `OPEN_AI_COMPATIBLE`; `LLAMA_SERVER` turns its thinking off). `nativeTools`,
  * `requestTimeoutSecs` and `maxNumCtx` are sent only when given; left out, the executor's defaults
  * apply. Resolves with the model's id.

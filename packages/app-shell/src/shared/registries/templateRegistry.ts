@@ -28,17 +28,17 @@
  * 2. PlatformProvider mounts → calls initializeIntegrations(adapter)
  * 3. Seed file loaded and validated
  * 4. Launcher template generated from the seed with platform-aware URL resolution
- * 5. TemplateStoreProvider reads the registry
+ * 5. The template store reads the registry
  */
 import { bundledTemplates } from './bundledTemplates.generated';
 import { withDerivedIdsAll } from './derivedIds';
-import { seedBundleShells } from './seedBundles';
+import { seedBundleSpaceTemplates } from './seedBundles';
 
 /**
  * With the ids each template's nodes have in every build — see `derivedIds.ts`. And with the space
  * templates of every bundle the seed builds in (see `seedBundles.ts`), under ids no template here has.
  */
-export const templateRegistry = withDerivedIdsAll({ ...bundledTemplates, ...seedBundleShells });
+export const templateRegistry = withDerivedIdsAll({ ...bundledTemplates, ...seedBundleSpaceTemplates });
 
 export type TemplateId = keyof typeof templateRegistry;
 

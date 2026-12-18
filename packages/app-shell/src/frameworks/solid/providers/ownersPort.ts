@@ -6,19 +6,23 @@
  * module registry and the stores, and nothing else — so the editor can stay ignorant of both.
  */
 import { currentProductName } from '@shared/bundles/brand';
+import type { DatasetStore } from '@shared/stores/DatasetStore';
+import type { PolicyStore } from '@shared/stores/PolicyStore';
+import type { ShellStore } from '@shared/stores/ShellStore';
+import type { SpaceStore } from '@shared/stores/SpaceStore';
+import type { TemplateStore } from '@shared/stores/TemplateStore';
 import type { OwnedPart, OwnersPort } from '@we/editor/runtime';
-import type { SchemaNode, TemplateSchema } from '@we/schema-shared';
+import type { SchemaNode } from '@we/schema-shared';
+import { slotOfViewId } from '@we/schema-shared';
 import { createSignal } from 'solid-js';
 
 import { describeMissing, fixFor, whyMissing } from '../../../shared/partAvailability';
 import { HOST_PARTS } from '../../../shared/registries/hostParts';
 import { openPart, openPartPath } from '../../../shared/registries/moduleParts';
 import { moduleRegistry, type RegisteredPart } from '../../../shared/registries/moduleRegistry';
+import { catalogParts } from '../../../shared/registries/partCatalog';
 import { viewRegistry } from '../../../shared/registries/viewRegistry';
-import type { DatasetStore } from '../stores/DatasetStore';
-import type { ShellStore } from '../stores/ShellStore';
-import type { SpaceStore } from '../stores/SpaceStore';
-import type { TemplateStore } from '../stores/TemplateStore';
+import { forkBlocked, forkViewIntoSpace, resolveView } from '../../../shared/stores/space/forkView';
 
 /** Template data is JSON; copied that way because a store hands over proxies `structuredClone` refuses. */
 const copyOf = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
@@ -44,11 +48,12 @@ function partsPlaced(node: unknown, out: string[] = []): string[] {
 
 export function createOwnersPort(deps: {
   space: SpaceStore;
+  policy: Pick<PolicyStore, 'canAdministerCurrentSpace'>;
   shell: ShellStore;
   dataset: DatasetStore;
   template: TemplateStore;
 }): OwnersPort {
-  const { space, shell, dataset, template } = deps;
+  const { space, policy, shell, dataset, template } = deps;
   /**
    * The shell a section was opened from, to go back to. In memory: after a reload there is nothing to
    * go back *from*, and the bar says where the template menu is instead.
@@ -78,12 +83,12 @@ export function createOwnersPort(deps: {
       installed: space.installedModules().includes(moduleId),
       enabled: space.enabledModules().includes(moduleId),
     });
-    const canAdminister = space.canAdministerCurrentSpace();
+    const canAdminister = policy.canAdministerCurrentSpace();
     const fix = why
       ? fixFor(why, {
           canAdminister,
           datasetId: dataset.currentDataset()?.id,
-          openShellView: shell.openShellView,
+          openView: shell.openView,
           openSpaceSettings: shell.openSpaceSettings,
         })
       : null;
@@ -99,6 +104,8 @@ export function createOwnersPort(deps: {
     };
   };
 
+  const forkDeps = { space, template, policy, dataset };
+
   const panelOf = (dockId: string) => {
     const [moduleId, dock] = dockId.split(':');
     const registered = moduleRegistry.get(moduleId ?? '');
@@ -109,13 +116,19 @@ export function createOwnersPort(deps: {
   return {
     part: (id) => describe(id, moduleRegistry.parts()[id]),
 
-    parts: () =>
-      Object.values(moduleRegistry.parts())
-        .map((part) => describe(part.id, part))
-        // Only what can be placed and seen here: a palette offering a piece that draws a placeholder
-        // the moment it lands would be offering the problem rather than the part.
-        .filter((part) => !part.missing)
-        .sort((a, b) => a.moduleName.localeCompare(b.moduleName) || a.label.localeCompare(b.label)),
+    // The library's Parts shelf reads the same list (`weApp.bundles.moduleParts`), so what can be
+    // placed and what can be found are one set.
+    parts: () => {
+      const registered = moduleRegistry.parts();
+      return (
+        catalogParts()
+          .map((part) => describe(part.id, registered[part.id]))
+          // Only what can be placed and seen here: a palette offering a piece that draws a placeholder
+          // the moment it lands would be offering the problem rather than the part.
+          .filter((part) => !part.missing)
+          .sort((a, b) => a.moduleName.localeCompare(b.moduleName) || a.label.localeCompare(b.label))
+      );
+    },
 
     openPart: (placement, depth) => openPart(placement, depth),
 
@@ -141,48 +154,21 @@ export function createOwnersPort(deps: {
     },
 
     view: (id) => {
-      const resolved = space.routableViews().find((view) => view.id === id);
+      const resolved = resolveView(space, id);
       if (!resolved) return null;
       const owner = moduleRegistry.viewOwners()[id];
       const source =
-        id in viewRegistry
+        id in viewRegistry || slotOfViewId(id)
           ? `built into ${currentProductName()}`
           : owner
             ? `from ${moduleRegistry.get(owner)?.definition.manifest.name ?? humanise(owner)}`
             : template.spaceTemplates().some((t) => t.id === id)
               ? 'this space’s own'
               : 'one of your own';
-      const forkBlocked = !dataset.currentDataset()
-        ? 'Open a space to change its sections.'
-        : !space.canAdministerCurrentSpace()
-          ? 'Only whoever runs this space can replace its sections.'
-          : '';
-      return { id, name: resolved.schema.meta?.name ?? humanise(id), source, forkBlocked };
+      return { id, name: resolved.schema.meta?.name ?? humanise(id), source, forkBlocked: forkBlocked(forkDeps, id) };
     },
 
-    /*
-      Saved into the space rather than the person's library, because a section is part of what the
-      space is: a copy only one member could see would leave two people reading one address and
-      getting different pages. Swapped in where the original was, in one write of the section list.
-    */
-    forkView: async (id) => {
-      const resolved = space.routableViews().find((view) => view.id === id);
-      if (!resolved || !space.canAdministerCurrentSpace()) return null;
-      const before = new Set(template.spaceTemplates().map((t) => t.id));
-      const copy = copyOf<TemplateSchema>(resolved.schema);
-      copy.forkedFrom = id;
-      // Saved without becoming the template on screen: the copy takes the section's place in the
-      // shell, and making it current would replace the whole shell with one section.
-      // And named as the section it replaces: it is the space's About now, read by every member in
-      // the nav, and "(yours)" would be true only for whoever made it.
-      if (!(await template.saveTemplateAs(copy, 'space', { activate: false, rename: false }))) return null;
-      const made = template.spaceTemplates().find((t) => !before.has(t.id) && t.forkedFrom === id);
-      if (!made?.id) return null;
-      const order = space.enabledViewIds();
-      await space.setViewEnabled(made.id, true);
-      await space.reorderViews(order.includes(id) ? order.map((v) => (v === id ? made.id! : v)) : [...order, made.id]);
-      return made.id;
-    },
+    forkView: (id) => forkViewIntoSpace(forkDeps, id),
 
     openTemplate: (id) => {
       if (template.currentTemplate.meta?.role !== 'view') {

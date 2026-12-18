@@ -1,7 +1,7 @@
 # What the host keeps
 
 Almost everything on screen can come from somebody else: a space's template, a theme, a seed's
-white-labelled chrome, and in time a whole app installed as data. The design goal is to let all of it
+white-labelled chrome, a whole app installed as data. The design goal is to let all of it
 be customised except the few things that protect the person using it. This is the list of those
 things, how each one is enforced, and what to do when adding to it.
 
@@ -23,8 +23,8 @@ first three.
 
 ## The password field
 
-A sign-in screen can be redrawn: a seed replaces `core:bootScreen`, and an installed app will be able
-to draw its own. Drawing it is fine. Holding the password is not, and the attack needs nothing
+A sign-in screen can be redrawn: a seed replaces `core:bootScreen`, and an installed app can draw its
+own (`bootScreen`). Drawing it is fine. Holding the password is not, and the attack needs nothing
 exotic. A template's own field, bound to `$localState` with `"persist"`, survives in localStorage
 after sign-in unmounts it, and once the agent is unlocked a `record.create` can write it into a
 shared space.
@@ -38,15 +38,13 @@ it or read it:
   key, and they bubble, so a wrapping node with an `onInput` would read every keystroke. Every input
   and key event stops at the field. A schema cannot attach a capturing listener, and the host's own
   gesture tracking listens in the capture phase, so neither is affected.
-- **No action takes a password.** `sessionStore.unlock()`, `profileStore.completeAccountSetup(name)`
-  and, before a session, `baseStore.submitPassword()` (the WE password a desktop with no keyring asks
-  for) read the held value. `login(password)` and `createAgent(password)` are host wiring, absent from
+- **No action takes a password.** `weApp.session.unlock()` and `weApp.profile.completeAccountSetup(name)`
+  read the held value. `login(password)` and `createAgent(password)` are host wiring, absent from
   every bag. An action that accepted a password as an argument would accept one a template's own
   field collected.
 
 What a template gets is `onEdit` and `onSubmit`, which carry nothing, and two booleans:
-`credentialEntered` and `credentialConfirmed` (before a session, `baseStore.passwordEntered` and
-`passwordConfirmed`).
+`credentialEntered` and `credentialConfirmed`.
 
 An app's sign-in screen must have the field, or it is a sign-in nobody can use: `judgeBundle`
 refuses one without it, and the host keeps the screen it had. Placing WE's sign-in form
@@ -64,9 +62,9 @@ drawing its own sign-in screen relies on that, so `?safe` must keep working befo
 
 ## The safety prompts
 
-`core:consentPrompt`, `consentSecret`, `installPrompt`, `destructivePrompt`, `screenSource` and
-`removeAccount` ask a person a question whose answer protects them. Three things keep them the
-host's:
+`core:consentPrompt`, `consentSecret`, `installPrompt`, `bundlePrompt`, `destructivePrompt`, `joinPrompt`,
+`leavePrompt`, `screenSource` and `removeAccount` ask a person a question whose answer protects them. Three things
+keep them the host's:
 
 1. **Nothing can replace them.** The slot registry refuses `replace`, `remove` and re-`register` for
    anything in `PROTECTED_SLOTS`. A seed white-labels the rest of the chrome; it is refused these.
@@ -84,15 +82,38 @@ host's:
 The prompt layer knows a prompt is open by looking at its own DOM, so **a new safety prompt is one
 more id in `PROTECTED_SLOTS`** and gets all three.
 
+What each prompt is waiting on is held in one place too: the host's prompts
+(`app-shell/src/shared/stores/prompts.ts`), keyed by the same ids, built first in `composeStores` and
+handed to each store that raises one. The members a dialog reads stay where they were
+(`weApp.runtime.pendingConsent`, `weApp.templates.pendingInstall`, `weApp.chrome.pendingDestructive`, …),
+and the store raising a prompt still decides when it is raised and what answering does; none of them
+holds a prompt's state of its own. So the new id also gets its state there, and a test holds the two
+lists to each other.
+
 **A template does not ask first.** The host's delete prompt is in front of every destructive action
 a space template runs, so a template's own "are you sure?" in front of one is a second question about
 the same click. Call the action from the control; the validator warns about a `we-modal` that
 confirms one. What the template's dialog used to say, the host says: `describeDestructive` writes the
-question, and for a `deleteCollection` it first counts what goes with the record (`collectionFacts`
-— whether it is a reply, and how many responses sit under it), so "Delete this reply and the 3
-responses under it?" comes from the data rather than from the template. Chrome is judged without
+question from the action and its arguments, never from the template. Taking back one's own post
+(`core.deletePost`) is not destructive and is not asked about: it removes only what its author wrote,
+and is refused when somebody else has built on the post. Chrome is judged without
 this rule (`asHostChrome`): its bag has no host prompt in front of it, so its own dialog is the
 only question.
+
+**Joining asks too.** `navigation.joinSpace`, called by a stranger's template or app, waits on the
+host's join prompt (`core:joinPrompt`), which names the space as the link resolves it and says that
+joining shares who the person is with its members. Nothing changes until they agree, and a refusal
+answers the template as a blocked action does. It is marked on the member (`joinPrompt` in
+`templateSurface.ts`) and enforced where the bag is built, as the destructive prompt is, so no
+caller can leave it out. WE's own join dialog and the marketplace join through the chrome bag, on
+the press of WE's own button, and are not asked twice.
+
+**Leaving unsaved work asks too.** A node's `leaveGuard` marks work a navigation would lose (a
+form's draft lives in its node's locals, which die with the node). While one mounted guard says there
+is something to lose, the router holds every navigation, Back included, and raises the host's leave
+prompt (`core:leavePrompt`): the guard's own words, or the prompt's, with Stay the safe answer. The
+template declares when to ask and nothing else; whether the prompt is up, and answering it, are the
+host's, so a template cannot make its own question disappear. See `docs/spec/template/routing.md`.
 
 ## The way out
 
@@ -106,9 +127,11 @@ somebody leaves it. Nothing is changed or deleted. There are four ways in:
 | A render that never finished | A template that hangs or crashes the page. Needs nobody to know anything. |
 | Help → Restart in Safe Mode  | The desktop app. It opens the `?safe` address.                            |
 
-- **Decided once, before anything runs.** `safeMode()` reads the address, the tab's memory and the
-  render record the first time it is asked, which is as `TemplateStore` is created. A
-  `history.replaceState` from a template later cannot undo it.
+- **Decided once, before anything runs.** `decideSafeMode(platform)` reads the address, the tab's
+  memory and the render record. `composeStores` asks it once, before the theme and template stores
+  are built, and hands both the same answer, so they cannot disagree. An answer to be in safe mode
+  is kept in the tab's session storage, so a reload stays in it. A `history.replaceState` from a
+  template later cannot undo it.
 - **The key** is heard on the window in the capture phase, before a focused field or a component
   stopping propagation can see it.
 - **The render record** is written by `commitTemplate` before a template renders. It is cleared once
@@ -122,7 +145,7 @@ somebody leaves it. Nothing is changed or deleted. There are four ways in:
   settings page still lists custom themes, so they can be deleted from safe mode.
 
 **Leaving** goes back to what was chosen, unless the agent picks another app on the way out —
-the banner offers one when there is more than one app to be in (`templateStore.leaveSafeModeInto`).
+the banner offers one when there is more than one app to be in (`weApp.templates.leaveSafeModeInto`).
 An app can be the problem, one that hides every way out or does not finish loading, and leaving into
 it again would only reopen it. The device's reload snapshot is dropped as the choice is written, so
 the first frame after leaving cannot be the app just left.

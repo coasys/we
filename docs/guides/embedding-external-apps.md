@@ -1,105 +1,153 @@
-# Embedding External Apps via iframe
+# Embedding External Apps
 
-> The launcher side of this contract is implemented in
-> `packages/app-shell/src/frameworks/solid/services/appBridge.ts` — read its
-> header for the full choreography (config handoff, the web host's postMessage
-> proxy for the executor's WebSocket RPC and HTTP, and the buffering that covers
-> an iframe asking before boot finishes).
+WE can show another web app inside itself, in an iframe, and let it use the AD4M node WE is connected
+to. This page covers what WE needs to know about the app, and what the app must do to connect safely.
 
-> **Example:** This guide uses Flux as a concrete example, but the pattern works for any external app you want to embed in the WE launcher.
+It works in the web, Electron and Tauri hosts. They differ in one way: on the desktop the app opens its
+own connection to the node, and on the web WE relays the app's traffic, because a browser may not let
+the app's page reach a node on the local machine.
 
-## How AD4M Config is Passed to Embedded Apps
+**Treat the connection as a credential.** The token WE hands over is WE's own. On the desktop, with the
+node WE runs, that is the node's admin credential: whoever holds it can do anything there. Nothing
+narrows it for your app: not the `capabilities` in the seed, and not the ones your app asks
+ad4m-connect for. So WE answers only apps the deployment has listed, a deployment should list only apps
+it trusts with everything, and your app must accept the token only from a WE it trusts.
 
-The parent launcher app (we-electron or we-tauri) embeds external apps in an iframe using the `we-iframe` component. To share the AD4M connection details (port + token) with the embedded app, we use a **request-response pattern** with the `postMessage` API.
+## 1. List the app in the seed
 
-### Parent Launcher Flow (`appBridge.ts` in @we/app-shell)
+Add the app to `apps` in the deployment's seed. There is a complete entry in
+[Developer Setup](../getting-started/developer-setup.md#embedding-an-external-app), and the fields are
+described in [The Seed System](../getting-started/seed-system.md#apps-required-may-be-empty).
 
-1. **On initialization**, the parent launcher:
-   - Starts the AD4M executor
-   - Gets the port and token from the platform adapter
-   - Sets up a **message listener** for `REQUEST_AD4M_CONFIG` events
+WE compares the frame's origin with the address the seed gives. A page from any other origin, such as
+one embedded in a post, gets no reply and no error. If your app hears nothing, check these first:
 
-2. **When embedded app requests config**, the parent launcher:
-   - Responds with `AD4M_CONFIG` message containing port and token
-   - This happens when the iframe sends `REQUEST_AD4M_CONFIG`
+- The entry's `devServer` (development) or `webUrl` (production web build) is the address the app is
+  really served from, including its port.
+- The app is running in WE's own frame, not in a frame inside another page.
 
-### Embedded App Flow (Example: Flux app.ts)
+## 2. Connect with `@coasys/ad4m-connect`
 
-**For your embedded app to receive AD4M credentials:**
+Use [`@coasys/ad4m-connect`](https://www.npmjs.com/package/@coasys/ad4m-connect), at the version your
+WE deployment uses. It notices that it is in an iframe, asks WE for the connection and handles both the
+desktop and web cases. Running on its own, the same code shows its usual connect screen.
 
-1. **Detect if running in iframe** - Check if your app is embedded or standalone
-2. **Set up listener** for `AD4M_CONFIG` response from parent
-3. **Immediately send** `REQUEST_AD4M_CONFIG` to parent
-4. **Receive config** and build Ad4mClient
-5. **Initialize your app** after client is ready
+```ts
+import { getAd4mClient } from '@coasys/ad4m-connect';
 
-```javascript
-// Example from flux/app/src/app.ts
-
-// Detect if running in an iframe (embedded) vs standalone
-const isEmbedded = window.self !== window.top;
-
-if (isEmbedded) {
-  // Running in launcher - request AD4M config from parent
-
-  // 1. Set up listener for config response FIRST
-  window.addEventListener('message', async (event) => {
-    if (event.data.type === 'AD4M_CONFIG') {
-      const { port, token } = event.data;
-
-      // 2. Build Ad4mClient with received credentials
-      const ad4mClient = buildAd4mClientFromConfig(port, token);
-      appStore.setAdamClient(ad4mClient);
-
-      // 3. Wait for profile to load before mounting
-      await appStore.refreshMyProfile();
-
-      // 4. Mount the app
-      vueApp.mount('#app');
-    }
-  });
-
-  // 5. Request the config from parent
-  window.parent.postMessage({ type: 'REQUEST_AD4M_CONFIG' }, '*');
-} else {
-  // Running standalone - use Coasys Connect (`@coasys/connect`) or your own auth method
-  // ... your standalone initialization code
-}
+const client = await getAd4mClient({
+  appInfo: {
+    name: 'My App',
+    description: 'What it does',
+    url: window.location.origin,
+  },
+  capabilities: [{ with: { domain: '*', pointers: ['*'] }, can: ['*'] }],
+  // The WE deployments allowed to embed this app.
+  allowedOrigins: ['https://we.example.org', 'http://localhost:9080'],
+});
 ```
 
-**Note:** `window.self !== window.top` returns `true` when your app is running in an iframe, `false` when running standalone.
+`getAd4mConnect` takes the same options and also returns the connection object, for an app that wants to
+follow its state.
 
-### Why This Approach?
+Ask for the narrowest `capabilities` your app can work with when it runs on its own.
 
-- **Iframe controls timing**: Flux requests config only when it's ready to receive
-- **No race conditions**: Works regardless of which loads first (parent or iframe)
-- **No arbitrary timeouts**: Request-response is deterministic
-- **Can't pass Ad4mClient directly**: Objects can't be serialized through postMessage
+### `allowedOrigins`
 
-### Message Flow
+This is the list of pages your app accepts a connection from. **Always set it.**
+
+- On the web it is required. With no list, ad4m-connect refuses the connection, because the page around
+  your app sees everything your app sends.
+- On the desktop ad4m-connect accepts any parent page when the list is empty. Any site that frames your
+  app could then give it a token and a node of its own, and your app would write the person's data
+  there.
+
+List exact origins, for the hosts you support:
+
+| Host                     | Origin                                                                   |
+| ------------------------ | ------------------------------------------------------------------------ |
+| A WE web deployment      | Its own address, such as `https://we.example.org`                        |
+| Electron, packaged       | `http://localhost:9080` (production; `9081` staging, `9082` development) |
+| Web, in development      | `http://localhost:3000`                                                  |
+| Electron, in development | `http://localhost:3002`                                                  |
+| Tauri, in development    | `http://localhost:1420`                                                  |
+| Tauri, packaged          | `tauri://localhost` (Linux and macOS)                                    |
+
+The packaged Electron app's port is per network, so a machine can run the production and staging apps and a
+development copy at once; list each origin you embed in.
+
+Leave the development origins out of a production build of your app. `http://localhost:*` is accepted as
+a pattern for any port, and is for development only.
+
+## The messages
+
+You need this only if you cannot use ad4m-connect, or to debug a connection. WE's side is
+`packages/app-shell/src/frameworks/solid/services/appBridge.ts`.
 
 ```
-Embedded App (iframe)           Parent Launcher
-    |                                |
-    | ----REQUEST_AD4M_CONFIG---->   |
-    |                                |
-    |   <----AD4M_CONFIG-----------  |
-    |   (port, token)                |
-    |                                |
+Your app (iframe)                      WE (parent page)
+    | ---- REQUEST_AD4M_CONFIG ------------> |
+    | <--- AD4M_CONFIG_ACK ----------------- |  at once
+    | <--- AD4M_CONFIG --------------------- |  once somebody has signed in
 ```
 
-### Testing
+The acknowledgement means that WE is there. The configuration can come much later, since the person may
+still be signing in, so do not time out once you have the acknowledgement.
 
-**Example with Electron:**
+| Message                | Direction | Fields                                                             |
+| ---------------------- | --------- | ------------------------------------------------------------------ |
+| `REQUEST_AD4M_CONFIG`  | app to WE | none                                                               |
+| `AD4M_CONFIG_ACK`      | WE to app | none                                                               |
+| `AD4M_CONFIG`, desktop | WE to app | `port`, `token`, and `url` when the node is not on this machine    |
+| `AD4M_CONFIG`, web     | WE to app | `token`, `proxy: true`                                             |
+| `NAVIGATE_PERSPECTIVE` | WE to app | `communityId`: the space the person went to, so the app can follow |
 
-1. Start the Electron app: `pnpm electron:dev` (from we-electron)
-2. Log in with your password
-3. Navigate to your embedded app's route
-4. Check console - you should see:
-   ```
-   [YourApp]: Received AD4M_CONFIG message { port: 12000 }
-   [YourApp]: App initialized
-   ```
+With `proxy: true` there is no `port`. The app sends its traffic to WE as messages instead:
 
-**Example with Tauri:**
-Similar flow, just run `pnpm tauri:dev` instead.
+| Message                                       | Direction            | Fields                                                                                                     |
+| --------------------------------------------- | -------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `AD4M_PROXY_WS_CONNECT`                       | app to WE            | none. WE opens the node's WebSocket for this frame                                                         |
+| `AD4M_PROXY_WS_OPEN`, `AD4M_PROXY_WS_ERROR`   | WE to app            | none                                                                                                       |
+| `AD4M_PROXY_WS_SEND`                          | app to WE            | `data`                                                                                                     |
+| `AD4M_PROXY_WS_MESSAGE`                       | WE to app            | `data`                                                                                                     |
+| `AD4M_PROXY_WS_CLOSE`, `AD4M_PROXY_WS_CLOSED` | app to WE, WE to app | `code`, `reason`                                                                                           |
+| `AD4M_PROXY_HTTP_REQUEST`                     | app to WE            | `id`, `url`, `method`, `headers`, `body`. `url` must start with `http://proxy/`, which stands for the node |
+| `AD4M_PROXY_HTTP_RESPONSE`                    | WE to app            | `id`, `status`, `statusText`, `body`                                                                       |
+| `AD4M_PROXY_HTTP_ERROR`                       | WE to app            | `id`, `message`                                                                                            |
+
+### If you write your own listener
+
+Check who sent every message before you read it, and refuse anything else:
+
+```ts
+const ALLOWED_ORIGINS = ['https://we.example.org', 'http://localhost:9080'];
+
+window.addEventListener('message', (event) => {
+  // Only the page that embeds this app, and only if it is a WE we trust.
+  if (event.source !== window.parent) return;
+  if (!ALLOWED_ORIGINS.includes(event.origin)) return;
+  if (event.data?.type !== 'AD4M_CONFIG') return;
+
+  if (event.data.proxy) {
+    connectThroughParent(event.data.token, event.origin);
+  } else {
+    const { port, token, url } = event.data;
+    connectDirectly(url ?? `http://localhost:${port}`, token);
+  }
+});
+
+// Carries nothing secret, and the parent's origin is not known yet, so '*' is safe here only.
+window.parent.postMessage({ type: 'REQUEST_AD4M_CONFIG' }, '*');
+```
+
+`connectThroughParent` and `connectDirectly` are yours to write. Send every later message to
+`event.origin`, never to `'*'`: proxied messages carry the person's data. Do not log the token.
+
+## Try it
+
+1. Start your app's dev server on the port the seed names.
+2. Start WE with `pnpm dev:web` or `pnpm dev:electron`, and sign in.
+3. Open your app from WE.
+
+In the console of your app's frame, ad4m-connect logs that it is in embedded mode and then that it
+received its configuration. If it logs an unauthorized origin, add WE's origin to `allowedOrigins`.

@@ -8,7 +8,7 @@
  *
  * Each panel is drawn in its frame (`frameBox`) — the same frame a card floating over the window has,
  * so a panel looks and behaves the same in every place. The frame reads where it is from the geometry
- * (`home`, `inLane`) and how it is framed from `shellStore.panelFrames` — its own declaration, else its
+ * (`home`, `inLane`) and how it is framed from `layoutStore.panelFrames` — its own declaration, else its
  * lane's default. Its content is the panel host's, drawn once and moved in (`PanelHost`).
  *
  * ## Tabs behind the front stay mounted

@@ -2,7 +2,7 @@
  * GENERATED from src/manifest/TypeStyle.ts — do not edit here.
  *
  * The manifest module is the source of truth: its schema, hints and prose. Rebuild with
- * `pnpm --filter @we/entities generate:classes` after changing it.
+ * `pnpm --filter @we/backend-ad4m generate:classes` after changing it.
  */
 import { Ad4mModel, Flag, Model, Property } from '@coasys/ad4m';
 
@@ -49,9 +49,9 @@ import { Ad4mModel, Flag, Model, Property } from '@coasys/ad4m';
  * belongs here, on the record that already means "how this board draws things", rather than in a
  * second model beside it.
  */
-@Model({ name: 'TypeStyle' })
+@Model({ name: 'TypeStyle', namespace: 'we://' })
 export class TypeStyle extends Ad4mModel {
-  @Flag({ through: 'we://flag', value: 'we://type_style' })
+  @Flag({ through: 'http://www.w3.org/1999/02/22-rdf-syntax-ns#type', value: 'we://TypeStyle' })
   flag: string = '';
 
   /** Entity name this styles — `TaskBlock`, `CollectionBlock`, a shape the community defined. */
@@ -63,13 +63,13 @@ export class TypeStyle extends Ad4mModel {
   color: string = '';
 
   @Property({ through: 'we://type_display' })
-  display: string = '';
+  display?: unknown;
 
-  /** The form control a field uses here, by field name — JSON. Empty is unset. */
+  /** The form control a field uses here, as an object by field name. Absent is unset. */
   @Property({ through: 'we://type_controls' })
-  controls: string = '';
+  controls?: unknown;
 
-  /** The fields a form for this type asks for, in order — JSON list. Empty is unset. */
+  /** The fields a form for this type asks for, as a list in order. Absent is unset. */
   @Property({ through: 'we://type_authoring' })
-  authoring: string = '';
+  authoring?: unknown;
 }

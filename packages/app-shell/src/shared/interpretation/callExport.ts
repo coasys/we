@@ -1,8 +1,8 @@
 /**
- * What a call looks like written to a file: its transcript, and everything extraction did with it.
+ * What a call's interpretation looks like written to a file — everything interpretation did with it.
  *
- * Pure, so the store only gathers and downloads. Both exports exist to be handed to a person or a
- * model investigating a call — "why did it extract *that*", "what should the prompt say instead" —
+ * Pure, so the store only gathers and downloads. It exists to be handed to a person or a model
+ * investigating a call — "why did it extract *that*", "what should the prompt say instead" —
  * so the log is written for a reader with nothing else on screen: every pass with its prompt and
  * response verbatim, what the call was set up to look for, what ended up stored, and what is still
  * waiting on somebody.
@@ -12,33 +12,17 @@
  * them verbatim and still split cleanly.
  */
 import type { InterpretationProposal, TranscriptTurn } from '@we/backend-shared';
-import { recordTypeOf } from '@we/backend-shared';
-
-import { formatJson } from '../sources/formatJson';
-
-/**
- * One line of a plain-text transcript: a name, a time, and what they said.
- *
- * A text file has no badges, so what is not speech says so in words. A typed line and a mended one
- * would otherwise both pass as verbatim, in the artefact most likely to be quoted back. Marked only
- * where there is something to say — an annotation on every spoken line would be noise.
- */
-export function transcriptLine(turn: TranscriptTurn, nameFor: (did: string) => string): string {
-  const mark = turn.source === 'typed' ? ' (typed)' : turn.source === 'corrected' ? ' (corrected)' : '';
-  return `${nameFor(turn.speaker)}, ${turn.timestamp}${mark}: ${turn.text}`;
-}
+import { transcriptLine } from '@we/backend-shared';
+import { recordTypeOf } from '@we/query';
+import { formatJson } from '@we/schema-shared';
 
 /**
  * A file name from a call's title, stamped with the export time so successive exports of one call
  * do not overwrite each other. Punctuation is dropped rather than escaped: a title is somebody's
- * words, and a slash in one is a directory on the way to the disk.
+ * words, and a slash in one is a directory on the way to the disk. The transcribe module names its
+ * transcript by the same rule (`transcriptFileName`), so a call's two files sort together.
  */
-export function exportFileName(
-  title: string | undefined,
-  fallback: string,
-  extension: string,
-  at = new Date(),
-): string {
+export function exportFileName(title: string | undefined, fallback: string, extension: string, at: Date): string {
   const slug =
     (title ?? '')
       .trim()
@@ -103,8 +87,8 @@ export interface PassEntry {
   trigger?: string;
   outcome?: string;
   recordCount?: number;
-  /** The run's per-kind JSON; an extraction's holds `targets`, the entity names it looked for. */
-  detail?: string;
+  /** What only this kind of run carries; an extraction's holds `targets`, the entity names it looked for. */
+  detail?: unknown;
   error?: string;
   prompt?: string;
   output?: string;
@@ -123,7 +107,7 @@ export interface AmendmentEntry {
   node?: string;
 }
 
-export interface ExtractionLogInput {
+export interface InterpretationLogInput {
   callId: string;
   callTitle?: string;
   spaceName?: string;
@@ -155,18 +139,13 @@ export interface ExtractionLogInput {
 const list = (items: string[] | undefined) => (!items ? '(unavailable)' : items.length ? items.join(', ') : '(none)');
 
 /** The entity names an extraction run looked for, out of its `detail`. */
-function parseTargets(detail: string | undefined): string[] {
-  if (!detail) return [];
-  try {
-    const targets: unknown = (JSON.parse(detail) as { targets?: unknown } | null)?.targets;
-    return Array.isArray(targets) ? targets.filter((item): item is string => typeof item === 'string') : [];
-  } catch {
-    return [];
-  }
+function targetsOf(detail: unknown): string[] {
+  const targets = detail && typeof detail === 'object' ? (detail as { targets?: unknown }).targets : undefined;
+  return Array.isArray(targets) ? targets.filter((item): item is string => typeof item === 'string') : [];
 }
 
 /** The whole log, as one Markdown document. */
-export function formatExtractionLog(input: ExtractionLogInput): string {
+export function formatInterpretationLog(input: InterpretationLogInput): string {
   const title = input.callTitle?.trim() || 'Untitled call';
   const passes = [...input.passes].sort((a, b) => isoOf(a.createdAt).localeCompare(isoOf(b.createdAt)));
   // What is waiting on each record, by kind: a record extraction made, or a change to an agreed one.
@@ -174,7 +153,7 @@ export function formatExtractionLog(input: ExtractionLogInput): string {
   const out: string[] = [];
 
   out.push(
-    `# Extraction log: ${title}`,
+    `# Interpretation log: ${title}`,
     '',
     `- Call id: \`${input.callId}\``,
     ...(input.spaceName ? [`- Space: ${input.spaceName}`] : []),
@@ -184,9 +163,9 @@ export function formatExtractionLog(input: ExtractionLogInput): string {
       A paragraph for whoever this is handed to, which is as likely to be a model as a person. It
       has no other way to learn what the sections are or that the prompt is the ground truth.
     */
-    'Every extraction pass run over this call, oldest first. Each pass shows what started it, who ran it, ' +
+    'Every interpretation pass run over this call, oldest first. Each pass shows what started it, who ran it, ' +
       'how it ended, and the exact prompt the model was given and the response it returned. After the ' +
-      'passes: the records extraction wrote against this call as they are stored now (people may have ' +
+      'passes: the records interpretation wrote against this call as they are stored now (people may have ' +
       'edited them since), the changes it suggested to records that already existed and somebody kept, ' +
       'and the suggestions still waiting on a decision. The transcript the passes read is included ' +
       'once, below the settings.',
@@ -195,7 +174,7 @@ export function formatExtractionLog(input: ExtractionLogInput): string {
     '',
     `- Looking for, on this call: ${list(input.callTargets)}`,
     `- Space default: ${list(input.spaceTargets)}`,
-    `- Extracts automatically as the call happens: ${input.autoInterpret === undefined ? '(unavailable)' : input.autoInterpret ? 'yes' : 'no'}`,
+    `- Interprets automatically as the call happens: ${input.autoInterpret === undefined ? '(unavailable)' : input.autoInterpret ? 'yes' : 'no'}`,
     '',
     `## Transcript (${input.transcript.length} ${input.transcript.length === 1 ? 'line' : 'lines'})`,
     '',
@@ -207,10 +186,10 @@ export function formatExtractionLog(input: ExtractionLogInput): string {
     '',
   );
 
-  if (!passes.length) out.push('_No extraction pass has run on this call._', '');
+  if (!passes.length) out.push('_No interpretation pass has run on this call._', '');
 
   passes.forEach((pass, index) => {
-    const targets = parseTargets(pass.detail);
+    const targets = targetsOf(pass.detail);
     out.push(
       `### Pass ${index + 1}: ${isoOf(pass.createdAt) || 'unknown time'}`,
       '',
@@ -241,15 +220,15 @@ export function formatExtractionLog(input: ExtractionLogInput): string {
     );
   });
 
-  out.push(`## Extracted records (${input.records.length})`, '');
-  if (!input.records.length) out.push('_Nothing extracted from this call is stored._', '');
+  out.push(`## Interpreted records (${input.records.length})`, '');
+  if (!input.records.length) out.push('_Nothing interpreted from this call is stored._', '');
   for (const record of input.records) {
     const fields = plainFields(record);
     const id = typeof fields.id === 'string' ? fields.id : '';
     out.push(
       `### ${recordTypeOf(record) ?? 'Record'}${id ? `: \`${id}\`` : ''}`,
       '',
-      `- Awaiting a decision: ${waiting.get(id) === 'create' ? 'yes — made by extraction, not kept yet' : waiting.get(id) === 'update' ? 'yes — a change to it is suggested' : 'no'}`,
+      `- Awaiting a decision: ${waiting.get(id) === 'create' ? 'yes — made by interpretation, not kept yet' : waiting.get(id) === 'update' ? 'yes — a change to it is suggested' : 'no'}`,
       ...(typeof fields.author === 'string' ? [`- Author: ${input.nameFor(fields.author)}`] : []),
       '',
       fenced(JSON.stringify(fields, null, 2), 'json'),

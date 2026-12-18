@@ -5,7 +5,8 @@
  * read as coming from nowhere: the canvas dimmed every one of them with that call selected. The
  * link is there, owned by the call, and these pin that it is read from that side.
  */
-import type { EntityClass, QueryOptions } from '@we/backend-shared';
+import { type EntityClass } from '@we/backend-shared';
+import { createLiveQuery, type LivePage as Page, type QueryOptions, type Snapshot } from '@we/query';
 import { describe, expect, it, vi } from 'vitest';
 
 import {
@@ -81,8 +82,10 @@ describe('a row without a reverse relation it asked to include', () => {
   it('is given the collection that links to it', async () => {
     const { deps, asked, looked } = space();
     const rows: Row[] = [{ id: 'item-1' }];
-    await fillUndeclaredReverse(rows, { include: { extractedFrom: true } }, {}, deps);
-    expect(rows[0].extractedFrom).toEqual(CALL);
+    const filled = (await fillUndeclaredReverse(rows, { include: { extractedFrom: true } }, {}, deps)) as Row[];
+    expect(filled[0].extractedFrom).toEqual(CALL);
+    // On a copy: one question's rows are every reader's, and the row given is left as it was.
+    expect(rows[0].extractedFrom).toBeUndefined();
     expect(looked).toEqual([{ predicate: 'we://extracted', ids: ['item-1'] }]);
     // The holders are read by id: the few calls the links come from, never a scan for them.
     expect(asked).toHaveLength(1);
@@ -95,25 +98,25 @@ describe('a row without a reverse relation it asked to include', () => {
     const declaredEmpty: Row = { id: 'task-2', extractedFrom: null };
     const declared: Row = { id: 'task-3', extractedFrom: { id: 'call-9' } };
     const rows: Row[] = [{ id: 'item-1' }, { id: 'task-1' }, { id: 'item-2' }, declaredEmpty, declared];
-    await fillUndeclaredReverse(rows, { include: { extractedFrom: true } }, {}, deps);
+    const filled = (await fillUndeclaredReverse(rows, { include: { extractedFrom: true } }, {}, deps)) as Row[];
     expect(looked).toHaveLength(1);
     expect(looked[0].ids).toEqual(['item-1', 'task-1', 'item-2']);
     // Two rows from one call: the call is read once.
     expect(asked).toHaveLength(1);
     expect(asked[0].where).toEqual({ id: ['call-1'] });
-    expect(rows[0].extractedFrom).toEqual(CALL);
-    expect(rows[1].extractedFrom).toEqual(CALL);
+    expect(filled[0].extractedFrom).toEqual(CALL);
+    expect(filled[1].extractedFrom).toEqual(CALL);
     // Nothing points at it: what the relation reads as on a record made by hand.
-    expect(rows[2].extractedFrom).toBeNull();
-    expect(declaredEmpty.extractedFrom).toBeNull();
-    expect(declared.extractedFrom).toEqual({ id: 'call-9' });
+    expect(filled[2].extractedFrom).toBeNull();
+    expect(filled[3].extractedFrom).toBeNull();
+    expect(filled[4].extractedFrom).toEqual({ id: 'call-9' });
   });
 
   it('reads nothing more when no link points at the page', async () => {
     const { deps, asked } = space([CALL], []);
     const rows: Row[] = [{ id: 'item-1' }];
-    await fillUndeclaredReverse(rows, { include: { extractedFrom: true } }, {}, deps);
-    expect(rows[0].extractedFrom).toBeNull();
+    const filled = (await fillUndeclaredReverse(rows, { include: { extractedFrom: true } }, {}, deps)) as Row[];
+    expect(filled[0].extractedFrom).toBeNull();
     expect(asked).toEqual([]);
   });
 
@@ -144,9 +147,9 @@ describe('a row without a reverse relation it asked to include', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const { deps } = space(new Error('offline'));
     const rows: Row[] = [{ id: 'item-1' }];
-    await fillUndeclaredReverse(rows, { include: { extractedFrom: true } }, {}, deps);
+    const filled = (await fillUndeclaredReverse(rows, { include: { extractedFrom: true } }, {}, deps)) as Row[];
     // Enough for a canvas, which only asks where a card came from.
-    expect(rows[0].extractedFrom).toEqual({ id: 'call-1' });
+    expect(filled[0].extractedFrom).toEqual({ id: 'call-1' });
     warn.mockRestore();
   });
 
@@ -154,8 +157,8 @@ describe('a row without a reverse relation it asked to include', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const { deps } = space([CALL], new Error('offline'));
     const rows: Row[] = [{ id: 'item-1' }];
-    await fillUndeclaredReverse(rows, { include: { extractedFrom: true } }, {}, deps);
-    expect(rows[0].extractedFrom).toBeNull();
+    const filled = (await fillUndeclaredReverse(rows, { include: { extractedFrom: true } }, {}, deps)) as Row[];
+    expect(filled[0].extractedFrom).toBeNull();
     warn.mockRestore();
   });
 
@@ -168,9 +171,15 @@ describe('a row without a reverse relation it asked to include', () => {
       { id: 'placement-2', node: own },
     ];
     const wrapped = withUndeclaredReverse({ query: vi.fn(), findAll: async () => rows }, deps);
-    await wrapped.findAll({}, { include: { node: { include: { extractedFrom: true } } } });
-    expect(placed.extractedFrom).toEqual(CALL);
-    expect(own.extractedFrom).toBeNull();
+    const [first, second] = (await wrapped.findAll(
+      {},
+      { include: { node: { include: { extractedFrom: true } } } },
+    )) as {
+      node: Row;
+    }[];
+    expect(first.node.extractedFrom).toEqual(CALL);
+    expect(second.node.extractedFrom).toBeNull();
+    expect(placed.extractedFrom).toBeUndefined();
     expect(looked).toEqual([{ predicate: 'we://extracted', ids: ['item-1'] }]);
   });
 });
@@ -232,20 +241,30 @@ describe('a model handle that answers undeclared reverse relations', () => {
       return links(...args);
     };
     let emit!: (rows: Row[]) => void;
+    const source = createLiveQuery<Page<unknown>>({
+      read: () => ({ results: [] }),
+      watch: () => () => undefined,
+    });
+    // Answers are pushed by hand, so each one reaches the wrapper at the moment the test chooses.
+    const subscribers = new Set<(snapshot: Snapshot<Page<unknown>>) => void>();
+    emit = (rows) => {
+      const snapshot: Snapshot<Page<unknown>> = { status: 'ready', data: { results: rows }, initial: false };
+      for (const fn of subscribers) fn(snapshot);
+    };
     const Model: EntityClass = {
       query: () => ({
-        subscribe: (cb) => {
-          emit = cb as (rows: Row[]) => void;
-          return Promise.resolve([]);
+        ...source,
+        subscribe: (fn) => {
+          subscribers.add(fn);
+          return () => void subscribers.delete(fn);
         },
-        dispose: () => {},
       }),
       findAll: vi.fn(),
     };
     const wrapped = withUndeclaredReverse(Model, deps);
     const seen: string[] = [];
-    await wrapped.query({}, { include: { extractedFrom: true } }).subscribe((rows) => {
-      seen.push((rows as Row[]).map((row) => row.id).join(','));
+    wrapped.query({}, { include: { extractedFrom: true } }).subscribe((snapshot) => {
+      seen.push((snapshot.data!.results as Row[]).map((row) => row.id).join(','));
     });
     emit([{ id: 'item-1' }]);
     emit([{ id: 'item-1' }, { id: 'task-1' }]);

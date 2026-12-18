@@ -1,4 +1,5 @@
 import type { DesignSystemProps } from '@we/design-types';
+import { type FileToken, requestFileHold } from '@we/design-utils';
 import { css, html, nothing } from 'lit';
 import { customElement, property, state } from 'lit/decorators.js';
 import { styleMap } from 'lit/directives/style-map.js';
@@ -13,6 +14,8 @@ const DEFAULT_PROPS: Partial<DesignSystemProps> = {
   ax: 'center',
   gap: '300',
   p: '700',
+  // A prop rather than a rule in the sheet below, so a control drawn as a small button can say so.
+  minHeight: '120px',
   r: '500',
   border: '2px dashed var(--we-role-border)',
   color: 'text-muted',
@@ -25,7 +28,6 @@ const styles = css`
     transition:
       border-color var(--we-transition-200, 150ms) ease,
       background var(--we-transition-200, 150ms) ease;
-    min-height: 120px;
   }
 
   :host([dragover]) [part='base'] {
@@ -67,11 +69,34 @@ const styles = css`
     opacity: 1;
   }
 
+  [part='error'] {
+    width: 100%;
+    color: var(--we-role-danger);
+    font-size: 0.875em;
+  }
+
   :host([disabled]) {
     pointer-events: none;
   }
 `;
 
+/**
+ * A place to drop or browse for files.
+ *
+ * A picked file is handed to the host to hold (`requestFileHold`, `@we/design-utils`), and `change`
+ * reports what the host answered: a `{ fileToken, name, type, size, preview? }` per file, a list when
+ * `multiple`, one or null otherwise. The bytes stay with the host, and an operation invoked with the
+ * token reads them. A file the host refuses (too large to store) is left out, and the refusal is said
+ * here, under the control it was picked in.
+ *
+ * Where no host answers — a page with the design system alone — and where `raw` is set, `change`
+ * reports the picked `File`s themselves: `raw` is for code on this page that reads the bytes itself,
+ * such as an editor inserting an image it draws at once.
+ *
+ * With `forget`, `change` reports each pick alone and the control keeps nothing.
+ *
+ * @fires change - detail: the held file (or a list of them; `File`s under `raw`), or null when none is
+ */
 @customElement('we-file-upload')
 export default class FileUpload extends DesignSystemElement {
   static styles = [sharedStyles, styles];
@@ -80,10 +105,23 @@ export default class FileUpload extends DesignSystemElement {
   @property({ type: Boolean }) multiple = false;
   @property({ type: Boolean, reflect: true }) disabled = false;
   @property({ type: String }) name = '';
+  /** Report the picked `File`s themselves rather than handing them to the host. */
+  @property({ type: Boolean }) raw = false;
+  /**
+   * Report each pick and keep nothing: no list of what was picked, and the next pick starts empty.
+   * For a control that is only a way in — the picture button in a composer — where the page holds
+   * the files it was given (and draws them, and lets them go) itself.
+   */
+  @property({ type: Boolean }) forget = false;
   @property({ type: Object }) styles?: Record<string, string | number | undefined>;
 
   @state() private _files: File[] = [];
+  /** What `change` reports for each of `_files`, in the same order. */
+  private _values: (FileToken | File)[] = [];
+  @state() private _error = '';
   @state() private _dragover = false;
+  /** Counts picks, so a slow hold that finishes after a newer pick does not overwrite it. */
+  private _pick = 0;
 
   static getDefaultProps() {
     return DEFAULT_PROPS;
@@ -96,19 +134,57 @@ export default class FileUpload extends DesignSystemElement {
 
   private _onFileSelect(e: Event) {
     const input = e.target as HTMLInputElement;
-    if (input.files) this._addFiles(Array.from(input.files));
+    if (input.files) void this._addFiles(Array.from(input.files));
     input.value = '';
   }
 
-  private _addFiles(files: File[]) {
-    this._files = this.multiple ? [...this._files, ...files] : files.slice(0, 1);
-    const detail = this.multiple ? this._files : (this._files[0] ?? null);
-    this.dispatchEvent(new CustomEvent('change', { detail, bubbles: true, composed: true }));
+  /** The files picked, as the page holds them. A template never reads this: it gets `change`. */
+  get files(): File[] {
+    return [...this._files];
+  }
+
+  private async _addFiles(files: File[]) {
+    const picked = this.multiple ? files : files.slice(0, 1);
+    const pick = ++this._pick;
+    const answers = await Promise.all(
+      picked.map(async (file) => {
+        if (this.raw) return { file, value: file as FileToken | File };
+        const held = requestFileHold(this, file);
+        if (!held) return { file, value: file as FileToken | File };
+        try {
+          return { file, value: await held };
+        } catch (error) {
+          return { file, error: error instanceof Error ? error.message : String(error) };
+        }
+      }),
+    );
+    if (pick !== this._pick) return;
+    const kept = answers.filter((answer): answer is { file: File; value: FileToken | File } => 'value' in answer);
+    this._error = answers.flatMap((answer) => ('error' in answer && answer.error ? [answer.error] : [])).join(' ');
+    if (this.forget) {
+      if (!kept.length) return;
+      const values = kept.map((k) => k.value);
+      this.dispatchEvent(
+        new CustomEvent('change', { detail: this.multiple ? values : values[0], bubbles: true, composed: true }),
+      );
+      return;
+    }
+    // A single file control keeps what it had when the new pick was refused outright.
+    if (!this.multiple && !kept.length) return;
+    this._files = this.multiple ? [...this._files, ...kept.map((k) => k.file)] : kept.map((k) => k.file);
+    this._values = this.multiple ? [...this._values, ...kept.map((k) => k.value)] : kept.map((k) => k.value);
+    this._emit();
   }
 
   private _removeFile(index: number) {
     this._files = this._files.filter((_, i) => i !== index);
-    const detail = this.multiple ? this._files : (this._files[0] ?? null);
+    this._values = this._values.filter((_, i) => i !== index);
+    this._error = '';
+    this._emit();
+  }
+
+  private _emit() {
+    const detail = this.multiple ? [...this._values] : (this._values[0] ?? null);
     this.dispatchEvent(new CustomEvent('change', { detail, bubbles: true, composed: true }));
   }
 
@@ -128,7 +204,7 @@ export default class FileUpload extends DesignSystemElement {
     this._dragover = false;
     this.removeAttribute('dragover');
     if (e.dataTransfer?.files) {
-      this._addFiles(Array.from(e.dataTransfer.files));
+      void this._addFiles(Array.from(e.dataTransfer.files));
     }
   }
 
@@ -178,6 +254,7 @@ export default class FileUpload extends DesignSystemElement {
               `
             : nothing
         }
+        ${this._error ? html`<div part="error" role="alert">${this._error}</div>` : nothing}
       </div>
     `;
   }

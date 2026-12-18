@@ -4,20 +4,22 @@ Every WE deployment starts from a **seed file** — `we-seed.json` at the
 workspace root. It declares what this deployment _is_: project metadata, which
 feature modules ship, which external apps are embedded, how the bundled AD4M
 executor is wired, and the shared spaces a fresh install is offered.
-White-labeling a deployment is a matter of swapping the seed.
+White-labelling a deployment is a matter of swapping the seed.
 
 > **Source of truth:** the seed's shape is
 > [`packages/app-shell/src/types/seed.ts`](../../packages/app-shell/src/types/seed.ts)
-> (`WeSeedFile`), which is thoroughly commented. This page is the guided tour;
-> when they disagree, the type wins — and please fix this page in the same PR.
+> (`WeSeedFile`), which is thoroughly commented. This page is the guided tour.
+> When they disagree, check the code that reads the key, and fix whichever is wrong in the same PR.
 
 ## Validating
 
 ```bash
-pnpm validate:seed        # validates ./we-seed.json against the schema
+pnpm validate:seed        # checks ./we-seed.json
 ```
 
-Run it after any seed edit; `setup-workspace` also depends on a valid seed.
+Run it after any seed edit. It reads the bundles and examples the seed names, and WE's own are build
+output, so on a fresh clone build them first: `pnpm --filter '@we/template-cartridges...' build`, or
+`pnpm setup-workspace`, which builds everything. Setup itself checks only that the seed parses.
 
 ## Building another deployment
 
@@ -37,13 +39,55 @@ id and icon (`desktop`) and its own data folder (`ad4m.dataPath`).
 Paths inside any seed (`ad4m.executorPath`, `desktop.icon`, …) are relative to
 the repository root, wherever the seed file sits.
 
+## One network per build
+
+This page owns the model of a build's network and the app identity and data it
+gives. Every build belongs to one network, fixed when it is built: `WE_NETWORK`
+is `development`, `staging` or `production`. Unset means `development`, so a
+build nobody labelled (`pnpm dev`, `electron:dev`, `tauri:dev`, a package built
+locally) is never taken for a release. `scripts/seed.cjs` (`networkOf`) refuses
+any other value, and holds the one per-network table of the suffixes below.
+There is no switch in the app.
+
+|                                                      | Production                                                         | Staging                                                                                                  | Development                                                  |
+| ---------------------------------------------------- | ------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
+| Name (`desktop.productName`, `mobile.productName`)   | as the seed says                                                   | the seed's name + " Staging"                                                                             | the seed's name + " Dev"                                     |
+| App ids (`desktop.appId`, `tauriId`, `mobile.appId`) | as the seed says                                                   | the seed's id + `.staging`                                                                               | the seed's id + `.dev`                                       |
+| Executor data (`ad4m.dataPath`)                      | as the seed says                                                   | the seed's path + `-staging`                                                                             | the seed's path + `-dev`                                     |
+| Electron app's address (`launcherPort`)              | `http://localhost:9080`                                            | `http://localhost:9081`                                                                                  | `http://localhost:9082`                                      |
+| Custody (master key)                                 | `<data dir>/coasys-production/custody`, items named `production:…` | `<data dir>/coasys/custody`, secret-store items as named (the place of the builds made before the split) | `<data dir>/coasys-dev/custody`, items named `development:…` |
+
+So a development copy, the installed staging app and the installed production
+app run on one machine at once and share no data: not the executor's folder,
+not the webview's, not the master key. The Electron app serves its own UI on
+its network's port, which is also its localStorage origin, so the ports differ
+too (production keeps 9080, the origin its storage already has). Two exceptions: the iOS project still states one bundle id
+(`org.coasys.app`) for both networks, so only one iOS app installs per device;
+and `WE_AD4M_DATA_PATH`, when set, replaces the executor folder of every
+network, so give each network's app its own value. A desktop app's identity store comes from the
+ad4m executor the build bundles; ad4m's `scripts/build-we.sh` sets `WE_NETWORK` from that
+executor's seed (see [ad4m-and-deploys.md](../contributing/ad4m-and-deploys.md)). The phone app
+bundles no executor: its build takes the store from `AD4M_IDENTITY_STORE_URL` and
+`AD4M_IDENTITY_STORE_KEYS`, which Gradle writes into `BuildConfig`
+(`apps/we-mobile/android/app/build.gradle`).
+The Electron app gives the custody sidecar `--network` and reads its port from the generated
+`seed-runtime.json` (`network`, `launcherPort`); the Tauri app parses `seed_runtime::NETWORK`,
+which the ad4m crate it is pinned to must know (`development` needs the ad4m revision that adds it).
+
 `desktop.icon` is an SVG of the whole desktop icon, drawn edge to edge: a tile,
 its rounded corners and its margin included, as WE's own icon is. `@we/brand`
 renders it into every size the desktop apps ship; run
 `WE_SEED=… pnpm --filter @we/brand generate-icons` after changing it.
 
-The registries generated from a seed (`*.generated.ts` in the shell) and the
-desktop icons are checked in for WE's own seed. For another seed they are
+`mobile.icon` is the same kind of SVG for the phone app, and falls back to
+`desktop.icon`. `@we/brand` renders it on every build, for every seed, into
+`apps/we-mobile/android/app/seed-res/` (ignored by git), which the Android
+build reads as the app's launcher icon: the adaptive icon's foreground, with
+the tile at 80% of it so every launcher mask shows the tile and not its corners.
+The launch screen is Android's own, which draws that icon.
+
+The registries generated from a seed (`*.generated.ts` in the shell) are build output,
+ignored by git. The desktop icons are checked in for WE's own seed. For another seed both are
 written under a `.seed-build/<name>/` directory beside the package that makes
 them, ignored by git, and the apps' Vite plugin (`scripts/seed-vite.mjs`) and
 the shell's tsup build read them from there. Building a second deployment never
@@ -55,8 +99,8 @@ A seed says which deployment this is. Whether a build has **developer features**
 is a separate question, and it is the build's: the showcase templates that are
 not ready to ship, the pretend people on a canvas, the synthetic participants in
 a call, and Settings → Developer. They are in a build Vite serves, and in a build
-made with `WE_DEV_FEATURES=true`, which `.github/workflows/web-deploy.yaml` sets for the staging build and pull
-request previews. A production build does not contain them at all.
+made with `WE_DEV_FEATURES=true`, which `scripts/web-build.sh` sets for the staging build
+(`.github/workflows/web-deploy.yaml`) and leaves off for production. A production build does not contain them at all.
 
 So a seed can list a template marked `dev` and a production build of that seed
 still leaves it out. Separate dev and production seeds were considered and
@@ -68,7 +112,8 @@ decides what that means:
 
 - **A template:** `dev: true` in the catalogue in
   `packages/app-shell/scripts/generateTemplateRegistry.mjs`. Every showcase
-  template is marked, so a production build has only `default` and `workshop`.
+  template except `workshop` is marked, so a production build has `default`, `blank-slate` and
+  `workshop`.
   When one is ready to ship, drop the mark, and if it is named after a product it
   imitates (Discord, Twitter, Instagram, YouTube, Trello), give it a descriptive
   name in the picker: that name is fine only while it ships to nobody.
@@ -122,32 +167,20 @@ result is stable; it is simply this list's order.
 ### `settings`
 
 What this deployment believes each capability's settings should start as, keyed by module id
-and then by setting key:
-
-```json
-"settings": {
-  "call": {
-    "iceServers": "stun:stun.l.google.com:19302\nturn:USER:PASSWORD@turn.example.org:3478"
-  }
-}
-```
+and then by setting key.
 
 This is the **least specific** of the four levels — a community, and then an agent, can still
 decide differently where the module's declaration allows it (see
 `docs/architecture/capabilities-and-surfaces.md`). It is the right place for a fact about the
 deployment rather than about any one space.
 
-**`call.iceServers` is the one worth knowing about**, because the thing it fixes is otherwise
-invisible. WE's calls ship with public STUN and no TURN relay, and two peers behind symmetric
-NAT — ordinary on mobile carriers and corporate networks — cannot reach each other without one.
-It does not look like a missing relay from inside the app; it looks like a peer who never
-finishes connecting, and only that pair is affected, so the same call works for everybody else.
-(Hovering a tile's connection badge says which it is: `relay` means TURN is carrying that pair,
-and nothing at all means no route was found.)
+The app in use can carry settings of its own in `meta.settings`, the same shape. While it is the app
+in use they are laid over the seed's, key by key, as part of the deployment's level. Coasys's app
+uses this to keep cursors off on arrival and without trails in any deployment that builds it in.
 
-A module cannot _ship_ a relay — infrastructure somebody has to run is not a module's to
-require — so a deployment that runs one says so here. One URL per line, or a JSON array of
-`RTCIceServer` objects if that is the shape your relay provider hands you.
+A call's relay is not a seed setting. A deployment configures its STUN and TURN servers on the
+executor, as `sfu_ice_servers` in `executor-config.json`; with none, calls use public STUN, which
+cannot connect two peers behind symmetric NAT.
 
 **`globe.imagery`** chooses what the globe's surface is drawn with: `nasa` (the default, no
 account, sharp to about 30 m), or `ion`, `esri` or `mapbox` (street level, each with a key from
@@ -161,7 +194,7 @@ key. A provider with no key, or a key it refuses, draws NASA's.
 
 A deployment with its own agreement with a provider sets these here; a person can also set them for
 themselves. A space cannot, since a key is somebody's account. Whoever supplies a key accepts that
-provider's terms; WE ships none.
+provider's terms.
 
 ### `elements`
 
@@ -200,12 +233,18 @@ them. Two things differ from a primitive: a foreign element takes **no design-sy
 handler is written with the exact name — `"on:sl-change"` — since `onSlChange` would listen for
 `slchange`.
 
-### `features`
+### `templates`
 
-Experimental flags the running app reads. Currently `useQueryIR` — route
-template queries through the neutral QueryIR before they reach the backend.
-Safe to flip in dev (the seed is a watched import); a production build bakes
-the seed in.
+The built-in space templates this deployment ships, by id. `generate-templates` writes the imports from
+this list, so a template not named here is not in the build. Each id must be in the catalogue in
+`packages/app-shell/scripts/generateTemplateRegistry.mjs`. `default` is always included, listed or not.
+
+### `views`
+
+The built-in views this deployment ships, by id, from the catalogue in
+`packages/app-shell/scripts/generateViewRegistry.mjs`. **The order is the default section order**: a
+space nobody has configured shows its sections in the order written here. Leave the key out to ship every
+view; an empty list gives spaces no sections.
 
 ### `bundles`
 
@@ -222,7 +261,7 @@ gives it: `<bundle>--<template>`, so `coasys--space` for the Coasys bundle's.
 
 A bundle can bring starters of its own. While its app is in use, a new space gets the bundle's first
 starter rather than the seed's, so the Coasys seed has none: its app is Coasys, and every space made in
-it is a Coasys space. WE's own seed builds Coasys in and names no `host.ui.app`, so everyone who has
+it starts with the Coasys bundle's Social DNA, which the create dialog lists as "Discussions". WE's own seed builds Coasys in and names no `host.ui.app`, so everyone who has
 not chosen an app opens in Coasys. A deployment that builds an app in but keeps WE's as its default
 names `host.ui.app: "we-app"`.
 
@@ -230,13 +269,22 @@ names `host.ui.app: "we-app"`.
 "bundles": ["field-guide"]
 ```
 
+### `examples`
+
+Finished designs the deployment offers in its library, by id. Each names
+`bundles/examples/<id>.example.json`, which `@we/template-cartridges`'s build writes for WE's own.
+`pnpm validate:seed` checks each one is there.
+
 ### `spaceStarters`
 
-What a new space begins with, beyond the structure every space gets. It's a list, and the create
-dialog offers every entry, then an empty space, unless the app in use came in a built-in bundle that
-brings starters of its own (see `bundles` above), whose starters are offered instead. The first one offered is chosen until
-somebody changes it. `name`, `description` and `icon` are what the dialog shows; what a starter
-includes is counted from its records. The format is in
+What a new space begins with, beyond the structure every space gets. It's a list, and each entry is
+one row of the create dialog's Social DNA list, beside one row for every built-in bundle (see `bundles`
+above), unless the app in use came in a built-in bundle that brings a starter of its own, whose starter
+is the bundle's row. `name`, `description` and `icon` are what the row shows; what a starter
+includes is counted from its records. The app in use is ticked until somebody ticks otherwise, or the
+first entry here when it brings none, and each ticked row is installed in the new space: a bundle as
+"Set up a space…" would, with its starter. None ticked is an empty space. A space's settings list the
+same rows under Vocabulary, with an Add button, for a space that exists. The format is in
 `packages/schema-system/shared/src/spaceStarter.ts`, and `pnpm validate:seed` checks every starter.
 
 What it writes:
@@ -252,10 +300,15 @@ What it writes:
   - **A field value that is exactly `"$name"`** refers to an earlier record, `$root` or `$space`.
     A list of them is a to-many relation.
 - **`landmarks`:** how templates find what the starter made, e.g. `"canvas": "$canvas"`.
-- **`input`:** whether messages typed straight into the space are extracted.
+- **`input`:** whether messages typed straight into the space are interpreted.
 - **`policy`:** the rules a new space starts from, `"community"` or `"open"`. Without it, nothing is
   written and the space is open. See
   [the policy doc](../architecture/space-policy.md).
+- **`template`:** a template the deployment bundles, by id, that the new space gets its own copy
+  of, as its default. The space can then change the copy, where `settings.defaultTemplateId` would
+  point it at the shared one. A space started this way opens on its assistant, which builds the
+  space from what people say it is for; while the copy is unchanged the app treats the space as new.
+  A starter with a `template` is an entry like any other; tick it alone for a space its assistant builds.
 
 Two further rules:
 
@@ -271,27 +324,32 @@ not have (an old `roles`, say) fails `validate:seed` rather than being ignored.
 
 ### `host`
 
-Optional shell white-labeling: `host.theme` (color/font overrides),
-`host.ui.bootScreen` (a schema node replacing the default boot screen) and `host.ui.app` (the app the
-deployment opens in, `we-app` for WE's own; without it, the first built-in bundle bringing an app).
+Optional shell white-labelling: `host.ui.bootScreen` (a schema node replacing the default boot screen), `host.ui.spaceGate` (a
+schema node replacing what stands at a space's address while the space cannot be drawn, placing
+`host.spaceGate.join` and `host.spaceGate.initialize`; see `docs/architecture/apps-as-data.md`, "A
+space not held") and `host.ui.app` (the app the deployment opens in, `we-app` for WE's own; without
+it, the first built-in bundle bringing an app). `host.ui.assistant: false` keeps the space's
+assistant closed, even over a new space, for a deployment that doesn't offer it; it is offered by
+default. An app can decide for itself with `meta.offersAssistant`, which wins while it is the app in
+use. Colours and fonts come from the theme of the app the deployment opens in, not from the seed.
 
 A replacement boot screen draws everything except the password field. It places
 the host's own field, `CredentialField`, which keeps what is typed out of
 template state, so a screen cannot keep or forward a password:
 
 ```json
-{ "type": "CredentialField", "props": { "purpose": "unlock", "onSubmit": { "$invoke": "sessionStore.unlock" } } }
+{ "type": "CredentialField", "props": { "purpose": "unlock", "onSubmit": { "$invoke": "weApp.session.unlock" } } }
 ```
 
-Gate the Sign in button on `sessionStore.credentialEntered` and call
-`sessionStore.unlock`, which takes no argument. For a new account use
+Gate the Sign in button on `weApp.session.credentialEntered` and call
+`weApp.session.unlock`, which takes no argument. For a new account use
 `"purpose": "new"`, which draws the password and its confirmation, and call
-`profileStore.completeAccountSetup` with the name alone. There is no action a
+`weApp.profile.completeAccountSetup` with the name alone. There is no action a
 template can hand a password to, so a field of the screen's own drawing signs
 nobody in.
 
 The safety prompts (`consentPrompt`, `consentSecret`, `installPrompt`,
-`destructivePrompt`, `screenSource`, `removeAccount`) cannot be replaced: they
+`destructivePrompt`, `leavePrompt`, `screenSource`, `removeAccount`) cannot be replaced: they
 are the host asking somebody a question, and a question drawn by anything else
 is worth nothing. See `PROTECTED_SLOTS` in the slot registry.
 
@@ -333,7 +391,10 @@ How the bundled executor is set up:
   and the pinned commit's executor is downloaded and used (`pnpm ad4m:executor`;
   see "The executor you run locally" in
   [ad4m-and-deploys.md](../contributing/ad4m-and-deploys.md#the-executor-you-run-locally)).
-- `repoPath` — an ad4m source checkout, needed by the Tauri build only.
+- `repoPath` — an ad4m source checkout, needed by the Tauri build only. `pnpm validate:seed` warns when
+  it is not there.
+- `linkServerUrl` — the server a new shared space syncs through, offered before AD4M's own. Every member
+  must be able to reach it. Run it with `AUTO_ADMIT=true`, or only the space's creator gets in.
 - `ai`, `perspectives`, `languages`, `executor` — optional executor-side setup.
 
 ### `globalSpaceUrl` / `marketplaceUrl`
@@ -378,23 +439,50 @@ Give a second deployment its own `ad4m.dataPath` as well: two builds bundle thei
 own executors, and two executors at different versions must not write one
 database. `validate:seed` warns when a seed names a product but not a data path.
 
+### `mobile`
+
+What the Android phone app (`apps/we-mobile`) is called and installed as, fixed
+when the app is built.
+
+- `productName` — the name under the icon and on the app's error page. Defaults
+  to `desktop.productName`, else `WE`.
+- `appId` — the whole Android application id, with no runtime appended. Android
+  installs an update only over the same id. Defaults to `io.weco.we`;
+  `desktop.appId` is not used.
+- `icon` — the launcher icon, an SVG as `desktop.icon` (see above). Defaults to
+  `desktop.icon`, else WE's own icon.
+
+A debug build is `<appId>.debug`, named `<productName> Dev`. Build WE for the web
+and sync the phone app with the same `WE_SEED`. `we-seed.json` and
+`seeds/coasys.seed.json` both set `org.coasys.app` and `Coasys`, and the Coasys
+icon (`mobile.icon` in `we-seed.json`, `desktop.icon` in the Coasys seed). The Kotlin
+package and Gradle `namespace` stay `org.coasys.app` whatever the seed says.
+
 ### `electron`
 
 Desktop packaging knobs: `appDistPath`, and `basePort` for the local HTTP
 servers that serve embedded app bundles.
 
+### `tauri`
+
+Optional, for the Tauri build: `appDistPath`, and `basePort` as for `electron`.
+
 ### `apps` (required, may be empty)
 
 External applications embedded in the shell sidebar. Each entry carries:
 
-- `id`, `name`, `icon` (Phosphor name), optional `image` / `description`
+- `id`, `name`, `icon` (Phosphor name), optional `image` / `description`. Without a `name` or an `icon`
+  the launcher rejects the seed, and no feature module starts
 - `capabilities` — the AD4M permissions the app needs
-  (`perspectives` | `languages` | `agents` | `filesystem` | `network`)
-- `commands` — `install` (required), `build`, `dev`
+  (`perspectives` | `languages` | `agents` | `filesystem` | `network`). They describe the app and do not
+  limit it: an embedded app gets WE's own connection, so list only apps you trust with all of it
+- `commands` — `install`, `build`, `dev`: what to run in the app's project
 - `paths` — `projectRoot`, `dist`, optional `devServer` (`port`, `host`) and
   `webUrl` (used on the web platform)
 
-How an embedded app receives its AD4M credentials at runtime is documented in
+A complete entry is in
+[Developer Setup](./developer-setup.md#embedding-an-external-app). How an embedded app receives its AD4M
+credentials at runtime, and what it must check, is documented in
 [`docs/guides/embedding-external-apps.md`](../guides/embedding-external-apps.md).
 
 ## Examples
@@ -404,5 +492,6 @@ How an embedded app receives its AD4M credentials at runtime is documented in
 - `we-native.seed.json` — WE standalone, no embedded apps
 - `we-with-apps.seed.json` — WE with an embedded external app (Flux)
 
-Copy one to the workspace root as `we-seed.json`, adjust paths, and run
-`pnpm validate:seed`.
+Copy one to `seeds/<name>.seed.json`, edit it, and name it in `WE_SEED` as in
+[Building another deployment](#building-another-deployment). Do not copy it over `we-seed.json`, which is
+WE's own seed. For a larger one, read `seeds/coasys.seed.json`.

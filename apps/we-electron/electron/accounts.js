@@ -46,7 +46,7 @@
  * The container account is refused outright while it holds nested ones, because deleting it means
  * `rm -rf` on the directory they live inside — including, potentially, the account being used.
  */
-import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'fs';
 import { homedir } from 'os';
 import { basename, join } from 'path';
 
@@ -94,6 +94,34 @@ export function uniqueName(base, taken = []) {
 }
 
 /**
+ * A server's address as the registry keeps it: its origin, `https://host:port`. Throws on anything
+ * that is not an http(s) address, so nothing else is ever handed to the renderer as a server, and on
+ * plain `http://` to anything but this computer: the session token travels in the socket's URL, so
+ * over `ws://` it would cross the network unencrypted.
+ */
+export function serverOrigin(address) {
+  let url;
+  try {
+    url = new URL(String(address));
+  } catch {
+    throw new Error('Enter a host address, like https://host.example:12000.');
+  }
+  if (url.protocol !== 'http:' && url.protocol !== 'https:') throw new Error('A host address starts with https://.');
+  if (!isEncryptedOrLocal(url)) {
+    throw new Error(`${url.host} uses http://, which isn't encrypted. Use its https:// address.`);
+  }
+  return url.origin;
+}
+
+/** Whether a server address may be dialled: https, or http to this computer (localhost, 127.0.0.0/8, ::1). */
+export function isEncryptedOrLocal(url) {
+  if (url.protocol === 'https:') return true;
+  if (url.protocol !== 'http:') return false;
+  const host = url.hostname.toLowerCase().replace(/^\[|\]$/g, '');
+  return host === 'localhost' || host === '::1' || /^127\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(host);
+}
+
+/**
  * Whether a path holds an AD4M agent, by the markers `init` writes.
  *
  * The guard on deletion: a registry entry is a path, and a path is not proof that anything of
@@ -130,13 +158,10 @@ export function holdsLauncherState(path) {
 /** The launcher's default, so an agent used by both is reachable on the same port. */
 const DEFAULT_MCP_PORT = 3001;
 
-export function createAccountRegistry({ configDir, defaultPath, defaultName = 'Main' }) {
+export function createAccountRegistry({ defaultPath, defaultName = 'Main' }) {
   /** Accounts WE creates, and the registry, both inside the container. */
   const managedRoot = join(defaultPath, CONTAINER_DIR);
   const registryPath = join(managedRoot, REGISTRY_FILE);
-  /** Where accounts used to live, before they moved into the container. Migrated on first read. */
-  const legacyRoot = join(configDir, 'agents');
-  const legacyRegistry = join(configDir, 'we-accounts.json');
 
   function read() {
     try {
@@ -186,62 +211,6 @@ export function createAccountRegistry({ configDir, defaultPath, defaultName = 'M
     return paths;
   }
 
-  /**
-   * Move accounts out of the pre-container layout, once.
-   *
-   * Their directories move rather than being re-registered in place: the point of the container is
-   * that one `mv` takes everything, which a path left behind in the app's config directory would
-   * quietly break. Registry paths are rewritten to match.
-   */
-  function migrateLegacyLayout() {
-    if (existsSync(registryPath) || !existsSync(legacyRegistry)) return;
-
-    let legacy;
-    try {
-      legacy = JSON.parse(readFileSync(legacyRegistry, 'utf8'));
-    } catch {
-      return;
-    }
-    if (!Array.isArray(legacy.accounts)) return;
-
-    mkdirSync(managedRoot, { recursive: true });
-    const moved = new Map();
-    for (const account of legacy.accounts) {
-      if (!account.path?.startsWith(legacyRoot + '/')) continue;
-      const target = join(managedRoot, account.path.slice(legacyRoot.length + 1));
-      if (!existsSync(account.path) || existsSync(target)) continue;
-      try {
-        renameSync(account.path, target);
-        moved.set(account.path, target);
-      } catch (e) {
-        // Across filesystems rename fails; leave it registered where it is rather than copying
-        // gigabytes of Holochain state. The scan still finds it via its registry path.
-        console.warn('[accounts] Could not move an account into the container:', e.message);
-      }
-    }
-
-    const rewrite = (p) => moved.get(p) ?? p;
-    write({
-      accounts: legacy.accounts.map((a) => ({ ...a, path: rewrite(a.path) })),
-      selectedPath: legacy.selectedPath ? rewrite(legacy.selectedPath) : null,
-    });
-
-    // Retire the old file, or this runs again every time the container goes away — and the
-    // container going away is the supported way to start fresh. Keying "already migrated" on the
-    // new registry existing was wrong for exactly the case the container exists to serve: wiping
-    // it deletes that registry while leaving this one, so the next boot repopulated the fresh
-    // container with the accounts that had just been deleted.
-    //
-    // Renamed rather than deleted: it is the only record of a layout we no longer write, and it
-    // costs a few KB to keep.
-    try {
-      renameSync(legacyRegistry, `${legacyRegistry}.migrated`);
-    } catch (e) {
-      console.warn('[accounts] Migrated, but could not retire the old registry:', e.message);
-    }
-    console.log(`[accounts] Migrated ${legacy.accounts.length} account(s) into ${managedRoot}`);
-  }
-
   /** The accounts stored inside the container, which the default account's directory holds. */
   function nestedAccounts() {
     try {
@@ -253,7 +222,20 @@ export function createAccountRegistry({ configDir, defaultPath, defaultName = 'M
     }
   }
 
-  migrateLegacyLayout();
+  /** Rewrites one account's entry, creating it when the scan found the account but nothing named it. */
+  function updateEntry(path, change) {
+    const state = read();
+    // A new entry carries the name the list shows for it, so the shared registry never holds a
+    // nameless one: the tauri host requires `name`, and a name it cannot read means it drops the file.
+    const entry = state.accounts.find((a) => a.path === path) ?? {
+      path,
+      name: path === defaultPath ? defaultName : basename(path),
+    };
+    const next = change(entry);
+    const listed = state.accounts.some((a) => a.path === path);
+    const accounts = listed ? state.accounts.map((a) => (a.path === path ? next : a)) : [...state.accounts, next];
+    write({ ...state, accounts });
+  }
 
   return {
     /**
@@ -408,6 +390,56 @@ export function createAccountRegistry({ configDir, defaultPath, defaultName = 'M
           if (trimmed) delete next.provisional;
           return next;
         }),
+      });
+    },
+
+    /**
+     * The servers the signed-in account can be served by, and the one it is served by (`null`:
+     * this computer). Kept on the account's entry, so each account has its own and the choice
+     * survives a restart. The renderer proves a server lets this computer in before adding it; this
+     * only keeps the list.
+     */
+    servers() {
+      const entry = read().accounts.find((a) => a.path === this.resolveActivePath()) ?? {};
+      const servers = Array.isArray(entry.servers) ? entry.servers : [];
+      return { servers, serving: servers.some((s) => s.address === entry.serving) ? entry.serving : null };
+    },
+
+    addServer({ address, name } = {}) {
+      const origin = serverOrigin(address);
+      const label = typeof name === 'string' && name.trim() ? name.trim() : new URL(origin).host;
+      updateEntry(this.resolveActivePath(), (entry) => {
+        const servers = Array.isArray(entry.servers) ? entry.servers : [];
+        if (servers.some((s) => s.address === origin)) return entry;
+        return { ...entry, servers: [...servers, { address: origin, name: label }] };
+      });
+    },
+
+    removeServer(address) {
+      updateEntry(this.resolveActivePath(), (entry) => {
+        // The saved choice is not proof the host is in use: a login that failed leaves the app on
+        // this computer with the choice still saved. What is in use is known to the session, whose
+        // port refuses to remove it; removing the saved choice here sends the next start to this computer.
+        const rest = { ...entry, servers: (entry.servers ?? []).filter((s) => s.address !== address) };
+        if (rest.serving === address) delete rest.serving;
+        return rest;
+      });
+    },
+
+    /** Serve the account from `address` from the next start; `null` is this computer. */
+    chooseServer(address) {
+      updateEntry(this.resolveActivePath(), (entry) => {
+        if (address === null) {
+          const rest = { ...entry };
+          delete rest.serving;
+          return rest;
+        }
+        const saved = (entry.servers ?? []).find((s) => s.address === address);
+        if (!saved) throw new Error("Can't find that host.");
+        // A hand-edited entry can hold an address the startup guard refuses to dial (plain http to
+        // another computer): refused here, before the caller closes a working session to switch to it.
+        serverOrigin(saved.address);
+        return { ...entry, serving: address };
       });
     },
 

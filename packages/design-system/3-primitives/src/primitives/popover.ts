@@ -5,6 +5,7 @@ import { customElement, property, query } from 'lit/decorators.js';
 import { anchorInSlot, warnAboutBoxlessLayoutProps } from '../shared/boxless';
 import { LayoutElement } from '../shared/design-system-element';
 import { openFloatingPanel } from '../shared/floating-panel';
+import { pressedKey } from '../shared/pressed-key';
 
 const CSS_STYLES = css`
   /*
@@ -121,7 +122,7 @@ export default class Popover extends LayoutElement {
    * goes no further — the same rule `_onDismiss` keeps. A closed popover lets it pass.
    */
   private _onKeyDown = (e: KeyboardEvent) => {
-    if (e.key === 'Escape' && this.open) {
+    if (pressedKey(e).key === 'Escape' && this.open) {
       e.stopPropagation();
       this.open = false;
     }

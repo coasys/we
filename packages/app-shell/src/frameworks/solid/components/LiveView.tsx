@@ -45,11 +45,12 @@ import {
 import { provideModuleHostServices } from '@shared/registries/moduleHostServices';
 import { chromeBag } from '@shared/registries/templateBag';
 import { chromeComponentRegistry as registry } from '@solid/registries/componentRegistry';
-import { useRouteStore } from '@solid/stores/RouteStore';
-import { useShellStore } from '@solid/stores/ShellStore';
 import type { LiveDecoration, ViewFrame, ViewKernel } from '@we/module-shared';
 import { RenderSchema } from '@we/schema-solid';
 import { createMemo, createSignal, For, onCleanup, onMount, Show } from 'solid-js';
+
+import { useStore } from '../stores/useStore';
+import { CursorTrails } from './CursorTrails';
 
 /**
  * Bumped whenever the set of registered things changes — a module calling `decorate`, a canvas mounting
@@ -156,8 +157,8 @@ export function registerLiveCanvas(canvasId: string) {
 const DEFAULT_EASE_MS = 90;
 
 export function LiveViewHost() {
-  const routeStore = useRouteStore();
-  const shellStore = useShellStore();
+  const routeStore = useStore('routeStore');
+  const layoutStore = useStore('layoutStore');
 
   /**
    * The box a template's own content occupies — the window, less what displacing panels have taken.
@@ -167,7 +168,7 @@ export function LiveViewHost() {
    * float is still content, and a peer pointing at it is pointing at something real.
    */
   const content = () => {
-    const inset = shellStore.contentInset();
+    const inset = layoutStore.contentInset();
     const width = window.innerWidth - inset.left - inset.right;
     const height = window.innerHeight - inset.top - inset.bottom;
     return { x: inset.left, y: inset.top, width: Math.max(0, width), height: Math.max(0, height) };
@@ -384,6 +385,25 @@ export function LiveViewHost() {
         }}
       >
         {/*
+          Behind the cursors: where each has just been, for a mark whose producer asked for a trail.
+          A trail-only one (this agent's own pointer) has nothing else.
+        */}
+        <CursorTrails
+          marks={() =>
+            placed()
+              .filter((entry) => entry.mark.trail)
+              .map((entry) => ({
+                id: entry.mark.id,
+                left: entry.at.left,
+                top: entry.at.top,
+                easeMs: entry.mark.easeMs ?? DEFAULT_EASE_MS,
+                // A peer's cursor is keyed by the id its colour is seeded from; this agent's own
+                // pointer takes the theme's accent instead.
+                person: entry.mark.trailOnly ? undefined : entry.mark.id,
+              }))
+          }
+        />
+        {/*
           Keyed by id, which is why this iterates ids rather than the entries.
 
           `<For>` keys by reference and the memo above rebuilds its objects on every scroll — so
@@ -391,7 +411,11 @@ export function LiveViewHost() {
           transform to transition from. Exactly the trap the canvas layer has, and the same fix: two
           equal strings are the same value.
         */}
-        <For each={placed().map((entry) => entry.mark.id)}>
+        <For
+          each={placed()
+            .filter((entry) => !entry.mark.trailOnly)
+            .map((entry) => entry.mark.id)}
+        >
           {(id) => {
             const entry = () => placed().find((candidate) => candidate.mark.id === id);
             // Drawn once while this id is present — see `LiveDecoration.node`. Anything inside it that

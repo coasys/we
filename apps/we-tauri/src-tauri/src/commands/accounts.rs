@@ -127,5 +127,5 @@ pub fn restart_executor(app_handle: tauri::AppHandle) {
 }
 
 fn registry(state: &State<'_, AppState>) -> AccountRegistry {
-    AccountRegistry::new(state.config_dir.clone(), state.default_data_path.clone())
+    AccountRegistry::new(state.default_data_path.clone())
 }

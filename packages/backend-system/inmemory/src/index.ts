@@ -5,11 +5,11 @@
  * executeQueryIR. So the harness proves the full chain live — template `$query` → QueryIR → engine →
  * render — with no process to start and no changes to the shared renderer.
  */
-import { compileQuery, executeQueryIR, type InMemoryDataset, type Row } from '@we/backend-shared';
+import { compileQuery, createLiveQuery, executeQueryIR, type InMemoryDataset, type Row } from '@we/query';
 
 import { inMemoryQueryAdapter } from './queryAdapter';
 
-export type { Row } from '@we/backend-shared';
+export type { Row } from '@we/query';
 
 export interface RelationDef {
   type: 'hasOne' | 'hasMany';
@@ -48,26 +48,22 @@ export function createInMemoryBackend(config: BackendConfig) {
   const dataset: InMemoryDataset = { tables: config.tables, relations: toEngineRelations(config.relations) };
 
   function run(entity: string, opts: QueryOpts): Row[] {
-    const { ir } = compileQuery({ entity, ...opts });
-    return executeQueryIR(ir, dataset);
+    const { ir, unsupported } = compileQuery({ entity, ...opts });
+    if (unsupported.length) throw new Error(`${entity}: query refused: ${unsupported.join('; ')}`);
+    // Detached from the table: a later mutate() must not change a result a snapshot already holds.
+    return structuredClone(executeQueryIR(ir, dataset));
   }
 
   function getEntity(name: string) {
     return {
       query(_dataset: unknown, opts: QueryOpts) {
-        let push: ((rows: Row[]) => void) | null = null;
-        const notifier = () => push?.(run(name, opts));
-        return {
-          subscribe(cb: (rows: Row[]) => void) {
-            push = cb;
-            subscribers.add(notifier);
-            queueMicrotask(() => cb(run(name, opts)));
-            return Promise.resolve(run(name, opts));
+        return createLiveQuery({
+          read: () => ({ results: run(name, opts) }),
+          watch: (onChange) => {
+            subscribers.add(onChange);
+            return () => void subscribers.delete(onChange);
           },
-          dispose() {
-            subscribers.delete(notifier);
-          },
-        };
+        });
       },
       findAll(_dataset: unknown, opts: QueryOpts) {
         return Promise.resolve(run(name, opts));
@@ -90,7 +86,7 @@ export function createInMemoryBackend(config: BackendConfig) {
   };
 }
 
-export { compileEntities, type EntityClassLike, type EntityRuntime } from './entities';
+export { compileEntities, type EntityClassLike, type EntityRuntime, runInMemoryTransaction } from './entities';
 export {
   createInMemoryAgentSession,
   createInMemoryBackendPorts,
@@ -103,5 +99,6 @@ export {
   type InMemoryLifecycle,
   type SeededPeer,
 } from './lifecycle';
+export { createInMemoryHostingPort, type InMemoryHostingOptions } from './hosting';
 export { inMemoryCapabilities, inMemoryQueryAdapter } from './queryAdapter';
-export { createInMemoryWorkflowPort } from './workflows';
+export { createInMemoryWorkflowPort, type InMemoryWorkflowPort } from './workflows';

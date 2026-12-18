@@ -6,8 +6,8 @@ system, and what it deliberately cannot do.
 Two other documents cover the rest. [`THEME_AUTHORING.md`](../../packages/design-system/2-themes/THEME_AUTHORING.md)
 is how to write a theme. The generated **theming reference** lists every setting with one line on
 what it does. It is built from the registries by `themingReference()` in
-`packages/design-system/2-themes/src/reference.ts`, and appears in `CLAUDE.md` and in the theme tools
-an agent edits with. This page holds no list the reference already holds, so the two cannot disagree.
+`packages/design-system/2-themes/src/reference.ts`, and appears in
+`packages/design-system/2-themes/AGENTS.md` and in the theme tools an agent edits with. This page holds no list the reference already holds, so the two cannot disagree.
 
 ## The model
 
@@ -46,7 +46,8 @@ radius prop on the element
 
 The component keys are the family keys — `radius`, `padding`, `gap`, `borderWidth`, `shadow`,
 `type`, `fill`, `text`, `border` — so the vocabulary does not grow per component. `type` names a type
-role; `fill`, `text` and `border` name colour roles. `componentChain` and `componentThemeVar` in
+role; `fill`, `text` and `border` name colour roles, and those three can also be set for the
+`hover` and `active` states. `componentChain` and `componentThemeVar` in
 `1-tokens/src/componentTheme.ts` build these; `applyComponentTheme` in
 `3-primitives/src/shared/helpers.ts` wires them into a primitive.
 
@@ -104,7 +105,11 @@ the document, a space's content and any node carrying a `theme`:
    (polarity, the palette, type roles, components, surface images, shadows, motion) are expanded in
    `themeParametersToStyle`.
 3. **The token CSS works out the ramps and roles** from those inputs — fourteen OKLCH steps per
-   family between the theme's floor and ceiling, and every role as an expression over them.
+   family between the theme's floor and ceiling, and every role as an expression over them. A step
+   up the surface stack (`chrome`, `page`, `surface`, `surfaceRaised`) bounds its chroma by the
+   lightness it lands on, and the bound is 0 at white (`stepUp` in
+   [`role.ts`](../../packages/design-system/1-tokens/src/role.ts)). The bound does not depend on the
+   hue, so it also lowers some colours that were inside sRGB.
 4. **The derivation measures and corrects.** `deriveRoleVars` reads the roles as they resolved on
    this root and, for every role the theme left unset: picks the label on each fill
    (`FILL_LABELS`), moves a fill no label can sit on (`DERIVED_FILLS`), moves muted and coloured

@@ -1,8 +1,8 @@
 /**
  * A device row on Settings → Devices keeps its name readable however long its badges are.
  *
- * A revoked device whose key log let it keep the master key carries the badge "May still have your
- * master key. Replace it to lock this device out.". The row was one line that could not wrap, the name column
+ * A revoked device whose key log let it keep the master key carried, in a badge, "May still have your
+ * master key. Rotate it to lock this device out.". The row was one line that could not wrap, the name column
  * could shrink to nothing, and typography breaks text anywhere: the name came out one letter per
  * line. jsdom has no layout, so this checks the row's shape — the three things that together keep
  * the name whole.
@@ -29,7 +29,7 @@ function find(value: unknown, match: (node: Node) => boolean, seen = new Set<unk
 const deviceRow = (): Node => {
   const each = find(
     shell,
-    (n) => n.type === '$each' && (n.props?.items as { $?: string } | undefined)?.$ === 'deviceStore.devices',
+    (n) => n.type === '$each' && (n.props?.items as { $?: string } | undefined)?.$ === 'weApp.devices.devices',
   );
   expect(each, 'the device list').toBeDefined();
   return each!.children![0] as Node;
@@ -61,46 +61,78 @@ describe('a device row', () => {
 
   /*
     A badge never wraps its words or gives up width (`we-badge`), so the sentence about a revoked
-    device's master key, in a badge, ran past the card on a narrow window even once it had a line
-    of its own. It is a wrapping line under the name; only a valid device's short label is a badge.
+    or unlinked device's master key, in a badge, ran past the card on a narrow window even once it
+    had a line of its own. It is a wrapping line under the name; only a valid device's short label
+    is a badge.
   */
-  it('says a revoked device may hold the master key in a line that wraps, not a badge', () => {
-    const [name, end] = [deviceRow().children![1] as Node, deviceRow().children![2] as Node];
-    const conditionOf = (n: Node) => (n.props?.condition as { $: string }).$;
-    const lines = name.children!.filter((n) => (n as Node).type === '$if') as Node[];
-    const warning = lines.find((n) => conditionOf(n) === "device.revoked && device.master != ''");
-    expect(warning).toBeDefined();
-    const line = warning!.props!.then as Node;
-    expect(line.type).toBe('we-text');
-    expect(line.props?.overflowWrap).toBe('normal');
-    const badge = end.children!.find(
-      (n) => (n as Node).type === '$if' && ((n as Node).props?.then as Node).type === 'we-badge',
-    ) as Node;
-    expect(conditionOf(badge)).toBe("!device.revoked && device.holdsMaster == 'yes'");
-  });
+  describe('the master-key text', () => {
+    type Device = { revoked: boolean; unlinked: boolean; holdsMaster: 'yes' | 'no' | 'offered'; master: string };
+    const parts = () => {
+      const [name, end] = [deviceRow().children![1] as Node, deviceRow().children![2] as Node];
+      // The subtitle line ("This computer") is muted too; the master-key lines are the ones with a sentence of their own.
+      const lines = (name.children!.filter((n) => (n as Node).type === '$if') as Node[]).filter(
+        (n) => String((n.props!.condition as { $: string }).$).includes('subtitle') === false,
+      );
+      const coloured = (color: string) => lines.find((n) => (n.props!.then as Node).props?.color === color)!;
+      const badge = end.children!.find(
+        (n) => (n as Node).type === '$if' && ((n as Node).props?.then as Node).type === 'we-badge',
+      ) as Node;
+      return { warningLine: coloured('warning-text'), offeredLine: coloured('text-muted'), badge };
+    };
+    const shows = (node: Node, device: Device) => {
+      const env: EvaluationEnv = {
+        root: (name) => ({ bound: name === 'device', value: device }),
+        call: () => undefined,
+      };
+      return !!evaluateExpression(parseExpression((node.props?.condition as { $: string }).$), env);
+    };
+    const warning = 'May still have your master key. Rotate it to lock this device out.';
+    const wraps = (line: Node) => {
+      expect((line.props!.then as Node).type).toBe('we-text');
+      expect((line.props!.then as Node).props?.overflowWrap).toBe('normal');
+    };
 
-  /*
-    "Master key offered, not yet taken" was a warning badge: a sentence in a badge, which at 320px ran
-    out of the card, and a warning for something that is only pending. It is a muted line under the
-    name, like the revoked warning, and only "holds" is still a badge.
-  */
-  it('says an offered master key in a muted line that wraps, not a badge', () => {
-    const name = deviceRow().children![1] as Node;
-    const conditionOf = (n: Node) => (n.props?.condition as { $: string }).$;
-    const offered = (name.children!.filter((n) => (n as Node).type === '$if') as Node[]).find(
-      (n) => conditionOf(n) === "!device.revoked && device.holdsMaster == 'offered'",
-    );
-    expect(offered).toBeDefined();
-    const line = offered!.props!.then as Node;
-    expect(line.type).toBe('we-text');
-    expect(line.props?.color).toBe('text-muted');
-    expect(line.props?.overflowWrap).toBe('normal');
+    it('is a line that wraps for a revoked or an unlinked device', () => {
+      const { warningLine, offeredLine, badge } = parts();
+      wraps(warningLine);
+      // An ended row's `holdsMaster` is `no`, whatever its warning says (`deviceRows`).
+      for (const ended of [
+        { revoked: true, unlinked: false, holdsMaster: 'no' as const, master: warning },
+        { revoked: false, unlinked: true, holdsMaster: 'no' as const, master: warning },
+        { revoked: true, unlinked: true, holdsMaster: 'no' as const, master: warning },
+      ]) {
+        expect(shows(warningLine, ended), JSON.stringify(ended)).toBe(true);
+        expect(shows(offeredLine, ended), JSON.stringify(ended)).toBe(false);
+        expect(shows(badge, ended), JSON.stringify(ended)).toBe(false);
+      }
+    });
+
+    /*
+      "Master key offered, not yet taken" was a warning badge: a sentence in a badge, which at 320px
+      ran out of the card, and a warning for something that is only pending.
+    */
+    it('is a muted line that wraps for a key sent and not yet taken, not a badge', () => {
+      const { warningLine, offeredLine, badge } = parts();
+      wraps(offeredLine);
+      const offered = { revoked: false, unlinked: false, holdsMaster: 'offered' as const, master: 'Master key sent' };
+      expect(shows(offeredLine, offered)).toBe(true);
+      expect(shows(warningLine, offered) || shows(badge, offered)).toBe(false);
+    });
+
+    it("is a badge for a valid device's short label, and absent when empty", () => {
+      const { warningLine, offeredLine, badge } = parts();
+      const holds = { revoked: false, unlinked: false, holdsMaster: 'yes' as const, master: 'Has master key' };
+      expect(shows(badge, holds)).toBe(true);
+      expect(shows(warningLine, holds) || shows(offeredLine, holds)).toBe(false);
+      const none = { revoked: false, unlinked: true, holdsMaster: 'no' as const, master: '' };
+      expect(shows(badge, none) || shows(warningLine, none) || shows(offeredLine, none)).toBe(false);
+    });
   });
 });
 
 /*
   A linked device without the master key may rename itself (the custody service refuses only a
-  rename of another device there), but Rename was gated on `deviceStore.canManage` alone, which needs
+  rename of another device there), but Rename was gated on `weApp.devices.canManage` alone, which needs
   the master key: no row offered it.
 */
 describe("a device row's Rename", () => {
@@ -123,8 +155,7 @@ describe("a device row's Rename", () => {
   ) => {
     const scope: Record<string, unknown> = {
       device,
-      deviceStore: { canManage, encMismatch },
-      identityStore: { canChange },
+      weApp: { devices: { canManage, encMismatch }, keys: { canChange } },
     };
     const env: EvaluationEnv = {
       root: (name) => ({ bound: name in scope, value: scope[name] }),
@@ -175,7 +206,7 @@ describe('the Devices page, on a computer that lost its enc key', () => {
     // On Devices, beside the page's heading.
     const page = find(shell, (n) => Array.isArray(n.children) && n.children.includes(warning));
     expect(JSON.stringify(page?.children?.[0])).toContain('"Devices"');
-    expect((warning.props?.condition as { $: string }).$).toBe('deviceStore.encMismatch');
+    expect((warning.props?.condition as { $: string }).$).toBe('weApp.devices.encMismatch');
     expect(warning.props?.then).toMatchObject({ type: 'we-alert', props: { tone: 'warning' } });
   });
 });

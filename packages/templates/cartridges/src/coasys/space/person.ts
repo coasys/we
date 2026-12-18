@@ -2,10 +2,10 @@ import type { RouteSchema } from '@we/schema-shared';
 import { profilePage } from '@we/template-kit';
 
 import { viewBar } from './bar.ts';
-import { groupPath } from './paths.ts';
+import { groupPath, viewSlot } from './paths.ts';
 
 /** The person on screen: the one the address names. */
-const DID = 'routeStore.params.did';
+const DID = 'navigation.params.did';
 
 /**
  * A member, as the view: their profile, the same page WE's own profile is (the kit's `profilePage`),
@@ -25,7 +25,7 @@ export const personRoute: RouteSchema = {
       children: [
         viewBar(
           [
-            { label: 'People', onClick: { $invoke: 'routeStore.navigate', args: [{ $: groupPath('people') }] } },
+            { label: 'People', onClick: { $invoke: 'navigation.navigate', args: [{ $: groupPath('people') }] } },
             { label: { $: "person.name ? person.name : 'Member'" } },
           ],
           'user',
@@ -33,13 +33,13 @@ export const personRoute: RouteSchema = {
             {
               type: '$if',
               props: {
-                condition: { $: 'person.did == me.did' },
+                condition: { $: 'person.did in identity.ownDids' },
                 then: {
                   type: 'we-button',
                   props: {
                     size: 'sm',
                     variant: 'soft',
-                    onClick: { $invoke: 'shellStore.openShellView', args: ['profile'] },
+                    onClick: { $invoke: 'shell.openView', args: ['profile'] },
                   },
                   children: [{ type: 'we-icon', props: { name: 'pencil-simple' } }, 'Edit profile'],
                 },
@@ -47,11 +47,11 @@ export const personRoute: RouteSchema = {
             },
           ],
         ),
-        {
+        viewSlot('person', 'Person', { subject: 'agent' }, `{ type: 'agent', did: ${DID}, id: ${DID} }`, {
           type: 'Column',
           props: { flex: '1', minHeight: '0', overflowY: 'auto' },
           children: [profilePage({ as: 'person', editable: false })],
-        },
+        }),
       ],
     },
   ],

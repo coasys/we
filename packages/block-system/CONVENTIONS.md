@@ -43,6 +43,14 @@ marks — the transcribe pipeline, the notes module — produces a well-formed b
 - **Annotations** are open by `type` and carry data: `link { href }`, `mention { did }`,
   `nodeLink { node }`. A mention is also written as a `we://mention` relation on the root, which is
   where "who is named in this post" is answered — nothing queryable lives only in `marks`.
+- **Some marks are drawn, never stored.** Text another writer left unmarked is marked when it is
+  drawn, and nothing is written back — the stored marks are the writer's, and what the writer
+  marked always wins. Two places do it, both in `shared/`:
+  - `findUrls` / `withFoundLinks` (`links.ts`): bare URLs become links. The composer's typing and
+    paste rules ask the same `findUrls`, so a URL ends in the same place however it arrived.
+  - `markdownToBlocks` (`markdown.ts`): a typed chat line is drawn as the blocks its markdown makes,
+    with no flag saying so (a spoken one is drawn as said). Every stored mark is carried through the
+    parse on the words it was over, so the composer's bold and a bot's mentions both survive it.
 
 ### Where the truth is
 
@@ -56,7 +64,7 @@ is ever rewritten in place; a post converges when it is next saved.
 
 A block is a composable unit of content. Each block type is:
 
-- An **AD4M model** (`@we/entities`, in `src/manifest/blocks/`) — the persistence-level representation
+- An **entity** (`@we/entities`, in `src/manifest/<Name>Block.ts`) — the persistence-level representation
 - A **registration** (`registerBlock({ nodeTypes, model, entity })`) binding the `_type` to it
 - A **display component** (read-only render) and an **input component** (edit-mode render)
 - In the editor, a **schema node** derived from the registration by `createBlockSchema` — an atom
@@ -66,8 +74,13 @@ A block is a composable unit of content. Each block type is:
 
 ## Adding a New Block Type
 
-1. **Create the model** in `@we/entities/src/manifest/blocks/` (extend `WeNode`, add `version: number`
-   — see `@we/entities` CONVENTIONS), then `generate:types` and `generate:classes`.
+This adds a block to the core set. A feature module declares its own blocks instead: see
+[Writing a module](../../docs/guides/writing-a-module.md#blocks-views-and-functions).
+
+1. **Create the entity** by following [Adding a New Entity](../entities/CONVENTIONS.md#adding-a-new-entity)
+   to the end, with `blockable: true` and a `version` property. `CalloutBlock.ts` is a good one to copy.
+   Every step there is needed: an entity missing from one of its lists is skipped by the generators, or
+   cannot be stored in a space.
 
 2. **Register the model** in `@we/block-shared`'s `registerCoreBlocks()` (`shared/src/core-blocks.ts`):
 
@@ -91,11 +104,13 @@ A block is a composable unit of content. Each block type is:
    `shared/src/serialization.ts`. If it stores binary assets, declare the property `format: 'file'`
    in the manifest — the upload and resolve passes key off that.
 
-6. **Export** from `frameworks/solid/src/components/index.ts` if the components need to be public,
-   and add the type to `BlockMenu.tsx` if people should be able to insert it.
+6. **Export** from `frameworks/solid/src/components/index.ts` if the components need to be public.
+
+7. **Add it to the menu** in `frameworks/solid/src/components/BlockMenu/BlockMenu.tsx` if people should be
+   able to insert it. The slash menu is a written list, so a registered type is not in it until you add it.
 
 The editor picks the new type up from the registry: it gets a schema node, a node view, drag
-handles, the slash menu entry and persistence with no editor code.
+handles and persistence with no editor code.
 
 ---
 
@@ -144,6 +159,7 @@ Display components are pure renderers — no editor context, no `onChange`. They
 | `nodeViews.tsx`             | A Solid root per custom block rendering its input component; the collection's content DOM and toolbar                                                                                                   |
 | `commands.ts`               | Transform, insert, move, list level, split/lift — one transaction per user act                                                                                                                          |
 | `blockIndex.ts`             | Where the blocks are: positions and depths, recomputed from the document                                                                                                                                |
+| `collab.ts`                 | A live session: binds the document to a shared Yjs one, with other people's carets and an undo of its own                                                                                               |
 | `plugins/blockHandles`      | Handles, hover, drag-and-drop, OS file drops                                                                                                                                                            |
 | `plugins/blockChrome`       | Hover/focus as **node decorations** — never set attributes on the editor's DOM from outside                                                                                                             |
 | `plugins/placeholders`      | Placeholder text as decorations                                                                                                                                                                         |
@@ -207,16 +223,38 @@ import '@we/block-solid/styles';
 
 ## `BlockHostProvider`
 
-The host tells the block system where it is mounted — the dataset to read and write, and who can
-be @mentioned — once, so no template names a store to say so:
+The host tells the block system what only it knows, once, so no template names a store to say so:
 
 ```tsx
-<BlockHostProvider dataset={() => currentDataset} mentions={() => members}>
+<BlockHostProvider dataset={() => currentDataset} mentions={() => members} writes={writes}>
   <BlockComposer … />
 </BlockHostProvider>
 ```
 
+| Prop         | What it gives                                                                                            |
+| ------------ | -------------------------------------------------------------------------------------------------------- |
+| `dataset`    | The dataset blocks read and write                                                                        |
+| `mentions`   | Who can be @mentioned                                                                                    |
+| `writes`     | How a composer saves a post itself. Without it, a composer hands its document to `onSave`                |
+| `collab`     | Opens a live session on a composition, or answers null where none is possible                            |
+| `collabUser` | The name and colour this person's caret has for the others                                               |
+| `openRef`    | Goes to the record a reference names. Without it, a reference card is drawn as content, not as a control |
+| `personName` | A person's name, for a quote saying whose words it holds                                                 |
+| `person`     | A person's name and picture, for a mention's hover card                                                  |
+
+Every prop is optional. One left out is taken from a provider further up, if there is one.
+
 A `dataset` or `mentions` prop on a composer or renderer wins over the context.
+
+## Editing together
+
+Give a composer `collaborate`, the id of a collection, and it joins that collection's live session:
+everyone who has it open edits one document and sees the others' carets. The host opens the session
+through `collab`. Where it cannot, as in a personal space, the composer works alone.
+
+The session is not stored. Saving writes the merged document to the models in the ordinary way, and
+somebody who was not there reads those. A collection meant to be edited like this has the mode
+`collaborative` (see `shared/src/modes.ts`).
 
 ## `BlockDisplayOverrides`
 
@@ -235,21 +273,33 @@ modifying the global registry:
 
 Persistence lives in `@we/block-shared/src/serialization.ts`.
 
-**Save:** `createBlocks(perspective, document)` uploads any `FileData` assets (replacing them with
-file-storage addresses), creates one model per block linked via `children`, writes the Portable
-Text blob and the `textContent` search index onto the root, and reconciles `we://mention` edges.
+**Save:** `writePost(dataset, document, { invoker, … })` uploads any `FileData` assets
+(replacing them with file-storage addresses in the blob), plans each block's id, encodes the
+Portable Text blob, the `textContent` search index and the mentions, and runs `core.createPost`,
+which creates one model per block linked via `children` and the root holding them, in one
+operation. `planPost` is the first half alone, for an operation that calls `core.createPost`
+(`core.composeCard`).
 
-**Edit:** `reconcileBlocks(perspective, root, document)` updates blocks whose `_key` survived,
-creates the rest, and computes removals **against `document.base`** — the keys the author loaded —
-so a block another agent added meanwhile is kept and re-linked rather than deleted. It refuses any
-collection whose `mode` is not `document` (see `modes.ts`).
+**Edit:** `preparePostEdit(dataset, post, document)` reads the blocks stored under the post and
+hands them, with the document, to the kernel `planPostEdit` (`kernels/planPostEdit.ts`, vectors
+beside it): blocks whose `_key` survived and changed are updated, the rest created, each
+collection's order set, and removals computed **against `document.base`** — the keys the author
+loaded — so a block another agent added meanwhile is kept, after the author's, rather than deleted.
+`core.updatePost` writes the answer as one. A block the person may not edit is left out of what is
+written, and counted, so the rest still lands. It refuses a collection whose `mode` is
+anything other than `document` or `collaborative`, such as `feed`. An absent mode is allowed (see
+`modes.ts`). `reconcileBlocks` is the same edit made record by record, for a
+module's documents (`agentData.ts`) until they move onto the operation.
 
 **Load:** `decodeEditorState(blob)` accepts the current blob, a document or bare blocks;
-`loadBlocks(perspective, rootId)` rebuilds the composition from the models when there is no blob, or
+`loadBlocks(dataset, rootId)` rebuilds the composition from the models when there is no blob, or
 the blob is behind.
 
-The composer's `onSave` hands over a `ContentDocument` — `{ _type: 'document', blocks, base }` —
-and `spaceStore.createPost` / `updatePost` pass it straight through.
+Given what it writes (`kind` and `container` / `respondsTo`, or `post`), the composer saves the post
+itself through the host's `writes` (`saveComposition`): `core.createPost` for a new one,
+`core.updatePost` for an edit, planned with `planPost` / `preparePostEdit`. Without them, its
+`onSave` hands over a `ContentDocument` — `{ _type: 'document', blocks, base }` — for an action of
+the caller's.
 
 ---
 

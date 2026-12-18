@@ -3,7 +3,7 @@
  *
  * Two different questions live behind "is this a development build", and conflating them is why
  * this exists as its own thing. **Is this a dev build** is a fact about how the app was compiled;
- * `sessionStore.isDevelopment` answers that and should keep answering only that. **Should developer
+ * the platform’s `isDevelopment` answers that and should keep answering only that. **Should developer
  * affordances be visible** is a question a developer is allowed to have an opinion about — and the
  * opinion they want is usually "not right now, I am looking at what a user sees".
  *

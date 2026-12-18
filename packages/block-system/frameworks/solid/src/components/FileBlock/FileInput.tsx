@@ -133,7 +133,7 @@ export function FileInput(props: FileInputProps) {
             <we-text variant="heading-md">{isEditing() ? 'Edit File' : 'Add File'}</we-text>
 
             <Show when={!isEditing()}>
-              <we-file-upload on:change={handleModalFileChange} width="100%">
+              <we-file-upload raw on:change={handleModalFileChange} width="100%">
                 <we-icon name="paperclip" color="text-muted" size="lg" />
                 <we-text color="text-muted" fontSize="400">
                   {pendingFile() ? pendingFile()!.name : 'Drop a file or click to browse'}

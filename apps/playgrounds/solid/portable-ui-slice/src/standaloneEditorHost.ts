@@ -55,6 +55,8 @@ export function createStandaloneEditorHost(initial: TemplateSchema): {
       deleteMarketplaceTemplate: async () => {},
       publishToSpace: () => Promise.resolve(false),
       publishToMarketplace: () => Promise.resolve(undefined),
+      // A stand-in with one template that is not a view: there is no log to read.
+      versionsOf: () => Promise.resolve([]),
     },
 
     theme: {
@@ -65,21 +67,6 @@ export function createStandaloneEditorHost(initial: TemplateSchema): {
       currentTheme: () => themes[0],
       currentThemeId,
       setCurrentTheme: setCurrentThemeId,
-      editingTheme: () => null,
-      startEditing: () => {},
-      /*
-        The playground has no theme editor to reveal a role in, so this is inert rather than stubbed
-        out — the port exists to let the inspector's role chips *ask*, and a host that cannot answer
-        says so by never reporting one.
-      */
-      focusedRole: () => '',
-      focusRole: () => {},
-      createAndStartEditing: () => false,
-      changeBasePreset: () => {},
-      updateEditingOverrides: () => {},
-      updateEditingCss: () => {},
-      updateEditingMeta: () => {},
-      saveEditingTheme: () => Promise.resolve(null),
       themeScope: () => 'global',
       // `toggleThemeScope` was renamed to a preference plus an explicit preview when scoping grew a
       // third state; this stand-in host still implemented the old one, which nothing called.
@@ -98,7 +85,9 @@ export function createStandaloneEditorHost(initial: TemplateSchema): {
       isEditingTemplate: editingTemplate,
       isEditingTheme: editingTheme,
       editAction: () => null,
-      enterTemplateEditing: () => setEditingTemplate(true),
+      enterTemplateEditing: () => (setEditingTemplate(true), true),
+      editApp: async () => {},
+      forkApp: async () => {},
       exitTemplateEditing: () => setEditingTemplate(false),
       enterThemeEditing: () => setEditingTheme(true),
       exitThemeEditing: () => setEditingTheme(false),
@@ -117,20 +106,24 @@ export function createStandaloneEditorHost(initial: TemplateSchema): {
       },
       canUndo: () => false,
       canRedo: () => false,
+      undoHint: () => '',
       undo: async () => {},
       redo: async () => {},
       pushSnapshot: () => {},
-      // Nothing to keep: this stand-in holds its schema in a signal, and `isReadOnly` is false, so
-      // the branch a real host takes here — persist in place, or buffer against a built-in — has no
-      // counterpart. The editor calls it after every direct manipulation.
+      // Nothing to keep: this stand-in holds its schema in a signal, so the save a real host makes
+      // here has no counterpart. The editor calls it after every direct manipulation.
       commitEdit: async () => {},
+      isEditingView: () => false,
+      viewVersions: () => Promise.resolve([]),
+      restoreVersion: async () => {},
 
       templateName: () => 'Demo feed',
       templateIcon: () => 'list',
       isReadOnly: () => false,
-      hasPendingChanges: () => false,
       startFork: () => {},
       startFresh: () => {},
+      startView: () => {},
+      editView: () => Promise.resolve(false),
       pickerOpen: () => false,
       pickerAction: () => 'fork',
       pickerDefaultName: () => '',
@@ -153,6 +146,29 @@ export function createStandaloneEditorHost(initial: TemplateSchema): {
       closeThemePanel: () => setThemeOpen(false),
       visualPanelOpen: visualOpen,
       toggleVisualPanel: () => setVisualOpen((v) => !v),
+      aiDockEdge: () => (editingTemplate() && aiOpen() ? 'right' : null),
+      codeDockEdge: () => (editingTemplate() && codeOpen() ? 'right' : null),
+      themeDockEdge: () => (editingTheme() && themeOpen() ? 'right' : null),
+      visualDockEdge: () => (editingTemplate() && contentMode() === 'visual' && visualOpen() ? 'right' : null),
+      editorDockSize: () => 'md',
+      editorDockFloat: () => false,
+
+      // No theme to edit in this harness: the theme panel shows its empty state.
+      editingTheme: () => null,
+      startEditing: () => {},
+      /*
+        The playground has no theme editor to reveal a role in, so this is inert rather than stubbed
+        out — the port exists to let the inspector's role chips *ask*, and a host that cannot answer
+        says so by never reporting one.
+      */
+      focusedRole: () => '',
+      focusRole: () => {},
+      changeBasePreset: () => {},
+      updateEditingOverrides: () => {},
+      updateEditingCss: () => {},
+      updateEditingMeta: () => {},
+      saveEditingTheme: () => Promise.resolve(null),
+      cancelEditing: () => setEditingTheme(false),
 
       // No assistant in this harness — the editor's AI entry is simply not mounted.
       messages: () => [],
@@ -160,20 +176,20 @@ export function createStandaloneEditorHost(initial: TemplateSchema): {
       streamingContent: () => '',
       assistantAvailable: () => false,
       assistantStatus: () => null,
-      refreshAssistant: () => {},
+      refreshAssistant: async () => {},
       sendMessage: notImplemented('sendMessage'),
-      clearHistory: () => {},
+      clearHistory: async () => {},
       sessions: () => [],
       activeSessionId: () => null,
-      newChat: () => {},
-      switchSession: () => {},
+      newChat: async () => {},
+      switchSession: async () => {},
       deleteSession: async () => {},
     },
 
     identity: {
       me: () => ({ did: 'did:example:local' }),
-      currentPerspective: () => null,
-      orderedSidebarItems: () => [],
+      currentDataset: () => null,
+      spaces: () => [],
       marketplaceJoined: () => false,
       spaceDefaultTemplateId: () => '',
       spaceDefaultThemeId: () => '',

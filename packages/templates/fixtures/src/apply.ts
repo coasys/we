@@ -26,7 +26,7 @@ export interface ApplyDeps {
    * a dep typed as `EntityClass` rejects the real `getEntity` outright. Narrowed once inside
    * {@link applyFixture} instead, so no host has to cast.
    */
-  getEntity(name: string): unknown;
+  getEntity(name: string, dataset?: unknown): unknown;
   /** The dataset to write into, as the backend's own handle. */
   dataset: unknown;
   /** That dataset's id. Use {@link datasetIdFor} to know it before the dataset exists. */
@@ -34,7 +34,7 @@ export interface ApplyDeps {
   /**
    * The dataset's *shared* id, when it has one.
    *
-   * Not decoration. `TemplateStore.resolveSpaceFromPerspective` matches a shared dataset to its
+   * Not decoration. `TemplateStore.resolveSpaceFor` matches a shared dataset to its
    * Space by `Space.url === dataset.sharedId`, and only falls back to `uuid === dataset.id` for a
    * personal one. A shared fixture space that sets `uuid` alone is therefore invisible to the
    * template resolver — the space appears in the sidebar, the content is all there, and the app
@@ -46,6 +46,22 @@ export interface ApplyDeps {
    * The backend's `schemas.declareInDataset`. Required only by a fixture that carries `shapes`.
    */
   declareShape?(manifest: FixtureShape['manifest'], moduleId: string): unknown;
+  /**
+   * The backend's workflow port, bound to the dataset. Required only by a fixture that carries
+   * `workflows`.
+   */
+  workflows?: {
+    install(definition: NonNullable<Fixture['workflows']>[number]): Promise<unknown>;
+    start(workflow: string, record: string, opts: { at: string }): Promise<unknown>;
+    /** Casts one member's vote on a move. Required only by a run that carries `votes`. */
+    vote?(
+      did: string,
+      workflow: string,
+      record: string,
+      to: string,
+      value: 'accept' | 'reject' | 'abstain',
+    ): Promise<unknown>;
+  };
 }
 
 /** Only what this file touches — what the loose registry type above is narrowed to on the way in. */
@@ -56,7 +72,7 @@ interface RecordInstance {
 }
 
 interface EntityClass {
-  create(handle: unknown, data: Record<string, unknown>): Promise<RecordInstance>;
+  create(handle: unknown, data: Record<string, unknown>, options?: { id?: string }): Promise<RecordInstance>;
 }
 
 export interface AppliedFixture {
@@ -92,35 +108,41 @@ const slug = (value: string) =>
 
 export async function applyFixture(deps: ApplyDeps, fixture: Fixture): Promise<AppliedFixture> {
   const { dataset, datasetId } = deps;
-  const getEntity = (name: string) => deps.getEntity(name) as EntityClass;
+  // Through the dataset: a model the fixture's own shapes declare is registered for its space alone.
+  const getEntity = (name: string) => deps.getEntity(name, dataset) as EntityClass;
   const created: AppliedFixture['nodes'] = [];
   /** Per-kind counter, so a node with no title still gets a stable id from its position. */
   const counters = new Map<string, number>();
 
-  const space = await getEntity('Space').create(dataset, {
-    id: `${fixture.id}-space`,
-    uuid: datasetId,
-    ...(deps.sharedId ? { url: deps.sharedId } : {}),
-    name: fixture.space.name,
-    description: fixture.space.description,
-    ...(fixture.space.avatar ? { avatar: fixture.space.avatar } : {}),
-    discovery: 'hidden',
-    // What the space opens as. Without these the preview shows whichever template the *agent*
-    // defaults to, which is `default` — so every fixture would photograph the same layout.
-    defaultTemplateId: fixture.templateId,
-    ...(fixture.themeId || fixture.theme ? { defaultThemeId: fixture.themeId ?? fixture.theme!.id } : {}),
-    ...(fixture.space.enabledViews ? { enabledViews: JSON.stringify(fixture.space.enabledViews) } : {}),
-    ...(fixture.space.enabledModules ? { enabledModules: JSON.stringify(fixture.space.enabledModules) } : {}),
-  });
+  const space = await getEntity('Space').create(
+    dataset,
+    {
+      uuid: datasetId,
+      ...(deps.sharedId ? { url: deps.sharedId } : {}),
+      name: fixture.space.name,
+      description: fixture.space.description,
+      ...(fixture.space.avatar ? { avatar: fixture.space.avatar } : {}),
+      ...(fixture.space.coverImage ? { coverImage: fixture.space.coverImage } : {}),
+      discovery: 'hidden',
+      // What the space opens as. Without these the preview shows whichever template the *agent*
+      // defaults to, which is `default` — so every fixture would photograph the same layout.
+      defaultTemplateId: fixture.templateId,
+      ...(fixture.themeId || fixture.theme ? { defaultThemeId: fixture.themeId ?? fixture.theme!.id } : {}),
+      ...(fixture.space.enabledViews ? { enabledViews: fixture.space.enabledViews } : {}),
+      ...(fixture.space.enabledModules ? { enabledModules: fixture.space.enabledModules } : {}),
+      ...(fixture.space.calendars ? { calendars: fixture.space.calendars } : {}),
+    },
+    { id: `${fixture.id}-space` },
+  );
 
   await writeCarried(deps, fixture, getEntity);
 
   /*
     The space collection, after the records are in so the id resolves: `Space.root` is a relation,
     and the host's own writer — `writeSpaceStructure` — runs inside `createSpace`, which a fixture
-    never calls. Without it `spaceStore.root` is empty, and a template that scopes content to the
-    space collection (a canvas's members, a feed's) photographs an empty space no matter what the
-    fixture carried.
+    never calls. Without it `spaceSettings.currentSpace.root` is empty, and a template that scopes
+    content to the space collection (a canvas's members, a feed's) photographs an empty space no
+    matter what the fixture carried.
   */
   if (fixture.space.root) {
     const setter = space as { setRoot?: (target: { id: string }) => Promise<unknown> };
@@ -133,21 +155,24 @@ export async function applyFixture(deps: ApplyDeps, fixture: Fixture): Promise<A
   // by slug through a hoisted query, precisely because the id is per-community.
   const signalTypeIds = new Map<string, string>();
   for (const type of fixture.signalTypes ?? []) {
-    const instance = await getEntity('SignalType').create(dataset, {
-      id: `${fixture.id}-signal-${type.slug}`,
-      name: type.name,
-      slug: type.slug,
-      icon: type.icon,
-      ...(type.description ? { description: type.description } : {}),
-      mode: type.mode ?? 'toggle',
-      ...(type.semantic ? { semantic: type.semantic } : {}),
-      rangeMin: 0,
-      rangeMax: 1,
-      step: 1,
-      aggregate: 'count',
-      allowChange: true,
-      valueType: 'numeric',
-    });
+    const instance = await getEntity('SignalType').create(
+      dataset,
+      {
+        name: type.name,
+        slug: type.slug,
+        icon: type.icon,
+        ...(type.description ? { description: type.description } : {}),
+        mode: type.mode ?? 'toggle',
+        ...(type.semantic ? { semantic: type.semantic } : {}),
+        rangeMin: 0,
+        rangeMax: 1,
+        step: 1,
+        aggregate: 'count',
+        allowChange: true,
+        valueType: 'numeric',
+      },
+      { id: `${fixture.id}-signal-${type.slug}` },
+    );
     signalTypeIds.set(type.slug, instance.id);
   }
 
@@ -162,21 +187,24 @@ export async function applyFixture(deps: ApplyDeps, fixture: Fixture): Promise<A
   async function write(node: FixtureNode, parent?: RecordInstance): Promise<RecordInstance> {
     const hasBody = Boolean(node.body?.length);
     const id = idFor(node);
-    const instance = await getEntity('CollectionBlock').create(dataset, {
-      id,
-      kind: node.kind,
-      mode: node.mode ?? (hasBody ? 'document' : 'feed'),
-      ...(node.title ? { title: node.title } : {}),
-      ...(node.slug ? { slug: node.slug } : {}),
-      ...(node.description ? { description: node.description } : {}),
-      ...(hasBody ? { editorState: editorState(node.body!, id), textContent: textContent(node.body!) } : {}),
-      // Both are overrides of values the entity layer would otherwise stamp with `selfId()` and
-      // `now`. Authorship is the entire reason a fixture looks like a community rather than a
-      // diary, and a feed where every row was written this instant sorts arbitrarily and reads
-      // "just now" all the way down.
-      ...(node.author ? { author: node.author } : {}),
-      ...(node.createdAt ? { createdAt: node.createdAt, timestamp: node.createdAt } : {}),
-    });
+    const instance = await getEntity('CollectionBlock').create(
+      dataset,
+      {
+        kind: node.kind,
+        mode: node.mode ?? (hasBody ? 'document' : 'feed'),
+        ...(node.title ? { title: node.title } : {}),
+        ...(node.slug ? { slug: node.slug } : {}),
+        ...(node.description ? { description: node.description } : {}),
+        ...(hasBody ? { editorState: editorState(node.body!, id), textContent: textContent(node.body!) } : {}),
+        // Both are overrides of values the entity layer would otherwise stamp with `selfId()` and
+        // `now`. Authorship is the entire reason a fixture looks like a community rather than a
+        // diary, and a feed where every row was written this instant sorts arbitrarily and reads
+        // "just now" all the way down.
+        ...(node.author ? { author: node.author } : {}),
+        ...(node.createdAt ? { createdAt: node.createdAt, timestamp: node.createdAt } : {}),
+      },
+      { id },
+    );
 
     created.push({ id, kind: node.kind, ...(node.title ? { title: node.title } : {}) });
 
@@ -188,26 +216,32 @@ export async function applyFixture(deps: ApplyDeps, fixture: Fixture): Promise<A
     // paragraph, keyed to match the blob, so a reader that walks `children` (the graph, a
     // transcript, a regeneration of the blob) finds the same content the blob carries.
     for (const [index, paragraph] of (node.body ?? []).entries()) {
-      const block = await getEntity('TextBlock').create(dataset, {
-        id: textBlockId(id, index),
-        style: 'normal',
-        text: paragraph,
-        ...(node.author ? { author: node.author } : {}),
-        ...(node.createdAt ? { createdAt: node.createdAt, timestamp: node.createdAt } : {}),
-      });
+      const block = await getEntity('TextBlock').create(
+        dataset,
+        {
+          style: 'normal',
+          text: paragraph,
+          ...(node.author ? { author: node.author } : {}),
+          ...(node.createdAt ? { createdAt: node.createdAt, timestamp: node.createdAt } : {}),
+        },
+        { id: textBlockId(id, index) },
+      );
       await instance.addChildren?.(block);
     }
 
     for (const [index, image] of (node.images ?? []).entries()) {
-      const block = await getEntity('ImageBlock').create(dataset, {
-        id: `${id}-image-${index + 1}`,
-        src: image.src,
-        ...(image.alt ? { altText: image.alt } : {}),
-        ...(image.width ? { width: image.width } : {}),
-        ...(image.height ? { height: image.height } : {}),
-        ...(node.author ? { author: node.author } : {}),
-        ...(node.createdAt ? { createdAt: node.createdAt, timestamp: node.createdAt } : {}),
-      });
+      const block = await getEntity('ImageBlock').create(
+        dataset,
+        {
+          src: image.src,
+          ...(image.alt ? { altText: image.alt } : {}),
+          ...(image.width ? { width: image.width } : {}),
+          ...(image.height ? { height: image.height } : {}),
+          ...(node.author ? { author: node.author } : {}),
+          ...(node.createdAt ? { createdAt: node.createdAt, timestamp: node.createdAt } : {}),
+        },
+        { id: `${id}-image-${index + 1}` },
+      );
       await instance.addChildren?.(block);
     }
 
@@ -217,12 +251,15 @@ export async function applyFixture(deps: ApplyDeps, fixture: Fixture): Promise<A
         throw new Error(`fixture '${fixture.id}': signal slug '${signal.slug}' has no matching signalTypes entry`);
       }
       for (const did of signal.by) {
-        const value = await getEntity('Signal').create(dataset, {
-          id: `${id}-${signal.slug}-${slug(did)}`,
-          signalTypeId,
-          value: 1,
-          author: did,
-        });
+        const value = await getEntity('Signal').create(
+          dataset,
+          {
+            signalTypeId,
+            value: 1,
+            author: did,
+          },
+          { id: `${id}-${signal.slug}-${slug(did)}` },
+        );
         await instance.addSignals?.(value);
       }
     }
@@ -240,6 +277,30 @@ export async function applyFixture(deps: ApplyDeps, fixture: Fixture): Promise<A
     const arranger = instance as { setArranges?: (ids: string[]) => Promise<unknown> };
     if (!arranger.setArranges) throw new Error(`fixture '${fixture.id}': the backend has no arranges relation`);
     await arranger.setArranges(ids);
+  }
+
+  // After every record, as a bundle's set-up installs its workflows after its record types: a run
+  // names a record, and a workflow's rules may name the entities its records are.
+  if (fixture.workflows?.length) {
+    if (!deps.workflows)
+      throw new Error(`fixture '${fixture.id}' carries workflows, so applyFixture needs a workflows dependency`);
+    for (const definition of fixture.workflows) await deps.workflows.install(definition);
+    for (const run of fixture.runs ?? []) {
+      await deps.workflows.start(run.workflow, run.record, { at: run.at });
+      if (!run.votes) continue;
+      if (!deps.workflows.vote)
+        throw new Error(`fixture '${fixture.id}' carries votes, so applyFixture needs workflows.vote`);
+      const { to, for: accept = [], against = [], aside = [] } = run.votes;
+      // The first to agree is who asked for the move, and the rest vote on it. The votes against come
+      // next, so one that holds the move back is there before the last of those for it.
+      const cast: Array<[string, 'accept' | 'reject' | 'abstain']> = [
+        ...accept.slice(0, 1).map((did) => [did, 'accept'] as [string, 'accept']),
+        ...against.map((did) => [did, 'reject'] as [string, 'reject']),
+        ...aside.map((did) => [did, 'abstain'] as [string, 'abstain']),
+        ...accept.slice(1).map((did) => [did, 'accept'] as [string, 'accept']),
+      ];
+      for (const [did, value] of cast) await deps.workflows.vote(did, run.workflow, run.record, to, value);
+    }
   }
 
   return { datasetId, nodes: created, path: pathFor(fixture) };
@@ -277,30 +338,36 @@ async function writeCarried(
 
   for (const template of fixture.templates ?? []) {
     const meta = template.meta as { name?: string; description?: string; icon?: string; role?: string };
-    await getEntity('Template').create(dataset, {
-      id: `${fixture.id}-template-${template.id}`,
-      name: meta.name ?? template.id,
-      description: meta.description ?? '',
-      icon: meta.icon ?? 'layout',
-      origin: 'custom',
-      version: 1,
-      slug: template.id,
-      ...(meta.role ? { role: meta.role } : {}),
-      schema: asFile(template),
-    });
+    await getEntity('Template').create(
+      dataset,
+      {
+        name: meta.name ?? template.id,
+        description: meta.description ?? '',
+        icon: meta.icon ?? 'layout',
+        origin: 'custom',
+        version: 1,
+        slug: template.id,
+        ...(meta.role ? { role: meta.role } : {}),
+        schema: asFile(template),
+      },
+      { id: `${fixture.id}-template-${template.id}` },
+    );
   }
 
   if (fixture.theme) {
     const { id, name, icon, overrides } = fixture.theme;
-    await getEntity('Theme').create(dataset, {
-      id,
-      name,
-      icon: icon ?? 'palette',
-      origin: 'custom',
-      version: 1,
-      slug: id,
-      overrides: asFile(JSON.stringify(overrides)),
-    });
+    await getEntity('Theme').create(
+      dataset,
+      {
+        name,
+        icon: icon ?? 'palette',
+        origin: 'custom',
+        version: 1,
+        slug: id,
+        overrides: asFile(JSON.stringify(overrides)),
+      },
+      { id },
+    );
   }
 
   /*
@@ -313,15 +380,18 @@ async function writeCarried(
       throw new Error(`fixture '${fixture.id}' carries shapes, so applyFixture needs a declareShape dependency`);
     }
     const shapeId = `we://shapes/${fixture.id}-${toSnake(shape.name)}`;
-    await getEntity('Shape').create(dataset, {
-      id: `${fixture.id}-shape-${toSnake(shape.name)}`,
-      name: shape.name,
-      ...(shape.description ? { description: shape.description } : {}),
-      ...(shape.icon ? { icon: shape.icon } : {}),
-      shapeId,
-      version: 1,
-      definition: asFile(shape.manifest),
-    });
+    await getEntity('Shape').create(
+      dataset,
+      {
+        name: shape.name,
+        ...(shape.description ? { description: shape.description } : {}),
+        ...(shape.icon ? { icon: shape.icon } : {}),
+        shapeId,
+        version: 1,
+        definition: asFile(shape.manifest),
+      },
+      { id: `${fixture.id}-shape-${toSnake(shape.name)}` },
+    );
     await deps.declareShape(shape.manifest, `shape/${shapeId}`);
   }
 
@@ -330,19 +400,36 @@ async function writeCarried(
     to-many link as a foreign key on the target row, so the target must exist before the link does —
     the same reason `arranges` is deferred.
   */
+  /*
+    A relation whose targets are all written already goes in with the create, as part of the record:
+    an append-only record (a holding, a revocation) refuses any relation added after it is written.
+    The rest wait for the second pass.
+  */
   const instances = new Map<string, RecordInstance & Record<string, unknown>>();
+  const later = new Map<string, Record<string, string | string[]>>();
   for (const record of fixture.records ?? []) {
-    const instance = await getEntity(record.entity).create(dataset, {
-      id: record.id,
-      ...(record.fields ?? {}),
-      ...(record.author ? { author: record.author } : {}),
-      ...(record.createdAt ? { createdAt: record.createdAt, timestamp: record.createdAt } : {}),
-    });
+    const now: Record<string, string | string[]> = {};
+    const rest: Record<string, string | string[]> = {};
+    for (const [relation, targets] of Object.entries(record.relations ?? {})) {
+      const ready = (Array.isArray(targets) ? targets : [targets]).every((target) => instances.has(target));
+      (ready ? now : rest)[relation] = targets;
+    }
+    const instance = await getEntity(record.entity).create(
+      dataset,
+      {
+        ...(record.fields ?? {}),
+        ...now,
+        ...(record.author ? { author: record.author } : {}),
+        ...(record.createdAt ? { createdAt: record.createdAt, timestamp: record.createdAt } : {}),
+      },
+      { id: record.id },
+    );
     instances.set(record.id, instance as RecordInstance & Record<string, unknown>);
+    if (Object.keys(rest).length) later.set(record.id, rest);
   }
   for (const record of fixture.records ?? []) {
     const instance = instances.get(record.id)!;
-    for (const [relation, targets] of Object.entries(record.relations ?? {})) {
+    for (const [relation, targets] of Object.entries(later.get(record.id) ?? {})) {
       const add = instance[`add${relation.charAt(0).toUpperCase()}${relation.slice(1)}`];
       if (typeof add !== 'function') {
         throw new Error(

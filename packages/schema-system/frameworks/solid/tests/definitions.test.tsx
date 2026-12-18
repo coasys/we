@@ -24,6 +24,12 @@ const registry: ComponentRegistry = { Stack };
 
 const draw = (node: SchemaNode) => render(() => RenderSchema({ node, stores: {} as any, registry }) as any);
 
+/**
+ * What a tree draws, without the ids its wrappers carry: compaction gives a shape and its uses ids
+ * the plain tree never had, and an id is which node it is, not what is drawn.
+ */
+const drawn = (node: SchemaNode) => draw(node).container.innerHTML.replace(/ data-we-node-id="[^"]*"/g, '');
+
 /** Big enough to clear the hoisting threshold, so the fixtures exercise the real default. */
 const panel = (title: string): SchemaNode => ({
   type: 'Stack',
@@ -40,7 +46,7 @@ describe('rendering a template that carries definitions', () => {
     const { schema, hoisted } = compactDefinitions(plain);
     expect(hoisted).toBe(1); // Otherwise the comparison below proves nothing.
 
-    expect(draw(schema).container.innerHTML).toBe(draw(plain).container.innerHTML);
+    expect(drawn(schema)).toBe(drawn(plain));
   });
 
   it('draws definitions that reference other definitions', () => {
@@ -50,7 +56,7 @@ describe('rendering a template that carries definitions', () => {
     const { schema, hoisted } = compactDefinitions(plain);
     expect(hoisted).toBeGreaterThan(1);
 
-    expect(draw(schema).container.innerHTML).toBe(draw(plain).container.innerHTML);
+    expect(drawn(schema)).toBe(drawn(plain));
   });
 
   it('draws a shape referenced from inside a control-flow branch', () => {
@@ -66,6 +72,31 @@ describe('rendering a template that carries definitions', () => {
     const { schema, hoisted } = compactDefinitions(plain);
     expect(hoisted).toBe(1);
 
-    expect(draw(schema).container.innerHTML).toBe(draw(plain).container.innerHTML);
+    expect(drawn(schema)).toBe(drawn(plain));
+  });
+});
+
+describe('the node a pass is given', () => {
+  /*
+    A host may hand a pass its node through a getter that builds it — a live copy of the template,
+    with a store and an effect of its own. Read more than once, each read built another copy, and
+    every one but the drawn one went on following the template for the life of the pass.
+  */
+  it('is read once', () => {
+    let reads = 0;
+    const node: SchemaNode = { type: 'Stack', children: ['Once'] };
+    const { container } = render(
+      () =>
+        RenderSchema({
+          get node() {
+            reads += 1;
+            return node;
+          },
+          stores: {} as any,
+          registry,
+        }) as any,
+    );
+    expect(container.textContent).toBe('Once');
+    expect(reads).toBe(1);
   });
 });

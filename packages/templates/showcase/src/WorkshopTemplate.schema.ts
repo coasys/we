@@ -36,7 +36,7 @@
  *
  * `meta.panels`, and three of the four kinds of entry it can carry:
  *
- * - **`node`** for the extraction readout and the calls list — this template's own schema.
+ * - **`node`** for the interpretation readout and the calls list — this template's own schema.
  * - **`module`** for the call stage, which no schema could express, and for the transcript, which
  *   one could and should not. The transcript was a `node` here for one real reason: the module's
  *   panel read the call being *recorded into*, and everything here is about the call *on screen*.
@@ -58,20 +58,29 @@ import type { RouteSchema, SchemaNode, SchemaProp, TemplateSchema } from '@we/sc
 // `field` and `formModal` through the template kit rather than `@we/schema-kit`: this package
 // depends on the former, which re-exports them, and on the latter not at all.
 import {
+  ADDRESS_FLOW,
   anchorScope,
   answerButton,
   askWhatGoesHere,
   BACK_TO_CHOOSER,
+  canvasDelete,
   canvasEditing,
   canvasSeedOptions,
+  canvasUndo,
+  canvasUndoButtons,
   CARD_LOCALS,
   CHANGED,
+  deletePost,
   emptyState,
   field,
   FLOWS_LOCALS,
   formModal,
+  heldRecordForm,
   inspectorPanel,
   kindGlyph,
+  landmark,
+  LANDMARKS_LOADED,
+  landmarksQuery,
   modelMark,
   newNoteModal,
   newThingChooser,
@@ -81,9 +90,9 @@ import {
   peopleAtPath,
   peopleFilter,
   peopleRow,
-  recordFormModal,
   scopeLens,
   signalDisplay,
+  SPACE_BOARD_ARGS,
   suggestedChanges,
   SUGGESTION_STYLES,
   SUGGESTIONS_HIDDEN,
@@ -167,7 +176,7 @@ import {
  * publishes it on presence. `callRecordId` is that, which is the question these surfaces are
  * actually asking.
  */
-const CALL_EXPR = 'routeStore.params.call ? routeStore.params.call : modules.call.callRecordId';
+const CALL_EXPR = 'navigation.params.call ? navigation.params.call : modules.call.callRecordId';
 const CALL = { $: CALL_EXPR };
 
 /**
@@ -178,8 +187,14 @@ const CALL = { $: CALL_EXPR };
  * finds it by that name. Found rather than assumed, since a space can switch template and arrive
  * here without one — an empty string then, which the canvas reads as "nothing to load".
  */
-const SPACE_CANVAS_EXPR = "spaceStore.landmarks.canvas ? spaceStore.landmarks.canvas : ''";
+/**
+ * The space's canvas — its `canvas` landmark. Read from `local.spaceLandmarks`, which every part of
+ * this template naming it binds (`landmarksQuery`): the canvas route, the chrome over it, the key.
+ */
+const SPACE_CANVAS_EXPR = `${landmark('canvas')} ?? ''`;
 const SPACE_CANVAS = { $: SPACE_CANVAS_EXPR };
+/** The canvas's undo, for the buttons outside it. The graph's own key presses the tree's while it is one. */
+const UNDO = canvasUndo(SPACE_CANVAS);
 
 /**
  * Everything that could be extracted here — every type, whether or not any call has it ticked now.
@@ -188,7 +203,7 @@ const SPACE_CANVAS = { $: SPACE_CANVAS_EXPR };
  * must not take what that call already found off them, and neither should a kind only one call
  * ever looked for.
  */
-const EXTRACTABLE = { $: 'shapeStore.extractionCandidates' };
+const INTERPRETABLE = { $: 'recordTypes.interpretable' };
 
 /**
  * The scope lens: the space's views picking out what one conversation produced.
@@ -209,11 +224,11 @@ const EXTRACTABLE = { $: 'shapeStore.extractionCandidates' };
  * from no conversation, so it is outside every scope.
  */
 const SCOPE_PARAM = 'scope';
-const SCOPE = `routeStore.params.${SCOPE_PARAM}`;
+const SCOPE = `navigation.params.${SCOPE_PARAM}`;
 /** The record the scope names, or empty for none. */
-const SCOPE_RECORD = `(${SCOPE} == 'call' ? (${CALL_EXPR}) : ${SCOPE} == 'space' ? spaceStore.root : ${SCOPE} ? ${SCOPE} : '')`;
+const SCOPE_RECORD = `(${SCOPE} == 'call' ? (${CALL_EXPR}) : ${SCOPE} == 'space' ? spaceSettings.currentSpace.root : ${SCOPE} ? ${SCOPE} : '')`;
 const FROM_PARAM = 'from';
-const FROM_MODE = `routeStore.params.${FROM_PARAM}`;
+const FROM_MODE = `navigation.params.${FROM_PARAM}`;
 const FROM_DIM = `(${SCOPE_RECORD}) && ${FROM_MODE} == 'dim'`;
 const FROM_HIDE = `(${SCOPE_RECORD}) && ${FROM_MODE} == 'hide'`;
 const FROM_ON = `(${FROM_DIM}) || (${FROM_HIDE})`;
@@ -225,7 +240,7 @@ const FROM_LENS = scopeLens({
 /** The scope's parameter, carried between pages beside `FROM_QUERY`. */
 const SCOPE_QUERY = `\${${SCOPE} ? '&${SCOPE_PARAM}=' + ${SCOPE} : ''}`;
 /** The lens parameter, carried between pages the way `LENS_QUERY` carries the colour lens. */
-const FROM_QUERY = `\${routeStore.params.${FROM_PARAM} ? '&${FROM_PARAM}=' + routeStore.params.${FROM_PARAM} : ''}`;
+const FROM_QUERY = `\${navigation.params.${FROM_PARAM} ? '&${FROM_PARAM}=' + navigation.params.${FROM_PARAM} : ''}`;
 
 /**
  * The page on screen, as a segment — or the canvas, before the redirect has landed on one.
@@ -234,7 +249,7 @@ const FROM_QUERY = `\${routeStore.params.${FROM_PARAM} ? '&${FROM_PARAM}=' + rou
  * name `canvas` outright, so choosing a call from the kanban threw you onto the canvas, and the
  * only way back was the switcher.
  */
-const PAGE_EXPR = "routeStore.templateSegments[0] ? routeStore.templateSegments[0] : 'canvas'";
+const PAGE_EXPR = "navigation.templateSegments[0] ? navigation.templateSegments[0] : 'canvas'";
 
 /** This space's current page, with whatever call parameter is given — `''` for none. */
 const pageWithCall = (callExpr: string): SchemaProp => ({
@@ -249,7 +264,7 @@ const pageWithCall = (callExpr: string): SchemaProp => ({
     route matched, so every route said "Page not found". Nothing that navigates and sets a parameter
     can be two steps.
 
-    Absolute, from `spaceStore.spacePath`. A relative path resolves against wherever the click came
+    Absolute, from `navigation.spacePath`. A relative path resolves against wherever the click came
     from, and most of these clicks are on a **panel** — host chrome, rendered outside the route tree
     — so "wherever you are" is not a thing they can rely on. The switcher's own buttons are inside
     the tree, and even they are absolute now that they carry a query: a relative path with a `?` is
@@ -262,10 +277,10 @@ const pageWithCall = (callExpr: string): SchemaProp => ({
     The key's lens comes along — an explicit `?` drops whatever the address held, so a navigation
     that spelt only the call would turn the lens back to its default on every change of call.
   */
-  $invoke: 'routeStore.navigate',
+  $invoke: 'navigation.navigate',
   args: [
     {
-      $: `\`\${spaceStore.spacePath}/\${${PAGE_EXPR}}?call=\${${callExpr}}${LENS_QUERY}${FOLD_QUERY}${OPEN_QUERY}${VOCAB_QUERY}\``,
+      $: `\`\${navigation.spacePath}/\${${PAGE_EXPR}}?call=\${${callExpr}}${LENS_QUERY}${FOLD_QUERY}${OPEN_QUERY}${VOCAB_QUERY}\``,
     },
   ],
 });
@@ -284,7 +299,7 @@ const openCall = (idExpr: string): SchemaProp => pageWithCall(idExpr);
 const openLiveCall: SchemaProp = pageWithCall("''");
 
 /**
- * Routes, as segments. Compared against `routeStore.segments`, which is how `route` matches too.
+ * Routes, as segments. Compared against `navigation.segments`, which is how `route` matches too.
  *
  * There was a `calls` route here — the archive, with each meeting's transcript under a disclosure.
  * The calls *panel* does the choosing better and from every route, and the transcript panel already
@@ -297,7 +312,7 @@ const openLiveCall: SchemaProp = pageWithCall("''");
  *
  * They were `canvas`, `tasks` and `events` — one named for its form and two for a content type,
  * which reads as three different subjects when it is three readings of one. What a call produces is
- * not a fixed pair either: `EXTRACTABLE` asks the space what it could extract, so a community that
+ * not a fixed pair either: `INTERPRETABLE` asks the space what it could extract, so a community that
  * defines a `Sighting` gets Sightings on the canvas, and two tabs named after two members of an open
  * set stop describing it the moment somebody adds a third. A form-name stays true — a calendar is
  * still a calendar, and a record with no date is self-evidently not on it.
@@ -346,7 +361,7 @@ const NAV = [
  * switch that spelt its query without it would silently put the colours back to the default.
  */
 const navPath = {
-  $: `\`\${spaceStore.spacePath}/\${nav.segment}?call=\${routeStore.params.call ?? ''}${LENS_QUERY}${FOLD_QUERY}${OPEN_QUERY}${VOCAB_QUERY}${FROM_QUERY}${SCOPE_QUERY}\``,
+  $: `\`\${navigation.spacePath}/\${nav.segment}?call=\${navigation.params.call ?? ''}${LENS_QUERY}${FOLD_QUERY}${OPEN_QUERY}${VOCAB_QUERY}${FROM_QUERY}${SCOPE_QUERY}\``,
 };
 
 /**
@@ -596,8 +611,8 @@ const fromLensControl: SchemaNode = {
         $if: {
           condition: { $: "arg.id == 'scope:all'" },
           then: [
-            { $invoke: 'routeStore.setParam', args: [SCOPE_PARAM, ''] },
-            { $invoke: 'routeStore.setParam', args: [FROM_PARAM, ''] },
+            { $invoke: 'navigation.setParam', args: [SCOPE_PARAM, ''] },
+            { $invoke: 'navigation.setParam', args: [FROM_PARAM, ''] },
           ],
         },
       },
@@ -606,13 +621,13 @@ const fromLensControl: SchemaNode = {
           condition: { $: "arg.id == 'scope:space' || arg.id == 'scope:call'" },
           then: [
             {
-              $invoke: 'routeStore.setParam',
+              $invoke: 'navigation.setParam',
               args: [SCOPE_PARAM, { $: "arg.id == 'scope:space' ? 'space' : 'call'" }],
             },
             {
               $if: {
                 condition: { $: `!${FROM_MODE}` },
-                then: { $invoke: 'routeStore.setParam', args: [FROM_PARAM, 'dim'] },
+                then: { $invoke: 'navigation.setParam', args: [FROM_PARAM, 'dim'] },
               },
             },
           ],
@@ -621,7 +636,7 @@ const fromLensControl: SchemaNode = {
       {
         $if: {
           condition: { $: "arg.id == 'mode:dim' || arg.id == 'mode:hide'" },
-          then: { $invoke: 'routeStore.setParam', args: [FROM_PARAM, { $: "arg.id == 'mode:hide' ? 'hide' : 'dim'" }] },
+          then: { $invoke: 'navigation.setParam', args: [FROM_PARAM, { $: "arg.id == 'mode:hide' ? 'hide' : 'dim'" }] },
         },
       },
     ],
@@ -667,8 +682,8 @@ const switcher: SchemaNode = {
             // were reading as a row of small ornaments over a full-bleed canvas.
             r: 'control',
             gap: '200',
-            variant: { $: "nav.segment in routeStore.segments ? 'soft' : 'ghost'" },
-            onClick: { $invoke: 'routeStore.navigate', args: [navPath] },
+            variant: { $: "nav.segment in navigation.segments ? 'soft' : 'ghost'" },
+            onClick: { $invoke: 'navigation.navigate', args: [navPath] },
           },
           children: [
             { type: 'we-icon', props: { name: { $: 'nav.icon' } } },
@@ -688,7 +703,7 @@ const switcher: SchemaNode = {
               what the pill is painted with a few lines above.
             */
             peopleAtPath({
-              path: { $: '`${spaceStore.spacePath}/${nav.segment}`' },
+              path: { $: '`${navigation.spacePath}/${nav.segment}`' },
               edge: 'var(--we-role-surface-raised)',
             }),
           ],
@@ -1061,55 +1076,16 @@ const historyPill: SchemaNode = {
         // title next to it is giving up.
         flexShrink: '0',
       },
-      children: [
-        {
-          type: 'we-tooltip',
-          props: {
-            placement: 'bottom',
-            content: {
-              $: "recordStore.canvasHistory.undoLabel ? `Undo ${recordStore.canvasHistory.undoLabel}` : 'Nothing to undo'",
-            },
-          },
-          children: [
-            {
-              type: 'we-button',
-              props: {
-                variant: 'ghost',
-                square: true,
-                label: 'Undo',
-                disabled: { $: '!recordStore.canvasHistory.canUndo' },
-                onClick: { $invoke: 'recordStore.undoCanvas', args: [SPACE_CANVAS] },
-              },
-              children: [{ type: 'we-icon', props: { name: 'arrow-u-up-left' } }],
-            },
-          ],
-        },
-        {
-          type: 'we-tooltip',
-          props: {
-            placement: 'bottom',
-            content: {
-              $: "recordStore.canvasHistory.redoLabel ? `Redo ${recordStore.canvasHistory.redoLabel}` : 'Nothing to redo'",
-            },
-          },
-          children: [
-            {
-              type: 'we-button',
-              props: {
-                variant: 'ghost',
-                square: true,
-                label: 'Redo',
-                disabled: { $: '!recordStore.canvasHistory.canRedo' },
-                onClick: { $invoke: 'recordStore.redoCanvas', args: [SPACE_CANVAS] },
-              },
-              children: [{ type: 'we-icon', props: { name: 'arrow-u-up-right' } }],
-            },
-          ],
-        },
-      ],
+      children: canvasUndoButtons(UNDO),
     },
   },
 };
+
+/** A panel's node with the space's landmarks bound: a panel is drawn in a scope of its own. */
+const withLandmarks = (node: SchemaNode): SchemaNode => ({
+  ...node,
+  $queries: { ...node.$queries, ...landmarksQuery() },
+});
 
 const callChrome: SchemaNode = {
   type: 'Row',
@@ -1191,7 +1167,7 @@ const ROW_IS_MINE = 'call.id == modules.call.callRecordId';
  */
 const ROW_FACES =
   `${ROW_LIVE_CALL} ? ${ROW_LIVE_CALL}.faces.map(f, { image: f.image, hash: f.hash, initials: f.initials, tone: 'success' }) ` +
-  ': call.participants.map(m, { image: find(profileStore.profiles, { did: m }).avatar, hash: m })';
+  ': call.participants.map(m, { image: find(identity.profiles, { did: m }).avatar, hash: m })';
 
 /**
  * The calls, as a panel — how you change which call every other surface is about.
@@ -1632,8 +1608,8 @@ const callsPanel: SchemaNode = {
                                 focusProps: { opacity: 1 },
                                 transition: 'opacity 200 ease-in-out',
                                 /*
-                                  No `confirmModal`: the host raises its own in front of every
-                                  destructive store action, and a panel is guarded like any other
+                                  No `confirmModal`: your own call is taken back unasked, and the
+                                  host raises its own in front of a moderator's delete, and a panel is guarded like any other
                                   part of the template. Grants — and the guard with them — follow
                                   *authorship*, not render site: `TemplatePanelBody` draws this
                                   content with the space bag inside a chrome-authored frame. A
@@ -1642,16 +1618,12 @@ const callsPanel: SchemaNode = {
                                 */
                                 onClick: [
                                   { $setLocal: 'deletingIsCurrent', value: { $: `call.id == (${CALL_EXPR})` } },
-                                  {
-                                    $invoke: 'spaceStore.deleteCollection',
-                                    args: [{ $: 'call.id' }],
-                                    // Only when the record just deleted is the one every other
-                                    // surface is reading. Deleting some other call must not move you
-                                    // off the one you are looking at.
-                                    onSuccess: [
-                                      { $if: { condition: { $: 'local.deletingIsCurrent' }, then: openLiveCall } },
-                                    ],
-                                  },
+                                  // Moving on only when the record just deleted is the one every
+                                  // other surface is reading. Deleting some other call must not move
+                                  // you off the one you are looking at.
+                                  deletePost({ post: 'call.id' }, [
+                                    { $if: { condition: { $: 'local.deletingIsCurrent' }, then: openLiveCall } },
+                                  ]),
                                 ],
                               },
                               children: [{ type: 'we-icon', props: { name: 'trash' } }],
@@ -1680,7 +1652,7 @@ const callsPanel: SchemaNode = {
  * utterance, and a canvas of six hundred transcript fragments is not a canvas.
  *
  * `manual` layout parks anything without a placement in a grid, which is what makes a freshly
- * extracted record appear somewhere sensible rather than stacked at the origin. Dragging pins it and
+ * interpreted record appear somewhere sensible rather than stacked at the origin. Dragging pins it and
  * `onNodeDragEnd` writes that back — without which the canvas is a layout that forgets, silently,
  * until the next reload.
  */
@@ -1695,7 +1667,10 @@ const canvas: SchemaNode = {
           placements its own, the cards the space collection's children, suggestions marked, lines
           drawn and routed per canvas, the counts on each footer. See `canvasSeedOptions` in the kit.
         */
-        ...canvasSeedOptions({ canvas: SPACE_CANVAS, members: { id: { $: 'spaceStore.root' }, via: 'children' } }),
+        ...canvasSeedOptions({
+          canvas: SPACE_CANVAS,
+          members: { id: { $: 'spaceSettings.currentSpace.root' }, via: 'children' },
+        }),
         // The lens, hiding: only what the conversation in scope produced — the cards the dimming
         // rule below names, put away instead. See `SCOPE_PARAM`.
         hideWhere: FROM_LENS.hideWhere,
@@ -1877,7 +1852,7 @@ const canvas: SchemaNode = {
       whose conversation is over, where "as the conversation produces them" is only half the answer.
     */
     empty: {
-      $: `(${SPACE_CANVAS_EXPR}) ? 'Nothing on this canvas yet. Double-click anywhere to add a card, or start a call — what a conversation commits to appears here on its own.' : 'This space has no canvas of its own. Spaces made with one show everything extracted here.'`,
+      $: `(${SPACE_CANVAS_EXPR}) ? 'Nothing on this canvas yet. Double-click anywhere to add a card, or start a call — what a conversation commits to appears here on its own.' : 'This space has no canvas of its own. Spaces made with one show everything interpreted here.'`,
     },
     /*
       And drawn as an invitation, which is what both of those sentences are — the same gradient the
@@ -1909,7 +1884,7 @@ const canvas: SchemaNode = {
       nothing more than it did. A record not on this canvas clears the selection rather than leaving
       the last one lit.
     */
-    focus: { $: 'routeStore.params.card' },
+    focus: { $: 'navigation.params.card' },
     /*
       The folded cards, from the address — and the press that folds one, back into it.
 
@@ -1936,6 +1911,7 @@ const canvas: SchemaNode = {
     */
     ...canvasEditing({
       canvas: SPACE_CANVAS,
+      treeOn: TREE_ON,
       afterConnect: [
         { $setLocal: 'inspecting', value: { $: 'result' } },
         { $setLocal: 'inspectingType', value: { $: "result ? 'Relationship' : ''" } },
@@ -1948,7 +1924,7 @@ const canvas: SchemaNode = {
         {
           $if: {
             condition: { $: `!(${NO_LENS})` },
-            then: { $invoke: 'routeStore.setParam', args: [LENS_PARAM, 'none'] },
+            then: { $invoke: 'navigation.setParam', args: [LENS_PARAM, 'none'] },
           },
         },
       ],
@@ -1969,7 +1945,7 @@ const canvas: SchemaNode = {
       same benefits, that a reload comes back to the same card and the link can be sent.
 
       Two parameters rather than one, because a schema cannot ask what type an id is: `$query` needs
-      an entity, and so does `recordStore.displays`. The graph carries both on the payload, which is
+      an entity, and so does `recordTypes.displays`. The graph carries both on the payload, which is
       the reason `recordType` is on a single click at all.
     */
     /*
@@ -2025,27 +2001,25 @@ const canvas: SchemaNode = {
         ],
       },
     },
-  },
-  /*
-    The way in, under the canvas's own sentence.
+    /*
+      The way in, under the canvas's own sentence.
 
-    This is the landing route, so it is the screen on which "there is no call yet" is most often
-    read — and until now the only door out of it was a button in the corner and a panel somebody can
-    close. The other two routes put one under their gate; the canvas could not, because its
-    placeholder is drawn by `GraphView` from a string rather than by a node this template owns.
+      This is the landing route, so it is the screen on which "there is no call yet" is most often
+      read — and until now the only door out of it was a button in the corner and a panel somebody can
+      close. The other two routes put one under their gate; the canvas could not, because its
+      placeholder is drawn by `GraphView` from a string rather than by a node this template owns.
 
-    A slot is how a node hands a component something rendered: the renderer resolves it and spreads
-    it onto the component's props, so the button lands *inside* the graph's own centred box. Which is
-    the point — it stays under the sentence at every size, through every panel opening and closing,
-    with nothing here positioning anything. A button floated over the canvas would have to be lined
-    up against a box it cannot measure, and would be the second thing over the canvas besides.
+      `emptyAction` is a node prop — the graph declares it as taking an element — so the renderer draws
+      the node and hands it over drawn, and the button lands *inside* the graph's own centred box. Which is
+      the point — it stays under the sentence at every size, through every panel opening and closing,
+      with nothing here positioning anything. A button floated over the canvas would have to be lined
+      up against a box it cannot measure, and would be the second thing over the canvas besides.
 
-    Gated, because that box answers two questions. `empty` says one sentence when there is no call
-    and another when a call has produced nothing yet, and only the first is an invitation to start
-    one — offering a new call to somebody already reading one is answering a question they did not
-    ask. The same condition the other two routes gate their gates on, so all three agree.
-  */
-  slots: {
+      Gated, because that box answers two questions. `empty` says one sentence when there is no call
+      and another when a call has produced nothing yet, and only the first is an invitation to start
+      one — offering a new call to somebody already reading one is answering a question they did not
+      ask. The same condition the other two routes gate their gates on, so all three agree.
+    */
     emptyAction: {
       type: '$if',
       props: { condition: { $: `(${SPACE_CANVAS_EXPR}) && !(${CALL_EXPR})` }, then: startCallButton('md') },
@@ -2100,7 +2074,7 @@ const canvasBody: Omit<RouteSchema, 'path'> = {
     route is rendered through its own pass with nothing inherited, so a query hoisted to the root
     would validate and then resolve to nothing here. Each of the three pages declares its own.
   */
-  $queries: { typeStyles: TYPE_STYLES_QUERY, ...TREE_QUERIES },
+  $queries: { typeStyles: TYPE_STYLES_QUERY, ...TREE_QUERIES, ...landmarksQuery() },
   /*
     The canvas itself, always — never a placeholder standing in front of it.
 
@@ -2137,26 +2111,19 @@ const canvasBody: Omit<RouteSchema, 'path'> = {
     // rather than in a panel, because a panel can be closed and this is the only way out of the mode.
     treeStrip({ below: CALL_CHROME_BAND.bottom, controls: [fromLensControl, vocabularyToggle] }),
     /*
-      Where a connection is actually written down.
-
-      Drawing a line between two cards sets `recordStore.pendingLink` and opens the record form on a
-      `Relationship` — and a form whose non-nullness mounts a modal needs something to mount it.
-      Nothing here did: the modal is placed by the *default* template's graph view, and this template
-      supplies its own canvas. So the drag completed, the store opened a draft, and the screen showed
-      nothing at all — the connection gesture looked like it had silently failed when what had
-      failed was the surface that asks about it.
-
+      The record form the chooser opens on a kind, held in this route's locals (`CARD_LOCALS`) and
+      saved through `ops.core.createRecord` onto the space's canvas at the point double-clicked.
       Above the canvas rather than inside it, for the reason the graph view gives: a graph is a
       transformed, zoomable surface and text entry on one is its own project, while what is being
       authored is a record and has nothing to do with where it will land.
 
-      No `onCreated`. The default's graph bumps a `revision` to force a reload; this canvas watches
-      the entity it draws connections from, so a new `Relationship` arrives on its own.
+      The kit's held form rather than a `RecordForm` node, for its Back: it goes to the chooser the
+      kind was picked from. No model picker: the kind was just chosen on the screen before. The
+      header's disc takes the kind's colour, as the chooser's card did — `kindGlyph` reads the
+      route's `typeStyles`. No `onCreated`: this canvas watches what it draws, so a new record
+      arrives on its own.
     */
-    // Back goes to the chooser a record was picked from; a drawn connection gets no Back button.
-    // No model picker: the kind was just chosen on the screen before. The header's disc takes the
-    // kind's colour, as the chooser's card did — `kindGlyph` reads the route's `typeStyles`.
-    recordFormModal({ back: BACK_TO_CHOOSER, entityPicker: false, iconColor: kindGlyph }),
+    heldRecordForm({ back: BACK_TO_CHOOSER, entityPicker: false, iconColor: kindGlyph }),
     // What goes here, a new note, and the selected note opened — see `WorkshopCards`.
     newThingChooser(SPACE_CANVAS),
     newNoteModal(SPACE_CANVAS),
@@ -2273,6 +2240,8 @@ const kanbanRoute: RouteSchema = {
     should leave nothing to be misread.
   */
   $localState: { pressedCard: { type: 'boolean', initial: false } },
+  // The space's own board is its `board` landmark.
+  $queries: landmarksQuery(),
   props: {
     width: '100%',
     minHeight: '100%',
@@ -2285,10 +2254,10 @@ const kanbanRoute: RouteSchema = {
           then: { $setLocal: 'pressedCard', value: false },
           else: {
             $if: {
-              condition: { $: 'routeStore.params.card' },
+              condition: { $: 'navigation.params.card' },
               then: [
-                { $invoke: 'routeStore.setParam', args: ['card', null] },
-                { $invoke: 'routeStore.setParam', args: ['cardType', null] },
+                { $invoke: 'navigation.setParam', args: ['card', null] },
+                { $invoke: 'navigation.setParam', args: ['cardType', null] },
               ],
             },
           },
@@ -2341,7 +2310,7 @@ const kanbanRoute: RouteSchema = {
             {
               type: '$if',
               props: {
-                condition: { $: 'spaceStore.landmarks.board' },
+                condition: { $: landmark('board') },
                 then: {
                   type: 'Column',
                   props: { width: '100%', ...ROUTE_BAND },
@@ -2349,7 +2318,7 @@ const kanbanRoute: RouteSchema = {
                     taskBoard({
                       // The space's own board, which gathers from the space collection — a fact the
                       // board carries, so nothing here has to say so.
-                      boardId: { $: 'spaceStore.landmarks.board' },
+                      boardId: { $: landmark('board') },
                       // The scope lens — see `SCOPE_PARAM`.
                       onlyFrom: { record: { $: SCOPE_RECORD }, param: FROM_PARAM },
                       // Its control, beside the board's own filters.
@@ -2383,7 +2352,7 @@ const kanbanRoute: RouteSchema = {
                       /*
                         Which cards a model proposed from a conversation — the provenance question this
                         template is built around. A mark on the card and a line in its people hovercard,
-                        rather than the author's name in heading type: on an extracted task the author is
+                        rather than the author's name in heading type: on an interpreted task the author is
                         whichever member's node ran the pass, not who proposed the work. Each card says
                         where it came from itself (`extractedFrom`), whichever call that was.
                       */
@@ -2421,11 +2390,11 @@ const kanbanRoute: RouteSchema = {
                             about a card under the wrong type for the instant between the two writes.
                           */
                       select: {
-                        selected: 'routeStore.params.card',
+                        selected: 'navigation.params.card',
                         onSelect: [
                           { $setLocal: 'pressedCard', value: true },
-                          { $invoke: 'routeStore.setParam', args: ['cardType', 'TaskBlock'] },
-                          { $invoke: 'routeStore.setParam', args: ['card', { $: 'card.id' }] },
+                          { $invoke: 'navigation.setParam', args: ['cardType', 'TaskBlock'] },
+                          { $invoke: 'navigation.setParam', args: ['card', { $: 'card.id' }] },
                         ],
                       },
                       empty: emptyState({
@@ -2439,13 +2408,13 @@ const kanbanRoute: RouteSchema = {
                 },
                 /*
                   "No board yet" is an answer, and it is only given once the space's landmarks have
-                  been read — which `spaceStore.landmarksLoaded` says. Before that the same spinner the
+                  been read — which `LANDMARKS_LOADED` says. Before that the same spinner the
                   board itself shows holds the place.
                 */
                 else: {
                   type: '$if',
                   props: {
-                    condition: { $: 'spaceStore.landmarksLoaded' },
+                    condition: { $: LANDMARKS_LOADED },
                     then: callGate(
                       'kanban',
                       'This space has no board yet. Making one arranges the work in it — it never moves anything.',
@@ -2454,7 +2423,7 @@ const kanbanRoute: RouteSchema = {
                         props: {
                           gap: '200',
                           mt: '400',
-                          onClick: { $invoke: 'spaceStore.openBoardFor', args: ['', 'Everything'] },
+                          onClick: { $invoke: 'ops.core.makeSpaceBoard', args: [{ $: SPACE_BOARD_ARGS }] },
                         },
                         children: [{ type: 'we-icon', props: { name: 'kanban' } }, 'Make a board for this space'],
                       },
@@ -2475,7 +2444,7 @@ const kanbanRoute: RouteSchema = {
  * Who is on each event — the same host function the board's cards read, over the calendar's own
  * involvement query.
  */
-const ON_EVENTS = 'involvement({ rows: local.involvements, types: spaceStore.involvementTypes, me: me.did })';
+const ON_EVENTS = 'involvement({ rows: local.involvements, types: vocabulary.involvementKinds, me: identity.ownDids })';
 
 /** Whether anybody chosen in the people filter is going to, or might go to, the event named. */
 const MATCHES = (as: string) => `${ON_EVENTS}.byNode[${as}.id].dids.exists(d, d in local.calendarPeople)`;
@@ -2503,7 +2472,7 @@ const VISIBLE_EVENTS =
 const UNCONFIRMED_EVENT = (as: string) => `${as}.id in ${UNCONFIRMED}`;
 
 /** The event the inspector is open on — the same address the canvas and the board write. */
-const SELECTED_EVENT = "event.id == routeStore.params.card && routeStore.params.cardType == 'EventBlock'";
+const SELECTED_EVENT = "calendarEvent.id == navigation.params.card && navigation.params.cardType == 'EventBlock'";
 
 /** Faded, for an event nobody chosen is on while the filter dims. */
 const DIMMED = (as: string) =>
@@ -2513,13 +2482,13 @@ const DIMMED = (as: string) =>
  * The answers somebody can give to an event — going, maybe, not going, and whatever this community
  * has added — as the space names them.
  */
-const ANSWERS = `spaceStore.offeredInvolvementTypes.filter(k, k.reflexive && ('EventBlock' in k.appliesTo || !count(k.appliesTo)))`;
+const ANSWERS = `vocabulary.offeredInvolvementKinds.filter(k, k.reflexive && ('EventBlock' in k.appliesTo || !count(k.appliesTo)))`;
 
 /**
  * Answering an invitation, and who else has.
  *
  * One button per answer, the chosen one filled; pressing it again takes the answer back, which is
- * the first thing anybody tries. Only ever this agent's own answer — `respondTo` writes nobody
+ * the first thing anybody tries. Only ever this agent's own answer — `core.respond` writes nobody
  * else's — and one per event, so pressing Maybe after Going replaces it.
  *
  * The roster is who said they are coming, and a count of who might. Not `participants`, which is a
@@ -2545,8 +2514,10 @@ const rsvp: SchemaNode = {
                 size: 'xs',
                 variant: { $: `${ON_EVENTS}.answers[event.id] == answer.slug ? 'soft' : 'ghost'` },
                 onClick: {
-                  $invoke: 'spaceStore.respondTo',
-                  args: [{ $: 'event.id' }, { $: `${ON_EVENTS}.answers[event.id] == answer.slug ? '' : answer.slug` }],
+                  $invoke: 'ops.core.respond',
+                  args: [
+                    { $: `{ node: event.id, kind: ${ON_EVENTS}.answers[event.id] == answer.slug ? '' : answer.slug }` },
+                  ],
                 },
               },
               children: [
@@ -2784,7 +2755,7 @@ const eventList: SchemaNode = {
             startDate: { $: "local.day + 'T' + local.draftTime" },
             description: { $: 'local.draftDescription' },
           },
-          { parent: { id: { $: 'spaceStore.root' }, relation: 'children', entity: 'CollectionBlock' } },
+          { parent: { id: { $: 'spaceSettings.currentSpace.root' }, relation: 'children', entity: 'CollectionBlock' } },
         ],
       },
     }),
@@ -2804,7 +2775,7 @@ const eventList: SchemaNode = {
                 items: {
                   $: `local.day ? filter(${VISIBLE_EVENTS}, { startDate: { startsWith: local.day } }) : ${VISIBLE_EVENTS}`,
                 },
-                as: 'event',
+                as: 'calendarEvent',
               },
               children: [
                 {
@@ -2831,11 +2802,13 @@ const eventList: SchemaNode = {
                       treatment, because it is the same act on a different surface.
                     */
                     border: {
-                      $: `(${SELECTED_EVENT}) ? '1px solid accent' : (${UNCONFIRMED_EVENT('event')}) ? '1px dashed border-strong' : '1px solid border'`,
+                      $: `(${SELECTED_EVENT}) ? '1px solid accent' : (${UNCONFIRMED_EVENT('calendarEvent')}) ? '1px dashed border-strong' : '1px solid border'`,
                     },
                     ring: { $: `(${SELECTED_EVENT}) ? '0 0 0 1px var(--we-role-accent)' : ''` },
                     p: '400',
-                    opacity: { $: `(${DIMMED('event')}) ? 0.35 : (${UNCONFIRMED_EVENT('event')}) ? 0.75 : 1` },
+                    opacity: {
+                      $: `(${DIMMED('calendarEvent')}) ? 0.35 : (${UNCONFIRMED_EVENT('calendarEvent')}) ? 0.75 : 1`,
+                    },
                     transition: 'opacity 200 ease-in-out',
                     /*
                       Pressing an event opens it in the inspector, exactly as pressing a card on the
@@ -2849,7 +2822,10 @@ const eventList: SchemaNode = {
                       event under the wrong type for the instant between the two writes.
                     */
                     cursor: 'pointer',
-                    onClick: [{ $setLocal: 'pressedCard', value: true }, ...openRecord('event.id', 'EventBlock')],
+                    onClick: [
+                      { $setLocal: 'pressedCard', value: true },
+                      ...openRecord('calendarEvent.id', 'EventBlock'),
+                    ],
                   },
                   children: [
                     {
@@ -2865,16 +2841,19 @@ const eventList: SchemaNode = {
                               type: 'Row',
                               props: { gap: '200', ay: 'center', wrap: true },
                               children: [
-                                { type: 'we-text', props: { fontWeight: 'semibold', text: { $: 'event.title' } } },
+                                {
+                                  type: 'we-text',
+                                  props: { fontWeight: 'semibold', text: { $: 'calendarEvent.title' } },
+                                },
                                 // Where it came from, as the board's cards say it.
-                                modelMark({ as: 'event', extracted: 'event.extractedFrom' }),
+                                modelMark({ as: 'calendarEvent', extracted: 'calendarEvent.extractedFrom' }),
                                 {
                                   type: '$if',
                                   props: {
-                                    condition: { $: UNCONFIRMED_EVENT('event') },
+                                    condition: { $: UNCONFIRMED_EVENT('calendarEvent') },
                                     then: {
                                       type: 'we-tooltip',
-                                      props: { content: 'Extraction proposed this — pending acceptance' },
+                                      props: { content: 'Interpretation proposed this — pending acceptance' },
                                       children: [
                                         {
                                           type: 'we-badge',
@@ -2893,7 +2872,7 @@ const eventList: SchemaNode = {
                                 // The place's name, not the place. Hydrated by the `include` on the
                                 // query above; tested on the name rather than the record, since a
                                 // location that has arrived without one has nothing to print.
-                                condition: { $: 'event.location.name' },
+                                condition: { $: 'calendarEvent.location.name' },
                                 then: {
                                   type: 'Row',
                                   props: { gap: '100', ay: 'center' },
@@ -2905,7 +2884,7 @@ const eventList: SchemaNode = {
                                         variant: 'footnote',
                                         color: 'text-muted',
                                         truncate: true,
-                                        text: { $: 'event.location.name' },
+                                        text: { $: 'calendarEvent.location.name' },
                                       },
                                     },
                                   ],
@@ -2917,7 +2896,7 @@ const eventList: SchemaNode = {
                         {
                           type: 'we-timestamp',
                           props: {
-                            value: { $: 'event.startDate' },
+                            value: { $: 'calendarEvent.startDate' },
                             color: 'text-muted',
                             /*
                           What the heading does not already say.
@@ -2943,7 +2922,7 @@ const eventList: SchemaNode = {
                         {
                           type: '$if',
                           props: {
-                            condition: { $: UNCONFIRMED_EVENT('event') },
+                            condition: { $: UNCONFIRMED_EVENT('calendarEvent') },
                             then: {
                               type: 'Row',
                               props: { gap: '100', ay: 'center' },
@@ -2951,12 +2930,18 @@ const eventList: SchemaNode = {
                                 answerButton({
                                   tone: 'success',
                                   label: 'Accept',
-                                  onClick: { $invoke: 'modules.transcribe.acceptProposal', args: [{ $: 'event.id' }] },
+                                  onClick: {
+                                    $invoke: 'modules.transcribe.acceptProposal',
+                                    args: [{ $: 'calendarEvent.id' }],
+                                  },
                                 }),
                                 answerButton({
                                   tone: 'danger',
                                   label: 'Reject — removes it',
-                                  onClick: { $invoke: 'modules.transcribe.rejectProposal', args: [{ $: 'event.id' }] },
+                                  onClick: {
+                                    $invoke: 'modules.transcribe.rejectProposal',
+                                    args: [{ $: 'calendarEvent.id' }],
+                                  },
                                 }),
                               ],
                             },
@@ -2970,9 +2955,15 @@ const eventList: SchemaNode = {
                       that shares its records. Counts only: pressing the row opens the event in the
                       inspector, which is where a reaction is given and the thread is read.
                     */
-                    signalDisplay({ record: 'event', mode: 'compact', size: 'xs', readOnly: true, inline: true }),
+                    signalDisplay({
+                      record: 'calendarEvent',
+                      mode: 'compact',
+                      size: 'xs',
+                      readOnly: true,
+                      inline: true,
+                    }),
                     // What a pass suggests changing about an agreed event, as old → new.
-                    suggestedChanges({ record: 'event', collapseAfter: 3 }),
+                    suggestedChanges({ record: 'calendarEvent', collapseAfter: 3 }),
                   ],
                 },
               ],
@@ -3034,12 +3025,13 @@ const eventList: SchemaNode = {
  */
 /**
  * Every workflow in the space, the records going through each, and the editor. The page is in
- * `workflows.ts` in the template kit; this gives it the route's padding under the pinned chrome.
+ * `workflows.ts` in the template kit; this gives it the route's padding under the pinned chrome. The
+ * workflow shown is in the address, so a record's inspector opens the page at one.
  */
 const workflowsRoute: RouteSchema = {
   path: '/workflows',
   $localState: { ...FLOWS_LOCALS },
-  ...workflowsPage({ ...ROUTE_BAND }),
+  ...workflowsPage({ ...ROUTE_BAND }, ADDRESS_FLOW),
 };
 
 const calendarRoute: RouteSchema = {
@@ -3061,10 +3053,10 @@ const calendarRoute: RouteSchema = {
           then: { $setLocal: 'pressedCard', value: false },
           else: {
             $if: {
-              condition: { $: 'routeStore.params.card' },
+              condition: { $: 'navigation.params.card' },
               then: [
-                { $invoke: 'routeStore.setParam', args: ['card', null] },
-                { $invoke: 'routeStore.setParam', args: ['cardType', null] },
+                { $invoke: 'navigation.setParam', args: ['card', null] },
+                { $invoke: 'navigation.setParam', args: ['cardType', null] },
               ],
             },
           },
@@ -3100,7 +3092,7 @@ const calendarRoute: RouteSchema = {
               would not resolve and the read would quietly widen — see above. A space made before
               spaces had a collection is the only one without, and it has nothing filed there to show.
             */
-            condition: { $: 'spaceStore.root' },
+            condition: { $: 'spaceSettings.currentSpace.root' },
             then: {
               type: 'Column',
               props: { width: '100%', gap: '400', ...ROUTE_BAND },
@@ -3151,7 +3143,7 @@ const calendarRoute: RouteSchema = {
                 events: {
                   entity: 'EventBlock',
                   // The space's, whichever call settled on them — see the gate above.
-                  scope: anchorScope({ $: 'spaceStore.root' }),
+                  scope: anchorScope({ $: 'spaceSettings.currentSpace.root' }),
                   order: { startDate: 'asc' },
                   limit: 200,
                   // The place, and the reactions the row's counts read. `responses` needs no include —
@@ -3241,7 +3233,7 @@ const calendarRoute: RouteSchema = {
                       show: 'calendarShow',
                       // Whoever has answered an event this call produced, the viewer first.
                       faces: {
-                        $: 'involvement({ rows: local.involvements, types: spaceStore.involvementTypes, me: me.did, nodes: local.events.map(e, e.id) }).dids',
+                        $: 'involvement({ rows: local.involvements, types: vocabulary.involvementKinds, me: identity.ownDids, nodes: local.events.map(e, e.id) }).dids',
                       },
                       matched: { $: `count(local.events.filter(e, ${MATCHES('e')}))` },
                       total: { $: 'count(local.events)' },
@@ -3432,18 +3424,90 @@ const calendarRoute: RouteSchema = {
 };
 
 export const workshopTemplate: TemplateSchema = {
+  schemaVersion: 2,
   meta: {
     name: 'Workshop',
     description: 'A call, its transcript, and what came out of it — as a canvas, a task list and a record.',
     icon: 'compass-tool',
     /*
-      This interface is built around two modules and says so. It reads `modules.call.*` and
-      `modules.transcribe.*` throughout, places both transcribe panels in `panels` below, and puts a
-      call part on its own pages — none of which the host can see by walking component types. With
-      the declaration, a deployment that omits either module sees the reason in `missingModules`
-      rather than a canvas with a dead call button and two empty panels.
+      This interface is built around three modules and says so. It reads `modules.call.*` and
+      `modules.transcribe.*` throughout, places both transcribe panels in `panels` below, puts a
+      call part on its own pages, and draws its canvas as a tree through the graph module's
+      functions — none of which the host can see by walking component types. With the declaration,
+      a deployment that omits a module sees the reason in `missingModules` rather than a canvas with
+      a dead call button and two empty panels.
     */
-    requires: { modules: ['call', 'transcribe'] },
+    requires: {
+      recordTypes: {
+        CollectionBlock: 'we://CollectionBlock',
+        EventBlock: 'we://EventBlock',
+        ImageBlock: 'we://ImageBlock',
+        Involvement: 'we://Involvement',
+        Placement: 'we://Placement',
+        Relationship: 'we://Relationship',
+        RelationshipType: 'we://RelationshipType',
+        SignalType: 'we://SignalType',
+        SpaceLandmark: 'we://SpaceLandmark',
+        TaskBlock: 'we://TaskBlock',
+        TypeStyle: 'we://TypeStyle',
+      },
+      operations: {
+        'core.addBoardColumn': 'we://operations/addBoardColumn',
+        'core.addTaskToColumn': 'we://operations/addTaskToColumn',
+        'core.arrangeColumn': 'we://operations/arrangeColumn',
+        'core.colorSpaceType': 'we://operations/colorSpaceType',
+        'core.connectRecords': 'we://operations/connectRecords',
+        'core.createRecord': 'we://operations/createRecord',
+        'core.createSignalType': 'we://operations/createSignalType',
+        'core.deletePost': 'we://operations/deletePost',
+        'core.deleteRecords': 'we://operations/deleteRecords',
+        'core.editRecord': 'we://operations/editRecord',
+        'core.reviseRecord': 'we://operations/reviseRecord',
+        'core.makeSpaceBoard': 'we://operations/makeSpaceBoard',
+        'core.moveCard': 'we://operations/moveCard',
+        'core.placeCard': 'we://operations/placeCard',
+        'core.placeCards': 'we://operations/placeCards',
+        'core.removeBoardColumn': 'we://operations/removeBoardColumn',
+        'core.renameBoardColumn': 'we://operations/renameBoardColumn',
+        'core.reorderBoardColumns': 'we://operations/reorderBoardColumns',
+        'core.respond': 'we://operations/respond',
+        'core.setInvolvement': 'we://operations/setInvolvement',
+        'core.setOwnInvolvement': 'we://operations/setOwnInvolvement',
+        'core.setTaskState': 'we://operations/setTaskState',
+        'core.setWorkflowArchived': 'we://operations/setWorkflowArchived',
+        'core.styleCards': 'we://operations/styleCards',
+        'core.updateTaskState': 'we://operations/updateTaskState',
+        'core.upsertSignal': 'we://operations/upsertSignal',
+        'core.withdrawSignal': 'we://operations/withdrawSignal',
+      },
+      catalogs: { core: '^1' },
+      contracts: {
+        navigation: '^0.5',
+        'view-state': '^0.4',
+        presence: '^0.1',
+        identity: '^0.5',
+        'space-settings': '^0.6',
+        vocabulary: '^0.2',
+        'record-types': '^0.6',
+        workflows: '^0.6',
+        history: '^0.1',
+        'we://app/content': '^0.1',
+        'we://app/recordTypes': '^0.1',
+        'we://app/spaces': '^0.1',
+      },
+      // The key's button for editing the states opens the host's space settings, where it has them.
+      optionalContracts: { shell: '^0.7' },
+      functions: {
+        calendar: '^0.3',
+        reactions: '^0.1',
+        involvements: '^0.1',
+        boards: '^0.1',
+        requirements: '^0.3',
+        permissions: '^0.6',
+        records: '^0.1',
+      },
+      modules: { call: '*', transcribe: '*', graph: '*' },
+    },
     /*
       The band the two floating pills occupy, so panels clear them.
 
@@ -3513,7 +3577,7 @@ export const workshopTemplate: TemplateSchema = {
 
         `dock` still names which of the module's two panels this is. It is no longer load-bearing —
         without a `node` there is nothing to supply — but it is what says the entry means the
-        transcript rather than the extraction readout, and the entry below is its pair.
+        transcript rather than the interpretation readout, and the entry below is its pair.
       */
       {
         id: 'transcript',
@@ -3523,7 +3587,7 @@ export const workshopTemplate: TemplateSchema = {
         /*
           One sidebar cut in two, rather than two cards over the canvas.
 
-          `displace` with a shared `band`: the transcript and the extraction readout are one lane
+          `displace` with a shared `band`: the transcript and the interpretation readout are one lane
           down the left, meeting flush and costing the canvas their width once, with the boundary
           between them draggable. Floating, they covered the canvas's own edge and each kept its own
           width; the arrangement wanted here is a sidebar, and this is how a template says so.
@@ -3540,7 +3604,7 @@ export const workshopTemplate: TemplateSchema = {
           a lane divides base-plus-slack, so equal bases with equal shares come out equal.
 
           It was two shares against one, for a transcript that took about two thirds. That starved
-          the readout, which is where a pass's findings, its failures and the Extract button all
+          the readout, which is where a pass's findings, its failures and the Interpret button all
           live — the half of the column somebody acts on, where the transcript is the half they
           glance at.
 
@@ -3552,9 +3616,9 @@ export const workshopTemplate: TemplateSchema = {
         grow: 1,
       },
       {
-        id: 'extraction',
+        id: 'interpretation',
         /*
-          The module's extraction panel, placed — the twin of `transcript` above, and gone the same
+          The module's interpretation panel, placed — the twin of `transcript` above, and gone the same
           way for the same reasons.
 
           There was a body here too, and its own list of what a pass had found was the half of it
@@ -3563,14 +3627,14 @@ export const workshopTemplate: TemplateSchema = {
           lines or the watch's failure — so a failed pass was silent here and a settled one showed a
           green tick whether it had succeeded, found nothing or failed.
 
-          It was also wrong in a way nothing surfaced: the chips and the Extract button asked about
+          It was also wrong in a way nothing surfaced: the chips and the Interpret button asked about
           the *live* call while the results below them were the addressed one's, so a past call's
           list sat under another call's targets and the button that would have worked on it was
           hidden by a guard about the wrong record. The store answers per call now — see
-          `extractionFor` — which is what let the panel move.
+          `interpretationFor` — which is what let the panel move.
         */
         module: 'transcribe',
-        dock: 'extraction',
+        dock: 'interpretation',
         snap: 'left',
         // The same lane as the transcript — see there.
         displace: true,
@@ -3602,10 +3666,17 @@ export const workshopTemplate: TemplateSchema = {
       */
       {
         id: 'inspector',
-        node: inspectorPanel({
-          call: CALL,
-          empty: 'Click a card on the canvas to look inside it, or double-click the canvas to add one.',
-        }),
+        // With the landmarks bound, so the canvas's delete below can name the canvas: a panel is drawn
+        // in a scope of its own.
+        node: withLandmarks(
+          inspectorPanel({
+            call: CALL,
+            empty: 'Click a card on the canvas to look inside it, or double-click the canvas to add one.',
+            workflowsPath: { $: '`${navigation.spacePath}/workflows`' },
+            // The canvas's delete, so its undo forgets the card (the tree view's own undo is the page's).
+            deleteRecords: canvasDelete(SPACE_CANVAS),
+          }),
+        ),
         title: 'Inspector',
         snap: 'right',
         displace: true,
@@ -3656,12 +3727,14 @@ export const workshopTemplate: TemplateSchema = {
       {
         id: 'key',
         // The space's canvas, over the space collection, and every kind the space could extract.
-        node: keyPanel({
-          call: SPACE_CANVAS,
-          callExpr: SPACE_CANVAS_EXPR,
-          members: { $: 'spaceStore.root' },
-          extracted: EXTRACTABLE.$,
-        }),
+        node: withLandmarks(
+          keyPanel({
+            call: SPACE_CANVAS,
+            callExpr: SPACE_CANVAS_EXPR,
+            members: { $: 'spaceSettings.currentSpace.root' },
+            interpretable: INTERPRETABLE.$,
+          }),
+        ),
         title: 'Key',
         snap: 'top-right',
         box: { width: 252, height: 545 },
@@ -3699,6 +3772,9 @@ export const workshopTemplate: TemplateSchema = {
     clipped (no `overflow` here), and scrolls in that container exactly as before.
   */
   props: { bg: 'page', width: '100%', height: '100%' },
+  // For the chrome above the routes, whose undo and redo act on the space's canvas. A route is a
+  // scope of its own, so the canvas route binds the same query again — one subscription for both.
+  $queries: landmarksQuery(),
   children: [callChrome, switcher, { type: '$routes' }],
   routes: [
     /*

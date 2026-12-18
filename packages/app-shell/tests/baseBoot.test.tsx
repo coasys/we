@@ -9,10 +9,15 @@
 import type { BackendConnector } from '@shared/backend/types';
 import type { BundlePieces } from '@shared/bundles/bundlePieces';
 import type { BaseConnection, BaseExecutorState, BaseHost } from '@shared/platform/baseHost';
+import { createBrowserPlatform } from '@shared/platform/browser';
+import { desktopBaseHost } from '@shared/platform/desktopBaseHost';
 import type { PlatformAdapter } from '@shared/platform/types';
+import { type BaseStore, createBaseStore } from '@shared/stores/BaseStore';
 import { render, screen } from '@solidjs/testing-library';
-import type { IdentityCustodyView } from '@we/backend-shared';
-import type { JSX } from 'solid-js';
+import type { AgentSessionStatus, IdentityCustodyView } from '@we/backend-shared';
+import { solidReactivity } from '@we/reactivity-solid';
+import { baseFallback } from '@we/template-shell';
+import { createRoot, type JSX } from 'solid-js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const mounted = vi.hoisted(() => ({ backends: [] as BackendConnector[], apps: 0 }));
@@ -31,14 +36,13 @@ vi.mock('../src/frameworks/solid/providers/PlatformProvider', () => ({
   },
 }));
 
-import { BaseBoot, deploymentBase, handBackOnFailure } from '../src/frameworks/solid/base/BaseApp';
-import { NEW_PASSWORD_MIN_LENGTH, PASSWORD_MAX_LENGTH } from '../src/frameworks/solid/credential';
-import type { BaseStore } from '../src/frameworks/solid/stores/BaseStore';
+import { baseBag, BaseBoot, deploymentBase, handBackOnFailure } from '../src/frameworks/solid/base/BaseApp';
+import { BASE_TIER, PRE_SIGN_IN_TIER, TEMPLATE_SURFACE } from '../src/shared/registries/templateSurface';
 import type { WeSeedFile } from '../src/types/seed';
 
 const HERE: BaseConnection = { id: 'this-device', kind: 'this-device', label: 'This computer', detail: 'Here' };
 const SEED = { host: { ui: {} } } as unknown as WeSeedFile;
-const PLATFORM = {} as PlatformAdapter;
+const PLATFORM = createBrowserPlatform() as PlatformAdapter;
 
 async function until(check: () => boolean, ms = 2_000) {
   for (const end = Date.now() + ms; Date.now() < end; await new Promise((r) => setTimeout(r, 5))) if (check()) return;
@@ -74,6 +78,48 @@ afterEach(() => {
   mounted.backends = [];
   mounted.apps = 0;
   localStorage.clear();
+});
+
+describe('what a base screen is drawn with', () => {
+  const build = () => {
+    let store!: BaseStore;
+    const dispose = createRoot((d) => {
+      store = createBaseStore({ kind: 'computer', connections: async () => [HERE] } as unknown as BaseHost, {
+        brand: { name: 'Test', mark: '' },
+        onHandOff: async () => {},
+        reactivity: solidReactivity,
+        platform: PLATFORM,
+      });
+      return d;
+    });
+    return { store, dispose };
+  };
+
+  it('is the sign-in screen’s three groups, with the identity’s custody and its devices', () => {
+    expect([...BASE_TIER]).toEqual(['session', 'appearance', 'navigation', 'keys', 'devices']);
+    expect(BASE_TIER.slice(0, PRE_SIGN_IN_TIER.length)).toEqual([...PRE_SIGN_IN_TIER]);
+  });
+
+  it('is a bag of weApp.start alone, holding every member a template may name and none of the wiring', () => {
+    const { store, dispose } = build();
+    try {
+      const all = baseBag(store) as unknown as Record<string, Record<string, Record<string, unknown>>>;
+      expect(Object.keys(all).filter((key) => key.endsWith('Store'))).toEqual([]);
+      const areas = Object.entries(all.weApp).filter(([, members]) => Object.keys(members).length);
+      expect(areas.map(([area]) => area)).toEqual(['start']);
+      const bag = { baseStore: all.weApp.start };
+      const surface = Object.entries(TEMPLATE_SURFACE.baseStore!);
+      const named = surface.flatMap(([name, spec]) => (spec === 'wiring' ? [] : [[name, spec] as const]));
+      // Nothing of the store is past the tier: a member added outside it would be dropped here.
+      for (const [, spec] of named) expect(BASE_TIER).toContain(spec.group);
+      expect(Object.keys(bag.baseStore).sort()).toEqual(named.map(([name]) => name).sort());
+      expect(bag.baseStore).toHaveProperty('devices');
+      expect(bag.baseStore).toHaveProperty('did');
+      expect(bag.baseStore).not.toHaveProperty('handBack');
+    } finally {
+      dispose();
+    }
+  });
 });
 
 describe('handBackOnFailure', () => {
@@ -132,13 +178,18 @@ describe('deploymentBase', () => {
     bundleId: 'b',
     version: '1',
     name: 'Test app',
+    description: '',
     icon: '',
-    shells: [],
-    sections: [],
+    spaceTemplates: [],
+    views: [],
     pages: [],
     themes: [],
     recordTypes: [],
+    requiredRecordTypes: {},
+    workflows: [],
+    slots: [],
     starters: [],
+    operations: {},
     ...over,
   });
   const app = { id: 'b--app', type: 'Column', meta: { name: 'App', role: 'app' } } as never;
@@ -174,6 +225,31 @@ describe('BaseBoot', () => {
     render(() => <BaseBoot host={host} platform={PLATFORM} seed={SEED} base={null} onStore={(s) => (store = s)} />);
     return { store: () => store, made };
   }
+
+  it("gives the window the deployment's app name and mark before a session, and keeps the page's icon for an app with none", () => {
+    document.title = 'WE';
+    const icon = document.head.appendChild(Object.assign(document.createElement('link'), { rel: 'icon' }));
+    icon.setAttribute('href', '/favicon.ico');
+    const host: BaseHost = {
+      kind: 'computer',
+      connections: async () => [],
+      connector: async () => connector(async () => ({}) as never),
+    };
+    const draw = (brand: { name: string; mark: string }) =>
+      render(() => <BaseBoot host={host} platform={PLATFORM} seed={SEED} base={{ template: baseFallback, brand }} />);
+    try {
+      draw({ name: 'Coasys', mark: 'data:image/svg+xml,%3Csvg%2F%3E' });
+      expect(document.title).toBe('Coasys');
+      expect(icon.getAttribute('href')).toBe('data:image/svg+xml,%3Csvg%2F%3E');
+
+      icon.setAttribute('href', '/favicon.ico');
+      draw({ name: 'Plain', mark: '' });
+      expect(document.title).toBe('Plain');
+      expect(icon.getAttribute('href')).toBe('/favicon.ico');
+    } finally {
+      icon.remove();
+    }
+  });
 
   it("mounts WE's app in the same page with the host's connector for the place chosen", async () => {
     const { store, made } = boot({});
@@ -234,7 +310,12 @@ describe('BaseBoot', () => {
       endedHolders: [],
       requests: [],
       masterWaiting: false,
+      recordOwed: false,
       encMismatch: false,
+      anotherCopy: false,
+      pending: null,
+      unsent: false,
+      masterLeft: false,
     };
     let state = empty;
     let store!: BaseStore;
@@ -260,6 +341,90 @@ describe('BaseBoot', () => {
     expect(await store.makeIdentity()).toBe('failed');
     await until(() => screen.queryByText(/Couldn’t publish your identity/) !== null);
     expect(screen.queryByText(/Nothing was changed/)).toBeNull();
+    // Nothing publishes it on its own, so the screen names the step that does and promises no other.
+    expect(screen.getByText(/To publish it, choose Create new identity/)).toBeTruthy();
+    expect(screen.queryByText(/tries again/)).toBeNull();
+  });
+
+  /*
+    Lal's review of coasys/we#438: nothing but WE's own Create account and Sign in makes or unlocks the
+    desktop executor's agent, and the custody service's steps run against it. A door drawn before then
+    opens a step that fails.
+  */
+  const desktop = (agent: AgentSessionStatus) => {
+    let store!: BaseStore;
+    const host = desktopBaseHost({
+      custody: { publicState: async () => ({}), open: async () => 'done' },
+      readCustody: () => ({
+        did: null,
+        holdsMaster: false,
+        unlock: 'os',
+        blocked: null,
+        devices: [],
+        endedHolders: [],
+        requests: [],
+        masterWaiting: false,
+        recordOwed: false,
+        encMismatch: false,
+        anotherCopy: false,
+        pending: null,
+        unsent: false,
+        masterLeft: false,
+      }),
+      readAgent: async () => agent,
+      local: connector(async () => ({ client: {}, ports: {} }) as never),
+    });
+    render(() => <BaseBoot host={host} platform={PLATFORM} seed={SEED} onStore={(s) => (store = s)} />);
+    return () => store;
+  };
+  const DOORS = ['Create new identity', 'Link to another device', 'Restore with recovery phrase'];
+
+  it.each([
+    [
+      'a fresh desktop',
+      { hasAgent: false, unlocked: false },
+      'Create account',
+      'Create an account first.',
+      'First, create an account on this computer.',
+    ],
+    [
+      'a locked desktop',
+      { hasAgent: true, unlocked: false },
+      'Sign in',
+      'Sign in first.',
+      'First, sign in to your account on this computer.',
+    ],
+  ])('draws no identity door on %s, and the way to %s', async (_, agent, action, note, line) => {
+    const store = desktop(agent);
+    await until(() => screen.queryByText(action) !== null);
+    expect(screen.getByText(line)).toBeTruthy();
+    for (const door of DOORS) expect(screen.queryByText(door)).toBeNull();
+    expect(screen.queryByText(/No email or password/)).toBeNull();
+    expect(screen.getByText('Skip for now')).toBeTruthy();
+    const { make, link, words } = store().doors();
+    for (const door of [make, link, words]) expect(door).toEqual({ open: false, note });
+    expect(await store().makeIdentity()).toBe('failed');
+    expect(store().error()).toBe(note);
+    // The press needs a trusted event: what the drawn row invokes is read from the base and invoked.
+    const row = findNode(
+      deploymentBase(SEED)!.template,
+      (n) => n.type === 'we-button' && JSON.stringify(n.props?.onClick) === '{"$invoke":"weApp.start.signIn"}',
+    );
+    expect(row).toBeTruthy();
+    await store().signIn();
+    await until(() => mounted.apps === 1);
+  });
+
+  it('draws the identity doors on a desktop whose agent is unlocked', async () => {
+    const store = desktop({ hasAgent: true, unlocked: true });
+    await until(() => screen.queryByText('Create new identity') !== null);
+    for (const door of DOORS) {
+      expect(screen.getByText(door).closest('we-button')?.hasAttribute('disabled')).toBe(false);
+    }
+    expect(screen.queryByText('Sign in')).toBeNull();
+    expect(screen.queryByText('Create account')).toBeNull();
+    expect(screen.queryByText(/No email or password/)).toBeNull();
+    expect(store().signInFirst()).toBe('');
   });
 
   /*
@@ -277,7 +442,12 @@ describe('BaseBoot', () => {
       endedHolders: [],
       requests: [],
       masterWaiting: false,
+      recordOwed: false,
       encMismatch: false,
+      anotherCopy: false,
+      pending: null,
+      unsent: false,
+      masterLeft: false,
     };
     let store!: BaseStore;
     const host: BaseHost = {
@@ -336,100 +506,62 @@ describe('BaseBoot', () => {
     // what the drawn control invokes is read from the deployment's own base, and invoked as a press would.
     const connect = findNode(deploymentBase(SEED)!.template, (n) => n.id === 'base__connect');
     const button = connect && findNode(connect, (n) => n.type === 'we-button' && n.children?.[0] === 'Try again');
-    expect(button?.props?.onClick).toEqual({ $invoke: 'baseStore.retry' });
+    expect(button?.props?.onClick).toEqual({ $invoke: 'weApp.start.retry' });
     const before = reads;
     await store.retry();
     expect(reads).toBeGreaterThan(before);
   }, 40_000);
 
   /*
-    A computer with no keyring the app can use: the deployment's own base asks for the WE password in
-    the host's field, twice on a first start, and Continue gives what the field holds to the host.
+    The connection choice WE's own base never asks for: the store lands on it when the first place
+    could not be taken. A press needs a trusted event, which jsdom cannot make, so what each drawn
+    control invokes is read from the fallback and invoked as a press would.
   */
-  describe('the WE password, where no keyring could be used', () => {
-    const empty: IdentityCustodyView = {
-      did: null,
-      holdsMaster: false,
-      unlock: 'os',
-      blocked: null,
-      devices: [],
-      endedHolders: [],
-      requests: [],
-      masterWaiting: false,
-      encMismatch: false,
-    };
+  const fallbackButton = (label: string) =>
+    findNode(
+      findNode(baseFallback, (n) => n.id === 'chrome__connect'),
+      (n) => n.type === 'we-button' && JSON.stringify(n.children ?? []).includes(label),
+    );
 
-    function noKeyring(agent: 'needs-password' | 'needs-new-password', answer: 'unlocked' | 'wrong') {
-      let store!: BaseStore;
-      const given: string[] = [];
-      const host: BaseHost = {
-        kind: 'computer',
-        connections: async () => [HERE],
-        connector: async () => connector(async () => ({ client: {}, ports: {} }) as never),
-        executor: {
-          state: () => ({ phase: 'ready', agent }),
-          subscribe: () => () => {},
-          start: async () => {},
-          givePassword: async (password) => (given.push(password), answer),
-        },
-        identity: {
-          state: async () => empty,
-          doors: {
-            make: { step: { kind: 'create' } },
-            link: { step: { kind: 'show-code' } },
-            words: { step: { kind: 'restore' } },
-          },
-          open: async () => 'failed',
-        },
-      };
-      render(() => <BaseBoot host={host} platform={PLATFORM} seed={SEED} onStore={(s) => (store = s)} />);
-      return { store: () => store, given };
-    }
-
-    const type = (input: Element, value: string) =>
-      input.dispatchEvent(new CustomEvent('input', { detail: value, bubbles: true, composed: true }));
-    const fields = () => [...document.querySelectorAll('we-input[type="password"]')];
-
-    it('asks a first start for a new password twice, and gives it to the host', async () => {
-      const { store, given } = noKeyring('needs-new-password', 'unlocked');
-      await until(() => screen.queryByText('Create a password') !== null);
-      expect(screen.getByText(/keyring isn’t available, so Coasys uses a password instead/)).toBeTruthy();
-      expect(fields()).toHaveLength(2);
-      const [first, again] = fields();
-      // Under the floor: not given, and the drawn field says why. Typed twice only catches a typo.
-      type(first, 'short');
-      type(again, 'short');
-      expect(store().passwordConfirmed()).toBe(false);
-      await store().submitPassword();
-      expect(given).toEqual([]);
-      const [passwordField] = [...document.querySelectorAll('we-form-field')];
-      expect((passwordField as unknown as { error: string }).error).toBe(
-        `Use at least ${NEW_PASSWORD_MIN_LENGTH} characters`,
-      );
-      for (const field of fields())
-        expect((field as unknown as { maxlength: number }).maxlength).toBe(PASSWORD_MAX_LENGTH);
-      type(first, 'test-password');
-      type(again, 'test-password');
-      expect(store().passwordConfirmed()).toBe(true);
-      // The press itself needs a trusted event (the base app's gesture gate): what the drawn Continue
-      // invokes is read from the deployment's own base, and invoked as a press would.
-      const step = findNode(deploymentBase(SEED)!.template, (n) => n.id === 'base__password');
-      const button = step && findNode(step, (n) => n.type === 'we-button' && n.children?.[0] === 'Continue');
-      expect(button?.props?.onClick).toEqual({ $invoke: 'baseStore.submitPassword' });
-      await store().submitPassword();
-      expect(given).toEqual(['test-password']);
+  it('says why a connection could not be made, and offers the place again, rather than waiting forever', async () => {
+    let refuse = true;
+    const { store, made } = boot({
+      connector: async (c) => {
+        made.push(c);
+        if (refuse) throw new Error('This node refused the connection.');
+        return connector(async () => ({ client: {}, ports: {} }) as never);
+      },
     });
-
-    it('asks for the password of an agent made with one in one field, and says when it is wrong', async () => {
-      const { store, given } = noKeyring('needs-password', 'wrong');
-      await until(() => screen.queryByText('Enter your password') !== null);
-      expect(fields()).toHaveLength(1);
-      type(fields()[0], 'not-the-password');
-      await store().submitPassword();
-      expect(given).toEqual(['not-the-password']);
-      await until(() => screen.queryByText('Wrong password. Try again.') !== null);
-      expect(store().stage()).toBe('password');
+    await until(() => screen.queryByText('This node refused the connection.') !== null);
+    expect(store().stage()).toBe('connect');
+    expect(screen.getByText('Can’t connect')).toBeTruthy();
+    expect(screen.queryByText('Connecting…')).toBeNull();
+    expect(screen.getByText('Connect to This computer').closest('we-button')).toBeTruthy();
+    expect(fallbackButton('Connect to')?.props?.onClick).toEqual({
+      $invoke: 'weApp.start.choose',
+      args: [{ $: 'place.id' }],
     });
+    refuse = false;
+    await store().choose(HERE.id);
+    await until(() => mounted.apps === 1);
+    expect(made).toHaveLength(2);
+  });
+
+  it('says why the list of places could not be read, and reads it again on "Try again"', async () => {
+    let fail = true;
+    const { store } = boot({
+      connections: async () => {
+        if (fail) throw new Error('the shell did not answer');
+        return [HERE];
+      },
+    });
+    await until(() => screen.queryByText("Couldn't load the list: the shell did not answer") !== null);
+    expect(store().stage()).toBe('connect');
+    expect(screen.getByText('Try again').closest('we-button')).toBeTruthy();
+    expect(fallbackButton('Try again')?.props?.onClick).toEqual({ $invoke: 'weApp.start.retry' });
+    fail = false;
+    await store().retry();
+    await until(() => mounted.apps === 1);
   });
 
   it('takes the page back to the offline state when the place cannot be reached', async () => {

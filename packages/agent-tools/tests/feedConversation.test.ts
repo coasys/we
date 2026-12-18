@@ -9,14 +9,14 @@
  */
 import { createInMemoryBackendPorts } from '@we/backend-inmemory';
 import type { ConversationReply, ConversationRequest, ConversationTurn } from '@we/backend-shared';
-import { registerCoreBlocks } from '@we/block-shared';
-import { decodeTemplateFile, getEntity } from '@we/entities';
+import { markdownToBlocks, registerCoreBlocks } from '@we/block-shared';
+import { decodeTemplateFile, getEntity, runOperation } from '@we/entities';
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { bindRecordToolset, type RecordHost, runAgentConversation, UNTRUSTED_NOTE } from '../src/core/conversation';
 import type { RecordInput } from '../src/core/toolset';
-import { createDataToolset, textToBlocks } from '../src/data/dataToolset';
-import { templateToolset } from '../src/templates/templateToolset';
+import { templateToolset } from '../src/records/template/templateToolset';
+import { createDataToolset } from '../src/space/dataToolset';
 
 type Row = Record<string, unknown> & { id: string };
 type Model = {
@@ -73,7 +73,7 @@ const lastResult = (request: ConversationRequest) => results(request).at(-1) ?? 
 const madeId = (text: string) => /: ([^\s.]+)\.?$/.exec(text)?.[1] ?? '';
 
 const turns = (request: string): ConversationTurn[] => [{ role: 'user', text: request }];
-const tools = () => createDataToolset({ dataset });
+const tools = () => createDataToolset({ dataset, invoker: 'did:test:me', invoke: runOperation });
 
 describe('the feed agent, against a real backend', () => {
   it('makes a task where it was asked, and offers the person a way to it', async () => {
@@ -309,19 +309,19 @@ describe('a template made from the feed', () => {
     const [mine] = await model('Template').findAll(library);
     expect(mine.name).toBe('Seed library');
     expect(decodeTemplateFile<{ meta: { role?: string } }>(mine.schema)?.meta.role).toBe('view');
-    expect(result.wrote).toEqual([{ entity: 'Template', id: mine.id, change: 'created' }]);
+    expect(result.wrote).toEqual([{ entity: 'Template', id: mine.id, change: 'created', place: 'library' }]);
     expect(asked).toEqual(['Put a new template in this space, where everyone in it will see it?']);
     expect(await model('Template').findAll(dataset)).toHaveLength(0);
   });
 });
 
 describe('writing text as a composition', () => {
-  it('reads paragraphs, headings and lists', () => {
-    expect(textToBlocks('# Plan\n\nFirst we dig.\nThen we plant.\n\n- spade\n- seeds')).toEqual([
-      { _type: 'block', style: 'h1', text: 'Plan' },
-      { _type: 'block', text: 'First we dig.\nThen we plant.' },
-      { _type: 'block', listItem: 'bullet', text: 'spade' },
-      { _type: 'block', listItem: 'bullet', text: 'seeds' },
+  it('reads the markdown write_post is given', () => {
+    expect(markdownToBlocks('# Plan\n\nFirst we dig.\nThen we **plant**.\n\n- spade\n- seeds')).toEqual([
+      { _type: 'block', style: 'h1', text: 'Plan', marks: [] },
+      { _type: 'block', text: 'First we dig.\nThen we plant.', marks: [{ start: 22, end: 27, type: 'strong' }] },
+      { _type: 'block', listItem: 'bullet', text: 'spade', marks: [] },
+      { _type: 'block', listItem: 'bullet', text: 'seeds', marks: [] },
     ]);
   });
 });
@@ -331,7 +331,12 @@ describe('a new kind of record', () => {
     expect(tools().tools.map((t) => t.name)).not.toContain('define_model');
 
     const defined: unknown[] = [];
-    const withModels = createDataToolset({ dataset, defineModel: async (d) => (defined.push(d), d.name) });
+    const withModels = createDataToolset({
+      dataset,
+      invoker: 'did:test:me',
+      invoke: runOperation,
+      defineModel: async (d) => (defined.push(d), d.name),
+    });
     const asked: string[] = [];
     const model_ = scripted([
       () => ({
@@ -370,27 +375,82 @@ describe('a new kind of record', () => {
   });
 
   it('refuses a name that is taken, and properties it cannot store', async () => {
-    const withModels = createDataToolset({ dataset, defineModel: async (d) => d.name });
+    const withModels = createDataToolset({
+      dataset,
+      invoker: 'did:test:me',
+      invoke: runOperation,
+      defineModel: async (d) => d.name,
+    });
     expect(
       (await withModels.call('define_model', { name: 'TaskBlock', properties: [{ name: 'x', type: 'string' }] })).text,
     ).toMatch(/^Error: There is already/);
     expect(
-      (await withModels.call('define_model', { name: 'Thing', properties: [{ name: 'x', type: 'date' }] })).text,
+      (await withModels.call('define_model', { name: 'Thing', properties: [{ name: 'x', type: 'colour' }] })).text,
     ).toMatch(/^Error: `properties`/);
+    expect(
+      (await withModels.call('define_model', { name: 'Thing', properties: [{ name: 'size', type: 'select' }] })).text,
+    ).toMatch(/size is a select/);
+    expect(
+      (
+        await withModels.call('define_model', {
+          name: 'Thing',
+          properties: [{ name: 'x', type: 'text' }],
+          links: [{ name: 'owner', to: 'Nobody' }],
+        })
+      ).text,
+    ).toMatch(/no kind of record called "Nobody"/);
+  });
+
+  it('takes dates, choices and links to places, pictures and itself', async () => {
+    const defined: unknown[] = [];
+    const withModels = createDataToolset({
+      dataset,
+      invoker: 'did:test:me',
+      invoke: runOperation,
+      defineModel: async (d) => (defined.push(d), d.name),
+    });
+    const answer = await withModels.call('define_model', {
+      name: 'Item',
+      properties: [
+        { name: 'lentUntil', type: 'date' },
+        { name: 'condition', type: 'select', options: ['Good', 'Worn'] },
+      ],
+      links: [
+        { name: 'location', to: 'LocationBlock' },
+        { name: 'photos', to: 'ImageBlock', many: true },
+        { name: 'partOf', to: 'Item' },
+      ],
+    });
+    expect(answer.text).toMatch(/^Defined Item/);
+    expect(defined).toEqual([
+      {
+        name: 'Item',
+        description: undefined,
+        properties: [
+          { name: 'lentUntil', type: 'date', required: false },
+          { name: 'condition', type: 'select', required: false, options: ['Good', 'Worn'] },
+        ],
+        links: [
+          { name: 'location', to: 'LocationBlock', many: false },
+          { name: 'photos', to: 'ImageBlock', many: true },
+          { name: 'partOf', to: 'Item', many: false },
+        ],
+      },
+    ]);
   });
 });
 
 describe('a feed an agent makes', () => {
-  it('starts with its space’s extraction defaults, as one the app makes does', async () => {
+  it('starts with its space’s interpretation defaults, as one the app makes does', async () => {
     const [space] = await model('Space').findAll(dataset);
-    await model('Space').update(dataset, space.id, { autoInterpret: true, extractionTargets: '["TaskBlock"]' });
+    await model('Space').update(dataset, space.id, { autoInterpret: true, extractionTargets: ['TaskBlock'] });
     const answer = await tools().call('create_record', {
       entity: 'CollectionBlock',
       fields: { kind: 'channel', mode: 'feed', title: 'Planning' },
       in: rootId,
     });
     const channel = await model('CollectionBlock').findOne(dataset, { where: { id: madeId(answer.text) } });
-    expect(channel).toMatchObject({ autoExtract: true, extractionTargets: '["TaskBlock"]' });
+    expect(channel).toMatchObject({ autoExtract: true, extractionTargets: ['TaskBlock'] });
   });
 });
 
@@ -400,7 +460,7 @@ describe('what an agent writes, marked as a model’s', () => {
 
   it('marks a record it creates with the run, and a post it writes', async () => {
     const run = await model('ModelRun').create(dataset, { kind: 'agent' });
-    const toolset = createDataToolset({ dataset, run: run.id });
+    const toolset = createDataToolset({ dataset, invoker: 'did:test:me', invoke: runOperation, run: run.id });
 
     const made = await toolset.call('create_record', {
       entity: 'TaskBlock',
@@ -418,11 +478,14 @@ describe('what an agent writes, marked as a model’s', () => {
   it('keeps what it changed on an existing record as amendments naming the run', async () => {
     const task = await model('TaskBlock').create(dataset, { title: 'Buy paint', status: 'todo' });
     const run = await model('ModelRun').create(dataset, { kind: 'agent' });
-    await createDataToolset({ dataset, run: run.id }).call('update_record', {
-      entity: 'TaskBlock',
-      id: task.id,
-      fields: { status: 'done', title: 'Buy paint' },
-    });
+    await createDataToolset({ dataset, invoker: 'did:test:me', invoke: runOperation, run: run.id }).call(
+      'update_record',
+      {
+        entity: 'TaskBlock',
+        id: task.id,
+        fields: { status: 'done', title: 'Buy paint' },
+      },
+    );
 
     const amendments = await model('Amendment').findAll(dataset);
     // The title did not change, so only the status is recorded.

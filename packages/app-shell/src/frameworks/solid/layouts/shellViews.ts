@@ -15,20 +15,29 @@
  * separate chunk rather than part of the main bundle. Gating a static import behind a boolean does
  * not do that, however true the boolean is — see `schemaTestsView`.
  */
-import { landingPageTemplate, marketplaceTemplate, profileTemplate, settingsTemplate } from '@shared/schemas';
-import type { RouteStore } from '@solid/stores/RouteStore';
-import type { Stores } from '@solid/types';
+import {
+  inboxTemplate,
+  landingPageTemplate,
+  marketplaceTemplate,
+  profileTemplate,
+  settingsTemplate,
+} from '@shared/schemas';
+import type { RouteStore } from '@shared/stores/RouteStore';
+import type { Stores } from '@shared/stores/storeBag';
 import type { TemplateSchema } from '@we/schema-shared';
 import { type Accessor, createResource } from 'solid-js';
 
 export type ShellViewEntry = {
   schema: TemplateSchema;
+  /** A bundle's page rather than WE's own view: drawn with that bundle's grants, not chrome's. */
+  page?: true;
   stores?: (base: Stores, shellRouteStore: RouteStore) => Partial<Stores> & { $schema?: TemplateSchema };
 };
 
 /** Views held in the main bundle. Ordinary chrome — every build can open all of them. */
 const shellViews: Record<string, ShellViewEntry> = {
-  'landing-page': { schema: landingPageTemplate },
+  about: { schema: landingPageTemplate },
+  inbox: { schema: inboxTemplate },
   marketplace: { schema: marketplaceTemplate },
   profile: { schema: profileTemplate },
   settings: { schema: settingsTemplate },
@@ -59,9 +68,11 @@ export interface BundlePages {
 /**
  * Look up a view by id.
  *
- * A bundle's page answers first, by its own id or — for `landing-page` — as the brand's About page,
- * so every way the host offers "About" opens the app's own where it has one. Its id always carries
- * the bundle's (`coasys--about`), so it can never take one of the host's views.
+ * A bundle's page answers first, by its own id or — for `about` — as the brand's About page,
+ * so every way the host offers "About" opens the app's own where it has one. A host view's id
+ * (`settings`, `profile`, …) always opens the host's view: the app in use may open its own pages by
+ * the bare ids it gave them (`specs`), so without this a page it named `settings` would take the
+ * host's Settings from every caller.
  *
  * Returns `null` for an id this build has no view for — which is the honest answer for `schema-tests`
  * in production, and the same answer an unknown id has always got. Otherwise an accessor, undefined
@@ -69,8 +80,11 @@ export interface BundlePages {
  * path becomes asynchronous.
  */
 export function resolveShellView(id: string, bundles: BundlePages = {}): Accessor<ShellViewEntry | undefined> | null {
-  const page = bundles.page?.(id === 'landing-page' && bundles.aboutPage ? bundles.aboutPage : id);
-  if (page) return () => ({ schema: page });
+  const own = (map: object) => Object.prototype.hasOwnProperty.call(map, id);
+  const hostView = own(shellViews) || own(lazyShellViews);
+  const page =
+    id === 'about' && bundles.aboutPage ? bundles.page?.(bundles.aboutPage) : hostView ? undefined : bundles.page?.(id);
+  if (page) return () => ({ schema: page, page: true });
   const eager = shellViews[id];
   if (eager) return () => eager;
   const load = lazyShellViews[id];

@@ -2,7 +2,7 @@
  * GENERATED from src/manifest/TaskState.ts — do not edit here.
  *
  * The manifest module is the source of truth: its schema, hints and prose. Rebuild with
- * `pnpm --filter @we/entities generate:classes` after changing it.
+ * `pnpm --filter @we/backend-ad4m generate:classes` after changing it.
  */
 import { Flag, Model, Property } from '@coasys/ad4m';
 
@@ -50,9 +50,9 @@ export type TaskStateSemantic = 'open' | 'active' | 'blocked' | 'done' | 'cancel
  * through `Space.taskStates`, which is an ordered relation and converges; this is the reading order
  * for a state nobody has positioned.
  */
-@Model({ name: 'TaskState' })
+@Model({ name: 'TaskState', namespace: 'we://' })
 export class TaskState extends WeNode {
-  @Flag({ through: 'we://flag', value: 'we://task_state' })
+  @Flag({ through: 'http://www.w3.org/1999/02/22-rdf-syntax-ns#type', value: 'we://TaskState' })
   flag: string = '';
 
   @Property({ through: 'we://name', required: true })
@@ -102,11 +102,14 @@ export class TaskState extends WeNode {
    * `cancelled` over-counts outstanding work rather than hiding finished work. Visibly misfiled
    * rather than silently gone, which is the rule the unplaced column follows too.
    */
-  @Property({ through: 'we://semantic' })
+  @Property({
+    through: 'we://semantic',
+    options: [{ value: 'open' }, { value: 'active' }, { value: 'blocked' }, { value: 'done' }, { value: 'cancelled' }],
+  })
   semantic: TaskStateSemantic = 'open';
 
   /** Withdrawn from use without stranding the work in it — see `SignalType.retired`. */
-  @Property({ through: 'we://retired' })
+  @Property({ through: 'we://retired', datatype: 'http://www.w3.org/2001/XMLSchema#boolean' })
   retired: boolean = false;
 
   /**
@@ -120,7 +123,7 @@ export class TaskState extends WeNode {
    * On the state rather than on a move between two states, because what a community means is
    * "nothing is Done until two of us say so" — whichever column it came from.
    */
-  @Property({ through: 'we://approvals' })
+  @Property({ through: 'we://approvals', datatype: 'http://www.w3.org/2001/XMLSchema#decimal' })
   approvals: number = 1;
 
   /**
@@ -136,18 +139,18 @@ export class TaskState extends WeNode {
 
   /**
    * What must be there before a task may enter this state — "a document in response to it" — as a
-   * JSON list of `{ entity, via?, min? }`: at least `min` records of `entity`, held by the task
+   * list of `{ entity, via?, min? }`: at least `min` records of `entity`, held by the task
    * through the relation `via` (`responses` for what was made in response to it), or anywhere in
    * the space when `via` is empty.
    *
    * Like `approvals`, it is about entering the state from wherever: the space's states then run as
-   * a workflow, a drop into this column is refused until the records exist, and the move records which
-   * ones met it. JSON rather than records of their own because an evidence requirement is part of what the state
-   * asks, written and read with it, never on its own.
+   * a workflow, a drop into this column is refused until the records exist, and the move records
+   * which ones met it. A value on the state rather than records of their own because an evidence
+   * requirement is part of what the state asks, written and read with it, never on its own.
    */
   @Property({ through: 'we://evidence' })
-  evidence: string = '';
+  evidence?: unknown;
 
-  @Property({ through: 'we://schema_version' })
+  @Property({ through: 'we://schema_version', datatype: 'http://www.w3.org/2001/XMLSchema#decimal' })
   schemaVersion: number = 1;
 }

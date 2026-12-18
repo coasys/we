@@ -1,10 +1,12 @@
 # WE Tauri Development
 
+**Status:** maintained, but not fully tested or offered to users; Electron (`apps/we-electron`) is the supported desktop app.
+
 ## Prerequisites
 
 ### Required: AD4M Monorepo
 
-This project uses relative paths to access the AD4M monorepo. The structure that works with the current paths is:
+The app compiles against an AD4M checkout, which must be at the commit WE pins (`node scripts/ad4m-pin.mjs --commit`, from the WE root, prints it). The default is a checkout beside this repo:
 
 ```
 /path/to/projects/
@@ -12,10 +14,7 @@ This project uses relative paths to access the AD4M monorepo. The structure that
 └── ad4m/         (AD4M monorepo - required)
 ```
 
-**If your repositories are in a different location**, update the paths in `src-tauri/Cargo.toml`:
-
-- `../../../../ad4m/rust-client`
-- `../../../../ad4m/rust-executor`
+**If your checkout is somewhere else**, set `ad4m.repoPath` in the seed. A relative path is taken from the WE repository root. `src-tauri/Cargo.toml` is generated from `Cargo.toml.template` and the seed; do not edit it.
 
 ## Development Workflow
 
@@ -57,7 +56,7 @@ new-window handler.
   `capabilities/main.json` gives the main window its own commands and two event calls
   (`core:event:allow-listen`, `core:event:allow-unlisten`). It gives no other part of the core API
   and no plugin. `capabilities/identity.json` gives the identity window its flow commands only.
-  `custody/tests/commands.rs` fails when a window gets a command or a permission that is not on its
+  `src-tauri/tests/commands.rs` fails when a window gets a command or a permission that is not on its
   list.
 - **Content security policy.** Tauri sends a policy with each page it serves. The policy comes from
   `@we/csp`, the same builder that writes the page's `<meta>` tag. `scripts/generate-seed-config.cjs`
@@ -71,8 +70,8 @@ new-window handler.
   addresses through. On Windows it asks for the top-level page only, so the app gives the handler
   no `frame-src` address and the window itself can never go to one. The window opens no new
   window: a request for one (`window.open`, a link with `target="_blank"`) opens an `https`
-  address in the OS browser. The app refuses all other addresses. The rules are `main_may_navigate` and `opens_in_browser` in `custody/src/window.rs`,
-  with their tests.
+  address in the OS browser. The app refuses all other addresses. The rules are `main_may_navigate` and `opens_in_browser` in
+  ad4m's `ad4m-custody` crate, with their tests.
 - **Devtools.** A debug build has the web inspector. A release build has it only with the cargo
   feature `devtools`. `pnpm tauri:dev` turns that feature on; `pnpm tauri:build` does not.
 - **Close and the tray icon.** Closing the main window hides it. The app and its executor continue
@@ -103,13 +102,16 @@ On Linux the webview keeps its data (local storage, IndexedDB, cookies) in
 `<appId>.tauri`, before it makes a window (`src-tauri/src/data_folder.rs`). The move is a rename. If
 the new folder exists already, the app changes neither folder. Nothing else moves, because the
 identifier names nothing else: the executor's data is at `ad4m.dataPath`, and the custody service
-keeps the master key in `<data dir>/coasys/custody` and in keychain items with constant names.
+keeps the master key in `<data dir>/coasys/custody` and in keychain items with constant names (a production
+build: `<data dir>/coasys-production/custody` and items named `production:…`; a development build:
+`<data dir>/coasys-dev/custody` and items named `development:…`; the network is `seed_runtime::NETWORK`,
+parsed by the `ad4m-custody` crate the app is pinned to, which knows `development` from the ad4m revision that adds it).
 
 ## The identity: custody and the identity window
 
 The person's master key never rests in the executor or in a web view. This app links the custody
-crate (`crates/custody`, crate `we-custody`) into its main process: where keys rest, the flows, the
-identity store, pending identities and how to test it are in `crates/custody/README.md`,
+crate (ad4m's `ad4m-custody`, from the ad4m commit this app pins) into its main process: where keys rest, the flows, the
+identity store, pending identities and how to test it are in `ad4m-custody/README.md` in ad4m,
 shared with the Electron app, which runs the same crate as a sidecar.
 
 Only the **identity window** runs a flow. Its page is the shared window (`packages/identity-portal`)
@@ -118,12 +120,14 @@ over the `identity_flow_*` commands, built from `identity/` by `vite.identity.co
 It wears the deployment's app as the app's screens before a session do — its theme, name and mark,
 read from the seed's bundles (`seedBase` in `scripts/seed-vite.mjs`) and worked into static CSS at
 build time.
-The main window may only open it on a step and read public custody state (`identity_open`,
-`identity_public_state`); `build.rs` declares every command in an app manifest so none is callable
-without a capability. The steps it opens — making the identity, linking a device either way, taking,
-asking for and sending the master key, naming and revoking a device, replacing the master key and
-restoring the identity with the 12 words, removing the master key from this computer on log out — are the custody service's
-(`crates/custody/README.md`, "Devices and the master key").
+The main window may open it on a step, read public custody state
+(`identity_open`, `identity_public_state`), and, around its own unlink of this computer, have custody
+delete the master key kept here (`identity_forget_unlinked`). `build.rs` declares every command in an
+app manifest so none is callable without a capability. The steps it opens — making the identity,
+linking a device either way, taking, asking for, sending and sending again the master key, naming and
+revoking a device, rotating the master key and restoring the identity with the 12 words, removing
+the master key from this computer on log out — are the custody service's (`ad4m-custody/README.md` in ad4m,
+"Devices and the master key").
 
 The network names the identity store, not WE: the executor's bootstrap seed carries it, and the
 mainnet seed's store serves an ordinary build with no configuration. A build on another store passes
@@ -138,62 +142,22 @@ AD4M_IDENTITY_STORE_URL=<store url> AD4M_IDENTITY_STORE_KEYS=<store key> pnpm ta
 
 They are only passed on. Which store the executor uses, and whether it trusts it, the custody
 service asks the executor (`identity.status`); with no store, or a store without its key, it
-refuses every identity step and the app says why (`crates/custody/README.md`, "The identity
+refuses every identity step and the app says why (`ad4m-custody/README.md` in ad4m, "The identity
 store").
 
 In the app build the generated `Cargo.toml` patches the custody crate's ad4m crates to the seed's
 checkout (`Cargo.toml.template`), so there is one ad4m in the binary.
 
-## Optional: Embedding External Apps
+## Embedding external apps
 
-The Tauri launcher can embed external apps via iframe. This section uses Flux as an example, but the pattern works for any app.
+List the app under `apps` in the seed
+([the seed system](../../docs/getting-started/seed-system.md#apps-required-may-be-empty) describes the
+fields). `scripts/generate-seed-config.cjs` writes the bundle's resources in
+`src-tauri/tauri.conf.json` from that list, so do not edit them by hand.
 
-### 1. Repository Structure
+- **In development** the app loads from the dev server its `paths.devServer` names. Start that server
+  yourself.
+- **For a production build**, build the app first: its `paths.dist` is bundled with WE.
 
-```
-/path/to/projects/
-├── we/           (this repo)
-├── ad4m/         (AD4M monorepo - required)
-└── flux/         (Flux monorepo - optional example)
-```
-
-### 2. Configure Paths
-
-Update these files to point to your embedded app:
-
-**package.json** → `../../../flux/app/dist` (for dev server)
-**src-tauri/tauri.conf.json** → `../../../../flux/app/dist` (for production bundle)
-
-### 3. Build Your Embedded App
-
-```bash
-cd ../../../flux/app
-pnpm install
-pnpm build
-```
-
-### 4. Development
-
-Simply run `pnpm tauri:dev` as shown above. The launcher will look for embedded apps in the configured paths.
-
-### 5. Integration Protocol
-
-Embedded apps receive AD4M credentials via postMessage. See [`embedding-external-apps.md`](../../docs/guides/embedding-external-apps.md) for the complete protocol and implementation details.
-
-### 6. Tauri-Specific Notes
-
-**Screen Sharing:** Works natively in Tauri without polyfills (unlike Electron).
-
-**Resource Bundling:** Embedded apps are bundled at build time via `tauri.conf.json` resources configuration.
-
-**Development:** The Tauri dev server will serve embedded apps from the configured paths. Make sure your embedded app is built before running `pnpm tauri:dev`.
-
-## Embedding Your Own Apps
-
-To embed your own app (not Flux):
-
-1. Build your app to a `dist` directory
-2. Update `package.json` scripts to serve your app on a local port (for dev)
-3. Update `src-tauri/tauri.conf.json` resources to bundle your app (for production)
-4. Implement the postMessage protocol in your app (see `../../docs/guides/embedding-external-apps.md`)
-5. Update the launcher's routing to display your app's iframe
+How an embedded app receives its AD4M credentials is in
+[`embedding-external-apps.md`](../../docs/guides/embedding-external-apps.md).

@@ -15,7 +15,7 @@ import {
   reduceProgress,
   runtimeView,
   sizeText,
-} from '../src/frameworks/solid/stores/localAiView';
+} from '../src/shared/stores/runtime/localAiView';
 
 const event = (overrides: Partial<LocalAiProgress> = {}): LocalAiProgress => ({
   phase: 'download',
@@ -351,7 +351,7 @@ describe('planNotes', () => {
       }),
     );
     expect(notes).toEqual([
-      'No measurements exist for this class of device (linux-x64-dgpu-intel), so the plan takes the smallest model for transcription, embeddings',
+      'No measurements exist for this class of device (linux-x64-dgpu-intel), so the plan takes the smallest model for transcription, search',
     ]);
   });
 
@@ -376,6 +376,6 @@ describe('planNotes', () => {
   });
 
   it('says which backend the settings hold it to', () => {
-    expect(planNotes(plan({ device: 'vulkan' }))).toEqual(["The node's settings hold local AI to Vulkan"]);
+    expect(planNotes(plan({ device: 'vulkan' }))).toEqual(['Settings limit local AI to Vulkan']);
   });
 });

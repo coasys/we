@@ -10,11 +10,13 @@
  * or misleading but not worth taking the module out of the app over.
  */
 import { validateManifest } from '@we/backend-shared';
+import { getOperation, validateOperations } from '@we/entities';
+import { CORE_MANIFEST } from '@we/entities/manifest';
 import type { SchemaNode } from '@we/schema-shared';
 import { freeNames } from '@we/schema-shared';
 
 import type { ModuleDefinition } from './module';
-import { modulePredicatePrefix, modulePredicateViolations } from './module';
+import { isModuleFunctionName, moduleFunctionPrefix, modulePredicatePrefix, modulePredicateViolations } from './module';
 
 export interface ModuleLint {
   problems: string[];
@@ -110,6 +112,20 @@ export function lintModule(
     }
   }
 
+  /*
+    A function's name carries the module's id, so no two modules, and no module and a function
+    catalog, lend the same name: a call has no namespace to tell them apart by.
+  */
+  const lent = new Set<string>();
+  for (const fn of contributes?.functions ?? []) {
+    if (manifest?.id && !isModuleFunctionName(manifest.id, fn.name))
+      problems.push(
+        `function "${fn.name}" must be named with the module's id first, as ${moduleFunctionPrefix(manifest.id)}<Name> — a call has no namespace, so the prefix is what keeps two modules from lending one name`,
+      );
+    if (lent.has(fn.name)) problems.push(`two functions are named "${fn.name}"`);
+    lent.add(fn.name);
+  }
+
   if (
     contributes?.components &&
     Object.keys(contributes.components).length &&
@@ -134,6 +150,23 @@ export function lintModule(
     });
     if (!result.valid) {
       for (const error of result.errors) problems.push(`invalid entities manifest at ${error.path}: ${error.message}`);
+    }
+
+    /*
+      Its declared operations, with the static checks a bundle's get — under the module's id, which
+      is the namespace the host registers them under, over its own entities and WE's vocabulary
+      (what an operation writes is usually a post or a task as much as the module's own records).
+      Only once the manifest itself is valid: the checks read the entities it declares.
+    */
+    if (result.valid && Object.keys(contributes.entities.manifest.operations ?? {}).length) {
+      const own = contributes.entities.manifest.operations ?? {};
+      const issues = validateOperations(contributes.entities.manifest, {
+        namespace: manifest.id,
+        external: CORE_MANIFEST.entities,
+        operations: (name) =>
+          name.startsWith(`${manifest.id}.`) ? own[name.slice(manifest.id.length + 1)] : getOperation(name),
+      });
+      for (const issue of issues) problems.push(`invalid operation at ${issue.path}: ${issue.message}`);
     }
   }
 

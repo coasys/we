@@ -16,17 +16,16 @@ import './identity.css';
 import brand from 'virtual:we-identity-brand';
 
 import {
-  BOT_ACTIONS,
-  BOT_DAYS_DEFAULT,
-  BOT_DAYS_MAX,
+  blankThen,
+  canDateRevocation,
   deviceMatchActions,
   deviceMatchNote,
   type DeviceNoun,
   heading,
   isLast,
-  migrationProgress,
   oneAtATime,
-  preparingNote,
+  type PageFrames,
+  painted,
   refusedField,
   remaining,
   type Screen,
@@ -35,7 +34,6 @@ import {
   spreadWords,
   type StepInput,
   targetLine,
-  vouchedLine,
   wordNumber,
 } from './screens';
 
@@ -49,11 +47,13 @@ export interface IdentityTransport {
   /**
    * Ends the step and closes the window: `null`. A step that could not be ended (a new device that had
    * already joined, a cancel the identity service did not confirm) answers the screen to show instead,
-   * and the window stays.
+   * and the window stays. The window's screen is blank before this is called, and `drawn` resolves
+   * once a frame shows it so (never while the page is hidden): the step is ended at once, and only
+   * what would show the screen to others (a screenshot) waits for `drawn`.
    */
-  cancel(): Promise<Screen | null>;
-  /** Closes the window after the step's last screen. */
-  finish(): Promise<void>;
+  cancel(drawn: Promise<void>): Promise<Screen | null>;
+  /** Closes the window after the step's last screen. As [`cancel`](IdentityTransport.cancel) for `drawn`. */
+  finish(drawn: Promise<void>): Promise<void>;
   /**
    * Reads a QR code with the device's camera: the text of one that starts with `prefix`, or `null`
    * when the person closed the camera. Rejects with why the camera could not be used. Absent where
@@ -72,12 +72,21 @@ let root: HTMLElement;
 let offerTimer: number | undefined;
 /** The 12 word fields while the words entry is up, so a refusal keeps what was typed. */
 let wordFields: HTMLInputElement[] | null = null;
+/** The passphrase's first field as last sent, so a refused pair keeps it; cleared once another screen is drawn. */
+let keptPassphrase: string | null = null;
 /**
- * The "missing since" the person last sent for a revoke, drawn again when the custody service
- * answers with the same key's confirm screen (a wrong passphrase, a refused time): a retry without
- * it would revoke from now, and a revocation cannot be redone.
+ * The "missing since" the person last sent, and for which devices, drawn again when the custody
+ * service answers with a screen that revokes the same devices (a wrong passphrase, a refused time,
+ * the retry of a revoke a rotation left): a retry without it would revoke from now, and a revocation
+ * cannot be redone. Kept under the devices (`devicesKey`) on every screen, a revoke's and a
+ * restore's alike, so the retry finds it.
  */
-let picked: { keyId: string; value: string } | undefined;
+let picked: { key: string; value: string } | undefined;
+
+/** Where a time picked for revoking the device keys `keyIds` is kept: the same set, in any order. */
+function devicesKey(keyIds: string[]): string {
+  return [...keyIds].sort().join(' ');
+}
 
 /**
  * The "missing since" picker, filled with what the person sent last for `key` when it is drawn again.
@@ -85,7 +94,7 @@ let picked: { keyId: string; value: string } | undefined;
  */
 function sincePicker(key: string): { label: HTMLLabelElement; input: HTMLInputElement } {
   const input = el('input', { type: 'datetime-local' });
-  if (picked?.keyId === key) input.value = picked.value;
+  if (picked?.key === key) input.value = picked.value;
   const text = input.value ? 'Missing since' : 'Missing since (leave empty for now)';
   return { label: el('label', {}, text, input), input };
 }
@@ -94,7 +103,7 @@ function sincePicker(key: string): { label: HTMLLabelElement; input: HTMLInputEl
 function pickedSince(input: HTMLInputElement, key: string, again: () => void): number | undefined | null {
   const at = sinceMs(input.value, input.validity.badInput);
   if (at === null) again();
-  else picked = { keyId: key, value: input.value };
+  else picked = { key, value: input.value };
   return at;
 }
 
@@ -102,22 +111,80 @@ function pickedSince(input: HTMLInputElement, key: string, again: () => void): n
 const HALF_TIME = 'Enter the whole date and time, or clear it to revoke from now.';
 
 /**
- * An error line a screen sets in place. A time not finished is said here and the form is never drawn
- * again for it: a redraw would rebuild every tick, the name and the passphrase from the screen the
- * service sent, and a device the person unticked would be ticked again.
+ * Names `line` as what is wrong with `input`, or takes that back for `null`. `aria-invalid` is a
+ * token, not a boolean attribute: present and empty would mean "true" to some readers and nothing to
+ * others, so a refused field says "true" and the others carry none.
  */
-function errorSlot(text: string | null): { line: HTMLParagraphElement; show: (message: string) => void } {
+function refuse(input: HTMLInputElement, line: HTMLElement | null) {
+  if (line) {
+    input.setAttribute('aria-invalid', 'true');
+    input.setAttribute('aria-describedby', line.id);
+    input.setAttribute('aria-errormessage', line.id);
+  } else {
+    input.removeAttribute('aria-invalid');
+    input.removeAttribute('aria-describedby');
+    input.removeAttribute('aria-errormessage');
+  }
+}
+
+/**
+ * The error line under a form with a "missing since" picker, set in place. A time not finished is said
+ * here and the form is never drawn again for it: a redraw would rebuild every tick, the name and the
+ * passphrase from the screen the service sent, and a device the person unticked would be ticked again.
+ * The picker is marked invalid, described by the line and focused, until its time is whole or cleared.
+ */
+function errorSlot(
+  input: HTMLInputElement,
+  text: string | null,
+): { line: HTMLParagraphElement; show: (message: string) => void } {
   const line = el('p', { className: 'error', textContent: text ?? '' });
+  line.id = 'since-error';
   line.hidden = !text;
+  const recheck = () => {
+    if (!input.hasAttribute('aria-invalid') || sinceMs(input.value, input.validity.badInput) === null) return;
+    refuse(input, null);
+    line.hidden = true;
+    line.textContent = '';
+  };
+  // `keyup` and `blur` too: emptying a half-filled picker changes no value, so no `input` comes.
+  for (const event of ['input', 'change', 'keyup', 'blur']) input.addEventListener(event, recheck);
   return {
     line,
     show: (message) => {
       line.textContent = message;
       line.hidden = false;
+      refuse(input, line);
+      input.focus();
     },
   };
 }
-/** Marked at each screen drawn and each step sent: a wait's answer is drawn only while it holds. */
+
+/**
+ * What a form that revokes shows and sends for "since when": the picker, filled for the devices
+ * `drawnFor`, its label (`field`) and error line (`problem`), and `read` for the devices sent. A
+ * device that cannot date a revocation has no picker: `problem` is the service's `error` alone, and
+ * the time is always now.
+ */
+function sinceForm(
+  drawnFor: string[],
+  error: string | null,
+): { field: Child[]; problem: Child[]; read: (keyIds: string[]) => number | undefined | null } {
+  if (!canDateRevocation(host.deviceNoun ?? 'computer')) {
+    return { field: [], problem: errorLine(error), read: () => undefined };
+  }
+  const since = sincePicker(devicesKey(drawnFor));
+  const problem = errorSlot(since.input, error);
+  return {
+    field: [since.label],
+    problem: [problem.line],
+    read: (keyIds) => pickedSince(since.input, devicesKey(keyIds), () => problem.show(HALF_TIME)),
+  };
+}
+
+/**
+ * Marked at each screen drawn, each step sent and each cancel: a step's or a wait's answer is drawn
+ * only while it holds.
+ */
 const turn = screenTurns();
 
 type Child = Node | string;
@@ -138,7 +205,11 @@ function el<K extends keyof HTMLElementTagNameMap>(
 }
 
 /** A button whose handler may be a step: `run` draws its outcome, failures included. */
-function button(label: string, onClick: () => unknown, kind: 'primary' | 'danger' | '' = ''): HTMLButtonElement {
+function button(
+  label: string,
+  onClick: () => unknown,
+  kind: 'primary' | 'primary start' | 'danger' | '' = '',
+): HTMLButtonElement {
   const b = el('button', { className: kind, type: 'button', textContent: label });
   b.addEventListener('click', () => void onClick());
   return b;
@@ -149,30 +220,65 @@ function secretField(label: string): { label: HTMLLabelElement; input: HTMLInput
   return { label: el('label', {}, label, input), input };
 }
 
-/** Runs a call, draws the screen it answers, and clears the fields it read. */
-async function run(call: () => Promise<Screen>, clear: HTMLInputElement[] = []) {
+/**
+ * Runs a call, draws the screen it answers, and clears the fields it read. The buttons are off while
+ * it runs, but those in `live`. An answer that comes after a cancel is not drawn.
+ */
+async function run(call: () => Promise<Screen>, clear: HTMLInputElement[] = [], live: HTMLButtonElement[] = []) {
   turn.mark();
-  for (const b of Array.from(root.querySelectorAll('button'))) b.disabled = true;
+  for (const b of Array.from(root.querySelectorAll('button'))) if (!live.includes(b)) b.disabled = true;
+  const current = turn.hold();
   try {
-    draw(await call());
+    const screen = await call();
+    if (current()) draw(screen);
   } catch (error) {
-    draw({ screen: 'failed', message: String(error) });
+    if (current()) draw({ screen: 'failed', message: String(error) });
   } finally {
     for (const input of clear) input.value = '';
   }
 }
 
-const step = (input: StepInput, clear: HTMLInputElement[] = []) => run(() => host.step(input), clear);
+const step = (input: StepInput, clear: HTMLInputElement[] = [], live: HTMLButtonElement[] = []) =>
+  run(() => host.step(input), clear, live);
 /*
   Cancel and Done close the window through the host. Where the host cannot be reached (its custody
   service has stopped), the window says so and closes itself, rather than leaving a button that does
   nothing and a window the person has to close by hand. A cancel that could not end the step answers
   the screen to show instead, and the window stays on it. While a cancel is out the window's buttons
-  are off, and a second click answers the cancel already sent rather than sending another.
+  are off, and a second click answers the cancel already sent rather than sending another. A cancel
+  ends the turn of the step that runs: its answer, if one comes, is not drawn.
+
+  Both blank the screen first and call the host at once, with the promise of a frame that shows it
+  blank: the phone's host ends the step straight away and lets screenshots in again only after that
+  frame, for the words must not be on the screen then.
 */
-async function leave(call: () => Promise<Screen | null | void>) {
+function blank() {
+  keptPassphrase = null;
+  if (offerTimer !== undefined) {
+    window.clearInterval(offerTimer);
+    offerTimer = undefined;
+  }
+  forgetWords();
+  root.replaceChildren();
+}
+
+/** The page's frames, for [`painted`]: a blank screen counts as shown only while the page is. */
+const page: PageFrames = {
+  hidden: () => document.visibilityState === 'hidden',
+  shown(then) {
+    const seen = () => {
+      if (document.visibilityState === 'hidden') return;
+      document.removeEventListener('visibilitychange', seen);
+      then();
+    };
+    document.addEventListener('visibilitychange', seen);
+  },
+  frame: (then) => void requestAnimationFrame(() => then()),
+};
+
+async function leave(call: (drawn: Promise<void>) => Promise<Screen | null | void>) {
   try {
-    const instead = await call();
+    const instead = await blankThen(blank, () => painted(page), call);
     if (instead) draw(instead);
   } catch (error) {
     draw({ screen: 'failed', message: String(error) });
@@ -182,9 +288,9 @@ async function leave(call: () => Promise<Screen | null | void>) {
 const cancel = oneAtATime(() => {
   turn.mark();
   for (const b of Array.from(root.querySelectorAll('button'))) b.disabled = true;
-  return leave(() => host.cancel());
+  return leave((drawn) => host.cancel(drawn));
 });
-const finish = () => void leave(() => host.finish());
+const finish = () => void leave((drawn) => host.finish(drawn));
 
 function textField(label: string, value = '', placeholder = ''): { label: HTMLLabelElement; input: HTMLInputElement } {
   const input = el('input', { type: 'text', autocomplete: 'off', placeholder });
@@ -202,21 +308,34 @@ function typed(input: HTMLInputElement | null): string | undefined {
  * A code or link the other device needs, as a QR code and as text with a copy button, and how long it
  * still works.
  */
-function shareable(text: string, qrSvg: string, alt: string, expires: number, waiting: string): Child[] {
-  const qr = el('img', { className: 'qr' });
-  qr.alt = alt;
-  qr.src = `data:image/svg+xml;utf8,${encodeURIComponent(qrSvg)}`;
-  return [
-    qr,
-    el('div', { className: 'link', textContent: text }),
-    el(
-      'div',
-      { className: 'row' },
-      button('Copy link', () => void navigator.clipboard?.writeText(text)),
-      button('Cancel', cancel),
-    ),
-    countdown(expires, waiting),
-  ];
+function shareable(text: string, qrSvg: string, alt: string, expires: number, waiting: string, withQr = true): Child[] {
+  // The link itself is long and means nothing to read: "Copy link" and the code carry it. It shows only
+  // when the copy fails, so the person can select it and copy it by hand.
+  const link = el('div', { className: 'link', textContent: text });
+  link.hidden = true;
+  const problem = el('p', { className: 'error', textContent: "Couldn't copy the link. Select it below and copy it." });
+  problem.hidden = true;
+  const copy = button('Copy link', async () => {
+    try {
+      // With no clipboard API, this throws a TypeError, which takes the same path as a refused write.
+      await navigator.clipboard.writeText(text);
+      copy.textContent = 'Copied';
+      problem.hidden = true;
+    } catch {
+      copy.textContent = 'Copy link';
+      problem.hidden = false;
+      link.hidden = false;
+    }
+  });
+  const parts: Child[] = [countdown(expires, waiting)];
+  if (withQr) {
+    const qr = el('img', { className: 'qr' });
+    qr.alt = alt;
+    qr.src = `data:image/svg+xml;utf8,${encodeURIComponent(qrSvg)}`;
+    parts.push(qr);
+  }
+  parts.push(problem, link, el('div', { className: 'row' }, copy, button('Cancel', cancel)));
+  return parts;
 }
 
 /** "Single use · Expires in 4:52 · Waiting…", ticking. */
@@ -253,7 +372,10 @@ function errorLine(error: string | null): Child[] {
  * spreads over the fields from there. The words never leave the fields but in the step that sends
  * them.
  */
-function wordsEntry(position: number | null): { fields: HTMLInputElement[]; grid: HTMLElement } {
+function wordsEntry(
+  position: number | null,
+  error: string | null,
+): { fields: HTMLInputElement[]; grid: HTMLElement; problem: Child[] } {
   const fields =
     wordFields ??
     Array.from({ length: 12 }, (_, i) => {
@@ -263,6 +385,8 @@ function wordsEntry(position: number | null): { fields: HTMLInputElement[]; grid
       input.setAttribute('aria-label', `Word ${i + 1}`);
       return input;
     });
+  const line = error ? el('p', { className: 'error', textContent: error }) : null;
+  if (line) line.id = 'words-error';
   fields.forEach((input, i) => {
     input.onpaste = (event) => {
       const spread = spreadWords(event.clipboardData?.getData('text') ?? '', i);
@@ -270,10 +394,7 @@ function wordsEntry(position: number | null): { fields: HTMLInputElement[]; grid
       event.preventDefault();
       for (const [at, word] of spread) fields[at].value = word;
     };
-    // `aria-invalid` is a token, not a boolean attribute: present and empty would mean "true" to some
-    // readers and nothing to others, so the refused field says "true" and the others carry none.
-    if (refusedField(position, i)) input.setAttribute('aria-invalid', 'true');
-    else input.removeAttribute('aria-invalid');
+    refuse(input, refusedField(position, i) ? line : null);
   });
   wordFields = fields;
   const grid = el(
@@ -283,7 +404,7 @@ function wordsEntry(position: number | null): { fields: HTMLInputElement[]; grid
       el('label', { className: 'word' }, el('span', { className: 'n', textContent: wordNumber(i) }), input),
     ),
   );
-  return { fields, grid };
+  return { fields, grid, problem: line ? [line] : [] };
 }
 
 /** Empties the word fields and lets them go. */
@@ -367,8 +488,13 @@ function body(screen: Screen): Child[] {
     case 'set-passphrase': {
       const p = secretField('Passphrase (at least 15 characters)');
       const again = secretField('Confirm passphrase');
-      const go = () =>
-        step({ kind: 'passphrase', passphrase: p.input.value, confirm: again.input.value }, [p.input, again.input]);
+      // A refused pair keeps the first field, so a mismatch is retyped once rather than twice; the
+      // second is always emptied. Held only until another screen is drawn (`draw`).
+      if (screen.error && keptPassphrase !== null) p.input.value = keptPassphrase;
+      const go = () => {
+        keptPassphrase = p.input.value;
+        void step({ kind: 'passphrase', passphrase: p.input.value, confirm: again.input.value }, [again.input]);
+      };
       return [
         p.label,
         again.label,
@@ -385,56 +511,19 @@ function body(screen: Screen): Child[] {
         el('div', { className: 'row' }, button('Unlock', go, 'primary'), button('Cancel', cancel)),
       ];
     }
-    case 'set-storage-passphrase': {
-      const p = secretField('Passphrase — at least 15 characters; spaces count');
-      const again = secretField('Type it again');
-      const go = () =>
-        step({ kind: 'passphrase', passphrase: p.input.value, confirm: again.input.value }, [p.input, again.input]);
-      return [
-        p.label,
-        again.label,
-        ...errorLine(screen.error),
-        el('div', { className: 'row' }, button('Continue', go, 'primary'), button('Cancel', cancel)),
-      ];
-    }
-    case 'unlock-storage': {
-      const p = secretField('Passphrase');
-      const go = () => step({ kind: 'passphrase', passphrase: p.input.value }, [p.input]);
-      return [
-        p.label,
-        ...errorLine(screen.error),
-        el('div', { className: 'row' }, button('Open', go, 'primary'), button('Cancel', cancel)),
-      ];
-    }
-    case 'storage-open':
-      return [];
-    case 'storage-migrating': {
-      // The supervisor answers with the next count, or the data open: wait for it now.
-      waitFor({ kind: 'wait-storage' });
-      const bar = el('progress');
-      // No count yet: an indeterminate bar, which has no value.
-      if (screen.storesTotal > 0) {
-        bar.max = screen.storesTotal;
-        bar.value = Math.min(screen.storesDone, screen.storesTotal);
-      }
-      bar.setAttribute('aria-label', migrationProgress(screen.storesDone, screen.storesTotal));
-      return [bar, el('div', { className: 'row' }, button('Close', cancel))];
-    }
-    case 'storage-migration-failed':
-      return [
-        el(
-          'div',
-          { className: 'row' },
-          button('Try again', () => step({ kind: 'try-again' }), 'primary'),
-          button('Close', cancel),
-        ),
-      ];
     case 'offer':
       // The claim can come at any moment: wait for it now.
       waitFor({ kind: 'wait-claim' });
-      return shareable(screen.link, screen.qrSvg, 'QR code for the link', screen.expires, 'Waiting for your device…');
+      return shareable(
+        screen.link,
+        screen.qrSvg,
+        'QR code for the link',
+        screen.expires,
+        screen.bot ? 'Waiting for the bot…' : 'Waiting for your device…',
+        !screen.bot,
+      );
     case 'enter-code': {
-      const code = textField('Code', '', 'coasys:device:1:…');
+      const code = textField('Link', '', 'Paste the link from the new device');
       const go = () => step({ kind: 'code', code: code.input.value.trim() }, [code.input]);
       const scan = scanInto('coasys:device:1:', code.input, go);
       return [
@@ -451,17 +540,11 @@ function body(screen: Screen): Child[] {
       ];
     }
     case 'enter-offer': {
-      const link = textField('Link', '', 'coasys:offer:1:…');
-      const host = screen.host === undefined ? null : textField('Host address', screen.host, 'https://…');
-      if (host) host.input.type = 'url';
-      const go = () =>
-        step({ kind: 'offer', link: link.input.value.trim(), ...(host ? { host: host.input.value.trim() } : {}) }, [
-          link.input,
-        ]);
+      const link = textField('Link', screen.link ?? '', 'coasys:offer:1:…');
+      const go = () => step({ kind: 'offer', link: link.input.value.trim() }, [link.input]);
       const scan = scanInto('coasys:offer:1:', link.input, go);
       return [
         link.label,
-        ...(host ? [host.label] : []),
         ...errorLine(screen.error),
         ...scan.problem,
         el(
@@ -495,6 +578,7 @@ function body(screen: Screen): Child[] {
       const note = deviceMatchNote(screen);
       const accept = actions.accept ? [button('Confirm', () => step({ kind: 'accept' }), 'primary')] : [];
       return [
+        ...(screen.notice ? [el('p', { className: 'error', textContent: screen.notice })] : []),
         el('div', { className: 'code', textContent: screen.code }),
         el('div', { className: 'link', textContent: screen.did }),
         ...(note ? [el('p', { className: 'note', textContent: note })] : []),
@@ -502,7 +586,9 @@ function body(screen: Screen): Child[] {
       ];
     }
     case 'match': {
-      const name = textField('Device name', screen.hint ?? '', 'Work laptop');
+      const name = screen.bot
+        ? textField('Bot name', screen.hint ?? '', 'Notes bot')
+        : textField('Device name', screen.hint ?? '', 'Work laptop');
       const own = screen.ownName ? textField('Name for this computer', '', 'Home desktop') : null;
       const keep = screen.canKeep ? el('input', { type: 'checkbox' }) : null;
       const confirm = () =>
@@ -529,11 +615,23 @@ function body(screen: Screen): Child[] {
         el(
           'ul',
           {},
-          el('li', { textContent: 'Post, send messages and edit as you' }),
-          el('li', { textContent: 'Join your spaces' }),
+          ...(screen.bot
+            ? [el('li', { textContent: 'Post, send messages and edit for you, marked as a bot' })]
+            : [
+                el('li', { textContent: 'Post, send messages and edit as you' }),
+                el('li', { textContent: 'Join your spaces' }),
+              ]),
         ),
-        el('p', { className: 'note', textContent: 'Only link a device you own or have with you.' }),
-        el('div', { className: 'row' }, button('Link', confirm, 'primary'), button('Deny', cancel)),
+        el('p', {
+          className: 'note',
+          textContent: screen.bot ? 'Only add a bot you trust.' : 'Only link a device you own or have with you.',
+        }),
+        el(
+          'div',
+          { className: 'row' },
+          button(screen.bot ? 'Add' : 'Link', confirm, 'primary'),
+          button('Deny', cancel),
+        ),
       ];
     }
     case 'request': {
@@ -571,14 +669,13 @@ function body(screen: Screen): Child[] {
     }
     case 'revoke-confirm': {
       const p = screen.passphrase ? secretField('Passphrase') : null;
-      const since = sincePicker(screen.keyId);
-      const problem = errorSlot(screen.error);
+      const since = sinceForm([screen.keyId], screen.error);
       const rotate = el('input', { type: 'checkbox' });
       rotate.checked = screen.rotate;
-      // With "Also replace master key" the rotation comes first and the revoke follows it, from the
+      // With "Also rotate master key" the rotation comes first and the revoke follows it, from the
       // same time: the picker stays.
       const go = () => {
-        const at = pickedSince(since.input, screen.keyId, () => problem.show(HALF_TIME));
+        const at = since.read([screen.keyId]);
         if (at === null) return;
         void step(
           {
@@ -590,25 +687,28 @@ function body(screen: Screen): Child[] {
           p ? [p.input] : [],
         );
       };
+      // What rotating the master key adds, said only while it is ticked: unticked, no phrase is asked.
+      const rotateNote = el('p', {
+        className: 'note',
+        textContent: `Any copy this device has stops working. You'll enter your recovery phrase next, and the device is revoked ${since.field.length ? 'from the time above ' : ''}after your master key is rotated.`,
+      });
+      rotateNote.hidden = !rotate.checked;
+      rotate.addEventListener('change', () => (rotateNote.hidden = !rotate.checked));
       return [
-        since.label,
-        el('label', { className: 'check' }, rotate, 'Also replace master key'),
-        el('p', {
-          className: 'note',
-          textContent:
-            "Any copy this device has stops working. You'll enter your recovery phrase next, and the device is revoked from the time above after your master key is replaced.",
-        }),
+        ...since.field,
+        el('label', { className: 'check' }, rotate, 'Also rotate master key'),
+        rotateNote,
         ...(p ? [p.label] : []),
-        problem.line,
+        ...since.problem,
         el('div', { className: 'row' }, button('Revoke', go, 'danger'), button('Cancel', cancel)),
       ];
     }
     case 'enter-words': {
-      const { fields, grid } = wordsEntry(screen.position);
+      const { fields, grid, problem } = wordsEntry(screen.position, screen.error);
       const go = () => step({ kind: 'twelve-words', words: fields.map((f) => f.value.trim()).join(' ') });
       return [
         grid,
-        ...errorLine(screen.error),
+        ...problem,
         el('div', { className: 'row' }, button('Continue', go, 'primary'), button('Cancel', cancel)),
       ];
     }
@@ -618,25 +718,30 @@ function body(screen: Screen): Child[] {
         box.checked = d.lockOut;
         return { keyId: d.keyId, box, label: d.name || d.keyId };
       });
-      const name = textField('Name for this computer', '', 'Home desktop');
-      const since = sincePicker(screen.did);
-      const problem = errorSlot(null);
+      const noun = host.deviceNoun ?? 'computer';
+      const name = textField(`Name for this ${noun}`, '', noun === 'phone' ? 'My phone' : 'Home desktop');
+      // Drawn for the devices ticked to start with, which is how the service sends the screen again.
+      const since = sinceForm(
+        screen.devices.filter((d) => d.lockOut).map((d) => d.keyId),
+        null,
+      );
       const go = () => {
-        const at = pickedSince(since.input, screen.did, () => problem.show(HALF_TIME));
+        const keyIds = ticks.filter((t) => t.box.checked).map((t) => t.keyId);
+        const at = since.read(keyIds);
         if (at === null) return;
         void step({
           kind: 'lock-out',
-          keyIds: ticks.filter((t) => t.box.checked).map((t) => t.keyId),
+          keyIds,
           name: typed(name.input),
           ...(at === undefined ? {} : { since: at }),
         });
       };
+      // No DID here: the person knows the identity by its devices, and sees a DID only where it is made.
       return [
-        el('div', { className: 'link', textContent: screen.did }),
         ...ticks.map((t) => el('label', { className: 'check' }, t.box, `Remove ${t.label}`)),
-        since.label,
+        ...since.field,
         name.label,
-        problem.line,
+        ...since.problem,
         el('div', { className: 'row' }, button('Restore', go, 'primary'), button('Cancel', cancel)),
       ];
     }
@@ -650,63 +755,6 @@ function body(screen: Screen): Child[] {
           button('Cancel', cancel),
         ),
       ];
-    case 'bot-scope': {
-      const ticks = BOT_ACTIONS.map(({ action, label }) => {
-        const box = el('input', { type: 'checkbox' });
-        box.checked = action === 'read';
-        return { action, box, label };
-      });
-      const days = el('input', { type: 'number', autocomplete: 'off' });
-      days.min = '1';
-      days.max = String(BOT_DAYS_MAX);
-      days.value = String(BOT_DAYS_DEFAULT);
-      const go = () =>
-        step({
-          kind: 'bot-scope',
-          can: ticks.filter((t) => t.box.checked).map((t) => t.action),
-          days: Number(days.value),
-        });
-      return [
-        el('p', { textContent: 'Permissions' }),
-        ...ticks.map((t) => el('label', { className: 'check' }, t.box, t.label)),
-        el('label', {}, `Days (1 to ${BOT_DAYS_MAX})`, days),
-        el('p', {
-          className: 'note',
-          textContent: 'This is the most it can ever do. To change it, add the bot again.',
-        }),
-        ...errorLine(screen.error),
-        el('div', { className: 'row' }, button('Continue', go, 'primary'), button('Cancel', cancel)),
-      ];
-    }
-    case 'bot-offer':
-      // The bot can claim at any moment: wait for it now.
-      waitFor({ kind: 'wait-claim' });
-      return [
-        el('div', { className: 'link', textContent: screen.offer }),
-        el(
-          'div',
-          { className: 'row' },
-          button('Copy code', () => void navigator.clipboard?.writeText(screen.offer), 'primary'),
-          button('Cancel', cancel),
-        ),
-        el('p', {
-          className: 'note',
-          textContent: 'Anyone with this code can create a bot for you. Paste it only where your bot runs.',
-        }),
-        countdown(screen.expires, 'Waiting for the bot…'),
-      ];
-    case 'bot-match': {
-      const name = textField('Name', screen.name ?? '', 'Meeting notes bot');
-      const confirm = () => step({ kind: 'confirm', name: typed(name.input) });
-      return [
-        el('div', { className: 'code', textContent: screen.code }),
-        name.label,
-        el('p', { className: 'note', textContent: 'Only add a bot you run yourself.' }),
-        el('div', { className: 'row' }, button('Add', confirm, 'primary'), button('Cancel', cancel)),
-      ];
-    }
-    case 'bot-added':
-      return [];
     case 'master-not-kept':
       // The rotation stands: closing leaves it, and trying again needs the words once more.
       return [
@@ -719,22 +767,20 @@ function body(screen: Screen): Child[] {
       ];
     case 'rotated-not-revoked': {
       // The rotation stands: closing leaves it; trying again publishes only the revoke.
-      const since = sincePicker(picked?.keyId ?? '');
-      const problem = errorSlot(null);
+      const since = sinceForm(screen.keyIds, null);
       const go = () => {
-        const at = pickedSince(since.input, picked?.keyId ?? '', () => problem.show(HALF_TIME));
+        const at = since.read(screen.keyIds);
         if (at === null) return;
         void step({ kind: 'retry-revoke', ...(at === undefined ? {} : { since: at }) });
       };
       return [
-        since.label,
-        problem.line,
+        ...since.field,
+        ...since.problem,
         el('div', { className: 'row' }, button('Revoke now', go, 'primary'), button('Close', cancel)),
       ];
     }
     case 'restore-not-linked':
       return [
-        el('div', { className: 'link', textContent: screen.did }),
         el(
           'div',
           { className: 'row' },
@@ -742,9 +788,29 @@ function body(screen: Screen): Child[] {
           button('Close', cancel),
         ),
       ];
+    case 'name-device': {
+      const name = textField('Name', screen.name);
+      // This step publishes to the store, which can be slow to answer: Cancel stays live while it
+      // runs, and reaches the flow's cancel.
+      const stop = button('Cancel', cancel);
+      const go = () => step({ kind: 'name-device', name: typed(name.input) }, [], [stop]);
+      return [name.label, el('div', { className: 'row' }, button('Continue', go, 'primary'), stop)];
+    }
+    case 'make-stopped': {
+      // Closing leaves a pending identity pending: it is published when the app next opens. The publish
+      // tried again can be slow to answer too, so Close stays live while it runs.
+      const close = button('Close', cancel);
+      return [
+        el(
+          'div',
+          { className: 'row' },
+          button('Try again', () => step({ kind: 'try-again' }, [], [close]), 'primary'),
+          close,
+        ),
+      ];
+    }
     case 'restored':
-      return [el('div', { className: 'link', textContent: screen.did })];
-    case 'master-replaced':
+    case 'master-rotated':
     case 'master-removed':
       return [];
     case 'pending-refused':
@@ -757,49 +823,6 @@ function body(screen: Screen): Child[] {
           button('Cancel', cancel),
         ),
       ];
-    case 'preparing': {
-      // The custody service answers once the identity is published: wait for it now. It cannot be
-      // stopped part way, so the screen offers no Cancel; the bar has no value, as the work has no count.
-      waitFor({ kind: 'wait-created' });
-      const bar = el('progress');
-      bar.setAttribute('aria-label', 'Preparing your identity');
-      const started = Date.now();
-      const note = el('p', { className: 'note' });
-      const tick = () => (note.textContent = preparingNote((Date.now() - started) / 1000));
-      tick();
-      offerTimer = window.setInterval(tick, 1000);
-      return [bar, note];
-    }
-    case 'enter-email': {
-      const email = textField('Email address', '', 'you@example.org');
-      email.input.type = 'email';
-      email.input.setAttribute('autocomplete', 'email');
-      const go = () => step({ kind: 'email', email: email.input.value.trim() });
-      return [
-        email.label,
-        ...errorLine(screen.error),
-        el('div', { className: 'row' }, button('Send the code', go, 'primary'), button('Not now', cancel)),
-      ];
-    }
-    case 'enter-email-code': {
-      const code = textField('Code', '', '123456');
-      code.input.setAttribute('inputmode', 'numeric');
-      code.input.setAttribute('autocomplete', 'one-time-code');
-      const go = () => step({ kind: 'email-code', code: code.input.value.trim() }, [code.input]);
-      return [
-        code.label,
-        ...errorLine(screen.error),
-        el('div', { className: 'row' }, button('Check', go, 'primary'), button('Not now', cancel)),
-        el(
-          'div',
-          { className: 'row' },
-          button('Send a new code', () => step({ kind: 'new-code' }, [code.input])),
-          button('Change email', () => step({ kind: 'change-email' }, [code.input])),
-        ),
-      ];
-    }
-    case 'email-checked':
-      return [el('div', { className: 'link', textContent: screen.did })];
     case 'cloud-invite': {
       const invite = textField('Invite', '', 'https://…#…');
       const go = () => step({ kind: 'invite', code: invite.input.value.trim() }, [invite.input]);
@@ -825,11 +848,8 @@ function body(screen: Screen): Child[] {
     case 'cloud-added':
       return [];
     case 'identity-ready':
-      return [
-        el('div', { className: 'link', textContent: screen.did }),
-        el('p', { className: 'note', textContent: `Listed as ${screen.keyId} in your key log.` }),
-        el('p', { className: 'note', textContent: vouchedLine(screen.vouched) }),
-      ];
+      // No identifier and no log entry: the person is told the identity exists, and nothing more.
+      return [];
     case 'joined':
     case 'master-taken':
       // The identifier is shown once, when the identity is made; a device joining it needs no copy.
@@ -839,6 +859,7 @@ function body(screen: Screen): Child[] {
     case 'linked':
     case 'unlinked':
     case 'revoked':
+    case 'master-sent':
     case 'request-answered':
     case 'renamed':
     case 'failed':
@@ -853,10 +874,29 @@ function draw(screen: Screen) {
     offerTimer = undefined;
   }
   if (screen.screen !== 'enter-words') forgetWords();
+  if (screen.screen !== 'set-passphrase') keptPassphrase = null;
   const { title, lead } = heading(screen, host.deviceNoun);
-  const parts: Child[] = [el('h1', { textContent: title }), el('p', { textContent: lead }), ...body(screen)];
-  if (isLast(screen)) parts.push(el('div', { className: 'row' }, button('Done', finish, 'primary')));
+  const parts: Child[] = [
+    el('h1', { textContent: title }),
+    ...(lead ? [el('p', { textContent: lead })] : []),
+    ...body(screen),
+  ];
+  if (isLast(screen)) {
+    // The identity is made: the one button that leaves the window is the app's way in, drawn to say so.
+    const start = screen.screen === 'identity-ready';
+    parts.push(
+      el(
+        'div',
+        { className: 'row' },
+        start
+          ? button(brand?.name ? `Start using ${brand.name}` : 'Get started', finish, 'primary start')
+          : button('Done', finish, 'primary'),
+      ),
+    );
+  }
   root.replaceChildren(...parts);
+  // A closing screen says only what happened and how to leave: drawn in the middle of the window.
+  root.classList.toggle('end', isLast(screen));
   // A refused word's field first, else the first field.
   (
     root.querySelector<HTMLInputElement>('input[aria-invalid="true"]') ??

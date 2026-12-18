@@ -4,18 +4,24 @@
  * store, a template's lane and the panel host.
  */
 import { cleanup, render } from '@solidjs/testing-library';
+import { solidReactivity } from '@we/reactivity-solid';
 import { runWithGesture } from '@we/schema-shared';
 import { createEffect, createRoot, createSignal } from 'solid-js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { PanelHost } from '../src/frameworks/solid/components/PanelHost';
 import PanelLane from '../src/frameworks/solid/components/PanelLane';
-import type { ShellStore } from '../src/frameworks/solid/stores/ShellStore';
-import { ShellStoreProvider, useShellStore } from '../src/frameworks/solid/stores/ShellStore';
-import { APP_PANEL_SCOPE, panelInstances, publishPanelInstances } from '../src/shared/registries/panelInstances';
+import { StoreRegistryContext } from '../src/frameworks/solid/stores/useStore';
+import { APP_PANEL_SCOPE } from '../src/shared/panelScope';
+import { createBrowserPlatform } from '../src/shared/platform/browser';
+import { createPanelInstances } from '../src/shared/registries/panelInstances';
 import { provideChromeBag, provideTemplateBag } from '../src/shared/registries/templateBag';
 import { setTemplatePanels } from '../src/shared/registries/templatePanels';
 import { buildTemplateBag, CHROME_TIER } from '../src/shared/registries/templateSurface';
+import type { LayoutStore } from '../src/shared/stores/LayoutStore';
+import { createHostPrompts } from '../src/shared/stores/prompts';
+import type { ShellStore } from '../src/shared/stores/ShellStore';
+import { shellAndLayout } from './support/shellPorts';
 
 let release: (() => void)[] = [];
 
@@ -44,21 +50,26 @@ afterEach(() => {
 });
 
 function mount() {
-  let store!: ShellStore;
-  const Grab = () => {
-    store = useShellStore();
+  let store!: ShellStore & LayoutStore;
+  const { container } = render(() => {
+    store = shellAndLayout(solidReactivity, {
+      platform: createBrowserPlatform(),
+      prompts: createHostPrompts(solidReactivity),
+    });
     // The store keeps instances under a DID — as SessionStore provides it in the app.
     store.provideAgentDid(() => 'did:test:me');
-    release.push(provideChromeBag(buildTemplateBag({ shellStore: store } as never, { grants: CHROME_TIER }) as never));
-    return null;
-  };
-  const { container } = render(() => (
-    <ShellStoreProvider>
-      <Grab />
-      <PanelLane lane="side" width="320px" />
-      <PanelHost />
-    </ShellStoreProvider>
-  ));
+    release.push(
+      provideChromeBag(
+        buildTemplateBag({ shellStore: store, layoutStore: store } as never, { grants: CHROME_TIER }) as never,
+      ),
+    );
+    return (
+      <StoreRegistryContext.Provider value={{ shellStore: store, layoutStore: store }}>
+        <PanelLane lane="side" width="320px" />
+        <PanelHost />
+      </StoreRegistryContext.Provider>
+    );
+  });
   const shown = () =>
     [...container.querySelectorAll('.inspecting')]
       .filter((el) => !el.closest('[style*="display: none"]'))
@@ -177,11 +188,11 @@ describe('an instance kept under the app', () => {
   it('shows a space-bound one only while its space is — hidden, not closed, elsewhere', async () => {
     const { store, all } = mount();
     const [here, setHere] = createSignal('uuid-a');
-    store.provideSpaceGate((uuid) => uuid === here());
+    store.provideDatasetOnScreen((uuid) => uuid === here());
 
     const bound = store.openPanel(
       'inspector',
-      { perspectiveUuid: 'uuid-a', name: 'Ada' },
+      { datasetId: 'uuid-a', name: 'Ada' },
       { key: 'uuid-a', scope: APP_PANEL_SCOPE },
     );
     const global = store.openPanel('inspector', { name: 'Bo' }, { key: 'global', scope: APP_PANEL_SCOPE });
@@ -191,7 +202,7 @@ describe('an instance kept under the app', () => {
     await vi.waitFor(() => expect(all()).not.toContain('Ada'));
     // The space-bound one is out of the list but still kept — the global one never left.
     expect(store.panelInstances().map((instance) => instance.id)).toEqual([global]);
-    const kept = JSON.parse(localStorage.getItem('we-local:shell.panelInstances') ?? '{}') as Record<
+    const kept = JSON.parse(localStorage.getItem('we-local:layout.panelInstances') ?? '{}') as Record<
       string,
       Record<string, Record<string, { id: string }>>
     >;
@@ -214,8 +225,8 @@ describe('a logout that does not reload', () => {
     const [who, setWho] = createSignal('did:test:me');
     store.provideAgentDid(who);
 
-    // An app-scope chat open under one agent — the sort whose inputs name a perspective.
-    store.openPanel('inspector', { name: 'Ada', perspectiveUuid: 'uuid-a' }, { scope: APP_PANEL_SCOPE });
+    // An app-scope chat open under one agent — the sort whose inputs name a dataset.
+    store.openPanel('inspector', { name: 'Ada', datasetId: 'uuid-a' }, { scope: APP_PANEL_SCOPE });
     expect(store.panelInstances()).toHaveLength(1);
 
     // Out and in as somebody else, no reload: her panels are not there for him.
@@ -223,7 +234,7 @@ describe('a logout that does not reload', () => {
     await vi.waitFor(() => expect(store.panelInstances()).toHaveLength(0));
 
     // Nothing of hers persisted under his key; her records sit under hers.
-    const kept = JSON.parse(localStorage.getItem('we-local:shell.panelInstances') ?? '{}') as Record<
+    const kept = JSON.parse(localStorage.getItem('we-local:layout.panelInstances') ?? '{}') as Record<
       string,
       Record<string, Record<string, { id: string }>>
     >;
@@ -241,20 +252,37 @@ describe('a template opening a panel unasked', () => {
   it('still opens, but leaves Settings in front and the dock hidden', () => {
     const { store } = mount();
     store.togglePanelsHidden();
-    store.openShellView('settings');
+    store.openView('settings');
 
     store.openPanel('inspector', { name: 'Ada' }, { viaTemplate: true });
 
     // The instance opened — ambient means ambient — and nothing moved for it.
     expect(store.panelInstances()).toHaveLength(1);
-    expect(store.activeShellView()).toBe('settings');
+    expect(store.activeView()).toBe('settings');
     expect(store.panelsHidden()).toBe(true);
 
     // The same call with a person's press behind it brings the panel forward as it always did.
     runWithGesture({ at: {} as Event } as never, () =>
       store.openPanel('inspector', { name: 'Bo' }, { viaTemplate: true }),
     );
-    expect(store.activeShellView()).toBe(null);
+    expect(store.activeView()).toBe('');
+    expect(store.panelsHidden()).toBe(false);
+  });
+
+  it('reveals the same way: an open panel answers, and comes forward only under a press', () => {
+    const { store } = mount();
+    const ada = store.openPanel('inspector', { name: 'Ada' });
+    store.togglePanelsHidden();
+    store.openView('settings');
+
+    expect(store.revealPanel('inspector', { name: 'Ada' }, { viaTemplate: true })).toBe(ada);
+    expect(store.activeView()).toBe('settings');
+    expect(store.panelsHidden()).toBe(true);
+
+    runWithGesture({ at: {} as Event } as never, () =>
+      store.revealPanel('inspector', { name: 'Ada' }, { viaTemplate: true }),
+    );
+    expect(store.activeView()).toBe('');
     expect(store.panelsHidden()).toBe(false);
   });
 });
@@ -264,6 +292,7 @@ describe('a republish that changes no record', () => {
     const ada = { id: 'a', panel: 'inspector', inputs: { name: 'Ada' }, opened: 1 };
     const bo = { id: 'b', panel: 'inspector', inputs: { name: 'Bo' }, opened: 2 };
     let fired = 0;
+    const { panelInstances, publishPanelInstances } = createPanelInstances(solidReactivity);
     const dispose = createRoot((done) => {
       createEffect(() => {
         panelInstances();

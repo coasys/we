@@ -1,14 +1,15 @@
 /**
- * A workflow being edited, and every edit a person can make to it — as pure functions over a value, so the
- * store holding the draft is a signal and these, and every edit is testable without one.
+ * A workflow being edited, and every edit a person can make to it — as pure functions over a value, so
+ * the template holding the draft holds a value, and every edit is testable without one. The
+ * `requirements` function catalog wraps these as commands (`sources/workflowEdit.ts`).
  *
  * Each edit either returns the next draft or a sentence saying why it cannot be made. Nothing here
- * writes anywhere: saving is the store's, through the workflow port, and what a backend refuses it says
- * with {@link validateWorkflowDefinition} before anything is sent.
+ * writes anywhere: saving is the workflow store's, through the workflow port, and what a backend
+ * refuses it says with {@link validateWorkflowDefinition} before anything is sent.
  */
 import type { Requirement, WorkflowDefinition, WorkflowState } from '@we/backend-shared';
 
-import { toDefinition, toLanes, type WorkflowLanes, type WorkflowSequenceRule } from './workflowLanes';
+import { toDefinition, toLanes, type WorkflowLanes, type WorkflowSequenceRule } from './kernels/workflowLanes';
 
 export interface WorkflowDraft {
   name: string;
@@ -52,6 +53,21 @@ export const definitionOf = (draft: WorkflowDraft): WorkflowDefinition =>
 
 const allStates = (draft: WorkflowDraft) => draft.model.lanes.flatMap((lane) => lane.states);
 
+/** A workflow's name from what a person typed: its words, capitalised and run together. */
+export function workflowNameOf(label: string): string {
+  return label
+    .split(/[^A-Za-z0-9]+/)
+    .filter(Boolean)
+    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+    .join('');
+}
+
+/** A workflow's name as a person reads it: "DesignReview" → "Design review". */
+export function workflowLabelOf(name: string): string {
+  const words = name.replace(/([a-z0-9])([A-Z])/g, '$1 $2').toLowerCase();
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
 /** A state name from what a person typed: lower case, words joined by `-`. */
 export function stateNameOf(label: string): string {
   return label
@@ -84,7 +100,7 @@ export function addStep(draft: WorkflowDraft, lane: number, label: string, after
   const name = fresh(draft, label);
   if (typeof name !== 'string') return name;
   const target = draft.model.lanes[lane];
-  if (!target) return { refused: 'There is no such lane.' };
+  if (!target) return { refused: 'There is no such line.' };
   const at = after === undefined ? 0 : target.states.indexOf(after) + 1;
   if (after !== undefined && at === 0) return { refused: `"${stateLabelOf(after)}" is not on that lane.` };
   const states = [...target.states.slice(0, at), name, ...target.states.slice(at)];
@@ -102,7 +118,7 @@ export function removeStep(draft: WorkflowDraft, name: string): DraftEdit {
     return { refused: `A branch leaves from or rejoins at "${stateLabelOf(name)}". Move or remove the branch first.` };
   }
   if (lanes[0].states.length === 1 && lanes[0].states[0] === name) {
-    return { refused: 'A workflow needs at least one step on its main line.' };
+    return { refused: 'A flow needs at least one step on its main line.' };
   }
   const next = lanes.map((lane) => ({ ...lane, states: lane.states.filter((s) => s !== name) }));
   const { [name]: _removed, ...states } = draft.states;
@@ -198,8 +214,8 @@ export function setRule(draft: WorkflowDraft, rule: WorkflowSequenceRule): Draft
 export function addException(draft: WorkflowDraft, from: string, to: string, name?: string): DraftEdit {
   const states = allStates(draft);
   if (!states.includes(from) || !states.includes(to))
-    return { refused: 'Both ends of a move must be steps of this workflow.' };
-  if (from === to) return { refused: 'A move from a step to itself goes nowhere.' };
+    return { refused: 'A next step must go between two steps of this flow.' };
+  if (from === to) return { refused: 'A step cannot lead to itself.' };
   if (definitionOf(draft).transitions.some((m) => m.from === from && m.to === to)) {
     return { refused: `"${stateLabelOf(from)}" already moves to "${stateLabelOf(to)}".` };
   }
@@ -228,7 +244,7 @@ export function setStepHint(draft: WorkflowDraft, name: string, hint: string): D
 export type WorkflowPreset = 'blank' | 'review' | 'proposal';
 
 /**
- * What "New workflow" starts from. A preset is a draft, not a stored record: nothing is written into a
+ * What "New flow" starts from. A preset is a draft, not a stored record: nothing is written into a
  * space until somebody saves.
  *
  * What a step requires is about *entering* it, whichever move leads there — so a way out that one

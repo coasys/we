@@ -65,8 +65,12 @@ const REGISTRY_FILE: &str = "registry.json";
 /// Ceiling on a cached profile picture, in data-URI characters. ~192 KB, far above an 80px PNG.
 const MAX_AVATAR_CHARS: usize = 200_000;
 
-#[derive(Serialize, Deserialize, Clone, Debug)]
+#[derive(Serialize, Deserialize, Clone, Debug, Default)]
 pub struct AccountEntry {
+    /// Defaulted so an entry the electron host wrote before an account was named still reads: one
+    /// entry that fails to parse makes the whole registry read as empty, and the next write then
+    /// drops the selection and every other account's metadata.
+    #[serde(default)]
     pub name: String,
     pub path: PathBuf,
     /// Cached profile picture as a small data URI. See `Account::avatar`.
@@ -75,6 +79,11 @@ pub struct AccountEntry {
     /// Setup was never finished. See `prune_abandoned`.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub provisional: bool,
+    /// Everything else the entry holds that this host does not model — the electron host keeps the
+    /// account's `servers` and `serving` here. Kept verbatim so a write from this host (selecting
+    /// another account, say) does not erase what only the other host understands.
+    #[serde(flatten)]
+    pub extra: serde_json::Map<String, serde_json::Value>,
 }
 
 /// The shape the UI consumes. `id` is the data path — stable, and unique by construction, so
@@ -168,20 +177,16 @@ pub struct ExecutorSettingsUpdate {
 }
 
 pub struct AccountRegistry {
-    config_dir: PathBuf,
     default_path: PathBuf,
     default_name: String,
 }
 
 impl AccountRegistry {
-    pub fn new(config_dir: PathBuf, default_path: PathBuf) -> Self {
-        let registry = AccountRegistry {
-            config_dir,
+    pub fn new(default_path: PathBuf) -> Self {
+        AccountRegistry {
             default_path,
             default_name: "Main".to_string(),
-        };
-        registry.migrate_legacy_layout();
-        registry
+        }
     }
 
     fn registry_path(&self) -> PathBuf {
@@ -191,15 +196,6 @@ impl AccountRegistry {
     /// Accounts this app creates, and the registry, both inside the container.
     fn managed_root(&self) -> PathBuf {
         self.default_path.join(CONTAINER_DIR)
-    }
-
-    /// Where accounts lived before they moved into the container. Migrated on construction.
-    fn legacy_root(&self) -> PathBuf {
-        self.config_dir.join("agents")
-    }
-
-    fn legacy_registry(&self) -> PathBuf {
-        self.config_dir.join("we-accounts.json")
     }
 
     /// Every account directory that exists right now.
@@ -239,81 +235,6 @@ impl AccountRegistry {
                     .collect()
             })
             .unwrap_or_default()
-    }
-
-    /// Move accounts out of the pre-container layout, once.
-    ///
-    /// Their directories move rather than being re-registered in place: the point of the container
-    /// is that one `mv` takes everything, which a path left behind in the app's config directory
-    /// would quietly break. Registry paths are rewritten to match.
-    fn migrate_legacy_layout(&self) {
-        if self.registry_path().exists() || !self.legacy_registry().exists() {
-            return;
-        }
-        let Some(legacy) = fs::read_to_string(self.legacy_registry())
-            .ok()
-            .and_then(|d| serde_json::from_str::<RegistryState>(&d).ok())
-        else {
-            return;
-        };
-
-        let (legacy_root, managed) = (self.legacy_root(), self.managed_root());
-        if fs::create_dir_all(&managed).is_err() {
-            return;
-        }
-
-        let mut moved: Vec<(PathBuf, PathBuf)> = Vec::new();
-        for account in &legacy.accounts {
-            let Ok(rest) = account.path.strip_prefix(&legacy_root) else {
-                continue;
-            };
-            let target = managed.join(rest);
-            if !account.path.exists() || target.exists() {
-                continue;
-            }
-            match fs::rename(&account.path, &target) {
-                Ok(()) => moved.push((account.path.clone(), target)),
-                // Across filesystems rename fails; leave it registered where it is rather than
-                // copying gigabytes of Holochain state. The scan still finds it by its path.
-                Err(e) => eprintln!("[accounts] Could not move an account into the container: {e}"),
-            }
-        }
-
-        let rewrite = |p: &PathBuf| {
-            moved
-                .iter()
-                .find(|(from, _)| from == p)
-                .map(|(_, to)| to.clone())
-                .unwrap_or_else(|| p.clone())
-        };
-        let count = legacy.accounts.len();
-        let _ = self.write(&RegistryState {
-            accounts: legacy
-                .accounts
-                .iter()
-                .map(|a| AccountEntry {
-                    path: rewrite(&a.path),
-                    ..a.clone()
-                })
-                .collect(),
-            selected_path: legacy.selected_path.as_ref().map(rewrite),
-            executor: legacy.executor,
-        });
-        // Retire the old file, or this runs again every time the container goes away — and the
-        // container going away is the supported way to start fresh. Keying "already migrated" on
-        // the new registry existing was wrong for exactly the case the container exists to serve:
-        // wiping it deletes that registry while leaving this one, so the next boot repopulated the
-        // fresh container with the accounts that had just been deleted.
-        //
-        // Renamed rather than deleted: it is the only record of a layout we no longer write.
-        let retired = self.legacy_registry().with_extension("json.migrated");
-        if let Err(e) = fs::rename(self.legacy_registry(), retired) {
-            eprintln!("[accounts] Migrated, but could not retire the old registry: {e}");
-        }
-        println!(
-            "[accounts] Migrated {count} account(s) into {}",
-            managed.display()
-        );
     }
 
     fn read(&self) -> RegistryState {
@@ -462,16 +383,19 @@ impl AccountRegistry {
                 // No entry means a directory nobody has named yet — the default account on a first
                 // run, or one restored by renaming a backup back before its metadata caught up.
                 let meta = state.accounts.iter().find(|a| a.path == path);
-                let name = meta.map(|m| m.name.clone()).unwrap_or_else(|| {
-                    if path == self.default_path {
-                        self.default_name.clone()
-                    } else {
-                        path.file_name()
-                            .unwrap_or_default()
-                            .to_string_lossy()
-                            .to_string()
-                    }
-                });
+                let name = meta
+                    .map(|m| m.name.clone())
+                    .filter(|n| !n.is_empty())
+                    .unwrap_or_else(|| {
+                        if path == self.default_path {
+                            self.default_name.clone()
+                        } else {
+                            path.file_name()
+                                .unwrap_or_default()
+                                .to_string_lossy()
+                                .to_string()
+                        }
+                    });
                 Account {
                     id: path.to_string_lossy().to_string(),
                     has_agent: has_agent(&path),
@@ -517,6 +441,7 @@ impl AccountRegistry {
             // directory, a placeholder name and no identity, and would otherwise sit in the
             // switcher forever looking real.
             provisional: true,
+            ..Default::default()
         });
         state.selected_path = Some(path.clone());
         self.write(&state)?;
@@ -559,8 +484,7 @@ impl AccountRegistry {
             state.accounts.push(AccountEntry {
                 name: String::new(),
                 path: target.clone(),
-                avatar: None,
-                provisional: false,
+                ..Default::default()
             });
         }
 
@@ -755,10 +679,9 @@ mod tests {
                 .unwrap()
                 .as_nanos()
         ));
-        let config_dir = root.join("config");
         let default_path = root.join(".ad4m");
         fs::create_dir_all(&default_path).unwrap();
-        let registry = AccountRegistry::new(config_dir, default_path.clone());
+        let registry = AccountRegistry::new(default_path.clone());
         (root, default_path, registry)
     }
 
@@ -814,6 +737,22 @@ mod tests {
     }
 
     #[test]
+    fn an_entry_with_no_stored_name_lists_under_the_default_name() {
+        let (root, default_path, registry) = temp_registry();
+        let state: RegistryState = serde_json::from_str(&format!(
+            r#"{{"accounts":[{{"path":{}}}]}}"#,
+            serde_json::to_string(&default_path.to_string_lossy()).unwrap()
+        ))
+        .expect("a nameless entry must still parse");
+        assert_eq!(state.accounts[0].name, "");
+        registry.write(&state).unwrap();
+
+        let accounts = registry.list();
+        assert_eq!(accounts[0].name, "Main");
+        fs::remove_dir_all(root).ok();
+    }
+
+    #[test]
     fn keeps_created_accounts_inside_the_container() {
         let (root, default_path, registry) = temp_registry();
         let created = registry.create().unwrap();
@@ -837,7 +776,7 @@ mod tests {
         fs::rename(&default_path, &stashed).unwrap();
 
         // Everything went with it — accounts and the metadata describing them.
-        let fresh = AccountRegistry::new(root.join("config"), default_path.clone());
+        let fresh = AccountRegistry::new(default_path.clone());
         assert!(fresh.list().is_empty());
         // ...and merely listing must not recreate the container, or the reset would undo itself.
         assert_eq!(fresh.resolve_active_path(), default_path);
@@ -845,7 +784,7 @@ mod tests {
 
         fs::rename(&stashed, &default_path).unwrap();
 
-        let restored = AccountRegistry::new(root.join("config"), default_path.clone());
+        let restored = AccountRegistry::new(default_path.clone());
         let mut names: Vec<String> = restored.list().into_iter().map(|a| a.name).collect();
         names.sort();
         assert_eq!(names, vec!["Personal".to_string(), "Work".to_string()]);
@@ -897,39 +836,6 @@ mod tests {
     }
 
     #[test]
-    fn migration_does_not_run_again_when_the_container_is_wiped() {
-        // The container going away is the supported way to start fresh. Keying "already migrated"
-        // on the new registry existing meant wiping it left the old file to repopulate the next
-        // boot with the accounts that had just been deleted.
-        let (root, default_path, _) = temp_registry();
-        let config_dir = root.join("config");
-        fs::create_dir_all(&config_dir).unwrap();
-        fs::write(
-            config_dir.join("we-accounts.json"),
-            serde_json::to_string(&RegistryState {
-                accounts: vec![AccountEntry {
-                    name: "Ghost".to_string(),
-                    path: default_path.clone(),
-                    avatar: None,
-                    provisional: false,
-                }],
-                selected_path: Some(default_path.clone()),
-                executor: None,
-            })
-            .unwrap(),
-        )
-        .unwrap();
-        AccountRegistry::new(config_dir.clone(), default_path.clone());
-
-        fs::remove_dir_all(&default_path).unwrap();
-        fs::create_dir_all(&default_path).unwrap(); // as `init` scaffolds it on the next boot
-
-        let after = AccountRegistry::new(config_dir, default_path);
-        assert_eq!(after.list()[0].name, "Main");
-        fs::remove_dir_all(root).ok();
-    }
-
-    #[test]
     fn reads_the_registry_the_electron_host_writes() {
         // The two hosts share one file. This host used to expect `selected_path` while the other
         // wrote `selectedPath`, so each read the other's file as malformed, fell back to an empty
@@ -949,7 +855,7 @@ mod tests {
         )
         .unwrap();
 
-        let registry = AccountRegistry::new(root.join("config"), default_path.clone());
+        let registry = AccountRegistry::new(default_path.clone());
         let listed = registry.list();
 
         assert_eq!(
@@ -1071,42 +977,73 @@ mod tests {
         )
         .unwrap();
 
-        let registry = AccountRegistry::new(root.join("config"), default_path.clone());
+        let registry = AccountRegistry::new(default_path.clone());
         assert_eq!(registry.resolve_active_path(), default_path);
         fs::remove_dir_all(root).ok();
     }
 
     #[test]
-    fn migrates_the_pre_container_layout() {
-        let (root, default_path, _) = temp_registry();
-        let config_dir = root.join("config");
-        let legacy = config_dir.join("agents").join("work");
-        seed_ad4m_data(&legacy);
-        fs::write(
-            config_dir.join("we-accounts.json"),
-            serde_json::to_string(&RegistryState {
-                accounts: vec![AccountEntry {
-                    name: "Work".to_string(),
-                    path: legacy.clone(),
-                    avatar: None,
-                    provisional: false,
-                }],
-                selected_path: Some(legacy.clone()),
-                executor: None,
-            })
-            .unwrap(),
-        )
-        .unwrap();
+    fn selecting_an_account_keeps_the_servers_the_electron_host_stored() {
+        let (root, default_path, registry) = temp_registry();
+        let other = default_path.join("we-accounts").join("other");
+        fs::create_dir_all(&other).unwrap();
+        let registry_file = default_path.join("we-accounts").join("registry.json");
+        let written = serde_json::json!({
+            "accounts": [{
+                "name": "Main",
+                "path": default_path,
+                "servers": [{ "address": "https://192.168.1.20:12000", "name": "home" }],
+                "serving": "https://192.168.1.20:12000"
+            }],
+            "selectedPath": default_path
+        });
+        fs::write(&registry_file, written.to_string()).unwrap();
 
-        let migrated = AccountRegistry::new(config_dir, default_path.clone());
+        registry.select(&other.to_string_lossy()).unwrap();
 
-        // The directory moved rather than being registered where it lay: leaving it outside would
-        // quietly break the promise that moving the container takes everything.
-        let target = default_path.join("we-accounts").join("work");
-        assert!(target.exists());
-        assert!(!legacy.exists());
-        assert_eq!(migrated.resolve_active_path(), target);
-        assert!(migrated.list().iter().any(|a| a.name == "Work"));
+        let back: serde_json::Value =
+            serde_json::from_str(&fs::read_to_string(&registry_file).unwrap()).unwrap();
+        assert_eq!(back["selectedPath"], serde_json::json!(other));
+        assert_eq!(
+            back["accounts"][0]["servers"],
+            written["accounts"][0]["servers"]
+        );
+        assert_eq!(
+            back["accounts"][0]["serving"],
+            written["accounts"][0]["serving"]
+        );
+        assert_eq!(back["accounts"][0]["name"], "Main");
+        fs::remove_dir_all(root).ok();
+    }
+
+    #[test]
+    fn a_nameless_entry_does_not_make_the_whole_registry_read_as_empty() {
+        let (root, default_path, registry) = temp_registry();
+        let other = default_path.join("we-accounts").join("other");
+        fs::create_dir_all(&other).unwrap();
+        let registry_file = default_path.join("we-accounts").join("registry.json");
+        // The electron host adds an entry with a name when it first adds a host; older builds wrote
+        // one without. Either way the other accounts' metadata and the selection must survive.
+        let written = serde_json::json!({
+            "accounts": [
+                { "path": other, "servers": [{ "address": "https://h.example:1", "name": "h" }] },
+                { "name": "Main", "path": default_path, "avatar": "data:image/png;base64,aGk=" }
+            ],
+            "selectedPath": other
+        });
+        fs::write(&registry_file, written.to_string()).unwrap();
+
+        assert_eq!(registry.resolve_active_path(), other);
+        let accounts = registry.list();
+        assert_eq!(
+            accounts
+                .iter()
+                .find(|a| a.id == default_path.to_string_lossy())
+                .unwrap()
+                .avatar
+                .as_deref(),
+            Some("data:image/png;base64,aGk=")
+        );
         fs::remove_dir_all(root).ok();
     }
 

@@ -4,7 +4,7 @@
  * Work the opening screen does not need waits until that screen has drawn.
  *
  * Opening an existing space at cold boot used to put everything on the wire at once: the Feed's first
- * page, and beside it the sidebar's calls, the workflow list, the extraction panel's reads (hundreds
+ * page, and beside it the sidebar's calls, the workflow list, the interpretation panel's reads (hundreds
  * of kilobytes of schema and staged suggestions), the members and their profiles, presence, the call
  * policy, the model status, the hosting balance, the file-storage language and the sharing templates.
  * One executor answers them in turn, so the page the reader opened for came back behind all of it.
@@ -114,21 +114,25 @@ export function createFirstScreen(deps: FirstScreenDeps): FirstScreen {
 
 /**
  * Whether what is on screen is the first screen, drawn: a template is up and, where the address names
- * a space, that space is the one on screen with its collection known (`spaceStore.rootLoaded`).
+ * a space, that space is the one on screen with its record there (`spaceShown`), and so its collection.
  *
- * The space is checked, not only `rootLoaded`: before any space is chosen there is no collection to
- * wait for, so `rootLoaded` is already true, and the boot screen's template counted as the first
- * screen — the held work started a second before the Feed did and sat beside its first read. An
- * address naming no space (home, settings) is drawn with its template.
+ * The space is checked as well as its record: before any space is chosen there is no record to wait
+ * for, and the boot screen's template counted as the first screen — the held work started a second
+ * before the Feed did and sat beside its first read. An address naming no space (home, settings) is
+ * drawn with its template.
  */
 export function firstScreenDrawn(screen: {
   templateId: string | undefined;
-  rootLoaded: boolean;
+  /**
+   * The space on screen's record is there — from the spaces list's row or its own read — or the
+   * dataset on screen is no space and has none to wait for.
+   */
+  spaceShown: boolean;
   segments: readonly string[];
   /** Whether the space on screen is the one the address names — `datasetAddressedBy`. */
   addresses: (segment: string) => boolean;
 }): boolean {
-  if (!screen.templateId || !screen.rootLoaded) return false;
+  if (!screen.templateId) return false;
   const [section, addressed] = screen.segments;
-  return section !== 'space' || screen.addresses(addressed ?? '');
+  return section !== 'space' || (screen.spaceShown && screen.addresses(addressed ?? ''));
 }

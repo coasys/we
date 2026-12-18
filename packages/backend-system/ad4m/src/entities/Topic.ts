@@ -2,7 +2,7 @@
  * GENERATED from src/manifest/Topic.ts — do not edit here.
  *
  * The manifest module is the source of truth: its schema, hints and prose. Rebuild with
- * `pnpm --filter @we/entities generate:classes` after changing it.
+ * `pnpm --filter @we/backend-ad4m generate:classes` after changing it.
  */
 import { Flag, Model, Property } from '@coasys/ad4m';
 
@@ -57,9 +57,9 @@ import { WeNode } from './WeNode';
  * Both become relevant together, if and when classification against a supplied vocabulary is
  * something the executor can do.
  */
-@Model({ name: 'Topic' })
+@Model({ name: 'Topic', namespace: 'we://' })
 export class Topic extends WeNode {
-  @Flag({ through: 'we://flag', value: 'we://topic' })
+  @Flag({ through: 'http://www.w3.org/1999/02/22-rdf-syntax-ns#type', value: 'we://Topic' })
   flag: string = '';
 
   /**

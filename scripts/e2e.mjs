@@ -45,6 +45,21 @@ export const SUITES = {
     build: [{ command: 'pnpm', args: ['build:web'], env: { WE_SEED: 'seeds/coasys.seed.json' } }],
     run: [{ command: 'pnpm', args: ['--filter', '@we/app-web', 'test:spaces'] }],
   },
+  'feed-scale': {
+    kind: 'journey',
+    about: 'The Feed of a space holding up to a million messages, timed in the built app (apps/we-web/e2e/feed-scale).',
+    executor: true,
+    build: [{ command: 'pnpm', args: ['build:web'], env: { WE_SEED: 'seeds/coasys.seed.json' } }],
+    // The run's seed is also the build's: `serveDist` serves the CSP of the seed `WE_SEED` names,
+    // and a Coasys build served under `we-seed.json`'s policy can have its requests blocked.
+    run: [
+      {
+        command: 'pnpm',
+        args: ['--filter', '@we/app-web', 'test:feed-scale'],
+        env: { WE_SEED: 'seeds/coasys.seed.json' },
+      },
+    ],
+  },
   'backend-live': {
     kind: 'contract',
     about: "The AD4M adapter against a real executor: the capability check and the backend contract's suite.",
@@ -56,20 +71,6 @@ export const SUITES = {
       },
     ],
     run: [{ command: 'pnpm', args: ['verify:ad4m'] }],
-  },
-  'custody-live': {
-    kind: 'contract',
-    about: 'The custody service with a real identity-store and two executors (needs AD4M_REPO).',
-    executor: true,
-    build: [],
-    run: [
-      {
-        command: 'cargo',
-        args: ['test', '--features', 'cheap-kdf', '--test', 'live', '--', '--nocapture'],
-        cwd: 'crates/custody',
-        env: { CUSTODY_LIVE: '1' },
-      },
-    ],
   },
   'browser-layout': {
     kind: 'layout',

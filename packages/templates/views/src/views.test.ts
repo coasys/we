@@ -67,7 +67,7 @@ describe('the built-in views', () => {
 /**
  * The feed asks for posts, and a post is not every record that happens to be stored like one.
  *
- * `createPost` writes a reply as well as a post. A reply carries `kind: 'reply'`, but a reply made
+ * `core.createPost` writes a reply as well as a post. A reply carries `kind: 'reply'`, but a reply made
  * before that was written carried `kind: 'post'`, and nothing said so until replies could be written
  * from anywhere — then every comment in the space appeared in the feed as a post of its own. Asking
  * whether the record answers something is what separates them, whatever its kind says.

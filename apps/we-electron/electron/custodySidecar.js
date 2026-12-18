@@ -1,5 +1,5 @@
 /**
- * The custody service, as the `we-custody` sidecar (`crates/custody`, `src/sidecar.rs`): the person's
+ * The custody service, as the `ad4m-custody` sidecar (ad4m's `ad4m-custody`, `src/sidecar.rs`): the person's
  * master key and the identity flows, in a process of its own beside the executor. The Tauri app
  * links the same crate; here it is a child process because the main process is Node.
  *
@@ -26,16 +26,24 @@ const EXIT_GRACE_MS = 3_000;
  * The command, arguments and environment of one sidecar start, and `stdin`: the line to write to it
  * before anything else, the credential.
  */
-export function custodySpawn({ binary, executorPort, credential, baseEnv }) {
+export function custodySpawn({ binary, executorPort, network, credential, baseEnv }) {
+  // The network picks the custody folder and the names in the secret store: no default, a sidecar
+  // of the wrong one would keep a staging app's keys beside production's.
+  if (network !== 'development' && network !== 'staging' && network !== 'production') {
+    throw new Error(
+      `[we] the custody sidecar needs the network, development, staging or production, not ${JSON.stringify(network)}`,
+    );
+  }
   if (typeof credential !== 'string' || !credential.trim() || /[\r\n]/.test(credential)) {
     throw new Error('[we] the custody sidecar needs the custody credential, one non-blank line');
   }
   // The admin credential is the renderer's, and a custody credential travels on stdin only.
   const env = withoutCustodyCredential(baseEnv);
   delete env.AD4M_ADMIN_CREDENTIAL;
+  delete env.WE_EXTERNAL_AD4M_TOKEN;
   return {
     command: binary,
-    args: ['--executor-port', String(executorPort)],
+    args: ['--executor-port', String(executorPort), '--network', network],
     env,
     stdin: `${credential}\n`,
   };
@@ -93,12 +101,19 @@ export function custodyClient(child) {
 export function startCustody({
   binary,
   executorPort,
+  network,
   credential,
   baseEnv = process.env,
   log = console.log,
   onExit = () => {},
 }) {
-  const { command, args, env, stdin } = custodySpawn({ binary, executorPort, credential, baseEnv });
+  const { command, args, env, stdin } = custodySpawn({
+    binary,
+    executorPort,
+    network,
+    credential,
+    baseEnv,
+  });
   // A group of its own, as the executor's is, so a stop can reach it whatever it started.
   const child = spawn(command, args, { detached: true, stdio: ['pipe', 'pipe', 'pipe'], env });
   child.unref();
@@ -136,7 +151,8 @@ export function startCustody({
  * or killed from outside — is started again, so identity does not stay off for the rest of the
  * session. Not endlessly: a sidecar that cannot stay up is broken, and a loop would only fill the
  * log, so after `restarts` stops within `windowMs` it is left off. A supervisor stopped on purpose
- * starts nothing again.
+ * starts nothing again. A start that throws (a credential that is not one line, say) leaves it off
+ * too, rather than stopping whatever called it: the app opens with identity off.
  */
 export function superviseCustody({ start, restarts = 3, windowMs = 60_000, now = Date.now, log = console.error }) {
   let current = null;
@@ -144,23 +160,28 @@ export function superviseCustody({ start, restarts = 3, windowMs = 60_000, now =
   let stopped = false;
 
   const run = () => {
-    const started = start({
-      onExit: ({ code, signal }) => {
-        if (stopped || current !== started) return;
-        current = null;
-        const at = now();
-        crashes = crashes.filter((then) => at - then < windowMs);
-        if (crashes.length >= restarts) {
-          log(
-            `[custody] stopped ${restarts + 1} times within ${windowMs / 1000} s (last: code ${code}, signal ${signal}); identity is off until the executor starts again.`,
-          );
-          return;
-        }
-        crashes.push(at);
-        log(`[custody] stopped on its own (code ${code}, signal ${signal}); starting it again.`);
-        run();
-      },
-    });
+    let started = null;
+    try {
+      started = start({
+        onExit: ({ code, signal }) => {
+          if (stopped || current !== started) return;
+          current = null;
+          const at = now();
+          crashes = crashes.filter((then) => at - then < windowMs);
+          if (crashes.length >= restarts) {
+            log(
+              `[custody] stopped ${restarts + 1} times within ${windowMs / 1000} s (last: code ${code}, signal ${signal}); identity is off until the executor starts again.`,
+            );
+            return;
+          }
+          crashes.push(at);
+          log(`[custody] stopped on its own (code ${code}, signal ${signal}); starting it again.`);
+          run();
+        },
+      });
+    } catch (err) {
+      log(`[custody] could not start (${err.message}); identity is off until the executor starts again.`);
+    }
     current = started;
   };
   run();

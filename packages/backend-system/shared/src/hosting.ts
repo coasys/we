@@ -12,7 +12,7 @@
  */
 
 /** Where a listing stands. `delisted` carries a {@link DelistReason}. */
-export type ListingState = 'listed' | 'unreachable' | 'delisted' | 'withdrawn';
+export type ListingState = 'listed' | 'unreachable' | 'delisted' | 'withdrawing' | 'withdrawn';
 
 /** Why the index took a listing down, as it names it. A reason this build does not know stays text. */
 export type DelistReason =

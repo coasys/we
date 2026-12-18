@@ -8,7 +8,16 @@ import { buildContentSecurityPolicy } from '@we/csp';
 import { readFileSync } from 'fs';
 import { createRequire } from 'module';
 import { resolve } from 'path';
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+// The checked-in config and the plain names are production's; the staging names are tested in
+// apps/we-mobile/tests/seed.test.ts beside the seed's other readers.
+beforeEach(() => {
+  vi.stubEnv('WE_NETWORK', 'production');
+});
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
 
 const require = createRequire(import.meta.url);
 const root = resolve(import.meta.dirname, '../../..');

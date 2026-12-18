@@ -3,7 +3,7 @@
 //! every window call every command — and the identity window's commands, which run the master-key
 //! flows, must answer that window only.
 //!
-//! `crates/custody/tests/commands.rs` reads this list and the capabilities, and checks them against the
+//! ad4m's `ad4m-custody/tests/commands.rs` reads this list and the capabilities, and checks them against the
 //! custody crate's own table of which window may call what.
 fn main() {
     tauri_build::try_build(tauri_build::Attributes::new().app_manifest(
@@ -21,9 +21,11 @@ fn main() {
             "set_executor_settings",
             "restart_executor",
             "choose_file",
-            // The main window may only open the identity window and read public custody state.
+            // The main window may only open the identity window, read public custody state, and
+            // have the master key of an identity this computer left deleted.
             "identity_open",
             "identity_public_state",
+            "identity_forget_unlinked",
             // The identity window only.
             "identity_flow_start",
             "identity_flow_step",

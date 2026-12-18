@@ -8,6 +8,9 @@
  * The policy (mode and mesh limit) is a link in the neighbourhood, not a WE module setting: every
  * member's executor reads the same policy, and only the neighbourhood's creator may write it. A read
  * also reports the executor's own node settings, which a write must not send back.
+ *
+ * Those include its STUN and TURN servers (`sfu_ice_servers`). The session is built with the whole
+ * config, and takes them from it on a mesh and through the SFU.
  */
 import type { IceServer, PerspectiveProxy, SessionTopology, SfuConfig, SfuMode } from '@coasys/ad4m';
 import type { CallPort, DatasetHandle } from '@we/backend-shared';
@@ -38,15 +41,6 @@ export const DEFAULT_CALL_CONFIG: CallConfig = {
  */
 function topologyFor(mode: SfuMode | undefined): SessionTopology {
   return !mode || mode === 'mesh' ? 'mesh' : 'sfu';
-}
-
-/** The browser's ICE server shape, whose `urls` may be one string, as the SDK's, which is always a list. */
-function toIceServer(server: RTCIceServer): IceServer {
-  return {
-    urls: Array.isArray(server.urls) ? server.urls : [server.urls],
-    ...(server.username ? { username: server.username } : {}),
-    ...(typeof server.credential === 'string' && server.credential ? { credential: server.credential } : {}),
-  };
 }
 
 /** The neighbourhood a dataset is shared as. A personal space has none, and so no call policy. */
@@ -84,7 +78,6 @@ export function createAd4mCallPort(): CallPort {
         // A running call's own topology (a joiner's adoption, or a switch) wins over the space's.
         topology: options?.topology ?? topologyFor(sfuConfig?.mode),
         ...(sfuConfig ? { sfuConfig } : {}),
-        ...(options?.iceServers?.length ? { iceServers: options.iceServers.map(toIceServer) } : {}),
       });
     },
 

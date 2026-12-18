@@ -378,7 +378,7 @@ describe('manual layout', () => {
       The regression this actually shipped with. The first run parks a card that carries no
       coordinate; on the second, that parked position arrives as `previous` and counts as reused —
       nothing read from data, nothing newly parked, something reused, which is the exact shape of
-      "this layout did nothing". So a canvas of freshly extracted cards, laid out perfectly well,
+      "this layout did nothing". So a canvas of freshly interpreted cards, laid out perfectly well,
       raised a warning telling its reader to choose a different layout.
 
       One layout instance across both runs, because that is what the engine keeps and what makes the
@@ -415,6 +415,161 @@ describe('manual layout', () => {
     const result = manualLayout().init(input([node('a'), node('b')], [], { previous }));
 
     expect(result.warnings?.join(' ')).toContain('left exactly where it already was');
+  });
+});
+
+describe('manual layout with a box for unplaced cards', () => {
+  const card = { width: 180, height: 135 };
+  const boxed = (extra: Record<string, unknown> = {}) =>
+    manualLayout({ size: card, margin: 20, unplacedLabel: 'Not placed yet', ...extra });
+
+  it('puts unplaced cards in a labelled box to the right of the placed ones, with a count', () => {
+    const result = boxed().init(input([node('placed', { x: 0, y: 0 }), node('a'), node('b')]));
+    const [region] = result.regions ?? [];
+
+    expect(region).toMatchObject({ id: 'manual:unplaced', label: 'Not placed yet · 2' });
+    // Clear of the placed card, which ends at x = 90.
+    expect(region.bounds.minX).toBeGreaterThan(90);
+    for (const id of ['a', 'b']) {
+      const at = result.positions.get(id)!;
+      expect(at.x).toBeGreaterThan(region.bounds.minX);
+      expect(at.x).toBeLessThan(region.bounds.maxX);
+      expect(at.y).toBeGreaterThan(region.bounds.minY);
+      expect(at.y).toBeLessThan(region.bounds.maxY);
+    }
+    // Level with the top of the content.
+    expect(region.bounds.minY).toBeLessThanOrEqual(-card.height / 2);
+  });
+
+  it('is in the same place wherever the reader is looking', () => {
+    // The tray followed the camera, so the same cards sat somewhere different after every pan.
+    const nodes = () => [node('placed', { x: 0, y: 0 }), node('a')];
+    const here = boxed().init(input(nodes(), [], { visible: { x: 0, y: 0, width: 800, height: 600 } }));
+    const there = boxed().init(input(nodes(), [], { visible: { x: 9000, y: 9000, width: 800, height: 600 } }));
+
+    expect(there.positions.get('a')).toEqual(here.positions.get('a'));
+  });
+
+  it('parks afresh rather than keeping where another layout drew a card', () => {
+    // Switching out of the tree would otherwise leave every unplaced card where the tree put it.
+    const previous = new Map([['a', { x: -5000, y: -5000 }]]);
+    const result = boxed().init(input([node('placed', { x: 0, y: 0 }), node('a')], [], { previous }));
+
+    expect(result.positions.get('a')!.x).toBeGreaterThan(0);
+  });
+
+  it('stays where it is while cards are moved around it', () => {
+    // It was worked out from the placed cards on every run, so dragging one moved the box too.
+    const layout = boxed();
+    const before = layout.init(input([node('placed', { x: 0, y: 0 }), node('a')]));
+    const after = layout.init(
+      input([node('placed', { x: 0, y: 3000 }), node('far', { x: 4000, y: 3000 }), node('a')], [], {
+        previous: before.positions,
+      }),
+    );
+
+    expect(after.regions?.[0].bounds).toEqual(before.regions?.[0].bounds);
+    expect(after.positions.get('a')).toEqual(before.positions.get('a'));
+  });
+
+  it('holds a card larger than a slot whole, and moves clear of a card on its overhang', () => {
+    const layout = boxed({ widthField: 'width', heightField: 'height' });
+    const big = { width: 300, height: 300 };
+    const before = layout.init(input([node('placed', { x: 0, y: 0 }), node('a', big)]));
+    const bounds = before.regions![0].bounds;
+    const a = before.positions.get('a')!;
+    expect(bounds.minX).toBeLessThanOrEqual(a.x - 150);
+    expect(bounds.minY).toBeLessThanOrEqual(a.y - 150);
+    // The placed card's right edge now reaches into the left of `a`, past where a standard slot would end.
+    const after = layout.init(
+      input([node('placed', { x: a.x - 150 - card.width / 2 + 10, y: a.y }), node('a', big)], [], {
+        previous: before.positions,
+      }),
+    );
+    expect(after.positions.get('a')!.x).toBeGreaterThan(a.x);
+  });
+
+  it('moves clear when a card is placed on it, so the card does not land in it', () => {
+    const layout = boxed();
+    const before = layout.init(input([node('placed', { x: 0, y: 0 }), node('a')]));
+    const onIt = before.positions.get('a')!;
+    const after = layout.init(
+      input([node('placed', { x: 0, y: 0 }), node('dropped', { x: onIt.x, y: onIt.y }), node('a')], [], {
+        previous: before.positions,
+      }),
+    );
+
+    expect(after.positions.get('a')!.x).toBeGreaterThan(onIt.x + card.width / 2);
+  });
+
+  it('wraps at its column count and never overlaps two cards', () => {
+    const nodes = ['a', 'b', 'c', 'd', 'e'].map((id) => node(id));
+    const result = boxed({ unplacedColumns: 2 }).init(input(nodes));
+    const at = nodes.map((n) => result.positions.get(n.id)!);
+
+    expect(new Set(at.map((p) => p.x)).size).toBe(2);
+    for (let i = 0; i < at.length; i++) {
+      for (let j = i + 1; j < at.length; j++) {
+        const apart = Math.abs(at[i].x - at[j].x) >= card.width || Math.abs(at[i].y - at[j].y) >= card.height;
+        expect(apart).toBe(true);
+      }
+    }
+  });
+
+  it('draws no box once every card is placed', () => {
+    const result = boxed().init(input([node('a', { x: 1, y: 2 })]));
+    expect(result.regions).toBeUndefined();
+  });
+
+  it('keeps the tray when no label is given', () => {
+    const visible = { x: 4000, y: 2000, width: 800, height: 600 };
+    const result = manualLayout({ size: card }).init(input([node('a')], [], { visible }));
+
+    expect(result.regions).toBeUndefined();
+    expect(result.positions.get('a')!.x).toBeGreaterThanOrEqual(visible.x);
+  });
+
+  describe('unplacedBelow', () => {
+    const below = (extra: Record<string, unknown> = {}) =>
+      manualLayout({ size: card, margin: 48, unplacedBelow: true, unplacedColumns: 2, ...extra });
+
+    it('lays unplaced cards in rows under the placed ones, with no box and no caption', () => {
+      const result = below().init(
+        input([node('p1', { x: 0, y: 0 }), node('p2', { x: 400, y: 100 }), node('a'), node('b'), node('c')]),
+      );
+      const bottom = 100 + card.height / 2;
+      const [a, b, c] = ['a', 'b', 'c'].map((id) => result.positions.get(id)!);
+
+      expect(result.regions).toBeUndefined();
+      // Level with the placed content's left edge, clear of its bottom edge, two to a row.
+      expect(a.x - card.width / 2).toBe(-card.width / 2);
+      expect(a.y - card.height / 2).toBeGreaterThan(bottom);
+      expect(b.y).toBe(a.y);
+      expect(b.x).toBeGreaterThan(a.x);
+      expect(c.y).toBeGreaterThan(a.y);
+      expect(c.x).toBe(a.x);
+    });
+
+    it('is the same spot wherever the reader is looking', () => {
+      const nodes = () => [node('placed', { x: 0, y: 0 }), node('a')];
+      const here = below().init(input(nodes(), [], { visible: { x: 0, y: 0, width: 800, height: 600 } }));
+      const there = below().init(input(nodes(), [], { visible: { x: 9000, y: 9000, width: 800, height: 600 } }));
+
+      expect(there.positions.get('a')).toEqual(here.positions.get('a'));
+    });
+
+    it('lets go of a card once it has a coordinate of its own', () => {
+      const result = below().init(input([node('placed', { x: 0, y: 0 }), node('a', { x: 900, y: 900 }), node('b')]));
+
+      expect(result.positions.get('a')).toMatchObject({ x: 900, y: 900 });
+      // `b` takes the first slot, directly under what is placed (`a` is placed now, so below it).
+      expect(result.positions.get('b')!.y).toBeGreaterThan(900);
+    });
+
+    it('starts at the origin on a canvas with nothing placed', () => {
+      const result = below().init(input([node('a')]));
+      expect(result.positions.get('a')).toMatchObject({ x: card.width / 2, y: card.height / 2 });
+    });
   });
 });
 

@@ -41,9 +41,12 @@ const describeProperty = (p: SHACLShape['properties'][number]) => ({
   // Written by the compiler and not declared on the published SHACL property type.
   initial: (p as { initial?: unknown }).initial ?? null,
   transformed: p.transform !== undefined,
-  flagValue: p.hasValue ?? null,
+  typeStatement: p.hasValue ?? null,
   hint: p.interpretationHint ?? null,
   identity: p.identity ?? false,
+  // The closed value set (`sh:in`) — a compiler that dropped or reordered it would write a shape
+  // the other disagrees with, and a `vocabulary` property keeps it out on both sides.
+  in: p.in ?? null,
   // A relation's declared polymorphism, which the SHACL now carries as `ad4m://polymorphic`.
   polymorphic: p.polymorphic ?? false,
 });
@@ -178,5 +181,16 @@ describe('every core entity is registered somewhere', () => {
     // The other direction, and it fails differently: a class registered under a name the manifest
     // does not carry is one whose shape nothing checks, so it would drift from its own SDNA silently.
     for (const name of registered) expect(entityNames).toContain(name);
+  });
+});
+
+describe('a space made without a description', () => {
+  it('has no placeholder written for it', () => {
+    for (const shape of [shapeSummary(Classes.Space), shapeSummary(compiled.Space)]) {
+      if (!shape) continue;
+      const description = shape.properties.find((p) => p.path === 'we://description');
+      expect(description?.required).toBe(false);
+      expect(String(description?.initial ?? '')).not.toContain('uninitialized');
+    }
   });
 });

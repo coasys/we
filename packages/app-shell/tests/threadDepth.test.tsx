@@ -8,18 +8,15 @@
  */
 import { hostSourceBag } from '@shared/sources';
 import { componentRegistry } from '@solid/registries/componentRegistry';
-import {
-  type AdapterCapabilities,
-  irToFlatQuery,
-  planQuery,
-  type QueryAdapter,
-  type QueryIR,
-} from '@we/backend-shared';
+import { pooledReads } from '@we/backend-shared';
+import { type AdapterCapabilities, irToFlatQuery, planQuery, type QueryAdapter, type QueryIR } from '@we/query';
 import type { SchemaNode } from '@we/schema-shared';
-import { RenderSchema, resetSubscriptionPool, subscriptionPoolConfig } from '@we/schema-solid';
+import { RenderSchema } from '@we/schema-solid';
 import { discussionSection } from '@we/template-kit';
 import { render } from 'solid-js/web';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { liveRows, testLivePool } from './liveRows';
 
 vi.hoisted(() => {
   if (!('adoptedStyleSheets' in ShadowRoot.prototype)) {
@@ -84,9 +81,10 @@ interface Reply {
 
 let dispose: (() => void) | undefined;
 
+/** The backend's pool, as the in-memory backend builds one: a question nobody holds is let go at once. */
+let pool = testLivePool();
 beforeEach(() => {
-  subscriptionPoolConfig.releaseGraceMs = 0;
-  resetSubscriptionPool();
+  pool = testLivePool();
 });
 
 afterEach(() => {
@@ -123,19 +121,15 @@ describe('a thread in a panel', () => {
         if (anchor !== undefined) asked.push({ anchors, levels });
         // A walked query answers with the bounded subtree; without levels, a single step.
         const rows = levels ? descendantsOf(anchors) : replies.filter((r) => anchors.includes(r.parent));
-        return {
-          // Flat either way, so each row says whose reply it is — which is what the renderer puts
-          // the tree back together from.
-          subscribe: () =>
-            Promise.resolve(rows.map((reply) => ({ ...reply, kind: 'reply', respondsTo: { id: reply.parent } }))),
-          dispose: vi.fn(),
-        };
+        // Flat either way, so each row says whose reply it is — which is what the renderer puts
+        // the tree back together from.
+        return liveRows(rows.map((reply) => ({ ...reply, kind: 'reply', respondsTo: { id: reply.parent } })));
       }),
     };
-    const empty = { query: vi.fn(() => ({ subscribe: () => Promise.resolve([]), dispose: vi.fn() })) };
+    const empty = { query: vi.fn(() => liveRows([])) };
 
     const stores = {
-      $getEntity: (name: string) => (name === 'CollectionBlock' ? collections : empty),
+      $getEntity: (name: string) => pooledReads(pool, name === 'CollectionBlock' ? collections : empty, [name]),
       $currentDataset: () => ({ uuid: 'space' }),
       $queryAdapter: passthroughAdapter,
       $me: { did: 'did:me' },
@@ -186,10 +180,9 @@ describe('a thread in a panel', () => {
     expect(asked[0].levels).toEqual([10, 5, 3]);
 
     /*
-      And it is drawn. `$each` renders its first child and drops the rest, so a row built as a list —
-      the reply, then the thread under it — lost every level below the first without a word. Two
-      gutters is the cheapest proof a nested level mounted: one belongs to the reply that has a
-      reply, the other to the one under it.
+      And it is drawn — every level below the first once went missing without a word. Two gutters is
+      the cheapest proof a nested level mounted: one belongs to the reply that has a reply, the
+      other to the one under it.
     */
     const html = host.innerHTML.replace(/<!--.*?-->/g, '');
     // The rail's column, under the author's face: an `xs` avatar wide, so the line falls under the
@@ -217,13 +210,13 @@ describe('a thread in a panel', () => {
     const collections = {
       query: vi.fn((_dataset: unknown, options: { scope?: { levels?: number[] } }) => {
         if (options.scope) asked.push({ levels: options.scope.levels });
-        return { subscribe: () => Promise.resolve([]), dispose: vi.fn() };
+        return liveRows([]);
       }),
     };
-    const empty = { query: vi.fn(() => ({ subscribe: () => Promise.resolve([]), dispose: vi.fn() })) };
+    const empty = { query: vi.fn(() => liveRows([])) };
 
     const stores = {
-      $getEntity: (name: string) => (name === 'CollectionBlock' ? collections : empty),
+      $getEntity: (name: string) => pooledReads(pool, name === 'CollectionBlock' ? collections : empty, [name]),
       $currentDataset: () => ({ uuid: 'space' }),
       $queryAdapter: passthroughAdapter,
       $me: { did: 'did:me' },
@@ -262,21 +255,19 @@ describe('a thread in a panel', () => {
       { id: 'r1', parent: 'task-1', editorState: null, author: 'did:them', createdAt: '2026-09-01', responses: [] },
     ];
     const collections = {
-      query: vi.fn((_dataset: unknown, options: { scope?: { anchorId?: string } }) => ({
-        // `respondsTo` is how the thread finds a row's place: one flat answer, each row naming its
-        // parent. A fixture without it renders nothing, whatever rows it returns.
-        subscribe: () =>
-          Promise.resolve(
-            replies
-              .filter((reply) => reply.parent === options.scope?.anchorId)
-              .map((reply) => ({ ...reply, kind: 'reply', respondsTo: { id: reply.parent } })),
-          ),
-        dispose: vi.fn(),
-      })),
+      // `respondsTo` is how the thread finds a row's place: one flat answer, each row naming its
+      // parent. A fixture without it renders nothing, whatever rows it returns.
+      query: vi.fn((_dataset: unknown, options: { scope?: { anchorId?: string } }) =>
+        liveRows(
+          replies
+            .filter((reply) => reply.parent === options.scope?.anchorId)
+            .map((reply) => ({ ...reply, kind: 'reply', respondsTo: { id: reply.parent } })),
+        ),
+      ),
     };
-    const empty = { query: vi.fn(() => ({ subscribe: () => Promise.resolve([]), dispose: vi.fn() })) };
+    const empty = { query: vi.fn(() => liveRows([])) };
     const stores = {
-      $getEntity: (name: string) => (name === 'CollectionBlock' ? collections : empty),
+      $getEntity: (name: string) => pooledReads(pool, name === 'CollectionBlock' ? collections : empty, [name]),
       $currentDataset: () => ({ uuid: 'space' }),
       $queryAdapter: passthroughAdapter,
       $me: { did: 'did:me' },

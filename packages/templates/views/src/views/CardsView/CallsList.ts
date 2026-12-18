@@ -5,6 +5,7 @@ import {
   anchorScope,
   cardList,
   cardShell,
+  deletePost,
   emptyState,
   field,
   formModal,
@@ -115,9 +116,9 @@ const findingsQuery = {
 };
 
 /**
- * What extraction wrote onto this call, one group per model this space can extract into.
+ * What interpretation wrote onto this call, one group per model this space can extract into.
  *
- * The list of models comes from `shapeStore.extractionCandidates` — everything that *could* be
+ * The list of models comes from `recordTypes.interpretable` — everything that *could* be
  * extracted here, rather than what this call is currently looking for. Deliberately the widest of
  * the three layers: a record found an hour ago is still on this call after its target is switched
  * off, and a card that hid it would be reporting the setting rather than the conversation.
@@ -126,7 +127,7 @@ const findingsQuery = {
  * extracted from looks exactly as it did before, and a space with no extractable models grows
  * nothing at all.
  *
- * How a record is drawn comes from its own declaration (`recordStore.displays`), with the entity
+ * How a record is drawn comes from its own declaration (`recordTypes.displays`), with the entity
  * name and a neutral icon where a model has no display — an extraction target need not be one of
  * the models a person can create by hand. `title` is all this shows: the point is "this came out of
  * this conversation", not a task manager, and anything richer belongs in the card for that type.
@@ -139,7 +140,7 @@ const findingsQuery = {
  */
 const findings: SchemaNode = {
   type: '$each',
-  props: { items: { $: 'shapeStore.extractionCandidates' }, as: 'target' },
+  props: { items: { $: 'recordTypes.interpretable' }, as: 'target' },
   children: [
     {
       type: 'Column',
@@ -160,12 +161,12 @@ const findings: SchemaNode = {
                   children: [
                     {
                       type: 'we-icon',
-                      props: { name: { $: "recordStore.displays[target].icon ?? 'cube'" }, color: 'accent-text' },
+                      props: { name: { $: "recordTypes.displays[target].icon ?? 'cube'" }, color: 'accent-text' },
                     },
                     {
                       type: 'we-text',
                       props: { variant: 'footnote', color: 'text-muted', uppercase: true },
-                      children: [{ $: 'recordStore.displays[target].label ?? target' }],
+                      children: [{ $: 'recordTypes.displays[target].label ?? target' }],
                     },
                   ],
                 },
@@ -180,7 +181,7 @@ const findings: SchemaNode = {
                         // Indexed by whichever property the model calls its title, falling back to
                         // the name core blocks use — a record with neither shows an empty row rather
                         // than the word "undefined".
-                        { type: 'we-text', children: [{ $: "found[recordStore.displays[target].title ?? 'title']" }] },
+                        { type: 'we-text', children: [{ $: "found[recordTypes.displays[target].title ?? 'title']" }] },
                       ],
                     },
                   ],
@@ -428,7 +429,7 @@ export const callsList: SchemaNode = {
                             /*
                           That extraction is running by itself, when it is.
 
-                          Auto-extraction is otherwise completely invisible: a pass runs on somebody's
+                          Auto-interpretation is otherwise completely invisible: a pass runs on somebody's
                           node, writes records, and announces nothing — so a call with nothing found
                           yet looks identical to a space where the setting was never turned on. That
                           ambiguity cost a full day of debugging, and it would cost a user the same
@@ -443,7 +444,7 @@ export const callsList: SchemaNode = {
                             {
                               type: '$if',
                               props: {
-                                condition: { $: 'spaceStore.autoInterpret' },
+                                condition: { $: 'spaceSettings.currentSpace.autoInterpret' },
                                 then: {
                                   type: 'Row',
                                   props: { gap: '100', ay: 'center' },
@@ -452,7 +453,7 @@ export const callsList: SchemaNode = {
                                     {
                                       type: 'we-text',
                                       props: { variant: 'footnote', color: 'text-faint' },
-                                      children: ['Extracting automatically'],
+                                      children: ['Interpreting automatically'],
                                     },
                                   ],
                                 },
@@ -602,7 +603,7 @@ export const callsList: SchemaNode = {
                             {
                               type: '$if',
                               props: {
-                                condition: { $: 'modules.transcribe.extractable' },
+                                condition: { $: 'modules.transcribe.interpretable' },
                                 then: {
                                   type: 'we-tooltip',
                                   props: { content: 'Find the tasks and events in this call', placement: 'top' },
@@ -616,10 +617,10 @@ export const callsList: SchemaNode = {
                                         // Keyed on *this* card's id, not on a global flag. A shared status
                                         // would spin every call in the list while one of them worked, and
                                         // would hang the finished count on whichever card the eye landed on.
-                                        loading: { $: 'modules.transcribe.extractingId == call.id' },
-                                        disabled: { $: "modules.transcribe.extractStatus == 'running'" },
+                                        loading: { $: 'modules.transcribe.interpretingId == call.id' },
+                                        disabled: { $: "modules.transcribe.interpretStatus == 'running'" },
                                         onClick: {
-                                          $invoke: 'modules.transcribe.extractCollection',
+                                          $invoke: 'modules.transcribe.interpretCollection',
                                           args: [{ $: 'call.id' }],
                                         },
                                       },
@@ -630,7 +631,7 @@ export const callsList: SchemaNode = {
                                         {
                                           type: '$if',
                                           props: {
-                                            condition: { $: '!(modules.transcribe.extractingId == call.id)' },
+                                            condition: { $: '!(modules.transcribe.interpretingId == call.id)' },
                                             then: { type: 'we-icon', props: { name: 'sparkle' } },
                                           },
                                         },
@@ -644,26 +645,36 @@ export const callsList: SchemaNode = {
                           Take the transcript with you.
 
                           A read-only copy of what was said — one line per utterance, name, timestamp
-                          and text — downloaded as a plain text file. Offered to everyone rather than
-                          gated on authorship: it reads the shared record and writes to the reader's own
-                          device, so there is no one else's account being edited the way there is with
-                          the edit and delete beside it.
+                          and text — written to a plain text file by the transcribe module, which makes
+                          transcripts. Offered to everyone rather than gated on authorship: it reads the
+                          shared record and writes to the reader's own device, so there is no one else's
+                          account being edited the way there is with the edit and delete beside it. Only
+                          where the module is: Cards does without it elsewhere.
                         */
                             {
-                              type: 'we-tooltip',
-                              props: { content: 'Export the transcript', placement: 'top' },
-                              children: [
-                                {
-                                  type: 'we-button',
-                                  props: {
-                                    variant: 'ghost',
-                                    size: 'sm',
-                                    square: true,
-                                    onClick: { $invoke: 'spaceStore.exportCallTranscript', args: [{ $: 'call.id' }] },
-                                  },
-                                  children: [{ type: 'we-icon', props: { name: 'download' } }],
+                              type: '$if',
+                              props: {
+                                condition: { $: 'modules.transcribe' },
+                                then: {
+                                  type: 'we-tooltip',
+                                  props: { content: 'Export the transcript', placement: 'top' },
+                                  children: [
+                                    {
+                                      type: 'we-button',
+                                      props: {
+                                        variant: 'ghost',
+                                        size: 'sm',
+                                        square: true,
+                                        onClick: {
+                                          $invoke: 'modules.transcribe.exportTranscript',
+                                          args: [{ $: 'call.id' }],
+                                        },
+                                      },
+                                      children: [{ type: 'we-icon', props: { name: 'download' } }],
+                                    },
+                                  ],
                                 },
-                              ],
+                              },
                             },
                             /*
                           What this call's pass is doing, and — only when it found nothing — that it did.
@@ -674,7 +685,7 @@ export const callsList: SchemaNode = {
                           in words beside it.
 
                           It used to say `${count} found` on a hit, and that has to go: the count came
-                          from `extractCount`, which is *this agent's last press* — so it ignored what
+                          from `interpretCount`, which is *this agent's last press* — so it ignored what
                           auto-extraction wrote, it survived leaving and re-entering the route (the
                           module store outlives navigation), and it sat directly above the findings
                           groups, which count what is actually attached. Two numbers about the same
@@ -690,7 +701,7 @@ export const callsList: SchemaNode = {
                             {
                               type: '$if',
                               props: {
-                                condition: { $: 'modules.transcribe.extractingId == call.id' },
+                                condition: { $: 'modules.transcribe.interpretingId == call.id' },
                                 then: {
                                   type: 'we-text',
                                   props: { fontSize: '200', color: 'text' },
@@ -702,14 +713,14 @@ export const callsList: SchemaNode = {
                               type: '$if',
                               props: {
                                 condition: {
-                                  $: "modules.transcribe.extractedId == call.id && modules.transcribe.extractStatus == 'done' && !modules.transcribe.extractCount",
+                                  $: "modules.transcribe.interpretedId == call.id && modules.transcribe.interpretStatus == 'done' && !modules.transcribe.interpretCount",
                                 },
                                 then: {
                                   type: 'we-text',
                                   props: { fontSize: '200', color: 'text-muted' },
                                   children: [
                                     {
-                                      $: "modules.transcribe.extractTurns ? `Nothing found in ${modules.transcribe.extractTurns} turns` : 'No transcript to read'",
+                                      $: "modules.transcribe.interpretTurns ? `Nothing found in ${modules.transcribe.interpretTurns} turns` : 'No transcript to read'",
                                     },
                                   ],
                                 },
@@ -728,16 +739,16 @@ export const callsList: SchemaNode = {
                               type: '$if',
                               props: {
                                 condition: {
-                                  $: "modules.transcribe.extractedId == call.id && modules.transcribe.extractStatus == 'error'",
+                                  $: "modules.transcribe.interpretedId == call.id && modules.transcribe.interpretStatus == 'error'",
                                 },
                                 then: {
                                   type: 'we-tooltip',
-                                  props: { content: { $: 'modules.transcribe.extractError' }, placement: 'top' },
+                                  props: { content: { $: 'modules.transcribe.interpretError' }, placement: 'top' },
                                   children: [
                                     {
                                       type: 'we-text',
                                       props: { fontSize: '200', color: 'danger-text' },
-                                      children: ['Extraction failed'],
+                                      children: ['Interpretation failed'],
                                     },
                                   ],
                                 },
@@ -764,7 +775,7 @@ export const callsList: SchemaNode = {
                                 {
                                   type: '$if',
                                   props: {
-                                    condition: { $: 'call.author == me.did' },
+                                    condition: { $: 'call.author in identity.ownDids' },
                                     then: {
                                       type: 'Row',
                                       props: { gap: '100' },
@@ -802,16 +813,12 @@ export const callsList: SchemaNode = {
                                             size: 'sm',
                                             square: true,
                                             /*
-                                              No `confirmModal`: the host raises its own in front of
-                                              every destructive store action, from the tier boundary.
-                                              A call record is a CollectionBlock like a post, and the
-                                              recursive delete does not care which kind it holds.
-                                              See DestructivePrompt.schema.ts.
+                                              A call record is a CollectionBlock like a post, taken
+                                              back the same way: unasked when nobody else built on
+                                              it, and otherwise a moderator's delete, which the host
+                                              asks about. See DestructivePrompt.schema.ts.
                                             */
-                                            onClick: {
-                                              $invoke: 'spaceStore.deleteCollection',
-                                              args: [{ $: 'call.id' }],
-                                            },
+                                            onClick: deletePost({ post: 'call.id' }),
                                           },
                                           children: [{ type: 'we-icon', props: { name: 'trash' } }],
                                         },
@@ -898,7 +905,7 @@ export const callsList: SchemaNode = {
 
                       Above, because it is the part someone opening a finished call actually wants —
                       the transcript is the evidence, and evidence belongs under the finding. It is
-                      also the only place the result of pressing Extract is visible as *records*
+                      also the only place the result of pressing Interpret is visible as *records*
                       rather than as a count.
 
                       Grouped by type rather than filtered by one, because two or three items make a

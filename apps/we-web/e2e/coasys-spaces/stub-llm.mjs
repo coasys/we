@@ -1,6 +1,6 @@
 /**
  * An OpenAI-compatible language model that answers from a script: the stub tier's stand-in for a
- * real model, so extraction runs end to end with exact, repeatable results.
+ * real model, so interpretation runs end to end with exact, repeatable results.
  *
  * ## What the executor sends, and what it reads back (ad4m at WE's pin)
  *
@@ -18,29 +18,35 @@
  * ones are the few-shot examples, about classes called Task and Belief — and answers with that array.
  *
  * Anything else (a title, a summary, a prompt that is not JSON) gets a short plain answer, so a
- * caller that is not extraction still sees a well-formed completion. `stream: true` is answered as
+ * caller that is not interpretation still sees a well-formed completion. `stream: true` is answered as
  * server-sent events for the same reason.
  *
  * ## The script
  *
  * {@link SCRIPT} maps what the suite says in a call to the records a model should find in it, by the
  * class's role rather than its exact name: a space whose classes are the social DNA package's
- * (`Question`, `Tension`, `Decision`, `Task`) gets those, and the Coasys starter's `TaskBlock` gets
- * the task. Only classes the prompt offers are answered, only fields the prompt lists are filled, and
+ * (`TeamQuestion`, `Tension`, `Decision`, `Task`) gets those, and the Coasys starter's `ActionItem` gets
+ * the task. V4's call is {@link V4_CALL}: it says {@link V4_LINE} instead of the film, and
+ * {@link V4_SCRIPT} is what that line yields. It is not part of {@link SCRIPT}. Only classes the
+ * prompt offers are answered, only fields the prompt lists are filled, and
  * a record whose title the prompt lists as existing is not proposed again — the same discipline a
  * real model is asked for, so the executor's dedup is not what makes the result converge.
  *
  * ## Speech to text
  *
  * The stub also serves `POST /v1/audio/transcriptions`, for a real-tier run that names no speech
- * server (`models.mjs`): each utterance gets the next line of {@link TRANSCRIPT}. The stub tier does
- * not use it, because it types its lines into the call (`call.mjs`).
+ * server (`models.mjs`): each utterance gets the next line of {@link TRANSCRIPT}, unless a call has
+ * pinned its own lines (`pinTranscript`). The stub tier does not use it, because it types its lines
+ * into the call (`call.mjs`).
  */
 import { createServer } from 'node:http';
 
 import { freePort } from '@we/e2e/executor';
 
-/** The film's lines, as the suite types them into the call and as `fixtures/call.wav` speaks them. */
+/**
+ * The film's lines, as V2, V5 and V6 type them into the call and as `fixtures/call.wav` speaks them.
+ * V4 does not speak these: it says {@link V4_LINE}.
+ */
 export const LINES = {
   sync: 'Sync dropped my edits again. Should we rebuild it?',
   mobile: 'Okay: mobile comes first this quarter.',
@@ -54,6 +60,19 @@ export const LINES = {
  * landed, whatever else the speech-to-text model wrote. Lower case; matched without case.
  */
 export const HEARD = ['edits', 'quarter', 'release', 'friday'];
+
+/**
+ * The one line V4's call speaks.
+ *
+ * The film (`LINES`) also states a decision, a risk and a task. On the real tier a model files
+ * those and can leave the question unwritten, so Decide never starts. This sentence is one open
+ * question to the group. It shares no phrase with the film's `when` clauses, so the stub does not
+ * also make a task of it.
+ */
+export const V4_LINE = 'Should we keep a second copy of shared edits?';
+
+/** A word of {@link V4_LINE} the film does not say. The real tier waits for it, then stops. */
+export const V4_HEARD = ['copy'];
 
 /**
  * What each line yields, per role. `when` is matched against the transcript (lower-cased); `role`
@@ -84,15 +103,40 @@ export const SCRIPT = [
 ];
 
 /**
- * Which role a class plays, from its name: the package's names, and WE's own task block. The one
+ * What {@link V4_LINE} yields. Kept off {@link SCRIPT}: the film's calls do not say it, and
+ * `expectedRecords()` would otherwise wait for a question those calls never produce. `asks` is the
+ * line itself, which is the class's title.
+ */
+export const V4_SCRIPT = [
+  {
+    when: 'second copy of shared edits',
+    role: 'question',
+    fields: { asks: V4_LINE, status: 'open' },
+  },
+];
+
+/**
+ * The one call V4 speaks. The decide journey passes this object to `callThatFinds`.
+ * `lines` is what is said, `heard` is the word that means it landed, and `script` is
+ * what the stub answers. The unit test reads this same object.
+ */
+export const V4_CALL = {
+  lines: [V4_LINE],
+  heard: V4_HEARD,
+  script: V4_SCRIPT,
+};
+
+/**
+ * Which role a class plays, from its name: the package's names, and the starter's action item. The one
  * mapping: the stub answers by it, and the suite's expectations (`expectedRecords` in steps.mjs) read it.
  */
 export function roleOf(className) {
   const name = String(className).toLowerCase().split(/[/#:]/).pop();
-  if (name === 'question') return 'question';
+  // The package's question. Coasys's own `Question` is a target too, and the stub writes none of it.
+  if (name === 'teamquestion') return 'question';
   if (name === 'tension') return 'tension';
   if (name === 'decision') return 'decision';
-  if (name === 'task' || name === 'taskblock') return 'task';
+  if (name === 'task' || name === 'actionitem') return 'task';
   return null;
 }
 
@@ -119,13 +163,13 @@ export function answer(input) {
     if (!role) continue;
     const fields = new Set((cls.fields ?? []).map((f) => f.name));
     const existing = new Set((cls.existing ?? []).map((e) => String(e.title ?? '').toLowerCase()));
-    for (const entry of SCRIPT) {
+    for (const entry of [...SCRIPT, ...V4_SCRIPT]) {
       if (entry.role !== role || !said.includes(entry.when)) continue;
       const record = { class: cls.name };
       for (const [name, value] of Object.entries(entry.fields)) {
         if (fields.has(name) && value !== '') record[name] = value;
       }
-      // A class without the package's field names (the starter's TaskBlock) still gets a title.
+      // A class without the package's field names (the starter's ActionItem) still gets a title.
       if (fields.has('title') && !record.title) record.title = Object.values(entry.fields)[0];
       if (!titleOf(cls, record) || existing.has(titleOf(cls, record).toLowerCase())) continue;
       out.push(record);
@@ -163,17 +207,18 @@ function reply(body) {
  * executor sends a multipart upload (`model`, `file`, and `stream=true` on its first try); a JSON
  * answer tells it this server does not stream, and it reads the text from it.
  */
-function transcribe(req, res, calls) {
+function transcribe(req, res, calls, nextLine) {
   if (!String(req.headers['content-type'] ?? '').startsWith('multipart/form-data')) {
     res.writeHead(400, { 'content-type': 'application/json' });
     res.end(JSON.stringify({ error: { message: 'Expected a multipart/form-data upload' } }));
     return;
   }
+  // Taken when the upload arrives, not when it finishes: V4 unpins once its line has landed, and an
+  // upload already on the wire must still be that line rather than the next line of the film.
+  const text = nextLine();
   let bytes = 0;
   req.on('data', (chunk) => (bytes += chunk.length));
   req.on('end', () => {
-    const heard = calls.filter((c) => c.kind === 'transcription').length;
-    const text = TRANSCRIPT[heard % TRANSCRIPT.length];
     calls.push({ at: Date.now(), kind: 'transcription', bytes, text });
     res.writeHead(200, { 'content-type': 'application/json' });
     res.end(JSON.stringify({ text }));
@@ -194,6 +239,19 @@ export async function startStubLlm({
   transcriptionModel = 'coasys-spaces-transcriber',
 } = {}) {
   const calls = [];
+  // The film's place, and a line V4 can pin over it. Pinned utterances do not advance the film, so
+  // the next call (V5) still hears `TRANSCRIPT` in order.
+  const spoken = { pinned: null, filmAt: 0, pinnedAt: 0 };
+  const nextLine = () => {
+    if (spoken.pinned?.length) {
+      const text = spoken.pinned[spoken.pinnedAt % spoken.pinned.length];
+      spoken.pinnedAt += 1;
+      return text;
+    }
+    const text = TRANSCRIPT[spoken.filmAt % TRANSCRIPT.length];
+    spoken.filmAt += 1;
+    return text;
+  };
   const server = createServer((req, res) => {
     const path = new URL(req.url, 'http://x').pathname.replace(/\/+$/, '');
     if (req.method === 'GET' && (path === '/v1/models' || path === '/models')) {
@@ -207,7 +265,7 @@ export async function startStubLlm({
       return;
     }
     if (req.method === 'POST' && (path === '/v1/audio/transcriptions' || path === '/audio/transcriptions')) {
-      transcribe(req, res, calls);
+      transcribe(req, res, calls, nextLine);
       return;
     }
     if (req.method !== 'POST' || !(path === '/v1/chat/completions' || path === '/chat/completions')) {
@@ -267,6 +325,14 @@ export async function startStubLlm({
     calls,
     /** The interpretation passes answered so far. */
     passes: () => calls.filter((c) => c.kind === 'interpretation'),
+    /**
+     * The next utterances are `lines`, repeated, instead of the film. `null` resumes the film where
+     * it was. V4 pins its question for the call, then clears it.
+     */
+    pinTranscript(lines) {
+      spoken.pinned = lines?.length ? [...lines] : null;
+      spoken.pinnedAt = 0;
+    },
     close: () =>
       new Promise((done) => {
         // The executor's HTTP client keeps connections alive; without this, close waits on them.

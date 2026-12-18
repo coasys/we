@@ -241,6 +241,9 @@ const APP_SWITCHER_ICON = join(REPO, 'packages', 'app-shell', 'src', 'shared', '
  */
 const SOURCE_STAMP = join(HERE, '..', 'icon-source.hash');
 
+/** WE's own icon, composed: the source of every WE icon, and of a phone icon a seed does not name. */
+const WE_ICON = join(HERE, '..', 'icon.generated.svg');
+
 /** A PNG's width, straight out of the IHDR chunk — no decoder needed for two integers. */
 function pngWidth(file: string): number {
   return readFileSync(file).readUInt32BE(16);
@@ -297,17 +300,20 @@ function assertTauriIconOrder() {
 */
 const seedFile = createRequire(import.meta.url)('../../../scripts/seed.cjs') as {
   isDefaultSeed(): boolean;
-  readSeed(): { desktop?: { icon?: string } };
+  readSeed(): unknown;
   desktopOf(seed: unknown): { productName: string; icon: string | null };
+  mobileOf(seed: unknown): { icon: string | null };
   generatedDir(packageDir: string): string | null;
   seedLabel(): string;
 };
 
-/** The seed's SVG filling a square, as an image so any SVG composes. */
-function composeSeedIcon(source: string, size = 1024): string {
+/** An SVG in the middle of a square, at `scale` of its side, as an image so any SVG composes. */
+function composeSeedIcon(source: string, size = 1024, scale = 1): string {
   const data = Buffer.from(readFileSync(source)).toString('base64');
+  const box = size * scale;
+  const at = (size - box) / 2;
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}">
-  <image width="${size}" height="${size}" preserveAspectRatio="xMidYMid meet" href="data:image/svg+xml;base64,${data}"/>
+  <image x="${at}" y="${at}" width="${box}" height="${box}" preserveAspectRatio="xMidYMid meet" href="data:image/svg+xml;base64,${data}"/>
 </svg>
 `;
 }
@@ -332,17 +338,8 @@ function generateSeedIcons(source: string) {
   console.log(`✅ ${seedFile.seedLabel()}: desktop icons from ${source}`);
 }
 
-function main() {
-  if (!seedFile.isDefaultSeed()) {
-    const { icon } = seedFile.desktopOf(seedFile.readSeed());
-    if (icon) generateSeedIcons(icon);
-    else console.log(`ℹ️  ${seedFile.seedLabel()} names no desktop icon — its builds use WE's`);
-    return;
-  }
-  // `--seed-only` (a development run, `electron:dev`): another seed's icon or nothing. WE's own icons
-  // are checked in, and rendering them again there would only slow every start.
-  if (process.argv.includes('--seed-only')) return;
-
+/** WE's own seed: the wordmark, and every icon from WE's mark on its themed tile. */
+function generateWeIcons() {
   assertTauriIconOrder();
   const mark = readFileSync(MARK, 'utf8');
   for (const target of WORDMARK_TARGETS) {
@@ -352,7 +349,7 @@ function main() {
   console.log(`✅ Wordmark written to ${WORDMARK_TARGETS.length} apps`);
 
   const icon = composeIcon();
-  const composed = join(HERE, '..', 'icon.generated.svg');
+  const composed = WE_ICON;
   writeFileSync(composed, icon);
   const { page, from, to } = resolvePalette();
   console.log(`✅ Icon composed from the "${ICON_THEME}" theme — page ${page}, gradient ${from} → ${to}`);
@@ -406,6 +403,60 @@ function main() {
   }
   rmSync(favDir, { recursive: true, force: true });
   console.log(`✅ Electron master (1024, alpha), ${FAVICON_TARGETS.length} favicons, app-switcher icon written`);
+}
+
+// ─── The phone app's launcher icon ──────────────────────────────────────────────
+
+/*
+  The phone app (`apps/we-mobile`) is the seed's `mobile` app on every build, WE's own seed included,
+  so its icon is made for every seed: from `mobile.icon`, else `desktop.icon`, else WE's own icon. It
+  is written to `seed-res/`, which the Android build adds to its resources. Like the app's `www/`, it
+  holds what the last build was for, and git ignores it.
+
+  Android draws an adaptive icon at the app's floor (API 30): a 108dp foreground that each launcher
+  masks to its own shape, showing about the middle 72dp. A seed's icon is a whole tile, so it goes in
+  at PHONE_ICON_SCALE of the side. The tile then fills the masked area to its corners for a corner
+  radius up to a quarter of the tile, and a mark with the usual margin stays inside a circular mask.
+*/
+const PHONE_RES = join(REPO, 'apps', 'we-mobile', 'android', 'app', 'seed-res');
+const PHONE_ICON_SCALE = 0.8;
+/** The foreground's side in pixels at each density: 108dp. */
+const PHONE_DENSITIES = { mdpi: 108, hdpi: 162, xhdpi: 216, xxhdpi: 324, xxxhdpi: 432 };
+
+function generatePhoneIcons(source: string) {
+  const composed = join(HERE, '..', '.phone-icon.svg');
+  writeFileSync(composed, composeSeedIcon(source, 1024, PHONE_ICON_SCALE));
+  const rendered = join(HERE, '..', '.phone-icon');
+  const sizes = Object.values(PHONE_DENSITIES).join(',');
+  execFileSync('pnpm', ['exec', 'tauri', 'icon', composed, '-o', rendered, '--png', sizes], {
+    cwd: join(HERE, '..'),
+    stdio: 'pipe',
+  });
+  rmSync(PHONE_RES, { recursive: true, force: true });
+  for (const [density, side] of Object.entries(PHONE_DENSITIES)) {
+    mkdirSync(join(PHONE_RES, `mipmap-${density}`), { recursive: true });
+    copyFileSync(
+      join(rendered, `${side}x${side}.png`),
+      join(PHONE_RES, `mipmap-${density}`, 'ic_launcher_foreground.png'),
+    );
+  }
+  rmSync(rendered, { recursive: true, force: true });
+  rmSync(composed, { force: true });
+  console.log(`✅ Phone launcher icon from ${source}`);
+}
+
+function main() {
+  // `--seed-only` (a development run, `electron:dev`): another seed's desktop icon or nothing. WE's
+  // own icons are checked in, and rendering them again there would only slow every start.
+  const seedOnly = process.argv.includes('--seed-only');
+  if (!seedFile.isDefaultSeed()) {
+    const { icon } = seedFile.desktopOf(seedFile.readSeed());
+    if (icon) generateSeedIcons(icon);
+    else console.log(`ℹ️  ${seedFile.seedLabel()} names no desktop icon — its builds use WE's`);
+  } else if (!seedOnly) {
+    generateWeIcons();
+  }
+  if (!seedOnly) generatePhoneIcons(seedFile.mobileOf(seedFile.readSeed()).icon ?? WE_ICON);
 }
 
 main();

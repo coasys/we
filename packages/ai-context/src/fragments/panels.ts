@@ -38,7 +38,7 @@ word "panel"** — reach for one when a region needs to move, close, float or ou
     "description": "…",
     "icon": "…",
     "panels": [
-      { "id": "transcript", "module": "transcribe", "snap": "left", "order": 0, "size": "sm", "grow": 1 },
+      { "id": "transcript", "module": "transcribe", "dock": "transcript", "snap": "left", "order": 0, "size": "sm", "grow": 1 },
       { "id": "notes", "node": { "type": "Column", "children": ["…"] }, "title": "Notes", "snap": "left", "order": 1, "grow": 0 },
       { "id": "inspector", "node": { "…": "…" }, "snap": "right", "size": "md" }
     ]
@@ -193,18 +193,18 @@ ordinary panel: it can be docked, folded, stacked, saved in a layout — and its
   outlet sets that lane's default. An app template sets its window edges' default with
   \`meta.edges\`: \`{ "right": { "frame": "flush" } }\` makes the panels pushing the content aside on
   the right part of the app, as a sidebar is; it does not reach a card floating over the content.
-- **A panel can be opened more than once.** \`shellStore.openPanel('inspector', { recordId: … })\`
+- **A panel can be opened more than once.** \`viewState.openPanel('inspector', { recordId: … })\`
   opens another instance of a panel the template supplies, with its own inputs — an inspector per
   record, side by side or as tabs. Inside the node, \`panel.inputs\` is what it was opened with and
   \`panel.id\` which instance it is (for the declared panel itself the inputs are empty). It starts
   where the declaration says, so with an \`order\` it joins that place as a tab; opening the same
-  inputs again brings that instance forward, and its close is \`shellStore.closePanel(panel.id)\`.
+  inputs again brings that instance forward, and its close is \`viewState.closePanel(panel.id)\`.
 - **Two sections with the same explicit \`order\` share one place, as tabs** — as panels in an edge's
   seat do. One shows, the one most recently opened or chosen, with a strip naming them all; \`tab\`
   orders the strip, else the order they are declared in. An inspector and the space's settings taking
   turns in one column is the case.
 - **A section the template draws can start closed.** \`open: false\` on a \`node\` entry leaves it closed
-  until \`shellStore.openTemplatePanel(id)\` opens it — an inspector, opened when something is chosen
+  until \`viewState.openTemplatePanel(id)\` opens it — an inspector, opened when something is chosen
   and closed again with \`closeTemplatePanel\`. With \`foldEmpty\`, its lane folds while it is closed.
 - **Reordering within a lane is arrangement, not editing.** Dragging one section above another
   rewrites \`order\` on the reader's placement; nothing touches the tree, and "Reset layout" restores
@@ -219,6 +219,31 @@ ordinary panel: it can be docked, folded, stacked, saved in a layout — and its
 - **A lane is not a Column.** Reach for one when a region should be movable by the reader. Two
   Columns side by side that nobody will ever rearrange are two Columns.
 
+### A page of the template, in a panel
+
+\`$page\` draws the template's own routes at \`path\` (and \`query\`, an object of address parameters), under an address of its own, and belongs in a
+panel's node (refused elsewhere — the template's own flow draws its routes with \`$routes\`). Inside
+it \`navigation.params\`, \`segments\`, \`templateSegments\`, \`navigate\` and \`setParam\` are the page's:
+a link moves the page and leaves the main view where it was, so several pages can sit open side by
+side. \`navigation.spacePath\` is still the space's. The page opens at \`path\` each time its panel is
+opened; where it had got to is not kept.
+
+\`\`\`json
+{ "id": "page", "closable": true, "snap": "right",
+  "node": { "type": "$page", "props": { "path": { "$": "panel.inputs.path" } } }, "title": { "$": "panel.inputs.title" } }
+\`\`\`
+
+\`viewState.dragPanel(panelId, inputs, pointer)\` takes such a panel out by the live pointer. Nothing is
+opened while the pointer is held: the snap guides and an outline of the panel show where it would go,
+as when a tab is torn out of a stack, and the instance is opened at the snap point or lane edge under
+the pointer when it is released there. A release over none, or a cancelled pointer, opens nothing. An
+instance already open with the same inputs is moved instead, never opened a second time. It is for the
+drag of something in the page — \`we-tree\`'s \`onRowDrag\`, whose \`event.detail\` has \`clientX\`,
+\`clientY\` and \`pointerId\` — and works only inside the gesture that began it. It answers once the
+pointer is let go, with the instance's dock id, or '' where nothing opened; \`onSuccess\` can act on that.
+\`viewState.revealPanel(panelId, inputs)\` brings forward the instance open with those inputs and answers
+its id, or answers '' and does nothing where there is none: one page in one place.
+
 ### Placing a module's own pieces
 
 A module publishes **named parts** and composes its own panel out of them, so an interface that
@@ -232,7 +257,7 @@ wants them arranged differently places the pieces rather than copying them:
 over a call somebody opened from a link rather than the one being recorded:
 
 \`\`\`json
-{ "type": "$part", "props": { "id": "transcribe.transcriptFeed", "subject": { "$": "routeStore.params.call" } } }
+{ "type": "$part", "props": { "id": "transcribe.transcriptFeed", "subject": { "$": "navigation.params.call" } } }
 \`\`\`
 
 Some parts draw one thing out of a list — a call tile draws one participant, a poll card one poll —

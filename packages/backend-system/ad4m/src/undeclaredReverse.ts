@@ -1,7 +1,7 @@
 /**
  * A record's provenance and container, answered for a class that does not declare them.
  *
- * Every record WE defines carries `extractedFrom` and `partOf`: the conversation it was extracted
+ * Every record WE defines carries `extractedFrom` and `partOf`: the conversation it was interpreted
  * from and the collection it is part of, each the reverse of a link a `CollectionBlock` owns
  * (`extracted`, `children`). Those are declared on `WeNode`, so a class WE generated has them. A
  * class another app or a bot installed does not, and the executor reads an `include` by the shape
@@ -22,10 +22,12 @@
  * the next change, not at once. The executor reading an undeclared reverse link itself, in the same
  * query, is the real answer, and is what this is waiting for.
  */
-import type { DatasetHandle, EntityClass, QueryOptions, QuerySubscription } from '@we/backend-shared';
+import { type DatasetHandle, type EntityClass } from '@we/backend-shared';
 import { CORE_MANIFEST, WE_NODE_RELATIONS } from '@we/entities/manifest';
+import { type LivePage as Page, type LiveQuery, mapLiveQuery, type QueryOptions } from '@we/query';
 
 import { toAd4mPredicate } from './containment';
+import { copyRow } from './recordTypes';
 
 type Row = Record<string, unknown>;
 
@@ -169,7 +171,8 @@ export interface ReverseReadDeps {
 }
 
 /**
- * Fill each row's missing reverse relations, in place, and answer with the rows.
+ * Each row with its missing reverse relations filled, as a copy of its class: the rows given are
+ * shared by every reader of their question, and never changed.
  *
  * A row is filled only where the relation was asked for and is `undefined`: a class that declares it
  * has already answered, `null` included. Two reads per relation, whatever the size of the page: the
@@ -186,8 +189,11 @@ export async function fillUndeclaredReverse(
   ctl?: { signal?: AbortSignal },
 ): Promise<unknown[]> {
   const reads = deps.reads ?? READS;
+  // The rows given are never changed — one question's rows are shared by every reader of it — so the
+  // relations are filled on copies of the rows, each of its own class.
+  const out = rows.map((row) => (row && typeof row === 'object' ? copyRow(row as Row, {}) : row));
   for (const relation of wanted(opts, reads)) {
-    const missing = rows.filter(
+    const missing = out.filter(
       (row): row is Row =>
         Boolean(row) &&
         typeof row === 'object' &&
@@ -239,10 +245,19 @@ export async function fillUndeclaredReverse(
   // A level down: the records each row included, all of them in one batch per relation.
   for (const [relation, sub] of nested(opts, reads)) {
     if (!asks(sub, reads)) continue;
-    const below = rows.flatMap((row) => (row && typeof row === 'object' ? recordsIn((row as Row)[relation]) : []));
-    if (below.length) await fillUndeclaredReverse(below, sub, dataset, deps, ctl);
+    const below = out.flatMap((row) => (row && typeof row === 'object' ? recordsIn((row as Row)[relation]) : []));
+    if (!below.length) continue;
+    const filled = await fillUndeclaredReverse(below, sub, dataset, deps, ctl);
+    const answer = new Map<unknown, unknown>(below.map((record, i) => [record, filled[i]]));
+    for (const row of out) {
+      if (!row || typeof row !== 'object') continue;
+      const value = (row as Row)[relation];
+      (row as Row)[relation] = Array.isArray(value)
+        ? (value as unknown[]).map((item) => answer.get(item) ?? item)
+        : (answer.get(value) ?? value);
+    }
   }
-  return rows as unknown[];
+  return out;
 }
 
 /**
@@ -250,29 +265,20 @@ export async function fillUndeclaredReverse(
  * asks for none of them goes straight through, untouched.
  *
  * A live read's answers are filled one at a time, in the order they arrived, so a slow fill of an
- * older answer can never be delivered after a newer one.
+ * older answer can never be delivered after a newer one (see `mapLiveQuery`).
  */
 export function withUndeclaredReverse(Model: EntityClass, deps: ReverseReadDeps): EntityClass {
   const reads = deps.reads ?? READS;
   return {
-    query(dataset, opts): QuerySubscription {
-      const subscription = Model.query(dataset, opts);
-      if (!asks(opts, reads)) return subscription;
-      let chain: Promise<unknown> = Promise.resolve();
-      const inOrder = (rows: readonly unknown[]) => {
-        const filled = chain.then(() => fillUndeclaredReverse(rows, opts, dataset, deps));
-        chain = filled.catch(() => undefined);
-        return filled;
-      };
-      return {
-        subscribe: (cb) =>
-          subscription
-            .subscribe((rows) => {
-              inOrder(rows).then(cb, () => cb(rows));
-            })
-            .then((rows) => inOrder(rows).catch(() => rows)),
-        dispose: () => subscription.dispose(),
-      };
+    query(dataset, opts): LiveQuery<Page<unknown>> {
+      const live = Model.query(dataset, opts);
+      if (!asks(opts, reads)) return live;
+      // `mapLiveQuery` maps one result at a time in arrival order. A fill that fails gives the rows
+      // as they were.
+      return mapLiveQuery(live, async (page) => ({
+        ...page,
+        results: await fillUndeclaredReverse(page.results, opts, dataset, deps).catch(() => page.results),
+      }));
     },
     async findAll(dataset, opts, ctl) {
       const rows = await Model.findAll(dataset, opts, ctl);

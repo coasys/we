@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { bundledModules } from '../src/shared/registries/bundledModules';
 import {
@@ -10,19 +10,18 @@ import {
   onDockRegistryChanged,
   registerHostChromeReserve,
   registerHostDockStore,
-  unregisterHostDockStore,
 } from '../src/shared/registries/dockRegistry';
 import { EDITOR_STORE_ID, registerEditorDocks } from '../src/shared/registries/editorDocks';
 import { createModuleStoreDeps } from '../src/shared/registries/moduleHostServices';
 import { moduleRegistry, moduleStores } from '../src/shared/registries/moduleRegistry';
 import { registerShellDocks, SHELL_DOCK_STORE_ID, SPACE_SETTINGS_DOCK_ID } from '../src/shared/registries/shellDocks';
 import { onSlotRegistryChanged, slotRegistry } from '../src/shared/registries/slotRegistry';
-import { TEMPLATE_SURFACE } from '../src/shared/registries/templateSurface';
+import { classify } from '../src/shared/registries/templateSurface';
 
 /**
  * A dock whose store arrives after the shell has already looked has to be recoverable.
  *
- * This is the theme panel's bug, reduced: `ShellStoreProvider` wraps `EditorStoreProvider`, so the
+ * This is the theme panel's bug, reduced: the shell store is composed before the editor store, so the
  * shell resolves dock edges before the editor has published its store. The lookup finds nothing,
  * the resolving memo therefore never touches the edge accessor, and — with no dependency on it —
  * nothing can make it try again. The panel's flag went true and no panel appeared, through any
@@ -33,8 +32,10 @@ import { TEMPLATE_SURFACE } from '../src/shared/registries/templateSurface';
  * reactive host turns into a dependency.
  */
 describe('dock registry notifications', () => {
-  beforeEach(() => {
-    for (const id of Object.keys(hostDockStores)) delete hostDockStores[id];
+  // What each case registered, taken away when it ends.
+  const releases: (() => void)[] = [];
+  afterEach(() => {
+    for (const release of releases.splice(0).reverse()) release();
   });
 
   it('announces a host store arriving after the first look', () => {
@@ -44,17 +45,17 @@ describe('dock registry notifications', () => {
     // The shell looks first, and finds nothing — the state the panel got stuck in.
     expect(hostDockStores.editor).toBeUndefined();
 
-    registerHostDockStore('editor', { themeDockEdge: () => 'right' });
+    releases.push(registerHostDockStore('editor', { themeDockEdge: () => 'right' }));
     expect(notified).toBe(1);
     expect((hostDockStores.editor.themeDockEdge as () => string)()).toBe('right');
     off();
   });
 
   it('announces removal too, so a torn-down editor stops being consulted', () => {
-    registerHostDockStore('editor', { themeDockEdge: () => 'right' });
+    const release = registerHostDockStore('editor', { themeDockEdge: () => 'right' });
     let notified = 0;
     const off = onDockRegistryChanged(() => (notified += 1));
-    unregisterHostDockStore('editor');
+    release();
     expect(notified).toBe(1);
     expect(hostDockStores.editor).toBeUndefined();
     off();
@@ -80,7 +81,7 @@ describe('dock registry notifications', () => {
     let notified = 0;
     const off = onDockRegistryChanged(() => (notified += 1));
     off();
-    registerHostDockStore('editor', {});
+    releases.push(registerHostDockStore('editor', {}));
     expect(notified).toBe(0);
   });
 });
@@ -165,17 +166,17 @@ describe('a panel declares how it closes', () => {
   it("reaches the editor's panels through a store the schema can name", () => {
     /*
       The editor is not a module, so its panels' actions are not under `modules.<id>` — they are
-      `editorStore.<close>`, and a template-tier surface entry is what makes that path resolve at
+      `weApp.editor.<close>`, and a template-tier surface entry is what makes that path resolve at
       all. An unclassified member is absent from the bag rather than refused, so the button would be
       wired to `undefined`.
     */
     registerEditorDocks();
-    const editorPanels = dockRegistry.ordered().filter((entry) => entry.storeRef === 'editorStore');
+    const editorPanels = dockRegistry.ordered().filter((entry) => entry.storeRef === 'weApp.editor');
     expect(editorPanels.length).toBeGreaterThan(0);
 
     for (const entry of editorPanels) {
       expect(entry.close, `${entry.id} has no close`).toBeTruthy();
-      expect(TEMPLATE_SURFACE.editorStore?.[entry.close!], `editorStore.${entry.close}`).toBeDefined();
+      expect(classify(`weApp.editor.${entry.close}`)?.spec, `weApp.editor.${entry.close}`).toBeDefined();
     }
   });
 });
@@ -330,11 +331,26 @@ describe('registering a host dock store', () => {
     const seen: number[] = [];
     const off = onDockRegistryChanged(() => seen.push(1));
 
-    registerHostDockStore('test:panels', { 'edge:a': () => 'left' });
-    registerHostDockStore('test:panels', { 'edge:a': () => 'right' });
+    const first = registerHostDockStore('test:panels', { 'edge:a': () => 'left' });
+    const second = registerHostDockStore('test:panels', { 'edge:a': () => 'right' });
 
     expect(seen.length).toBe(2);
     off();
-    unregisterHostDockStore('test:panels');
+    second();
+    first();
+  });
+
+  it('takes away one registration and no other, so an id goes back to the one still registered', () => {
+    const older = { 'edge:a': () => 'left' };
+    const newer = { 'edge:a': () => 'right' };
+    const releaseOlder = registerHostDockStore('test:panels', older);
+    const releaseNewer = registerHostDockStore('test:panels', newer);
+    // The older one ending leaves the newer one where it is.
+    releaseOlder();
+    expect(hostDockStores['test:panels']).toBe(newer);
+    releaseOlder();
+    expect(hostDockStores['test:panels']).toBe(newer);
+    releaseNewer();
+    expect(hostDockStores['test:panels']).toBeUndefined();
   });
 });

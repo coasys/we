@@ -8,7 +8,7 @@ import { updateSchema } from '../src/schemaUpdater';
 const baseMeta = { name: 'Test', description: '', icon: '' };
 
 function makeTemplate(overrides: Partial<TemplateSchema> = {}): TemplateSchema {
-  return { meta: baseMeta, type: 'div', children: [], ...overrides };
+  return { meta: baseMeta, type: 'div', children: [], ...overrides, schemaVersion: 1 };
 }
 
 describe('updateSchema', () => {
@@ -69,6 +69,25 @@ describe('updateSchema', () => {
       updateSchema(store, makeTemplate({ props: { label: 'same' } }), setStore);
       // Store should be unchanged
       expect(store.props?.label).toBe('same');
+      dispose();
+    });
+  });
+
+  it('replaces the whole tree when the root’s state or queries change, adding no key of its own', () => {
+    createRoot((dispose) => {
+      const initial = makeTemplate({ props: { label: 'old' }, children: [{ type: 'span' }] });
+      const [store, setStore] = createStore<TemplateSchema>(initial);
+      const updated = makeTemplate({
+        props: { label: 'new' },
+        $queries: { books: { entity: 'Book' } },
+      } as Partial<TemplateSchema>);
+      expect(updateSchema(store, updated, setStore)).toEqual({ applied: true });
+      expect(Object.keys(store).sort()).toEqual(Object.keys(updated).sort());
+      expect(store.props?.label).toBe('new');
+      expect((store as { $queries?: unknown }).$queries).toEqual({ books: { entity: 'Book' } });
+      // A second update validates what the first left, as the next edit to the screen does.
+      const again = { ...updated, props: { label: 'newer' } };
+      expect(updateSchema(store, again, setStore)).toEqual({ applied: true });
       dispose();
     });
   });

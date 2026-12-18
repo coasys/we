@@ -5,17 +5,36 @@
  * templates actually reach — never from a list the author wrote. A claim and a fact can disagree, and
  * the screen is where somebody decides whether to trust a stranger's app.
  *
- * Each template is judged at the tier it will be drawn with: the app around every space at the chrome
- * tier, because it is drawn as the agent's own chrome, and space templates and sections at the space
- * tier, the tier every space's template has. So "what it will be able to do" is the union of what each
- * piece can reach where it lands.
+ * Each template is judged at the tier it will be drawn with: the app around every space and its pages
+ * at the app tier, the most an install can grant; its sign-in screen and its screens for before a
+ * session at the fixed tier each of those gets, since consent cannot be read before anybody has
+ * signed in; and space templates and
+ * sections at the space tier, the tier every space's template has. So "what it will be able to do" is
+ * the union of what each piece can reach where it lands. WE's own parts an app places (`host.*`) are
+ * not the app's and count for nothing here: they are drawn with WE's grants.
  *
  * Pure apart from what is passed in, so the decisions are testable without an app.
  */
-import { validateManifest } from '@we/backend-shared';
-import { type Bundle, bundleThemes, type SchemaNode, type TemplateSchema } from '@we/schema-shared';
+import { type EntitySchema, validateManifest } from '@we/backend-shared';
+import { effectSummary, getOperation, validateOperations } from '@we/entities';
+import {
+  type Bundle,
+  bundleNameSources,
+  bundleThemes,
+  catalogsNamedBy,
+  declaredModules,
+  NAME_KINDS,
+  type NameSources,
+  requiredNames,
+  type SchemaNode,
+  TEMPLATE_SCHEMA_VERSION,
+  type TemplateSchema,
+  unlistedNames,
+  writesRequires,
+} from '@we/schema-shared';
 
-import { type CapabilityGroup, CHROME_TIER, SPACE_TIER } from '../registries/templateSurface';
+import { operationSurface } from '../registries/operationGroups';
+import { APP_TIER, BASE_TIER, type CapabilityGroup, PRE_SIGN_IN_TIER, SPACE_TIER } from '../registries/templateSurface';
 import { acceptTemplate, describeCapabilities } from '../templateAcceptance';
 
 /** What the judge needs to know about this build and this agent. */
@@ -29,11 +48,18 @@ export interface BundleJudgeDeps {
   /** What a module is called, for the screen. */
   moduleName(id: string): string;
   /**
-   * The names a bundle's record types may refer to and must not take: WE's own vocabulary. Not a
-   * space's — an install writes to a person's library, and whether a record type fits a space is
-   * asked of each space as it is set up (`shapeStore.addRecordTypes`).
+   * WE's own vocabulary: the names a bundle's record types may refer to and must not take, and the
+   * entities its operations may read and write besides its own. Not a space's — an install writes to
+   * a person's library, and whether a record type fits a space is asked of each space as it is set
+   * up (`shapeStore.addRecordTypes`).
    */
-  knownEntities: readonly string[];
+  vocabulary: Readonly<Record<string, EntitySchema>>;
+  /**
+   * What the names this host provides mean (`liveHostNames`): WE's record types and operations, the
+   * modules', and the operations of apps installed before. An operation a template lists that neither
+   * the bundle nor this declares is refused. Absent, only the bundle's own entries are checked.
+   */
+  names?: NameSources;
 }
 
 export interface BundleJudgement {
@@ -44,17 +70,23 @@ export interface BundleJudgement {
   adds: {
     app?: string;
     spaceTemplates: string[];
-    sections: string[];
+    views: string[];
     /** Its own pages — an About page, a guide. */
     pages: string[];
     themes: string[];
     recordTypes: string[];
+    /** Its declared operations, by the name they install under (`<bundle id>.<name>`). */
+    operations: string[];
+    /** The workflows its records move through, by name. */
+    workflows: string[];
     /** The name it goes by, when it brings its own brand. */
     brand?: string;
     /** Whether it draws its own sign-in screen. */
     bootScreen?: boolean;
     /** Whether it brings screens for before a session (`Bundle.base`). */
     base?: boolean;
+    /** Whether it draws its own space gate. */
+    spaceGate?: boolean;
   };
   /** What it will be able to do, in the words a person reads. */
   capabilities: string[];
@@ -68,9 +100,18 @@ export interface BundleJudgement {
   modulesToTurnOn: { id: string; name: string }[];
   /** Modules this build does not have. Those parts of the app will be empty; nothing can fix that here. */
   modulesNotInBuild: string[];
+  /**
+   * "Works only in WE: …", where any piece names a member outside every host contract, said in a
+   * sentence. A label, never a refusal: such an app installs and works here, and the person is told
+   * it would not elsewhere.
+   */
+  weOnly?: string;
 }
 
-/** Every module a template reaches by name — a part it places, a store it reads, one it says it needs. */
+/**
+ * Every module a template needs by name — a part it places, a store it reads, one it says it needs —
+ * less the ones it lists in `optionalModules`.
+ */
 export function modulesNamedBy(schema: unknown): string[] {
   const found = new Set<string>();
   const visit = (value: unknown) => {
@@ -89,9 +130,123 @@ export function modulesNamedBy(schema: unknown): string[] {
     for (const entry of Object.values(record)) visit(entry);
   };
   visit(schema);
-  const requires = (schema as TemplateSchema | undefined)?.meta?.requires?.modules ?? [];
-  for (const id of requires) found.add(id);
+  const declared = declaredModules(schema);
+  for (const id of declared.required) found.add(id);
+  // Named, but done without where absent: nothing to turn on for it, and nothing missing without it.
+  for (const id of declared.optional) found.delete(id);
   return [...found];
+}
+
+/**
+ * A bundle's operations by the name its own templates call them: not registered until it is
+ * installed, so one is classified from the file, by the same effect summary the registry would read.
+ */
+function ownOperationLookup(bundle: Pick<Bundle, 'id' | 'operations'>) {
+  return (name: string) =>
+    name.startsWith(`${bundle.id}.`) ? bundle.operations?.[name.slice(bundle.id.length + 1)] : getOperation(name);
+}
+
+/** One of a bundle's templates, accepted at the tier it will be drawn with. */
+function acceptPiece(
+  bundle: Pick<Bundle, 'id' | 'name' | 'operations'>,
+  template: TemplateSchema,
+  grants: readonly CapabilityGroup[],
+  hasModule?: (id: string) => boolean,
+) {
+  const lookup = ownOperationLookup(bundle);
+  return acceptTemplate(template, {
+    origin: `the bundle "${bundle.name}"`,
+    grants,
+    operation: (name) => {
+      if (!name.startsWith(`${bundle.id}.`)) return undefined;
+      const definition = lookup(name);
+      return definition ? operationSurface(effectSummary(definition, { operations: lookup })) : undefined;
+    },
+    hasModule,
+  });
+}
+
+/** Each kind of name, as a person reads it. */
+const NAME_WORDS = { recordTypes: 'kind of record', workflows: 'workflow', operations: 'operation' } as const;
+
+/**
+ * Why a template's list of what it names cannot be satisfied here, each in a sentence. Once a template
+ * writes `meta.requires`, it lists every record type, workflow and operation it names, its bundle's own
+ * and WE's included: the bundle satisfies an entry naming its own at the IRI it gives it, and the host
+ * one naming its own. An operation listed that neither provides is refused here; a record type or
+ * workflow the space must hold is asked of each space as it is set up (`shapeStore.addRecordTypes`).
+ */
+export function namedThingProblems(
+  template: TemplateSchema,
+  own: NameSources,
+  host: NameSources | undefined,
+): string[] {
+  if (!writesRequires(template)) return [];
+  const problems: string[] = [];
+  const unlisted = unlistedNames(template);
+  for (const kind of NAME_KINDS)
+    for (const { name } of unlisted[kind])
+      problems.push(`uses the ${NAME_WORDS[kind]} “${name}” without listing it in what it requires`);
+  const listed = requiredNames(template);
+  for (const kind of NAME_KINDS)
+    for (const [name, iri] of Object.entries(listed[kind])) {
+      const ours = own[kind][name];
+      if (ours !== undefined) {
+        if (ours !== iri) problems.push(`expects “${name}” to be ${iri}, but the app brings it as ${ours}`);
+        continue;
+      }
+      const theirs = host?.[kind][name];
+      if (theirs !== undefined && theirs !== iri && kind !== 'workflows')
+        problems.push(`expects “${name}” to be ${iri}, but here it is ${theirs}`);
+      else if (kind === 'operations' && host && theirs === undefined)
+        problems.push(`needs the operation “${name}” (${iri}), which neither the app nor this host provides`);
+    }
+  return problems;
+}
+
+/**
+ * The screens a bundle carries for before anybody has signed in, each as a template with the fixed
+ * tier it is drawn at, whoever wrote it. A sign-in screen gets `PRE_SIGN_IN_TIER`; the app before a
+ * session gets `BASE_TIER`. The base reaches `baseStore` alone — there is no session for anything
+ * else to be about — and is drawn only where the seed builds the bundle in, so an installed one
+ * changes nothing until a deployment ships it; it is judged all the same, so what the person agrees
+ * to is the whole of what the file holds.
+ */
+function preSessionScreens(bundle: Pick<Bundle, 'bootScreen' | 'base' | 'name'>) {
+  const screens: Array<{
+    part: 'bootScreen' | 'base';
+    label: string;
+    template: TemplateSchema;
+    grants: readonly CapabilityGroup[];
+  }> = [];
+  if (bundle.bootScreen)
+    screens.push({
+      part: 'bootScreen',
+      label: 'Its sign-in screen',
+      template: bootScreenTemplate(bundle),
+      grants: PRE_SIGN_IN_TIER,
+    });
+  if (bundle.base)
+    screens.push({ part: 'base', label: 'Its screens before sign-in', template: bundle.base, grants: BASE_TIER });
+  return screens;
+}
+
+/**
+ * What {@link judgeBundle} finds wrong with the screens from before a session, screen by screen, for
+ * `pnpm validate:schemas`: a deployment that edits its own JSON meets no install screen to say that
+ * a reference will resolve to nothing. Each problem is one sentence, naming what it is about.
+ */
+export function preSessionIssues(bundle: Bundle): Array<{ part: 'bootScreen' | 'base'; problem: string }> {
+  return preSessionScreens(bundle).flatMap(({ part, template, grants }) => {
+    const accepted = acceptPiece(bundle, template, grants);
+    return [
+      ...accepted.refusals,
+      ...accepted.blocked.map(
+        (reference) => `${reference.path} is past the tier this screen is drawn with (${grants.join(', ')})`,
+      ),
+      ...accepted.refusedElements.map((tag) => `<${tag}> is an element a template may not mount`),
+    ].map((problem) => ({ part, problem }));
+  });
 }
 
 export function judgeBundle(bundle: Bundle, deps: BundleJudgeDeps): BundleJudgement {
@@ -99,65 +254,95 @@ export function judgeBundle(bundle: Bundle, deps: BundleJudgeDeps): BundleJudgem
   const groups = new Set<CapabilityGroup>();
   const blocked = new Set<string>();
   const modules = new Set<string>();
+  /** Every member outside every host contract a piece names. */
+  // WE's own app contracts the bundle names (`weApp.*`): what makes it need WE.
+  const weApp = new Set<string>();
 
+  const ownOperations = bundle.operations ?? {};
+  const ownLookup = ownOperationLookup(bundle);
+
+  const ownNames = bundleNameSources(bundle);
   const judge = (template: TemplateSchema, grants: readonly CapabilityGroup[], label: string) => {
-    const accepted = acceptTemplate(template, { origin: `the bundle "${bundle.name}"`, grants });
+    const accepted = acceptPiece(bundle, template, grants, (id) => deps.hasModule(id));
     if (!accepted.schema) {
       refusals.push(
         `${label} is not a template this app can draw — ${accepted.refusals.slice(1, 2).join('') || 'its structure is invalid'}`,
       );
       return;
     }
+    for (const problem of namedThingProblems(accepted.schema, ownNames, deps.names))
+      refusals.push(`${label} ${problem}`);
     accepted.groups.forEach((group) => groups.add(group));
     accepted.blocked.forEach((reference) => blocked.add(reference.path));
     accepted.refusedElements.forEach((tag) => blocked.add(`<${tag}>`));
     for (const id of [...deps.requiredBy(accepted.schema), ...modulesNamedBy(accepted.schema)]) modules.add(id);
+    for (const id of catalogsNamedBy(accepted.schema).contracts.keys()) if (id.startsWith('we://app/')) weApp.add(id);
   };
 
-  const shells = (bundle.templates ?? []).filter((t) => t.meta?.role !== 'view');
-  const sections = (bundle.templates ?? []).filter((t) => t.meta?.role === 'view');
-  if (bundle.app) judge(bundle.app, CHROME_TIER, `Its app "${bundle.app.meta?.name ?? bundle.app.id}"`);
+  const spaceTemplatesIn = (bundle.templates ?? []).filter((t) => t.meta?.role !== 'view');
+  const viewsIn = (bundle.templates ?? []).filter((t) => t.meta?.role === 'view');
+  if (bundle.app) judge(bundle.app, APP_TIER, `Its app "${bundle.app.meta?.name ?? bundle.app.id}"`);
   /*
-    A sign-in screen is drawn as the app is, at the chrome tier — judged as a template of its own so
-    what it reaches counts towards what the person is agreeing to. It must place the host's
-    `CredentialField`: a screen with no password field of the host's could only collect a password
-    in a field of its own, which signs nobody in (see `protected-pieces.md`).
+    The screens from before anybody has signed in, each at its fixed tier. A sign-in screen must also
+    place the host's `CredentialField`: a screen with no password field of the host's could only
+    collect a password in a field of its own, which signs nobody in (see `protected-pieces.md`).
   */
-  if (bundle.bootScreen) {
-    judge(bootScreenTemplate(bundle), CHROME_TIER, 'Its sign-in screen');
-    if (!placesCredentialField(bundle.bootScreen))
-      refusals.push(
-        "Its sign-in screen has no password field — neither the host's (CredentialField) nor WE's sign-in form (host.signIn.form)",
-      );
-  }
+  for (const screen of preSessionScreens(bundle)) judge(screen.template, screen.grants, screen.label);
+  if (bundle.bootScreen && !placesCredentialField(bundle.bootScreen))
+    refusals.push(
+      "Its sign-in screen has no password field — neither the host's (CredentialField) nor WE's sign-in form (host.signIn.form)",
+    );
   /*
-    The app before a session is chrome too, judged as the app is. It reaches `baseStore` alone — there
-    is no session for anything else to be about — and is drawn only where the seed builds the bundle
-    in, so an installed one changes nothing until a deployment ships it; it is judged all the same, so
-    what the person agrees to is the whole of what the file holds.
+    What stands at a space's address while the space cannot be drawn: the app's own, drawn as the app
+    is and judged at its tier. Its steps are WE's parts, drawn with WE's own grants whatever it places
+    around them.
   */
-  if (bundle.base) judge(bundle.base, CHROME_TIER, 'Its screens before sign-in');
-  for (const template of [...shells, ...sections])
+  if (bundle.spaceGate) judge(spaceGateTemplate(bundle), APP_TIER, 'Its space gate');
+  for (const template of [...spaceTemplatesIn, ...viewsIn])
     judge(template, SPACE_TIER, `"${template.meta?.name ?? template.id}"`);
-  // A page is the app's own, drawn above everything as the app's chrome is: the same tier.
-  for (const page of bundle.pages ?? []) judge(page, CHROME_TIER, `Its page "${page.meta?.name ?? page.id}"`);
+  // A page is the app's own, drawn above everything as the app is: the same tier.
+  for (const page of bundle.pages ?? []) judge(page, APP_TIER, `Its page "${page.meta?.name ?? page.id}"`);
 
   // A record type is validated against the core vocabulary and the bundle's other record types — so
   // a sighting may point at a species the same bundle brings.
+  const known = Object.keys(deps.vocabulary);
   const recordNames = (bundle.recordTypes ?? []).map((type) => type.name);
   for (const type of bundle.recordTypes ?? []) {
-    const clash = deps.knownEntities.includes(type.name);
+    const clash = known.includes(type.name);
     if (clash) {
       refusals.push(`Its record type "${type.name}" has the name of one WE already has`);
       continue;
     }
     const gate = validateManifest(type.manifest, {
-      externalEntities: [...deps.knownEntities, ...recordNames.filter((name) => name !== type.name)],
+      externalEntities: [...known, ...recordNames.filter((name) => name !== type.name)],
     });
     if (!gate.valid)
       refusals.push(
         `Its record type "${type.name}" is not a valid definition — ${gate.errors[0]?.path}: ${gate.errors[0]?.message}`,
       );
+  }
+
+  /*
+    Its operations, as one manifest over WE's vocabulary and its own record types, under the
+    namespace an install gives them — its id — so a call to a sibling resolves and one to another
+    app's is not there to be reached. What they write counts towards what the person agrees to: the
+    group their writes need, as a store action's would.
+  */
+  const operations = ownOperations;
+  if (Object.keys(operations).length) {
+    const own = Object.fromEntries(
+      (bundle.recordTypes ?? []).flatMap((type) => Object.entries(type.manifest.entities)),
+    );
+    const lookup = ownLookup;
+    const problems = validateOperations(
+      { version: bundle.version, entities: own, operations },
+      { namespace: bundle.id, external: deps.vocabulary, operations: lookup },
+    );
+    for (const problem of problems.slice(0, 3))
+      refusals.push(`Its operations are not valid — ${problem.path}: ${problem.message}`);
+    if (!problems.length)
+      for (const definition of Object.values(operations))
+        groups.add(operationSurface(effectSummary(definition, { operations: lookup })).group);
   }
 
   const needed = [...modules].sort();
@@ -166,14 +351,17 @@ export function judgeBundle(bundle: Bundle, deps: BundleJudgeDeps): BundleJudgem
     refusals,
     adds: {
       ...(bundle.app ? { app: bundle.app.meta?.name ?? bundle.name } : {}),
-      spaceTemplates: shells.map((t) => t.meta?.name ?? t.id),
-      sections: sections.map((t) => t.meta?.name ?? t.id),
+      spaceTemplates: spaceTemplatesIn.map((t) => t.meta?.name ?? t.id),
+      views: viewsIn.map((t) => t.meta?.name ?? t.id),
       pages: (bundle.pages ?? []).map((t) => t.meta?.name ?? t.id),
       themes: bundleThemes(bundle).map((theme) => theme.name),
       recordTypes: recordNames,
+      operations: Object.keys(operations).map((name) => `${bundle.id}.${name}`),
+      workflows: (bundle.workflows ?? []).map((workflow) => workflow.name),
       ...(bundle.brand ? { brand: bundle.brand.name } : {}),
       ...(bundle.bootScreen ? { bootScreen: true } : {}),
       ...(bundle.base ? { base: true } : {}),
+      ...(bundle.spaceGate ? { spaceGate: true } : {}),
     },
     capabilities: describeCapabilities([...groups]),
     groups: [...groups].sort(),
@@ -183,6 +371,14 @@ export function judgeBundle(bundle: Bundle, deps: BundleJudgeDeps): BundleJudgem
       .filter((id) => deps.hasModule(id) && !deps.moduleInstalled(id))
       .map((id) => ({ id, name: deps.moduleName(id) })),
     modulesNotInBuild: needed.filter((id) => !deps.hasModule(id)),
+    ...(weApp.size
+      ? {
+          weOnly: `Needs WE: uses ${weApp.size} of WE's own app contract${weApp.size === 1 ? '' : 's'} (${[...weApp]
+            .map((id) => id.slice('we://app/'.length))
+            .sort()
+            .join(', ')})`,
+        }
+      : {}),
   };
 }
 
@@ -195,7 +391,17 @@ export function bundleTemplates(bundle: Bundle): Array<TemplateSchema & { id: st
 export function bootScreenTemplate(bundle: Pick<Bundle, 'bootScreen' | 'name'>): TemplateSchema {
   return {
     ...(bundle.bootScreen as SchemaNode),
+    schemaVersion: TEMPLATE_SCHEMA_VERSION,
     meta: { name: `${bundle.name} sign-in`, description: 'The sign-in screen', icon: 'sign-in', role: 'app' },
+  };
+}
+
+/** A bundle's space gate as a template, so it is accepted and judged as one — an app's own chrome. */
+export function spaceGateTemplate(bundle: Pick<Bundle, 'spaceGate' | 'name'>): TemplateSchema {
+  return {
+    ...(bundle.spaceGate as SchemaNode),
+    schemaVersion: TEMPLATE_SCHEMA_VERSION,
+    meta: { name: `${bundle.name} space gate`, description: 'A space not held', icon: 'door', role: 'app' },
   };
 }
 
@@ -217,7 +423,13 @@ function placesPart(tree: unknown, id: string): boolean {
   return Object.entries(node).some(([key, value]) => key !== 'meta' && placesPart(value, id));
 }
 
-/** Whether a node of this type appears anywhere in a tree — through children, slots, routes and `$if` branches. */
+/**
+ * Whether a node of this type appears anywhere in a tree — through children, slots, routes, `$if`
+ * branches and `$defs`, by looking in every value.
+ *
+ * Except `meta`, on purpose: what this answers is whether the screen itself has the field, and a
+ * panel is the person's to close or never open, so a field placed only in one does not count.
+ */
 export function placesNode(tree: unknown, type: string): boolean {
   if (Array.isArray(tree)) return tree.some((entry) => placesNode(entry, type));
   if (!tree || typeof tree !== 'object') return false;

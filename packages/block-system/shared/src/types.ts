@@ -1,6 +1,7 @@
 import type { DesignSystemProps } from '@we/design-types';
 
 import type { ContentBlock, ContentDocument } from './content';
+import type { StandoffMark } from './marks';
 
 /** The dataset a composer/renderer works against — whichever handle the connected backend takes. */
 export type BlockDataset = unknown;
@@ -27,6 +28,24 @@ export type BlockComposerProps = Omit<DesignSystemProps, 'direction'> & {
    * that were loaded, so the save can tell the author's removals from other people's additions.
    */
   onSave?: (document: ContentDocument) => void;
+  /**
+   * What the save writes, for a composer that writes a post itself: a new post `kind` (`'post'`, a
+   * `'reply'`, a `'message'`) in `container` or answering `respondsTo`, or, with `post`, an edit of
+   * that post. The composer plans the post's block ids, reads what a reply threads under, and runs
+   * `core.createPost` or `core.updatePost` through the host itself — which is why none of this is
+   * an argument a template hands to an action. Given any of these, `onSave` is not called.
+   */
+  kind?: string;
+  /** The collection a new post goes in — a channel, the space's own collection. */
+  container?: string;
+  /** The record a new post answers, making it a reply threaded under that record's subject. */
+  respondsTo?: string;
+  /** The post an edit saves over. */
+  post?: string;
+  /** Fires once the save has landed, with the post's id. */
+  onSaved?: (post: string) => void;
+  /** Fires when the save did not land, with what the person was told. What they wrote is still here. */
+  onSaveFailed?: (message: string) => void;
   /**
    * Hands out the composer's own actions once it is ready. `save` serialises the document for
    * `onSave`; `submit` sends a `compact` composer's line through `onSubmit`, exactly as Enter does —
@@ -71,6 +90,13 @@ export type BlockComposerProps = Omit<DesignSystemProps, 'direction'> & {
    */
   autoFocus?: boolean;
   /**
+   * Asks a mounted composer to take focus: each time this changes to a truthy value, the caret goes
+   * into the box. For a page that invites somebody to write after the composer is already on screen —
+   * pressing Reply on a line — where `autoFocus` (mount only) cannot help. Falsy values do nothing,
+   * so a caller can hold it at `0` until asked.
+   */
+  focusToken?: unknown;
+  /**
    * The gutter beside each block — its settings button and its dragger. On by default.
    *
    * Turn it off where the composer is a LINE rather than a document: a reply at the foot of a
@@ -92,12 +118,12 @@ export type BlockComposerProps = Omit<DesignSystemProps, 'direction'> & {
    * as they do in a post, which is the reason this is a mode of the composer rather than a second
    * input with its own idea of a mention.
    *
-   * What it sends is `onSubmit`'s `{ text, marks }` — one block's worth, marks serialised as a record
-   * stores them — after which it empties itself.
+   * What it sends is `onSubmit`'s `{ text, marks }` — one block's worth, its marks as a list —
+   * after which it empties itself.
    */
   compact?: boolean;
-  /** Sent on Enter in `compact` mode: the line's text and its marks, serialised. Nothing is sent for an empty line. */
-  onSubmit?: (line: { text: string; marks: string }) => void;
+  /** Sent on Enter in `compact` mode: the line's text and its marks. Nothing is sent for an empty line. */
+  onSubmit?: (line: { text: string; marks: StandoffMark[] }) => void;
   /** What an empty compact composer says. */
   placeholder?: string;
 };

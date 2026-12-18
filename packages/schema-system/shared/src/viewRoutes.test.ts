@@ -16,6 +16,7 @@ function view(id: string, segment: string, meta: Partial<TemplateSchema['meta']>
     id,
     segment,
     schema: {
+      schemaVersion: 1,
       id,
       meta: { name: id, description: '', icon: '', role: 'view', segment, ...meta },
       type: 'Column',
@@ -54,7 +55,7 @@ describe('expandViewRoutes', () => {
     */
     const extra = { path: '/record/:entity' } as RouteSchema;
     const out = expandViewRoutes([marker], [view('about', 'about')], {
-      activeIds: 'spaceStore.enabledViewIds',
+      activeIds: 'weApp.spaces.enabledViewIds',
       notInSpace: { type: 'Column' },
       extraRoutes: [extra],
     });
@@ -109,7 +110,12 @@ describe('expandViewRoutes', () => {
     const custom: ResolvedView = {
       id: 'globe',
       segment: 'globe',
-      schema: { id: 'globe', meta: { name: 'Globe', description: '', icon: '', role: 'view' }, type: 'we-globe' },
+      schema: {
+        schemaVersion: 1,
+        id: 'globe',
+        meta: { name: 'Globe', description: '', icon: '', role: 'view' },
+        type: 'we-globe',
+      },
     };
 
     const out = expandViewRoutes([marker], [custom]);
@@ -198,7 +204,7 @@ describe('hasViewsMarker', () => {
 
 describe('expandViewRoutes with a gate', () => {
   const gate: ViewGate = {
-    activeIds: 'spaceStore.enabledViewIds',
+    activeIds: 'weApp.spaces.enabledViewIds',
     notInSpace: { type: 'we-text', children: ['nothing here'] },
   };
 
@@ -212,14 +218,14 @@ describe('expandViewRoutes with a gate', () => {
 
     expect(route.path).toBe('/calendar');
     expect(route.type).toBe('$if');
-    expect(route.props?.condition).toEqual({ $: "'calendar' in spaceStore.enabledViewIds" });
+    expect(route.props?.condition).toEqual({ $: "'calendar' in weApp.spaces.enabledViewIds" });
   });
 
   it('tests the id, not the segment, since a space names sections by id', () => {
     const feed = view('feed', 'posts', { segment: 'posts' });
     const [route] = expandViewRoutes([marker], [feed], gate);
 
-    expect(route.props?.condition).toEqual({ $: "'feed' in spaceStore.enabledViewIds" });
+    expect(route.props?.condition).toEqual({ $: "'feed' in weApp.spaces.enabledViewIds" });
   });
 
   it("puts the view's own node on the then branch and the host's node on the else", () => {
@@ -255,7 +261,7 @@ describe('expandViewRoutes with a gate', () => {
 
 describe("expandViewRoutes — the space's own address", () => {
   const gate: ViewGate = {
-    activeIds: 'spaceStore.enabledViewIds',
+    activeIds: 'weApp.spaces.enabledViewIds',
     notInSpace: { type: 'we-text', children: ['nothing here'] },
   };
 
@@ -305,7 +311,7 @@ describe("expandViewRoutes — the space's own address", () => {
 
 describe('expandViewRoutes — a deeper address in the space', () => {
   const gate: ViewGate = {
-    activeIds: 'spaceStore.enabledViewIds',
+    activeIds: 'weApp.spaces.enabledViewIds',
     notInSpace: { type: 'we-text', children: ['nothing here'] },
   };
 

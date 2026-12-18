@@ -30,18 +30,18 @@ This package has **no `@coasys` dependency**. The AD4M classes generated from th
 beside the adapter that registers them — as any backend's implementations live beside their
 adapter. The conformance assertions holding them to `manifest/types.ts` live there too.
 
-````
-
 ## Authoring an entity — edit the manifest, generate the class
 
-The decorated classes in `@we/backend-ad4m/src/models` are build artifacts. To add or change a
-model, edit its module under `src/manifest/` — schema, defaults, interpretation hints and the
+The decorated classes in `@we/backend-ad4m`'s `src/entities/` are build artifacts. To change an
+entity, edit its module under `src/manifest/` — schema, defaults, interpretation hints and the
 design prose all live there — then run both generators:
 
 ```sh
 pnpm --filter @we/entities generate:types
 pnpm --filter @we/backend-ad4m generate:classes
-````
+```
+
+A new entity needs more than this: see [Adding a New Entity](#adding-a-new-entity).
 
 Doc comments in the manifest module are lifted into the generated class, so IDE hovers keep
 working. `coreManifest.test.ts` (backend-ad4m) holds the generated classes and the manifest's
@@ -54,14 +54,31 @@ They shape the generated class; the neutral schema itself stays free of TypeScri
 
 ## The neutral type surface
 
-`generate:classes` also emits `src/manifest/types.ts` — one interface per entity (`SpaceRecord`,
+`generate:types` emits `src/manifest/types.ts` — one interface per entity (`SpaceRecord`,
 `TaskBlockRecord`, …) over the neutral base in `manifest/base.ts`. These ARE the model contract:
 fields only, deliberately, since relation accessors and query sugar are backend ergonomics.
-`src/manifest/conformance.ts` holds the generated AD4M classes to them with type-level assertions
-reached from the manifest entry point, so a class drifting from its interface fails the build.
+`conformance.ts`, beside the generated AD4M classes in `@we/backend-ad4m`, holds them to these
+interfaces with type-level assertions, so a class drifting from its interface fails the typecheck.
 A new backend implements these interfaces — runtime-compiled the way `@we/backend-inmemory` does,
 or generated the way the AD4M lane is — and registers its implementations in the entity proxy
 registry; consumers never notice which.
+
+## Structured values — `type: 'json'`
+
+A property that holds a list or an object — a space's enabled modules, a block's marks, a route's
+bends — is declared `type: 'json'`, and every caller reads and writes it as the value. Nobody
+parses or serialises it: how it is stored is each backend's business, and the rule they all keep
+is written beside `WriteValue` in `@we/backend-shared`'s `recordContract.ts`. In short:
+
+- It reads back as the value it was written as, and its generated type is `unknown` — whoever wrote
+  it may not have been this code, so a reader narrows it (`Array.isArray`, a small `…Of` helper).
+- It has no `default` (the manifest refuses one). Unwritten, and written `''` or `null`, it is
+  absent; an empty list or object is a value, so "none" and "not decided" stay two things.
+- Text written to one is taken as JSON and refused when it is not; stored text that does not parse
+  reads as absent, reported once.
+- The whole value is the unit, so two people writing at once keep the later value. That is the
+  right trade for a setting somebody changes occasionally. Something two people edit at the same
+  moment, or that anything filters on, wants records or a relation instead (see Relations below).
 
 ## Blocks are entities, with one extra capability
 
@@ -93,7 +110,7 @@ referenced by `Space.location`, `TaskBlock` renders standalone on a task board �
 records that also happen to be composable. The flag adds a capability; it takes nothing away.
 
 `Space` is the canonical borderline case: one _could_ be created from a document, but doing so has
-infrastructure consequences (registering SDNA, creating a perspective, optionally publishing a
+infrastructure consequences (registering SDNA, creating a dataset, optionally publishing a
 neighbourhood) that inline authoring cannot carry. So it is not blockable.
 
 ### The other half of blockness
@@ -108,15 +125,18 @@ backend reading the manifest learns which entities are composable without loadin
 identifier. The renderer resolves the reference lazily.
 
 ```ts
-// Embedding a Space in a document
+// A task from some space, shown as a card in a document
 EmbedBlock {
-  target: '<space-uuid>',
-  targetType: 'space',
-  displayMode: 'card' | 'inline',
+  target: 'we:<datasetKey>/TaskBlock/<id>',
+  targetType: 'TaskBlock',
+  label: 'Book the hall',
+  displayMode: 'card',
 }
 ```
 
-Valid `targetType` values: `'space'` | `'agent'` | `'block'`
+`target` is a record reference (`recordRef` in `@we/backend-shared`). `label`, `thumbnail`,
+`sourceAuthor` and `sourceName` are a snapshot taken when the thing was embedded, so the card draws
+at once without reading another dataset. A page from the web uses `url` instead of `target`.
 
 ---
 
@@ -124,7 +144,9 @@ Valid `targetType` values: `'space'` | `'agent'` | `'block'`
 
 ### `WeNode` (base for all entities)
 
-Almost every entity extends `WeNode`, which in turn extends `Ad4mModel`.
+An entity's `base` is `'WeNode'` when people may reply to it, react to it or file it: content, and
+vocabulary such as `Topic`. It is `'Ad4mModel'` for a record that only supports others: a setting, a
+signal, a placement, a role or a policy.
 
 `WeNode` provides:
 
@@ -139,6 +161,19 @@ Almost every entity extends `WeNode`, which in turn extends `Ad4mModel`.
 
 These are always present on every model instance but are only surfaced in the UI where contextually appropriate (e.g. a `LocationBlock` pin on a map might not show a thread of responses, but the data is there if needed in future).
 
+### `author` is a device; the person is resolved
+
+A record's `author` is the device key that signed it, and stays that: queries, `$query`
+author filters and the write check all match on it. A person who writes from two computers is two
+device keys listed in one key log, whose own id is the person. WE turns the one into the
+other wherever a record is _shown_. Through `PersonPort`, `$agent` and `profileStore.profileFor`
+answer an author with the person's profile (`did` is the person, `device` the key that signed), and
+the Feed groups by person. A template sees no devices: `identity.profiles` and `$agent` answer a
+device's DID with the person's profile, `identity.memberDids` lists one DID per person, and "mine"
+is `author in identity.ownDids`, never `author == me.did` (an operation's is `invokerDids`, below). A key that no log lists is its own person, so
+nothing changes for an agent without a key log. Where the backend could not confirm a signature, a
+display read says so (`cantCheck`, `flagged`) and a byline draws a quiet mark.
+
 ---
 
 ## What a model made
@@ -151,7 +186,7 @@ it marks it, in the same write, and the run's `kind` says what kind of writing i
   records it made (`recordCount`), a per-kind `detail`, and, where the writer keeps it, the exchange
   (`prompt`, `output`). What it was about holds it in its `runs`.
 - **`generatedBy`**, on every `WeNode`, is the run that wrote the record. A writer sets it in the
-  create itself (a to-one, as the single-entry list `[runId]`), so the record is never seen
+  create itself (a to-one, as the run's id), so the record is never seen
   unmarked. The author stays the person: `author` is who it was made for, `generatedBy` that a model
   did the writing.
 - **`Amendment`** is a run's change to a record that already existed, one per property, with the
@@ -160,12 +195,12 @@ it marks it, in the same write, and the run's `kind` says what kind of writing i
 
 The writers today:
 
-| Writer                              | Run                                                | Marked                                                                                                                                 |
-| ----------------------------------- | -------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| The agent's data tools              | the conversation's, `agent`                        | what they create; what they change is an `Amendment`                                                                                   |
-| The editor's own chat               | one per reply, `chat`, hung off the chat           | the reply's `TextBlock`; the person's messages carry nothing                                                                           |
-| The transcriber                     | one per speaker, call and model, `transcription`   | each spoken line, beside `source: 'spoken'`                                                                                            |
-| An extraction pass somebody presses | one per pass, `extraction`, opened before the pass | what the pass _made_, by the backend (`run` on the interpretation port), since only it knows which records it made rather than matched |
+| Writer                                  | Run                                                | Marked                                                                                                                                 |
+| --------------------------------------- | -------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| The agent's data tools                  | the conversation's, `agent`                        | what they create; what they change is an `Amendment`                                                                                   |
+| The editor's own chat                   | one per reply, `chat`, hung off the chat           | the reply's `TextBlock`; the person's messages carry nothing                                                                           |
+| The transcriber                         | one per speaker, call and model, `transcription`   | each spoken line, beside `source: 'spoken'`                                                                                            |
+| An interpretation pass somebody presses | one per pass, `extraction`, opened before the pass | what the pass _made_, by the backend (`run` on the interpretation port), since only it knows which records it made rather than matched |
 
 Ask **`generatedRun(record)`** (`@we/entities`, and the host expression function of the same name)
 rather than reading the relation. It answers "did a model write this"; what kind of writing is the
@@ -201,20 +236,21 @@ them in agreement: a suffix without the flag is a lie the compiler cannot catch.
 
 ## Property URIs
 
-All `@Property` predicates use the `we://` namespace. Use snake_case for multi-word predicates:
+Every property in a core manifest module names its predicate, in the `we://` namespace. Use snake_case
+for multi-word predicates:
 
 ```ts
-@Property({ through: 'we://name' })
-@Property({ through: 'we://start_date' })
+name: { type: 'string', predicate: 'we://name', default: '' },
+startDate: { type: 'string', predicate: 'we://start_date', default: '' },
 ```
 
-**Prefer generic, reusable predicates.** When two models share the same semantic concept (e.g. `name`, `description`, `url`), use the same predicate — this enables cross-model graph pattern queries. For example, querying `?node we://name ?name` returns names from `LocationBlock`, `Theme`, `TagBlock`, and any future model without knowing the type in advance.
+**Prefer generic, reusable predicates.** When two entities share the same semantic concept (e.g. `name`, `description`, `url`), use the same predicate — this enables graph pattern queries across types. For example, querying `?node we://name ?name` returns names from `LocationBlock`, `Theme`, `TagBlock`, and any future entity without knowing the type in advance.
 
 ---
 
 ## Relations — three tiers, and choosing between them
 
-Before adding a `@HasOne` or `@HasMany`, read
+Before adding a relation, read
 [`docs/architecture/relations.md`](../../docs/architecture/relations.md). A connection between two
 records can live in three places and they are not interchangeable:
 
@@ -225,11 +261,11 @@ records can live in three places and they are not interchangeable:
 | A relation declared here             | whoever owns the schema | fully                           | **no**               |
 
 The deciding question is not scale — it is **whether the connection is a fact about the _type_ or a
-claim about a _pair_**. "Every task may have an assignee" is the first and belongs on the class.
+claim about a _pair_**. "Every task may have an assignee" is the first and belongs on the entity.
 "This task came out of that call" is the second, was made by a person after both records existed,
 and belongs in a record of its own.
 
-Two consequences worth knowing before you reach for a decorator:
+Two consequences worth knowing before you declare one:
 
 - **A declared relation has no identity.** No author, no date, nothing to comment on, nothing to
   rate. If the connection can be disputed or attributed, declaring it throws that away — and no
@@ -242,45 +278,142 @@ why it is not a declared relation. `RelationshipType` and `SignalType` are the m
 
 ---
 
-## Type Discriminators (`@Flag`)
+## What a record is: its type statement
 
-Every model must have a `@Flag` as its first property. The `@Flag` decorator writes a constant triple that uniquely identifies the model type — essential for filtering mixed graph results.
+Every record says what it is with one statement, `rdf:type` and its record type's IRI, as the Records
+spec's RDF reading has it (`docs/spec/records/rdf.md`). A manifest declares nothing for it: the type's
+IRI is its namespace followed by its name (`we://TaskBlock` for a core type), and the generated class
+writes it with the graph SDK's `@Flag`, which takes any predicate and value:
 
 ```ts
-@Flag({ through: 'we://flag', value: 'we://location_block' })
-flag: string = '';
+@Model({ name: 'LocationBlock', namespace: 'we://' })
+export class LocationBlock extends WeNode {
+  @Flag({ through: 'http://www.w3.org/1999/02/22-rdf-syntax-ns#type', value: 'we://LocationBlock' })
+  flag: string = '';
 ```
 
 Rules:
 
-- Always use `we://flag` as the `through` predicate — **never `we://type`** (that is a content property on some models)
-- The `value` follows the pattern `we://<snake_case_model_name>`
-- The TypeScript property must be named `flag` to avoid clashing with content `type` properties
-- Always the **first property** in the class, before any `@Property` or `@HasMany`
+- Never write it by hand: `pnpm --filter @we/backend-ad4m generate:classes` emits it from the manifest,
+  and the manifest compiler writes the same statement for a module's or a space's types.
+- An abstract type has none (it has no records of its own). A type from a vocabulary outside WE whose
+  records carry no type statement says `typed: false`, and is then known by its required fields.
+- The class names its namespace (`@Model({ namespace })`), or the SDK would take the type
+  statement's `http://www.w3.org/…` for it.
 
 ---
 
+## Declaring an operation
+
+A compound write — a board and its columns, a vote that replaces the voter's last one, a post and
+its blocks — is declared as data in the manifest, beside `entities`, rather than written as store
+code. One runner (`runOperation`) runs it on every backend, inside one transaction, with every write
+through the backend's write check (see `docs/architecture/space-policy.md`). Templates, stores and
+agent tools then make the same writes the same way.
+
+```ts
+export const CORE_OPERATIONS: Record<string, OperationDefinition> = {
+  makeBoard: {
+    description: 'A board and a column for each state.',
+    params: { title: { type: 'string', required: true }, columns: { type: 'list', required: true } },
+    errors: { untitled: 'A board needs a title.' },
+    steps: [
+      { check: { condition: { $: "trim(title) != ''" }, error: 'untitled' } },
+      { create: { as: 'board', entity: 'CollectionBlock', fields: { kind: 'board', title: { $: 'title' } } } },
+      {
+        forEach: {
+          in: { $: 'columns' },
+          as: 'col',
+          steps: [
+            {
+              create: {
+                as: 'column',
+                entity: 'CollectionBlock',
+                fields: { kind: 'column', title: { $: 'col.title' } },
+              },
+            },
+            {
+              link: {
+                entity: 'CollectionBlock',
+                id: { $: 'board.id' },
+                relation: 'children',
+                target: { $: 'column.id' },
+              },
+            },
+          ],
+        },
+      },
+    ],
+    returns: { $: 'board.id' },
+  },
+};
+```
+
+- **Where.** Core operations go in `src/manifest/operations/`, listed in its `index.ts`, and reach the manifest as
+  `CORE_MANIFEST.operations`. A module's go in its contributed manifest, a bundle's in its
+  `operations`. Keys are bare names; the host assigns the namespace (`core`, the module's id, the
+  bundle's id), so they run as `core.makeBoard`, and a manifest cannot claim another's names.
+- **Data, nothing else.** Plain JSON: a value is a literal, `{ $: '…' }` an expression. The test in
+  `tests/operations.test.ts` checks every core operation survives a JSON round trip unchanged, since
+  another implementation reads exactly that.
+- **The steps** are a closed set: `find`, `create`, `update`, `delete`, `link`, `unlink`, `setRelation`,
+  `forEach` (at most three deep), `check` and `call`, each with an optional `when`. A `find` reads
+  committed state and never the operation's own writes; reach what an earlier step made by the name
+  its `as` bound. `link`, `unlink` and `setRelation` are for to-many relations; a to-one relation is a
+  field.
+- **What an expression may read:** the params, `invoker`, `invokerDids`, `invokedAt`, earlier steps'
+  `as` names, and a `forEach`'s item. No stores, no `me`, no `local`, and core functions only — an
+  operation means the same on every host.
+- **Who the invoker is.** `invoker` is the key the writes are signed with; `invokerDids` is every DID
+  that is the invoker, that key first and the person last. Match authorship against the whole list
+  (`own` on a delete does; a find for "somebody else's" is `author: { not: { $: 'invokerDids' } }`),
+  and a grant against the person alone (`agent: { $: 'last(invokerDids)' }`). Never `author ==
+invoker`: a post written on the person's other computer would be somebody else's. The host fills
+  both, never the caller.
+- **Ids.** A created record's id is derived from the invocation and the step (`deriveRecordId`), a
+  `forEach` contributing each item's key (the loop's `key` expression when it has one, else
+  `item.id`, else `item.key`), never its position. Give every list item a stable key.
+- **What it may not do:** write `Policy`, `Role`, `RoleGrant`, `RoleRevocation` or `Wiring`, call itself through any chain of
+  calls, or reach a host function. What stays code is listed in the operations format: uploads,
+  derived fields, diffs and merges, service calls, optimistic holds and undo.
+- **Checking.** `validateOperations(manifest, { namespace, external, operations })` is the static
+  check — every name bound, every entity, field and relation known, every call resolved, no cycle —
+  with a path to each problem. `effectSummary` says what an operation may write, which the host maps
+  to the capability group a template needs to invoke it.
+- **The spec.** What another implementation must do to run the same operations, and the vectors it
+  runs to prove it: [`docs/spec/operations/`](../../docs/spec/operations/README.md). A change to the
+  format, the runner's semantics or a core function changes the spec in the same PR.
+
 ## Adding a New Entity
 
-1. Create `src/manifest/<Name>.ts` — one flat directory, no folder decision to make.
-2. Set `base: 'WeNode'` (not `'Ad4mModel'`, unless you have a specific reason).
-3. Ask the blockable question above. If yes: `blockable: true` **and** a `version: number` property.
-   `validateManifest` fails the build if you set one without the other.
-4. Export from `src/manifest/index.ts` and, if consumers need a proxy, from `src/index.ts`.
-5. Register the entity in any perspective that needs it (e.g. in `AdamStore.createSpace` or `initSystemPerspectives`).
-6. Regenerate: `pnpm --filter @we/entities build && pnpm --filter @we/entities generate:manifest`.
+1. **Declare it.** Create `src/manifest/<Name>.ts` exporting a `CoreEntityDef`. Choose the `base` (see
+   [Base Classes](#base-classes)), write each `we://` predicate out, and ask the blockable question
+   above: if yes, `blockable: true` **and** a numeric `version`, which `validateManifest` requires
+   together. Facts only the generated class needs (`optional`, `unions`, `methodRelations`,
+   `typedArrays`) are described in `src/manifest/defs.ts`.
+2. **Assemble it.** Import it in `src/manifest/index.ts` and add it to `CORE_DEFS`. Exporting it alone
+   does nothing.
+3. **Generate its type.** `pnpm --filter @we/entities generate:types`
+4. **Give it a stand-in.** Add its type and its `defineEntity` line to `src/index.ts`, typed by the
+   `M.<Name>Record` that step 3 wrote.
+5. **Generate its AD4M class.** `pnpm --filter @we/backend-ad4m generate:classes`, with the workspace
+   packages it depends on already built.
+6. **Say which datasets hold it.** Add the class to `SPACE_MODELS`, `ROOT_MODELS` or both in
+   `packages/backend-system/ad4m/src/sdnaEntities.ts`. An entity in neither is never registered, so
+   nothing can store it; `coreManifest.test.ts` there fails. The in-memory backend needs no such step.
+7. **Join the lists it belongs in.**
+   - Not content (a setting, a vocabulary, a record of how something is drawn): `WE_PLUMBING_CLASSES` in
+     `packages/app-shell/src/shared/kernels/recordCatalog.ts`, and `CONFIGURATION` in
+     `packages/agent-tools/src/space/dataToolset.ts`.
+   - A small set that is always read whole: `VOCABULARY` in
+     `packages/schema-system/shared/src/cli/query-audit.ts`.
+   - Who may do what: `GOVERNANCE_CLASSES` in `packages/backend-system/shared/src/policy.ts`.
+   - Blockable: its Display and Input components, through `registerBlock()`.
+8. **Regenerate what lists the record types.** `pnpm --filter @we/ai-context generate-context`, then
+   `pnpm --filter @we/template-conformance record`, whose contract vectors include them.
+9. **Check it.** Run the tests of `@we/entities`, `@we/backend-ad4m`, `@we/template-conformance` and
+   `@we/app-shell`, then `pnpm build` and `pnpm typecheck`.
 
-### The generated manifest
-
-`src/generated/coreManifest.ts` is a machine-readable description of every model here, derived from
-the classes by `scripts/generateCoreManifest.mjs`. It is what the manifest compiler — the same one
-feature modules declare their entities through — is tested against, so a stale manifest means the
-compiler is being tested against a data model we no longer have.
-
-It is **not** generated during `build`: the script imports the _built_ classes, so it has to run
-after a build rather than as part of one. Nothing depends on you remembering, though — the
-equivalence suite in `@we/backend-ad4m` compares every entity against its class and fails with the
-command to run. If you add a model, change a property, or change a predicate, expect that suite to
-go red until you regenerate.
-
-Never hand-edit the generated file.
+`WeNode` is the exception to step 5: its AD4M class is written by hand, so a change to
+`WE_NODE_RELATIONS` in `src/manifest/shared.ts` is made again in
+`packages/backend-system/ad4m/src/entities/WeNode.ts`.

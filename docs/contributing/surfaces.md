@@ -30,8 +30,10 @@ contribution one rung too high permanently costs more than it should.
 | You want to…                                                               | Surface                        | Why not the next rung down                                                                                       |
 | -------------------------------------------------------------------------- | ------------------------------ | ---------------------------------------------------------------------------------------------------------------- |
 | Change how one space looks                                                 | **Theme**                      | A template fork to change colours abandons every later improvement to the template                               |
-| Change what one section of a space _is_                                    | **View**                       | Forking a whole shell to change one page makes every upstream fix a merge conflict                               |
-| Change a space's whole chrome, arrangement and route table                 | **Shell template**             | —                                                                                                                |
+| Keep a kind of record one community needs                                  | **Record type**, in the space  | Nothing to write here: the space defines it in its settings, under Vocabulary, and it can be shared              |
+| Ship or install a whole app: its layout, templates, theme and record types | **Bundle**                     | A space template cannot carry an app's own chrome, record types or theme                                         |
+| Change what one swappable part of a space _is_                             | **View**                       | Forking a whole space template to change one page makes every upstream fix a merge conflict                      |
+| Change a space's whole chrome, arrangement and route table                 | **Space template**             | —                                                                                                                |
 | Reuse an arrangement across templates                                      | **Fragment**                   | A component would make it opaque to the editor and unforkable by the people using it                             |
 | Use a visual element a library already ships — a chart, a rating, a map    | **Foreign element** (seed)     | Writing a primitive to wrap one re-implements what the library ships — see `docs/getting-started/seed-system.md` |
 | Add a stateless piece of UI that needs measurement, focus or a browser API | **Primitive** or **component** | A fragment cannot express behaviour; this is the line the rule above draws                                       |
@@ -39,7 +41,7 @@ contribution one rung too high permanently costs more than it should.
 | Add a new kind of content a user composes into a page                      | **Block type**                 | —                                                                                                                |
 | Add a stateful capability a community turns on                             | **Feature module**             | Modules hold state and talk to ports; if yours holds neither, it is a fragment or a component                    |
 | Add a new source of nodes, or a new arrangement, in a graph                | **Graph plugin**               | A module would rebuild the engine; expanders and layouts plug into the one that exists                           |
-| Add a new kind of thing that gets stored                                   | **Model**                      | —                                                                                                                |
+| Add a kind of record every WE space has, or that WE's own code uses        | **Entity**                     | If only some communities need it, it is a record type in their spaces (above), or a module's or bundle's own     |
 | Ship a differently-shaped deployment of WE                                 | **Seed**                       | Nothing needs to be written at all — a seed selects from what exists                                             |
 | Run WE on data that isn't AD4M                                             | **Backend adapter**            | —                                                                                                                |
 
@@ -92,8 +94,9 @@ trust boundary as data; the right column merges.
 | Surface                                       | What it is                                      | Reaches people by         |
 | --------------------------------------------- | ----------------------------------------------- | ------------------------- |
 | [Themes](#themes)                             | Token overrides + CSS, as a visual identity     | Install at runtime · repo |
-| [Shell templates](#shell-templates)           | A whole space interface, as a schema            | Install at runtime · repo |
-| [Views](#views)                               | One section of a space, as a schema             | Install at runtime · repo |
+| [Space templates](#space-templates)           | A whole space interface, as a schema            | Install at runtime · repo |
+| [Views](#views)                               | One part of a space, as a schema                | Install at runtime · repo |
+| [Bundles](#bundles)                           | A whole app, as data                            | Install at runtime · seed |
 | [Portable fragments](#portable-fragments)     | A named arrangement that expands to plain nodes | Repo                      |
 | [WE-domain fragments](#we-domain-fragments)   | The same, allowed to name WE's stores           | Repo                      |
 | [Design tokens](#design-tokens)               | Spacing, colour, radius… and the semantic roles | Repo                      |
@@ -103,7 +106,7 @@ trust boundary as data; the right column merges.
 | [Block types](#block-types)                   | A kind of content a user composes into a page   | Repo                      |
 | [Expression functions](#expression-functions) | Computation the expression library lacks        | Repo                      |
 | [Stores](#stores)                             | Shell state and actions — schema-facing API     | Repo                      |
-| [Models](#models)                             | A kind of thing that gets stored                | Repo                      |
+| [Entities](#entities)                         | A kind of thing that gets stored                | Repo                      |
 | [Feature modules](#feature-modules)           | A stateful capability a community turns on      | Repo (bundled)            |
 | [Graph plugins](#graph-plugins)               | Expanders, layouts, renderers, behaviours       | Repo                      |
 | [Globe layers](#globe-layers)                 | A layer on the globe                            | Repo                      |
@@ -112,9 +115,8 @@ trust boundary as data; the right column merges.
 | [Platform hosts](#platform-hosts)             | WE on a new platform                            | Repo                      |
 
 "Install at runtime" means the thing can be published and installed by a person using WE, without
-touching this repository. Only three surfaces can do that today — templates, themes and views — see
-[How a contribution reaches other people](#how-a-contribution-reaches-other-people) for why, and for
-what is planned.
+touching this repository. Templates, themes, views and bundles can do that today; see
+[How a contribution reaches other people](#how-a-contribution-reaches-other-people) for why.
 
 ---
 
@@ -124,32 +126,38 @@ what is planned.
 
 Token overrides plus optional CSS, layered over any template. The parametric vocabulary is
 `ThemeOverrides`; a theme needing hand-written CSS is a theme the parametric system could not
-express, and two of the built-ins (`channels`, `timeline`) exist to find out how far it stretches.
+express. Two developer-only presets (`discord` and `twitter`, in `SHOWCASE_THEME_PRESETS`) show how far
+it stretches.
 
-- **Lives in** `THEME_PRESETS` in `packages/design-system/2-themes/src/presets.ts`, with `src/<name>/` for any CSS
+- **Lives in** `THEME_PRESETS`, for a theme that ships, in `packages/design-system/2-themes/src/presets.ts`, with `src/<name>/` for any CSS
 - **Conventions** [THEME_AUTHORING.md](../../packages/design-system/2-themes/THEME_AUTHORING.md) — how to write one, built-ins at the end; [theming.md](../architecture/theming.md) for how the system works
-- **Copy** `packages/design-system/2-themes/src/cyberpunk/` (CSS + parameters) or `THEME_PRESETS.channels` (parameters only)
+- **Copy** `packages/design-system/2-themes/src/cyberpunk/` (CSS + parameters) or `SHOWCASE_THEME_PRESETS.discord` (parameters only)
 - **Register** add to `themeRegistry` in `packages/app-shell/src/shared/registries/themeRegistry.ts`
 - **Verify** `pnpm --filter @we/themes test` — the contrast and sanitise suites are the real check
 
-### Shell templates
+### Space templates
 
 A whole space interface as a JSON node tree: chrome, arrangement, route table. `meta.role` absent
-means shell. Mark where sections go with `{ path: '$views' }` rather than hardcoding routes, and
-read `spaceStore.viewNav` rather than writing a nav strip from a literal array — the two lists drift
-otherwise, and have.
+means a space template. Mark where the community's views go with `{ path: '$views' }` rather than hardcoding
+routes, and read `navigation.viewNav` rather than writing a nav strip from a literal array — the two lists
+drift otherwise, and have. Mark one place whose content can be swapped with a `$viewSlot`.
+[Which one do I use?](../architecture/views.md#which-one-do-i-use) compares them.
 
-- **Lives in** `packages/templates/showcase/src/` (or `templates/default/` for the built-in space experience)
-- **Conventions** [docs/architecture/views.md](../architecture/views.md) for the shell/view split; the schema reference in `CLAUDE.md` for everything else
+- **Lives in** `packages/templates/showcase/src/` (or `packages/templates/default/` for the built-in space experience)
+- **Conventions** [docs/architecture/views.md](../architecture/views.md) for the space template/view split; the schema reference (indexed in [AGENTS.md](../../AGENTS.md#reference-index)) for everything else
 - **Copy** `packages/templates/showcase/src/DiscordTemplate.schema.ts`
-- **Register** add the id to `we-seed.json`'s `templates`, then `pnpm --filter @we/app-shell generate-templates`
-- **Verify** `pnpm validate:schemas`, then `pnpm --filter @we/schema-shared role-audit`
+- **Register** export it from the package's `src/index.ts`, add it to `CATALOGUE` in `packages/app-shell/scripts/generateTemplateRegistry.mjs` (with `dev: true` until it is ready to ship), add the id to `we-seed.json`'s `templates`, then `pnpm --filter @we/app-shell generate-templates`. An id missing from the catalogue stops that command
+- **Verify** `pnpm validate:schemas`, then `pnpm audit:roles`
 
 ### Views
 
-One section of a space rather than the whole interface — `meta.role: 'view'`. The unit exists
+One swappable part of a space rather than the whole interface — `meta.role: 'view'`. The unit exists
 because for most communities the intent is "we want a different feed", not "we want a different
-application", and before views the smallest forkable thing was the entire shell.
+application", and before views the smallest forkable thing was the entire space template.
+
+A view for a slot, or a page for one record, says what it draws in `meta.draws` and reads it as `subject`.
+For a list that opens its records, see
+[A list, and a page for each record in it](../architecture/views.md#a-list-and-a-page-for-each-record-in-it).
 
 - **Lives in** `packages/templates/views/src/views/<Name>View/`
 - **Conventions** [docs/architecture/views.md](../architecture/views.md)
@@ -160,7 +168,19 @@ application", and before views the smallest forkable thing was the entire shell.
 > A view's **id** is a stable public name — it appears in `we-seed.json`, in `Space.enabledViews`
 > and in each agent's hidden list. Its file path is an implementation detail. That is why the
 > catalogue is written by hand rather than discovered: deriving the id from the path would make
-> moving a file a breaking change for every space that had turned that section off.
+> moving a file a breaking change for every space that had turned that view off.
+
+### Bundles
+
+A whole app as data: its own chrome, space templates, views, theme and record types, in one file. A
+person installs one from a file or the marketplace, and a deployment builds one in. The ones written in
+this repository are **cartridges**: TypeScript that the build turns into bundle files.
+
+- **Lives in** `packages/templates/cartridges/src/<id>/`
+- **Conventions** [docs/architecture/apps-as-data.md](../architecture/apps-as-data.md)
+- **Copy** `packages/templates/cartridges/src/field-guide/`
+- **Register** add it to `cartridgeBundles()` in `packages/templates/cartridges/src/bundles.ts` and its file to `.gitignore` beside the others, then run `pnpm --filter '@we/template-cartridges...' build`. To build it into a deployment, add its id to the seed's `bundles` and run `pnpm --filter @we/app-shell generate-bundles`
+- **Verify** `pnpm validate:seed` (after that build), then `pnpm --filter @we/app-shell test`
 
 ### Portable fragments
 
@@ -169,7 +189,7 @@ never knows fragments exist — what ships is JSON indistinguishable from JSON w
 is what lets a template outlive the kit it was built from.
 
 Portable means **it may not name a store.** `kit.test.ts` reads the source to enforce this. A
-fragment naming `spaceStore.members` resolves to nothing on a deployment without that store —
+fragment naming `identity.memberDids` resolves to nothing on a deployment without that store —
 silently — and `package.json` cannot say so.
 
 - **Lives in** `packages/schema-system/kit/src/`
@@ -216,7 +236,7 @@ the currency the schema renderer can mount in any framework without a per-framew
 - **Conventions** [3-primitives/CONVENTIONS.md](../../packages/design-system/3-primitives/CONVENTIONS.md) — event naming, base class, the variant/size pattern
 - **Copy** `packages/design-system/3-primitives/src/primitives/badge.ts`
 - **Register** nothing by hand — the custom-elements manifest is generated by `pnpm --filter @we/primitives build`, and `@we/ai-context` reads it from there
-- **Verify** `pnpm --filter @we/primitives test`, then `pnpm --filter @we/ai-context generate-context` so the new element reaches the component registry in `CLAUDE.md`
+- **Verify** `pnpm --filter @we/primitives test`, then `pnpm --filter @we/ai-context generate-context` so the new element reaches the component registry in `packages/design-system/AGENTS.md`
 
 ### Components
 
@@ -227,8 +247,8 @@ types rather than re-deriving them.
 - **Lives in** `packages/design-system/4-components/src/components/<group>/`
 - **Conventions** [design-system/CONVENTIONS.md](../../packages/design-system/CONVENTIONS.md) — especially "Does this deserve to be code at all?"
 - **Copy** `packages/design-system/4-components/src/components/people/AvatarStack/`
-- **Register** add to `componentRegistry.tsx` in `packages/app-shell/src/frameworks/solid/registries/`
-- **Verify** `pnpm --filter @we/components test`, then `generate-context`
+- **Register** export it from `packages/design-system/4-components/src/frameworks/solid/index.ts`. If a template should be able to name it, also add it to `componentRegistry.tsx` in `packages/app-shell/src/frameworks/solid/registries/`
+- **Verify** `pnpm --filter @we/components test`, then `generate-context`, and commit the catalogue files it changes under `packages/schema-system/conformance/catalog/`
 
 ### Widgets
 
@@ -259,11 +279,11 @@ comprehensions — is closed and is not a contribution surface; what grows is th
 written, so removing one is breaking. Pure and total only: wrong-typed input answers with the empty
 value of its kind, never a throw. Three real uses before adding one, as for a component.
 
-- **Lives in** `packages/schema-system/shared/src/expressions/functions.ts`
+- **Lives in** `packages/schema-system/expressions/src/functions.ts`
 - **Conventions** [schema-system/CONVENTIONS.md](../../packages/schema-system/CONVENTIONS.md) — "Adding a function to the expression library"
 - **Copy** `plural` in `functions.ts`
 - **Register** `defineFunction({ name, category, params, doc, example, impl })` — the registry is the declaration; the validator, the evaluator and the generated context all read it
-- **Verify** `pnpm --filter @we/schema-shared test`, then `generate-context` (the library table in the schema reference comes from the registry)
+- **Verify** `pnpm --filter @we/expressions test`, then `generate-context` (the library table in the schema reference comes from the registry)
 
 A function this deployment alone needs is a **host source** instead — registered in
 `packages/app-shell/src/shared/sources/index.ts`, catalogued under "Host functions" in the generated
@@ -272,35 +292,36 @@ context, and known to the validator from there.
 ### Stores
 
 State and actions the app shell holds — and, because every member is reachable from a template via
-an expression (`{ $: 'spaceStore.members' }`) or `$invoke`, **schema-facing public API**. Name members for template authors rather than for
+an expression (`{ $: 'identity.memberDids' }`) or `$invoke`, **schema-facing public API**. Name members for template authors rather than for
 the code that calls them, and treat a removal as breaking.
 
 This surface has the strictest registration on the page, and both halves fail the build rather than
 failing quietly, which is deliberate: a store member is vocabulary, and undeclared vocabulary is
 either invisible or dangerous.
 
-- **Lives in** `packages/app-shell/src/frameworks/solid/stores/`
-- **Conventions** [app-shell/CONVENTIONS.md](../../packages/app-shell/CONVENTIONS.md) — the provider nesting order is load-bearing: a store may read stores above it, never below
+- **Lives in** `packages/app-shell/src/shared/stores/`, written against `@we/reactivity`'s port; a store doing several jobs composes parts from a subdirectory (`space/`, `shell/`, `records/`)
+- **Conventions** [app-shell/CONVENTIONS.md](../../packages/app-shell/CONVENTIONS.md) — the composition order in `BootController` is load-bearing: a store may read stores built before it, never after
 - **Register** classify it in [`templateSurface.ts`](../../packages/app-shell/src/shared/registries/templateSurface.ts) — an unclassified member fails `templateSurface.test.ts` — **and** describe it in `packages/ai-context/src/fragments/stores.ts`, where a stale entry fails `generate-context`
 - **Verify** `pnpm --filter @we/app-shell test`, then `generate-context`
 
 > Classification is a security decision, not bookkeeping. Before the allowlist existed, every member
 > of every store was in the bag a template rendered against — 388 of them, including
-> `runtimeStore.trustAgent`, `accountStore.removeAccount` and the agent settings holding the API key.
+> `weApp.runtime.trustAgent`, `accountStore.removeAccount` and the agent settings holding the API key.
 > A template that merely _painted_ could log you out or trust an attacker's DID. Put a new member in
 > the narrowest group that works.
 
-### Models
+### Entities
 
-A kind of thing that gets stored. The **manifest is the source of truth** and the decorated AD4M
+A kind of thing that gets stored, in the vocabulary every WE space shares. A community that needs a kind
+of its own defines a record type in its space instead, with no code. The **manifest is the source of truth** and the decorated AD4M
 classes are build artifacts — edit the manifest, then run both generators.
 
 - **Lives in** `packages/entities/src/manifest/`
 - **Conventions** [entities/CONVENTIONS.md](../../packages/entities/CONVENTIONS.md), and
   [docs/architecture/relations.md](../architecture/relations.md) **before adding any relation between two entities**
 - **Copy** `packages/entities/src/manifest/Signal.ts`
-- **Register** `pnpm --filter @we/entities generate:types` **and** `pnpm --filter @we/backend-ad4m generate:classes`
-- **Verify** `pnpm --filter @we/backend-ad4m test` — `coreManifest.test.ts` holds the generated classes and the manifest in exhaustive agreement, so a stale generation fails there
+- **Register** add it to `CORE_DEFS` in `packages/entities/src/manifest/index.ts`; run `pnpm --filter @we/entities generate:types` **and** `pnpm --filter @we/backend-ad4m generate:classes`; then add its class to `SPACE_MODELS`, or to `ROOT_MODELS` for a person's own configuration, in `packages/backend-system/ad4m/src/sdnaEntities.ts`
+- **Verify** `pnpm --filter @we/backend-ad4m test` — `coreManifest.test.ts` holds the generated classes and the manifest in exhaustive agreement, so a stale generation, or an entity in neither list, fails there
 
 ---
 
@@ -329,7 +350,8 @@ silently stops crossing the boundary, with no error.
 - **Verify** `pnpm --filter @we/module-<id> test` with `lintModule` from `@we/module-testing`, `pnpm validate:schemas` (it covers `module-system/`, and knows the module's members once `generate-context` has run)
 
 > A module needing a specific backend declares it (`requires: { backends: ['ad4m'] }`). Everything
-> else stays backend-neutral through the kernels, and `@coasys/*` may not be imported anywhere else.
+> else stays backend-neutral through the kernels. Which packages may import `@coasys/*` is in
+> [Package Conventions](../architecture/package-conventions.md).
 
 ### Graph plugins
 
@@ -370,11 +392,11 @@ A layer on the globe — surface layers (data, country outlines, H3 hexagons) an
 
 What a deployment _is_: which modules, templates and views ship, which apps are embedded, how the
 executor is wired, what the shell is white-labelled to. Nothing needs to be written — a seed selects
-from what exists. White-labeling a deployment is a matter of swapping the seed.
+from what exists. White-labelling a deployment is a matter of swapping the seed.
 
-- **Lives in** `we-seed.json`; examples in `seed-examples/`
+- **Lives in** `seeds/<name>.seed.json`, named by `WE_SEED`; `we-seed.json` is WE's own. Examples in `seed-examples/`
 - **Conventions** [getting-started/seed-system.md](../getting-started/seed-system.md); the shape's source of truth is `packages/app-shell/src/types/seed.ts`
-- **Verify** `pnpm validate:seed`
+- **Verify** `pnpm validate:seed`, after a build
 
 ### Backend adapters
 
@@ -393,43 +415,42 @@ WE on a new platform. A host is thin: a `PlatformAdapter` (where am I running) a
 `BackendConnector` (how do I reach the data layer), over `@we/app-shell`.
 
 - **Lives in** `apps/<name>/`
-- **Copy** `apps/we-web/` — the smallest of the three
+- **Copy** `apps/we-preview/` — the smallest, on the in-memory backend; `apps/we-web/` for one that connects to AD4M
 - **Verify** `pnpm --filter <app> build`
 
 ---
 
 ## Verifying your work
 
-Four checks cover most surfaces, and three of them are not widely known:
+Four checks cover most surfaces:
 
 ```sh
-pnpm validate:schemas                          # every .schema.ts in shell, default, views, showcase, modules
-pnpm --filter @we/schema-shared role-audit     # colours naming a scale position where a role belongs
-pnpm --filter @we/schema-shared surface-audit  # what each surface-sunken is actually sitting on
-pnpm validate:seed                             # we-seed.json against its schema
+pnpm validate:schemas                          # every .schema.ts in shell, default, views, showcase, modules; bundles' sign-in screens
+pnpm audit:roles                               # colours naming a scale position where a role belongs
+pnpm audit:surfaces                            # what each surface-sunken is actually sitting on
+pnpm validate:seed                             # the seed, and the built bundles it names
 ```
 
-`role-audit` and `surface-audit` import and walk the **composed** tree, so they attribute nodes a
+Both audits import and walk the **composed** tree, so they attribute nodes a
 fragment from another package contributed — which no grep over source can do. Run them after any
 template, view or fragment change.
 
 Then scope the rebuild to what you touched. A full `pnpm build` walks the monorepo and takes
 minutes; reserve it for the end. But **do** rebuild — a stale `dist` is invisible and costs more
-time than the build saves. See "Rebuilding — scope it to what changed" in `CLAUDE.md`.
+time than the build saves. See "Rebuilding — scope it to what changed" in
+[the development reference](../reference/development.md).
 
 **Do not stand up a full AD4M executor to check a UI change.** Typecheck, validate, run the package's
-tests, and read the composed output. Most of what an executor would tell you is already asserted
-somewhere cheaper.
+tests, and read the composed output. To look at it, run `pnpm --filter @we/app-preview dev`, which is the
+whole app on in-memory data ([we-preview](../../apps/we-preview/README.md)). Most of what an executor would
+tell you is already asserted somewhere cheaper.
 
 ---
 
 ## How a contribution reaches other people
 
-This is the part to be honest about, because the gap between the design and the implementation is
-wide and is easy to mistake for a documentation problem.
-
-**Templates and themes are genuinely installable today.** They are pure data, they are distributed
-as AD4M expressions, and they pass through a real trust boundary on the way in:
+**Templates, views, themes and bundles can be installed today**, from a stranger, while WE is running.
+So can a piece of a layout and a community's record types. They are pure data, and they pass through a real trust boundary on the way in:
 
 - [`templateSurface.ts`](../../packages/app-shell/src/shared/registries/templateSurface.ts) is the
   allowlist of what a template may name, grouped into capabilities written in the words a person
@@ -440,27 +461,18 @@ as AD4M expressions, and they pass through a real trust boundary on the way in:
   but reported, because a quietly half-broken template looks exactly like one that is fine.
 
 **Everything else on this page ships as code a deployment chooses.** Feature modules are bundled
-rather than dynamically loaded. The reason used to be given as the second-runtime problem above; that
-is solved — `createStore(deps)` injects the reactivity primitives — and the reason that remains is
-trust: a store factory is arbitrary JavaScript with access to the kernels the host hands it, and the
+rather than dynamically loaded, and the reason is trust: a store factory is arbitrary JavaScript with access to the kernels the host hands it, and the
 capability model covers what a _schema_ may name, not what code may do. The kernels narrow that —
 a store reaches only what its manifest declared, and an install screen names it — but they do not
 sandbox it.
 
-So: **three of nineteen surfaces have a marketplace path** (templates, themes, views), and a module
-has a **deployment path**: publish a package exporting `createModule`, and a deployment names it in
-its seed (`{ "id": "polls", "package": "@acme/we-module-polls" }`) and rebuilds. A module author no
-longer has to clone the monorepo; a person running a deployment still decides which code it runs.
+A module does have a **deployment path**: publish a package exporting `createModule`, and a deployment names it in
+its seed (`{ "id": "polls", "package": "@acme/we-module-polls" }`) and rebuilds. A module author does not
+have to clone this repository; the person running a deployment decides which code it runs.
 
-How it changes is the subject of
-[architecture/module-marketplace.md](../architecture/module-marketplace.md), which places every
-surface on this page on a **distribution ladder** — pure data, declared data + fragments, sandboxed
-embed, host-provided capability kernels, code — and says which rung each can reach and what moves
-it. The short version: sections, content types and (with research) modules can come down the ladder;
-primitives, components, plugins and stores are code and stay merge-only by decision. Nothing
-`import()`s a bundle from an expression, at any rung. **When the marketplace grows a type enum, it is
-derived from this page's list and carries the rung**, so the slots people can contribute, the slots
-the marketplace distributes, and what an install screen says is being trusted stay one list.
+Which surfaces can be shared without a new build, and what would move the others, is in
+[Distribution](../architecture/module-marketplace.md). Primitives, components, plugins and stores are code
+and stay merge-only by decision. Nothing `import()`s code that arrived as a record.
 
 ---
 
@@ -473,9 +485,11 @@ rungs need no code at all, and the volume is inverted from what a developer expe
 actually works, in the browser, and share it. This is the highest-volume and most under-served
 contribution in the ecosystem. Nothing on this page is required reading.
 
-**Authoring templates and themes seriously.** You want the schema reference — the Component Registry,
-Design Tokens and Schema Operators sections of `CLAUDE.md`, which are generated from the code and are
-always current. Then [Themes](#themes), [Shell templates](#shell-templates) and [Views](#views) above.
+**Authoring templates and themes seriously.** You want the schema reference — the
+[Component Registry](../../packages/design-system/AGENTS.md),
+[Design Tokens](../../packages/design-system/1-tokens/AGENTS.md) and
+[expressions](../../packages/schema-system/AGENTS.md), which are generated from the code and are
+always current. Then [Themes](#themes), [Space templates](#space-templates) and [Views](#views) above.
 
 **Contributing to this repo.** Start at [docs/architecture/codebase-map.md](../architecture/codebase-map.md)
 for the layering, then the surface you want above, then that surface's `CONVENTIONS.md`. Branch from
@@ -499,6 +513,6 @@ That is the same discipline the rest of the repo uses on its own documentation �
 within two months.
 
 The router in `packages/ai-context/src/fragments/contribution-surfaces.ts` is a compressed version of
-this page and ships in `CLAUDE.md` / `AGENTS.md`. **When you add a surface here, add its row there
-too** — it is deliberately short, so it stays a table of pointers rather than a second copy of this
-page.
+this page and ships as [docs/reference/contribution-surfaces.md](../reference/contribution-surfaces.md).
+**When you add a surface here, add its row there too** — it is deliberately short, so it stays a table
+of pointers rather than a second copy of this page.

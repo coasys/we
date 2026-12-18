@@ -1,0 +1,414 @@
+[
+  {
+    "name": "no stored order: as the backend lists them",
+    "input": {
+      "datasets": [
+        {
+          "id": "root",
+          "system": true
+        },
+        {
+          "id": "a",
+          "sharedId": "allotment"
+        },
+        {
+          "id": "b"
+        },
+        {
+          "id": "c",
+          "sharedId": "commons"
+        }
+      ]
+    },
+    "output": [
+      {
+        "id": "a",
+        "spaceId": "allotment",
+        "joinable": false
+      },
+      {
+        "id": "b",
+        "spaceId": "b",
+        "joinable": false
+      },
+      {
+        "id": "c",
+        "spaceId": "commons",
+        "joinable": false
+      }
+    ]
+  },
+  {
+    "name": "the stored order, the host’s own dataset left out",
+    "input": {
+      "datasets": [
+        {
+          "id": "root",
+          "system": true
+        },
+        {
+          "id": "a",
+          "sharedId": "allotment"
+        },
+        {
+          "id": "b"
+        },
+        {
+          "id": "c",
+          "sharedId": "commons"
+        }
+      ],
+      "order": ["c", "root", "a", "b"]
+    },
+    "output": [
+      {
+        "id": "c",
+        "spaceId": "commons",
+        "joinable": false
+      },
+      {
+        "id": "a",
+        "spaceId": "allotment",
+        "joinable": false
+      },
+      {
+        "id": "b",
+        "spaceId": "b",
+        "joinable": false
+      }
+    ]
+  },
+  {
+    "name": "what the order does not name follows, as listed; ids naming nothing are skipped",
+    "input": {
+      "datasets": [
+        {
+          "id": "root",
+          "system": true
+        },
+        {
+          "id": "a",
+          "sharedId": "allotment"
+        },
+        {
+          "id": "b"
+        },
+        {
+          "id": "c",
+          "sharedId": "commons"
+        }
+      ],
+      "order": ["gone", "c"]
+    },
+    "output": [
+      {
+        "id": "c",
+        "spaceId": "commons",
+        "joinable": false
+      },
+      {
+        "id": "a",
+        "spaceId": "allotment",
+        "joinable": false
+      },
+      {
+        "id": "b",
+        "spaceId": "b",
+        "joinable": false
+      }
+    ]
+  },
+  {
+    "name": "an id named twice counts where it is first named",
+    "input": {
+      "datasets": [
+        {
+          "id": "root",
+          "system": true
+        },
+        {
+          "id": "a",
+          "sharedId": "allotment"
+        },
+        {
+          "id": "b"
+        },
+        {
+          "id": "c",
+          "sharedId": "commons"
+        }
+      ],
+      "order": ["b", "a", "b"]
+    },
+    "output": [
+      {
+        "id": "b",
+        "spaceId": "b",
+        "joinable": false
+      },
+      {
+        "id": "a",
+        "spaceId": "allotment",
+        "joinable": false
+      },
+      {
+        "id": "c",
+        "spaceId": "commons",
+        "joinable": false
+      }
+    ]
+  },
+  {
+    "name": "a stored order that is not a list of ids is no order",
+    "input": {
+      "datasets": [
+        {
+          "id": "root",
+          "system": true
+        },
+        {
+          "id": "a",
+          "sharedId": "allotment"
+        },
+        {
+          "id": "b"
+        },
+        {
+          "id": "c",
+          "sharedId": "commons"
+        }
+      ],
+      "order": "c,a,b"
+    },
+    "output": [
+      {
+        "id": "a",
+        "spaceId": "allotment",
+        "joinable": false
+      },
+      {
+        "id": "b",
+        "spaceId": "b",
+        "joinable": false
+      },
+      {
+        "id": "c",
+        "spaceId": "commons",
+        "joinable": false
+      }
+    ]
+  },
+  {
+    "name": "entries that are not ids are skipped",
+    "input": {
+      "datasets": [
+        {
+          "id": "root",
+          "system": true
+        },
+        {
+          "id": "a",
+          "sharedId": "allotment"
+        },
+        {
+          "id": "b"
+        },
+        {
+          "id": "c",
+          "sharedId": "commons"
+        }
+      ],
+      "order": [3, "c", null]
+    },
+    "output": [
+      {
+        "id": "c",
+        "spaceId": "commons",
+        "joinable": false
+      },
+      {
+        "id": "a",
+        "spaceId": "allotment",
+        "joinable": false
+      },
+      {
+        "id": "b",
+        "spaceId": "b",
+        "joinable": false
+      }
+    ]
+  },
+  {
+    "name": "a global space not joined leads, known by its id",
+    "input": {
+      "datasets": [
+        {
+          "id": "root",
+          "system": true
+        },
+        {
+          "id": "a",
+          "sharedId": "allotment"
+        },
+        {
+          "id": "b"
+        },
+        {
+          "id": "c",
+          "sharedId": "commons"
+        }
+      ],
+      "order": ["b", "a"],
+      "globalSpace": "meadow"
+    },
+    "output": [
+      {
+        "id": "meadow",
+        "spaceId": "meadow",
+        "joinable": true
+      },
+      {
+        "id": "b",
+        "spaceId": "b",
+        "joinable": false
+      },
+      {
+        "id": "a",
+        "spaceId": "allotment",
+        "joinable": false
+      },
+      {
+        "id": "c",
+        "spaceId": "commons",
+        "joinable": false
+      }
+    ]
+  },
+  {
+    "name": "a global space joined takes its place in the order",
+    "input": {
+      "datasets": [
+        {
+          "id": "root",
+          "system": true
+        },
+        {
+          "id": "a",
+          "sharedId": "allotment"
+        },
+        {
+          "id": "b"
+        },
+        {
+          "id": "c",
+          "sharedId": "commons"
+        }
+      ],
+      "order": ["b", "c", "a"],
+      "globalSpace": "commons"
+    },
+    "output": [
+      {
+        "id": "b",
+        "spaceId": "b",
+        "joinable": false
+      },
+      {
+        "id": "c",
+        "spaceId": "commons",
+        "joinable": false
+      },
+      {
+        "id": "a",
+        "spaceId": "allotment",
+        "joinable": false
+      }
+    ]
+  },
+  {
+    "name": "never the marketplace",
+    "input": {
+      "datasets": [
+        {
+          "id": "root",
+          "system": true
+        },
+        {
+          "id": "a",
+          "sharedId": "allotment"
+        },
+        {
+          "id": "b"
+        },
+        {
+          "id": "c",
+          "sharedId": "commons"
+        }
+      ],
+      "order": ["c", "a", "b"],
+      "marketplace": "allotment"
+    },
+    "output": [
+      {
+        "id": "c",
+        "spaceId": "commons",
+        "joinable": false
+      },
+      {
+        "id": "b",
+        "spaceId": "b",
+        "joinable": false
+      }
+    ]
+  },
+  {
+    "name": "a global space that is the marketplace is held, so not offered again",
+    "input": {
+      "datasets": [
+        {
+          "id": "root",
+          "system": true
+        },
+        {
+          "id": "a",
+          "sharedId": "allotment"
+        },
+        {
+          "id": "b"
+        },
+        {
+          "id": "c",
+          "sharedId": "commons"
+        }
+      ],
+      "globalSpace": "allotment",
+      "marketplace": "allotment"
+    },
+    "output": [
+      {
+        "id": "b",
+        "spaceId": "b",
+        "joinable": false
+      },
+      {
+        "id": "c",
+        "spaceId": "commons",
+        "joinable": false
+      }
+    ]
+  },
+  {
+    "name": "nothing held",
+    "input": {
+      "datasets": [],
+      "globalSpace": "meadow"
+    },
+    "output": [
+      {
+        "id": "meadow",
+        "spaceId": "meadow",
+        "joinable": true
+      }
+    ]
+  }
+]

@@ -5,7 +5,7 @@
  * draws WE's sidebar wherever an app template puts it, and the same machinery a module's part has —
  * the ring naming it, keep / open / make it your own, giving a copy back — applies unchanged.
  *
- * Two kinds:
+ * Three kinds:
  *
  * - **The app's chrome** — the sidebar and the module rail, drawn from their slots, placed by an app.
  * - **The sign-in screen's pieces** — the form at its centre and the other accounts, placed by an
@@ -13,13 +13,16 @@
  *   WE's with its own frame, corner and words around them, and every step and fix arrives in both.
  *   Their inputs change the words a screen is likely to want different, each with WE's as its
  *   default.
+ * - **The space gate's two cases** — joining a space, and setting up one another app made, placed by
+ *   the gate WE draws at a space's address while the space cannot be drawn (`core:spaceGate`), or
+ *   by a seed's or an app's own.
  *
  * The editor's panels and bar, the modals and the safety prompts stay drawn by the host whatever the
  * app says: an app that left one of those out would break something it cannot see, from creating a
  * space to editing the app back.
  */
 import type { SchemaNode } from '@we/schema-shared';
-import { signInAccounts, signInForm } from '@we/template-shell';
+import { signInAccounts, signInForm, spaceGateInitialize, spaceGateJoin } from '@we/template-shell';
 
 import { slotRegistry } from './slotRegistry';
 
@@ -59,6 +62,22 @@ export const HOST_PARTS: Readonly<Record<string, HostPart>> = {
     node: signInAccounts,
     label: 'Other accounts',
     description: 'The other accounts on this device, and a way to add one. Place it where it should sit.',
+  },
+  /*
+    The two cases of the space gate (`core:spaceGate`), placed by its node — WE's, a seed's or an
+    app's own. Drawn with WE's grants like every host part, so a press on WE's join button is WE's
+    own and joins without the question a stranger's template has the host ask first.
+  */
+  'host.spaceGate.join': {
+    node: spaceGateJoin,
+    label: 'Join this space',
+    description: 'For a space you have not joined: what it is, the button that joins it, and why a join failed.',
+  },
+  'host.spaceGate.initialize': {
+    node: spaceGateInitialize,
+    label: 'Set up this space',
+    description:
+      'For a space another app made: a form, prefilled from that app where it can be, that adds WE’s space to it.',
   },
 };
 

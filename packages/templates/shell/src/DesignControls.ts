@@ -41,8 +41,9 @@ import type { SchemaNode, SchemaProp } from '@we/schema-shared';
 import { expr } from '@we/schema-shared';
 import { field, pickerPopover, pickerRow, templateChoice, themeChoice } from '@we/template-kit';
 
-/** Rows whose name contains what is typed in the picker's search box. */
-const matching = (items: SchemaProp) => expr`filter(${items}, { name: { contains: local.pickerSearch } })`;
+/** Rows whose name contains what is typed in the picker's search box, and every row while it is empty. */
+const matching = (items: SchemaProp) =>
+  expr`filter(${items}, local.pickerSearch ? { name: { contains: local.pickerSearch } } : {})`;
 
 /**
  * The flags that hold each picker open, declared together on the rail by `chromeRail`.
@@ -139,6 +140,8 @@ function nameDialog(opts: {
   initialName: SchemaProp;
   initialIcon: SchemaProp;
   showDestination: SchemaProp;
+  /** Where it is saved unless the person chooses otherwise: `personal` (the default) or `space`. */
+  initialDestination?: SchemaProp;
   confirmLabel: SchemaProp;
   confirm: (args: { name: SchemaProp; icon: SchemaProp; destination: SchemaProp }) => Record<string, unknown>;
 }): SchemaNode {
@@ -152,7 +155,7 @@ function nameDialog(opts: {
         $localState: {
           name: { type: 'string', initial: opts.initialName },
           icon: { type: 'string', initial: opts.initialIcon },
-          destination: { type: 'string', initial: 'personal' },
+          destination: { type: 'string', initial: opts.initialDestination ?? 'personal' },
           saving: { type: 'boolean', initial: false },
         },
         children: [
@@ -228,7 +231,9 @@ function nameDialog(opts: {
  * Not deleted, because the blocker is testing and a deleted section cannot be tested. It stays
  * referenced below, so TypeScript keeps it compiling and a rename cannot leave it behind — the
  * trade being that the schema audits walk the composed tree and so no longer see it. Nothing it
- * paints is on screen to be wrong, and flipping this puts it back under all of them.
+ * paints is on screen to be wrong, and flipping this puts it back under all of them. The layout
+ * store members it names are wiring while nothing places it, so flipping it also classifies those in
+ * `templateSurface.ts` again; the validator names each one it reaches.
  */
 const LAYOUTS_READY = false;
 
@@ -245,7 +250,7 @@ const templateRows = matching({ $: 'group.items' });
  * The same three things a template row does, aimed at the app: choose it, edit it where it is drawn,
  * or fork it. WE's own app is built in, so it is forked rather than edited, as a built-in template is.
  */
-const appRows = expr`filter(templateStore.appTemplateOptions, { label: { contains: local.pickerSearch } })`;
+const appRows = expr`filter(weApp.templates.appTemplateOptions, local.pickerSearch ? { label: { contains: local.pickerSearch } } : {})`;
 
 function appsSection(): SchemaNode {
   return section('App — around every space', appRows, {
@@ -255,19 +260,19 @@ function appsSection(): SchemaNode {
       pickerRow({
         icon: iconOr('app.icon', 'app-window'),
         label: { $: 'app.label' },
-        selected: { $: 'app.value == templateStore.appTemplateId' },
-        select: [{ $invoke: 'templateStore.setAppTemplate', args: [{ $: 'app.value' }] }, closeTemplatePicker],
+        selected: { $: 'app.value == weApp.templates.appTemplateId' },
+        select: [{ $invoke: 'weApp.templates.setAppTemplate', args: [{ $: 'app.value' }] }, closeTemplatePicker],
         actions: [
           {
             icon: 'pencil-simple',
             tooltip: 'Edit this app',
             when: { $: 'app.editable' },
-            onClick: [{ $invoke: 'editorStore.editApp', args: [{ $: 'app.value' }] }, closeTemplatePicker],
+            onClick: [{ $invoke: 'weApp.editor.editApp', args: [{ $: 'app.value' }] }, closeTemplatePicker],
           },
           {
             icon: 'git-fork',
             tooltip: 'Fork this app',
-            onClick: [{ $invoke: 'editorStore.forkApp', args: [{ $: 'app.value' }] }, closeTemplatePicker],
+            onClick: [{ $invoke: 'weApp.editor.forkApp', args: [{ $: 'app.value' }] }, closeTemplatePicker],
           },
         ],
       }),
@@ -286,11 +291,11 @@ function appsSection(): SchemaNode {
  * Not currently placed — see {@link LAYOUTS_READY}.
  */
 function layoutsSection(): SchemaNode {
-  const rows = { $: 'shellStore.layoutNames' };
+  const rows = { $: 'layoutStore.layoutNames' };
   return {
     type: '$if',
     props: {
-      condition: { $: 'count(shellStore.layoutNames) || shellStore.layoutDirty' },
+      condition: { $: 'count(layoutStore.layoutNames) || layout.layoutDirty' },
       then: {
         type: 'Column',
         props: { gap: '100' },
@@ -307,13 +312,13 @@ function layoutsSection(): SchemaNode {
               pickerRow({
                 icon: 'bookmark-simple',
                 label: { $: 'layout' },
-                selected: { $: 'layout == shellStore.activeLayout' },
-                select: { $invoke: 'shellStore.applyLayout', args: [{ $: 'layout' }] },
+                selected: { $: 'layout == layoutStore.activeLayout' },
+                select: { $invoke: 'layoutStore.applyLayout', args: [{ $: 'layout' }] },
                 actions: [
                   {
                     icon: 'trash',
                     tooltip: 'Forget this layout',
-                    onClick: { $invoke: 'shellStore.deleteLayout', args: [{ $: 'layout' }] },
+                    onClick: { $invoke: 'layoutStore.deleteLayout', args: [{ $: 'layout' }] },
                   },
                 ],
               }),
@@ -348,7 +353,7 @@ function layoutsSection(): SchemaNode {
           {
             type: '$if',
             props: {
-              condition: { $: 'shellStore.layoutDirty' },
+              condition: { $: 'layout.layoutDirty' },
               then: {
                 type: 'we-button',
                 props: {
@@ -357,7 +362,7 @@ function layoutsSection(): SchemaNode {
                   width: '100%',
                   ax: 'start',
                   gap: '200',
-                  onClick: [{ $invoke: 'shellStore.saveArrangementAsTemplate' }, closeTemplatePicker],
+                  onClick: [{ $invoke: 'layoutStore.saveArrangementAsTemplate' }, closeTemplatePicker],
                 },
                 children: [
                   { type: 'we-icon', props: { name: 'git-fork' } },
@@ -396,7 +401,7 @@ function saveLayoutDialog(): SchemaNode {
                 props: {
                   size: 'sm',
                   disabled: { $: '!local.layoutName' },
-                  onClick: [{ $invoke: 'shellStore.saveLayout', args: [{ $: 'local.layoutName' }] }, close],
+                  onClick: [{ $invoke: 'weApp.layout.saveLayout', args: [{ $: 'local.layoutName' }] }, close],
                 },
                 children: ['Save'],
               },
@@ -439,7 +444,7 @@ export function templatePicker(): SchemaNode {
             appsSection(),
             {
               type: '$each',
-              props: { items: { $: 'templateStore.switcherGroups' }, as: 'group' },
+              props: { items: { $: 'appearance.switcherGroups' }, as: 'group' },
               children: [
                 section({ $: 'group.label' }, templateRows, {
                   type: '$each',
@@ -457,7 +462,7 @@ export function templatePicker(): SchemaNode {
             width: '100%',
             ax: 'start',
             gap: '200',
-            onClick: [{ $invoke: 'editorStore.startFresh' }, closeTemplatePicker],
+            onClick: [{ $invoke: 'shell.startFresh' }, closeTemplatePicker],
           },
           children: [
             { type: 'we-icon', props: { name: 'plus' } },
@@ -472,7 +477,7 @@ export function templatePicker(): SchemaNode {
 }
 
 /**
- * Naming a fork or a new template: the dialog `editorStore.startFork` and `startFresh` open.
+ * Naming a fork or a new template: the dialog `shell.startFork` and `startFresh` open.
  *
  * The host's, drawn as an overlay of its own (`core:templateNameDialog`) rather than inside the
  * template picker that opens it most often. The picker is in the module rail, which is a piece of the
@@ -481,15 +486,19 @@ export function templatePicker(): SchemaNode {
  * the editor depends on cannot live inside what the editor is editing.
  */
 export const templateNameDialog: SchemaNode = nameDialog({
-  open: { $: 'editorStore.pickerOpen' },
-  close: { $invoke: 'editorStore.cancelPicker' },
-  title: { $: "editorStore.pickerAction == 'fresh' ? 'New template' : 'Fork template'" },
-  initialName: { $: 'editorStore.pickerDefaultName' },
-  initialIcon: { $: 'editorStore.pickerDefaultIcon' },
-  showDestination: { $: 'editorStore.pickerShowDestination' },
-  confirmLabel: { $: "editorStore.pickerAction == 'fresh' ? 'Create' : 'Fork'" },
+  open: { $: 'weApp.editor.pickerOpen' },
+  close: { $invoke: 'weApp.editor.cancelPicker' },
+  title: {
+    $: "weApp.editor.pickerAction == 'view' ? 'New view' : weApp.editor.pickerAction == 'fresh' ? 'New template' : 'Fork template'",
+  },
+  initialName: { $: 'weApp.editor.pickerDefaultName' },
+  initialIcon: { $: 'weApp.editor.pickerDefaultIcon' },
+  showDestination: { $: 'weApp.editor.pickerShowDestination' },
+  // A view is made for the space by default, so its members can choose it at once.
+  initialDestination: { $: "weApp.editor.pickerAction == 'view' ? 'space' : 'personal'" },
+  confirmLabel: { $: "weApp.editor.pickerAction == 'fork' ? 'Fork' : 'Create'" },
   confirm: ({ name, icon, destination }) => ({
-    $invoke: 'editorStore.confirmPicker',
+    $invoke: 'weApp.editor.confirmPicker',
     args: [name, icon, destination],
     onFinally: [{ $setLocal: 'saving', value: false }],
   }),
@@ -531,9 +540,9 @@ export function themePicker(): SchemaNode {
           type: 'Column',
           props: { gap: '100' },
           children: [
-            themeSection('Space themes', 'themeStore.spaceThemes'),
-            themeSection('My themes', 'themeStore.installedThemes'),
-            themeSection('Built-in', 'themeStore.builtInThemes'),
+            themeSection('Space themes', 'appearance.spaceThemes'),
+            themeSection('My themes', 'appearance.installedThemes'),
+            themeSection('Built-in', 'appearance.builtInThemes'),
             /*
               Last, and under its own heading, because it is not a theme.
 
@@ -546,7 +555,7 @@ export function themePicker(): SchemaNode {
               with choosing a theme: whatever sets it has to be somewhere the picker can show as
               selected, or two surfaces end up disagreeing about what is on screen.
             */
-            themeSection('Automatic', 'themeStore.automaticThemes'),
+            themeSection('Automatic', 'weApp.themes.automaticThemes'),
             /*
               And which two it chooses between, beside it rather than in settings — the row above is
               meaningless without them. Left out, "Follow system" means "match my machine using the
@@ -565,9 +574,9 @@ export function themePicker(): SchemaNode {
                       type: 'we-select',
                       props: {
                         size: 'sm',
-                        options: { $: 'themeStore.systemThemeOptions' },
-                        value: { $: 'themeStore.systemThemes.light' },
-                        onChange: { $invoke: 'themeStore.setSystemTheme', args: ['light', { $: 'arg.detail' }] },
+                        options: { $: 'weApp.themes.systemThemeOptions' },
+                        value: { $: 'weApp.themes.systemThemes.light' },
+                        onChange: { $invoke: 'weApp.themes.setSystemTheme', args: ['light', { $: 'arg.detail' }] },
                       },
                     },
                   ],
@@ -580,9 +589,9 @@ export function themePicker(): SchemaNode {
                       type: 'we-select',
                       props: {
                         size: 'sm',
-                        options: { $: 'themeStore.systemThemeOptions' },
-                        value: { $: 'themeStore.systemThemes.dark' },
-                        onChange: { $invoke: 'themeStore.setSystemTheme', args: ['dark', { $: 'arg.detail' }] },
+                        options: { $: 'weApp.themes.systemThemeOptions' },
+                        value: { $: 'weApp.themes.systemThemes.dark' },
+                        onChange: { $invoke: 'weApp.themes.setSystemTheme', args: ['dark', { $: 'arg.detail' }] },
                       },
                     },
                   ],
@@ -602,7 +611,7 @@ export function themePicker(): SchemaNode {
                 width: '100%',
                 ax: 'start',
                 gap: '200',
-                onClick: [{ $invoke: 'themeStore.startThemeFork' }, closeThemePicker],
+                onClick: [{ $invoke: 'shell.startThemeFork' }, closeThemePicker],
               },
               children: [
                 { type: 'we-icon', props: { name: 'plus' } },
@@ -629,10 +638,10 @@ export function themePicker(): SchemaNode {
                 {
                   type: 'we-switch',
                   props: {
-                    checked: { $: 'themeStore.themeScopeGlobal' },
+                    checked: { $: 'weApp.themes.themeScopeGlobal' },
                     // Passed bare: the switch emits the boolean, and wrapping it in an operator would
                     // resolve at render time and send a constant.
-                    onChange: { $invoke: 'themeStore.setThemeScopeGlobal', args: [{ $: 'event.detail' }] },
+                    onChange: { $invoke: 'weApp.themes.setThemeScopeGlobal', args: [{ $: 'event.detail' }] },
                   },
                 },
               ],
@@ -645,23 +654,24 @@ export function themePicker(): SchemaNode {
 }
 
 /**
- * Naming a new theme or a fork of one: the dialog `themeStore.startThemeFork` opens, from the rail's
+ * Naming a new theme or a fork of one: the dialog `shell.startThemeFork` opens, from the rail's
  * picker or from a space's own list of themes. The host's, as {@link templateNameDialog} is — so a
  * template can offer a fork without being able to make a theme: it is made by a press here.
  */
 export const themeNameDialog: SchemaNode = nameDialog({
-  open: { $: 'themeStore.themeFork' },
-  close: { $invoke: 'themeStore.cancelThemeFork' },
-  title: { $: "themeStore.themeFork.source ? 'Fork theme' : 'New theme'" },
-  initialName: { $: 'themeStore.themeFork.name' },
-  initialIcon: { $: 'themeStore.themeFork.icon' },
+  open: { $: 'weApp.themes.themeFork' },
+  close: { $invoke: 'weApp.themes.cancelThemeFork' },
+  title: { $: "weApp.themes.themeFork.source ? 'Fork theme' : 'New theme'" },
+  initialName: { $: 'weApp.themes.themeFork.name' },
+  initialIcon: { $: 'weApp.themes.themeFork.icon' },
   showDestination: true,
-  confirmLabel: { $: "themeStore.themeFork.source ? 'Fork' : 'Create'" },
+  confirmLabel: { $: "weApp.themes.themeFork.source ? 'Fork' : 'Create'" },
   confirm: ({ name, icon, destination }) => ({
-    $invoke: 'themeStore.createAndStartEditing',
-    args: [name, icon, { $: 'themeStore.themeFork.source' }, destination],
-    // Resolves `false` when the create failed rather than rejecting, so the close and the mode
-    // switch are guarded on the result — otherwise a failed create closes over its own error.
+    $invoke: 'weApp.themes.createTheme',
+    args: [name, icon, { $: 'weApp.themes.themeFork.source' }, destination],
+    // Resolves to the new theme's id, or empty when the create failed rather than rejecting, so the
+    // close and the editor opening on it are guarded on the result — otherwise a failed create closes
+    // over its own error.
     onSuccess: [
       /*
         In a space, the new theme becomes this agent's choice there, as picking it would make it.
@@ -670,12 +680,17 @@ export const themeNameDialog: SchemaNode = nameDialog({
       */
       {
         $if: {
-          condition: { $: 'result && datasetStore.currentDataset' },
-          then: { $invoke: 'spaceStore.applyTheme', args: [{ $: 'themeStore.currentThemeId' }] },
+          condition: { $: 'result && currentDataset' },
+          then: { $invoke: 'appearance.applyTheme', args: [{ $: 'appearance.currentThemeId' }] },
         },
       },
-      { $if: { condition: { $: 'result' }, then: { $invoke: 'editorStore.enterThemeEditing' } } },
-      { $if: { condition: { $: 'result' }, then: { $invoke: 'themeStore.cancelThemeFork' } } },
+      {
+        $if: {
+          condition: { $: 'result' },
+          then: { $invoke: 'shell.enterThemeEditing', args: [{ $: 'result' }] },
+        },
+      },
+      { $if: { condition: { $: 'result' }, then: { $invoke: 'weApp.themes.cancelThemeFork' } } },
     ],
     onFinally: [{ $setLocal: 'saving', value: false }],
   }),

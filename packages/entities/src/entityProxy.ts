@@ -29,7 +29,59 @@
  * the block layer's metadata now comes from the manifest, the backend adapters are the only code
  * left with a reason to hold a real class.
  */
+import { frozenInDev, type LivePool, pooledReads } from '@we/backend-shared';
+import { type LivePage, type LiveQuery, type QueryOptions } from '@we/query';
+
 import { type EntityClass, getEntity } from './entityRegistry';
+import { boundLivePool } from './livePoolBinding';
+import { withPredictions } from './predictions/live';
+import { boundPredictions, type Predictions } from './predictions/registry';
+
+/**
+ * Each implementation's reads as a store makes them: every live read through the backend's pool
+ * (`bindLivePool`), so a store asking what a template's `$query` asks shares its one subscription;
+ * this agent's pending writes laid over them (`bindPredictions`), so a store reading `Signal.query(…)`
+ * sees a reaction pressed a moment ago, as a template does; and, in a development build, a live
+ * view's rows frozen as they are handed out, since they are every reader's rows (`frozenInDev`).
+ * With neither a pool nor predictions bound, the class's reads as they are. See `predictions/`.
+ *
+ * Made once per set of predictions, pool and class, so a lookup answers with the same object.
+ */
+const NONE = {};
+const made = new WeakMap<object, WeakMap<object, WeakMap<object, object>>>();
+const PREDICTED_READS = new Set<PropertyKey>(['query', 'findAll', 'findOne']);
+function predictedOf(cls: EntityClass, name: string): object {
+  const predictions = boundPredictions();
+  const pool = boundLivePool();
+  if (!predictions && !pool) return cls;
+  let byPool = made.get(predictions ?? NONE);
+  if (!byPool) made.set(predictions ?? NONE, (byPool = new WeakMap()));
+  let byClass = byPool.get(pool ?? NONE);
+  if (!byClass) byPool.set(pool ?? NONE, (byClass = new WeakMap()));
+  let found = byClass.get(cls);
+  if (!found) byClass.set(cls, (found = storeReads(cls, name, predictions, pool)));
+  return found;
+}
+
+/** Whether a read answered with a live query — a fake in a test may not. */
+const isLive = (value: unknown): value is LiveQuery<LivePage<unknown>> =>
+  !!value &&
+  typeof (value as LiveQuery<unknown>).subscribe === 'function' &&
+  typeof (value as LiveQuery<unknown>).getSnapshot === 'function' &&
+  typeof (value as { first?: { then?: unknown } }).first?.then === 'function';
+
+function storeReads(cls: EntityClass, name: string, predictions: Predictions | null, pool: LivePool | null): object {
+  const pooled = pool ? pooledReads(pool, cls, [name]) : cls;
+  const read = predictions ? withPredictions(predictions, pooled, [name]) : pooled;
+  const query = (dataset: unknown, options: QueryOptions, ...rest: unknown[]) => {
+    const answer = (read as unknown as { query: (...args: unknown[]) => unknown }).query(dataset, options, ...rest);
+    return isLive(answer) ? frozenInDev(answer) : answer;
+  };
+  return new Proxy(read, {
+    get: (target, property, receiver) =>
+      property === 'query' ? query : (Reflect.get(target, property, receiver) as unknown),
+  });
+}
 
 /**
  * A stand-in for the entity named `name`. Typed as the implementation's own class so statics,
@@ -56,7 +108,10 @@ export function defineEntity(name: string): EntityClass {
   // `function(){}` as the target: `apply`/`construct` stay available, so `new Space(...)` and any
   // callable use forward too rather than throwing an unrelated proxy error.
   return new Proxy(function entityStandIn() {} as unknown as EntityClass, {
-    get: (_target, prop, receiver): unknown => Reflect.get(resolve() as object, prop, receiver),
+    get: (_target, prop, receiver): unknown =>
+      PREDICTED_READS.has(prop)
+        ? Reflect.get(predictedOf(resolve(), name), prop, receiver)
+        : Reflect.get(resolve() as object, prop, receiver),
     set: (_target, prop, value) => Reflect.set(resolve() as object, prop, value),
     has: (_target, prop) => Reflect.has(resolve() as object, prop),
     ownKeys: () => Reflect.ownKeys(resolve() as object),

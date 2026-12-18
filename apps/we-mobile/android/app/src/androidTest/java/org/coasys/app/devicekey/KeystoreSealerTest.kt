@@ -11,9 +11,9 @@ import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
-import uniffi.we_phone_custody.DeviceKeys
-import uniffi.we_phone_custody.PhoneKeyException
-import uniffi.we_phone_custody.SealException
+import uniffi.ad4m_phone_custody.DeviceKeys
+import uniffi.ad4m_phone_custody.PhoneKeyException
+import uniffi.ad4m_phone_custody.SealException
 
 /**
  * The Keystore key and the sealer on a phone (or the emulator): the key is made with the policy

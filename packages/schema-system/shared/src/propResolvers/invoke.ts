@@ -1,8 +1,11 @@
+import type { ReactivityPort } from '@we/reactivity';
+
 import { captureGesture, runWithGesture } from '../gesture';
+import { type ActionOutcome, fromError, toOutcome } from '../outcome';
 import type { resolveProp } from './dispatcher';
 import { isDeferredArg } from './expression';
 import { deepUnwrap } from './reactive';
-import { type Memo, noMemo, type Props } from './types';
+import { noMemo, type Props } from './types';
 
 // Helper function to process $arg / $event tokens with access to callback arguments.
 // Recurses into nested objects and arrays so the tokens work at any depth.
@@ -37,7 +40,7 @@ function processArgValue(arg: unknown, callArgs: unknown[]): unknown {
 }
 
 /**
- * Resolves `$invoke` props: `{ $invoke: 'routeStore.navigate', args: ['/home'] }`.
+ * Resolves `$invoke` props: `{ $invoke: 'navigation.navigate', args: ['/home'] }`.
  *
  * The method is called with exactly the `args` written, and with none when there are none. An
  * argument may be an expression about the callback — `args: [{ $: 'event.detail' }]` — which is how a
@@ -50,21 +53,24 @@ function processArgValue(arg: unknown, callArgs: unknown[]): unknown {
  * event as its parent record; settings opened on a mouse event instead of a tab. Nothing is passed
  * that is not written, which is the expression language's own rule applied to handlers.
  *
- * Supports lifecycle callbacks: onSuccess, onError, onFinally — fired after async actions resolve.
- * Within lifecycle arrays, `result` is the action's return value (onSuccess) or error (onError).
+ * Every call ends as one outcome (`outcome.ts`): done, pending or refused. `onSuccess` runs when it is
+ * done, with `result` bound to what the action answered; `onPending` and `onRefused` with `result`
+ * bound to the outcome (`why`, and a refusal's `message`); `onFinally` after any of them, with the
+ * outcome. A throw is a refusal: `why` is the error's `code`, or `failed`.
  */
 export function resolveInvokeProp(
   value: unknown,
   context: Props,
   stores: Props,
-  memo: Memo,
+  memo: ReactivityPort['memo'],
   resolvePropFn: typeof resolveProp,
 ): unknown {
   const token = value as {
     $invoke: string;
     args?: unknown[];
     onSuccess?: unknown[];
-    onError?: unknown[];
+    onPending?: unknown[];
+    onRefused?: unknown[];
     onFinally?: unknown[];
   };
 
@@ -131,38 +137,49 @@ export function resolveInvokeProp(
         arrives with the event (a tree's `select`, a menu's `onSelect`) is only known now.
       */
       const baseDepth = (context?.$nav as { baseDepth?: unknown } | undefined)?.baseDepth;
-      if (storeName === 'routeStore' && methodName === 'navigate' && typeof baseDepth === 'number') {
+      if (storeName === 'navigation' && methodName === 'navigate' && typeof baseDepth === 'number') {
         const given = unwrappedArgs[1];
         unwrappedArgs[1] = { ...(given && typeof given === 'object' ? given : {}), base: { depth: baseDepth } };
       }
 
-      const result = (method as (...a: unknown[]) => unknown).apply(store, unwrappedArgs);
-
       /*
-        Attach lifecycle callbacks if the action returned a Promise.
+        How the call ended, as one outcome, and the continuations for it.
 
-        Each runs as part of the gesture that called the action, captured now — before the promise —
+        Each runs as part of the gesture that called the action, captured now — before any promise —
         because by the time it settles the press that caused it has finished dispatching. "Save, then
         navigate to what was saved" is one thing a person did; without this the navigation would be
         refused as though nobody had asked. See `gesture.ts`.
       */
+      const gesture = captureGesture();
+      const settle = (outcome: ActionOutcome, thrown?: unknown) => {
+        const handlers =
+          outcome.status === 'done'
+            ? token.onSuccess
+            : outcome.status === 'pending'
+              ? token.onPending
+              : token.onRefused;
+        const result = outcome.status === 'done' ? outcome.value : outcome;
+        if (handlers) runWithGesture(gesture, () => dispatchActions(handlers, { ...context, result }));
+        else if (outcome.status === 'refused' && outcome.why === 'failed')
+          console.error(`[$invoke] ${token.$invoke} failed:`, thrown ?? outcome.message);
+        if (token.onFinally)
+          runWithGesture(gesture, () => dispatchActions(token.onFinally!, { ...context, result: outcome }));
+      };
+
+      let result: unknown;
+      try {
+        result = (method as (...a: unknown[]) => unknown).apply(store, unwrappedArgs);
+      } catch (error) {
+        settle(fromError(error), error);
+        return undefined;
+      }
       if (result instanceof Promise) {
-        const gesture = captureGesture();
-        result
-          .then((resolved: unknown) => {
-            if (token.onSuccess)
-              runWithGesture(gesture, () => dispatchActions(token.onSuccess!, { ...context, result: resolved }));
-          })
-          .catch((err: unknown) => {
-            if (token.onError) {
-              runWithGesture(gesture, () => dispatchActions(token.onError!, { ...context, result: err }));
-            } else {
-              console.error(`[$invoke] ${token.$invoke} failed:`, err);
-            }
-          })
-          .finally(() => {
-            if (token.onFinally) runWithGesture(gesture, () => dispatchActions(token.onFinally!, context));
-          });
+        result.then(
+          (resolved: unknown) => settle(toOutcome(resolved)),
+          (error: unknown) => settle(fromError(error), error),
+        );
+      } else {
+        settle(toOutcome(result));
       }
 
       return result;

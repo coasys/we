@@ -2,16 +2,16 @@
  * What follows a settled pass, asked for by several callers at once.
  *
  * The transcriber asks when a pass settles, when it adopts a collection and when an extraction
- * finishes — on opening a call, at the same moment. Each ask reconciles the collection, which on
- * AD4M is a link query, a `has_child` check and full reads of every extracted type. Three asks were
- * two or three of all of that, running at once, for one answer.
+ * finishes — on opening a call, at the same moment. Each ask looks at what the collection holds to
+ * decide whether it needs a board. Three asks were three of those reads, running at once, for one
+ * answer.
  */
 import {
   createModuleStoreDeps,
   provideModuleHostServices,
   resetModuleHostServices,
 } from '@shared/registries/moduleHostServices';
-import { createSignal } from 'solid-js';
+import { solidReactivity } from '@we/reactivity-solid';
 import { afterEach, describe, expect, it } from 'vitest';
 
 afterEach(() => resetModuleHostServices());
@@ -22,19 +22,19 @@ function host() {
   const finish: (() => void)[] = [];
   const started: string[] = [];
   provideModuleHostServices({
-    reconcileCollection: async (collectionId: string) => {
+    ensureBoardFor: async (collectionId: string) => {
       started.push(collectionId);
       await new Promise<void>((resolve) => finish.push(resolve));
-      return 0;
+      return '';
     },
   });
-  const deps = createModuleStoreDeps({ signal: createSignal, effect: () => undefined });
+  const deps = createModuleStoreDeps({ signal: solidReactivity.signal, effect: () => undefined });
   const passSettled = (collection: string) => deps.kernels.interpretation!.passSettled!(collection);
   return { finish, started, passSettled };
 }
 
 describe('passSettled', () => {
-  it('reconciles once, and once more for everything asked while that ran', async () => {
+  it('ensures the board once, and once more for everything asked while that ran', async () => {
     const h = host();
 
     const first = h.passSettled('call-1');

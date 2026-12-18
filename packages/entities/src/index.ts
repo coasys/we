@@ -39,6 +39,10 @@ export type Role = M.RoleRecord;
 export const Role = defineEntity('Role') as unknown as EntityStatic<M.RoleRecord>;
 export type RoleGrant = M.RoleGrantRecord;
 export const RoleGrant = defineEntity('RoleGrant') as unknown as EntityStatic<M.RoleGrantRecord>;
+export type RoleRevocation = M.RoleRevocationRecord;
+export const RoleRevocation = defineEntity('RoleRevocation') as unknown as EntityStatic<M.RoleRevocationRecord>;
+export type Wiring = M.WiringRecord;
+export const Wiring = defineEntity('Wiring') as unknown as EntityStatic<M.WiringRecord>;
 export type Policy = M.PolicyRecord;
 export const Policy = defineEntity('Policy') as unknown as EntityStatic<M.PolicyRecord>;
 export type InvolvementType = M.InvolvementTypeRecord;
@@ -70,10 +74,14 @@ export type Shape = M.ShapeRecord;
 export const Shape = defineEntity('Shape') as unknown as EntityStatic<M.ShapeRecord>;
 export type Template = M.TemplateRecord;
 export const Template = defineEntity('Template') as unknown as EntityStatic<M.TemplateRecord>;
+export type BundleListing = M.BundleListingRecord;
+export const BundleListing = defineEntity('BundleListing') as unknown as EntityStatic<M.BundleListingRecord>;
 export type Theme = M.ThemeRecord;
 export const Theme = defineEntity('Theme') as unknown as EntityStatic<M.ThemeRecord>;
 export type SpaceLandmark = M.SpaceLandmarkRecord;
 export const SpaceLandmark = defineEntity('SpaceLandmark') as unknown as EntityStatic<M.SpaceLandmarkRecord>;
+export type TemplateVersion = M.TemplateVersionRecord;
+export const TemplateVersion = defineEntity('TemplateVersion') as unknown as EntityStatic<M.TemplateVersionRecord>;
 export type TypeStyle = M.TypeStyleRecord;
 export const TypeStyle = defineEntity('TypeStyle') as unknown as EntityStatic<M.TypeStyleRecord>;
 export { modelToThemeData } from './utils/themeData';
@@ -114,35 +122,36 @@ export {
   asFileField,
   dataURItoBlob,
   blobToDataURL,
-  resizeImage,
+  canvasImageCodec,
   compressImageToFileData,
   shrinkDataUri,
   dataURIToFileData,
   readFileAsFileData,
 } from './utils/imageHelpers';
-export type { FileData } from './utils/imageHelpers';
+export type { FileData, ImageCodec } from './utils/imageHelpers';
 export { normalizeSignal, denormalizeSignal } from './utils/signalNormalize';
 export { type Generated, generatedRun } from './utils/provenance';
 export { aggregateSignals } from './utils/signalAggregate';
-export { decodeFileAsString, decodeFileAsJson, encodeJsonFileData } from './utils/fileTransforms';
+export { decodeFileAsString, decodeFileAsJson, decodeJsonFile, encodeJsonFileData } from './utils/fileTransforms';
 export { createJsonShapeStore } from './shapeStore';
 export { decodeTemplateFile, encodeTemplateFile, type StoredSchema, TEMPLATE_FILE_NAME } from './utils/templateFile';
 export {
-  collectionExtractionDefaults,
-  LEGACY_EXTRACTION_TARGETS,
-  parseEntityList,
-  resolveCollectionAutoExtract,
-  resolveCollectionExtractionTargets,
-  resolveSpaceExtractionTargets,
-  withExtractionDefaults,
-} from './utils/collectionExtraction';
-export { completeResponse, respondsThrough } from './utils/responses';
+  ALWAYS_INTERPRETED,
+  collectionInterpretationDefaults,
+  entityListOf,
+  LEGACY_INTERPRETATION_TARGETS,
+  resolveCollectionAutoInterpret,
+  resolveCollectionInterpretationTargets,
+  resolveSpaceInterpretationTargets,
+  withInterpretationDefaults,
+} from './utils/collectionInterpretation';
+export { completeResponse, respondsThrough, threadSubject } from './utils/responses';
 
 /**
  * The dataset handle model statics accept — opaque on purpose. Which kind of handle "a dataset"
- * is (an AD4M PerspectiveProxy, an in-memory store, a connection) is the connected backend's
- * business; consumers hold one and pass it along. This used to alias PerspectiveProxy, which was
- * the last `@coasys` edge on this package's public face.
+ * is (a client-side proxy, an in-memory store, a connection) is the connected backend's
+ * business; consumers hold one and pass it along. This used to alias one backend's proxy type,
+ * which was the last edge on this package's public face that named a backend.
  */
 export type DatasetProxy = unknown;
 export * from './entityRegistry';
@@ -157,3 +166,10 @@ export * from './entityRegistry';
  * — it is how an implementation shipped refusing every board write with a green suite.
  */
 export { defineEntity } from './entityProxy';
+export { bindLivePool, boundLivePool } from './livePoolBinding';
+export { predictedOnce } from './predictedOnce';
+
+export * from './operations';
+export { COMPOSE_CARD_POST, drawnPlacement } from './manifest/operations/canvas';
+export { postBlockId, postEditBlockId, THREAD_SUBJECTS } from './manifest/operations/content';
+export * from './predictions';

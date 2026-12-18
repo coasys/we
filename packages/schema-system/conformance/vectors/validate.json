@@ -1,0 +1,3294 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "validate.valid.minimal",
+      "note": "a template with a version, meta and one node is valid",
+      "document": {
+        "schemaVersion": 1,
+        "meta": {
+          "name": "Case",
+          "description": "A validator case",
+          "icon": "check"
+        },
+        "type": "Column",
+        "children": [
+          {
+            "type": "we-text",
+            "children": ["Hello"]
+          }
+        ]
+      },
+      "valid": true,
+      "errors": []
+    },
+    {
+      "id": "validate.valid.local-and-ref",
+      "note": "local state read in its subtree and a $ref naming a shape are valid",
+      "document": {
+        "schemaVersion": 1,
+        "meta": {
+          "name": "Case",
+          "description": "A validator case",
+          "icon": "check"
+        },
+        "type": "Column",
+        "children": [
+          {
+            "type": "$ref",
+            "props": {
+              "def": "d1"
+            }
+          },
+          {
+            "type": "we-text",
+            "children": [
+              {
+                "$": "local.title"
+              }
+            ]
+          }
+        ],
+        "$localState": {
+          "title": {
+            "type": "string",
+            "initial": ""
+          }
+        },
+        "$defs": {
+          "d1": {
+            "type": "Card",
+            "children": [
+              {
+                "type": "we-text",
+                "children": ["Shared"]
+              }
+            ]
+          }
+        }
+      },
+      "valid": true,
+      "errors": []
+    },
+    {
+      "id": "validate.version.newer",
+      "note": "a format newer than the validator reads is refused before anything else",
+      "document": {
+        "schemaVersion": 99,
+        "meta": {
+          "name": "Case",
+          "description": "A validator case",
+          "icon": "check"
+        },
+        "type": "Column",
+        "children": [
+          {
+            "type": "NoSuchThing"
+          }
+        ]
+      },
+      "valid": false,
+      "errors": [
+        {
+          "at": ["schemaVersion"],
+          "message": "Written for template format 99; this build reads formats 1, 2. Update WE to use it."
+        }
+      ]
+    },
+    {
+      "id": "validate.version.not-a-number",
+      "note": "a version that is not a whole number is refused",
+      "document": {
+        "schemaVersion": "one",
+        "meta": {
+          "name": "Case",
+          "description": "A validator case",
+          "icon": "check"
+        },
+        "type": "Column",
+        "children": [
+          {
+            "type": "we-text",
+            "children": ["x"]
+          }
+        ]
+      },
+      "valid": false,
+      "errors": [
+        {
+          "at": ["schemaVersion"],
+          "message": "schemaVersion must be a whole number from 1, the template format it is written in; it is \"one\""
+        }
+      ]
+    },
+    {
+      "id": "validate.version.zero",
+      "note": "a version below 1 is refused",
+      "document": {
+        "schemaVersion": 0,
+        "meta": {
+          "name": "Case",
+          "description": "A validator case",
+          "icon": "check"
+        },
+        "type": "Column",
+        "children": [
+          {
+            "type": "we-text",
+            "children": ["x"]
+          }
+        ]
+      },
+      "valid": false,
+      "errors": [
+        {
+          "at": ["schemaVersion"],
+          "message": "schemaVersion must be a whole number from 1, the template format it is written in; it is 0"
+        }
+      ]
+    },
+    {
+      "id": "validate.structure.unknown-key",
+      "note": "a node carrying a key outside the closed set is invalid",
+      "document": {
+        "schemaVersion": 1,
+        "meta": {
+          "name": "Case",
+          "description": "A validator case",
+          "icon": "check"
+        },
+        "type": "Column",
+        "children": [
+          {
+            "type": "Row",
+            "colour": "red"
+          }
+        ]
+      },
+      "valid": false,
+      "errors": [
+        {
+          "at": ["children", 0],
+          "message": "Unrecognized key: \"colour\""
+        }
+      ]
+    },
+    {
+      "id": "validate.structure.child-number",
+      "note": "a child that is neither text nor an object is invalid",
+      "document": {
+        "schemaVersion": 1,
+        "meta": {
+          "name": "Case",
+          "description": "A validator case",
+          "icon": "check"
+        },
+        "type": "Column",
+        "children": [
+          {
+            "type": "we-text",
+            "children": ["a"]
+          },
+          42
+        ]
+      },
+      "valid": false,
+      "errors": [
+        {
+          "at": ["children", 1],
+          "message": "Invalid input: expected object, received number"
+        },
+        {
+          "at": ["children", 1],
+          "message": "Invalid input: expected string, received number"
+        }
+      ]
+    },
+    {
+      "id": "validate.structure.query-in-children",
+      "note": "a query in children is invalid: only an expression may stand there",
+      "document": {
+        "schemaVersion": 1,
+        "meta": {
+          "name": "Case",
+          "description": "A validator case",
+          "icon": "check"
+        },
+        "type": "Column",
+        "children": [
+          {
+            "$query": {
+              "entity": "Post"
+            }
+          }
+        ]
+      },
+      "valid": false,
+      "errors": [
+        {
+          "at": ["children", 0],
+          "message": "A child is text, a node or an expression. A $query has no owner here: hoist it into $queries and read it back as local.<name>."
+        }
+      ]
+    },
+    {
+      "id": "validate.structure.handler-in-children",
+      "note": "a handler in children is invalid",
+      "document": {
+        "schemaVersion": 1,
+        "meta": {
+          "name": "Case",
+          "description": "A validator case",
+          "icon": "check"
+        },
+        "type": "Column",
+        "children": [
+          {
+            "$invoke": "navigation.navigate",
+            "args": ["~/"]
+          }
+        ]
+      },
+      "valid": false,
+      "errors": [
+        {
+          "at": ["children", 0],
+          "message": "A child is text, a node or an expression. $invoke has no event to run on here: put it in an event prop such as onClick."
+        }
+      ]
+    },
+    {
+      "id": "validate.structure.defs-not-root",
+      "note": "$defs on any node but the root is invalid",
+      "document": {
+        "schemaVersion": 1,
+        "meta": {
+          "name": "Case",
+          "description": "A validator case",
+          "icon": "check"
+        },
+        "type": "Column",
+        "children": [
+          {
+            "type": "Row",
+            "$defs": {
+              "d1": {
+                "type": "we-text",
+                "children": ["x"]
+              }
+            }
+          }
+        ]
+      },
+      "valid": false,
+      "errors": [
+        {
+          "at": ["children", 0, "$defs"],
+          "message": "$defs is the root's alone: move these shapes to the template root, where every $ref finds them."
+        }
+      ]
+    },
+    {
+      "id": "validate.structure.unknown-token",
+      "note": "an object with a $ key that is no token of the format is invalid",
+      "document": {
+        "schemaVersion": 1,
+        "meta": {
+          "name": "Case",
+          "description": "A validator case",
+          "icon": "check"
+        },
+        "type": "Column",
+        "children": [
+          {
+            "type": "we-text",
+            "props": {
+              "text": {
+                "$nope": "x"
+              }
+            }
+          }
+        ]
+      },
+      "valid": false,
+      "errors": [
+        {
+          "at": ["children", 0, "props", "text"],
+          "message": "Unrecognized key: \"$nope\""
+        }
+      ]
+    },
+    {
+      "id": "validate.query.unknown-key",
+      "note": "a key the query language does not have is an error",
+      "document": {
+        "schemaVersion": 1,
+        "meta": {
+          "name": "Case",
+          "description": "A validator case",
+          "icon": "check"
+        },
+        "type": "Column",
+        "children": [
+          {
+            "type": "$each",
+            "props": {
+              "items": {
+                "$query": {
+                  "entity": "TaskBlock",
+                  "wheer": {}
+                }
+              }
+            },
+            "children": [
+              {
+                "type": "we-text",
+                "children": ["a"]
+              }
+            ]
+          }
+        ]
+      },
+      "valid": false,
+      "errors": [
+        {
+          "at": ["children", 0, "props", "items", "$query", "wheer"],
+          "message": "\"wheer\" is not a key of a query (entity, where, order, limit, offset, include, select, scope, subscribe)"
+        }
+      ]
+    },
+    {
+      "id": "validate.query.unknown-operator",
+      "note": "an operator the query language does not have is an error",
+      "document": {
+        "schemaVersion": 1,
+        "meta": {
+          "name": "Case",
+          "description": "A validator case",
+          "icon": "check"
+        },
+        "type": "Column",
+        "children": [
+          {
+            "type": "$each",
+            "props": {
+              "items": {
+                "$query": {
+                  "entity": "TaskBlock",
+                  "where": {
+                    "state": {
+                      "in": ["open"]
+                    }
+                  }
+                }
+              }
+            },
+            "children": [
+              {
+                "type": "we-text",
+                "children": ["a"]
+              }
+            ]
+          }
+        ]
+      },
+      "valid": false,
+      "errors": [
+        {
+          "at": ["children", 0, "props", "items", "$query", "where", "state", "in"],
+          "message": "\"in\" is not an operator (some, none, contains, startsWith, endsWith, exists, lt, lte, gt, gte, not, eq)"
+        }
+      ]
+    },
+    {
+      "id": "validate.if.children",
+      "note": "$if draws then or else and never children, so children on it are an error",
+      "document": {
+        "schemaVersion": 1,
+        "meta": {
+          "name": "Case",
+          "description": "A validator case",
+          "icon": "check"
+        },
+        "type": "Column",
+        "children": [
+          {
+            "type": "$if",
+            "props": {
+              "condition": true,
+              "then": {
+                "type": "we-text",
+                "children": ["then"]
+              }
+            },
+            "children": [
+              {
+                "type": "we-text",
+                "children": ["never"]
+              }
+            ]
+          }
+        ]
+      },
+      "valid": false,
+      "errors": [
+        {
+          "at": ["children", 0, "children"],
+          "message": "{ type: \"$if\" } draws its \"then\" or its \"else\", never children, so these 1 would not appear. Move them into \"then\" — one node, or a node with no type holding several."
+        }
+      ]
+    },
+    {
+      "id": "validate.if.token-branch",
+      "note": "a token where $if takes a node is an error",
+      "document": {
+        "schemaVersion": 1,
+        "meta": {
+          "name": "Case",
+          "description": "A validator case",
+          "icon": "check"
+        },
+        "type": "Column",
+        "children": [
+          {
+            "type": "$if",
+            "props": {
+              "condition": true,
+              "then": {
+                "$": "'text'"
+              }
+            }
+          }
+        ]
+      },
+      "valid": false,
+      "errors": [
+        {
+          "at": ["children", 0, "props", "then"],
+          "message": "Operator token \"$\" used where a schema node is required. This slot renders a node, so a \"$\" token here renders nothing."
+        }
+      ]
+    },
+    {
+      "id": "validate.slot.in-template",
+      "note": "a template may not write a $slot outlet: chrome is the modules'",
+      "document": {
+        "schemaVersion": 1,
+        "meta": {
+          "name": "Case",
+          "description": "A validator case",
+          "icon": "check"
+        },
+        "type": "Column",
+        "children": [
+          {
+            "type": "$slot",
+            "props": {
+              "anchor": "call-controls"
+            }
+          }
+        ]
+      },
+      "valid": false,
+      "errors": [
+        {
+          "at": ["children", 0, "type"],
+          "message": "{ type: \"$slot\" } is an outlet in a module's own chrome, where other modules contribute; a template has no anchors, so here it draws an \"Unknown component\" marker. Place the module's part with $part instead."
+        }
+      ]
+    },
+    {
+      "id": "validate.component.unknown",
+      "note": "a component the catalog does not have is an error",
+      "document": {
+        "schemaVersion": 1,
+        "meta": {
+          "name": "Case",
+          "description": "A validator case",
+          "icon": "check"
+        },
+        "type": "Column",
+        "children": [
+          {
+            "type": "Collumn"
+          }
+        ]
+      },
+      "valid": false,
+      "errors": [
+        {
+          "at": ["children", 0, "type"],
+          "message": "Unknown component \"Collumn\". Did you mean \"Column\"?"
+        }
+      ]
+    },
+    {
+      "id": "validate.element.refused",
+      "note": "a native element off the allowlist is an error",
+      "document": {
+        "schemaVersion": 1,
+        "meta": {
+          "name": "Case",
+          "description": "A validator case",
+          "icon": "check"
+        },
+        "type": "Column",
+        "children": [
+          {
+            "type": "script",
+            "children": ["alert(1)"]
+          }
+        ]
+      },
+      "valid": false,
+      "errors": [
+        {
+          "at": ["children", 0, "type"],
+          "message": "<script> is not an element a template may mount: it runs code, loads something into the page, or creates a document of its own, so it renders nothing. For an embedded page use we-iframe; for formatted markup use we-html or we-markdown."
+        }
+      ]
+    },
+    {
+      "id": "validate.value.unknown-radius",
+      "note": "a radius that is not on the scale is an error",
+      "document": {
+        "schemaVersion": 1,
+        "meta": {
+          "name": "Case",
+          "description": "A validator case",
+          "icon": "check"
+        },
+        "type": "Column",
+        "children": [
+          {
+            "type": "Card",
+            "props": {
+              "r": "42"
+            }
+          }
+        ]
+      },
+      "valid": false,
+      "errors": [
+        {
+          "at": ["children", 0, "props", "r"],
+          "message": "\"42\" is not a radius token. Use a step of the scale (0, 100, 200, 300, 400, 500, 600, 700, 800, 900, pill, full), a theme family (control, surface, input, avatar, media) or a CSS length — a card or any other sheet is \"surface\". As written it resolves to var(--we-radius-42), which no theme declares, so the corners are square."
+        }
+      ]
+    },
+    {
+      "id": "validate.value.unknown-space",
+      "note": "a spacing value that is not on the scale is an error",
+      "document": {
+        "schemaVersion": 1,
+        "meta": {
+          "name": "Case",
+          "description": "A validator case",
+          "icon": "check"
+        },
+        "type": "Column",
+        "children": [
+          {
+            "type": "Column",
+            "props": {
+              "gap": "450"
+            }
+          }
+        ]
+      },
+      "valid": false,
+      "errors": [
+        {
+          "at": ["children", 0, "props", "gap"],
+          "message": "\"450\" is not a space token. Use a step of the scale (0, 100, 200, 300, 400, 500, 600, 700, 800, 900, 1000), a theme family (control, surface) or a CSS length. As written it resolves to var(--we-space-450), which nothing declares, so no space is applied."
+        }
+      ]
+    },
+    {
+      "id": "validate.value.string-reference",
+      "note": "a string spelling a reference is refused: a reference is an expression",
+      "document": {
+        "schemaVersion": 1,
+        "meta": {
+          "name": "Case",
+          "description": "A validator case",
+          "icon": "check"
+        },
+        "type": "Column",
+        "children": [
+          {
+            "type": "we-text",
+            "props": {
+              "text": "$item.name"
+            }
+          }
+        ]
+      },
+      "valid": false,
+      "errors": [
+        {
+          "at": ["children", 0, "props", "text"],
+          "message": "\"$item.name\" is a reference in the old string spelling and would render as text. Write { \"$\": \"item.name\" }."
+        }
+      ]
+    },
+    {
+      "id": "validate.expression.syntax",
+      "note": "an expression that does not parse is an error at the token",
+      "document": {
+        "schemaVersion": 1,
+        "meta": {
+          "name": "Case",
+          "description": "A validator case",
+          "icon": "check"
+        },
+        "type": "Column",
+        "children": [
+          {
+            "type": "we-text",
+            "children": [
+              {
+                "$": "a +"
+              }
+            ]
+          }
+        ]
+      },
+      "valid": false,
+      "errors": [
+        {
+          "at": ["children", 0, "children", 0, "$"],
+          "message": "Expression: Unexpected end of expression (column 3)"
+        }
+      ]
+    },
+    {
+      "id": "validate.expression.undeclared-local",
+      "note": "reading a local nothing declares is an error",
+      "document": {
+        "schemaVersion": 1,
+        "meta": {
+          "name": "Case",
+          "description": "A validator case",
+          "icon": "check"
+        },
+        "type": "Column",
+        "children": [
+          {
+            "type": "we-text",
+            "children": [
+              {
+                "$": "local.missing"
+              }
+            ]
+          }
+        ]
+      },
+      "valid": false,
+      "errors": [
+        {
+          "at": ["children", 0, "children", 0, "$"],
+          "message": "Expression: local.missing is not declared in $localState or $queries here (column 0)"
+        }
+      ]
+    },
+    {
+      "id": "validate.reset-local.undeclared",
+      "note": "$resetLocal of a field no scope declares is an error; $scope and a declared field are not",
+      "document": {
+        "schemaVersion": 1,
+        "meta": {
+          "name": "Case",
+          "description": "A validator case",
+          "icon": "check"
+        },
+        "type": "Column",
+        "children": [
+          {
+            "type": "we-button",
+            "props": {
+              "onClick": {
+                "$resetLocal": "title"
+              }
+            },
+            "children": ["Reset title"]
+          },
+          {
+            "type": "we-button",
+            "props": {
+              "onClick": {
+                "$resetLocal": "$scope"
+              }
+            },
+            "children": ["Reset all"]
+          },
+          {
+            "type": "we-button",
+            "props": {
+              "onClick": {
+                "$resetLocal": "nope"
+              }
+            },
+            "children": ["Reset nothing"]
+          }
+        ],
+        "$localState": {
+          "title": {
+            "type": "string",
+            "initial": ""
+          }
+        }
+      },
+      "valid": false,
+      "errors": [
+        {
+          "at": ["children", 2, "props", "onClick", "$resetLocal"],
+          "message": "$resetLocal references \"nope\" but $localState only declares: title"
+        }
+      ]
+    },
+    {
+      "id": "validate.set-local.undeclared",
+      "note": "$setLocal of a field no scope declares is an error",
+      "document": {
+        "schemaVersion": 1,
+        "meta": {
+          "name": "Case",
+          "description": "A validator case",
+          "icon": "check"
+        },
+        "type": "Column",
+        "children": [
+          {
+            "type": "we-button",
+            "props": {
+              "onClick": {
+                "$setLocal": "nope",
+                "value": 1
+              }
+            },
+            "children": ["Set"]
+          }
+        ]
+      },
+      "valid": false,
+      "errors": [
+        {
+          "at": ["children", 0, "props", "onClick", "$setLocal"],
+          "message": "$setLocal references \"nope\" but no $localState is declared in scope"
+        }
+      ]
+    },
+    {
+      "id": "validate.ref.missing",
+      "note": "a $ref naming no shape is an error, at the $ref",
+      "document": {
+        "schemaVersion": 1,
+        "meta": {
+          "name": "Case",
+          "description": "A validator case",
+          "icon": "check"
+        },
+        "type": "Column",
+        "children": [
+          {
+            "type": "$ref",
+            "props": {
+              "def": "nope"
+            }
+          }
+        ],
+        "$defs": {
+          "d1": {
+            "type": "we-text",
+            "children": ["x"]
+          }
+        }
+      },
+      "valid": false,
+      "errors": [
+        {
+          "at": ["children", 0, "props", "def"],
+          "message": "{ type: \"$ref\" } names \"nope\", which is not one of the root's $defs, so a marker is drawn in its place."
+        }
+      ]
+    },
+    {
+      "id": "validate.ref.no-defs",
+      "note": "a $ref in a document with no $defs is an error",
+      "document": {
+        "schemaVersion": 1,
+        "meta": {
+          "name": "Case",
+          "description": "A validator case",
+          "icon": "check"
+        },
+        "type": "Column",
+        "children": [
+          {
+            "type": "$ref",
+            "props": {
+              "def": "d1"
+            }
+          }
+        ]
+      },
+      "valid": false,
+      "errors": [
+        {
+          "at": ["children", 0, "props", "def"],
+          "message": "{ type: \"$ref\" } names \"d1\", which is not one of the root's $defs, so a marker is drawn in its place."
+        }
+      ]
+    },
+    {
+      "id": "validate.ref.cycle",
+      "note": "a shape that reaches itself is an error, where the cycle closes",
+      "document": {
+        "schemaVersion": 1,
+        "meta": {
+          "name": "Case",
+          "description": "A validator case",
+          "icon": "check"
+        },
+        "type": "Column",
+        "children": [
+          {
+            "type": "$ref",
+            "props": {
+              "def": "d1"
+            }
+          }
+        ],
+        "$defs": {
+          "d1": {
+            "type": "Row",
+            "children": [
+              {
+                "type": "$ref",
+                "props": {
+                  "def": "d2"
+                }
+              }
+            ]
+          },
+          "d2": {
+            "type": "Row",
+            "children": [
+              {
+                "type": "$ref",
+                "props": {
+                  "def": "d1"
+                }
+              }
+            ]
+          }
+        }
+      },
+      "valid": false,
+      "errors": [
+        {
+          "at": ["children", 0, "children", 0, "children", 0, "props", "def"],
+          "message": "The shape \"d1\" contains a { type: \"$ref\" } to itself, so it would never end: it is drawn once, and a marker stands where it reaches itself again."
+        }
+      ]
+    },
+    {
+      "id": "validate.ref.inside-shape-reported-per-use",
+      "note": "a mistake inside a shape is reported at each place the shape is used",
+      "document": {
+        "schemaVersion": 1,
+        "meta": {
+          "name": "Case",
+          "description": "A validator case",
+          "icon": "check"
+        },
+        "type": "Column",
+        "children": [
+          {
+            "type": "$ref",
+            "props": {
+              "def": "d1"
+            }
+          },
+          {
+            "type": "Row",
+            "children": [
+              {
+                "type": "$ref",
+                "props": {
+                  "def": "d1"
+                }
+              }
+            ]
+          }
+        ],
+        "$defs": {
+          "d1": {
+            "type": "Collumn"
+          }
+        }
+      },
+      "valid": false,
+      "errors": [
+        {
+          "at": ["children", 0, "type"],
+          "message": "Unknown component \"Collumn\". Did you mean \"Column\"?"
+        },
+        {
+          "at": ["children", 1, "children", 0, "type"],
+          "message": "Unknown component \"Collumn\". Did you mean \"Column\"?"
+        }
+      ]
+    },
+    {
+      "id": "validate.scope.route-reads-root",
+      "note": "a route reads the root's local state: lexical scope",
+      "document": {
+        "schemaVersion": 1,
+        "meta": {
+          "name": "Case",
+          "description": "A validator case",
+          "icon": "check"
+        },
+        "type": "Column",
+        "children": [
+          {
+            "type": "$routes"
+          }
+        ],
+        "$localState": {
+          "count": {
+            "type": "number",
+            "initial": 0
+          }
+        },
+        "routes": [
+          {
+            "path": "/",
+            "type": "Column",
+            "children": [
+              {
+                "type": "we-text",
+                "children": [
+                  {
+                    "$": "local.count"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "valid": true,
+      "errors": []
+    },
+    {
+      "id": "validate.scope.route-not-outlet",
+      "note": "a route does not read what is declared between the root and its outlet",
+      "document": {
+        "schemaVersion": 1,
+        "meta": {
+          "name": "Case",
+          "description": "A validator case",
+          "icon": "check"
+        },
+        "type": "Column",
+        "children": [
+          {
+            "type": "Column",
+            "$localState": {
+              "near": {
+                "type": "string",
+                "initial": ""
+              }
+            },
+            "children": [
+              {
+                "type": "$routes"
+              }
+            ]
+          }
+        ],
+        "routes": [
+          {
+            "path": "/",
+            "type": "Column",
+            "children": [
+              {
+                "type": "we-text",
+                "children": [
+                  {
+                    "$": "local.near"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "valid": false,
+      "errors": [
+        {
+          "at": ["routes", 0, "children", 0, "children", 0, "$"],
+          "message": "Expression: local.near is not declared in $localState or $queries here (column 0)"
+        }
+      ]
+    },
+    {
+      "id": "validate.scope.route-not-outlet-advice",
+      "note": "a route reading what is declared on the way to its outlet is told to move it to the node with routes; a route reading what is declared beside the outlet is not",
+      "document": {
+        "schemaVersion": 1,
+        "meta": {
+          "name": "Case",
+          "description": "A validator case",
+          "icon": "check"
+        },
+        "type": "Column",
+        "children": [
+          {
+            "type": "Row",
+            "$localState": {
+              "beside": {
+                "type": "string",
+                "initial": ""
+              }
+            },
+            "children": []
+          },
+          {
+            "type": "Column",
+            "$localState": {
+              "near": {
+                "type": "string",
+                "initial": ""
+              }
+            },
+            "children": [
+              {
+                "type": "$routes"
+              }
+            ]
+          }
+        ],
+        "routes": [
+          {
+            "path": "/",
+            "type": "Column",
+            "children": [
+              {
+                "type": "we-text",
+                "children": [
+                  {
+                    "$": "local.near"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "path": "/beside",
+            "type": "Column",
+            "children": [
+              {
+                "type": "we-text",
+                "children": [
+                  {
+                    "$": "local.beside"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "valid": false,
+      "errors": [
+        {
+          "at": ["routes", 0, "children", 0, "children", 0, "$"],
+          "message": "Expression: local.near is not declared in $localState or $queries here (column 0)"
+        },
+        {
+          "at": ["routes", 1, "children", 0, "children", 0, "$"],
+          "message": "Expression: local.beside is not declared in $localState or $queries here (column 0)"
+        }
+      ],
+      "warnings": [
+        {
+          "at": ["routes", 0, "children", 0, "children", 0, "$"],
+          "message": "local.near is declared at children[1], between the node with routes (the template's root) and its $routes outlet, which a route does not see: a route's scope is where it is written, not where it is drawn. Move it to the node with `routes`."
+        }
+      ]
+    },
+    {
+      "id": "validate.scope.panel-not-tree-advice",
+      "note": "a panel reading what is declared below the root is told to move it to the template's root",
+      "document": {
+        "schemaVersion": 1,
+        "meta": {
+          "name": "Case",
+          "description": "A validator case",
+          "icon": "check",
+          "panels": [
+            {
+              "id": "side",
+              "node": {
+                "type": "we-text",
+                "children": [
+                  {
+                    "$": "local.inner"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "type": "Column",
+        "children": [
+          {
+            "type": "Column",
+            "$localState": {
+              "inner": {
+                "type": "string",
+                "initial": ""
+              }
+            },
+            "children": []
+          }
+        ]
+      },
+      "valid": false,
+      "errors": [
+        {
+          "at": ["meta", "panels", 0, "node", "children", 0, "$"],
+          "message": "Expression: local.inner is not declared in $localState or $queries here (column 0)"
+        }
+      ],
+      "warnings": [
+        {
+          "at": ["meta", "panels", 0, "node", "children", 0, "$"],
+          "message": "local.inner is declared at children[0], inside the template's tree, which a panel does not see: a panel's scope is the root's, wherever it is drawn. Move it to the template's root."
+        }
+      ]
+    },
+    {
+      "id": "validate.scope.panel-reads-root",
+      "note": "a panel's node reads the root's local state",
+      "document": {
+        "schemaVersion": 1,
+        "meta": {
+          "name": "Case",
+          "description": "A validator case",
+          "icon": "check",
+          "panels": [
+            {
+              "id": "side",
+              "node": {
+                "type": "we-text",
+                "children": [
+                  {
+                    "$": "local.count"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "type": "Column",
+        "children": [
+          {
+            "type": "we-text",
+            "children": ["x"]
+          }
+        ],
+        "$localState": {
+          "count": {
+            "type": "number",
+            "initial": 0
+          }
+        }
+      },
+      "valid": true,
+      "errors": []
+    },
+    {
+      "id": "validate.node-prop.judged",
+      "note": "a component's declared node prop is judged as a node",
+      "document": {
+        "schemaVersion": 1,
+        "meta": {
+          "name": "Case",
+          "description": "A validator case",
+          "icon": "check"
+        },
+        "type": "Column",
+        "children": [
+          {
+            "type": "FlipCard",
+            "props": {
+              "front": {
+                "type": "Collumn"
+              }
+            }
+          }
+        ]
+      },
+      "valid": false,
+      "errors": [
+        {
+          "at": ["children", 0, "props", "front", "type"],
+          "message": "Unknown component \"Collumn\". Did you mean \"Column\"?"
+        }
+      ]
+    },
+    {
+      "id": "validate.node-prop.undeclared-is-data",
+      "note": "a node-shaped value in a prop the component does not declare is data, not judged",
+      "document": {
+        "schemaVersion": 1,
+        "meta": {
+          "name": "Case",
+          "description": "A validator case",
+          "icon": "check"
+        },
+        "type": "Column",
+        "children": [
+          {
+            "type": "Card",
+            "props": {
+              "front": {
+                "type": "Collumn"
+              }
+            }
+          }
+        ]
+      },
+      "valid": true,
+      "errors": []
+    },
+    {
+      "id": "validate.requires.absent",
+      "note": "with no meta.requires nothing is checked against it: a template for its own host may name modules freely",
+      "document": {
+        "schemaVersion": 1,
+        "meta": {
+          "name": "Case",
+          "description": "A validator case",
+          "icon": "check"
+        },
+        "type": "Column",
+        "children": [
+          {
+            "type": "we-text",
+            "children": [
+              {
+                "$": "modules.call.active"
+              }
+            ]
+          },
+          {
+            "type": "we-text",
+            "children": [
+              {
+                "$": "navigation.params.tab"
+              }
+            ]
+          }
+        ]
+      },
+      "valid": true,
+      "errors": []
+    },
+    {
+      "id": "validate.requires.module-unlisted",
+      "note": "once meta.requires is written, a module the template names and does not list is an error",
+      "document": {
+        "schemaVersion": 1,
+        "meta": {
+          "name": "Case",
+          "description": "A validator case",
+          "icon": "check",
+          "requires": {
+            "modules": []
+          }
+        },
+        "type": "Column",
+        "children": [
+          {
+            "type": "we-text",
+            "children": [
+              {
+                "$": "modules.call.active"
+              }
+            ]
+          }
+        ]
+      },
+      "valid": false,
+      "errors": [
+        {
+          "at": ["meta", "requires", "modules"],
+          "message": "Names the \"call\" module (modules.call.active), which neither meta.requires.modules nor meta.requires.optionalModules lists. A host reads them before drawing; add \"call\" to modules if the template cannot work without it, or to optionalModules if it does without."
+        }
+      ]
+    },
+    {
+      "id": "validate.requires.module-part-unlisted",
+      "note": "a module's part counts as naming the module",
+      "document": {
+        "schemaVersion": 1,
+        "meta": {
+          "name": "Case",
+          "description": "A validator case",
+          "icon": "check",
+          "requires": {
+            "modules": []
+          }
+        },
+        "type": "Column",
+        "children": [
+          {
+            "type": "$part",
+            "props": {
+              "id": "call.tile"
+            }
+          }
+        ]
+      },
+      "valid": false,
+      "errors": [
+        {
+          "at": ["meta", "requires", "modules"],
+          "message": "Names the \"call\" module ($part call.tile), which neither meta.requires.modules nor meta.requires.optionalModules lists. A host reads them before drawing; add \"call\" to modules if the template cannot work without it, or to optionalModules if it does without."
+        }
+      ]
+    },
+    {
+      "id": "validate.requires.module-listed",
+      "note": "a module the template names and lists is valid",
+      "document": {
+        "schemaVersion": 1,
+        "meta": {
+          "name": "Case",
+          "description": "A validator case",
+          "icon": "check",
+          "requires": {
+            "modules": ["call"]
+          }
+        },
+        "type": "Column",
+        "children": [
+          {
+            "type": "we-text",
+            "children": [
+              {
+                "$": "modules.call.active"
+              }
+            ]
+          }
+        ]
+      },
+      "valid": true,
+      "errors": []
+    },
+    {
+      "id": "validate.requires.optional-module-listed",
+      "note": "a module the template names and lists in optionalModules is valid: it does without the module where absent",
+      "document": {
+        "schemaVersion": 1,
+        "meta": {
+          "name": "Case",
+          "description": "A validator case",
+          "icon": "check",
+          "requires": {
+            "modules": [],
+            "optionalModules": ["flux"]
+          }
+        },
+        "type": "Column",
+        "children": [
+          {
+            "type": "we-text",
+            "children": [
+              {
+                "$": "modules.flux.active"
+              }
+            ]
+          }
+        ]
+      },
+      "valid": false,
+      "errors": [
+        {
+          "at": ["children", 0, "children", 0, "$"],
+          "message": "Expression: Unknown member \"active\" on modules.flux. A module's store is private unless it marks a member public (column 0)"
+        }
+      ]
+    },
+    {
+      "id": "validate.requires.contract-unlisted",
+      "note": "with contracts written, a contract namespace the template names and does not list is an error",
+      "document": {
+        "schemaVersion": 1,
+        "meta": {
+          "name": "Case",
+          "description": "A validator case",
+          "icon": "check",
+          "requires": {
+            "contracts": []
+          }
+        },
+        "type": "Column",
+        "children": [
+          {
+            "type": "we-text",
+            "children": [
+              {
+                "$": "navigation.params.tab"
+              }
+            ]
+          }
+        ]
+      },
+      "valid": false,
+      "errors": [
+        {
+          "at": ["meta", "requires", "catalogs"],
+          "message": "Draws Column, from the core catalog, which meta.requires.catalogs does not list. Add \"catalogs\": { \"core\": \"^1\" }."
+        },
+        {
+          "at": ["meta", "requires", "contracts"],
+          "message": "Names navigation.params, a member of the \"navigation\" contract, which neither meta.requires.contracts nor meta.requires.optionalContracts lists. Add \"navigation\" to contracts if the template cannot work without it, or to optionalContracts if it does without, gating those parts on { $: 'navigation' }."
+        }
+      ]
+    },
+    {
+      "id": "validate.requires.contract-listed",
+      "note": "a contract the template names and lists, by id, is valid",
+      "document": {
+        "schemaVersion": 1,
+        "meta": {
+          "name": "Case",
+          "description": "A validator case",
+          "icon": "check",
+          "requires": {
+            "contracts": ["navigation", "view-state"]
+          }
+        },
+        "type": "Column",
+        "children": [
+          {
+            "type": "we-text",
+            "children": [
+              {
+                "$": "navigation.params.tab"
+              }
+            ]
+          },
+          {
+            "type": "we-button",
+            "props": {
+              "onClick": {
+                "$invoke": "viewState.closePanel",
+                "args": ["side"]
+              }
+            },
+            "children": ["x"]
+          }
+        ]
+      },
+      "valid": false,
+      "errors": [
+        {
+          "at": ["meta", "requires", "catalogs"],
+          "message": "Draws Column, from the core catalog, which meta.requires.catalogs does not list. Add \"catalogs\": { \"core\": \"^1\" }."
+        }
+      ]
+    },
+    {
+      "id": "validate.requires.contract-unknown",
+      "note": "a listed contract that is not a host contract is an error",
+      "document": {
+        "schemaVersion": 1,
+        "meta": {
+          "name": "Case",
+          "description": "A validator case",
+          "icon": "check",
+          "requires": {
+            "contracts": ["navigation", "nowhere"]
+          }
+        },
+        "type": "Column",
+        "children": [
+          {
+            "type": "we-text",
+            "children": [
+              {
+                "$": "navigation.params.tab"
+              }
+            ]
+          }
+        ]
+      },
+      "valid": false,
+      "errors": [
+        {
+          "at": ["meta", "requires", "catalogs"],
+          "message": "Draws Column, from the core catalog, which meta.requires.catalogs does not list. Add \"catalogs\": { \"core\": \"^1\" }."
+        },
+        {
+          "at": ["meta", "requires", "contracts"],
+          "message": "\"nowhere\" is not a host contract. The contracts are: navigation, view-state, session, layout, presence, identity, space-settings, appearance, vocabulary, record-types, workflows, history, shell, we://app/start, we://app/session, we://app/keys, we://app/devices, we://app/host, we://app/hosting, we://app/runtime, we://app/ai, we://app/recordTypes, we://app/templates, we://app/themes, we://app/bundles, we://app/editor, we://app/apps, we://app/content, we://app/layout, we://app/chrome, we://app/spaces, we://app/inbox, we://app/policy, we://app/profile."
+        }
+      ]
+    },
+    {
+      "id": "validate.requires.modules-only-not-portable",
+      "note": "modules alone do not declare a template portable: contracts it names need not be listed",
+      "document": {
+        "schemaVersion": 1,
+        "meta": {
+          "name": "Case",
+          "description": "A validator case",
+          "icon": "check",
+          "requires": {
+            "modules": []
+          }
+        },
+        "type": "Column",
+        "children": [
+          {
+            "type": "we-text",
+            "children": [
+              {
+                "$": "navigation.params.tab"
+              }
+            ]
+          }
+        ]
+      },
+      "valid": true,
+      "errors": []
+    },
+    {
+      "id": "validate.requires.host-only-warned",
+      "note": "a template that writes contracts declares itself portable, so a member only its first host has is warned about",
+      "retired": "such a member is an error in a portable template, not a warning: validate.portable.host-only-error"
+    },
+    {
+      "id": "validate.portable.host-only-error",
+      "note": "a template that writes contracts declares itself portable, so a member only its first host has is an error",
+      "retired": "the member it named, spaceStore.myMentions, is no longer one WE has: validate.portable.host-only-error-store-member"
+    },
+    {
+      "id": "validate.portable.ratchet-allows",
+      "note": "a deployment holding its own portable template to a recorded baseline allows the uses the baseline holds",
+      "retired": "the member it named, spaceStore.myMentions, is no longer one WE has: validate.portable.ratchet-allows-store-member"
+    },
+    {
+      "id": "validate.portable.ratchet-above-fails",
+      "note": "a use past the baseline is an error",
+      "retired": "the member it named, spaceStore.myMentions, is no longer one WE has: validate.portable.ratchet-above-fails-store-member"
+    },
+    {
+      "id": "validate.portable.ratchet-below-fails",
+      "note": "a count below the baseline is an error too, until the baseline is lowered: a use converted away cannot come back",
+      "retired": "the member it named, spaceStore.myMentions, is no longer one WE has: validate.portable.ratchet-below-fails-store-member"
+    },
+    {
+      "id": "validate.portable.ratchet-new-member-fails",
+      "note": "a member the baseline does not hold is an error, however few its uses",
+      "retired": "the member it named, spaceStore.myMentions, is no longer one WE has: validate.portable.ratchet-new-member-fails-store-member"
+    },
+    {
+      "id": "validate.portable.host-only-error-store-member",
+      "note": "a template that writes contracts declares itself portable, so a member only its first host has is an error",
+      "retired": "there is no WE-host-only use any more: what only WE has is a member of one of its app contracts, which a template lists like any contract (validate.weapp.*)"
+    },
+    {
+      "id": "validate.portable.ratchet-allows-store-member",
+      "note": "a deployment holding its own portable template to a recorded baseline allows the uses the baseline holds",
+      "retired": "there is no WE-host-only use any more: what only WE has is a member of one of its app contracts, which a template lists like any contract (validate.weapp.*)"
+    },
+    {
+      "id": "validate.portable.ratchet-above-fails-store-member",
+      "note": "a use past the baseline is an error",
+      "retired": "there is no WE-host-only use any more: what only WE has is a member of one of its app contracts, which a template lists like any contract (validate.weapp.*)"
+    },
+    {
+      "id": "validate.portable.ratchet-below-fails-store-member",
+      "note": "a count below the baseline is an error too, until the baseline is lowered: a use converted away cannot come back",
+      "retired": "there is no WE-host-only use any more: what only WE has is a member of one of its app contracts, which a template lists like any contract (validate.weapp.*)"
+    },
+    {
+      "id": "validate.portable.ratchet-new-member-fails-store-member",
+      "note": "a member the baseline does not hold is an error, however few its uses",
+      "retired": "there is no WE-host-only use any more: what only WE has is a member of one of its app contracts, which a template lists like any contract (validate.weapp.*)"
+    },
+    {
+      "id": "validate.weapp.unlisted",
+      "note": "a member of WE's own app contract is a contract member like any other: named and not listed is an error",
+      "document": {
+        "schemaVersion": 2,
+        "meta": {
+          "name": "Case",
+          "description": "A validator case",
+          "icon": "check",
+          "requires": {
+            "contracts": {}
+          }
+        },
+        "type": "Column",
+        "children": [
+          {
+            "type": "we-text",
+            "children": [
+              {
+                "$": "weApp.spaces.spaceGate.length"
+              }
+            ]
+          }
+        ]
+      },
+      "valid": false,
+      "errors": [
+        {
+          "at": ["meta", "requires", "catalogs"],
+          "message": "Draws Column, from the core catalog, which meta.requires.catalogs does not list. Add \"catalogs\": { \"core\": \"^1\" }."
+        },
+        {
+          "at": ["meta", "requires", "contracts"],
+          "message": "Names weApp.spaces.spaceGate, a member of the \"we://app/spaces\" contract, which neither meta.requires.contracts nor meta.requires.optionalContracts lists. Add \"we://app/spaces\" to contracts if the template cannot work without it, or to optionalContracts if it does without, gating those parts on { $: 'weApp.spaces' }."
+        }
+      ]
+    },
+    {
+      "id": "validate.weapp.listed",
+      "note": "a WE app contract listed by its id and a range is valid, and says the template needs WE",
+      "document": {
+        "schemaVersion": 2,
+        "meta": {
+          "name": "Case",
+          "description": "A validator case",
+          "icon": "check",
+          "requires": {
+            "contracts": {
+              "we://app/spaces": "^0.1"
+            }
+          }
+        },
+        "type": "Column",
+        "children": [
+          {
+            "type": "we-text",
+            "children": [
+              {
+                "$": "weApp.spaces.spaceGate.length"
+              }
+            ]
+          }
+        ]
+      },
+      "valid": false,
+      "errors": [
+        {
+          "at": ["meta", "requires", "catalogs"],
+          "message": "Draws Column, from the core catalog, which meta.requires.catalogs does not list. Add \"catalogs\": { \"core\": \"^1\" }."
+        }
+      ]
+    },
+    {
+      "id": "validate.weapp.out-of-range",
+      "note": "a WE app contract listed at a range its host does not provide is an error",
+      "document": {
+        "schemaVersion": 2,
+        "meta": {
+          "name": "Case",
+          "description": "A validator case",
+          "icon": "check",
+          "requires": {
+            "contracts": {
+              "we://app/spaces": "^0.2"
+            }
+          }
+        },
+        "type": "Column",
+        "children": [
+          {
+            "type": "we-text",
+            "children": [
+              {
+                "$": "weApp.spaces.spaceGate.length"
+              }
+            ]
+          }
+        ]
+      },
+      "valid": false,
+      "errors": [
+        {
+          "at": ["meta", "requires", "contracts", "we://app/spaces"],
+          "message": "Asks for \"we://app/spaces\" at ^0.2; this host provides 0.1.0, so it would refuse the template."
+        },
+        {
+          "at": ["meta", "requires", "catalogs"],
+          "message": "Draws Column, from the core catalog, which meta.requires.catalogs does not list. Add \"catalogs\": { \"core\": \"^1\" }."
+        }
+      ]
+    },
+    {
+      "id": "validate.weapp.unknown-area",
+      "note": "a weApp area WE does not have is an error",
+      "document": {
+        "schemaVersion": 2,
+        "meta": {
+          "name": "Case",
+          "description": "A validator case",
+          "icon": "check",
+          "requires": {
+            "contracts": {}
+          }
+        },
+        "type": "Column",
+        "children": [
+          {
+            "type": "we-text",
+            "children": [
+              {
+                "$": "weApp.nowhere.thing"
+              }
+            ]
+          }
+        ]
+      },
+      "valid": false,
+      "errors": [
+        {
+          "at": ["children", 0, "children", 0, "$"],
+          "message": "Expression: Unknown member \"nowhere\" on weApp (column 0)"
+        },
+        {
+          "at": ["meta", "requires", "catalogs"],
+          "message": "Draws Column, from the core catalog, which meta.requires.catalogs does not list. Add \"catalogs\": { \"core\": \"^1\" }."
+        }
+      ]
+    },
+    {
+      "id": "validate.weapp.unknown-member",
+      "note": "a member WE's app contract does not hold is an error",
+      "document": {
+        "schemaVersion": 2,
+        "meta": {
+          "name": "Case",
+          "description": "A validator case",
+          "icon": "check",
+          "requires": {
+            "contracts": {
+              "we://app/spaces": "^0.1"
+            }
+          }
+        },
+        "type": "Column",
+        "children": [
+          {
+            "type": "we-text",
+            "children": [
+              {
+                "$": "weApp.spaces.notAMember"
+              }
+            ]
+          }
+        ]
+      },
+      "valid": false,
+      "errors": [
+        {
+          "at": ["children", 0, "children", 0, "$"],
+          "message": "Expression: Unknown member \"notAMember\" on weApp.spaces (column 0)"
+        },
+        {
+          "at": ["meta", "requires", "catalogs"],
+          "message": "Draws Column, from the core catalog, which meta.requires.catalogs does not list. Add \"catalogs\": { \"core\": \"^1\" }."
+        }
+      ]
+    },
+    {
+      "id": "validate.weapp.store-name",
+      "note": "a member written under the store that holds it in WE is an error, naming the app contract's name",
+      "document": {
+        "schemaVersion": 2,
+        "meta": {
+          "name": "Case",
+          "description": "A validator case",
+          "icon": "check",
+          "requires": {
+            "contracts": {
+              "we://app/spaces": "^0.1"
+            }
+          }
+        },
+        "type": "Column",
+        "children": [
+          {
+            "type": "we-text",
+            "children": [
+              {
+                "$": "spaceStore.spaceGate.length"
+              }
+            ]
+          }
+        ]
+      },
+      "valid": false,
+      "errors": [
+        {
+          "at": ["children", 0, "children", 0, "$"],
+          "message": "Expression: spaceStore.spaceGate is not reachable under its store: it is a contract member, written weApp.spaces.spaceGate (column 0)"
+        },
+        {
+          "at": ["meta", "requires", "catalogs"],
+          "message": "Draws Column, from the core catalog, which meta.requires.catalogs does not list. Add \"catalogs\": { \"core\": \"^1\" }."
+        }
+      ]
+    },
+    {
+      "id": "validate.weapp.invoke",
+      "note": "an action of WE's app contract is called by its three-part name",
+      "document": {
+        "schemaVersion": 2,
+        "meta": {
+          "name": "Case",
+          "description": "A validator case",
+          "icon": "check",
+          "requires": {
+            "contracts": {
+              "we://app/chrome": "^0.1"
+            }
+          }
+        },
+        "type": "Column",
+        "children": [
+          {
+            "type": "we-button",
+            "props": {
+              "onClick": {
+                "$invoke": "weApp.chrome.setCreateSpaceOpen",
+                "args": [true]
+              }
+            },
+            "children": ["x"]
+          }
+        ]
+      },
+      "valid": false,
+      "errors": [
+        {
+          "at": ["meta", "requires", "catalogs"],
+          "message": "Draws Column, from the core catalog, which meta.requires.catalogs does not list. Add \"catalogs\": { \"core\": \"^1\" }."
+        }
+      ]
+    },
+    {
+      "id": "validate.portable.module-member-undeclared",
+      "note": "a module member the module does not declare public is an error: a module's store cannot hide a host member",
+      "document": {
+        "schemaVersion": 1,
+        "meta": {
+          "name": "Case",
+          "description": "A validator case",
+          "icon": "check",
+          "requires": {
+            "contracts": [],
+            "modules": ["call"]
+          }
+        },
+        "type": "Column",
+        "children": [
+          {
+            "type": "we-text",
+            "children": [
+              {
+                "$": "modules.call.notAMember"
+              }
+            ]
+          }
+        ]
+      },
+      "valid": false,
+      "errors": [
+        {
+          "at": ["children", 0, "children", 0, "$"],
+          "message": "Expression: Unknown member \"notAMember\" on modules.call. A module's store is private unless it marks a member public (column 0)"
+        },
+        {
+          "at": ["meta", "requires", "catalogs"],
+          "message": "Draws Column, from the core catalog, which meta.requires.catalogs does not list. Add \"catalogs\": { \"core\": \"^1\" }."
+        }
+      ]
+    },
+    {
+      "id": "validate.portable.unknown-module",
+      "note": "a module in modules that the deployment does not ship is an error",
+      "document": {
+        "schemaVersion": 1,
+        "meta": {
+          "name": "Case",
+          "description": "A validator case",
+          "icon": "check",
+          "requires": {
+            "contracts": [],
+            "modules": ["nowhere"]
+          }
+        },
+        "type": "Column",
+        "children": [
+          {
+            "type": "we-text",
+            "children": ["x"]
+          }
+        ]
+      },
+      "valid": false,
+      "errors": [
+        {
+          "at": ["meta", "requires", "modules", "nowhere"],
+          "message": "Requires module \"nowhere\", which this deployment does not ship. This deployment ships: call, transcribe, feed, live, pocket, notes, globe, graph, vis, flux, capture, polls"
+        },
+        {
+          "at": ["meta", "requires", "catalogs"],
+          "message": "Draws Column, from the core catalog, which meta.requires.catalogs does not list. Add \"catalogs\": { \"core\": \"^1\" }."
+        }
+      ]
+    },
+    {
+      "id": "validate.portable.unknown-optional-module-ok",
+      "note": "a module in optionalModules that the deployment does not ship is never reported: what reads it draws nothing",
+      "document": {
+        "schemaVersion": 1,
+        "meta": {
+          "name": "Case",
+          "description": "A validator case",
+          "icon": "check",
+          "requires": {
+            "contracts": [],
+            "optionalModules": ["nowhere"]
+          }
+        },
+        "type": "Column",
+        "children": [
+          {
+            "type": "$if",
+            "props": {
+              "condition": {
+                "$": "modules.nowhere"
+              },
+              "then": {
+                "type": "we-text",
+                "children": [
+                  {
+                    "$": "modules.nowhere.count"
+                  }
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "valid": false,
+      "errors": [
+        {
+          "at": ["meta", "requires", "catalogs"],
+          "message": "Draws Column, from the core catalog, which meta.requires.catalogs does not list. Add \"catalogs\": { \"core\": \"^1\" }."
+        }
+      ]
+    },
+    {
+      "id": "validate.builtin.must-declare",
+      "note": "one of the deployment's own space or view templates must write meta.requires.contracts",
+      "document": {
+        "schemaVersion": 1,
+        "meta": {
+          "name": "Case",
+          "description": "A validator case",
+          "icon": "check"
+        },
+        "type": "Column",
+        "children": [
+          {
+            "type": "we-text",
+            "children": ["x"]
+          }
+        ]
+      },
+      "builtIn": true,
+      "valid": false,
+      "errors": [
+        {
+          "at": ["meta", "requires"],
+          "message": "A space or view template this deployment ships says what it needs of a host: write meta.requires.contracts, listing the host contracts it names (contracts: {} for none), and its function catalogs and modules beside them."
+        }
+      ]
+    },
+    {
+      "id": "validate.requires.optional-contract-listed",
+      "note": "a contract the template lists in optionalContracts, gating what it draws from it on the namespace read whole, is valid",
+      "document": {
+        "schemaVersion": 1,
+        "meta": {
+          "name": "Case",
+          "description": "A validator case",
+          "icon": "check",
+          "requires": {
+            "contracts": ["navigation"],
+            "optionalContracts": ["shell"]
+          }
+        },
+        "type": "Column",
+        "children": [
+          {
+            "type": "we-text",
+            "children": [
+              {
+                "$": "navigation.params.tab"
+              }
+            ]
+          },
+          {
+            "type": "$if",
+            "props": {
+              "condition": {
+                "$": "shell"
+              },
+              "then": {
+                "type": "we-button",
+                "props": {
+                  "onClick": {
+                    "$invoke": "shell.openCreateSpace"
+                  }
+                },
+                "children": ["x"]
+              }
+            }
+          }
+        ]
+      },
+      "valid": false,
+      "errors": [
+        {
+          "at": ["meta", "requires", "catalogs"],
+          "message": "Draws Column, from the core catalog, which meta.requires.catalogs does not list. Add \"catalogs\": { \"core\": \"^1\" }."
+        }
+      ]
+    },
+    {
+      "id": "validate.requires.optional-contract-unknown",
+      "note": "an id in optionalContracts that is not a host contract is an error, wherever it is written",
+      "document": {
+        "schemaVersion": 1,
+        "meta": {
+          "name": "Case",
+          "description": "A validator case",
+          "icon": "check",
+          "requires": {
+            "optionalContracts": ["nowhere"]
+          }
+        },
+        "type": "Column",
+        "children": [
+          {
+            "type": "we-text",
+            "children": ["x"]
+          }
+        ]
+      },
+      "valid": false,
+      "errors": [
+        {
+          "at": ["meta", "requires", "optionalContracts"],
+          "message": "\"nowhere\" is not a host contract. The contracts are: navigation, view-state, session, layout, presence, identity, space-settings, appearance, vocabulary, record-types, workflows, history, shell, we://app/start, we://app/session, we://app/keys, we://app/devices, we://app/host, we://app/hosting, we://app/runtime, we://app/ai, we://app/recordTypes, we://app/templates, we://app/themes, we://app/bundles, we://app/editor, we://app/apps, we://app/content, we://app/layout, we://app/chrome, we://app/spaces, we://app/inbox, we://app/policy, we://app/profile."
+        }
+      ]
+    },
+    {
+      "id": "validate.requires.store-read-whole",
+      "note": "a store read whole is still an error: only a contract namespace reads as a value",
+      "document": {
+        "schemaVersion": 1,
+        "meta": {
+          "name": "Case",
+          "description": "A validator case",
+          "icon": "check"
+        },
+        "type": "Column",
+        "children": [
+          {
+            "type": "we-text",
+            "children": [
+              {
+                "$": "spaceStore"
+              }
+            ]
+          }
+        ]
+      },
+      "valid": false,
+      "errors": [
+        {
+          "at": ["children", 0, "children", 0, "$"],
+          "message": "Expression: \"spaceStore\" is a store, not a value — name a member: spaceStore.<member> (column 0)"
+        }
+      ]
+    },
+    {
+      "id": "validate.requires.unknown-key",
+      "note": "meta.requires holds only the keys the format defines; another key is an error, not something a host may skip",
+      "document": {
+        "schemaVersion": 1,
+        "meta": {
+          "name": "Case",
+          "description": "A validator case",
+          "icon": "check",
+          "requires": {
+            "contracts": [],
+            "engines": ["forest"]
+          }
+        },
+        "type": "Column",
+        "children": [
+          {
+            "type": "we-text",
+            "children": ["x"]
+          }
+        ]
+      },
+      "valid": false,
+      "errors": [
+        {
+          "at": ["meta", "requires"],
+          "message": "Unrecognized key: \"engines\""
+        }
+      ]
+    },
+    {
+      "id": "validate.requires.functions.unlisted",
+      "note": "with functions written, a function catalog the template calls and does not list is an error",
+      "document": {
+        "schemaVersion": 1,
+        "meta": {
+          "name": "Case",
+          "description": "A validator case",
+          "icon": "check",
+          "requires": {
+            "functions": []
+          }
+        },
+        "type": "Column",
+        "children": [
+          {
+            "type": "we-text",
+            "children": [
+              {
+                "$": "monthLabel({ offset: 1 })"
+              }
+            ]
+          }
+        ]
+      },
+      "valid": false,
+      "errors": [
+        {
+          "at": ["meta", "requires", "functions"],
+          "message": "Calls monthLabel(), a function of the \"calendar\" catalog, which meta.requires.functions does not list. Add \"calendar\" to it."
+        },
+        {
+          "at": ["meta", "requires", "catalogs"],
+          "message": "Draws Column, from the core catalog, which meta.requires.catalogs does not list. Add \"catalogs\": { \"core\": \"^1\" }."
+        }
+      ]
+    },
+    {
+      "id": "validate.requires.functions.listed",
+      "note": "a catalog the template calls and lists, by id, is valid; a core function names no catalog",
+      "document": {
+        "schemaVersion": 1,
+        "meta": {
+          "name": "Case",
+          "description": "A validator case",
+          "icon": "check",
+          "requires": {
+            "functions": ["calendar"]
+          }
+        },
+        "type": "Column",
+        "children": [
+          {
+            "type": "we-text",
+            "children": [
+              {
+                "$": "join([monthLabel({ offset: 1 }), yearLabel()], ' ')"
+              }
+            ]
+          }
+        ]
+      },
+      "valid": false,
+      "errors": [
+        {
+          "at": ["meta", "requires", "catalogs"],
+          "message": "Draws Column, from the core catalog, which meta.requires.catalogs does not list. Add \"catalogs\": { \"core\": \"^1\" }."
+        }
+      ]
+    },
+    {
+      "id": "validate.requires.functions.unknown",
+      "note": "a listed catalog id that is not a function catalog is an error",
+      "document": {
+        "schemaVersion": 1,
+        "meta": {
+          "name": "Case",
+          "description": "A validator case",
+          "icon": "check",
+          "requires": {
+            "functions": ["calendar", "weather"]
+          }
+        },
+        "type": "Column",
+        "children": [
+          {
+            "type": "we-text",
+            "children": [
+              {
+                "$": "monthLabel()"
+              }
+            ]
+          }
+        ]
+      },
+      "valid": false,
+      "errors": [
+        {
+          "at": ["meta", "requires", "functions"],
+          "message": "\"weather\" is not a function catalog. The catalogs are: calendar, reactions, involvements, boards, requirements, permissions, records, messages, places."
+        },
+        {
+          "at": ["meta", "requires", "catalogs"],
+          "message": "Draws Column, from the core catalog, which meta.requires.catalogs does not list. Add \"catalogs\": { \"core\": \"^1\" }."
+        }
+      ]
+    },
+    {
+      "id": "validate.requires.functions.method-call",
+      "note": "x.f(y) is f(x, y): a catalog function called as a method names its catalog too, here where contracts alone is written",
+      "document": {
+        "schemaVersion": 1,
+        "meta": {
+          "name": "Case",
+          "description": "A validator case",
+          "icon": "check",
+          "requires": {
+            "contracts": []
+          }
+        },
+        "type": "Column",
+        "children": [
+          {
+            "type": "we-text",
+            "children": [
+              {
+                "$": "'2026-02-01'.monthLabel()"
+              }
+            ]
+          }
+        ]
+      },
+      "valid": false,
+      "errors": [
+        {
+          "at": ["meta", "requires", "functions"],
+          "message": "Calls monthLabel(), a function of the \"calendar\" catalog, which meta.requires.functions does not list. Add \"calendar\" to it."
+        },
+        {
+          "at": ["meta", "requires", "catalogs"],
+          "message": "Draws Column, from the core catalog, which meta.requires.catalogs does not list. Add \"catalogs\": { \"core\": \"^1\" }."
+        }
+      ]
+    },
+    {
+      "id": "validate.requires.functions.module",
+      "note": "a module's function names its module, which requires.modules must list; it names no catalog",
+      "document": {
+        "schemaVersion": 1,
+        "meta": {
+          "name": "Case",
+          "description": "A validator case",
+          "icon": "check",
+          "requires": {
+            "functions": [],
+            "modules": []
+          }
+        },
+        "type": "Column",
+        "children": [
+          {
+            "type": "we-text",
+            "children": [
+              {
+                "$": "count(votesTally({ options: 'a, b' }))"
+              }
+            ]
+          }
+        ]
+      },
+      "modules": [
+        {
+          "id": "votes",
+          "functions": ["votesTally"]
+        }
+      ],
+      "valid": false,
+      "errors": [
+        {
+          "at": ["meta", "requires", "modules"],
+          "message": "Names the \"votes\" module (votesTally()), which neither meta.requires.modules nor meta.requires.optionalModules lists. A host reads them before drawing; add \"votes\" to modules if the template cannot work without it, or to optionalModules if it does without."
+        },
+        {
+          "at": ["meta", "requires", "catalogs"],
+          "message": "Draws Column, from the core catalog, which meta.requires.catalogs does not list. Add \"catalogs\": { \"core\": \"^1\" }."
+        }
+      ]
+    },
+    {
+      "id": "validate.requires.versioned.in-range",
+      "note": "format 2 names each contract with the range it was written against; one this host satisfies is valid",
+      "document": {
+        "schemaVersion": 2,
+        "meta": {
+          "name": "Case",
+          "description": "A validator case",
+          "icon": "check",
+          "requires": {
+            "contracts": {
+              "navigation": "^0.5"
+            }
+          }
+        },
+        "type": "Column",
+        "children": [
+          {
+            "type": "we-text",
+            "children": [
+              {
+                "$": "navigation.params.tab"
+              }
+            ]
+          }
+        ]
+      },
+      "valid": false,
+      "errors": [
+        {
+          "at": ["meta", "requires", "catalogs"],
+          "message": "Draws Column, from the core catalog, which meta.requires.catalogs does not list. Add \"catalogs\": { \"core\": \"^1\" }."
+        }
+      ]
+    },
+    {
+      "id": "validate.requires.versioned.out-of-range",
+      "note": "a range the host’s version does not satisfy is an error: the host would refuse the template",
+      "document": {
+        "schemaVersion": 2,
+        "meta": {
+          "name": "Case",
+          "description": "A validator case",
+          "icon": "check",
+          "requires": {
+            "contracts": {
+              "navigation": "^9.0"
+            }
+          }
+        },
+        "type": "Column",
+        "children": [
+          {
+            "type": "we-text",
+            "children": [
+              {
+                "$": "navigation.params.tab"
+              }
+            ]
+          }
+        ]
+      },
+      "valid": false,
+      "errors": [
+        {
+          "at": ["meta", "requires", "contracts", "navigation"],
+          "message": "Asks for \"navigation\" at ^9.0; this host provides 0.5.0, so it would refuse the template."
+        },
+        {
+          "at": ["meta", "requires", "catalogs"],
+          "message": "Draws Column, from the core catalog, which meta.requires.catalogs does not list. Add \"catalogs\": { \"core\": \"^1\" }."
+        }
+      ]
+    },
+    {
+      "id": "validate.requires.versioned.not-a-range",
+      "note": "a version that is not \"*\", a version, or one prefixed with ^, ~ or >= is an error",
+      "document": {
+        "schemaVersion": 2,
+        "meta": {
+          "name": "Case",
+          "description": "A validator case",
+          "icon": "check",
+          "requires": {
+            "contracts": {
+              "navigation": "latest"
+            }
+          }
+        },
+        "type": "Column",
+        "children": [
+          {
+            "type": "we-text",
+            "children": [
+              {
+                "$": "navigation.params.tab"
+              }
+            ]
+          }
+        ]
+      },
+      "valid": false,
+      "errors": [
+        {
+          "at": ["meta", "requires", "contracts", "navigation"],
+          "message": "\"latest\" is not a version range. Write \"*\", a version, or one prefixed with ^, ~ or >= (\"^0.5\")."
+        },
+        {
+          "at": ["meta", "requires", "catalogs"],
+          "message": "Draws Column, from the core catalog, which meta.requires.catalogs does not list. Add \"catalogs\": { \"core\": \"^1\" }."
+        }
+      ]
+    },
+    {
+      "id": "validate.requires.versioned.depth-on-contract",
+      "note": "a contract may say the depths it is met at",
+      "document": {
+        "schemaVersion": 2,
+        "meta": {
+          "name": "Case",
+          "description": "A validator case",
+          "icon": "check",
+          "requires": {
+            "contracts": {
+              "navigation": {
+                "version": "^0.5",
+                "depth": ["whole", "steps"]
+              }
+            }
+          }
+        },
+        "type": "Column",
+        "children": [
+          {
+            "type": "we-text",
+            "children": [
+              {
+                "$": "navigation.params.tab"
+              }
+            ]
+          }
+        ]
+      },
+      "valid": false,
+      "errors": [
+        {
+          "at": ["meta", "requires", "catalogs"],
+          "message": "Draws Column, from the core catalog, which meta.requires.catalogs does not list. Add \"catalogs\": { \"core\": \"^1\" }."
+        }
+      ]
+    },
+    {
+      "id": "validate.requires.versioned.depth-elsewhere",
+      "note": "only a contract is met at a depth: a depth on a function catalog is an error",
+      "document": {
+        "schemaVersion": 2,
+        "meta": {
+          "name": "Case",
+          "description": "A validator case",
+          "icon": "check",
+          "requires": {
+            "contracts": {},
+            "functions": {
+              "calendar": {
+                "version": "^0.2",
+                "depth": ["whole"]
+              }
+            }
+          }
+        },
+        "type": "Column",
+        "children": [
+          {
+            "type": "we-text",
+            "children": [
+              {
+                "$": "monthLabel()"
+              }
+            ]
+          }
+        ]
+      },
+      "valid": false,
+      "errors": [
+        {
+          "at": ["meta", "requires", "functions", "calendar"],
+          "message": "Only a contract is met at a depth."
+        },
+        {
+          "at": ["meta", "requires", "functions", "calendar"],
+          "message": "Asks for \"calendar\" at ^0.2; this host provides 0.3.1, so it would refuse the template."
+        },
+        {
+          "at": ["meta", "requires", "catalogs"],
+          "message": "Draws Column, from the core catalog, which meta.requires.catalogs does not list. Add \"catalogs\": { \"core\": \"^1\" }."
+        }
+      ]
+    },
+    {
+      "id": "validate.requires.parts.unlisted",
+      "note": "with requires written, a host part an app template places and does not list is an error",
+      "document": {
+        "schemaVersion": 2,
+        "meta": {
+          "name": "Case",
+          "description": "A validator case",
+          "icon": "check",
+          "role": "app",
+          "requires": {
+            "contracts": {}
+          }
+        },
+        "type": "Column",
+        "children": [
+          {
+            "type": "$part",
+            "props": {
+              "id": "host.sidebar"
+            }
+          }
+        ]
+      },
+      "valid": false,
+      "errors": [
+        {
+          "at": ["meta", "requires", "parts"],
+          "message": "Places the host part \"host.sidebar\", which neither meta.requires.parts nor meta.requires.optionalParts lists. Add it as \"host.sidebar\": \"^1\"."
+        },
+        {
+          "at": ["meta", "requires", "catalogs"],
+          "message": "Draws Column, from the core catalog, which meta.requires.catalogs does not list. Add \"catalogs\": { \"core\": \"^1\" }."
+        }
+      ]
+    },
+    {
+      "id": "validate.requires.parts.listed",
+      "note": "a host part listed in parts, at a range the host satisfies, is valid",
+      "document": {
+        "schemaVersion": 2,
+        "meta": {
+          "name": "Case",
+          "description": "A validator case",
+          "icon": "check",
+          "role": "app",
+          "requires": {
+            "contracts": {},
+            "parts": {
+              "host.sidebar": "^1.0"
+            }
+          }
+        },
+        "type": "Column",
+        "children": [
+          {
+            "type": "$part",
+            "props": {
+              "id": "host.sidebar"
+            }
+          }
+        ]
+      },
+      "valid": false,
+      "errors": [
+        {
+          "at": ["meta", "requires", "catalogs"],
+          "message": "Draws Column, from the core catalog, which meta.requires.catalogs does not list. Add \"catalogs\": { \"core\": \"^1\" }."
+        }
+      ]
+    },
+    {
+      "id": "validate.requires.parts.unknown",
+      "note": "a listed part that is not a host part is an error",
+      "document": {
+        "schemaVersion": 2,
+        "meta": {
+          "name": "Case",
+          "description": "A validator case",
+          "icon": "check",
+          "requires": {
+            "contracts": {},
+            "optionalParts": {
+              "host.nowhere": "*"
+            }
+          }
+        },
+        "type": "Column",
+        "children": [
+          {
+            "type": "we-text",
+            "children": ["x"]
+          }
+        ]
+      },
+      "valid": false,
+      "errors": [
+        {
+          "at": ["meta", "requires", "optionalParts", "host", "nowhere"],
+          "message": "\"host.nowhere\" is not a host part. The parts are: host.sidebar, host.rail, host.signIn.form, host.signIn.accounts, host.spaceGate.join, host.spaceGate.initialize."
+        },
+        {
+          "at": ["meta", "requires", "catalogs"],
+          "message": "Draws Column, from the core catalog, which meta.requires.catalogs does not list. Add \"catalogs\": { \"core\": \"^1\" }."
+        }
+      ]
+    },
+    {
+      "id": "validate.requires.recordTypes.listed",
+      "note": "a record type the space provides is named once its IRI is listed in requires.recordTypes",
+      "document": {
+        "schemaVersion": 1,
+        "meta": {
+          "name": "Case",
+          "description": "A validator case",
+          "icon": "check",
+          "requires": {
+            "contracts": [],
+            "recordTypes": {
+              "Sighting": "https://birds.example/#Sighting"
+            }
+          }
+        },
+        "type": "Column",
+        "children": [
+          {
+            "type": "we-text",
+            "children": ["x"]
+          }
+        ],
+        "$queries": {
+          "q": {
+            "entity": "Sighting"
+          }
+        }
+      },
+      "valid": false,
+      "errors": [
+        {
+          "at": ["meta", "requires", "catalogs"],
+          "message": "Draws Column, from the core catalog, which meta.requires.catalogs does not list. Add \"catalogs\": { \"core\": \"^1\" }."
+        }
+      ]
+    },
+    {
+      "id": "validate.requires.recordTypes.unlisted",
+      "note": "a record type that is neither built in nor listed resolves to nothing: an error",
+      "document": {
+        "schemaVersion": 1,
+        "meta": {
+          "name": "Case",
+          "description": "A validator case",
+          "icon": "check",
+          "requires": {
+            "contracts": []
+          }
+        },
+        "type": "Column",
+        "children": [
+          {
+            "type": "we-text",
+            "children": ["x"]
+          }
+        ],
+        "$queries": {
+          "q": {
+            "entity": "Sighting"
+          }
+        }
+      },
+      "valid": false,
+      "errors": [
+        {
+          "at": ["$queries", "q", "entity"],
+          "message": "Unknown model \"Sighting\" in $query."
+        },
+        {
+          "at": ["meta", "requires", "catalogs"],
+          "message": "Draws Column, from the core catalog, which meta.requires.catalogs does not list. Add \"catalogs\": { \"core\": \"^1\" }."
+        },
+        {
+          "at": ["$queries", "q"],
+          "message": "Uses the record type \"Sighting\", which meta.requires.recordTypes does not list. A template lists every record type it uses, even one its bundle or WE provides: add \"Sighting\" with the IRI it means."
+        }
+      ]
+    },
+    {
+      "id": "validate.requires.recordTypes.name-not-iri-tail",
+      "note": "a model entry whose name is not its IRI's last segment names a type no space holds under that name",
+      "document": {
+        "schemaVersion": 1,
+        "meta": {
+          "name": "Case",
+          "description": "A validator case",
+          "icon": "check",
+          "requires": {
+            "contracts": [],
+            "recordTypes": {
+              "Sighting": "https://birds.example/#Observation"
+            }
+          }
+        },
+        "type": "Column",
+        "children": [
+          {
+            "type": "we-text",
+            "children": ["x"]
+          }
+        ],
+        "$queries": {
+          "q": {
+            "entity": "Sighting"
+          }
+        }
+      },
+      "valid": false,
+      "errors": [
+        {
+          "at": ["meta", "requires", "catalogs"],
+          "message": "Draws Column, from the core catalog, which meta.requires.catalogs does not list. Add \"catalogs\": { \"core\": \"^1\" }."
+        },
+        {
+          "at": ["meta", "requires", "recordTypes", "Sighting"],
+          "message": "Lists \"Sighting\" as https://birds.example/#Observation, but a space holds that type under the name \"Observation\": a type's IRI ends with its name. Use \"Observation\" in the body and here."
+        }
+      ]
+    },
+    {
+      "id": "validate.requires.recordTypes.not-an-iri",
+      "note": "an alias list entry that is not an absolute IRI is an error",
+      "document": {
+        "schemaVersion": 1,
+        "meta": {
+          "name": "Case",
+          "description": "A validator case",
+          "icon": "check",
+          "requires": {
+            "contracts": [],
+            "workflows": {
+              "tasks": "tasks"
+            }
+          }
+        },
+        "type": "Column",
+        "children": [
+          {
+            "type": "we-text",
+            "children": ["x"]
+          }
+        ]
+      },
+      "valid": false,
+      "errors": [
+        {
+          "at": ["meta", "requires", "catalogs"],
+          "message": "Draws Column, from the core catalog, which meta.requires.catalogs does not list. Add \"catalogs\": { \"core\": \"^1\" }."
+        },
+        {
+          "at": ["meta", "requires", "workflows", "tasks"],
+          "message": "\"tasks\" is not an IRI. List each workflow by the IRI it means."
+        }
+      ]
+    },
+    {
+      "id": "validate.requires.recordTypes.computed",
+      "note": "a type chosen at run time is generic over the space and needs no entry",
+      "document": {
+        "schemaVersion": 1,
+        "meta": {
+          "name": "Case",
+          "description": "A validator case",
+          "icon": "check",
+          "requires": {
+            "contracts": []
+          }
+        },
+        "type": "Column",
+        "children": [
+          {
+            "type": "we-text",
+            "children": ["x"]
+          }
+        ],
+        "$queries": {
+          "q": {
+            "entity": {
+              "$": "'Post'"
+            }
+          }
+        }
+      },
+      "valid": false,
+      "errors": [
+        {
+          "at": ["meta", "requires", "catalogs"],
+          "message": "Draws Column, from the core catalog, which meta.requires.catalogs does not list. Add \"catalogs\": { \"core\": \"^1\" }."
+        }
+      ]
+    },
+    {
+      "id": "validate.requires.recordTypes.builtin-unlisted",
+      "note": "a built-in record type the template uses is listed like any other: unlisted, it is an error",
+      "document": {
+        "schemaVersion": 1,
+        "meta": {
+          "name": "Case",
+          "description": "A validator case",
+          "icon": "check",
+          "requires": {
+            "contracts": [],
+            "catalogs": ["core"]
+          }
+        },
+        "type": "Column",
+        "children": [
+          {
+            "type": "we-text",
+            "children": ["x"]
+          }
+        ],
+        "$queries": {
+          "q": {
+            "entity": "TaskBlock"
+          }
+        }
+      },
+      "valid": false,
+      "errors": [
+        {
+          "at": ["$queries", "q"],
+          "message": "Uses the record type \"TaskBlock\", which meta.requires.recordTypes does not list. A template lists every record type it uses, even one its bundle or WE provides: add \"TaskBlock\": \"we://TaskBlock\"."
+        }
+      ]
+    },
+    {
+      "id": "validate.requires.recordTypes.builtin-listed",
+      "note": "a built-in record type listed at its own IRI is valid",
+      "document": {
+        "schemaVersion": 1,
+        "meta": {
+          "name": "Case",
+          "description": "A validator case",
+          "icon": "check",
+          "requires": {
+            "contracts": [],
+            "catalogs": ["core"],
+            "recordTypes": {
+              "TaskBlock": "we://TaskBlock"
+            }
+          }
+        },
+        "type": "Column",
+        "children": [
+          {
+            "type": "we-text",
+            "children": ["x"]
+          }
+        ],
+        "$queries": {
+          "q": {
+            "entity": "TaskBlock"
+          }
+        }
+      },
+      "valid": true,
+      "errors": []
+    },
+    {
+      "id": "validate.requires.recordTypes.bundle-own-unlisted",
+      "note": "a record type the template's own bundle declares is listed too: the bundle satisfies the entry, it does not excuse it",
+      "document": {
+        "schemaVersion": 1,
+        "meta": {
+          "name": "Case",
+          "description": "A validator case",
+          "icon": "check",
+          "requires": {
+            "contracts": [],
+            "catalogs": ["core"]
+          }
+        },
+        "type": "Column",
+        "children": [
+          {
+            "type": "we-text",
+            "children": ["x"]
+          }
+        ],
+        "$queries": {
+          "q": {
+            "entity": "Sighting"
+          }
+        }
+      },
+      "bundle": {
+        "id": "birds",
+        "recordTypes": ["Sighting"]
+      },
+      "valid": false,
+      "errors": [
+        {
+          "at": ["$queries", "q"],
+          "message": "Uses the record type \"Sighting\", which meta.requires.recordTypes does not list. A template lists every record type it uses, even one its bundle or WE provides: add \"Sighting\": \"we://bundle/birds/Sighting\"."
+        }
+      ],
+      "filled": {
+        "recordTypes": {
+          "Sighting": "we://bundle/birds/Sighting"
+        },
+        "workflows": {},
+        "operations": {}
+      }
+    },
+    {
+      "id": "validate.requires.recordTypes.bundle-own-listed",
+      "note": "the bundle's own record type listed at the bundle's IRI is valid",
+      "document": {
+        "schemaVersion": 1,
+        "meta": {
+          "name": "Case",
+          "description": "A validator case",
+          "icon": "check",
+          "requires": {
+            "contracts": [],
+            "catalogs": ["core"],
+            "recordTypes": {
+              "Sighting": "we://bundle/birds/Sighting"
+            }
+          }
+        },
+        "type": "Column",
+        "children": [
+          {
+            "type": "we-text",
+            "children": ["x"]
+          }
+        ],
+        "$queries": {
+          "q": {
+            "entity": "Sighting"
+          }
+        }
+      },
+      "bundle": {
+        "id": "birds",
+        "recordTypes": ["Sighting"]
+      },
+      "valid": true,
+      "errors": [],
+      "filled": {
+        "recordTypes": {
+          "Sighting": "we://bundle/birds/Sighting"
+        },
+        "workflows": {},
+        "operations": {}
+      }
+    },
+    {
+      "id": "validate.requires.recordTypes.bundle-own-other-iri",
+      "note": "the bundle's own record type listed under another IRI would make the name mean two things: an error",
+      "document": {
+        "schemaVersion": 1,
+        "meta": {
+          "name": "Case",
+          "description": "A validator case",
+          "icon": "check",
+          "requires": {
+            "contracts": [],
+            "catalogs": ["core"],
+            "recordTypes": {
+              "Sighting": "https://birds.example/#Sighting"
+            }
+          }
+        },
+        "type": "Column",
+        "children": [
+          {
+            "type": "we-text",
+            "children": ["x"]
+          }
+        ],
+        "$queries": {
+          "q": {
+            "entity": "Sighting"
+          }
+        }
+      },
+      "bundle": {
+        "id": "birds",
+        "recordTypes": ["Sighting"]
+      },
+      "valid": false,
+      "errors": [
+        {
+          "at": ["meta", "requires", "recordTypes", "Sighting"],
+          "message": "\"Sighting\" is this bundle's own record type, we://bundle/birds/Sighting; listing it as https://birds.example/#Sighting would make the name mean two things. List it as we://bundle/birds/Sighting."
+        }
+      ],
+      "filled": {
+        "recordTypes": {
+          "Sighting": "https://birds.example/#Sighting"
+        },
+        "workflows": {},
+        "operations": {}
+      }
+    },
+    {
+      "id": "validate.requires.operations.unlisted",
+      "note": "an operation the template calls is listed, the bundle's own and the core catalog's alike",
+      "document": {
+        "schemaVersion": 1,
+        "meta": {
+          "name": "Case",
+          "description": "A validator case",
+          "icon": "check",
+          "requires": {
+            "contracts": [],
+            "catalogs": ["core"]
+          }
+        },
+        "type": "Column",
+        "children": [
+          {
+            "type": "we-button",
+            "props": {
+              "onClick": {
+                "$invoke": "ops.birds.logSighting"
+              }
+            },
+            "children": ["Log"]
+          },
+          {
+            "type": "we-button",
+            "props": {
+              "onClick": {
+                "$invoke": "ops.core.createRecord"
+              }
+            },
+            "children": ["New"]
+          }
+        ]
+      },
+      "bundle": {
+        "id": "birds",
+        "operations": ["logSighting"]
+      },
+      "valid": false,
+      "errors": [
+        {
+          "at": ["children", 0, "props", "onClick"],
+          "message": "Uses the operation \"birds.logSighting\", which meta.requires.operations does not list. A template lists every operation it uses, even one its bundle or WE provides: add \"birds.logSighting\": \"we://bundle/birds/operations/logSighting\"."
+        },
+        {
+          "at": ["children", 1, "props", "onClick"],
+          "message": "Uses the operation \"core.createRecord\", which meta.requires.operations does not list. A template lists every operation it uses, even one its bundle or WE provides: add \"core.createRecord\": \"we://operations/createRecord\"."
+        }
+      ],
+      "filled": {
+        "recordTypes": {},
+        "workflows": {},
+        "operations": {
+          "birds.logSighting": "we://bundle/birds/operations/logSighting",
+          "core.createRecord": "we://operations/createRecord"
+        }
+      }
+    },
+    {
+      "id": "validate.requires.operations.listed",
+      "note": "operations listed at their declarers' IRIs are valid",
+      "document": {
+        "schemaVersion": 1,
+        "meta": {
+          "name": "Case",
+          "description": "A validator case",
+          "icon": "check",
+          "requires": {
+            "contracts": [],
+            "catalogs": ["core"],
+            "operations": {
+              "birds.logSighting": "we://bundle/birds/operations/logSighting",
+              "core.createRecord": "we://operations/createRecord"
+            }
+          }
+        },
+        "type": "Column",
+        "children": [
+          {
+            "type": "we-button",
+            "props": {
+              "onClick": {
+                "$invoke": "ops.birds.logSighting"
+              }
+            },
+            "children": ["Log"]
+          },
+          {
+            "type": "we-button",
+            "props": {
+              "onClick": {
+                "$invoke": "ops.core.createRecord"
+              }
+            },
+            "children": ["New"]
+          }
+        ]
+      },
+      "bundle": {
+        "id": "birds",
+        "operations": ["logSighting"]
+      },
+      "valid": true,
+      "errors": [],
+      "filled": {
+        "recordTypes": {},
+        "workflows": {},
+        "operations": {
+          "birds.logSighting": "we://bundle/birds/operations/logSighting",
+          "core.createRecord": "we://operations/createRecord"
+        }
+      }
+    },
+    {
+      "id": "validate.requires.workflows.unlisted",
+      "note": "a workflow the template names is listed, the bundle's own included",
+      "document": {
+        "schemaVersion": 1,
+        "meta": {
+          "name": "Case",
+          "description": "A validator case",
+          "icon": "check",
+          "requires": {
+            "contracts": ["workflows"],
+            "catalogs": ["core"]
+          }
+        },
+        "type": "Column",
+        "children": [
+          {
+            "type": "we-button",
+            "props": {
+              "onClick": {
+                "$invoke": "workflows.start",
+                "args": ["review", "r1"]
+              }
+            },
+            "children": ["Start"]
+          }
+        ]
+      },
+      "bundle": {
+        "id": "birds",
+        "workflows": ["review"]
+      },
+      "valid": false,
+      "errors": [
+        {
+          "at": ["children", 0, "props", "onClick"],
+          "message": "Uses the workflow \"review\", which meta.requires.workflows does not list. A template lists every workflow it uses, even one its bundle or WE provides: add \"review\": \"we://bundle/birds/workflows/review\"."
+        }
+      ],
+      "filled": {
+        "recordTypes": {},
+        "workflows": {
+          "review": "we://bundle/birds/workflows/review"
+        },
+        "operations": {}
+      }
+    },
+    {
+      "id": "validate.requires.absent-names-unchecked",
+      "note": "a template that writes no requires is written for one host, and is not held to listing what it names",
+      "document": {
+        "schemaVersion": 1,
+        "meta": {
+          "name": "Case",
+          "description": "A validator case",
+          "icon": "check"
+        },
+        "type": "Column",
+        "children": [
+          {
+            "type": "we-text",
+            "children": ["x"]
+          }
+        ],
+        "$queries": {
+          "q": {
+            "entity": "TaskBlock"
+          }
+        }
+      },
+      "valid": true,
+      "errors": []
+    },
+    {
+      "id": "validate.module-function.clash",
+      "note": "a function two modules both lend is an error where it is called: which one answers is not known",
+      "document": {
+        "schemaVersion": 1,
+        "meta": {
+          "name": "Case",
+          "description": "A validator case",
+          "icon": "check"
+        },
+        "type": "Column",
+        "children": [
+          {
+            "type": "we-text",
+            "children": [
+              {
+                "$": "count(sharedName())"
+              }
+            ]
+          }
+        ]
+      },
+      "modules": [
+        {
+          "id": "one",
+          "functions": ["sharedName"]
+        },
+        {
+          "id": "two",
+          "functions": ["sharedName"]
+        }
+      ],
+      "valid": false,
+      "errors": [
+        {
+          "at": ["children", 0, "children", 0, "$"],
+          "message": "Expression: \"sharedName\" is lent by more than one module (one, two), so which one answers is not known. A module's functions are named with its id first; one of them is not."
+        }
+      ]
+    }
+  ]
+}

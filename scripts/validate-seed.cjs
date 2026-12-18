@@ -6,7 +6,7 @@
  * Validates the we-seed.json configuration file for correctness.
  * Checks JSON syntax, required fields, and path existence.
  *
- * Usage: pnpm validate
+ * Usage: pnpm validate:seed
  */
 
 const fs = require('fs');
@@ -15,6 +15,24 @@ const path = require('path');
 const WORKSPACE_ROOT = path.resolve(__dirname, '..');
 // The seed this run is for: `WE_SEED`, or WE's own `we-seed.json`. See `scripts/seed.cjs`.
 const SEED_FILE = require('./seed.cjs').seedPath();
+
+/** An https URL that is only an origin: a host, maybe a port; no credentials, path, query or fragment. */
+function isHttpsOrigin(value) {
+  if (typeof value !== 'string' || /\s/.test(value) || /[?#]/.test(value)) return false;
+  try {
+    const url = new URL(value);
+    return (
+      url.protocol === 'https:' &&
+      !!url.hostname &&
+      !url.username &&
+      !url.password &&
+      (url.pathname === '/' || url.pathname === '') &&
+      !value.slice('https://'.length).includes('/')
+    );
+  } catch {
+    return false;
+  }
+}
 
 let errors = [];
 let warnings = [];
@@ -35,6 +53,14 @@ function info(message) {
 
 function success(message) {
   console.log(`✅ ${message}`);
+}
+
+/** `<section>.icon`, when set: an SVG that exists, relative to the repository root. */
+function checkIcon(section, icon) {
+  if (typeof icon !== 'string') return;
+  if (!icon.endsWith('.svg')) error(`${section}.icon must be an SVG file, got: ${icon}`);
+  else if (!fs.existsSync(path.resolve(WORKSPACE_ROOT, icon)))
+    error(`${section}.icon not found: ${icon} (relative to the repository root)`);
 }
 
 function main() {
@@ -106,7 +132,7 @@ function main() {
 
   // The host list reads `<platformApiUrl>/v1/index/hosts`, so the value is an origin and nothing more.
   if (seed.platformApiUrl !== undefined) {
-    if (typeof seed.platformApiUrl !== 'string' || !/^https:\/\/[^\s/]+$/.test(seed.platformApiUrl)) {
+    if (!isHttpsOrigin(seed.platformApiUrl)) {
       error(`platformApiUrl must be an https origin with no path, got: ${seed.platformApiUrl}`);
     } else {
       success(`platformApiUrl is ${seed.platformApiUrl} (the host list reads the hosting index there)`);
@@ -129,18 +155,31 @@ function main() {
           error(`desktop.${key} must be a reverse-domain identifier such as io.example.app, got: ${desktop[key]}`);
         }
       }
-      if (typeof desktop.icon === 'string') {
-        const icon = path.resolve(path.join(__dirname, '..'), desktop.icon);
-        if (!desktop.icon.endsWith('.svg')) error(`desktop.icon must be an SVG file, got: ${desktop.icon}`);
-        else if (!fs.existsSync(icon))
-          error(`desktop.icon not found: ${desktop.icon} (relative to the repository root)`);
-      }
+      checkIcon('desktop', desktop.icon);
       if (desktop.productName && seed.ad4m && !seed.ad4m.dataPath) {
         warn(
           `desktop.productName is ${desktop.productName} but ad4m.dataPath is unset, so it shares WE's ~/.ad4m — ` +
             'set its own unless the two builds should share one executor database',
         );
       }
+    }
+  }
+
+  if (seed.mobile !== undefined) {
+    const mobile = seed.mobile;
+    if (typeof mobile !== 'object' || mobile === null || Array.isArray(mobile)) {
+      error('Invalid field: mobile (must be an object of productName, appId and icon)');
+    } else {
+      for (const key of ['productName', 'appId', 'icon']) {
+        if (mobile[key] !== undefined && (typeof mobile[key] !== 'string' || !mobile[key].trim())) {
+          error(`mobile.${key} must be a non-empty string`);
+        }
+      }
+      // Android's rule for an application id: two or more parts, each starting with a letter.
+      if (typeof mobile.appId === 'string' && !/^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$/i.test(mobile.appId)) {
+        error(`mobile.appId must be an Android application id such as io.example.app, got: ${mobile.appId}`);
+      }
+      checkIcon('mobile', mobile.icon);
     }
   }
 
@@ -245,13 +284,25 @@ function main() {
       info(`  ID: ${app.id}`);
     }
 
-    if (!app.name) {
-      warn(`  App ${index + 1}: Missing 'name' field`);
+    // What the app itself requires of an entry. It stops at the first seed it cannot use, before any
+    // feature module registers, so one incomplete app here would leave the deployment without calls,
+    // notes or the globe. See `validateSeedForLauncher` in packages/app-shell/src/shared/integrationComposer.ts.
+    for (const field of ['name', 'icon']) {
+      if (typeof app[field] !== 'string' || !app[field].trim()) {
+        error(`  App ${index + 1}: Missing required field '${field}'`);
+      }
+    }
+    if (!Array.isArray(app.capabilities)) {
+      error(`  App ${index + 1}: Missing required field 'capabilities' (a list, which may be empty)`);
     }
 
     if (!app.paths) {
       error(`  App ${index + 1}: Missing required field 'paths'`);
     } else {
+      if (!app.paths.projectRoot) {
+        error(`  App ${index + 1}: Missing required field 'paths.projectRoot'`);
+      }
+
       if (!app.paths.dist) {
         error(`  App ${index + 1}: Missing required field 'paths.dist'`);
       } else {
@@ -291,7 +342,7 @@ function main() {
     if (fs.existsSync(repoPath)) {
       success(`AD4M repo found at ${seed.ad4m.repoPath}`);
     } else {
-      error(`AD4M repo not found at ${seed.ad4m.repoPath}`);
+      warn(`AD4M repo not found at ${seed.ad4m.repoPath} - only the Tauri build needs it`);
     }
   }
 
@@ -312,6 +363,7 @@ function main() {
 
   validateSpaceStarter(seed);
   validateBundles(seed);
+  validateExamples(seed);
 
   /*
     Content sources: the same check the build makes, so a bad entry fails here first.
@@ -402,6 +454,7 @@ function validateSpaceStarter(seed) {
     'landmarks',
     'policy',
     'input',
+    'template',
   ]);
 
   starters.forEach((starter, n) => {
@@ -422,6 +475,9 @@ function validateSpaceStarter(seed) {
     const template = (starter.settings || {}).defaultTemplateId;
     if (typeof template === 'string' && !templates.has(template)) {
       error(`${p}.settings.defaultTemplateId names a template the seed does not bundle: ${template}`);
+    }
+    if (starter.template !== undefined && !templates.has(starter.template)) {
+      error(`${p}.template names a template the seed does not bundle: ${starter.template}`);
     }
     for (const id of (starter.settings || {}).enabledModules || []) {
       if (!modules.has(id)) error(`${p}.settings.enabledModules names a module the seed does not ship: ${id}`);
@@ -513,8 +569,9 @@ function validateSpaceStarter(seed) {
 
 /*
   The bundles a deployment builds in: each id names `bundles/<id>.bundle.json`, which must be a bundle
-  of the format this build reads, under the id the seed gave it. What is inside — whether its templates
-  draw, whether its record types are valid — is checked by the app's tests, not here.
+  of a format this build reads (1, or 2 once it declares operations), under the id the seed gave it.
+  What is inside — whether its templates draw, whether its record types and operations are valid — is
+  checked by the app's tests, not here.
 */
 function validateBundles(seed) {
   if (seed.bundles === undefined) return;
@@ -527,6 +584,7 @@ function validateBundles(seed) {
     const file = path.join(WORKSPACE_ROOT, 'bundles', `${id}.bundle.json`);
     if (!fs.existsSync(file)) {
       error(`bundles: "${id}" names no file — expected bundles/${id}.bundle.json`);
+      info('  WE\'s own are build output: run pnpm --filter "@we/template-cartridges..." build, or pnpm build, first');
       continue;
     }
     let bundle;
@@ -536,10 +594,41 @@ function validateBundles(seed) {
       error(`bundles/${id}.bundle.json is not valid JSON: ${err.message}`);
       continue;
     }
-    if (bundle.format !== 'we-bundle' || bundle.formatVersion !== 1)
-      error(`bundles/${id}.bundle.json is not a we-bundle 1`);
+    if (bundle.format !== 'we-bundle' || ![1, 2, 3, 4].includes(bundle.formatVersion))
+      error(`bundles/${id}.bundle.json is not a we-bundle 1, 2 or 3`);
     else if (bundle.id !== id) error(`bundles/${id}.bundle.json says its id is "${bundle.id}"`);
     else success(`bundle ${id} ${bundle.version}`);
+  }
+}
+
+/*
+  The examples a deployment offers in its library: each id names `bundles/examples/<id>.example.json`,
+  written from a cartridge by the cartridges' bundle script.
+*/
+function validateExamples(seed) {
+  if (seed.examples === undefined) return;
+  console.log('\n🖼️  Checking examples...');
+  if (!Array.isArray(seed.examples)) {
+    error('examples: must be a list of example ids');
+    return;
+  }
+  for (const id of seed.examples) {
+    const file = path.join(WORKSPACE_ROOT, 'bundles', 'examples', `${id}.example.json`);
+    if (!fs.existsSync(file)) {
+      error(`examples: "${id}" names no file — expected bundles/examples/${id}.example.json`);
+      info('  WE\'s own are build output: run pnpm --filter "@we/template-cartridges..." build, or pnpm build, first');
+      continue;
+    }
+    let example;
+    try {
+      example = JSON.parse(fs.readFileSync(file, 'utf8'));
+    } catch (err) {
+      error(`bundles/examples/${id}.example.json is not valid JSON: ${err.message}`);
+      continue;
+    }
+    if (example.format !== 'we-example') error(`bundles/examples/${id}.example.json is not a we-example`);
+    else if (example.id !== id) error(`bundles/examples/${id}.example.json says its id is "${example.id}"`);
+    else success(`example ${id}`);
   }
 }
 

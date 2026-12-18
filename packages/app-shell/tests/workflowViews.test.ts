@@ -4,15 +4,15 @@
 import type { WorkflowDefinition } from '@we/backend-shared';
 import { describe, expect, it } from 'vitest';
 
+import { toLanes } from '../src/shared/kernels/workflowLanes';
 import { definitionOf, presetDraft } from '../src/shared/workflowDraft';
-import { toLanes } from '../src/shared/workflowLanes';
 import {
   approvalsRule,
   editorView,
   evidenceLabel,
-  historyView,
   involvementRole,
   kindOf,
+  movesView,
   recordView,
   refusalWords,
 } from '../src/shared/workflowViews';
@@ -101,8 +101,33 @@ describe('recordView', () => {
     expect(view.walk.map((s) => s.at)).toEqual(['done', 'done', 'current', 'ahead']);
     expect(view.next.map((s) => s.label)).toEqual(['Adopted', 'Rejected']);
     expect(view.waiting).toEqual([
-      { to: 'adopted', toLabel: 'Adopted', approvers: ['did:a', 'did:b'], needs: 3, note: '', mine: true },
+      {
+        to: 'adopted',
+        toLabel: 'Adopted',
+        approvers: ['did:a', 'did:b'],
+        rejecters: [],
+        needs: 3,
+        note: '',
+        mine: true,
+      },
     ]);
+  });
+});
+
+describe('an ask from my other computer', () => {
+  it('marks it as mine, given every DID that is me', () => {
+    const { model } = toLanes(proposal);
+    const item = {
+      record: 'p1',
+      state: 'vote',
+      waiting: [{ to: 'adopted', approvers: ['did:laptop'] }],
+      stalled: false,
+    };
+    expect(
+      recordView(proposal, model, item, { title: '', entity: '' }, ['did:desktop', 'did:laptop', 'did:scid:me'])
+        .waiting[0].mine,
+    ).toBe(true);
+    expect(recordView(proposal, model, item, { title: '', entity: '' }, ['did:desktop']).waiting[0].mine).toBe(false);
   });
 });
 
@@ -148,7 +173,7 @@ describe('rules from the editor', () => {
   });
 
   it('labels a history step in words', () => {
-    expect(historyView([{ from: 'draft', to: 'review', approvers: ['did:a'], evidence: ['x'], at: 5 }])).toEqual([
+    expect(movesView([{ from: 'draft', to: 'review', approvers: ['did:a'], evidence: ['x'], at: 5 }])).toEqual([
       {
         from: 'draft',
         to: 'review',

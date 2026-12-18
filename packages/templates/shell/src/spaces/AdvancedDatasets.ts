@@ -16,13 +16,13 @@ import { confirmModal } from '@we/template-kit';
  */
 
 /** True when this dataset is one the app made for itself rather than one the agent joined. */
-const isSystem = { $: 'dataset.id in datasetStore.systemDatasetUuids' };
+const isSystem = { $: 'dataset.id in weApp.spaces.systemDatasetUuids' };
 
 /** `we-root` specifically — deleting it takes settings, preferences and installed templates/themes. */
-const isRoot = { $: 'dataset.id == datasetStore.rootDataset.id' };
+const isRoot = { $: 'dataset.id == weApp.spaces.rootDataset.id' };
 
 /** `we-personal` specifically — deleting it takes every note and everything in the Pocket. */
-const isPersonal = { $: 'dataset.id == datasetStore.personalDataset.id' };
+const isPersonal = { $: 'dataset.id == weApp.spaces.personalDataset.id' };
 
 const datasetCard: SchemaNode = {
   type: 'Column',
@@ -89,8 +89,8 @@ const datasetCard: SchemaNode = {
         /*
           The one delete in the app that can take everything, and it had no confirmation at all.
 
-          `spaceStore.removeSpace` is wired straight through `DatasetStore.removeDataset` to
-          `client.perspective.remove`, and this section lists the **system** datasets alongside the
+          `spaceStore.removeSpace` is wired straight through `DatasetStore.removeDataset` to the
+          backend's own delete, and this section lists the **system** datasets alongside the
           rest — so one tap on the `we-root` row destroys the agent's settings, installed templates
           and themes and profile cache together — and the `we-personal` row, every note and the Pocket. The sibling delete in the spaces list, which
           can only remove one community, asked first; this one did not.
@@ -114,7 +114,7 @@ const datasetCard: SchemaNode = {
           detail: { $: '`ID: ${dataset.id}`' },
           confirmLabel: 'Delete',
           busyLocal: 'deleting',
-          confirm: { $invoke: 'spaceStore.removeSpace', args: [{ $: 'dataset.id' }] },
+          confirm: { $invoke: 'weApp.spaces.removeSpace', args: [{ $: 'dataset.id' }] },
         }),
       ],
     },
@@ -181,7 +181,7 @@ export const advancedDatasetsSection: SchemaNode = {
             },
             {
               type: '$each',
-              props: { items: { $: 'datasetStore.datasets' }, as: 'dataset' },
+              props: { items: { $: 'weApp.spaces.datasets' }, as: 'dataset' },
               children: [datasetCard],
             },
           ],

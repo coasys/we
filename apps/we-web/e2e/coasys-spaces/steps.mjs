@@ -1,6 +1,6 @@
 /**
  * Steps more than one vertical takes through the screen: open a part of a space, choose what calls
- * look for, accept a suggestion in the inspector — and what the stub tier expects extraction to find.
+ * look for, accept a suggestion in the inspector — and what the stub tier expects interpretation to find.
  */
 import assert from 'node:assert/strict';
 
@@ -8,14 +8,15 @@ import { LinkQuery } from '@coasys/ad4m';
 import { getEntityForDataset } from '@we/backend-ad4m';
 import { until } from '@we/e2e/waits';
 
-import { dismissNamePrompt } from '../steps/space.mjs';
-import { leaveCall, startCall, stopTranscribing, typeIntoCall, untilHeard, watchCall } from './call.mjs';
+import { dismissNamePrompt, expandRow, openCalls, spaceTree, treeRow } from '../steps/space.mjs';
+import { leaveCall, startCall, stopTranscribing, typeIntoCall, unmute, untilHeard, watchCall } from './call.mjs';
+import { openOnCanvas } from './canvas.mjs';
 import { SLOW, STUB, world } from './context.mjs';
 import { DNA, records, spacePerspective, valueOf } from './dna.mjs';
-import { HEARD, LINES, roleOf, SCRIPT } from './stub-llm.mjs';
+import { HEARD, LINES, roleOf, SCRIPT, V4_SCRIPT } from './stub-llm.mjs';
 
 /**
- * Why the Feed steps are todos. The Feed reads each of the space's extraction targets through the
+ * Why the Feed steps are todos. The Feed reads each of the space's interpretation targets through the
  * module host's `findEntities`, which looks the class up in the global entity registry
  * (app-shell TemplateProvider.tsx:487, `getEntity`). A class a bundle declares in the space, such as
  * the starter's `Question`, is not there, so that read throws. The Feed reads every kind in one
@@ -39,26 +40,37 @@ export async function openSpacePath(page, sharedUrl, path = '') {
   await dismissNamePrompt(page);
 }
 
+export { expandRow, openCalls, spaceTree, treeRow };
+
 /**
- * The space's tree, as its `we-tree` host. The `role=tree` element is in the host's shadow root and
- * its rows are slotted children, so they are not DOM descendants of it: rows are found from the host.
+ * The Knowledge tree, open all the way down: the space's own row, then every card with something under it
+ * (a record's children and its connections are rows of that record). A person opens the rows one by one;
+ * this presses each closed one's caret until none is left.
  */
-export const spaceTree = (page) =>
-  page.locator('we-tree').filter({ has: page.getByRole('tree', { name: 'This space' }) });
-
-/** A row of the space's tree. */
-export const treeRow = (page, name) => spaceTree(page).getByRole('treeitem', { name });
+export async function openKnowledge(page) {
+  const tree = spaceTree(page, 'Knowledge');
+  await expandRow(tree.getByRole('treeitem'));
+  for (let pressed = 0; pressed < 30; pressed++) {
+    await page.waitForTimeout(500);
+    const closed = tree.getByRole('treeitem', { expanded: false });
+    if ((await closed.count()) === 0) return;
+    await closed.first().locator('[part="caret"]').click();
+  }
+}
 
 /**
- * The count a tree row shows beside its label ("Social DNA 35"), or null. Read from the row's
- * accessible name: the digits are a `we-number`'s shadow content, which `textContent` does not reach.
+ * The count a row of the Social DNA tree shows at its end ("This space 35", "Software team v1.0 4"):
+ * how many shapes, flows and views it holds. A row with nothing to count shows no pill, which is 0.
+ * Read from the row's accessible name: the digits are a `we-badge`'s shadow content, which
+ * `textContent` does not reach. Waits for the row itself.
  */
 export async function rowCount(page, label) {
-  const aria = await treeRow(page, new RegExp(`^${label} \\d+`))
+  const aria = await treeRow(page, new RegExp(`^${label}\\b`), 'Social DNA')
     .first()
     .ariaSnapshot({ timeout: 30_000 });
-  const n = aria.match(new RegExp(`"${label} (\\d+)`))?.[1];
-  return n === undefined ? null : Number(n);
+  const name = aria.match(/treeitem "([^"]*)"/)?.[1] ?? '';
+  const n = name.match(/\s(\d+)$/)?.[1];
+  return n === undefined ? 0 : Number(n);
 }
 
 /**
@@ -68,8 +80,9 @@ export async function rowCount(page, label) {
  */
 export async function enableTargets(page, names, perspective) {
   const Space = getEntityForDataset('Space', perspective);
-  const stored = async () => String((await Space.findAll(perspective))[0]?.extractionTargets ?? '');
-  const has = (name) => (t) => JSON.parse(t || '[]').includes(name);
+  // A list of model names, read as the value it is stored as.
+  const stored = async () => (await Space.findAll(perspective))[0]?.extractionTargets ?? [];
+  const has = (name) => (targets) => Array.isArray(targets) && targets.includes(name);
   await openSpaceSettings(page, 'Features');
   await page.getByText('What new calls look for').waitFor({ timeout: 30_000 });
   for (const name of names) {
@@ -80,13 +93,14 @@ export async function enableTargets(page, names, perspective) {
     // dock frame and pressed nothing; unforced, a click that something else would take says so.
     const drawn = page.locator('we-switch').filter({ has: toggle });
     if (!(await toggle.isChecked())) await drawn.click();
-    // Each switch writes the whole list, read from the app's copy of the space
-    // (SpaceStore.tsx `setExtractionTarget`). A second click before the first write lands reads the
-    // list without the first class and writes it back without it, so each write is waited for.
-    await until(stored, has(name), { timeout: 30_000, what: `${name} in the space's extraction targets` });
+    // Each switch writes the whole list. The store publishes the merged list before that write
+    // (`setInterpretationTarget` in the space store's extraction part), and this waits until the
+    // stored row has caught up: the check below reads storage, which shows a class only once its
+    // write has landed.
+    await until(stored, has(name), { timeout: 30_000, what: `${name} in the space's interpretation targets` });
   }
   const all = await stored();
-  for (const name of names) assert.ok(has(name)(all), `${name} is still an extraction target`);
+  for (const name of names) assert.ok(has(name)(all), `${name} is still an interpretation target`);
   // Closed again: the panel lies over the space's own controls (Page, Canvas) on a narrow window.
   await closeSpaceSettings(page);
 }
@@ -110,9 +124,12 @@ export async function closeSpaceSettings(page) {
   await about.waitFor({ state: 'hidden', timeout: 30_000 });
 }
 
-/** The records the stub's script makes from the film's lines, by the package's class and title field. */
-export function expectedRecords() {
-  return SCRIPT.flatMap((entry) => {
+/**
+ * The records a script makes, by the package's class and title field. The film (`SCRIPT`) when no
+ * script is given. V4 passes {@link V4_SCRIPT}, whose one question is not in the film.
+ */
+export function expectedRecords(script = SCRIPT) {
+  return script.flatMap((entry) => {
     const cls = classForRole(entry.role);
     const title = cls && entry.fields[cls.titleField];
     return cls && title ? [{ cls: cls.name, title, entry }] : [];
@@ -138,14 +155,19 @@ function uncoveredRoles() {
  * Opens a pending record from the canvas into the inspector, presses its "Accept", and checks the
  * suggestion is no longer staged — on the screen and in the data.
  */
-export async function acceptInInspector(who, perspective, record) {
+export async function acceptInInspector(who, perspective, record, { open } = {}) {
   const { page, ports } = who;
   const staged = async () => (await ports.interpretation.proposals(perspective)).map((p) => p.id);
   assert.ok((await staged()).includes(record.id), `"${record.title}" is pending before it is accepted`);
-  await openOnCanvas(page, record.title);
-  const pending = page.getByText('Extraction proposed this — pending acceptance.');
+  // The class, when the caller knows it. Two cards can share a title — the stub writes a Task and an
+  // ActionItem from the same line — and `.first()` would open whichever the canvas listed first.
+  await openOnCanvas(page, record.title, {
+    ...(record.type ? { type: record.type } : {}),
+    ...(open === undefined ? {} : { open }),
+  });
+  const pending = page.getByText('Interpretation proposed this — pending acceptance.');
   await pending.waitFor({ timeout: 60_000 });
-  // The inspector's own "Accept": the Extraction panel, earlier in the page, has one per suggestion.
+  // The inspector's own "Accept": the Interpretation panel, earlier in the page, has one per suggestion.
   // The innermost element that holds the note and the inspector's "Reject — removes it" is the
   // inspector's prompt; descendants come after their ancestors, so it is the last match.
   const prompt = page
@@ -163,11 +185,11 @@ export async function acceptInInspector(who, perspective, record) {
 }
 
 /**
- * Opens the inspector's Workflows section, where a record's moves are offered. It starts folded, and
+ * Opens the inspector's Flows section, where a record's flows are offered. It starts folded, and
  * its fold button says whether it is open (`expanded`, schema-kit foldingSection.ts).
  */
 export async function openInspectorWorkflows(page) {
-  const name = 'Show or hide workflows';
+  const name = 'Show or hide flows';
   // Wait for the inspector to draw the button first: a count before it is drawn finds nothing to open.
   const fold = page.getByRole('button', { name }).first();
   await fold.waitFor({ timeout: 30_000 });
@@ -193,36 +215,62 @@ export async function joinByInvite(who, sharedUrl) {
 
 /**
  * Setup shared by the verticals after V2: a call in which the film's lines are said, the records
- * extraction makes of them, and the call left. Resolves with the call's id and the records by class.
+ * interpretation makes of them, and the call left. Resolves with the call's id and the records by class.
  *
- * The stub tier waits for every record the script makes. The real tier waits until every line has
- * landed, stops transcribing (the fake microphone loops its recording), and then waits for a titled
- * record of each class in `needs` — the classes the vertical goes on to use — or, with none named,
- * for any record of the package.
+ * The stub tier waits for every record the script makes. The real tier unmutes (a call joins
+ * silent), waits until every line has landed, stops transcribing (the fake microphone loops its
+ * recording), and then waits for a titled record of each class in `needs` — the classes the
+ * vertical goes on to use — or, with none named, for any record of the package.
+ *
+ * `spoken`, when set, is that call's own lines instead of the film: what to say (`lines`), the
+ * words that mean they landed (`heard`), and the script the stub answers from (`script`). V4 passes
+ * its question. The film is the default, and V2, V5 and V6 keep it.
  */
-export async function callThatFinds(who, perspective, needs = []) {
+export async function callThatFinds(who, perspective, needs = [], spoken) {
+  const lines = spoken?.lines ?? Object.values(LINES);
+  const heard = spoken?.heard ?? HEARD;
+  const script = spoken?.script ?? SCRIPT;
   const callId = await startCall(who.page);
+  // A watch runs after three new lines, or after two minutes when fewer arrive. The stub tier
+  // allows a call those same two minutes, so one or two lines would time out as the pass starts.
+  const pacing = lines.length < 3 ? { batchMin: 1 } : undefined;
   if (STUB) {
-    await watchCall(who, perspective, callId);
-    await typeIntoCall(who, perspective, callId, Object.values(LINES));
+    await watchCall(who, perspective, callId, pacing);
+    await typeIntoCall(who, perspective, callId, lines);
   } else {
-    await untilHeard(perspective, callId, HEARD, SLOW);
-    await stopTranscribing(who.page);
+    const { speech } = await world();
+    // A real speech server transcribes the film off the microphone. Say `spoken` by typing it, and
+    // register the watch the app registers only once a spoken line arrives.
+    if (spoken && !speech) {
+      await watchCall(who, perspective, callId, pacing);
+      await typeIntoCall(who, perspective, callId, lines);
+    } else {
+      // Stubbed transcription writes the film, one line per utterance. Pin replaces those lines for
+      // this call; clearing it afterwards leaves the film's place where the next call expects it.
+      if (spoken) speech.pinTranscript(lines);
+      try {
+        await unmute(who.page);
+        await untilHeard(perspective, callId, heard, SLOW);
+        await stopTranscribing(who.page);
+      } finally {
+        if (spoken) speech.pinTranscript(null);
+      }
+    }
   }
   const found = new Map();
-  await untilExtracted(perspective, callId, found, STUB ? expectedRecords() : null, needs);
+  await untilInterpreted(perspective, callId, found, STUB ? expectedRecords(script) : null, needs);
   await leaveCall(who.page);
   return { callId, found };
 }
 
 /**
- * Waits for what extraction makes of a call: with `want`, every scripted record; without, a titled
+ * Waits for what interpretation makes of a call: with `want`, every scripted record; without, a titled
  * record of each class in `needs`, or, with no `needs`, any record of the package. Matched on class,
  * not title: a real model's titles are its own. When it times out, the error says why a pass did not
  * run or found nothing — the call's watch as the executor stores it, the turns its scope query reads,
  * and what the model was asked — since the executor logs none of that at its default level.
  */
-export async function untilExtracted(perspective, callId, found, want, needs = []) {
+export async function untilInterpreted(perspective, callId, found, want, needs = []) {
   if (want && want.length === 0) {
     // Nothing to wait for would pass on the first read, and assert nothing.
     throw new Error(
@@ -240,8 +288,8 @@ export async function untilExtracted(perspective, callId, found, want, needs = [
   const what = want
     ? 'the scripted records'
     : needs.length
-      ? `an extracted ${needs.join(' and ')}`
-      : 'an extracted record of the package';
+      ? `an interpreted ${needs.join(' and ')}`
+      : 'an interpreted record of the package';
   try {
     await until(
       async () => {
@@ -254,14 +302,21 @@ export async function untilExtracted(perspective, callId, found, want, needs = [
       { timeout: SLOW, interval: 2_000, what },
     );
   } catch (error) {
-    const facts = await extractionFacts(perspective, callId).catch((e) => ({ unreadable: e.message }));
+    const facts = await interpretationFacts(perspective, callId).catch((e) => ({ unreadable: e.message }));
     error.message += `\n${JSON.stringify(facts, null, 2)}`;
+    // "Last: false" says nothing of which record a pass did not make (we#611): name the scripted ones
+    // that are absent, and the titles that are there for each class.
+    if (want) {
+      const absent = want.filter(({ cls, title }) => !(found.get(cls) ?? []).some((r) => r.title === title));
+      const present = Object.fromEntries([...found].map(([cls, rows]) => [cls, rows.map((r) => r.title)]));
+      error.message += `\nScripted records absent: ${JSON.stringify(absent)}\nRecords found, by class: ${JSON.stringify(present)}`;
+    }
     throw error;
   }
 }
 
-/** What the executor holds of a call's watch, and what it would read: see {@link untilExtracted}. */
-async function extractionFacts(perspective, callId) {
+/** What the executor holds of a call's watch, and what it would read: see {@link untilInterpreted}. */
+async function interpretationFacts(perspective, callId) {
   const { stub } = await world();
   // The watch id the app gives a call's watch (DatasetStore `watchIdFor`).
   const node = `ad4m://autoprocessor/we-call-${callId.replace(/[^a-zA-Z0-9]+/g, '-')}`;
@@ -295,20 +350,10 @@ async function extractionFacts(perspective, callId) {
 export function recordOf(found, className) {
   const list = found.get(className) ?? [];
   if (!STUB) return list.find((r) => r.title);
-  const title = expectedRecords().find((r) => r.cls === className)?.title;
-  return list.find((r) => r.title === title);
+  const titles = [...expectedRecords(), ...expectedRecords(V4_SCRIPT)]
+    .filter((r) => r.cls === className)
+    .map((r) => r.title);
+  return list.find((r) => titles.includes(r.title));
 }
 
-/**
- * Opens a record into the inspector by pressing its card on the canvas. Found inside the canvas's own
- * element: the Extraction panel lists the same title, earlier in the page. The canvas names no role
- * or label, so its class is the one hold there is.
- */
-export async function openOnCanvas(page, title) {
-  await page.getByRole('button', { name: 'Canvas', exact: true }).click();
-  const card = page.locator('.we-graph').getByText(title).first();
-  await card.waitFor({ timeout: SLOW });
-  // Forced: the canvas's surface lies over its cards and finds the card under the pointer itself, so
-  // the press lands on the surface at the card's place — as a person's does.
-  await card.click({ force: true });
-}
+export { openOnCanvas };

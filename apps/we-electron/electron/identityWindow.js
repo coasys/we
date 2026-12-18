@@ -2,17 +2,14 @@
  * The identity window's life, as the Tauri app's `identity_open` runs it (`apps/we-tauri/src-tauri/src/
  * commands/identity.rs`).
  *
- * The main window may open the window on a step and read public custody state, and nothing else.
+ * The main window may open the window on a step, read public custody state (which takes no step),
+ * and, around its own unlink of this computer, ask custody to delete the master key left behind.
+ * Nothing else.
  * The identity window runs that step and no other, against the custody sidecar. One window at a
  * time: asking again focuses the one open and starts nothing. Closing the window ends the step: an
  * unfinished one is cancelled in custody, and the main window hears how it ended — never a screen.
  *
  * The window itself is made by `openWindow({ onClosed })` (`main.js`), so this file holds no Electron.
- *
- * One step is not custody's: the storage passphrase (`storageUnlock.js`), which the supervisor opens
- * before custody runs, where there is no keyring to keep the executor's storage secret
- * ({@link createIdentity}'s `openStorage`). The main window cannot ask for it: it is not an
- * identity step.
  */
 
 import { relative, resolve, sep } from 'path';
@@ -53,7 +50,7 @@ export function identityFile(url, dir) {
   return file;
 }
 
-/** The steps the main window may ask for, as `we_custody::IdentityStep` reads them. */
+/** The steps the main window may ask for, as `ad4m_custody::IdentityStep` reads them. */
 function isIdentityStep(step) {
   if (PLAIN_STEPS.has(step?.kind)) return true;
   if (step?.kind === 'answer-request') return typeof step.id === 'string';
@@ -76,11 +73,11 @@ const PLAIN_STEPS = new Set([
   'show-code',
   'take-master',
   'ask-master',
-  'replace-master',
+  'retry-send',
+  'rotate-master',
   'restore',
   'remove-master',
   'add-bot',
-  'check-email',
 ]);
 
 /**
@@ -96,9 +93,6 @@ export function createIdentity({ custody, openWindow }) {
   let run = null;
   /** The cancels still unanswered. The next step asks custody nothing until they are, so none ends it. */
   let ending = null;
-
-  /** The storage passphrase's driver while the open window runs it, else null. */
-  const storageOf = (of) => of?.storage ?? null;
 
   const service = () => {
     const client = custody();
@@ -119,11 +113,6 @@ export function createIdentity({ custody, openWindow }) {
   const ask = async (of, method, params) => {
     while (ending) await ending;
     if (of !== run) throw new Error('the identity window was closed');
-    const storage = storageOf(of);
-    if (storage) {
-      if (method === 'start') return storage.first;
-      return storage.submit(params.input);
-    }
     return service().call(method, params);
   };
 
@@ -138,24 +127,6 @@ export function createIdentity({ custody, openWindow }) {
     if (of?.window && !of.window.isDestroyed()) of.window.close();
   };
 
-  /** Opens the window on `opened` and resolves how its step ended once it is gone. */
-  const openOn = (opened) => {
-    run = opened;
-    return new Promise((resolve) => {
-      opened.window = openWindow({
-        onClosed: () => {
-          if (run === opened) run = null;
-          const ended = opened.outcome ?? 'cancelled';
-          if (ended === 'cancelled' && !storageOf(opened)) {
-            const client = custody();
-            if (client) cancelStep(client).catch(() => {});
-          }
-          resolve(ended);
-        },
-      });
-    });
-  };
-
   return {
     /** The identity window, while one is open. */
     window: () => (run?.window && !run.window.isDestroyed() ? run.window : null),
@@ -168,27 +139,26 @@ export function createIdentity({ custody, openWindow }) {
         run.window.focus();
         return 'cancelled';
       }
-      return openOn({ step: asked, outcome: null, window: null, storage: null });
-    },
-
-    /**
-     * The supervisor's storage passphrase step (`storageUnlock.js`'s `passphraseStep`): `first` is the
-     * screen it starts on and `submit(input)` answers each next one; a screen with `outcome: 'done'`
-     * ends it and closes the window. Resolves `'done'`, or `'cancelled'` when the window closed
-     * first. Never reachable from the main window, and needs no custody. A window already open on
-     * another step is closed first: nothing else can run while the data is shut.
-     */
-    async openStorage(storage) {
-      if (run?.window && !run.window.isDestroyed()) {
-        run.window.close();
-        run = null;
-      }
-      const opened = { step: null, outcome: null, window: null, storage };
-      const ended = openOn(opened);
-      return ended;
+      const opened = { step: asked, outcome: null, window: null };
+      run = opened;
+      return new Promise((resolve) => {
+        opened.window = openWindow({
+          onClosed: () => {
+            if (run === opened) run = null;
+            const ended = opened.outcome ?? 'cancelled';
+            if (ended === 'cancelled') {
+              const client = custody();
+              if (client) cancelStep(client).catch(() => {});
+            }
+            resolve(ended);
+          },
+        });
+      });
     },
 
     publicState: async () => service().call('publicState'),
+
+    forgetUnlinked: async () => service().call('forgetUnlinked'),
 
     /** Starts the step the main window opened this window for. The window cannot choose another. */
     async start() {
@@ -199,10 +169,7 @@ export function createIdentity({ custody, openWindow }) {
 
     async step(input) {
       const of = run;
-      const screen = shown(of, await ask(of, 'step', { input }));
-      // The data is open: nothing is left to do in the window.
-      if (storageOf(of) && of.outcome === 'done') close(of);
-      return screen;
+      return shown(of, await ask(of, 'step', { input }));
     },
 
     /**
@@ -212,10 +179,8 @@ export function createIdentity({ custody, openWindow }) {
      */
     async cancel() {
       const of = run;
-      if (!storageOf(of)) {
-        const instead = await cancelStep(service());
-        if (instead) return shown(of, instead);
-      }
+      const instead = await cancelStep(service());
+      if (instead) return shown(of, instead);
       close(of);
       return null;
     },

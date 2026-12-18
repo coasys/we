@@ -53,9 +53,9 @@ import {
 } from './WorkshopKey.ts';
 
 /** The workshop's own name for the call on screen — see `CALL_EXPR` in its schema. */
-const CALL_EXPR = 'routeStore.params.call ? routeStore.params.call : modules.call.callRecordId';
+const CALL_EXPR = 'navigation.params.call ? navigation.params.call : modules.call.callRecordId';
 /** The space's canvas, by role — what the workshop's canvas, its actions and its key are about. */
-const SPACE_CANVAS_EXPR = "spaceStore.landmarks.canvas ? spaceStore.landmarks.canvas : ''";
+const SPACE_CANVAS_EXPR = "find(sortBy(local.spaceLandmarks, 'createdAt', 'desc'), { name: 'canvas' }).node ?? ''";
 
 type QueryNode = { $queries?: Record<string, unknown> };
 type GateNode = { type?: string; props?: { condition?: { $?: string }; else?: unknown } };
@@ -99,7 +99,7 @@ describe('the showcase templates', () => {
     expect(exported.length).toBeGreaterThan(4);
   });
 
-  it.each(exported.map(([name]) => name))('%s is a shell, not a section', (name) => {
+  it.each(exported.map(([name]) => name))('%s is a space template, not a view', (name) => {
     /*
       `meta.role` is what tells a section from a shell, and absent means shell — which is what these
       are. An accidental `role: 'view'` would install a whole interface as one section *inside*
@@ -158,7 +158,7 @@ describe('the showcase templates', () => {
     const hasViewsMarker = (routes: Route[] = []): boolean =>
       routes.some((route) => route.path === '$views' || hasViewsMarker(route.routes));
 
-    expect(hasViewsMarker(schema.routes), 'a showcase template hosts no sections').toBe(false);
+    expect(hasViewsMarker(schema.routes), 'a showcase template hosts no views').toBe(false);
 
     /*
       Either no route table at all — the host's own catch-all renders nothing and the layout draws
@@ -195,7 +195,7 @@ describe('the showcase templates', () => {
       reads, an option a fragment turns into a handler — and the string is the one thing they share.
     */
     const serialised = JSON.stringify(schema.routes ?? []);
-    const absolute = [...serialised.matchAll(/routeStore\.navigate[^)]*?'(\/[a-z][^']*)'/g)].map((m) => m[1]);
+    const absolute = [...serialised.matchAll(/navigation\.navigate[^)]*?'(\/[a-z][^']*)'/g)].map((m) => m[1]);
     expect(absolute).toEqual([]);
   });
 });
@@ -212,6 +212,20 @@ describe('the showcase templates', () => {
  * every click landed on the catch-all saying "Page not found". Nothing in the expression language
  * can percent-encode; `setParam` writes through `URLSearchParams`, so it does not have to.
  */
+describe('the events template’s answers', () => {
+  const events = JSON.stringify(showcase.eventsTemplate);
+
+  it('answers through core.respond, with the space’s own reflexive kinds, read back from involvements', () => {
+    expect(events).toContain('"$invoke":"ops.core.respond"');
+    expect(events).toContain('vocabulary.offeredInvolvementKinds.filter(k, k.reflexive');
+    expect(events).toContain('.answers[meetup.id]');
+    expect(events).toContain('.byNode[meetup.id].committed');
+    expect(events).toContain('"involvements":{"entity":"Involvement"}');
+    expect(events).not.toContain('participants');
+    expect(events).not.toContain('setAttending');
+  });
+});
+
 describe('the workshop template’s call selection', () => {
   // `TemplatePanel` rather than a shape written out here: the hand-written one had no `dock`, so
   // adding that field to the real type left this file typechecking against a panel that no longer
@@ -229,7 +243,7 @@ describe('the workshop template’s call selection', () => {
   it('carries the call in a query parameter, and falls back to the live one', () => {
     const json = JSON.stringify(workshop);
 
-    expect(json).toContain('routeStore.params.call');
+    expect(json).toContain('navigation.params.call');
     expect(json).not.toContain('./canvas/$');
   });
 
@@ -265,9 +279,9 @@ describe('the workshop template’s call selection', () => {
     */
     const select = JSON.stringify(workshop.meta?.panels?.find((panel) => panel.id === 'calls'));
 
-    expect(select).toContain('spaceStore.spacePath}/${routeStore.templateSegments[0]');
+    expect(select).toContain('navigation.spacePath}/${navigation.templateSegments[0]');
     expect(select).not.toContain('spacePath}/canvas?call=');
-    expect(select).not.toContain('routeStore.setParam');
+    expect(select).not.toContain('navigation.setParam');
   });
 
   it('stops naming a call when a new one starts', () => {
@@ -294,7 +308,7 @@ describe('the workshop template’s call selection', () => {
     expect(region.type).toBe('Row');
     expect((region.props as { position?: string }).position).toBe('fixed');
     // The pill is inside it and still conditional; the region around it is not.
-    expect(JSON.stringify(region)).toContain('"condition":{"$":"routeStore.params.call ? routeStore.params.call');
+    expect(JSON.stringify(region)).toContain('"condition":{"$":"navigation.params.call ? navigation.params.call');
   });
 
   it('offers a new call from the page rather than from the corner', () => {
@@ -331,8 +345,8 @@ describe('the workshop template’s call selection', () => {
     /*
       The canvas is the landing route, so it is where "there is no call yet" is read most often —
       and its placeholder is drawn by `GraphView` out of a string rather than by a node this
-      template owns, so there is nothing here to hang a button under. A slot is how a node hands a
-      component something already rendered: it lands inside the graph's own centred box and stays
+      template owns, so there is nothing here to hang a button under. `emptyAction` is a node prop,
+      so the node is drawn and handed over: it lands inside the graph's own centred box and stays
       under the sentence at every size, through every panel opening and closing.
 
       Gated, because that box answers two questions. `empty` says one thing when there is no call
@@ -341,7 +355,7 @@ describe('the workshop template’s call selection', () => {
     */
     const canvas = (workshop.routes ?? []).find((entry) => entry.path === '/canvas') as unknown as SchemaNode;
     const graph = (canvas.children as SchemaNode[]).find((child) => child.type === 'GraphView');
-    const action = (graph?.slots as Record<string, GateNode> | undefined)?.emptyAction;
+    const action = (graph?.props as Record<string, GateNode> | undefined)?.emptyAction;
 
     expect(action?.type).toBe('$if');
     // Offered when the space has its canvas and nobody is in a call — the canvas is the space's now,
@@ -508,7 +522,7 @@ describe('the workshop template’s call selection', () => {
     expect(gate).toBeDefined();
     // The month is the space's now, read from the space collection — and an anchor that does not
     // resolve widens the read, so the gate is on the collection being there.
-    expect(gate?.props?.condition?.$).toBe('spaceStore.root');
+    expect(gate?.props?.condition?.$).toBe('spaceSettings.currentSpace.root');
     expect(JSON.stringify(gate?.props?.else)).toContain('made before spaces kept their contents together');
   });
 
@@ -529,7 +543,7 @@ describe('the workshop template’s call selection', () => {
   it('carries the call from page to page in the switcher', () => {
     // Panels that stand on every route are about `CALL`, so a link that dropped the parameter would
     // show one call's transcript beside another call's canvas.
-    expect(JSON.stringify(workshop)).toContain("/${nav.segment}?call=${routeStore.params.call ?? ''}");
+    expect(JSON.stringify(workshop)).toContain("/${nav.segment}?call=${navigation.params.call ?? ''}");
   });
 
   it('leaves the delete confirmation to the host, panel or not', () => {
@@ -543,10 +557,10 @@ describe('the workshop template’s call selection', () => {
     */
     const calls = JSON.stringify(workshop.meta?.panels?.find((panel) => panel.id === 'calls'));
 
-    expect(calls).toContain('spaceStore.deleteCollection');
+    expect(calls).toContain('ops.core.deletePost');
     expect(calls).not.toContain('Delete this call?');
     // The row's own id, not a dialog's holding pen — there is no dialog in between any more.
-    expect(calls).toContain('"args":[{"$":"call.id"}]');
+    expect(calls).toContain('"args":[{"$":"{ post: call.id }"}]');
     /*
       Whether the deleted call was the one on screen is captured on the click, not asked afterwards:
       by the time the delete resolves the record is gone and the row with it, so an `onSuccess`
@@ -578,7 +592,7 @@ describe('the workshop template’s call selection', () => {
 
   it('draws a card nobody has agreed to yet as unsettled, and offers the decision on it', () => {
     /*
-      An extraction pass can stage a whole record, and a staged record is in the graph: it answers
+      An interpretation pass can stage a whole record, and a staged record is in the graph: it answers
       the canvas's query exactly as an accepted one does, so the card was indistinguishable from one
       somebody had said yes to. The proposal list is the only thing that knows the difference.
     */
@@ -630,14 +644,14 @@ describe('the workshop template’s call selection', () => {
     expect(json).toContain('{"when":{"data.changed":true},"style":{"borderColor":"warning-text","borderWidth":2}}');
     expect(json).toContain('"id":"review"');
     expect(json).toContain(
-      `"hidden":{"$":"(routeStore.params.suggestions == 'hide') ? modules.transcribe.unconfirmedIds : []"}`,
+      `"hidden":{"$":"(navigation.params.suggestions == 'hide') ? modules.transcribe.unconfirmedIds : []"}`,
     );
     expect(json).toContain('"$invoke":"modules.transcribe.applyChange"');
     // Said in the key, which carries every reason a card is off the canvas, and nowhere else: a chip
     // over the corner spoke for one of the three and stood beside the panel already saying it.
     expect(json).not.toContain('Pending acceptance hidden');
     /*
-      Parked in slots a card fits, and pinned where it is drawn when kept.
+      Parked in slots a card fits. Keeping one changes trust only: placing it is a drag, a separate act.
 
       Inside the layout expression now, because the canvas has a second reading — see `canvasTree` in the kit.
       Asserted as the branch rather than as the whole prop: what matters is that the freeform side is
@@ -645,39 +659,39 @@ describe('the workshop template’s call selection', () => {
     */
     expect(json).toContain(`{ type: 'manual', options: { size: { width: 180, height: 135 }`);
     expect(json).toContain(
-      `"$invoke":"recordStore.placeOnCanvas","args":[{"$":"${SPACE_CANVAS_EXPR}"},{"$":"event.recordId"},{"$":"event.recordType"},{"$":"event.x"},{"$":"event.y"}]`,
+      `{"$if":{"condition":{"$":"event.action == 'accept'"},"then":{"$invoke":"modules.transcribe.acceptProposal","args":[{"$":"event.recordId"}]}}}`,
     );
     // The calendar reads its events through the same filter the board does.
     expect(json).toContain(
-      "((routeStore.params.suggestions == 'hide') ? local.events.filter(r, !(r.id in modules.transcribe.unconfirmedIds)) : local.events)",
+      "((navigation.params.suggestions == 'hide') ? local.events.filter(r, !(r.id in modules.transcribe.unconfirmedIds)) : local.events)",
     );
   });
 
-  it('draws the canvas off the call’s own list of what is being extracted', () => {
+  it('draws the canvas off the call’s own list of what is being interpreted', () => {
     /*
       What a space extracts is a community decision, changeable mid-call from the chips the
-      extraction panel draws. Anything downstream that named the kinds itself was therefore a bug
+      interpretation panel draws. Anything downstream that named the kinds itself was therefore a bug
       waiting on one click: `['TaskBlock', 'EventBlock']` was written into the canvas's `contains`,
       so turning a third model on produced records in the collection and nothing on the canvas, with
       no sign of why.
 
       Read per call rather than for the live one. Those differ the moment somebody narrows a call,
       and the canvas is about whichever call the address names — which is exactly the mismatch that
-      made this template's own extraction panel wrong before the module's absorbed it.
+      made this template's own interpretation panel wrong before the module's absorbed it.
     */
     const json = JSON.stringify(workshop);
 
     // Every kind the space could extract, whether or not a call has it ticked now — the canvas is the
     // space's, and over the space collection rather than inside the canvas record.
-    expect(json).toContain('"contains":{"$":"shapeStore.extractionCandidates"}');
-    expect(json).toContain('"members":{"id":{"$":"spaceStore.root"},"via":"children"}');
+    expect(json).toContain('"contains":{"$":"recordTypes.interpretable"}');
+    expect(json).toContain('"members":{"id":{"$":"spaceSettings.currentSpace.root"},"via":"children"}');
     expect(json).not.toContain('"TaskBlock","EventBlock"');
   });
 
   it('inspects the selected card from a panel, through the model’s own declaration', () => {
     /*
       A community defines a model, extraction writes one, and it lands on the canvas as a card nobody
-      can look inside. The panel names no property of anything: `recordStore.displays` is derived
+      can look inside. The panel names no property of anything: `recordTypes.displays` is derived
       from the model's own declaration, so a model adopted this morning renders with nothing written
       for it.
 
@@ -689,7 +703,7 @@ describe('the workshop template’s call selection', () => {
     const json = JSON.stringify(workshop);
 
     expect(inspector).toBeTruthy();
-    expect(JSON.stringify(inspector)).toContain('recordStore.displays[routeStore.params.cardType]');
+    expect(JSON.stringify(inspector)).toContain('recordTypes.displays[navigation.params.cardType]');
     expect(json).toContain('"syncParam":"card"');
     expect(json).toContain('"syncParam":"cardType"');
     // Set from the click, cleared only when the selection actually empties — an unguarded clear
@@ -719,13 +733,14 @@ describe('the workshop template’s call selection', () => {
     /*
       And the drop writes the connection rather than asking about it.
 
-      `connectNodesNow`, not `connectNodes` — the substring is why this asserts the whole action
-      path. The knowledge map keeps the form, where the claim is what the map is for; here the
-      arrangement is the work and a modal per line is a mode change in the middle of a spatial
-      gesture, on the one surface where every other gesture writes silently.
+      `ops.core.connectRecords` on the gesture itself, keyed by the two ends' titles, rather than the
+      record form opened on a link. The knowledge map keeps the form, where the claim is what the map
+      is for; here the arrangement is the work and a modal per line is a mode change in the middle of
+      a spatial gesture, on the one surface where every other gesture writes silently.
     */
-    expect(json).toContain('"$invoke":"recordStore.connectNodesNow"');
-    expect(json).not.toContain('"$invoke":"recordStore.connectNodes"');
+    expect(json).toContain('"$invoke":"ops.core.connectRecords"');
+    expect(json).toContain('sourceTitle: event.sourceLabel, targetTitle: event.targetLabel');
+    expect(json).not.toContain('{ link: { source: event.sourceId');
     /*
       With the new line selected, which is the half that makes it discoverable.
 
@@ -734,13 +749,12 @@ describe('the workshop template’s call selection', () => {
     */
     expect(json).toContain('{"$setLocal":"inspecting","value":{"$":"result"}}');
     /*
-      The record form is still here, and still needed: `createOnCanvas` opens a draft, and a draft
-      whose non-nullness mounts a modal needs something to mount it. The modal is placed by the
-      default template's graph view, and this template supplies its own canvas — so without it the
-      double-click completed, the store opened a form, and the screen showed nothing.
+      The record form is still here, and still needed: the chooser opens it on a kind, and the form
+      is held in this route's own locals — so without it the double-click completed, the chooser
+      closed, and the screen showed nothing.
     */
-    expect(json).toContain('recordStore.recordDraft');
-    expect(json).toContain('recordStore.saveRecord');
+    expect(json).toContain('"condition":{"$":"local.recordForm"}');
+    expect(json).toContain('"$invoke":"ops.core.createRecord"');
   });
 
   it('gives a drawn line a way to be removed, since nothing asks before it exists', () => {
@@ -760,18 +774,19 @@ describe('the workshop template’s call selection', () => {
 
     /*
       A line has no placement, so taking it off the canvas and deleting it are the same act — and it
-      goes through `record.delete`, which the host guards, so the keystroke still asks before it
-      destroys anything.
+      goes through `ops.core.deleteRecords`, destructive, which the host guards, so the keystroke
+      still asks before it destroys anything.
 
       Guarded on `kind == 'edge'` rather than on `recordId` alone, because a *card* now answers the
       same key differently: see the test below.
     */
     expect(json).toContain('"condition":{"$":"event.kind == \'edge\' && event.recordId"}');
-    expect(json).toContain('"$invoke":"record.delete"');
+    expect(json).toContain('"$invoke":"ops.core.deleteRecords"');
 
     // And the panel's own, which takes the id from the address rather than from a node payload —
-    // the inspector is a panel, so the selection reaches it as parameters and nothing else.
-    expect(json).toContain('"args":[{"$":"routeStore.params.cardType"},{"$":"routeStore.params.card"}]');
+    // the inspector is a panel, so the selection reaches it as parameters and nothing else. Under the
+    // canvas's undo key, so the canvas's undo forgets what it deleted.
+    expect(json).toContain('[{ recordId: navigation.params.card, recordType: navigation.params.cardType }]');
   });
 
   it('asks once about a whole selection rather than once per card', () => {
@@ -782,7 +797,8 @@ describe('the workshop template’s call selection', () => {
     */
     const json = JSON.stringify(workshop);
 
-    expect(json).toContain('"$invoke":"recordStore.deleteRecords"');
+    expect(json).toContain('"$invoke":"ops.core.deleteRecords"');
+    expect(json).not.toContain('recordStore.deleteRecords');
     expect(json).toContain('"condition":{"$":"count(event.records)"}');
     expect(json).toContain('"id":"delete"');
   });
@@ -824,8 +840,8 @@ describe('the workshop template’s call selection', () => {
 
     // Undo takes the canvas as an argument, which is the whole of the scoping: there is no separate
     // "point the stack here" call for this template to have forgotten.
-    expect(json).toContain('"$invoke":"recordStore.undoCanvas"');
-    expect(json).toContain('"$invoke":"recordStore.redoCanvas"');
+    expect(json).toContain('"$invoke":"weApp.content.undoCanvas"');
+    expect(json).toContain('"$invoke":"weApp.content.redoCanvas"');
   });
 
   it('puts undo where it can be reached without the canvas having focus', () => {
@@ -839,11 +855,11 @@ describe('the workshop template’s call selection', () => {
     */
     const json = JSON.stringify(workshop);
 
-    expect(json).toContain('"arrow-u-up-left"');
-    expect(json).toContain('"arrow-u-up-right"');
-    expect(json).toContain('!recordStore.canvasHistory.canUndo');
+    expect(json).toContain('"arrow-counter-clockwise"');
+    expect(json).toContain('"arrow-clockwise"');
+    expect(json).toContain(`!(history.of['canvas:' + (${SPACE_CANVAS_EXPR})].canUndo ?? false)`);
     // Disabled rather than hidden, and each says what it would put back.
-    expect(json).toContain('recordStore.canvasHistory.undoLabel');
+    expect(json).toContain(`history.of['canvas:' + (${SPACE_CANVAS_EXPR})].undoLabel`);
   });
 
   it('offers a connection’s kind where the line is read, not only where it was drawn', () => {
@@ -874,15 +890,15 @@ describe('the workshop template’s call selection', () => {
 
   it('accounts for both of the module’s panels, so neither is drawn twice', () => {
     /*
-      The transcript entry named the module and the extraction entry named nothing, so the module's
-      own extraction surface had no counterpart here — it opened *beside* this template's version the
+      The transcript entry named the module and the interpretation entry named nothing, so the module's
+      own interpretation surface had no counterpart here — it opened *beside* this template's version the
       moment a pass ran. Two entries naming two docks line up one-to-one with what the module
       contributes, which is what makes placing them mean something.
     */
     const panels = workshop.meta?.panels ?? [];
     const placed = panels.filter((panel) => panel.module === 'transcribe');
 
-    expect(placed.map((panel) => panel.dock).sort()).toEqual(['extraction', 'transcript']);
+    expect(placed.map((panel) => panel.dock).sort()).toEqual(['interpretation', 'transcript']);
   });
 
   it('offers a delete on every card, not only on the unsettled ones', () => {
@@ -890,21 +906,23 @@ describe('the workshop template’s call selection', () => {
       Extraction proposes things that are simply wrong about a conversation, and one that has been
       accepted — or predates the proposal machinery — had no way off the canvas from the canvas.
 
-      Through `record.delete` rather than a store action, so it is guarded by the host's own
-      confirmation like every destructive call a template can name. The accept and discard controls
+      Through `ops.core.deleteRecords` rather than a store action, so it is guarded by the host's own
+      confirmation like every destructive call a template can name, and under the canvas's undo key,
+      so an undo after it has nothing left naming the card. The accept and discard controls
       need none: discarding a suggestion removes something nobody agreed to, and a dialog in front of
       that is a question about a question.
     */
     const json = JSON.stringify(workshop);
 
     expect(json).toContain('"id":"delete","icon":"trash"');
-    expect(json).toContain('record.delete');
+    expect(json).toContain('"$invoke":"ops.core.deleteRecords"');
+    expect(json).not.toContain('"$invoke":"record.delete"');
   });
 
   it('does not offer delete beside discard on a card still awaiting a decision', () => {
     /*
       They look like the same button and are not. Discarding resolves the suggestion; deleting only
-      removes the record, leaving the staged overlay behind it — so the extraction panel would go on
+      removes the record, leaving the staged overlay behind it — so the interpretation panel would go on
       offering a decision about something that no longer exists.
 
       `{ exists: false }` rather than `{ not: true }`: the seed writes the flag only on the cards it
@@ -912,7 +930,10 @@ describe('the workshop template’s call selection', () => {
     */
     const json = JSON.stringify(workshop);
 
-    expect(json).toContain('"id":"delete","icon":"trash","title":"Delete","when":{"data.pending":{"exists":false}}');
+    // Nor on a node standing for a group of cards, where it would delete the record behind it.
+    expect(json).toContain(
+      '"id":"delete","icon":"trash","title":"Delete","when":{"data.pending":{"exists":false},"kind":{"not":"cluster"}}',
+    );
   });
 
   it('places the transcribe module’s transcript panel rather than writing a second one', () => {
@@ -981,7 +1002,7 @@ describe('the timeline’s sections', () => {
     // that a rail wired to nothing is a lie, so each section here reads a store or a query.
     expect(panels.map((panel) => panel.home)).toEqual(['right', 'right']);
     const json = JSON.stringify(panels);
-    expect(json).toContain('spaceStore.members');
+    expect(json).toContain('identity.memberDids');
     expect(json).toContain('SignalType');
   });
 
@@ -1004,7 +1025,7 @@ describe('the workshop’s left-hand lane', () => {
   const left = (workshop.meta?.panels ?? []).filter((panel) => panel.snap === 'left');
 
   it('is one sidebar cut in two — both displacing, sharing a band', () => {
-    expect(left.map((panel) => panel.id)).toEqual(['transcript', 'extraction']);
+    expect(left.map((panel) => panel.id)).toEqual(['transcript', 'interpretation']);
     expect(left.every((panel) => panel.displace && panel.band === 0)).toBe(true);
     expect(left.map((panel) => panel.order)).toEqual([0, 1]);
   });
@@ -1195,10 +1216,10 @@ describe('the workshop’s key', () => {
       does. And every navigation this template makes spells its query in full — an explicit `?`
       drops what the address held — so each one has to carry it or a page switch resets the colours.
     */
-    expect(panel('key')).toContain('routeStore.setParam');
+    expect(panel('key')).toContain('navigation.setParam');
     expect(panel('key')).toContain(`"${LENS_PARAM}"`);
     // The switcher, and the one navigation the calls panel and the start button share.
-    expect(json).toContain(`?call=\${routeStore.params.call ?? ''}${LENS_QUERY}`);
+    expect(json).toContain(`?call=\${navigation.params.call ?? ''}${LENS_QUERY}`);
     expect(json).toContain(`?call=\${''}${LENS_QUERY}`);
     // A result equal to the default is written as nothing, so an ordinary link stays clean.
     expect(JSON.stringify(toggleLens('state'))).toContain("? '' : 'none'");
@@ -1218,9 +1239,9 @@ describe('the workshop’s key', () => {
     expect(canvas).not.toContain('"typeStyles":"TypeStyle"');
     expect(canvas).toContain('"anchor":"Space","via":"typeStyles"');
     expect(canvas).toContain((KIND_CARD_RULES as { $: string }).$);
-    expect(canvas).toContain("spaceStore.taskStates.map(s, { when: { 'data.status': s.slug }");
+    expect(canvas).toContain("vocabulary.taskStates.map(s, { when: { 'data.status': s.slug }");
     // The query waits for the space rather than reading every canvas's key while it settles.
-    expect(canvas).toContain('"when":{"$":"spaceStore.currentSpace.id"}');
+    expect(canvas).toContain('"when":{"$":"spaceSettings.currentSpace.id"}');
   });
 
   it('hides a card’s own colour while a lens is on, and never its size', () => {
@@ -1255,10 +1276,10 @@ describe('the workshop’s key', () => {
     expect(entry?.route).toBeUndefined();
 
     const key = panel('key');
-    expect(key).toContain("'canvas' in routeStore.segments");
+    expect(key).toContain("'canvas' in navigation.segments");
     expect(key).toContain('Colours are on the canvas.');
     // The subscriptions stay outside the branch, so crossing back does not refetch them.
-    const body = key.slice(key.indexOf("'canvas' in routeStore.segments"));
+    const body = key.slice(key.indexOf("'canvas' in navigation.segments"));
     expect(body).not.toContain('"entity":"TypeStyle"');
     expect(body).not.toContain('"entity":"Placement"');
   });
@@ -1276,16 +1297,16 @@ describe('the workshop’s key', () => {
     */
     const key = panel('key');
 
-    expect(key).toContain('recordStore.setSpaceTypeColor');
-    expect(key).toContain('spaceStore.currentSpace.id');
+    expect(key).toContain('"$invoke":"ops.core.colorSpaceType"');
+    expect(key).not.toContain('recordStore.setSpaceTypeColor');
+    expect(key).toContain('spaceSettings.currentSpace.id');
     expect(key).not.toContain('recordStore.setTypeColor');
-    expect(key).toContain('"$invoke":"spaceStore.updateTaskState"');
-    expect(key).toContain('"$invoke":"shellStore.openSpaceSettings","args":["vocabulary"]');
-    expect(key).toContain('spaceStore.offeredTaskStates');
-    // A state is addressed by slug, which is what lets one of the three virtual defaults be coloured
-    // at all: writing to it is the act that adopts it.
-    expect(key).toContain('"args":[{"$":"state.slug"},{"color":{"$":"event.detail"}}]');
-    expect(key).toContain('"args":[{"$":"state.slug"},{"color":""}]');
+    expect(key).toContain('"$invoke":"ops.core.updateTaskState"');
+    expect(key).toContain('"$invoke":"shell.openSpaceSettings","args":["vocabulary"]');
+    expect(key).toContain('vocabulary.offeredTaskStates');
+    // A state is addressed by slug, which is what every task holding it stores.
+    expect(key).toContain('"args":[{"$":"{ slug: state.slug, color: event.detail }"}]');
+    expect(key).toContain('"args":[{"$":"{ slug: state.slug, color: \'\' }"}]');
     // Naming a state is Settings' business; the key only ever changes one that exists.
     expect(key).not.toContain('createTaskState');
     // The same picker the vocabulary uses, tokens first, on every row of the key: the three canvas
@@ -1306,7 +1327,7 @@ describe('the workshop’s key', () => {
     const key = panel('key');
 
     expect(key).toContain('"type":"we-switch"');
-    expect(key).toContain('routeStore.setParam');
+    expect(key).toContain('navigation.setParam');
     // Each list is behind its own lens rather than merely faded.
     expect(key).not.toContain('? 1 : 0.6');
     expect(key).toContain(`"condition":{"$":"${BY_KIND}"},"enterTransition"`);
@@ -1328,14 +1349,14 @@ describe('the workshop’s key', () => {
     expect(key).toContain('"Cards"');
     expect(key).toContain('"Background"');
     expect(key).toContain('"Connections"');
-    for (const reserved of [CARD_KEY, CANVAS_KEY, LINK_KEY]) expect(key).toContain(`"${reserved}"`);
+    for (const reserved of [CARD_KEY, CANVAS_KEY, LINK_KEY]) expect(key).toContain(`nodeType: '${reserved}'`);
     // The graph takes them as its base fill, its ground and its edge colour.
     expect(canvas).toContain(`[{ style: { color: ${CARD_FILL} } }]`);
     expect(canvas).toContain(`"bg":{"$":"${CANVAS_FILL}"}`);
     expect(canvas).toContain(`"showLabel":true,"color":{"$":"${LINK_FILL}"}`);
     // The per-kind rules are built from the space's kinds, never from these rows, so none becomes a
     // rule matching a type called `@card`.
-    expect(canvas).toContain('recordStore.kinds.map(k, { when: { type: k.value }');
+    expect(canvas).toContain('recordTypes.kinds.map(k, { when: { type: k.value }');
     expect(canvas).not.toContain('local.typeStyles.filter(s');
   });
 
@@ -1348,7 +1369,8 @@ describe('the workshop’s key', () => {
     const key = panel('key');
     const canvas = route('/canvas');
 
-    for (const reserved of [HEAT_LOW_KEY, HEAT_HIGH_KEY, HEAT_NONE_KEY]) expect(key).toContain(`"${reserved}"`);
+    for (const reserved of [HEAT_LOW_KEY, HEAT_HIGH_KEY, HEAT_NONE_KEY])
+      expect(key).toContain(`nodeType: '${reserved}'`);
     // The legend is the scale as the cards are shaded by it, blended the same way.
     expect(key).toContain("'linear-gradient(to right in oklch, '");
     // A card nobody has answered is outside the scale, in a colour of its own the community can set.
@@ -1370,12 +1392,12 @@ describe('the workshop’s key', () => {
       `Relationship` is one of the models a call can extract, and the kinds come from that list — so
       it was offered a colour in the Kinds section, where picking one changed nothing at all: the
       canvas seed takes relationships as `connections` and draws them as lines, and a line has no
-      fill. Its colour is the Connections row now: the query for what extraction wrote does not ask
+      fill. Its colour is the Connections row now: the query for what interpretation wrote does not ask
       for it, and the kinds list skips it again for a placement that names it.
     */
     const key = panel('key');
 
-    expect(key).toContain(`(shapeStore.extractionCandidates).filter(k, k != '${LINK_ENTITY}')"`);
+    expect(key).toContain(`(recordTypes.interpretable).filter(k, k != '${LINK_ENTITY}')"`);
     expect(key).toContain(`local.placements.map(p, p.nodeType)).filter(k, k != '${LINK_ENTITY}')`);
   });
 
@@ -1458,7 +1480,7 @@ describe('the workshop’s key', () => {
     for (const path of ['/kanban', '/calendar']) {
       expect(route(path), path).not.toContain('local.typeStyles');
       expect(route(path), path).not.toContain('"entity":"Placement"');
-      // `stateFill`'s own tell. Not a bare `spaceStore.taskStates`, which the board still reads for
+      // `stateFill`'s own tell. Not a bare `vocabulary.taskStates`, which the board still reads for
       // `arrangedBoard` and for the name on a lane card's state badge — the thing being asserted is
       // that no state reaches a *colour*, not that the board has stopped knowing what states exist.
       expect(route(path), path).not.toContain("semantic == 'done'");
@@ -1468,7 +1490,7 @@ describe('the workshop’s key', () => {
     // community's colour per kind, the vocabulary's per state, and the card's own off its placement.
     const canvas = route('/canvas');
     expect(canvas).toContain((KIND_CARD_RULES as { $: string }).$);
-    expect(canvas).toContain("spaceStore.taskStates.map(s, { when: { 'data.status': s.slug }");
+    expect(canvas).toContain("vocabulary.taskStates.map(s, { when: { 'data.status': s.slug }");
     expect(canvas).toContain("{ from: 'data.canvasColor' }");
     // And it still declares the key it reads — a query hoisted to the root does not reach past a
     // `$routes` outlet, so losing this is how the canvas would quietly fall back to the defaults.
@@ -1490,9 +1512,9 @@ describe('the workshop’s key', () => {
     expect(canvas).toContain('"id":"cardShape","control":"shape"');
     expect(canvas).toContain('"id":"contentScale","control":"scale"');
     expect(canvas).toContain(
-      `"$invoke":"recordStore.setCardStyle","args":[{"$":"${SPACE_CANVAS_EXPR}"},{"$":"event.recordId"},{"$":"event.action"},{"$":"event.value"}]`,
+      `"$invoke":"ops.core.styleCards","args":[{"$":"{ canvas: (${SPACE_CANVAS_EXPR}), nodes: [event.recordId], fields: put({}, event.action, event.value ? event.value : null) }"}`,
     );
-    expect(canvas).toContain('"$invoke":"recordStore.previewCardStyle"');
+    expect(canvas).toContain("{ preview: 'style ' + event.recordId + ' ' + event.action }");
     // Not on a suggestion, which offers the decision and nothing else.
     expect(canvas).toContain('"value":{"from":"data.canvasColor"},"when":{"data.pending":{"exists":false}}');
     // Picking a colour turns the lenses off, so the pick is visible.
@@ -1514,30 +1536,29 @@ describe('the workshop’s canvas', () => {
   it('asks what goes here on a double-click, and offers a note or any model the space can make', () => {
     /*
       One gesture for every kind. A note goes through the composer, which is how a document is
-      authored; a record goes through the generic form, opened by `createOnCanvas` — which remembers
-      the canvas and the point — and then switched to the chosen model, since the first opens on
-      whichever is offered first. Nothing is written until the form is submitted.
+      authored; a record goes through the record form, opened on the chosen kind and aimed at the
+      canvas and the point. Nothing is written until the form is submitted.
     */
     expect(canvas).toContain("'canvas-double-click'");
     // Only with a call on screen: every choice writes against it, so without one the chooser offered
     // a list of things that could only fail.
     expect(canvas).toContain(
-      `"onCanvasDoubleClick":{"$if":{"condition":{"$":"${SPACE_CANVAS_EXPR}"},"then":[{"$setLocal":"newAt","value":{"$":"event"}},{"$setLocal":"chooserOpen","value":true}]}}`,
+      `"onCanvasDoubleClick":{"$if":{"condition":{"$":"${SPACE_CANVAS_EXPR}"},"then":[{"$setLocal":"newAt","value":{"$":"{ x: event.x, y: event.y }"}},{"$setLocal":"newFrom","value":{"$":"event.sourceId ? { id: event.sourceId, type: event.sourceType, title: event.sourceLabel } : null"}},{"$setLocal":"chooserOpen","value":true}]}}`,
     );
     // One searchable grid over the one list — the note, this space's types, then blocks led by tasks
     // and events (see `typePicker`). A composed kind opens the composer, anything else the form.
     expect(canvas).toContain('"placeholder":"Search types…"');
     expect(canvas).toContain(
-      "distinct(['TaskBlock', 'EventBlock', 'ImageBlock', 'AudioBlock', 'VideoBlock', 'TextBlock', 'FileBlock', 'LocationBlock', 'LinkBlock', 'CodeBlock', 'TagBlock', 'CalloutBlock'], recordStore.creatableEntities",
+      "distinct(['TaskBlock', 'EventBlock', 'ImageBlock', 'AudioBlock', 'VideoBlock', 'TextBlock', 'FileBlock', 'LocationBlock', 'LinkBlock', 'CodeBlock', 'TagBlock', 'CalloutBlock'], recordTypes.creatable",
     );
     // Back from the form or the composer reopens this chooser — and not for a drawn connection. In
     // the modal's top-left corner, not in the title's line.
-    expect(canvas).toContain('"condition":{"$":"!recordStore.pendingLink"}');
+    expect(canvas).toContain('"condition":{"$":"!local.recordForm.link"}');
     expect(canvas).toContain('"slot":"start-button"');
     // No model picker in the form: the kind was just chosen.
     expect(canvas).not.toContain('"label":"Entity"');
     // A pin rather than two number boxes, for anything with a latitude and a longitude.
-    expect(canvas).toContain('"$invoke":"recordStore.setRecordPlace"');
+    expect(canvas).toContain('placedValues({ form: local.recordModel');
     expect(canvas.split('{"$setLocal":"chooserOpen","value":true}').length - 1).toBeGreaterThanOrEqual(3);
     expect(canvas).toContain(
       `"condition":{"$":"kind.via == 'composer'"},"then":{"$setLocal":"newNoteOpen","value":true}`,
@@ -1545,24 +1566,23 @@ describe('the workshop’s canvas', () => {
     // A collection is called a note here; its description says it is a document of blocks.
     expect(canvas).toContain("(kind.via == 'composer' ? 'Note' : kind.label)");
     expect(canvas).toContain(
-      `"$invoke":"recordStore.createOnCanvas","args":[{"$":"${SPACE_CANVAS_EXPR}"},{"$":"local.newAt.x"},{"$":"local.newAt.y"}]`,
+      `{"$setLocal":"recordForm","merge":{"entity":{"$":"kind.value"},"canvas":{"$":"${SPACE_CANVAS_EXPR}"},"at":{"$":"local.newAt"}}}`,
     );
-    expect(canvas).toContain('"$invoke":"recordStore.setRecordEntity","args":[{"$":"kind.value"}]');
-    expect(canvas).toContain('"$invoke":"recordStore.createCardOnCanvas"');
+    expect(canvas).toContain('"$invoke":"weApp.content.createCardOnCanvas"');
     expect(canvas).toContain('"at":{"$":"local.newAt"}');
   });
 
   it('opens a note in the composer on a double-click, and only a note', () => {
     expect(canvas).toContain("'node-double-click'");
     expect(canvas).toContain(`"onNodeDoubleClick":{"$if":{"condition":{"$":"event.recordType == 'CollectionBlock'"}`);
-    expect(canvas).toContain('"$invoke":"spaceStore.updatePost","args":[{"$":"note.id"},{"$":"arg"}]');
+    expect(canvas).toContain('"post":{"$":"note.id"}');
     expect(canvas).toContain("local.inspectingType == 'CollectionBlock'");
   });
 
   it('takes a drop from the Pocket, through the store’s own refusals', () => {
     // The graph hands the template a world point; the store refuses another space's record.
     expect(canvas).toContain(
-      `"onDrop":{"$invoke":"recordStore.dropOnCanvas","args":[{"$":"${SPACE_CANVAS_EXPR}"},{"$":"event"}]}`,
+      `"onDrop":{"$invoke":"weApp.content.dropOnCanvas","args":[{"$":"${SPACE_CANVAS_EXPR}"},{"$":"event"}]}`,
     );
   });
 
@@ -1576,15 +1596,15 @@ describe('the workshop’s canvas', () => {
     /*
       The inspector already shows every value a record has, so it is the surface that edits them.
       Each control writes as it commits — no Save button, since a record is shared and a buffered
-      form would be state nobody else could see — through the one action that takes the field name.
+      form would be state nobody else could see — through the one operation, the field named in it.
     */
     const inspector = panel('inspector');
 
     expect(inspector).toContain('"$toggleLocal":"editing"');
     expect(inspector).toContain(
-      '"$invoke":"recordStore.updateRecordField","args":[{"$":"routeStore.params.cardType"},{"$":"routeStore.params.card"},{"$":"field.name"},{"$":"event.detail"}]',
+      '"$invoke":"ops.core.editRecord","args":[{"entity":{"$":"navigation.params.cardType"},"id":{"$":"navigation.params.card"},"fields":{"$":"put({}, field.name, event.detail)"}}]',
     );
-    expect(inspector).not.toContain('saveRecord');
+    expect(inspector).not.toContain('ops.core.createRecord');
     /*
       Typed controls commit on change, never on input — a keystroke is not a write to a record
       everybody else is reading.
@@ -1600,7 +1620,7 @@ describe('the workshop’s canvas', () => {
       if (Array.isArray(value)) return value.forEach(seek);
       if (!value || typeof value !== 'object') return;
       for (const [key, inner] of Object.entries(value as Record<string, unknown>)) {
-        if (key === 'onInput' && JSON.stringify(inner).includes('updateRecordField')) {
+        if (key === 'onInput' && JSON.stringify(inner).includes('ops.core.editRecord')) {
           writesOnInput.push(JSON.stringify(inner));
         }
         seek(inner);
@@ -1623,7 +1643,7 @@ describe('the workshop’s canvas', () => {
     */
     const inspector = panel('inspector');
 
-    expect(inspector).toContain('"when":{"$":"routeStore.params.card"}');
+    expect(inspector).toContain('"when":{"$":"navigation.params.card"}');
     /*
       And with nothing selected it is the placeholder that shows, not a heading. "Untitled" stood
       here in heading type for a record with neither a name nor a document, on the argument that a
@@ -1637,7 +1657,7 @@ describe('the workshop’s canvas', () => {
     // arrive anywhere usable. This panel's case for existing is reading a card *without* leaving
     // the arrangement it is in, so the way out was the convenience rather than the feature.
     expect(inspector).not.toContain('Open full record');
-    expect(inspector).not.toContain('/record/${routeStore.params.cardType}');
+    expect(inspector).not.toContain('/record/${navigation.params.cardType}');
   });
 
   it('lists in the key only the kinds on this canvas', () => {
@@ -1653,7 +1673,7 @@ describe('the workshop’s canvas', () => {
 
     expect(key).not.toContain('"found":{"entity":{"$":"kind"}');
     expect(key).not.toContain('placement.nodeType != prev.nodeType');
-    expect(key).toContain('"onCall":{"entity":{"$":"(shapeStore.extractionCandidates)');
+    expect(key).toContain('"onCall":{"entity":{"$":"(recordTypes.interpretable)');
     expect(key).toContain('distinct(local.onCall.map(r, r.__subjectClass), local.placements.map(p, p.nodeType))');
     expect(key).toContain("'CollectionBlock' ? 'Note'");
   });
@@ -1663,7 +1683,9 @@ describe('the workshop’s canvas', () => {
     // must not flash the sentence while its queries are still out.
     const key = panel('key');
 
-    expect(key).toContain('"condition":{"$":"local.onCallLoaded && local.placementsLoaded && !count(distinct(');
+    expect(key).toContain(
+      '"condition":{"$":"answered(local.onCallStatus) && answered(local.placementsStatus) && !count(distinct(',
+    );
     expect(key).toContain('No kinds yet. They appear here as cards land on the canvas — double-click it to add one.');
     expect(key).not.toContain('Nothing on the canvas yet. Double-click it to add something.');
   });
@@ -1681,15 +1703,16 @@ describe('the workshop’s people', () => {
 
   it('puts who is on each card on the kanban, with a filter', () => {
     const kanban = route('/kanban');
-    expect(kanban).toContain('"$invoke":"spaceStore.setInvolvement"');
+    expect(kanban).toContain('"$invoke":"ops.core.setOwnInvolvement"');
+    expect(kanban).toContain('"$invoke":"ops.core.setInvolvement"');
     expect(kanban).toContain('"syncParam":"who"');
     expect(kanban).toContain('Group by person');
     // Where a card came from is a mark and a hovercard line, never the author's name on its face.
     // Each card says where it came from itself, whichever call that was — the board is the space's.
     expect(kanban).toContain('card.extractedFrom');
     // Pressing a card opens it in the inspector through the same parameters the canvas writes.
-    expect(kanban).toContain('"$invoke":"routeStore.setParam","args":["card",{"$":"card.id"}]');
-    expect(kanban).toContain('Extracted from the conversation');
+    expect(kanban).toContain('"$invoke":"navigation.setParam","args":["card",{"$":"card.id"}]');
+    expect(kanban).toContain('Interpreted from the conversation');
   });
 
   it('keeps a card selected while its own menus are open, and lets go on a press anywhere else', () => {
@@ -1699,17 +1722,17 @@ describe('the workshop’s people', () => {
       A press on the faces or the move menu is a press on the card too, so a card that let go of itself
       on a second press deselected itself behind the menu that press opened. A press only selects.
     */
-    expect(route('/kanban')).not.toContain('"condition":{"$":"card.id == routeStore.params.card"}');
+    expect(route('/kanban')).not.toContain('"condition":{"$":"card.id == navigation.params.card"}');
     expect(route('/kanban')).toContain('{"$setLocal":"pressedCard","value":true}');
     // The page lets go — both parameters, so no type is left behind to be read without its card.
     expect(onClick).toContain('local.pressedCard');
-    expect(onClick).toContain('{"$invoke":"routeStore.setParam","args":["card",null]}');
-    expect(onClick).toContain('{"$invoke":"routeStore.setParam","args":["cardType",null]}');
+    expect(onClick).toContain('{"$invoke":"navigation.setParam","args":["card",null]}');
+    expect(onClick).toContain('{"$invoke":"navigation.setParam","args":["cardType",null]}');
   });
 
   it('lets a member answer an event, reading answers rather than the call’s roster', () => {
     const calendar = route('/calendar');
-    expect(calendar).toContain('"$invoke":"spaceStore.respondTo"');
+    expect(calendar).toContain('"$invoke":"ops.core.respond"');
     expect(calendar).toContain('.committed');
     expect(calendar).not.toContain('event.participants');
     expect(calendar).not.toContain('setAttending');
@@ -1786,14 +1809,14 @@ describe('the inspector’s connections', () => {
   ];
   const scopeFor = (connections: unknown[], link: unknown[] = []) => ({
     local: { connections, link, relationshipKinds: kinds },
-    routeStore: { params: { card: 'me' } },
-    recordStore: { displays },
+    navigation: { params: { card: 'me' } },
+    recordTypes: { displays },
   });
 
   it('asks for the card’s connections at either end, with both ends hydrated', () => {
     // Native on AD4M: each arm is a triple pattern on the relation's predicate, the OR a UNION.
     expect(json).toContain(
-      '"where":{"OR":[{"source":{"$":"routeStore.params.card"}},{"target":{"$":"routeStore.params.card"}}]}',
+      '"where":{"OR":[{"source":{"$":"navigation.params.card"}},{"target":{"$":"navigation.params.card"}}]}',
     );
     expect(json).toContain('"include":{"source":true,"target":true}');
   });
@@ -1885,9 +1908,9 @@ describe('the inspector’s connections', () => {
   it('opens a row by writing the address the canvas follows', () => {
     // The panel cannot reach the canvas's locals; the address is the one thing both can see, and the
     // canvas binds `focus` to it — so a row opened here is selected and brought into view there.
-    expect(json).toContain('{"$invoke":"routeStore.setParam","args":["card",{"$":"conn.otherId"}]}');
-    expect(json).toContain('{"$invoke":"routeStore.setParam","args":["cardType","Relationship"]}');
-    expect(JSON.stringify(workshop)).toContain('"focus":{"$":"routeStore.params.card"}');
+    expect(json).toContain('{"$invoke":"navigation.setParam","args":["card",{"$":"conn.otherId"}]}');
+    expect(json).toContain('{"$invoke":"navigation.setParam","args":["cardType","Relationship"]}');
+    expect(JSON.stringify(workshop)).toContain('"focus":{"$":"navigation.params.card"}');
   });
 });
 
@@ -1897,17 +1920,27 @@ describe('the workshop inspector’s people', () => {
 
   it('names everyone on the selected record by part, with the card’s own picker', () => {
     expect(inspector).toContain('involvementMenu({ node: row.id');
-    expect(inspector).toContain('"$invoke":"spaceStore.setInvolvement"');
+    expect(inspector).toContain('"$invoke":"ops.core.setOwnInvolvement"');
+    expect(inspector).toContain('"$invoke":"ops.core.setInvolvement"');
+    // A task's state is asked for through the task workflow, never written raw.
+    expect(inspector).toContain("field.vocabulary == 'taskState'");
+    expect(inspector).toContain(
+      '"$invoke":"workflows.move","args":[{"$":"vocabulary.taskFlow"},{"$":"navigation.params.card"},{"$":"event.detail"}]',
+    );
+    // Where nothing asks for agreement, the move is the write.
+    expect(inspector).toContain(
+      '"$invoke":"ops.core.setTaskState","args":[{"$":"{ task: (navigation.params.card), state: event.detail }"}]',
+    );
     // Your own answer is withdrawn, never somebody else's.
-    expect(inspector).toContain('"$invoke":"spaceStore.respondTo","args":[{"$":"row.id"},""]');
-    expect(inspector).toContain('!holder.reflexive || holder.did == me.did');
+    expect(inspector).toContain('"$invoke":"ops.core.respond","args":[{"node":{"$":"row.id"}}]');
+    expect(inspector).toContain('!holder.reflexive || holder.did in identity.ownDids');
   });
 
   it('says where the record came from, which a card’s face no longer does', () => {
     expect(inspector).toContain('row.id in first(local.inspectedCall).extracted');
-    expect(inspector).toContain('Extracted from the conversation');
+    expect(inspector).toContain('Interpreted from the conversation');
     // Under the title and description, ahead of People, rather than at the foot of the panel.
-    expect(inspector.indexOf('Extracted from the conversation')).toBeLessThan(inspector.indexOf('involvementMenu('));
+    expect(inspector.indexOf('Interpreted from the conversation')).toBeLessThan(inspector.indexOf('involvementMenu('));
   });
 
   it('wraps where the record came from at words, with the glyph on its first line', () => {
@@ -1934,7 +1967,7 @@ describe('the workshop inspector’s people', () => {
   });
 
   it('offers no assignee text box beside the People section that answers it', () => {
-    expect(inspector).toContain("f.name != 'assignee' || !count(spaceStore.offeredInvolvementTypes");
+    expect(inspector).toContain("f.name != 'assignee' || !count(vocabulary.offeredInvolvementKinds");
   });
 
   it('sets section names apart from the properties under them', () => {
@@ -1951,7 +1984,7 @@ describe('the workshop inspector’s people', () => {
     /*
       The panel's sections were the one set that could not be folded, on a panel narrow enough that
       five of them is a lot of scrolling — and the pattern for folding one was written four times in
-      the extraction panel and nowhere else.
+      the interpretation panel and nowhere else.
 
       Persisted, not in the URL: how somebody likes the inspector folded is a preference, and a link
       they send should not impose it on whoever opens it.
@@ -1989,11 +2022,11 @@ describe('the chooser’s colours', () => {
     // every lookup miss, and every icon came out the plain card's colour.
     const glyph = kindGlyph('kind.value');
     const kind = { value: 'ImageBlock', label: 'Image' };
-    const recordStore = { kinds: [{ value: 'ImageBlock', hue: 'green' }] };
-    expect(run(glyph, { kind, recordStore, local: { typeStyles: [] } })).toBe('green-text');
+    const recordTypes = { kinds: [{ value: 'ImageBlock', hue: 'green' }] };
+    expect(run(glyph, { kind, recordTypes, local: { typeStyles: [] } })).toBe('green-text');
     const chosen = (color: string) => ({ typeStyles: [{ nodeType: 'ImageBlock', color }] });
-    expect(run(glyph, { kind, recordStore, local: chosen('#123456') })).toBe('#123456');
-    expect(run(glyph, { kind, recordStore, local: chosen('teal') })).toBe('teal-text');
+    expect(run(glyph, { kind, recordTypes, local: chosen('#123456') })).toBe('#123456');
+    expect(run(glyph, { kind, recordTypes, local: chosen('teal') })).toBe('teal-text');
   });
 });
 
@@ -2008,7 +2041,7 @@ describe('putting a kind away from the canvas', () => {
     } as never);
   const next = (hide: string, kind: string) => {
     const action = toggleKindShown('kind') as { args: [string, { $: string }] };
-    return run(action.args[1].$, { kind, routeStore: { params: { hide } } });
+    return run(action.args[1].$, { kind, navigation: { params: { hide } } });
   };
 
   it('adds a kind to the address, and takes it back out, leaving nothing when none is hidden', () => {
@@ -2016,7 +2049,7 @@ describe('putting a kind away from the canvas', () => {
     expect(next('ImageBlock', 'TextBlock')).toBe('ImageBlock,TextBlock');
     expect(next('ImageBlock,TextBlock', 'ImageBlock')).toBe('TextBlock');
     expect(next('TextBlock', 'TextBlock')).toBe('');
-    expect(run(HIDDEN_KINDS, { routeStore: { params: {} } })).toEqual([]);
+    expect(run(HIDDEN_KINDS, { navigation: { params: {} } })).toEqual([]);
   });
 
   it('hands the hidden kinds to the canvas', () => {
@@ -2039,7 +2072,7 @@ describe('folding a card on the canvas', () => {
   /** What the address would hold after the graph reported a press on one card's fold control. */
   const next = (fold: string, recordId: string, folded: boolean) => {
     const action = FOLD_FROM_GRAPH as { args: [string, { $: string }] };
-    return run(action.args[1].$, { event: { recordId, folded }, routeStore: { params: { fold } } });
+    return run(action.args[1].$, { event: { recordId, folded }, navigation: { params: { fold } } });
   };
 
   it('adds the card the graph folded, and takes it back out', () => {
@@ -2062,8 +2095,8 @@ describe('folding a card on the canvas', () => {
   });
 
   it('reads nothing at all as nothing folded', () => {
-    expect(run(FOLDED_CARDS, { routeStore: { params: {} } })).toEqual([]);
-    expect(run(FOLD_COUNT, { routeStore: { params: {} } })).toBe(0);
+    expect(run(FOLDED_CARDS, { navigation: { params: {} } })).toEqual([]);
+    expect(run(FOLD_COUNT, { navigation: { params: {} } })).toBe(0);
   });
 
   it('hands the folded cards to the canvas, and draws the lines a fold leaves behind', () => {
@@ -2089,8 +2122,8 @@ describe('folding a card on the canvas', () => {
 
     // Every path the template navigates to carries it: the page switcher and the call links.
     expect(workshop.split('&fold=').length).toBeGreaterThan(2);
-    expect(run(inner, { routeStore: { params: { fold: 'we://a' } } })).toBe('&fold=we://a');
-    expect(run(inner, { routeStore: { params: {} } })).toBe('');
+    expect(run(inner, { navigation: { params: { fold: 'we://a' } } })).toBe('&fold=we://a');
+    expect(run(inner, { navigation: { params: {} } })).toBe('');
   });
 
   it('lets a fold carry its contents when it is dragged', () => {
@@ -2102,8 +2135,8 @@ describe('folding a card on the canvas', () => {
       values out of the payload would silently drop every carried card and unfolding in a corner
       would scatter them back.
     */
-    expect(canvas).toContain('"onNodeDragEnd":{"$invoke":"recordStore.dragOnCanvas"');
-    expect(canvas).toContain('{"$":"event"}]');
+    expect(canvas).toContain('"$invoke":"ops.core.placeCards"');
+    expect(canvas).toContain('cards: event.cards.map(c, { node: c.recordId, nodeType: c.recordType, x: c.x, y: c.y })');
   });
 });
 
@@ -2163,11 +2196,11 @@ describe('the workshop’s tree', () => {
     */
     expect(canvas).toContain("{ type: 'forest', options: { spine:");
     /*
-      The spine is read once, by `treeSpine`, which knows its kinds — `rel:*`, `rel:Class.prop`, or a
-      bare connection kind, so a `?spine=<kindId>` link saved before relations existed still means the
+      The spine is read once, by `graphTreeSpine`, which knows its kinds — `rel:*`, `rel:Class.prop`,
+      or a bare connection kind, so a `?spine=<kindId>` link saved before relations existed still means the
       same tree. No reader here decodes the spelling for itself.
     */
-    expect(canvas).toContain("{ type: 'forest', options: { spine: treeSpine({ value: local.spine }).selector");
+    expect(canvas).toContain("{ type: 'forest', options: { spine: graphTreeSpine({ value: local.spine }).selector");
     expect(canvas).not.toContain('startsWith(local.spine');
     expect(canvas).not.toContain('split(local.spine');
     expect(canvas).toContain("{ type: 'manual', options: { size: { width: 180, height: 135 }");
@@ -2228,9 +2261,9 @@ describe('the workshop’s tree', () => {
     expect(canvas).toContain(`aggregate: find(local.treeSignalTypes, { id: (${inForce}) }).aggregate`);
     // And the mode, which is what a stored aggregate that cannot express it is read through.
     expect(canvas).toContain(`mode: find(local.treeSignalTypes, { id: (${inForce}) }).mode`);
-    expect(canvas).toContain('me: me.did');
+    expect(canvas).toContain('me: identity.ownDids');
     // Muted authors left out, as they are on every other reaction surface here.
-    expect(canvas).toContain('excludeAuthors: spaceStore.mutedDids');
+    expect(canvas).toContain('excludeAuthors: identity.mutedDids');
   });
 
   it('writes a structure where the layout derives the position, and a coordinate where it does not', () => {
@@ -2239,9 +2272,9 @@ describe('the workshop’s tree', () => {
       guesses. `arrangeOnTree` carries the spine, and has to: what makes a parent a parent is this
       community's vocabulary and this reader's choice, neither of which a store can know.
     */
-    expect(canvas).toContain('"onNodeArrange":{"$invoke":"recordStore.arrangeOnTree"');
-    expect(canvas).toContain('{"$":"treeSpine({ value: local.spine })"}');
-    expect(canvas).toContain('"onNodeDragEnd":{"$invoke":"recordStore.dragOnCanvas"');
+    expect(canvas).toContain('"onNodeArrange":{"$invoke":"weApp.content.arrangeOnTree"');
+    expect(canvas).toContain('{"$":"graphTreeSpine({ value: local.spine })"}');
+    expect(canvas).toContain('"$invoke":"ops.core.placeCards"');
   });
 
   it('swaps the gesture rather than listing both', () => {
@@ -2278,7 +2311,7 @@ describe('the workshop’s tree', () => {
       still drawn, and a connection of another kind entirely is exactly what a reader following a
       decision pathway wants to notice. Faint rather than absent, or the shape is lost in the tangle.
     */
-    expect(canvas).toContain('{ when: treeSpine({ value: local.spine }).offSpine,');
+    expect(canvas).toContain('{ when: graphTreeSpine({ value: local.spine }).offSpine,');
     expect(canvas).toContain('opacity: 0.25');
     /*
       And every child is met at its own top, from its parent's bottom.
@@ -2317,9 +2350,9 @@ describe('the workshop’s tree', () => {
     // select would render empty. Guarded globally as well, and stated here where the temptation was.
     expect(canvas).toContain('"placeholder":"Any connection"');
     expect(canvas).toContain('"$setLocal":"spine","value":""');
-    // The kinds still come from the RelationshipType query — `treeSpines` merges the model
+    // The kinds still come from the RelationshipType query — `graphTreeSpines` merges the model
     // relations the installed classes declare into the same list.
-    expect(canvas).toContain('treeSpines({ kinds: local.relationshipKinds');
+    expect(canvas).toContain('graphTreeSpines({ kinds: local.relationshipKinds');
   });
 });
 
@@ -2334,8 +2367,8 @@ describe('the workshop’s tree', () => {
 describe('the workshop’s space-wide views', () => {
   const workshop = showcase.workshopTemplate as Schema & { meta?: { panels?: TemplatePanel[] } };
   const route = (path: string) => JSON.stringify((workshop.routes ?? []).find((entry) => entry.path === path));
-  const SCOPE = 'routeStore.params.scope';
-  const RECORD = `(${SCOPE} == 'call' ? (${CALL_EXPR}) : ${SCOPE} == 'space' ? spaceStore.root : ${SCOPE} ? ${SCOPE} : '')`;
+  const SCOPE = 'navigation.params.scope';
+  const RECORD = `(${SCOPE} == 'call' ? (${CALL_EXPR}) : ${SCOPE} == 'space' ? spaceSettings.currentSpace.root : ${SCOPE} ? ${SCOPE} : '')`;
   /** The canvas's graph, and an expression on it read against plain objects, as the renderer reads it. */
   const canvasGraph = (): Record<string, unknown> => {
     let found: Record<string, unknown> | undefined;
@@ -2367,7 +2400,12 @@ describe('the workshop’s space-wide views', () => {
       JSON.stringify(rule).includes("'data.origin': { not:"),
     ) as { $: string }[];
     const read = (params: Record<string, string>) => {
-      const scope = { routeStore: { params }, spaceStore: { root: 'space-root' }, local: {}, modules: {} };
+      const scope = {
+        navigation: { params },
+        spaceSettings: { currentSpace: { root: 'space-root' } },
+        local: {},
+        modules: {},
+      };
       return { hide: evaluate(hideWhere, scope), dim: dims.flatMap((rule) => evaluate(rule.$, scope) as unknown[]) };
     };
     const rest = { 'data.origin': { not: 'space-root' } };
@@ -2390,7 +2428,7 @@ describe('the workshop’s space-wide views', () => {
   it('scopes to the call on screen, to the messages outside calls, or to any record named', () => {
     // "Outside calls" is the space collection: it is what extracts the messages typed into the space,
     // so it is where those records came from. Any other value is a record's id — a channel, later.
-    expect(RECORD).toContain('spaceStore.root');
+    expect(RECORD).toContain('spaceSettings.currentSpace.root');
     expect(JSON.stringify(workshop)).toContain("{ id: 'scope:space', label: 'Outside calls'");
     // "This call" only while one is on screen; the lens itself whether or not there is one.
     expect(JSON.stringify(workshop)).toContain(`hidden: !(${CALL_EXPR}) }`);
@@ -2398,8 +2436,8 @@ describe('the workshop’s space-wide views', () => {
 
   it('keeps the scope and its treatment in the address, so a link shows the same view', () => {
     const json = JSON.stringify(workshop);
-    expect(json).toContain("routeStore.params.from ? '&from=' + routeStore.params.from : ''");
-    expect(json).toContain("routeStore.params.scope ? '&scope=' + routeStore.params.scope : ''");
+    expect(json).toContain("navigation.params.from ? '&from=' + navigation.params.from : ''");
+    expect(json).toContain("navigation.params.scope ? '&scope=' + navigation.params.scope : ''");
     // Picking a scope dims the rest to begin with; "All" clears both.
     expect(json).toContain('"args":["from","dim"]');
     expect(json).toContain('"args":["scope",""]');
@@ -2419,5 +2457,15 @@ describe('the workshop’s space-wide views', () => {
     const calendar = route('/calendar');
     expect(calendar).toContain('"calendarFrom":{"entity":"CollectionBlock"');
     expect(calendar).toContain('(e.id in first(local.calendarFrom).extracted)');
+  });
+});
+
+describe('the workshop’s inspector', () => {
+  // As the Coasys space's: its delete names the canvas through the landmarks, bound in its own scope.
+  it('binds the space’s landmarks, so its delete can name the canvas', () => {
+    const workshop = showcase.workshopTemplate as Schema & { meta?: { panels?: TemplatePanel[] } };
+    const inspector = workshop.meta?.panels?.find((panel) => panel.id === 'inspector');
+    expect((inspector?.node as { $queries?: Record<string, unknown> }).$queries).toHaveProperty('spaceLandmarks');
+    expect(JSON.stringify(inspector?.node)).toContain('ops.core.deleteRecords');
   });
 });

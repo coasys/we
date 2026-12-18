@@ -2,22 +2,21 @@
  * The identity window's wording, and that its bundle and policy stay narrow: the window shows the
  * recovery words, so nothing a template or a post can influence may load or run in it.
  */
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 // The policy as `vite.js` writes it into the built page.
 import policy from '../csp.txt?raw';
 import css from './identity.css?raw';
 import indexSource from './index.ts?raw';
 import {
-  actionsLine,
-  BOT_ACTIONS,
+  blankThen,
   deviceMatchActions,
   deviceMatchNote,
   heading,
   isLast,
-  migrationProgress,
   oneAtATime,
-  preparingNote,
+  type PageFrames,
+  painted,
   refusedField,
   remaining,
   type RevokeTarget,
@@ -26,7 +25,6 @@ import {
   sinceMs,
   spreadWords,
   targetLine,
-  vouchedLine,
   wordNumber,
 } from './screens';
 import screensSource from './screens.ts?raw';
@@ -62,7 +60,7 @@ describe('the identity window', () => {
       error: null,
     }).lead;
     expect(lead).toContain('may still have your master key');
-    expect(lead).toContain('Replace your master key');
+    expect(lead).toContain('Rotate your master key');
     // Not a claim about what the device holds: the log says it may, not that it does.
     expect(lead).not.toMatch(/keeps a copy|stays valid/);
   });
@@ -119,13 +117,13 @@ describe('the identity window', () => {
   });
 
   it('names the device on the approve card when it gave a hint', () => {
-    const match = { screen: 'match' as const, code: 'R7K Q2M', canKeep: false, ownName: false };
+    const match = { screen: 'match' as const, code: 'R7K Q2M', canKeep: false, ownName: false, bot: false };
     expect(heading({ ...match, hint: 'server b' }).title).toBe('Link server b?');
     expect(heading({ ...match, hint: null }).title).toBe('Link this device?');
   });
 
   it('says a browser is being linked, and that it never holds the master key', () => {
-    const match = { screen: 'match' as const, code: 'R7K Q2M', canKeep: false, ownName: false, hint: null };
+    const match = { screen: 'match' as const, code: 'R7K Q2M', canKeep: false, ownName: false, bot: false, hint: null };
     const shown = heading({ ...match, browser: true });
     expect(shown.title).toBe('Link this browser?');
     expect(shown.lead).toContain('never holds your master key');
@@ -164,7 +162,7 @@ describe('the identity window', () => {
     expect(revoke.lead).toContain('Asked by d2, listed as “Laptop”');
     expect(revoke.lead).toContain('same code and key');
     expect(revoke.lead).toContain('d3 may still have your master key');
-    expect(revoke.lead).toContain('Replace your master key');
+    expect(revoke.lead).toContain('Rotate your master key');
     expect(revoke.lead).not.toContain('d4 may');
     expect(targetLine(targets[0])).toBe('d3 · key WxYz 5678 · listed as “Old desktop” · may have master key');
     expect(targetLine(targets[1])).toBe('d4 · key QrSt 9012');
@@ -178,11 +176,12 @@ describe('the identity window', () => {
     expect(joined).toBe("It doesn't have the master key, so it can't add or remove devices.");
     expect(joined).not.toContain('d2');
     expect(heading({ screen: 'revoked', keyId: 'd2', seq: 2 }).title).toBe('Device revoked');
-    const linked = heading({ screen: 'linked', seq: 3, masterSent: true, note: 'Its name is not saved yet.' }).lead;
+    const note = 'Its name is not saved yet.';
+    const linked = heading({ screen: 'linked', seq: 3, masterSent: true, note, bot: false }).lead;
     expect(linked).toContain('entry #3');
     expect(linked).toContain('It gets the master key the next time it unlocks.');
     expect(linked).toContain('Its name is not saved yet.');
-    expect(heading({ screen: 'linked', seq: 3, masterSent: false, note: null }).lead).toBe(
+    expect(heading({ screen: 'linked', seq: 3, masterSent: false, note: null, bot: false }).lead).toBe(
       "It's entry #3 in your key log.",
     );
   });
@@ -207,15 +206,15 @@ describe('the identity window', () => {
   });
 
   it('titles the device steps as the Devices page names them', () => {
-    expect(heading({ screen: 'enter-code', error: null }).title).toBe('Enter code');
+    expect(heading({ screen: 'enter-code', error: null }).title).toBe('Enter link');
     // The phone joins by the offer a device of the identity shows; the screen is not a last one.
     const join = { screen: 'enter-offer', error: null } as const;
     expect(heading(join).title).toBe('Link this computer');
     expect(heading(join, 'phone').title).toBe('Link this phone');
-    expect(heading(join).lead).toContain('Link a device');
+    expect(heading(join).lead).toContain('Link a host or phone');
     expect(isLast(join)).toBe(false);
     expect(heading({ screen: 'device-code', code: 'coasys:device:1:x', qrSvg: '', expires: 0 }).lead).toContain(
-      'choose Enter code',
+      'choose Enter link',
     );
     const asked = heading({ screen: 'asked', keyId: 'd2', fingerprint: 'AbCd 1234', code: 'R7K Q2M' }).lead;
     expect(asked).toContain('Accept master key');
@@ -337,22 +336,23 @@ describe('the identity window', () => {
     expect(windowSource).toMatch(/function draw\(screen: Screen\) \{[\s\S]*?turn\.mark\(\);/);
   });
 
-  it('says what the words do: add and remove devices, restore the identity, replace the master key', () => {
+  it('says what the words do: add and remove devices, restore the identity, rotate the master key', () => {
     const lead = heading({ screen: 'show-words', words: [] }).lead;
-    expect(lead).toContain('links and removes your devices');
-    expect(lead).toContain('restore your identity');
-    expect(lead).toContain('replace your master key');
-    // Nothing this app cannot do: the words bring back no stolen data and no other keys.
-    expect(lead).not.toMatch(/stolen|restore everything/);
+    expect(lead).toBe('Write down these 12 words in order. Only you see them, and only now.');
+    // No explanation of the master key on the screen that shows the words.
+    expect(lead).not.toMatch(/master key|stolen|restore everything/);
   });
 
   it('titles the words entry by what the words are for', () => {
     const entry = { screen: 'enter-words' as const, error: null, position: null };
-    expect(heading({ ...entry, purpose: 'replace' }).title).toBe('Replace master key');
+    expect(heading({ ...entry, purpose: 'rotate' }).title).toBe('Rotate master key');
+    // The new key comes from the same words: a rotation does not help against leaked words.
+    expect(heading({ ...entry, purpose: 'rotate' }).lead).toContain('same 12 words');
+    expect(heading({ ...entry, purpose: 'rotate' }).lead).toContain('not someone who has your words');
     expect(heading({ ...entry, purpose: 'restore' }).title).toBe('Restore with recovery phrase');
-    expect(heading({ ...entry, purpose: 'revoke' }).lead).toContain('also replaces your master key');
+    expect(heading({ ...entry, purpose: 'revoke' }).lead).toContain('also rotates your master key');
     expect(heading({ ...entry, purpose: 'answer' }).lead).toContain('12 words');
-    expect(isLast({ ...entry, purpose: 'replace' })).toBe(false);
+    expect(isLast({ ...entry, purpose: 'rotate' })).toBe(false);
   });
 
   it('spreads a pasted phrase over the word fields from the one it was pasted into', () => {
@@ -369,12 +369,12 @@ describe('the identity window', () => {
     expect(spreadWords('abandon', 4)).toEqual([]);
   });
 
-  it('says what replacing, restoring and removing the master key did', () => {
-    const replaced = heading({ screen: 'master-replaced', index: 1, revoked: ['d2'], note: null });
-    expect(replaced.title).toBe('Master key replaced');
-    expect(replaced.lead).toContain('The old one no longer works on any device.');
-    expect(replaced.lead).toContain('Also removed: 1 device.');
-    expect(heading({ screen: 'master-replaced', index: 2, revoked: [], note: 'Late.' }).lead).not.toContain('removed');
+  it('says what rotating, restoring and removing the master key did', () => {
+    const rotated = heading({ screen: 'master-rotated', index: 1, revoked: ['d2'], note: null });
+    expect(rotated.title).toBe('Master key rotated');
+    expect(rotated.lead).toContain('The old one no longer works on any device.');
+    expect(rotated.lead).toContain('Also removed: 1 device.');
+    expect(heading({ screen: 'master-rotated', index: 2, revoked: [], note: 'Late.' }).lead).not.toContain('removed');
     const restored = heading({
       screen: 'restored',
       did: 'did:scid:coasys:1:Qm',
@@ -386,9 +386,9 @@ describe('the identity window', () => {
     expect(restored.title).toBe('Identity restored');
     expect(restored.lead).toContain('linked as Laptop');
     expect(restored.lead).toContain('Removed: 1 device.');
-    expect(heading({ ...replaced0(), revoked: ['d1', 'd2'] }).lead).toContain('Also removed: 2 devices.');
+    expect(heading({ ...rotated0(), revoked: ['d1', 'd2'] }).lead).toContain('Also removed: 2 devices.');
     // A completion screen names no key id: the person has just chosen, and ids mean nothing to them.
-    for (const done of [restored, replaced]) expect(done.lead).not.toMatch(/\bd\d\b/);
+    for (const done of [restored, rotated]) expect(done.lead).not.toMatch(/\bd\d\b/);
     expect(heading({ screen: 'master-removed' }).title).toBe('Master key removed');
     expect(heading({ screen: 'remove-master', error: null }).lead).toContain(
       'your recovery phrase, can still add and remove',
@@ -403,7 +403,7 @@ describe('the identity window', () => {
     expect(devices).toContain("Couldn't read your device list, so devices show without names.");
   });
 
-  it('says the key is replaced even when this computer could not keep it, and offers to try again', () => {
+  it('says the key is rotated even when this computer could not keep it, and offers to try again', () => {
     const notKept: Screen = {
       screen: 'master-not-kept',
       index: 2,
@@ -441,7 +441,187 @@ describe('the identity window', () => {
     );
   });
 
-  it('says the master key is replaced but the devices are not revoked yet, and retries only the revoke', () => {
+  it('words the make, restore and rotate for the phone they run on, and never for a computer', () => {
+    const screens: Screen[] = [
+      { screen: 'show-words', words: Array.from({ length: 12 }, () => 'word') },
+      { screen: 'name-device', name: 'Phone' },
+      { screen: 'enter-words', purpose: 'restore', error: null, position: null },
+      { screen: 'enter-words', purpose: 'rotate', error: null, position: null },
+      { screen: 'restore-devices', did: 'did:scid:coasys:1:Qm', devices: [], note: null },
+      { screen: 'restored', did: 'did:scid:coasys:1:Qm', name: 'Phone', keyId: 'd3', revoked: [], note: null },
+      { screen: 'restore-not-linked', did: 'did:scid:coasys:1:Qm', revoked: [], reason: 'Offline.' },
+      { screen: 'master-rotated', index: 1, revoked: [], note: null },
+      { screen: 'master-not-kept', index: 1, revoked: [], reason: 'Cancelled.', note: null },
+      { screen: 'make-stopped', reason: 'The store did not answer.', pending: true },
+      { screen: 'make-stopped', reason: 'The store did not answer.', pending: false },
+    ];
+    for (const screen of screens) {
+      const { title, lead } = heading(screen, 'phone');
+      expect(`${title} ${lead}`, screen.screen).not.toMatch(/computer/);
+      // A string that should be a template: the placeholder would show as it is written.
+      expect(`${title} ${lead}`, screen.screen).not.toContain('${');
+    }
+    const lockOut = screens.find((screen) => screen.screen === 'restore-devices')!;
+    expect(heading(lockOut, 'phone').lead).toContain("This phone can't set an earlier time.");
+    expect(heading({ screen: 'name-device', name: 'Phone' }, 'phone').title).toBe('Name this phone');
+    expect(heading(screens[5], 'phone').lead).toContain('This phone is linked as Phone and has the new master key.');
+    expect(heading(screens[6], 'phone').title).toBe("This phone isn't linked yet");
+    expect(heading(screens[7], 'phone').lead).toContain('This phone has the new master key.');
+  });
+
+  it('says whether a stopped make kept the identity, and offers to try again', () => {
+    const pending = heading({ screen: 'make-stopped', reason: 'The store did not answer.', pending: true }, 'phone');
+    expect(pending.title).toBe('Identity not published yet');
+    expect(pending.lead).toContain('The store did not answer.');
+    expect(pending.lead).toContain('Your identity and master key are saved on this phone.');
+    expect(pending.lead).toContain("You don't need your recovery phrase.");
+    // Opening the app publishes nothing on a phone: only this page can.
+    expect(pending.lead).not.toContain('next time it opens');
+    expect(pending.lead).toContain('To publish it later, choose Create new identity.');
+    const unmade = heading({ screen: 'make-stopped', reason: 'Offline.', pending: false }, 'phone');
+    expect(unmade.title).toBe('Identity not created');
+    expect(unmade.lead).toContain('Nothing was published.');
+    expect(unmade.lead).toContain('Your recovery phrase stays the same.');
+    for (const screen of [
+      { screen: 'make-stopped', reason: '', pending: true },
+      { screen: 'name-device', name: 'Phone' },
+    ] as Screen[])
+      expect(isLast(screen)).toBe(false);
+    // Both wait on the store: their Cancel and Close stay live.
+    expect(windowSource).toMatch(
+      /case 'make-stopped':[\s\S]*?const close = button\('Close', cancel\);[\s\S]*?step\(\{ kind: 'try-again' \}, \[\], \[close\]\)/,
+    );
+    expect(windowSource).toMatch(
+      /case 'name-device':[\s\S]*?const stop = button\('Cancel', cancel\);[\s\S]*?step\(\{ kind: 'name-device', name: typed\(name\.input\) \}, \[\], \[stop\]\)/,
+    );
+    expect(windowSource).toContain('if (!live.includes(b)) b.disabled = true;');
+  });
+
+  it('draws no answer that comes after a cancel', () => {
+    const turn = screenTurns();
+    turn.mark(); // the step sent
+    const solving = turn.hold();
+    expect(solving()).toBe(true);
+    // Cancel during the step: its late answer is not the window's any more.
+    turn.mark();
+    expect(solving()).toBe(false);
+    // A step after the cancel (one the cancel stayed for) is drawn.
+    turn.mark();
+    const next = turn.hold();
+    expect(next()).toBe(true);
+    expect(solving()).toBe(false);
+    // The window holds a turn for each step and wait, checks it before it draws, and a cancel marks.
+    expect(windowSource.match(/turn\.hold\(\)/g)).toHaveLength(2);
+    expect(windowSource).toContain('if (current()) draw(screen);');
+    expect(windowSource).toContain("if (current()) draw({ screen: 'failed', message: String(error) });");
+    expect(windowSource).toContain('(screen) => current() && draw(screen)');
+    expect(windowSource).toMatch(/const cancel = oneAtATime\(\(\) => \{\n  turn\.mark\(\);/);
+  });
+
+  it('blanks the screen, then cancels or finishes at once, saying when the blank screen is drawn', async () => {
+    const order: string[] = [];
+    let frame: () => void = () => {};
+    let drawn: Promise<void> | undefined;
+    const left = blankThen(
+      () => order.push('blank'),
+      () => new Promise<void>((resolve) => (frame = () => (order.push('painted'), resolve()))),
+      async (blankDrawn) => {
+        order.push('cancel');
+        drawn = blankDrawn;
+        return null;
+      },
+    );
+    // The host is called before any frame: a cancel stops the work even in the background.
+    expect(order).toEqual(['blank', 'cancel']);
+    expect(await left).toBeNull();
+    frame();
+    await drawn;
+    expect(order).toEqual(['blank', 'cancel', 'painted']);
+    // Cancel and Done both leave through it; the blank screen holds no word.
+    expect(windowSource).toContain('const instead = await blankThen(blank, () => painted(page), call);');
+    expect(windowSource).toContain('return leave((drawn) => host.cancel(drawn));');
+    expect(windowSource).toContain('const finish = () => void leave((drawn) => host.finish(drawn));');
+    expect(windowSource).toMatch(/function blank\(\) \{[\s\S]*?forgetWords\(\);\n  root\.replaceChildren\(\);/);
+  });
+
+  it('counts the blank screen as shown only once a frame of a page that is not hidden drew it', async () => {
+    let hidden = false;
+    let frames: (() => void)[] = [];
+    let shown: (() => void)[] = [];
+    const page: PageFrames = {
+      hidden: () => hidden,
+      shown: (then) => void shown.push(then),
+      frame: (then) => void frames.push(then),
+    };
+    const run = (queue: (() => void)[]) => queue.splice(0).forEach((f) => f());
+    const settled = (p: Promise<void>) => {
+      let done = false;
+      void p.then(() => (done = true));
+      return Promise.resolve().then(() => done);
+    };
+
+    // Shown: two frames. No time stands in for them: a slow page is waited for.
+    vi.useFakeTimers();
+    try {
+      const twoFrames = painted(page);
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(await settled(twoFrames)).toBe(false);
+      run(frames);
+      expect(await settled(twoFrames)).toBe(false);
+      run(frames);
+      expect(await settled(twoFrames)).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
+
+    // Hidden: nothing passes until the page is shown and two frames draw.
+    hidden = true;
+    const away = painted(page);
+    expect(frames).toEqual([]);
+    hidden = false;
+    run(shown);
+    run(frames);
+    expect(await settled(away)).toBe(false);
+    run(frames);
+    expect(await settled(away)).toBe(true);
+
+    // Hidden before the last frame: it waits to be shown again and starts over.
+    const hiddenLater = painted(page);
+    run(frames);
+    hidden = true;
+    run(frames);
+    expect(await settled(hiddenLater)).toBe(false);
+    hidden = false;
+    run(shown);
+    run(frames);
+    expect(await settled(hiddenLater)).toBe(false);
+    run(frames);
+    expect(await settled(hiddenLater)).toBe(true);
+  });
+
+  it('adds a note to the identity being ready, which a later step left', () => {
+    const ready: Screen = { screen: 'identity-ready', did: 'did:scid:coasys:1:Qm', keyId: 'd1', note: 'Late.' };
+    expect(heading(ready).lead).toBe('Late.');
+    expect(heading({ ...ready, note: null }).lead).toBe('');
+    expect(heading(ready).lead).not.toContain('first device');
+  });
+
+  it('draws a DID on no screen that makes an identity, and no key log either', () => {
+    // Each `textContent: screen.did` in the window, by the case that draws it.
+    const cases = [...windowSource.matchAll(/case '([a-z-]+)':(?:(?!case ')[\s\S])*?textContent: screen\.did/g)].map(
+      (m) => m[1],
+    );
+    expect(cases).not.toContain('identity-ready');
+    expect(cases.filter((c) => !['device-match', 'pending-refused'].includes(c))).toEqual([]);
+    expect(heading({ screen: 'identity-ready', did: 'did:scid:coasys:1:Qm', keyId: 'd1' }).lead).not.toMatch(
+      /did:|key log/i,
+    );
+    for (const restoreScreen of ['restore-devices', 'restore-not-linked', 'restored']) {
+      expect(cases).not.toContain(restoreScreen);
+    }
+  });
+
+  it('says the master key is rotated but the devices are not revoked yet, and retries only the revoke', () => {
     const screen: Screen = {
       screen: 'rotated-not-revoked',
       index: 2,
@@ -452,7 +632,7 @@ describe('the identity window', () => {
     };
     const { title, lead } = heading(screen);
     expect(title).toBe('Device not revoked yet');
-    expect(lead).toContain('Your master key was replaced (master #2)');
+    expect(lead).toContain('Your master key was rotated (master #2)');
     expect(lead).toContain('d2 is not revoked yet');
     // A name from the record stands in for the key id; a device without one falls back to it.
     expect(heading({ ...screen, names: ['Test laptop'] }).lead).toContain('but Test laptop is not revoked yet.');
@@ -470,7 +650,7 @@ describe('the identity window', () => {
     // The retry lives only in this window: closing it, or a restart, drops it, and the manual way
     // is the Devices list. Never said to resume.
     expect(lead).toContain('Closing this window ends the retry. The device stays unlinked.');
-    expect(lead).toContain('To revoke it later, use Devices > Revoke with "Also replace master key" unticked.');
+    expect(lead).toContain('To revoke it later, use Devices > Revoke with "Also rotate master key" unticked.');
     for (const sentence of lead.split(/(?<=\.) /)) expect(sentence).toMatch(/\.$/);
     expect(lead).not.toMatch(/executor|\b400\b/);
     expect(lead).not.toMatch(/resume/i);
@@ -481,8 +661,8 @@ describe('the identity window', () => {
     );
   });
 
-  it('keeps the missing-since picker on the revoke with a replaced master key, and on the restore lock-out', () => {
-    // The picker is never disabled by the replace tick, and its time goes with the revoke.
+  it('keeps the missing-since picker on the revoke with a rotated master key, and on the restore lock-out', () => {
+    // The picker is never disabled by the rotate tick, and its time goes with the revoke.
     expect(windowSource).not.toMatch(/since\.disabled/);
     expect(windowSource).toMatch(/kind: 'revoke',\s*rotate: rotate\.checked,[\s\S]*?since: at/);
     expect(windowSource).toMatch(/kind: 'lock-out',[\s\S]*?since: at/);
@@ -516,7 +696,7 @@ describe('the identity window', () => {
     // runs over the next one.
     expect(css).toMatch(/\.word input \{[^}]*box-sizing: border-box;/);
     expect(css).toMatch(
-      /input\[type='text'\],\s*input\[type='password'\],\s*input\[type='url'\],\s*input\[type='number'\],\s*input\[type='email'\],\s*input\[type='datetime-local'\] \{[^}]*box-sizing: border-box;/,
+      /input\[type='text'\],\s*input\[type='password'\],\s*input\[type='url'\],\s*input\[type='datetime-local'\] \{[^}]*box-sizing: border-box;/,
     );
   });
 
@@ -526,7 +706,7 @@ describe('the identity window', () => {
         .map((m) => m[1])
         .filter((kind) => kind !== 'button' && kind !== 'checkbox'),
     );
-    expect([...kinds].sort()).toEqual(['datetime-local', 'email', 'number', 'password', 'text', 'url']);
+    expect([...kinds].sort()).toEqual(['datetime-local', 'password', 'text']);
     for (const kind of kinds)
       expect(css).toMatch(new RegExp(`input\\[type='${kind}'\\][,\\s][^{]*\\{[^}]*background: var\\(--sunken\\)`));
   });
@@ -545,7 +725,7 @@ describe('the identity window', () => {
         position: 3,
       },
       { screen: 'restore-devices', did: 'did:scid:coasys:1:Qm', devices: [], note: null },
-      { screen: 'master-replaced', index: 1, revoked: [], note: null },
+      { screen: 'master-rotated', index: 1, revoked: [], note: null },
       { screen: 'restored', did: 'did:scid:coasys:1:Qm', name: 'Laptop', keyId: 'd3', revoked: [], note: null },
       { screen: 'master-removed' },
     ];
@@ -565,6 +745,15 @@ describe('the identity window', () => {
     expect(isLast(refused)).toBe(false);
   });
 
+  it('says a master key that was waiting has now been sent, and ends there', () => {
+    const sent = { screen: 'master-sent' as const };
+    expect(heading(sent)).toEqual({
+      title: 'Master key sent',
+      lead: 'Your other device gets it the next time it unlocks.',
+    });
+    expect(isLast(sent)).toBe(true);
+  });
+
   it('adds a cloud device in four screens, each naming the host and never the master key as leaving the person', () => {
     const host = 'cloud.example.org';
     const invite = heading({ screen: 'cloud-invite', host, error: null });
@@ -578,11 +767,14 @@ describe('the identity window', () => {
     expect(match.title).toBe('Add cloud.example.org?');
     expect(match.lead).toContain('Your master key stays on your own devices');
 
-    // The host may still be setting up: the last screen says so and where it will show.
+    // Activation may be unconfirmed (still pending, failed or ended): the last screen says only that,
+    // and where to look.
     expect(heading({ screen: 'cloud-added', host, active: true }).lead).toBe('The host serves you now.');
     const waiting = heading({ screen: 'cloud-added', host, active: false });
     expect(waiting.title).toBe('cloud.example.org added');
+    expect(waiting.lead).toContain("couldn't confirm");
     expect(waiting.lead).toContain('Settings > Devices');
+    expect(waiting.lead).not.toContain('still setting up');
 
     // Only the last of the four ends the step: the others wait for the host or for the person.
     expect(isLast({ screen: 'cloud-added', host, active: true })).toBe(true);
@@ -600,18 +792,18 @@ describe('the identity window', () => {
   });
 
   it('ends on the screens that end a step', () => {
-    expect(isLast({ screen: 'identity-ready', did: 'did:scid:coasys:1:Qm', keyId: 'd1', vouched: false })).toBe(true);
+    expect(isLast({ screen: 'identity-ready', did: 'did:scid:coasys:1:Qm', keyId: 'd1' })).toBe(true);
     expect(isLast({ screen: 'revoked', keyId: 'd2', seq: 2 })).toBe(true);
     expect(isLast({ screen: 'unlinked', keyId: 'd2', seq: 2 })).toBe(true);
     expect(isLast({ screen: 'show-words', words: [] })).toBe(false);
-    expect(isLast({ screen: 'offer', link: '', qrSvg: '', expires: 0 })).toBe(false);
+    expect(isLast({ screen: 'offer', link: '', qrSvg: '', expires: 0, bot: false })).toBe(false);
     for (const last of [
       { screen: 'joined' as const, did: 'did:scid:coasys:1:Qm', keyId: 'd2' },
       { screen: 'master-taken' as const, did: 'did:scid:coasys:1:Qm', note: null },
       { screen: 'request-answered' as const, kind: 'send-master' as const, device: 'Phone', note: null },
       { screen: 'asked' as const, keyId: 'd2', fingerprint: 'AbCd 1234', code: 'R7K Q2M' },
       { screen: 'renamed' as const, keyId: 'd2', name: 'Laptop' },
-      { screen: 'master-replaced' as const, index: 1, revoked: [], note: null },
+      { screen: 'master-rotated' as const, index: 1, revoked: [], note: null },
       {
         screen: 'restored' as const,
         did: 'did:scid:coasys:1:Qm',
@@ -637,143 +829,14 @@ describe('the identity window', () => {
     }
   });
 
-  it('waits while the identity is made, with a bar, the time so far and no Cancel', () => {
-    const preparing: Screen = { screen: 'preparing', bits: 22 };
-    expect(heading(preparing).title).toBe('Preparing your identity');
-    expect(heading(preparing).lead).toContain('publishes your identity');
-    // The window asks for the screen that follows: preparing is never a last screen.
-    expect(isLast(preparing)).toBe(false);
-    expect(preparingNote(0)).toBe('Working for 0:00 · Closing this window does not stop it.');
-    expect(preparingNote(65.7)).toBe('Working for 1:05 · Closing this window does not stop it.');
-    expect(preparingNote(-3)).toBe('Working for 0:00 · Closing this window does not stop it.');
-
-    const drawn = windowSource.slice(windowSource.indexOf("case 'preparing'"));
-    const body = drawn.slice(0, drawn.indexOf('case ', 10));
-    expect(body).toContain("waitFor({ kind: 'wait-created' })");
-    expect(body).toContain("el('progress')");
-    // The timer is the one `draw` clears, so it stops with the screen.
-    expect(body).toContain('offerTimer = window.setInterval(tick, 1000)');
-    expect(body).not.toContain('cancel');
-  });
-
-  it('says whether the new identity has its email checked', () => {
-    const ready = { screen: 'identity-ready' as const, did: 'did:scid:coasys:1:Qm', keyId: 'd1' };
-    expect(heading({ ...ready, vouched: false }).title).toBe('Identity created');
-    expect(vouchedLine(false)).toBe('Email not checked. You can check it later in Settings → Security.');
-    expect(vouchedLine(true)).toContain('Email checked');
-    const drawn = windowSource.slice(windowSource.indexOf("case 'identity-ready'"));
-    expect(drawn.slice(0, drawn.indexOf('case ', 10))).toContain('vouchedLine(screen.vouched)');
-  });
-
-  it('checks an email in three screens: the address, the code sent to it, and the check done', () => {
-    const address: Screen = { screen: 'enter-email', error: null };
-    expect(heading(address).title).toBe('Check your email');
-    expect(heading(address).lead).toContain('We send a code to it');
-    const code: Screen = { screen: 'enter-email-code', email: 'ada@example.org', error: null };
-    expect(heading(code).title).toBe('Enter the code we sent to ada@example.org');
-    expect(heading(code).lead).toContain('6 digits');
-    const checked: Screen = { screen: 'email-checked', did: 'did:scid:coasys:1:Qm' };
-    expect(heading(checked).title).toBe('Your email is checked');
-    // The address and the code are asked again as often as it takes; only the check done ends it.
-    expect(isLast(address)).toBe(false);
-    expect(isLast(code)).toBe(false);
-    expect(isLast(checked)).toBe(true);
-  });
-
-  it('sends the address and the code, offers a new code and another address, and lets the person skip', () => {
-    const at = (name: string) => {
-      const from = windowSource.slice(windowSource.indexOf(`case '${name}'`));
-      return from.slice(0, from.indexOf('case ', 10));
-    };
-    const address = at('enter-email');
-    expect(address).toContain("step({ kind: 'email', email: email.input.value.trim() })");
-    expect(address).toContain("button('Not now', cancel)");
-    const code = at('enter-email-code');
-    expect(code).toContain("step({ kind: 'email-code', code: code.input.value.trim() }, [code.input])");
-    expect(code).toContain("step({ kind: 'new-code' }");
-    expect(code).toContain("step({ kind: 'change-email' }");
-    expect(code).toContain("button('Not now', cancel)");
-    // A refusal's words, from the custody service, show under the field.
-    for (const body of [address, code]) expect(body).toContain('errorLine(screen.error)');
-    expect(
-      heading({ screen: 'enter-email-code', email: 'a@b.c', error: 'That code is wrong. 4 tries left.' }).title,
-    ).toBe('Enter the code we sent to a@b.c');
-  });
-
-  it('adds a bot in four screens: its scope, the offer to paste, the match code, and what is next', () => {
-    expect(heading({ screen: 'bot-scope', error: null }).title).toBe('Add a bot');
-    expect(heading({ screen: 'bot-scope', error: null }).lead).toContain('pause or remove it');
-    expect(BOT_ACTIONS.map((a) => a.action)).toEqual(['read', 'write', 'join']);
-    expect(actionsLine(['read'])).toBe('read');
-    expect(actionsLine(['read', 'write', 'join'])).toBe('read, write and join');
-    const offer: Screen = {
-      screen: 'bot-offer',
-      offer: 'coasys:offer:1:x',
-      can: ['read', 'write'],
-      keyExpires: 1_800_000_000,
-      expires: 1_700_000_300,
-    };
-    expect(heading(offer).lead).toContain('Settings → Bots');
-    expect(heading(offer).lead).toContain('can read and write until');
-    expect(heading({ screen: 'bot-match', code: '123456', name: 'Test bot' }).title).toBe('Add Test bot?');
-    expect(heading({ screen: 'bot-match', code: '123456', name: null }).title).toBe('Add this bot?');
-    const added: Screen = { screen: 'bot-added', seq: 4, keyId: 'd3', name: 'Test bot', note: null };
-    expect(heading(added)).toEqual({
-      title: 'Test bot added',
-      lead: "It can't do anything yet. Choose its spaces in Settings → Bots.",
-    });
-    expect(heading({ ...added, note: 'Its name was not saved.' }).lead).toContain('Its name was not saved.');
-    expect(isLast(added)).toBe(true);
-    for (const open of [offer, { screen: 'bot-scope', error: null } as Screen]) expect(isLast(open)).toBe(false);
-  });
-
-  it('asks for the storage passphrase where there is no keyring, and says what forgetting it costs', () => {
-    const set: Screen = { screen: 'set-storage-passphrase', error: null };
-    expect(heading(set).title).toBe('Choose a passphrase for your data');
-    expect(heading(set).lead).toContain('no keyring to keep the key to your data');
-    expect(heading(set).lead).toContain('each time the app starts');
-    expect(heading(set).lead).toContain('Nobody can open your data here without it, you included');
-    const unlock: Screen = { screen: 'unlock-storage', error: "That passphrase does not open this computer's data." };
-    expect(heading(unlock)).toEqual({
-      title: 'Open your data',
-      lead: 'Type the passphrase that opens your data on this computer.',
-    });
-    expect(heading(unlock, 'phone').lead).toContain('on this phone');
-    // Asked again as often as it takes: neither passphrase screen ends the step.
-    for (const asking of [set, unlock]) expect(isLast(asking)).toBe(false);
-    const open: Screen = { screen: 'storage-open' };
-    expect(heading(open).title).toBe('Your data is open');
-    expect(isLast(open)).toBe(true);
-  });
-
-  it('shows how far the move of the data under its key is, and that nothing was lost when it fails', () => {
-    const moving: Screen = { screen: 'storage-migrating', storesDone: 2, storesTotal: 5 };
-    expect(heading(moving).title).toBe('Encrypting your data');
-    expect(heading(moving).lead.startsWith('Moving your data under its key: 2 of 5.')).toBe(true);
-    expect(heading(moving).lead).toContain('on this computer');
-    expect(heading(moving, 'phone').lead).toContain('on this phone');
-    // The window waits for the next count: the move is not a last screen, nor is its failure.
-    expect(isLast(moving)).toBe(false);
-    expect(migrationProgress(0, 3)).toBe('Moving your data under its key: 0 of 3.');
-    expect(migrationProgress(4, 3)).toBe('Moving your data under its key: 3 of 3.');
-    expect(migrationProgress(0, 0)).toBe('Moving your data under its key.');
-    expect(migrationProgress(-1, 3)).toBe('Moving your data under its key.');
-    expect(heading({ screen: 'storage-migrating', storesDone: 0, storesTotal: 0 }).lead).toMatch(
-      /^Moving your data under its key\. /,
-    );
-
-    const failed: Screen = { screen: 'storage-migration-failed' };
-    expect(heading(failed).title).toBe('Your data could not be moved under its key');
-    expect(heading(failed).lead).toContain('Nothing was lost');
-    expect(heading(failed).lead).toContain('Try again');
-    expect(isLast(failed)).toBe(false);
-  });
-
-  it('waits for the next storage state on the move screen, and offers Try again on its failure', () => {
-    const moving = windowSource.slice(windowSource.indexOf("case 'storage-migrating'"));
-    expect(moving.slice(0, moving.indexOf('case ', 10))).toContain("waitFor({ kind: 'wait-storage' })");
-    const failed = windowSource.slice(windowSource.indexOf("case 'storage-migration-failed'"));
-    expect(failed.slice(0, failed.indexOf('case ', 10))).toContain("step({ kind: 'try-again' })");
+  it('adds a bot on the screens that link a device, in words about a bot', () => {
+    const offer: Screen = { screen: 'offer', link: 'l', qrSvg: '', expires: 0, bot: true };
+    expect(heading(offer).title).toBe('Add a bot');
+    expect(heading(offer).lead).toContain('give it to your bot');
+    const match = { screen: 'match' as const, code: 'R7K Q2M', canKeep: false, ownName: false, bot: true };
+    expect(heading({ ...match, hint: 'Notes bot' }).title).toBe('Add Notes bot?');
+    expect(heading({ ...match, hint: null }).title).toBe('Add this bot?');
+    expect(heading({ screen: 'linked', seq: 4, masterSent: false, note: null, bot: true }).title).toBe('Bot added');
   });
 
   it("names no app of its own: the host's build hands it the app's name, so each build says its own", () => {
@@ -801,6 +864,6 @@ describe('the identity window', () => {
   });
 });
 
-function replaced0(): Extract<Screen, { screen: 'master-replaced' }> {
-  return { screen: 'master-replaced', index: 1, revoked: [], note: null };
+function rotated0(): Extract<Screen, { screen: 'master-rotated' }> {
+  return { screen: 'master-rotated', index: 1, revoked: [], note: null };
 }

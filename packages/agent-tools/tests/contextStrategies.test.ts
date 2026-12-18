@@ -10,15 +10,23 @@ import { schemaContext } from '@we/ai-context';
 import type { SchemaNode } from '@we/schema-shared';
 import { describe, expect, it } from 'vitest';
 
-import { chatSystemPreamble } from '../src/templates/chatSystemPrompt';
-import { fullContext, lookupContext, sectionsContext, splitReference } from '../src/templates/contextStrategies';
+import { chatSystemPreamble } from '../src/records/template/chatSystemPrompt';
+import {
+  fullContext,
+  lookupContext,
+  sectionsContext,
+  selectReference,
+  splitReference,
+} from '../src/records/template/contextStrategies';
 
 const call = (name: string, args: Record<string, unknown> = {}) => ({ id: 'c', name, arguments: args });
+/** A Stores entry's heading: the name a template writes, then what it is. */
+const entry = (name: string) => new RegExp(`^${name} \\([^)]*\\):$`, 'm');
 
 const schema = {
   type: 'Column',
   meta: { name: 'T', description: '', icon: 'cube' },
-  children: [{ type: 'we-avatar', props: { image: { $: 'profileStore.ownProfile.avatar' } } }],
+  children: [{ type: 'we-avatar', props: { image: { $: 'identity.ownProfile.avatar' } } }],
 } as unknown as SchemaNode;
 
 describe('splitting the reference', () => {
@@ -44,19 +52,20 @@ describe('the sections strategy', () => {
   });
 
   it('reaches the stores by name, several at once', () => {
-    const answer = prepared.resolveTool!(call('we_stores_reference', { stores: ['spaceStore', 'themeStore'] }))!;
-    expect(answer).toMatch(/^SpaceStore:$/m);
-    expect(answer).toMatch(/^ThemeStore:$/m);
-    expect(answer).not.toMatch(/^RecordStore:$/m);
+    const answer = prepared.resolveTool!(call('we_stores_reference', { stores: ['weApp.spaces', 'weApp.themes'] }))!;
+    expect(answer).toMatch(entry('weApp.spaces'));
+    expect(answer).toMatch(entry('weApp.themes'));
+    expect(answer).not.toMatch(entry('weApp.content'));
   });
 
   it('names every store it will answer for, in the directory and in the tool', () => {
     const tool = prepared.tools.find((t) => t.name === 'we_stores_reference')!;
-    for (const name of storesText.match(/^([A-Z]\w*):$/gm)!) {
-      const asked = name.replace(/:$/, '');
-      const member = asked[0].toLowerCase() + asked.slice(1);
-      expect(prepared.system, member).toContain(member);
-      expect(tool.description, member).toContain(member);
+    const names = [...storesText.matchAll(/^([a-z][\w.]*) \([^)]*\):$/gm)].map((m) => m[1]);
+    expect(names).toContain('navigation');
+    expect(names).toContain('weApp.spaces');
+    for (const name of names) {
+      expect(prepared.system, name).toContain(name);
+      expect(tool.description, name).toContain(name);
     }
   });
 
@@ -66,7 +75,7 @@ describe('the sections strategy', () => {
    * the answer.
    */
   it('hands over a fraction of the section for the stores a request actually touches', () => {
-    const answer = prepared.resolveTool!(call('we_stores_reference', { stores: ['spaceStore'] }))!;
+    const answer = prepared.resolveTool!(call('we_stores_reference', { stores: ['weApp.spaces'] }))!;
     expect(answer.length).toBeLessThan(storesText.length / 3);
   });
 
@@ -88,26 +97,40 @@ describe('the sections strategy', () => {
 describe('the lookup strategy', () => {
   it('preselects what the template uses and what the request names', () => {
     const prepared = lookupContext(chatSystemPreamble, schemaContext, {
-      request: 'Add a button that shows the member count from spaceStore',
+      request: 'Add a button that shows the member count from weApp.spaces',
       schema,
     });
 
     expect(prepared.system).toMatch(/^- we-avatar /m);
     expect(prepared.system).toMatch(/^- we-button /m);
-    expect(prepared.system).toMatch(/^ProfileStore:$/m);
-    expect(prepared.system).toMatch(/^SpaceStore:$/m);
+    expect(prepared.system).toMatch(entry('identity'));
+    expect(prepared.system).toMatch(entry('weApp.spaces'));
     // Not implicated, so left to a lookup.
-    expect(prepared.system).not.toMatch(/^ThemeStore:$/m);
+    expect(prepared.system).not.toMatch(entry('weApp.themes'));
+  });
+
+  it('names an entry too large for its share of the budget rather than letting it crowd out the rest', () => {
+    const request = 'Show the member count from weApp.spaces';
+    const avatarOnly = { type: 'we-avatar', meta: { name: 'T', description: '', icon: 'cube' } };
+    const subject = { request, schema: avatarOnly };
+    const spacesEntry = selectReference(schemaContext, subject).stores.find((text) =>
+      entry('weApp.spaces').test(text),
+    )!;
+    // A budget the store's entry alone would fit, with nothing to spare for the components.
+    const selected = selectReference(schemaContext, subject, spacesEntry.length + 100);
+
+    expect(selected.omitted).toContain('weApp.spaces');
+    expect(selected.components.some((text) => /^- we-avatar /m.test(text))).toBe(true);
   });
 
   it('looks up components, stores and sections by name, several at once', () => {
     const prepared = lookupContext(chatSystemPreamble, schemaContext, { request: 'x', schema });
     const answer = prepared.resolveTool!(
-      call('we_reference', { components: ['Grid'], stores: ['themeStore'], sections: ['panels'] }),
+      call('we_reference', { components: ['Grid'], stores: ['weApp.themes'], sections: ['panels'] }),
     )!;
 
     expect(answer).toMatch(/^- Grid /m);
-    expect(answer).toMatch(/^ThemeStore:$/m);
+    expect(answer).toMatch(entry('weApp.themes'));
     expect(answer).toContain('## Panels');
   });
 
@@ -121,7 +144,9 @@ describe('the lookup strategy', () => {
   it('can reach every section of the reference, one way or another', () => {
     const prepared = lookupContext(chatSystemPreamble, schemaContext, { request: 'x', schema });
     const everything = prepared.resolveTool!(
-      call('we_reference', { sections: ['patterns', 'plugins', 'panels', 'storePatterns', 'modules'] }),
+      call('we_reference', {
+        sections: ['recipes', 'patterns', 'plugins', 'panels', 'storePatterns', 'modules', 'operations', 'viewSlots'],
+      }),
     )!;
     for (const { title, text } of splitReference(schemaContext)) {
       if (!title || title === 'Component Registry' || title === 'Stores') continue;

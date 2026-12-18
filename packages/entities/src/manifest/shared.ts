@@ -31,7 +31,7 @@ import { CONTAINMENT_PREDICATE, type EntitySchema } from '@we/backend-shared';
  * `signals` is the one typed edge: `include: { signals: true }` must hydrate `Signal` instances. The
  * rest deliberately name no target. `responses` and `thread` hold records — heterogeneous ones,
  * which is the case reading each member as its own class exists for. `participants` and `mentions`
- * hold **agent DIDs**: `setAttending` writes `me.did` and `writeMentions` writes the DIDs its marks
+ * hold **agent DIDs**: a call writes who was in it and `writeMentions` writes the DIDs its marks
  * name. A DID is not an instance of anything, so classifying one finds no class and hydrating it
  * yields nothing — the read degrades rather than failing, but it is work spent to learn that. They
  * opt out explicitly, which is the whole reason the opt-out exists.
@@ -39,8 +39,6 @@ import { CONTAINMENT_PREDICATE, type EntitySchema } from '@we/backend-shared';
  * `participants` is **membership a machine observed** — who was in a call — and must not be used for
  * intent a person stated. An assignment or an RSVP is an `Involvement`, which carries the author,
  * the date and the community's word for the kind that a bag of DIDs cannot. See `WeNode.participants`.
- * The showcase Events template predates that and still RSVPs through `setAttending`; moving it onto
- * `respondTo` is outstanding, not a second way to do the same thing.
  *
  * Worth noticing as a modelling gap rather than a wart: `target: ''` is currently doing two jobs —
  * "any record" and "not a record at all" — and only the second wants opting out. If a third such
@@ -105,11 +103,11 @@ export const WE_NODE_RELATIONS: EntitySchema['relations'] = {
    */
   partOf: { target: '', cardinality: 'one', predicate: CONTAINMENT_PREDICATE, reverseOf: 'children' },
   /**
-   * Where this record was extracted from — the call (or the space collection, for loose messages)
+   * Where this record was interpreted from — the call (or the space collection, for loose messages)
    * whose `extracted` links to it. `CollectionBlock.extracted` read backwards, exactly as
    * `respondsTo` reads `responses`.
    *
-   * Provenance, not containment: an extracted item lives in the space collection and records where
+   * Provenance, not containment: an interpreted item lives in the space collection and records where
    * it came from separately, so moving it or deleting the call changes neither link. What it gives
    * a template is the source without a second query — the Inbox grouping unplaced items by call, a
    * card saying it came from Monday's call, the "this call" lens. Empty on anything made by hand.
@@ -129,7 +127,7 @@ export const WE_NODE_RELATIONS: EntitySchema['relations'] = {
   runs: { target: 'ModelRun', cardinality: 'many', predicate: 'we://model_run' },
   /**
    * The run that wrote this record, where a model wrote it on somebody's behalf — a transcribed line,
-   * what an extraction pass made, a record an agent created. Empty on anything a person made. Set
+   * what an interpretation pass made, a record an agent created. Empty on anything a person made. Set
    * by whoever writes the record, in the same write; `generatedRun` in `@we/entities` reads it.
    *
    * The author stays the person: who a record was made for is `author`, and this says that a model

@@ -44,6 +44,8 @@ describe('agent conversations, live', () => {
   let space: PerspectiveProxy;
   let conversations: ReturnType<typeof createAd4mAgentConversations>;
   const made: string[] = [];
+  /** The session `id` from `ai.sessionList` (the executor has no single-session read), or undefined. */
+  const sessionById = async (id: string) => (await client.ai.sessionList()).find((s) => s.id === id);
 
   beforeAll(async () => {
     const { url, token } = inject('ad4mExecutor');
@@ -62,7 +64,7 @@ describe('agent conversations, live', () => {
     const ref = await conversations.create({ title: 'global chat' });
     made.push(ref.id);
 
-    const session = await client.ai.session(ref.id);
+    const session = (await sessionById(ref.id))!;
     expect(session.id).toBe(ref.id);
     expect(session.title).toBe('global chat');
     // Created without `capabilities`: the row either stores none or the token's materialized
@@ -73,10 +75,10 @@ describe('agent conversations, live', () => {
   });
 
   it('creates a session scoped to one perspective with the space’s grants', async () => {
-    const ref = await conversations.create({ title: 'space chat', scope: { perspectiveUuid: space.uuid } });
+    const ref = await conversations.create({ title: 'space chat', scope: { datasetId: space.uuid } });
     made.push(ref.id);
 
-    const session = await client.ai.session(ref.id);
+    const session = (await sessionById(ref.id))!;
     expect(session.defaultPerspective).toBe(space.uuid);
     // The executor may hand the grant back as one capability per action (a multi-user executor
     // does), so compare the grants the capabilities give, not how they are grouped.
@@ -94,7 +96,7 @@ describe('agent conversations, live', () => {
     const scoped = list.find((s) => s.title === 'space chat');
     const global = list.find((s) => s.title === 'global chat');
     expect(global?.scope).toBeUndefined();
-    expect(scoped?.scope?.perspectiveUuid).toBe(space.uuid);
+    expect(scoped?.scope?.datasetId).toBe(space.uuid);
     // Sorted by latest update, newest first.
     for (let i = 1; i < list.length; i++) {
       const prev = list[i - 1].updatedAt ?? list[i - 1].createdAt;
@@ -106,10 +108,10 @@ describe('agent conversations, live', () => {
   it('renames a session and drops it', async () => {
     const ref = await conversations.create({ title: 'before' });
     await conversations.update?.(ref, { title: 'after' });
-    expect((await client.ai.session(ref.id)).title).toBe('after');
+    expect((await sessionById(ref.id))?.title).toBe('after');
 
     await conversations.delete(ref);
-    await expect(client.ai.session(ref.id)).rejects.toThrow();
+    expect(await sessionById(ref.id)).toBeUndefined();
     expect((await conversations.list()).some((s) => s.ref.id === ref.id)).toBe(false);
   });
 
@@ -174,7 +176,7 @@ describe('agent conversations, live', () => {
     });
 
     it('runs a turn in the scoped chat: a step shows, the reply lands whole', async () => {
-      const ref = await conversations.create({ title: 'scoped turn', scope: { perspectiveUuid: space.uuid } });
+      const ref = await conversations.create({ title: 'scoped turn', scope: { datasetId: space.uuid } });
       made.push(ref.id);
       const batches: AgentConversationMessage[][] = [];
       const unfollow = conversations.follow(ref, (rows) => batches.push(rows));
@@ -210,7 +212,7 @@ describe('agent conversations, live', () => {
           new Link({ source: 'ad4m://me', predicate: `ad4m://shot-${i}`, target: `literal:string:item ${i}` }),
         );
       }
-      const ref = await conversations.create({ title: 'describe the space', scope: { perspectiveUuid: space.uuid } });
+      const ref = await conversations.create({ title: 'describe the space', scope: { datasetId: space.uuid } });
       made.push(ref.id);
       const batches: AgentConversationMessage[][] = [];
       const unfollow = conversations.follow(ref, (rows) => batches.push(rows));
@@ -240,7 +242,7 @@ describe('agent conversations, live', () => {
       being ignored. `add_link` then proves the mark lands where a real write happened.
     */
     it('marks the write a turn made, and leaves the read turn unmarked', async () => {
-      const ref = await conversations.create({ title: 'write mark', scope: { perspectiveUuid: space.uuid } });
+      const ref = await conversations.create({ title: 'write mark', scope: { datasetId: space.uuid } });
       made.push(ref.id);
       const batches: AgentConversationMessage[][] = [];
       const unfollow = conversations.follow(ref, (rows) => batches.push(rows));
@@ -290,7 +292,7 @@ describe('agent conversations, live', () => {
         own, so the model correctly reports one. The refusal needs a tool call aimed at the uuid.
       */
       const other = await client.perspective.add(`we-chat-live-other-${Date.now()}`);
-      const ref = await conversations.create({ title: 'refusal', scope: { perspectiveUuid: space.uuid } });
+      const ref = await conversations.create({ title: 'refusal', scope: { datasetId: space.uuid } });
       made.push(ref.id);
       const batches: AgentConversationMessage[][] = [];
       const unfollow = conversations.follow(ref, (rows) => batches.push(rows));

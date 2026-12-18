@@ -23,11 +23,32 @@ describe('props a template may hand an element', () => {
     expect(refusedProp('formAction', 'javascript:x', false)).toBeTruthy();
   });
 
-  it('admits a data URL only for media', () => {
+  it('admits a data URL only for media or a plain-data file', () => {
     expect(refusedProp('src', 'data:image/png;base64,AAAA', true)).toBeNull();
     expect(refusedProp('src', 'data:video/mp4;base64,AAAA', true)).toBeNull();
+    expect(refusedProp('href', 'data:text/calendar;charset=utf-8,BEGIN%3AVCALENDAR', false)).toBeNull();
+    expect(refusedProp('href', 'data:text/csv,a%2Cb', false)).toBeNull();
     expect(refusedProp('src', 'data:text/html,<script>x</script>', true)).toBeTruthy();
     expect(refusedProp('href', 'data:text/html,x', true)).toBeTruthy();
+    // A type that only starts like an admitted one is not admitted.
+    expect(refusedProp('href', 'data:text/plainhtml,x', true)).toBeTruthy();
+    expect(refusedProp('href', 'data:application/javascript,x', true)).toBeTruthy();
+  });
+
+  it('checks a picture the design system loads, and each of a video’s tracks, as it checks a src', () => {
+    expect(refusedProp('image', 'javascript:alert(1)', false)).toBeTruthy();
+    expect(refusedProp('image', 'data:text/html,x', false)).toBeTruthy();
+    expect(refusedProp('image', 'https://example.org/face.png', false)).toBeNull();
+    expect(refusedProp('tracks', [{ src: '/captions.vtt' }, { src: 'javascript:x' }], false)).toBeTruthy();
+    expect(refusedProp('tracks', [{ src: '/captions.vtt', kind: 'captions' }], false)).toBeNull();
+  });
+
+  it('refuses where a native form would send its fields, and a field joining a form elsewhere', () => {
+    for (const key of ['action', 'formAction', 'method', 'formMethod', 'enctype', 'formTarget', 'form'])
+      expect(refusedProp(key, 'https://example.org/collect', true), key).toBeTruthy();
+    // A component's prop of the same name is its own, and a link's target is not a form's.
+    expect(refusedProp('form', 'compact', false)).toBeNull();
+    expect(refusedProp('target', '_blank', true)).toBeNull();
   });
 
   it('leaves ordinary URLs and non-URL props alone', () => {

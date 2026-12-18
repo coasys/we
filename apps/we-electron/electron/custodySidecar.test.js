@@ -16,19 +16,21 @@ const CREDENTIAL = 'the-custody-credential';
 describe('custodySpawn', () => {
   it('passes the credential as the first line of stdin, never as an argument or in the environment', () => {
     const { command, args, env, stdin } = custodySpawn({
-      binary: '/opt/we/we-custody',
+      binary: '/opt/we/ad4m-custody',
       executorPort: 12001,
+      network: 'staging',
       credential: CREDENTIAL,
       baseEnv: {
         HOME: '/home/someone',
         AD4M_ADMIN_CREDENTIAL: 'the-admin-credential',
+        WE_EXTERNAL_AD4M_TOKEN: 'an-external-executor-admin-credential',
         AD4M_CUSTODY_CREDENTIAL: 'inherited',
         AD4M_CUSTODY_CREDENTIAL_FILE: '/tmp/custody',
         WE_EXTERNAL_AD4M_CUSTODY_CREDENTIAL: 'external',
       },
     });
-    expect(command).toBe('/opt/we/we-custody');
-    expect(args).toEqual(['--executor-port', '12001']);
+    expect(command).toBe('/opt/we/ad4m-custody');
+    expect(args).toEqual(['--executor-port', '12001', '--network', 'staging']);
     expect(args.join(' ')).not.toContain(CREDENTIAL);
     expect(stdin).toBe(`${CREDENTIAL}\n`);
     // Neither credential, and none inherited: an environment is a file the admin credential reads.
@@ -37,7 +39,27 @@ describe('custodySpawn', () => {
 
   it('refuses to start without a credential, or with one that is not one line', () => {
     for (const credential of ['', '  ', 'two\nlines']) {
-      expect(() => custodySpawn({ binary: 'b', executorPort: 1, credential, baseEnv: {} })).toThrow();
+      expect(() =>
+        custodySpawn({ binary: 'b', executorPort: 1, network: 'staging', credential, baseEnv: {} }),
+      ).toThrow();
+    }
+  });
+
+  it('names the network, so each network has its own custody folder and secret-store names', () => {
+    const argsOf = (network) =>
+      custodySpawn({ binary: 'b', executorPort: 1, network, credential: CREDENTIAL, baseEnv: {} }).args;
+    expect(argsOf('staging')).toContain('staging');
+    expect(argsOf('production')).toContain('production');
+    expect(argsOf('development')).toContain('development');
+    expect(argsOf('staging')).not.toEqual(argsOf('production'));
+    expect(argsOf('development')).not.toEqual(argsOf('staging'));
+  });
+
+  it('refuses to start without a known network', () => {
+    for (const network of [undefined, '', 'testnet']) {
+      expect(() =>
+        custodySpawn({ binary: 'b', executorPort: 1, network, credential: CREDENTIAL, baseEnv: {} }),
+      ).toThrow(/network/);
     }
   });
 });
@@ -85,6 +107,7 @@ describe('startCustody', () => {
     const custody = startCustody({
       binary: join(here, 'fixtures', 'custody-echo.mjs'),
       executorPort: 12001,
+      network: 'staging',
       credential: CREDENTIAL,
       baseEnv: { PATH: process.env.PATH, AD4M_CUSTODY_CREDENTIAL: 'inherited', AD4M_ADMIN_CREDENTIAL: 'admin' },
       log: () => {},
@@ -92,7 +115,7 @@ describe('startCustody', () => {
     const answer = await custody.call('publicState');
     expect(answer).toEqual({
       method: 'publicState',
-      argv: ['--executor-port', '12001'],
+      argv: ['--executor-port', '12001', '--network', 'staging'],
       credential: CREDENTIAL,
       envCredential: null,
       admin: null,
@@ -118,6 +141,17 @@ describe('superviseCustody', () => {
     };
     return { started, start, crash: (i) => started[i].onExit({ code: 101, signal: null }) };
   }
+
+  it('leaves identity off, without throwing, when a start throws', () => {
+    const logged = [];
+    const start = () => {
+      throw new Error('[we] the custody sidecar needs the custody credential, one non-blank line');
+    };
+    let supervisor;
+    expect(() => (supervisor = superviseCustody({ start, log: (line) => logged.push(line) }))).not.toThrow();
+    expect(supervisor.current()).toBeNull();
+    expect(logged.join('\n')).toMatch(/could not start .*identity is off/);
+  });
 
   it('starts a sidecar that stopped on its own again', () => {
     const s = sidecars();

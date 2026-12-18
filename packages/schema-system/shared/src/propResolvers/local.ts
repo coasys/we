@@ -6,11 +6,13 @@
  * Anything computed on the way in — the value to set, the entry to toggle — is an expression
  * evaluated when the handler fires, with the event in scope.
  */
+import { REACTIVE_ACCESSOR } from '@we/expressions';
+import type { ReactivityPort } from '@we/reactivity';
+
+import { defineRendererFunctions } from '../rendererFunctions';
 import type { resolveProp } from './dispatcher';
 import { isDeferredArg } from './expression';
-import { REACTIVE_ACCESSOR } from './reactive';
-import type { Memo, Props } from './types';
-import { noMemo } from './types';
+import { noMemo, type Props } from './types';
 
 /**
  * Template-authoring mistakes ($setLocal on an undeclared field, $touch on an unknown one, …)
@@ -42,6 +44,9 @@ export type LocalFieldMeta = {
 };
 
 export type LocalMetaMap = Record<string, LocalFieldMeta>;
+
+// The readers of what these handlers write, with the renderer's other functions: `rendererFunctions.ts`.
+defineRendererFunctions();
 
 /**
  * A value written by a handler, as it is at the moment the handler fires.
@@ -148,7 +153,7 @@ export function resolveToggleLocalInProp(
   value: { $toggleLocalIn: string; value: unknown },
   stores: Props,
   context: Props,
-  resolve: (value: unknown, stores: Props, context: Props, memo: Memo) => unknown,
+  resolve: (value: unknown, stores: Props, context: Props, memo: ReactivityPort['memo']) => unknown,
 ): (event?: unknown) => void {
   const localState = context.$local as Record<string, () => unknown> | undefined;
   const localSetters = context.$localSetters as Record<string, (v: unknown) => void> | undefined;
@@ -236,9 +241,24 @@ export function resolveTouchProp(value: { $touch: string }, context: Props): () 
   return () => meta.setTouched(true);
 }
 
-/** Resolves $resetLocal tokens: { $resetLocal: "$scope" } → handler that resets all scoped fields */
-export function resolveResetLocalProp(context: Props): () => void {
+/**
+ * Resolves $resetLocal tokens → a handler that puts fields back to their declared initial.
+ *
+ * `{ $resetLocal: "$scope" }` resets every field of the nearest enclosing scope; any other value names
+ * one field, reached in the nearest scope declaring it, as `local.<name>` reads are. One field is what a
+ * view root holding several jobs needs: resetting its whole scope to close a form would also clear its
+ * other locals, and the URL parameters they mirror.
+ */
+export function resolveResetLocalProp(value: { $resetLocal: string }, context: Props): () => void {
   const metaMap = getMeta(context);
+  if (value.$resetLocal !== '$scope') {
+    const meta = metaMap?.[value.$resetLocal];
+    if (!meta) {
+      warn(`Schema $resetLocal: field "${value.$resetLocal}" not declared in $localState`);
+      return () => {};
+    }
+    return () => meta.reset();
+  }
   const scopeFields = getScopeFields(context);
   if (!metaMap || !scopeFields) {
     warn('Schema $resetLocal: no $localMeta or $localScopeFields in scope');

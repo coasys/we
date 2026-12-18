@@ -34,7 +34,7 @@ const NOTES_PAGE = 20;
 const NOTES_PAGE_FIELD = 'notesPageSize';
 
 /** The dataset every read here names. Chrome tier only — a space's template has no such path. */
-const PERSONAL = 'datasetStore.personalDataset';
+const PERSONAL = 'weApp.spaces.personalDataset';
 
 /** The same dataset as the renderer and composer want it: the handle, for resolving stored files. */
 const personalHandle = { $: `${PERSONAL}.handle` };
@@ -152,7 +152,7 @@ const sharedIn: SchemaNode = {
           props: {
             variant: 'ghost',
             size: 'xs',
-            onClick: { $invoke: 'spaceStore.openRecordRef', args: [{ $: 'share.ref' }] },
+            onClick: { $invoke: 'navigation.openRecordRef', args: [{ $: 'share.ref' }] },
           },
           children: [{ $: "share.spaceName ? 'Shared in ' + share.spaceName : 'Shared'" }],
         },
@@ -237,7 +237,7 @@ const noteCard: SchemaNode = {
               onClick: { $setLocal: 'confirmShareId', value: { $: 'note.id' } },
               // Nowhere to share into outside a space. Disabled rather than hidden, so the action is
               // discoverable before it is available.
-              disabled: { $: '!datasetStore.currentDataset' },
+              disabled: { $: '!currentDataset' },
               loading: { $: 'modules.notes.sharing == note.id' },
             }),
             iconAction({
@@ -279,13 +279,13 @@ const confirmShare = confirmModal({
   icon: 'share-network',
   title: 'Share this note?',
   body: {
-    $: "spaceStore.currentSpace.name ? 'It will be posted in ' + spaceStore.currentSpace.name + ', where its members can read it.' : 'It will be posted in this space, where its members can read it.'",
+    $: "spaceSettings.currentSpace.name ? 'It will be posted in ' + spaceSettings.currentSpace.name + ', where its members can read it.' : 'It will be posted in this space, where its members can read it.'",
   },
   detail: 'A copy is posted. Editing the note afterwards does not change the post.',
   confirmLabel: 'Share',
   confirm: {
     $invoke: 'modules.notes.share',
-    args: [{ $: 'local.confirmShareId' }, { $: 'spaceStore.currentSpace.name' }],
+    args: [{ $: 'local.confirmShareId' }, { $: 'spaceSettings.currentSpace.name' }],
   },
   busy: { $: "modules.notes.sharing != ''" },
 });
@@ -415,6 +415,6 @@ export const panel: SchemaNode = {
  */
 export const toggleButton: SchemaNode = {
   type: 'we-button',
-  props: { variant: 'ghost', size: 'sm', onClick: { $invoke: 'spaceStore.launchModule', args: ['notes:main'] } },
+  props: { variant: 'ghost', size: 'sm', onClick: { $invoke: 'shell.launchModule', args: ['notes:main'] } },
   children: [{ type: 'we-icon', props: { name: 'note' } }],
 };

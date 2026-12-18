@@ -1,12 +1,15 @@
 import type { SchemaNode } from '@we/schema-shared';
 import { emptyNote } from '@we/template-kit';
 
+import { syncBadge } from './SpaceStatus.ts';
+
 /**
- * One row per joined dataset, space or not — see `spaceStore.spaceList`.
+ * One row per joined dataset, space or not, in the person's own order — `shell.spaces`, less the
+ * row for joining the deployment's global space, which is not something held to configure.
  *
- * This replaces three sections ("All Perspectives", "Shared Spaces", "Personal Spaces"). Shared and
+ * This replaces three sections: every dataset, shared spaces and personal spaces. Shared and
  * personal were the same model differing by one field, so the split bought a second heading and a
- * second "none yet" empty state for what is one list; they are a badge now. "All Perspectives" was a
+ * second "none yet" empty state for what is one list; they are a badge now. The every-dataset section was a
  * different axis entirely — raw datasets with ids and destructive tools — and has moved to the
  * advanced section, keeping only the one thing it uniquely surfaced: a joined dataset that is not a
  * WE space, which now appears here in its own state rather than as an id in a diagnostics list.
@@ -23,7 +26,7 @@ const kindBadge: SchemaNode = {
     then: {
       type: '$if',
       props: {
-        condition: { $: 'space.isWeSpace' },
+        condition: { $: "space.kind != 'foreign'" },
         then: {
           type: 'we-badge',
           props: {
@@ -37,7 +40,7 @@ const kindBadge: SchemaNode = {
         else: {
           type: 'we-badge',
           props: { size: 'sm', tone: 'warning' },
-          children: [{ $: '`Not a ${templateStore.brand.name} space`' }],
+          children: [{ $: '`Not a ${appearance.brand.name} space`' }],
         },
       },
     },
@@ -63,7 +66,7 @@ const spaceCard: SchemaNode = {
         variant: 'bare',
         flex: '1',
         ax: 'start',
-        onClick: { $invoke: 'spaceStore.navigateToSpace', args: [{ $: 'space.uuid' }] },
+        onClick: { $invoke: 'navigation.navigateToSpace', args: [{ $: 'space.id' }] },
       },
       children: [
         {
@@ -75,7 +78,7 @@ const spaceCard: SchemaNode = {
               props: {
                 image: { $: 'space.avatar' },
                 initials: { $: 'space.name' },
-                icon: { $: "space.isWeSpace || space.loading ? '' : 'intersect-three'" },
+                icon: { $: "space.kind != 'foreign' || space.loading ? '' : 'intersect-three'" },
                 size: 'sm',
               },
             },
@@ -89,6 +92,7 @@ const spaceCard: SchemaNode = {
                   children: [
                     { type: 'we-text', props: { variant: 'label' }, children: [{ $: 'space.name' }] },
                     kindBadge,
+                    syncBadge,
                   ],
                 },
                 {
@@ -109,7 +113,7 @@ const spaceCard: SchemaNode = {
       ],
     },
     // Settings for a space you are not standing in. Navigating between spaces closes this overlay
-    // (`navigateToSpace` calls `closeShellView`), so a "current space" page could never be reached
+    // (`navigateToSpace` calls `closeView`), so a "current space" page could never be reached
     // for anywhere but where you already are — the card is what makes any joined space configurable.
     {
       type: 'we-button',
@@ -117,12 +121,15 @@ const spaceCard: SchemaNode = {
         variant: 'ghost',
         size: 'sm',
         square: true,
-        onClick: { $invoke: 'routeStore.navigate', args: [{ $: '`/spaces/${space.uuid}`' }] },
+        onClick: { $invoke: 'navigation.navigate', args: ['/spaces/space', { query: { id: { $: 'space.id' } } }] },
       },
       children: [{ type: 'we-icon', props: { name: 'gear' } }],
     },
   ],
 };
+
+/** The spaces held: every row but the one for joining a space. */
+const HELD = "filter(shell.spaces, { kind: ['personal', 'shared', 'foreign'] })";
 
 export const spacesListSection: SchemaNode = {
   type: 'Column',
@@ -139,14 +146,14 @@ export const spacesListSection: SchemaNode = {
     {
       type: '$if',
       props: {
-        condition: { $: 'count(spaceStore.spaceList)' },
+        condition: { $: `count(${HELD})` },
         then: {
           type: 'Column',
           props: { gap: '200' },
           children: [
             {
               type: '$each',
-              props: { items: { $: 'spaceStore.spaceList' }, as: 'space' },
+              props: { items: { $: HELD }, as: 'space' },
               children: [spaceCard],
             },
           ],

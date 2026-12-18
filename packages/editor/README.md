@@ -1,7 +1,7 @@
 # @we/editor
 
-WE's template and theme editing surface — the visual overlay, the design toolbar, the panel dock, and
-the inspector/code/theme panels.
+WE's template and theme editing surface — the visual overlay, the editing bar, and the
+inspector, code and theme panels.
 
 ## Embeddable
 
@@ -9,13 +9,19 @@ The editor reaches its host **entirely** through `EditorHost`. It imports no bac
 nothing from WE's shell:
 
 ```ts
-import { EditorHostProvider, DesignToolbar, RightPanelContainer } from '@we/editor';
+import { mountTemplateEditor } from '@we/editor';
 
-<EditorHostProvider value={{ template, theme, session, identity, images }}>
-  <DesignToolbar />
-  <RightPanelContainer />
-</EditorHostProvider>
+const dispose = mountTemplateEditor(document.getElementById('editor')!, { host });
+// …later
+dispose();
 ```
+
+`host` is an `EditorHost`. The call takes a DOM element, so an application in any framework can use it, and
+the function it returns unmounts the editor and releases its subscriptions. It draws the editing bar;
+`overlay: true` adds the selection overlay. The panels (`InspectorPanel`, `CodePanel`, `ThemePanel`) are
+exported for the application to place itself.
+[`standaloneEditorHost.ts`](../../apps/playgrounds/solid/portable-ui-slice/src/standaloneEditorHost.ts) in
+the portable slice playground is a complete `EditorHost` built from plain signals.
 
 An application supplies those ports from whatever state it already has. WE forwards its stores
 (`EditorHostAdapter`); a third-party app forwards its own; a test forwards plain signals.
@@ -47,16 +53,13 @@ outgrows template editing.
 
 ## Geometry
 
-The panel dock pins to whichever element `mountTemplateEditor` was given
-(`positioning: 'container'`, the default), or to the window (`positioning: 'viewport'`). WE's shell
-uses the viewport default — its dock runs the full height of the screen and the shell offsets its own
-content viewport to make room.
+**The editing bar sits at the top right of the window**, wherever the editor is mounted. A host that draws
+its own chrome there moves the bar by setting `--we-chrome-top`, `--we-chrome-right` and
+`--we-chrome-rail-width`, as WE's shell does; `editingBar: false` leaves it out.
 
-Opt-in rather than inferred. Always using `absolute` and expecting the host to supply a positioned
-ancestor would silently drop the dock against the window in any host that has none — a layout that
-looks _nearly_ right, which is the worst kind of wrong. `mountTemplateEditor` also sets
-`position: relative` on the element it is given when needed, so the default works without further
-setup.
+`mountTemplateEditor` has a `positioning` option. With `'container'`, the default, it sets
+`position: relative` on the element it is given when that element has no position of its own, which is
+what keeps the overlay inside it. The option does not move the editing bar.
 
 **The selection overlay needs nothing.** It reads viewport rects via `getBoundingClientRect` — twelve
 times, which reads as viewport coupling and has twice been reported as such — but eleven of those are
@@ -66,22 +69,40 @@ twelfth is a cursor-tracking drag ghost appended to `document.body`, which is _s
 viewport coordinates.
 
 It is off by default in `mountTemplateEditor` only because it draws _over_ the template, which an
-application mounting the editor beside its content does not want. `tests/geometry.test.ts` pins the
-property so the next grep gets an answer rather than an inference.
+application mounting the editor beside its content does not want.
+
+## The session: `./session`
+
+The editing session — modes, panels, the working schema's history, the fork picker, the chat and the
+theme being edited — is the editor's own, and runs on any reactivity:
+
+```ts
+import { createEditorSession } from '@we/editor/session';
+
+const session = createEditorSession(host, reactivity); // host: EditorSessionHost
+```
+
+`./session` loads nothing of Solid: it is written against `@we/reactivity`'s port and the types in
+`src/hostTypes.ts` (which `host.ts` re-exports beside its Solid context). The package lists it in
+`"we": { "neutralExports": ["./session"] }`, and `pnpm check:neutral-stores` walks every file it
+reaches and refuses a Solid import anywhere among them, naming the chain.
+
+A host composes one session wherever it composes its stores and hands it to the components as
+`EditorHost.session`. `EditorSessionHost` is what it supplies: the edit target, the templates, the
+themes (`ThemeLibraryPort`), the language model and agents, where chats are kept, the validator's
+context, the window's keys, toasts and the first-screen gate. WE implements it in app-shell's
+`editorSessionHost.ts`.
 
 ## What belongs on which side
 
-**The host owns state the host renders from; the editor mutates it through ports.**
+**The host owns what it renders from; the editor owns the session that changes it.**
 
-That rule explains what can look like an inconsistency. `editingTheme` and the `updateEditing*` family
-sound like editor state, and are not: a theme being edited is a draft of a persisted entity that the
-host renders — the live preview reads it — which makes it the same shape as `currentTemplate`. Both
-working copies live in the host; the editor mutates both through the port.
+A theme being edited is the session's draft. The host renders it — the live preview reads it — so the
+session hands every change to the host (`ThemeLibraryPort.preview`), and asks the host what only the
+host can answer: how a theme is drawn (`opened`, `rebased`) and how one is kept (`save`). The template
+being edited is the same shape: its working copy is the host's live document, which the session
+changes through the edit target.
 
-The same test explains why panel widths and edit modes sit in the host too: `computeRightOffset` reads
-them to size the shell's own content viewport.
-
-An earlier version of this file proposed migrating the theme session into the editor. That was wrong —
-it would move state away from the code that renders it and need a `previewEditing` port to push it
-back. Recorded here because the mistake is an easy one to repeat: "editing" in a name is not evidence
-of where state belongs.
+The geometry of the panels is the host's too: the session says only that a panel is open and at which
+edge it starts (`aiDockEdge` and its siblings); where it goes after that, and its size, are the host
+dock system's.

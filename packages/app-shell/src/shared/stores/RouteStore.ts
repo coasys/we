@@ -1,0 +1,267 @@
+/**
+ * RouteStore — the address on screen, and the way to change it.
+ *
+ * Written against the reactivity and platform ports and nothing else, so it runs under any host: the
+ * router is the host's, lent through `setNavigateFunction`, and reports back through
+ * `setCurrentPath`. The address and its history are the platform's.
+ */
+import type { Accessor, ReactivityPort } from '@we/reactivity';
+import { SPACE_ROUTE_DEPTH } from '@we/schema-shared';
+
+import type { PlatformPort } from '../platform/port';
+import {
+  createRouterState,
+  type NavigateFunction,
+  type NavigateOptions,
+  navigationTarget,
+  queryString,
+  withKeptParams,
+} from './routerState';
+
+export interface RouteStore {
+  // State
+  currentPath: Accessor<string>;
+  segments: Accessor<string[]>;
+  /**
+   * The segments below the space prefix — a template's own coordinate space.
+   *
+   * `segments` is the whole URL, so anything reading it by index is pinned to where the host happens
+   * to mount things. That was fine while a self-routing template sat at the top level and its
+   * `/photo/:postId` made `segments[1]` the id; once every template moved under `/space/:spaceId`
+   * the same index became the space, and four templates would have silently read the wrong value —
+   * a query for a post whose id is a space.
+   *
+   * Reading positions relative to the template's own root fixes that once rather than per move:
+   * these indices are the same numbers they always were, and the only thing that has to change if
+   * the prefix ever changes again is `SPACE_ROUTE_DEPTH`.
+   *
+   * Outside a space this is the whole path, so a template rendered without one is unaffected.
+   */
+  templateSegments: Accessor<string[]>;
+  /**
+   * The URL's query parameters, reactive. Read from schemas as
+   * `{ $: 'navigation.params.<name>' }` — view state that belongs in the
+   * URL (selected content type, sort, filters) lives here so a link reproduces
+   * the view for whoever receives it. See docs/architecture/routing-and-view-state.md.
+   */
+  params: Accessor<Record<string, string>>;
+  /**
+   * The page on screen: the path, and the record it is about when the query names one (`id`).
+   *
+   * Two boards are `/board?id=a` and `/board?id=b`, so the path alone says only "a board". Anything
+   * asking whether two people are on the same page (presence) asks this, not `currentPath`. The
+   * rest of the query is a view of the page, not which page it is, and is left out.
+   */
+  page: Accessor<string>;
+
+  // Setters
+  /**
+   * Lend the router's `navigate`. Returns the disposer — hand it to `onCleanup`.
+   *
+   * Without one, a layout that unmounted (a template switch is exactly that) left this holding the
+   * dead router's function, and every subsequent `navigation.navigate` went to a router that no
+   * longer renders anything: a link that visibly does nothing, with no warning, because the slot
+   * was full. Clearing it restores the honest "Navigate function not available yet" instead.
+   */
+  setNavigateFunction: (navigate: NavigateFunction) => () => void;
+  setCurrentPath: (path: string, search?: string) => void;
+  /**
+   * The parameters the space template on screen keeps across navigation inside the space
+   * (`meta.keepParams`) — set by the host whenever the template changes. See `withKeptParams`.
+   */
+  setKeptParams: (names: readonly string[]) => void;
+
+  // Actions
+  /**
+   * Go to `to`. `query` is the page's query values, written for it: a record id goes here, as
+   * `navigate('./board', { query: { id: board.id } })`, never pasted into `to`. A record id is a URI
+   * — `scheme://obj/x` — so as a path segment it is several, and the route that expected one never
+   * matches; pasted into a query by hand, an id holding `&`, `#`, `+` or `%` reads back as
+   * something else. Written here, it reads back exactly. The rest of `options` goes to the router
+   * (`replace`, `state`).
+   *
+   * A relative `to` is resolved here, against the address on screen — see `resolvePath`: `./x` and
+   * `..` from the route a template node is in (`base`, which the renderer supplies), `~/x` from the
+   * template's root. Called with no base, a relative path is from the root.
+   */
+  navigate: (to: string, options?: NavigateOptions) => void;
+  /**
+   * Write one query parameter (null removes it). Defaults to replaceState —
+   * filter/sort changes should not spam history; pass { push: true } for
+   * changes that deserve a Back entry (a content-type switch).
+   */
+  setParam: (name: string, value: string | null, options?: { push?: boolean }) => void;
+  /**
+   * Go back one entry, the browser's own way.
+   *
+   * `history.back()` rather than navigating to a computed parent, because "where did I come from"
+   * is not derivable from a path: a record page is reached from a list, from a search, from a link
+   * somebody sent, and only one of those has a parent worth guessing. A guessed destination is worse
+   * than none — it silently sends people somewhere they have never been.
+   *
+   * Does nothing at the start of the session's history, which is the honest outcome: there is
+   * nowhere back to go, and inventing a destination would be the same guess.
+   */
+  back: () => void;
+}
+
+/**
+ * How many segments of an address are the template's root: the space it is mounted under, or
+ * nothing outside one.
+ */
+export function templateRootDepth(path: string): number {
+  return path.split('/').filter(Boolean)[0] === 'space' ? SPACE_ROUTE_DEPTH : 0;
+}
+
+/**
+ * The app's route store, built where the host composes its stores.
+ *
+ * Its listener on the window's history is registered with the owner it is built under, and goes
+ * when that owner is disposed.
+ */
+export function createRouteStore({
+  reactivity,
+  platform,
+}: {
+  reactivity: ReactivityPort;
+  platform: Pick<PlatformPort, 'location' | 'history' | 'listen'>;
+}): RouteStore {
+  const { memo, untrack, onCleanup } = reactivity;
+  const readParams = (search?: string): Record<string, string> =>
+    Object.fromEntries(new URLSearchParams(search ?? platform.location().search));
+  const router = createRouterState(reactivity, {
+    path: '',
+    params: readParams(),
+    notReady: 'Navigate function not available yet',
+  });
+  const { currentPath, params, segments, page } = router;
+  const templateSegments = memo(() => {
+    const all = segments();
+    return all[0] === 'space' ? all.slice(SPACE_ROUTE_DEPTH) : all;
+  });
+
+  /**
+   * Last-seen query string per pathname, restored by navigate(). Keep-alive
+   * routes stay mounted across navigation with their live state intact, but the
+   * router strips the query string on the way out — so returning landed on the
+   * bare path, the screen showed one sort order and the URL claimed another,
+   * and a reload believed the URL. In-memory only: a reload starts from the
+   * URL itself, which this keeps truthful.
+   */
+  const rememberedSearch = new Map<string, string>();
+  function rememberCurrentSearch(at?: { pathname: string; search: string }) {
+    const { pathname, search } = at ?? platform.location();
+    if (search) rememberedSearch.set(pathname, search);
+    else rememberedSearch.delete(pathname);
+  }
+
+  // The router reports every location change through setCurrentPath — refreshing
+  // the params there keeps them in sync with router-driven navigation, and the
+  // popstate listener covers Back/Forward over param-only history entries the
+  // router never sees (setParam writes those directly).
+  /**
+   * The router reporting where it is. `search` is separate because it is a separate signal there,
+   * and taking it as an argument is what makes the caller's effect depend on it.
+   *
+   * A location change that alters only the query is one the router makes and nothing else here sees
+   * — the popstate listener below covers Back/Forward over `setParam`'s own history entries, which
+   * the router never sees, and the two gaps are not the same one. Missing this leaves
+   * `navigation.params` describing the page you came from: two record pages differ only by `?id=`,
+   * so following a link from one to another rendered the first record's content under the second
+   * record's URL.
+   */
+  function setCurrentPath(path: string, search?: string) {
+    router.setCurrentPath(path);
+    router.setParams(readParams(search));
+    // What the router reported rather than the address bar, for `setParam`'s reason below.
+    if (search !== undefined) rememberCurrentSearch({ pathname: path, search });
+    else rememberCurrentSearch();
+  }
+
+  onCleanup(platform.listen('popstate', () => router.setParams(readParams())));
+
+  function navigate(to: string, options?: NavigateOptions) {
+    // The router's address, not the bar's, for `setParam`'s reason below.
+    const here = untrack(currentPath) || platform.location().pathname;
+    const { path, fresh, stated, routerOptions } = navigationTarget(to, options, here, templateRootDepth(here));
+
+    // Skip if already on the exact target path (no-op router push). The router's path, not the
+    // address bar's, for `setParam`'s reason below: against a stale bar this refused to go to the
+    // page the bar wrongly named, and let through a navigation to the page already on screen.
+    // A fresh navigation, or one that states its query, compares the query too: the same page under
+    // another query draws something else, and `{ q: '' }` on `/home?q=frost` is not a no-op.
+    const current = fresh || stated ? `${here}${rememberedSearch.get(here) ?? ''}` : here;
+    if (current === path) return;
+
+    // A bare path restores that route's remembered query string, so a
+    // kept-alive route's URL params survive leaving and returning. An explicit
+    // query, in `to` or in `query`, always wins, and a fresh navigation restores nothing.
+    const remembered = !fresh && !stated && rememberedSearch.has(path) ? `${path}${rememberedSearch.get(path)}` : path;
+    // How the reader is looking at the space comes along, wherever in it they go.
+    const target = options?.keep === false ? remembered : withKeptParams(remembered, here, untrack(params), keptParams);
+
+    /*
+      The query first, before the router draws the page, as `ShellRouteStore` does: a page's
+      `syncParam` state reads the params once, as it is set up, and the router only reports the new
+      location after the page is drawn. Without this a link to `/archive?tag=frost` set up its page
+      from the query of the page it left.
+    */
+    router.setParams(readParams(target.includes('?') ? target.slice(target.indexOf('?')).split('#')[0] : ''));
+    router.go(target, routerOptions);
+  }
+
+  let keptParams: readonly string[] = [];
+
+  function setParam(name: string, value: string | null, options?: { push?: boolean }) {
+    /*
+      Built from what the app is showing, not from the address bar.
+
+      The two should agree, and when they do this changes nothing. When they did not, reading the
+      address bar turned a one-parameter write into a rewrite of the page: a discarded router's
+      navigation had landed in `history` after its replacement mounted, so the bar said `/about` while
+      the canvas was on screen, and clearing the selected card wrote `/about` with no query — taking
+      the call the canvas was about with it. See the section guard in TemplateProvider for how the
+      bar got there. The router's path and the params it last reported are what every reader is
+      rendering against, so they are the state a write should extend.
+
+      The bar's path only before the router has reported one. Untracked, because a write made from
+      inside an effect must not make that effect depend on what it just wrote.
+    */
+    const search = new URLSearchParams(untrack(params));
+    if (value === null || value === undefined || value === '') search.delete(name);
+    else search.set(name, value);
+    const query = queryString(search);
+    const { pathname, hash } = platform.location();
+    const url = `${untrack(currentPath) || pathname}${query ? `?${query}` : ''}${hash}`;
+    // Written through history directly rather than the router: the path is
+    // unchanged, so the route tree must not re-resolve — only the params signal
+    // moves, and only its readers re-run.
+    if (options?.push) platform.history.push(url);
+    else platform.history.replace(url);
+    router.setParams(readParams());
+    rememberCurrentSearch();
+  }
+
+  const store: RouteStore = {
+    // State
+    currentPath,
+    segments,
+    templateSegments,
+    params,
+    page,
+
+    // Setters
+    setNavigateFunction: router.provideNavigate,
+    setCurrentPath,
+    setKeptParams: (names) => {
+      keptParams = [...names];
+    },
+
+    // Actions
+    navigate,
+    setParam,
+    back: () => platform.history.back(),
+  };
+
+  return store;
+}

@@ -1,11 +1,12 @@
-# @we/block-solid
+# Block system
 
-SolidJS block composer and renderer for the WE block system, on ProseMirror. Part of a two-package system:
+What people write in WE is a composition of blocks: text, images, callouts, embeds. The block system holds
+the content model, the editor and the renderer, in two packages:
 
-| Package                           | Purpose                                                                                           |
-| --------------------------------- | ------------------------------------------------------------------------------------------------- |
-| `@we/block-shared` (`../shared/`) | Framework-agnostic content model, standoff marks, Portable Text projection, registry, persistence |
-| `@we/block-solid` (this package)  | SolidJS `BlockComposer`, `BlockRenderer`, all block components, the editor schema and plugins     |
+| Package                                                                 | Purpose                                                                                           |
+| ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| `@we/block-shared` ([`shared/`](./shared/README.md))                    | Framework-agnostic content model, standoff marks, Portable Text projection, registry, persistence |
+| `@we/block-solid` ([`frameworks/solid/`](./frameworks/solid/README.md)) | SolidJS `BlockComposer`, `BlockRenderer`, all block components, the editor schema and plugins     |
 
 For architecture, conventions, and how to add new block types, see [`CONVENTIONS.md`](./CONVENTIONS.md).
 
@@ -22,33 +23,32 @@ import '@we/block-solid/styles';
 registerCoreBlocks();
 registerCoreBlockComponents();
 
-// The host says where blocks live and who can be mentioned — once
-<BlockHostProvider dataset={() => currentDataset} mentions={() => members}>
-  {/* Editable composer — onSave receives a ContentDocument: { _type: 'document', blocks, base } */}
-  <BlockComposer
-    editorState={savedState}
-    onReady={(api) => (save = api.save)}
-    onSave={(doc) => spaceStore.updatePost(id, doc)}
-  />
+// The host says where blocks live, who can be mentioned and how a post is written — once
+<BlockHostProvider dataset={() => currentDataset} mentions={() => members} writes={writes}>
+  {/* Editable composer — writes its edit of `post` itself, through the host's `writes` */}
+  <BlockComposer editorState={savedState} post={id} onReady={(api) => (save = api.save)} onSaved={() => close()} />
 
   {/* Read-only renderer — walks the content, instantiates no editor */}
   <BlockRenderer editorState={savedState} />
 </BlockHostProvider>;
 ```
 
+`writes` is how the host runs a save (`ComposerWrites` in `@we/block-shared`). Without it, the composer
+hands its document to `onSave` instead.
+
 ---
 
-## Exports
+## What `@we/block-solid` exports
 
 ### Components
 
-| Export                  | Description                                                                         |
-| ----------------------- | ----------------------------------------------------------------------------------- |
-| `BlockComposer`         | The editor: one ProseMirror document per composition, with WE's chrome as plugins   |
-| `BlockRenderer`         | Read-only walker with file-address resolution; `Blocks` renders a block list inline |
-| `BlockHostProvider`     | Context: the dataset blocks read/write and the mention roster                       |
-| `BlockDisplayOverrides` | Context provider to override display components per render                          |
-| `BlockToolbar`          | The floating per-block settings toolbar shell input components use                  |
+| Export                  | Description                                                                                   |
+| ----------------------- | --------------------------------------------------------------------------------------------- |
+| `BlockComposer`         | The editor: one ProseMirror document per composition, with WE's chrome as plugins             |
+| `BlockRenderer`         | Read-only walker with file-address resolution; `Blocks` renders a block list inline           |
+| `BlockHostProvider`     | Context: what the host lends the blocks — see [its props](./CONVENTIONS.md#blockhostprovider) |
+| `BlockDisplayOverrides` | Context provider to override display components per render                                    |
+| `BlockToolbar`          | The floating per-block settings toolbar shell input components use                            |
 
 ### Editor
 
@@ -63,14 +63,14 @@ registerCoreBlockComponents();
 
 ---
 
-## Directory Structure
+## Directory structure of `@we/block-solid`
 
 ```
-src/
+frameworks/solid/src/
 ├── components/
 │   ├── BlockComposer.tsx         # The editor: EditorView + plugins + overlays
 │   ├── BlockRenderer.tsx         # Read-only walker (text through the schema's serializer)
-│   ├── BlockHost.tsx             # Dataset + mention roster context
+│   ├── BlockHost.tsx             # What the host lends the blocks
 │   ├── BlockDisplayOverrides.tsx # Context for display component overrides
 │   ├── BlockMenu/                # Block-type picker (slash command, handle settings)
 │   ├── BlockToolbar/             # Per-block settings toolbar shell
@@ -83,6 +83,7 @@ src/
 │   ├── nodeViews.tsx             # Custom-block and collection node views (Solid roots)
 │   ├── commands.ts               # Transform / insert / move / list commands
 │   ├── blockIndex.ts             # Block positions and depths
+│   ├── collab.ts                 # Live co-editing: binds the document to a shared session
 │   ├── context.ts                # What the chrome shares (EditorContext)
 │   └── plugins/                  # handles, chrome, placeholders, keymap, input rules, mentions, links, toolbar, slash
 ├── core-block-components.ts      # registerCoreBlockComponents()
@@ -100,18 +101,13 @@ src/
 ## Building & testing
 
 ```bash
-pnpm build   # tsup + sass; CSS is emitted separately — consumers import @we/block-solid/styles
-pnpm test    # converter round-trips and composer/renderer DOM parity (happy-dom)
+pnpm --filter @we/block-solid build   # CSS is emitted separately: consumers import @we/block-solid/styles
+pnpm --filter @we/block-solid test    # converter round-trips and composer/renderer DOM parity
+pnpm --filter @we/block-shared test   # the content model, saving and links
 ```
-
-## Used By
-
-- `@we/we-web` — web launcher
-- `@we/we-electron` — Electron desktop launcher
-- `@we/we-tauri` — Tauri desktop launcher
 
 ## Related Packages
 
-- `@we/block-shared` — framework-agnostic content model and persistence
+- `@we/app-shell` — mounts the composer and renderer, and provides the host context
 - `@we/entities` — data models for all block types
-- `@we/schema-solid` — schema-driven UI system that hosts `BlockComposer` in document views
+- `@we/schema-solid` — draws the templates that place a composer or a renderer

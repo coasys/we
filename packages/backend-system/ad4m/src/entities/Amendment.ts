@@ -2,7 +2,7 @@
  * GENERATED from src/manifest/Amendment.ts — do not edit here.
  *
  * The manifest module is the source of truth: its schema, hints and prose. Rebuild with
- * `pnpm --filter @we/entities generate:classes` after changing it.
+ * `pnpm --filter @we/backend-ad4m generate:classes` after changing it.
  */
 import { Ad4mModel, Flag, HasOne, Model, Property } from '@coasys/ad4m';
 
@@ -37,16 +37,16 @@ import { ModelRun } from './ModelRun';
  * for an extraction), so a panel open on the call reads it with the subject it reads everything else
  * with. {@link run} names the run that suggested it, where the writer knows which one.
  */
-@Model({ name: 'Amendment' })
+@Model({ name: 'Amendment', namespace: 'we://' })
 export class Amendment extends Ad4mModel {
-  @Flag({ through: 'we://flag', value: 'we://amendment' })
+  @Flag({ through: 'http://www.w3.org/1999/02/22-rdf-syntax-ns#type', value: 'we://Amendment' })
   flag: string = '';
 
   /**
    * The property that changed, by its name on the model — `status`, `dueDate`.
    *
    * The name rather than the predicate, because every surface that would read this speaks
-   * property names: `recordStore.displays` is keyed by them, and the proposal it came from
+   * property names: `recordTypes.displays` is keyed by them, and the proposal it came from
    * carried them. A predicate would have to be translated back through the dataset's shapes at
    * every read, and one-to-many at that — see `NameTables` in `interpretationAdapter.ts`.
    */
@@ -80,7 +80,7 @@ export class Amendment extends Ad4mModel {
    * type, and a reader needs one to know how to draw the row or what to query.
    *
    * Empty where the backend could not classify the record, which is the executor gap the rest
-   * of the extraction panel already degrades around.
+   * of the interpretation panel already degrades around.
    */
   @Property({ through: 'we://node_type' })
   nodeType: string = '';

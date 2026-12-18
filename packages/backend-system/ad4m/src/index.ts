@@ -13,10 +13,11 @@
 
 export {
   ad4mCapabilities,
+  ad4mRendererEntities,
   createAd4mDataBindings,
   createAd4mQueryAdapter,
-  toRendererEntity,
   type Ad4mAdapterDeps,
+  type Ad4mRendererEntities,
 } from './ad4mAdapter';
 export { ad4mEphemeralCapabilities, createAd4mEphemeralPort } from './ad4mEphemeralAdapter';
 export * from './agentHelpers';
@@ -69,15 +70,33 @@ export {
   createAd4mSchemaPort,
 } from './backendPortsAdapter';
 export { type Ad4mHttpConnection, createAd4mLanguageModelPort } from './languageModelPort';
-export { type Ad4mCustodyHost, type Ad4mCustodyState, readCustody } from './identityPort';
+export {
+  type Ad4mCustodyHost,
+  type Ad4mCustodyState,
+  type Ad4mServerHost,
+  type Ad4mServing,
+  readCustody,
+} from './identityPort';
+export {
+  type ConnectRemote,
+  type KeySession,
+  KeySessionError,
+  type KeySessionRemote,
+  type KeySessionRole,
+  type KeySessionSigner,
+  normalizeServerAddress,
+  openKeySession,
+  tryKeyLogin,
+} from './keySession';
 export { createAd4mHostPort, type HostPortDeps } from './hostPort';
+// The device key's own session on a host: the key signs on this computer's executor, the host checks it.
 export {
   executorSigner,
   KEY_SESSION_APP,
   keepRenewed,
-  type KeySession,
+  type KeySession as DeviceKeySession,
   type KeySessionAgent,
-  type KeySessionApp,
+  type KeySessionApp as DeviceKeySessionApp,
   type KeySigner,
   loginWithDeviceKey,
   originOf,
@@ -87,8 +106,14 @@ export {
   RETRY_MS,
   type SessionSignRequest,
   type SignedKeyStatement,
-} from './keySession';
-export { connectToLocalExecutor, createLocalAd4mConnector, type LocalExecutorConnection } from './localExecutor';
+} from './deviceKeySession';
+export { createAd4mPersonPort } from './personPort';
+export {
+  connectToLocalExecutor,
+  createLocalAd4mConnector,
+  type LocalExecutorConnection,
+  readLocalAgent,
+} from './localExecutor';
 export { createAd4mTranscriptionPort } from './transcriptionAdapter';
 export {
   AD4M_WORKFLOW_CAPABILITIES,
@@ -100,6 +125,9 @@ export {
 } from './workflowPort';
 export {
   createAd4mInterpretationPort,
+  type EmbeddingModelResolver,
+  SEMANTIC_DEDUP_THRESHOLD,
+  semanticDedupStrategy,
   runtimeSupportsAutoProcessing,
   runtimeSupportsInterpretation,
   transcriptScopeQuery,

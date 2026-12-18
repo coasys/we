@@ -61,19 +61,24 @@ export function fixFor(
   deps: {
     canAdminister: boolean;
     datasetId?: string;
-    openShellView: (id: string, path?: string) => void;
+    openView: (id: string, path?: string) => void;
     openSpaceSettings: (tab?: string) => void;
   },
 ): { label: string; go: () => void } | null {
   switch (why) {
     case 'off-for-you':
-      return { label: 'Turn it on', go: () => deps.openShellView('settings', '/modules') };
+      return { label: 'Turn it on', go: () => deps.openView('settings', '/modules') };
     case 'off-in-space':
       return deps.canAdminister ? { label: 'Space features', go: () => deps.openSpaceSettings('features') } : null;
-    case 'hidden-here':
-      return deps.datasetId
-        ? { label: 'Show it here', go: () => deps.openShellView('settings', `/spaces/${deps.datasetId}`) }
+    case 'hidden-here': {
+      const id = deps.datasetId;
+      return id
+        ? {
+            label: 'Show it here',
+            go: () => deps.openView('settings', `/spaces/space?id=${encodeURIComponent(id)}`),
+          }
         : null;
+    }
     default:
       return null;
   }

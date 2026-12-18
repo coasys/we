@@ -4,25 +4,26 @@
  * place that cannot be reached comes back as the offline state.
  */
 import type { IdentityChangeOutcome, IdentityCustodyView } from '@we/backend-shared';
+import { solidReactivity } from '@we/reactivity-solid';
 import { createRoot } from 'solid-js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { credential, NEW_PASSWORD_MIN_LENGTH, PASSWORD_MAX_LENGTH } from '../src/frameworks/solid/credential';
-import {
-  BASE_CONNECTION_KEY,
-  type BaseStorage,
-  type BaseStore,
-  type BaseStoreOptions,
-  createBaseStore,
-} from '../src/frameworks/solid/stores/BaseStore';
-import { START_NOW_HERE_KEY } from '../src/frameworks/solid/stores/IdentityStore';
 import type {
   BaseConnection,
   BaseExecutorState,
+  BaseHandOff,
   BaseHost,
   BaseIdentitySource,
   BaseIdentityStep,
 } from '../src/shared/platform/baseHost';
+import { createTestPlatform, type TestPlatform } from '../src/shared/platform/testPlatform';
+import {
+  BASE_CONNECTION_KEY,
+  type BaseStore,
+  type BaseStoreOptions,
+  createBaseStore,
+} from '../src/shared/stores/BaseStore';
+import { START_NOW_HERE_KEY } from '../src/shared/stores/IdentityStore';
 
 const DID = 'did:scid:coasys:1:QmTestIdentity';
 const flush = async () => {
@@ -42,21 +43,23 @@ const view = (over: Partial<IdentityCustodyView> = {}): IdentityCustodyView => (
   endedHolders: [],
   requests: [],
   masterWaiting: false,
+  recordOwed: false,
   encMismatch: false,
+  anotherCopy: false,
+  pending: null,
+  unsent: false,
+  masterLeft: false,
   ...over,
 });
 
 const HERE: BaseConnection = { id: 'this-device', kind: 'this-device', label: 'This computer', detail: 'Here' };
 const SERVER: BaseConnection = { id: 'server:a', kind: 'server', label: 'Test server', detail: 'https://a.test' };
 
-function memoryStorage(seed: Record<string, string> = {}): BaseStorage & { data: Map<string, string> } {
-  const data = new Map(Object.entries(seed));
-  return {
-    data,
-    getItem: (k) => data.get(k) ?? null,
-    setItem: (k, v) => void data.set(k, v),
-    removeItem: (k) => void data.delete(k),
-  };
+/** A platform that already remembers `seed`. */
+function platformWith(seed: Record<string, string> = {}): TestPlatform {
+  const platform = createTestPlatform();
+  for (const [key, value] of Object.entries(seed)) platform.storage.setItem(key, value);
+  return platform;
 }
 
 /** An identity source whose state the test sets, and whose steps it answers. */
@@ -117,21 +120,26 @@ afterEach(() => {
   dispose = null;
 });
 
-function make(h: BaseHost, options: Partial<BaseStoreOptions> = {}) {
+function make(h: BaseHost, options: Partial<BaseStoreOptions> & { platform?: TestPlatform } = {}) {
   const handedOff: BaseConnection[] = [];
-  const storage = (options.storage as ReturnType<typeof memoryStorage>) ?? memoryStorage();
+  const hows: BaseHandOff[] = [];
+  const platform = options.platform ?? createTestPlatform();
   let store!: BaseStore;
   createRoot((d) => {
     dispose = d;
     store = createBaseStore(h, {
+      reactivity: solidReactivity,
       brand: { name: 'Test', mark: '' },
-      onHandOff: async (c) => void handedOff.push(c),
-      storage,
+      onHandOff: async (c, how) => {
+        handedOff.push(c);
+        hows.push(how);
+      },
       identityRetryMs: 1,
       ...options,
+      platform,
     });
   });
-  return { store, handedOff, storage };
+  return { store, handedOff, hows, platform };
 }
 
 describe('baseStore, the order of things', () => {
@@ -141,7 +149,6 @@ describe('baseStore, the order of things', () => {
     const { store } = make(host({ executor: own.executor, identity: identity.source }));
     await flush();
     expect(store.stage()).toBe('starting');
-    expect(store.executorPhase()).toBe('starting');
     expect(identity.source.state).not.toHaveBeenCalled();
 
     own.move({ phase: 'failed', reason: 'The executor refused its settings.' });
@@ -166,14 +173,12 @@ describe('baseStore, the order of things', () => {
     const some = make(host({ identity: fakeIdentity(view({ did: DID, holdsMaster: true, unlock: 'os' })).source }));
     await until(() => some.store.stage() === 'connect');
     expect(some.store.did()).toBe(DID);
-    expect(some.store.holdsMaster()).toBe(true);
     expect(some.store.keepsLine()).toBe('On this computer, protected by your device login');
   });
 
   it('asks no first run where the device keeps no identity source (a browser)', async () => {
     const { store } = make(host({ kind: 'browser' }));
     await until(() => store.stage() === 'connect');
-    expect(store.hasIdentity()).toBe(false);
     expect(store.doors().make.open).toBe(false);
     expect(store.doors().make.note).toBe('Not available on this browser.');
   });
@@ -197,6 +202,35 @@ describe('baseStore, the order of things', () => {
     const failed = make(host({ identity: never }), { identityAttempts: 2 });
     await until(() => failed.store.error() !== '');
     expect(failed.store.error()).toBe("Couldn't read your identity: custody is down");
+  });
+});
+
+describe('baseStore, a host that must be signed in to first', () => {
+  it('reads it again after the backend restarts, which locks it', async () => {
+    const own = fakeExecutor({ phase: 'ready' });
+    let needs: 'sign-in' | null = null;
+    const source: BaseIdentitySource = { ...fakeIdentity(view()).source, signInFirst: async () => needs };
+    const { store } = make(host({ executor: own.executor, identity: source }));
+    await until(() => store.stage() === 'first-run');
+    expect(store.signInFirst()).toBe('');
+    expect(store.doors().make.open).toBe(true);
+
+    needs = 'sign-in';
+    own.move({ phase: 'failed', reason: 'It was stopped outside the app.', stopped: true });
+    own.move({ phase: 'ready' });
+    await until(() => store.signInFirst() === 'sign-in');
+    expect(store.stage()).toBe('first-run');
+    expect(store.doors().make).toEqual({ open: false, note: 'Sign in first.' });
+  });
+
+  it('goes to this computer to sign in, without counting that as "Skip for now"', async () => {
+    const source: BaseIdentitySource = { ...fakeIdentity(view()).source, signInFirst: async () => 'create-account' };
+    const { store, handedOff, platform } = make(host({ identity: source }));
+    await until(() => store.stage() === 'first-run');
+    await store.signIn();
+    expect(handedOff).toEqual([HERE]);
+    expect(store.stage()).toBe('session');
+    expect(platform.storage.getItem(START_NOW_HERE_KEY)).toBeNull();
   });
 });
 
@@ -233,10 +267,11 @@ describe('baseStore, the first run', () => {
   });
 
   it('names an identity a failed step made and could not publish, and forgets it once published', async () => {
+    let publishes = false;
     const identity = fakeIdentity(view(), () => {
-      // The custody service kept the identity it made, then the publish failed.
-      identity.set(view({ pending: DID }));
-      return 'failed';
+      // The custody service kept the identity it made, then the publish failed; the next one gets out.
+      identity.set(publishes ? view({ did: DID, holdsMaster: true }) : view({ pending: DID }));
+      return publishes ? 'done' : 'failed';
     });
     const { store } = make(host({ identity: identity.source }));
     await until(() => store.stage() === 'first-run');
@@ -247,8 +282,9 @@ describe('baseStore, the first run', () => {
     expect(store.lastOutcome()).toBe('failed');
     expect(store.unpublished()).toBe(DID);
 
-    identity.set(view({ did: DID, holdsMaster: true }));
-    await store.refresh();
+    // The next step publishes it, and the identity is read again.
+    publishes = true;
+    await store.linkIdentity();
     expect(store.unpublished()).toBe('');
   });
 
@@ -258,32 +294,6 @@ describe('baseStore, the first run', () => {
     await until(() => store.stage() === 'first-run');
     expect(store.doors().make).toEqual({ open: false, note: 'The custody service is locked.' });
     expect(store.doors().link.open).toBe(true);
-  });
-
-  it("reads a host's doors again when its own backend changes: they may follow it", async () => {
-    // The desktop's close while its executor's agent is locked (`apps/coasys/src/hosts/desktop.ts`).
-    const own = fakeExecutor({ phase: 'ready', agent: 'locked' });
-    const identity = fakeIdentity(view());
-    const closed = { step: null, note: 'Locked.' } as const;
-    const source: BaseIdentitySource = {
-      ...identity.source,
-      get doors() {
-        const s = own.executor.state();
-        const open = s.phase === 'ready' && s.agent !== 'locked';
-        return open ? identity.source.doors : { make: closed, link: closed, words: closed };
-      },
-    };
-    const { store } = make(host({ executor: own.executor, identity: source }));
-    await until(() => store.stage() === 'first-run');
-    expect(store.doors().make).toEqual({ open: false, note: 'Locked.' });
-    expect(await store.makeIdentity()).toBe('failed');
-    expect(identity.opened).toEqual([]);
-
-    own.move({ phase: 'ready', agent: 'unlocked' });
-    await flush();
-    expect(store.doors().make.open).toBe(true);
-    expect(await store.makeIdentity()).toBe('done');
-    expect(identity.opened).toEqual([{ kind: 'create' }]);
   });
 
   /*
@@ -304,15 +314,15 @@ describe('baseStore, the first run', () => {
   });
 
   it('remembers "Skip for now" for the whole device, and asks no first run after it', async () => {
-    const storage = memoryStorage();
-    const first = make(host({ identity: fakeIdentity(view()).source }), { storage });
+    const platform = createTestPlatform();
+    const first = make(host({ identity: fakeIdentity(view()).source }), { platform });
     await until(() => first.store.stage() === 'first-run');
     await first.store.startNow();
-    expect(storage.data.get(START_NOW_HERE_KEY)).toBe('1');
+    expect(platform.storage.getItem(START_NOW_HERE_KEY)).toBe('1');
     expect(first.store.stage()).toBe('connect');
     dispose?.();
 
-    const again = make(host({ identity: fakeIdentity(view()).source }), { storage });
+    const again = make(host({ identity: fakeIdentity(view()).source }), { platform });
     await until(() => again.store.stage() === 'connect');
   });
 
@@ -321,11 +331,40 @@ describe('baseStore, the first run', () => {
     const { store } = make(host({ identity: source }));
     await until(() => store.stage() === 'connect');
   });
+
+  it('ignores a stored skip where hosts are added: a phone with no identity always lands on the first run', async () => {
+    const platform = createTestPlatform();
+    platform.storage.setItem(START_NOW_HERE_KEY, '1');
+    const hosts = fakeHosts(['https://a.example']);
+    const source = { ...fakeIdentity(view()).source, skipped: () => true };
+    const { store } = make(
+      host({ kind: 'phone', identity: source, hosts: hosts.list, connections: hosts.connections }),
+      { platform },
+    );
+    await until(() => store.stage() === 'first-run');
+    expect(store.canAddHosts()).toBe(true);
+    // Settings stays reachable from the first run.
+    store.openPage('settings');
+    expect(store.page()).toBe('settings');
+  });
+
+  it('sends "Choose a host to connect to" back to the first run while the identity is not set up', async () => {
+    const hosts = fakeHosts(['https://a.example']);
+    const { store } = make(
+      host({ kind: 'phone', identity: fakeIdentity(view()).source, hosts: hosts.list, connections: hosts.connections }),
+    );
+    await until(() => store.stage() === 'first-run');
+    store.openPage('settings');
+    store.openPage('devices');
+    await store.showConnections();
+    expect(store.page()).toBe('');
+    expect(store.stage()).toBe('first-run');
+  });
 });
 
 describe('baseStore, the connection', () => {
   it('hands off the one chosen and remembers it', async () => {
-    const { store, handedOff, storage } = make(host());
+    const { store, handedOff, platform } = make(host());
     await until(() => store.stage() === 'connect');
     expect(store.connections().map((c) => [c.id, c.icon])).toEqual([
       ['this-device', 'laptop'],
@@ -334,15 +373,43 @@ describe('baseStore, the connection', () => {
     await store.choose('server:a');
     expect(handedOff).toEqual([SERVER]);
     expect(store.stage()).toBe('session');
-    expect(storage.data.get(BASE_CONNECTION_KEY)).toBe('server:a');
+    expect(platform.storage.getItem(BASE_CONNECTION_KEY)).toBe('server:a');
   });
 
   it('goes straight to a remembered connection, unless the person asks to see the choice', async () => {
-    const storage = memoryStorage({ [BASE_CONNECTION_KEY]: 'this-device' });
-    const { store, handedOff } = make(host(), { storage });
+    const platform = platformWith({ [BASE_CONNECTION_KEY]: 'this-device' });
+    const { store, handedOff } = make(host(), { platform });
     await until(() => store.stage() === 'session');
     expect(handedOff).toEqual([HERE]);
     expect(store.connections().find((c) => c.id === 'this-device')?.chosen).toBe(true);
+  });
+
+  /*
+    A browser already signed in before the app asked anything before a session: it has chosen, though
+    nothing is remembered here. Without this, every such browser (and WE's live end-to-end suites,
+    which sign a browser in as ad4m-connect leaves it) would be asked where to connect.
+  */
+  it('goes straight to the place the device is already signed in to, when none was chosen here', async () => {
+    const { store, handedOff, platform } = make(host({ signedInTo: () => 'server:a' }));
+    await until(() => store.stage() === 'session');
+    expect(handedOff).toEqual([SERVER]);
+    expect(platform.storage.getItem(BASE_CONNECTION_KEY)).toBe('server:a');
+  });
+
+  it('keeps the place chosen here over one the device is signed in to', async () => {
+    const platform = platformWith({ [BASE_CONNECTION_KEY]: 'this-device' });
+    const { store, handedOff } = make(host({ signedInTo: () => 'server:a' }), { platform });
+    await until(() => store.stage() === 'session');
+    expect(handedOff).toEqual([HERE]);
+  });
+
+  it('asks where to connect when the device is signed in nowhere it is offered', async () => {
+    for (const signedInTo of [() => null, () => 'elsewhere']) {
+      const { store, handedOff } = make(host({ signedInTo }));
+      await until(() => store.stage() === 'connect');
+      expect(handedOff).toEqual([]);
+      dispose?.();
+    }
   });
 
   it('takes the first place offered where the deployment draws no choice', async () => {
@@ -390,7 +457,7 @@ describe('baseStore, the connection', () => {
     const calls: [string, boolean][] = [];
     const unreachable = Object.assign(new Error('Failed to fetch'), { unreachable: true });
     const { store } = make(host({ isUnreachable: (e) => (e as { unreachable?: boolean }).unreachable === true }), {
-      storage: memoryStorage({ [BASE_CONNECTION_KEY]: 'server:a' }),
+      platform: platformWith({ [BASE_CONNECTION_KEY]: 'server:a' }),
       onHandOff: async (c, how) => {
         calls.push([c.id, how?.chosen === true]);
         if (!how?.chosen) throw unreachable;
@@ -407,6 +474,118 @@ describe('baseStore, the connection', () => {
       ['server:a', false],
       ['server:a', true],
     ]);
+  });
+
+  it('tries the chosen place again as the device comes back online, and stops listening with its owner', async () => {
+    let online = false;
+    const platform = createTestPlatform();
+    const { store, handedOff } = make(host({ online: () => online }), { platform });
+    await until(() => store.stage() === 'connect');
+    await store.choose('server:a');
+    expect(store.stage()).toBe('offline');
+
+    online = true;
+    platform.emit('online', new Event('online'));
+    await until(() => store.stage() === 'session');
+    expect(handedOff).toEqual([SERVER]);
+
+    expect(platform.listeners('online')).toBe(1);
+    dispose?.();
+    expect(platform.listeners('online')).toBe(0);
+  });
+
+  /*
+    A pick made with no network is handed off later, by coming back online or by "Try again". That
+    hand-off still carries the person's choice: without it the desktop records nothing, and the session
+    opens on whichever server was recorded before.
+  */
+  for (const [later, go] of [
+    ['coming back online', (_: BaseStore, platform: TestPlatform) => platform.emit('online', new Event('online'))],
+    ['"Try again"', (store: BaseStore) => void store.retry()],
+  ] as const) {
+    it(`hands off a place picked offline as chosen, on ${later}, and only once`, async () => {
+      let online = false;
+      const { store, handedOff, hows, platform } = make(host({ online: () => online }));
+      await until(() => store.stage() === 'connect');
+      await store.choose('server:a');
+      expect(store.stage()).toBe('offline');
+      expect(handedOff).toEqual([]);
+
+      online = true;
+      go(store, platform);
+      await until(() => store.stage() === 'session');
+      expect(handedOff).toEqual([SERVER]);
+      expect(hows).toEqual([{ chosen: true }]);
+
+      // The pick has been handed off: reaching the same place again is not choosing it again.
+      store.handBack("Can't reach Test server.");
+      await store.retry();
+      expect(hows).toEqual([{ chosen: true }, {}]);
+    });
+  }
+
+  it('resumes a place after a reload without calling it chosen', async () => {
+    const first = make(host());
+    await until(() => first.store.stage() === 'connect');
+    await first.store.choose('server:a');
+    expect(first.hows).toEqual([{ chosen: true }]);
+    dispose?.();
+
+    const again = make(host(), { platform: first.platform });
+    await until(() => again.store.stage() === 'session');
+    expect(again.handedOff).toEqual([SERVER]);
+    expect(again.hows).toEqual([{}]);
+  });
+
+  it('keeps a pick made offline through a reload, until it is handed off', async () => {
+    const first = make(host({ online: () => false }));
+    await until(() => first.store.stage() === 'connect');
+    await first.store.choose('server:a');
+    dispose?.();
+
+    // Reopened still offline: nothing is handed off, and the pick is not used up.
+    const still = make(host({ online: () => false }), { platform: first.platform });
+    await until(() => still.store.stage() === 'offline');
+    expect(still.handedOff).toEqual([]);
+    dispose?.();
+
+    const back = make(host(), { platform: first.platform });
+    await until(() => back.store.stage() === 'session');
+    expect(back.handedOff).toEqual([SERVER]);
+    expect(back.hows).toEqual([{ chosen: true }]);
+    dispose?.();
+
+    const after = make(host(), { platform: first.platform });
+    await until(() => after.store.stage() === 'session');
+    expect(after.hows).toEqual([{}]);
+  });
+
+  it('keeps a pick whose hand-off failed for "Try again"', async () => {
+    const hows: BaseHandOff[] = [];
+    const { store } = make(host({ isUnreachable: () => true }), {
+      onHandOff: async (_, how) => {
+        hows.push(how);
+        if (hows.length === 1) throw new Error('Failed to fetch');
+      },
+    });
+    await until(() => store.stage() === 'connect');
+    await store.choose('server:a');
+    expect(store.stage()).toBe('offline');
+    await store.retry();
+    expect(store.stage()).toBe('session');
+    expect(hows).toEqual([{ chosen: true }, { chosen: true }]);
+  });
+
+  it('drops a pick whose place is gone, rather than calling another one chosen', async () => {
+    const first = make(host({ online: () => false }));
+    await until(() => first.store.stage() === 'connect');
+    await first.store.choose('server:a');
+    dispose?.();
+
+    const without = make(host({ connections: async () => [HERE] }), { platform: first.platform, takeFirst: true });
+    await until(() => without.store.stage() === 'session');
+    expect(without.handedOff).toEqual([HERE]);
+    expect(without.hows).toEqual([{}]);
   });
 
   it('says so for a place no longer offered', async () => {
@@ -477,68 +656,6 @@ describe('baseStore, the connection', () => {
     expect(store.executorStopped()).toBe(false);
   });
 
-  /*
-    Lal's review of #438: the desktop's executor says how its agent is at each start, and WE's sign-in
-    unlocks a locked one after that. Coming back to the base app — the offline state, "Choose another
-    place" — or opening a door asks the executor again, so the doors follow the agent as it is now.
-  */
-  describe('an agent unlocked after the start said it was locked', () => {
-    /** The executor the host reports, whose agent is `truth` when asked again (`refresh`). */
-    function lockedThenUnlocked() {
-      let truth: 'locked' | 'unlocked' = 'locked';
-      const own = fakeExecutor({ phase: 'ready', agent: 'locked' });
-      const refreshes: number[] = [];
-      const executor = {
-        ...own.executor,
-        refresh: async () => {
-          refreshes.push(Date.now());
-          own.move({ phase: 'ready', agent: truth });
-        },
-      };
-      const identity = fakeIdentity(view({ did: DID }));
-      const gated: BaseIdentitySource = {
-        ...identity.source,
-        get doors() {
-          const now = executor.state();
-          const note = 'The agent is locked.';
-          return now.phase === 'ready' && now.agent === 'unlocked'
-            ? identity.source.doors
-            : { make: { step: null, note }, link: { step: null, note }, words: { step: null, note } };
-        },
-      };
-      return { executor, identity, gated, refreshes, signIn: () => (truth = 'unlocked') };
-    }
-
-    it('opens the doors when the session hands back to the offline state', async () => {
-      const t = lockedThenUnlocked();
-      const { store } = make(host({ identity: t.gated, executor: t.executor }), { takeFirst: true });
-      await until(() => store.stage() === 'session');
-      expect(store.doors().make.open).toBe(false);
-      t.signIn();
-      store.handBack("WE isn't responding.");
-      await until(() => store.doors().make.open);
-      expect(store.doors().link.open).toBe(true);
-    });
-
-    it('opens the doors when the person goes back to the choice', async () => {
-      const t = lockedThenUnlocked();
-      const { store } = make(host({ identity: t.gated, executor: t.executor }));
-      await until(() => store.stage() === 'connect');
-      t.signIn();
-      await store.showConnections();
-      expect(store.doors().make.open).toBe(true);
-    });
-
-    it('asks again before deciding whether a door opens', async () => {
-      const t = lockedThenUnlocked();
-      const { store } = make(host({ identity: t.gated, executor: t.executor }));
-      await until(() => store.stage() === 'connect');
-      t.signIn();
-      expect(await store.makeIdentity()).toBe('done');
-      expect(t.identity.opened).toEqual([{ kind: 'create' }]);
-    });
-  });
-
   it('opens Devices and Security over the stage, read-only, and closes them on a choice', async () => {
     const identity = fakeIdentity(
       view({
@@ -578,160 +695,99 @@ describe('baseStore, the connection', () => {
   });
 });
 
-/*
-  A desktop with no keyring it can use (no Secret Service, or one still locked past custody's 90 s):
-  the executor's agent is made, or unlocked, with the WE password instead, asked for here before
-  anything else. The password is typed in the host's own field (`CredentialField`) and read from it
-  (`credential`), never passed by a template, and the field is cleared once it is sent.
-*/
-describe('baseStore, the WE password where no keyring could be used', () => {
-  const PASSWORD = 'test-password';
-  afterEach(() => credential.clear());
-
-  /** The executor the host reports, asking for the password; `agentPassword` is the one that unlocks it. */
-  function noKeyring(need: 'needs-password' | 'needs-new-password', agentPassword = PASSWORD) {
-    const own = fakeExecutor({ phase: 'ready', agent: need });
-    const given: string[] = [];
-    const executor = {
-      ...own.executor,
-      givePassword: async (password: string) => {
-        given.push(password);
-        if (need === 'needs-new-password' || password === agentPassword) {
-          own.move({ phase: 'ready', agent: 'unlocked' });
-          return 'unlocked' as const;
-        }
-        return 'wrong' as const;
+/** A host list the test holds: each address is one connection, as a phone's are. */
+function fakeHosts(initial: string[] = []) {
+  const addresses = [...initial];
+  const entry = (address: string) => ({ address, name: new URL(address).host });
+  return {
+    addresses,
+    list: {
+      list: async () => addresses.map(entry),
+      add: async (address: string) => {
+        if (!address.startsWith('https://')) throw new Error('Use an https:// address.');
+        addresses.push(address);
+        return entry(address);
       },
-    };
-    return { own, executor, given };
-  }
+      remove: async (address: string) => void addresses.splice(addresses.indexOf(address), 1),
+    },
+    connections: async (): Promise<BaseConnection[]> =>
+      addresses.map((a) => ({ id: `host:${a}`, kind: 'key-host', label: new URL(a).host, detail: 'Signs in' })),
+  };
+}
 
-  it('asks a first start for a new password, twice, and makes the agent with it', async () => {
-    const t = noKeyring('needs-new-password');
-    const identity = fakeIdentity(view());
-    const { store } = make(host({ identity: identity.source, executor: t.executor }));
-    await until(() => store.stage() === 'password');
-    expect(store.passwordIsNew()).toBe(true);
-    expect(identity.source.state).not.toHaveBeenCalled();
+describe('baseStore, the hosts a device lets the person add', () => {
+  it('offers Settings only where the host keeps a host list', async () => {
+    const none = make(host());
+    await until(() => none.store.stage() === 'connect');
+    expect(none.store.canAddHosts()).toBe(false);
+    none.store.openPage('settings');
+    expect(none.store.page()).toBe('');
+    dispose?.();
 
-    // Typed once, or twice and not the same: nothing is sent, and the field says why.
-    credential.set(PASSWORD);
-    expect(store.passwordEntered()).toBe(true);
-    expect(store.passwordConfirmed()).toBe(false);
-    await store.submitPassword();
-    credential.setConfirmation('something else');
-    await store.submitPassword();
-    expect(t.given).toEqual([]);
-    expect(credential.touched()).toBe(true);
-    expect(store.stage()).toBe('password');
-
-    credential.setConfirmation(PASSWORD);
-    expect(store.passwordConfirmed()).toBe(true);
-    await store.submitPassword();
-    expect(t.given).toEqual([PASSWORD]);
-    // Cleared once sent.
-    expect(credential.read()).toBe('');
-    expect(store.passwordEntered()).toBe(false);
-    await until(() => store.stage() === 'first-run');
+    const hosts = fakeHosts();
+    const phone = make(host({ kind: 'phone', hosts: hosts.list, connections: hosts.connections }));
+    await until(() => phone.store.stage() === 'connect');
+    expect(phone.store.canAddHosts()).toBe(true);
+    expect(phone.store.connections()).toEqual([]);
   });
 
-  it('asks for the password of an agent made with one, and unlocks it', async () => {
-    const t = noKeyring('needs-password');
-    const { store } = make(host({ identity: fakeIdentity(view({ did: DID })).source, executor: t.executor }));
-    await until(() => store.stage() === 'password');
-    expect(store.passwordIsNew()).toBe(false);
-    credential.set(PASSWORD);
-    await store.submitPassword();
-    expect(t.given).toEqual([PASSWORD]);
+  it('opens Settings with no host, and goes back through the pages it came by', async () => {
+    const hosts = fakeHosts();
+    const { store } = make(host({ kind: 'phone', hosts: hosts.list, connections: hosts.connections }));
     await until(() => store.stage() === 'connect');
+    store.openPage('settings');
+    store.openPage('devices');
+    expect(store.page()).toBe('devices');
+    store.closePage();
+    expect(store.page()).toBe('settings');
+    store.closePage();
+    expect(store.page()).toBe('');
+    // The stage is still the one due: Settings never needed a connection.
+    expect(store.stage()).toBe('connect');
   });
 
-  it('says a wrong password was wrong and asks again, with the agent still waiting on it', async () => {
-    const t = noKeyring('needs-password');
-    const { store } = make(host({ identity: fakeIdentity(view({ did: DID })).source, executor: t.executor }));
-    await until(() => store.stage() === 'password');
-    credential.set('not-the-password');
-    await store.submitPassword();
-    expect(store.passwordWrong()).toBe(true);
-    expect(store.stage()).toBe('password');
-    expect(credential.read()).toBe('');
-    expect(store.busy()).toBe(false);
-
-    // Typing again takes the verdict back; the right one goes on.
-    store.clearPasswordWrong();
-    expect(store.passwordWrong()).toBe(false);
-    credential.set(PASSWORD);
-    await store.submitPassword();
+  it('adds a host, lists it as a place to connect, and clears the input', async () => {
+    const hosts = fakeHosts();
+    const { store } = make(host({ kind: 'phone', hosts: hosts.list, connections: hosts.connections }));
     await until(() => store.stage() === 'connect');
-    expect(t.given).toEqual(['not-the-password', PASSWORD]);
+    store.setHostAddress('https://one.example:12000');
+    await store.addHost();
+    expect(store.hosts()).toEqual([{ address: 'https://one.example:12000', name: 'one.example:12000' }]);
+    expect(store.connections().map((c) => c.id)).toEqual(['host:https://one.example:12000']);
+    expect(store.hostAddress()).toBe('');
+    expect(store.hostError()).toBe('');
   });
 
-  /*
-    Lal's review of #438 at e4d38fc84: a new WE password has a floor, and every one a ceiling. The
-    floor is for a new one only: a password an agent was made with before it opens it still.
-  */
-  it('sends no new password shorter than the floor, and says why', async () => {
-    const t = noKeyring('needs-new-password');
-    const { store } = make(host({ identity: fakeIdentity(view()).source, executor: t.executor }));
-    await until(() => store.stage() === 'password');
-    const short = 'x'.repeat(NEW_PASSWORD_MIN_LENGTH - 1);
-    credential.set(short);
-    credential.setConfirmation(short);
-    expect(store.passwordConfirmed()).toBe(false);
-    await store.submitPassword();
-    expect(t.given).toEqual([]);
-    expect(credential.touched()).toBe(true);
-
-    const enough = 'x'.repeat(NEW_PASSWORD_MIN_LENGTH);
-    credential.set(enough);
-    credential.setConfirmation(enough);
-    expect(store.passwordConfirmed()).toBe(true);
-    await store.submitPassword();
-    expect(t.given).toEqual([enough]);
-  });
-
-  it('unlocks with a short password an agent was made with, and sends none over the ceiling', async () => {
-    const t = noKeyring('needs-password', 'abc');
-    const { store } = make(host({ identity: fakeIdentity(view({ did: DID })).source, executor: t.executor }));
-    await until(() => store.stage() === 'password');
-    credential.set('x'.repeat(PASSWORD_MAX_LENGTH + 1));
-    await store.submitPassword();
-    expect(t.given).toEqual([]);
-
-    credential.set('abc');
-    await store.submitPassword();
-    expect(t.given).toEqual(['abc']);
+  it('says why a host was not added, and keeps what was typed', async () => {
+    const hosts = fakeHosts();
+    const { store } = make(host({ kind: 'phone', hosts: hosts.list, connections: hosts.connections }));
     await until(() => store.stage() === 'connect');
+    store.setHostAddress('http://one.example');
+    await store.addHost();
+    expect(store.hostError()).toBe('Use an https:// address.');
+    expect(store.hostAddress()).toBe('http://one.example');
+    expect(store.hosts()).toEqual([]);
+    expect(store.hostBusy()).toBe(false);
   });
 
-  it('sends nothing with nothing typed', async () => {
-    const t = noKeyring('needs-password');
-    const { store } = make(host({ identity: fakeIdentity(view({ did: DID })).source, executor: t.executor }));
-    await until(() => store.stage() === 'password');
-    await store.submitPassword();
-    expect(t.given).toEqual([]);
+  it('forgets a host, and hands off to the one picked', async () => {
+    const hosts = fakeHosts(['https://a.example', 'https://b.example']);
+    const { store, handedOff } = make(host({ kind: 'phone', hosts: hosts.list, connections: hosts.connections }));
+    await until(() => store.stage() === 'connect');
+    expect(store.hosts()).toHaveLength(2);
+    await store.removeHost('https://a.example');
+    expect(store.connections().map((c) => c.id)).toEqual(['host:https://b.example']);
+    await store.choose('host:https://b.example');
+    expect(handedOff.map((c) => c.id)).toEqual(['host:https://b.example']);
   });
 
-  it('says why a password could not be given, and clears it', async () => {
-    const t = noKeyring('needs-password');
-    const executor = {
-      ...t.executor,
-      givePassword: async () => Promise.reject(new Error('not from this window')),
-    };
-    const { store } = make(host({ identity: fakeIdentity(view({ did: DID })).source, executor }));
-    await until(() => store.stage() === 'password');
-    credential.set(PASSWORD);
-    await store.submitPassword();
-    expect(store.error()).toBe('not from this window');
-    expect(store.stage()).toBe('password');
-    expect(credential.read()).toBe('');
-  });
-
-  it('leaves the password to WE’s own sign-in where the deployment draws no base', async () => {
-    const t = noKeyring('needs-password');
-    const { store, handedOff } = make(host({ executor: t.executor }), { takeFirst: true });
-    await until(() => store.stage() === 'session');
-    expect(handedOff).toEqual([HERE]);
-    expect(t.given).toEqual([]);
+  it('falls back to the connection choice when the host remembered was forgotten', async () => {
+    const hosts = fakeHosts(['https://a.example']);
+    const platform = platformWith({ [BASE_CONNECTION_KEY]: 'host:https://gone.example' });
+    const { store, handedOff } = make(host({ kind: 'phone', hosts: hosts.list, connections: hosts.connections }), {
+      platform,
+    });
+    await until(() => store.stage() === 'connect');
+    expect(handedOff).toEqual([]);
   });
 });

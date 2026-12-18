@@ -51,7 +51,7 @@ describe('hostRows', () => {
       }),
     );
     expect(lines.spaces).toEqual([
-      { name: 'Untitled space', shared: 'Only you' },
+      { name: 'Untitled space', shared: 'Not shared on this host' },
       { name: 'Club', shared: 'Shared with other people on this host' },
     ]);
     expect(lines.privateSpaces).toBe('1 private space');
@@ -72,8 +72,19 @@ describe('hostRows', () => {
       activatedAt: null,
       detachedAt: null,
     });
-    const rows = personRows(['pending', 'active', 'held', 'detached', 'deleted', 'new-state'].map(tenant));
-    expect(rows.map((r) => r.state)).toEqual(['Joining', 'Active', 'On hold', 'Left', 'Deleted', 'Unknown']);
+    const rows = personRows(
+      ['pending', 'active', 'held', 'leaving_keep', 'leaving_delete', 'detached', 'deleted', 'new-state'].map(tenant),
+    );
+    expect(rows.map((r) => r.state)).toEqual([
+      'Joining',
+      'Active',
+      'On hold',
+      'Leaving',
+      'Leaving',
+      'Left',
+      'Deleted',
+      'Unknown',
+    ]);
     // Only a person who left can be removed.
     expect(rows.filter((r) => r.canRemove).map((r) => r.id)).toEqual(['detached']);
     expect(rows[0].label).toBe('Person ZZZZZZ');

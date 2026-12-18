@@ -6,6 +6,7 @@ import { Portal } from 'solid-js/web';
 import { useEditorHost } from '../host';
 import { EditTargetSwitch } from './OwnerCard';
 import { PublishToMarketplaceModal } from './PublishToMarketplaceModal';
+import { ViewHistory } from './ViewHistory';
 
 /**
  * The controls that belong to a live editing session: history, mode, sharing, and the way out.
@@ -66,7 +67,7 @@ export function EditingBar() {
 
   const filteredSpaces = createMemo(() => {
     const query = spaceSearch().toLowerCase();
-    const items = identity.orderedSidebarItems();
+    const items = identity.spaces().filter((space) => space.kind !== 'joinable');
     return query ? items.filter((space) => space.name.toLowerCase().includes(query)) : items;
   });
 
@@ -128,38 +129,6 @@ export function EditingBar() {
           ay="start"
           gap="200"
         >
-          {/*
-            Buffered changes, and the one thing that applies them.
-
-            `pendingTemplate` is what a validated patch goes to on a read-only template, and it was
-            rendered by nothing: the assistant said "✓ Template updated", the preview showed the
-            unchanged template, and the work sat in a buffer with no sign it existed and no
-            affordance that would land it. `hasPendingChanges` was declared on the editor's host
-            contract for exactly this and read nowhere.
-
-            Beside the history controls rather than in the AI panel, because the answer — fork —
-            is a thing you do to the *session*, and because the panel can be closed.
-          */}
-          <Show when={session.hasPendingChanges()}>
-            <Row
-              ay="center"
-              gap="200"
-              bg="page"
-              border="1px solid border"
-              r="var(--we-theme-control-radius, var(--we-radius-400))"
-              px="300"
-              py="200"
-            >
-              <we-icon name="warning" color="warning-text" size="16px" />
-              <we-text variant="footnote" color="text-muted">
-                Changes are ready
-              </we-text>
-              <we-button size="xs" variant="solid" onClick={() => session.startFork()}>
-                Fork to apply
-              </we-button>
-            </Row>
-          </Show>
-
           {/* History */}
           <Row
             ay="center"
@@ -178,7 +147,7 @@ export function EditingBar() {
             r="var(--we-theme-control-radius, var(--we-radius-400))"
             p="200"
           >
-            <we-tooltip content="Undo" placement="bottom">
+            <we-tooltip content={session.undoHint()} placement="bottom">
               <we-button variant="ghost" square disabled={!session.canUndo()} onClick={() => void session.undo()}>
                 <we-icon name="arrow-u-up-left" />
               </we-button>
@@ -188,6 +157,10 @@ export function EditingBar() {
                 <we-icon name="arrow-u-up-right" />
               </we-button>
             </we-tooltip>
+            {/* A view's saves are logged: its versions, and the way back to one. */}
+            <Show when={session.isEditingTemplate() && session.isEditingView()}>
+              <ViewHistory />
+            </Show>
           </Row>
 
           {/* What is edited — the page or the app around it — template editing only */}
@@ -428,13 +401,13 @@ export function EditingBar() {
                               py="200"
                               cursor="pointer"
                               hoverProps={{ bg: 'surface-sunken' }}
-                              onClick={() => void shareToSpace(space.uuid, space.name)}
+                              onClick={() => void shareToSpace(space.id, space.name)}
                             >
                               <we-avatar image={space.avatar} initials={space.name} size="sm" />
                               <we-text color="text" flex="1">
                                 {space.name}
                               </we-text>
-                              <Show when={shareLoading() === space.uuid}>
+                              <Show when={shareLoading() === space.id}>
                                 <we-animated-icon name="spinner" size="sm" />
                               </Show>
                             </Row>

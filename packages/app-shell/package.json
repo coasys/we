@@ -11,17 +11,19 @@
     "generate-elements": "node scripts/generateElementRegistry.mjs",
     "generate-bundles": "node scripts/generateBundleRegistry.mjs",
     "publish-templates": "tsx scripts/publishTemplates.mjs",
-    "build:steps": "node scripts/generateTemplateRegistry.mjs && node scripts/generateViewRegistry.mjs && node scripts/generateModuleRegistry.mjs && node scripts/generateElementRegistry.mjs && node scripts/generateBundleRegistry.mjs && tsup",
+    "record:kernels": "tsx scripts/recordKernelVectors.ts",
+    "generate-registries": "pnpm --filter @we/template-cartridges build && node scripts/generateRegistries.mjs",
+    "build:steps": "pnpm generate-registries && tsup",
     "build": "we-build",
+    "pretest": "pnpm generate-registries",
     "test": "vitest run",
+    "pretypecheck": "pnpm generate-registries",
     "typecheck": "tsc --noEmit",
     "test:watch": "vitest",
     "coverage": "vitest run --coverage",
     "test:browser": "node tests/browser/run.mjs",
-    "eval:context": "vitest run --config vitest.eval.config.ts"
-  },
-  "bin": {
-    "we-seed": "./dist/seed/cli.js"
+    "eval:context": "vitest run --config vitest.eval.config.ts eval/context.eval.ts",
+    "eval:assistant": "vitest run --config vitest.eval.config.ts eval/assistant"
   },
   "exports": {
     "./shared": {
@@ -36,10 +38,6 @@
     "./solid": {
       "import": "./src/frameworks/solid/index.ts",
       "types": "./src/frameworks/solid/index.ts"
-    },
-    "./seed": {
-      "import": "./dist/seed/index.js",
-      "types": "./dist/seed/index.d.ts"
     }
   },
   "dependencies": {
@@ -51,6 +49,7 @@
     "@we/backend-shared": "workspace:*",
     "@we/block-shared": "workspace:*",
     "@we/block-solid": "workspace:*",
+    "@we/calendar": "workspace:*",
     "@we/clock": "workspace:*",
     "@we/components": "workspace:*",
     "@we/design-utils": "workspace:*",
@@ -63,9 +62,10 @@
     "@we/graph-solid": "workspace:*",
     "@we/history": "workspace:*",
     "@we/module-call": "workspace:*",
+    "@we/module-capture": "workspace:*",
     "@we/module-feed": "workspace:*",
-    "@we/module-globe": "workspace:*",
     "@we/module-flux": "workspace:*",
+    "@we/module-globe": "workspace:*",
     "@we/module-graph": "workspace:*",
     "@we/module-live": "workspace:*",
     "@we/module-notes": "workspace:*",
@@ -73,8 +73,12 @@
     "@we/module-polls": "workspace:*",
     "@we/module-shared": "workspace:*",
     "@we/module-transcribe": "workspace:*",
+    "@we/module-vis": "workspace:*",
     "@we/optimism": "workspace:*",
     "@we/primitives": "workspace:*",
+    "@we/query": "workspace:*",
+    "@we/reactivity": "workspace:*",
+    "@we/reactivity-solid": "workspace:*",
     "@we/schema-kit": "workspace:*",
     "@we/schema-shared": "workspace:*",
     "@we/schema-solid": "workspace:*",
@@ -85,6 +89,7 @@
     "@we/template-views": "workspace:*",
     "@we/themes": "workspace:*",
     "@we/tokens": "workspace:*",
+    "@we/vis-solid": "workspace:*",
     "@we/widgets": "workspace:*",
     "lib0": "^0.2.119",
     "solid-js": "^1.9.18",
@@ -95,17 +100,24 @@
   "devDependencies": {
     "@solidjs/testing-library": "^0.8.10",
     "@types/node": "^26.6.6",
+    "@types/react": "19.2.18",
+    "@types/react-dom": "19.2.7",
     "@types/three": "^0.187.0",
     "@vitest/coverage-v8": "^5.0.5",
+    "@vue/reactivity": "3.5.45",
+    "@we/backend-conformance": "workspace:*",
     "@we/backend-inmemory": "workspace:*",
     "@we/brand": "workspace:*",
     "@we/cli": "workspace:*",
     "@we/csp": "workspace:*",
     "@we/e2e": "workspace:*",
+    "@we/template-cartridges": "workspace:*",
     "esbuild": "^0.28.2",
     "esbuild-plugin-solid": "^0.6.0",
     "jsdom": "~30.0.1",
     "playwright-core": "^1.64.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
     "sass": "^1.107.1",
     "tsup": "^9.0.0",
     "vite": "^8.3.5",

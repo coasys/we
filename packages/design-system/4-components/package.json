@@ -43,6 +43,7 @@
     "@codemirror/view": "^6.43.14",
     "@lezer/highlight": "^1.2.5",
     "@we/design-utils": "workspace:*",
+    "@we/optimism": "workspace:*",
     "@we/tokens": "workspace:*",
     "codemirror": "^6.0.2"
   },
@@ -72,5 +73,11 @@
   },
   "sideEffects": [
     "*.css"
-  ]
+  ],
+  "we": {
+    "neutralExports": [
+      "./signals",
+      "./step-words"
+    ]
+  }
 }

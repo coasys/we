@@ -38,6 +38,14 @@ export default {
     old `io.weco.electron` named only the runtime, and left no room to say which app it was.
   */
   appId: `${desktop.appId}.electron`,
+  /*
+    The packaged app's own package.json `desktopName` (Electron's app_id / WM_CLASS on Linux, and with
+    `linux.syncDesktopName` the .desktop file's name and StartupWMClass), per network like the
+    appId: a development, a staging and a production copy would otherwise all be one launcher
+    entry. electron-builder merges `extraMetadata` over package.json before it reads `desktopName`.
+    package.json keeps production's value, which an unpackaged `electron:dev` run reads.
+  */
+  extraMetadata: { desktopName: `${desktop.appId}.electron.desktop` },
   // Capitalised, because this is the name a person reads — the window title, the .desktop `Name=`,
   // the macOS bundle. The lowercase spelling is for what a machine reads: `executableName` below,
   // the Rust crate, the `@we/*` scope. Nothing should carry both spellings for the same job.
@@ -48,6 +56,9 @@ export default {
   directories: {
     output: 'dist-electron',
   },
+  // Packaging never uploads: a release workflow (WE's electron-package.yaml, ad4m's Coasys build) publishes the files. Without this,
+  // electron-builder publishes on its own from a CI run that holds a GitHub token.
+  publish: null,
   /*
     `files` governs what goes into app.asar, which serves the MAIN PROCESS ONLY. The renderer is
     not in here: `extraResources` copies the Vite bundle to `resources/app/dist`, and main.js loads
@@ -105,9 +116,7 @@ export default {
  */
 function custodySidecar() {
   if (process.platform === 'win32') return [];
-  return [
-    { from: join(__dirname, '..', '..', 'crates', 'custody', 'target', 'release', 'we-custody'), to: 'we-custody' },
-  ];
+  return [{ from: join(__dirname, '.custody', 'ad4m-custody'), to: 'ad4m-custody' }];
 }
 
 /** The spelling a machine reads — `WE` → `we`, `Coasys` → `coasys`. */
