@@ -86,6 +86,8 @@ export interface ComponentOverride {
   gap?: string;
   /** The width of the component's border: `'1.5px'`. */
   borderWidth?: string;
+  /** The size of a glyph the component draws beside its words: a length or a size token (`'xs'`). */
+  iconSize?: string;
   /** A shadow token (`'sm'`…`'xl'`, `'glow'`) or `'none'`. */
   shadow?: string;
   /** The type role the component's words are set in, in place of its own. */

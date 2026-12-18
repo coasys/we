@@ -81,7 +81,7 @@ each component keeps the value it had for any key the theme leaves unset.
 
 ### Components
 
-`components.<name>` and `components.<name>.variants.<variant>` take `radius`, `padding`, `gap`, `borderWidth`, `shadow`, `type`, `fill`, `text`, `border`.
+`components.<name>` and `components.<name>.variants.<variant>` take `radius`, `padding`, `gap`, `borderWidth`, `iconSize`, `shadow`, `type`, `fill`, `text`, `border`.
 `<name>` is what the component registers: a primitive's tag without `we-` (`button`, `menu-item`),
 a component's own name (`card`). `type` names a type role; `fill`, `text` and `border` name colour
 roles. An explicit prop on an element still wins; then the variant, the component, the family, and

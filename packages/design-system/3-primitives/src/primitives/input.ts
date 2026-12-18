@@ -1,7 +1,7 @@
 import type { DesignSystemProps } from '@we/design-types';
 import { type DSLayer, filterProps, getKeysForLayers, mergeProps } from '@we/design-utils';
-import { FOCUS_RING_BEYOND_BORDER } from '@we/tokens';
-import { css, html, nothing } from 'lit';
+import { componentThemeVar, FOCUS_RING_BEYOND_BORDER } from '@we/tokens';
+import { css, html, nothing, unsafeCSS } from 'lit';
 import { customElement, property, state } from 'lit/decorators.js';
 import { styleMap } from 'lit/directives/style-map.js';
 
@@ -122,22 +122,29 @@ const SIZE_DEFAULTS: Record<ComponentSize, Partial<DesignSystemProps>> = {
   },
 };
 
+/*
+  A theme's glyph size for every field (`components.input.iconSize`), else one step under the field's
+  own size. One value rather than one per size: a theme that wants a smaller magnifier wants it in
+  every field.
+*/
+const ICON_SIZE = unsafeCSS(componentThemeVar('input', 'iconSize'));
+
 const styles = css`
   /* Provide icon sizing context for slotted we-icon children */
   :host([size='xs']) {
-    --we-context-icon-size: var(--we-size-xxs);
+    --we-context-icon-size: var(${ICON_SIZE}, var(--we-size-xxs));
   }
   :host([size='sm']) {
-    --we-context-icon-size: var(--we-size-xs);
+    --we-context-icon-size: var(${ICON_SIZE}, var(--we-size-xs));
   }
   :host([size='md']) {
-    --we-context-icon-size: var(--we-size-sm);
+    --we-context-icon-size: var(${ICON_SIZE}, var(--we-size-sm));
   }
   :host([size='lg']) {
-    --we-context-icon-size: var(--we-size-md);
+    --we-context-icon-size: var(${ICON_SIZE}, var(--we-size-md));
   }
   :host([size='xl']) {
-    --we-context-icon-size: var(--we-size-lg);
+    --we-context-icon-size: var(${ICON_SIZE}, var(--we-size-lg));
   }
 
   [part='input'] {

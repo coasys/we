@@ -61,13 +61,15 @@ export const typeRoleVar = (role: TypeRole, key: TypeRoleKey): string => `--we-t
  * The keys a theme can set on one component, each the same word a family uses.
  *
  * `type` names a type role; `fill`, `text` and `border` name colour roles. The geometry keys take a
- * length or a token, as the family settings do.
+ * length or a token, as the family settings do. `iconSize` is the glyph a component draws beside its
+ * words (a field's magnifier), as a length or a size token.
  */
 export const COMPONENT_THEME_KEYS = [
   'radius',
   'padding',
   'gap',
   'borderWidth',
+  'iconSize',
   'shadow',
   'type',
   'fill',

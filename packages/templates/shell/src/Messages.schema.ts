@@ -77,7 +77,7 @@ const unreadPill = (count: string): SchemaNode => ({
     minWidth: '20px',
     height: '20px',
     px: '6px',
-    r: 'full',
+    r: 'pill',
     bg: 'accent',
     color: 'on-accent',
     ax: 'center',
@@ -319,7 +319,7 @@ const requestsRow: SchemaNode = {
                     minWidth: '20px',
                     height: '20px',
                     px: '6px',
-                    r: 'full',
+                    r: 'pill',
                     bg: 'warning-soft',
                     color: 'warning-text',
                     ax: 'center',
@@ -560,9 +560,7 @@ const search: SchemaNode = {
     value: { $: 'local.search' },
     onInput: { $setLocal: 'search', value: { $: 'event.detail' } },
   },
-  children: [
-    { type: 'we-icon', slot: 'start', props: { name: 'magnifying-glass', size: 'xs', color: 'text-muted', mr: '200' } },
-  ],
+  children: [{ type: 'we-icon', slot: 'start', props: { name: 'magnifying-glass', color: 'text-faint', mr: '200' } }],
 };
 
 /**
@@ -716,7 +714,7 @@ const dayHeading: SchemaNode = {
       children: [
         {
           type: 'Row',
-          props: { px: '300', py: '2px', r: 'full', bg: 'surface-raised', color: 'text-muted' },
+          props: { px: '300', py: '2px', r: 'pill', bg: 'surface-raised', color: 'text-muted' },
           children: [
             { type: 'we-timestamp', props: { value: { $: 'line.sentAt' }, dayLabel: true, fontSize: '11px' } },
           ],
@@ -814,7 +812,7 @@ const reactions: SchemaNode = {
                 text: { $: "r.emoji + ' ' + r.count" },
                 height: '20px',
                 px: '6px',
-                r: 'full',
+                r: 'pill',
                 fontSize: '11px',
                 bg: { $: "r.mine ? 'selected' : 'surface'" },
                 color: { $: "r.mine ? 'on-selected' : 'text'" },

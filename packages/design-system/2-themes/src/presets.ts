@@ -246,6 +246,11 @@ export const THEME_PRESETS = {
         borderHover: 'oklch(0.42 0.025 258)',
         borderStrong: 'oklch(0.5 0.025 258)',
         text: 'oklch(0.95 0.008 258)',
+        /*
+          Muted and faint text are left to the ramp. The designs draw them at L 0.74 and 0.58, which
+          measure Lc 54 and Lc 29 on a card, under the floors of 60 and 45 every theme is held to; the
+          ramp's values are the dimmest that clear them.
+        */
         accent: 'oklch(0.67 0.155 255)',
         accentHover: 'oklch(0.72 0.15 255)',
         accentActive: 'oklch(0.62 0.15 255)',
@@ -280,9 +285,11 @@ export const THEME_PRESETS = {
         // A light knob on the track, as in the designs, though the label on the accent is dark: the
         // page's own text, near-white here. The light side keeps the default (its label is white).
         switch: { text: 'text' },
+        // A field's magnifier at the size of its words, as the designs draw it, not a step larger.
+        input: { iconSize: 'xs' },
       },
       light: {
-        components: { tree: { variants: { selected: { text: 'text' } } } },
+        components: { tree: { variants: { selected: { text: 'text' } } }, input: { iconSize: 'xs' } },
         polarity: 'light',
         lightnessFloor: '0%',
         lightnessCeiling: '100%',

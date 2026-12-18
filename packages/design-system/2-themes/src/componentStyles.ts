@@ -18,6 +18,7 @@ import {
   radius,
   roleTakes,
   shadow,
+  size,
   space,
   TYPE_ROLE_KEYS,
   TYPE_ROLES,
@@ -49,6 +50,9 @@ const resolveRadius = (value: string): string => {
   if (RADIUS_FAMILIES.includes(value)) return `var(--we-theme-${value === 'media' ? 'surface' : value}-radius)`;
   return value;
 };
+
+/** A glyph's size: a size token where it names one (`'xs'`), else the length given. */
+const resolveSize = (value: string): string => (has(size, value) ? `var(--we-size-${value})` : value);
 
 /** Each part of a padding or gap shorthand, a space token where it names one. */
 const resolveSpace = (value: string): string =>
@@ -114,6 +118,7 @@ function writeOverride(
   set('padding', override.padding && resolveSpace(override.padding));
   set('gap', override.gap && resolveSpace(override.gap));
   set('borderWidth', override.borderWidth);
+  set('iconSize', override.iconSize && resolveSize(override.iconSize));
   set('shadow', override.shadow && resolveShadow(override.shadow));
   set('fill', override.fill && roleColor(override.fill));
   set('border', override.border && roleColor(override.border));

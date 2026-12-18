@@ -165,7 +165,7 @@ const memberFace: SchemaNode = {
             bottom: '-1px',
             width: '10px',
             height: '10px',
-            r: 'full',
+            r: 'pill',
             bg: 'success',
             ring: '0 0 0 2px var(--we-role-surface)',
             pointerEvents: 'none',
@@ -307,9 +307,7 @@ const searchField: SchemaNode = {
     onInput: { $setLocal: 'memberQuery', value: { $: 'event.detail' } },
     label: 'Search members',
   },
-  children: [
-    { type: 'we-icon', slot: 'start', props: { name: 'magnifying-glass', size: 'sm', color: 'text-faint', mr: '100' } },
-  ],
+  children: [{ type: 'we-icon', slot: 'start', props: { name: 'magnifying-glass', color: 'text-faint', mr: '200' } }],
 };
 
 const membersCard: SchemaNode = panelCard({

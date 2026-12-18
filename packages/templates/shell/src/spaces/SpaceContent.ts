@@ -162,7 +162,7 @@ const toolbar: SchemaNode = {
         {
           type: 'we-icon',
           slot: 'start',
-          props: { name: 'magnifying-glass', size: 'sm', color: 'text-faint', mr: '100' },
+          props: { name: 'magnifying-glass', color: 'text-faint', mr: '200' },
         },
       ],
     },

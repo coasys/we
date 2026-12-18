@@ -45,9 +45,10 @@ radius prop on the element
 ```
 
 The component keys are the family keys — `radius`, `padding`, `gap`, `borderWidth`, `shadow`,
-`type`, `fill`, `text`, `border` — so the vocabulary does not grow per component. `type` names a type
-role; `fill`, `text` and `border` name colour roles, and those three can also be set for the
-`hover` and `active` states. `componentChain` and `componentThemeVar` in
+`type`, `fill`, `text`, `border` — so the vocabulary does not grow per component, and one more,
+`iconSize`, the glyph a component draws beside its words (a field's magnifier), as a length or a size
+token. `type` names a type role; `fill`, `text` and `border` name colour roles, and those three can
+also be set for the `hover` and `active` states. `componentChain` and `componentThemeVar` in
 `1-tokens/src/componentTheme.ts` build these; `applyComponentTheme` in
 `3-primitives/src/shared/helpers.ts` wires them into a primitive.
 
