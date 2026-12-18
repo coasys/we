@@ -14,6 +14,8 @@ export type {
   CallKernel,
   CallParticipant,
   CallQuality,
+  CallRoom,
+  CallRoomRefusal,
   CallSession,
   CallSessionRequest,
 } from './call';

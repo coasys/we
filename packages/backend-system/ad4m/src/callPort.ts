@@ -12,7 +12,14 @@
  * Those include its STUN and TURN servers (`sfu_ice_servers`). The session is built with the whole
  * config, and takes them from it on a mesh and through the SFU.
  */
-import type { IceServer, PerspectiveProxy, SessionTopology, SfuConfig, SfuMode } from '@coasys/ad4m';
+import {
+  type IceServer,
+  type PerspectiveProxy,
+  type SessionTopology,
+  type SfuConfig,
+  type SfuMode,
+  sfuRefusal,
+} from '@coasys/ad4m';
 import type { CallPort, DatasetHandle } from '@we/backend-shared';
 
 // The SDK's own types, under the names the rest of WE reads. Aliases rather than copies: a field
@@ -78,8 +85,13 @@ export function createAd4mCallPort(): CallPort {
         // A running call's own topology (a joiner's adoption, or a switch) wins over the space's.
         topology: options?.topology ?? topologyFor(sfuConfig?.mode),
         ...(sfuConfig ? { sfuConfig } : {}),
+        // The call's room, which another member's session opened. The session joins it, also
+        // when another executor holds it.
+        ...(options?.sfu ? { sfu: options.sfu } : {}),
       });
     },
+
+    roomRefusal: (error) => sfuRefusal(error),
 
     async config(dataset) {
       const { nhProxy, neighbourhoodUrl } = sharedNeighbourhoodOf(dataset);

@@ -12,7 +12,7 @@
 import { type CallKernel, markAction, markState } from '@we/module-shared';
 import { describe, expect, it, vi } from 'vitest';
 
-import { type CallConfigState, createCallStore } from './store';
+import { type CallConfigState, createCallStore, RELAY_URL_INVALID } from './store';
 
 const baseDeps = { state: markState, action: markAction, selfIds: () => [], kernels: {} } as const;
 
@@ -21,6 +21,7 @@ function withCall(policy: Partial<CallKernel>) {
   const call: CallKernel = {
     available: () => false,
     session: () => Promise.reject(new Error('no session in these tests')),
+    roomRefusal: () => null,
     config: () => Promise.reject(new Error('no policy')),
     setConfig: async () => false,
     configurable: () => false,
@@ -137,7 +138,38 @@ describe('call config — store integration', () => {
     expect(store.callConfigSupported()).toBe(true);
   });
 
-  it('falls back to mesh defaults when the policy read rejects', async () => {
+  // A save made in space B must never carry space A's relay, which a late read of A would put back.
+  it("drops a policy read of a space left meanwhile, and offers no edit before the open space's is read", async () => {
+    const { effect, flush } = createEffectRunner();
+    const [datasetUri, setDatasetUri] = signal<string | null>('neighbourhood://a');
+    const reads: { uri: string | null; resolve: (raw: CallConfigState) => void }[] = [];
+    const config = vi.fn(() => new Promise<CallConfigState>((resolve) => reads.push({ uri: datasetUri(), resolve })));
+
+    const store = createCallStore({
+      ...baseDeps,
+      signal,
+      effect,
+      dataset: () => ({ id: 'space' }) as never,
+      datasetUri,
+      ...withCall({ config, configurable: () => true }),
+    });
+
+    flush();
+    setDatasetUri('neighbourhood://b');
+    flush();
+    expect(reads.map((read) => read.uri)).toEqual(['neighbourhood://a', 'neighbourhood://b']);
+    expect(store.callConfigSupported()).toBe(false);
+
+    reads[1].resolve({ ...SFU_CONFIG, service: 'wss://b.example' });
+    await new Promise((r) => setTimeout(r, 0));
+    reads[0].resolve({ ...SFU_CONFIG, service: 'wss://a.example' });
+    await new Promise((r) => setTimeout(r, 0));
+
+    expect(store.callConfig()).toEqual({ ...SFU_CONFIG, service: 'wss://b.example' });
+    expect(store.callConfigSupported()).toBe(true);
+  });
+
+  it('offers no edit when the policy read rejects, so the defaults never overwrite the policy', async () => {
     const { effect, flush } = createEffectRunner();
 
     const getCallConfig = vi.fn().mockRejectedValue(new Error('RPC failed'));
@@ -156,6 +188,7 @@ describe('call config — store integration', () => {
     await new Promise((r) => setTimeout(r, 10));
 
     expect(store.callConfig()).toEqual(MESH_DEFAULT);
+    expect(store.callConfigSupported()).toBe(false);
   });
 
   it('resets to mesh defaults when backend lacks support', () => {
@@ -283,5 +316,113 @@ describe('call config — store integration', () => {
     for (const gone of ['setQualityPreference', 'cycleQuality', 'qualityPreference']) {
       expect(store[gone], gone).toBeUndefined();
     }
+  });
+});
+
+describe('call config — the relay choice', () => {
+  const MINE = 'wss://mine.example.org';
+  const OTHER = 'wss://other.example.org';
+
+  /** A store over a space whose executor answers `read`, once it has loaded. */
+  async function loaded(read: Record<string, unknown>, accepts = true) {
+    const { effect, flush } = createEffectRunner();
+    const setConfig = vi.fn().mockResolvedValue(accepts);
+    const store = createCallStore({
+      ...baseDeps,
+      signal,
+      effect,
+      dataset: () => ({ id: 'test' }) as never,
+      datasetUri: () => 'neighbourhood://test',
+      ...withCall({ config: async () => read, setConfig, configurable: () => true }),
+    });
+    flush();
+    await vi.waitFor(() => expect(store.callConfig().mode).toBe(read.mode));
+    const written = () => setConfig.mock.calls.map(([config]) => config);
+    const offered = () => store.callRelayOptions().map((option) => option.value);
+    return { store, written, offered };
+  }
+
+  it.each([
+    ['no service', {}, 'first', ''],
+    ['this executor’s relay', { service: MINE }, 'mine', MINE],
+    ['another host', { service: OTHER }, 'other', OTHER],
+  ])('reads a policy with %s', async (_name, service, choice, url) => {
+    const { store } = await loaded({ ...SFU_CONFIG, executorService: MINE, ...service });
+
+    expect(store.callRelay()).toBe(choice);
+    expect(store.callRelayUrl()).toBe(url);
+    expect(store.callConfig()).toEqual({ ...SFU_CONFIG, ...service });
+  });
+
+  it('offers this executor’s relay only when others can reach it', async () => {
+    const reachable = await loaded({ ...SFU_CONFIG, executorService: MINE });
+    expect(reachable.offered()).toEqual(['first', 'mine', 'other']);
+
+    const local = await loaded({ ...SFU_CONFIG });
+    expect(local.offered()).toEqual(['first', 'other']);
+  });
+
+  it('writes this executor’s relay, and takes the service out for “first to join”', async () => {
+    const { store, written } = await loaded({ ...SFU_CONFIG, executorService: MINE });
+
+    await store.chooseCallRelay('mine');
+    expect(store.callRelay()).toBe('mine');
+    await store.chooseCallRelay('first');
+    expect(store.callRelay()).toBe('first');
+
+    expect(written()).toEqual([{ ...SFU_CONFIG, service: MINE }, SFU_CONFIG]);
+  });
+
+  it('writes another host once its address is given, and nothing before', async () => {
+    const { store, written } = await loaded({ ...SFU_CONFIG, executorService: MINE });
+
+    await store.chooseCallRelay('other');
+    expect(store.callRelay()).toBe('other');
+    expect(written()).toEqual([]);
+
+    await store.setCallRelayUrl(`  ${OTHER} `);
+    expect(written()).toEqual([{ ...SFU_CONFIG, service: OTHER }]);
+    expect(store.callRelay()).toBe('other');
+    expect(store.callRelayError()).toBeNull();
+
+    // An emptied field says nothing and writes nothing; a ws address is taken as it is.
+    await store.setCallRelayUrl('  ');
+    expect(store.callRelayError()).toBeNull();
+    await store.setCallRelayUrl('ws://192.0.2.7:8080/sfu');
+    expect(written()).toEqual([
+      { ...SFU_CONFIG, service: OTHER },
+      { ...SFU_CONFIG, service: 'ws://192.0.2.7:8080/sfu' },
+    ]);
+  });
+
+  it.each(['https://relay.example.org', 'relay.example.org', 'wss://', 'ws relay'])(
+    'refuses the address %s',
+    async (address) => {
+      const { store, written } = await loaded({ ...SFU_CONFIG });
+      await store.chooseCallRelay('other');
+
+      await store.setCallRelayUrl(address);
+
+      expect(store.callRelayError()).toBe(RELAY_URL_INVALID);
+      expect(written()).toEqual([]);
+    },
+  );
+
+  it('keeps the field open when the executor refuses the write', async () => {
+    const { store } = await loaded({ ...SFU_CONFIG }, false);
+    await store.chooseCallRelay('other');
+
+    await store.setCallRelayUrl(OTHER);
+
+    expect(store.callRelay()).toBe('other');
+    expect(store.callRelayUrl()).toBe('');
+  });
+
+  it('keeps the service when the switch between mesh and relay is written', async () => {
+    const { store, written } = await loaded({ ...SFU_CONFIG, service: OTHER });
+
+    await store.setNewCallsUseSfu(false);
+
+    expect(written()).toEqual([{ ...SFU_CONFIG, mode: 'mesh', service: OTHER }]);
   });
 });

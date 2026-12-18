@@ -102,6 +102,69 @@ describe.each(reactivityPorts)('the runtime store parts under %s', (_name, makeP
     expect(executor.members.mcpPort()).toBe(4000);
   });
 
+  // The first SFU key waits in its row for the second. Reopening the settings keeps it; the
+  // settings of another backend start without it.
+  it('keeps a held SFU value when the settings of the same backend open again', async () => {
+    let file: Record<string, unknown> = {};
+    const writes: Record<string, unknown>[] = [];
+    const config = async () =>
+      ({
+        file: '/cfg.json',
+        restartPending: false,
+        entries: ['sfu_service_public_url', 'sfu_service_listen'].map((key) => ({
+          key,
+          kind: 'text',
+          value: file[key],
+          writableFrom: 'anywhere',
+          pinned: false,
+        })),
+      }) as never;
+    const a: RuntimeAdminPort = {
+      executorConfig: config,
+      setExecutorConfig: async (set) => {
+        writes.push(set);
+        file = { ...file, ...set };
+        return { restartPending: false, refused: [] };
+      },
+    };
+    const b: RuntimeAdminPort = { ...a };
+    let port = a;
+    const executor = within(() => {
+      const calls = createRuntimeCalls(reactivity);
+      return createExecutorAdmin({
+        reactivity,
+        calls,
+        runtime: () => port,
+        platform: { executor: { restart: async () => {} } as never },
+      });
+    });
+    const held = () => executor.members.executorConfigRows().find((row) => row.key === 'sfu_service_public_url')?.value;
+
+    await executor.loadExecutorSettings();
+    await executor.members.setExecutorConfigValue('sfu_service_public_url', 'wss://sfu.example');
+    expect(held()).toBe('wss://sfu.example');
+
+    await executor.loadExecutorSettings();
+    expect(held()).toBe('wss://sfu.example');
+
+    // Another client saves the pair: the draft waits for nothing now, and an edit writes one key.
+    file = { sfu_service_public_url: 'wss://other.example', sfu_service_listen: '0.0.0.0:12010' };
+    await executor.loadExecutorSettings();
+    expect(held()).toBe('wss://other.example');
+    await executor.members.setExecutorConfigValue('sfu_service_public_url', 'wss://b.example');
+    expect(writes.at(-1)).toEqual({ sfu_service_public_url: 'wss://b.example' });
+    expect(held()).toBe('wss://b.example');
+
+    // A fresh draft, then another backend: its rows start without it.
+    file = {};
+    await executor.loadExecutorSettings();
+    await executor.members.setExecutorConfigValue('sfu_service_public_url', 'wss://draft.example');
+    expect(held()).toBe('wss://draft.example');
+    port = b;
+    await executor.loadExecutorSettings();
+    expect(held()).toBe('');
+  });
+
   it('network diagnostics are read only when asked, and a paste is refused in words', async () => {
     const asked: string[] = [];
     const port: RuntimeAdminPort = {

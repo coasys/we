@@ -27,6 +27,28 @@
  */
 import type { DatasetHandle } from './dataSource';
 
+/**
+ * Where a call's SFU room is: the service that holds it and the room's key.
+ *
+ * A session on the SFU reports the room it joined. The other members pass that room when they
+ * join, so that their sessions attach to the same room, also through another executor.
+ */
+export interface CallRoom {
+  /** The URL at which other executors reach the service. Absent when only `executor` can join. */
+  url?: string;
+  /** The executor that opened the room. */
+  executor: string;
+  /** The room's key. */
+  roomKey: string;
+}
+
+/**
+ * Why the backend refused a session's room.
+ *
+ * - `sfu-unreachable`: this executor cannot reach the service that holds the room.
+ */
+export type CallRoomRefusal = 'sfu-unreachable';
+
 /** What a call asks of a session beyond its id. */
 export interface CallSessionOptions {
   /**
@@ -34,11 +56,21 @@ export interface CallSessionOptions {
    * call's, or everyone following a switch. Absent, the backend starts on what the policy says.
    */
   topology?: 'mesh' | 'sfu';
+  /**
+   * The SFU room the call runs in. The session joins that room. Absent, the session opens a new
+   * room when it runs on the SFU.
+   */
+  sfu?: CallRoom;
 }
 
 export interface CallPort {
   /** Build a session for one call in one dataset. Rejects when the dataset cannot hold a call. */
   createSession(dataset: DatasetHandle, callId: string, options?: CallSessionOptions): Promise<unknown>;
+  /**
+   * Why a session's join or resume failed, when the backend refused the room. `null` for any other
+   * error.
+   */
+  roomRefusal(error: unknown): CallRoomRefusal | null;
   /**
    * The dataset's call policy, as its creator stored it. A backend that cannot read one answers its
    * defaults rather than failing, so a call can still start.

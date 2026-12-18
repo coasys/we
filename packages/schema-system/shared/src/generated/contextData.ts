@@ -5317,13 +5317,13 @@ export const contextData: ContextData = {
         {
           name: 'callConfig',
           kind: 'state',
-          doc: "This space's call policy — { mode, maxMeshParticipants } — as its creator stored it in the neighbourhood.",
+          doc: "This space's call policy — { mode, maxMeshParticipants, service? } — as its creator stored it in the neighbourhood.",
         },
         { name: 'callConfigSaving', kind: 'state', doc: 'Whether a call config write is in flight.' },
         {
           name: 'callConfigSupported',
           kind: 'state',
-          doc: 'Whether the backend can read and write call configuration. False on executors without SFU support.',
+          doc: "Whether the backend can read and write call configuration, and the open space's config is read. False on executors without SFU support, and until a read of the open space succeeds.",
         },
         { name: 'callId', kind: 'state', doc: 'The id of the call this agent is in, or null between calls.' },
         {
@@ -5331,6 +5331,22 @@ export const contextData: ContextData = {
           kind: 'state',
           doc: "The id of the call record this agent's call writes into — what a transcript, a board or a call's page follows — or empty between calls.",
         },
+        {
+          name: 'callRelay',
+          kind: 'state',
+          doc: "What the relay picker shows: 'first' (that of whoever opens the room), 'mine' (this executor's) or 'other' (an address). Choosing 'other' saves nothing until an address is entered: the saved address is callConfig.service.",
+        },
+        {
+          name: 'callRelayError',
+          kind: 'state',
+          doc: 'Why the typed relay address is not a valid address, or null. A save the executor refuses is told in a notification, not here.',
+        },
+        {
+          name: 'callRelayOptions',
+          kind: 'state',
+          doc: "The relay choices as picker options. This executor's relay is offered only when others can reach it.",
+        },
+        { name: 'callRelayUrl', kind: 'state', doc: "The address of the space's relay, or empty." },
         {
           name: 'callSpace',
           kind: 'state',
@@ -5347,6 +5363,7 @@ export const contextData: ContextData = {
           kind: 'state',
           doc: 'Whether a call could be started here — false in a personal space, which has nobody to call.',
         },
+        { name: 'chooseCallRelay', kind: 'action', doc: "Choose which relay this space's calls use." },
         { name: 'closeDeviceSettings', kind: 'action', doc: 'Close the camera and microphone chooser.', ambient: true },
         {
           name: 'continueCall',
@@ -5461,6 +5478,11 @@ export const contextData: ContextData = {
           doc: 'Go back to the space the call is in; does nothing outside a call.',
           ambient: true,
         },
+        {
+          name: 'roomRefusal',
+          kind: 'state',
+          doc: "Why this agent could not join the call's SFU relay, as a sentence to show beside the switch to mesh, or null.",
+        },
         { name: 'saveCallConfig', kind: 'action', doc: 'Replace the entire call config.' },
         {
           name: 'setArrangement',
@@ -5469,6 +5491,7 @@ export const contextData: ContextData = {
           ambient: true,
         },
         { name: 'setCallConfigField', kind: 'action', doc: 'Write one field of the call config.' },
+        { name: 'setCallRelayUrl', kind: 'action', doc: "Store another host's address as this space's relay." },
         {
           name: 'setDevice',
           kind: 'action',

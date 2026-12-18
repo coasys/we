@@ -415,6 +415,11 @@ describe('the readouts the bar dropped', () => {
     expect(JSON.stringify(item)).not.toContain('devTools');
   });
 
+  it('offers the relay line to a refused join', () => {
+    // Enabled where the policy cannot be read but the relay refused: it is the way into the call.
+    expect(JSON.stringify(props(routeRow()).disabled)).toContain('callConfigSupported || modules.call.roomRefusal');
+  });
+
   it('has no gear, no settings sheet and no "Call settings" anywhere in the call', () => {
     const json = JSON.stringify([chrome(), callModule.contributes?.slots ?? []]);
     expect(json).not.toContain('Call settings');

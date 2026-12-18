@@ -13,6 +13,7 @@ import { createHosting } from '@shared/stores/runtime/hosting';
 import { createHostingServer } from '@shared/stores/runtime/hostingServer';
 import type { ExecutorConfig, HostingAdminPort, RuntimeAdminPort } from '@we/backend-shared';
 import { ToastContainer, toastService } from '@we/components/solid';
+import { callModule } from '@we/module-call';
 import { type CaptureItem, createCaptureStore, indexedDbStorage } from '@we/module-capture';
 import { feedView } from '@we/module-feed';
 import { GRAPH_LIBRARY_PARTS } from '@we/module-graph';
@@ -48,6 +49,7 @@ import {
   assistantHeader,
   bootScreen,
   bundlePrompt,
+  callSettingsSection,
   createSpaceModal,
   landingPageTemplate,
   safeModeBanner,
@@ -65,7 +67,7 @@ import {
   themeSides,
   withThemeSide,
 } from '@we/themes/presets';
-import { createComponent, createSignal } from 'solid-js';
+import { createComponent, createEffect, createRoot, createSignal } from 'solid-js';
 import { render } from 'solid-js/web';
 
 import coasysBundle from '../../../../bundles/coasys.bundle.json';
@@ -84,6 +86,7 @@ import {
 } from '../../../backend-system/ad4m/src/hostingLedger';
 import { serverSettingsFrom, serverSettingsWrite } from '../../../backend-system/ad4m/src/hostingServerConfig';
 // By path: the app shell does not depend on `@we/messages`, and a scenario only needs its reader.
+import { createCallStore, ROOM_UNREACHABLE } from '../../../module-system/call/src/store.ts';
 import { lineContent } from '../../../module-system/messages/src/index.ts';
 import { viewBar } from '../../../templates/cartridges/src/coasys/space/bar.ts';
 import { callCanvasPane, callEditing, canvasPane } from '../../../templates/cartridges/src/coasys/space/canvas.ts';
@@ -3761,6 +3764,157 @@ const coasysFlowsPage = (card = ''): Scenario => {
 };
 
 /**
+ * The call policy section of a space's settings, from the shell's own schema, over the call module's
+ * own store: a space whose executor has a relay others can reach. What the section writes lands on
+ * `window.__written`. The store reads and writes the open space's policy, which is `space-1`;
+ * `shown` is the space whose settings are on screen.
+ */
+const callPolicyEditor = (shown = 'space-1'): Scenario => {
+  const written: unknown[] = ((globalThis as { __written?: unknown[] }).__written = []);
+  const store = createRoot(() =>
+    createCallStore({
+      signal: <T>(initial: T) => {
+        const [get, set] = createSignal(initial);
+        return [get, (next: T) => void set(() => next)];
+      },
+      effect: (run: () => void) => createEffect(run),
+      state: markState,
+      action: markAction,
+      selfIds: () => [],
+      dataset: () => ({ id: 'space-1' }),
+      datasetUri: () => 'neighbourhood://space-1',
+      kernels: {
+        call: {
+          available: () => false,
+          session: () => Promise.reject(new Error('no session in this scenario')),
+          roomRefusal: () => null,
+          config: async () => ({
+            mode: 'designated',
+            maxMeshParticipants: 6,
+            executorService: 'wss://relay.example.org',
+          }),
+          setConfig: async (config: unknown) => (written.push(config), true),
+          configurable: () => true,
+        },
+      },
+    }),
+  );
+  const call: Record<string, unknown> = {
+    chooseCallRelay: store.chooseCallRelay,
+    setCallRelayUrl: store.setCallRelayUrl,
+    setNewCallsUseSfu: store.setNewCallsUseSfu,
+  };
+  for (const name of [
+    'callConfigSupported',
+    'callConfigSaving',
+    'newCallsUseSfu',
+    'callRelay',
+    'callRelayOptions',
+    'callRelayUrl',
+    'callRelayError',
+  ] as const) {
+    Object.defineProperty(call, name, { enumerable: true, get: () => store[name]() });
+  }
+  return {
+    node: {
+      type: 'Column',
+      props: { width: '100%', height: '640px', bg: 'chrome', p: '400' },
+      children: [
+        {
+          type: '$each',
+          props: { items: [{ id: shown, kind: 'shared', canAdminister: true }], as: 'space' },
+          children: [callSettingsSection],
+        },
+      ],
+    },
+    tables: {},
+    stores: { modules: { call }, datasetStore: { currentDataset: { id: 'space-1' } } },
+  };
+};
+
+/**
+ * The call's More menu, on the SFU, where the space's call policy cannot be read. With `refused`,
+ * the relay refused this agent's join, so the relay line is enabled: it is the way into the call.
+ * Without it, the line is disabled, as before the refusal existed. The case opens the menu; the
+ * popover is the call module's `we-popover` that holds the line choosing `switchTopology`. Its
+ * `$slot` for other modules' lines is left out: no module here fills it.
+ */
+const callSettingsRefusal = (refused: boolean): Scenario => {
+  const seen = new WeakSet<object>();
+  const find = (node: unknown): SchemaNode | undefined => {
+    if (!node || typeof node !== 'object' || seen.has(node)) return undefined;
+    seen.add(node);
+    const n = node as Record<string, unknown>;
+    if (n.type === 'we-popover' && JSON.stringify(n).includes('modules.call.switchTopology'))
+      return structuredClone(n) as SchemaNode;
+    for (const value of Object.values(n)) {
+      const found = Array.isArray(value) ? value.map(find).find(Boolean) : find(value);
+      if (found) return found;
+    }
+    return undefined;
+  };
+  const withoutSlots = (node: SchemaNode): SchemaNode => ({
+    ...node,
+    children: node.children
+      ?.filter((child) => !(typeof child === 'object' && child && (child as SchemaNode).type === '$slot'))
+      .map((child) =>
+        typeof child === 'object' && child && 'type' in child ? withoutSlots(child as SchemaNode) : child,
+      ),
+  });
+  const found = find(callModule);
+  const menu = found && withoutSlots(found);
+  if (!menu) throw new Error('the call More menu is not in the call module');
+  return {
+    node: {
+      type: 'Column',
+      props: { width: '420px', height: '420px', bg: 'page', ax: 'center', ay: 'end', p: '400' },
+      children: [menu],
+    },
+    tables: {},
+    stores: {
+      modules: {
+        call: {
+          active: true,
+          hasSessionBackend: true,
+          callConfigSupported: false,
+          switchingTopology: false,
+          topology: 'sfu',
+          roomRefusal: refused ? ROOM_UNREACHABLE : null,
+          focusedId: '',
+          openDeviceSettings: () => {},
+          switchTopology: (mode: string) => ((globalThis as { __switched?: string }).__switched = mode),
+        },
+      },
+    },
+  };
+};
+
+/**
+ * The call module's problem alert, after the relay refused this agent's join. The alert is the
+ * call module's `we-alert` that shows `modules.call.problem`.
+ */
+const callRelayRefusedAlert = (): Scenario => {
+  const find = (node: unknown): SchemaNode | undefined => {
+    if (!node || typeof node !== 'object') return undefined;
+    const n = node as Record<string, unknown>;
+    if (n.type === 'we-alert' && JSON.stringify(n.children ?? []).includes('modules.call.problem'))
+      return structuredClone(n) as SchemaNode;
+    for (const value of Object.values(n)) {
+      const found = Array.isArray(value) ? value.map(find).find(Boolean) : find(value);
+      if (found) return found;
+    }
+    return undefined;
+  };
+  const alert = find(callModule);
+  if (!alert) throw new Error('the call problem alert is not in the call module');
+  return {
+    node: { type: 'Column', props: { width: '420px', bg: 'page', p: '400' }, children: [alert] },
+    tables: {},
+    stores: { modules: { call: { problem: ROOM_UNREACHABLE, dismissProblem: () => {} } } },
+  };
+};
+
+/**
  * The Coasys Calls page, from the bundle itself, under Glow: three calls, the newest running. Each
  * card opens its call and offers its transcript to take away, so the case can press both.
  */
@@ -5561,6 +5715,11 @@ export const scenarios: Record<string, (scale?: number) => Scenario> = {
   'coasys:bar': coasysBar,
   'coasys:call-bar': () => coasysCallBar(),
   'coasys:call-bar-ended': () => coasysCallBar(false),
+  'call:settings': () => callSettingsRefusal(false),
+  'call:settings-refused': () => callSettingsRefusal(true),
+  'call:relay-refused-alert': callRelayRefusedAlert,
+  'call:policy-editor': () => callPolicyEditor(),
+  'call:policy-elsewhere': () => callPolicyEditor('space-2'),
   // In the call, the media showing, and with the canvas up (the same bar: mute and leave are the floating stage's).
   'coasys:call-bar-in-call': () => coasysCallBar(true, true),
   'coasys:call-bar-in-call-canvas': () => coasysCallBar(true, true, 'canvas'),

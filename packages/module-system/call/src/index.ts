@@ -1114,8 +1114,10 @@ const topologyItem: SchemaNode = {
   type: 'we-menu-item',
   props: {
     dismiss: true,
+    // A refused relay offers the switch also where the space's policy cannot be read: it is the
+    // way into the call.
     disabled: {
-      $: '!(modules.call.hasSessionBackend && modules.call.callConfigSupported) || modules.call.switchingTopology',
+      $: '!(modules.call.hasSessionBackend && (modules.call.callConfigSupported || modules.call.roomRefusal)) || modules.call.switchingTopology',
     },
     onSelect: {
       $invoke: 'modules.call.switchTopology',
@@ -2296,7 +2298,8 @@ export const callModule = defineModule({
         media: 'object',
         record: 'string',
         continued: 'boolean',
-        // The topology the call runs on, which a joiner adopts — see `callTopology` in the store.
+        // The topology the call runs on, and on the SFU its room, which a joiner adopts — see
+        // `callTopology` in the store.
         topology: 'object',
       },
     },

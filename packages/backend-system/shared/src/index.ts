@@ -396,7 +396,7 @@ export {
   PROPOSED,
   ruleCovers,
 } from './agreement';
-export type { CallPort, CallSessionOptions } from './call';
+export type { CallPort, CallRoom, CallRoomRefusal, CallSessionOptions } from './call';
 export { MasterKeptError, NO_IDENTITY_CAPABILITIES, THIS_COMPUTER_ID, UnlinkUncertainError } from './identity';
 export { SELF_PERSONS } from './persons';
 export {

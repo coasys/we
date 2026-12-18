@@ -13,6 +13,7 @@ const callSpace = { name: 'call space' } as unknown as DatasetHandle;
 function fakePort(): CallPort & { [K in keyof CallPort]: ReturnType<typeof vi.fn> } {
   return {
     createSession: vi.fn().mockResolvedValue({ session: true }),
+    roomRefusal: vi.fn().mockReturnValue('sfu-unreachable'),
     config: vi.fn().mockResolvedValue({ mode: 'designated' }),
     setConfig: vi.fn().mockResolvedValue(true),
     configurable: vi.fn().mockReturnValue(true),
@@ -51,6 +52,24 @@ describe('a session', () => {
     });
 
     expect(port.createSession).toHaveBeenCalledWith(callSpace, 'call-1', { topology: 'mesh' });
+  });
+
+  it('is built in the call’s SFU room when the call names one', async () => {
+    const port = fakePort();
+    const room = { executor: 'did:key:zExecutor', roomKey: 'key-1' };
+
+    await kernel({ port }).session('call-1', { topology: 'sfu', sfu: room });
+
+    expect(port.createSession).toHaveBeenCalledWith(onScreen, 'call-1', { topology: 'sfu', sfu: room });
+  });
+
+  it('reads a refused room through the port, and none without a port', () => {
+    const port = fakePort();
+    const error = new Error('refused');
+
+    expect(kernel({ port }).roomRefusal(error)).toBe('sfu-unreachable');
+    expect(port.roomRefusal).toHaveBeenCalledWith(error);
+    expect(kernel({ port: undefined }).roomRefusal(error)).toBeNull();
   });
 
   it('is refused rather than built in the space on screen when the call’s is not joined', async () => {

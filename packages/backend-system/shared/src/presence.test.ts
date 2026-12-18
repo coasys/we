@@ -744,6 +744,44 @@ describe('isPresenceFarewell', () => {
 });
 
 describe('mergeClients', () => {
+  it('keeps apart what its own agent’s other clients are doing, where its own activity covers theirs', () => {
+    const mine = state('me', { updatedAt: 3, activities: [{ type: 'call', id: 'c' }] });
+    const theirs = { type: 'call', id: 'c', topology: 'theirs' };
+    const [me] = mergeClients(
+      [
+        mine,
+        state('me', { updatedAt: 2, activities: [theirs] }),
+        state('me', { updatedAt: 1, activities: [{ type: 'edit', nodeId: 'n' }] }),
+      ],
+      4,
+      undefined,
+      mine,
+    );
+    expect(me!.activities).toEqual([
+      { type: 'call', id: 'c' },
+      { type: 'edit', nodeId: 'n' },
+    ]);
+    expect(me!.siblingActivities).toEqual([theirs, { type: 'edit', nodeId: 'n' }]);
+  });
+
+  it('says nothing of an offline sibling, or of another agent’s clients', () => {
+    const call = { type: 'call', id: 'c' } as const;
+    const mine = state('me', { updatedAt: DEFAULT_THRESHOLDS.offlineAfter });
+    const merged = mergeClients(
+      [
+        mine,
+        state('me', { updatedAt: 0, activities: [call] }),
+        state('anna', { updatedAt: mine.updatedAt, activities: [call] }),
+        state('anna', { updatedAt: mine.updatedAt }),
+      ],
+      mine.updatedAt,
+      undefined,
+      mine,
+    );
+    expect(merged.find((p) => p.agentId === 'me')!.siblingActivities).toEqual([]);
+    expect(merged.find((p) => p.agentId === 'anna')).not.toHaveProperty('siblingActivities');
+  });
+
   it('leaves an agent with one client untouched', () => {
     const only = state('anna', { updatedAt: 5 });
     expect(mergeClients([only], 10)).toEqual([only]);
