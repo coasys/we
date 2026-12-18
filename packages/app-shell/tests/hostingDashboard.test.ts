@@ -1,8 +1,13 @@
 import type { HostingUser } from '@we/backend-shared';
 import { describe, expect, it } from 'vitest';
 
-import { deriveHostingDashboard, isOnline, needsAttention, ONLINE_WINDOW_MS } from './hostingDashboard';
-import type { HostingRateRow } from './hostingRates';
+import {
+  deriveHostingDashboard,
+  isOnline,
+  needsAttention,
+  ONLINE_WINDOW_MS,
+} from '../src/shared/stores/runtime/hostingDashboard';
+import type { HostingRateRow } from '../src/shared/stores/runtime/hostingRates';
 
 const NOW = Date.parse('2026-12-18T12:00:00Z');
 const ago = (ms: number) => new Date(NOW - ms).toISOString();

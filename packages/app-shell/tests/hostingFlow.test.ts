@@ -558,6 +558,22 @@ describe.each(reactivityPorts)('hosting under %s', (_, makePort) => {
     await flow.hostingSetEnabled(true);
     expect(node.setHostingEnabled).toHaveBeenCalledOnce();
   });
+  it('is in host mode while hosting is on, from the first read, and leaves it when hosting stops', async () => {
+    const { flow, node } = mount();
+    expect(flow.hostMode()).toBe(false);
+    vi.mocked(node.hostingEnabled).mockResolvedValue(true);
+    await flow.hostingLoad();
+    expect(flow.hostMode()).toBe(true);
+    vi.mocked(node.hostingEnabled).mockResolvedValue(false);
+    await flow.hostingSetEnabled(false);
+    expect(flow.hostMode()).toBe(false);
+  });
+  it('is never in host mode on a connection that cannot manage hosting', async () => {
+    const { flow, node } = mount(false);
+    vi.mocked(node.hostingEnabled).mockResolvedValue(true);
+    await flow.hostingLoad();
+    expect(flow.hostMode()).toBe(false);
+  });
   it('enables desktop hosting without a custody block when the executor accepts it', async () => {
     const { flow, node } = mount();
     await flow.hostingSetEnabled(true);
