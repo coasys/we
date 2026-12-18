@@ -268,6 +268,34 @@ describe('keepRenewed', () => {
   });
 });
 
+describe('keepRenewed, stopped while the challenge is on its way', () => {
+  it('signs nothing', async () => {
+    const time = manualClock();
+    const { signer, signed } = fakeSigner();
+    const { agent, renewals } = fakeAgent(time.now);
+    let answer: () => void = () => {};
+    const ask = agent.sessionChallenge.bind(agent);
+    (agent as { sessionChallenge: unknown }).sessionChallenge = async () => {
+      await new Promise<void>((resolve) => (answer = resolve));
+      return ask();
+    };
+    const renewal = keepRenewed({
+      signer,
+      agent,
+      url: URL_,
+      session: session(time.now()),
+      onToken: () => {},
+      clock: time.clock,
+    });
+    await time.advance(3600_000 - RENEW_BEFORE_MS);
+    renewal.stop();
+    answer();
+    for (let i = 0; i < 20; i++) await Promise.resolve();
+    expect(signed).toEqual([]);
+    expect(renewals).toEqual([]);
+  });
+});
+
 describe('originOf', () => {
   it('is the origin the executor checks: ws as http, default ports and paths left out', () => {
     expect(originOf('https://Cloud.Example.org/rpc?x=1')).toBe('https://cloud.example.org');

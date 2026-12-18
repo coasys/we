@@ -347,8 +347,14 @@ export function createHostStore({
     } catch (e) {
       console.warn('HostStore: the host call failed', e);
       setOperatorError(failed);
-      // A call whose answer was lost may still have changed the host: show what it holds now.
-      if (refresh) await readOperator(op).catch(() => {});
+      // A call whose answer was lost may still have changed the host: show what it holds now, or say
+      // the list is old.
+      if (refresh) {
+        await readOperator(op).catch((read) => {
+          console.warn('HostStore: could not read this host', read);
+          setOperatorError(`${failed} The list may be out of date.`);
+        });
+      }
       setOperatorBusy(false);
       return;
     }
