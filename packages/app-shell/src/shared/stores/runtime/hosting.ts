@@ -17,7 +17,7 @@ import {
   type HostSession,
   isEmailUnverifiedError,
 } from '../../hosting/indexClient';
-import type { PlatformTimers } from '../../platform/port';
+import type { PlatformStorage, PlatformTimers } from '../../platform/port';
 import type { RuntimeStore } from '../RuntimeStore';
 import { deriveHostingDashboard } from './hostingDashboard';
 import { summarizeEarnings } from './hostingEarnings';
@@ -160,12 +160,23 @@ export function deriveWizardStep(s: {
 
 export interface HostingDeps {
   reactivity: ReactivityPort;
+  /**
+   * Keeps the public URL across node restarts and app starts — only one the node's endpoint check
+   * accepted, so a typed draft with credentials in it never reaches storage.
+   */
+  storage?: Pick<PlatformStorage, 'getItem' | 'setItem' | 'removeItem'>;
   port: () => HostingAdminPort | undefined;
   /** Separate UI gate: a web connection never acquires the desktop's operator area. */
   desktop: boolean;
   /** The platform's timers, for the reachability probe's time limits. */
   timers: PlatformTimers;
   credential?: Credential;
+  /**
+   * The connection form's file check (hostingServer's): why a named TLS/SMTP file is unusable,
+   * or null when everything the form names is fine. The per-field errors are the check's own to
+   * draw. Optional — a form that cannot check files asks nothing.
+   */
+  checkServerFiles?: () => Promise<string | null>;
   index?: HostingIndexClient;
   /** The clock the dashboard counts online users by; without it nobody counts as online. */
   now?: () => number;
@@ -187,6 +198,39 @@ export interface HostingLedgerNames {
   addressHint: string;
 }
 
+/** Storage key of the public URL the operator typed. */
+export const HOSTING_PUBLIC_URL_KEY = 'we.hosting.publicUrl';
+
+/**
+ * Whether `input` may be written to storage: an address without credentials, query or fragment
+ * that the node's own endpoint check (when a node is there) accepts. Anything else stays a draft.
+ */
+export function storablePublicUrl(input: string, port: HostingAdminPort | undefined): boolean {
+  let url: URL;
+  try {
+    // A bare host name is accepted (the endpoint check reads it as https://): store it as typed.
+    const address = input.trim();
+    url = new URL(address.includes('://') ? address : `https://${address}`);
+  } catch {
+    return false;
+  }
+  if (url.username || url.password || url.search || url.hash) return false;
+  try {
+    port?.publicEndpoint(input);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** The stored public URL; a legacy value that is not storable (e.g. a raw draft) is cleared. */
+function storedPublicUrl(deps: HostingDeps): string {
+  const stored = deps.storage?.getItem(HOSTING_PUBLIC_URL_KEY) ?? '';
+  if (stored && storablePublicUrl(stored, deps.reactivity.untrack(deps.port))) return stored;
+  if (stored) deps.storage?.removeItem(HOSTING_PUBLIC_URL_KEY);
+  return '';
+}
+
 export function createHosting(deps: HostingDeps): HostingMembers {
   const { reactivity: r, credential } = deps;
   /** Minutes to add to UTC for local time, at the platform's now; UTC without a clock. */
@@ -198,7 +242,7 @@ export function createHosting(deps: HostingDeps): HostingMembers {
   const [blockReason, setBlockReason] = r.signal('');
   const [blockDetails, setBlockDetails] = r.signal('');
   const [blockRemedy, setBlockRemedy] = r.signal('');
-  const [publicUrl, setPublicUrl] = r.signal('');
+  const [publicUrl, setPublicUrl] = r.signal(storedPublicUrl(deps));
   const [verifiedUrl, setVerifiedUrl] = r.signal('');
   const [verifiedReach, setVerifiedReach] = r.signal<'' | 'private' | 'public'>('');
   const [reachabilityStatus, setReachabilityStatus] = r.signal('Not verified.');
@@ -299,6 +343,16 @@ export function createHosting(deps: HostingDeps): HostingMembers {
     setError('');
     setErrorStep(null);
     setLoadErrors({});
+    // A restored URL was kept while there was no port to run the endpoint check; one the check
+    // now rejects is forgotten — out of storage, and off the field while it still fills it.
+    if (port)
+      r.untrack(() => {
+        const stored = deps.storage?.getItem(HOSTING_PUBLIC_URL_KEY);
+        if (stored && !storablePublicUrl(stored, port)) {
+          deps.storage?.removeItem(HOSTING_PUBLIC_URL_KEY);
+          if (publicUrl() === stored) setPublicUrl('');
+        }
+      });
   });
   r.onCleanup(() => {
     generation++;
@@ -481,7 +535,10 @@ export function createHosting(deps: HostingDeps): HostingMembers {
     hostingPublicUrlChanged: (input) => {
       if (input === publicUrl()) return;
       probeGeneration++;
+      // A draft stays in memory: it is stored only once Verify's endpoint check accepts it.
       setPublicUrl(input);
+      // Clearing the field is explicit: forget the saved address too. Other drafts stay in memory.
+      if (!input.trim()) deps.storage?.removeItem(HOSTING_PUBLIC_URL_KEY);
       setVerifiedUrl('');
       setVerifiedReach('');
       setReachabilityStatus('URL changed. Verify HTTPS and WSS again.');
@@ -495,9 +552,35 @@ export function createHosting(deps: HostingDeps): HostingMembers {
         setPublicUrl(input);
         setVerifiedUrl('');
         setVerifiedReach('');
+        const attempt = ++probeGeneration;
+        // The node's endpoint check first: a refused address (credentials, plain http) is never
+        // stored, and the probe would refuse it the same way.
+        try {
+          port.publicEndpoint(input);
+        } catch (error) {
+          setReachabilityOutcome('failure');
+          setReachabilityStatus(error instanceof Error ? error.message : String(error));
+          setProgress('');
+          return;
+        }
+        if (storablePublicUrl(input, port)) deps.storage?.setItem(HOSTING_PUBLIC_URL_KEY, input);
+        // A file the form names but the node could not read is the real failure to report:
+        // probing the address would only say the listener is not there. A check that itself fails
+        // is a failure too: the probe runs only after the files were vouched for.
+        const fileProblem = deps.checkServerFiles
+          ? await deps
+              .checkServerFiles()
+              .catch((e: unknown) => `The files could not be checked: ${e instanceof Error ? e.message : String(e)}`)
+          : null;
+        if (!current() || attempt !== probeGeneration) return;
+        if (fileProblem) {
+          setReachabilityStatus(fileProblem);
+          setReachabilityOutcome('failure');
+          setProgress('');
+          return;
+        }
         setReachabilityStatus('Checking HTTPS and WSS…');
         setReachabilityOutcome('checking');
-        const attempt = ++probeGeneration;
         try {
           const result = await port.checkReachable(input, { timers: deps.timers });
           if (!current() || attempt !== probeGeneration || publicUrl() !== input) return;

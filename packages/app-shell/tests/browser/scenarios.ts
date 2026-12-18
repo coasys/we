@@ -5372,7 +5372,22 @@ const hostingScrolled = (): Scenario => {
 };
 
 /** Real server-config store over a deterministic desktop supervisor/config RPC. */
-const hostingServerSettings = (): Scenario => {
+/**
+ * What the fixture host's `checkFiles` answers: files under /fixture/ are usable certificates and
+ * keys; `privkey-eio.pem` opens but its read fails, as on a failing disk; anything else is missing.
+ */
+const fixtureFileCheck = async (files: { path: string; expect?: string }[]) =>
+  files.map(({ path, expect }) =>
+    path.startsWith('/fixture/')
+      ? { path, exists: true, isFile: true, readable: true, ...(expect ? { contentOk: true } : {}) }
+      : path.endsWith('privkey-eio.pem')
+        ? { path, exists: true, isFile: true, readable: true, contentOk: false, error: 'EIO: i/o error, read' }
+        : { path, exists: false, isFile: false, readable: false },
+  );
+
+const hostingServerSettings = (
+  picks: [string, string] = ['/fixture/fullchain.pem', '/fixture/privkey.pem'],
+): Scenario => {
   const scenario = hostingSettings('reachability', { free: true });
   const source = scenario.stores!.runtimeStore as Record<string, unknown>;
   let config: ExecutorConfig = {
@@ -5419,7 +5434,8 @@ const hostingServerSettings = (): Scenario => {
     runtime: () => port,
     desktop: true,
     executorHost: () => ({
-      chooseFile: async () => (++selected === 1 ? '/fixture/fullchain.pem' : '/fixture/privkey.pem'),
+      chooseFile: async () => (++selected === 1 ? picks[0] : picks[1]),
+      checkFiles: fixtureFileCheck,
       saveHostingSmtpPassword: async () => '/fixture/host/smtp-password',
       restart: async () => {
         document.body.setAttribute('data-hosting-node-restarted', 'true');
@@ -5664,7 +5680,9 @@ export const scenarios: Record<string, (scale?: number) => Scenario> = {
   'coasys:call-ux-bar-space': () => canvasBar('space'),
   'coasys:call-ux-bar-made': () => canvasBar('made'),
   'coasys:call-ux-bar-call': () => canvasBar('call'),
-  'hosting:server-settings': hostingServerSettings,
+  'hosting:server-settings': () => hostingServerSettings(),
+  'hosting:server-settings-file-error': () =>
+    hostingServerSettings(['/srv/tls/fullchian.pem', '/srv/tls/privkey-eio.pem']),
   'hosting:reachability': () => hostingSettings('reachability'),
   'hosting:terms-scroll': hostingScrolled,
   'hosting:reachability-free': () => hostingSettings('reachability', { free: true }),

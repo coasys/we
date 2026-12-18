@@ -386,12 +386,15 @@ export function createRuntimeStore(deps: RuntimeStoreDeps): RuntimeStore {
   const executor = createExecutorAdmin({ reactivity, calls, runtime, platform });
   const network = createNetworkDiagnostics({ reactivity, toasts, calls, runtime, platform });
   const hosting = createHosting({
+    storage: platform.storage,
     reactivity,
     port: () => runtime()?.hosting,
     desktop: platform.platform === 'electron' || platform.platform === 'tauri',
     timers: platform.timers,
     credential: deps.credential,
     now: platform.now,
+    // The reachability step's Verify checks the same files the server-settings save checks.
+    checkServerFiles: () => hostingServer.checkServerFiles(),
   });
   const payout = createHostingPayout({
     reactivity,
@@ -416,6 +419,7 @@ export function createRuntimeStore(deps: RuntimeStoreDeps): RuntimeStore {
     reachabilityStatus: () => hosting.hostingReachability().status,
     hostingBusy: () => hosting.hostingWizard().busy,
     afterWrite: () => void executor.loadExecutorSettings(),
+    publicUrl: () => hosting.hostingReachability().publicUrl,
   });
   const consent = createRuntimeConsent({ reactivity, calls, runtime, prompts, access });
 
@@ -493,7 +497,7 @@ export function createRuntimeStore(deps: RuntimeStoreDeps): RuntimeStore {
     ...access,
     ...hosting,
     ...payout.members,
-    ...(({ loadHostingServer: _load, ...members }) => members)(hostingServer),
+    ...(({ loadHostingServer: _load, checkServerFiles: _check, ...members }) => members)(hostingServer),
     hostingLoad: async () => {
       await Promise.all([hosting.hostingLoad(), hostingServer.loadHostingServer()]);
     },
