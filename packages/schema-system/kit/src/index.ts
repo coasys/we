@@ -123,6 +123,8 @@ export { statChip } from './layout/statChip.ts';
 export type { StatChipOptions } from './layout/statChip.ts';
 
 // Input.
+export { segmented, toggleChip } from './input/choiceControls.ts';
+export type { SegmentedOptions, SegmentOption, ToggleChipOptions } from './input/choiceControls.ts';
 export { field } from './input/field.ts';
 export type { FieldOptions } from './input/field.ts';
 
