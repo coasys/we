@@ -790,7 +790,7 @@ export const modulesSection: SchemaNode = {
  * type was, which would have bound a select's string to a checkbox the moment anything but a boolean
  * was declared.
  */
-function settingControl(options: {
+export function settingControl(options: {
   value: SchemaProp;
   disabled: SchemaProp;
   /** The handler writing the value the control reports, given the expression for it. */
@@ -830,7 +830,7 @@ function settingColumn(label: string, control: SchemaNode): SchemaNode {
 }
 
 /** This agent's own answer to the setting the row is about, or nothing where they have no say. */
-const MINE = 'find(spaceSettings.myModuleSettings, { group: setting.group, key: setting.key })';
+export const MINE = 'find(spaceSettings.myModuleSettings, { group: setting.group, key: setting.key })';
 
 /**
  * What each capability lets this space decide — rendered from what the modules declare.

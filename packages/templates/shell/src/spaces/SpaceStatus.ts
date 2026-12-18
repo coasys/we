@@ -30,8 +30,8 @@ export const syncBadge: SchemaNode = {
   },
 };
 
-const STATUS = 'weApp.spaces.spaceStatus';
-const LOG = 'weApp.spaces.spaceLog';
+export const STATUS = 'weApp.spaces.spaceStatus';
+export const LOG = 'weApp.spaces.spaceLog';
 
 const card = (children: SchemaNode[]): SchemaNode => ({
   type: 'Column',
@@ -84,50 +84,45 @@ const LEVELS = [
   { value: 'trace', label: 'Trace' },
 ];
 
-/** The sync log: a level to show from, follow or pause, copy, and a note when lines were dropped. */
-const logCard: SchemaNode = card([
-  {
-    type: 'Row',
-    props: { ax: 'between', ay: 'center', gap: '200', width: '100%', wrap: true },
-    children: [
-      { type: 'we-text', props: { variant: 'label' }, children: ['Log'] },
-      {
-        type: 'Row',
-        props: { gap: '200', ay: 'center' },
-        children: [
-          {
-            type: 'we-select',
-            props: {
-              size: 'sm',
-              label: 'Level',
-              value: { $: `${LOG}.level` },
-              options: LEVELS,
-              onChange: { $invoke: 'weApp.spaces.setSpaceLogLevel', args: [{ $: 'event.detail' }] },
-            },
-          },
-          {
-            type: 'we-button',
-            props: {
-              size: 'sm',
-              variant: 'soft',
-              text: { $: `${LOG}.following ? 'Pause' : 'Resume'` },
-              onClick: { $invoke: 'weApp.spaces.followSpaceLog', args: [{ $: `!${LOG}.following` }] },
-            },
-          },
-          {
-            type: 'we-button',
-            props: {
-              size: 'sm',
-              variant: 'soft',
-              text: 'Copy',
-              disabled: { $: `!${LOG}.text` },
-              onClick: { $invoke: 'weApp.spaces.copySpaceLog' },
-            },
-          },
-        ],
+/** The sync log's controls: a level to show from, follow or pause, and copy. The panel's Log fold draws them too. */
+export const logControls: SchemaNode = {
+  type: 'Row',
+  props: { gap: '200', ay: 'center' },
+  children: [
+    {
+      type: 'we-select',
+      props: {
+        size: 'sm',
+        label: 'Level',
+        value: { $: `${LOG}.level` },
+        options: LEVELS,
+        onChange: { $invoke: 'weApp.spaces.setSpaceLogLevel', args: [{ $: 'event.detail' }] },
       },
-    ],
-  },
+    },
+    {
+      type: 'we-button',
+      props: {
+        size: 'sm',
+        variant: 'soft',
+        text: { $: `${LOG}.following ? 'Pause' : 'Resume'` },
+        onClick: { $invoke: 'weApp.spaces.followSpaceLog', args: [{ $: `!${LOG}.following` }] },
+      },
+    },
+    {
+      type: 'we-button',
+      props: {
+        size: 'sm',
+        variant: 'soft',
+        text: 'Copy',
+        disabled: { $: `!${LOG}.text` },
+        onClick: { $invoke: 'weApp.spaces.copySpaceLog' },
+      },
+    },
+  ],
+};
+
+/** The sync log's lines, with a note when some were dropped. */
+export const logLines: SchemaNode[] = [
   {
     type: '$if',
     props: {
@@ -157,6 +152,16 @@ const logCard: SchemaNode = card([
       else: footnote({ $: `${LOG}.following ? 'No log lines yet' : 'Paused'` }),
     },
   },
+];
+
+/** The sync log: its controls beside its name, then its lines. */
+const logCard: SchemaNode = card([
+  {
+    type: 'Row',
+    props: { ax: 'between', ay: 'center', gap: '200', width: '100%', wrap: true },
+    children: [{ type: 'we-text', props: { variant: 'label' }, children: ['Log'] }, logControls],
+  },
+  ...logLines,
 ]);
 
 /**

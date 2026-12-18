@@ -29,7 +29,7 @@ import { topicsSection } from './vocabulary/TopicsSection.ts';
  * would be worse: a community that defined signal types in one space and cannot find them from
  * another has no way to tell a missing feature from a missing space.
  */
-const openSpaceFirst: SchemaNode = {
+export const openSpaceFirst: SchemaNode = {
   type: 'Column',
   props: { gap: '300', p: '400', bg: 'surface', r: '300', border: '1px solid border' },
   children: [
@@ -63,7 +63,7 @@ const openSpaceFirst: SchemaNode = {
   ],
 };
 
-const signalTypesSection: SchemaNode = sectionCard({
+export const signalTypesSection: SchemaNode = sectionCard({
   title: SOCIAL_DNA_LABELS.signals,
   description: 'What a reaction means here — a like, a vote, a rating, whatever this community counts.',
   aside: {

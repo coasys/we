@@ -32,9 +32,15 @@ function renderHub(openedOn: string, addable: { id: string; name: string; instal
         spaceInvites: { 'space-1': { shareLink: 'https://we.example/space/space-1' } },
         watchSpaceStatus: (id: string) => watched.push(id),
         unwatchSpaceStatus: (id: string) => watched.splice(watched.indexOf(id), 1),
-        spaceStatus: { phase: 'unavailable', state: '', light: '', groups: [] },
+        spaceStatus: { phase: 'unavailable', state: '', light: '', summary: null, groups: [] },
         spaceLog: { available: false, level: 'info', following: true, dropped: false, text: '' },
-        spaceFeatures: {},
+        spaceFeatures: {
+          'space-1': {
+            usesViews: true,
+            views: [{ id: 'feed', label: 'Feed', enabled: true, visible: true }],
+            modules: [],
+          },
+        },
         spaceSync: {},
       },
     },
@@ -96,7 +102,7 @@ describe("WE's space panel", () => {
       };
       return { ...hub, pressLabelled };
     })();
-    pressLabelled('Add from the library');
+    pressLabelled('Add a view');
     expect(text()).toContain('Adds 2 flows');
     expect(text()).toContain('In this space');
     pressLabelled('Add Review kit to this space');
@@ -104,7 +110,10 @@ describe("WE's space panel", () => {
   });
 
   it('offers no picker where nothing can be added here', () => {
-    const { text } = renderHub('features');
-    expect(text()).not.toContain('Add from the library');
+    renderHub('features');
+    const adds = [...document.querySelectorAll<HTMLElement>('we-button')].filter(
+      (el) => el.textContent?.trim() === 'Add',
+    );
+    expect(adds).toHaveLength(0);
   });
 });

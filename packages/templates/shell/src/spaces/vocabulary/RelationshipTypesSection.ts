@@ -37,7 +37,8 @@ const labelled = (label: string, control: SchemaNode): SchemaNode => ({
   children: [control],
 });
 
-const createModal: SchemaNode = formModal({
+/** The form that adds a kind of connection, opened by `local.createRelationshipTypeOpen`. */
+export const createModal: SchemaNode = formModal({
   open: { $: 'local.createRelationshipTypeOpen' },
   close: { $setLocal: 'createRelationshipTypeOpen', value: false },
   title: 'New kind of connection',
@@ -134,7 +135,7 @@ const createModal: SchemaNode = formModal({
 });
 
 /** One kind, as it will be read on a map: its icon and colour, its name, and how it reads backwards. */
-const kindRow: SchemaNode = {
+export const kindRow: SchemaNode = {
   type: 'Row',
   props: {
     gap: '300',

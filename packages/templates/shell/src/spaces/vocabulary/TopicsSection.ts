@@ -37,7 +37,8 @@ const labelled = (label: string, control: SchemaNode): SchemaNode => ({
   children: [control],
 });
 
-const createModal: SchemaNode = formModal({
+/** The form that adds a topic, opened by `local.createTopicOpen`. */
+export const createModal: SchemaNode = formModal({
   open: { $: 'local.createTopicOpen' },
   close: { $setLocal: 'createTopicOpen', value: false },
   title: 'New topic',

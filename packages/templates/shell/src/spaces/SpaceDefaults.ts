@@ -83,7 +83,7 @@ const defaultPickerRow = (opts: {
   record is the operation's subject, and its dataset where the operation runs — which only a surface
   holding every space may name.
 */
-const setDefault = (operation: string, param: string, as: string): SchemaProp => ({
+export const setDefault = (operation: string, param: string, as: string): SchemaProp => ({
   $invoke: operation,
   args: [{ $: `{ space: space.recordId, ${param}: ${as}.id }` }, { $: '{ space: space.id }' }],
 });
@@ -127,11 +127,12 @@ const libraryThemeRow = defaultPickerRow({
 });
 
 /** Whole interfaces only: a view is one page of a space, and chosen here it would replace all of it. */
-const whole = (list: string) => `${list}.filter(t, t.meta.role != 'view')`;
+export const whole = (list: string) => `${list}.filter(t, t.meta.role != 'view')`;
 const SPACE_TEMPLATES = whole('weApp.templates.spaceTemplates');
 /** The library's, less what the space has a copy of already: that copy is the one to choose. */
-const LIBRARY_TEMPLATES = `${whole('weApp.templates.myTemplates')}.filter(t, !(t.id in weApp.templates.spaceTemplates.map(s, s.id)))`;
-const LIBRARY_THEMES = 'appearance.installedThemes.filter(t, !(t.slug in appearance.spaceThemes.map(s, s.slug)))';
+export const LIBRARY_TEMPLATES = `${whole('weApp.templates.myTemplates')}.filter(t, !(t.id in weApp.templates.spaceTemplates.map(s, s.id)))`;
+export const LIBRARY_THEMES =
+  'appearance.installedThemes.filter(t, !(t.slug in appearance.spaceThemes.map(s, s.slug)))';
 
 /** A group from the library, only for whoever may put something into the space. */
 const fromLibrary = (items: string, as: string, row: SchemaNode): SchemaNode => ({
@@ -148,7 +149,7 @@ const fromLibrary = (items: string, as: string, row: SchemaNode): SchemaNode => 
   sees nothing change, and that reads as the setting not saving. Shown here rather than only as a
   toast when it is set, because the same question comes back on the next visit.
 */
-const hiddenThemeNote: SchemaNode = {
+export const hiddenThemeNote: SchemaNode = {
   type: '$if',
   props: {
     condition: { $: "weApp.themes.spaceThemeHiddenBy != ''" },

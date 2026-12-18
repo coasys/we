@@ -93,7 +93,8 @@ function kindFields(names: KindFieldNames): SchemaNode[] {
   ];
 }
 
-const createModal: SchemaNode = formModal({
+/** The form that adds a kind, opened by `local.createInvolvementTypeOpen`. */
+export const createModal: SchemaNode = formModal({
   open: { $: 'local.createInvolvementTypeOpen' },
   close: { $setLocal: 'createInvolvementTypeOpen', value: false },
   title: 'New kind of involvement',
@@ -151,7 +152,7 @@ const EDITING = 'find(vocabulary.involvementKinds, { slug: local.editInvolvement
 const APPLIES = `(count(${EDITING}.appliesTo) == 1) ? first(${EDITING}.appliesTo) : ''`;
 
 /** Changing a kind the community already has — `TaskStatesSection`'s `editModal`, one vocabulary along. */
-const editModal: SchemaNode = formModal({
+export const editModal: SchemaNode = formModal({
   open: { $: 'local.editInvolvementTypeSlug' },
   close: { $setLocal: 'editInvolvementTypeSlug', value: '' },
   title: 'Edit kind of involvement',

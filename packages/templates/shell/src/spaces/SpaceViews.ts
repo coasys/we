@@ -281,6 +281,29 @@ const viewsCard: SchemaNode = {
   ],
 };
 
+/** The slots with a view to choose from, `s` each, for the space on screen. */
+export const CHOOSABLE_SLOTS = 'spaceSettings.viewSlots.filter(s, count(s.options) > 0)';
+
+/** Which view the slot `slot` shows here, for everyone. The panel's fold draws it too. */
+export const slotSelect: SchemaNode = {
+  type: 'we-select',
+  props: {
+    size: 'sm',
+    disabled: { $: '!space.canAdminister' },
+    value: { $: 'slot.chosen' },
+    options: {
+      $: "concat([{ label: 'The template’s own', value: '' }], slot.options.map(o, { label: o.name, value: o.id }))",
+    },
+    onChange: onSpace('setSlotView', 'slot: slot.id, view: event.detail'),
+  },
+};
+
+const slotRow: SchemaNode = {
+  type: 'Row',
+  props: { ay: 'center', ax: 'between', gap: '300', py: '200' },
+  children: [{ type: 'we-text', children: [{ $: 'slot.label' }] }, slotSelect],
+};
+
 /**
  * Which view each of the space template's view slots shows here, for everyone.
  *
@@ -292,31 +315,11 @@ const viewsCard: SchemaNode = {
  * Listed only for the space on screen: the slots are its template's, and another space may be drawn
  * by another. Only slots with a view to choose from are listed.
  */
-const slotRow: SchemaNode = {
-  type: 'Row',
-  props: { ay: 'center', ax: 'between', gap: '300', py: '200' },
-  children: [
-    { type: 'we-text', children: [{ $: 'slot.label' }] },
-    {
-      type: 'we-select',
-      props: {
-        size: 'sm',
-        disabled: { $: '!space.canAdminister' },
-        value: { $: 'slot.chosen' },
-        options: {
-          $: "concat([{ label: 'The template’s own', value: '' }], slot.options.map(o, { label: o.name, value: o.id }))",
-        },
-        onChange: onSpace('setSlotView', 'slot: slot.id, view: event.detail'),
-      },
-    },
-  ],
-};
-
 const slotsCard: SchemaNode = {
   type: '$if',
   props: {
     condition: {
-      $: 'space.id == weApp.spaces.currentDataset.id && count(spaceSettings.viewSlots.filter(s, count(s.options) > 0))',
+      $: `space.id == weApp.spaces.currentDataset.id && count(${CHOOSABLE_SLOTS})`,
     },
     then: {
       type: 'Column',
@@ -340,7 +343,7 @@ const slotsCard: SchemaNode = {
         },
         {
           type: '$each',
-          props: { items: { $: 'spaceSettings.viewSlots.filter(s, count(s.options) > 0)' }, as: 'slot' },
+          props: { items: { $: CHOOSABLE_SLOTS }, as: 'slot' },
           children: [slotRow],
         },
       ],
