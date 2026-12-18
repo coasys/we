@@ -1,6 +1,6 @@
 {
   "catalog": "core",
-  "version": "1.8.0",
+  "version": "1.10.0",
   "note": "The core catalog: every element a template may name and its props, the design-system props, token names, theme parameters and transitions. Generated from the design system’s declarations; the version is stepped by what changed. Do not edit.",
   "elements": {
     "AudioDisplay": {
@@ -492,12 +492,14 @@
       "props": {
         "clickable": { "type": "boolean" },
         "edgeColor": { "type": "string" },
+        "fill": { "type": "string", "values": ["", "vivid"] },
         "hash": { "type": "string" },
         "icon": { "type": "string" },
         "image": { "type": "string" },
         "initials": { "type": "string" },
         "ringColor": { "type": "string" },
         "ringWidth": { "type": "string" },
+        "shape": { "type": "string", "values": ["", "tile", "circle"] },
         "size": { "type": "string", "values": ["xxs", "xs", "sm", "md", "lg", "xl", "xxl", "{css-length}"] }
       }
     },
@@ -932,7 +934,8 @@
         "placeholder": { "type": "string" },
         "searchable": { "type": "boolean" },
         "size": { "type": "string", "values": ["xs", "sm", "md", "lg", "xl"] },
-        "value": { "type": "string" }
+        "value": { "type": "string" },
+        "variant": { "type": "string", "values": ["", "token"] }
       }
     },
     "we-shape": {

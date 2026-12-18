@@ -295,6 +295,8 @@ Role extends Ad4mModel:
   - slug: string [we://slug]
   - name: string (required) [we://name]
   - description: string [we://description]
+  - icon: string [we://icon]
+  - color: string [we://color]
 
 RoleGrant extends Ad4mModel:
   Fields:
