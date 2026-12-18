@@ -160,7 +160,7 @@ const saveMetaOnBlur = [
   },
 ];
 
-const isListed = { $: "space.discovery == 'listed'" };
+export const isListed = { $: "space.discovery == 'listed'" };
 
 /**
  * Whether the space appears on the global discovery globe.
@@ -247,7 +247,7 @@ const locationRow: SchemaNode = attributeRow({
 });
 
 /** The picker and the two name fields, opened by the row above. */
-const locationEditor: SchemaNode = {
+export const locationEditor: SchemaNode = {
   type: '$if',
   props: {
     condition: { $: 'local.editLocation' },

@@ -52,7 +52,7 @@ const mute = ({ value, label }: (typeof MUTES)[number]): SchemaNode => ({
   props: {
     size: 'sm',
     variant: 'outline',
-    r: 'full',
+    r: 'pill',
     onClick: { $invoke: 'weApp.activity.muteSpace', args: [{ $: 'space.id' }, value] },
   },
   children: [label],
@@ -80,7 +80,7 @@ const muted: SchemaNode = {
       props: {
         size: 'sm',
         variant: 'outline',
-        r: 'full',
+        r: 'pill',
         onClick: { $invoke: 'weApp.activity.muteSpace', args: [{ $: 'space.id' }, ''] },
       },
       children: ['Unmute'],
@@ -115,5 +115,94 @@ export const spaceNotificationsCard: SchemaNode = {
         },
       ],
     }),
+  },
+};
+
+/** The level in force, said as a line: "Things for me — messages, mentions, …". */
+const LEVEL_SAYS = LEVELS.reduceRight(
+  (rest, choice) =>
+    `(${LEVEL}.level ?? 'mine') == '${choice.value}' ? '${choice.label} — ${choice.says.toLowerCase()}' : (${rest})`,
+  "''",
+);
+
+/**
+ * The same, as one line of the space panel's overview, "Just for you": the level in force and a
+ * Change that opens the choices under it. The overview is read far more often than this is changed.
+ */
+export const spaceNotificationsJustForYou: SchemaNode = {
+  type: '$if',
+  props: {
+    condition: { $: 'weApp.activity.available' },
+    then: {
+      type: 'Column',
+      props: { width: '100%' },
+      $localState: { changingLevel: { type: 'boolean', initial: false } },
+      children: [
+        panelCard({
+          title: 'Just for you',
+          children: [
+            {
+              type: 'Row',
+              props: { gap: '300', ay: 'center', py: '0.375rem', width: '100%' },
+              children: [
+                {
+                  type: 'Column',
+                  props: { gap: '2px', flex: '1', minWidth: '0' },
+                  children: [
+                    words(['Notifications'], { fontSize: '200', fontWeight: 'medium' }),
+                    words([{ $: `${LEVEL}.muted ? 'Muted for now' : ${LEVEL_SAYS}` }], {
+                      fontSize: '100',
+                      color: 'text-muted',
+                    }),
+                  ],
+                },
+                {
+                  type: 'we-button',
+                  props: {
+                    variant: 'ghost',
+                    size: 'sm',
+                    gap: '0.375rem',
+                    'aria-expanded': { $: 'local.changingLevel' },
+                    onClick: { $toggleLocal: 'changingLevel' },
+                  },
+                  children: [
+                    { type: 'we-icon', props: { name: 'bell', size: 'xs' } },
+                    { $: "local.changingLevel ? 'Done' : 'Change'" },
+                  ],
+                },
+              ],
+            },
+            {
+              type: '$if',
+              props: {
+                condition: { $: 'local.changingLevel' },
+                then: {
+                  type: 'Column',
+                  props: { gap: '0', pt: '200', borderTop: '1px solid border' },
+                  children: [
+                    ...LEVELS.map((choice, i) => level(choice, i === LEVELS.length - 1)),
+                    {
+                      type: 'Row',
+                      props: { gap: '200', ay: 'center', pt: '0.625rem', borderTop: '1px solid border', wrap: true },
+                      children: [
+                        words(['Mute for a while'], { fontSize: '200', flex: '1' }),
+                        {
+                          type: '$if',
+                          props: {
+                            condition: { $: `${LEVEL}.muted` },
+                            then: muted,
+                            else: { type: 'Row', props: { gap: '200', wrap: true }, children: MUTES.map(mute) },
+                          },
+                        },
+                      ],
+                    },
+                  ],
+                },
+              },
+            },
+          ],
+        }),
+      ],
+    },
   },
 };

@@ -1,5 +1,5 @@
 /**
- * WE's space panel, the hub: it opens on the space, opens an area from its tile and goes back, and a
+ * WE's space panel, the hub: it opens on the space's overview, opens an area from its line and goes back, and a
  * caller that names one of the tabbed panel's sections lands in the area that holds it now.
  *
  * Rendered through the real schema and renderer. Narrow, as a test's box has no width.
@@ -61,23 +61,26 @@ function renderHub(openedOn: string, addable: { id: string; name: string; instal
 }
 
 describe("WE's space panel", () => {
-  it('opens on the space, with a tile for every area', () => {
+  it('opens on the space, with a line into every area and no separate About', () => {
     const { text } = renderHub('about');
     expect(text()).toContain('Allotment');
-    for (const area of ['People', 'How it works', 'Views & modules', 'Look', 'Advanced', 'About this space'])
-      expect(text()).toContain(area);
+    // Content, Graph, People, How it works, Views & modules, Look, and Advanced through the sync line.
+    for (const line of ['Content', 'Graph', 'members', 'record types', 'view', 'Template and theme', 'Advanced'])
+      expect(text()).toContain(line);
+    expect(text()).not.toContain('About this space');
+    expect(text()).toContain('Invite people');
     expect(text()).toContain('https://we.example/space/space-1');
   });
 
-  it('opens an area from its tile, and Back returns to the hub', () => {
+  it('opens an area from its line, and Back returns to the overview', () => {
     const { watched, press, text } = renderHub('about');
     press('Advanced');
     // Advanced holds the status, which is read while it is on screen.
     expect(watched).toEqual(['space-1']);
-    expect(text()).not.toContain('How it works');
+    expect(text()).not.toContain('Invite people');
     press('Back');
     expect(watched).toEqual([]);
-    expect(text()).toContain('How it works');
+    expect(text()).toContain('Invite people');
   });
 
   it("lands a caller naming the tabbed panel's section in the area that holds it", () => {

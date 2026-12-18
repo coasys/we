@@ -37,9 +37,9 @@ import { CONTENT_COUNT, CONTENT_QUERIES, spaceContentSection } from './SpaceCont
 import { spaceGraphSection } from './SpaceGraph.ts';
 import { spaceHowSection } from './SpaceHow.ts';
 import { spaceLookArea } from './SpaceLookArea.ts';
-import { spaceNotificationsCard } from './SpaceNotifications.ts';
+import { spaceOverview } from './SpaceOverview.ts';
 import { spacePeopleSection } from './SpacePeople.ts';
-import { communitySection, notAWeSpaceNotice, shareSection } from './SpaceSettings.ts';
+import { notAWeSpaceNotice } from './SpaceSettings.ts';
 import { spaceViewsArea } from './SpaceViewsArea.ts';
 
 interface Area {
@@ -63,7 +63,7 @@ const plural = (n: string, one: string, many: string) => `${n} + (${n} == 1 ? ' 
 const TEMPLATE_NAME = `find(concat(weApp.templates.spaceTemplates, weApp.templates.builtInTemplates), { id: space.defaultTemplateId }).meta.name`;
 const THEME_NAME = `find(concat(appearance.spaceThemes, appearance.builtInThemes, appearance.installedThemes), { id: space.defaultThemeId }).name`;
 
-/** The areas, in the order the hub lists them, About last. The hub itself is the overview. */
+/** The areas, in the order the overview and the list down the side name them. The hub itself is the overview. */
 export const PANEL_AREAS: Area[] = [
   {
     key: 'content',
@@ -110,24 +110,15 @@ export const PANEL_AREAS: Area[] = [
   },
 ];
 
-const ABOUT: Area = {
-  key: 'about',
-  label: 'About this space',
-  icon: 'house',
-  sum: 'Name, picture, description, where it shows up',
-};
-
-const ALL_AREAS = [...PANEL_AREAS, ABOUT];
-
 /** The open area's name, as an expression. */
 const AREA_LABEL = (): string =>
-  ALL_AREAS.reduceRight((rest, a) => `local.area == '${a.key}' ? '${a.label}' : (${rest})`, "''");
+  PANEL_AREAS.reduceRight((rest, a) => `local.area == '${a.key}' ? '${a.label}' : (${rest})`, "''");
 
 /**
  * Where the panel opens when something elsewhere points at a setting: the old tab names, which
  * `shell.openSpaceSettings` callers still pass (`'features'`, `'vocabulary'`), read as the area that
- * holds them now. Anything else opens the hub — `'about'` too, which is what the gear passes, and
- * the hub is where the space's own picture, name and invite are.
+ * holds them now. Anything else opens the overview — `'about'` too, which is what the gear passes, and
+ * the overview is where the space's own picture, name and invite are.
  */
 const OLD_TABS: Array<[string, string]> = [
   ['people', 'people'],
@@ -196,47 +187,6 @@ const pressable = (key: string): Record<string, SchemaProp> => ({
   onClick: goTo(key),
 });
 
-/** An area as a tile on the hub: its glyph above its name and what it holds now. */
-function tile(area: Area): SchemaNode {
-  return {
-    type: 'Column',
-    props: {
-      ...pressable(area.key),
-      gap: '0.625rem',
-      p: '300',
-      r: '14px',
-      bg: 'surface',
-      border: '1px solid border',
-      hoverProps: { borderColor: 'border-hover' },
-      transition: 'border-color 150',
-    },
-    children: [chip(area.icon, '2.125rem'), words(area, true)],
-  };
-}
-
-/** A whole-width tile, with the way in at its end: About this space, under the grid. */
-function plainTile(area: Area): SchemaNode {
-  return {
-    type: 'Row',
-    props: {
-      ...pressable(area.key),
-      gap: '0.625rem',
-      ay: 'center',
-      p: '300',
-      r: '14px',
-      bg: 'surface',
-      border: '1px solid border',
-      hoverProps: { borderColor: 'border-hover' },
-      transition: 'border-color 150',
-    },
-    children: [
-      chip(area.icon, '2.125rem'),
-      words(area, false),
-      { type: 'we-icon', props: { name: 'caret-right', size: 'xs', color: 'text-faint' } },
-    ],
-  };
-}
-
 /** An area as an entry down the side of the widened panel. */
 function entry(area: Area): SchemaNode {
   const on = `local.area == '${area.key}'`;
@@ -265,7 +215,7 @@ const led = (tone: string): SchemaNode => ({
   props: {
     width: '8px',
     height: '8px',
-    r: 'full',
+    r: 'pill',
     flexShrink: '0',
     bg: { $: tone },
     ring: { $: `'0 0 0 3px color-mix(in oklch, var(--we-role-' + (${tone}) + ') 20%, transparent)'` },
@@ -400,127 +350,20 @@ const panelTop: SchemaNode = {
   ],
 };
 
-/** The space itself, at the top of the hub: its cover and picture, what it is, and how sync is going. */
-const hero: SchemaNode = {
-  type: 'Column',
-  props: { bg: 'surface', border: '1px solid border', r: '600', overflow: 'hidden' },
-  children: [
-    {
-      type: 'Column',
-      props: {
-        height: '74px',
-        // Its cover; without one, a quiet band of the card's own ground rather than a colour nobody chose.
-        bgImage: {
-          $: "spaceSettings.currentSpace.coverImage ? spaceSettings.currentSpace.coverImage : 'linear-gradient(135deg, surface-raised, surface-sunken)'",
-        },
-        bgFit: 'cover',
-      },
-    },
-    {
-      type: 'Column',
-      props: { gap: '0.625rem', px: '400', pb: '400', mt: '-30px', ax: 'start' },
-      children: [
-        spaceTile('4rem', { ring: '0 0 0 4px var(--we-role-surface)' }),
-        {
-          type: 'Column',
-          props: { gap: '100' },
-          children: [
-            text([{ $: 'space.name' }], { fontSize: '500', fontWeight: 'medium', tag: 'h2' }),
-            {
-              type: '$if',
-              props: {
-                condition: { $: 'space.description' },
-                then: text([{ $: 'space.description' }], { fontSize: '100', color: 'text-muted', lines: 3 }),
-              },
-            },
-            {
-              type: '$if',
-              props: {
-                condition: { $: SYNC },
-                then: {
-                  type: 'Row',
-                  props: { gap: '0.375rem', ay: 'center', mt: '100' },
-                  children: [
-                    led(syncTone),
-                    text([{ $: `${SYNC}.label` }], { fontSize: '100', color: { $: `(${syncTone}) + '-text'` } }),
-                  ],
-                },
-              },
-            },
-          ],
-        },
-      ],
-    },
-  ],
-};
-
-/** The invite, one Copy away. The full card, with the guest link, is under About this space. */
-const INVITE = 'weApp.spaces.spaceInvites[space.id]';
-const inviteRow: SchemaNode = {
-  type: '$if',
-  props: {
-    condition: { $: `${INVITE}.shareLink` },
-    then: {
-      type: 'Row',
-      props: { gap: '200', ay: 'center' },
-      children: [
-        text([{ $: `${INVITE}.shareLink` }], {
-          fontFamily: 'mono',
-          fontSize: '100',
-          flex: '1 1 auto',
-          minWidth: '0',
-          truncate: true,
-          px: '300',
-          height: '2.25rem',
-          ay: 'center',
-          r: '300',
-          bg: 'field',
-          color: 'text-muted',
-          border: '1px solid border',
-        }),
-        {
-          type: 'we-button',
-          props: {
-            variant: 'solid',
-            size: 'sm',
-            height: '2.125rem',
-            onClick: { $invoke: 'weApp.spaces.copyShareLink', args: [{ $: 'space.id' }] },
-          },
-          children: [{ type: 'we-icon', props: { name: 'copy', size: 'xs' } }, 'Invite'],
-        },
-      ],
-    },
-  },
-};
-
-const home: SchemaNode = {
-  type: 'Column',
-  props: { gap: '300' },
-  children: [
-    hero,
-    inviteRow,
-    { type: 'Grid', props: { columns: 2, gap: '200' }, children: PANEL_AREAS.map((area) => tile(area)) },
-    // What the person hears from the space: theirs alone, so on the hub rather than in an area.
-    spaceNotificationsCard,
-    plainTile(ABOUT),
-  ],
-};
-
 const SHARED = "space.kind == 'shared'";
 
 /**
- * Taking the space off this device, and taking a copy of it away. Last in About, behind a line, so
- * it is found by somebody looking for it and not by somebody scrolling.
+ * Taking the space off this device, and taking a copy of it away. Folded at the foot of the overview,
+ * so it is found by somebody looking for it and not by somebody scrolling.
  *
  * Leave and delete are one write (`removeSpace`) said two ways: a shared space goes from this device
  * and the other members keep theirs; a personal one goes altogether.
  */
 const dangerZone: SchemaNode = {
   type: 'Column',
-  props: { gap: '300', pt: '400', borderTop: '1px solid border' },
+  props: { gap: '300', pb: '200' },
   $localState: { removeOpen: { type: 'boolean', initial: false }, removing: { type: 'boolean', initial: false } },
   children: [
-    text(['Take it with you, or leave'], { variant: 'label' }),
     {
       type: 'Row',
       props: { gap: '200', wrap: true },
@@ -575,7 +418,6 @@ const dangerZone: SchemaNode = {
 const AREA_BODIES: Record<string, SchemaNode[]> = {
   content: [spaceContentSection],
   graph: [spaceGraphSection],
-  about: [communitySection, shareSection, dangerZone],
   people: [spacePeopleSection],
   how: [spaceHowSection],
   views: [spaceViewsArea],
@@ -587,7 +429,7 @@ const AREA_BODIES: Record<string, SchemaNode[]> = {
 const areaBody: SchemaNode = {
   type: 'Column',
   props: { gap: '300', width: '100%' },
-  children: ALL_AREAS.map((area): SchemaNode => ({
+  children: PANEL_AREAS.map((area): SchemaNode => ({
     type: '$if',
     props: {
       condition: { $: `local.area == '${area.key}'` },
@@ -595,6 +437,13 @@ const areaBody: SchemaNode = {
     },
   })),
 };
+
+/** The overview, where no area is open. */
+const overview: SchemaNode = spaceOverview({
+  goTo,
+  live: Object.fromEntries(PANEL_AREAS.map((area) => [area.key, area.live ?? `'${area.sum}'`])),
+  leave: dangerZone,
+});
 
 /** What scrolls: the hub or the open area. Fills what is left, and scrolls rather than growing. */
 const scroller = (children: SchemaNode[], props: Record<string, SchemaProp> = {}): SchemaNode => ({
@@ -605,7 +454,7 @@ const scroller = (children: SchemaNode[], props: Record<string, SchemaProp> = {}
 
 /** Narrow: the hub, or one area. */
 const narrow: SchemaNode = scroller([
-  { type: '$if', props: { condition: { $: "local.area == ''" }, then: home, else: areaBody } },
+  { type: '$if', props: { condition: { $: "local.area == ''" }, then: overview, else: areaBody } },
 ]);
 
 /**
@@ -631,7 +480,6 @@ const wide: SchemaNode = {
       children: [
         entry({ key: '', label: 'Overview', icon: 'house', sum: 'About, invite, status' }),
         ...PANEL_AREAS.map((area) => entry(area)),
-        entry(ABOUT),
       ],
     },
     scroller(
@@ -655,7 +503,7 @@ const wide: SchemaNode = {
               type: '$if',
               props: {
                 condition: { $: "local.area == ''" },
-                then: { type: 'Column', props: { gap: '300' }, children: [hero, inviteRow] },
+                then: overview,
                 else: areaBody,
               },
             },
