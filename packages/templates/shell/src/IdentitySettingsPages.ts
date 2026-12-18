@@ -18,11 +18,27 @@ import { confirmModal } from '@we/template-kit';
 export const identityProblem: SchemaNode = {
   type: '$if',
   props: {
-    condition: { $: "weApp.keys.error != '' || weApp.devices.error != ''" },
+    // The identity uses a newer version of Coasys than this one (in its status, or a change was refused
+    // for it): one notice, ahead of any other failure, which would only repeat it.
+    condition: { $: 'weApp.keys.newerFormat || weApp.devices.newerFormat' },
     then: {
       type: 'we-alert',
-      props: { tone: 'danger' },
-      children: [{ $: "weApp.keys.error != '' ? weApp.keys.error : weApp.devices.error" }],
+      props: { tone: 'warning' },
+      children: [
+        { type: 'we-text', props: { variant: 'label' }, children: ['Update Coasys on this device'] },
+        'This identity uses a newer version of Coasys. Install the latest Coasys on this device to use it.',
+      ],
+    },
+    else: {
+      type: '$if',
+      props: {
+        condition: { $: "weApp.keys.error != '' || weApp.devices.error != ''" },
+        then: {
+          type: 'we-alert',
+          props: { tone: 'danger' },
+          children: [{ $: "weApp.keys.error != '' ? weApp.keys.error : weApp.devices.error" }],
+        },
+      },
     },
   },
 };

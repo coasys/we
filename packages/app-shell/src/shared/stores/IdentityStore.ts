@@ -23,15 +23,16 @@
  * asked to make an identity here — or to start without one, which `startWithoutIdentity` remembers
  * for that account on this computer.
  */
-import type {
-  BackendPorts,
-  IdentityCapabilities,
-  IdentityChange,
-  IdentityChangeOutcome,
-  IdentityCustodyView,
-  IdentityStatusView,
-  KeyLogEvent,
-  KeyLogFork,
+import {
+  type BackendPorts,
+  type IdentityCapabilities,
+  type IdentityChange,
+  type IdentityChangeOutcome,
+  type IdentityCustodyView,
+  type IdentityStatusView,
+  isNewerFormatError,
+  type KeyLogEvent,
+  type KeyLogFork,
 } from '@we/backend-shared';
 import { latest } from '@we/module-shared';
 import type { Accessor, ReactivityPort } from '@we/reactivity';
@@ -86,6 +87,11 @@ export interface IdentityStore {
   /** The backend found two logs for this identity. */
   forked: Accessor<boolean>;
   fork: Accessor<KeyLogFork | null>;
+  /**
+   * This identity uses a newer version of Coasys than this build: the status says so, or a change was
+   * refused for it. Show one notice to update; `error` stays empty for that refusal.
+   */
+  newerFormat: Accessor<boolean>;
   /** Whether this computer can sign changes, public facts only; null where the backend says nothing. */
   custody: Accessor<IdentityCustodyView | null>;
   /** An identity was made here and is not published yet: `makeIdentity` finishes it. */
@@ -181,7 +187,10 @@ export function createIdentityStore({
   const [lastOutcome, setLastOutcome] = signal<IdentityChangeOutcome | ''>('');
   const [changeError, setError] = signal('');
   // This store's own failures, else the session's failure to read the status.
-  const error = memo(() => changeError() || session.identityStatusError());
+  // A newer-format refusal is said by `newerFormat`'s notice, not as the backend's raw reason.
+  const error = memo(() => (isNewerFormatError(changeError()) ? '' : changeError() || session.identityStatusError()));
+  // The log is in a format this build cannot read: the backend says so in the status, or refused a change for it.
+  const newerFormat = memo(() => status()?.newerFormat != null || isNewerFormatError(changeError()));
   const [startNowChosen, setStartNowChosen] = signal(false);
 
   const deviceKey = memo(() => status()?.deviceKey ?? '');
@@ -364,6 +373,7 @@ export function createIdentityStore({
     keyLogLoaded,
     forked: () => fork() !== null,
     fork,
+    newerFormat,
     custody,
     pending: () => !!custody()?.pending,
     needsFirstRun: memo(

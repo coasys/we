@@ -29,6 +29,7 @@ import {
   type IdentityStatusView,
   type KeyLogEvent,
   type KeyLogHead,
+  type KeyLogNewerFormat,
   type KeyLogStoreBehind,
   type KeyLogView,
   MasterKeptError,
@@ -195,6 +196,12 @@ function readStoreBehind(value: unknown): KeyLogStoreBehind | null {
   return { since: count(behind.since) ?? 0, seq: count(behind.seq) };
 }
 
+function readNewerFormat(value: unknown): KeyLogNewerFormat | null {
+  if (!value || typeof value !== 'object') return null;
+  const newer = value as Raw;
+  return { seq: count(newer.seq) ?? 0, format: text(newer.format) ?? '' };
+}
+
 /**
  * A key log event as the executor serves it (`did:scid:coasys:1`), read into {@link KeyLogEvent}.
  * Tolerant of fields it does not know, and of a malformed event, which becomes `op: 'unknown'`
@@ -278,6 +285,7 @@ export function readIdentityStatus(value: unknown): IdentityStatusView {
     head: readHead(status.head),
     fork: readFork(status.fork),
     storeBehind: readStoreBehind(status.storeBehind),
+    newerFormat: readNewerFormat(status.newerFormat),
   };
 }
 

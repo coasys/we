@@ -50,6 +50,7 @@ const status = (did: string | null) => ({
   head: null,
   fork: null,
   storeBehind: null,
+  newerFormat: null as { seq: number; format: string } | null,
 });
 
 const incept: KeyLogView['events'][number] = {
@@ -545,6 +546,83 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       forked = false;
       await identity.refresh();
       expect(identity.forked()).toBe(false);
+    });
+
+    describe('newer format', () => {
+      const newerStatus = { ...status(DID), newerFormat: { seq: 3, format: 'v2' } };
+
+      it('is set while the status says the log is in a newer format, and not otherwise', async () => {
+        let newer = true;
+        const b = backend({ did: DID, events: [incept], devices });
+        setPorts({
+          identity: {
+            ...b.port,
+            async status() {
+              return newer ? newerStatus : status(DID);
+            },
+          },
+        });
+        const { identity } = mount();
+        await flush();
+        await flush();
+        expect(identity.newerFormat()).toBe(true);
+        newer = false;
+        await identity.refresh();
+        expect(identity.newerFormat()).toBe(false);
+      });
+
+      it('is set by a change refused with a newer-format reason, which `error` does not repeat', async () => {
+        const b = backend({ did: DID, events: [incept], devices });
+        setPorts({
+          identity: signing(b.port, {
+            custody: async () => NO_CUSTODY,
+            change: async () => {
+              throw new Error('newer-format: the log uses format v2 at seq 3');
+            },
+          }),
+        });
+        const { identity } = mount();
+        await flush();
+        await flush();
+        expect(identity.newerFormat()).toBe(false);
+        expect(await identity.open({ kind: 'add-device' })).toBe('failed');
+        expect(identity.newerFormat()).toBe(true);
+        expect(identity.error()).toBe('');
+      });
+
+      it('is not set by a plain conflict', async () => {
+        const b = backend({ did: DID, events: [incept], devices });
+        setPorts({
+          identity: signing(b.port, {
+            custody: async () => NO_CUSTODY,
+            change: async () => {
+              throw new Error('409 Conflict: the log moved on');
+            },
+          }),
+        });
+        const { identity } = mount();
+        await flush();
+        await flush();
+        expect(await identity.open({ kind: 'add-device' })).toBe('failed');
+        expect(identity.newerFormat()).toBe(false);
+        expect(identity.error()).toBe('409 Conflict: the log moved on');
+      });
+
+      it('is set on the device store by a refused unlink, and not by a plain refusal', async () => {
+        const b = backend({ did: DID, events: [incept], devices });
+        setPorts({ identity: b.port });
+        const { devices: deviceStore } = mount();
+        await flush();
+        await flush();
+        b.state.refuse = new Error('newer-format: the log uses format v2 at seq 3');
+        expect(await deviceStore.unlinkThisComputer()).toBe('failed');
+        expect(deviceStore.newerFormat()).toBe(true);
+        expect(deviceStore.error()).toBe('');
+        b.state.refuse = new Error('This computer is already unlinked.');
+        expect(await deviceStore.unlinkThisComputer()).toBe('failed');
+        expect(deviceStore.newerFormat()).toBe(false);
+        expect(deviceStore.error()).toBe('This computer is already unlinked.');
+      });
     });
 
     it('"Start now" puts the question away on this computer', async () => {

@@ -395,7 +395,25 @@ export interface IdentityStatusView {
    * meanwhile. `null` once the store catches up, and on a backend that does not say.
    */
   storeBehind: KeyLogStoreBehind | null;
+  /**
+   * Set while this identity's log uses a newer format than this build reads (`seq` is the event that
+   * does, `format` what it names): nothing here can change the identity until Coasys is updated.
+   * `null` when it does not, and on a backend that does not say.
+   */
+  newerFormat: KeyLogNewerFormat | null;
 }
+
+/** The log event this build cannot read, and the format it names. */
+export interface KeyLogNewerFormat {
+  seq: number;
+  format: string;
+}
+
+/** The start of the reason an identity change is refused for a log in a newer format. */
+export const NEWER_FORMAT_PREFIX = 'newer-format:';
+
+/** Whether a change failed because the identity's log is in a newer format than this build reads. */
+export const isNewerFormatError = (reason: string): boolean => reason.startsWith(NEWER_FORMAT_PREFIX);
 
 /** The shared store answering a log behind the backend's own copy. */
 export interface KeyLogStoreBehind {

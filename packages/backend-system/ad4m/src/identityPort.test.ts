@@ -136,6 +136,17 @@ describe('the AD4M identity port', () => {
     expect(devices.map((d) => d.author)).toEqual(['did:key:z6MkOne', 'did:key:z6MkTwo']);
   });
 
+  it('reads the newer format the status names, and null when it names none or is silent', async () => {
+    const base = { did: DID, deviceKey: 'z6MkOne', keyId: 'd1', revoked: null, unlinked: null, head, fork: null };
+    const newer = createAd4mIdentityPort(client({ status: { ...base, newerFormat: { seq: 3, format: 'v2' } } }));
+    expect((await newer.status!()).newerFormat).toEqual({ seq: 3, format: 'v2' });
+    const explicit = createAd4mIdentityPort(client({ status: { ...base, newerFormat: null } }));
+    expect((await explicit.status!()).newerFormat).toBeNull();
+    // An executor that does not know the field says nothing of it.
+    const silent = createAd4mIdentityPort(client({ status: base }));
+    expect((await silent.status!()).newerFormat).toBeNull();
+  });
+
   it('keeps the bot mark the key log gives a key', async () => {
     const key = { addedSeq: 0, unlinkedSeq: null, revokedSeq: null, thisDevice: false };
     const port = createAd4mIdentityPort(
