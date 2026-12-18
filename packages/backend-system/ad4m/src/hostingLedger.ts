@@ -178,7 +178,7 @@ export function toLedgerEntry(entry: unknown): HostingLedgerEntry {
         : null;
   const unit = pick(entry, UNIT_KEYS);
   const otherRaw = pick(entry, COUNTERPARTY_KEYS);
-  const other = Array.isArray(otherRaw) ? otherRaw[0] : otherRaw;
+  const other: unknown = Array.isArray(otherRaw) ? (otherRaw as unknown[])[0] : otherRaw;
   const fee = unytAmount(entry.fee);
   const id = entry.id;
   return {
@@ -237,7 +237,7 @@ function rootId(tx: Record<string, unknown>): string | null {
       const d = isRecord(x) ? deepest(x) : null;
       if (d) return d;
     }
-    const last = h[h.length - 1];
+    const last: unknown = h[h.length - 1];
     return isRecord(last) && (typeof last.id === 'string' || typeof last.id === 'number') ? String(last.id) : null;
   };
   const own = typeof tx.id === 'string' || typeof tx.id === 'number' ? String(tx.id) : null;
