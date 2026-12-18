@@ -18,6 +18,7 @@ import {
 } from '@we/backend-shared';
 
 import { ensureFileStorageLanguage } from './agentHelpers';
+import { isOwnPerspective } from './ownership';
 import { rpcStatus } from './rpcStatus';
 import { createStoreFormatCheck, OlderStoreError } from './storeFormat';
 
@@ -132,9 +133,22 @@ export function createAd4mDatasetLifecycle(
   const isBackendBookkeeping = (p: PerspectiveProxy): boolean =>
     !!p.name?.toLowerCase().startsWith('agent perspective');
 
+  /**
+   * This agent's DID, read once: what `isOwnPerspective` compares owners with, so an operator's
+   * client does not list a hosted user's perspectives as its own datasets. Null when the agent cannot
+   * be read, which hides nothing.
+   */
+  let ownDid: string | null = null;
+  let ownDidRead: Promise<void> | undefined;
+  const readOwnDid = (): Promise<void> =>
+    (ownDidRead ??= Promise.resolve()
+      .then(() => client.agent.me())
+      .then((agent) => void (ownDid = agent?.did ?? null))
+      .catch(() => undefined));
+
   /** The user datasets among the SDK's perspectives, as refs in an array of the caller's own. */
   const toRefs = (perspectives: PerspectiveProxy[]): DatasetRef[] =>
-    perspectives.filter((p) => !isBackendBookkeeping(p)).map(toRef);
+    perspectives.filter((p) => !isBackendBookkeeping(p) && isOwnPerspective(p.owners, ownDid)).map(toRef);
 
   /** The servers a server template is offered with, default first and each once. */
   const linkServers = [...new Set([options.linkServerUrl, ...AD4M_LINK_SERVERS].filter((url) => !!url))] as string[];
@@ -266,7 +280,7 @@ export function createAd4mDatasetLifecycle(
   return {
     sharedIdOf: (uri) => uri.replace(SCHEME, ''),
     async list() {
-      const perspectives = await client.perspective.all();
+      const [perspectives] = await Promise.all([client.perspective.all(), readOwnDid()]);
       await checkStore(perspectives);
       return toRefs(perspectives);
     },
@@ -414,8 +428,15 @@ export function createAd4mDatasetLifecycle(
 
       function follow(baseline: PerspectiveProxy[]): void {
         if (released) return;
+        // Compared at once: the SDK changes its proxies in place, so a deferred comparison would
+        // see a later state. Once the agent's DID is known (the owners filter needs it), the list
+        // is compared again, and a hosted user's perspective heard before then is removed.
         compare(baseline);
         release = live.subscribe(({ value }) => compare(value));
+        const known = ownDid;
+        void readOwnDid().then(() => {
+          if (!released && ownDid !== known) compare(live.getSnapshot().value);
+        });
       }
 
       const held = live.getSnapshot().value;

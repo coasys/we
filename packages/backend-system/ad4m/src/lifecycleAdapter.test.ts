@@ -2,7 +2,7 @@ import type { Ad4mClient } from '@coasys/ad4m';
 import type { DatasetRef } from '@we/backend-shared';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { type Answers, connectToFakeExecutor, wirePerspective } from '../tests/support/executorSocket';
+import { type Answers, connectToFakeExecutor, DID, wirePerspective } from '../tests/support/executorSocket';
 import { createAd4mDatasetLifecycle } from './lifecycleAdapter';
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
@@ -400,6 +400,18 @@ describe('datasets over the SDK’s perspective list', () => {
     expect(await lifecycle.get('nowhere')).toBeNull();
     expect(executor.count('perspective.all')).toBe(1);
     expect(executor.count('perspective.get')).toBe(0);
+  });
+
+  it("leaves out a hosted user's perspective on an operator's node, and keeps its own and unowned ones", async () => {
+    const executor = connectToFakeExecutor([
+      { ...wirePerspective('mine', 'Mine'), owners: [DID] },
+      { ...wirePerspective('legacy', 'Legacy'), owners: [] },
+      { ...wirePerspective('hosted', 'Somebody else'), owners: ['did:key:zHostedUser'] },
+    ]);
+    open.push(executor.client);
+    const lifecycle = createAd4mDatasetLifecycle(executor.client);
+
+    expect((await lifecycle.list()).map((d) => d.id)).toEqual(['mine', 'legacy']);
   });
 
   it('announces what is added, changed and removed, with the list showing it and nothing read again', async () => {
