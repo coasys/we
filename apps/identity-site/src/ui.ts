@@ -1,4 +1,4 @@
-import { drawLinkBrowser, type LinkBrowserOffer } from '@coasys/identity-portal';
+import { drawLinkBrowser, KIND_WORDS, type LinkBrowserOffer } from '@coasys/identity-portal';
 
 import type { PickerDevice } from './record';
 
@@ -55,7 +55,7 @@ export class Screen {
   picker(devices: PickerDevice[], onPick: (device: PickerDevice) => void): void {
     const list = node('div', '', 'devices');
     for (const device of devices) {
-      const button = node('button', `${device.name} · ${device.kind}`);
+      const button = node('button', `${device.name} · ${KIND_WORDS[device.kind] ?? device.kind}`);
       button.type = 'button';
       button.addEventListener('click', () => onPick(device));
       list.append(button);

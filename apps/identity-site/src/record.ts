@@ -1,3 +1,4 @@
+import type { DeviceKind } from '@coasys/identity-portal';
 import { openRecord, pickerDevices } from '@coasys/identity-wasm';
 
 import { type BrowserKey, type KeyVault, type RecordSeen, withEnc } from './browserKey';
@@ -8,7 +9,7 @@ import { ready } from './wasm';
 export interface PickerDevice {
   keyId: string;
   name: string;
-  kind: string;
+  kind: DeviceKind;
   address: string;
 }
 

@@ -170,7 +170,7 @@ describe('the Connect frame', () => {
       v: 1,
       purpose: 'login',
       key: world.browser.signMultikey,
-      scid: world.scid,
+      scid: `did:scid:coasys:1:${world.scid}`,
       audience: EXEC_ORIGIN,
       executor: t.executor.did,
       codeChallenge: 'pkce-challenge',
@@ -230,7 +230,7 @@ describe('the Connect frame', () => {
     t.store.offer();
     await until(t.picker, 'the picker');
     expect([...t.root.querySelectorAll('.devices button')].map((b) => b.textContent)).toEqual([
-      'MacBook Pro · desktop-app',
+      'MacBook Pro · Computer',
     ]);
   });
 

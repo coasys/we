@@ -261,6 +261,8 @@ export class FakeExecutor {
     appId: string,
   ): { code: string; expiresAt: number } | string {
     const s = proof.statement;
+    // The executor takes the identity as its DID (`KeyStatement.scid` in ad4m's key login).
+    if (s.scid !== `did:scid:coasys:1:${world.scid}`) return 'scid';
     if (s.key !== world.browser.signMultikey) return 'key';
     if (proof.sig !== browserSignature(statementBytes(s))) return 'signature';
     if (s.challenge !== this.challenge || s.executor !== this.did) return 'challenge';

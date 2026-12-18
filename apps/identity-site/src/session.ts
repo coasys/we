@@ -46,7 +46,7 @@ async function signed(key: BrowserKey, statement: SignedKeyStatement['statement'
 
 const base = (key: BrowserKey, address: string, c: SessionChallenge, nowSeconds: number) => ({
   v: 1,
-  scid: key.scid as string,
+  scid: `did:scid:coasys:1:${key.scid}`,
   key: key.signMultikey,
   executor: c.executor,
   audience: audienceOf(address),

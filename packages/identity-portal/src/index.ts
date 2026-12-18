@@ -7,6 +7,7 @@ export {
   deviceRows,
   drawDevices,
   drawLinkBrowser,
+  KIND_WORDS,
   lastUseLine,
   type LinkBrowserOffer,
   REVOKE_DEVICE_KEY,

@@ -27,7 +27,7 @@ export interface DeviceRow {
   revokeLabel: string | null;
 }
 
-const KIND_WORDS: Record<DeviceKind, string> = {
+export const KIND_WORDS: Record<DeviceKind, string> = {
   'desktop-app': 'Computer',
   'phone-app': 'Phone',
   browser: 'Browser',
