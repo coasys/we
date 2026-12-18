@@ -101,9 +101,9 @@ const styles = css`
   }
   /*
     A shape of its own, set as the avatar-radius variable on this face alone, for an avatar that stands for a different kind of thing than the people the
-    theme's avatar shape is chosen for. \`tile\` is a space's: a rounded square whose corner is in
+    theme's avatar shape is chosen for. 'tile' is a space's: a rounded square whose corner is in
     proportion to the face, so an 18px chip and a 42px rail tile are the same shape at two sizes.
-    \`circle\` keeps a person round whatever the theme chose. Unset, the theme decides.
+    'circle' keeps a person round whatever the theme chose. Unset, the theme decides.
   */
   :host([shape='tile']) {
     --we-theme-avatar-radius: 30%;
@@ -245,12 +245,12 @@ export default class Avatar extends LayoutVisualElement {
    */
   @property({ type: String }) edgeColor = '';
   /**
-   * \`tile\` (a rounded square in proportion to the face, for a space) or \`circle\` (for a person,
+   * `tile` (a rounded square in proportion to the face, for a space) or `circle` (for a person,
    * whatever shape the theme gives avatars). Empty for the theme's own avatar shape.
    */
   @property({ type: String, reflect: true }) shape: '' | 'tile' | 'circle' = '';
   /**
-   * \`vivid\`: a strong generated fill with white letters, for a mark to be seen at a glance (a
+   * `vivid`: a strong generated fill with white letters, for a mark to be seen at a glance (a
    * space's tile). Empty for the tinted disc a person's letters sit on. Only drawn under letters.
    */
   @property({ type: String, reflect: true }) fill: '' | 'vivid' = '';
