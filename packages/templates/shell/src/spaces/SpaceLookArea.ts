@@ -119,7 +119,7 @@ function templatePicture(t: string): SchemaNode {
 function swatch(overrides: string, props: Record<string, SchemaProp> = {}): SchemaNode {
   const dot = (bg: string): SchemaNode => ({
     type: 'Column',
-    props: { width: '14px', height: '14px', r: 'full', bg, flexShrink: '0' },
+    props: { width: '14px', height: '14px', r: 'pill', bg, flexShrink: '0' },
   });
   return textureBox(
     {

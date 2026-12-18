@@ -174,7 +174,7 @@ export function activityRow(beside: boolean): SchemaNode {
                     condition: { $: 'item.isNew' },
                     then: {
                       type: 'Column',
-                      props: { width: '7px', height: '7px', r: 'full', bg: 'accent', mt: '6px', flexShrink: '0' },
+                      props: { width: '7px', height: '7px', r: 'pill', bg: 'accent', mt: '6px', flexShrink: '0' },
                     },
                   },
                 },
@@ -290,7 +290,9 @@ export function needRow(beside: boolean): SchemaNode {
                   ay: 'center',
                   flexShrink: '0',
                 },
-                children: [{ type: 'we-icon', props: { name: 'hand-pointing', size: 'sm', color: 'orange-text' } }],
+                children: [
+                  { type: 'we-icon', props: { name: 'hand-pointing', size: '1.125rem', color: 'orange-text' } },
+                ],
               },
               else: badgedAvatar({
                 avatar: { src: { $: 'person.avatar' }, name: { $: 'person.name' }, hash: { $: 'person.did' } },
@@ -397,7 +399,7 @@ export function needRow(beside: boolean): SchemaNode {
               condition: { $: 'need.isNew' },
               then: {
                 type: 'Column',
-                props: { width: '7px', height: '7px', r: 'full', bg: 'accent', mt: '6px', flexShrink: '0' },
+                props: { width: '7px', height: '7px', r: 'pill', bg: 'accent', mt: '6px', flexShrink: '0' },
               },
             },
           },
@@ -484,7 +486,7 @@ const spaceFilter: SchemaNode = {
             height: '1.875rem',
             px: '0.6875rem',
             gap: '100',
-            r: 'full',
+            r: 'pill',
             fontSize: '100',
             ay: 'center',
             color: { $: "local.space == '' ? 'text-muted' : 'on-selected'" },

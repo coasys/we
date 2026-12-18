@@ -98,6 +98,9 @@ export function panelCard(opts: PanelCardOptions): SchemaNode {
   };
 }
 
+/** The glyph on each size of tile `tileIcon` draws. */
+const GLYPH: Record<string, string> = { '2.125rem': '1.125rem', '1.75rem': '1rem', '1.5rem': '0.875rem' };
+
 /**
  * A glyph on a rounded tile in a tone: what leads a role, a record type, a module. `size` is the
  * tile's: 34px by default, 28px in a row of cards, 24px inside a list.
@@ -117,7 +120,8 @@ export function tileIcon(icon: SchemaProp, tone: SchemaProp = '', size = '2.125r
       bg: toneExpr(toneFill, toneFillOf),
       color: toneExpr(toneText, toneTextOf),
     },
-    children: [{ type: 'we-icon', props: { name: icon, size: size === '2.125rem' ? 'sm' : 'xs' } }],
+    // About half the tile, as the designs draw it: 18px on the 34px tile, 14px on the 24px one.
+    children: [{ type: 'we-icon', props: { name: icon, size: GLYPH[size] ?? `calc(${size} * 0.53)` } }],
   };
 }
 
@@ -134,7 +138,7 @@ export function pill(label: Content, opts: { icon?: SchemaProp; tone?: SchemaPro
       pl: '0.375rem',
       pr: '200',
       py: '2px',
-      r: 'full',
+      r: 'pill',
       bg: fill,
       color: text,
       flexShrink: '0',

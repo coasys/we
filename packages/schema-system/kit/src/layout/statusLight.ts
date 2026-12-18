@@ -28,7 +28,7 @@ export function statusLight(opts: StatusLightOptions): SchemaNode {
     props: {
       width: halo,
       height: halo,
-      r: 'full',
+      r: 'pill',
       ax: 'center',
       ay: 'center',
       flexShrink: '0',
@@ -41,7 +41,7 @@ export function statusLight(opts: StatusLightOptions): SchemaNode {
         props: {
           width: dot,
           height: dot,
-          r: 'full',
+          r: 'pill',
           flexShrink: '0',
           bg: { $: `(${tone}) ? (${tone}) : 'text-faint'` },
         },

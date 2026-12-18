@@ -178,7 +178,7 @@ const legend: SchemaNode = {
       type: 'Row',
       props: { gap: '0.3125rem', ay: 'center' },
       children: [
-        { type: 'Column', props: { width: '20px', height: '11px', r: 'full', bg: 'accent', flexShrink: '0' } },
+        { type: 'Column', props: { width: '20px', height: '11px', r: 'pill', bg: 'accent', flexShrink: '0' } },
         words(['for everyone'], { fontSize: '0.6875rem', color: 'text-faint' }),
       ],
     },

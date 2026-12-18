@@ -11,7 +11,7 @@ describe('a status light', () => {
     expect(light.props).toMatchObject({
       width: '14px',
       height: '14px',
-      r: 'full',
+      r: 'pill',
       bg: { $: "('success') ? ('success') + '-soft' : 'transparent'" },
     });
     expect(light.children?.[0].props).toMatchObject({

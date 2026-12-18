@@ -83,7 +83,7 @@ function chipContent(opts: ChipOptions): SchemaNode[] {
       ? [
           {
             type: 'Column',
-            props: { width: '8px', height: '8px', r: 'full', flexShrink: '0', bg: opts.dot },
+            props: { width: '8px', height: '8px', r: 'pill', flexShrink: '0', bg: opts.dot },
           } as SchemaNode,
         ]
       : []),
@@ -96,7 +96,7 @@ const CHIP_BOX = {
   height: '1.875rem',
   px: '0.6875rem',
   gap: '0.375rem',
-  r: 'full',
+  r: 'pill',
   ay: 'center',
   flexShrink: '0',
   bg: 'item-hover',
@@ -129,7 +129,7 @@ function addChip(label: string, onClick: SchemaProp): SchemaNode {
       height: '1.875rem',
       ax: 'center',
       ay: 'center',
-      r: 'full',
+      r: 'pill',
       flexShrink: '0',
       border: '1px dashed border',
       color: 'text-muted',
@@ -224,7 +224,7 @@ const recordTypeRow: SchemaNode = cardRow(
       children: [
         {
           type: 'we-icon',
-          props: { name: { $: "rt.icon ? rt.icon : 'cube'" }, size: 'sm', color: { $: kindGlyph('rt.name') } },
+          props: { name: { $: "rt.icon ? rt.icon : 'cube'" }, size: '1.125rem', color: { $: kindGlyph('rt.name') } },
         },
       ],
     },

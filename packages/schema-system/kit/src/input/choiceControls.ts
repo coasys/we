@@ -107,7 +107,7 @@ export function toggleChip(opts: ToggleChipOptions): SchemaNode {
       height: '1.875rem',
       px: '0.6875rem',
       gap: '100',
-      r: 'full',
+      r: 'pill',
       fontSize: '100',
       ay: 'center',
       flexShrink: '0',

@@ -56,7 +56,7 @@ export function stepPath(opts: StepPathOptions): SchemaNode {
                   lineHeight: '1.4',
                   px: '0.625rem',
                   py: '0.25rem',
-                  r: 'full',
+                  r: 'pill',
                   whiteSpace: 'nowrap',
                   bg: { $: `(${tone}) ? (${tone}) + '-soft' : 'item-hover'` },
                   color: { $: `(${tone}) ? (${tone}) + '-text' : 'text'` },
