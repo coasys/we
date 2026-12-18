@@ -127,6 +127,7 @@ export interface ConversationRecord extends WeNodeRecord {
   title: string;
   state: string;
   lastAt: string;
+  lastSentAt: string;
   lastFrom: string;
   lastText: string;
 }

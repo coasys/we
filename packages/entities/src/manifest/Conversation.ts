@@ -35,6 +35,11 @@ export const Conversation: CoreEntityDef = {
        * and what their read marker for it is compared with.
        */
       lastAt: { type: 'string', predicate: 'we://last_at', default: '' },
+      /**
+       * When its last line was sent, ISO-8601 UTC, by its sender's clock: the time the list shows
+       * beside it. Lines that arrive together (after a sign-in) were said at different times.
+       */
+      lastSentAt: { type: 'string', predicate: 'we://last_sent_at', default: '' },
       /** Who sent its last line. */
       lastFrom: { type: 'string', predicate: 'we://last_from', default: '' },
       /** Its last line, as said. */
