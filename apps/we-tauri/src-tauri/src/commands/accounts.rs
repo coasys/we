@@ -230,9 +230,16 @@ fn check_one(request: &FileCheckRequest) -> FileCheck {
 /// its field before a save writes it — where the executor would only report it by silently
 /// starting without the listener. Kept on the Rust side for the same reason `choose_file` is:
 /// a filesystem answer for a filesystem path.
+///
+/// Async, with the checks on the blocking pool: a sync command runs on the main thread, and a
+/// path on a stalled network mount would freeze the window until its metadata or read returns.
 #[tauri::command]
-pub fn check_files(files: Vec<FileCheckRequest>) -> Vec<FileCheck> {
-    files.iter().take(FILE_CHECK_MAX).map(check_one).collect()
+pub async fn check_files(files: Vec<FileCheckRequest>) -> Result<Vec<FileCheck>, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        files.iter().take(FILE_CHECK_MAX).map(check_one).collect()
+    })
+    .await
+    .map_err(|e| e.to_string())
 }
 
 fn registry(state: &State<'_, AppState>) -> AccountRegistry {
