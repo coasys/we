@@ -32,6 +32,7 @@ export const electronPlatform = createDesktopPlatform({
     ...(window.electron.saveHostingSmtpPassword
       ? { saveHostingSmtpPassword: (password: string) => window.electron.saveHostingSmtpPassword!(password) }
       : {}),
+    ...(window.electron.checkFiles ? { checkFiles: (files) => window.electron.checkFiles!(files) } : {}),
     // The tray's "Startup settings…". An older main process has no such ask: nothing to hear.
     onOpenSettings: (listener) => window.electron.executor?.onOpenSettings?.(listener) ?? (() => {}),
   },
