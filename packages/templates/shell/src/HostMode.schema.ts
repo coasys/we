@@ -1,10 +1,11 @@
 /**
  * Host mode: the app of a computer that hosts other people.
  *
- * While hosting is on (`weApp.runtime.hostMode`) the app opens here instead of on the person's own
- * spaces, so it is plain that this node is a host. A rail on the left (Dashboard, Users, Prices,
- * Wallet, Node) and nothing of the person's own: no spaces, no assistant. "Stop hosting" turns
- * hosting off, and the app goes back to the normal one.
+ * While hosting is on (`weApp.runtime.hostMode`) this is the whole app. The app's rail holds the
+ * host's pages instead of the person's own (`hostRailPages` in `@we/template-kit`): Dashboard, Users,
+ * Prices, Wallet, Node, then Settings and Stop hosting. No spaces, no assistant. The shell keeps this
+ * view open while hosting (`RuntimeStore`), so nothing leads back into the personal app; Stop hosting
+ * (`/stop`, asked first) turns hosting off, and the normal app comes back.
  *
  * The pages reuse the hosting sections of Settings → Hosting (`HostingSettings.schema.ts`); the Node
  * page is that whole section, so setup that is not finished goes on there.
@@ -31,24 +32,6 @@ import {
 } from './HostingSettings.schema';
 
 const go = (path: string) => ({ $invoke: 'navigation.navigate', args: [path] });
-
-/** One entry in the host rail, lit on its own page. */
-function navItem(label: string, icon: string, path: string): SchemaNode {
-  const selected = path === '/' ? "navigation.currentPath == '/'" : `navigation.segments[0] == '${path.slice(1)}'`;
-  return {
-    type: 'we-button',
-    props: {
-      variant: { $: `(${selected}) ? 'soft' : 'ghost'` },
-      ax: 'start',
-      onClick: go(path),
-      smUpProps: { width: '100%' },
-    },
-    children: [
-      { type: 'we-icon', props: { name: icon } },
-      { type: 'we-text', children: [label] },
-    ],
-  };
-}
 
 /** One number on the dashboard: what it counts, the number, and an optional line under it. */
 function stat(label: string, value: SchemaNode['children'], note?: SchemaNode): SchemaNode {
@@ -537,38 +520,27 @@ const walletPage = stack(
   '500',
 );
 
-/** The header: says this is a host, and offers the way out. */
+/** The header: says this is a host. The way out is the rail's Stop hosting (`hostRailFooter`). */
 const header: SchemaNode = {
-  type: 'Column',
-  props: { gap: '300', width: '100%', pb: '400', borderBottom: '1px solid border' },
-  $localState: { hostStopConfirm: { type: 'boolean', initial: false } },
+  type: 'Row',
+  props: { gap: '300', ay: 'center', width: '100%', pb: '400', borderBottom: '1px solid border' },
   children: [
-    {
-      type: 'Row',
-      props: { gap: '300', ay: 'center', ax: 'between', wrap: true, width: '100%' },
-      children: [
-        {
-          type: 'Row',
-          props: { gap: '300', ay: 'center' },
-          children: [
-            { type: 'we-icon', props: { name: 'hard-drives', size: '28px' } },
-            stack(
-              [
-                { type: 'we-text', props: { variant: 'heading-sm', tag: 'h1' }, children: ['Host mode'] },
-                hint('This computer hosts other people. Your own spaces come back when you stop hosting.'),
-              ],
-              '100',
-            ),
-          ],
-        },
-        {
-          type: 'we-button',
-          props: { variant: 'soft', tone: 'danger', onClick: { $setLocal: 'hostStopConfirm', value: true } },
-          children: ['Stop hosting'],
-        },
+    { type: 'we-icon', props: { name: 'hard-drives', size: '28px' } },
+    stack(
+      [
+        { type: 'we-text', props: { variant: 'heading-sm', tag: 'h1' }, children: ['Host mode'] },
+        hint('This computer hosts other people. Your own spaces come back when you stop hosting.'),
       ],
-    },
-    when('local.hostStopConfirm', {
+      '100',
+    ),
+  ],
+};
+
+/** Stop hosting, asked first: the page the rail's Stop hosting opens. Cancel goes back to the dashboard. */
+const stopPage: SchemaNode = stack(
+  [
+    heading('Stop hosting', 'Turn hosting off and go back to your own spaces.'),
+    {
       type: 'we-alert',
       props: { tone: 'warning' },
       children: [
@@ -578,24 +550,19 @@ const header: SchemaNode = {
             'Hosted people can no longer use it. Their accounts and your wallet stay, and you can turn hosting on again in Settings → Hosting.',
           ),
           row([
-            button('Stop hosting', 'hostingSetEnabled', [false], {
-              variant: 'solid',
-              onClick: [
-                { $setLocal: 'hostStopConfirm', value: false },
-                { $invoke: 'weApp.runtime.hostingSetEnabled', args: [false] },
-              ],
-            }),
+            button('Stop hosting', 'hostingSetEnabled', [false], { variant: 'solid' }),
             {
               type: 'we-button',
-              props: { variant: 'ghost', size: 'sm', onClick: { $setLocal: 'hostStopConfirm', value: false } },
+              props: { variant: 'ghost', size: 'sm', onClick: go('/') },
               children: ['Cancel'],
             },
           ]),
         ]),
       ],
-    }),
+    },
   ],
-};
+  '400',
+);
 
 const page = (children: SchemaNode[]) => ({
   $localState: {
@@ -631,6 +598,7 @@ export const hostModeTemplate: TemplateSchema = {
     { path: '/prices', ...page([pricesPage]) },
     { path: '/wallet', ...page([walletPage]) },
     { path: '/node', ...page([hostingSection]) },
+    { path: '/stop', ...page([stopPage]) },
     { path: '*', ...page([dashboardPage]) },
   ],
   children: [
@@ -646,24 +614,7 @@ export const hostModeTemplate: TemplateSchema = {
       },
       children: [
         header,
-        {
-          type: 'Row',
-          props: { gap: '600', width: '100%', ay: 'start', wrap: true },
-          children: [
-            {
-              type: 'Row',
-              props: { gap: '100', wrap: true, width: '100%', smUpProps: { width: '200px', minWidth: '200px' } },
-              children: [
-                navItem('Dashboard', 'gauge', '/'),
-                navItem('Users', 'users', '/users'),
-                navItem('Prices', 'tag', '/prices'),
-                navItem('Wallet', 'wallet', '/wallet'),
-                navItem('Node', 'hard-drives', '/node'),
-              ],
-            },
-            { type: 'Column', props: { flex: '1', gap: '600', minWidth: '0' }, children: [{ type: '$routes' }] },
-          ],
-        },
+        { type: 'Column', props: { gap: '600', width: '100%', minWidth: '0' }, children: [{ type: '$routes' }] },
       ],
     },
   ],
