@@ -35,6 +35,10 @@ import { oneAtATime } from '../oneAtATime';
 
 /** The most lines of one conversation read at once: its newest. */
 const LINES_READ = 300;
+/** The most of a conversation's newest lines looked at to say how many wait to be read. */
+const UNREAD_READ = 20;
+/** How far apart two lines from one person can be and still read as one run of them. */
+const RUN_GAP_MS = 10 * 60_000;
 
 /** The kinds of letter this store sends and reads. */
 export const MESSAGE_LETTERS = {
@@ -61,11 +65,17 @@ export interface ConversationRow {
   others: string[];
   state: 'joined' | 'request' | 'left';
   lastAt: string;
+  /** When its last line was sent, by its sender's clock: the time to show beside it. */
+  lastSentAt: string;
   lastText: string;
+  /** Who sent its last line, by DID: in a group, the name to put before it. */
+  lastFrom: string;
   /** Whether this person sent its last line. */
   lastFromMe: boolean;
   /** Whether a line has come since this person last read it. */
   unread: boolean;
+  /** How many lines have come since this person last read it: 0 when it is read, at least 1 when not. */
+  unreadCount: number;
 }
 
 /** One line of the open conversation, ready to draw. */
@@ -81,6 +91,15 @@ export interface LineRow {
   failed: boolean;
   /** Its reactions, one entry per emoji, in the order first given. */
   reactions: { emoji: string; count: number; mine: boolean }[];
+  /** Whether it is the first line of its day, by this person's clock: where a day's heading goes. */
+  newDay: boolean;
+  /**
+   * Whether it starts a run: lines from one person, one after another, each within a few minutes
+   * of the last. The first of a run says who and when; the rest only what.
+   */
+  firstOfRun: boolean;
+  /** Whether it ends a run: where the face of whoever said it goes. */
+  lastOfRun: boolean;
 }
 
 export interface MessagesStore {
@@ -100,6 +119,8 @@ export interface MessagesStore {
   unread: Accessor<number>;
   /** People this person can start a conversation with: everybody in a space with them. */
   people: Accessor<string[]>;
+  /** The spaces this person shares with each of them, by DID: the ids of the spaces' datasets. */
+  sharedSpaces: Accessor<Record<string, string[]>>;
   /** The key of the conversation open, or ''. */
   current: Accessor<string>;
   /** The open conversation, or null. */
@@ -110,6 +131,11 @@ export interface MessagesStore {
   close: () => void;
   /** Open the one direct conversation with `did`, starting it if there is none. Resolves to its key. */
   startDirect: (did: string) => Promise<string>;
+  /**
+   * Open a conversation with everybody in `dids`: the direct one for one person, a new group for more,
+   * named `title` if given. Resolves to its key.
+   */
+  start: (dids: string[], title?: string) => Promise<string>;
   /** Say something in the open conversation. */
   send: (text: string) => Promise<void>;
   /** Change a line this person sent. */
@@ -157,8 +183,8 @@ export interface MessagesStoreDeps {
   setAgentMuted: (did: string, muted: boolean) => Promise<void>;
   /** The ids of the spaces this person is in: who they share one with is looked up again as it changes. */
   spaces: () => readonly string[];
-  /** Everybody in those spaces, by DID. */
-  peopleInMySpaces: (spaces: readonly string[]) => Promise<string[]>;
+  /** Everybody in one of those spaces, by DID. */
+  membersOf: (space: string) => Promise<string[]>;
   markRead: (node: string, space: string) => Promise<unknown>;
   /** The time now, ISO-8601 UTC. */
   now: () => string;
@@ -248,11 +274,24 @@ export function createMessagesStore(deps: MessagesStoreDeps): MessagesStore {
   // ── Who this person shares a space with ──────────────────────────────────────────────────
 
   const [people, setPeople] = signal<string[]>([]);
+  const [sharedSpaces, setSharedSpaces] = signal<Record<string, string[]>>({});
   async function refreshPeople(): Promise<void> {
     try {
       const self = untrack(deps.ownDids);
-      const found = await deps.peopleInMySpaces(untrack(deps.spaces));
-      setPeople([...new Set(found)].filter((did) => !self.includes(did)));
+      const spaces = untrack(deps.spaces);
+      // A space whose members cannot be read is left out, not the whole list.
+      const found = await Promise.allSettled(spaces.map((space) => deps.membersOf(space)));
+      const shared: Record<string, string[]> = {};
+      found.forEach((result, i) => {
+        if (result.status !== 'fulfilled') return;
+        for (const did of result.value) {
+          if (self.includes(did)) continue;
+          const list = (shared[did] ??= []);
+          if (!list.includes(spaces[i])) list.push(spaces[i]);
+        }
+      });
+      setSharedSpaces(shared);
+      setPeople(Object.keys(shared));
     } catch (error) {
       console.error('MessagesStore: could not list who is in your spaces', error);
     }
@@ -280,6 +319,8 @@ export function createMessagesStore(deps: MessagesStoreDeps): MessagesStore {
         any other: a letter read before their spaces were, or somebody who has joined one since.
       */
       const state = stored === 'request' && others.length > 0 && others.every((o) => known.has(o)) ? 'joined' : stored;
+      const unread =
+        state === 'joined' && !lastFromMe && said(c.lastAt) > (read[conversationMarkerNode(said(c.key))] ?? '');
       return {
         key: said(c.key),
         title: said(c.title),
@@ -287,11 +328,57 @@ export function createMessagesStore(deps: MessagesStoreDeps): MessagesStore {
         others,
         state,
         lastAt: said(c.lastAt),
+        lastSentAt: said(c.lastSentAt) || said(c.lastAt),
         lastText: said(c.lastText),
+        lastFrom: said(c.lastFrom),
         lastFromMe,
-        unread: state === 'joined' && !lastFromMe && said(c.lastAt) > (read[conversationMarkerNode(said(c.key))] ?? ''),
+        unread,
+        unreadCount: unread ? Math.max(1, waiting()[said(c.key)] ?? 1) : 0,
       };
     });
+  });
+
+  /*
+    How many lines wait in each unread conversation: its newest few, read once each time a line comes
+    or it is read, counted back to this person's own last line or the first they had already read.
+  */
+  const [waiting, setWaiting] = signal<Record<string, number>>({});
+  /** What the counts depend on, as text, so only a new line or a new read marker counts again. */
+  const waitingAsked = memo(() => {
+    const read = markers();
+    return kept()
+      .map((c) => {
+        const key = said(c.key);
+        return [key, said(c.lastAt), read[conversationMarkerNode(key)] ?? ''].join('\t');
+      })
+      .join('\n');
+  });
+  effect(() => {
+    const asked = waitingAsked();
+    const personal = available() ? deps.personal() : null;
+    if (!personal || !asked) return;
+    let current = true;
+    onCleanup(() => (current = false));
+    const self = untrack(deps.ownDids);
+    void Promise.all(
+      asked.split('\n').map(async (row) => {
+        const [key, , since] = row.split('\t');
+        const newest = await DirectMessage.findAll(personal.handle, {
+          where: { conversation: key },
+          order: { sentAt: 'DESC' },
+          limit: UNREAD_READ,
+        });
+        let n = 0;
+        for (const m of newest) {
+          if (m.reactsTo) continue;
+          if (self.includes(said(m.from)) || said(m.sentAt) <= since) break;
+          n++;
+        }
+        return [key, n] as const;
+      }),
+    )
+      .then((counts) => current && setWaiting(Object.fromEntries(counts)))
+      .catch((error: unknown) => console.error('MessagesStore: could not count what waits to be read', error));
   });
   const muted = memo(() => new Set(deps.mutedDids()));
   const conversations = memo(() =>
@@ -336,7 +423,7 @@ export function createMessagesStore(deps: MessagesStoreDeps): MessagesStore {
       entry.from.add(said(r.from));
       reactionsOn.set(r.reactsTo, list);
     }
-    return all
+    const shown = all
       .filter((m) => !m.reactsTo && !muted().has(said(m.from)))
       .map((m) => ({
         key: said(m.key),
@@ -352,8 +439,26 @@ export function createMessagesStore(deps: MessagesStoreDeps): MessagesStore {
           count: e.from.size,
           mine: [...e.from].some((d) => self.includes(d)),
         })),
+        newDay: false,
+        firstOfRun: false,
+        lastOfRun: false,
       }))
       .sort((a, b) => (a.sentAt < b.sentAt ? -1 : a.sentAt > b.sentAt ? 1 : 0));
+    // Days and runs, from each line and the one before it.
+    const dayOf = (iso: string) => new Date(iso).toDateString();
+    const joins = (a: LineRow | undefined, b: LineRow | undefined): boolean =>
+      !!a &&
+      !!b &&
+      a.from === b.from &&
+      dayOf(a.sentAt) === dayOf(b.sentAt) &&
+      Date.parse(b.sentAt) - Date.parse(a.sentAt) <= RUN_GAP_MS;
+    shown.forEach((line, i) => {
+      const before = shown[i - 1];
+      line.newDay = !before || dayOf(before.sentAt) !== dayOf(line.sentAt);
+      line.firstOfRun = !joins(before, line);
+      line.lastOfRun = !joins(line, shown[i + 1]);
+    });
+    return shown;
   });
 
   // Reading a conversation reads what arrives in it while it is open.
@@ -392,7 +497,12 @@ export function createMessagesStore(deps: MessagesStoreDeps): MessagesStore {
   async function keepLine(c: Conversation, line: { key: string; from: string; text: string; sentAt: string }) {
     if (await lineOf(said(c.key), line.key)) return;
     await DirectMessage.create(handle(), { conversation: c.key, ...line });
-    await Conversation.update(handle(), c.id, { lastAt: deps.now(), lastFrom: line.from, lastText: line.text });
+    await Conversation.update(handle(), c.id, {
+      lastAt: deps.now(),
+      lastSentAt: line.sentAt,
+      lastFrom: line.from,
+      lastText: line.text,
+    });
   }
 
   /**
@@ -554,6 +664,20 @@ export function createMessagesStore(deps: MessagesStoreDeps): MessagesStore {
     return key;
   }
 
+  async function start(dids: string[], title = ''): Promise<string> {
+    const others = [...new Set(dids)].filter((did) => did && !mine(did));
+    if (others.length === 1) return startDirect(others[0]);
+    const self = untrack(me);
+    if (!self || !others.length) throw new Error('A conversation needs somebody else in it');
+    // A group's key is made once, here, and travels in every letter, so the others arrive at it too.
+    const key = `group:${deps.newKey()}`;
+    await inTurn('letters', () =>
+      Conversation.create(handle(), { key, members: [self, ...others], title: title.trim(), state: 'joined' }),
+    );
+    setCurrent(key);
+    return key;
+  }
+
   async function send(text: string): Promise<void> {
     const body = text.trim();
     const key = untrack(current);
@@ -646,12 +770,14 @@ export function createMessagesStore(deps: MessagesStoreDeps): MessagesStore {
     requests,
     unread: memo(() => conversations().filter((c) => c.unread).length),
     people,
+    sharedSpaces,
     current,
     currentConversation,
     lines,
     open,
     close,
     startDirect,
+    start,
     send,
     edit,
     remove,

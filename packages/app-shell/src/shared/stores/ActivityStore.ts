@@ -64,6 +64,8 @@ export interface ActivityItem extends ActivityMatch {
   spaceAvatar: string;
   /** Whether it had not been seen when Activity was last opened. */
   isNew: boolean;
+  /** Whether it happened today, by the person's own clock: what a list groups under Today. */
+  today: boolean;
 }
 
 export interface ActivityStore {
@@ -329,8 +331,33 @@ export function createActivityStore(deps: ActivityStoreDeps): ActivityStore {
     );
   });
 
+  /*
+    Today's date, by the person's clock, moved on at midnight while Activity is offered: which rows
+    happened today is a question the list asks again then, not only when something new arrives.
+  */
+  const dayOf = (iso: string) => new Date(iso).toDateString();
+  const [today, setToday] = signal(new Date().toDateString());
+  effect(() => {
+    if (!available()) return;
+    let timer: unknown;
+    const arm = () => {
+      const now = new Date();
+      const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+      timer = timers.setTimeout(
+        () => {
+          setToday(new Date().toDateString());
+          arm();
+        },
+        midnight.getTime() - now.getTime() + 1000,
+      );
+    };
+    arm();
+    onCleanup(() => timers.clearTimeout(timer));
+  });
+
   const items = memo<ActivityItem[]>(() => {
     const seen = before() ?? markers();
+    const day = today();
     return all()
       .map(({ space, node, match }) => ({
         ...match,
@@ -338,6 +365,7 @@ export function createActivityStore(deps: ActivityStoreDeps): ActivityStore {
         spaceName: space.name,
         spaceAvatar: space.avatar ?? '',
         isNew: match.at > (seen[node] ?? ''),
+        today: dayOf(match.at) === day,
       }))
       .sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0))
       .slice(0, SHOWN);

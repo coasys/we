@@ -107,7 +107,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
               return Promise.resolve();
             },
             spaces: () => spaces(),
-            peopleInMySpaces: () => Promise.resolve(known()),
+            membersOf: () => Promise.resolve(known()),
             markRead: (node, space) => h.ctx.runCore('markRead', { node, space }, root),
             now: () => new Date((clock += 1000)).toISOString(),
             newKey: () => `${prefix}-${++next}`,
@@ -193,6 +193,58 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     network.deliver(ALMA, BEN, letter);
     await flush();
     expect(await keptBy(ben)).toEqual([[ALMA, 'Hi', '']]);
+  });
+
+  it('counts the lines waiting to be read, and says when the last was sent and by whom', async () => {
+    const { alma, ben } = await build();
+    const key = await say(alma, BEN, 'One');
+    await alma.store.send('Two');
+    await alma.store.send('Three');
+    await flush();
+
+    const sent = alma.store.lines().at(-1)!.sentAt;
+    expect(ben.store.conversations().map((c) => [c.unreadCount, c.lastSentAt, c.lastFrom])).toEqual([[3, sent, ALMA]]);
+
+    ben.store.open(key);
+    await flush();
+    expect(ben.store.conversations()[0].unreadCount).toBe(0);
+  });
+
+  it('marks where a day begins, and where each run of one person’s lines starts and ends', async () => {
+    const { alma, ben } = await build();
+    await say(alma, BEN, 'a');
+    await alma.store.send('b');
+    const key = alma.store.current();
+    ben.store.open(key);
+    await flush();
+    await ben.store.send('c');
+    await flush();
+
+    expect(alma.store.lines().map((l) => [l.text, l.newDay, l.firstOfRun, l.lastOfRun])).toEqual([
+      ['a', true, true, false],
+      ['b', false, false, true],
+      ['c', false, true, true],
+    ]);
+  });
+
+  it('says which spaces each person shares with this one', async () => {
+    const { alma } = await build();
+    expect(alma.store.sharedSpaces()).toEqual({ [BEN]: ['ds-shared'] });
+    expect(alma.store.people()).toEqual([BEN]);
+  });
+
+  it('starts a group with several people, and the direct conversation with one', async () => {
+    const { alma, ben } = await build();
+    expect(await alma.store.start([BEN])).toBe(directKey(ALMA, BEN));
+
+    const key = await alma.store.start([BEN, CAL, ALMA], ' Work day ');
+    expect(key).not.toBe(directKey(ALMA, BEN));
+    await alma.store.send('Who is in?');
+    await flush();
+
+    expect(ben.store.conversations().map((c) => [c.key, c.title, c.members])).toEqual([
+      [key, 'Work day', [ALMA, BEN, CAL]],
+    ]);
   });
 
   it('changes and takes back a line on both sides, but only for whoever sent it', async () => {

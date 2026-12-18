@@ -1694,7 +1694,7 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       firstScreenOpen:
         "boolean — the first screen after boot is up: the Feed's first page drawn, or the screen drawn with no Feed on it. True from then on. Put it as the `when` of a $queries read the opening screen does not draw (a sidebar's list) so the read starts after that screen rather than beside it — { when: { $: 'weApp.spaces.firstScreenOpen' } }",
       socialDna:
-        "{ id, name, description, icon, includes, startsAs }[] — the social DNAs a space can install, from a registry (today the bundles this deployment builds in, then — when the app in use brings no starter of its own — the deployment's own starters and one for each design installed in this agent's library, whose space is given copies of the design's template, theme, views and modules): each the bundle's own name, description and icon, with what it brings counted (\"1 reaction · 3 task states · a canvas · 2 record types\"). Nothing filters it by what an entry holds. startsAs is true for an entry that gives a space a template of its own — what the space looks like — so a space takes one of those at most: offer them as one choice (plus none) and the rest as checkboxes, and pass the chosen ids to createSpace, the starting one first, none being an empty space. An installed design is never chosen by default",
+        "{ id, name, description, icon, includes, startsAs, counts: { views, recordTypes, flows }, hue, origin: 'built-in' | 'installed' }[] — the social DNAs a space can install, from a registry (today the bundles this deployment builds in, then — when the app in use brings no starter of its own — the deployment's own starters and one for each design installed in this agent's library, whose space is given copies of the design's template, theme, views and modules): each the bundle's own name, description and icon, with what it brings counted (\"1 reaction · 3 task states · a canvas · 2 record types\"). Nothing filters it by what an entry holds. startsAs is true for an entry that gives a space a template of its own — what the space looks like — so a space takes one of those at most: offer them as one choice (plus none) and the rest as checkboxes, and pass the chosen ids to createSpace, the starting one first, none being an empty space. An installed design is never chosen by default. counts are what it brings as numbers, zero where it brings none of a kind (a deployment's own starter, whose words are in includes); hue is a palette hue taken from its id, for a card's cover or a tile's tint (bgImage: \"linear-gradient(135deg, \" + dna.hue + \"-text, \" + dna.hue + \")\")",
       defaultSocialDna:
         'string[] — the ids of socialDna ticked until somebody ticks otherwise: the app in use. Show them ticked while nothing has been chosen — { $: "local.touched ? local.ticked : weApp.spaces.defaultSocialDna" }',
       spaceModuleSettings:
@@ -2144,7 +2144,7 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       available:
         'boolean — the app in use has Activity (its meta.offersActivity). Show the way into one only where it is true',
       items:
-        "{ id, kind: 'reply' | 'mention' | 'going' | 'maybe' | 'reaction', author, at, text, about, opens, others?, spaceId, spaceName, spaceAvatar, isNew }[] — what happened to this person across every space they are in, newest first: an answer to something they wrote, a message naming them, somebody coming to their event, people reacting to something they wrote (one row per thing reacted to: `author` the latest to react, `others` how many more). `author` is who did it, `text` what they said, `about` what it was about in a few words, `isNew` whether it had not been seen when Activity was last opened. Empty where the app has no Activity",
+        "{ id, kind: 'reply' | 'mention' | 'going' | 'maybe' | 'reaction', author, at, text, about, opens, others?, spaceId, spaceName, spaceAvatar, isNew, today }[] — what happened to this person across every space they are in, newest first: an answer to something they wrote, a message naming them, somebody coming to their event, people reacting to something they wrote (one row per thing reacted to: `author` the latest to react, `others` how many more). `author` is who did it, `text` what they said, `about` what it was about in a few words, `isNew` whether it had not been seen when Activity was last opened, `today` whether it happened today by the person's clock (for a Today group). Empty where the app has no Activity",
       unread: 'number — how many have come since Activity was last opened, for a dot or a count on the way into it',
     },
     actions: {
@@ -2160,21 +2160,25 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       supported:
         'boolean — the backend can carry messages at all, whatever the app says. Where the app offers Messages and this is false, say messages are not available on this node rather than showing an empty list',
       conversations:
-        '{ key, title, members, others, state, lastAt, lastText, lastFromMe, unread }[] — the conversations this person is in, the one with the latest line first. `others` is everybody in it but this person, by DID: a direct conversation (empty `title`) is drawn as `others[0]`. `unread` says a line came since it was last read',
+        '{ key, title, members, others, state, lastAt, lastSentAt, lastText, lastFrom, lastFromMe, unread, unreadCount }[] — the conversations this person is in, the one with the latest line first. `others` is everybody in it but this person, by DID: a direct conversation (empty `title`) is drawn as `others[0]`. `lastSentAt` is when the last line was sent (the time to show beside the row; `lastAt` is when this copy heard it), `lastFrom` the DID of who sent it (in a group, the name to put before it). `unread` says a line came since it was last read, `unreadCount` how many (0 when read)',
       requests:
-        '{ key, title, members, others, state, lastAt, lastText, lastFromMe, unread }[] — conversations somebody this person shares no space with started, waiting for accept, decline or block; newest first. Keep them apart from `conversations`',
+        '{ key, title, members, others, state, lastAt, lastSentAt, lastText, lastFrom, lastFromMe, unread, unreadCount }[] — conversations somebody this person shares no space with started, waiting for accept, decline or block; newest first. Keep them apart from `conversations`',
       unread:
         'number — how many conversations have a line this person has not read, for a count on the way into Messages',
       people: 'string[] — DIDs of everybody this person shares a space with, for a new-message picker',
+      sharedSpaces:
+        'Record<did, string[]> — the spaces this person shares with each of `people`, as dataset ids (match them to shell.spaces rows by `id`): which spaces to name beside a person in a picker or a conversation',
       current: "string — the key of the open conversation, or ''",
       currentConversation: 'the open conversation, shaped as a row of `conversations`, or null',
       lines:
-        '{ key, from, mine, text, sentAt, edited, deleted, failed, reactions: { emoji, count, mine }[] }[] — the open conversation, oldest first. A deleted line has empty `text`: say it was deleted. `failed` says sending it to somebody failed',
+        '{ key, from, mine, text, sentAt, edited, deleted, failed, reactions: { emoji, count, mine }[], newDay, firstOfRun, lastOfRun }[] — the open conversation, oldest first. A deleted line has empty `text`: say it was deleted. `failed` says sending it to somebody failed. `newDay` marks the first line of a day (where a day heading goes); a run is lines from one person, one after another, a few minutes apart: `firstOfRun` is where to say who and when, `lastOfRun` where their face goes',
     },
     actions: {
       open: '(key: string): opens a conversation; reading it marks it read',
       close: '(): closes the open conversation',
       startDirect: '(did: string): opens the one direct conversation with that person, starting it if there is none',
+      start:
+        '(dids: string[], title?: string): opens a conversation with everybody in dids — the direct one for one person, a new group for more, named title if given',
       send: '(text: string): says something in the open conversation',
       edit: '(key: string, text: string): changes a line this person sent',
       remove: '(key: string): takes back a line this person sent; that something was said stays',
@@ -2418,7 +2422,7 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       exampleDetails:
         "{ id, name, …everything in examples, note, credit, parts: TemplateSchema[], bundle: { templates, themes, recordTypes, … }, sample: { route, agents, records } }[] — the examples whole, empty until they have been read. Reading it is what asks for them (they are kept off the app's first load), so a list or detail page bound to it fills in a moment after it first draws. Find one with `find(weApp.bundles.exampleDetails, { id: … })`; a part's `meta.sample` rows draw it on a card (TemplateRecordPreview), and a theme's `overrides` draw anything in it (a node's `theme`)",
       socialDnaHere:
-        '{ id, name, description, icon, includes, startsAs, installed }[] — the social DNAs the space on screen can have, from the same registry as weApp.spaces.socialDna, with installed true where the space is already set up for one. Empty where the space’s rules do not let this agent set it up. What the space settings’ Social DNA card lists',
+        '{ id, name, description, icon, includes, startsAs, counts, hue, origin, installed }[] — the social DNAs the space on screen can have, from the same registry as weApp.spaces.socialDna, with installed true where the space is already set up for one. Empty where the space’s rules do not let this agent set it up. What the space settings’ Social DNA card lists',
       moduleParts:
         "{ id, name, description, module: { id, name, icon }, inputs: { name, description }[], schema }[] — the parts the modules in this deployment publish, by module then name: what the editor's parts palette offers, and the library's Parts shelf beside the examples' parts. `id` is what a `$part` names (`vis.streamgraph`); `schema` is the part opened, its module's own node, to draw on a card with TemplateRecordPreview. A space needs `module` on to draw one where it is placed",
       libraryViews:

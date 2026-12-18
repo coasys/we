@@ -558,11 +558,9 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
         .filter((ds) => records.some((record) => isSpaceSelf(record, ds)))
         .map((ds) => ds.id);
     },
-    peopleInMySpaces: async (spaces) => {
+    membersOf: async (space) => {
       const lifecycle = sessionStore.lifecycle();
-      if (!lifecycle?.members) return [];
-      const found = await Promise.allSettled(spaces.map((id) => lifecycle.members!(id)));
-      return found.flatMap((result) => (result.status === 'fulfilled' ? result.value : []));
+      return lifecycle?.members ? lifecycle.members(space) : [];
     },
     markRead: (node, space) =>
       operations.invoke('core.markRead', { node, space }, { dataset: datasetStore.rootDataset()?.handle }),
