@@ -65,8 +65,7 @@
   },
   "pnpm": {
     "overrides": {
-      "@coasys/ad4m": "https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@b968e43e40874e25c1d39246a68c9d4af570b43a",
-      "@coasys/ad4m-connect": "https://pkg.pr.new/coasys/ad4m/@coasys/ad4m-connect@b968e43e40874e25c1d39246a68c9d4af570b43a",
+      "@coasys/ad4m": "https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@d309bef2401af1934d02d877247d838a5561df81",
       "prettier": "3.9.10",
       "@xmldom/xmldom": ">=0.9.12",
       "plist": "^3.1.1",
@@ -78,8 +77,8 @@
       "fast-uri": ">=3.1.6",
       "qs": ">=6.16.0",
       "tar": ">=7.5.21",
-      "@coasys/connect": "https://pkg.pr.new/coasys/ad4m/@coasys/connect@82b11483e0cd60380baf40a82d5b32b385878364",
-      "@coasys/identity-wasm": "https://pkg.pr.new/coasys/ad4m/@coasys/identity-wasm@82b11483e0cd60380baf40a82d5b32b385878364"
+      "@coasys/connect": "https://pkg.pr.new/coasys/ad4m/@coasys/connect@d309bef2401af1934d02d877247d838a5561df81",
+      "@coasys/identity-wasm": "https://pkg.pr.new/coasys/ad4m/@coasys/identity-wasm@d309bef2401af1934d02d877247d838a5561df81"
     }
   }
 }
