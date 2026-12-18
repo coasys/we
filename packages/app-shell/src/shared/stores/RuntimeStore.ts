@@ -398,6 +398,7 @@ export function createRuntimeStore(deps: RuntimeStoreDeps): RuntimeStore {
     port: () => runtime()?.hosting?.payout,
     allowed: hosting.canManageHosting,
     timers: platform.timers,
+    now: platform.now ?? (() => 0),
   });
   const hostingServer = createHostingServer({
     reactivity,

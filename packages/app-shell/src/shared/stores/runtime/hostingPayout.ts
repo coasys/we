@@ -74,7 +74,11 @@ export interface HostingPayoutView {
 
 /** Minutes to add to UTC for local time: the negative of `Date.getTimezoneOffset()`. */
 export type LocalOffset = () => number;
-const systemOffset: LocalOffset = () => -new Date().getTimezoneOffset();
+/** This system's offset at the instant `now` gives, so it follows daylight saving. */
+const systemOffset =
+  (now: () => number): LocalOffset =>
+  () =>
+    -new Date(now()).getTimezoneOffset();
 
 const pad = (n: number) => String(n).padStart(2, '0');
 const TIME = /^([01]?\d|2[0-3]):([0-5]\d)$/;
@@ -194,10 +198,12 @@ export function createHostingPayout(deps: {
   /** This connection may manage hosting at all. */
   allowed: () => boolean;
   timers: PlatformTimers;
+  /** Wall-clock milliseconds, for the local offset; the platform's `now`. */
+  now: () => number;
   offset?: LocalOffset;
 }): { members: HostingPayoutMembers; startPolling: () => () => void } {
   const r = deps.reactivity;
-  const offset = deps.offset ?? systemOffset;
+  const offset = deps.offset ?? systemOffset(deps.now);
   const [supported, setSupported] = r.signal(false);
   const [config, setConfig] = r.signal<HostingPayoutConfig | null>(null);
   const [status, setStatus] = r.signal<HostingPayoutStatus | null>(null);

@@ -167,7 +167,7 @@ export interface HostingDeps {
   timers: PlatformTimers;
   credential?: Credential;
   index?: HostingIndexClient;
-  /** The clock the dashboard counts online users by; `Date.now` when absent. */
+  /** The clock the dashboard counts online users by; without it nobody counts as online. */
   now?: () => number;
 }
 
@@ -742,7 +742,8 @@ export function createHosting(deps: HostingDeps): HostingMembers {
         earnings: page ? summarizeEarnings(page, users(), unit()) : null,
         balance: snapshot()?.balance ?? null,
         unit: unit(),
-        now: (deps.now ?? Date.now)(),
+        // Without a clock nobody counts as online; every real platform has one.
+        now: deps.now?.() ?? Number.NaN,
       });
     }),
     hostingEarnings: r.memo(() => {

@@ -102,6 +102,7 @@ describe.each(reactivityPorts)('payout under %s', (_, makePort) => {
           port: () => port,
           allowed: () => allowed,
           timers,
+          now: () => 0,
           offset: () => CET,
         });
       }),
