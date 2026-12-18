@@ -202,7 +202,8 @@ export const HOSTING_PUBLIC_URL_KEY = 'we.hosting.publicUrl';
 export function storablePublicUrl(input: string, port: HostingAdminPort | undefined): boolean {
   let url: URL;
   try {
-    url = new URL(input);
+    // A bare host name is accepted (the endpoint check reads it as https://): store it as typed.
+    url = new URL(input.includes('://') ? input : `https://${input}`);
   } catch {
     return false;
   }
@@ -514,6 +515,8 @@ export function createHosting(deps: HostingDeps): HostingMembers {
       probeGeneration++;
       // A draft stays in memory: it is stored only once Verify's endpoint check accepts it.
       setPublicUrl(input);
+      // Clearing the field is explicit: forget the saved address too. Other drafts stay in memory.
+      if (!input.trim()) deps.storage?.removeItem(HOSTING_PUBLIC_URL_KEY);
       setVerifiedUrl('');
       setVerifiedReach('');
       setReachabilityStatus('URL changed. Verify HTTPS and WSS again.');

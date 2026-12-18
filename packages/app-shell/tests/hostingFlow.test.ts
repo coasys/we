@@ -163,6 +163,27 @@ describe.each(reactivityPorts)('hosting under %s', (_, makePort) => {
     expect([...storage.values()].join()).not.toContain('secret');
   });
 
+  it('stores a bare host name Verify accepted, replacing an older saved address', async () => {
+    const storage = new Map([[HOSTING_PUBLIC_URL_KEY, 'https://old.example']]);
+    const first = mount(true, undefined, storage);
+    await first.flow.hostingSetEnabled(true);
+    first.flow.hostingPublicUrlChanged('host.example');
+    await first.flow.hostingVerifyReachability('host.example');
+    expect(storage.get(HOSTING_PUBLIC_URL_KEY)).toBe('host.example');
+    expect(mount(true, undefined, storage).flow.hostingReachability().publicUrl).toBe('host.example');
+  });
+
+  it('forgets the saved public URL when the operator clears the field', async () => {
+    const storage = new Map<string, string>();
+    const first = mount(true, undefined, storage);
+    await first.flow.hostingSetEnabled(true);
+    await first.flow.hostingVerifyReachability('https://host.example:12001');
+    expect(storage.has(HOSTING_PUBLIC_URL_KEY)).toBe(true);
+    first.flow.hostingPublicUrlChanged('');
+    expect(storage.has(HOSTING_PUBLIC_URL_KEY)).toBe(false);
+    expect(mount(true, undefined, storage).flow.hostingReachability().publicUrl).toBe('');
+  });
+
   it('clears a stored public URL from before validation that holds credentials', () => {
     const storage = new Map([[HOSTING_PUBLIC_URL_KEY, 'https://user:secret@host.example/?token=abc']]);
     expect(mount(true, undefined, storage).flow.hostingReachability().publicUrl).toBe('');
