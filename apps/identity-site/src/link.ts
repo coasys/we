@@ -6,7 +6,8 @@ import type { OfferTicket, StoreClient } from './store';
 import { ready } from './wasm';
 
 const OFFER_LIFE_SECONDS = 300;
-const POLL_SECONDS = 20;
+/** One long poll of the store: the store refuses a `wait` over 8 s (`MAX_WAIT_S` in ad4m's identity-store). */
+export const POLL_SECONDS = 8;
 
 /** The device string the holder opens or scans: this browser's public keys, its nonce, and the store to write to. */
 export async function deviceLink(key: BrowserKey, store: string, hint: string, nowSeconds: number): Promise<string> {

@@ -155,6 +155,8 @@ export class FakeStore {
       this.refused.push(why);
       return json({ error: why }, 403);
     };
+    // The real store refuses a long poll over 8 s (`MAX_WAIT_S` in ad4m's identity-store).
+    if (Number(url.searchParams.get('wait') ?? 0) > 8) return bad('wait-over-8s');
     if (path === `/v1/logs/${this.scid}`) {
       const log = this.claimed ? world.logAfter : world.logBefore;
       return json({ events: log.slice(Number(url.searchParams.get('from') ?? 0)) });
