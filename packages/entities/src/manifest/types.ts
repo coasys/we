@@ -286,6 +286,8 @@ export interface RoleRecord extends RecordInstance {
   slug: string;
   name: string;
   description: string;
+  icon: string;
+  color: string;
 }
 
 export interface RoleGrantRecord extends RecordInstance {
