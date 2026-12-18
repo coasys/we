@@ -5004,7 +5004,14 @@ const hostingSettings = (
     failed = false,
     free = false,
     rates = HOSTING_FIXTURE_RATES,
-  }: { allowed?: boolean; failed?: boolean; free?: boolean; rates?: typeof HOSTING_FIXTURE_RATES } = {},
+    unreachable = false,
+  }: {
+    allowed?: boolean;
+    failed?: boolean;
+    free?: boolean;
+    rates?: typeof HOSTING_FIXTURE_RATES;
+    unreachable?: boolean;
+  } = {},
 ): Scenario => {
   const fixtureUsers = HOSTING_FIXTURE_USERS.map((u) => ({ ...u, freeAccess: free || u.freeAccess }));
   const [payoutAddress, setPayoutAddress] = createSignal('');
@@ -5046,13 +5053,28 @@ const hostingSettings = (
   });
   const runtimeStore = {
     get hostingReachability() {
+      // The dashboard after a restart whose background re-check failed: still drawn, with a warning.
+      if (unreachable && connectivity.hostingReachability().outcome === 'idle')
+        return {
+          publicUrl: 'https://host.example:12001',
+          status: 'WSS did not answer within 10 s.',
+          verified: false,
+          private: false,
+          outcome: 'failure' as const,
+          settled: true,
+        };
       return {
         publicUrl: connectivity.hostingReachability().publicUrl,
         status: connectivity.hostingReachability().status,
         verified: initial === 'dashboard' || connectivity.hostingReachability().verified,
         private: connectivity.hostingReachability().private,
         outcome: connectivity.hostingReachability().outcome,
+        settled: initial === 'dashboard' || connectivity.hostingReachability().settled,
       };
+    },
+    hostingRecheckReachability: () => {
+      record('recheck')();
+      connectivity.hostingRecheckReachability();
     },
     hostingPublicUrlChanged: connectivity.hostingPublicUrlChanged,
     hostingVerifyReachability: connectivity.hostingVerifyReachability,
@@ -5679,6 +5701,7 @@ export const scenarios: Record<string, (scale?: number) => Scenario> = {
   'hosting:free': () => hostingSettings('dashboard', { free: true }),
   // Paid dashboard with one operation left at the node's default rate, for the price table's badge.
   'hosting:settings': () => hostingSettings('dashboard', { rates: HOSTING_FIXTURE_RATES.slice(0, 2) }),
+  'hosting:dashboard-unreachable': () => hostingSettings('dashboard', { unreachable: true }),
   'hosting:hidden': () => ({
     ...hostingSettings('account', { allowed: false }),
     node: { type: 'Column', children: [hostingSection] },
