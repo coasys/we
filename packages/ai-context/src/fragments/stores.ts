@@ -88,8 +88,6 @@ export const storeEntries: StoreEntry[] = [
       hostingAccount: { type: 'object', properties: ['email', 'stage'] },
       hostingFreeAccess: { type: 'boolean' },
       hostingLedger: { type: 'object', properties: ['currency', 'unit', 'addressHint'] },
-      hostingWallet: { type: 'string' },
-      hostingHistory: { type: 'string' },
       hostingSnapshot: {
         type: 'object',
         properties: [
@@ -1427,9 +1425,6 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       hostingFreeAccess: 'boolean — global free hosting; bypasses billing for every hosted user',
       hostingLedger:
         '{ currency, unit, addressHint } | null — what the node’s ledger is called, the unit amounts are in and how an address on it looks; name them from here, never by hand. Null on a node that cannot charge',
-      hostingWallet:
-        'string — readable operator balance (two decimals, in the ledger unit), with field-by-field fallback',
-      hostingHistory: 'string — readable transaction rows with signed amounts, directions and UTC dates',
       hostingSnapshot:
         'HostingSnapshot | null — installed and bundled DNA, key, joined provision, network, install errors and ledger',
       hostingUsers:

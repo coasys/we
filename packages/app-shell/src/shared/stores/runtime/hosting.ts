@@ -21,7 +21,6 @@ import {
 import type { PlatformStorage, PlatformTimers } from '../../platform/port';
 import type { RuntimeStore } from '../RuntimeStore';
 import { summarizeEarnings } from './hostingEarnings';
-import { formatHostingHistory, formatHostingWallet } from './hostingLedgerFormat';
 import {
   type HostingRateRow,
   meteredRateRows,
@@ -57,8 +56,6 @@ export type HostingMembers = Pick<
   | 'hostingRawRates'
   | 'hostingRates'
   | 'hostingUsers'
-  | 'hostingWallet'
-  | 'hostingHistory'
   | 'hostingLoad'
   | 'hostingSignup'
   | 'hostingLogin'
@@ -287,8 +284,6 @@ export function createHosting(deps: HostingDeps): HostingMembers {
   let modelsError = '';
   const [rates, setRates] = r.signal<HostingRate[]>([]);
   const [users, setUsers] = r.signal<HostingUser[]>([]);
-  const [wallet, setWallet] = r.signal('');
-  const [history, setHistory] = r.signal('');
   const [models, setModels] = r.signal<HostingModel[]>([]);
   const [rawHistory, setRawHistory] = r.signal<HostingHistory | null>(null);
   const [rawWallet, setRawWallet] = r.signal<HostingWallet | null>(null);
@@ -356,8 +351,6 @@ export function createHosting(deps: HostingDeps): HostingMembers {
     modelsError = '';
     setRates([]);
     setUsers([]);
-    setWallet('');
-    setHistory('');
     setModels([]);
     setRawHistory(null);
     setRawWallet(null);
@@ -441,11 +434,9 @@ export function createHosting(deps: HostingDeps): HostingMembers {
     if (!current()) return;
     if (results[0].status === 'fulfilled') {
       setRawWallet(results[0].value);
-      setWallet(formatHostingWallet(results[0].value, ledger.unit));
     }
     if (results[1].status === 'fulfilled') {
       setRawHistory(results[1].value);
-      setHistory(formatHostingHistory(results[1].value, ledger.unit));
     }
     const failure = results.find((result) => result.status === 'rejected');
     if (failure?.status === 'rejected') throw failure.reason;
@@ -755,8 +746,6 @@ export function createHosting(deps: HostingDeps): HostingMembers {
       unsaved: ratesUnsaved(),
     })),
     hostingUsers: users,
-    hostingWallet: wallet,
-    hostingHistory: history,
     hostingLoad: load,
     hostingSignup: (address, accepted) => authenticate('signup', address, accepted),
     hostingLogin: (address) => authenticate('login', address),

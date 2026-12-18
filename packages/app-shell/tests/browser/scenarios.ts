@@ -5135,8 +5135,6 @@ const hostingSettings = (
     },
     hostingSetUserFreeAccess: record('user-free'),
     hostingSetUserCredits: record('user-credits'),
-    hostingWallet: joined ? 'Balance: 1,020.00 HF' : 'No balance yet.',
-    hostingHistory: joined ? '3 transfers on the loaded page.' : 'No transactions yet.',
     hostingSetEnabled: (on: boolean) => {
       record('enabled')(on);
       setStep(on ? 'mode' : 'off');

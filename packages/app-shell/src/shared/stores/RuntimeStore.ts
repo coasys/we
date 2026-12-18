@@ -103,8 +103,6 @@ export interface RuntimeStore {
   /** The rate editor: the metered `rows`, the saved entries nothing meters, whether a row is `unsaved`. */
   hostingRates: Accessor<HostingRatesView>;
   hostingUsers: Accessor<HostingUser[]>;
-  hostingWallet: Accessor<string>;
-  hostingHistory: Accessor<string>;
   /** Re-read everything; the store loads on entry and after each action, a template never calls this. */
   hostingLoad: () => Promise<void>;
   hostingSignup: (email: string, accepted: boolean) => Promise<void>;

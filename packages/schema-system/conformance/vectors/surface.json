@@ -435,14 +435,6 @@
       "group": "runtime-admin",
       "kind": "state"
     },
-    "runtimeStore.hostingWallet": {
-      "group": "runtime-admin",
-      "kind": "state"
-    },
-    "runtimeStore.hostingHistory": {
-      "group": "runtime-admin",
-      "kind": "state"
-    },
     "runtimeStore.hostingSignup": {
       "group": "runtime-admin",
       "kind": "action"
