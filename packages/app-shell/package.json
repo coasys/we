@@ -27,13 +27,13 @@
   },
   "exports": {
     "./shared": {
-      "import": "./dist/shared/index.js",
-      "types": "./dist/shared/index.d.ts"
+      "import": "./src/shared/index.ts",
+      "types": "./src/shared/index.ts"
     },
     "./shared/index.scss": "./src/shared/index.scss",
     "./shared/*": {
-      "import": "./dist/shared/*.js",
-      "types": "./dist/shared/*.d.ts"
+      "import": "./src/shared/*.ts",
+      "types": "./src/shared/*.ts"
     },
     "./solid": {
       "import": "./src/frameworks/solid/index.ts",
