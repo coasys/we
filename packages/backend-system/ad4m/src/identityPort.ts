@@ -341,6 +341,8 @@ export function readDevices(value: unknown): DeviceKeyView[] {
 export function unlinkSelfRefusal(error: unknown): Error {
   const message = error instanceof Error ? error.message : String(error);
   const status = rpcStatus(error);
+  // A log in a newer format is refused (its message can carry a number such as 403) before anything is written: nothing was unlinked.
+  if (isNewerFormatError(message)) return new Error(executorReason(message));
   if (status === 403 || /\b403\b/.test(message)) return new Error('This app is not allowed to unlink this computer.');
   if (message.includes('no-identity')) {
     return new Error('This computer is not linked to an identity, so there is nothing to unlink.');
@@ -349,8 +351,6 @@ export function unlinkSelfRefusal(error: unknown): Error {
     return new Error("Your key log doesn't list this computer, so there is nothing to unlink.");
   }
   if (message.includes('key-dead')) return new Error('This computer is already unlinked.');
-  // A log in a newer format is refused before anything is written: nothing was unlinked.
-  if (isNewerFormatError(message)) return new Error(executorReason(message));
   if (message.includes('cannot-retire-key')) {
     return new Error("This computer's key could not be taken out of use, so it was not unlinked.");
   }

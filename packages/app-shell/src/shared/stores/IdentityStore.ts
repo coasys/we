@@ -187,8 +187,9 @@ export function createIdentityStore({
   const [lastOutcome, setLastOutcome] = signal<IdentityChangeOutcome | ''>('');
   const [changeError, setError] = signal('');
   // This store's own failures, else the session's failure to read the status.
-  // A newer-format refusal is said by `newerFormat`'s notice, not as the backend's raw reason.
-  const error = memo(() => (isNewerFormatError(changeError()) ? '' : changeError() || session.identityStatusError()));
+  // A newer-format refusal is said by `newerFormat`'s notice, not as the backend's raw reason; the
+  // session's failure to read the status is a different failure and still shows.
+  const error = memo(() => (isNewerFormatError(changeError()) ? '' : changeError()) || session.identityStatusError());
   // The log is in a format this build cannot read: the backend says so in the status, or refused a change for it.
   const newerFormat = memo(() => status()?.newerFormat != null || isNewerFormatError(changeError()));
   const [startNowChosen, setStartNowChosen] = signal(false);

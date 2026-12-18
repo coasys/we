@@ -258,6 +258,21 @@ describe('the AD4M identity port', () => {
     expect(forgetUnlinked).toHaveBeenCalledTimes(1);
   });
 
+  it('says a newer-format refusal whose message carries 403 as newer-format, not as an app refusal', async () => {
+    const c = client({});
+    const port = createAd4mIdentityPort({
+      identity: {
+        ...c.identity,
+        unlinkSelf: async () => {
+          throw new Error('RPC error 409: newer-format: event 403 of this identity uses coasys/2');
+        },
+      },
+    });
+    const error = await port.unlinkSelf().catch((e: unknown) => e);
+    expect((error as Error).message).toBe('newer-format: event 403 of this identity uses coasys/2');
+    expect((error as Error).message).not.toMatch(/not allowed/);
+  });
+
   it('reads a newer-format reason with or without the SDK status prefix', () => {
     expect(isNewerFormatError('newer-format: event 3')).toBe(true);
     expect(isNewerFormatError('RPC error 409: newer-format: event 3')).toBe(true);

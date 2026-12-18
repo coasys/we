@@ -590,6 +590,35 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
         expect(identity.error()).toBe('');
       });
 
+      it('still shows the session’s status-read error beside a newer-format refusal, never the refusal’s text', async () => {
+        const b = backend({ did: DID, events: [incept], devices });
+        let statusFails = false;
+        setPorts({
+          identity: {
+            ...signing(b.port, {
+              custody: async () => NO_CUSTODY,
+              change: async () => {
+                throw new Error('newer-format: the log uses format v2 at seq 3');
+              },
+            }),
+            status: async () => {
+              if (statusFails) throw new Error('status read failed');
+              return b.port.status!();
+            },
+          },
+        });
+        const { identity } = mount();
+        await flush();
+        await flush();
+        expect(await identity.open({ kind: 'add-device' })).toBe('failed');
+        expect(identity.newerFormat()).toBe(true);
+        statusFails = true;
+        await refreshMe();
+        await flush();
+        expect(identity.error()).toBe('status read failed');
+        expect(identity.error()).not.toContain('newer-format');
+      });
+
       it('is not set by a plain conflict', async () => {
         const b = backend({ did: DID, events: [incept], devices });
         setPorts({
