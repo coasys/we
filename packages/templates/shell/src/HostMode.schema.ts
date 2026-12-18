@@ -379,7 +379,7 @@ const autoPayoutCard: SchemaNode = card(
       [
         { type: 'we-text', props: { variant: 'label' }, children: ['Schedule'] },
         hint({
-          $: "'Every day at ' + (weApp.runtime.hostingPayout.timesLocal ? weApp.runtime.hostingPayout.timesLocal : '—') + ' (your time). Keeps ' + weApp.runtime.hostingPayout.keepBalance + ' on the node, skips payouts under ' + weApp.runtime.hostingPayout.minAmount + ', and waits for you above ' + weApp.runtime.hostingPayout.maxAmount + '.'",
+          $: "'Every day at ' + (weApp.runtime.hostingPayout.timesLocal ? weApp.runtime.hostingPayout.timesLocal : '—') + ' (your time). Keeps ' + weApp.runtime.hostingPayout.keepBalance + ' on the node, skips payouts under ' + weApp.runtime.hostingPayout.minAmount + (weApp.runtime.hostingPayout.maxAmount ? ', and waits for you above ' + weApp.runtime.hostingPayout.maxAmount : '') + '.'",
         }),
         when(
           '!local.hostPayoutScheduling',
