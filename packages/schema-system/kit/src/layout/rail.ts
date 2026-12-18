@@ -618,7 +618,7 @@ function railTile(opts: RailItemOptions): SchemaNode {
         props: {
           variant: 'bare',
           p: '0',
-          r: 'full',
+          r: 'pill',
           position: 'relative',
           ...name,
           ...(opts.disabled !== undefined && { disabled: opts.disabled }),
@@ -649,7 +649,7 @@ function railTile(opts: RailItemOptions): SchemaNode {
                         bottom: '-1px',
                         width: '11px',
                         height: '11px',
-                        r: 'full',
+                        r: 'pill',
                         bg: 'success',
                         ring: '0 0 0 2px var(--we-role-chrome)',
                         pointerEvents: 'none',
@@ -742,7 +742,7 @@ function railTile(opts: RailItemOptions): SchemaNode {
           right: '-2px',
           width: expr`${urgent} ? '12px' : '10px'`,
           height: expr`${urgent} ? '12px' : '10px'`,
-          r: 'full',
+          r: 'pill',
           bg: expr`${urgent} ? 'warning' : 'danger'`,
           ring: '0 0 0 3px var(--we-role-chrome)',
           pointerEvents: 'none',
@@ -768,7 +768,7 @@ function railTile(opts: RailItemOptions): SchemaNode {
                   minWidth: '18px',
                   height: '18px',
                   px: '5px',
-                  r: 'full',
+                  r: 'pill',
                   bg: 'danger',
                   color: 'on-danger',
                   ring: '0 0 0 3px var(--we-role-chrome)',
@@ -790,18 +790,24 @@ function railTile(opts: RailItemOptions): SchemaNode {
         ];
 
   /*
-    A place's notice is a pill at the rail's own edge rather than a dot on its corner: the corner is
-    the vivid tile's colour, where a dot is lost, and the edge is where a rail of places says one has
-    news. The warning colour when it waits on the person.
+    A place's pip at the rail's own edge: there while it is the place on screen, and while it has
+    news. Not a dot on its corner: the corner is the vivid tile's colour, where a dot is lost, and the
+    edge is where a rail of places says which one you are in and which has news. The warning colour
+    when the news waits on the person.
   */
   const place = avatar && !avatar.person;
+  const pipWhen: SchemaProp | undefined = !place
+    ? undefined
+    : notice
+      ? expr`(${active}) || (${notice.when})`
+      : opts.active;
   const pill: SchemaNode[] =
-    place && notice
+    pipWhen !== undefined
       ? [
           {
             type: '$if',
             props: {
-              condition: notice.when,
+              condition: pipWhen,
               then: {
                 type: 'Column',
                 props: {
@@ -811,7 +817,7 @@ function railTile(opts: RailItemOptions): SchemaNode {
                   y: '-50%',
                   width: '5px',
                   height: '10px',
-                  bg: expr`${urgent} ? 'warning' : 'text'`,
+                  bg: notice ? expr`${urgent} && (${notice.when}) ? 'warning' : 'text'` : 'text',
                   r: '0 4px 4px 0',
                   pointerEvents: 'none',
                 },
@@ -847,7 +853,7 @@ function railTile(opts: RailItemOptions): SchemaNode {
                         width: '18px',
                         height: '18px',
                         p: '0',
-                        r: 'full',
+                        r: 'pill',
                         ax: 'center',
                         ay: 'center',
                         bg: 'accent',

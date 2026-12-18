@@ -33,9 +33,11 @@ import { brandMark } from './brandMark';
 /**
  * The collapsed width, matching `SHELL_SIDEBAR_WIDTH` in TemplateLayout — which is what the page
  * beside it is inset by, and what the dock layout kernel's `SIDEBAR_PX` does arithmetic with. Three places
- * that have to agree; this is the one a reader of the sidebar will find.
+ * that have to agree; this is the one a reader of the sidebar will find. The app's frame (`WeApp`) reads
+ * it from here rather than restating it.
  */
-const COLLAPSED_WIDTH = '72px';
+export const RAIL_WIDTH_PX = 72;
+const COLLAPSED_WIDTH = `${RAIL_WIDTH_PX}px`;
 
 /**
  * Between the rail's tiles: 10px, a little more air than rows want, since a tile has no label to
@@ -81,32 +83,15 @@ const brandSquare: SchemaNode = {
       type: 'Column',
       props: {
         width: COLLAPSED_WIDTH,
-        height: '2rem',
+        height: '3.25rem',
         flex: '0 0 auto',
         ax: 'center',
         ay: 'end',
         cursor: 'pointer',
         onClick: { $invoke: 'shell.openView', args: ['about'] },
       },
-      /*
-        WE's name as a word, in its display face and the accent's text colour: a rail of tiles has its
-        colour in the tiles, and a mark as heavy as a tile read as one more. An app with its own brand
-        keeps its mark.
-      */
-      children: [
-        {
-          type: '$if',
-          props: {
-            condition: { $: 'appearance.brand.active && appearance.brand.mark' },
-            then: brandMark({ width: '32px', height: '32px', gradient: 'var(--we-gradient-accent)' }),
-            else: {
-              type: 'we-text',
-              props: { fontFamily: 'boldonse', fontSize: '100', color: 'accent-text', lineHeight: '1' },
-              children: ['we'],
-            },
-          },
-        },
-      ],
+      // WE's mark, a little under a tile's width, so it heads the column of tiles without reading as one.
+      children: [brandMark({ width: '36px', height: '36px', gradient: 'var(--we-gradient-accent)' })],
     },
   ],
 };
