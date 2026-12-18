@@ -384,6 +384,9 @@ importers:
       '@we/globe-widget':
         specifier: workspace:*
         version: link:../../packages/module-system/globe/widget
+      '@we/template-cartridges':
+        specifier: workspace:*
+        version: link:../../packages/templates/cartridges
       playwright-core:
         specifier: ^1.64.1
         version: 1.64.1

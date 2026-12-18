@@ -30,6 +30,7 @@
     "@we/csp": "workspace:*",
     "@we/globe-layers": "workspace:*",
     "@we/globe-widget": "workspace:*",
+    "@we/template-cartridges": "workspace:*",
     "playwright-core": "^1.64.1",
     "typescript": "^6.0.3",
     "vite": "^8.3.5",
