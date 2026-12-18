@@ -1197,9 +1197,20 @@ handle('save-file', async (_event, { name, bytes } = {}) => {
   return true;
 });
 
-handle('executor-choose-file', async (_event, { save, defaultName } = {}) => {
+// What the chooser offers: account JSON by default; certificates/keys for TLS; any file for e.g. a password file.
+const CHOOSE_FILE_FILTERS = {
+  json: [{ name: 'JSON', extensions: ['json'] }],
+  tls: [
+    { name: 'Certificates and keys', extensions: ['pem', 'crt', 'cer', 'key'] },
+    { name: 'All files', extensions: ['*'] },
+  ],
+  any: [{ name: 'All files', extensions: ['*'] }],
+};
+
+handle('executor-choose-file', async (_event, { save, defaultName, kind } = {}) => {
   const parent = mainWindow && !mainWindow.isDestroyed() ? mainWindow : undefined;
-  const options = { defaultPath: defaultName, filters: [{ name: 'JSON', extensions: ['json'] }] };
+  const filters = CHOOSE_FILE_FILTERS[kind] ?? CHOOSE_FILE_FILTERS.json;
+  const options = { defaultPath: defaultName, filters };
   const result = save
     ? await dialog.showSaveDialog(parent, options)
     : await dialog.showOpenDialog(parent, { ...options, properties: ['openFile'] });

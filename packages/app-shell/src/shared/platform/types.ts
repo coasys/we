@@ -179,7 +179,7 @@ export interface ExecutorHost {
    * machine — which is exactly what having this capability means. The backend's own export/import
    * take a path on *its* filesystem, so a browser File, which carries no path, cannot serve them.
    */
-  chooseFile?(options: { save: boolean; defaultName?: string }): Promise<string | null>;
+  chooseFile?(options: { save: boolean; defaultName?: string; kind?: 'json' | 'tls' | 'any' }): Promise<string | null>;
   /**
    * Keep the hosting SMTP password where the backend reads it, and resolve to that file's path for
    * `smtp_config.password_file` (the backend refuses an inline password).

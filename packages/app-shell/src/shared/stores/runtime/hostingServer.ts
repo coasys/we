@@ -422,7 +422,7 @@ export function createHostingServer(deps: HostingServerDeps): HostingServerMembe
       guarded(async (_, current) => {
         const host = deps.executorHost();
         if (!host?.chooseFile) throw new Error('This app cannot open a file chooser.');
-        const path = await host.chooseFile({ save: false });
+        const path = await host.chooseFile({ save: false, kind: kind === 'smtp-password' ? 'any' : 'tls' });
         if (!current() || !path) return;
         const key = kind === 'cert' ? 'tlsCertPath' : kind === 'key' ? 'tlsKeyPath' : 'smtpPasswordFile';
         setFields({ ...r.untrack(fields), [key]: path });

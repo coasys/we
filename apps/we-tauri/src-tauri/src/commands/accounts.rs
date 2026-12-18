@@ -89,11 +89,20 @@ pub fn set_executor_settings(
 pub async fn choose_file(
     save: bool,
     default_name: Option<String>,
+    kind: Option<String>,
     app_handle: tauri::AppHandle,
 ) -> Result<Option<String>, String> {
     use tauri_plugin_dialog::DialogExt;
 
-    let mut builder = app_handle.dialog().file().add_filter("JSON", &["json"]);
+    // Account JSON by default; certificates/keys for TLS; any file (e.g. a password file).
+    let dialog = app_handle.dialog().file();
+    let mut builder = match kind.as_deref() {
+        Some("tls") => dialog
+            .add_filter("Certificates and keys", &["pem", "crt", "cer", "key"])
+            .add_filter("All files", &["*"]),
+        Some("any") => dialog,
+        _ => dialog.add_filter("JSON", &["json"]),
+    };
     if let Some(name) = default_name {
         builder = builder.set_file_name(name);
     }
