@@ -49,6 +49,7 @@ import {
   bootScreen,
   bundlePrompt,
   createSpaceModal,
+  hostModeTemplate,
   landingPageTemplate,
   safeModeBanner,
   settingsTemplate,
@@ -108,7 +109,9 @@ import { smtpCredential } from '../../src/frameworks/solid/credential';
 import { custodyDevice, deviceRows, servingDevice, UNNAMED_DEVICE } from '../../src/shared/identityRows';
 import { overlaySurfaceStyle } from '../../src/shared/overlaySurface';
 import { sharingPickerOptions } from '../../src/shared/sharingOptions';
+import { deriveHostingDashboard } from '../../src/shared/stores/runtime/hostingDashboard';
 import { summarizeEarnings } from '../../src/shared/stores/runtime/hostingEarnings';
+import { derivePayoutView } from '../../src/shared/stores/runtime/hostingPayout';
 import { meteredRateRows } from '../../src/shared/stores/runtime/hostingRates';
 
 export interface Scenario {
@@ -5090,6 +5093,137 @@ const hostingSettings = (
   };
 };
 
+/** Fixed "now" for host mode: one user seen a minute before it, one a day before. */
+const HOST_MODE_NOW = Date.parse('2026-12-18T12:00:00Z');
+const HOST_MODE_USERS = [
+  { ...HOSTING_FIXTURE_USERS[0], lastSeen: '2026-12-18T11:59:00Z' },
+  {
+    email: 'out-of-credits@example.org',
+    id: 'did:key:z6MkExampleOutOfCreditsUser',
+    credits: '0',
+    freeAccess: false,
+    lastSeen: '2026-12-17T09:00:00Z',
+    walletAddress: null,
+  },
+  {
+    email: null,
+    id: 'did:key:z6MkExampleAnonymousHostedAgent',
+    credits: '4.00',
+    freeAccess: false,
+    lastSeen: '2026-12-18T11:58:30Z',
+    walletAddress: null,
+  },
+];
+
+/**
+ * Host mode (`hostModeTemplate`) on one of its routes, over the hosting fixture's stores: three
+ * users (two online, one out of credits), a balance, a rate with none saved, and automatic payout
+ * either offered by the node or not.
+ */
+const hostMode = (
+  path: '/' | '/users' | '/prices' | '/wallet',
+  { payout = true }: { payout?: boolean } = {},
+): Scenario => {
+  const base = hostingSettings('dashboard');
+  const source = base.stores!.runtimeStore as Record<string, unknown>;
+  const rates = meteredRateRows(HOSTING_FIXTURE_RATES.slice(1), meteredOperations(HOSTING_FIXTURE_MODELS), LEDGER_UNIT);
+  const earnings = summarizeEarnings(HOSTING_FIXTURE_HISTORY, HOST_MODE_USERS, LEDGER_UNIT);
+  const record =
+    (name: string) =>
+    (...args: unknown[]) =>
+      document.body.setAttribute(`data-hosting-${name}`, JSON.stringify(args));
+  const runtimeStore = Object.create(Object.getPrototypeOf(source), Object.getOwnPropertyDescriptors(source));
+  Object.assign(runtimeStore, {
+    hostMode: true,
+    hostingUsers: HOST_MODE_USERS,
+    hostingRates: { rows: rates, unmetered: [], unsaved: false },
+    hostingEarnings: earnings,
+    hostingDashboard: deriveHostingDashboard({
+      users: HOST_MODE_USERS,
+      free: false,
+      rates,
+      reachable: true,
+      earnings,
+      balance: { amount: '12.50', unit: null, readable: '12.50 HF' },
+      unit: LEDGER_UNIT,
+      now: HOST_MODE_NOW,
+    }),
+    hostingPayoutSupported: payout,
+    hostingPayout: derivePayoutView({
+      supported: payout,
+      config: payout
+        ? {
+            enabled: true,
+            address: 'uhCAkExampleOperatorPayoutWalletKey',
+            timesUtc: ['01:00'],
+            keepBalance: '2.00',
+            minAmount: '5.00',
+            maxAmount: '',
+            addressConfirmed: true,
+          }
+        : null,
+      status: payout
+        ? {
+            phase: 'armed',
+            nextRunAt: Date.parse('2026-12-19T01:00:00Z') / 1000,
+            consecutiveFailures: 0,
+            pausedReason: null,
+            lastRun: null,
+          }
+        : null,
+      log: payout
+        ? [
+            {
+              id: 'run-1',
+              at: Date.parse('2026-12-18T01:00:00Z') / 1000,
+              trigger: 'schedule',
+              outcome: 'sent',
+              amount: '8.00',
+              address: 'uhCAkExampleOperatorPayoutWalletKey',
+              tx: 'uhCEkExampleTransaction',
+              reason: null,
+            },
+          ]
+        : [],
+      busy: false,
+      error: '',
+      progress: '',
+      offset: 60,
+    }),
+    hostingPayoutSetAddress: record('payout-address'),
+    hostingPayoutSetEnabled: record('payout-enabled'),
+    hostingPayoutSetSchedule: record('payout-schedule'),
+    hostingPayoutNow: record('payout-now'),
+    hostingSetEnabled: record('enabled'),
+  });
+  const { routes, meta: _meta, ...frame } = hostModeTemplate as SchemaNode & { meta?: unknown; routes?: SchemaNode[] };
+  const page = (routes as (SchemaNode & { path: string })[]).find((route) => route.path === path)!;
+  const fill = (node: unknown): unknown => {
+    if (Array.isArray(node)) return node.map(fill);
+    if (!node || typeof node !== 'object') return node;
+    if ((node as SchemaNode).type === '$routes') {
+      const { path: _path, ...rest } = page;
+      return rest;
+    }
+    return Object.fromEntries(Object.entries(node).map(([key, value]) => [key, fill(value)]));
+  };
+  const segments = path === '/' ? [] : [path.slice(1)];
+  return {
+    ...base,
+    node: {
+      type: 'Column',
+      theme: (base.node as SchemaNode).theme,
+      props: { width: '100%', bg: 'chrome', minHeight: '100vh' },
+      children: [{ type: '$surface', children: [fill(frame) as SchemaNode] }],
+    },
+    stores: {
+      ...base.stores,
+      routeStore: { currentPath: path, segments, templateSegments: [], params: {} },
+      runtimeStore,
+    },
+  };
+};
+
 /** Real hosting store plus an executor that refuses the custody/multi-user combination. */
 const hostingBlocked = (legacyRefusal = true): Scenario => {
   let hostingOn = false;
@@ -5549,6 +5683,11 @@ export const scenarios: Record<string, (scale?: number) => Scenario> = {
     node: { type: 'Column', children: [hostingSection] },
   }),
   'hosting:shell': hostingShell,
+  'host-mode:dashboard': () => hostMode('/'),
+  'host-mode:users': () => hostMode('/users'),
+  'host-mode:prices': () => hostMode('/prices'),
+  'host-mode:wallet': () => hostMode('/wallet'),
+  'host-mode:wallet-no-payout': () => hostMode('/wallet', { payout: false }),
   'hosting:error': () => hostingSettings('verify', { failed: true }),
   'overlay:scroll': overlayScroll,
   'devices:phone': devicesOnPhone,
