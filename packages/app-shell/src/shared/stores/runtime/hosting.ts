@@ -1,6 +1,7 @@
 /** Local operator hosting flow. Secrets stay in host memory, never in the template bag or storage. */
 import type {
   HostingAdminPort,
+  HostingBalance,
   HostingHistory,
   HostingLedgerPort,
   HostingModel,
@@ -174,6 +175,9 @@ export interface HostingDeps {
 /** What a step that needs the ledger says on a node that has none. */
 export const NO_LEDGER = 'This node cannot charge for hosting: it has no ledger to join. It can still host for free.';
 
+/** How often the dashboard's online-window clock advances — much finer than the 10-minute window. */
+export const DASHBOARD_CLOCK_MS = 30_000;
+
 /** The node's ledger, or the reason a paid step cannot run without one. */
 function ledgerOf(port: HostingAdminPort): HostingLedgerPort {
   if (!port.ledger) throw new Error(NO_LEDGER);
@@ -220,7 +224,11 @@ export function createHosting(deps: HostingDeps): HostingMembers {
   let modelsError = '';
   const [rates, setRates] = r.signal<HostingRate[]>([]);
   const [users, setUsers] = r.signal<HostingUser[]>([]);
+  /** Whether the hosted-users read has answered; until it has, an empty `users` is not "nobody". */
+  const [usersRead, setUsersRead] = r.signal(false);
   const [wallet, setWallet] = r.signal('');
+  /** The newest structured balance known — from the snapshot read, then each successful wallet read. */
+  const [balance, setBalance] = r.signal<HostingBalance | null>(null);
   const [history, setHistory] = r.signal('');
   const [models, setModels] = r.signal<HostingModel[]>([]);
   const [rawHistory, setRawHistory] = r.signal<HostingHistory | null>(null);
@@ -234,6 +242,13 @@ export function createHosting(deps: HostingDeps): HostingMembers {
   const currency = () => ledgerNames()?.currency ?? 'the ledger';
   const rateRows = r.memo(() => meteredRateRows(rates(), deps.port()?.meteredOperations(models()) ?? [], unit()));
   const [enabled, setEnabled] = r.signal<boolean | null>(null);
+  // The dashboard's online window follows a clock the platform timers advance — a plain `now()`
+  // read at memo time would keep the first answer until something else invalidated it.
+  const [clock, setClock] = r.signal(deps.now?.() ?? Number.NaN);
+  if (deps.now) {
+    const clockId = deps.timers.setInterval(() => setClock(deps.now!()), DASHBOARD_CLOCK_MS);
+    r.onCleanup(() => deps.timers.clearInterval(clockId));
+  }
   const [modeConfirmed, setModeConfirmed] = r.signal(false);
   const [pricesConfirmed, setPricesConfirmed] = r.signal(false);
   const [editing, setEditing] = r.signal<HostingWizardStep | null>(null);
@@ -255,6 +270,8 @@ export function createHosting(deps: HostingDeps): HostingMembers {
   );
   let session: HostSession | null = null;
   let generation = 0;
+  /** Bumped when an operation commits a new `enabled`; reads issued before it are dropped. */
+  let enabledStamp = 0;
   let heldPort: HostingAdminPort | undefined;
   const allowed = r.memo(() => deps.desktop && !!deps.port());
 
@@ -284,7 +301,9 @@ export function createHosting(deps: HostingDeps): HostingMembers {
     modelsError = '';
     setRates([]);
     setUsers([]);
+    setUsersRead(false);
     setWallet('');
+    setBalance(null);
     setHistory('');
     setModels([]);
     setRawHistory(null);
@@ -366,7 +385,11 @@ export function createHosting(deps: HostingDeps): HostingMembers {
   async function readWallet(ledger: NonNullable<HostingAdminPort['ledger']>, current: () => boolean): Promise<void> {
     const results = await Promise.allSettled([ledger.wallet(), ledger.history()]);
     if (!current()) return;
-    if (results[0].status === 'fulfilled') setWallet(formatHostingWallet(results[0].value, ledger.unit));
+    if (results[0].status === 'fulfilled') {
+      setWallet(formatHostingWallet(results[0].value, ledger.unit));
+      // The structured balance too, so the dashboard's fields move with a successful wallet read.
+      setBalance(results[0].value.balance);
+    }
     if (results[1].status === 'fulfilled') {
       setRawHistory(results[1].value);
       setHistory(formatHostingHistory(results[1].value, ledger.unit));
@@ -392,7 +415,10 @@ export function createHosting(deps: HostingDeps): HostingMembers {
         account ? refreshAccount(account, current) : Promise.resolve(),
       ]);
       if (!current()) return;
-      if (answers[0].status === 'fulfilled') setSnapshot(answers[0].value);
+      if (answers[0].status === 'fulfilled') {
+        setSnapshot(answers[0].value);
+        setBalance(answers[0].value?.balance ?? null);
+      }
       if (answers[1].status === 'fulfilled') {
         setFree(answers[1].value);
         modeKnown = true;
@@ -400,6 +426,7 @@ export function createHosting(deps: HostingDeps): HostingMembers {
       if (answers[2].status === 'fulfilled') setRates(answers[2].value);
       if (answers[3].status === 'fulfilled') {
         setUsers(answers[3].value);
+        setUsersRead(true);
         // A hosted user's payout address may have changed since the review.
         setTransfer(null);
       }
@@ -550,9 +577,11 @@ export function createHosting(deps: HostingDeps): HostingMembers {
     hostingReadEnabled: async () => {
       const port = deps.port();
       if (!allowed() || !port) return;
+      const stamp = enabledStamp;
       try {
         const on = await port.hostingEnabled();
-        if (deps.port() === port) setEnabled(on);
+        // An answer issued before a newer write committed is older knowledge: the write stands.
+        if (deps.port() === port && stamp === enabledStamp) setEnabled(on);
       } catch {
         // Settings reads it again, with the error where it belongs.
       }
@@ -561,6 +590,8 @@ export function createHosting(deps: HostingDeps): HostingMembers {
       run(on ? 'Turning hosting on…' : 'Turning hosting off…', async (port, current) => {
         if (on && blockReason()) throw new Error(blockDetails());
         const previous = r.untrack(enabled);
+        // A hostingEnabled read issued before this operation must not overwrite what it commits.
+        enabledStamp++;
         // we-switch changes its own checked property before dispatching. Mirror that optimistic
         // value so the authoritative read (including rollback) causes a real reactive DOM write.
         setEnabled(on);
@@ -677,7 +708,10 @@ export function createHosting(deps: HostingDeps): HostingMembers {
         await ledger.join(provision, confirmation === 'REPLACE');
         if (!current()) return;
         const next = await ledger.snapshot();
-        if (current()) setSnapshot(next);
+        if (current()) {
+          setSnapshot(next);
+          setBalance(next.balance);
+        }
         // A still-installing node may have no wallet to read yet; the card keeps what it had.
         if (current()) {
           try {
@@ -745,10 +779,11 @@ export function createHosting(deps: HostingDeps): HostingMembers {
         rates: rateRows(),
         reachable: reachabilityOutcome() !== 'failure',
         earnings: page ? summarizeEarnings(page, users(), unit(), localOffset()) : null,
-        balance: snapshot()?.balance ?? null,
+        balance: balance(),
         unit: unit(),
         // Without a clock nobody counts as online; every real platform has one.
-        now: deps.now?.() ?? Number.NaN,
+        now: clock(),
+        usersRead: usersRead(),
       });
     }),
     hostingEarnings: r.memo(() => {

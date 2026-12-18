@@ -5147,10 +5147,14 @@ const hostMode = (
       balance: { amount: '12.50', unit: null, readable: '12.50 HF' },
       unit: LEDGER_UNIT,
       now: HOST_MODE_NOW,
+      usersRead: true,
     }),
     hostingPayoutSupported: payout,
     hostingPayout: derivePayoutView({
       supported: payout,
+      probeFailed: false,
+      configFresh: true,
+      logRead: payout,
       config: payout
         ? {
             enabled: true,

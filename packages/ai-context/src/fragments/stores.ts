@@ -121,6 +121,7 @@ export const storeEntries: StoreEntry[] = [
         type: 'object',
         properties: [
           'supported',
+          'probeFailed',
           'loaded',
           'busy',
           'error',
@@ -128,6 +129,7 @@ export const storeEntries: StoreEntry[] = [
           'enabled',
           'address',
           'addressConfirmed',
+          'configFresh',
           'timesLocal',
           'keepBalance',
           'minAmount',
@@ -138,11 +140,13 @@ export const storeEntries: StoreEntry[] = [
           'consecutiveFailures',
           'pausedReason',
           'log',
+          'logRead',
         ],
       },
       hostingDashboard: {
         type: 'object',
         properties: [
+          'usersRead',
           'users',
           'online',
           'onlineUsers',
@@ -1461,11 +1465,11 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       hostMode:
         "boolean — hosting is on for this node: the app opens the host dashboard (shell view 'host') instead of the person's own spaces; it closes when hosting is turned off",
       hostingPayoutSupported:
-        'boolean — the node offers automatic payout (runtime.info lists hostingAutoPayout and the client has the hosting.payout* methods); false: say automatic payout is not supported and offer a manual send through hostingReviewTransfer',
+        'boolean — the node offers automatic payout. The probe checks only two things: runtime.info lists hostingAutoPayout, and the client has the hostingPayoutConfig method — the write, status, log and pay-now calls (hosting.payout*) are not probed, so a failure there surfaces as that action’s error, not as unsupported. False also while the check itself failed: it is retried (hostingPayout.probeFailed says so), so prefer a "could not check" wording over a flat "not supported", and either way offer a manual send through hostingReviewTransfer',
       hostingPayout:
-        "{ supported, loaded, busy, error, progress, enabled, address, addressConfirmed, timesLocal, keepBalance, minAmount, maxAmount, phase, statusText, nextRun, consecutiveFailures, pausedReason, log } — automatic payout run by the node (ad4m#2274), read while the host view is open and its status polled every 30 s (the node pushes nothing): times and nextRun are in the person's local time; addressConfirmed is false after the address changed, until one hostingPayoutNow succeeded, and payouts stay paused until then; phase is 'disabled' | 'noAddress' | 'awaitingConfirmation' | 'armed' | 'running' | 'failed' with statusText saying it in a sentence; log[{id, when, outcome, text, tx}] newest first. Amounts are decimal strings in the ledger unit",
+        "{ supported, probeFailed, loaded, busy, error, progress, enabled, address, addressConfirmed, configFresh, timesLocal, keepBalance, minAmount, maxAmount, phase, statusText, nextRun, consecutiveFailures, pausedReason, log, logRead } — automatic payout run by the node (ad4m#2274), read while the host view is open and polled every 30 s (the node pushes nothing): times and nextRun are in the person's local time; probeFailed is the support check having failed rather than answered no — it is retried and supported stays false meanwhile; addressConfirmed is false after the address changed, until one hostingPayoutNow succeeded, and payouts stay paused until then; configFresh is the shown settings being a current read of this node — gate a payout confirmation on it; phase is 'disabled' | 'noAddress' | 'awaitingConfirmation' | 'armed' | 'running' | 'failed' with statusText saying it in a sentence; log[{id, when, outcome, text, tx}] newest first, and logRead says the log was read at least once — only then does an empty log mean no payouts. Amounts are decimal strings in the ledger unit",
       hostingDashboard:
-        "{ users, online, onlineUsers, earned, earnedScope, balance, balanceAmount, attention, recent } — the host dashboard: users and online are counts (online = seen within the executor's 10-minute window); onlineUsers[{id, name (email or short DID), standing}]; earned is incoming payments on the loaded wallet page only, with earnedScope saying so, empty without a page; balance is the node's spendable amount with its unit and balanceAmount the same as a plain decimal (for a payout's amount), both empty when unknown; attention[{text, page: 'users'|'prices'|'node'}] lists users out of credits, metered operations without a saved rate and an unreachable node; recent is the last incoming payments. Never names or content of a hosted user's spaces",
+        "{ usersRead, users, online, onlineUsers, earned, earnedScope, balance, balanceAmount, attention, recent } — the host dashboard: usersRead says the hosted-users read answered at least once — gate user counts and 'no users' empty states on it, since before it an empty list is not known to be nobody; users and online are counts (online = seen within the executor's 10-minute window); onlineUsers[{id, name (email or short DID), standing}]; earned is incoming payments on the loaded wallet page only, with earnedScope saying so, empty without a page; balance is the node's spendable amount with its unit and balanceAmount the same as a plain decimal (for a payout's amount), both empty when unknown; attention[{text, page: 'users'|'prices'|'node'}] lists users out of credits, metered operations without a saved rate and an unreachable node; recent is the last incoming payments. Never names or content of a hosted user's spaces",
       hostingReachability:
         "{ publicUrl, status, verified, private, outcome } — the public-address check: publicUrl is the current HTTPS/WSS address, restored after a desktop restart for automatic verification; status is the result of the last check (empty before any), shown in the reachability step; verified is the entered URL answering over HTTPS and WSS — it gates continuing past the reachability step; private is the verified URL being reachable on a private network only (loopback, RFC1918, tailnet/local names): it can be probed but must not be published to the index; outcome is 'idle' | 'checking' | 'success' | 'failure' — where the last check stands",
 

@@ -116,7 +116,7 @@ afterEach(() => {
 });
 
 describe.each(reactivityPorts)('hosting under %s', (_, makePort) => {
-  function mount(desktop = true) {
+  function mount(desktop = true, now?: () => number) {
     const r: ReactivityPort = makePort();
     const node = port();
     const index = client();
@@ -125,7 +125,7 @@ describe.each(reactivityPorts)('hosting under %s', (_, makePort) => {
     let flow!: ReturnType<typeof createHosting>;
     cleanups.push(
       r.root(() => {
-        flow = createHosting({ reactivity: r, port: active, desktop, timers: globalThis, credential, index });
+        flow = createHosting({ reactivity: r, port: active, desktop, timers: globalThis, credential, index, now });
       }),
     );
     return { flow, node, index, credential, setActive };
@@ -575,6 +575,71 @@ describe.each(reactivityPorts)('hosting under %s', (_, makePort) => {
     expect(flow.hostMode()).toBe(true);
     expect(node.users).not.toHaveBeenCalled();
     expect(node.rates).not.toHaveBeenCalled();
+  });
+  it('updates the dashboard balance from a successful wallet read', async () => {
+    const { flow, node } = mount();
+    vi.mocked(node.snapshot).mockResolvedValue({
+      ...snapshot,
+      joined: true,
+      balance: { amount: '10', unit: null, readable: '10' },
+    });
+    vi.mocked(node.wallet).mockResolvedValue({ agentKey: 'k', balance: { amount: '7', unit: null, readable: '7' } });
+    await flow.hostingLoad();
+    // The wallet's later answer, not the older snapshot's: Send now reviews what the wallet says now.
+    expect(flow.hostingDashboard().balanceAmount).toBe('7');
+    expect(flow.hostingDashboard().balance).toBe('7.00 HF');
+    vi.mocked(node.wallet).mockResolvedValue({ agentKey: 'k', balance: { amount: '0', unit: null, readable: '0' } });
+    await flow.hostingLoadWallet();
+    expect(flow.hostingDashboard().balanceAmount).toBe('0');
+    // A wallet read naming no amount leaves the balance unknown, not at a stale number.
+    vi.mocked(node.wallet).mockResolvedValue({ agentKey: 'k', balance: null });
+    await flow.hostingLoadWallet();
+    expect(flow.hostingDashboard().balanceAmount).toBe('');
+  });
+  it('marks the hosted-users read answered only once it has been', async () => {
+    const { flow, setActive } = mount();
+    expect(flow.hostingDashboard().usersRead).toBe(false);
+    await flow.hostingLoad();
+    expect(flow.hostingDashboard().usersRead).toBe(true);
+    // A different node has not answered yet: its users are not known to be nobody.
+    setActive(port());
+    expect(flow.hostingDashboard().usersRead).toBe(false);
+  });
+  it('advances the dashboard clock so the online window moves without a re-read', async () => {
+    vi.useFakeTimers();
+    let nowMs = Date.parse('2026-12-18T10:05:00Z');
+    const { flow, node } = mount(true, () => nowMs);
+    try {
+      vi.mocked(node.users).mockResolvedValue([
+        {
+          email: 't@example.org',
+          id: 'did:t',
+          lastSeen: '2026-12-18T10:00:00Z',
+          credits: '1',
+          freeAccess: false,
+          walletAddress: null,
+        },
+      ]);
+      await flow.hostingLoad();
+      expect(flow.hostingDashboard().online).toBe(1);
+      // Past the online window with no new data: the clock alone drops the user.
+      nowMs += 601_000;
+      vi.advanceTimersByTime(30_000);
+      expect(flow.hostingDashboard().online).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+  it('drops a startup hostingEnabled read answered after a newer operation committed', async () => {
+    const { flow, node } = mount();
+    let answer!: (on: boolean) => void;
+    vi.mocked(node.hostingEnabled).mockImplementationOnce(() => new Promise((res) => (answer = res)));
+    const startup = flow.hostingReadEnabled(); // issues a read that stays out…
+    await flow.hostingSetEnabled(true); // …while a newer operation commits its own read-back
+    answer(false); // the stale pre-write answer arrives late and is dropped
+    await startup;
+    expect(flow.hostingEnabled()).toBe(true);
+    expect(flow.hostMode()).toBe(true);
   });
   it('is never in host mode on a connection that cannot manage hosting', async () => {
     const { flow, node } = mount(false);

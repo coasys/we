@@ -165,7 +165,7 @@ const step = (
 export const hostingUsersList: SchemaNode = stack(
   [
     { type: 'we-text', props: { variant: 'label' }, children: ['Hosted users'] },
-    when('!count(weApp.runtime.hostingUsers)', hint('No hosted users.')),
+    when('weApp.runtime.hostingDashboard.usersRead && !count(weApp.runtime.hostingUsers)', hint('No hosted users.')),
     {
       type: '$each',
       props: { items: value('hostingUsers'), as: 'user' },
@@ -176,6 +176,28 @@ export const hostingUsersList: SchemaNode = stack(
         ]),
       ],
     },
+  ],
+  '200',
+);
+
+/**
+ * Where a hosting action's failure or progress lands on pages outside the wizard's Node page —
+ * a refused transfer on Wallet, a refused rate save on Prices; inlineStatus only covers wizard steps.
+ */
+export const hostingActionStatus: SchemaNode = stack(
+  [
+    {
+      type: '$each',
+      props: { items: { $: 'values(weApp.runtime.hostingWizard.stepErrors)' }, as: 'failure' },
+      children: [
+        {
+          type: 'we-alert',
+          props: { tone: 'danger' },
+          children: [pre({ $: 'failure' })],
+        },
+      ],
+    },
+    when('weApp.runtime.hostingWizard.progress', hint(value('hostingWizard.progress'))),
   ],
   '200',
 );
@@ -664,7 +686,7 @@ export const hostingWalletCard: SchemaNode = card(
     when(
       'weApp.runtime.hostingEarnings',
       stack([
-        { type: 'we-text', props: { variant: 'label' }, children: ['Earnings'] },
+        { type: 'we-text', props: { variant: 'label' }, children: ['Earnings (your time)'] },
         body({
           $: "`Incoming total: ${weApp.runtime.hostingEarnings.total} (${weApp.runtime.hostingEarnings.count} ${weApp.runtime.hostingEarnings.count == 1 ? 'payment' : 'payments'})`",
         }),
@@ -692,7 +714,7 @@ export const hostingWalletCard: SchemaNode = card(
         ),
       ]),
     ),
-    { type: 'we-text', props: { variant: 'label' }, children: ['History'] },
+    { type: 'we-text', props: { variant: 'label' }, children: ['History (UTC)'] },
     pre(value('hostingHistory')),
   ],
   {

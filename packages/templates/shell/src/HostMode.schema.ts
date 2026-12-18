@@ -20,6 +20,7 @@ import {
   card,
   field,
   heading,
+  hostingActionStatus,
   hostingLocalState,
   hostingRatesEditor,
   hostingSection,
@@ -92,8 +93,9 @@ const dashboardPage: SchemaNode = stack(
       type: 'Row',
       props: { gap: '300', wrap: true, width: '100%' },
       children: [
-        stat('Hosted users', [{ $: `${dash('users')}` }]),
-        stat('Online now', [{ $: `${dash('online')}` }]),
+        // The counts appear only once the hosted-users read has answered; before it they are not zero.
+        when(dash('usersRead'), stat('Hosted users', [{ $: `${dash('users')}` }])),
+        when(dash('usersRead'), stat('Online now', [{ $: `${dash('online')}` }])),
         when(
           dash('earned'),
           stat('Earned', [{ $: dash('earned') }], hint({ $: `'Loaded wallet page only. ' + ${dash('earnedScope')}` })),
@@ -102,7 +104,7 @@ const dashboardPage: SchemaNode = stack(
       ],
     },
     card('Online now', [
-      when(`!${dash('online')}`, hint('Nobody is online right now.')),
+      when(`${dash('usersRead')} && !${dash('online')}`, hint('Nobody is online right now.')),
       {
         type: '$each',
         props: { items: { $: dash('onlineUsers') }, as: 'user' },
@@ -169,6 +171,7 @@ const usersPage = stack(
 const pricesPage = stack(
   [
     heading('Prices', 'What hosted users pay for each operation this computer meters.'),
+    hostingActionStatus,
     when('weApp.runtime.hostingFreeAccess', {
       type: 'we-alert',
       props: { tone: 'neutral' },
@@ -188,7 +191,9 @@ const pricesPage = stack(
 const manualPayoutCard: SchemaNode = card(
   'Payout',
   [
-    hint('Automatic payout is not supported by this node. Send earnings on by hand.'),
+    hint({
+      $: "weApp.runtime.hostingPayout.probeFailed ? 'Automatic payout could not be checked on this node — it is checked again. Send earnings on by hand meanwhile.' : 'Automatic payout is not supported by this node. Send earnings on by hand.'",
+    }),
     field('Payout address (your own agent key)', 'hostPayoutAddress'),
     row([
       button('Send now', 'hostingReviewTransfer', [], {
@@ -353,14 +358,22 @@ const autoPayoutCard: SchemaNode = card(
                 [{ $: 'local.hostPayoutNewAddress' }, { $: 'local.hostPayoutLastFour' }],
                 {
                   variant: 'solid',
-                  onClick: [
-                    {
-                      $invoke: 'weApp.runtime.hostingPayoutSetAddress',
-                      args: [{ $: 'local.hostPayoutNewAddress' }, { $: 'local.hostPayoutLastFour' }],
-                    },
-                    { $setLocal: 'hostPayoutLastFour', value: '' },
-                    { $setLocal: 'hostPayoutChanging', value: false },
-                  ],
+                  onClick: {
+                    $invoke: 'weApp.runtime.hostingPayoutSetAddress',
+                    args: [{ $: 'local.hostPayoutNewAddress' }, { $: 'local.hostPayoutLastFour' }],
+                    // The editor closes on a committed save; on a refusal it stays with what was typed.
+                    onSuccess: [
+                      {
+                        $if: {
+                          condition: { $: 'result' },
+                          then: [
+                            { $setLocal: 'hostPayoutLastFour', value: '' },
+                            { $setLocal: 'hostPayoutChanging', value: false },
+                          ],
+                        },
+                      },
+                    ],
+                  },
                 },
               ),
               {
@@ -414,25 +427,35 @@ const autoPayoutCard: SchemaNode = card(
                 'Save schedule',
                 'hostingPayoutSetSchedule',
                 [
-                  { $: 'local.hostPayoutTimes' },
+                  {
+                    $: 'local.hostPayoutTimes == weApp.runtime.hostingPayout.timesLocal ? null : local.hostPayoutTimes',
+                  },
                   { $: 'local.hostPayoutKeep' },
                   { $: 'local.hostPayoutMin' },
                   { $: 'local.hostPayoutMax' },
                 ],
                 {
                   variant: 'solid',
-                  onClick: [
-                    {
-                      $invoke: 'weApp.runtime.hostingPayoutSetSchedule',
-                      args: [
-                        { $: 'local.hostPayoutTimes' },
-                        { $: 'local.hostPayoutKeep' },
-                        { $: 'local.hostPayoutMin' },
-                        { $: 'local.hostPayoutMax' },
-                      ],
-                    },
-                    { $setLocal: 'hostPayoutScheduling', value: false },
-                  ],
+                  onClick: {
+                    $invoke: 'weApp.runtime.hostingPayoutSetSchedule',
+                    args: [
+                      // The stored times are rewritten only from an edited field (null keeps them).
+                      {
+                        $: 'local.hostPayoutTimes == weApp.runtime.hostingPayout.timesLocal ? null : local.hostPayoutTimes',
+                      },
+                      { $: 'local.hostPayoutKeep' },
+                      { $: 'local.hostPayoutMin' },
+                      { $: 'local.hostPayoutMax' },
+                    ],
+                    onSuccess: [
+                      {
+                        $if: {
+                          condition: { $: 'result' },
+                          then: [{ $setLocal: 'hostPayoutScheduling', value: false }],
+                        },
+                      },
+                    ],
+                  },
                 },
               ),
               {
@@ -446,7 +469,9 @@ const autoPayoutCard: SchemaNode = card(
       ],
       '200',
     ),
-    // A payout by hand: past the threshold and the cap, and what confirms a new address.
+    // A payout by hand: past the threshold and the cap, and what confirms a new address. The
+    // confirmation is gated on the settings on screen being a current read — a stale or failed
+    // config read could otherwise approve a payout under settings the node no longer holds.
     when(
       'weApp.runtime.hostingPayout.address',
       stack([
@@ -458,12 +483,18 @@ const autoPayoutCard: SchemaNode = card(
               props: {
                 variant: 'soft',
                 size: 'sm',
-                disabled: payoutBusy,
+                disabled: {
+                  $: 'weApp.runtime.hostingPayout.busy || !weApp.runtime.hostingPayout.configFresh',
+                },
                 onClick: { $setLocal: 'hostPayNowConfirm', value: true },
               },
               children: ['Pay out now'],
             },
           ]),
+        ),
+        when(
+          '!weApp.runtime.hostingPayout.configFresh',
+          hint('Reading the node’s current payout settings — the payout can be confirmed once they arrive.'),
         ),
         when('local.hostPayNowConfirm', {
           type: 'we-alert',
@@ -481,6 +512,9 @@ const autoPayoutCard: SchemaNode = card(
               row([
                 payoutButton('Pay out now', 'hostingPayoutNow', [], {
                   variant: 'solid',
+                  disabled: {
+                    $: 'weApp.runtime.hostingPayout.busy || !weApp.runtime.hostingPayout.configFresh',
+                  },
                   onClick: [
                     { $setLocal: 'hostPayNowConfirm', value: false },
                     { $invoke: 'weApp.runtime.hostingPayoutNow', args: [] },
@@ -501,7 +535,7 @@ const autoPayoutCard: SchemaNode = card(
     stack(
       [
         { type: 'we-text', props: { variant: 'label' }, children: ['Payout log'] },
-        when('!count(weApp.runtime.hostingPayout.log)', hint('No payouts yet.')),
+        when('weApp.runtime.hostingPayout.logRead && !count(weApp.runtime.hostingPayout.log)', hint('No payouts yet.')),
         {
           type: '$each',
           props: { items: pv('log'), as: 'entry' },
@@ -530,6 +564,7 @@ const payoutCard: SchemaNode = {
 const walletPage = stack(
   [
     heading('Wallet', 'This computer’s own wallet: what hosted users paid, and sending it on.'),
+    hostingActionStatus,
     payoutCard,
     hostingWalletCard,
     hostingTransferCard,
