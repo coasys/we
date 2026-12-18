@@ -28,7 +28,7 @@ import { fileURLToPath } from 'node:url';
 import { ExpressionProof, Link, LinkExpressionInput, LinkQuery, Literal, Perspective } from '@coasys/ad4m';
 import * as h from '@we/e2e';
 
-import { dismissNamePrompt } from './steps/space.mjs';
+import { openPerson } from './steps/people.mjs';
 
 const DIST = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
 
@@ -63,33 +63,8 @@ const untilText = (page, wanted, what, timeout = 90_000) =>
     { timeout, what },
   );
 
-/**
- * The account's app becomes WE's own, the one with Messages: chosen in Settings, as a person does.
- * The build's seed may start people in another app.
- */
-async function useWeApp(page) {
-  await page.getByRole('button', { name: 'Settings', exact: true }).click();
-  await page.getByRole('button', { name: 'Apps & templates' }).click();
-  await page.getByRole('button', { name: 'Toggle options' }).first().click();
-  await page.getByRole('option', { name: /^WE\b/ }).first().click();
-  // The chosen app is written to the agent's own data before the chrome swaps over.
-  await h.sleep(3_000);
-  await page.keyboard.press('Escape');
-  await page.getByRole('button', { name: 'Messages', exact: true }).first().waitFor({ timeout: 60_000 });
-}
-
 /** One person: an account, a device, and a tab on WE's app with their name set. */
-async function person(name) {
-  const account = await h.signUp(executor, `${name.toLowerCase()}@test.com`);
-  const device = await h.device(browser, executor, account, { name });
-  opened.push(device);
-  const page = await device.tab('app');
-  await page.goto(app.url);
-  await page.getByRole('textbox', { name: 'Name...', exact: true }).waitFor({ timeout: 120_000 });
-  await dismissNamePrompt(page, name);
-  await useWeApp(page);
-  return { name, account, page };
-}
+const person = (name) => openPerson({ browser, executor, appUrl: app.url, name, opened });
 
 /** Messages, from the rail. */
 async function openMessages(page) {

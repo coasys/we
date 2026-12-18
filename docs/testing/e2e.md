@@ -71,6 +71,13 @@ run the suites without building anything first: `pnpm --filter @we/app-web test:
 feed-scale suites build the Coasys app (`WE_SEED=seeds/coasys.seed.json`). All of them serve
 `apps/we-web/dist`, so after running one, run another without `--no-build`.
 
+To try by hand what more than one person does, `node apps/we-web/e2e/people.mjs [Name ...]` starts an
+executor the same way, signs each name up on it, and opens a browser window for each, on WE's own app
+with direct messages switched on. It serves the last build, or `WE_APP_URL` (such as `pnpm dev:web`'s
+address) when set, and Ctrl-C stops it all. Direct messages are off in the app unless
+`localStorage['we:direct-messages']` is `'on'`, because the executors released so far answer the
+inbox as if they carried letters and refuse only the send; the journeys and `people.mjs` switch it on.
+
 A shared space syncs through a link server, by default the public `https://link.ad4m.dev`, so a local
 run of `calls` or `spaces` needs that host to answer. When it is slow, spaces time out being shared and
 people who joined never appear to each other. In CI both jobs run their own server on the runner
