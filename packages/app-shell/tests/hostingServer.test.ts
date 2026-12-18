@@ -395,6 +395,29 @@ describe.each(reactivityPorts)('hosting server under %s', (_, makePort) => {
     expect(s.hostingServer().fileErrors.tlsCertPath).toContain('not found');
   });
 
+  it('drops a file check the form outdated while it ran, and checks the corrected form', async () => {
+    const node = runtimePort({ enabled: true });
+    let s!: ReturnType<typeof mount>['s'];
+    let calls = 0;
+    const checkFiles = vi.fn(async (files: { path: string; expect?: string }[]) => {
+      // The operator corrects the path while the first check is still out.
+      if (calls++ === 0) s.hostingServerSet('tlsCertPath', '/ok/cert.pem');
+      return files.map(({ path }) =>
+        path.startsWith('/ok/')
+          ? { path, exists: true, isFile: true, readable: true, contentOk: true }
+          : { path, exists: false, isFile: false, readable: false },
+      );
+    });
+    ({ s } = mount(node.port, { restart: vi.fn(), checkFiles }));
+    await s.loadHostingServer();
+    s.hostingServerSet('tlsEnabled', true);
+    s.hostingServerSet('tlsCertPath', '/missing.pem');
+    s.hostingServerSet('tlsKeyPath', '/ok/key.pem');
+    expect(await s.checkServerFiles()).toBeNull();
+    expect(checkFiles).toHaveBeenCalledTimes(2);
+    expect(s.hostingServer().fileErrors.tlsCertPath).toBe('');
+  });
+
   it('warns while a portless HTTPS address meets a TLS port that is not 443', async () => {
     const node = runtimePort({ enabled: true });
     const { s } = mount(node.port, { restart: vi.fn() }, { publicUrl: 'https://hosting-test.ad4m.dev' });
@@ -426,6 +449,19 @@ describe.each(reactivityPorts)('hosting server under %s', (_, makePort) => {
       'The node started without TLS: API HTTPS listener on port 12001 not started',
     );
     expect(s.hostingServer().error).toContain('fullchian.pem');
+  });
+
+  it('does not report a restart failure once a Verify during the log read succeeded', async () => {
+    const node = runtimePort({ enabled: true }, { logTail: [] });
+    let ok = false;
+    const { s, verify } = mount(node.port, { restart: vi.fn(async () => {}) }, { verifyOk: () => ok });
+    (node.port as unknown as { executorLogTail: unknown }).executorLogTail = vi.fn(async () => {
+      ok = true;
+      await verify(); // a manual Verify that succeeds while the log tail is read
+      return [];
+    });
+    await s.hostingRestartServer('https://host.example');
+    expect(s.hostingServer().error).toBe('');
   });
 
   it('extracts the last listener failure from a log tail, dropping its level prefix', () => {

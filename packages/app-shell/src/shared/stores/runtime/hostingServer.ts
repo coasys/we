@@ -204,7 +204,16 @@ export function createHostingServer(deps: HostingServerDeps): HostingServerMembe
   const now = deps.now;
   const storage = now ? deps.storage : undefined;
   const retry = deps.retry ?? { attempts: 6, delayMs: 3000, busyWaitMs: 30_000 };
-  const [fields, setFields] = r.signal<HostingServerFields>({ ...DEFAULT_SERVER_FIELDS });
+  const [fields, setFieldsSignal] = r.signal<HostingServerFields>({ ...DEFAULT_SERVER_FIELDS });
+  /**
+   * Bumped on every change to the form (an edit, a chosen file, a load or reset). A file check
+   * reads the form, awaits the host, and must not report on a form that has changed meanwhile.
+   */
+  let formRevision = 0;
+  const setFields = (next: HostingServerFields): void => {
+    formRevision++;
+    setFieldsSignal(next);
+  };
   const [copied, setCopied] = r.signal(false);
   const [busy, setBusy] = r.signal(false);
   const [status, setStatus] = r.signal('');
@@ -296,7 +305,21 @@ export function createHostingServer(deps: HostingServerDeps): HostingServerMembe
    * nothing — it cannot look, so it must not pretend — and a check that itself fails reports
    * nothing: the write's own validation still applies to the fields it covers.
    */
-  async function checkFormFiles(includeSmtpFile: boolean): Promise<Record<HostingServerFileField, string>> {
+  async function checkFormFiles(includeSmtpFile: boolean): Promise<Record<HostingServerFileField, string> | null> {
+    // An edit while the host looks makes the answer obsolete: check the new form instead, a few
+    // times at most; a form still changing after that answers null (stale) and sets nothing.
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const revision = formRevision;
+      const port = deps.runtime();
+      const errors = await checkFormFilesOnce(includeSmtpFile);
+      if (revision !== formRevision || port !== deps.runtime()) continue;
+      setFileErrors(errors);
+      return errors;
+    }
+    return null;
+  }
+
+  async function checkFormFilesOnce(includeSmtpFile: boolean): Promise<Record<HostingServerFileField, string>> {
     const errors = { ...EMPTY_FILE_ERRORS };
     const host = deps.executorHost();
     const form = r.untrack(fields);
@@ -320,7 +343,6 @@ export function createHostingServer(deps: HostingServerDeps): HostingServerMembe
     requests.forEach((request, i) => {
       errors[request.field] = fileProblem(FILE_FIELD_LABELS[request.field], request, results?.[i]) ?? '';
     });
-    setFileErrors(errors);
     return errors;
   }
 
@@ -366,8 +388,10 @@ export function createHostingServer(deps: HostingServerDeps): HostingServerMembe
       // The paths the settings name are checked before a write: an unusable one otherwise only
       // surfaces at the next start, as a listener that never opened. A typed password is what is
       // saved, so the password file is not checked then.
-      const problems = Object.values(await checkFormFiles(!password)).filter(Boolean);
+      const checked = await checkFormFiles(!password);
       if (!current()) return;
+      if (!checked) throw new Error('The settings changed while their files were being checked. Save again.');
+      const problems = Object.values(checked).filter(Boolean);
       if (problems.length) throw new Error(problems.join('\n'));
       let passwordFile = form.smtpPasswordFile.trim();
       settingsOf(port).serverSettingsWrite(fresh, {
@@ -424,8 +448,10 @@ export function createHostingServer(deps: HostingServerDeps): HostingServerMembe
       if (attempt < retry.attempts) await sleep(retry.delayMs);
       if (!current()) return;
     }
-    setStatus('');
     const tlsProblem = await tlsStartupProblem();
+    // The log read awaited too: a manual Verify may have run meanwhile, and its result wins.
+    if (!current() || r.untrack(deps.verified)) return;
+    setStatus('');
     setError(
       `Restarted, but the public URL did not verify: ${r.untrack(deps.reachabilityStatus)}` +
         (tlsProblem ? ` The node started without TLS: ${tlsProblem}` : ''),
@@ -603,7 +629,9 @@ export function createHostingServer(deps: HostingServerDeps): HostingServerMembe
      * reachability step to show where its probe's result would go.
      */
     checkServerFiles: async () => {
-      const problems = Object.values(await checkFormFiles(!deps.credential?.entered())).filter(Boolean);
+      const checked = await checkFormFiles(!deps.credential?.entered());
+      // A form that kept changing during the check has no answer to report; the probe decides.
+      const problems = checked ? Object.values(checked).filter(Boolean) : [];
       return problems.length ? problems.join('\n') : null;
     },
   };
