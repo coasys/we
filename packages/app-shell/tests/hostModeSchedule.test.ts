@@ -93,9 +93,14 @@ describe('host mode payout card', () => {
   it('sends the stored times only when the times field was edited', () => {
     const [saveSchedule] = buttonsNamed('Save schedule');
     const invoke = saveSchedule.props?.onClick as { args?: { $: string }[] };
+    // Edited means changed since the editor opened, not since the stored times were last read —
+    // they may themselves move (a poll, another save) while the editor sits.
     expect(invoke.args?.[0].$).toBe(
-      'local.hostPayoutTimes == weApp.runtime.hostingPayout.timesLocal ? null : local.hostPayoutTimes',
+      'local.hostPayoutTimes == local.hostPayoutTimesOpen ? null : local.hostPayoutTimes',
     );
+    const [edit] = buttonsNamed('Edit schedule');
+    expect(JSON.stringify(edit.props?.onClick)).toContain('"$setLocal":"hostPayoutTimesOpen"');
+    expect(JSON.stringify(route('/wallet')?.$localState)).toContain('"hostPayoutTimesOpen"');
   });
 
   it('says "No payouts yet" only once the log has been read', () => {

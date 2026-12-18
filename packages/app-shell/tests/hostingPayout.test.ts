@@ -95,6 +95,11 @@ afterEach(() => cleanups.splice(0).forEach((fn) => fn()));
 
 describe.each(reactivityPorts)('payout under %s', (_, makePort) => {
   function mount(port: HostingPayoutPort | undefined, allowed = true) {
+    return mountDynamic(() => port, allowed);
+  }
+
+  /** The same, with the shown port read each time — a test can move the connection mid-action. */
+  function mountDynamic(getPort: () => HostingPayoutPort | undefined, allowed = true) {
     const r: ReactivityPort = makePort();
     const timers = {
       setTimeout: vi.fn(),
@@ -107,7 +112,7 @@ describe.each(reactivityPorts)('payout under %s', (_, makePort) => {
       r.root(() => {
         made = createHostingPayout({
           reactivity: r,
-          port: () => port,
+          port: getPort,
           allowed: () => allowed,
           timers,
           now: () => 0,
@@ -209,6 +214,120 @@ describe.each(reactivityPorts)('payout under %s', (_, makePort) => {
     expect(view.error).toMatch(/^Paid out, but the node could not be read back/);
     expect(view.log[0].id).toBe('r1'); // the acknowledged run is in the log at once
     expect(view.logRead).toBe(false); // and a read still has to confirm the rest of it
+  });
+
+  it('keeps the shown settings unfresh while their re-read is out, fresh only on its own answer', async () => {
+    const port = fakePort();
+    const { members } = mount(port);
+    await members.hostingPayoutLoad();
+    expect(members.hostingPayout().configFresh).toBe(true);
+
+    // A re-read is out: the shown settings are an old answer, so confirming against them is off.
+    let answer!: (c: HostingPayoutConfig) => void;
+    vi.mocked(port.config).mockImplementationOnce(() => new Promise((res) => (answer = res)));
+    const reading = members.hostingPayoutLoad();
+    await vi.waitFor(() => expect(port.config).toHaveBeenCalledTimes(2));
+    expect(members.hostingPayout().configFresh).toBe(false);
+    answer(config);
+    await reading;
+    expect(members.hostingPayout().configFresh).toBe(true);
+  });
+
+  it('does not let a superseded config answer restore freshness a newer failure dropped', async () => {
+    const port = fakePort();
+    const { members } = mount(port);
+    await members.hostingPayoutLoad();
+    // A slower re-read issued before a failed one: when its late answer lands it is dropped, and
+    // the newer failure is what the freshness flag keeps saying.
+    let answer!: (c: HostingPayoutConfig) => void;
+    vi.mocked(port.config)
+      .mockImplementationOnce(() => new Promise((res) => (answer = res)))
+      .mockRejectedValueOnce(new Error('config down'));
+    const older = members.hostingPayoutLoad();
+    const newer = members.hostingPayoutLoad();
+    expect(await newer).toBe(false);
+    expect(members.hostingPayout().configFresh).toBe(false);
+    answer(config);
+    expect(await older).toBe(true);
+    expect(members.hostingPayout().configFresh).toBe(false);
+  });
+
+  it('says what a payout by hand did when the read-back fails — not "Paid out" for an unsent run', async () => {
+    const port = fakePort();
+    const { members } = mount(port);
+    const unsent: HostingPayoutRun = {
+      ...run,
+      id: 'r2',
+      outcome: 'failed',
+      amount: null,
+      tx: null,
+      reason: 'ledger offline',
+    };
+    vi.mocked(port.payNow).mockResolvedValueOnce(unsent);
+    vi.mocked(port.status).mockRejectedValueOnce(new Error('busy'));
+    expect(await members.hostingPayoutNow()).toBe(true);
+    const view = members.hostingPayout();
+    expect(view.progress).toBe('Payout failed: ledger offline');
+    expect(view.error).toMatch(/^Payout failed, and the node could not be read back: busy/);
+    expect(view.error).not.toContain('Paid out');
+  });
+
+  it('scopes an action’s outcome to its own port — a late ack is not the new port’s progress', async () => {
+    const first = fakePort();
+    const second = fakePort();
+    const shown = { current: first as HostingPayoutPort };
+    const { members } = mountDynamic(() => shown.current);
+    await members.hostingPayoutLoad();
+
+    let ackFirst!: () => void;
+    vi.mocked(first.setConfig).mockImplementationOnce(
+      () => new Promise((res) => (ackFirst = () => res({ ...config, enabled: false }))),
+    );
+    const old = members.hostingPayoutSetEnabled(false);
+    await vi.waitFor(() => expect(first.setConfig).toHaveBeenCalled());
+
+    // The connection moves to another node while the write is out; the new port starts its own.
+    shown.current = second;
+    let ackSecond!: () => void;
+    vi.mocked(second.setConfig).mockImplementationOnce(
+      () => new Promise((res) => (ackSecond = () => res({ ...config, enabled: false }))),
+    );
+    const current = members.hostingPayoutSetEnabled(false);
+    await vi.waitFor(() => expect(second.setConfig).toHaveBeenCalled());
+
+    // The old port's late acknowledgment writes nothing over the new port's in-flight action.
+    ackFirst();
+    expect(await old).toBe(true);
+    expect(members.hostingPayout().busy).toBe(true);
+    expect(members.hostingPayout().progress).toBe('Turning automatic payout off…');
+
+    ackSecond();
+    expect(await current).toBe(true);
+    expect(members.hostingPayout().busy).toBe(false);
+    expect(members.hostingPayout().progress).toBe('Automatic payout is off.');
+  });
+
+  it('scopes an action’s outcome to its own port — a late refusal is not the new port’s error', async () => {
+    const first = fakePort();
+    const second = fakePort();
+    const shown = { current: first as HostingPayoutPort };
+    const { members } = mountDynamic(() => shown.current);
+    await members.hostingPayoutLoad();
+
+    let refuse!: (e: Error) => void;
+    vi.mocked(first.setConfig).mockImplementationOnce(() => new Promise((_res, rej) => (refuse = rej)));
+    const old = members.hostingPayoutSetEnabled(false);
+    await vi.waitFor(() => expect(first.setConfig).toHaveBeenCalled());
+
+    shown.current = second;
+    expect(await members.hostingPayoutLoad()).toBe(true);
+    expect(members.hostingPayout().error).toBe('');
+
+    // The refused write answers on the port it ran on: the error is not the shown node's to carry.
+    refuse(new Error('refused by the old node'));
+    expect(await old).toBe(false);
+    expect(members.hostingPayout().error).toBe('');
+    expect(members.hostingPayout().busy).toBe(false);
   });
 
   it('drops a read that lands after a newer action refresh', async () => {

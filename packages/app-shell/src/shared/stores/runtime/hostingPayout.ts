@@ -251,13 +251,16 @@ export function createHostingPayout(deps: {
     const port = deps.allowed() ? deps.port() : undefined;
     if (port !== seenPort) {
       seenPort = port;
-      // Nothing the last port answered describes this one.
+      // Nothing the last port answered describes this one — nor does its action still run.
       setConfig(null);
       setConfigFresh(false);
       setStatus(null);
       setLog([]);
       setLogRead(false);
       setProbeFailed(false);
+      setBusy(false);
+      setError('');
+      setProgress('');
     }
     if (!port) {
       setSupported(false);
@@ -288,6 +291,9 @@ export function createHostingPayout(deps: {
    * `keep.log` is written rather than read — a run just returned is already in it.
    */
   async function refresh(port: HostingPayoutPort, seq: number, keep?: { log?: HostingPayoutRun[] }): Promise<void> {
+    // The shown settings stop being a current answer while their read is out; only its own
+    // successful landing makes them fresh again.
+    if (newest(port, seq)) setConfigFresh(false);
     await port.config().then(
       (c) => {
         if (newest(port, seq)) {
@@ -320,14 +326,19 @@ export function createHostingPayout(deps: {
     setProgress(message);
     try {
       const done = await work(port);
-      setProgress(done ?? '');
+      // What an action says belongs to the port it ran on: a late answer from a port that is no
+      // longer shown must not replace the new port's own progress or error.
+      if (deps.port() === port) setProgress(done ?? '');
       return true;
     } catch (e) {
-      setProgress('');
-      setError(e instanceof Error ? e.message : String(e));
+      if (deps.port() === port) {
+        setProgress('');
+        setError(e instanceof Error ? e.message : String(e));
+      }
       return false;
     } finally {
-      setBusy(false);
+      // Busy is the same scope: ending another port's action must not end this one's spinner.
+      if (deps.port() === port) setBusy(false);
     }
   }
 
@@ -419,8 +430,12 @@ export function createHostingPayout(deps: {
             const seq = ++readSeq;
             await refresh(port, seq, { log: entries }).catch((e) => {
               if (newest(port, seq)) {
+                const why = e instanceof Error ? e.message : String(e);
+                // Only a sent run was paid out; a failed, skipped or interrupted one was not.
                 setError(
-                  `Paid out, but the node could not be read back: ${e instanceof Error ? e.message : String(e)}`,
+                  run.outcome === 'sent'
+                    ? `Paid out, but the node could not be read back: ${why}`
+                    : `Payout ${run.outcome}, and the node could not be read back: ${why}`,
                 );
               }
             });

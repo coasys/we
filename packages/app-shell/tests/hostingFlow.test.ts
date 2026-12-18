@@ -426,6 +426,29 @@ describe.each(reactivityPorts)('hosting under %s', (_, makePort) => {
     expect(earnings.perUser).toEqual([{ did: 'did:t', email: 't@example.org', total: '2.00 HF', count: 1 }]);
     expect(earnings.recent[0]).toMatchObject({ amount: '+2.00 HF', from: 't@example.org' });
   });
+  it('dates each payment by the offset its own date had', async () => {
+    vi.stubEnv('TZ', 'Europe/Berlin');
+    try {
+      // The zone took: without this the case could pass by running in UTC everywhere.
+      expect(new Intl.DateTimeFormat().resolvedOptions().timeZone).toBe('Europe/Berlin');
+      const { flow, node } = mount();
+      vi.mocked(node.wallet).mockResolvedValue({ agentKey: 'k', balance: null });
+      vi.mocked(node.history).mockResolvedValue({
+        entries: [
+          toLedgerEntry({ amount: '2', direction: 'incoming', timestamp: '2026-12-14T18:05:00Z' }),
+          toLedgerEntry({ amount: '2', direction: 'incoming', timestamp: '2026-07-14T18:05:00Z' }),
+        ],
+        readable: '',
+      });
+      await flow.hostingLoad();
+      await flow.hostingLoadWallet();
+      // December is CET (+1) and July is CEST (+2): the offset it is read under — December's —
+      // would date the July payment an hour wrong.
+      expect(flow.hostingEarnings()!.recent.map((p) => p.date)).toEqual(['2026-12-14 19:05', '2026-07-14 20:05']);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
   it('labels a payer without an email by its DID, and resolves only users with an email', async () => {
     const { flow, node } = mount();
     const wallet = `uhCAk${'d'.repeat(48)}`;
@@ -567,6 +590,29 @@ describe.each(reactivityPorts)('hosting under %s', (_, makePort) => {
     vi.mocked(node.hostingEnabled).mockResolvedValue(false);
     await flow.hostingSetEnabled(false);
     expect(flow.hostMode()).toBe(false);
+  });
+  it('moves to host mode only once the enable settled, and never on a refusal', async () => {
+    const { flow, node } = mount();
+    // While the write is out the switch shows the choice — for the rollback — but host mode
+    // follows the settled answer, so the views it drives do not move early.
+    let ack!: () => void;
+    vi.mocked(node.setHostingEnabled).mockImplementationOnce(async (v: boolean) => {
+      await new Promise<void>((res) => (ack = res));
+      vi.mocked(node.hostingEnabled).mockResolvedValue(v);
+    });
+    const turning = flow.hostingSetEnabled(true);
+    await vi.waitFor(() => expect(node.setHostingEnabled).toHaveBeenCalled());
+    expect(flow.hostingEnabled()).toBe(true);
+    expect(flow.hostMode()).toBe(false);
+    ack();
+    await turning;
+    expect(flow.hostMode()).toBe(true);
+    // A refused turn-off settles back to on: host mode never moved, and the refusal is there to read.
+    vi.mocked(node.setHostingEnabled).mockRejectedValueOnce(new Error('not allowed'));
+    await flow.hostingSetEnabled(false);
+    expect(flow.hostingEnabled()).toBe(true);
+    expect(flow.hostMode()).toBe(true);
+    expect(flow.hostingError()).toBe('not allowed');
   });
   it('reads only whether the node hosts at start', async () => {
     const { flow, node } = mount();

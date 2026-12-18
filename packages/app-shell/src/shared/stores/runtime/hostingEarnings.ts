@@ -25,19 +25,23 @@ export interface HostingEarnings {
 }
 
 /** A ledger date as a local `2026-12-14 19:05`; empty when absent, unchanged when it is not a date. */
-export function localPaymentDate(date: string | null, offset: number): string {
+export function localPaymentDate(date: string | null, offsetAt: (at: number) => number): string {
   if (!date) return '';
   const ms = Date.parse(date);
-  return Number.isNaN(ms) ? date : formatLocalDateTime(ms / 1000, offset);
+  return Number.isNaN(ms) ? date : formatLocalDateTime(ms / 1000, offsetAt(ms));
 }
 
-/** `offset`: minutes to add to UTC for local time, as `LocalOffset` gives it. */
+/**
+ * `offset`: minutes to add to UTC for local time, one value or a lookup by payment instant — each
+ * payment's own, so a daylight-saving boundary between two payments shifts only the later date.
+ */
 export function summarizeEarnings(
   history: HostingHistory,
   users: HostingUser[],
   unit: string,
-  offset = 0,
+  offset: number | ((at: number) => number) = 0,
 ): HostingEarnings {
+  const offsetAt = typeof offset === 'function' ? offset : () => offset;
   const byWallet = new Map<string, HostingUser>();
   for (const u of users) if (u.walletAddress) byWallet.set(u.walletAddress, u);
   let sum = 0;
@@ -60,7 +64,7 @@ export function summarizeEarnings(
       recent.push({
         amount: `+${formatAmount(facts.amount, unit)}`,
         from: payer ? (payer.email ?? payer.id) : facts.counterparty ? shortKey(facts.counterparty) : 'Unknown payer',
-        date: localPaymentDate(facts.date, offset),
+        date: localPaymentDate(facts.date, offsetAt),
       });
   }
   return {

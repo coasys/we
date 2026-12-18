@@ -405,6 +405,9 @@ const autoPayoutCard: SchemaNode = card(
                 disabled: payoutBusy,
                 onClick: [
                   { $setLocal: 'hostPayoutTimes', value: pv('timesLocal') },
+                  // The value the editor opened with: "was the times field edited" is measured
+                  // against it, since the stored times may themselves move while the editor sits.
+                  { $setLocal: 'hostPayoutTimesOpen', value: pv('timesLocal') },
                   { $setLocal: 'hostPayoutKeep', value: pv('keepBalance') },
                   { $setLocal: 'hostPayoutMin', value: pv('minAmount') },
                   { $setLocal: 'hostPayoutMax', value: pv('maxAmount') },
@@ -428,7 +431,7 @@ const autoPayoutCard: SchemaNode = card(
                 'hostingPayoutSetSchedule',
                 [
                   {
-                    $: 'local.hostPayoutTimes == weApp.runtime.hostingPayout.timesLocal ? null : local.hostPayoutTimes',
+                    $: 'local.hostPayoutTimes == local.hostPayoutTimesOpen ? null : local.hostPayoutTimes',
                   },
                   { $: 'local.hostPayoutKeep' },
                   { $: 'local.hostPayoutMin' },
@@ -439,9 +442,10 @@ const autoPayoutCard: SchemaNode = card(
                   onClick: {
                     $invoke: 'weApp.runtime.hostingPayoutSetSchedule',
                     args: [
-                      // The stored times are rewritten only from an edited field (null keeps them).
+                      // The stored times are rewritten only from an edited field (null keeps them):
+                      // edited means changed since the editor opened, not since the node last read.
                       {
-                        $: 'local.hostPayoutTimes == weApp.runtime.hostingPayout.timesLocal ? null : local.hostPayoutTimes',
+                        $: 'local.hostPayoutTimes == local.hostPayoutTimesOpen ? null : local.hostPayoutTimes',
                       },
                       { $: 'local.hostPayoutKeep' },
                       { $: 'local.hostPayoutMin' },
@@ -641,6 +645,7 @@ const page = (children: SchemaNode[]) => ({
     hostPayoutLastFour: { type: 'string' as const, initial: '' },
     hostPayoutScheduling: { type: 'boolean' as const, initial: false },
     hostPayoutTimes: { type: 'string' as const, initial: '' },
+    hostPayoutTimesOpen: { type: 'string' as const, initial: '' },
     hostPayoutKeep: { type: 'string' as const, initial: '' },
     hostPayoutMin: { type: 'string' as const, initial: '' },
     hostPayoutMax: { type: 'string' as const, initial: '' },

@@ -110,6 +110,17 @@ describe('hosting earnings', async () => {
       '2026-12-14 18:05',
     );
   });
+  it('dates each payment by the offset its own date had, not the one it is read under', () => {
+    const entries = [
+      entry({ amount: 1, direction: 'incoming', date: '2026-12-14T18:05:00Z' }), // winter: CET
+      entry({ amount: 1, direction: 'incoming', date: '2026-07-14T18:05:00Z' }), // summer: CEST
+    ];
+    // A lookup as `localOffset` gives: Berlin winter +60, summer +120. A single offset — today's,
+    // the only one the callers used to pass — would date one of the two an hour wrong.
+    const summer = (at: number) => at >= Date.parse('2026-03-29T01:00:00Z') && at < Date.parse('2026-10-25T01:00:00Z');
+    const e = summarizeEarnings({ entries, readable: '' }, [], 'CR', (at) => (summer(at) ? 120 : 60));
+    expect(e.recent.map((r) => r.date)).toEqual(['2026-12-14 19:05', '2026-07-14 20:05']);
+  });
   it('is zero with no history', () => {
     expect(summarizeEarnings({ entries: [], readable: '[]' }, [], 'CR')).toMatchObject({ total: '0.00 CR', count: 0 });
   });

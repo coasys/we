@@ -20,6 +20,7 @@ import type {
   AiModelStatusEvent,
   BackendPorts,
   ConsentRequest,
+  HostingAdminPort,
   LocalAiHardware,
   LocalAiPlan,
   LocalAiPort,
@@ -64,10 +65,11 @@ const disposers: (() => void)[] = [];
 
 // Never 'settings', so the on-demand load effect stays dormant and each test drives the store
 // explicitly. The load-on-open behaviour is asserted separately below. A signal, so a test can close
-// the page and see what stops listening; made afresh on each port.
+// the page and see what stops listening; made afresh on each port. `openView`/`closeView` are the
+// host-mode navigation the host view moves with, recorded rather than done.
 let activeView: Accessor<string | null>;
 let setActiveView: Setter<string | null>;
-const shellStub = { activeView: () => activeView() };
+const shellStub = { activeView: () => activeView(), openView: vi.fn(), closeView: vi.fn() };
 
 // The executor host, and the storage the AI step's answer is kept in, are read of the platform here.
 let executorHost: ExecutorHost | undefined;
@@ -193,6 +195,8 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
   beforeEach(() => {
     reactivity = makePort();
     [activeView, setActiveView] = reactivity.signal<string | null>(null);
+    shellStub.openView.mockReset();
+    shellStub.closeView.mockReset();
   });
 
   afterEach(() => {
@@ -2328,6 +2332,78 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       await store.checkRecordUpgrades();
       expect(store.recordUpgrades().map((row) => row.id)).toEqual(['garden', 'odd']);
       expect(store.recordUpgradeStatus()).toBe('Could not finish: Notes. Try again for these.');
+    });
+  });
+
+  describe('host mode', () => {
+    /** A node that can host, whose enable write the test holds and whose reads track what settled. */
+    function hostingPort() {
+      let enabled = false;
+      let ack!: () => void;
+      const port: HostingAdminPort = {
+        hostingEnabled: vi.fn(async () => enabled),
+        setHostingEnabled: vi.fn(async (on: boolean) => {
+          await new Promise<void>((res) => (ack = res));
+          enabled = on;
+        }),
+        freeAccess: vi.fn(async () => false),
+        setFreeAccess: vi.fn(async () => {}),
+        rates: vi.fn(async () => []),
+        setRates: vi.fn(async () => {}),
+        users: vi.fn(async () => []),
+        setUserCredits: vi.fn(async () => {}),
+        setUserFreeAccess: vi.fn(async () => {}),
+        models: vi.fn(async () => []),
+        meteredOperations: () => [],
+        publicEndpoint: (input: string) => ({ https: input, reach: 'public' }),
+        checkReachable: vi.fn(async (input: string) => ({ https: input, reach: 'public' as const })),
+      };
+      return { port, settleWrite: () => ack() };
+    }
+
+    it('opens the host view only once enabling settles, and never on the optimistic value', async () => {
+      const hosting = hostingPort();
+      platform = { ...platform, platform: 'electron' } as TestPlatform;
+      ports = { runtime: { hosting: hosting.port } };
+      setActiveView('settings');
+      const store = mount();
+      // The startup read and the settings load both commit before the write is driven.
+      await vi.waitFor(() => expect(store.hostingEnabled()).toBe(false));
+      await vi.waitFor(() => expect(store.hostingWizard().busy).toBe(false));
+
+      const turning = store.hostingSetEnabled(true);
+      await vi.waitFor(() => expect(hosting.port.setHostingEnabled).toHaveBeenCalled());
+      // The switch shows the choice for the rollback, but the views have not moved.
+      expect(store.hostingEnabled()).toBe(true);
+      expect(store.hostMode()).toBe(false);
+      expect(shellStub.openView).not.toHaveBeenCalled();
+
+      hosting.settleWrite();
+      await turning;
+      expect(store.hostMode()).toBe(true);
+      expect(shellStub.openView).toHaveBeenCalledWith('host', '/node');
+    });
+
+    it('keeps the views where they are when turning hosting off is refused', async () => {
+      const hosting = hostingPort();
+      vi.mocked(hosting.port.hostingEnabled).mockResolvedValue(true);
+      vi.mocked(hosting.port.setHostingEnabled).mockImplementation(async (on: boolean) => {
+        if (!on) throw new Error('not allowed');
+      });
+      platform = { ...platform, platform: 'electron' } as TestPlatform;
+      ports = { runtime: { hosting: hosting.port } };
+      const store = mount();
+      await vi.waitFor(() => expect(store.hostMode()).toBe(true));
+      // Opening the host view starts the on-demand load — its busy would make the write a no-op.
+      setActiveView('host');
+      await vi.waitFor(() => expect(store.hostingWizard().busy).toBe(false));
+
+      await store.hostingSetEnabled(false);
+      // The refusal settled back to on: the host view stays, and the refusal is there to read.
+      expect(shellStub.closeView).not.toHaveBeenCalled();
+      expect(store.hostingEnabled()).toBe(true);
+      expect(store.hostMode()).toBe(true);
+      expect(store.hostingError()).toBe('not allowed');
     });
   });
 

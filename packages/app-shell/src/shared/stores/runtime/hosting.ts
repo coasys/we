@@ -193,10 +193,10 @@ export interface HostingLedgerNames {
 
 export function createHosting(deps: HostingDeps): HostingMembers {
   const { reactivity: r, credential } = deps;
-  /** Minutes to add to UTC for local time, at the platform's now; UTC without a clock. */
-  const localOffset = () => {
-    const now = deps.now?.();
-    return now === undefined ? 0 : -new Date(now).getTimezoneOffset();
+  /** Minutes to add to UTC for local time, at an instant or at the platform's now; UTC without a clock. */
+  const localOffset = (at?: number) => {
+    const t = at ?? deps.now?.();
+    return t === undefined ? 0 : -new Date(t).getTimezoneOffset();
   };
   const index = deps.index ?? new HostingIndexClient();
   const [blockReason, setBlockReason] = r.signal('');
@@ -242,6 +242,17 @@ export function createHosting(deps: HostingDeps): HostingMembers {
   const currency = () => ledgerNames()?.currency ?? 'the ledger';
   const rateRows = r.memo(() => meteredRateRows(rates(), deps.port()?.meteredOperations(models()) ?? [], unit()));
   const [enabled, setEnabled] = r.signal<boolean | null>(null);
+  /**
+   * What the last authoritative answer gave — a read, or the read-back after a write. `enabled`
+   * may run ahead of it on the switch's optimistic value; anything the app derives from hosting
+   * being on follows this one, so it moves only when the change has settled.
+   */
+  const [settledEnabled, setSettledEnabled] = r.signal<boolean | null>(null);
+  /** An authoritative `enabled` answer updates both; the optimistic write updates `enabled` alone. */
+  const commitEnabled = (value: boolean | null) => {
+    setEnabled(value);
+    setSettledEnabled(value);
+  };
   // The dashboard's online window follows a clock the platform timers advance — a plain `now()`
   // read at memo time would keep the first answer until something else invalidated it.
   const [clock, setClock] = r.signal(deps.now?.() ?? Number.NaN);
@@ -308,7 +319,7 @@ export function createHosting(deps: HostingDeps): HostingMembers {
     setModels([]);
     setRawHistory(null);
     setTransfer(null);
-    setEnabled(null);
+    commitEnabled(null);
     setBlockReason('');
     setBlockDetails('');
     setBlockRemedy('');
@@ -439,7 +450,7 @@ export function createHosting(deps: HostingDeps): HostingMembers {
         const reason: unknown = answers[5].reason;
         modelsError = reason instanceof Error ? reason.message : String(reason);
       }
-      if (answers[6].status === 'fulfilled') setEnabled(answers[6].value);
+      if (answers[6].status === 'fulfilled') commitEnabled(answers[6].value);
       const failures: Partial<Record<HostingWizardStep, string>> = {};
       const steps: HostingWizardStep[] = ['join', 'mode', 'prices', 'dashboard', 'account', 'prices', 'off', 'verify'];
       answers.forEach((answer, i) => {
@@ -581,7 +592,7 @@ export function createHosting(deps: HostingDeps): HostingMembers {
       try {
         const on = await port.hostingEnabled();
         // An answer issued before a newer write committed is older knowledge: the write stands.
-        if (deps.port() === port && stamp === enabledStamp) setEnabled(on);
+        if (deps.port() === port && stamp === enabledStamp) commitEnabled(on);
       } catch {
         // Settings reads it again, with the error where it belongs.
       }
@@ -609,7 +620,7 @@ export function createHosting(deps: HostingDeps): HostingMembers {
           failure ??= e;
         }
         if (!current()) return;
-        setEnabled(actual);
+        commitEnabled(actual);
         if (failure)
           throw failure instanceof Error
             ? failure
@@ -770,7 +781,9 @@ export function createHosting(deps: HostingDeps): HostingMembers {
       }),
     // Hosting is on: the app is a host and shows the host dashboard. Not only once setup is done,
     // since after a restart the wizard asks for the address check again, and the node still hosts.
-    hostMode: r.memo(() => allowed() && enabled() === true),
+    // Host mode follows the settled value only: a refused enable never swaps the views for a
+    // setting that rolled back, and the refusal is still read where the switch is.
+    hostMode: r.memo(() => allowed() && settledEnabled() === true),
     hostingDashboard: r.memo(() => {
       const page = rawHistory();
       return deriveHostingDashboard({
@@ -778,7 +791,7 @@ export function createHosting(deps: HostingDeps): HostingMembers {
         free: free(),
         rates: rateRows(),
         reachable: reachabilityOutcome() !== 'failure',
-        earnings: page ? summarizeEarnings(page, users(), unit(), localOffset()) : null,
+        earnings: page ? summarizeEarnings(page, users(), unit(), localOffset) : null,
         balance: balance(),
         unit: unit(),
         // Without a clock nobody counts as online; every real platform has one.
@@ -788,7 +801,8 @@ export function createHosting(deps: HostingDeps): HostingMembers {
     }),
     hostingEarnings: r.memo(() => {
       const page = rawHistory();
-      return page ? summarizeEarnings(page, users(), unit(), localOffset()) : null;
+      // A payment's date converts with the offset that instant had, not today's.
+      return page ? summarizeEarnings(page, users(), unit(), localOffset) : null;
     }),
     hostingTransferReview: r.memo(() => {
       const t = transfer();
