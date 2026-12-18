@@ -110,6 +110,9 @@ import { overlaySurfaceStyle } from '../../src/shared/overlaySurface';
 import { sharingPickerOptions } from '../../src/shared/sharingOptions';
 import { summarizeEarnings } from '../../src/shared/stores/runtime/hostingEarnings';
 import { meteredRateRows } from '../../src/shared/stores/runtime/hostingRates';
+import { describeTransfer, reviewTransfer } from '../../src/shared/stores/runtime/hostingTransfer';
+import { hostingUserRows, hostingUsersSummary } from '../../src/shared/stores/runtime/hostingUsersView';
+import { hostingWalletView } from '../../src/shared/stores/runtime/hostingWalletView';
 
 export interface Scenario {
   /** The schema to mount, exactly as the app would render it. */
@@ -4894,16 +4897,30 @@ const HOSTING_FIXTURE_RATES = [
   { description: 'Local LLM', price: 0.05 },
   { description: 'Speech transcription', price: 0.01 },
 ];
+/** The clock the fixture's "online" and "last seen" are read against, so screenshots do not drift. */
+const HOSTING_FIXTURE_NOW = Date.parse('2026-12-14T18:30:00Z');
+/** One metered user seen minutes ago and one free user seen two days ago. */
 const HOSTING_FIXTURE_USERS = [
   {
     email: 'tenant@example.org',
     id: 'did:tenant',
     credits: '25.00',
     freeAccess: false,
-    lastSeen: null,
+    lastSeen: '2026-12-14T18:26:00Z',
     walletAddress: 'uhCAkExampleTenantWalletKey',
+    perspectiveCount: 3,
+  },
+  {
+    email: null,
+    id: 'did:key:z6MkGuestExampleAgentForTheHostingFixture',
+    credits: '0.00',
+    freeAccess: true,
+    lastSeen: '2026-12-12T09:00:00Z',
+    walletAddress: null,
+    perspectiveCount: 1,
   },
 ];
+const HOSTING_FIXTURE_PAYOUT = 'uhCAkExampleOperatorPayoutKeyForTheHostingFixture0000';
 const HOSTING_FIXTURE_HISTORY = {
   entries: [
     toLedgerEntry({
@@ -4911,6 +4928,12 @@ const HOSTING_FIXTURE_HISTORY = {
       direction: 'incoming',
       timestamp: '2026-12-14T18:05:00Z',
       sender: 'uhCAkExampleTenantWalletKey',
+    }),
+    toLedgerEntry({
+      amount: '0.50',
+      direction: 'outgoing',
+      timestamp: '2026-12-13T10:15:00Z',
+      counterparty: HOSTING_FIXTURE_PAYOUT,
     }),
   ],
   readable: '',
@@ -4930,8 +4953,21 @@ const HOSTING_STEP_ORDER: HostingStep[] = ['mode', 'account', 'verify', 'join', 
  */
 const hostingSettings = (
   initial: HostingStep = 'account',
-  { allowed = true, failed = false, free = false }: { allowed?: boolean; failed?: boolean; free?: boolean } = {},
+  {
+    allowed = true,
+    failed = false,
+    free = false,
+    rates = HOSTING_FIXTURE_RATES,
+  }: { allowed?: boolean; failed?: boolean; free?: boolean; rates?: typeof HOSTING_FIXTURE_RATES } = {},
 ): Scenario => {
+  const fixtureUsers = HOSTING_FIXTURE_USERS.map((u) => ({ ...u, freeAccess: free || u.freeAccess }));
+  const [payoutAddress, setPayoutAddress] = createSignal('');
+  const [transferReview, setTransferReview] = createSignal('');
+  const userRows = hostingUserRows(
+    fixtureUsers,
+    summarizeEarnings(HOSTING_FIXTURE_HISTORY, fixtureUsers, LEDGER_UNIT),
+    HOSTING_FIXTURE_NOW,
+  );
   const reached = (target: HostingStep) =>
     initial !== 'off' && HOSTING_STEP_ORDER.indexOf(initial) >= HOSTING_STEP_ORDER.indexOf(target);
   const [step, setStep] = createSignal<HostingStep>(initial);
@@ -4959,6 +4995,7 @@ const hostingSettings = (
     reactivity: solidReactivity,
     desktop: true,
     timers: globalThis,
+    now: () => Date.now(),
     port: () => connectivityPort,
   });
   const runtimeStore = {
@@ -5013,14 +5050,10 @@ const hostingSettings = (
     },
     hostingTerms:
       '# ADAM Executor Index — Beta Terms of Service\n\n**DRAFT — PENDING LEGAL REVIEW**\n\nThis software is provided as beta software for testing and evaluation purposes only.\n\n## No Warranty\n\nTHE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.\n\n## Financial Risk\n\nHoloFuel held within this application is held in a beta environment and may be\nlost through software bugs, network issues, or other failures. You are strongly\nadvised to:\n\n- Keep balances small and limited to testing amounts\n- Move HoloFuel to a separate wallet regularly\n- Do not rely on balances shown in the application as an accurate record of\n  your holdings\n\nBy using this software you acknowledge and accept these risks.',
-    hostingRawRates: joined ? HOSTING_FIXTURE_RATES : [],
+    hostingRawRates: joined ? rates : [],
     hostingLedger: HOSTING_FIXTURE_LEDGER,
     hostingRates: {
-      rows: meteredRateRows(
-        joined ? HOSTING_FIXTURE_RATES : [],
-        meteredOperations(HOSTING_FIXTURE_MODELS),
-        LEDGER_UNIT,
-      ),
+      rows: meteredRateRows(joined ? rates : [], meteredOperations(HOSTING_FIXTURE_MODELS), LEDGER_UNIT),
       unmetered: [],
       unsaved: !joined,
     },
@@ -5029,8 +5062,33 @@ const hostingSettings = (
       HOSTING_FIXTURE_USERS,
       LEDGER_UNIT,
     ),
-    hostingTransferReview: '',
-    hostingUsers: joined || free ? HOSTING_FIXTURE_USERS.map((u) => ({ ...u, freeAccess: free })) : [],
+    get hostingTransferReview() {
+      return transferReview();
+    },
+    hostingUsers: joined || free ? fixtureUsers : [],
+    // The real views over the fixture's readings, as the store derives them.
+    hostingUserRows: joined || free ? userRows : [],
+    hostingUsersSummary: hostingUsersSummary(joined || free ? userRows : []),
+    hostingWalletView: hostingWalletView(
+      joined
+        ? {
+            agentKey: 'uhCAkExampleLocalHostingAgentKey',
+            balance: { amount: '12.50', unit: null, readable: '12.50 HF' },
+          }
+        : null,
+      joined ? HOSTING_FIXTURE_HISTORY : null,
+      fixtureUsers,
+      LEDGER_UNIT,
+    ),
+    get hostingPayoutAddress() {
+      return payoutAddress();
+    },
+    hostingSetPayoutAddress: (address: string) => {
+      record('payout')(address);
+      setPayoutAddress(address.trim());
+    },
+    hostingSetUserFreeAccess: record('user-free'),
+    hostingSetUserCredits: record('user-credits'),
     hostingWallet: joined ? 'Balance: 12.50 HF' : 'No balance yet.',
     hostingHistory: joined ? '+1.00 HF incoming · 2026-12-14 18:05' : 'No transactions yet.',
     hostingSetEnabled: (on: boolean) => {
@@ -5057,9 +5115,16 @@ const hostingSettings = (
     hostingSetRate: record('rate'),
     hostingSaveSuggestedRates: record('suggested'),
     hostingLoadWallet: record('wallet'),
-    hostingReviewTransfer: record('review'),
+    hostingReviewTransfer: (to: string, amount: string) => {
+      record('review')(to, amount);
+      const review = reviewTransfer(to, amount, fixtureUsers, { ...HOSTING_FIXTURE_LEDGER, isAddress: isAgentKey });
+      setTransferReview(typeof review === 'string' ? review : describeTransfer(review, LEDGER_UNIT));
+    },
     hostingConfirmTransfer: record('confirm'),
-    hostingCancelTransfer: record('cancel'),
+    hostingCancelTransfer: () => {
+      record('cancel')();
+      setTransferReview('');
+    },
   };
   return {
     registry: 'chrome',
@@ -5131,7 +5196,13 @@ const hostingBlocked = (legacyRefusal = true): Scenario => {
       send: unexpected,
     },
   };
-  const flow = createHosting({ reactivity: solidReactivity, desktop: true, timers: globalThis, port: () => port });
+  const flow = createHosting({
+    reactivity: solidReactivity,
+    desktop: true,
+    timers: globalThis,
+    now: () => Date.now(),
+    port: () => port,
+  });
   const runtimeStore: Record<string, unknown> = { ...flow };
   // The host normally unwraps accessors for the schema. Keep actions callable, state reactive.
   for (const key of [
@@ -5562,6 +5633,8 @@ export const scenarios: Record<string, (scale?: number) => Scenario> = {
   'hosting:prices': () => hostingSettings('prices'),
   'hosting:dashboard': () => hostingSettings('dashboard'),
   'hosting:free': () => hostingSettings('dashboard', { free: true }),
+  // Paid dashboard with one operation left at the node's default rate, for the price table's badge.
+  'hosting:settings': () => hostingSettings('dashboard', { rates: HOSTING_FIXTURE_RATES.slice(0, 2) }),
   'hosting:hidden': () => ({
     ...hostingSettings('account', { allowed: false }),
     node: { type: 'Column', children: [hostingSection] },
