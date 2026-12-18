@@ -433,7 +433,7 @@ export const storeEntries: StoreEntry[] = [
       spaceFeatures: { type: 'object' },
       spaceInvites: { type: 'object' },
       spaceSync: { type: 'object' },
-      spaceStatus: { type: 'object', properties: ['phase', 'state', 'light', 'groups'] },
+      spaceStatus: { type: 'object', properties: ['phase', 'state', 'light', 'summary', 'groups'] },
       spaceLog: { type: 'object', properties: ['available', 'level', 'following', 'dropped', 'text'] },
       memberDids: { type: 'array' },
       currentSpace: { type: 'object', model: 'Space' },
@@ -1712,7 +1712,7 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       spaceSync:
         "Record<datasetId, { light: 'synced' | 'waiting' | 'failed', label }> — the sync light of each shared space, and what it is doing in words that agree with it ('Synced', 'Joining', \"Can't sync\"); none for a space that does not sync. 'failed' when sync could not start or the last sync failed; 'waiting' while changes wait to be sent, the sync language holds entries back, or the space has not caught up; 'synced' otherwise. From the state each dataset carries, and the queue of the one space whose status is read, only while it is read. WE's own chrome only. Read one with weApp.spaces.spaceSync[space.id].light",
       spaceStatus:
-        "{ phase: 'off' | 'unavailable' | 'loading' | 'failed' | 'ready', state, light, groups: { title, rows: { label, value }[] }[] } — the Status section of the space watchSpaceStatus names, formatted for people: `state` and `light` as spaceSync's `label` and `light`, and the groups Sync, Sending, Stored and Sync language. 'unavailable' on a backend whose spaces never sync; 'failed' when the last read failed, with the groups of an earlier one. WE's own chrome only",
+        "{ phase: 'off' | 'unavailable' | 'loading' | 'failed' | 'ready', state, light, summary: { lastSync, nextSync, waiting, lastReceived, stored } | null, groups: { title, rows: { label, value }[] }[] } — the Status section of the space watchSpaceStatus names, formatted for people: `state` and `light` as spaceSync's `label` and `light`; `summary` the few facts a short account leads with ('12 s ago', 'in 3 s', 'Nothing', '3 h ago', '6,021 links'; '' where the backend has not said), null before a read; and the groups Sync, Sending, Stored and Sync language. 'unavailable' on a backend whose spaces never sync; 'failed' when the last read failed, with the groups of an earlier one. WE's own chrome only",
       spaceLog:
         "{ available, level, following, dropped, text } — the log of the code that syncs the watched space: the level shown, whether it reads new lines every 2 seconds, whether lines were dropped (the log has a gap), and the lines as text, oldest first: the newest 2,000, up to 512 KiB of text, as the backend's own ring holds. Only the watched space's lines: never another's. `available` is false on a backend with no sync log, until the first read answers, and when the backend refuses the log to this agent. WE's own chrome only",
       spaceGate:
