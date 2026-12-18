@@ -38,11 +38,13 @@ export interface RailRowOptions {
    * window, shutting it, so what was chosen is what shows (`closeWhenCompact`).
    */
   onChoose?: SchemaProp;
+  /** The rows' `face` — see `RailItemOptions.face`. Defaults to `row`. */
+  face?: 'row' | 'tile';
 }
 
 /** The ways to a new space: a group's `after`, under the spaces. */
 export function railAddSpace(opts: RailRowOptions = {}): SchemaNode[] {
-  return [
+  const rows: SchemaNode[] = [
     // Keyed: a space's assistant points at them by these.
     {
       ...railItem({
@@ -61,6 +63,76 @@ export function railAddSpace(opts: RailRowOptions = {}): SchemaNode[] {
       key: 'join-space',
     },
   ];
+  if (opts.face !== 'tile') return rows;
+  /*
+    In a rail of tiles, one tile for both: a dashed square that opens a menu of the two. Two tiles
+    would read as two more spaces; the menu costs a click, which a rail with no room for words pays.
+    While the rail is open (a phone's menu) the two rows are drawn, labelled, as ever.
+  */
+  const tile: SchemaNode = {
+    type: 'Row',
+    key: 'add-space',
+    props: { width: '100%', ax: 'center', display: { $: "local.expanded ? 'none' : 'flex'" } },
+    children: [
+      {
+        type: 'DropdownMenu',
+        props: {
+          placement: 'right-start',
+          items: [
+            { id: 'create', label: 'Create a space', icon: 'plus' },
+            { id: 'join', label: 'Join a space', icon: 'link' },
+          ],
+          onSelect: [
+            {
+              $if: {
+                condition: { $: "arg.id == 'create'" },
+                then: chosen(opts.onChoose, { $invoke: 'shell.openCreateSpace' }),
+              },
+            },
+            {
+              $if: {
+                condition: { $: "arg.id == 'join'" },
+                then: chosen(opts.onChoose, { $invoke: 'shell.openJoinSpace' }),
+              },
+            },
+          ],
+        },
+        children: [
+          {
+            type: 'we-tooltip',
+            props: { content: 'Add a space', placement: 'right' },
+            children: [
+              {
+                type: 'we-button',
+                props: {
+                  variant: 'bare',
+                  label: 'Add a space',
+                  width: '2.625rem',
+                  height: '2.625rem',
+                  p: '0',
+                  r: '30%',
+                  ax: 'center',
+                  ay: 'center',
+                  border: '1px dashed border',
+                  color: 'text-faint',
+                  hoverProps: { color: 'text', border: '1px dashed border-strong' },
+                },
+                children: [{ type: 'we-icon', props: { name: 'plus', size: '1.125rem' } }],
+              },
+            ],
+          },
+        ],
+      },
+    ],
+  };
+  return [
+    tile,
+    {
+      type: 'Column',
+      props: { width: '100%', gap: '200', display: { $: "local.expanded ? 'flex' : 'none'" } },
+      children: rows,
+    },
+  ];
 }
 
 export interface RailAccountOptions extends RailRowOptions {
@@ -68,6 +140,11 @@ export interface RailAccountOptions extends RailRowOptions {
   about?: string;
   /** Where the menu opens: `'right-end'`, beside the rail, unless the rail can be the window's width. */
   placement?: SchemaProp;
+  /**
+   * The person's own availability, drawn as a dot on their face's corner while it holds — green,
+   * the `success` tone. An expression, read from wherever the app keeps it. Omitted, no dot.
+   */
+  present?: SchemaProp;
 }
 
 /** The person at the foot of the rail, and the question a guest is asked before logging out. */
@@ -127,9 +204,12 @@ export function railAccount(opts: RailAccountOptions = {}): SchemaNode[] {
           name: { $: 'identity.ownProfile.name' },
           // The person, not this device, so every one of their devices draws them in one colour.
           hash: { $: 'last(identity.ownDids) ?? me.did' },
+          person: true,
+          ...(opts.present !== undefined && { present: opts.present }),
         },
         label: { $: 'identity.ownProfile.name' },
         active: { $: "shell.activeView == 'profile'" },
+        ...(opts.face && { face: opts.face, tooltip: { $: 'identity.ownProfile.name' } }),
       }),
     ],
   };
@@ -143,5 +223,17 @@ export function railAccount(opts: RailAccountOptions = {}): SchemaNode[] {
     cancelLabel: 'Stay signed in',
     confirm: { $invoke: 'weApp.session.logout' },
   });
-  return [menu, guestQuestion];
+  /*
+    A menu's trigger is as wide as what it holds, so a tile in it has nothing to be centred in: the
+    rail's width is given here, around the menu, instead.
+  */
+  const placed: SchemaNode =
+    opts.face === 'tile'
+      ? {
+          type: 'Row',
+          props: { width: '100%', ax: { $: "local.expanded ? 'start' : 'center'" } },
+          children: [menu],
+        }
+      : menu;
+  return [placed, guestQuestion];
 }
