@@ -150,6 +150,8 @@ export interface MessagesStore {
   decline: (key: string) => Promise<void>;
   /** Decline, and mute everywhere the person it is with (in a group, whoever wrote last). */
   block: (key: string) => Promise<void>;
+  /** Unmute somebody blocked: what they write is heard again, and a new conversation with them waits as a request. */
+  unblock: (did: string) => Promise<void>;
   /** Look again at who this person can start a conversation with. */
   refreshPeople: () => Promise<void>;
 }
@@ -761,6 +763,10 @@ export function createMessagesStore(deps: MessagesStoreDeps): MessagesStore {
     for (const did of c ? blockedIn(c) : []) await deps.setAgentMuted(did, true);
   }
 
+  async function unblock(did: string): Promise<void> {
+    if (did) await deps.setAgentMuted(did, false);
+  }
+
   return {
     offered: memo(() => deps.offered()),
     available,
@@ -785,6 +791,7 @@ export function createMessagesStore(deps: MessagesStoreDeps): MessagesStore {
     accept,
     decline,
     block,
+    unblock,
     refreshPeople,
   };
 }

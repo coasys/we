@@ -3062,6 +3062,54 @@
       "group": "chrome-only",
       "kind": "action"
     },
+    "activityStore.needs": {
+      "group": "chrome-only",
+      "kind": "state"
+    },
+    "activityStore.accept": {
+      "group": "chrome-only",
+      "kind": "action"
+    },
+    "activityStore.decline": {
+      "group": "chrome-only",
+      "kind": "action"
+    },
+    "activityStore.later": {
+      "group": "chrome-only",
+      "kind": "action"
+    },
+    "activityStore.agree": {
+      "group": "chrome-only",
+      "kind": "action"
+    },
+    "activityStore.against": {
+      "group": "chrome-only",
+      "kind": "action"
+    },
+    "activityStore.reply": {
+      "group": "chrome-only",
+      "kind": "action"
+    },
+    "activityStore.preferences": {
+      "group": "chrome-only",
+      "kind": "state"
+    },
+    "activityStore.setPreference": {
+      "group": "chrome-only",
+      "kind": "action"
+    },
+    "activityStore.spaceLevels": {
+      "group": "chrome-only",
+      "kind": "state"
+    },
+    "activityStore.setSpaceLevel": {
+      "group": "chrome-only",
+      "kind": "action"
+    },
+    "activityStore.muteSpace": {
+      "group": "chrome-only",
+      "kind": "action"
+    },
     "messagesStore.offered": {
       "group": "chrome-only",
       "kind": "state"
@@ -3149,6 +3197,10 @@
       "kind": "action"
     },
     "messagesStore.block": {
+      "group": "chrome-only",
+      "kind": "action"
+    },
+    "messagesStore.unblock": {
       "group": "chrome-only",
       "kind": "action"
     },

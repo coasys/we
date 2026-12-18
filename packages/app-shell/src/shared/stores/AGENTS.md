@@ -828,10 +828,22 @@ weApp.activity (WE's own we://app/activity contract, 0.1.0; needs WE):
 - State:
   - available: boolean — the app in use has Activity (its meta.offersActivity). Show the way into one only where it is true
   - items: { id, kind: 'reply' | 'mention' | 'going' | 'maybe' | 'reaction', author, at, text, about, opens, others?, spaceId, spaceName, spaceAvatar, isNew, today }[] — what happened to this person across every space they are in, newest first: an answer to something they wrote, a message naming them, somebody coming to their event, people reacting to something they wrote (one row per thing reacted to: `author` the latest to react, `others` how many more). `author` is who did it, `text` what they said, `about` what it was about in a few words, `isNew` whether it had not been seen when Activity was last opened, `today` whether it happened today by the person's clock (for a Today group). Empty where the app has no Activity
-  - unread: number — how many have come since Activity was last opened, for a dot or a count on the way into it
+  - unread: number — how many have come since Activity was last opened, what is waiting on the person included, for a dot or a count on the way into it
+  - needs: { id, kind: 'step' | 'assigned', author, at, about, text, note, opens, entity?, isNew, spaceId, spaceName, spaceAvatar, involvement?, part?, partName?, workflow?, workflowLabel?, to?, toLabel?, stateLabel?, agree?, steps?: { label, stage: 'done' | 'current' | 'asked' | 'ahead' }[], replies?: { id, author, at, text }[] }[] — what is waiting on this person across every space, newest first. A `step` is a move in a workflow their agreement counts toward and that they have not answered: `about` is the record, `text` what it says, `note` how far the agreement has come ('Needs 7 before it moves on · 6 so far'), `agree` what agreeing is called, `steps` the workflow's states in order for a step line, `replies` what was said under the record. `assigned` is a part somebody else gave them (`author`), named `partName` ('Assigned'), on the record `about`
+  - preferences: { inWe: Record<kind, boolean>, onComputer: Record<kind, boolean>, quietHours, whenClosed, whoCanMessage } — what the person wants to hear about, every answer filled in; kinds are 'messages', 'waiting', 'given', 'mention', 'reply', 'events', 'reaction'. A kind off `inWe` is left out of Activity and its counts. `onComputer`, `quietHours` and `whenClosed` are kept for a host that pops things up
+  - spaceLevels: Record<spaceId, { level: 'everything' | 'mine' | 'nothing', mutedUntil, muted }> — how much of each space the person hears, by its dataset id. A space at 'nothing', or `muted` for a while, keeps its rows without a dot or a count
 - Actions:
   - markSeen(): says all of it has been seen, as of now, so `unread` goes to 0. Rows that were new keep `isNew` until it is called again. Call it from the press that opens Activity
-  - openItem(id: string): goes to what a row is about, in its space
+  - openItem(id: string): goes to what a row of `items` or `needs` is about, in its space
+  - accept(id: string): takes on a part somebody gave the person (an `assigned` row); it stops waiting
+  - decline(id: string): comes off a part somebody gave the person (an `assigned` row) — the person's "can't"
+  - later(id: string): puts a row of `needs` aside until the app is opened again
+  - agree(id: string, note?: string): agrees to the move a `step` row waits on, with a word if given
+  - against(id: string): votes against the move a `step` row waits on
+  - reply(id: string, text: string): answers the record a row of `needs` is about, as a reply under it in its space
+  - setPreference(key: string, value: boolean | string): changes one of `preferences`: 'inWe.<kind>', 'onComputer.<kind>', 'quietHours', 'whenClosed', 'whoCanMessage'
+  - setSpaceLevel(spaceId: string, level: 'everything' | 'mine' | 'nothing'): how much of one space the person hears
+  - muteSpace(spaceId: string, length: '1h' | 'tomorrow' | 'week' | ''): mutes one space for a while; '' ends the mute
 
 weApp.messages (WE's own we://app/messages contract, 0.1.0; needs WE):
 - State:
@@ -857,6 +869,7 @@ weApp.messages (WE's own we://app/messages contract, 0.1.0; needs WE):
   - accept(key: string): answers a request yes; it joins the conversations and opens
   - decline(key: string): answers a request no, or leaves a conversation; what else arrives in it is dropped
   - block(key: string): declines, and mutes everywhere the person it is with
+  - unblock(did: string): unmutes somebody blocked (one of `identity.mutedDids`), everywhere
   - refreshPeople(): looks again at who this person shares a space with
 
 weApp.policy (WE's own we://app/policy contract, 0.1.0; needs WE):

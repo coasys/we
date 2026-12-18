@@ -4,7 +4,7 @@
  *
  * Run once under each reactivity port, against the in-memory backend.
  */
-import { CollectionBlock, getEntity, Involvement, ReadMarker, Signal } from '@we/entities';
+import { CollectionBlock, getEntity, Involvement, InvolvementType, ReadMarker, Signal } from '@we/entities';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { activityMarkerNode } from '../src/shared/activityMatches';
@@ -89,6 +89,9 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     const opened: string[] = [];
     const [offered, setOffered] = h.reactivity.signal(offeredAtFirst);
     const [muted, setMuted] = h.reactivity.signal<string[]>([]);
+    // The person's settings everywhere, kept as the host keeps them: one object of groups.
+    const [settings, setSettings] = h.reactivity.signal<Record<string, Record<string, unknown>>>({});
+    const ran: string[] = [];
     let activity!: ActivityStore;
     const start = async () => {
       disposers.push(
@@ -103,10 +106,21 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
             ownDids: () => [ME],
             mutedDids: muted,
             markRead: (node, space) => h.ctx.runCore('markRead', { node, space }, root),
-            openRecord: (space, record, kind) => {
-              opened.push(`${space} ${kind} ${record}`);
+            openRecord: (space, record, kind, entity) => {
+              opened.push(`${space} ${entity ?? kind} ${record}`);
               return Promise.resolve();
             },
+            run: (operation, args, handle) => {
+              ran.push(operation);
+              return h.ctx.runCore(operation.replace(/^core\./, ''), args, handle);
+            },
+            agentSettings: settings,
+            setAgentSetting: (group, key, value) => {
+              setSettings({ ...settings(), [group]: { ...settings()[group], [key]: value } });
+              return Promise.resolve();
+            },
+            setSpaceSetting: (space, group, key, value) =>
+              h.ctx.runCore('setMyModuleSetting', { space, group, key, value }, root),
           });
         }),
       );
@@ -122,6 +136,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       opened,
       setOffered,
       setMuted,
+      ran,
       start,
       found: () => count(reads.find),
       watched: () => count(reads.watch),
@@ -248,11 +263,12 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     }
     expect(t.found()).toBe(before);
     await t.timers.pass(LULL_MS);
-    // Two reads: the newest, and the person's own. Nobody's answers to an event they do not have.
-    expect(t.found()).toBe(before + 2);
+    // Three reads: the newest, the person's own, and the parts they hold. Nobody's answers to an event
+    // they do not have, and no kinds of part while nobody else gave them one.
+    expect(t.found()).toBe(before + 3);
     expect(activity.unread()).toBe(3);
     await t.timers.pass(LONGEST_WAIT_MS * 10);
-    expect(t.found()).toBe(before + 2);
+    expect(t.found()).toBe(before + 3);
   });
 
   it('does not wait for ever in a space that never goes quiet', async () => {
@@ -287,6 +303,81 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     await flush();
     // Opened again: only what came since the last time is new.
     expect(activity.items().map((i) => i.isNew)).toEqual([true, false]);
+  });
+
+  it('says what somebody else gave the person, and stops once they take it on or come off it', async () => {
+    const t = await build();
+    await InvolvementType.create(t.a, { name: 'Assigned', slug: 'assignee', semantic: 'responsible' });
+    await InvolvementType.create(t.a, { name: 'Going', slug: 'going', semantic: 'committed', reflexive: true });
+    const bins = await CollectionBlock.create(t.a, { kind: 'post', title: 'Bins out' });
+    const stairs = await CollectionBlock.create(t.a, { kind: 'post', title: 'Sweep the stairs' });
+    const given = await t.h.as(ROSA, () => Involvement.create(t.a, { agent: ME, kind: 'assignee', node: bins.id }));
+    await new Promise((resolve) => setTimeout(resolve, 3));
+    await t.h.as(ROSA, () => Involvement.create(t.a, { agent: ME, kind: 'assignee', node: stairs.id }));
+    // Not given by anybody else: their own part, and an answer only they give.
+    await Involvement.create(t.a, { agent: ME, kind: 'assignee', node: stairs.id });
+    await t.h.as(ROSA, () => Involvement.create(t.a, { agent: ROSA, kind: 'going', node: bins.id }));
+    const activity = await t.start();
+    expect(activity.needs().map((n) => [n.kind, n.author, n.about, n.partName, n.spaceName])).toEqual([
+      ['assigned', ROSA, 'Sweep the stairs', 'Assigned', 'Allotment'],
+      ['assigned', ROSA, 'Bins out', 'Assigned', 'Allotment'],
+    ]);
+    // What waits counts toward the dot like anything else new.
+    expect(activity.unread()).toBe(2);
+    const bin = `assigned:${given.id}`;
+    await activity.openItem(bin);
+    expect(t.opened).toEqual([`ds-a CollectionBlock ${bins.id}`]);
+    await activity.accept(bin);
+    await flush();
+    expect(activity.needs().map((n) => n.about)).toEqual(['Sweep the stairs']);
+    await activity.decline(activity.needs()[0].id);
+    await t.timers.pass(LULL_MS);
+    expect(t.ran).toEqual(['core.setOwnInvolvement']);
+    expect(activity.needs()).toEqual([]);
+  });
+
+  it('puts a row aside for later, and hears nothing of a kind switched off', async () => {
+    const t = await build();
+    await InvolvementType.create(t.a, { name: 'Assigned', slug: 'assignee', semantic: 'responsible' });
+    const bins = await CollectionBlock.create(t.a, { kind: 'post', title: 'Bins out' });
+    await t.h.as(ROSA, () => Involvement.create(t.a, { agent: ME, kind: 'assignee', node: bins.id }));
+    const post = await CollectionBlock.create(t.a, { kind: 'post', textContent: 'Who has a ladder?' });
+    await reply(t.h, ROSA, t.a, post.id, 'I do');
+    const activity = await t.start();
+    activity.later(activity.needs()[0].id);
+    await flush();
+    expect(activity.needs()).toEqual([]);
+    expect(activity.preferences().inWe.reply).toBe(true);
+    await activity.setPreference('inWe.reply', false);
+    await flush();
+    expect(activity.preferences().inWe.reply).toBe(false);
+    expect(activity.items()).toEqual([]);
+    expect(activity.unread()).toBe(0);
+  });
+
+  it('keeps a space turned down without a dot, and a muted one until its mute ends', async () => {
+    const t = await build();
+    const post = await CollectionBlock.create(t.a, { kind: 'post', textContent: 'Who has a ladder?' });
+    await reply(t.h, ROSA, t.a, post.id, 'I do');
+    const activity = await t.start();
+    expect(activity.spaceLevels()['ds-a']).toEqual({ level: 'mine', mutedUntil: '', muted: false });
+    await activity.setSpaceLevel('ds-a', 'nothing');
+    await flush();
+    expect(activity.spaceLevels()['ds-a'].level).toBe('nothing');
+    // Still there, without a dot or a count.
+    expect(activity.items().map((i) => [i.text, i.isNew])).toEqual([['I do', false]]);
+    expect(activity.unread()).toBe(0);
+    await activity.setSpaceLevel('ds-a', 'mine');
+    await flush();
+    expect(activity.unread()).toBe(1);
+    await activity.muteSpace('ds-a', '1h');
+    await flush();
+    expect(activity.spaceLevels()['ds-a'].muted).toBe(true);
+    expect(activity.unread()).toBe(0);
+    await activity.muteSpace('ds-a', '');
+    await flush();
+    expect(activity.spaceLevels()['ds-a']).toEqual({ level: 'mine', mutedUntil: '', muted: false });
+    expect(activity.unread()).toBe(1);
   });
 
   it('leaves out a space it cannot read, and still says the rest', async () => {

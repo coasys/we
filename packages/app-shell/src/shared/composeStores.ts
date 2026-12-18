@@ -531,8 +531,19 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
     mutedDids: () => spaceStore.mutedDids(),
     markRead: (node, space) =>
       operations.invoke('core.markRead', { node, space }, { dataset: datasetStore.rootDataset()?.handle }),
-    openRecord: (spaceId, recordId, kind) =>
-      spaceStore.navigateToSpace(spaceId, recordView('CollectionBlock', recordId, kind)),
+    openRecord: (spaceId, recordId, kind, entity) =>
+      spaceStore.navigateToSpace(spaceId, recordView(entity ?? 'CollectionBlock', recordId, kind)),
+    workflows: () => sessionStore.backendPorts()?.workflows,
+    run: (operation, args, handle) => operations.invoke(operation, args, { dataset: handle }),
+    // What the person wants to hear about is kept where their other settings are, in their own dataset.
+    agentSettings: () => datasetStore.agentSettings()?.moduleSettings,
+    setAgentSetting: (group, key, value) => spaceStore.setAgentModuleSetting(group, key, value),
+    setSpaceSetting: (space, group, key, value) =>
+      operations.invoke(
+        'core.setMyModuleSetting',
+        { space, group, key, ...(value === undefined ? {} : { value }) },
+        { dataset: datasetStore.rootDataset()?.handle },
+      ),
   });
   /*
     Conversations with people outside any space, for an app that has Messages and a backend with a
