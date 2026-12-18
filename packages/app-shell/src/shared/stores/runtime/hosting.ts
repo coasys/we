@@ -382,6 +382,16 @@ export function createHosting(deps: HostingDeps): HostingMembers {
     setError('');
     setErrorStep(null);
     setLoadErrors({});
+    // A restored URL was kept while there was no port to run the endpoint check; one the check
+    // now rejects is forgotten — out of storage, and off the field while it still fills it.
+    if (port)
+      r.untrack(() => {
+        const stored = deps.storage?.getItem(HOSTING_PUBLIC_URL_KEY);
+        if (stored && !storablePublicUrl(stored, port)) {
+          deps.storage?.removeItem(HOSTING_PUBLIC_URL_KEY);
+          if (publicUrl() === stored) setPublicUrl('');
+        }
+      });
   });
   r.onCleanup(() => {
     generation++;

@@ -121,13 +121,14 @@ describe.each(reactivityPorts)('hosting under %s', (_, makePort) => {
     desktop = true,
     checkServerFiles?: () => Promise<string | null>,
     storage?: Map<string, string>,
+    withPort = true,
     now: () => number = () => Date.now(),
   ) {
     const r: ReactivityPort = makePort();
     const node = port();
     const index = client();
     const credential = createCredential(r);
-    const [active, setActive] = r.signal<HostingAdminPort | undefined>(node);
+    const [active, setActive] = r.signal<HostingAdminPort | undefined>(withPort ? node : undefined);
     let flow!: ReturnType<typeof createHosting>;
     cleanups.push(
       r.root(() => {
@@ -199,11 +200,29 @@ describe.each(reactivityPorts)('hosting under %s', (_, makePort) => {
     expect(mount(true, undefined, storage).flow.hostingReachability().publicUrl).toBe('');
     expect(storage.has(HOSTING_PUBLIC_URL_KEY)).toBe(false);
   });
+  it('keeps a restored URL while no port can check it, then clears one the endpoint check rejects', () => {
+    for (const bad of ['http://host.example', 'https://host.example/proxy']) {
+      const storage = new Map([[HOSTING_PUBLIC_URL_KEY, bad]]);
+      const { flow, node, setActive } = mount(true, undefined, storage, false);
+      // While the backend port is missing the endpoint check cannot run: the saved value is kept.
+      expect(flow.hostingReachability().publicUrl).toBe(bad);
+      expect(storage.get(HOSTING_PUBLIC_URL_KEY)).toBe(bad);
+      // Once it arrives the check runs on the restored value and a rejected one is forgotten.
+      setActive(node);
+      expect(flow.hostingReachability().publicUrl).toBe('');
+      expect(storage.has(HOSTING_PUBLIC_URL_KEY)).toBe(false);
+    }
+    const good = new Map([[HOSTING_PUBLIC_URL_KEY, 'https://host.example:12001']]);
+    const kept = mount(true, undefined, good, false);
+    kept.setActive(kept.node);
+    expect(kept.flow.hostingReachability().publicUrl).toBe('https://host.example:12001');
+    expect(good.get(HOSTING_PUBLIC_URL_KEY)).toBe('https://host.example:12001');
+  });
 
   it('after a restart, shows the dashboard at once and re-checks the saved address in the background', async () => {
     const storage = new Map([[HOSTING_PUBLIC_URL_KEY, 'https://host.example']]);
     const at = new Date(2026, 11, 18, 19, 5).getTime();
-    const { flow, node } = mount(true, undefined, storage, () => at);
+    const { flow, node } = mount(true, undefined, storage, true, () => at);
     let answer!: (value: HostingEndpoint) => void;
     const probe = vi.mocked(node.checkReachable!).mockImplementation(
       () =>

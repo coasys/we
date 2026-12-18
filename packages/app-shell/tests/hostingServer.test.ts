@@ -72,12 +72,14 @@ describe.each(reactivityPorts)('hosting server under %s', (_, makePort) => {
       verifyOk?: () => boolean;
       copyText?: (text: string) => Promise<boolean>;
       publicUrl?: string;
+      fileCheckMs?: number;
     } = {},
   ) {
     const r: ReactivityPort = makePort();
     const credential = createCredential(r);
     const [active, setActive] = r.signal<RuntimeAdminPort | undefined>(node);
     const [verified, setVerified] = r.signal(false);
+    const [typedUrl, setTypedUrl] = r.signal(extra.publicUrl ?? '');
     const verify = vi.fn(async () => {
       setVerified(extra.verifyOk ? extra.verifyOk() : true);
     });
@@ -99,12 +101,12 @@ describe.each(reactivityPorts)('hosting server under %s', (_, makePort) => {
           verified,
           reachabilityStatus: () => 'HTTPS did not answer',
           hostingBusy: () => false,
-          retry: { attempts: 3, delayMs: 1, busyWaitMs: 10 },
-          publicUrl: () => extra.publicUrl ?? '',
+          retry: { attempts: 3, delayMs: 1, busyWaitMs: 10, fileCheckMs: extra.fileCheckMs },
+          publicUrl: typedUrl,
         });
       }),
     );
-    return { s, credential, verify, setActive };
+    return { s, credential, verify, setActive, setTypedUrl };
   }
 
   it('copies a safe prompt and reports clipboard refusal instead of success', async () => {
@@ -183,7 +185,11 @@ describe.each(reactivityPorts)('hosting server under %s', (_, makePort) => {
   it('restart without reload re-verifies, retrying a node still starting, never false success', async () => {
     const node = runtimePort({ enabled: true });
     let n = 0;
-    const { s, verify } = mount(node.port, { restart: vi.fn(async () => {}) }, { verifyOk: () => ++n >= 2 });
+    const { s, verify } = mount(
+      node.port,
+      { restart: vi.fn(async () => {}) },
+      { verifyOk: () => ++n >= 2, publicUrl: 'https://host.example' },
+    );
     await s.hostingRestartServer('https://host.example');
     expect(verify).toHaveBeenCalledTimes(2);
     expect(s.hostingServer().status).toMatch(/answer/);
@@ -192,10 +198,30 @@ describe.each(reactivityPorts)('hosting server under %s', (_, makePort) => {
 
   it('gives up after bounded retries with the probe reason', async () => {
     const node = runtimePort({ enabled: true });
-    const { s, verify } = mount(node.port, { restart: vi.fn(async () => {}) }, { verifyOk: () => false });
+    const { s, verify } = mount(
+      node.port,
+      { restart: vi.fn(async () => {}) },
+      { verifyOk: () => false, publicUrl: 'https://host.example' },
+    );
     await s.hostingRestartServer('https://host.example');
     expect(verify).toHaveBeenCalledTimes(3);
     expect(s.hostingServer().error).toMatch(/HTTPS did not answer/);
+  });
+
+  it('does not re-verify an address the operator cleared while a retry waited', async () => {
+    const node = runtimePort({ enabled: true });
+    const { s, verify, setTypedUrl } = mount(
+      node.port,
+      { restart: vi.fn(async () => {}) },
+      { verifyOk: () => false, publicUrl: 'https://host.example' },
+    );
+    // The field is editable again once a failed attempt enters its delay; clearing it ends the
+    // retries rather than letting Verify re-save the old address.
+    verify.mockImplementationOnce(async () => setTypedUrl(''));
+    await s.hostingRestartServer('https://host.example');
+    expect(verify).toHaveBeenCalledTimes(1);
+    expect(s.hostingServer().status).toBe('Restarted.');
+    expect(s.hostingServer().error).toBe('');
   });
 
   it('stores only a non-secret resume intent before a reloading restart', async () => {
@@ -242,13 +268,36 @@ describe.each(reactivityPorts)('hosting server under %s', (_, makePort) => {
     const storage = memoryStorage();
     storage.setItem(HOSTING_RESUME_KEY, JSON.stringify({ publicUrl: 'https://h', at: 1000, file: FILE }));
     const node = runtimePort({ enabled: true });
-    const { verify, setActive } = mount(undefined, { restart: vi.fn() }, { storage, now: () => 2000 });
+    // After the reload the field restores the remembered address — the one the intent names.
+    const { verify, setActive } = mount(
+      undefined,
+      { restart: vi.fn() },
+      { storage, now: () => 2000, publicUrl: 'https://h' },
+    );
     expect(verify).not.toHaveBeenCalled();
     setActive(node.port);
     await until(() => verify.mock.calls.length > 0);
     expect(verify).toHaveBeenCalledWith('https://h');
     expect(storage.data.has(HOSTING_RESUME_KEY)).toBe(false);
   });
+
+  for (const saved of ['', 'https://older.example']) {
+    it(`resumes the intent once after reload when the remembered URL is ${saved ? 'older' : 'empty'}`, async () => {
+      const storage = memoryStorage();
+      storage.setItem(HOSTING_RESUME_KEY, JSON.stringify({ publicUrl: 'https://h', at: 1000, file: FILE }));
+      const node = runtimePort({ enabled: true });
+      const { verify, setActive } = mount(
+        undefined,
+        { restart: vi.fn() },
+        { storage, now: () => 2000, publicUrl: saved, verifyOk: () => true },
+      );
+      setActive(node.port);
+      await until(() => verify.mock.calls.length > 0);
+      expect(verify).toHaveBeenCalledTimes(1);
+      expect(verify).toHaveBeenCalledWith('https://h');
+      expect(storage.data.has(HOSTING_RESUME_KEY)).toBe(false);
+    });
+  }
 
   it('drops an expired or foreign-file intent without probing', async () => {
     const storage = memoryStorage();
@@ -402,6 +451,54 @@ describe.each(reactivityPorts)('hosting server under %s', (_, makePort) => {
     expect(save).toHaveBeenCalledWith('hunter33');
   });
 
+  it('does not check a retained password file when the saved settings switch SMTP off', async () => {
+    const node = runtimePort({
+      enabled: true,
+      smtp_config: {
+        enabled: true,
+        host: 'smtp.example',
+        port: 25,
+        username: 'u',
+        from_address: 'a@b',
+        password_file: '/gone-password',
+      },
+    });
+    const checkFiles = vi.fn(async (_files: { path: string }[]): Promise<HostFileCheck[]> => []);
+    const { s } = mount(node.port, { restart: vi.fn(), checkFiles });
+    await s.loadHostingServer();
+    // The form still names the retained path, but the proposed settings disable SMTP.
+    s.hostingServerSet('smtpEnabled', false);
+    await s.hostingSaveServerSettings();
+    expect(checkFiles).not.toHaveBeenCalled();
+    expect(s.hostingServer().error).toBe('');
+    expect(node.writes[0].multi_user_config).toMatchObject({ smtp_config: { enabled: false } });
+  });
+
+  it('rechecks without the password file a credential entered mid-check replaces', async () => {
+    const node = runtimePort({
+      enabled: true,
+      smtp_config: {
+        enabled: true,
+        host: 'smtp.example',
+        port: 25,
+        username: 'u',
+        from_address: 'a@b',
+        password_file: '/gone-password',
+      },
+    });
+    const { s, credential } = mount(node.port, {
+      restart: vi.fn(),
+      checkFiles: async (files: { path: string }[]) => {
+        credential.set('hunter44'); // the password lands while the host is still looking
+        return files.map(({ path }) => ({ path, exists: false, isFile: false, readable: false }));
+      },
+    });
+    await s.loadHostingServer();
+    // A typed password replaces the file, so its being missing no longer refuses Verify.
+    expect(await s.checkServerFiles()).toBeNull();
+    expect(s.hostingServer().fileErrors.smtpPasswordFile).toBe('');
+  });
+
   it('asks nothing of a host that cannot check files', async () => {
     const node = runtimePort({ enabled: true });
     const { s } = mount(node.port, { restart: vi.fn() });
@@ -454,6 +551,37 @@ describe.each(reactivityPorts)('hosting server under %s', (_, makePort) => {
     expect(s.hostingServer().fileErrors.tlsCertPath).toBe('');
   });
 
+  it('fails a file check that never answers in time and ignores the late answer', async () => {
+    const node = runtimePort({ enabled: true });
+    let finish!: (checks: HostFileCheck[]) => void;
+    const checkFiles = vi.fn(
+      (_files: { path: string }[]) => new Promise<HostFileCheck[]>((resolve) => (finish = resolve)),
+    );
+    const { s } = mount(node.port, { restart: vi.fn(), checkFiles }, { fileCheckMs: 5 });
+    await s.loadHostingServer();
+    s.hostingServerSet('tlsEnabled', true);
+    s.hostingServerSet('tlsCertPath', '/stalled/cert.pem');
+    s.hostingServerSet('tlsKeyPath', '/stalled/key.pem');
+    const done = s.hostingSaveServerSettings();
+    // The deadline fails the check and releases the save: busy drops, nothing is written.
+    await until(() => s.hostingServer().error.includes('timed out'));
+    expect(s.hostingServer().busy).toBe(false);
+    expect(s.hostingServer().fileErrors.tlsCertPath).toBe(
+      'Certificate file could not be checked (timed out): /stalled/cert.pem',
+    );
+    expect(node.writes).toHaveLength(0);
+    // The host answering after the deadline changes nothing.
+    finish([
+      { path: '/stalled/cert.pem', exists: true, isFile: true, readable: true, contentOk: true },
+      { path: '/stalled/key.pem', exists: true, isFile: true, readable: true, contentOk: true },
+    ]);
+    await done;
+    await flush();
+    expect(s.hostingServer().fileErrors.tlsCertPath).toBe(
+      'Certificate file could not be checked (timed out): /stalled/cert.pem',
+    );
+  });
+
   it('refuses the reachability step when the form kept changing through every check', async () => {
     const node = runtimePort({ enabled: true });
     let s!: ReturnType<typeof mount>['s'];
@@ -495,7 +623,11 @@ describe.each(reactivityPorts)('hosting server under %s', (_, makePort) => {
         ],
       },
     );
-    const { s } = mount(node.port, { restart: vi.fn(async () => {}) }, { verifyOk: () => false });
+    const { s } = mount(
+      node.port,
+      { restart: vi.fn(async () => {}) },
+      { verifyOk: () => false, publicUrl: 'https://host.example' },
+    );
     await s.hostingRestartServer('https://host.example');
     expect(s.hostingServer().error).toContain('HTTPS did not answer');
     expect(s.hostingServer().error).toContain(
@@ -507,7 +639,11 @@ describe.each(reactivityPorts)('hosting server under %s', (_, makePort) => {
   it('does not report a restart failure once a Verify during the log read succeeded', async () => {
     const node = runtimePort({ enabled: true }, { logTail: [] });
     let ok = false;
-    const { s, verify } = mount(node.port, { restart: vi.fn(async () => {}) }, { verifyOk: () => ok });
+    const { s, verify } = mount(
+      node.port,
+      { restart: vi.fn(async () => {}) },
+      { verifyOk: () => ok, publicUrl: 'https://host.example' },
+    );
     (node.port as unknown as { executorLogTail: unknown }).executorLogTail = vi.fn(async () => {
       ok = true;
       await verify(); // a manual Verify that succeeds while the log tail is read
