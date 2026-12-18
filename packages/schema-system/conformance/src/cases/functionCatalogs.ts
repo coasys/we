@@ -26,6 +26,8 @@ export interface FunctionCatalogCase {
   catalog: string;
   name: string;
   options: EncodedValue;
+  /** Why the case no longer holds. It keeps its id, so nothing reuses it, and is recorded with nothing to judge. */
+  retired?: string;
   /** The instant, as ISO 8601, the host's clock reads while the case is judged. */
   now?: string;
   /**
@@ -33,10 +35,44 @@ export interface FunctionCatalogCase {
    * depends on it. `persons` maps a key to the person it speaks for; a key it does not name is its
    * own person. Absent: every key is its own person.
    */
-  host?: { persons: Record<string, string> };
+  host?: {
+    persons?: Record<string, string>;
+    /**
+     * The viewer's languages, most wanted first, and the tables of the template the call is written
+     * in (`meta.messages` and `meta.language`), as the place of the call lends them to `t()`.
+     */
+    languages?: string[];
+    messages?: { messages: Record<string, Record<string, unknown>>; language?: string };
+  };
 }
 
 const U = { $undefined: true } as const;
+/** The community preset as `spaceSettings.policy` hands it to a member holding no role: the rules `canAt` cases judge under. */
+const COMMUNITY_VIEW: EncodedValue = {
+  loaded: true,
+  format: 1,
+  frozen: false,
+  me: 'did:me',
+  roles: [],
+  permissions: [
+    { action: '*.create', by: ['member'], except: [{ role: 'muted' }] },
+    { action: '*.edit', by: ['author', { role: 'admin' }], except: [{ role: 'muted' }] },
+    { action: '*.delete', by: ['author', { role: 'moderator' }, { role: 'admin' }] },
+    { action: '*.*.add', by: ['member'], except: [{ role: 'muted' }] },
+    { action: '*.*.remove', by: ['member'], except: [{ role: 'muted' }] },
+    { action: '*.start', by: ['member'], except: [{ role: 'muted' }] },
+    { action: '*.*.propose', by: ['member'], except: [{ role: 'muted' }] },
+    { action: '*.*.vote', by: ['member'], except: [{ role: 'muted' }] },
+    { action: 'TaskBlock.edit', by: ['author', { role: 'admin' }], except: [{ role: 'muted' }] },
+    {
+      action: 'TaskBlock.edit',
+      by: ['member'],
+      except: [{ role: 'muted' }],
+      when: { change: { only: ['status'] } },
+    },
+    { action: 'Policy.edit', by: [{ role: 'admin' }] },
+  ],
+};
 const H = (
   name: string,
   options: EncodedValue,
@@ -50,6 +86,8 @@ const H = (
   ...(now ? { now } : {}),
   ...(host ? { host } : {}),
 });
+/** A case that no longer holds, kept in its place so the ids after it stay what they were. */
+const retired = (name: string, why: string): FunctionCatalogCase => ({ ...H(name, U), retired: why });
 const numbered = (cases: FunctionCatalogCase[]): FunctionCatalogCase[] => {
   const seen = new Map<string, number>();
   return cases.map((c) => {
@@ -62,6 +100,23 @@ const numbered = (cases: FunctionCatalogCase[]): FunctionCatalogCase[] => {
 
 /** A fixed moment for the cases that read the clock: mid-August 2026, in UTC. */
 const NOW = '2026-08-14T12:00:00.000Z';
+
+/** The kinds the involvement cases read by: two with a name of the community's own, one for tasks only, one withdrawn. */
+const INVOLVEMENT_KINDS: EncodedValue = [
+  { slug: 'owner', name: 'Shepherd', semantic: 'responsible', icon: 'user', color: 'blue' },
+  { slug: 'reviewer', name: 'Reviewing', semantic: 'reviewing', appliesTo: ['TaskBlock'] },
+  { slug: 'watching', name: 'Watching', semantic: 'interested', retired: true },
+  { slug: 'going', name: 'Going', semantic: 'committed', reflexive: true },
+  { slug: 'not-going', name: 'Not going', semantic: 'declined', reflexive: true },
+];
+const MENU_PROFILES: EncodedValue = [
+  { did: 'did:me', name: 'Mia' },
+  { did: 'did:c', name: 'Cleo', avatar: 'cleo.png' },
+  { did: 'did:b', name: 'Ben Ode' },
+];
+/** Why the first involvement cases were retired: an answer that is always empty passed them. */
+const MISNAMED =
+  'its rows and kinds named fields an involvement does not have, so every answer was empty: the cases after it pin the same with the real ones';
 
 const CASES: FunctionCatalogCase[] = [
   /* ---- reactors: who reacted with one type ---- */
@@ -139,58 +194,110 @@ const CASES: FunctionCatalogCase[] = [
   H('signalTypesByUse', U),
 
   /* ---- involvement: who is on each record ---- */
+  retired('involvement', MISNAMED),
+  retired('involvement', MISNAMED),
+  H('involvement', { rows: [], types: [], me: 'did:me' }),
+  retired('involvement', MISNAMED),
+  H('involvement', U),
+  // Grouped by what a kind means: a renamed kind lands in its list, and one nobody declared reads as responsible.
   H('involvement', {
     rows: [
-      { id: 'i:1', nodeId: 'r:1', did: 'did:a', kind: 'assignee' },
-      { id: 'i:2', nodeId: 'r:1', did: 'did:b', kind: 'reviewer' },
-      { id: 'i:3', nodeId: 'r:2', did: 'did:c', kind: 'interested' },
+      { id: 'i:1', node: 'r:1', agent: 'did:b', kind: 'reviewer' },
+      { id: 'i:2', node: 'r:1', agent: 'did:a', kind: 'owner' },
+      { id: 'i:3', node: { id: 'r:2' }, agent: 'did:c', kind: 'watching' },
+      { id: 'i:4', node: 'r:2', agent: 'did:a', kind: 'no-such-kind' },
     ],
-    types: [
-      { id: 'it:1', semantic: 'assignee', icon: 'pin', color: 'orange' },
-      { id: 'it:2', semantic: 'reviewer' },
-    ],
+    types: INVOLVEMENT_KINDS,
     me: 'did:a',
   }),
+  // A person's own answer: the newest of theirs counts, and who declined is left out of `dids`.
   H('involvement', {
     rows: [
-      { id: 'i:1', nodeId: 'r:1', did: 'did:a', kind: 'going', answer: 'going' },
-      { id: 'i:2', nodeId: 'r:1', did: 'did:b', kind: 'going', answer: 'maybe' },
+      { id: 'i:1', node: 'r:1', agent: 'did:me', kind: 'going', createdAt: '2026-08-01T10:00:00.000Z' },
+      { id: 'i:2', node: 'r:1', agent: 'did:me', kind: 'not-going', createdAt: '2026-08-02T10:00:00.000Z' },
+      { id: 'i:3', node: 'r:1', agent: 'did:b', kind: 'going', createdAt: '2026-08-01T10:00:00.000Z' },
     ],
-    types: [{ id: 'it:1', semantic: 'going' }],
-    me: 'did:a',
+    types: INVOLVEMENT_KINDS,
+    me: 'did:me',
+  }),
+  // `nodes` narrows the top-level `dids` and nothing else; the viewer leads it; a pair written twice is one.
+  H('involvement', {
+    rows: [
+      { id: 'i:1', node: 'r:1', agent: 'did:b', kind: 'owner' },
+      { id: 'i:2', node: 'r:1', agent: 'did:b', kind: 'owner' },
+      { id: 'i:3', node: 'r:1', agent: 'did:me', kind: 'reviewer' },
+      { id: 'i:4', node: 'r:2', agent: 'did:c', kind: 'owner' },
+    ],
+    types: INVOLVEMENT_KINDS,
+    me: 'did:me',
     nodes: ['r:1'],
   }),
-  H('involvement', { rows: [], types: [], me: 'did:me' }),
-  H('involvement', { rows: [{ nodeId: 'r:1', did: 'did:a', kind: 'declined' }], types: [] }),
-  H('involvement', U),
-
+  // Two devices of one person are one face in `dids`, and each key is kept where the involvement is.
+  H(
+    'involvement',
+    {
+      rows: [
+        { id: 'i:1', node: 'r:1', agent: 'did:a-laptop', kind: 'owner' },
+        { id: 'i:2', node: 'r:1', agent: 'did:a-phone', kind: 'reviewer' },
+      ],
+      types: INVOLVEMENT_KINDS,
+      me: ['did:a-phone', 'did:a-laptop', 'did:a'],
+    },
+    undefined,
+    { persons: { 'did:a-laptop': 'did:a', 'did:a-phone': 'did:a' } },
+  ),
+  // A row with no record, no person or no kind is nobody's part in anything.
+  H('involvement', {
+    rows: [{ agent: 'did:a', kind: 'owner' }, { node: 'r:1', kind: 'owner' }, { node: 'r:1', agent: 'did:a' }, null],
+    types: INVOLVEMENT_KINDS,
+  }),
   /* ---- involvementMenu: the entries of a "who is on this" menu ---- */
+  retired('involvementMenu', MISNAMED),
+  retired('involvementMenu', MISNAMED),
+  H('involvementMenu', { node: 'r:1', entity: 'TaskBlock', rows: [], types: [], members: [], me: 'did:me' }),
+  H('involvementMenu', { node: 'r:9' }),
+  H('involvementMenu', U),
+  // Holders ticked and first, then the viewer, then everybody by name; no group for a reflexive or retired kind.
   H('involvementMenu', {
     node: 'r:1',
     entity: 'TaskBlock',
-    rows: [{ id: 'i:1', nodeId: 'r:1', did: 'did:a', kind: 'assignee' }],
-    types: [{ id: 'it:1', semantic: 'assignee', label: 'Assignee' }],
-    members: ['did:a', 'did:me'],
-    profiles: [
-      { did: 'did:a', name: 'Ada' },
-      { did: 'did:me', name: 'Me' },
-    ],
+    rows: [{ id: 'i:1', node: 'r:1', agent: 'did:c', kind: 'owner' }],
+    types: INVOLVEMENT_KINDS,
+    members: ['did:b', 'did:c', 'did:me'],
+    profiles: MENU_PROFILES,
     me: 'did:me',
   }),
+  // Nobody is on it and one member answers to the name somebody said: they are offered first.
   H('involvementMenu', {
     node: 'r:1',
     entity: 'TaskBlock',
     rows: [],
-    types: [{ id: 'it:1', semantic: 'assignee' }],
-    members: ['did:me'],
-    profiles: [{ did: 'did:me', name: 'Me' }],
+    types: INVOLVEMENT_KINDS,
+    members: ['did:b', 'did:c', 'did:me'],
+    profiles: MENU_PROFILES,
     me: 'did:me',
-    said: 'Me',
+    said: 'ben',
   }),
-  H('involvementMenu', { node: 'r:1', entity: 'TaskBlock', rows: [], types: [], members: [], me: 'did:me' }),
-  H('involvementMenu', { node: 'r:9' }),
-  H('involvementMenu', U),
-
+  // A kind for other entities gets no group, and the viewer holding the work is not offered it again.
+  H('involvementMenu', {
+    node: 'r:1',
+    entity: 'EventBlock',
+    rows: [{ id: 'i:1', node: 'r:1', agent: 'did:me', kind: 'owner' }],
+    types: INVOLVEMENT_KINDS,
+    members: ['did:me'],
+    profiles: MENU_PROFILES,
+    me: 'did:me',
+  }),
+  // Somebody who holds a part and has left the space is still listed, so the menu can untick them.
+  H('involvementMenu', {
+    node: 'r:1',
+    entity: 'TaskBlock',
+    rows: [{ id: 'i:1', node: 'r:1', agent: 'did:gone', kind: 'owner' }],
+    types: INVOLVEMENT_KINDS,
+    members: ['did:me'],
+    profiles: MENU_PROFILES,
+    me: 'did:me',
+  }),
   /* ---- can: whether the viewer may take an action, under the space's policy ---- */
   H('can', {
     policy: {
@@ -231,6 +338,33 @@ const CASES: FunctionCatalogCase[] = [
   H('can', { policy: { loaded: false }, action: 'CollectionBlock.delete' }),
   H('can', { action: 'CollectionBlock.delete', record: U }),
   H('can', U),
+  /* ---- why: why not, or null — the same judgement as can ---- */
+  H('why', {
+    policy: {
+      loaded: true,
+      format: 1,
+      frozen: true,
+      permissions: [{ action: 'CollectionBlock.delete', by: ['author', { role: 'admin' }] }],
+      me: 'did:me',
+      roles: [],
+    },
+    action: 'CollectionBlock.delete',
+    record: { id: 'p:1', author: 'did:me' },
+  }),
+  H('why', {
+    policy: {
+      loaded: true,
+      format: 1,
+      frozen: true,
+      permissions: [{ action: 'CollectionBlock.delete', by: ['author', { role: 'admin' }] }],
+      me: 'did:me',
+      roles: [],
+    },
+    action: 'CollectionBlock.delete',
+    record: { author: '' },
+  }),
+  H('why', { policy: { loaded: false }, action: 'CollectionBlock.delete' }),
+  H('why', U),
   // The record was signed on another of the viewer's devices: its author is read as their person.
   H(
     'can',
@@ -267,6 +401,74 @@ const CASES: FunctionCatalogCase[] = [
     undefined,
     { persons: { 'did:k1': 'did:p', 'did:k3': 'did:q' } },
   ),
+  /* ---- canAt: every action on a record, open or closed with why ---- */
+  // Somebody else's card under the community rules: only its status may be changed, and it cannot be deleted.
+  H('canAt', {
+    policy: COMMUNITY_VIEW,
+    record: { id: 't:1', author: 'did:them', status: 'todo' },
+    entity: 'TaskBlock',
+    recordType: { relations: ['mentions'] },
+  }),
+  // A record going through a workflow, with somebody else's ask waiting: agreeing is a vote, and whose
+  // asks count is read from the rows passed; the step's evidence is not there, so the other move is closed.
+  H('canAt', {
+    policy: COMMUNITY_VIEW,
+    record: { id: 't:1', author: 'did:me' },
+    workflows: [
+      {
+        definition: {
+          name: 'review',
+          entities: [],
+          states: [
+            { name: 'draft' },
+            {
+              name: 'done',
+              requires: [
+                { kind: 'approvals', count: 2, from: { entity: 'Reviewer', agentField: 'agent', recordField: 'task' } },
+              ],
+            },
+            { name: 'shipped', requires: [{ kind: 'evidence', entity: 'Release', via: { field: 'of' } }] },
+          ],
+          transitions: [
+            { from: 'draft', to: 'done' },
+            { from: 'draft', to: 'shipped' },
+          ],
+        },
+        item: { record: 't:1', state: 'draft', waiting: [{ to: 'done', approvers: ['did:them'] }], stalled: false },
+      },
+    ],
+    related: { Reviewer: [{ agent: 'did:me', task: 't:1' }], Release: [] },
+  }),
+  // Not in a workflow yet: putting it in is the one workflow action.
+  H('canAt', {
+    policy: COMMUNITY_VIEW,
+    record: { id: 't:1', author: 'did:me' },
+    workflows: [
+      {
+        definition: { name: 'review', entities: [], states: [{ name: 'draft' }], transitions: [] },
+        item: null,
+      },
+    ],
+  }),
+  // An append-only kind: kept as written, whatever the rules allow.
+  H('canAt', {
+    policy: COMMUNITY_VIEW,
+    record: { id: 'g:1', author: 'did:me' },
+    entity: 'RoleGrant',
+    recordType: { relations: [], appendOnly: true },
+  }),
+  // Before the rules arrive: pending, never refused.
+  H('canAt', { policy: { loaded: false }, record: { id: 't:1', author: 'did:me' }, entity: 'TaskBlock' }),
+  // A board's worth at once, by id; a row with no id is no record.
+  H('canAt', {
+    policy: COMMUNITY_VIEW,
+    records: [{ id: 't:1', author: 'did:me' }, { id: 't:2', author: 'did:them' }, { title: 'no id' }],
+    entity: 'TaskBlock',
+  }),
+  // Actions named at the space, as `can` asks.
+  H('canAt', { policy: COMMUNITY_VIEW, actions: ['TaskBlock.create', 'Policy.edit'] }),
+  H('canAt', { entity: 'TaskBlock' }),
+  H('canAt', U),
   /* ---- signalTypesByUse with an order settled earlier ---- */
   // The settled order wins over use, whatever the counts now say.
   H('signalTypesByUse', {
@@ -322,6 +524,60 @@ const CASES: FunctionCatalogCase[] = [
   H('yearLabel', { month: '2020-12-31', offset: 1 }, NOW),
   H('yearLabel', { offset: -13 }, NOW),
   H('yearLabel', U, NOW),
+  // A date on its own is a day in the viewer's calendar, so the 1st is in its own month in any zone.
+  H('calendarMonth', { month: '2020-03-01', fixedWeeks: false }, NOW),
+  H('calendarMonths', { month: '2020-01-01' }, NOW),
+  H('monthLabel', { month: '2020-03-01' }, NOW),
+  H('yearLabel', { month: '2020-01-01' }, NOW),
+  H('today', U, NOW),
+  H('today', { days: 7 }, NOW),
+  H('today', { days: -40 }, NOW),
+  H('today', { days: 'not a number' }, NOW),
+  H('calendarWeek', U, NOW),
+  H('calendarWeek', { day: '2020-03-01' }, NOW),
+  H('calendarWeek', { day: '2020-03-01', weekStartsOn: 0, offset: -1 }, NOW),
+  H('calendarFile', {
+    title: 'Seed swap, Hall; bring jars',
+    start: '2026-12-13T10:30:00Z',
+    end: '2026-12-13T12:00:00Z',
+    location: 'Polytunnel',
+    description: 'Line one\nline two',
+    uid: 'ev:1',
+  }),
+  H('calendarFile', { title: 'No end', start: '2026-12-13T10:30:00Z' }),
+  H('calendarFile', { title: 'No start' }),
+  H('calendarFile', U),
+
+  /* ---- a community's own calendars: a shipped one by id, a document, and nothing that reads ---- */
+  H('calendarPlace', { calendar: 'mementer', at: '2021-12-05T12:00:00+01:00' }),
+  H('calendarPlace', { calendar: 'mementer', at: '2021-12-31T12:00:00Z' }),
+  H('calendarPlace', { calendar: 'sprints', at: 0 }),
+  H('calendarPlace', { calendar: 'no-such', at: 0 }),
+  H('calendarPlace', U),
+  H('calendarBoundaries', {
+    calendar: 'mementer',
+    unit: 'spin',
+    from: '2026-11-01T00:00:00.000Z',
+    to: '2027-01-10T00:00:00.000Z',
+  }),
+  H('calendarBoundaries', { calendar: 'mementer', unit: 'wheel', from: '2026-06-01', to: '2027-04-01' }),
+  H('calendarBoundaries', U),
+  H('calendarSpan', { calendar: 'mementer', position: { game: 7, spin: 10 } }),
+  H('calendarSpan', { calendar: 'mementer', position: { game: 1, 'out-of-time': 2 } }),
+  H('calendarSpan', { calendar: 'mementer', position: { game: 2, spin: 14 } }),
+  H('calendarSpan', U),
+  H('calendarLabel', { calendar: 'mementer', at: '2021-01-01T12:00:00+01:00' }),
+  H('calendarLabel', { calendar: 'thirteen-moon', at: '2026-07-25T12:00:00Z' }),
+  H('calendarLabel', { calendar: 'mementer', at: '2021-01-01T12:00:00+01:00', units: ['spin', 'play'] }),
+  H('calendarLabel', U),
+  H('calendarGloss', { calendar: 'mementer', unit: 'play', index: 11 }),
+  H('calendarGloss', { calendar: 'mementer', unit: 'moment' }),
+  H('calendarGloss', U),
+  H('calendarProblems', { calendar: { format: 1, id: 'x', name: 'X', epoch: '2026-02-30', units: [] } }),
+  H('calendarProblems', { calendar: 'academic-terms' }),
+  H('calendarProblems', U),
+  H('calendarExamples', {}),
+  H('calendarExamples', U),
 
   /* ---- arrangedBoard: a board from its records, and the task workflow's runs ---- */
   H('arrangedBoard', {
@@ -430,10 +686,81 @@ const CASES: FunctionCatalogCase[] = [
 
   /* ---- records: a form for making a record, as data ---- */
   ...RECORD_FORM_CASES(),
+  /* ---- t: a template's own words in the viewer's language ---- */
+  ...MESSAGE_CASES(),
+
+  /* ---- inArea: whether a place is inside an area ---- */
+  H('inArea', { latitude: 51.5, longitude: -0.12, area: { west: -1, south: 51, east: 1, north: 52 } }),
+  H('inArea', { latitude: 48.85, longitude: 2.35, area: { west: -1, south: 51, east: 1, north: 52 } }),
+  // Edges are inside; latitudes and longitudes as text are numbers.
+  H('inArea', { latitude: '51', longitude: '1', area: { west: -1, south: 51, east: 1, north: 52 } }),
+  // An area across the antimeridian is the two stretches either side of it.
+  H('inArea', { latitude: -17.7, longitude: 178.1, area: { west: 170, south: -30, east: -170, north: 0 } }),
+  H('inArea', { latitude: -14.3, longitude: -170.7, area: { west: 170, south: -30, east: -170, north: 0 } }),
+  H('inArea', { latitude: -14.3, longitude: 0, area: { west: 170, south: -30, east: -170, north: 0 } }),
+  // No area yet, or no place: false.
+  H('inArea', { latitude: 51.5, longitude: -0.12 }),
+  H('inArea', { latitude: 91, longitude: 0, area: { west: -180, south: -90, east: 180, north: 90 } }),
+  H('inArea', { longitude: 0, area: { west: -180, south: -90, east: 180, north: 90 } }),
+  H('inArea', U),
 ];
 
+/** The tables the `t` cases are written against: English as the template's own, Welsh, and a regional English. */
+function messageTables() {
+  return {
+    language: 'en',
+    messages: {
+      en: {
+        welcome: 'Welcome back, {name}',
+        entries: { one: '{count} entry', other: '{count} entries' },
+        braces: 'Write {{name}} for {name}',
+        onlyEn: 'Only in English',
+        colour: 'Color',
+      },
+      'en-GB': { colour: 'Colour' },
+      cy: {
+        welcome: 'Croeso nôl, {name}',
+        entries: { zero: '{count} cofnod', one: '{count} cofnod', two: '{count} gofnod', other: '{count} cofnod' },
+      },
+    },
+  };
+}
+
+function MESSAGE_CASES(): FunctionCatalogCase[] {
+  const as = (languages: string[]): FunctionCatalogCase['host'] => ({ languages, messages: messageTables() });
+  return [
+    // The first of the viewer's languages that holds the key.
+    H('t', { key: 'welcome', args: { name: 'Ada' } }, undefined, as(['cy', 'en'])),
+    // A language with no table falls to the next one wanted.
+    H('t', { key: 'welcome', args: { name: 'Ada' } }, undefined, as(['fr', 'cy'])),
+    // A regional language reads its base language's table.
+    H('t', { key: 'welcome', args: { name: 'Ada' } }, undefined, as(['cy-GB'])),
+    // An exact regional table wins over the base, compared without case.
+    H('t', { key: 'colour' }, undefined, as(['EN-gb'])),
+    // A key the wanted table lacks falls to the template's own language.
+    H('t', { key: 'onlyEn' }, undefined, as(['cy'])),
+    // No viewer language at all: the template's own.
+    H('t', { key: 'welcome', args: { name: 'Ada' } }, undefined, as([])),
+    // Plural forms by count, with each table's own rules; numbers in the table's format.
+    H('t', { key: 'entries', args: { count: 1 } }, undefined, as(['en'])),
+    H('t', { key: 'entries', args: { count: 1200 } }, undefined, as(['en'])),
+    H('t', { key: 'entries', args: { count: 2 } }, undefined, as(['cy'])),
+    H('t', { key: 'entries', args: { count: 0 } }, undefined, as(['cy'])),
+    // No count: the other form, its placeholder left as written.
+    H('t', { key: 'entries' }, undefined, as(['en'])),
+    // Doubled braces are literal; a missing argument shows as written.
+    H('t', { key: 'braces', args: { name: 'x' } }, undefined, as(['en'])),
+    H('t', { key: 'welcome' }, undefined, as(['en'])),
+    // Total: an unknown key is itself, a key not text is empty, no tables answer the key.
+    H('t', { key: 'missing' }, undefined, as(['en'])),
+    H('t', { key: 3 }, undefined, as(['en'])),
+    H('t', U, undefined, as(['en'])),
+    H('t', { key: 'welcome' }),
+  ];
+}
+
 /**
- * The declarations the record form cases read, as `entities.declared` lists them: a built-in task with
+ * The declarations the record form cases read, as `recordTypes.declared` lists them: a built-in task with
  * `authoring` (a closed vocabulary, a date, a number with no default), a community's model (every
  * field and relation the author's: a required name, a number with a default, a required photo, a
  * switch, a place, a to-many relation to a species that can be picked, and an image that is made in
@@ -566,6 +893,14 @@ function RECORD_FORM_CASES(): FunctionCatalogCase[] {
   const sighting = form('Sighting');
   const task = form('TaskBlock');
   const token = { fileToken: 'f1', name: 'heron.jpg', type: 'image/jpeg', size: 2048 };
+  const STANDING = {
+    id: 's:1',
+    name: 'Heron',
+    count: 2,
+    notes: 'By the weir',
+    species: [{ id: 'sp:1', name: 'Grey heron' }],
+  };
+  const standing = encodeValue(recordForm('Sighting', decodeValue(declared), { record: 's:1', values: STANDING }));
   return [
     H('recordForm', { entity: 'Sighting', declared }),
     H('recordForm', { entity: 'TaskBlock', declared }),
@@ -574,6 +909,15 @@ function RECORD_FORM_CASES(): FunctionCatalogCase[] {
     H('recordForm', { entity: 'DividerBlock', declared }),
     H('recordForm', { entity: 'Legacy', declared }),
     H('recordForm', { entity: 'Nope', declared }),
+    // a form holding something as it opens: chosen fields in their order, values for the rest kept
+    H('recordForm', {
+      entity: 'Sighting',
+      declared,
+      only: ['notes', 'nothing'],
+      values: { name: 'Heron', species: 'sp:1', unknown: 'x' },
+    }),
+    H('recordForm', { entity: 'Sighting', declared, only: 'notes', values: 'not a record' }),
+    H('recordForm', { entity: 'Sighting', declared, record: 's:1', values: STANDING }),
     H('recordForm', { entity: 'Sighting', declared: 'not a list' }),
     H('recordForm', U),
     // blanks dropped, a number written as one, a required blank kept for the form to refuse
@@ -602,6 +946,13 @@ function RECORD_FORM_CASES(): FunctionCatalogCase[] {
         ],
         place: 'not a list',
       },
+    }),
+    // a record being changed sends what differs from how it stood
+    H('recordFormArgs', { form: standing, values: {} }),
+    H('recordFormArgs', {
+      form: standing,
+      values: { name: 'Egret', notes: ' ', count: '4' },
+      entries: { species: [] },
     }),
     H('recordFormArgs', { form: 'not a form', values: {} }),
     H('recordFormArgs', U),

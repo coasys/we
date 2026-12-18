@@ -34,7 +34,7 @@ describe('reading a bundle', () => {
 
   it('stops at once on a file that is not a bundle, or a format this build cannot read', () => {
     expect(paths({ format: 'something-else' })).toEqual(['format']);
-    expect(paths({ ...minimal(), formatVersion: 3 })).toEqual(['formatVersion']);
+    expect(paths({ ...minimal(), formatVersion: 5 })).toEqual(['formatVersion']);
     expect(paths(null)).toEqual(['']);
   });
 
@@ -66,6 +66,48 @@ describe('reading a bundle', () => {
     });
   });
 
+  describe('slots, which need format 3', () => {
+    const review = {
+      name: 'review',
+      entities: ['Species'],
+      states: [
+        { name: 'draft' },
+        { name: 'checked', requires: [{ kind: 'approvals', count: 2, from: { slot: 'reviewer' } }] },
+      ],
+      transitions: [{ from: 'draft', to: 'checked' }],
+    };
+    const needsRoles = [{ slot: 'reviewer', hint: 'Checks an identification before it counts.' }];
+
+    it('reads a format-3 bundle whose workflows count the slots it declares', () => {
+      expect(readBundle({ ...minimal(), formatVersion: 3, needsRoles, workflows: [review] }).problems).toEqual([]);
+      const parts = { needsParts: [{ slot: 'reviewer', hint: 'Reviewing this record.' }] };
+      expect(readBundle({ ...minimal(), formatVersion: 3, ...parts, workflows: [review] }).problems).toEqual([]);
+    });
+
+    it('refuses a slot no list declares, one declared twice, a slot with no hint, and slots under format 2', () => {
+      expect(paths({ ...minimal(), formatVersion: 3, workflows: [review] })).toEqual(['workflows.0.states.1']);
+      expect(
+        paths({ ...minimal(), formatVersion: 3, needsRoles, needsParts: needsRoles, workflows: [review] }),
+      ).toEqual(['needsParts.0.slot']);
+      expect(paths({ ...minimal(), formatVersion: 3, needsRoles: [{ slot: 'Reviewer', hint: 'x' }] })).toEqual([
+        'needsRoles.0.slot',
+      ]);
+      expect(paths({ ...minimal(), formatVersion: 3, needsRoles: [{ slot: 'reviewer', hint: ' ' }] })).toEqual([
+        'needsRoles.0.hint',
+      ]);
+      expect(paths({ ...minimal(), formatVersion: 2, needsRoles, workflows: [review] })).toEqual([
+        'needsRoles',
+        'workflows.0.states.1',
+      ]);
+    });
+
+    it('is written at format 3 once it carries a slot', () => {
+      expect(bundleFormatVersionFor({ needsRoles })).toBe(3);
+      expect(bundleFormatVersionFor({ workflows: [review] as never })).toBe(3);
+      expect(bundleFormatVersionFor({ needsRoles: [] })).toBe(1);
+    });
+  });
+
   it('finds the mistakes an author makes by hand', () => {
     const bundle = minimal();
     bundle.templates[1].id = 'shell';
@@ -94,8 +136,42 @@ describe('reading a bundle', () => {
   });
 
   it('refuses a bundle with nothing to install', () => {
-    const { app: _app, templates: _templates, theme: _theme, display: _display, ...empty } = minimal();
+    const {
+      app: _app,
+      templates: _templates,
+      theme: _theme,
+      display: _display,
+      recordTypes: _types,
+      ...empty
+    } = minimal();
     expect(paths(empty)).toContain('');
+  });
+});
+
+describe('one thing kept from a space', () => {
+  const { app: _app, templates: _templates, theme: _theme, display: _display, recordTypes, ...bare } = minimal();
+
+  it('may be only a kind of record, or only a flow', () => {
+    expect(paths({ ...bare, recordTypes })).toEqual([]);
+    const flow = {
+      name: 'Review',
+      entities: ['Species'],
+      states: [{ name: 'new' }, { name: 'done' }],
+      transitions: [{ from: 'new', to: 'done', name: 'Finish' }],
+    };
+    expect(paths({ ...bare, workflows: [flow] })).toEqual([]);
+  });
+
+  it('may be only a space’s rules, which must be rules', () => {
+    const policy = {
+      format: 1,
+      permissions: [
+        { action: '*', by: ['member'] },
+        { action: 'Policy.edit', by: [{ role: 'admin' }] },
+      ],
+    };
+    expect(readBundle({ ...bare, policy }).problems).toEqual([]);
+    expect(paths({ ...bare, policy: 'everyone may do anything' })).toContain('policy');
   });
 });
 

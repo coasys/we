@@ -7,7 +7,7 @@ import type { OperationDefinition } from '@we/backend-shared';
 import { getEntity, registerOperations, runOperation, unregisterOperations } from '@we/entities';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { createDataToolset } from '../src/data/dataToolset';
+import { createDataToolset } from '../src/space/dataToolset';
 
 type Row = Record<string, unknown> & { id: string };
 type Model = {
@@ -129,7 +129,8 @@ describe('a record whose creation has rules', () => {
     const made = await make('In review');
     const [state] = await model('TaskState').findAll(dataset);
     expect(state).toMatchObject({ name: 'In review', slug: 'in-review' });
-    expect(made.text).toBe(`Made a TaskState: ${state!.id}.`);
+    expect(made.text).toContain(`Made a TaskState: ${state!.id}.`);
+    expect(made.text).toContain('`in-review`');
     expect((await make('in review')).text).toBe(
       'Error: The TaskState was not made: This space already has one called that.',
     );

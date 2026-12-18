@@ -101,6 +101,9 @@ window.__tokens = {
     const out = {};
     for (const name of names) {
       const raw = cs.getPropertyValue(name).trim();
+      // A token registered with @property but set by nothing still shows in the computed style,
+      // with no value. There is nothing to pin for it, so it is left out.
+      if (!raw) continue;
       if (CSS.supports('color', raw)) {
         const c = probeValue('color', name);
         out[name] = c !== 'rgb(1, 2, 3)' ? { probed: true, value: c } : { probed: false, value: raw };

@@ -136,6 +136,7 @@ describe('assembleReference', { timeout: TYPESCRIPT_PROGRAM_TIMEOUT }, () => {
         panels: 'panels content',
         stores: 'stores content',
         storePatterns: 'store patterns content',
+        recipes: 'recipes content',
         patterns: 'patterns content',
         rules: 'rules content',
       },
@@ -172,6 +173,7 @@ describe('assembleReference', { timeout: TYPESCRIPT_PROGRAM_TIMEOUT }, () => {
         panels: '',
         stores: '',
         storePatterns: '',
+        recipes: '',
         patterns: '',
         rules: '',
       },
@@ -181,6 +183,40 @@ describe('assembleReference', { timeout: TYPESCRIPT_PROGRAM_TIMEOUT }, () => {
     expect(reference).toContain('we-button');
     expect(reference).toContain('we-text');
     expect(reference).toContain('we-icon');
+  });
+});
+
+describe('the package map', () => {
+  const manifests = globSync('{packages,apps}/**/package.json', {
+    cwd: repoRoot,
+    exclude: (path) => /(^|\/)(node_modules|dist|playgrounds)(\/|$)/.test(path),
+  });
+  const names = (folder: string) =>
+    manifests
+      .filter((path) => path.startsWith(`${folder}/`))
+      .map((path) => ({
+        dir: dirname(path),
+        name: (JSON.parse(readFileSync(resolve(repoRoot, path), 'utf-8')) as { name?: string }).name ?? '',
+      }))
+      .filter(({ name }) => name.startsWith('@we/'));
+
+  it('names every package in the workspace', () => {
+    const packages = names('packages');
+    expect(packages.length).toBeGreaterThan(50);
+    const missing = packages.filter(({ name }) => !packageArchitecture.includes(`\`${name}\``)).map(({ name }) => name);
+    expect(missing, 'add these to the table in packages/ai-context/src/fragments/architecture.ts').toEqual([]);
+  });
+
+  it('names no package the workspace does not have', () => {
+    const known = new Set(names('packages').map(({ name }) => name));
+    const rows = packageArchitecture.split('\n').filter((line) => line.startsWith('| `@we/'));
+    const named = rows.flatMap((row) => [...row.split('|')[1].matchAll(/`(@we\/[\w-]+)`/g)].map((match) => match[1]));
+    expect(named.filter((name) => !known.has(name))).toEqual([]);
+  });
+
+  it('names every host app', () => {
+    const missing = names('apps').filter(({ dir }) => !packageArchitecture.includes(`\`${dir}\``));
+    expect(missing.map(({ dir }) => dir)).toEqual([]);
   });
 });
 
@@ -339,6 +375,7 @@ describe('foreign elements from a custom-elements manifest', () => {
         panels: '',
         stores: '',
         storePatterns: '',
+        recipes: '',
         patterns: '',
         rules: '',
       },

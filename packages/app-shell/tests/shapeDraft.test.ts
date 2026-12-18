@@ -34,6 +34,7 @@ function sightingDraft(): ShapeDraft {
   const species = { ...emptyDraftProperty(), name: 'species', type: 'text' as const, required: true };
   const draft: ShapeDraft = {
     name: 'Sighting',
+    label: '',
     description: 'A bird sighting',
     icon: 'binoculars',
     classHint: 'A specific observation of a bird.',
@@ -67,7 +68,8 @@ describe('draftToManifest', () => {
     const entity = result.manifest.entities.Sighting;
     // A community's model is a node, so it can be commented on and reacted to like any post.
     expect(entity.extends).toBe('WeNode');
-    expect(entity.flag).toEqual({ predicate: 'we://flag', value: 'we://shape/abc-123/sighting' });
+    // Its records say what they are with `rdf:type` and its class IRI, which the backend writes.
+    expect(entity).not.toHaveProperty('typed');
     expect(entity.interpretationHint).toBe('A specific observation of a bird.');
     expect(entity.properties.species).toMatchObject({
       type: 'string',
@@ -76,7 +78,7 @@ describe('draftToManifest', () => {
       interpretationHint: 'The common name.',
       predicate: 'we://shape/abc-123/species',
     });
-    expect(entity.properties.seenAt).toMatchObject({ type: 'datetime', predicate: 'we://shape/abc-123/seen_at' });
+    expect(entity.properties.seenAt).toMatchObject({ type: 'datetime', predicate: 'we://shape/abc-123/seenAt' });
     expect(entity.properties.certainty).toMatchObject({
       options: ['certain', 'probable', 'unsure'],
       default: 'certain',

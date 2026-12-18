@@ -24,7 +24,14 @@
  * `bindPredictions` is. The hand-overs between stores are plain setters on this composition's own
  * stores, so they need none.
  */
-import { bindLivePool, type EntityWriteCheck, registerEntityWriteCheck, registerIdentityDomain } from '@we/entities';
+import {
+  bindLivePool,
+  type EntityWriteCheck,
+  type FlowActionCheck,
+  registerEntityWriteCheck,
+  registerFlowActionCheck,
+  registerIdentityDomain,
+} from '@we/entities';
 import type { ReactivityPort } from '@we/reactivity';
 import { registerNamedThemes } from '@we/schema-shared';
 
@@ -33,9 +40,9 @@ import { registerHostDockStore } from './registries/dockRegistry';
 import { EDITOR_STORE_ID } from './registries/editorDocks';
 import { type ModuleHostServices, provideModuleHostServices } from './registries/moduleHostServices';
 import { moduleRegistry } from './registries/moduleRegistry';
-import { SHELL_DOCK_STORE_ID } from './registries/shellDocks';
+import { ASSISTANT_DOCK_STORE_ID, SHELL_DOCK_STORE_ID } from './registries/shellDocks';
 import type { Appearance } from './stores/appearance';
-import { composeWriteCheck } from './stores/policy/writeCheck';
+import { composeWriteCheck, sayingFlowRefusals } from './stores/policy/writeCheck';
 import type { SpaceStoreLends } from './stores/SpaceStore';
 import type { StoreRegistry } from './stores/storeRegistry';
 import { namedThemeLookup } from './stores/ThemeStore';
@@ -43,8 +50,8 @@ import { namedThemeLookup } from './stores/ThemeStore';
 /** What the stores returned beside themselves, for the composition to hand over. */
 export interface HostLends {
   space: SpaceStoreLends;
-  /** The policy half of the write check, which the policy store builds. */
-  policy: { policyCheck: EntityWriteCheck };
+  /** The policy half of the write check, and the check on workflow starts and asks, which the policy store builds. */
+  policy: { policyCheck: EntityWriteCheck; flowCheck: FlowActionCheck };
   dataset: { moduleHostServices: ModuleHostServices };
   profile: { moduleHostServices: ModuleHostServices };
   presence: { moduleHostServices: ModuleHostServices };
@@ -60,6 +67,7 @@ export interface HostWiring {
   stores: Pick<
     StoreRegistry,
     | 'appStore'
+    | 'assistantStore'
     | 'chatStore'
     | 'editorStore'
     | 'recordStore'
@@ -79,6 +87,7 @@ export interface HostWiring {
 export function wireHost({ reactivity, toasts, appearance, stores, lends, operations }: HostWiring): void {
   const {
     appStore,
+    assistantStore,
     chatStore,
     editorStore,
     layoutStore,
@@ -161,6 +170,7 @@ export function wireHost({ reactivity, toasts, appearance, stores, lends, operat
   */
   bound(registerHostDockStore(SHELL_DOCK_STORE_ID, shellStore as unknown as Record<string, unknown>));
   bound(registerHostDockStore(EDITOR_STORE_ID, editorStore as unknown as Record<string, unknown>));
+  bound(registerHostDockStore(ASSISTANT_DOCK_STORE_ID, assistantStore as unknown as Record<string, unknown>));
 
   // A theme named on a schema node finds its settings among every theme this agent holds.
   bound(registerNamedThemes(namedThemeLookup(themeStore)));
@@ -172,6 +182,8 @@ export function wireHost({ reactivity, toasts, appearance, stores, lends, operat
     domain of the dataset it writes in, which only the space store knows.
   */
   bound(registerEntityWriteCheck(composeWriteCheck(toasts, [lends.policy.policyCheck, space.agreementCheck])));
+  // And what every backend's workflows ask before a record is put into one or a move is asked for.
+  bound(registerFlowActionCheck(sayingFlowRefusals(toasts, lends.policy.flowCheck)));
   bound(registerIdentityDomain(space.identityDomain));
 
   /*
@@ -180,4 +192,5 @@ export function wireHost({ reactivity, toasts, appearance, stores, lends, operat
     a template, chrome, a store, a module or an agent. See `invokeOperation.ts`.
   */
   for (const [name, steps] of Object.entries(space.hostSteps)) bound(operations.hostSteps(name, steps));
+  for (const [name, steps] of Object.entries(recordStore.hostSteps)) bound(operations.hostSteps(name, steps));
 }

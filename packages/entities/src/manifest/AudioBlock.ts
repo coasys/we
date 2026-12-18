@@ -7,7 +7,6 @@ export const AudioBlock: CoreEntityDef = {
     description: 'A sound or a recording, from a link',
     // A form: filled in where a record is given one inline, and wherever one is made on its own.
     authoring: { fields: ['audioUrl', 'title', 'artist'] },
-    flag: { predicate: 'we://flag', value: 'we://audio_block' },
     properties: {
       title: { type: 'string', predicate: 'we://title', required: true, default: '' },
       artist: { type: 'string', predicate: 'we://artist', default: '' },

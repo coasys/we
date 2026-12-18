@@ -27,7 +27,7 @@ export const profileEditor: SchemaNode = {
         { type: 'we-icon', props: { name: 'pencil' } },
         {
           type: 'we-text',
-          children: ['Edit Profile'],
+          children: ['Edit profile'],
         },
       ],
     },
@@ -37,7 +37,7 @@ export const profileEditor: SchemaNode = {
       children: [
         {
           type: 'we-form-field',
-          props: { label: 'First Name' },
+          props: { label: 'First name' },
           children: [
             {
               type: 'we-input',
@@ -54,7 +54,7 @@ export const profileEditor: SchemaNode = {
         },
         {
           type: 'we-form-field',
-          props: { label: 'Last Name' },
+          props: { label: 'Last name' },
           children: [
             {
               type: 'we-input',

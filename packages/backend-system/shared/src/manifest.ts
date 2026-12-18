@@ -15,6 +15,9 @@
  */
 import { z } from 'zod';
 
+import type { ConsensusRule, Who } from './consensus';
+import { RECORD_BASE_FIELDS } from './recordContract';
+
 // Zod's JIT probe trips Electron's production CSP — see the note in queryIR.ts. Repeated per
 // module because the probe fires on the first `z.object()`, and nothing orders these two.
 z.config({ jitless: true });
@@ -239,6 +242,14 @@ export interface RelationSchema {
  */
 export const CONTAINMENT_PREDICATE = 'we://child';
 
+/** An IRI prefix: a scheme, then nothing or a path ending in "/" or "#" ("conv://", "https://x.org/ns#"). */
+const IRI_PREFIX = /^[a-z][a-z0-9+.-]*:\/\/([^\s]*[/#])?$/i;
+
+/** Whether `value` is usable as a namespace (a type's, a document's) — see `recordIris.ts`. */
+export function isIriPrefix(value: string): boolean {
+  return IRI_PREFIX.test(value);
+}
+
 export function resolvesPolymorphically(rel: RelationSchema): boolean {
   return rel.polymorphic ?? rel.target === '';
 }
@@ -260,23 +271,21 @@ export interface EntitySchema {
   description?: string;
 
   /**
-   * How instances of this entity are told apart from everything else in the same dataset.
+   * `false`: records of this type carry no type statement. A record is of the type when it has the
+   * type's required fields, so the type must declare at least one.
    *
-   * Backends that store entities in their own container (a SQL table) can ignore it; graph
-   * backends need a marker, and WE's is a fixed predicate/value pair written on every instance.
-   * Declared rather than derived because the value is part of the vocabulary — `we://space` is
-   * not something a compiler should invent.
-   *
-   * Absent, a backend that needs a marker mints one. `false` says there is none: a record is of this
-   * type when it has the type's required fields, so the type must declare at least one. That is how
-   * a vocabulary from outside WE is usually written, with no field that says what a record is, and
-   * declaring it so lets a type match records another app wrote under that vocabulary.
+   * Absent, every record says what it is the way the Records spec's RDF reading has it (`rdf:type`
+   * and the type's IRI, `docs/spec/records/rdf.md`): a graph backend writes that statement, and a
+   * backend that keeps each type in a container of its own (a SQL table) needs none. A type from a
+   * vocabulary outside WE is usually written with no such statement, and declaring it so lets the type
+   * match records another app wrote under that vocabulary.
    */
-  flag?: { predicate: string; value: string } | false;
+  typed?: false;
 
   /**
    * The vocabulary the type's class belongs to, as an IRI prefix: `'conv://'` makes `Question` the
-   * class `conv://Question`. Absent, a backend names the class in its own way.
+   * class `conv://Question`. Absent, the document's {@link EntityManifest.namespace} applies, and
+   * failing that its author's (see `recordIris.ts`).
    *
    * For a type that is part of a vocabulary from outside WE — a cartridge bringing shapes of its own,
    * records another app already holds — whose name has to stay that vocabulary's.
@@ -284,7 +293,8 @@ export interface EntitySchema {
   namespace?: string;
 
   /**
-   * Name of an entity whose properties, relations and flag this one also has.
+   * Name of an entity whose properties and relations this one also has, and its `typed: false`
+   * where it says so.
    *
    * WE's content entities all extend a common node — comments and signals attach to anything —
    * and repeating that on twenty-odd entities would be the kind of duplication that drifts.
@@ -299,6 +309,19 @@ export interface EntitySchema {
    * everything.
    */
   abstract?: boolean;
+
+  /**
+   * Once written, a record of this type is never edited or deleted, and nothing is added to or taken
+   * from its relations. What would change it is a new record instead: a role is taken back by a
+   * revocation, never by editing or removing the grant.
+   *
+   * For records whose history is what they are worth — who was granted what, who agreed, who held
+   * something when — where a later write erasing an earlier one would rewrite that history. Every
+   * write passes `checkEntityWrite`, which refuses the change on every backend; a backend whose own
+   * storage can also refuse it (a server, validators, links its peers will not remove) holds it there
+   * too, and says how strongly in what it declares.
+   */
+  appendOnly?: boolean;
 
   /**
    * What an LLM is told this entity *is* when it is an interpretation/extraction target — the
@@ -432,6 +455,11 @@ export interface EntitySchema {
    * the guess is wrong, which is exactly what `control` is for on a property.
    */
   display?: {
+    /**
+     * What the type is called on screen, when its class name is not the word people use: a class
+     * `StateOfAffair` shown as "Goal". Display only — the class name stays the type's identity.
+     */
+    label?: string;
     /** Property that names the instance. */
     title?: string;
     /** Property shown beneath the title, one line. */
@@ -445,6 +473,17 @@ export interface EntitySchema {
 
 export interface EntityManifest {
   version: string;
+  /**
+   * The IRI prefix of this document's record types and fields, as the Records spec defines it: a
+   * type `T` is the class `<namespace>T`, and a field with no `predicate` is `<namespace><field>`.
+   * A type's own {@link EntitySchema.namespace} overrides it.
+   *
+   * Absent, the host gives the document its author's namespace: `we://` for WE's built-ins, a
+   * module's `we://module/<id>/`, a shape's `we://shape/<uuid>/`, a bundle's id. Never a backend's own
+   * choice: every IRI is derived by `classIri` / `fieldIri` (`recordIris.ts`), so two backends holding
+   * one manifest name its types the same way.
+   */
+  namespace?: string;
   /** Entities keyed by name (the key IS the entity name). */
   entities: Record<string, EntitySchema>;
   /**
@@ -743,6 +782,30 @@ export interface OperationDefinition {
    * nothing. Operations that share a key text share the queue.
    */
   serial?: { $: string };
+  /**
+   * Others must agree before it runs. Invoking it then writes nothing: it opens a run of the one-step
+   * workflow it is short for, keeping the args, and answers pending; once the agreement holds, the ask
+   * that makes it hold runs the operation with those args, as the person who made it. See
+   * {@link OperationAgreement}.
+   */
+  agreement?: OperationAgreement;
+}
+
+/**
+ * What an operation needing agreement needs: a count of people (`count`, from `from`), or a consensus
+ * rule (`rule`), never both. The invoker's own call is the first vote for it. `on` names the param
+ * holding the record the operation is invoked on — what its run is about, whose part-holders a
+ * `{ part }` counts, and the first record of its closed list.
+ */
+export interface OperationAgreement {
+  /** At least 1. Absent when `rule` says what is needed. */
+  count?: number;
+  /** Who counts toward `count`: a role, a part, a slot, a query, or `members` (absent: anybody). */
+  from?: Who;
+  /** A consensus rule, in place of `count` and `from`. */
+  rule?: ConsensusRule;
+  /** The record the operation is on: the param naming it, and the kind of record it is. */
+  on?: { param: string; entity: string };
 }
 
 // ─── Zod schema (structural validation) ────────────────────────────────────────
@@ -774,10 +837,11 @@ const relationSchema = z.object({
 const entitySchema = z.object({
   properties: z.record(z.string(), propertySchema),
   relations: z.record(z.string(), relationSchema),
-  flag: z.union([z.object({ predicate: z.string(), value: z.string() }), z.literal(false)]).optional(),
+  typed: z.literal(false).optional(),
   namespace: z.string().optional(),
   extends: z.string().optional(),
   abstract: z.boolean().optional(),
+  appendOnly: z.boolean().optional(),
   interpretationHint: z.string().optional(),
   description: z.string().optional(),
   extractable: z.boolean().optional(),
@@ -786,6 +850,7 @@ const entitySchema = z.object({
   composed: z.boolean().optional(),
   display: z
     .object({
+      label: z.string().optional(),
       title: z.string().optional(),
       summary: z.string().optional(),
       media: z.string().optional(),
@@ -932,12 +997,22 @@ export const operationDefinitionSchema = z.strictObject({
   steps: z.array(operationStepSchema),
   returns: value.optional(),
   serial: expressionToken.optional(),
+  // The rule and who counts are checked whole by the static checks, which say what is wrong in words.
+  agreement: z
+    .strictObject({
+      count: z.number().optional(),
+      from: z.custom<Who>().optional(),
+      rule: z.custom<ConsensusRule>().optional(),
+      on: z.strictObject({ param: name, entity: z.string().min(1) }).optional(),
+    })
+    .optional(),
 });
 
 export const operationsSchema = z.record(name, operationDefinitionSchema);
 
 export const modelManifestSchema = z.object({
   version: z.string(),
+  namespace: z.string().optional(),
   entities: z.record(z.string(), entitySchema),
   operations: operationsSchema.optional(),
 });
@@ -976,6 +1051,12 @@ export function validateManifest(
   const external = new Set(opts?.externalEntities ?? []);
   const known = (name: string) => entityNames.has(name) || external.has(name);
 
+  if (manifest.namespace !== undefined && !isIriPrefix(manifest.namespace)) {
+    errors.push({
+      path: 'namespace',
+      message: `"${manifest.namespace}" is not an IRI prefix — ending in "://", "/" or "#", as "conv://" or "https://example.org/ns#"`,
+    });
+  }
   for (const [entityName, entity] of Object.entries(manifest.entities)) {
     if (entity.extends && !known(entity.extends)) {
       errors.push({ path: `entities.${entityName}.extends`, message: `unknown entity "${entity.extends}"` });
@@ -993,7 +1074,7 @@ export function validateManifest(
       });
     }
     // Nothing is ever *of* an abstract entity, so nothing could be minted as one — and a target
-    // list built by collecting the flag would carry a name the executor cannot resolve to a shape,
+    // list built by collecting type IRIs would carry a name the executor cannot resolve to a shape,
     // failing the whole pass rather than the one entry.
     if (entity.extractable && entity.abstract) {
       errors.push({
@@ -1001,15 +1082,15 @@ export function validateManifest(
         message: 'an abstract entity cannot be an interpretation target — nothing is ever an instance of it',
       });
     }
-    // With no marker, a record is of the type when it has the type's required fields. With none
-    // required, every record in the dataset would be one.
-    if (entity.flag === false && !entity.abstract && !Object.values(entity.properties).some((p) => p.required)) {
+    // With no type statement, a record is of the type when it has the type's required fields. With
+    // none required, every record in the dataset would be one.
+    if (entity.typed === false && !entity.abstract && !Object.values(entity.properties).some((p) => p.required)) {
       errors.push({
-        path: `entities.${entityName}.flag`,
-        message: 'a type with no flag needs a required property — it is how a record is known to be one',
+        path: `entities.${entityName}.typed`,
+        message: 'an untyped type needs a required property — it is how a record is known to be one',
       });
     }
-    if (entity.namespace !== undefined && !/^[a-z][a-z0-9+.-]*:\/\/([^\s]*[/#])?$/i.test(entity.namespace)) {
+    if (entity.namespace !== undefined && !isIriPrefix(entity.namespace)) {
       errors.push({
         path: `entities.${entityName}.namespace`,
         message: `"${entity.namespace}" is not an IRI prefix — ending in "://", "/" or "#", as "conv://" or "https://example.org/ns#"`,
@@ -1024,6 +1105,18 @@ export function validateManifest(
         message:
           'a blockable entity needs a `version` property — it is what resolves concurrent edits inside a document',
       });
+    }
+    for (const propName of Object.keys(entity.properties)) {
+      /*
+        Every record already carries these, whatever its kind (`RECORD_BASE_FIELDS`). A property
+        of the same name would be shadowed by the record's own, or would shadow it, depending on the
+        backend — so it is refused here, once, rather than by whichever backend notices.
+      */
+      if ((RECORD_BASE_FIELDS as readonly string[]).includes(propName))
+        errors.push({
+          path: `entities.${entityName}.properties.${propName}`,
+          message: `"${propName}" is a field every record already has (${RECORD_BASE_FIELDS.join(', ')}) — pick another name`,
+        });
     }
     for (const [propName, spec] of Object.entries(entity.properties)) {
       // A `json` property holds a structured value and a default here is a scalar, so the two

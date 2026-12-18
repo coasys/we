@@ -8,7 +8,7 @@ import { indexAreas } from './areas';
 import { clusterCellDegrees, ClusterLevels, clusterPoints } from './cluster';
 import { FeatureDiffer } from './diff';
 import { areaFeatures, hexFeatures, pathFeatures, pointFeatures } from './features';
-import { arcPositions, distance } from './geo';
+import { arcPositions, distance, normaliseArea } from './geo';
 import { flattenRow, readNumber } from './rows';
 
 const members = [
@@ -199,6 +199,31 @@ describe('areas', () => {
     expect(feature).toMatchObject({ id: 'mine', height: 5000 });
     expect(feature.polygons[0][0]).toHaveLength(4);
   });
+
+  it('draws a circle the radius field gives around a row, true to size at its latitude', () => {
+    const features = areaFeatures({
+      data: [
+        { id: 'near', lat: 60, lng: 10, within: 2000 },
+        { id: 'none', lat: 60, lng: 10 },
+        { id: 'zero', lat: 60, lng: 10, within: 0 },
+      ],
+      latitude: 'lat',
+      longitude: 'lng',
+      radius: 'within',
+    });
+    expect(features.map((f) => f.id)).toEqual(['near']);
+    const ring = features[0].polygons[0][0];
+    expect(ring[0]).toEqual(ring[ring.length - 1]);
+    for (const [longitude, latitude] of ring) {
+      expect(distance([10, 60], [longitude, latitude])).toBeCloseTo(2000, -1);
+    }
+    // At 60° north a degree of longitude is half a degree of latitude, so the ring is twice as wide.
+    const longitudes = ring.map((p) => p[0]);
+    const latitudes = ring.map((p) => p[1]);
+    const wide = Math.max(...longitudes) - Math.min(...longitudes);
+    const tall = Math.max(...latitudes) - Math.min(...latitudes);
+    expect(wide / tall).toBeCloseTo(2, 1);
+  });
 });
 
 describe('hexbins', () => {
@@ -331,5 +356,24 @@ describe('diffing', () => {
     );
     expect(recoloured.changed.map((f) => f.id)).toEqual(['b']);
     expect(recoloured.removed).toEqual(['a']);
+  });
+});
+
+describe('normaliseArea', () => {
+  it('keeps an ordinary area as it is', () => {
+    expect(normaliseArea(-1, 51, 1, 52)).toEqual({ west: -1, south: 51, east: 1, north: 52 });
+  });
+
+  it('wraps an area a web map panned past 180, crossing the antimeridian as east < west', () => {
+    expect(normaliseArea(170, -30, 190, 0)).toEqual({ west: 170, south: -30, east: -170, north: 0 });
+    expect(normaliseArea(190, -30, 200, 0)).toEqual({ west: -170, south: -30, east: -160, north: 0 });
+  });
+
+  it('is the whole way round when the view spans it all, and clamps the poles', () => {
+    expect(normaliseArea(-300, -100, 300, 100)).toEqual({ west: -180, south: -90, east: 180, north: 90 });
+  });
+
+  it('ends at 180 rather than -180 when the area stops at the antimeridian', () => {
+    expect(normaliseArea(170, 0, 180, 10)).toEqual({ west: 170, south: 0, east: 180, north: 10 });
   });
 });

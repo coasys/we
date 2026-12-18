@@ -1,11 +1,12 @@
 /**
- * Print a cartridge as a fixture, for `we-render --fixture-file`.
+ * Print a cartridge, or an example's, as a fixture, for `we-render --fixture-file`.
  *
  *   pnpm --filter @we/template-cartridges fixture field-guide > /tmp/field-guide.json
  *   we-render --fixture-file /tmp/field-guide.json
  */
 import { pathToFileURL } from 'node:url';
 
+import { examples } from '../src/examples/index.ts';
 import type { Cartridge } from '../src/index.ts';
 import * as cartridges from '../src/index.ts';
 
@@ -18,7 +19,10 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) main();
 
 function main(): void {
   const id = process.argv[2];
-  const all = Object.values(cartridges).filter((v): v is Cartridge => !!v && typeof v === 'object' && 'shell' in v);
+  const all = [
+    ...Object.values(cartridges).filter((v): v is Cartridge => !!v && typeof v === 'object' && 'spaceTemplate' in v),
+    ...examples.map((example) => example.cartridge),
+  ];
   const cartridge = all.find((c) => c.id === id);
   if (!cartridge) {
     console.error(`no cartridge "${id}" — have: ${all.map((c) => c.id).join(', ')}`);

@@ -12,6 +12,10 @@
  * bundle judge does, and so does this package's own test of its core operations.
  */
 import {
+  agreementCovered,
+  agreementProblems,
+  agreementRule,
+  type ConsensusRule,
   type EntityManifest,
   type EntitySchema,
   inCategory,
@@ -25,6 +29,7 @@ import {
 } from '@we/backend-shared';
 import { checkExpression, EXPRESSION_KEYWORDS, parseExpression, referencedRoots } from '@we/expressions';
 
+import { isProtectedEntity } from '../entityRegistry';
 import { notLeafReason } from './inverse';
 import {
   expressionsIn,
@@ -32,7 +37,6 @@ import {
   isExpressionToken,
   isPlainObject,
   MAX_FOREACH_DEPTH,
-  PROTECTED_ENTITIES,
   stepParts,
 } from './values';
 
@@ -137,6 +141,23 @@ export function validateOperations(manifest: EntityManifest, opts: ValidateOpera
       keyword(param, `${base}.params.${param}`, 'a param');
     }
 
+    /*
+      Needing agreement, it runs as a workflow's completion when the agreement holds, so it reads only
+      the closed list: what the record it is on reaches, and the ids its args name.
+    */
+    if (op.agreement !== undefined) {
+      for (const problem of agreementProblems(op, base)) issue(`${base}.agreement`, problem);
+      if (op.agreement.on && !view(op.agreement.on.entity))
+        issue(`${base}.agreement.on.entity`, `unknown entity "${op.agreement.on.entity}"`);
+      const self = `${opts.namespace ?? 'this'}.${opName}`;
+      for (const problem of completionProblems(
+        { call: self },
+        (q) => (q === self ? op : lookup(q)),
+        agreementRule(op.agreement),
+      ))
+        issue(`${base}.agreement`, problem);
+    }
+
     /** Check every expression in a value against the names bound where it sits. */
     const checkValue = (value: unknown, scope: ReadonlySet<string>, path: string) => {
       for (const found of expressionsIn(value, path)) {
@@ -172,7 +193,7 @@ export function validateOperations(manifest: EntityManifest, opts: ValidateOpera
         issue(path, `unknown entity "${name}"`);
         return undefined;
       }
-      if (write && PROTECTED_ENTITIES.has(name))
+      if (write && isProtectedEntity(name))
         issue(path, `an operation may not write ${name} — who may write what is never changed by one`);
       return found;
     };
@@ -480,6 +501,8 @@ export function validateOperations(manifest: EntityManifest, opts: ValidateOpera
               issue(`${bp}.operation`, `no operation "${qualified}" is known`);
               break;
             }
+            if (callee.agreement)
+              issue(`${bp}.operation`, `${qualified} runs once others agree to it, so no operation calls it`);
             const args = (body.args as Record<string, unknown> | undefined) ?? {};
             const calleeParams = callee.params ?? {};
             for (const key of Object.keys(args))
@@ -580,4 +603,74 @@ function findCycle(
     return null;
   };
   return visit(op);
+}
+
+/**
+ * What stops an operation running as a workflow's completion, as sentences — empty when nothing does.
+ * A completion reads only within its closed list (the record that completed, what its relations
+ * reach, what the run makes), so a `find` that is neither scoped under a record nor names its records
+ * by id would read the dataset at large, and is refused here, in the operation and in every operation
+ * it calls. A find that is scoped or names ids is judged again when it runs, against the records it
+ * actually names. An operation that is not registered, or calls one that is not, is refused too.
+ *
+ * `agreed` is the rule the state asks before the completion runs (`consensusOf`). An operation that
+ * needs agreement is refused unless it asks at least as much, so no workflow is a way round it; and an
+ * operation calling one that needs agreement is refused whatever was agreed, since the call would fail.
+ */
+export function completionProblems(
+  completion: { call: string; args?: Record<string, unknown> },
+  lookup: (qualified: string) => OperationDefinition | undefined,
+  agreed: ConsensusRule,
+): string[] {
+  const name = completion.call;
+  const problems: string[] = [];
+  // The args read the record and the move, and nothing else a completion could be handed.
+  for (const { source, path } of expressionsIn(completion.args ?? {}, 'args')) {
+    let roots: string[];
+    try {
+      roots = [...referencedRoots(parseExpression(source))];
+    } catch (error) {
+      problems.push(`The completion's ${path} does not parse: ${(error as Error).message}`);
+      continue;
+    }
+    for (const root of roots)
+      if (root !== 'this' && root !== 'receipt')
+        problems.push(
+          `The completion's ${path} reads "${root}"; it reads only "this" (the record) and "receipt" (the move).`,
+        );
+  }
+  const seen = new Set<string>();
+  const visitOp = (qualified: string, path: string) => {
+    if (seen.has(qualified)) return;
+    seen.add(qualified);
+    const op = lookup(qualified);
+    if (!op) {
+      problems.push(`${path} calls "${qualified}", which is not a registered operation.`);
+      return;
+    }
+    if (qualified === name) {
+      if (!agreementCovered(op, agreed))
+        problems.push(
+          `needsAgreement: ${path} calls "${qualified}", which needs more agreement than entering this state asks for; ask at least as much here.`,
+        );
+    } else if (op.agreement)
+      problems.push(
+        `needsAgreement: ${path} calls "${qualified}", which runs once others agree to it, so no operation calls it.`,
+      );
+    const visit = (steps: OperationStep[], at: string) => {
+      for (const [index, step] of steps.entries()) {
+        const { verb, body } = stepParts(step);
+        const here = `${at}.${index}.${verb}`;
+        if (verb === 'find' && !body.scope && !(isPlainObject(body.where) && 'id' in body.where))
+          problems.push(
+            `${qualified} ${here} reads every ${String(body.entity)} record; a workflow's completion reads only the record it is on and what its relations reach.`,
+          );
+        if (verb === 'forEach') visit(body.steps as OperationStep[], `${here}.steps`);
+        if (verb === 'call') visitOp(body.operation as string, `${qualified} ${here}`);
+      }
+    };
+    visit(op.steps, 'steps');
+  };
+  visitOp(name, 'The completion');
+  return problems;
 }

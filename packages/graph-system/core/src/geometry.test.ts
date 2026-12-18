@@ -1330,6 +1330,8 @@ describe('a spike in a blended outline', () => {
   const shapes = ['note', 'square', 'round', 'triangle', 'diamond', 'pentagon', 'hexagon'] as const;
 
   it('moves every direction smoothly through a reversal, for every pair of pairs', () => {
+    // Collected and asserted once: an `expect` per sample made this about a million assertions.
+    const broken: string[] = [];
     for (const a of shapes) {
       for (const b of shapes) {
         if (a === b) continue;
@@ -1338,20 +1340,24 @@ describe('a spike in a blended outline', () => {
           let previous = caught.samples;
           for (let step = 1; step <= 10; step += 1) {
             const now = resampleBlend(caught.samples, morphOutline(c), step / 10).samples;
-            expect(now).toHaveLength(previous.length);
-            for (let i = 0; i < now.length; i += 1) {
-              // Same direction, frame to frame — the set cannot shift under the blend.
-              expect(now[i].ux).toBeCloseTo(previous[i].ux, 9);
-              expect(now[i].uy).toBeCloseTo(previous[i].uy, 9);
+            const at = `${a}→${b} reversing to ${c}, step ${step}`;
+            if (now.length !== previous.length) broken.push(`${at}: ${now.length} samples, was ${previous.length}`);
+            for (let i = 0; i < Math.min(now.length, previous.length); i += 1) {
+              // Same direction, frame to frame — the set cannot shift under the blend (`toBeCloseTo(…, 9)`).
+              // Written as "not close", so a NaN counts as moved.
+              if (!(Math.abs(now[i].ux - previous[i].ux) < 5e-10) || !(Math.abs(now[i].uy - previous[i].uy) < 5e-10)) {
+                broken.push(`${at}: direction ${i} moved`);
+              }
               // And a tenth of the way is at most a tenth of the distance between the two shapes, which for
               // anything inscribed in a box is well under a fifth of the box.
-              expect(Math.abs(now[i].r - previous[i].r)).toBeLessThan(0.2);
+              if (!(Math.abs(now[i].r - previous[i].r) < 0.2)) broken.push(`${at}: reach ${i} jumped`);
             }
             previous = now;
           }
         }
       }
     }
+    expect(broken).toEqual([]);
   });
 
   it('starts a continuation exactly where the blend it continues from was', () => {

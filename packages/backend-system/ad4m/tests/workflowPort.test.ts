@@ -148,6 +148,23 @@ describe('fromShaclFlow', () => {
     expect(fromShaclFlow(toShaclFlow(FLOW))).toEqual(FLOW);
   });
 
+  it('keeps a slot the space has not wired, as a class no record is of, and reads it back by name', () => {
+    const unwired: WorkflowDefinition = {
+      ...FLOW,
+      states: [
+        { name: 'todo' },
+        { name: 'done', requires: [{ kind: 'approvals', count: 2, from: { slot: 'reviewer' } }] },
+      ],
+      transitions: [{ from: 'todo', to: 'done' }],
+    };
+    expect(rules(unwired).done).toEqual({
+      n: 2,
+      fromRole: { className: 'we://unwired-slot/reviewer', where: {}, didProperty: '' },
+    });
+    expect(fromShaclFlow(toShaclFlow(unwired))).toEqual(unwired);
+    expect(isEditable(toShaclFlow(unwired))).toBe(true);
+  });
+
   it('calls a flow WE wrote editable, and one carrying what the contract cannot hold not', () => {
     expect(isEditable(toShaclFlow(FLOW))).toBe(true);
     const foreign = toShaclFlow(FLOW);
@@ -236,7 +253,7 @@ describe('install', () => {
 describe('installing beside a flow of the same name written another way', () => {
   /** As the Coasys spaces hold the flow installed into them by hand, before WE carried it. */
   const handInstalled = (name = 'Tasks', register = true) => [
-    { source: 'conv://TasksFlow', predicate: 'rdf://type', target: 'ad4m://Flow' },
+    { source: 'conv://TasksFlow', predicate: 'http://www.w3.org/1999/02/22-rdf-syntax-ns#type', target: 'ad4m://Flow' },
     { source: 'conv://TasksFlow', predicate: 'ad4m://flowName', target: `literal:string:${name}` },
     { source: 'conv://TasksFlow', predicate: 'ad4m://hasState', target: 'conv://Tasks.todo' },
     { source: 'conv://Tasks.todo', predicate: 'ad4m://stateName', target: 'literal:string:todo' },
@@ -283,8 +300,8 @@ describe('installing beside a flow of the same name written another way', () => 
 
 describe('moveRefusal', () => {
   /**
-   * A rejection as the app's client throws it: the `RpcError` of the SDK copy bundled in
-   * `@coasys/ad4m-connect`, a class other than the one `@coasys/ad4m` exports. Only its shape matches.
+   * A rejection as another copy of the SDK throws it: an `RpcError` of a class other than the one
+   * `@coasys/ad4m` exports. Only its shape matches.
    */
   class BundledRpcError extends Error {
     constructor(

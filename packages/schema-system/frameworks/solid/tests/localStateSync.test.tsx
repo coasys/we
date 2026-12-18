@@ -55,6 +55,31 @@ function node(field: Record<string, unknown>): SchemaNode {
 
 beforeEach(() => localStorage.clear());
 
+describe("$localState persist (device tier) is the signed-in agent's", () => {
+  const mount = (me: unknown) =>
+    render(() => (
+      <RenderSchema node={node({ persist: 'cards.contentType' })} stores={{ $me: me } as never} registry={registry} />
+    ));
+  const shown = (r: ReturnType<typeof mount>) => r.container.querySelector('[data-testid="probe"]')!;
+
+  it("reads and writes under the agent's DID, and never reads another agent's entry", () => {
+    localStorage.setItem('we-local:did:key:alice:cards.contentType', JSON.stringify('alices'));
+    localStorage.setItem('we-local:did:key:bob:cards.contentType', JSON.stringify('bobs'));
+    localStorage.setItem('we-local:cards.contentType', JSON.stringify('device'));
+
+    const alice = mount({ did: 'did:key:alice' });
+    expect(shown(alice).textContent).toBe('alices');
+    (shown(alice) as HTMLButtonElement).click();
+    expect(localStorage.getItem('we-local:did:key:alice:cards.contentType')).toBe('"users"');
+    expect(localStorage.getItem('we-local:did:key:bob:cards.contentType')).toBe('"bobs"');
+    alice.unmount();
+
+    expect(shown(mount(() => ({ did: 'did:key:bob' }))).textContent).toBe('bobs');
+    // A third account starts from the declared initial, not from anyone's entry.
+    expect(shown(mount({ did: 'did:key:carol' })).textContent).toBe('posts');
+  });
+});
+
 describe('$localState syncParam (URL tier)', () => {
   it('the URL param wins over the declared initial on mount', () => {
     const route = fakeRouteParams({ type: 'spaces' });
@@ -171,6 +196,40 @@ describe('$localState syncParam and the address changing', () => {
 
     expect(mounts).toBe(1);
     expect(container.querySelector('[data-testid="counted"]')).toBe(counted);
+  });
+
+  /*
+    A template's root stays mounted while its pages change. A link to `?shelf=mine` from one of its
+    pages left the root's synced field at what it mounted with, so the page drew the other shelf.
+  */
+  it('follows its parameter when the address changes it, and its initial when the parameter goes', () => {
+    const [params, setParams] = createSignal<Record<string, string>>({});
+    const binding = {
+      get: (name: string) => params()[name],
+      set: (name: string, value: string | null) =>
+        setParams((p) => {
+          const next = { ...p };
+          if (value === null) delete next[name];
+          else next[name] = value;
+          return next;
+        }),
+    };
+    const { container } = render(() => (
+      <RenderSchema node={node({ syncParam: 'type' })} stores={{ $routeParams: binding }} registry={registry} />
+    ));
+    const probe = () => container.querySelector('[data-testid="probe"]')!;
+    expect(probe().textContent).toBe('posts');
+
+    setParams({ type: 'spaces' });
+    expect(probe().textContent).toBe('spaces');
+
+    // A write's own mirror reads back as the value written.
+    (probe() as HTMLButtonElement).click();
+    expect(probe().textContent).toBe('users');
+    expect(params()).toEqual({ type: 'users' });
+
+    setParams({});
+    expect(probe().textContent).toBe('posts');
   });
 });
 

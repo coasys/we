@@ -1,122 +1,107 @@
 /**
- * The browser's base host: a browser keeps no identity and runs no backend, so the one thing it can
- * offer is AD4M Connect, which asks where the person's executor is (an address, a Coasys account) and
- * signs in there. The identity comes with that session; Devices and Security are Settings' once it
- * runs.
+ * The browser's base host: a browser keeps no identity and runs no backend, so what it offers is the
+ * hosts a person reached by their address, each signed in to with an email and a password. The base
+ * app draws the choice and the sign-in; this host says which hosts there are, where the hosting index
+ * is, and which connector carries the session once one is had.
+ *
+ * What is kept is WE's own (`hostSessions`, one storage key). The identity comes with the session;
+ * Devices and Security are Settings' once it runs.
  */
-import type { BackendConnector, BaseConnection, BaseHandOff, BaseHost } from '@we/app-shell/shared';
+import {
+  addressHost,
+  type BackendConnector,
+  type BaseConnection,
+  type BaseHost,
+  createHostedSignIn,
+  defaultHostingIndex,
+  type HostedPort,
+  type HostedSession,
+  type HostSessions,
+  parseHostAddress,
+  problemWords,
+  readHostDirectory,
+} from '@we/app-shell/shared';
 
 import { isUnreachable } from './deviceKeyConnector';
-import { rememberedSessionBase } from './storedSession';
+import { HostedUnreachable, SessionEnded } from './hostedConnector';
 
-/** The browser's one place: AD4M Connect's own screen. */
-export const CONNECT: BaseConnection = {
-  id: 'connect',
-  kind: 'connect',
-  label: 'A host',
-  detail: "Always available. You need the host's address.",
-};
+/** The id of a host's row: the address it was reached by. */
+export const hostConnectionId = (address: string): string => `host:${address}`;
 
-/** How long the executor AD4M Connect signed in to last has to answer: AD4M Connect's own wait. */
-export const REACH_MS = 10_000;
-
-/** The executor AD4M Connect signed in to last did not answer, so its own connect screen is not due. */
-export class ConnectUnreachable extends Error {
-  constructor(
-    readonly url: string,
-    readonly cause: unknown,
-  ) {
-    super(`Can't reach ${hostOf(url)}.`);
-    this.name = 'ConnectUnreachable';
-  }
-}
-
-function hostOf(url: string): string {
-  try {
-    return new URL(url).host;
-  } catch {
-    return url;
-  }
-}
-
-/** What {@link reachRemembered} asks with; the tests pass their own. */
-export interface ReachDeps {
-  /** The executor AD4M Connect holds a session on (its http base), or null with none. */
-  remembered?: () => string | null;
-  /** Resolves when something answers at `base`; rejects when nothing does. */
-  reach?: (base: string) => Promise<void>;
-  online?: () => boolean;
-}
-
-/**
- * Whether anything answers at `base`, by the address AD4M Connect checks (`/health`). An opaque
- * answer is still an answer: whether it is a working executor is AD4M Connect's to say, with its
- * own words; only "nothing answered" is the base app's.
- */
-export async function answers(base: string, ms: number = REACH_MS): Promise<void> {
-  await fetch(`${base}/health`, { mode: 'no-cors', cache: 'no-store', signal: AbortSignal.timeout(ms) });
-}
-
-/**
- * AD4M Connect's connector, asked first whether the executor it will go back to answers.
- *
- * AD4M Connect opens the executor it signed in to last, and when that one does not answer it draws
- * its own connect screen over the app, as though nothing had been chosen. A relaunch with that
- * executor switched off, or out of reach, is the base app's offline state instead: the reason and
- * "Try again". So the failure is thrown before AD4M Connect starts, and the base app, which hears an
- * unreachable place from the session's connector, takes the page back. With no session remembered
- * nothing has been chosen yet, and AD4M Connect's screen is the right one; and the person choosing
- * AD4M Connect from the list ({@link connectFor}) is asking for that screen, so it is not asked first.
- */
-export function reachRemembered(connector: BackendConnector, deps: ReachDeps = {}): BackendConnector {
-  const remembered = deps.remembered ?? rememberedSessionBase;
-  const reach = deps.reach ?? answers;
-  const online = deps.online ?? (() => globalThis.navigator?.onLine ?? true);
+/** One host the person reached by its address, as a row of the choice. */
+export function hostConnection(address: string, session: HostedSession | null): BaseConnection {
+  const signedIn = session && !session.guest && session.address === address && session.email;
   return {
-    ...connector,
-    initialize: async (ctx) => {
-      const base = remembered();
-      if (base) {
-        try {
-          await reach(base);
-        } catch (error) {
-          if (isUnreachable(error, online())) throw new ConnectUnreachable(base, error);
-          // Something answered, if not as an executor: AD4M Connect has words for that.
-        }
-      }
-      return connector.initialize(ctx);
-    },
+    id: hostConnectionId(address),
+    kind: 'hosted',
+    label: addressHost(address),
+    detail: signedIn ? `Signed in as ${session.email}` : 'Sign in',
+    address,
   };
 }
 
-/** A place AD4M Connect or a key login could not reach, told from one that refused. */
+/** A place a sign-in could not reach, told from one that refused. */
 export function unreachable(error: unknown, online: () => boolean): boolean {
-  return error instanceof ConnectUnreachable || isUnreachable(error, online());
+  return error instanceof HostedUnreachable || isUnreachable(error, online());
 }
 
-/**
- * AD4M Connect's connector for a hand-off: asked about the remembered executor first on a resume (or
- * "Try again" of one), and handed over as it is for the person's pick (`BaseHandOff.chosen`), so a
- * retired executor still lets them reach AD4M Connect's screen and give another address.
- */
-export function connectFor(
-  connector: BackendConnector,
-  how: BaseHandOff | undefined,
-  deps: ReachDeps,
-): BackendConnector {
-  return how?.chosen ? connector : reachRemembered(connector, deps);
+export interface WebBaseHostDeps {
+  store: HostSessions;
+  port: HostedPort;
+  /** The connector that carries the kept session. */
+  connector: BackendConnector;
+  /** What a host answers with the index: the page's `fetch` and timers. */
+  directory: Parameters<typeof readHostDirectory>[1];
+  /** The hosting index's address. */
+  index?: string;
+  online?: () => boolean;
 }
 
-export function webBaseHost(connector: BackendConnector, deps: ReachDeps = {}): BaseHost {
+export function webBaseHost(deps: WebBaseHostDeps): BaseHost {
   const online = deps.online ?? (() => globalThis.navigator?.onLine ?? true);
-  const remembered = deps.remembered ?? rememberedSessionBase;
+  const { store } = deps;
+  const signIn = createHostedSignIn(deps.port, store);
   return {
     kind: 'browser',
-    connections: () => Promise.resolve([CONNECT]),
-    // A browser AD4M Connect already signed in has chosen: it goes on without being asked again.
-    signedInTo: () => (remembered() ? CONNECT.id : null),
-    connector: (_connection, how) => Promise.resolve(connectFor(connector, how, { ...deps, online })),
+    hosted: {
+      directory: () => readHostDirectory(deps.index ?? defaultHostingIndex(), deps.directory),
+      addByAddress(typed) {
+        const parsed = parseHostAddress(typed);
+        if (parsed.problem) return Promise.reject(new Error(problemWords(parsed.problem, typed)));
+        store.remember(parsed.address);
+        return Promise.resolve(hostConnection(parsed.address, store.read().session));
+      },
+      signIn,
+      needsSignIn: (connection) => {
+        const { session } = store.read();
+        return !session || session.guest === true || session.address !== connection.address;
+      },
+    },
+    connections() {
+      const { session, hosts } = store.read();
+      return Promise.resolve(hosts.map((address) => hostConnection(address, session)));
+    },
+    // A browser that kept a session has chosen: it goes on without being asked again. A guest
+    // session is the link's own and is not a host the person chose.
+    signedInTo() {
+      const { session } = store.read();
+      return session && !session.guest ? hostConnectionId(session.address) : null;
+    },
+    // Bound to the chosen host: if the kept session moved to another host (another tab signed in
+    // elsewhere), initialization refuses instead of connecting to that other host.
+    connector: (connection) =>
+      Promise.resolve({
+        ...deps.connector,
+        initialize: (...args: Parameters<BackendConnector['initialize']>) => {
+          const { session } = store.read();
+          if (connection?.address && session && session.address !== connection.address) {
+            return Promise.reject(new SessionEnded(connection.address));
+          }
+          return deps.connector.initialize(...args);
+        },
+      }),
     isUnreachable: (error) => unreachable(error, online),
+    isRefused: (error) => error instanceof SessionEnded,
     online,
   };
 }

@@ -13,9 +13,13 @@
  *   chrome tier. `null` says so.
  * - **A bundle the deployment builds in** is drawn at `APP_TIER` whole. The deployment chose to ship
  *   it, so nobody was asked and there is nothing narrower to cap it by.
- * - **A bundle somebody installed** is drawn at `APP_TIER` cut down to the groups they agreed to at
- *   install (`BundleGrant.groups`). An app that reaches further after a change nobody agreed to
- *   finds the rest absent.
+ * - **A bundle somebody installed, signed** is drawn at `APP_TIER` cut down to the groups they
+ *   agreed to at install (`BundleGrant.groups`). An app that reaches further after a change nobody
+ *   agreed to finds the rest absent.
+ * - **A bundle somebody installed, unsigned** (or whose signature failed) is unverified, and drawn at
+ *   the space tier whatever was agreed: with no key to hold to, "the same author as last time" is only
+ *   what the file says, so nothing agreed for one file can follow it to the next. See
+ *   `docs/spec/template/authorship.md`.
  *
  * An installed bundle with no grant on record — an install from before grants were kept, or an app
  * whose bundle has since been removed — is drawn at the space tier: what any template gets with
@@ -24,7 +28,7 @@
  * A copy somebody forked keeps where it came from: its `source`, so a fork of an installed app stays
  * an app's, and its record's `origin`, so a fork of a stranger's stays a stranger's.
  */
-import type { TemplateSchema } from '@we/schema-shared';
+import type { AuthorshipLevel, TemplateSchema } from '@we/schema-shared';
 
 import { APP_TIER, buildTemplateBag, type CapabilityGroup, SPACE_TIER } from '../registries/templateSurface';
 import type { BundleGrant } from './consent';
@@ -34,6 +38,8 @@ export interface AppTierFacts {
   builtIn: (bundleId: string) => boolean;
   /** What the person agreed to when they installed it, if anything was recorded. */
   granted: (bundleId: string) => BundleGrant | undefined;
+  /** How far its install could tell who made it; absent reads as unverified. */
+  authorship: (bundleId: string) => AuthorshipLevel | undefined;
 }
 
 export function appGrants(
@@ -45,7 +51,7 @@ export function appGrants(
   if (!bundle) return null;
   if (facts.builtIn(bundle)) return APP_TIER;
   const granted = facts.granted(bundle);
-  if (!granted) return SPACE_TIER;
+  if (!granted || facts.authorship(bundle) !== 'signed') return SPACE_TIER;
   const agreed = new Set(granted.groups);
   return APP_TIER.filter((group) => agreed.has(group));
 }

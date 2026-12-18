@@ -1,30 +1,34 @@
 /**
- * A call's settings after this agent could not reach the call's relay.
+ * The call's More menu after this agent could not reach the call's relay.
  *
- * The refusal shows beside the topology switch, in the danger colour, and the switch to mesh stays
- * there to get past it. The case also renders the popover with no refusal, which is how it looked
- * before, so the two screenshots compare.
+ * The line that turns the relay off is enabled, although the space's call policy cannot be read:
+ * it is the way into the call. The refusal itself shows in the call's problem banner.
  */
-export const name = "a call's settings: an unreachable relay beside the switch to mesh";
+export const name = "the call's More menu: an unreachable relay enables the line that turns it off";
 export const scenario = 'call:settings-refused';
 export const widths = [420];
 
+const open = () =>
+  new Promise((resolve) => {
+    const trigger = [...document.querySelectorAll('we-button')].find(
+      (b) => (b.getAttribute('label') || b.label) === 'More controls',
+    );
+    trigger?.click();
+    setTimeout(resolve, 200);
+  });
+
 const read = () => {
-  const texts = [...document.querySelectorAll('we-text')].map((t) => (t.textContent ?? '').trim());
-  const switchButton = [...document.querySelectorAll('we-button')].find((b) =>
-    /switch/i.test((b.textContent ?? '').trim()),
-  );
-  return {
-    refusal: texts.find((t) => t.includes("can't reach this call's relay")) ?? null,
-    switchLabel: switchButton ? (switchButton.textContent ?? '').trim() : null,
-  };
+  const line = [...document.querySelectorAll('we-text')].find((t) => (t.textContent ?? '').trim() === 'Turn off relay');
+  const item = line?.closest('we-menu-item');
+  return { relayLine: !!line, disabled: !!item && (item.hasAttribute('disabled') || item.disabled === true) };
 };
 
 export async function check({ evaluate, screenshot }) {
   const problems = [];
+  await evaluate(open);
   await screenshot('call-settings-refused');
   const seen = await evaluate(read);
-  if (!seen.refusal) problems.push('no refusal message in the call settings');
-  if (!seen.switchLabel) problems.push('no switch beside the refusal');
+  if (!seen.relayLine) problems.push('no relay line in the More menu');
+  if (seen.disabled) problems.push('the relay line is disabled after a refused join');
   return problems;
 }

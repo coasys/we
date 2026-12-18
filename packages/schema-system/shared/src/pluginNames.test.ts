@@ -5,12 +5,11 @@
  * logs to the console of whoever opens the page. The globe's layer list is the case that made it
  * worth having, since it is exactly what an LLM writes from the reference.
  */
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
-import type { ContextData, PluginCatalog } from './contextTypes';
+import type { PluginCatalog } from './contextTypes';
+import { contextData as data } from './generated/contextData';
 import { buildValidationContext, validateSemantic } from './semanticValidation';
 import type { SchemaNode } from './types';
 
@@ -27,9 +26,6 @@ const CATALOG: PluginCatalog = {
   ],
 };
 
-const data: ContextData = JSON.parse(
-  readFileSync(resolve(import.meta.dirname, '../../../ai-context/context.json'), 'utf-8'),
-);
 const context = buildValidationContext({ ...data, pluginCatalogs: [CATALOG] });
 
 const globe = (props: Record<string, unknown>): SchemaNode =>

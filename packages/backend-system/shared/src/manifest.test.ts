@@ -37,6 +37,19 @@ const library: EntityManifest = {
 };
 
 describe('EntityManifest', () => {
+  it('refuses a property named like a field every record already has', () => {
+    const result = validateManifest({
+      version: '1',
+      entities: { Book: { properties: { author: { type: 'string' }, title: { type: 'string' } }, relations: {} } },
+    } as never);
+    expect(result.valid).toBe(false);
+    if (!result.valid)
+      expect(result.errors).toContainEqual({
+        path: 'entities.Book.properties.author',
+        message: expect.stringContaining('"author" is a field every record already has'),
+      });
+  });
+
   it('validates a well-formed, non-WE manifest', () => {
     const result = validateManifest(library);
     expect(result.valid).toBe(true);
@@ -189,7 +202,7 @@ describe('a type from a vocabulary outside WE', () => {
     entities: {
       Question: {
         namespace: 'conv://',
-        flag: false,
+        typed: false,
         properties: { text: { type: 'string', predicate: 'conv://text', required: true } },
         relations: {},
         ...over,
@@ -197,15 +210,15 @@ describe('a type from a vocabulary outside WE', () => {
     },
   });
 
-  it('may name its namespace and carry no flag', () => {
+  it('may name its namespace and carry no type statement', () => {
     expect(validateManifest(question()).valid).toBe(true);
     expect(validateManifest(question({ namespace: 'https://example.org/ns#' })).valid).toBe(true);
   });
 
-  it('needs a required property when it has no flag, since that is how its records are known', () => {
+  it('needs a required property when it carries no type statement, since that is how its records are known', () => {
     const result = validateManifest(question({ properties: { text: { type: 'string', predicate: 'conv://text' } } }));
     expect(result.valid).toBe(false);
-    if (!result.valid) expect(result.errors.map((e) => e.path)).toContain('entities.Question.flag');
+    if (!result.valid) expect(result.errors.map((e) => e.path)).toContain('entities.Question.typed');
   });
 
   it('refuses a namespace that is not an IRI prefix', () => {

@@ -37,15 +37,24 @@
  * take back their own ask.
  */
 import type { WorkflowCapabilities, WorkflowDefinition, WorkflowItem, WorkflowSummary } from '@we/backend-shared';
-import { nameFromProperties, namePropertyOf, validateWorkflowDefinition } from '@we/backend-shared';
+import {
+  describeRefusal,
+  isPolicyRefusal,
+  nameFromProperties,
+  namePropertyOf,
+  validateWorkflowDefinition,
+} from '@we/backend-shared';
 import { getEntityForDataset } from '@we/entities';
 import { CORE_MANIFEST } from '@we/entities/manifest';
 import type { Accessor, ReactivityPort } from '@we/reactivity';
+import { type ActionOutcome, done, LOADING, pending, type ReadStatus, READY, refused } from '@we/schema-shared';
 
 import { distinctSignal } from '../distinctSignal';
 import type { FirstScreen } from '../firstScreen';
+import { kindSchemaOf } from '../kernels/recordCatalog';
 import { toLanes } from '../kernels/workflowLanes';
 import { modelLabel } from '../shapes/recordDisplay';
+import { CORE_CATALOG } from '../shapes/spaceShapes';
 import { stableList } from '../stableList';
 import { type MoveOutcome, readMoveResult, TASK_WORKFLOW } from '../taskWorkflow';
 import type { Toasts } from '../toasts';
@@ -108,10 +117,11 @@ export interface WorkflowDetailView extends Omit<WorkflowEditorView, 'fits' | 'l
   /** Newest first. */
   records: RecordView[];
   /**
-   * The records have been read. Until they have, an empty `records` is not yet an answer — so Delete,
-   * which is offered only for a workflow nothing is going through, waits for it rather than flashing.
+   * The records' read status. Until they have answered, an empty `records` is not yet an answer — so
+   * Delete, which is offered only for a workflow nothing is going through, waits for it rather than
+   * flashing.
    */
-  recordsLoaded: boolean;
+  recordsStatus: ReadStatus;
 }
 
 /** One workflow a record is going through, as a chip on its card says it. */
@@ -153,6 +163,28 @@ export interface ActiveRunView {
   stalled: boolean;
 }
 
+/** Every workflow not put away, with where each record stands in it: what `canAt()` judges workflow actions from. */
+export interface WorkflowStanding {
+  /** The space's workflows have been listed (or it has none to list). Until then nothing is known. */
+  listed: boolean;
+  workflows: {
+    name: string;
+    label: string;
+    /** Undefined until it has been read. */
+    definition: WorkflowDefinition | undefined;
+    /** A record is put into it by a start; false for the task workflow, entered by a task's first move. */
+    startable: boolean;
+    /** By record id, where each record going through it stands; undefined until its runs are read. */
+    items: ReadonlyMap<string, WorkflowItem> | undefined;
+    /**
+     * By the record each is about, the runs opened apart from records (an operation needing agreement
+     * keeps one per invocation); undefined until its runs are read.
+     */
+    opened?: ReadonlyMap<string, readonly WorkflowItem[]>;
+    stateLabel: (state: string) => string;
+  }[];
+}
+
 export interface WorkflowStore {
   /** This space has workflows at all: its backend offers them and it is a WE space. */
   workflowsAvailable: Accessor<boolean>;
@@ -165,6 +197,12 @@ export interface WorkflowStore {
    * answer, and the list is drawn as loading rather than as "no workflows".
    */
   listLoaded: Accessor<boolean>;
+  /**
+   * The list's read status: `loading` until it has answered for the space on screen, `error` when
+   * that first read failed, and `stale` when a later one did and the list held still stands. What a
+   * template reads as `workflows.listStatus`.
+   */
+  listRead: Accessor<ReadStatus>;
   /** By workflow: every record going through each workflow not put away, the task-state one included. */
   runs: Accessor<Record<string, WorkflowItem[]>>;
   /** By record id: every workflow not put away the record is going through, the task-state one included. */
@@ -178,6 +216,8 @@ export interface WorkflowStore {
    * all of them, the one with the latest activity first. A record in two workflows is two rows.
    */
   active: Accessor<ActiveRunView[]>;
+  /** The workflows and where each record stands in them, indexed by record: what `canAt()` is lent. */
+  standing: Accessor<WorkflowStanding>;
 
   refreshWorkflows: () => Promise<void>;
   loadMoves: (workflow: string, record: string) => Promise<void>;
@@ -188,7 +228,23 @@ export interface WorkflowStore {
    * workflow it is the one way a task's state changes: the move is asked for, and once it has happened
    * the task's state is written.
    */
-  move: (workflow: string, record: string, to: string, note?: string) => Promise<MoveOutcome>;
+  /**
+   * Ask for a move, ending as an outcome: done once the record has moved (or already stood there),
+   * pending while the ask waits for agreement (`approvals`), for the engine to answer (`unconfirmed`),
+   * for one of two agreed moves to be withdrawn (`stalled`), or for an ask that can complete it
+   * (`held`: agreed, and the final state's operation was refused to this person or failed — the detail's
+   * `message` says which), refused when nothing was written (`not-allowed`, `unmet`). The detail is
+   * `outcome`, as the engine said it.
+   */
+  move: (workflow: string, record: string, to: string, note?: string) => Promise<ActionOutcome>;
+  /**
+   * Vote against a move somebody has asked for, as this person's last vote on it — any ask of theirs
+   * for it goes. Pending (`approvals`) once recorded; refused `not-asked` when nobody has asked for the
+   * move, or by the space's rules, which judge it as a vote. Never moves the record.
+   */
+  reject: (workflow: string, record: string, to: string) => Promise<ActionOutcome>;
+  /** Abstain on a move somebody has asked for: neither for nor against, as this person's last vote. As `reject`. */
+  abstain: (workflow: string, record: string, to: string) => Promise<ActionOutcome>;
   withdraw: (workflow: string, record: string) => Promise<void>;
 
   /**
@@ -257,7 +313,7 @@ export interface WorkflowStoreDeps {
   /** Who may edit the space's workflows: whoever administers it. */
   policyStore: Pick<PolicyStore, 'canAdministerCurrentSpace'>;
   /** The models the space adopted, which name a record. */
-  shapeStore: Pick<ShapeStore, 'spaceShapes'>;
+  shapeStore: Pick<ShapeStore, 'spaceDefined'>;
   parts: WorkflowStoreParts;
 }
 
@@ -302,6 +358,9 @@ export function createWorkflowStore(deps: WorkflowStoreDeps): WorkflowStore {
   */
   const [listedFor, setListedFor] = distinctSignal<string | null>(reactivity, null);
   const listLoaded = () => listedFor() === datasetId();
+  /** How the last read went wrong, or null when it answered: about the space `listedFor` names. */
+  const [listFailure, setListFailure] = distinctSignal<ReadStatus | null>(reactivity, null);
+  const listRead = (): ReadStatus => (listLoaded() ? (listFailure() ?? READY) : LOADING);
 
   async function refreshWorkflows(): Promise<void> {
     const p = port();
@@ -309,6 +368,7 @@ export function createWorkflowStore(deps: WorkflowStoreDeps): WorkflowStore {
     const asked = datasetId();
     if (!p || !h) {
       setSummaries([]);
+      setListFailure(null);
       setListedFor(asked);
       return;
     }
@@ -316,14 +376,20 @@ export function createWorkflowStore(deps: WorkflowStoreDeps): WorkflowStore {
       const listed = await p.list(h);
       if (datasetId() !== asked) return;
       setSummaries(listed);
+      setListFailure(null);
       setListedFor(asked);
       // Every definition, once: the list says which workflows there are, and a map of the space's workflows
       // draws their steps — a handful of workflows, each read once and kept until the space changes.
       for (const summary of listed) void definitionOfWorkflow(summary.name).catch(() => {});
     } catch (error) {
       console.warn('WorkflowStore: could not list the workflows', error);
-      // An answer of a kind: waiting on a list that failed would spin for ever.
-      if (datasetId() === asked) setListedFor(asked);
+      if (datasetId() !== asked) return;
+      // An answer of a kind, since waiting on a list that failed would spin for ever, and one that
+      // says it failed. A list already read for this space stands; any other is another space's.
+      const held = untrack(listedFor) === asked && untrack(listFailure)?.state !== 'error';
+      if (!held) setSummaries([]);
+      setListFailure({ state: held ? 'stale' : 'error', why: error instanceof Error ? error.message : String(error) });
+      setListedFor(asked);
     }
   }
 
@@ -371,10 +437,13 @@ export function createWorkflowStore(deps: WorkflowStoreDeps): WorkflowStore {
     (name) => name,
   );
 
-  /* The ones a record can be started on: the task-state workflow is entered by a task's first move. */
+  /*
+    The ones a record can be started on: the task-state workflow is entered by a task's first move, and
+    one an operation needing agreement is short for has only the runs its invocations open.
+  */
   const startableNames = stableList(
     reactivity,
-    () => activeNames().filter((name) => name !== TASK_WORKFLOW),
+    () => activeNames().filter((name) => name !== TASK_WORKFLOW && !definitions()[name]?.operation),
     (name) => name,
   );
 
@@ -410,7 +479,8 @@ export function createWorkflowStore(deps: WorkflowStoreDeps): WorkflowStore {
         return {
           name: s.name,
           label: workflowLabelOf(s.name),
-          editable: s.editable && s.name !== TASK_WORKFLOW,
+          // Written from the operation it is short for, as the task-state one is from the task states.
+          editable: s.editable && s.name !== TASK_WORKFLOW && !definition?.operation,
           records: s.records,
           running: (watched[s.name] ?? []).filter(stillRunning(definition)).length,
           archived: archived.has(s.name),
@@ -488,7 +558,7 @@ export function createWorkflowStore(deps: WorkflowStoreDeps): WorkflowStore {
     for (const entry of datasetStore.currentDatasetEntities()) {
       out.set(entry.name, nameFromProperties(entry.properties.filter((p) => !p.isCollection)));
     }
-    for (const shape of shapeStore.spaceShapes()) {
+    for (const shape of shapeStore.spaceDefined()) {
       const schema = shape.manifest?.entities[shape.name];
       if (schema) out.set(shape.name, namePropertyOf(schema));
       else if (!out.has(shape.name)) out.set(shape.name, '');
@@ -512,7 +582,7 @@ export function createWorkflowStore(deps: WorkflowStoreDeps): WorkflowStore {
     const defs = definitions();
     // Tracked so a record whose model was not registered yet is looked for again once it is. The
     // foreign snapshot is read on navigation; a model adopted since is only in the shape store's list.
-    const spaceModels = [...nameProperties().keys()];
+    const spaceDefined = [...nameProperties().keys()];
     if (!h) return;
     const known = untrack(subjects);
     const byModels = new Map<string, { models: { entity: string; Model: Finder }[]; missing: Set<string> }>();
@@ -521,7 +591,7 @@ export function createWorkflowStore(deps: WorkflowStoreDeps): WorkflowStore {
       const definition = defs[name];
       const candidates = definition?.entities.length
         ? definition.entities
-        : [...new Set([...ANY_RECORD, ...spaceModels])];
+        : [...new Set([...ANY_RECORD, ...spaceDefined])];
       const models = candidates.flatMap((entity) => {
         const Model = getEntityForDataset(entity, h) as Finder | undefined;
         return Model ? [{ entity, Model }] : [];
@@ -552,6 +622,7 @@ export function createWorkflowStore(deps: WorkflowStoreDeps): WorkflowStore {
             found[row.id] = {
               title: subjectTitleOf(row, namePropertyFor(read.value.entity)),
               entity: read.value.entity,
+              kind: kindSchemaOf(CORE_CATALOG, shapeStore.spaceDefined(), read.value.entity)?.label,
             };
           }
         }
@@ -598,7 +669,7 @@ export function createWorkflowStore(deps: WorkflowStoreDeps): WorkflowStore {
         records: [...(all[name] ?? [])]
           .sort((a, b) => (b.since ?? 0) - (a.since ?? 0))
           .map((item) => recordView(definition, model, item, named[item.record] ?? NO_SUBJECT, me(), labels)),
-        recordsLoaded: name in all,
+        recordsStatus: name in all ? READY : LOADING,
       };
     }
     return out;
@@ -671,7 +742,7 @@ export function createWorkflowStore(deps: WorkflowStoreDeps): WorkflowStore {
           label: workflowLabelOf(name),
           record: item.record,
           title: subjectLabel(subject, item.record),
-          kind: subject.entity ? modelLabel(subject.entity) : '',
+          kind: subject.kind || (subject.entity ? modelLabel(subject.entity) : ''),
           state: item.state,
           stateLabel: item.state ? labels.state(item.state) : '',
           lastActivity: isoOf(at),
@@ -684,6 +755,39 @@ export function createWorkflowStore(deps: WorkflowStoreDeps): WorkflowStore {
     return rows
       .sort((a, b) => b.at - a.at || (a.record < b.record ? -1 : a.record > b.record ? 1 : 0))
       .map(({ at: _at, ...row }) => row);
+  });
+
+  /** Opened runs by the record each is about; one about no record is under no record. */
+  const openedByRecord = (items: readonly WorkflowItem[]) => {
+    const out = new Map<string, WorkflowItem[]>();
+    for (const item of items) {
+      const about = item.opened?.record;
+      if (about !== undefined) out.set(about, [...(out.get(about) ?? []), item]);
+    }
+    return out;
+  };
+
+  /*
+    What `canAt()` reads, by record: indexed once per change of the runs, so asking about every card
+    on a board is a lookup per card.
+  */
+  const standing = memo<WorkflowStanding>(() => {
+    const defs = definitions();
+    const all = runs();
+    return {
+      listed: !workflowsAvailable() || listLoaded(),
+      workflows: activeNames().map((name) => ({
+        name,
+        label: workflowLabelOf(name),
+        definition: defs[name],
+        startable: name !== TASK_WORKFLOW && !defs[name]?.operation,
+        items: all[name]
+          ? new Map(all[name].filter((item) => !item.opened).map((item) => [item.record, item]))
+          : undefined,
+        opened: all[name] ? openedByRecord(all[name]) : undefined,
+        stateLabel: labelsFor(name).state,
+      })),
+    };
   });
 
   const writable = (workflow: string) => {
@@ -700,20 +804,31 @@ export function createWorkflowStore(deps: WorkflowStoreDeps): WorkflowStore {
       const { p, h } = writable(workflow);
       await p.start(h, workflow, recordId);
     } catch (error) {
-      console.error('WorkflowStore: could not start that workflow', error);
-      toasts.error('Could not start that workflow');
+      // A refusal by the space's rules was said where it was judged.
+      if (!isPolicyRefusal(error)) {
+        console.error('WorkflowStore: could not start that workflow', error);
+        toasts.error('Could not start that workflow');
+      }
       throw error;
     }
   }
 
-  async function move(workflow: string, recordId: string, to: string, note?: string): Promise<MoveOutcome> {
+  async function move(workflow: string, recordId: string, to: string, note?: string): Promise<ActionOutcome> {
     if (!to) throw new Error('A move says where to');
     // The task workflow's own: asked, then written as it happened — see `workflow/taskStateWorkflow.ts`.
-    if (workflow === TASK_WORKFLOW) return taskWorkflow.moveTask(recordId, { to, ...(note ? { note } : {}) });
+    if (workflow === TASK_WORKFLOW)
+      return asOutcome(await taskWorkflow.moveTask(recordId, { to, ...(note ? { note } : {}) }));
     let outcome: MoveOutcome;
+    let refusedBy: string | undefined;
     try {
       const { p, h } = writable(workflow);
-      outcome = readMoveResult(await p.move(h, workflow, recordId, to, note ? { note } : undefined));
+      const result = await p.move(h, workflow, recordId, to, note ? { note } : undefined);
+      outcome = readMoveResult(result);
+      // Refused by the space's rules: said where it was judged, and its sentence ends the action.
+      if (result.outcome === 'refused' && 'refusal' in result) refusedBy = describeRefusal(result.refusal);
+      // Agreed, and completing it did not land: why, in the policy's words or the operation's.
+      if (result.outcome === 'waiting' && result.held)
+        refusedBy = result.held.by === 'policy' ? describeRefusal(result.held.refusal) : result.held.error.message;
     } catch (error) {
       console.error('WorkflowStore: could not ask for that move', error);
       toasts.error('Could not ask for that move');
@@ -723,9 +838,38 @@ export function createWorkflowStore(deps: WorkflowStoreDeps): WorkflowStore {
     const why = refusalWords(untrack(definitions)[workflow], from, to, outcome, labelsFor(workflow));
     if (outcome === 'unmet') toasts.error(why ?? 'Not yet — what that step asks for is not there');
     else if (outcome === 'not-allowed') toasts.error(why ?? 'It cannot move there from where it is');
+    else if (outcome === 'unwired') toasts.error(why ?? 'Not yet — nobody in this space is wired to agree to that');
     else if (outcome === 'stalled') toasts.error('Stuck between two agreed moves — one of them has to be withdrawn');
     else if (outcome === 'slow') toasts.info('Still being counted — it will move when it has');
-    return outcome;
+    else if (outcome === 'held')
+      toasts.error(`Agreed, but it could not be completed${refusedBy ? `: ${refusedBy}` : ''}`);
+    return asOutcome(outcome, outcome === 'held' ? refusedBy : (why ?? refusedBy));
+  }
+
+  async function vote(
+    workflow: string,
+    recordId: string,
+    to: string,
+    value: 'reject' | 'abstain',
+  ): Promise<ActionOutcome> {
+    if (!to) throw new Error('A vote says which move it is on');
+    let outcome: MoveOutcome;
+    let refusedBy: string | undefined;
+    try {
+      // The task workflow's too: a vote never moves a task, so nothing is written to it either way.
+      const p = port();
+      const h = handle();
+      if (!p || !h) throw new Error('This space has no workflows');
+      const result = await p.vote(h, workflow, recordId, to, value);
+      outcome = readMoveResult(result);
+      if (result.outcome === 'refused' && 'refusal' in result) refusedBy = describeRefusal(result.refusal);
+    } catch (error) {
+      console.error('WorkflowStore: could not record that vote', error);
+      toasts.error('Could not record that vote');
+      throw error;
+    }
+    if (outcome === 'not-asked') toasts.error('Nobody has asked for that move');
+    return asOutcome(outcome, refusedBy);
   }
 
   async function withdraw(workflow: string, recordId: string): Promise<void> {
@@ -825,19 +969,48 @@ export function createWorkflowStore(deps: WorkflowStoreDeps): WorkflowStore {
     capabilities,
     list,
     listLoaded,
+    listRead,
     runs,
     byRecord,
     details,
     moves,
     active,
+    standing,
     refreshWorkflows,
     loadMoves,
     start,
     move,
+    reject: (workflow, record, to) => vote(workflow, record, to, 'reject'),
+    abstain: (workflow, record, to) => vote(workflow, record, to, 'abstain'),
     withdraw,
     save: saveWorkflow,
     remove: deleteWorkflow,
   };
 
   return store;
+}
+
+/**
+ * What asking for a move came to, as the one outcome every action ends in. `outcome` keeps the
+ * engine's own word, for a template that says more than done, pending or refused.
+ */
+function asOutcome(outcome: MoveOutcome, message?: string): ActionOutcome {
+  switch (outcome) {
+    case 'moved':
+    case 'already-there':
+      return done({ outcome });
+    case 'waiting':
+    case 'already-approved':
+      return pending('approvals', { outcome });
+    case 'slow':
+      return pending('unconfirmed', { outcome });
+    case 'held':
+      // Agreed, and the run could not be completed by this ask: somebody else's may.
+      return pending('held', { outcome, ...(message ? { message } : {}) });
+    case 'stalled':
+      return pending('stalled', { outcome });
+    default:
+      // `not-allowed`, `unmet`, or the space's rules' own reason for refusing the ask.
+      return refused(outcome, message, { outcome });
+  }
 }

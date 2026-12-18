@@ -2,7 +2,7 @@
  * GENERATED from src/manifest/SpacePreference.ts — do not edit here.
  *
  * The manifest module is the source of truth: its schema, hints and prose. Rebuild with
- * `pnpm --filter @we/entities generate:classes` after changing it.
+ * `pnpm --filter @we/backend-ad4m generate:classes` after changing it.
  */
 import { Flag, Model, Property } from '@coasys/ad4m';
 
@@ -30,9 +30,9 @@ import { WeNode } from './WeNode';
  * that `templateId` here subsumes — an empty override means "follow the space", so migrating it is a
  * later, separable step.
  */
-@Model({ name: 'SpacePreference' })
+@Model({ name: 'SpacePreference', namespace: 'we://' })
 export class SpacePreference extends WeNode {
-  @Flag({ through: 'we://flag', value: 'we://space_preference' })
+  @Flag({ through: 'http://www.w3.org/1999/02/22-rdf-syntax-ns#type', value: 'we://SpacePreference' })
   flag: string = '';
 
   /** The dataset id of the space these choices apply to. */

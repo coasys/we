@@ -1,5 +1,15 @@
 import type { SchemaNode } from '@we/schema-shared';
-import { canvasEditing, canvasUndo, composerModal, emptyState, field, formModal, landmark } from '@we/template-kit';
+import {
+  canvasDelete,
+  canvasEditing,
+  canvasUndo,
+  canvasUndoButtons,
+  composerModal,
+  emptyState,
+  field,
+  formModal,
+  landmark,
+} from '@we/template-kit';
 
 import { canvasLegend } from './Legend';
 import { clearOnEmptySelection, selectNode } from './NodeDetail';
@@ -240,7 +250,7 @@ const canvasCards: SchemaNode = {
       {
         $if: {
           condition: { $: "event.action == 'delete'" },
-          then: { $invoke: 'recordStore.deleteRecords', args: [{ $: 'event.records' }] },
+          then: canvasDelete(CANVAS)('event.records'),
         },
       },
       /*
@@ -266,7 +276,7 @@ const canvasCards: SchemaNode = {
     onDeleteSelection: {
       $if: {
         condition: { $: 'count(event.records)' },
-        then: { $invoke: 'recordStore.deleteRecords', args: [{ $: 'event.records' }] },
+        then: canvasDelete(CANVAS)('event.records'),
       },
     },
     onNodeClick: selectNode,
@@ -324,7 +334,7 @@ const canvasCards: SchemaNode = {
       claim shown on another canvas is tidied there on its own terms, and the claim itself never
       learns it was ever bent around anything.
     */
-    onEdgeAnchor: { $invoke: 'recordStore.anchorOnCanvas', args: [CANVAS, { $: 'event' }] },
+    onEdgeAnchor: { $invoke: 'weApp.content.anchorOnCanvas', args: [CANVAS, { $: 'event' }] },
     /*
       The shape of a line, written back — and binding this is what puts the grips on a selected one.
 
@@ -333,7 +343,7 @@ const canvasCards: SchemaNode = {
       a bend survive somebody tidying the canvas: move either card and the shape follows them, where
       absolute points would leave the line doglegging through empty space.
     */
-    onEdgeReroute: { $invoke: 'recordStore.rerouteOnCanvas', args: [CANVAS, { $: 'event' }] },
+    onEdgeReroute: { $invoke: 'weApp.content.rerouteOnCanvas', args: [CANVAS, { $: 'event' }] },
     /*
       And the same handle dropped on a *different* card, which re-attaches the connection.
 
@@ -342,7 +352,7 @@ const canvasCards: SchemaNode = {
       relationship is shown. That end's anchor is cleared with it, a side pinned against the card
       that used to be there deciding nothing about the one that arrived.
     */
-    onEdgeRetarget: { $invoke: 'recordStore.retargetOnCanvas', args: [CANVAS, { $: 'event' }] },
+    onEdgeRetarget: { $invoke: 'weApp.content.retargetOnCanvas', args: [CANVAS, { $: 'event' }] },
   },
 };
 
@@ -422,60 +432,9 @@ export const canvasBar: SchemaNode = {
               children: [{ type: 'we-icon', props: { name: 'selection' } }, 'Select'],
             },
             /*
-              Undo and redo, beside the tools rather than only on the keyboard.
-
-              The keys work while the canvas has focus, which is most of the time and not all of it
-              — clicking into the inspector to edit a label moves focus away, and the press that
-              follows would go nowhere. Buttons work wherever focus is, and they are also the only
-              sign the canvas remembers anything at all.
-
-              Disabled rather than hidden, and titled with what the press would put back: a control
-              that appears and disappears as you work is harder to aim at than one that greys.
+              Undo and redo, beside the tools rather than only on the keyboard: see `canvasUndoButtons`.
             */
-            {
-              type: 'we-tooltip',
-              props: {
-                content: {
-                  $: `${UNDO.undoLabel} ? 'Undo ' + ${UNDO.undoLabel} : 'Nothing to undo'`,
-                },
-              },
-              children: [
-                {
-                  type: 'we-button',
-                  props: {
-                    size: 'sm',
-                    variant: 'ghost',
-                    square: true,
-                    label: 'Undo',
-                    disabled: { $: `!${UNDO.canUndo}` },
-                    onClick: UNDO.undo,
-                  },
-                  children: [{ type: 'we-icon', props: { name: 'arrow-counter-clockwise' } }],
-                },
-              ],
-            },
-            {
-              type: 'we-tooltip',
-              props: {
-                content: {
-                  $: `${UNDO.redoLabel} ? 'Redo ' + ${UNDO.redoLabel} : 'Nothing to redo'`,
-                },
-              },
-              children: [
-                {
-                  type: 'we-button',
-                  props: {
-                    size: 'sm',
-                    variant: 'ghost',
-                    square: true,
-                    label: 'Redo',
-                    disabled: { $: `!${UNDO.canRedo}` },
-                    onClick: UNDO.redo,
-                  },
-                  children: [{ type: 'we-icon', props: { name: 'arrow-clockwise' } }],
-                },
-              ],
-            },
+            ...canvasUndoButtons(UNDO, 'sm'),
             /*
               The key, which is also where a type's colour is set.
 
@@ -510,7 +469,7 @@ export const canvasBar: SchemaNode = {
               type: '$if',
               props: {
                 // Form-made content only: this opens the record form. Notes have their own button.
-                condition: { $: "count(entities.creatable.filter(k, k.via == 'form'))" },
+                condition: { $: "count(recordTypes.creatable.filter(k, k.via == 'form'))" },
                 then: {
                   type: 'we-button',
                   props: {
@@ -578,7 +537,7 @@ const newCardModal: SchemaNode = composerModal({
     "nobody said where" and the place it is recoverable from.
   */
   saveAction: {
-    $invoke: 'recordStore.createCardOnCanvas',
+    $invoke: 'weApp.content.createCardOnCanvas',
     // `'$arg'` first: the serialized tree, then where it goes.
     args: [{ $: 'arg' }, { canvas: CANVAS, at: { $: 'local.newCardAt' } }],
   },

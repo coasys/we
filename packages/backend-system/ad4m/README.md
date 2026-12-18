@@ -6,31 +6,29 @@ The AD4M implementation of `@we/backend-shared`.
 
 **Anything that knows what a `PerspectiveProxy` is.**
 
-- `createAd4mQueryAdapter` / `ad4mCapabilities` — the query adapter and its honest capability
-  inventory, including the two upstream bugs it degrades around
-- `createAd4mEphemeralPort` — the ephemeral port over perspective signals
-- `agentHelpers` — agent profiles, the identity surface
-- `sdnaEntities` — SDNA install and idempotent registration
-- `perspectiveHelpers` — foreign SHACL shapes → synthesised model classes
-- `entityRegistry` — the AD4M model class registry
-- `neutralManifest` — AD4M manifest entries → the neutral `EntityManifest`
+- **Reading** — `createAd4mQueryAdapter` / `ad4mCapabilities` (`ad4mAdapter.ts`): the query adapter and
+  its honest capability inventory
+- **The ports** — `createAd4mBackendPorts` (`backendPortsAdapter.ts`) gathers them, one file each:
+  datasets and the agent's session (`lifecycleAdapter.ts`), ephemeral signals, identity, persons, the
+  signer, calls, transcription, the language model, interpretation, workflows, model and runtime admin
+- **Entities** — the generated classes (`entities/`), the compiler for manifests that arrive at runtime
+  (`manifestCompiler.ts`), and installing shapes in a dataset (`sdnaEntities.ts`)
+- **Other apps' shapes** — `perspectiveHelpers` turns a foreign SHACL shape into a class, and
+  `neutralManifest` turns AD4M's entries into the neutral `EntityManifest`
+- **Connecting** — `localExecutor.ts` and `keySession.ts`
+
+The registry that maps an entity's name to its class is not here. It is `@we/entities`', and this package
+registers its classes in it.
 
 ## Dependency direction
 
-**This package is imported by the shell and imports nothing from it.** Where that edge previously ran
-backwards it has been inverted: `installSpaceSdna(p, moduleEntities)` takes the module-owned models as
+**This package is imported by the shell and imports nothing from it.** `installSpaceSdna(p, moduleEntities)` takes the module-owned models as
 an argument rather than reading the host's module registry. The caller already holds the registry, so
 passing them costs nothing, and the alternative would have been the single edge pointing the wrong
 way through the whole tree.
 
-If you find yourself needing something from `@we/shell-*` here, that is the signal the thing belongs
+If you find yourself needing something from `@we/app-shell` here, that is the signal the thing belongs
 on the other side of the call.
-
-## Why it exists
-
-These nine files were scattered through `app-framework/src/shared/`, where AD4M knowledge sat beside
-host concerns. Gathered into one package, the AD4M surface is finally something you can read the
-shape of — and `@coasys/ad4m` becomes a dependency of one package rather than an ambient fact.
 
 ## What the executor could own
 

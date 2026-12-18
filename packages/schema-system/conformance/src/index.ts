@@ -1,8 +1,8 @@
 /**
  * The conformance surface: load committed vectors, or re-record them in memory for comparison.
  *
- * `loadVectors` reads the committed JSON files — the same files the Rust renderer's crates read
- * (see README.md for the format). `recordAll` re-derives them from the live implementation, which
+ * `loadVectors` reads the committed JSON files — the same files a renderer in another
+ * language reads (docs/spec/template/conformance.md has the format). `recordAll` re-derives them from the live implementation, which
  * is what `tests/vectors.test.ts` compares against: a committed vector that drifted from the code
  * fails there with the case id.
  *
@@ -41,6 +41,7 @@ export const VECTOR_FILES = [
   'safety.json',
   'rdf.json',
   'surface.json',
+  'authorship.json',
 ] as const;
 
 export const TOKEN_THEMES = ['light', 'dark', 'black', 'retro', 'cyberpunk', 'glow'] as const;

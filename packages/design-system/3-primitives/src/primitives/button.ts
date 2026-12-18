@@ -234,25 +234,40 @@ const CSS_STYLES = css`
     That is a per-hover cost and a per-hover artefact paid by every button for a feature almost none
     of them use.
   */
+  /*
+    Under the content, not over it. The overlay is painted beneath the label by a negative z-index in
+    a stacking context of the button's own ('isolation'), rather than the label being lifted above it:
+    a label is slotted, and a slotted child cannot be raised from in here ('> *' matches the slot,
+    which has no box). Lifted that way, an icon-only gradient button drew its icon under the
+    gradient, and it showed only on hover, when the gradient faded out.
+  */
+  [part='base'] {
+    isolation: isolate;
+  }
+
   [part='base']::before {
     content: var(--we-button-gradient-overlay, none);
     position: absolute;
     inset: 0;
+    z-index: -1;
     border-radius: inherit;
     background: var(--we-button-gradient, none);
-    opacity: 1;
     /* No component-scoped override var here. --we-button-transition was consumed at this one
        site and set nowhere, and it sat in the --we-<component>-<prop> namespace, which the cascade
        reserves for an explicit DS prop on the instance — there is no transition prop for it to
        carry. Its only effect was a hardcoded fallback that opted every button out of the theme's
        animationSpeed setting. Per-component motion overrides are not something the theme layer
        has: animationSpeed is global, and every other theme key is global or group-level. */
-    transition: opacity var(--we-transition-200, 150ms);
+    transition: filter var(--we-transition-200, 150ms);
     pointer-events: none;
   }
 
+  /*
+    Hover brightens the gradient rather than taking it away. Fading it out left the plain accent
+    fill underneath, so a gradient button turned flat on hover and looked like a different button.
+  */
   [part='base']:hover:not(:disabled):not([aria-disabled='true'])::before {
-    opacity: 0;
+    filter: brightness(1.08) saturate(1.08);
   }
 
   /* Ensure text content sits above the gradient overlay */
@@ -351,6 +366,13 @@ export default class Button extends DesignSystemElement {
    * their openness, where this is a button opening something a schema holds the state for.
    */
   @property({ type: Boolean }) expanded?: boolean;
+  /**
+   * Whether this button is a toggle that is on: `aria-pressed`, for a button that switches a view or a
+   * setting on and off (a call's Transcript, Canvas and Interpretation panes) rather than opening one
+   * thing. Three-valued, as `expanded` is: `undefined` is an ordinary button and leaves the attribute
+   * off, since `aria-pressed="false"` would announce every button as a toggle that is off.
+   */
+  @property({ type: Boolean }) pressed?: boolean;
   @property({ type: String }) href?: string;
   @property({ type: Boolean, reflect: true }) disabled = false;
   @property({ type: Boolean, reflect: true }) loading = false;
@@ -416,6 +438,17 @@ export default class Button extends DesignSystemElement {
       props.height = h;
       delete props.px;
       delete props.py;
+    }
+
+    /*
+      A toggle that is on rests where a pressed button sits: the variant's own active fill, kept under
+      the pointer too, so the on state reads without colour alone (`aria-pressed` carries it for a reader).
+      A fill the caller set itself stays theirs.
+    */
+    if (this.pressed && variantDefaults.activeProps && usedProps.bg === undefined) {
+      const on = variantDefaults.activeProps;
+      props.bg = on.bg;
+      props.hoverProps = { ...props.hoverProps, bg: on.bg };
     }
 
     return props;
@@ -498,6 +531,7 @@ export default class Button extends DesignSystemElement {
           aria-label=${this.label || nothing}
           aria-busy=${this.loading ? 'true' : nothing}
           aria-expanded=${this.expanded === undefined ? nothing : this.expanded ? 'true' : 'false'}
+          aria-pressed=${this.pressed === undefined ? nothing : this.pressed ? 'true' : 'false'}
           aria-disabled=${this.disabled || this.loading ? 'true' : 'false'}
           @click=${this._onClick}
           style=${styleMap(inline)}
@@ -526,6 +560,7 @@ export default class Button extends DesignSystemElement {
         aria-label=${this.label || nothing}
         aria-busy=${this.loading ? 'true' : nothing}
         aria-expanded=${this.expanded === undefined ? nothing : this.expanded ? 'true' : 'false'}
+        aria-pressed=${this.pressed === undefined ? nothing : this.pressed ? 'true' : 'false'}
         @click=${this._onClick}
         style=${styleMap(inline)}
       >

@@ -1,14 +1,23 @@
+import type { DesignSystemProps } from '@we/design-types';
 import type { Tiling } from '@we/design-utils';
 import type { LayoutProps } from '@we/design-utils/solid';
 
-export type GridProps = LayoutProps & {
+/** What a breakpoint may change about a grid: its tracks, beside any design-system prop. */
+type GridTierProps = Partial<DesignSystemProps> & Pick<GridProps, 'template' | 'columns' | 'minChildWidth' | 'rows'>;
+
+export type GridProps = Omit<LayoutProps, 'smUpProps' | 'mdUpProps' | 'lgUpProps'> & {
+  /** From this width up: `{ columns: 1, mdUpProps: { columns: 3 } }` stacks on a phone. */
+  smUpProps?: GridTierProps;
+  mdUpProps?: GridTierProps;
+  lgUpProps?: GridTierProps;
   /**
    * Raw `grid-template-columns` value (e.g. `'28px 1fr 28px'`, `'1fr 1.2fr'`).
    * When set, takes precedence over `columns` and `minChildWidth`.
    */
   template?: string;
   /**
-   * Fixed number of equal columns (e.g. `3` → `repeat(3, 1fr)`).
+   * Fixed number of equal columns (e.g. `3` → `repeat(3, 1fr)`). Varies by breakpoint, as `template`,
+   * `minChildWidth` and `rows` do: `{ columns: 1, mdUpProps: { columns: 3 } }`.
    * Ignored when `template` or `minChildWidth` is set.
    */
   columns?: number;

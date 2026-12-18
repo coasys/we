@@ -458,16 +458,48 @@ describe('manual layout with a box for unplaced cards', () => {
     expect(result.positions.get('a')!.x).toBeGreaterThan(0);
   });
 
-  it('moves with the content, so a card placed further right does not land in it', () => {
+  it('stays where it is while cards are moved around it', () => {
+    // It was worked out from the placed cards on every run, so dragging one moved the box too.
     const layout = boxed();
     const before = layout.init(input([node('placed', { x: 0, y: 0 }), node('a')]));
     const after = layout.init(
-      input([node('placed', { x: 0, y: 0 }), node('far', { x: 2000, y: 0 }), node('a')], [], {
+      input([node('placed', { x: 0, y: 3000 }), node('far', { x: 4000, y: 3000 }), node('a')], [], {
         previous: before.positions,
       }),
     );
 
-    expect(after.positions.get('a')!.x).toBeGreaterThan(2000 + card.width / 2);
+    expect(after.regions?.[0].bounds).toEqual(before.regions?.[0].bounds);
+    expect(after.positions.get('a')).toEqual(before.positions.get('a'));
+  });
+
+  it('holds a card larger than a slot whole, and moves clear of a card on its overhang', () => {
+    const layout = boxed({ widthField: 'width', heightField: 'height' });
+    const big = { width: 300, height: 300 };
+    const before = layout.init(input([node('placed', { x: 0, y: 0 }), node('a', big)]));
+    const bounds = before.regions![0].bounds;
+    const a = before.positions.get('a')!;
+    expect(bounds.minX).toBeLessThanOrEqual(a.x - 150);
+    expect(bounds.minY).toBeLessThanOrEqual(a.y - 150);
+    // The placed card's right edge now reaches into the left of `a`, past where a standard slot would end.
+    const after = layout.init(
+      input([node('placed', { x: a.x - 150 - card.width / 2 + 10, y: a.y }), node('a', big)], [], {
+        previous: before.positions,
+      }),
+    );
+    expect(after.positions.get('a')!.x).toBeGreaterThan(a.x);
+  });
+
+  it('moves clear when a card is placed on it, so the card does not land in it', () => {
+    const layout = boxed();
+    const before = layout.init(input([node('placed', { x: 0, y: 0 }), node('a')]));
+    const onIt = before.positions.get('a')!;
+    const after = layout.init(
+      input([node('placed', { x: 0, y: 0 }), node('dropped', { x: onIt.x, y: onIt.y }), node('a')], [], {
+        previous: before.positions,
+      }),
+    );
+
+    expect(after.positions.get('a')!.x).toBeGreaterThan(onIt.x + card.width / 2);
   });
 
   it('wraps at its column count and never overlaps two cards', () => {
@@ -495,6 +527,49 @@ describe('manual layout with a box for unplaced cards', () => {
 
     expect(result.regions).toBeUndefined();
     expect(result.positions.get('a')!.x).toBeGreaterThanOrEqual(visible.x);
+  });
+
+  describe('unplacedBelow', () => {
+    const below = (extra: Record<string, unknown> = {}) =>
+      manualLayout({ size: card, margin: 48, unplacedBelow: true, unplacedColumns: 2, ...extra });
+
+    it('lays unplaced cards in rows under the placed ones, with no box and no caption', () => {
+      const result = below().init(
+        input([node('p1', { x: 0, y: 0 }), node('p2', { x: 400, y: 100 }), node('a'), node('b'), node('c')]),
+      );
+      const bottom = 100 + card.height / 2;
+      const [a, b, c] = ['a', 'b', 'c'].map((id) => result.positions.get(id)!);
+
+      expect(result.regions).toBeUndefined();
+      // Level with the placed content's left edge, clear of its bottom edge, two to a row.
+      expect(a.x - card.width / 2).toBe(-card.width / 2);
+      expect(a.y - card.height / 2).toBeGreaterThan(bottom);
+      expect(b.y).toBe(a.y);
+      expect(b.x).toBeGreaterThan(a.x);
+      expect(c.y).toBeGreaterThan(a.y);
+      expect(c.x).toBe(a.x);
+    });
+
+    it('is the same spot wherever the reader is looking', () => {
+      const nodes = () => [node('placed', { x: 0, y: 0 }), node('a')];
+      const here = below().init(input(nodes(), [], { visible: { x: 0, y: 0, width: 800, height: 600 } }));
+      const there = below().init(input(nodes(), [], { visible: { x: 9000, y: 9000, width: 800, height: 600 } }));
+
+      expect(there.positions.get('a')).toEqual(here.positions.get('a'));
+    });
+
+    it('lets go of a card once it has a coordinate of its own', () => {
+      const result = below().init(input([node('placed', { x: 0, y: 0 }), node('a', { x: 900, y: 900 }), node('b')]));
+
+      expect(result.positions.get('a')).toMatchObject({ x: 900, y: 900 });
+      // `b` takes the first slot, directly under what is placed (`a` is placed now, so below it).
+      expect(result.positions.get('b')!.y).toBeGreaterThan(900);
+    });
+
+    it('starts at the origin on a canvas with nothing placed', () => {
+      const result = below().init(input([node('a')]));
+      expect(result.positions.get('a')).toMatchObject({ x: card.width / 2, y: card.height / 2 });
+    });
   });
 });
 

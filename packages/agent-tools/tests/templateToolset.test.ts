@@ -14,14 +14,15 @@ import { trelloTemplate } from '@we/template-showcase';
 import { describe, expect, it } from 'vitest';
 
 import type { RecordInput } from '../src/core/toolset';
-import { prepareForModel } from '../src/templates/nodeAliases';
+import { prepareForModel } from '../src/records/template/nodeAliases';
+import { bracketBreak } from '../src/records/template/templateSession';
 import {
   READ_REFERENCE_BUDGET,
   TEMPLATE_CREATE,
   TEMPLATE_READ,
   TEMPLATE_UPDATE,
   templateToolset,
-} from '../src/templates/templateToolset';
+} from '../src/records/template/templateToolset';
 import { toolsets } from '../src/toolsets';
 
 const schema = ensureNodeIds({
@@ -146,9 +147,38 @@ describe('the template tools', () => {
     expect(edited?.children).toEqual(['Farewell']);
   });
 
+  it('say what each found node is inside', async () => {
+    expect(await read({ find: 'Goodbye' })).toMatch(/we-text — Goodbye {2}\(in n\d+ \w+/);
+  });
+
+  it('answer a save with the new ids of what it patched and put in, as the next read has them', async () => {
+    const id = (await read({ find: 'Goodbye' })).match(/(n\d+) we-text — Goodbye/)![1];
+    const hello = (await read({ find: 'Hello' })).match(/(n\d+) we-text — Hello/)![1];
+    const { text, properties } = await update({
+      version: 3,
+      patches: [
+        { targetId: id, node: { children: ['Farewell'] } },
+        {
+          targetId: 'n1',
+          insert: { children: { node: { type: 'we-text', children: ['First'] }, before: hello } },
+        },
+      ],
+    });
+    const next = JSON.stringify(
+      JSON.parse(
+        (await templateToolset.call(TEMPLATE_READ, { record: record({ version: 4 }, written(properties)), args: {} }))
+          .text,
+      ).currentSchema,
+    );
+    const moved = text.match(new RegExp(`${id} is now (n\\d+)`))![1];
+    const added = text.match(/(n\d+) we-text — First/)![1];
+    expect(next).toMatch(new RegExp(`"Farewell"[^}]*"id":"${moved}"`));
+    expect(next).toMatch(new RegExp(`"First"[^}]*"id":"${added}"`));
+  });
+
   it('write the schema as the app does, with the version the app watches moved on', async () => {
     const { text, properties } = await update(world, { author: 'did:me' });
-    expect(text).toContain(`call ${TEMPLATE_READ} again`);
+    expect(text).toContain(`call ${TEMPLATE_READ} for any other node`);
     expect(Object.keys(properties!).sort()).toEqual(['schema', 'version']);
     expect(properties!.version).toBe(4);
     expect(properties!.schema).toMatchObject({ name: 'template-schema.json', file_type: 'application/json' });
@@ -211,6 +241,21 @@ describe('the template tools', () => {
     expect((await update({ version: 3, patches: { targetId: '' } })).text).toMatch(/patches must be an array$/);
   });
 
+  // A model wrote a dozen closing brackets by hand, one short, and resent the same text twice when
+  // told only the parser's line and column, a place inside a string it could not find.
+  it('name the patch whose brackets are wrong when the text does not parse', async () => {
+    const oneShort =
+      '[\n{"targetId":"n1","node":{"meta":{"name":"Book club"}}},\n' +
+      '{"targetId":"n3","node":{"children":[\n{"type":"Column","children":[{"type":"we-text"}]}\n]}\n]';
+    const answer = (await update({ version: 3, patches: oneShort })).text;
+    expect(answer).toContain('At line 6 a "]" comes where a "}" is due: Patch 2 (targetId "n3") is still open there');
+    expect(bracketBreak('[{"targetId":"n1","node":{"children":[')).toBe(
+      'The text ends with 4 brackets still open, inside Patch 1 (targetId "n1").',
+    );
+    // A bracket inside a string is text, not structure.
+    expect(bracketBreak('[{"targetId":"n1","node":{"text":"a ] and a }"}}]')).toBeUndefined();
+  });
+
   it('refuse a tool they do not have rather than throwing', async () => {
     expect((await templateToolset.call('delete_everything', { record: record(), args: {} })).text).toBe(
       'Error: Unknown tool: delete_everything',
@@ -247,7 +292,7 @@ describe('the template documentation', () => {
         'template/core/expressions',
         'template/core/design-props',
         'template/components/we-button',
-        'template/stores/spaceStore',
+        'template/stores/weApp.spaces',
         'template/sections/patterns',
       ]),
     );
@@ -267,6 +312,20 @@ describe('the template documentation', () => {
     expect(await templateToolset.docs.read('template/core/expressions')).toContain('## Prop-level Dynamic Logic');
   });
 
+  it('cuts expressions into queries, state and each catalog of functions, losing none of it', async () => {
+    const read = async (path: string) => (await templateToolset.docs.read(`template/${path}`))!;
+    const expressions = await read('core/expressions');
+    expect(expressions.length).toBeLessThan(40_000);
+    // A function of a catalog is named there, and described in the catalog's own topic.
+    expect(expressions).toContain('template/functions/calendar');
+    expect(expressions).toContain('calendarMonth');
+    expect(expressions).not.toContain('calendarMonth(options)');
+    expect(await read('functions/calendar')).toContain('calendarMonth(options)');
+    expect(await read('core/queries')).toMatch(/^Query \(data retrieval\):/);
+    expect(await read('core/state')).toContain('$localState');
+    expect(await read('core/state')).toContain('Form validation');
+  });
+
   /*
     A host serves this topic as it is, and a host may offer the edit tools without the one that
     creates. Told about a tool it does not have, an agent calls it and gets an unknown-tool error.
@@ -278,7 +337,9 @@ describe('the template documentation', () => {
 
   it('answers a topic with its text, and a path that is not one with nothing', async () => {
     expect(await templateToolset.docs.read('template/components/we-button')).toMatch(/- we-button/);
-    expect(await templateToolset.docs.read('template/stores/spaceStore')).toContain('spaceStore (WE-host-only):');
+    expect(await templateToolset.docs.read('template/stores/weApp.spaces')).toContain(
+      "weApp.spaces (WE's own we://app/spaces contract, 0.1.0; needs WE):",
+    );
     expect(await templateToolset.docs.read('template/nothing')).toBeUndefined();
   });
 });

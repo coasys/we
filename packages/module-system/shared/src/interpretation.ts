@@ -63,9 +63,10 @@ export interface InterpretationKernel {
   targetsLoaded?: () => boolean;
   /**
    * Add or remove one model from what this call interprets — a group decision, taking effect from here
-   * on. Rejects on a host that cannot record it.
+   * on. Several at once are one write, so a list changed as a whole is never half changed. Rejects on a
+   * host that cannot record it.
    */
-  setTarget: (collectionId: string, entity: string, on: boolean) => Promise<void>;
+  setTarget: (collectionId: string, entity: string | readonly string[], on: boolean) => Promise<void>;
   /**
    * Interpret a collection's children, attaching what is created back onto that same collection.
    *

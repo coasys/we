@@ -16,12 +16,12 @@ import type { SchemaNode } from '@we/schema-shared';
  *
  * An update is compared with what the person agreed to for the version installed. What it asks for
  * beyond that comes first and on its own; what was agreed already is folded away under its own name,
- * so nothing reads as being added twice. A file the same as the one installed changes nothing, and
- * the prompt says that and offers nothing to press.
+ * so nothing reads as being added twice. A file the same as the one installed changes nothing, so the
+ * prompt says that and asks only where to use it.
  */
-const pending = 'bundleStore.pendingInstall';
+const pending = 'weApp.bundles.pendingInstall';
 
-const close = { $invoke: 'bundleStore.cancelInstall' };
+const close = { $invoke: 'weApp.bundles.cancelInstall' };
 
 /** A heading and a list of lines, absent when the list is empty. */
 function listSection(heading: string, items: string, icon: string, iconColor: string): SchemaNode {
@@ -88,29 +88,100 @@ const capabilities: SchemaNode = {
 };
 
 /**
+ * Whether the ticked spaces are to open in it, for everyone. Its own tick rather than part of adding
+ * it, because it is the larger thing to do to a space people already use: suggested for one nobody
+ * has used yet, left off for one they have.
+ */
+const lookChoice: SchemaNode = {
+  type: '$if',
+  props: {
+    condition: {
+      $: 'weApp.bundles.pickerBringsLook && count(weApp.bundles.spaceChoices.filter(choice, choice.chosen))',
+    },
+    then: {
+      type: 'Column',
+      props: { gap: '100', pt: '200' },
+      children: [
+        {
+          type: 'we-checkbox',
+          props: {
+            label: 'Make this the look everyone sees',
+            checked: { $: 'weApp.bundles.makeLook' },
+            onChange: { $invoke: 'weApp.bundles.setMakeLook', args: [{ $: 'event.detail' }] },
+          },
+          children: ['Make this the look everyone sees'],
+        },
+        {
+          type: 'we-text',
+          props: { variant: 'footnote', color: 'text-muted' },
+          children: [
+            {
+              $: "weApp.bundles.makeLook ? 'The space opens in it for everyone and shows only its pages. The pages it shows now are switched off, not removed: you can switch them back on in the space’s settings.' : 'It is added to the space and nothing else changes. You can make it the default later, in the space’s settings.'",
+            },
+          ],
+        },
+      ],
+    },
+  },
+};
+
+/**
+ * Whether what the app's own new spaces start with is added too: its reactions, channels and topics,
+ * which an app leans on and a space set up without them lacks. Named and counted, since it is written
+ * for everyone, and only what the space does not have.
+ */
+const kitChoice: SchemaNode = {
+  type: '$if',
+  props: {
+    condition: { $: "weApp.bundles.kitAdds != ''" },
+    then: {
+      type: 'Column',
+      props: { gap: '100', pt: '200' },
+      children: [
+        {
+          type: 'we-checkbox',
+          props: {
+            label: 'Also add what it starts with',
+            checked: { $: 'weApp.bundles.addKit' },
+            onChange: { $invoke: 'weApp.bundles.setAddKit', args: [{ $: 'event.detail' }] },
+          },
+          children: ['Also add what it starts with'],
+        },
+        {
+          type: 'we-text',
+          props: { variant: 'footnote', color: 'text-muted' },
+          children: [
+            { $: '`Adds ${weApp.bundles.kitAdds}, for everyone. Only what is missing: nothing there now changes.`' },
+          ],
+        },
+      ],
+    },
+  },
+};
+
+/**
  * The spaces this agent runs, ticked to be set up for an app. Shared by the install prompt and the
  * Settings picker, which both read `bundleStore.spaceChoices` for whichever app they are about.
  * Only spaces this agent runs are listed: a space's record types and sections are its community's,
  * so nobody else's is offered.
  */
-export function spaceChecklist(intro: SchemaNode['children']): SchemaNode {
+export function spaceChecklist(intro: SchemaNode['children'], { pack = false } = {}): SchemaNode {
   return {
     type: 'Column',
     props: { gap: '200' },
     children: [
-      { type: 'we-text', props: { variant: 'label', color: 'text-muted' }, children: ['Set up spaces for it'] },
       { type: 'we-text', children: intro },
       {
         type: '$if',
         props: {
-          condition: { $: 'count(bundleStore.spaceChoices)' },
+          condition: { $: 'count(weApp.bundles.spaceChoices)' },
           then: {
             type: 'Column',
             props: { gap: '200', bg: 'surface', r: '400', p: '400' },
             children: [
               {
                 type: '$each',
-                props: { items: { $: 'bundleStore.spaceChoices' }, as: 'choice' },
+                props: { items: { $: 'weApp.bundles.spaceChoices' }, as: 'choice' },
                 children: [
                   {
                     type: 'Row',
@@ -121,9 +192,9 @@ export function spaceChecklist(intro: SchemaNode['children']): SchemaNode {
                         props: {
                           flex: '1',
                           label: { $: 'choice.name' },
-                          checked: { $: 'choice.chosen || choice.done' },
-                          disabled: { $: 'choice.done' },
-                          onChange: { $invoke: 'bundleStore.toggleSpace', args: [{ $: 'choice.id' }] },
+                          checked: { $: "choice.chosen || (choice.done && choice.kit == '')" },
+                          disabled: { $: "choice.done && choice.kit == ''" },
+                          onChange: { $invoke: 'weApp.bundles.toggleSpace', args: [{ $: 'choice.id' }] },
                         },
                         // `label` names the control for a screen reader; what is seen is the slot.
                         children: [{ $: 'choice.name' }],
@@ -131,7 +202,11 @@ export function spaceChecklist(intro: SchemaNode['children']): SchemaNode {
                       {
                         type: 'we-text',
                         props: { variant: 'footnote', color: 'text-muted' },
-                        children: [{ $: "choice.done ? 'Already set up' : choice.here ? 'This space' : ''" }],
+                        children: [
+                          {
+                            $: "choice.done ? (choice.kit == '' ? 'Already set up' : 'Set up, without all it starts with') : choice.here ? 'This space' : ''",
+                          },
+                        ],
                       },
                     ],
                   },
@@ -146,20 +221,85 @@ export function spaceChecklist(intro: SchemaNode['children']): SchemaNode {
           },
         },
       },
+      // A community pack brings no look, and its records are what was asked for rather than an extra.
+      ...(pack ? [] : [lookChoice, kitChoice]),
     ],
   };
 }
 
-/** Where its record types and sections go: the spaces ticked, and only those. */
+/** One answer to where it goes. */
+const target = (value: string, label: string, detail: string): SchemaNode => ({
+  type: 'we-radio',
+  props: {
+    name: 'install-to',
+    value,
+    label,
+    checked: { $: `weApp.bundles.installTo == '${value}'` },
+    disabled: { $: 'weApp.bundles.busy' },
+    onChange: { $invoke: 'weApp.bundles.setInstallTo', args: [value] },
+  },
+  children: [
+    {
+      type: 'Column',
+      props: { gap: '0' },
+      children: [
+        { type: 'we-text', children: [label] },
+        { type: 'we-text', props: { variant: 'footnote', color: 'text-muted' }, children: [detail] },
+      ],
+    },
+  ],
+});
+
+/**
+ * Where it goes. Everything installed is kept in this person's library; what is asked is whether it
+ * also goes into spaces they run, or starts a new one. Its record types and sections reach only the
+ * spaces ticked.
+ */
 const spaces: SchemaNode = {
   type: '$if',
   props: {
     condition: { $: `${pending}.needsSpace` },
-    then: spaceChecklist([
-      {
-        $: `count(${pending}.recordTypes) ? \`It adds \${join(${pending}.recordTypes, ', ')} and its views to each space you tick, for everyone in it. They stay if you remove the app, because they hold what people make with it.\` : 'It adds its sections to each space you tick, for everyone in it.'`,
-      },
-    ]),
+    then: {
+      type: 'Column',
+      props: { gap: '300' },
+      children: [
+        {
+          type: 'we-text',
+          props: { variant: 'label', color: 'text-muted' },
+          children: ['Where do you want to use it?'],
+        },
+        {
+          type: '$if',
+          props: {
+            condition: { $: `!${pending}.unchanged` },
+            then: target('library', 'Just save it to my library', 'Only you have it. You can use it in a space later.'),
+          },
+        },
+        target('space', 'Add it to a space', 'For everyone in the spaces you choose.'),
+        {
+          type: '$if',
+          props: {
+            condition: { $: `${pending}.startsSpace` },
+            then: target(
+              'new',
+              'Start a new space from it',
+              'You name the space next. It starts without sample content.',
+            ),
+          },
+        },
+        {
+          type: '$if',
+          props: {
+            condition: { $: "weApp.bundles.installTo == 'space'" },
+            then: spaceChecklist([
+              {
+                $: `count(${pending}.recordTypes) ? \`It adds \${join(${pending}.recordTypes, ', ')} and its views to each space you tick, for everyone in it. They stay if you remove the app, because they hold what people make with it.\` : 'It adds its views to each space you tick, for everyone in it.'`,
+              },
+            ]),
+          },
+        },
+      ],
+    },
   },
 };
 
@@ -332,6 +472,8 @@ const changes: SchemaNode = {
   type: 'Column',
   props: { gap: '500' },
   children: [
+    // First, since it is the one thing asked: at the end it sat below the fold, above the button.
+    spaces,
     {
       type: '$if',
       props: {
@@ -343,7 +485,6 @@ const changes: SchemaNode = {
     listSection('It turns on', `${pending}.modulesToTurnOn`, 'toggle-right', 'text-muted'),
     missingModules,
     weOnly,
-    spaces,
     {
       type: '$if',
       props: {
@@ -360,15 +501,28 @@ const changes: SchemaNode = {
   ],
 };
 
-/** The same file as the one installed: nothing to agree to and nothing to press. */
+/** The same file as the one installed: nothing to agree to, and only the spaces it could go into to ask. */
 const unchanged: SchemaNode = {
-  type: 'we-text',
+  type: 'Column',
+  props: { gap: '500' },
   children: [
     {
-      $: `${pending}.needsSpace ? 'This file is the same as the one you installed, so installing it again would change nothing. To set the app up in another space, use “Set up a space…” in Settings → Apps.' : 'This file is the same as the one you installed, so installing it again would change nothing.'`,
+      type: 'we-text',
+      children: [
+        {
+          $: `${pending}.needsSpace ? 'You have this version already, so there is nothing to install. You can still use it in a space.' : 'This file is the same as the one you installed, so installing it again would change nothing.'`,
+        },
+      ],
     },
+    spaces,
   ],
 };
+
+/** Nothing would happen: adding it to a space, with no space ticked. */
+const NOWHERE = `${pending}.needsSpace && weApp.bundles.installTo == 'space' && !count(weApp.bundles.spaceChoices.filter(choice, choice.chosen))`;
+
+/** What the button does, said as it is: an install, an update, or only where an installed one goes. */
+const CONFIRM_LABEL = `weApp.bundles.installTo == 'new' ? (${pending}.unchanged ? 'Name the space' : 'Install and name the space') : ${pending}.unchanged ? 'Add to space' : ${pending}.updates ? 'Update' : 'Install'`;
 
 export const bundlePrompt: SchemaNode = {
   type: '$if',
@@ -389,7 +543,7 @@ export const bundlePrompt: SchemaNode = {
               props: { variant: 'heading-sm', tag: 'h2' },
               children: [
                 {
-                  $: `${pending}.unchanged ? \`\${${pending}.name} \${${pending}.version} is already installed\` : ${pending}.updates ? \`Update \${${pending}.name} to \${${pending}.version}?\` : \`Install \${${pending}.name}?\``,
+                  $: `${pending}.unchanged ? \`\${${pending}.name} \${${pending}.version} is in your library\` : ${pending}.updates ? \`Update \${${pending}.name} to \${${pending}.version}?\` : \`Install \${${pending}.name}?\``,
                 },
               ],
             },
@@ -399,15 +553,14 @@ export const bundlePrompt: SchemaNode = {
           type: 'Column',
           props: { gap: '500' },
           children: [
-            // Provenance first: a file is the weakest there is, and the author is only a claim.
+            /*
+              Provenance first: where it came from, whether a signature shows who made it, and what that
+              earns it — the host's sentence, since only the host checked the signature.
+            */
             {
               type: 'we-text',
               props: { color: 'text-muted' },
-              children: [
-                {
-                  $: `\`From the file \${${pending}.fileName}. Nothing attests to who made a file\${${pending}.author ? \` — it says it is by \${${pending}.author}\` : ''}.\${${pending}.updates ? \` You have version \${${pending}.updates}.\` : ''}\``,
-                },
-              ],
+              children: [{ $: `${pending}.provenance` }],
             },
             { type: '$if', props: { condition: { $: `${pending}.unchanged` }, then: unchanged, else: changes } },
           ],
@@ -420,7 +573,7 @@ export const bundlePrompt: SchemaNode = {
             {
               type: '$if',
               props: {
-                condition: { $: `${pending}.unchanged` },
+                condition: { $: `${pending}.unchanged && !${pending}.needsSpace` },
                 then: { type: 'we-button', props: { variant: 'soft', onClick: close }, children: ['Close'] },
                 else: {
                   type: 'Row',
@@ -428,18 +581,18 @@ export const bundlePrompt: SchemaNode = {
                   children: [
                     {
                       type: 'we-button',
-                      props: { variant: 'ghost', disabled: { $: 'bundleStore.busy' }, onClick: close },
+                      props: { variant: 'ghost', disabled: { $: 'weApp.bundles.busy' }, onClick: close },
                       children: ['Cancel'],
                     },
                     {
                       type: 'we-button',
                       props: {
                         variant: 'solid',
-                        loading: { $: 'bundleStore.busy' },
-                        disabled: { $: 'bundleStore.busy' },
-                        onClick: { $invoke: 'bundleStore.confirmInstall' },
+                        loading: { $: 'weApp.bundles.busy' },
+                        disabled: { $: `weApp.bundles.busy || (${NOWHERE})` },
+                        onClick: { $invoke: 'weApp.bundles.confirmInstall' },
                       },
-                      children: [{ $: `${pending}.updates ? 'Update' : 'Install'` }],
+                      children: [{ $: CONFIRM_LABEL }],
                     },
                   ],
                 },

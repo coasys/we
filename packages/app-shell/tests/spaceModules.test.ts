@@ -60,7 +60,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     setOnScreen: Setter<Space | null>;
   }
 
-  async function build(): Promise<Built> {
+  async function build(shell: Record<string, unknown> = { type: 'Column' }): Promise<Built> {
     const h = await spaceHarness(makePort(), [
       { id: 'ds-a', name: 'Allotment' },
       { id: 'ds-root', name: 'we-root' },
@@ -82,7 +82,10 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
         spaces = createSpaceList({
           ...h.ctx,
           routeStore: { segments: () => [], navigate: () => {} },
-          templateStore: { appTemplate: () => null, preloadSpaceTemplates: () => Promise.resolve() } as never,
+          templateStore: {
+            appTemplate: () => ({ type: 'Column' }),
+            preloadSpaceTemplates: () => Promise.resolve(),
+          } as never,
           shapeStore: { addRecordTypes: () => Promise.resolve([]) } as never,
         });
         const writes = createSpaceWrites(h.ctx);
@@ -92,7 +95,8 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
             allTemplates: () => [],
             draftOf: () => undefined,
             defaultTemplateId: () => '',
-            currentTemplate: { type: 'Column' },
+            currentTemplate: shell,
+            appTemplate: () => ({ type: 'Column' }),
           } as never,
           layoutStore: {
             dockGeometry: () => ({}),
@@ -168,6 +172,96 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     await modules.members.setViewEnabled('cards', false);
     await reread(built);
     expect(modules.members.enabledViewIds()).toEqual(all.filter((id) => id !== 'cards'));
+  });
+
+  it('says so when a section is switched in a space the list has no record of, rather than going on as though it was', async () => {
+    const { modules } = await build();
+    // we-root is a dataset the harness knows, with no Space record on the list: nowhere to keep the switch.
+    await expect(modules.members.setViewEnabled('cards', true, 'ds-root')).rejects.toThrow(/not on the list yet/);
+    // Nothing named is still nothing to do.
+    await expect(modules.members.setViewEnabled('', true, 'ds-a')).resolves.toBeUndefined();
+  });
+
+  it('offers the page a slot draws as a view, for any template, and lists it among no slot’s choices', async () => {
+    const { modules } = await build({
+      type: 'Column',
+      children: [
+        {
+          type: '$viewSlot',
+          props: {
+            id: 'flow',
+            label: 'Flow',
+            accepts: { subject: 'space' },
+            subject: { $: "{ type: 'space' }" },
+            default: { type: 'we-text', children: ['own'] },
+          },
+        },
+      ],
+    });
+    const own = modules.members.slotViewPool().find((view) => view.id === 'slot:flow');
+    expect(own?.schema.meta).toMatchObject({ name: 'Flow', role: 'view', draws: [{ subject: 'space' }] });
+    // The page shown with no choice is no choice to pick, so the slot’s list leaves it out.
+    expect(modules.members.viewSlots()[0].options.map((option) => option.id)).not.toContain('slot:flow');
+  });
+
+  it('offers the views that draw one type of record apart from a record slot’s choices, for the sidebar', async () => {
+    const page = (id: string, draws: unknown[]) =>
+      ({
+        id,
+        meta: { role: 'view', name: id, description: '', icon: 'flag', draws },
+        type: 'Column',
+      }) as never;
+    moduleRegistry.unregister('notes');
+    register(
+      mod('notes', {
+        contributes: {
+          views: [
+            page('goal-page', [{ subject: 'record', entity: 'StateOfAffair' }]),
+            page('any-record', [{ subject: 'record' }]),
+            page('map', [{ subject: 'space' }]),
+          ],
+        },
+      }),
+    );
+    const { modules } = await build({
+      type: 'Column',
+      children: [
+        {
+          type: '$viewSlot',
+          props: {
+            id: 'inspector',
+            label: 'Inspector',
+            accepts: { subject: 'record' },
+            subject: { $: "{ type: 'record', id: '' }" },
+            default: { type: 'we-text', children: ['own'] },
+          },
+        },
+        {
+          type: '$viewSlot',
+          props: {
+            id: 'overview',
+            label: 'Overview',
+            accepts: { subject: 'space' },
+            subject: { $: "{ type: 'space' }" },
+            default: { type: 'we-text', children: ['own'] },
+          },
+        },
+      ],
+    });
+    const [inspector, overview] = modules.members.viewSlots();
+    // A choice for the slot fits whatever it shows: the view for any record, and not the goal's page.
+    // (The built-in views of the deployment's bundles are in the pool too, so look for these by id.)
+    const ids = (list?: { id: string }[]) => (list ?? []).map((option) => option.id);
+    expect(ids(inspector.options)).toContain('any-record');
+    expect(ids(inspector.options)).not.toContain('goal-page');
+    expect(ids(inspector.options)).not.toContain('map');
+    // The goal's page is offered per entity, with the entity it draws.
+    expect(inspector.recordOptions).toContainEqual(
+      expect.objectContaining({ id: 'goal-page', entity: 'StateOfAffair' }),
+    );
+    expect(ids(inspector.recordOptions)).not.toContain('any-record');
+    // A slot that does not take any record has no such list.
+    expect(overview.recordOptions).toBeUndefined();
   });
 
   it('hands the rail the same row while nothing about its button changes', async () => {

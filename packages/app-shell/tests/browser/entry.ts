@@ -16,6 +16,7 @@ import '@we/primitives';
 // The block system's stylesheet, as the app imports it (`@solid/index.ts`): a composer or a
 // renderer measured without it is measured without its padding, its placeholder and its field.
 import '@we/block-solid/styles';
+import '@we/graph-solid/styles';
 
 import { edgeOfSnap, NARROW_WINDOW_PX } from '@shared/kernels/dockLayout';
 import { createLeaveGuards } from '@shared/leaveGuards';
@@ -23,10 +24,17 @@ import { dockFrame, dockRegistry, registerHostDockStore } from '@shared/registri
 import { registerShellDocks, SHELL_DOCK_STORE_ID, SPACE_SETTINGS_DOCK_ID } from '@shared/registries/shellDocks';
 import { provideChromeBag, provideTemplateBag } from '@shared/registries/templateBag';
 import { setTemplatePanels } from '@shared/registries/templatePanels';
-import { buildTemplateBag, CHROME_TIER, CONTRACT_HOMES, SPACE_TIER } from '@shared/registries/templateSurface';
+import {
+  buildTemplateBag,
+  CHROME_TIER,
+  CONTRACT_HOMES,
+  SPACE_TIER,
+  WE_APP_HOMES,
+} from '@shared/registries/templateSurface';
 import { graphModuleFunctions, hostSourceBag } from '@shared/sources';
 import { createLayoutStore, type LayoutStore } from '@shared/stores/LayoutStore';
 import { createShellStore, type ShellStore } from '@shared/stores/ShellStore';
+import { readPage } from '@solid/components/assistant/pageLook';
 import { EdgeLanes } from '@solid/components/EdgeLanes';
 import { PanelHost } from '@solid/components/PanelHost';
 import PanelLane from '@solid/components/PanelLane';
@@ -45,7 +53,9 @@ import { buildRoutes } from '@solid/utils/buildRoutes';
 import { chromeCovered, COVER_ATTR, installWindowCover } from '@solid/windowCover';
 import { Router, useNavigate } from '@solidjs/router';
 import { createInMemoryBackend } from '@we/backend-inmemory';
+import type { CreditAccountReading } from '@we/backend-shared';
 import { BlockHostProvider } from '@we/block-solid';
+import { ClockRegistry } from '@we/clock';
 import type { ToastLook } from '@we/components/solid';
 import { ToastContainer, toastService } from '@we/components/solid';
 import {
@@ -61,6 +71,7 @@ import {
   ThemePanel,
   ViewOnItsOwnBar,
 } from '@we/editor';
+import { GraphView } from '@we/graph-solid';
 import { solidReactivity } from '@we/reactivity-solid';
 import {
   EDIT_SURFACE_ATTR,
@@ -82,13 +93,15 @@ import {
 } from '@we/schema-shared';
 import { RenderSchema } from '@we/schema-solid';
 import { VisualEditorProvider } from '@we/schema-solid';
-import { leavePrompt } from '@we/template-shell';
+import { changeHostAction, creditsGate, hostCredits, leavePrompt } from '@we/template-shell';
 import { THEME_PRESETS } from '@we/themes/presets';
+import { VisChart } from '@we/vis-solid';
 import { createComponent, createEffect, createSignal, type JSX, onCleanup } from 'solid-js';
 import { createStore } from 'solid-js/store';
 import { insert, render } from 'solid-js/web';
 
 import { CHAT_COVERS } from '../../../templates/cartridges/src/coasys/space/paths.ts';
+import { createHostedAccount } from '../../src/shared/connect/hostedAccount';
 import { createBrowserPlatform } from '../../src/shared/platform/browser';
 import { createHostPrompts } from '../../src/shared/stores/prompts';
 import { installLayoutCounter, profile } from './instrument';
@@ -99,6 +112,20 @@ import { type Scenario, scenarios } from './scenarios';
 // The graph module's view, as the module contributes it when the host registers modules: a page that
 // draws a graph, like Coasys's spec map, needs it to be measured at all.
 registerModuleComponents({ GraphView: GraphViewOnDemand });
+/*
+  The engine's own view, with no host: a graph whose seeds are written out reads no records, so it
+  needs neither the stores nor the host bindings the app's view lends — which a page here composes
+  none of. The graph library's scenario draws its parts through this.
+*/
+registerModuleComponents({ PlainGraphView: GraphView as never });
+/*
+  The chart, with clocks of its own: the host's version reads the app's clocks, which only the composed
+  stores lend, and a page here composes none. A spec naming a clock still binds to one.
+*/
+const harnessClocks = new ClockRegistry();
+registerModuleComponents({
+  VisChart: (props: Record<string, unknown>) => VisChart({ ...props, clocks: harnessClocks } as never),
+});
 
 installLayoutCounter();
 // As the app does, so a scenario rendered against a gated bag is judged by the same tracker.
@@ -150,7 +177,7 @@ function defaultStores(): Record<string, unknown> {
  */
 function underTemplateNames(stores: Record<string, unknown>): Record<string, unknown> {
   const out: Record<string, unknown> = { ...stores };
-  for (const [namespace, homes] of Object.entries(CONTRACT_HOMES)) {
+  const face = (homes: Readonly<Record<string, readonly string[]>>) => {
     const members: Record<string, unknown> = {};
     for (const [store, names] of Object.entries(homes)) {
       const source = stores[store] as Record<string, unknown> | undefined;
@@ -158,8 +185,13 @@ function underTemplateNames(stores: Record<string, unknown>): Record<string, unk
       for (const name of names)
         if (name in source) Object.defineProperty(members, name, { enumerable: true, get: () => source[name] });
     }
-    out[namespace] = members;
-  }
+    return members;
+  };
+  for (const [namespace, homes] of Object.entries(CONTRACT_HOMES)) out[namespace] = face(homes);
+  // WE's own app contracts, one segment deeper: `weApp.bundles.pendingInstall` from `bundleStore`.
+  const weApp: Record<string, unknown> = {};
+  for (const [area, homes] of Object.entries(WE_APP_HOMES)) weApp[area.slice(area.indexOf('.') + 1)] = face(homes);
+  out.weApp = weApp;
   return out;
 }
 
@@ -179,11 +211,17 @@ let mountedActions: Scenario['actions'];
 
 /** The chrome bag lent for the mounted scenario, when it draws WE's own parts — see `Scenario.registry`. */
 let releaseChromeBag: (() => void) | undefined;
+let releasePageBag: (() => void) | undefined;
 
 function mount(name: string, width: number, scale?: number): void {
   disposeMount?.();
   releaseChromeBag?.();
   releaseChromeBag = undefined;
+  releasePageBag?.();
+  releasePageBag = undefined;
+  // A toast is the app's, not the mount's: raised by one case's store, it outlives that case in its own
+  // container and its buttons would count as the next case's. Each case starts with none.
+  for (const toast of toastService.toasts()) toastService.remove(toast.id);
   const make = scenarios[name];
   if (!make) throw new Error(`unknown scenario "${name}" — have: ${Object.keys(scenarios).join(', ')}`);
   // A scenario that takes a scale seeds that many rows; one that does not ignores it, so every
@@ -246,6 +284,8 @@ function mount(name: string, width: number, scale?: number): void {
   // A placed part of WE's own (`HostPartBody`) draws with the chrome bag, as the app lends it.
   const chrome = scenario.registry === 'chrome';
   if (chrome) releaseChromeBag = provideChromeBag(buildTemplateBag(stores, { grants: CHROME_TIER }) as never);
+  // A part drawn small (`TemplatePreview`) reads the page's bag, as the app provides it.
+  if (scenario.pageBag) releasePageBag = provideTemplateBag(buildTemplateBag(stores, { grants: SPACE_TIER }) as never);
   const registry = chrome ? chromeComponentRegistry : componentRegistry;
   /*
     What the app's layer has (`TemplateProvider`): an element that covers the window — a phone's
@@ -922,7 +962,8 @@ function ownerCardProbe(
     | 'copied-inner'
     | 'copied-outer'
     | 'section-alone'
-    | 'targets',
+    | 'targets'
+    | 'targets-view',
 ): void {
   const record = (key: string, value: unknown) => {
     const bag = globalThis as unknown as Record<string, unknown[]>;
@@ -969,9 +1010,13 @@ function ownerCardProbe(
     template.children = [feed];
   }
   const [barApp, setBarApp] = createSignal<{ name: string } | null>(null);
+  // A session opened on a view: scoped to it until it is left.
+  const [barView, setBarView] = createSignal<{ id: string; name: string } | null>(
+    kind === 'targets-view' ? { id: 'channel-view', name: 'Channel view' } : null,
+  );
   const host = {
     targets: {
-      view: () => null,
+      view: barView,
       // Only the copy, and only where the shell draws it so it can be edited in place.
       canEditView: (id: string) => kind === 'view-editable' && id === 'about-yours',
       enterView: (id: string) => {
@@ -985,6 +1030,7 @@ function ownerCardProbe(
       },
       leave: () => {
         setBarApp(null);
+        setBarView(null);
         record('__probeLeft', true);
       },
     },
@@ -1103,7 +1149,7 @@ function ownerCardProbe(
                 return createComponent(SuppliedPanelNote, { nodeId: 'bbbbbbbbbb' });
               if (kind.startsWith('copied-')) return createComponent(CopiedPartNote, { nodeId: 'vvvvvvvvvv' });
               if (kind === 'section-alone') return createComponent(ViewOnItsOwnBar, {});
-              if (kind === 'targets')
+              if (kind === 'targets' || kind === 'targets-view')
                 return [createComponent(EditTargetSwitch, {}), createComponent(EditingViewBar, {})];
               if (kind === 'part-node')
                 return createComponent(OwnerCard, {
@@ -1502,7 +1548,8 @@ function dockProbeBoxes(): Record<
  */
 let coverProbeShell: (ShellStore & LayoutStore) | undefined;
 function coverProbe(dock = false): void {
-  for (const key of Object.keys(localStorage)) if (key.startsWith('we-local:shell.')) localStorage.removeItem(key);
+  // `we-local:shell.<key>`, or `we-local:<did>:shell.<key>` once a field is kept for the signed-in agent.
+  for (const key of Object.keys(localStorage)) if (/^we-local:(.+:)?shell\./.test(key)) localStorage.removeItem(key);
   const address = window.location.pathname;
   window.history.replaceState({}, '', '/space/probe');
   const entry = {
@@ -2053,6 +2100,123 @@ function leaveGuardProbe(): void {
   probeDisposers.unshift(dispose);
 }
 
+/** The fake host behind the credits-gate probe: what the host says about the account, and what it was asked. */
+const creditsHost = {
+  balance: '0',
+  wallet: '',
+  listeners: [] as ((reading: CreditAccountReading) => void)[],
+  requests: [] as string[],
+  wallets: [] as string[],
+  refuse: '' as string,
+  signedOut: 0,
+  changedHost: 0,
+};
+
+/**
+ * The "Add credits to start" screen over a real hosted account, drawn by the real prompt schema in
+ * the chrome bag: a paid host whose account holds nothing. The probe's host answers `requestPayment`
+ * as a test sets it up (`creditsProbeRefuse`), and `creditsProbeCredit` moves the balance the way the
+ * executor's `hosting-user-info-changed` does.
+ */
+function creditsGateProbe(settings = false, guest = false): void {
+  const host = document.getElementById('mount') as HTMLElement;
+  host.innerHTML = '';
+  // From Settings, a person with credits in hand: the host does not ask, the person does.
+  creditsHost.balance = settings ? '12' : '0';
+  creditsHost.wallet = 'uhCAkwallet';
+  creditsHost.listeners = [];
+  creditsHost.requests = [];
+  creditsHost.wallets = [];
+  creditsHost.refuse = '';
+  creditsHost.signedOut = 0;
+  creditsHost.changedHost = 0;
+  const account = createHostedAccount({ reactivity: solidReactivity, timers: createBrowserPlatform().timers });
+  account.attach(
+    {
+      unit: 'HF',
+      currency: 'HoloFuel',
+      watchAccount(listener) {
+        creditsHost.listeners.push(listener);
+        listener(creditsReading(creditsHost.balance));
+        return () => {};
+      },
+      onRefused: () => () => {},
+      isRefusal: () => false,
+      async setWalletAddress(address) {
+        creditsHost.wallets.push(address);
+        creditsHost.wallet = address;
+        return true;
+      },
+      async requestCredits(amount) {
+        creditsHost.requests.push(amount);
+        if (creditsHost.refuse) throw new Error(creditsHost.refuse);
+        return { success: true, amount };
+      },
+    },
+    true,
+  );
+  const shellStore = createShellStore({
+    reactivity: solidReactivity,
+    platform: createBrowserPlatform(),
+    prompts: createHostPrompts(solidReactivity),
+  });
+  const sessionStore = {
+    creditGate: account.view,
+    topUp: account.topUp,
+    hosted: () => true,
+    isGuest: guest,
+    billing: account.billing,
+    addCredits: account.open,
+    dismissCreditGate: account.dismiss,
+    changeHost: async () => {
+      creditsHost.changedHost += 1;
+    },
+    logout: async () => {
+      creditsHost.signedOut += 1;
+    },
+  };
+  const prompt = buildTemplateBag({ shellStore, sessionStore } as never, { grants: CHROME_TIER });
+  // The two Settings pieces beside the screen: the balance row (Plan & usage) and the Change host button.
+  const node = settings
+    ? { type: 'Column', props: { gap: '300' }, children: [hostCredits, changeHostAction, creditsGate] }
+    : creditsGate;
+  const dispose = render(
+    () => RenderSchema({ node: node as never, stores: prompt as never, registry: chromeComponentRegistry }),
+    host,
+  );
+  probeDisposers.unshift(() => account.detach());
+  probeDisposers.unshift(dispose);
+}
+
+/** The probe's account at this balance, as the credits port reads it. */
+function creditsReading(balance: string): CreditAccountReading {
+  return {
+    account: { id: 'did:key:probe', email: null, balance, walletAddress: creditsHost.wallet, freeAccess: false },
+    settled: true,
+  };
+}
+
+/** The host reports a new balance. */
+function creditsProbeCredit(balance: string): void {
+  creditsHost.balance = balance;
+  for (const listener of creditsHost.listeners) listener(creditsReading(balance));
+}
+
+/** Make the host refuse the next payment request with these words. */
+function creditsProbeRefuse(message: string): void {
+  creditsHost.refuse = message;
+}
+
+/** What the host was asked, for a case to compare with what was clicked. */
+function creditsProbeAsked(): { requests: string[]; wallets: string[]; signedOut: number; changedHost: number } {
+  return {
+    requests: [...creditsHost.requests],
+    wallets: [...creditsHost.wallets],
+    signedOut: creditsHost.signedOut,
+    changedHost: creditsHost.changedHost,
+  };
+}
+
 /** Navigate the leave-guard probe's router, as a link or a store's `navigate` does. */
 function leaveGuardNavigate(to: string): void {
   leaveGuardGo?.(to);
@@ -2068,7 +2232,27 @@ function leaveGuardPath(): string {
   return window.location.pathname;
 }
 
+/** The assistant's reading of a page: `html` drawn in a page-sized box over a plain ground, and read. */
+async function pageLookProbe(html: string) {
+  const page = document.createElement('div');
+  page.style.cssText = 'position:fixed;inset:0;width:900px;height:700px;overflow:auto;background:#fff;color:#111';
+  page.innerHTML = html;
+  document.body.append(page);
+  await new Promise((resolve) => setTimeout(resolve, 150));
+  try {
+    const before = page.getAttribute('style');
+    return { ...readPage(page), restored: page.getAttribute('style') === before };
+  } finally {
+    page.remove();
+  }
+}
+
 (window as unknown as Record<string, unknown>).__harness = {
+  creditsGateProbe,
+  creditsProbeCredit,
+  creditsProbeRefuse,
+  creditsProbeAsked,
+  pageLookProbe,
   leaveGuardProbe,
   leaveGuardNavigate,
   leaveGuardBack,

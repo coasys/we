@@ -14,12 +14,23 @@
  * Each is called with the options a template wrote and, second, what the host lends every function
  * (`FunctionHost`: who a DID speaks for), which `hostSourceBag` binds once.
  */
-import { type FunctionHost, NO_FUNCTION_HOST } from '@we/module-shared';
+import { type CallSite, type FunctionHost, NO_FUNCTION_HOST } from '@we/module-shared';
 
 import { arrangedBoard } from './arrangedBoard';
-import { calendarMonth, calendarMonths, monthLabel, yearLabel } from './calendarMonth';
-import { can } from './can';
+import { calendarFile } from './calendarFile';
+import { calendarMonth, calendarMonths, calendarWeek, monthLabel, today, yearLabel } from './calendarMonth';
+import {
+  calendarBoundaries,
+  calendarExamples,
+  calendarGloss,
+  calendarLabel,
+  calendarPlace,
+  calendarProblems,
+  calendarSpan,
+} from './calendarSystem';
+import { can, canAt, why } from './can';
 import { entryFor } from './entryFor';
+import { inArea } from './inArea';
 import { involvement } from './involvement';
 import { involvementMenu } from './involvementMenu';
 import { reactors } from './reactors';
@@ -27,6 +38,7 @@ import { placedValues, placeEntry, recordForm, recordFormArgs, recordFormChanged
 import { requirementLabel } from './requirementLabel';
 import { signalTally } from './signalTally';
 import { signalTypesByUse } from './signalTypesByUse';
+import { t } from './t';
 import { treeSpine, treeSpines } from './treeSpines';
 import { voices, voicesParam } from './voices';
 import {
@@ -49,6 +61,16 @@ export const catalogFunctions: Readonly<Record<string, Implementation>> = {
   calendarMonths,
   monthLabel,
   yearLabel,
+  today,
+  calendarWeek,
+  calendarFile,
+  calendarPlace,
+  calendarBoundaries,
+  calendarSpan,
+  calendarLabel,
+  calendarGloss,
+  calendarProblems,
+  calendarExamples,
   // reactions
   signalTally,
   reactors,
@@ -68,12 +90,18 @@ export const catalogFunctions: Readonly<Record<string, Implementation>> = {
   workflowLanes,
   // permissions
   can,
+  why,
+  canAt,
   // records
   recordForm,
   recordFormArgs,
   recordFormChanged,
   placedValues,
   placeEntry,
+  // messages
+  t,
+  // places
+  inArea,
 };
 
 /** The graph module's functions, as the host answers them. */
@@ -85,11 +113,18 @@ export const graphModuleFunctions: Readonly<Record<string, Implementation>> = {
 };
 
 /** The catalog functions as the renderer's `$sources` bag expects them: name to function, the host bound. */
-export function hostSourceBag(host: FunctionHost = NO_FUNCTION_HOST): Record<string, (options: unknown) => unknown> {
+export function hostSourceBag(
+  host: FunctionHost = NO_FUNCTION_HOST,
+): Record<string, (options: unknown, site?: CallSite) => unknown> {
   return Object.fromEntries(
     Object.entries(catalogFunctions).map(([name, implementation]) => {
       const fn = implementation as (options: unknown, host: FunctionHost) => unknown;
-      return [name, (options: unknown) => fn(options, host)];
+      return [name, (options: unknown, site?: CallSite) => fn(options, withSite(host, site))];
     }),
   );
+}
+
+/** The host as one call sees it: what it lends every call, and what the place of this one lends. */
+export function withSite(host: FunctionHost, site: CallSite | undefined): FunctionHost {
+  return site?.messages ? { ...host, messages: site.messages } : host;
 }

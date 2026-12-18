@@ -20,17 +20,26 @@ import {
   BUNDLE_FORMAT,
   type BundleBrand,
   bundleFormatVersionFor,
+  bundleNameSources,
   type BundleRecordType,
   type BundleTheme,
   type BundleWorkflow,
+  contextData,
+  hostNames,
+  mergeNameSources,
   type SchemaNode,
   type SpaceStarter,
+  type TemplateMeta,
   type TemplateSchema,
+  withRequiredNames,
+  withRequirement,
+  withSampleDates,
 } from '@we/schema-shared';
 import type {
   Fixture,
   FixtureAgent,
   FixtureRecord,
+  FixtureRun,
   FixtureShape,
   FixtureSignalType,
   FixtureTheme,
@@ -76,6 +85,8 @@ export interface Cartridge {
     /** The reactions the sample's signals are instances of — the space's own vocabulary. */
     signalTypes?: FixtureSignalType[];
     records: FixtureRecord[];
+    /** Where the sample's records stand in the cartridge's {@link Cartridge.workflows}. */
+    runs?: FixtureRun[];
     /** Where a preview should land. */
     route: string;
   };
@@ -95,36 +106,62 @@ export function toFixture(cartridge: Cartridge): Fixture {
     signalTypes: cartridge.sample.signalTypes,
     content: [],
     shapes: cartridge.shapes,
-    records: cartridge.sample.records,
+    // Written from the day it is opened on: see `withSampleDates`.
+    records: withSampleDates(cartridge.sample.records),
     templates: [cartridge.spaceTemplate, ...cartridge.views] as Fixture['templates'],
     theme: cartridge.theme,
     modules: cartridge.modules,
     route: cartridge.sample.route,
+    ...(cartridge.workflows?.length ? { workflows: cartridge.workflows } : {}),
+    ...(cartridge.sample.runs?.length ? { runs: cartridge.sample.runs } : {}),
   };
 }
 
 /**
- * A shape, written as `draftToManifest` writes one: an entity extending `WeNode`, flagged and with
+ * A shape, written as `draftToManifest` writes one: an entity extending `WeNode`, typed and with
  * every member under its own predicate, so it is indistinguishable from one a community made in the
  * model wizard.
  */
 export function shape(
   name: string,
   options: {
+    /** What people call the type, when its class name is not the word (`display.label`). */
+    label?: string;
     icon: string;
     description: string;
     hint?: string;
     title?: string;
     summary?: string;
+    /** A model may mint records of this class from a call. */
+    extractable?: boolean;
+    /** A member that sets its own `predicate` keeps it; the others are minted under the namespace. */
     properties: Record<string, Record<string, unknown>>;
-    relations?: Record<string, { target: string; cardinality: 'one' | 'many' }>;
+    relations?: Record<
+      string,
+      {
+        target: string;
+        cardinality: 'one' | 'many';
+        predicate?: string;
+        /** The targets are this record's parts: the one containment WE's trees follow. */
+        containment?: boolean;
+        ordered?: boolean;
+        polymorphic?: boolean;
+        interpretationHint?: string;
+      }
+    >;
+    /** Records of this shape are never edited or deleted once written — see `EntitySchema.appendOnly`. */
+    appendOnly?: boolean;
   },
 ): FixtureShape {
   const base = `we://shape/cartridge-${name.toLowerCase()}`;
   const snake = (member: string) => member.replace(/([a-z0-9])([A-Z])/g, '$1_$2').toLowerCase();
   const withPredicate = <T extends Record<string, unknown>>(members: Record<string, T>) =>
     Object.fromEntries(
-      Object.entries(members).map(([member, spec]) => [member, { ...spec, predicate: `${base}/${snake(member)}` }]),
+      Object.entries(members).map(([member, spec]) => [
+        member,
+        // Containment has one predicate on every backend, which the manifest adds itself.
+        spec.containment ? { ...spec } : { predicate: `${base}/${snake(member)}`, ...spec },
+      ]),
     );
   return {
     name,
@@ -135,12 +172,19 @@ export function shape(
       entities: {
         [name]: {
           extends: 'WeNode',
-          flag: { predicate: 'we://flag', value: `${base}/${snake(name)}` },
           ...(options.hint ? { interpretationHint: options.hint } : {}),
+          ...(options.extractable ? { extractable: true } : {}),
+          ...(options.appendOnly ? { appendOnly: true } : {}),
           properties: withPredicate(options.properties),
           relations: withPredicate(options.relations ?? {}),
-          ...(options.title
-            ? { display: { title: options.title, ...(options.summary ? { summary: options.summary } : {}) } }
+          ...(options.title || options.label
+            ? {
+                display: {
+                  ...(options.label ? { label: options.label } : {}),
+                  ...(options.title ? { title: options.title } : {}),
+                  ...(options.summary ? { summary: options.summary } : {}),
+                },
+              }
             : {}),
         },
       },
@@ -158,17 +202,67 @@ export function shape(
  * bundle installs an app, not somebody else's records.
  */
 export function toBundle(cartridge: Cartridge, version = '1.0.0'): Bundle {
+  return withNamesListed(bundleOf(cartridge, version));
+}
+
+/**
+ * The bundle with every template's `meta.requires.recordTypes`, `workflows` and `operations` filled in
+ * from its body: the bundle's own names at the IRIs it gives them, and WE's and the modules' at theirs.
+ * A template lists everything it names, wherever it comes from, so a section that leaves the app still
+ * says what it needs; the cartridge never writes the lists by hand.
+ */
+export function withNamesListed(bundle: Bundle): Bundle {
+  const sources = mergeNameSources(bundleNameSources(bundle), hostNames(contextData));
+  const fill = <T>(template: T): T => withRequiredNames(template, sources);
+  return {
+    ...bundle,
+    ...(bundle.app ? { app: fill(bundle.app) } : {}),
+    ...(bundle.templates ? { templates: bundle.templates.map(fill) } : {}),
+    ...(bundle.pages ? { pages: bundle.pages.map(fill) } : {}),
+    ...(bundle.base ? { base: fill(bundle.base) } : {}),
+  };
+}
+
+function bundleOf(cartridge: Cartridge, version: string): Bundle {
   const piece = (id: string) => (id.startsWith(`${cartridge.id}-`) ? id.slice(cartridge.id.length + 1) : id);
   const shellId = piece(cartridge.spaceTemplate.id) === cartridge.id ? 'shell' : piece(cartridge.spaceTemplate.id);
+  // What a cartridge names by a piece's own id has to follow that piece to the id it has in the bundle.
+  const templateIds = new Map([
+    [cartridge.spaceTemplate.id, shellId],
+    ...cartridge.views.map((section): [string, string] => [section.id, piece(section.id)]),
+  ]);
+  const templateRef = <T>(named: T) => (typeof named === 'string' ? (templateIds.get(named) ?? named) : named);
+  const cartridgeThemeIds = new Set([cartridge.theme, ...(cartridge.themes ?? [])].map((t) => t.id));
+  const themeRef = <T>(named: T) => (typeof named === 'string' && cartridgeThemeIds.has(named) ? piece(named) : named);
+  const { recordViews } = cartridge.spaceTemplate.meta;
+  const starters = cartridge.starters?.map((starter) => {
+    const { defaultTemplateId, defaultThemeId } = starter.settings ?? {};
+    return {
+      ...starter,
+      ...(starter.settings
+        ? {
+            settings: {
+              ...starter.settings,
+              ...(defaultTemplateId ? { defaultTemplateId: templateRef(defaultTemplateId) } : {}),
+              ...(defaultThemeId ? { defaultThemeId: themeRef(defaultThemeId) } : {}),
+            },
+          }
+        : {}),
+      ...(starter.template ? { template: templateRef(starter.template) } : {}),
+    };
+  });
   const shell = {
     ...cartridge.spaceTemplate,
     id: shellId,
     meta: {
       ...cartridge.spaceTemplate.meta,
-      requires: {
-        ...cartridge.spaceTemplate.meta.requires,
-        modules: [...new Set([...(cartridge.spaceTemplate.meta.requires?.modules ?? []), ...cartridge.modules])],
-      },
+      ...(recordViews
+        ? { recordViews: Object.fromEntries(Object.entries(recordViews).map(([type, v]) => [type, templateRef(v)])) }
+        : {}),
+      requires: cartridge.modules.reduce<NonNullable<TemplateMeta['requires']>>(
+        (requires, id) => withRequirement(requires, 'modules', id),
+        cartridge.spaceTemplate.meta.requires ?? {},
+      ),
     },
   };
   const theme = { ...cartridge.theme, id: piece(cartridge.theme.id) };
@@ -221,6 +315,6 @@ export function toBundle(cartridge: Cartridge, version = '1.0.0'): Bundle {
           },
         }
       : {}),
-    ...(cartridge.starters?.length ? { starters: cartridge.starters } : {}),
+    ...(starters?.length ? { starters } : {}),
   };
 }

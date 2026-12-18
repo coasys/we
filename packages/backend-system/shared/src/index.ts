@@ -77,6 +77,7 @@ export {
   getEntity,
   getProperty,
   getRelation,
+  isIriPrefix,
   modelManifestSchema,
   OPERATION_CATEGORIES,
   OPERATION_VERBS,
@@ -97,6 +98,7 @@ export type {
   LinkStep,
   OneOfEntry,
   OperationCategory,
+  OperationAgreement,
   OperationDefinition,
   OperationExpression,
   OperationParam,
@@ -116,6 +118,41 @@ export type {
   Cardinality,
   ManifestError,
 } from './manifest';
+export {
+  allFields,
+  bundleNamespace,
+  classIri,
+  CORE_RECORD_NAMESPACE,
+  fieldIri,
+  manifestIris,
+  moduleNamespace,
+  namespaceOf,
+  operationIri,
+  workflowIri,
+} from './recordIris';
+export type { IriOptions, ManifestIris } from './recordIris';
+export {
+  blank,
+  canonicalDouble,
+  canonicalJson,
+  closedOptions,
+  iri,
+  literal,
+  propertyAnnotations,
+  propertyDatatype,
+  rdfList,
+  REC,
+  recordIri,
+  RECORDS_NAMESPACE,
+  recordTriples,
+  recordTypeTriples,
+  relationAnnotations,
+  TERM,
+  toNQuads,
+  typeAnnotations,
+  valueTerm,
+} from './recordRdf';
+export type { RecordInput, Term, Triple } from './recordRdf';
 
 /**
  * How one record names another that lives in a different dataset — the address a gathered item, an
@@ -167,7 +204,15 @@ export type {
   DatasetSyncState,
   SharingOption,
 } from './lifecycle';
-export { AgentExistsError, isAgentExists, isSessionTimeout, parseServerUrl, SessionTimeoutError } from './lifecycle';
+export {
+  AgentExistsError,
+  BackendUnsupportedError,
+  isAgentExists,
+  isBackendUnsupported,
+  isSessionTimeout,
+  parseServerUrl,
+  SessionTimeoutError,
+} from './lifecycle';
 export { manifestEntries } from './manifestEntry';
 export type { EntityManifestEntry, EntityManifestProperty } from './manifestEntry';
 export { NAME_CANDIDATES, nameFromProperties, namePropertyOf } from './recordName';
@@ -182,9 +227,12 @@ export type {
   DataBindingDeps,
   EntityHintState,
   ProfileDirectoryPort,
+  RecordUpgrade,
+  RecordUpgradePort,
   ReferencePort,
   Referrer,
   SchemaPort,
+  SignerPort,
   UploadFile,
 } from './backendPorts';
 export type {
@@ -226,6 +274,26 @@ export type {
   RuntimeAdminPort,
   UnsupportedCapability,
 } from './runtimeAdmin';
+export type {
+  HostingAdminPort,
+  HostingBalance,
+  HostingEndpoint,
+  HostingHistory,
+  HostingJoinResult,
+  HostingLedgerEntry,
+  HostingLedgerPort,
+  HostingMeteredOperation,
+  HostingRate,
+  HostingServerSettings,
+  HostingSnapshot,
+  HostingUser,
+  HostingModel,
+  HostingProbeOptions,
+  HostingRefusal,
+  HostingSetupFacts,
+  HostingWallet,
+} from './hosting';
+export type { CreditAccount, CreditAccountReading, CreditRequestResult, CreditsPort } from './credits';
 export type {
   CreateOptions,
   IncludeExtras,
@@ -275,23 +343,39 @@ export {
   allowedMoves,
   approvalsFor,
   asksForMore,
+  completionOf,
+  consensusOf,
   evidenceFor,
+  needsConsensus,
+  partHolders,
+  resolveWho,
   isFinalState,
+  isSlotRef,
   itemFor,
+  roleHolders,
+  SLOT_NAME,
+  unwiredSlotOf,
   validateWorkflowDefinition,
 } from './workflows';
 export type {
   ApprovalsRequirement,
+  CompletionCall,
+  CompletionHeld,
+  CompletionReceipt,
   WorkflowCapabilities,
   WorkflowDefinition,
   EvidenceRequirement,
   WorkflowItem,
   MoveOptions,
   MoveResult,
+  OpenedRun,
+  OpenOptions,
+  OpenResult,
   WorkflowPort,
   Requirement,
   RequirementKind,
   AgentQuery,
+  SlotRef,
   WorkflowState,
   Move,
   WorkflowSummary,
@@ -300,14 +384,35 @@ export type {
   WorkflowView,
   Proposal,
 } from './workflows';
+export type { ConsensusRule, HoldersOf, Tally, VoteValue, Who } from './consensus';
+export { consensusHolds, isPlainCount, isWho, mapWho, ruleProblems, whosOf } from './consensus';
+export {
+  AGREED,
+  agreementCovered,
+  agreementProblems,
+  agreementRule,
+  agreementWorkflow,
+  agreementWorkflowName,
+  PROPOSED,
+  ruleCovers,
+} from './agreement';
 export type { CallPort, CallRoom, CallRoomRefusal, CallSessionOptions } from './call';
 export { MasterKeptError, NO_IDENTITY_CAPABILITIES, THIS_COMPUTER_ID, UnlinkUncertainError } from './identity';
 export { SELF_PERSONS } from './persons';
 export {
   actionOf,
+  allowedBy,
   describeRefusal,
   evaluate,
   isAction,
+  BUNDLE_INSTALL,
+  BUNDLE_UNINSTALL,
+  classOfName,
+  flowActionOf,
+  GOVERNANCE_CLASSES,
+  isFlowAction,
+  isGovernanceAction,
+  isGovernanceClass,
   isPolicyRefusal,
   needsRecord,
   permissionsFor,
@@ -317,12 +422,14 @@ export {
   policyWarnings,
   readPolicy,
   validatePolicy,
+  WIRING_EDIT,
 } from './policy';
 export type {
   ActionRequest,
   Actor,
   ActorFacts,
   Condition,
+  FlowVerb,
   Permission,
   Policy,
   PolicyCatalogue,
@@ -330,6 +437,7 @@ export type {
   WriteKind,
 } from './policy';
 export type { ShapeInput, ShapeStore, StoredShape } from './shapes';
+export { shapeNamespace } from './shapes';
 export type { PersonPort } from './persons';
 export type {
   CustodyDeviceView,
@@ -374,3 +482,4 @@ export {
 export type { InterpretationActivity, InterpretationLlmExchange, InterpretationPhase } from './interpretationActivity';
 export { createInterpretationRelay, INTERPRETATION_ACTIVITY_CHANNEL } from './interpretationRelay';
 export type { InterpretationRelay, RelayOptions } from './interpretationRelay';
+export { didKeyFromPublicKey, publicKeyFromDidKey } from './didKey';

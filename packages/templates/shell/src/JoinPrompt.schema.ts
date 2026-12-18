@@ -15,16 +15,16 @@ import { confirmModal } from '@we/template-kit';
  * bag, and are never asked twice.
  */
 export const joinPrompt: SchemaNode = confirmModal({
-  open: { $: 'shellStore.pendingJoin' },
+  open: { $: 'weApp.chrome.pendingJoin' },
   // Dismissing is declining, as for the destructive prompt.
-  close: { $invoke: 'shellStore.cancelJoin' },
+  close: { $invoke: 'weApp.chrome.cancelJoin' },
   title: 'Join this space?',
   body: {
-    $: '`Joining ${shellStore.pendingJoin.space} shares who you are — your name, your picture and what you post — with the people in it.`',
+    $: '`Joining ${weApp.chrome.pendingJoin.space} shares who you are — your name, your picture and what you post — with the people in it.`',
   },
   // The link as the template gave it, so a reader can tell what was asked for.
-  detail: { $: 'shellStore.pendingJoin.link' },
+  detail: { $: 'weApp.chrome.pendingJoin.link' },
   confirmLabel: 'Join',
-  confirm: { $invoke: 'shellStore.confirmJoin' },
+  confirm: { $invoke: 'weApp.chrome.confirmJoin' },
   cancelLabel: 'Not now',
 });

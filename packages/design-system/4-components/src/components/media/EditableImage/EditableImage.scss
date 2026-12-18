@@ -30,6 +30,19 @@
   opacity: 1 !important;
 }
 
+// The overlay is translucent, so the empty tile's own glyph showed through it and sat behind the
+// upload icon as a second, fainter mark. Hide it while the overlay is up; the overlay's glyph says
+// the same thing.
+.editable-image__placeholder {
+  transition: opacity var(--we-transition-300, 250ms) ease;
+}
+
+.editable-image:hover .editable-image__placeholder,
+.editable-image:focus-visible .editable-image__placeholder,
+.editable-image--dragging .editable-image__placeholder {
+  opacity: 0;
+}
+
 .editable-image__remove {
   opacity: 0;
   transition: opacity var(--we-transition-300, 250ms) ease;

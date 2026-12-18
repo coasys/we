@@ -1,6 +1,10 @@
 # WE Electron App
 
-Electron desktop application for the WE platform. This launcher uses the `@we/app-shell` package to provide a cross-platform AD4M-powered interface, with Electron-specific platform adapters.
+Electron desktop application for the WE platform.
+
+**Status:** this is the supported desktop app. The Tauri app (`apps/we-tauri`) is maintained, but not fully tested or offered to users.
+
+This launcher uses the `@we/app-shell` package to provide a cross-platform AD4M-powered interface, with Electron-specific platform adapters.
 
 ## Installation
 
@@ -9,7 +13,7 @@ Electron desktop application for the WE platform. This launcher uses the `@we/ap
 pnpm install
 ```
 
-**Note:** The `.npmrc` file in the workspace root enables lifecycle scripts for Electron binary download. The `postinstall` script in `package.json` ensures this works correctly in pnpm workspaces.
+**Note:** The `.npmrc` file in the workspace root enables lifecycle scripts for Electron binary download. The `postinstall` script (`scripts/ensure-electron.cjs`) checks that the binary is there and unpacks it if Electron's own installer failed.
 
 ## What This App Does
 
@@ -26,19 +30,20 @@ The WE Electron launcher:
   - Starts the AD4M executor as a child process
   - Manages HTTP servers for launcher and embedded apps
   - Handles IPC for AD4M connection details (port/token)
-  - Implements screen sharing polyfill for embedded apps
+  - Answers screen-sharing requests, from WE and from embedded apps
 - **Preload Script** (`electron/preload.js`): Exposes secure IPC bridge via `window.electron`
 - **Renderer** (`src/`): SolidJS app using the shared `@we/app-shell`. It renders `BaseBoot` with the
   shell's desktop host (`desktopBaseHost`): the deployment's app before a session (first run,
   where to connect, the executor starting or failed), then WE's app once a place is chosen
-- **Platform Adapter** (`src/platform/electronAdapter.ts`): Implements AD4M connection using Electron IPC
+- **Platform Adapter** (`src/platform/electronPlatform.ts`): what this host can do, over Electron IPC
+- **Backend Connector** (`src/platform/ad4mConnector.ts`): connects to the executor the main process runs
 
 ## How it Works
 
 Unlike the Tauri app which embeds the Rust executor as a library, the Electron app:
 
 1. Spawns the `ad4m-executor` binary as a separate child process
-2. Passes configuration via command-line arguments (port, token, data path)
+2. Passes the port and data path as arguments, and the admin credential in the environment, where `ps` does not show it
 3. Waits until the executor's `GET /health` answers `{"status":"ok"}`, then communicates with the frontend via IPC to provide connection details
 4. The renderer uses these details to connect to the executor's WebSocket RPC API (`/api/v1/ws` on the executor's port)
 
@@ -67,30 +72,21 @@ This launcher can embed external apps (like Flux) via iframe. The embedded apps 
 
 ### Electron-Specific Considerations
 
-**Screen Sharing:** Electron requires a polyfill for `getDisplayMedia()` to work in iframes:
-
-- The polyfill is injected into embedded apps' HTML at runtime
-- Uses Electron's `desktopCapturer` API under the hood
-- Requires `webSecurity: false` to allow iframe access to parent's Electron API
-- See `electron/main.js` for implementation details
+**Screen Sharing:** apps listed in the seed may share the screen; other embedded pages are refused. See [Screen sharing](./DEVELOPMENT.md#screen-sharing).
 
 **HTTP Servers:** In production, both the launcher and embedded apps are served via Express:
 
-- Launcher: `http://localhost:9080`
-- Embedded apps (e.g., Flux): `http://localhost:8080`
+- Launcher: `http://localhost:9080` (production; staging 9081, development 9082)
+- Embedded apps: one port each, counting up from the seed's `electron.basePort` (8080 by default)
 - This avoids cross-origin issues between iframe and parent
 
 ## Prerequisites
 
-The Electron app requires the AD4M executor binary to be built. Build it from the ad4m repo:
+- **The executor.** `pnpm electron:dev` downloads the one WE pins; if it is missing, run `pnpm ad4m:executor`. On macOS, where none is published, or to run your own build, see [The executor you run locally](../../docs/contributing/ad4m-and-deploys.md#the-executor-you-run-locally).
+- **Rust**, for the custody service, which is built with cargo on the first run. Without Rust the app starts with identity off.
 
-```bash
-cd ../../ad4m/cli
-cargo build --release
-```
-
-This will create the `ad4m-executor` binary at `ad4m/cli/target/release/ad4m-executor`.
+The rest of the setup is in [developer setup](../../docs/getting-started/developer-setup.md).
 
 ## Development
 
-See [DEVELOPMENT.md](./DEVELOPMENT.md) for setup instructions and optional Flux integration example.
+See [DEVELOPMENT.md](./DEVELOPMENT.md) for the development workflow, packaging, the executor, identity and troubleshooting.

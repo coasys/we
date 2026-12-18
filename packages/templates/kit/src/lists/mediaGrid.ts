@@ -155,7 +155,7 @@ export function mediaGrid(opts: MediaGridOptions): SchemaNode {
               },
             ],
           },
-          else: { type: '$if', props: { condition: { $: `local.${key}Loaded` }, then: opts.empty } },
+          else: { type: '$if', props: { condition: { $: `answered(local.${key}Status)` }, then: opts.empty } },
         },
       },
     ],

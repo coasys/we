@@ -1,5 +1,5 @@
 /**
- * The kit's template-held record form: a form for any kind, worked out from `entities.declared` by
+ * The kit's template-held record form: a form for any kind, worked out from `recordTypes.declared` by
  * the `records` catalog, its values in the template's own locals, saved through `ops.core.*`.
  *
  * Rendered with the real renderer, the real catalog functions and a bag holding only what the form
@@ -77,7 +77,7 @@ function mount(createRecord = vi.fn(async (_args: unknown) => 'made:1')) {
   };
   const stores = {
     $sources: hostSourceBag(),
-    entities: { declared, displays: {}, creatable: [] },
+    recordTypes: { declared, displays: {}, creatable: [] },
     spaceSettings: { currentSpace: { root: 'root:1' } },
     ops: { core: { createRecord, connectRecords: vi.fn() } },
   };
@@ -182,6 +182,62 @@ describe('the template-held record form', () => {
   });
 });
 
+describe('a held form changing a record', () => {
+  it('opens as the record stands, and writes only what was changed', async () => {
+    const editRecord = vi.fn(async (_args: unknown) => undefined);
+    const node: SchemaNode = {
+      type: 'Column',
+      $localState: { ...recordFormLocals(), done: { type: 'string', initial: '' } },
+      children: [
+        {
+          type: 'we-button',
+          props: {
+            'data-test': 'open',
+            onClick: openRecordForm({
+              entity: 'Sighting',
+              record: 's:1',
+              values: {
+                name: 'Egret',
+                count: 2,
+                notes: 'By the weir',
+                species: [{ id: 'sp:1', name: 'Little egret' }],
+              },
+            }),
+          },
+          children: ['Change'],
+        },
+        heldRecordForm({
+          modal: false,
+          entityPicker: false,
+          onEdited: [{ $setLocal: 'done', value: { $: 'local.recordForm.record' } }],
+        }),
+        { type: 'we-text', props: { 'data-test': 'done' }, children: [{ $: 'local.done' }] },
+      ],
+    };
+    const stores = {
+      $sources: hostSourceBag(),
+      recordTypes: { declared, displays: {}, creatable: [] },
+      spaceSettings: { currentSpace: { root: 'root:1' } },
+      ops: { core: { editRecord } },
+    };
+    const { container } = render(() => (
+      <RenderSchema node={node} stores={stores as never} registry={componentRegistry as never} />
+    ));
+    await click(container.querySelector('[data-test="open"]')!);
+    await settle();
+    expect(container.textContent).toContain('Edit sighting');
+    expect(container.textContent).toContain('Little egret');
+    const name = container.querySelector('we-input')!;
+    expect((name as unknown as { value: string }).value).toBe('Egret');
+    name.dispatchEvent(new CustomEvent('input', { detail: 'Great egret', bubbles: true }));
+    await click([...container.querySelectorAll('we-button')].find((b) => b.textContent?.trim() === 'Save')!);
+    await settle();
+    await settle();
+    expect(editRecord.mock.calls[0][0]).toEqual({ entity: 'Sighting', id: 's:1', fields: { name: 'Great egret' } });
+    expect(container.querySelector('[data-test="done"]')!.textContent).toBe('s:1');
+  });
+});
+
 describe('the RecordForm component', () => {
   const relationship = {
     name: 'Relationship',
@@ -220,7 +276,7 @@ describe('the RecordForm component', () => {
     };
     const stores = {
       $sources: hostSourceBag(),
-      entities: { declared: [...declared, relationship], displays: {}, creatable: [] },
+      recordTypes: { declared: [...declared, relationship], displays: {}, creatable: [] },
       spaceSettings: { currentSpace: { root: 'root:1' } },
       ...(ops ? { ops } : {}),
     };
@@ -247,6 +303,31 @@ describe('the RecordForm component', () => {
     expect(container.querySelector('[data-test="made"]')!.textContent).toBe('made:2');
   });
 
+  it('draws the fields asked for, and saves what it was given for the rest', async () => {
+    const createRecord = vi.fn(async (_args: unknown) => 'made:2');
+    const { container } = mountComponent(
+      { core: { createRecord } },
+      {
+        entity: 'Sighting',
+        fields: ['notes'],
+        values: { name: 'Egret', species: 'sp:1' },
+        title: 'What did you see?',
+        saveLabel: 'Add it',
+      },
+    );
+    await settle();
+    expect(container.textContent).toContain('What did you see?');
+    expect(container.querySelectorAll('we-input, we-number-input').length).toBe(0);
+    await click([...container.querySelectorAll('we-button')].find((b) => b.textContent?.includes('Add it'))!);
+    await settle();
+    await settle();
+    expect(createRecord.mock.calls[0][0]).toEqual({
+      entity: 'Sighting',
+      fields: { name: 'Egret', species: ['sp:1'] },
+      home: 'root:1',
+    });
+  });
+
   it('keeps the kind it opened on, and what was typed, when the space’s list of kinds changes', async () => {
     const createRecord = vi.fn(async (_args: unknown) => 'made:3');
     const [kinds, setKinds] = createSignal([{ value: 'Sighting', via: 'form' }]);
@@ -254,7 +335,7 @@ describe('the RecordForm component', () => {
     const stores = {
       $sources: hostSourceBag(),
       // As the bag holds a contract member: the store's accessor.
-      entities: { declared, displays: {}, creatable: kinds },
+      recordTypes: { declared, displays: {}, creatable: kinds },
       spaceSettings: { currentSpace: { root: 'root:1' } },
       ops: { core: { createRecord } },
     };

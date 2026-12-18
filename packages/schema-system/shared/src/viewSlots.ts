@@ -22,7 +22,15 @@
  * 1. **The reader's choice**, in the address (`?view-flow=<view id>`), so a shared link opens the
  *    same view and nobody else's default changes.
  * 2. **The community's choice**, `Space.slotViews[<slot id>]`, set in the space's settings.
- * 3. **The template's default**, `props.default`.
+ * 3. **The view of the subject's shape**, for a slot that says `byShape`: a view that draws the
+ *    record's entity and says it suits a panel (`meta.contexts` has `'panel'`) — a work item's own
+ *    page, in the inspector.
+ * 4. **The template's default**, `props.default`.
+ *
+ * A default that is a node is itself a view: the slot's own page, with the id `slot:<slot id>`, the
+ * slot's label for a name and what the slot accepts for what it draws. It is drawn where it is
+ * written, so its state and queries resolve as they always did, and it is marked as a view so the
+ * editor can offer to copy it. It is built in: changing it means a copy, which then takes its place.
  *
  * A choice only counts when the view fits the slot: it says it draws what the slot hands over
  * (`meta.draws`). One that does not fit falls through to the next rung — the host also tells the
@@ -70,6 +78,13 @@ export interface ViewSlotProps {
   subject: SchemaProp;
   /** What the slot shows when nothing is chosen: a node of the template's, or a view's id. */
   default?: SchemaNode | string;
+  /**
+   * For a slot that takes any record: show the view of the record's shape (a view that draws its
+   * entity and says it suits a panel, `meta.contexts`) when nothing is chosen, before `default`. The
+   * inspector says it, so a work item on a canvas is looked into with the work item's own page.
+   * A view that does not say `'panel'` never takes the slot over.
+   */
+  byShape?: boolean;
 }
 
 /** A view a slot can take: its id, what it is called, and the template. */
@@ -109,8 +124,10 @@ export function drawsOf(view: Pick<TemplateSchema, 'meta'> | undefined): ViewDra
  * always does, and a test of the subject's entity or kind where the slot takes any record and the
  * view draws one entity.
  */
-export function fitOf(draws: ViewDraws, accepts: ViewDraws, subject: string): string | null {
+export function fitOf(draws: ViewDraws, accepts: ViewDraws, subject: string, slot?: string): string | null {
   if (draws.subject !== accepts.subject) return null;
+  // A view made for one slot is offered by that slot alone; asked with no slot, only the type is compared.
+  if (draws.slot && slot !== undefined && draws.slot !== slot) return null;
   if (draws.subject !== 'record') return '';
   const tests: string[] = [];
   if (draws.entity) {
@@ -129,11 +146,12 @@ export function slotCandidates(
   accepts: ViewDraws,
   views: readonly SlotView[],
   subject = 'subject',
+  slot?: string,
 ): { view: SlotView; when: string }[] {
   const out: { view: SlotView; when: string }[] = [];
   for (const view of views) {
     const fits = drawsOf(view.schema)
-      .map((draws) => fitOf(draws, accepts, subject))
+      .map((draws) => fitOf(draws, accepts, subject, slot))
       .filter((when): when is string => when !== null);
     if (!fits.length) continue;
     // Any entry that fits outright makes the view fit outright.
@@ -162,13 +180,16 @@ export function viewBody(view: TemplateSchema): SchemaNode {
   return body;
 }
 
-/** A view's body, marked as the view it is, for the editor (see `VIEW_BOUNDARY_ATTR`). */
-function markedBody(view: SlotView): SchemaNode {
+/**
+ * A view's body, marked as the view it is, for the editor (see `VIEW_BOUNDARY_ATTR`). `body` is what
+ * to draw when it is not the view's own root: a slot's default node is drawn as it is written.
+ */
+function markedBody(view: SlotView, body: SchemaNode = viewBody(view.schema)): SchemaNode {
   const marks = {
     [VIEW_BOUNDARY_ATTR]: view.id,
     [VIEW_BOUNDARY_NAME_ATTR]: view.schema.meta?.name ?? view.id,
   };
-  return { type: 'Column', props: { styles: { display: 'contents' }, ...marks }, children: [viewBody(view.schema)] };
+  return { type: 'Column', props: { styles: { display: 'contents' }, ...marks }, children: [body] };
 }
 
 const expressionOf = (prop: SchemaProp): string | null =>
@@ -184,9 +205,8 @@ function holdsSlot(value: unknown): boolean {
   return Object.values(value).some(holdsSlot);
 }
 
-/** Every slot in a tree, in the order written, for settings and the switcher. */
-export function collectViewSlots(tree: unknown): ViewSlotInfo[] {
-  const found: ViewSlotInfo[] = [];
+/** Each slot in a tree once, in the order written: the first of any id is the one that counts. */
+function eachViewSlot(tree: unknown, each: (props: ViewSlotProps) => void): void {
   const seen = new Set<string>();
   const visit = (value: unknown) => {
     if (Array.isArray(value)) return value.forEach(visit);
@@ -199,12 +219,63 @@ export function collectViewSlots(tree: unknown): ViewSlotInfo[] {
       !seen.has(node.props.id)
     ) {
       seen.add(node.props.id);
-      found.push({ id: node.props.id, label: node.props.label || node.props.id, accepts: node.props.accepts });
+      each(node.props as ViewSlotProps);
     }
     Object.values(value).forEach(visit);
   };
   visit(tree);
+}
+
+/** Every slot in a tree, in the order written, for settings and the switcher. */
+export function collectViewSlots(tree: unknown): ViewSlotInfo[] {
+  const found: ViewSlotInfo[] = [];
+  eachViewSlot(tree, (props) => found.push({ id: props.id, label: props.label || props.id, accepts: props.accepts }));
   return found;
+}
+
+/** The id of the view that is a slot's own page, for a slot whose default is a node. */
+export const slotViewId = (slot: string): string => `slot:${slot}`;
+
+/** The slot whose own page this view id names, or `null` for any other view. */
+export function slotOfViewId(viewId: string): string | null {
+  return viewId.startsWith('slot:') ? viewId.slice('slot:'.length) : null;
+}
+
+/**
+ * A slot's own page as a view: what the slot shows when nothing is chosen, when that is a node of the
+ * template. It draws what the slot hands over, is named as the slot is, and is built in — editing it
+ * means a copy. `null` for a slot whose default is a view's id, which is a view already.
+ *
+ * The id belongs to the slot, not the template: only the template on screen has slots to offer, and
+ * a template that is swapped for another takes its slots' pages with it.
+ */
+function slotOwnView(props: ViewSlotProps): SlotView | null {
+  if (!props.default || typeof props.default !== 'object') return null;
+  const { id: _nodeId, ...root } = props.default;
+  return {
+    id: slotViewId(props.id),
+    schema: {
+      schemaVersion: 2,
+      meta: {
+        name: props.label || props.id,
+        description: '',
+        icon: 'squares-four',
+        role: 'view',
+        draws: [{ ...props.accepts }],
+      },
+      ...root,
+    },
+  };
+}
+
+/** The own page of every slot in a tree whose default is a node, for the pool of views a slot can take. */
+export function slotOwnViews(tree: unknown): SlotView[] {
+  const views: SlotView[] = [];
+  eachViewSlot(tree, (props) => {
+    const view = slotOwnView(props);
+    if (view) views.push(view);
+  });
+  return views;
 }
 
 export interface ExpandViewSlotsOptions {
@@ -226,6 +297,11 @@ function expandSlot(
   options: Required<ExpandViewSlotsOptions>,
 ): SchemaNode {
   const subject = expressionOf(props.subject) ?? `{ type: '${props.accepts.subject}', id: '' }`;
+  // The slot's own page is drawn from the node as written, with the identity of its nodes kept.
+  const drawn = (view: SlotView): SchemaNode =>
+    view.id === slotViewId(props.id) && props.default && typeof props.default === 'object'
+      ? markedBody(view, props.default)
+      : markedBody(view);
   const withSubject = (body: SchemaNode): SchemaNode => ({
     type: '$each',
     props: { items: { $: `[${subject}]` }, as: 'subject' },
@@ -233,7 +309,11 @@ function expandSlot(
   });
 
   // Inside the `$each`, so every condition below reads the bound name rather than the expression again.
-  const candidates = slotCandidates(props.accepts, views, 'subject');
+  const own = slotOwnView(props);
+  const candidates = [
+    ...slotCandidates(props.accepts, views, 'subject', props.id).filter(({ view }) => view.id !== own?.id),
+    ...(own ? [{ view: own, when: '' }] : []),
+  ];
   const byId = new Map(candidates.map((candidate) => [candidate.view.id, candidate]));
 
   const fallbackIf = (when: string, node: SchemaNode): SchemaNode => ({
@@ -246,8 +326,8 @@ function expandSlot(
   if (typeof props.default === 'string') {
     const named = byId.get(props.default);
     if (named) fallback = named.when ? fallbackIf(named.when, markedBody(named.view)) : markedBody(named.view);
-  } else if (props.default && typeof props.default === 'object') {
-    fallback = props.default;
+  } else if (own) {
+    fallback = drawn(own);
   }
 
   const reader = `${options.params}['${slotParam(props.id)}']`;
@@ -266,14 +346,28 @@ function expandSlot(
           condition: {
             $: `${chosen} == '${candidate.view.id}'${candidate.when ? ` && (${candidate.when})` : ''}`,
           },
-          then: markedBody(candidate.view),
+          then: drawn(candidate.view),
           else: rest,
         },
       }),
       otherwise,
     );
 
-  return withSubject(choose(reader, choose(community, fallback)));
+  // The view of the subject's shape, for a slot that asks for it. Only one that names an entity and
+  // says it suits a panel: a view for any record has no shape to be found by.
+  const byShape = props.byShape
+    ? candidates
+        .filter(({ view, when }) => when && (view.schema.meta?.contexts ?? []).includes('panel'))
+        .reduceRight<SchemaNode>(
+          (rest, { view, when }) => ({
+            type: '$if',
+            props: { condition: { $: when }, then: drawn(view), else: rest },
+          }),
+          fallback,
+        )
+    : fallback;
+
+  return withSubject(choose(reader, choose(community, byShape)));
 }
 
 /**
@@ -315,7 +409,7 @@ export function describeDraws(draws: ViewDraws): string {
  * what the slot is showing now, for a slot that takes any record, where fit depends on it.
  */
 export function refusedChoice(
-  slot: Pick<ViewSlotInfo, 'label' | 'accepts'>,
+  slot: Pick<ViewSlotInfo, 'label' | 'accepts'> & Partial<Pick<ViewSlotInfo, 'id'>>,
   views: readonly SlotView[],
   viewId: string,
   subject?: { entity?: string; kind?: string },
@@ -325,12 +419,15 @@ export function refusedChoice(
   const name = view.schema.meta?.name ?? view.id;
   const draws = drawsOf(view.schema);
   const fits = draws.some((entry) => {
-    const when = fitOf(entry, slot.accepts, 'subject');
+    const when = fitOf(entry, slot.accepts, 'subject', slot.id);
     if (when === null) return false;
     if (!when || !subject) return true;
     return (!entry.entity || entry.entity === subject.entity) && (!entry.kind || entry.kind === subject.kind);
   });
   if (fits) return null;
+  // Made for another part: it draws what this one shows, and is not offered here.
+  if (draws.some((entry) => entry.slot && entry.slot !== slot.id && fitOf(entry, slot.accepts, 'subject') !== null))
+    return `“${name}” is made for another part of the space, so ${slot.label} shows its own view.`;
   const shown = subject?.entity
     ? describeDraws({ subject: 'record', entity: subject.entity, ...(subject.kind ? { kind: subject.kind } : {}) })
     : describeDraws(slot.accepts);
@@ -346,7 +443,7 @@ export function refusedChoice(
 export function slotViewStarter(opts: { name: string; icon?: string; accepts: ViewDraws }): TemplateSchema {
   const { name, icon, accepts } = opts;
   return {
-    schemaVersion: 1,
+    schemaVersion: 2,
     meta: {
       name,
       description: '',

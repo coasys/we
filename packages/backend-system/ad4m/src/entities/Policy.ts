@@ -2,7 +2,7 @@
  * GENERATED from src/manifest/Policy.ts — do not edit here.
  *
  * The manifest module is the source of truth: its schema, hints and prose. Rebuild with
- * `pnpm --filter @we/entities generate:classes` after changing it.
+ * `pnpm --filter @we/backend-ad4m generate:classes` after changing it.
  */
 import { Ad4mModel, Flag, Model, Property } from '@coasys/ad4m';
 
@@ -29,9 +29,9 @@ import { Ad4mModel, Flag, Model, Property } from '@coasys/ad4m';
  *
  * Vocabulary, like {@link Role}: a version of the rules is not something people reply to or react to.
  */
-@Model({ name: 'Policy' })
+@Model({ name: 'Policy', namespace: 'we://' })
 export class Policy extends Ad4mModel {
-  @Flag({ through: 'we://flag', value: 'we://policy' })
+  @Flag({ through: 'http://www.w3.org/1999/02/22-rdf-syntax-ns#type', value: 'we://Policy' })
   flag: string = '';
 
   /**

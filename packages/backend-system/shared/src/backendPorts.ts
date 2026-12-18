@@ -10,6 +10,7 @@
  */
 import type { AgentPort } from './agents';
 import type { CallPort } from './call';
+import type { CreditsPort } from './credits';
 import type { DatasetHandle, RendererDataBindings } from './dataSource';
 import type { EphemeralPort } from './ephemeral';
 import type { IdentityPort } from './identity';
@@ -125,7 +126,13 @@ export interface SchemaPort {
    */
   declare(
     manifest: EntityManifest,
-    opts: { moduleId: string; predicates?: Record<string, string>; resolveExternal?: (name: string) => unknown },
+    opts: {
+      moduleId: string;
+      /** The author's namespace, where it is not the module subtree. See `recordIris.ts`. */
+      namespace?: string;
+      predicates?: Record<string, string>;
+      resolveExternal?: (name: string) => unknown;
+    },
   ): Record<string, unknown>;
   /**
    * The same manifest, projected onto neutral entries — every property and relation with the
@@ -137,13 +144,13 @@ export interface SchemaPort {
    * list, so the drill-down failed with "no such relation in the current dataset's model
    * manifest" — which is a true statement about a list the entity was never added to.
    *
-   * A port rather than a rule the host reapplies, because *this backend* decides what a declared
-   * property is called on the wire — override, then core vocabulary, then minted under the module's
-   * subtree — and a second implementation of that ordering is a second chance to disagree with it.
+   * A port rather than a rule the host reapplies, because an override can still rename a predicate
+   * on the wire. Without one, every backend gives the IRI the Records spec derives (`recordIris.ts`):
+   * a declared predicate, else the declaring type's namespace and the field's name.
    */
   entries(
     manifest: EntityManifest,
-    opts: { moduleId: string; predicates?: Record<string, string> },
+    opts: { moduleId: string; namespace?: string; predicates?: Record<string, string> },
   ): EntityManifestEntry[];
   /**
    * Compile a declared manifest and register its entities for name-based query resolution *in one
@@ -155,7 +162,7 @@ export interface SchemaPort {
   declareInDataset(
     dataset: DatasetHandle,
     manifest: EntityManifest,
-    opts: { moduleId: string },
+    opts: { moduleId: string; namespace?: string },
   ): Record<string, unknown>;
   /**
    * The interpretation hints a dataset currently stores for one entity, or null when the entity
@@ -326,6 +333,74 @@ export interface BackendPorts {
    * {@link PersonPort} and `SELF_PERSONS`.
    */
   persons?: PersonPort;
+  /**
+   * A key that signs work this person publishes, so another host can check who made it. Optional:
+   * absent, what this person exports goes unsigned and installs elsewhere as unverified. See
+   * {@link SignerPort}.
+   */
+  signer?: SignerPort;
+  /**
+   * The account a person holds with a host that charges for use, and the host turning calls down for
+   * want of credits. Optional: a backend whose hosts never charge omits it, and nobody is asked for
+   * credits. See {@link CreditsPort}.
+   */
+  credits?: CreditsPort;
+  /**
+   * Whether WE holds people to a space's rules here: who may write what, and who administers the
+   * space. Absent, they are not held to: the rules and roles are kept and shown, and nobody is
+   * refused by them. Governance belongs to the backend, so a backend says so once it enforces the
+   * rules itself; until then WE refusing some people's writes would only be a rule in one app.
+   *
+   * What moving work needs agreement on, and records that are only ever added, are not among these.
+   */
+  enforcesSpaceRules?: true;
+  /**
+   * Bringing what an earlier version stored up to date. Optional: absent, the backend has nothing
+   * stored in a form it no longer reads. See {@link RecordUpgradePort}.
+   */
+  recordUpgrade?: RecordUpgradePort;
+}
+
+/** What a dataset holds in an earlier form: what an upgrade would change, or did. */
+export interface RecordUpgrade {
+  /** Records not found by their type until they are upgraded. */
+  records: number;
+  /** The space's own models kept in the earlier form. */
+  types: number;
+  /** Models in the earlier form that other software has changed since, which are left as they are. */
+  changedElsewhere: number;
+  /** Records marked with a type nothing in the dataset declares, which are left as they are. */
+  unknown: number;
+  /** Of `records`, those that will answer with a later time, or another author, than they did. */
+  misdated: number;
+}
+
+/**
+ * Upgrades one dataset's stored records, for all who share it: what it writes syncs like any other
+ * write. Safe to run again, when it finds only what is still in the earlier form.
+ */
+export interface RecordUpgradePort {
+  /** What there is to upgrade. Writes nothing. */
+  check(dataset: DatasetHandle): Promise<RecordUpgrade>;
+  /** Upgrade it, answering what was changed. */
+  run(dataset: DatasetHandle): Promise<RecordUpgrade>;
+}
+
+/**
+ * Signs bytes with a key the backend holds for the person: Ed25519, named as a `did:key`, so a host
+ * on any backend can check the signature with no more than the bytes, the key and Web Crypto.
+ *
+ * A port of its own rather than a member of {@link IdentityPort}: signing needs a key, not an
+ * identity a person manages, and a backend that holds a key but manages no accounts should not have
+ * to stand up the identity screens' port to lend it. The key need not be the one records carry as
+ * their `author`; who a signing key speaks for is the person port's question.
+ */
+export interface SignerPort {
+  /**
+   * `digest: 'sha-256'` when the key signs the SHA-256 of `bytes` rather than `bytes` themselves,
+   * as an agent key that hashes every message before signing does. A checker hashes the same way.
+   */
+  sign(bytes: Uint8Array): Promise<{ key: string; signature: Uint8Array; digest?: 'sha-256' }>;
 }
 
 /**

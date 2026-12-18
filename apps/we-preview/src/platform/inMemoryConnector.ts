@@ -1,5 +1,7 @@
 import type { BackendConnector, BackendInitResult } from '@we/app-shell/shared';
-import { createInMemoryBackendPorts, type SeededPeer } from '@we/backend-inmemory';
+import { moduleRegistry } from '@we/app-shell/solid';
+import { createInMemoryBackendPorts, type InMemoryWorkflowPort, type SeededPeer } from '@we/backend-inmemory';
+import type { ConversationReply, ConversationRequest, LanguageModelPort } from '@we/backend-shared';
 import { getEntity } from '@we/entities';
 import { applyFixture, datasetIdFor, type Fixture, type FixtureId, FIXTURES, pathFor } from '@we/template-fixtures';
 
@@ -53,6 +55,32 @@ export function startRoute(fixture: Fixture): string {
   return `/space/${datasetIdFor(fixture)}${path === '/' ? '' : path}`;
 }
 
+type PageModel = (request: Omit<ConversationRequest, 'onText' | 'signal'>) => Promise<ConversationReply>;
+
+/**
+ * A language model the page supplies: `window.__weConverse`, a function taking a request and answering
+ * with a reply. Absent unless a script put one there before the app loaded, so this host has no model,
+ * as it always has.
+ *
+ * It is how the assistant is tried out with nothing behind it: a script in the browser driving this
+ * page hands each turn to whatever it likes, and what the assistant builds is on screen to look at.
+ */
+function pageModel(): LanguageModelPort | undefined {
+  const converse = (window as unknown as { __weConverse?: PageModel }).__weConverse;
+  if (!converse) return undefined;
+  const ask: PageModel = (request) => converse(JSON.parse(JSON.stringify(request)) as ConversationRequest);
+  return {
+    available: () => Promise.resolve(true),
+    prompt: async (system, input) => (await ask({ system, turns: [{ role: 'user', text: input }] })).text,
+    converse: async ({ onText, signal: _signal, ...request }) => {
+      const reply = await ask(request);
+      if (reply.text) onText?.(reply.text);
+      return reply;
+    },
+    status: () => Promise.resolve({ state: 'ready', name: 'Page model', model: 'page', detail: '' }),
+  };
+}
+
 export const inMemoryConnector: BackendConnector = {
   async initialize(ctx): Promise<BackendInitResult> {
     let fixture = requestedFixture();
@@ -75,7 +103,15 @@ export const inMemoryConnector: BackendConnector = {
       // Seeded with a `sharedUri` rather than created and published, so the id is knowable before
       // boot — the shoot script navigates straight to `/space/<id>/...` on first load, and an
       // in-memory backend re-mints everything on every load.
-      datasets: [{ id: datasetId, name: fixture.space.name, sharedUri: `inmemory://${datasetId}` }],
+      // Its people as the space's members, so a member list shows them rather than only this agent.
+      datasets: [
+        {
+          id: datasetId,
+          name: fixture.space.name,
+          sharedUri: `inmemory://${datasetId}`,
+          members: fixture.agents.map((agent) => agent.did),
+        },
+      ],
       profiles: [
         // The agent this host signs in as. Nameless, it met the first-run "what should we call you?"
         // prompt, which sat over every render this host exists to take.
@@ -95,6 +131,14 @@ export const inMemoryConnector: BackendConnector = {
     const dataset = await ports.lifecycle.get(datasetId);
     if (!dataset) throw new Error(`[we-preview] seeded dataset '${datasetId}' is missing`);
 
+    // The modules' own kinds of record (a poll, a vote) in the space before the fixture writes any:
+    // the app installs them as a space is entered, which is after this.
+    for (const id of fixture.modules ?? []) {
+      const entities = moduleRegistry.get(id)?.definition.contributes?.entities;
+      if (entities && (entities.scope ?? 'space') === 'space')
+        ports.schemas.declareInDataset(dataset.handle, entities.manifest, { moduleId: id });
+    }
+
     const applied = await applyFixture(
       {
         getEntity,
@@ -105,6 +149,20 @@ export const inMemoryConnector: BackendConnector = {
         // again from the `Shape` records on entry, as it would any space's.
         declareShape: (manifest, moduleId) =>
           ports.schemas.declareInDataset(dataset.handle, manifest as never, { moduleId }),
+        ...(ports.workflows
+          ? {
+              workflows: {
+                install: (definition) => ports.workflows!.install(dataset.handle, definition as never),
+                start: (workflow, record, opts) => ports.workflows!.start(dataset.handle, workflow, record, opts),
+                vote: (did, workflow, record, to, value) =>
+                  (ports.workflows as InMemoryWorkflowPort).as(did, (port) =>
+                    value === 'accept'
+                      ? port.move(dataset.handle, workflow, record, to)
+                      : port.vote(dataset.handle, workflow, record, to, value),
+                  ),
+              },
+            }
+          : {}),
       },
       fixture,
     );
@@ -132,6 +190,7 @@ export const inMemoryConnector: BackendConnector = {
       nodes: applied.nodes,
     };
 
-    return { client: {}, ports };
+    const languageModel = pageModel();
+    return { client: {}, ports: languageModel ? { ...ports, languageModel } : ports };
   },
 };

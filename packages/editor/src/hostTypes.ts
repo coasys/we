@@ -16,6 +16,7 @@
  * `host.ts`, which binds them to a Solid context: the editing session (`@we/editor/session`) is
  * written against these types and must not load Solid to read them.
  */
+import type { LibraryHost } from '@we/agent-tools';
 import type { AgentPort, EntityManifestEntry, LanguageModelPort } from '@we/backend-shared';
 import type { DisplayPreferences, SchemaNode, TemplateSchema, ValidationContext, ViewDraws } from '@we/schema-shared';
 
@@ -61,6 +62,19 @@ export interface TemplatePort {
   installFromMarketplace: (templateId: string) => Promise<void>;
   deleteMarketplaceTemplate: (templateId: string) => Promise<void>;
   publishToMarketplace: (options: PublishOptions) => Promise<unknown>;
+  /** The saved versions of a view template, newest first. Nothing for a template that is not a view. */
+  versionsOf: (template: TemplateSchema) => Promise<TemplateVersionEntry[]>;
+}
+
+/** One saved version of a view: what it held, who saved it, and when. */
+export interface TemplateVersionEntry {
+  id: string;
+  version: number;
+  schema: TemplateSchema;
+  /** The DID of whoever saved it. */
+  author: string;
+  /** Milliseconds since the epoch. */
+  at: number;
 }
 
 /**
@@ -150,6 +164,12 @@ export interface EditorSession {
    * `templates.persistCurrentTemplate`, so whether an edit can be saved stays the host's question.
    */
   commitEdit: () => Promise<void>;
+  /** The template being edited is a view, whose saves are logged. */
+  isEditingView: () => boolean;
+  /** The saved versions of the view being edited, newest first. */
+  viewVersions: () => Promise<TemplateVersionEntry[]>;
+  /** Put a saved version back as the working copy, in one undoable step, and save it as a new version. */
+  restoreVersion: (version: TemplateVersionEntry) => Promise<void>;
 
   // The template being worked on
   templateName: () => string;
@@ -161,10 +181,11 @@ export interface EditorSession {
   /** Name a new view for a view slot: made drawing what the slot hands over, shown in it and edited there. */
   startView: (slot: { id: string; label: string; accepts: ViewDraws }) => void;
   /**
-   * Edit a stored view where it is drawn: a session opened on it, as one made for a slot is. False
-   * for a view that is not a stored copy — a built-in, a module's, an installed app's.
+   * Edit a view where it is drawn: a session opened on it, as one made for a slot is. A built-in
+   * view, a module's or an installed app's is copied into the space first, and the copy edited. False
+   * when there is nothing to edit — no such view, or a copy the person may not make.
    */
-  editView: (id: string) => boolean;
+  editView: (id: string) => Promise<boolean>;
   pickerOpen: () => boolean;
   pickerAction: () => 'fork' | 'fresh' | 'view';
   pickerDefaultName: () => string;
@@ -387,8 +408,8 @@ export interface OwnersPort {
   panelNode: (dockId: string) => SchemaNode | null;
   view: (id: string) => OwnedView | null;
   /**
-   * Copy a section into the space and put the copy in its place for everyone there. Resolves to the
-   * copy's id, or null when it could not be made.
+   * Copy a section into the space and put the copy in its place for everyone there; a slot's page is
+   * copied as a new view beside it. Resolves to the copy's id, or null when it could not be made.
    */
   forkView?: (id: string) => Promise<string | null>;
   /** Open a template on its own, to edit it — how a section of a space is edited. */
@@ -557,6 +578,12 @@ export interface EditorSessionHost {
     ) => Promise<boolean>;
     /** Where a template's record is kept, for an agent on the backend to write it. */
     storedAt: (template: TemplateSchema) => { dataset: unknown; recordId: string } | undefined;
+    /**
+     * Whether the person may change this template where it is kept — a space's template is its
+     * author's and its admins' under the space's rules. Asked before the assistant is given the
+     * request, so it can say so rather than fail on saving. Absent: assumed yes.
+     */
+    mayEdit?: (template: TemplateSchema) => Promise<boolean>;
     /** Run something that writes a template's record from outside, and read the record back. */
     writtenElsewhere: <T>(
       template: TemplateSchema,
@@ -585,6 +612,17 @@ export interface EditorSessionHost {
   models: () => EntityManifestEntry[];
   /** The space on screen, if any: a fork can be put there. */
   currentSpace: () => unknown;
+  /**
+   * The person's library and the marketplace, for keeping a part of the template and using one kept
+   * (`keep_part`, `use_part`, `find_building_blocks`). Absent: the chat is not offered them.
+   */
+  library?: () => Omit<LibraryHost, 'tree' | 'kinds'> | undefined;
+  /**
+   * Copy a built-in page into the space: a section takes its place for every member, a slot's page
+   * stays and its copy is a new view. Resolves to the copy's id; null when it cannot be copied, the
+   * host having said why. Absent: only stored views are edited.
+   */
+  forkView?: (id: string) => Promise<string | null>;
   /**
    * Show a view in a view slot, for this reader — what a view made for a slot is drawn in as soon as
    * it exists, so it is edited where it will be seen. Absent where the host has no slots.

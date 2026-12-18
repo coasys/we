@@ -25,13 +25,16 @@ export interface ValidateCase {
    * lends — for a case about a module's functions, so it names none of a real deployment's modules.
    */
   modules?: { id: string; functions: string[] }[];
-  /**
-   * The WE-host-only uses, by member, the deployment holds a portable `document` to while it converts
-   * — for a case about that baseline. Absent, a portable template is allowed none.
-   */
-  baseline?: Record<string, number>;
   /** Judge `document` as one of the deployment's own space or view templates. */
   builtIn?: true;
+  /**
+   * Judge `document` as a template this bundle carries: the bundle declares these record types,
+   * workflows and operations (an operation by its bare name, which the bundle's templates call as
+   * `<id>.<name>`). Their IRIs are the bundle's: `we://bundle/<id>/<Name>` for a record type, and
+   * `we://bundle/<id>/workflows/<name>` and `…/operations/<name>`. The recorder also records `filled`:
+   * the `meta.requires` lists a tool derives from the body, the bundle's names and the core catalog's.
+   */
+  bundle?: { id: string; recordTypes?: string[]; workflows?: string[]; operations?: string[] };
   /**
    * Why the rule the case pinned no longer holds. A retired case keeps its id, so nothing reuses it,
    * and is recorded with nothing to compare.
@@ -50,10 +53,23 @@ const template = (children: unknown[], extra: Record<string, unknown> = {}): unk
   ...extra,
 });
 
+/** A template reading one query, `q`, declared on its root. */
+const querying = (document: unknown, entity: unknown): unknown => ({
+  ...(document as object),
+  $queries: { q: { entity } },
+});
+
 /** A template declaring `requires`, around `children`. */
-const requiring = (requires: Record<string, string[]>, children: unknown[]): unknown => ({
+const requiring = (requires: Record<string, string[] | Record<string, string>>, children: unknown[]): unknown => ({
   ...(template(children) as object),
   meta: { ...meta, requires },
+});
+
+/** A format-2 template: `meta.requires` as versioned maps. */
+const versioned = (requires: Record<string, unknown>, children: unknown[], role?: 'app'): unknown => ({
+  ...(template(children) as object),
+  schemaVersion: 2,
+  meta: { ...meta, ...(role ? { role } : {}), requires },
 });
 
 const text = (...children: unknown[]): SchemaNode => ({ type: 'we-text', children }) as SchemaNode;
@@ -62,7 +78,7 @@ const C = (
   id: string,
   note: string,
   document: unknown,
-  opts: Pick<ValidateCase, 'warnings' | 'modules' | 'baseline' | 'builtIn' | 'retired'> = {},
+  opts: Pick<ValidateCase, 'warnings' | 'modules' | 'builtIn' | 'bundle' | 'retired'> = {},
 ): ValidateCase => ({
   id,
   note,
@@ -85,7 +101,7 @@ export const VALIDATE_CASES: ValidateCase[] = [
   /* ── format versions ────────────────────────────────────────────────────────────────────── */
   C('validate.version.newer', 'a format newer than the validator reads is refused before anything else', {
     ...(template([{ type: 'NoSuchThing' }]) as object),
-    schemaVersion: 2,
+    schemaVersion: 99,
   }),
   C('validate.version.not-a-number', 'a version that is not a whole number is refused', {
     ...(template([text('x')]) as object),
@@ -126,6 +142,26 @@ export const VALIDATE_CASES: ValidateCase[] = [
     'validate.structure.unknown-token',
     'an object with a $ key that is no token of the format is invalid',
     template([{ type: 'we-text', props: { text: { $nope: 'x' } } }]),
+  ),
+
+  /* ── queries ────────────────────────────────────────────────────────────────────────────── */
+  C(
+    'validate.query.unknown-key',
+    'a key the query language does not have is an error',
+    template([
+      { type: '$each', props: { items: { $query: { entity: 'TaskBlock', wheer: {} } } }, children: [text('a')] },
+    ]),
+  ),
+  C(
+    'validate.query.unknown-operator',
+    'an operator the query language does not have is an error',
+    template([
+      {
+        type: '$each',
+        props: { items: { $query: { entity: 'TaskBlock', where: { state: { in: ['open'] } } } } },
+        children: [text('a')],
+      },
+    ]),
   ),
 
   /* ── node rules ─────────────────────────────────────────────────────────────────────────── */
@@ -367,7 +403,6 @@ export const VALIDATE_CASES: ValidateCase[] = [
     {
       retired:
         'the member it named, spaceStore.myMentions, is no longer one WE has: validate.portable.ratchet-allows-store-member',
-      baseline: { 'spaceStore.myMentions': 1 },
     },
   ),
   C(
@@ -377,7 +412,6 @@ export const VALIDATE_CASES: ValidateCase[] = [
     {
       retired:
         'the member it named, spaceStore.myMentions, is no longer one WE has: validate.portable.ratchet-above-fails-store-member',
-      baseline: { 'spaceStore.myMentions': 1 },
     },
   ),
   C(
@@ -387,7 +421,6 @@ export const VALIDATE_CASES: ValidateCase[] = [
     {
       retired:
         'the member it named, spaceStore.myMentions, is no longer one WE has: validate.portable.ratchet-below-fails-store-member',
-      baseline: { 'spaceStore.myMentions': 2 },
     },
   ),
   C(
@@ -397,37 +430,94 @@ export const VALIDATE_CASES: ValidateCase[] = [
     {
       retired:
         'the member it named, spaceStore.myMentions, is no longer one WE has: validate.portable.ratchet-new-member-fails-store-member',
-      baseline: { 'spaceStore.myMentions': 1 },
     },
   ),
   C(
     'validate.portable.host-only-error-store-member',
     'a template that writes contracts declares itself portable, so a member only its first host has is an error',
     requiring({ contracts: [] }, [text({ $: 'spaceStore.spaceGate.length' })]),
+    {
+      retired:
+        'there is no WE-host-only use any more: what only WE has is a member of one of its app contracts, which a template lists like any contract (validate.weapp.*)',
+    },
   ),
   C(
     'validate.portable.ratchet-allows-store-member',
     'a deployment holding its own portable template to a recorded baseline allows the uses the baseline holds',
     requiring({ contracts: [] }, [text({ $: 'spaceStore.spaceGate.length' })]),
-    { baseline: { 'spaceStore.spaceGate': 1 } },
+    {
+      retired:
+        'there is no WE-host-only use any more: what only WE has is a member of one of its app contracts, which a template lists like any contract (validate.weapp.*)',
+    },
   ),
   C(
     'validate.portable.ratchet-above-fails-store-member',
     'a use past the baseline is an error',
     requiring({ contracts: [] }, [text({ $: 'spaceStore.spaceGate.length' }), text({ $: 'spaceStore.spaceGate' })]),
-    { baseline: { 'spaceStore.spaceGate': 1 } },
+    {
+      retired:
+        'there is no WE-host-only use any more: what only WE has is a member of one of its app contracts, which a template lists like any contract (validate.weapp.*)',
+    },
   ),
   C(
     'validate.portable.ratchet-below-fails-store-member',
     'a count below the baseline is an error too, until the baseline is lowered: a use converted away cannot come back',
     requiring({ contracts: [] }, [text({ $: 'spaceStore.spaceGate.length' })]),
-    { baseline: { 'spaceStore.spaceGate': 2 } },
+    {
+      retired:
+        'there is no WE-host-only use any more: what only WE has is a member of one of its app contracts, which a template lists like any contract (validate.weapp.*)',
+    },
   ),
   C(
     'validate.portable.ratchet-new-member-fails-store-member',
     'a member the baseline does not hold is an error, however few its uses',
     requiring({ contracts: [] }, [text({ $: 'spaceStore.spaceGate.length' }), text({ $: 'sessionStore.bootState' })]),
-    { baseline: { 'spaceStore.spaceGate': 1 } },
+    {
+      retired:
+        'there is no WE-host-only use any more: what only WE has is a member of one of its app contracts, which a template lists like any contract (validate.weapp.*)',
+    },
+  ),
+  /* ── WE's own app contracts ─────────────────────────────────────────────────────────────── */
+  C(
+    'validate.weapp.unlisted',
+    "a member of WE's own app contract is a contract member like any other: named and not listed is an error",
+    versioned({ contracts: {} }, [text({ $: 'weApp.spaces.spaceGate.length' })]),
+  ),
+  C(
+    'validate.weapp.listed',
+    'a WE app contract listed by its id and a range is valid, and says the template needs WE',
+    versioned({ contracts: { 'we://app/spaces': '^0.1' } }, [text({ $: 'weApp.spaces.spaceGate.length' })]),
+  ),
+  C(
+    'validate.weapp.out-of-range',
+    'a WE app contract listed at a range its host does not provide is an error',
+    versioned({ contracts: { 'we://app/spaces': '^0.2' } }, [text({ $: 'weApp.spaces.spaceGate.length' })]),
+  ),
+  C(
+    'validate.weapp.unknown-area',
+    'a weApp area WE does not have is an error',
+    versioned({ contracts: {} }, [text({ $: 'weApp.nowhere.thing' })]),
+  ),
+  C(
+    'validate.weapp.unknown-member',
+    "a member WE's app contract does not hold is an error",
+    versioned({ contracts: { 'we://app/spaces': '^0.1' } }, [text({ $: 'weApp.spaces.notAMember' })]),
+  ),
+  C(
+    'validate.weapp.store-name',
+    "a member written under the store that holds it in WE is an error, naming the app contract's name",
+    versioned({ contracts: { 'we://app/spaces': '^0.1' } }, [text({ $: 'spaceStore.spaceGate.length' })]),
+  ),
+  C(
+    'validate.weapp.invoke',
+    "an action of WE's app contract is called by its three-part name",
+    versioned({ contracts: { 'we://app/chrome': '^0.1' } }, [
+      {
+        type: 'we-button',
+        props: { onClick: { $invoke: 'weApp.chrome.setCreateSpaceOpen', args: [true] } },
+        children: ['x'],
+      },
+    ]),
   ),
   C(
     'validate.portable.module-member-undeclared',
@@ -481,7 +571,7 @@ export const VALIDATE_CASES: ValidateCase[] = [
   ),
   C(
     'validate.requires.unknown-key',
-    'meta.requires holds contracts, optionalContracts, functions, modules and optionalModules only; another key is an error, not something a host may skip',
+    'meta.requires holds only the keys the format defines; another key is an error, not something a host may skip',
     requiring({ contracts: [], engines: ['forest'] }, [text('x')]),
   ),
   /* ── meta.requires.functions ────────────────────────────────────────────────────────────── */
@@ -510,6 +600,174 @@ export const VALIDATE_CASES: ValidateCase[] = [
     "a module's function names its module, which requires.modules must list; it names no catalog",
     requiring({ functions: [], modules: [] }, [text({ $: "count(votesTally({ options: 'a, b' }))" })]),
     { modules: [{ id: 'votes', functions: ['votesTally'] }] },
+  ),
+  /* ── meta.requires: versioned entries (format 2) ───────────────────────────────────────── */
+  C(
+    'validate.requires.versioned.in-range',
+    'format 2 names each contract with the range it was written against; one this host satisfies is valid',
+    versioned({ contracts: { navigation: '^0.5' } }, [text({ $: 'navigation.params.tab' })]),
+  ),
+  C(
+    'validate.requires.versioned.out-of-range',
+    'a range the host’s version does not satisfy is an error: the host would refuse the template',
+    versioned({ contracts: { navigation: '^9.0' } }, [text({ $: 'navigation.params.tab' })]),
+  ),
+  C(
+    'validate.requires.versioned.not-a-range',
+    'a version that is not "*", a version, or one prefixed with ^, ~ or >= is an error',
+    versioned({ contracts: { navigation: 'latest' } }, [text({ $: 'navigation.params.tab' })]),
+  ),
+  C(
+    'validate.requires.versioned.depth-on-contract',
+    'a contract may say the depths it is met at',
+    versioned({ contracts: { navigation: { version: '^0.5', depth: ['whole', 'steps'] } } }, [
+      text({ $: 'navigation.params.tab' }),
+    ]),
+  ),
+  C(
+    'validate.requires.versioned.depth-elsewhere',
+    'only a contract is met at a depth: a depth on a function catalog is an error',
+    versioned({ contracts: {}, functions: { calendar: { version: '^0.2', depth: ['whole'] } } }, [
+      text({ $: 'monthLabel()' }),
+    ]),
+  ),
+  C(
+    'validate.requires.parts.unlisted',
+    'with requires written, a host part an app template places and does not list is an error',
+    versioned({ contracts: {} }, [{ type: '$part', props: { id: 'host.sidebar' } }], 'app'),
+  ),
+  C(
+    'validate.requires.parts.listed',
+    'a host part listed in parts, at a range the host satisfies, is valid',
+    versioned(
+      { contracts: {}, parts: { 'host.sidebar': '^1.0' } },
+      [{ type: '$part', props: { id: 'host.sidebar' } }],
+      'app',
+    ),
+  ),
+  C(
+    'validate.requires.parts.unknown',
+    'a listed part that is not a host part is an error',
+    versioned({ contracts: {}, optionalParts: { 'host.nowhere': '*' } }, [text('x')]),
+  ),
+  /* ── meta.requires: names by IRI ───────────────────────────────────────────────────────── */
+  C(
+    'validate.requires.recordTypes.listed',
+    'a record type the space provides is named once its IRI is listed in requires.recordTypes',
+    querying(
+      requiring({ contracts: [], recordTypes: { Sighting: 'https://birds.example/#Sighting' } }, [text('x')]),
+      'Sighting',
+    ),
+  ),
+  C(
+    'validate.requires.recordTypes.unlisted',
+    'a record type that is neither built in nor listed resolves to nothing: an error',
+    querying(requiring({ contracts: [] }, [text('x')]), 'Sighting'),
+  ),
+  C(
+    'validate.requires.recordTypes.name-not-iri-tail',
+    "a model entry whose name is not its IRI's last segment names a type no space holds under that name",
+    querying(
+      requiring({ contracts: [], recordTypes: { Sighting: 'https://birds.example/#Observation' } }, [text('x')]),
+      'Sighting',
+    ),
+  ),
+  C(
+    'validate.requires.recordTypes.not-an-iri',
+    'an alias list entry that is not an absolute IRI is an error',
+    requiring({ contracts: [], workflows: { tasks: 'tasks' } }, [text('x')]),
+  ),
+  C(
+    'validate.requires.recordTypes.computed',
+    'a type chosen at run time is generic over the space and needs no entry',
+    querying(requiring({ contracts: [] }, [text('x')]), { $: "'Post'" }),
+  ),
+  /* ── meta.requires: every name the body uses is listed, whoever provides it ───────────────── */
+  C(
+    'validate.requires.recordTypes.builtin-unlisted',
+    'a built-in record type the template uses is listed like any other: unlisted, it is an error',
+    querying(requiring({ contracts: [], catalogs: ['core'] }, [text('x')]), 'TaskBlock'),
+  ),
+  C(
+    'validate.requires.recordTypes.builtin-listed',
+    'a built-in record type listed at its own IRI is valid',
+    querying(
+      requiring({ contracts: [], catalogs: ['core'], recordTypes: { TaskBlock: 'we://TaskBlock' } }, [text('x')]),
+      'TaskBlock',
+    ),
+  ),
+  C(
+    'validate.requires.recordTypes.bundle-own-unlisted',
+    "a record type the template's own bundle declares is listed too: the bundle satisfies the entry, it does not excuse it",
+    querying(requiring({ contracts: [], catalogs: ['core'] }, [text('x')]), 'Sighting'),
+    { bundle: { id: 'birds', recordTypes: ['Sighting'] } },
+  ),
+  C(
+    'validate.requires.recordTypes.bundle-own-listed',
+    "the bundle's own record type listed at the bundle's IRI is valid",
+    querying(
+      requiring({ contracts: [], catalogs: ['core'], recordTypes: { Sighting: 'we://bundle/birds/Sighting' } }, [
+        text('x'),
+      ]),
+      'Sighting',
+    ),
+    { bundle: { id: 'birds', recordTypes: ['Sighting'] } },
+  ),
+  C(
+    'validate.requires.recordTypes.bundle-own-other-iri',
+    "the bundle's own record type listed under another IRI would make the name mean two things: an error",
+    querying(
+      requiring({ contracts: [], catalogs: ['core'], recordTypes: { Sighting: 'https://birds.example/#Sighting' } }, [
+        text('x'),
+      ]),
+      'Sighting',
+    ),
+    { bundle: { id: 'birds', recordTypes: ['Sighting'] } },
+  ),
+  C(
+    'validate.requires.operations.unlisted',
+    "an operation the template calls is listed, the bundle's own and the core catalog's alike",
+    requiring({ contracts: [], catalogs: ['core'] }, [
+      { type: 'we-button', props: { onClick: { $invoke: 'ops.birds.logSighting' } }, children: ['Log'] },
+      { type: 'we-button', props: { onClick: { $invoke: 'ops.core.createRecord' } }, children: ['New'] },
+    ]),
+    { bundle: { id: 'birds', operations: ['logSighting'] } },
+  ),
+  C(
+    'validate.requires.operations.listed',
+    "operations listed at their declarers' IRIs are valid",
+    requiring(
+      {
+        contracts: [],
+        catalogs: ['core'],
+        operations: {
+          'birds.logSighting': 'we://bundle/birds/operations/logSighting',
+          'core.createRecord': 'we://operations/createRecord',
+        },
+      },
+      [
+        { type: 'we-button', props: { onClick: { $invoke: 'ops.birds.logSighting' } }, children: ['Log'] },
+        { type: 'we-button', props: { onClick: { $invoke: 'ops.core.createRecord' } }, children: ['New'] },
+      ],
+    ),
+    { bundle: { id: 'birds', operations: ['logSighting'] } },
+  ),
+  C(
+    'validate.requires.workflows.unlisted',
+    "a workflow the template names is listed, the bundle's own included",
+    requiring({ contracts: ['workflows'], catalogs: ['core'] }, [
+      {
+        type: 'we-button',
+        props: { onClick: { $invoke: 'workflows.start', args: ['review', 'r1'] } },
+        children: ['Start'],
+      },
+    ]),
+    { bundle: { id: 'birds', workflows: ['review'] } },
+  ),
+  C(
+    'validate.requires.absent-names-unchecked',
+    'a template that writes no requires is written for one host, and is not held to listing what it names',
+    querying(template([text('x')]), 'TaskBlock'),
   ),
   C(
     'validate.module-function.clash',

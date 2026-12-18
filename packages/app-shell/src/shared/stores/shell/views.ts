@@ -28,7 +28,14 @@ function initialShellView(platform: Pick<PlatformPort, 'location'>): string {
  * page where its brand names one; `schema-tests` is drawn only in a build that has the harness. An
  * app's pages are the rest, which the template store answers for — see `provideAppPages`.
  */
-export const HOST_VIEWS: ReadonlySet<string> = new Set(['about', 'settings', 'profile', 'marketplace', 'schema-tests']);
+export const HOST_VIEWS: ReadonlySet<string> = new Set([
+  'about',
+  'settings',
+  'profile',
+  'marketplace',
+  'inbox',
+  'schema-tests',
+]);
 
 /**
  * The space-settings panel's sections, the first being where it opens when nothing, or something it
@@ -41,6 +48,37 @@ export const SPACE_SETTINGS_SECTIONS: readonly string[] = [
   'features',
   'vocabulary',
   'workflows',
+];
+
+/**
+ * The person's own settings, as the assistant opens them (`open_my_settings`): each section by name,
+ * with the path the settings view opens it at (`templates/shell/src/Settings.schema.ts`) and what is
+ * there. Not every page: only those a person would be sent to, never a developer's.
+ */
+export const MY_SETTINGS_SECTIONS: readonly { name: string; path: string; holds: string }[] = [
+  { name: 'profile', path: '/', holds: 'their name and picture' },
+  { name: 'security', path: '/security', holds: 'their keys and sign-in' },
+  { name: 'devices', path: '/devices', holds: 'the devices they use this account on' },
+  { name: 'appearance', path: '/appearance', holds: 'their own theme, and how the app is displayed' },
+  { name: 'ai', path: '/ai', holds: 'the language models the app uses' },
+  { name: 'languages', path: '/languages', holds: 'the language the app is in' },
+  { name: 'camera', path: '/camera', holds: 'their camera and microphone' },
+  { name: 'apps', path: '/apps', holds: 'their apps and templates' },
+  { name: 'spaces', path: '/spaces', holds: 'every space they are in' },
+  { name: 'connections', path: '/connections', holds: 'apps connected to their account' },
+  { name: 'bots', path: '/bots', holds: 'the bots that act for them' },
+];
+
+/** The marketplace's tabs, by the path each is at (`templates/shell/src/marketplace/index.ts`). */
+export const MARKETPLACE_TABS: readonly string[] = [
+  'templates',
+  'views',
+  'themes',
+  'parts',
+  'apps',
+  'kinds',
+  'flows',
+  'rules',
 ];
 
 /**
@@ -86,6 +124,7 @@ export function createShellViews(deps: {
   */
   let isAppPage: (id: string) => boolean = () => false;
   const [createSpaceOpen, setCreateSpaceOpen] = distinctSignal(reactivity, false);
+  const [createSpaceDna, setCreateSpaceDna] = distinctSignal(reactivity, '');
   const [joinSpaceOpen, setJoinSpaceOpen] = distinctSignal(reactivity, false);
   // The address the join dialog opens holding, from whoever opened it.
   const [joinSpaceLink, setJoinSpaceLink] = distinctSignal(reactivity, '');
@@ -96,15 +135,17 @@ export function createShellViews(deps: {
   const [spaceSettingsFocus, setSpaceSettingsFocus] = distinctSignal(reactivity, '');
 
   /**
-   * Scroll to a vocabulary row once it exists. The panel mounts and its rows arrive from queries after
-   * the press, so the element is not there yet when it is asked for; it is looked for until it is, for
-   * a few seconds, and then given up on — a record that never draws a row has nowhere to scroll to.
+   * Scroll to an element once it exists. What is asked for is often drawn just after the press — a
+   * vocabulary row arriving from a query as the panel mounts, a form a page opens in the same handler
+   * that scrolls to it — so it is not there yet; it is looked for until it is, for a few seconds, and
+   * then given up on: something that never draws has nowhere to scroll to. A newer request replaces
+   * the one still looking.
    */
   let focusSearch: unknown;
-  function scrollWhenDrawn(id: string, tries = 40): void {
+  function scrollWhenDrawn(id: string, block: 'start' | 'center', tries = 40): void {
     platform.timers.clearTimeout(focusSearch);
-    if (platform.document.reveal(id, { block: 'center' })) return;
-    if (tries > 0) focusSearch = platform.timers.setTimeout(() => scrollWhenDrawn(id, tries - 1), 100);
+    if (platform.document.reveal(id, { block })) return;
+    if (tries > 0) focusSearch = platform.timers.setTimeout(() => scrollWhenDrawn(id, block, tries - 1), 100);
   }
 
   const members: Pick<
@@ -114,6 +155,7 @@ export function createShellViews(deps: {
     | 'closeView'
     | 'provideAppPages'
     | 'createSpaceOpen'
+    | 'createSpaceDna'
     | 'setCreateSpaceOpen'
     | 'openCreateSpace'
     | 'joinSpaceOpen'
@@ -146,8 +188,17 @@ export function createShellViews(deps: {
       isAppPage = answer;
     },
     createSpaceOpen,
-    setCreateSpaceOpen,
-    openCreateSpace: () => setCreateSpaceOpen(true),
+    createSpaceDna,
+    setCreateSpaceOpen: (open: boolean) => {
+      // Opened any other way, the dialog starts on the default: an entry passed once is not kept.
+      setCreateSpaceDna('');
+      setCreateSpaceOpen(open);
+    },
+    openCreateSpace: (socialDnaId?: string) => {
+      // Only text is an entry. A button wired without `args` hands an action the click.
+      setCreateSpaceDna(typeof socialDnaId === 'string' ? socialDnaId : '');
+      setCreateSpaceOpen(true);
+    },
     joinSpaceOpen,
     joinSpaceLink,
     setJoinSpaceOpen,
@@ -168,7 +219,7 @@ export function createShellViews(deps: {
       setSpaceSettingsFocus(about);
       setSpaceSettingsOpen(true);
       // A word of the vocabulary is scrolled to; a workflow is opened by the section itself.
-      if (about && section === 'vocabulary') scrollWhenDrawn(`vocab-${about}`);
+      if (about && section === 'vocabulary') scrollWhenDrawn(`vocab-${about}`, 'center');
     },
     closeSpaceSettings: () => {
       setSpaceSettingsFocus('');
@@ -189,7 +240,8 @@ export function createShellViews(deps: {
     },
     viewPath,
     scrollToId: (id: string) => {
-      platform.document.reveal(id, { block: 'start' });
+      // Only text is an id. A button wired without `args` hands an action the click.
+      if (typeof id === 'string' && id) scrollWhenDrawn(id, 'start');
     },
   };
   return { members, activeView, setActiveView };

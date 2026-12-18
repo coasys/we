@@ -19,6 +19,22 @@ to the event named by the rest of the prop's name in lower case (`onClick` is `c
 
 Whether a handler may run at all depends on who caused the event ([Gestures](safety.md#gestures)).
 
+### Reading position
+
+Two event props are the renderer's own, on a node of any type, and answer no event of the element:
+
+- **`onInView`** runs when the node reaches the **reading line**, a line across the viewport about
+  two-fifths of the way down. A node already on it when it is first drawn is told once.
+- **`onOutOfView`** runs when the node leaves the line.
+
+Each runs on the change only. `event.type` is `inview` or `outofview`. Nobody causes either, so
+neither is a [gesture](safety.md#gestures): they suit `$setLocal`, as for an index that follows the
+reader. A renderer that cannot observe the position runs neither.
+
+---
+
+Implemented by: [`readingLine.ts`](../../../packages/schema-system/frameworks/solid/src/readingLine.ts).
+
 ## The handler tokens
 
 | Token                              | Does                                                              |
@@ -64,11 +80,40 @@ when there is no `args`.
 - A path naming nothing in the bag (no such store, no such action, or one the bag does not grant)
   does nothing, and nothing else breaks. A validator reports an unknown store or action.
 
-**Lifecycle callbacks.** `onSuccess`, `onError` and `onFinally` are lists of handlers. When the
-action answers with a promise, `onSuccess` runs after it resolves, with `result` bound to the value,
-or `onError` after it rejects, with `result` bound to the error (its `message` readable); `onFinally`
-runs after either. When the action answers with anything other than a promise, no callback runs.
-Callbacks run as part of the gesture that started the call ([Gestures](safety.md#gestures)).
+### How an action ends
+
+Every `$invoke` ends one of three ways, whatever the action: a record write,
+a declared operation, a workflow move, a host action. Each has a list of handlers:
+
+| Ends      | Means                                                                | Runs        | `result` is                                   |
+| --------- | -------------------------------------------------------------------- | ----------- | --------------------------------------------- |
+| `done`    | It happened.                                                         | `onSuccess` | What the action answered (a new id, a record) |
+| `pending` | It was asked and recorded, and happens later by itself, or does not. | `onPending` | `{ status: "pending", why, … }`               |
+| `refused` | Nothing happened.                                                    | `onRefused` | `{ status: "refused", why, message? }`        |
+
+`onFinally` runs after any of them, with `result` the outcome (`{ status, why?, value? }`). `message`
+is a sentence for a person. `why` is the kind:
+
+| `why`         | Ends                 | Because                                                                                                                                                                                                                      |
+| ------------- | -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `approvals`   | `pending`            | A move, or an operation that needs agreement, waits for it ([Workflows: moves](../workflows/moves.md#outcomes), [Operations: agreement](../operations/format.md#agreement)).                                                 |
+| `unconfirmed` | `pending`            | The backend has not said yet; what happened arrives by watching.                                                                                                                                                             |
+| `stalled`     | `pending`            | Two agreed moves wait on each other, and one has to be withdrawn.                                                                                                                                                            |
+| `held`        | `pending`            | The move into a final step is agreed and recorded, but completing it was refused to this person, or the operation it runs failed ([Workflows: moves](../workflows/moves.md)).                                                |
+| `declined`    | `refused`            | The person declined the host's confirmation ([Confirmation](safety.md#confirmation-of-destructive-actions)).                                                                                                                 |
+| `no-gesture`  | `refused`            | Nobody asked ([Gestures](safety.md#gestures)).                                                                                                                                                                               |
+| `failed`      | `refused`            | It broke, with no reason of its own.                                                                                                                                                                                         |
+| any other     | as its `status` says | For a refusal, the reason the refusing spec names: a policy's (`not-permitted`, `condition`, …, [Policy: refusals](../policy/judgement.md#refusals)), a move's (`not-allowed`, `unmet`), an operation's (`recordExists`, …). |
+
+- New `why` values are added without a new version. A template MUST handle one it does not know by
+  its status: an unknown refusal is a refusal.
+- A host MUST end every call it runs in exactly one of the three, and MUST NOT run more than one of
+  `onSuccess`, `onPending` and `onRefused` for it. An action that throws is `refused`, `why` being
+  its own reason where it carries one, else `failed`.
+- An action answering at once ends at once, and its handlers run then; one answering later ends when
+  it settles. Handlers run as part of the gesture that started the call ([Gestures](safety.md#gestures)).
+- A value an action answers that merely has a `status` key (a task record) is `done` with that value:
+  a host builds an outcome, it never reads one off a value.
 
 What actions exist, what they take and what they answer are the bag's: the host's
 [profiles](../host-contracts/README.md) and the modules' stores ([Catalogs](catalogs.md)). Two families of action are neutral and specified
@@ -117,14 +162,16 @@ options object as its second argument. Besides `dataset`, it may carry:
 
 ---
 
-Implemented by: [`invoke.ts`](../../../packages/schema-system/shared/src/propResolvers/invoke.ts);
+Implemented by: [`invoke.ts`](../../../packages/schema-system/shared/src/propResolvers/invoke.ts),
+[`outcome.ts`](../../../packages/schema-system/shared/src/outcome.ts);
 previews by `operationNamespaces` in
 [`templateSurface.ts`](../../../packages/app-shell/src/shared/registries/templateSurface.ts).
 Pinned by: [`invoke.test.ts`](../../../packages/schema-system/shared/src/propResolvers/invoke.test.ts),
 [`invokeOperation.test.ts`](../../../packages/app-shell/tests/invokeOperation.test.ts) (previews);
 render vectors `render.handler.invoke`, `render.handler.invoke-no-args`,
-`render.handler.invoke-event-detail`, `render.handler.on-success`, `render.handler.on-error`,
-`render.handler.sync-lifecycle`, `render.handler.missing-method`.
+`render.handler.invoke-event-detail`, `render.handler.on-success`, `render.handler.on-refused`,
+`render.handler.on-pending`, `render.handler.refused-typed`, `render.handler.status-is-a-value`,
+`render.handler.sync-done`, `render.handler.missing-method`.
 
 ## `$setLocal`
 
@@ -291,20 +338,29 @@ Two opt-in mirrors, for two kinds of state:
   selected tab, a sort, a filter, a search. A write sets the URL query parameter; with `push: true`
   it adds a history entry, and otherwise replaces the current one.
 - **`persist`** is for a preference, what a link must not impose: a display density, a collapsed
-  rail. A write stores the value on the device under the key `we-local:<persist>`. The key is global
-  to the deployment, so two templates naming the same key share the preference.
+  rail. A write stores the value on the device under the key `we-local:<did>:<persist>`, where
+  `<did>` is the DID of the signed-in agent (`$me.did`), so two accounts on one device keep their own;
+  before anyone is signed in the key is `we-local:<persist>`. The `<persist>` part is global to the
+  deployment, so two templates naming the same key, for the same agent, share the preference.
 
 Neither applies to a `function` or `file` field.
 
 **Encoding.** A `string` field's parameter is its text as it is; any other field's parameter, and
 every stored value, is its JSON. Reading a parameter back, a `string` field takes the text, and any
-other takes the parsed JSON, or the raw text when it does not parse.
+other takes the parsed JSON, or the raw text when it does not parse. An `array` field takes a
+parameter that is not a JSON list as its comma-separated parts (`calm,quiet` is two entries), and an
+empty one as `[]`.
 
 **Clean addresses.** A write that puts the field back at its declared initial (compared as JSON)
 removes the parameter.
 
 **On mount**, the field's value is the URL parameter when there is one, else the stored value when
 there is one, else the declared initial.
+
+**When the address changes the parameter** (a link, Back, Forward) while the field is mounted, the
+field takes its value again by the same rule. A field on a node that stays mounted across pages, such
+as a template's root, so follows a link to `?shelf=mine`. A write's own mirror reads back as the value
+just written.
 
 A host without a URL binding treats `syncParam` as plain local state; one without device storage
 does the same for `persist`.

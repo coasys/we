@@ -56,7 +56,6 @@ import type { CoreEntityDef } from './defs';
 export const Involvement: CoreEntityDef = {
   base: 'Ad4mModel',
   entity: {
-    flag: { predicate: 'we://flag', value: 'we://involvement' },
     properties: {
       /**
        * Who, as a DID.

@@ -1,6 +1,6 @@
 /**
  * What is left of the record store's canvas: a card composed onto a canvas, a connection's route on
- * one canvas and its ends, a kind's colour, records deleted, and the writes a tree drop makes.
+ * one canvas and its ends, and the writes a tree drop makes.
  *
  * **Placement is membership.** A record is on a canvas because a `Placement` parented to the canvas
  * names it, with its coordinate and its presentation beside it — facts about the pair, not the record,
@@ -11,14 +11,15 @@
  *
  * **The undo here is a tree drop's**, scoped to the canvas on screen (`@we/history`'s single stack):
  * the tree part records into it until its drops are operations too. */
+import type { InterpretationPort } from '@we/backend-shared';
 import { type ContentInput, planPost } from '@we/block-shared';
 import { COMPOSE_CARD_POST, EdgeRoute, Placement, type PreviewLayer } from '@we/entities';
-import { PLACEMENT_UNSET } from '@we/graph-expanders';
+import { nodeTypeOf } from '@we/graph-protocol';
 import { createHistory, type History } from '@we/history';
 
 import {
-  colorValue,
   drawnAmong,
+  freeSpots,
   type PlacementRow,
   sameSpot,
   type Spot,
@@ -28,27 +29,39 @@ import {
 } from '../../canvas/placements';
 import { rerouteWrite, routeWrite } from '../../edgeRoute';
 import { heldFirst, heldRecord } from '../../heldFirst';
-import type { RecordStore } from '../RecordStore';
+import type { Linked, RecordStore } from '../RecordStore';
 import type { RecordConnections } from './connections';
 import { canvasChildren, entityNamed, type RecordContext, RELATIONSHIP } from './context';
 
 export interface RecordCanvasDeps extends RecordContext {
   connections: Pick<RecordConnections, 'titlesFor'>;
+  /** The kinds an interpretation may have written, and whether the lists are whole — read when a call is linked. */
+  kinds: Pick<RecordStore, 'interpretable' | 'entitiesLoaded'>;
   /** Where content made on `canvas` lives — see `RecordStore.provideContentHomes`. */
   contentHome: (canvas?: string) => string | undefined;
+  /**
+   * The interpretation port of the backend, which knows what is still a suggestion. Late-read, as every
+   * store reads a port that may not be there yet; nothing is a suggestion where there is none.
+   */
+  interpretation?: () => InterpretationPort | undefined;
 }
+
+/** The kinds of `CollectionBlock` that are places, never cards. */
+const PLACE_KINDS = ['call', 'channel', 'board', 'canvas'];
+
+const NONE: Linked = { added: 0, skipped: 0 };
 
 export interface RecordCanvas extends Pick<
   RecordStore,
   | 'createCardOnCanvas'
-  | 'deleteRecords'
   | 'canvasHistory'
   | 'undoCanvas'
   | 'redoCanvas'
+  | 'linkToSpaceCanvas'
+  | 'linkCallToSpaceCanvas'
   | 'anchorOnCanvas'
   | 'rerouteOnCanvas'
   | 'retargetOnCanvas'
-  | 'setTypeColor'
 > {
   /** What this agent has done to the canvas on screen — for a part whose gestures are undoable too. */
   history: History;
@@ -111,7 +124,7 @@ export function createRecordCanvas(deps: RecordCanvasDeps): RecordCanvas {
    * scalar upserts on a `Placement`, which the write path already reads before it writes, so the
    * value an undo needs is in hand for nothing. Deleting a *record* is not here and will not be —
    * a delete drops the record's links, a re-create earns a new id, and everything pointing at the old
-   * one breaks silently. `deleteRecords` says as much in the host's own confirmation.
+   * one breaks silently; the host forgets this history after any delete (`core.deleteRecords`).
    */
   const history = createHistory(reactivity.signal);
 
@@ -124,7 +137,7 @@ export function createRecordCanvas(deps: RecordCanvasDeps): RecordCanvas {
   async function createCardOnCanvas(
     editorState: unknown,
     options: { canvas: string; at?: { x: number; y: number } },
-  ): Promise<void> {
+  ): Promise<string | undefined> {
     const dataset = datasetStore.currentDataset();
     if (!dataset || !options.canvas) return;
     try {
@@ -132,7 +145,8 @@ export function createRecordCanvas(deps: RecordCanvasDeps): RecordCanvas {
         kind: 'card',
         within: COMPOSE_CARD_POST,
       });
-      await deps.operations.invoke(
+      // `core.composeCard` answers with the card's id.
+      const card = await deps.operations.invoke(
         'core.composeCard',
         {
           root: args.root,
@@ -145,6 +159,7 @@ export function createRecordCanvas(deps: RecordCanvasDeps): RecordCanvas {
         },
         { dataset: dataset.handle, invocationId },
       );
+      return typeof card === 'string' ? card : undefined;
     } catch (error) {
       console.error('RecordStore: creating a card on a canvas failed', error);
       toasts.error('Could not add that card.');
@@ -201,6 +216,178 @@ export function createRecordCanvas(deps: RecordCanvasDeps): RecordCanvas {
       toasts.error('Could not save that position.');
       return null;
     }
+  }
+
+  /**
+   * Put records on a canvas as well as where they are — "link", never "move": a record can sit on several
+   * canvases and nothing is taken off the one it comes from. Each goes at the next free spot, one write
+   * (`core.placeCards`). One the canvas already draws is left where it is, which is why this reads the
+   * canvas's placements first, for where the new ones go, and asks the operation to add only: it leaves a
+   * placement it finds as it is.
+   *
+   * **A suggestion is never linked.** A record an interpretation pass made and nobody has kept is still a
+   * proposal, and a placement on a shared canvas would outlive its being refused. Whether a record is one
+   * is decided here, when the write is made and in the dataset the canvas lives in — `proposals` of that
+   * dataset, read at that moment — and never from what the caller believed: a pass may have staged the
+   * record since the card was drawn. A read that fails links nothing.
+   *
+   * Says what it did in a toast, and answers with how many it put there and how many suggestions it left.
+   */
+  async function linkToSpaceCanvas(canvas: string, records: { id: string; entity: string }[]): Promise<Linked> {
+    const dataset = datasetStore.currentDataset();
+    if (!dataset) return NONE;
+    if (!canvas) return noCanvas();
+    try {
+      return await linkRecords(dataset.handle, canvas, records);
+    } catch (error) {
+      console.error('RecordStore: linking records to a canvas failed', error);
+      toasts.error('Could not link those to the space canvas.');
+      return NONE;
+    }
+  }
+
+  /**
+   * Link everything a call holds: every record it extracted and every record placed on its own canvas,
+   * read here in full (no page), then linked as {@link linkToSpaceCanvas} links. A place — a call, a
+   * channel, a board, a canvas — is never a card. The kinds an interpretation could have written are read
+   * here, at the write, from the record catalog; while that is still arriving the list is partial, so
+   * nothing is linked until it is whole.
+   */
+  async function linkCallToSpaceCanvas(canvas: string, call: string): Promise<Linked> {
+    const dataset = datasetStore.currentDataset();
+    if (!dataset || !call) return NONE;
+    if (!canvas) return noCanvas();
+    if (!deps.kinds.entitiesLoaded()) {
+      toasts.info('This space’s record types are still loading. Try again in a moment.');
+      return NONE;
+    }
+    const entities = deps.kinds.interpretable().filter((kind) => kind !== RELATIONSHIP);
+    try {
+      const handle = dataset.handle;
+      const extracted = await Promise.all(
+        [...new Set(entities)].map(async (entity) => {
+          const rows = await entityNamed(entity, handle).findAll(handle, {
+            parent: { id: call, relation: 'extracted', entity: 'CollectionBlock' },
+          });
+          return rows.map((row) => ({ row, entity }));
+        }),
+      );
+      const placed = (await Placement.findAll(handle, {
+        parent: canvasChildren(call),
+        include: { node: true },
+      })) as unknown as { nodeType?: string; node?: { id?: string; kind?: string } | string | null }[];
+      // The node may come back as a bare URI (an untyped relation): then the stored `nodeType` is the type
+      // and the kind is not known. The kind a hydrated node was read as is a fact and the stored one a
+      // claim, as the canvas's own reader takes them (`nodeTypeOf`).
+      const records = [
+        ...extracted.flat().map(({ row, entity }) => ({ id: row.id, entity, kind: row.kind })),
+        ...placed.map((p) =>
+          typeof p.node === 'string'
+            ? { id: p.node, entity: p.nodeType ?? '', kind: undefined }
+            : p.node
+              ? { id: p.node.id ?? '', entity: nodeTypeOf(p.node) || p.nodeType || '', kind: p.node.kind }
+              : { id: '', entity: '', kind: undefined },
+        ),
+      ]
+        .filter((r) => r.id && r.entity && !PLACE_KINDS.includes(String(r.kind)))
+        .map(({ id, entity }) => ({ id, entity }));
+      return await linkRecords(handle, canvas, records);
+    } catch (error) {
+      console.error('RecordStore: linking a call to a canvas failed', error);
+      toasts.error('Could not link those to the space canvas.');
+      return NONE;
+    }
+  }
+
+  function noCanvas(): Linked {
+    toasts.info('This space has no canvas to link to.');
+    return NONE;
+  }
+
+  /**
+   * Of `records`, the ones still in the dataset: one read per kind, by id. A member may have rejected one
+   * since the card was drawn, and a placement of it would point at nothing.
+   */
+  async function stillThere(handle: unknown, records: { id: string; entity: string }[]) {
+    const byEntity = new Map<string, string[]>();
+    for (const { id, entity } of records) byEntity.set(entity, [...(byEntity.get(entity) ?? []), id]);
+    const found = new Set<string>();
+    await Promise.all(
+      [...byEntity].map(async ([entity, ids]) => {
+        const rows = await entityNamed(entity, handle).findAll(handle, { where: { id: ids } });
+        for (const row of rows) found.add(row.id);
+      }),
+    );
+    return records.filter((record) => found.has(record.id));
+  }
+
+  /** The ids of what the executor of `handle` holds as a suggestion nobody has kept — a `create` proposal. */
+  async function stagedIds(handle: unknown): Promise<Set<string>> {
+    const port = deps.interpretation?.();
+    // No interpretation on this backend: nothing here can be a suggestion.
+    if (!port) return new Set();
+    const proposals = await port.proposals(handle);
+    return new Set(proposals.filter((proposal) => proposal.kind === 'create').map((proposal) => proposal.id));
+  }
+
+  /** The write behind both links, in the dataset `handle` — the one the canvas is in. Throws; the callers say so. */
+  async function linkRecords(
+    handle: unknown,
+    canvas: string,
+    records: { id: string; entity: string }[],
+  ): Promise<Linked> {
+    const query = { parent: canvasChildren(canvas) };
+    const rows = (await heldFirst(deps.operations.predictions, 'Placement', handle, query, () =>
+      Placement.findAll(handle, query),
+    )) as unknown as PlacementRow[];
+    const there = new Set(rows.map((row) => row.node));
+    const unplaced = records.filter(
+      (record, i) => record.id && !there.has(record.id) && records.findIndex((r) => r.id === record.id) === i,
+    );
+    if (!unplaced.length) {
+      toasts.info('Those are already on the space canvas.');
+      return NONE;
+    }
+    // One no longer there is neither added nor skipped.
+    const fresh = await stillThere(handle, unplaced);
+    if (!fresh.length) {
+      toasts.info('Those records are no longer there.');
+      return NONE;
+    }
+    const staged = await stagedIds(handle).catch((error: unknown) => {
+      console.error('RecordStore: reading the suggestions before linking failed', error);
+      return undefined;
+    });
+    if (!staged) {
+      toasts.error('Could not check which of those are still suggestions, so none were linked.');
+      return NONE;
+    }
+    const agreed = fresh.filter((record) => !staged.has(record.id));
+    const skipped = fresh.length - agreed.length;
+    const waiting = skipped === 1 ? '1 suggestion waits for review.' : `${skipped} suggestions wait for review.`;
+    if (!agreed.length) {
+      toasts.info(`Nothing linked. ${waiting}`);
+      return { added: 0, skipped };
+    }
+    const spots = freeSpots(rows, agreed.length);
+    // `onlyNew`: the operation leaves a card already placed where it is, as it finds the canvas when it runs
+    // — a peer may have placed one since the read above — and says how many it added.
+    const { added } = await runOp<{ added: number }>(
+      'core.placeCards',
+      {
+        canvas,
+        onlyNew: true,
+        cards: agreed.map((record, i) => ({ node: record.id, nodeType: record.entity, ...spots[i] })),
+      },
+      handle,
+    );
+    if (!added) {
+      toasts.info(skipped ? `Nothing linked. ${waiting}` : 'Those are already on the space canvas.');
+      return { added: 0, skipped };
+    }
+    const linked = added === 1 ? 'Linked 1 card to the space canvas.' : `Linked ${added} cards to the space canvas.`;
+    toasts.success(skipped ? `${linked} ${waiting}` : linked);
+    return { added, skipped };
   }
 
   /**
@@ -348,7 +535,7 @@ export function createRecordCanvas(deps: RecordCanvasDeps): RecordCanvas {
 
     try {
       const entity = event.recordType || RELATIONSHIP;
-      const Model = entityNamed(entity);
+      const Model = entityNamed(entity, dataset.handle);
       // As the canvas holds the line, so the end moves on the gesture rather than a round trip later.
       const record = await heldRecord<Record<string, unknown>>(
         deps.operations.predictions,
@@ -457,77 +644,8 @@ export function createRecordCanvas(deps: RecordCanvasDeps): RecordCanvas {
     ];
   }
 
-  async function setTypeColor(canvas: string, nodeType: string, color: unknown): Promise<void> {
-    const dataset = datasetStore.currentDataset();
-    if (!dataset || !canvas || !nodeType) return;
-    // The same sentinel a card's own colour uses, and for the same reason: `''` cannot be stored, so
-    // without it a type could be given a colour and never have it taken away.
-    const value = colorValue(color);
-
-    try {
-      // An upsert against the canvas's own children, exactly as a placement is: the parent link is
-      // what makes a style belong to a canvas, and colouring a type twice must not leave two records
-      // disagreeing about it. Nothing to clear that was never set, so a clear makes no style where
-      // there is none.
-      await runOp(
-        'core.colorCanvasType',
-        { canvas, nodeType, color: value, create: value !== PLACEMENT_UNSET },
-        dataset.handle,
-      );
-    } catch (error) {
-      console.error('RecordStore: colouring a type on a canvas failed', error);
-      toasts.error('Could not save that colour.');
-    }
-  }
-
-  /**
-   * Delete several records, for everyone, as one act.
-   *
-   * The whole reason this exists rather than a template looping `record.delete`: the host's
-   * confirmation is modal and phrased per record, so a loop stacks one dialog per card. This is
-   * marked `destructive` like any other delete, so the host raises **one** question — and
-   * `describeDestructive` counts what is in the list, which is the number somebody about to answer
-   * it actually needs.
-   *
-   * **Not undoable, and deliberately outside the history.** A delete removes the record's links; a
-   * re-create earns a new id, so every relation pointing at the old record breaks with nothing to
-   * say it did. Taking a card *off a canvas* is the reversible neighbour of this and is what the
-   * Delete key does; this is the one a person has to ask for.
-   *
-   * One write (`core.deleteRecords`), so a canvas of peers sees the set go at once rather than
-   * thinning out over a second — and so a failure part-way leaves nothing half-done.
-   */
-  async function deleteRecords(records: { recordId?: string; recordType?: string }[] | undefined): Promise<void> {
-    const dataset = datasetStore.currentDataset();
-    const rows = (records ?? []).filter((row) => row?.recordId && row.recordType);
-    if (!dataset || !rows.length) return;
-
-    // Drawn gone at once, connections among them included: the host draws an invoked operation's
-    // deletes before they land. What stays here is the undo history, which only this store holds.
-    try {
-      await runOp(
-        'core.deleteRecords',
-        { records: rows.map((row) => ({ entity: row.recordType, id: row.recordId })) },
-        dataset.handle,
-      );
-      /*
-        Anything undone-able that mentioned these is now a lie.
-
-        A move entry naming a record that no longer exists would replay into nothing — or worse,
-        write a placement for a deleted record and put a card nobody can open back on the canvas. The
-        cheap, correct answer is to forget the arrangement history rather than to filter it: a delete
-        is rare, and a lost undo stack is a smaller surprise than an undo that resurrects a ghost.
-      */
-      history.clear();
-    } catch (error) {
-      console.error('RecordStore: deleting records failed', error);
-      toasts.error('Could not delete those.');
-    }
-  }
-
   return {
     createCardOnCanvas,
-    deleteRecords,
     canvasHistory: () => history.state(),
     /*
       Scoped on the way in, every time.
@@ -544,10 +662,11 @@ export function createRecordCanvas(deps: RecordCanvasDeps): RecordCanvas {
       history.scopeTo(canvas);
       await history.redo();
     },
+    linkToSpaceCanvas,
+    linkCallToSpaceCanvas,
     anchorOnCanvas,
     rerouteOnCanvas,
     retargetOnCanvas,
-    setTypeColor,
     history,
     canvasPreviews,
     writePlacement,

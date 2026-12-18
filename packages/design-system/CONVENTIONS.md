@@ -84,57 +84,57 @@ Every component/widget follows the same layout:
 ComponentName/
 ├── ComponentName.types.ts      ← shared prop interface (framework-agnostic)
 ├── ComponentName.solid.tsx     ← SolidJS implementation
-├── ComponentName.scss          ← optional scoped styles (widgets only)
-└── index.ts                    ← optional barrel (widgets only, when needed)
+├── ComponentName.scss          ← optional: what DS props cannot say
+└── index.ts                    ← optional barrel
 ```
+
+A `.scss` file is compiled into the package's one stylesheet once `src/styles/index.scss` names it. The
+app loads that stylesheet with `import '@we/components/styles'`.
 
 The barrel export at `src/frameworks/solid/index.ts` re-exports all components/widgets with framework-specific type declarations (e.g., `solid-elements.d.ts` for web component JSX types).
 
 ## Shared Types (`*.types.ts`)
 
-Each component has a `*.types.ts` file defining its prop interface. These are **framework-agnostic** — importable by any framework implementation.
+A component's prop interface lives in its `*.types.ts` file. Keep it **framework-agnostic** where you can, so another framework's implementation could import it.
 
 **Rules:**
 
-- No framework imports (`solid-js`, `react`, `vue`, `svelte`)
-- No `JSX.Element`, `ReactNode`, `Snippet`, or `Accessor<T>`
+- Describe data without framework types: no `Accessor<T>`, no `JSX.CSSProperties`
+- Solid is the only implementation today, so two Solid types are allowed: `JSX.Element` for a prop that takes content, and `LayoutProps` (from `@we/design-utils/solid`) for a component that takes the design-system props. Import them with `import type`
 - Use `Record<string, string | number>` instead of `JSX.CSSProperties` for inline styles
 - Use plain `boolean` instead of `Accessor<boolean>` for reactive state
-- Use `string`, `number`, basic objects, arrays, and callbacks only
+- Otherwise use `string`, `number`, basic objects, arrays, and callbacks
 
 ```ts
 // ✅ Good — framework-agnostic
-export interface FlipCardProps {
-  width?: string;
-  flipOnHover?: boolean;
+export interface DropdownMenuProps {
+  items: DropdownMenuEntry[];
+  searchable?: boolean;
   styles?: Record<string, string | number>;
 }
 
-// ❌ Bad — Solid-specific
-import { JSX } from 'solid-js';
-export interface FlipCardProps {
-  width?: string;
+// ❌ Bad — Solid types where plain ones would do
+import type { Accessor, JSX } from 'solid-js';
+export interface DropdownMenuProps {
+  items: DropdownMenuEntry[];
+  searchable?: Accessor<boolean>;
   styles?: JSX.CSSProperties;
 }
 ```
 
 ### Slot Props
 
-Slots (children, header, footer) are a **rendering concern** — they work differently across frameworks (JSX.Element in Solid, ReactNode in React, `v-slot` in Vue). Don't put them in shared types.
-
-Instead, each framework impl extends the shared type:
+Slots (children, header, footer) are a **rendering concern** — they work differently across frameworks (JSX.Element in Solid, ReactNode in React, `v-slot` in Vue). Prefer to leave them out of the shared type and add them where the framework is:
 
 ```ts
 // ComponentName.types.ts — pure data contract
-export interface CollapsibleSidebarProps {
-  items: CollapsibleSidebarItem[];
-  // slots defined in each framework impl via extends
+export interface DropdownMenuProps {
+  items: DropdownMenuEntry[];
 }
 
 // ComponentName.solid.tsx — Solid adds slots
-interface SolidCollapsibleSidebarProps extends CollapsibleSidebarProps {
-  header?: JSX.Element;
-  footer?: JSX.Element;
+interface SolidDropdownMenuProps extends DropdownMenuProps {
+  children?: JSX.Element; // what to press, in place of the default button
 }
 ```
 
@@ -181,7 +181,7 @@ export interface DropdownMenuProps { ... }
 
 **Add `@ai` when:** Complex option shapes, multiple related types, nested structures, or non-schema-renderable components.
 
-**Skip `@ai` when:** Name + props are self-describing (CircleButton, Row, PostCard).
+**Skip `@ai` when:** Name + props are self-describing (Row, Column, Grid).
 
 ## Extending Utility Components with Layout Props
 
@@ -189,7 +189,7 @@ Utility components that appear in schemas and need layout control (width, flex s
 
 ### When to apply
 
-Add this pattern when a component is used inline in schemas and authors need to control its size or position — e.g. `SearchInput` inside a `Row`, where `flex: '1'` or `maxWidth` is needed.
+Add this pattern when a component is used inline in schemas and authors need to control its size or position — e.g. `Search` inside a `Row`, where `flex: '1'` or `maxWidth` is needed.
 
 ### Two variants
 
@@ -226,7 +226,7 @@ export function ComponentName(allProps: ComponentNameProps) {
 
 #### Variant B — inner element is a web component (we-input, we-button, etc.)
 
-Web components (Lit `DesignSystemElement`) have their own built-in DS defaults (e.g. `we-input` defaults to `bg: 'neutral-50'`). If the wrapper div receives `bg`, `r`, etc., the web component's shadow DOM overrides them. The fix: split DS props into two groups — container props on the wrapper div, visual/typography/state props forwarded to the web component via DOM property assignment.
+Web components (Lit `DesignSystemElement`) have their own built-in DS defaults (e.g. `we-input` defaults to `bg: 'field'`). If the wrapper div receives `bg`, `r`, etc., the web component's shadow DOM overrides them. The fix: split DS props into two groups — container props on the wrapper div, visual/typography/state props forwarded to the web component via DOM property assignment.
 
 **`ComponentName.solid.tsx`**:
 
@@ -247,7 +247,7 @@ const containerKeys = [
   'width', 'minWidth', 'maxWidth',
   'm', 'mx', 'my', 'mt', 'mr', 'mb', 'ml',
   'position', 'top', 'right', 'bottom', 'left', 'zIndex',
-  'overflow', 'overflowX', 'overflowY', 'scrollbarWidth', 'scrollbarGutter',
+  'overflow', 'overflowX', 'overflowY', 'scrollbarWidth', 'scrollbarGutter', 'zoom',
 ] as const;
 
 export function ComponentName(allProps: ComponentNameProps) {
@@ -291,20 +291,14 @@ export function ComponentName(allProps: ComponentNameProps) {
 - **`class`** goes in `ownKeys` so it forwards to the inner element, not the wrapper — unless you want it on the wrapper.
 - **Default `display: 'block'`** on the wrapper. `buildLayoutStyles` defaults to `'flex'`, which is wrong for non-layout components. Users can still pass `display: 'flex'` explicitly to override.
 - **Inner element gets `width: 100%`** so it fills whatever size the wrapper is given.
-- **Don't add `LayoutProps` to `*.types.ts`** — it's Solid-specific. The extended type lives only in `*.solid.tsx`.
+- **Keep `LayoutProps` out of a wrapper's `*.types.ts`.** Its own props are plain data, and the extended type belongs beside the `splitProps` that divides them. Only a component that _is_ a layout box (`Column`, `Card`, `Canvas`) names `LayoutProps` in its shared type.
 - **After any change**, rebuild the package (`pnpm --filter @we/components build`) and regenerate docs (`pnpm --filter @we/ai-context generate-context`) so the component registry in `packages/design-system/AGENTS.md` reflects the new props.
 
 ## Widget-Specific Patterns
 
-Widgets have additional affordances that components don't:
-
-| Feature           | Components               | Widgets                                                            |
-| ----------------- | ------------------------ | ------------------------------------------------------------------ |
-| Barrel `index.ts` | No — direct imports only | Optional, when needed                                              |
-| Scoped SCSS       | No — global styles only  | Yes (`Widget.scss`)                                                |
-| Domain `types.ts` | No                       | Yes (e.g., CesiumGlobe's `LayerConfig`, GraphWidget's `GraphData`) |
-| Mock data files   | No                       | Optional (`mockData.ts`)                                           |
-| Context providers | No                       | Yes (e.g., `CollapsibleSidebarContext`)                            |
+No widget lives in `5-widgets/` today, and feature widgets live with their module family. One added here
+follows the component layout above, and may also carry what a larger piece needs: its own domain types, a
+context provider, and mock data.
 
 ## Build
 

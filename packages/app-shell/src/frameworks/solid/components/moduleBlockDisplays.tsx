@@ -10,9 +10,8 @@
  *
  * This is that: one Solid component per module block type, each rendering the card part with the
  * block's fields bound as `block`, handed to `BlockDisplayOverrides` so the renderer finds it where
- * it looks for a display. Against the **chrome bag**, since the card is module-authored — the same
- * rule that renders a module's panel against chrome and a template's panel body against the
- * template's own bag.
+ * it looks for a display. Against the module's **card bag** (`moduleCardBag`): the template's grants
+ * ∩ the groups the module asks for, since the card is the module's work drawn inside the template's.
  *
  * ## What it does not do
  *
@@ -21,7 +20,7 @@
  * plan already names.
  */
 import { moduleBlockNodeType, moduleRegistry } from '@shared/registries/moduleRegistry';
-import { chromeBag } from '@shared/registries/templateBag';
+import { moduleCardBag } from '@shared/registries/templateBag';
 import { chromeComponentRegistry as registry } from '@solid/registries/componentRegistry';
 import type { SchemaNode } from '@we/schema-shared';
 import { RenderSchema } from '@we/schema-solid';
@@ -29,10 +28,10 @@ import type { Component } from 'solid-js';
 import { createMemo } from 'solid-js';
 
 /** The card part, drawn over one block's fields. */
-function declaredCard(part: SchemaNode): Component<Record<string, unknown>> {
+function declaredCard(moduleId: string, part: SchemaNode): Component<Record<string, unknown>> {
   return (props) => {
     const body = createMemo(() => {
-      const bag = chromeBag();
+      const bag = moduleCardBag(moduleId);
       if (!bag) return null;
       // `$each` over a one-item literal list is how a fragment written against `block.<field>` is
       // handed the record — the same binding a template's own card gets from a query.
@@ -57,7 +56,7 @@ export function moduleBlockDisplays(): Record<string, Component<Record<string, u
   for (const block of moduleRegistry.blocks()) {
     const part = parts[`${block.moduleId}.${block.card}`];
     if (!part) continue;
-    out[moduleBlockNodeType(block)] = declaredCard(part.node);
+    out[moduleBlockNodeType(block)] = declaredCard(block.moduleId, part.node);
   }
   return out;
 }

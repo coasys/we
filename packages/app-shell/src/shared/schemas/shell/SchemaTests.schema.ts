@@ -110,7 +110,7 @@ function testRoute(path: string, template: TemplateSchema): RouteSchema {
 // ---------------------------------------------------------------------------
 
 export const schemaTestsTemplate: TemplateSchema = {
-  schemaVersion: 1,
+  schemaVersion: 2,
   meta: {
     name: 'Testing',
     description: 'Schema test suites — benchmark, tokens, mutations, routing',

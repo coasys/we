@@ -9,6 +9,7 @@ import {
   cardStyleValue,
   colorValue,
   drawnAmong,
+  freeSpots,
   placementFieldsOf,
   sameSpot,
   sameStored,
@@ -83,5 +84,39 @@ describe('presentation values', () => {
     expect(cardStyleValue('title', 'x')).toBeUndefined();
     expect(colorValue({ detail: '' })).toBe(PLACEMENT_UNSET);
     expect(colorValue('#fff')).toBe('#fff');
+  });
+});
+
+describe('freeSpots', () => {
+  it('starts at the origin on an empty canvas', () => {
+    expect(freeSpots([], 2)).toEqual([
+      { x: 0, y: 0 },
+      { x: 240, y: 0 },
+    ]);
+  });
+
+  it('starts under everything placed, at the left edge of it', () => {
+    const [first] = freeSpots(
+      [
+        { x: 100, y: 50 },
+        { x: 400, y: 300 },
+      ],
+      1,
+    );
+    expect(first).toEqual({ x: 100, y: 480 });
+  });
+
+  it('wraps into rows of four', () => {
+    const spots = freeSpots([], 5);
+    expect(spots[3]).toEqual({ x: 720, y: 0 });
+    expect(spots[4]).toEqual({ x: 0, y: 180 });
+  });
+
+  it('clears a card resized taller, and starts at the left edge of a wider one', () => {
+    // A placement is its card's centre: a 400-tall card at y 0 reaches 200, so the next row's cards
+    // (140 tall, centred) start at 200 + 40 gutter + 70.
+    expect(freeSpots([{ x: 0, y: 0, height: 400 }], 1)).toEqual([{ x: 0, y: 310 }]);
+    // A 600-wide card centred at 300 starts at 0, so the first new card's centre is 100.
+    expect(freeSpots([{ x: 300, y: 0, width: 600 }], 1)).toEqual([{ x: 100, y: 180 }]);
   });
 });

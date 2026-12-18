@@ -5,7 +5,7 @@ import { cardList, cardShell, emptyState, statChip } from '@we/template-kit';
 // Flux community synced into WE). Guard on the space holding that class so a plain
 // WE space just shows the empty-state message instead of firing a query for a model that
 // isn't registered here (which would otherwise surface as an error toast).
-const hasChannelRecord = { $: "find(entities.declared, { name: 'Channel', source: 'foreign' })" };
+const hasChannelRecord = { $: "find(recordTypes.declared, { name: 'Channel', source: 'foreign' })" };
 
 /*
   Two ways this list can be empty, one sentence for both.

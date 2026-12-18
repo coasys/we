@@ -16,7 +16,7 @@ import { createModuleStoreDeps } from '../src/shared/registries/moduleHostServic
 import { moduleRegistry, moduleStores } from '../src/shared/registries/moduleRegistry';
 import { registerShellDocks, SHELL_DOCK_STORE_ID, SPACE_SETTINGS_DOCK_ID } from '../src/shared/registries/shellDocks';
 import { onSlotRegistryChanged, slotRegistry } from '../src/shared/registries/slotRegistry';
-import { TEMPLATE_SURFACE } from '../src/shared/registries/templateSurface';
+import { classify } from '../src/shared/registries/templateSurface';
 
 /**
  * A dock whose store arrives after the shell has already looked has to be recoverable.
@@ -166,17 +166,17 @@ describe('a panel declares how it closes', () => {
   it("reaches the editor's panels through a store the schema can name", () => {
     /*
       The editor is not a module, so its panels' actions are not under `modules.<id>` — they are
-      `editorStore.<close>`, and a template-tier surface entry is what makes that path resolve at
+      `weApp.editor.<close>`, and a template-tier surface entry is what makes that path resolve at
       all. An unclassified member is absent from the bag rather than refused, so the button would be
       wired to `undefined`.
     */
     registerEditorDocks();
-    const editorPanels = dockRegistry.ordered().filter((entry) => entry.storeRef === 'editorStore');
+    const editorPanels = dockRegistry.ordered().filter((entry) => entry.storeRef === 'weApp.editor');
     expect(editorPanels.length).toBeGreaterThan(0);
 
     for (const entry of editorPanels) {
       expect(entry.close, `${entry.id} has no close`).toBeTruthy();
-      expect(TEMPLATE_SURFACE.editorStore?.[entry.close!], `editorStore.${entry.close}`).toBeDefined();
+      expect(classify(`weApp.editor.${entry.close}`)?.spec, `weApp.editor.${entry.close}`).toBeDefined();
     }
   });
 });

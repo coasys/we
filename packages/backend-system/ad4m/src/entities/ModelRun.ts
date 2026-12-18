@@ -2,7 +2,7 @@
  * GENERATED from src/manifest/ModelRun.ts — do not edit here.
  *
  * The manifest module is the source of truth: its schema, hints and prose. Rebuild with
- * `pnpm --filter @we/entities generate:classes` after changing it.
+ * `pnpm --filter @we/backend-ad4m generate:classes` after changing it.
  */
 import { Ad4mModel, Flag, Model, Property } from '@coasys/ad4m';
 
@@ -45,9 +45,9 @@ import { Ad4mModel, Flag, Model, Property } from '@coasys/ad4m';
  * omits what was asked cannot answer the question people have about a run: not "did it run" but
  * "why did it decide *that*".
  */
-@Model({ name: 'ModelRun' })
+@Model({ name: 'ModelRun', namespace: 'we://' })
 export class ModelRun extends Ad4mModel {
-  @Flag({ through: 'we://flag', value: 'we://model_run' })
+  @Flag({ through: 'http://www.w3.org/1999/02/22-rdf-syntax-ns#type', value: 'we://ModelRun' })
   flag: string = '';
 
   /** What the model was doing: `extraction`, `transcription`, `chat`, `agent`. */
@@ -85,7 +85,7 @@ export class ModelRun extends Ad4mModel {
    * them: a second interpretation pass updates what the first found rather than duplicating it, so
    * counting attributes every record to whichever pass ran last.
    */
-  @Property({ through: 'we://model_run_record_count', datatype: 'xsd://decimal' })
+  @Property({ through: 'we://model_run_record_count', datatype: 'http://www.w3.org/2001/XMLSchema#decimal' })
   recordCount: number = 0;
 
   /**

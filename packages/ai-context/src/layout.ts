@@ -97,9 +97,10 @@ function referenceFiles(sections: ReturnType<typeof referenceSections>): Referen
       path: DEVELOPMENT,
       title: 'Development',
       audience: 'codebase',
-      about: 'Working on the repository, whatever the folder: branches and PRs, the executor, rebuilding.',
+      about:
+        'Working on the repository, whatever the folder: branches and PRs, review rules, the executor, rebuilding.',
       source: [DEV_PATTERNS],
-      parts: [dev.gitWorkflow, dev.executor, dev.executorBuild, dev.rebuilding],
+      parts: [dev.gitWorkflow, dev.reviewRules, dev.executor, dev.executorBuild, dev.rebuilding],
     },
     {
       path: APP_SHELL,
@@ -157,9 +158,10 @@ function referenceFiles(sections: ReturnType<typeof referenceSections>): Referen
       title: 'Templates',
       audience: 'authoring',
       about: 'Writing templates, views and fragments: store usage, shapes to copy, routing, panels and rules.',
-      source: [...['store-patterns', 'patterns', 'routing', 'panels', 'rules'].map(fragment), DEV_PATTERNS],
+      source: [...['recipes', 'store-patterns', 'patterns', 'routing', 'panels', 'rules'].map(fragment), DEV_PATTERNS],
       related: [SCHEMA, COMPONENTS, DS_PROPS, TOKENS, STORES, MODULES, ENTITIES],
       parts: [
+        sections.recipes,
         sections.storePatterns,
         sections.patterns,
         sections.routing,

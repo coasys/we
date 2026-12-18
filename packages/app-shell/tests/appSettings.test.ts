@@ -18,14 +18,14 @@ function findAll(node: unknown, test: (record: Record<string, unknown>) => boole
 describe('deleting an app in Settings', () => {
   const deletes = findAll(
     settingsTemplate,
-    (r) => r.type === 'we-button' && JSON.stringify(r.props ?? null).includes('templateStore.deleteTemplate'),
+    (r) => r.type === 'we-button' && JSON.stringify(r.props ?? null).includes('weApp.templates.deleteTemplate'),
   );
   const appDelete = deletes.find((button) => JSON.stringify(button.props).includes('app.value'));
 
   it('offers a delete for an app, aimed at that app', () => {
     expect(appDelete).toBeDefined();
     expect((appDelete!.props as { onClick: unknown }).onClick).toEqual({
-      $invoke: 'templateStore.deleteTemplate',
+      $invoke: 'weApp.templates.deleteTemplate',
       args: [{ $: 'app.value' }],
     });
   });
@@ -33,11 +33,11 @@ describe('deleting an app in Settings', () => {
   it('lists only the apps that are yours, never WE’s own', () => {
     const lists = findAll(
       settingsTemplate,
-      (r) => r.type === '$each' && JSON.stringify(r.props).includes('templateStore.appTemplateOptions'),
+      (r) => r.type === '$each' && JSON.stringify(r.props).includes('weApp.templates.appTemplateOptions'),
     );
     expect(lists).toHaveLength(1);
     expect((lists[0].props as { items: unknown }).items).toEqual({
-      $: 'templateStore.appTemplateOptions.filter(app, app.editable)',
+      $: 'weApp.templates.appTemplateOptions.filter(app, app.editable)',
     });
   });
 });

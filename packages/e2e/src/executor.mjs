@@ -150,15 +150,16 @@ export async function startExecutor({
 }
 
 /**
- * An account on a multi-user executor, signed in: what ad4m-connect's email and password screen ends
- * with. No email is sent, and none is needed: the admin client grants the account free access.
+ * An account on a multi-user executor, signed in: what the email and password sign-in ends
+ * with. No email is sent, and none is needed: the admin client grants the account free access,
+ * keyed by the DID the account signs in as.
  */
 export async function signUp(executor, email, password = 'test123') {
   await within(executor.admin.agent.createUser(email, password), 120_000, 'agent.createUser');
-  await executor.admin.runtime.setUserFreeAccess?.(email, true);
   const token = await within(executor.admin.agent.loginUser(email, password), 60_000, 'agent.loginUser');
   const client = new Ad4mClient(executor.url, token);
   const { did } = await within(client.agent.me(), 60_000, 'agent.me');
+  await within(executor.admin.runtime.setUserFreeAccess(did, true), 60_000, 'runtime.setUserFreeAccess');
   return { email, password, token, did, client };
 }
 

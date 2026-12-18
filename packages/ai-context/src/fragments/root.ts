@@ -65,8 +65,8 @@ A stale \`dist\` hides a change: see Rebuilding in the development reference.
 - Code owns only what data cannot express; arrangement stays data. Never extract speculatively.
 - Fix a problem in the layer that causes it. Name any workaround and where the real fix belongs.
 - Record a decision every later change must respect in \`docs/architecture/decisions/\`.
-- Dependencies point inward to the contract packages, with no sideways edges. \`@coasys/*\` is imported
-  only by \`@we/backend-ad4m\`, \`@we/entities\` and modules that declare \`backends: ['ad4m']\`.
+- Dependencies point inward to the contract packages, with no sideways edges. Who may import
+  \`@coasys/*\` is in \`docs/architecture/package-conventions.md\`; stores, templates and neutral packages never do.
 - Create records with \`Model.create(...)\`, never \`new Model()\` followed by \`save()\`.
 - Name a colour role, not a scale position, in schemas and in code.
 - In Solid TSX use design-system primitives, and give a computed camelCase prop on a \`we-*\` element
@@ -83,11 +83,11 @@ export const generatedFiles = `
 ## Auto-generated files — never edit directly
 
 \`pnpm --filter @we/ai-context generate-context\` writes all of these. Edit the source, regenerate and
-commit both together.
+commit both together. \`schemaContext.ts\` and \`context.json\` are gitignored build outputs: regenerate them, never commit them.
 
 | File | Source to edit instead |
 |---|---|
 | Every \`AGENTS.md\` in the index, \`docs/reference/\`, \`.github/copilot-instructions.md\`, \`.cursor/rules/we-schema.mdc\` | The sources its header names; the root and its copies: \`packages/ai-context/src/fragments/\` (where a section goes: \`layout.ts\`) |
 | \`packages/ai-context/src/schemaContext.ts\` | \`packages/ai-context/src/fragments/\` or \`assembler.ts\` |
-| \`packages/ai-context/context.json\`, \`packages/schema-system/shared/src/generated/\`, \`packages/schema-system/conformance/catalog/node-props.json\` | \`packages/ai-context/src/generate.ts\`, or the code it extracts from |
+| \`packages/ai-context/context.json\`, \`packages/schema-system/shared/src/generated/\`, \`packages/schema-system/conformance/catalog/\` | \`packages/ai-context/src/generate.ts\`, or the code it extracts from |
 `;

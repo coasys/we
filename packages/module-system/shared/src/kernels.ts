@@ -52,6 +52,7 @@ export interface ModuleKernels {
   interpretation: InterpretationKernel;
   secrets: SecretsKernel;
   clocks: ClocksKernel;
+  files: FilesKernel;
 }
 
 export type KernelName = keyof ModuleKernels;
@@ -71,6 +72,7 @@ export const KERNEL_NAMES: readonly KernelName[] = [
   'interpretation',
   'secrets',
   'clocks',
+  'files',
 ];
 
 /**
@@ -296,8 +298,15 @@ export interface AgentDataKernel {
 export interface PresenceKernel {
   /** Peers in the current dataset, liveness-derived. */
   peers: () => Peer[];
-  /** Publish an activity of this agent's own. */
-  setActivity: (activity: Activity) => void;
+  /**
+   * Publish an activity of this agent's own.
+   *
+   * An activity holds this tab as the one that publishes for the agent, whichever window has focus:
+   * a call must not leave the roster when you look at another window. `pins: false` is for what
+   * describes the screen (the row you are on), which belongs to the focused tab. Held by every tab,
+   * it kept a tab that had left a call publishing for the agent, so the agent's call went missing.
+   */
+  setActivity: (activity: Activity, options?: { pins?: boolean }) => void;
   clearActivity: (type: string, id?: string) => void;
 }
 
@@ -433,6 +442,23 @@ export interface LiveDecoration {
    * gap gliding and the rest frozen, which is the stutter it was meant to remove.
    */
   easeMs?: number;
+  /**
+   * Draw a fading trail where the mark has just been. Default false.
+   *
+   * The producer's to say, since it is a choice about how its marks look rather than something the
+   * host can infer: a cursor may have one, a pin on a record has nowhere it came from. The live
+   * module says so from its `trails` setting, which a deployment can turn on.
+   */
+  trail?: boolean;
+  /**
+   * Draw only the trail behind this mark, not its `node`. Default false. Meaningless without
+   * {@link trail}.
+   *
+   * For this agent's own pointer: the system already draws the pointer itself, so a mark there would
+   * be a second cursor under the first, and only the fading line where it has just been is new. A
+   * surface that draws no trails (a canvas, for now) draws nothing for it.
+   */
+  trailOnly?: boolean;
 }
 
 /**
@@ -599,4 +625,29 @@ export interface SecretsKernel {
 export interface ClocksKernel {
   /** The clock with this name, made now if there is none yet. See `Clock` in `@we/clock`. */
   clock: (id: string) => Clock;
+}
+
+/** A file to store: its bytes as base64, what kind of file it is, and what it was called. */
+export interface FilePayload {
+  dataBase64: string;
+  mimeType: string;
+  name?: string;
+}
+
+/**
+ * Where a record's file-format fields keep their bytes: the store a block's `src` or `audioUrl` is
+ * uploaded to when it is saved, reached here so a module can put a file there itself.
+ *
+ * `store` returns the value to write into a `format: 'file'` field. That is the backend's address
+ * when it keeps files apart from records, and a `data:` URI when it does not, so a field written with
+ * it reads the same either way. A module that records or picks a file uploads it here first and then
+ * writes the record, rather than putting megabytes into the record and hoping the save path notices.
+ *
+ * `fetch` gives the bytes back for an address `store` returned; a `data:` URI decodes in place.
+ */
+export interface FilesKernel {
+  /** Stores the file in the target dataset (default: the space on screen) and returns its address. */
+  store: (file: FilePayload, target?: DatasetTarget) => Promise<string>;
+  /** The file at an address `store` returned, or null when it is gone or unreadable. */
+  fetch: (address: string, target?: DatasetTarget) => Promise<FilePayload | null>;
 }

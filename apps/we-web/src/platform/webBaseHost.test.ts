@@ -2,114 +2,146 @@
  * The browser's host and the choice between it and the phone's.
  */
 import type { BackendConnector } from '@we/app-shell/shared';
+import { createHostSessions, type HostedPort, type PlatformStorage } from '@we/app-shell/shared';
 import { describe, expect, it, vi } from 'vitest';
 
 import { chooseHost } from './chooseBaseHost';
 import type { DeviceKeyPlugin } from './deviceKey';
-import { CONNECT, ConnectUnreachable, reachRemembered, webBaseHost } from './webBaseHost';
+import { HostedUnreachable, SessionEnded } from './hostedConnector';
+import { hostConnectionId, webBaseHost } from './webBaseHost';
 
 const connector = { initialize: async () => ({}) } as unknown as BackendConnector;
 
+function memory(): PlatformStorage {
+  const data = new Map<string, string>();
+  return {
+    getItem: (k) => data.get(k) ?? null,
+    setItem: (k, v) => void data.set(k, v),
+    removeItem: (k) => void data.delete(k),
+  };
+}
+
+const port: HostedPort = {
+  check: async () => ({ emailSignIn: true }),
+  login: async () => 'token',
+  create: async () => {},
+  logout: async () => {},
+};
+
+function make(options: { online?: () => boolean; fetch?: typeof fetch } = {}) {
+  const store = createHostSessions(memory());
+  const fetcher =
+    options.fetch ?? (vi.fn(async () => new Response(JSON.stringify([]), { status: 200 })) as unknown as typeof fetch);
+  const host = webBaseHost({
+    store,
+    port,
+    connector,
+    directory: { fetch: fetcher, timers: { setTimeout, clearTimeout } },
+    index: 'https://index.test',
+    online: options.online,
+  });
+  return { host, store, fetcher };
+}
+
 describe('the browser host', () => {
-  it('offers AD4M Connect as its one place, and keeps no identity and runs no executor', async () => {
-    const host = webBaseHost(connector);
+  it('keeps no identity and runs no executor, and has no hosts of its own at first', async () => {
+    const { host } = make();
     expect(host.kind).toBe('browser');
     expect(host.identity).toBeUndefined();
     expect(host.executor).toBeUndefined();
-    expect(await host.connections()).toEqual([CONNECT]);
+    expect(await host.connections()).toEqual([]);
   });
 
-  it('counts a browser holding an AD4M Connect session as signed in there, and none otherwise', () => {
-    expect(webBaseHost(connector, { remembered: () => 'http://127.0.0.1:12000' }).signedInTo?.()).toBe(CONNECT.id);
-    expect(webBaseHost(connector, { remembered: () => null }).signedInTo?.()).toBeNull();
+  it('lists a host added by its address once, with the sign-in it needs', async () => {
+    const { host } = make();
+    const row = await host.hosted!.addByAddress('Host.Example');
+    expect(row).toMatchObject({ id: hostConnectionId('https://host.example'), kind: 'hosted', label: 'host.example' });
+    await host.hosted!.addByAddress('host.example');
+    expect(await host.connections()).toHaveLength(1);
+    expect(host.hosted!.needsSignIn!(row)).toBe(true);
   });
 
-  it('hands AD4M Connect over once the executor it signed in to last answers', async () => {
-    const initialize = vi.fn(async () => ({}));
-    const reach = vi.fn(async () => {});
-    const host = webBaseHost({ initialize } as unknown as BackendConnector, {
-      remembered: () => 'http://10.0.2.2:12000',
-      reach,
-    });
-    await (await host.connector(CONNECT)).initialize({} as never);
-    expect(reach).toHaveBeenCalledWith('http://10.0.2.2:12000');
-    expect(initialize).toHaveBeenCalledTimes(1);
+  it('turns down an address without TLS in words a person reads', async () => {
+    const { host } = make();
+    await expect(host.hosted!.addByAddress('http://host.example')).rejects.toThrow(
+      'Use an address that starts with https://.',
+    );
+    await expect(host.hosted!.addByAddress('')).rejects.toThrow('Enter a host address.');
+    expect(await host.connections()).toEqual([]);
   });
 
-  /*
-    A relaunch whose remembered executor did not answer drew AD4M Connect's own "How would you like
-    to connect?" over the app, as if the person had never chosen: the base app's offline state, with
-    its reason and "Try again", is what such a relaunch is due.
-  */
-  it('hands back as unreachable, before AD4M Connect draws anything, when that executor does not answer', async () => {
-    const initialize = vi.fn(async () => ({}));
-    const host = webBaseHost({ initialize } as unknown as BackendConnector, {
-      remembered: () => 'http://10.0.2.2:12000',
-      reach: async () => {
+  it('takes a loopback address over plain http', async () => {
+    const { host } = make();
+    const row = await host.hosted!.addByAddress('http://127.0.0.1:12700');
+    expect(row.address).toBe('http://127.0.0.1:12700');
+  });
+
+  it('counts a browser holding a session as signed in there, and none otherwise', async () => {
+    const { host, store } = make();
+    expect(host.signedInTo?.()).toBeNull();
+    store.save({ address: 'https://host.example', token: 't', email: 'a@b.co' });
+    expect(host.signedInTo?.()).toBe(hostConnectionId('https://host.example'));
+    const [row] = await host.connections();
+    expect(row?.detail).toBe('Signed in as a@b.co');
+    expect(host.hosted!.needsSignIn!(row!)).toBe(false);
+    store.clearSession();
+    expect(host.signedInTo?.()).toBeNull();
+  });
+
+  it("does not count a guest link's session as a host the person chose", async () => {
+    const { host, store } = make();
+    store.save({ address: 'https://host.example', token: 't', email: 'g@flux.demo', guest: true });
+    expect(host.signedInTo?.()).toBeNull();
+    expect(await host.connections()).toEqual([]);
+  });
+
+  it('needs a sign-in for a host other than the one the session is on', async () => {
+    const { host, store } = make();
+    store.save({ address: 'https://one.example', token: 't', email: 'a@b.co' });
+    const other = await host.hosted!.addByAddress('two.example');
+    expect(host.hosted!.needsSignIn!(other)).toBe(true);
+  });
+
+  it('rechecks the selected host at initialization after another tab switches sessions', async () => {
+    const { host, store } = make();
+    const chosen = await host.hosted!.addByAddress('one.example');
+    store.save({ address: 'https://one.example', token: 'one', email: 'a@b.co' });
+    const selected = await host.connector(chosen);
+    store.save({ address: 'https://two.example', token: 'two', email: 'a@b.co' });
+    await expect(selected.initialize({} as Parameters<BackendConnector['initialize']>[0])).rejects.toBeInstanceOf(
+      SessionEnded,
+    );
+  });
+
+  it('reads the hosting index through the fetch it was given, and says offline when it does not answer', async () => {
+    const answered = make();
+    expect(await answered.host.hosted!.directory()).toEqual({ state: 'listed', hosts: [] });
+    expect(answered.fetcher).toHaveBeenCalledWith('https://index.test/hosts', expect.anything());
+    const silent = make({
+      fetch: (async () => {
         throw new TypeError('Failed to fetch');
-      },
-      online: () => true,
+      }) as unknown as typeof fetch,
     });
-    const failed = await (await host.connector(CONNECT)).initialize({} as never).catch((e: unknown) => e);
-    expect(failed).toBeInstanceOf(ConnectUnreachable);
-    expect((failed as Error).message).toBe("Can't reach 10.0.2.2:12000.");
-    expect(host.isUnreachable?.(failed)).toBe(true);
-    expect(initialize).not.toHaveBeenCalled();
-  });
-
-  /*
-    Lal's P2 on #438: "Choose another place", then AD4M Connect, asked the dead executor again and
-    came back Offline, so AD4M Connect's own screen, where a new address is entered, never opened.
-    Only a resume and "Try again" are asked first; a person choosing AD4M Connect gets its screen.
-  */
-  it('opens AD4M Connect when the person chooses it, without asking the executor that did not answer', async () => {
-    const initialize = vi.fn(async () => ({}));
-    const reach = vi.fn(async () => {
-      throw new TypeError('Failed to fetch');
-    });
-    const host = webBaseHost({ initialize } as unknown as BackendConnector, {
-      remembered: () => 'http://10.0.2.2:12000',
-      reach,
-      online: () => true,
-    });
-    await (await host.connector(CONNECT, { chosen: true })).initialize({} as never);
-    expect(reach).not.toHaveBeenCalled();
-    expect(initialize).toHaveBeenCalledTimes(1);
-  });
-
-  it('leaves an answer that is not about reaching it to AD4M Connect, which has words for it', async () => {
-    const initialize = vi.fn(async () => ({}));
-    const wrapped = reachRemembered({ initialize } as unknown as BackendConnector, {
-      remembered: () => 'http://10.0.2.2:12000',
-      reach: async () => {
-        throw new Error('Health check returned 404');
-      },
-      online: () => true,
-    });
-    await wrapped.initialize({} as never);
-    expect(initialize).toHaveBeenCalledTimes(1);
-  });
-
-  it('asks nothing first with no session remembered: the first connect is AD4M Connect choosing', async () => {
-    const initialize = vi.fn(async () => ({}));
-    const reach = vi.fn(async () => {});
-    const wrapped = reachRemembered({ initialize } as unknown as BackendConnector, { remembered: () => null, reach });
-    await wrapped.initialize({} as never);
-    expect(reach).not.toHaveBeenCalled();
-    expect(initialize).toHaveBeenCalledTimes(1);
+    expect(await silent.host.hosted!.directory()).toEqual({ state: 'offline' });
   });
 
   it('tells a place it could not reach from one that refused', () => {
-    const host = webBaseHost(connector, { online: () => true });
+    const { host } = make({ online: () => true });
+    expect(host.isUnreachable?.(new HostedUnreachable('https://h.example', new Error('x')))).toBe(true);
     expect(host.isUnreachable?.(new TypeError('Failed to fetch'))).toBe(true);
     expect(host.isUnreachable?.(new Error('The token was refused'))).toBe(false);
-    expect(webBaseHost(connector, { online: () => false }).isUnreachable?.(new Error('x'))).toBe(true);
+    expect(make({ online: () => false }).host.isUnreachable?.(new Error('x'))).toBe(true);
+  });
+
+  it('sends a session the host turned down back to the choice', () => {
+    const { host } = make();
+    expect(host.isRefused?.(new SessionEnded('https://h.example'))).toBe(true);
+    expect(host.isRefused?.(new Error('x'))).toBe(false);
   });
 });
 
 describe('chooseHost', () => {
-  it("is the phone's where the device key plugin answers, and the browser's everywhere else", () => {
-    expect(chooseHost({ plugin: null, fallback: connector }).kind).toBe('browser');
-    expect(chooseHost({ plugin: {} as DeviceKeyPlugin, fallback: connector }).kind).toBe('phone');
+  it("is the phone's where the device key plugin answers", async () => {
+    expect((await chooseHost({ plugin: {} as DeviceKeyPlugin })).kind).toBe('phone');
   });
 });

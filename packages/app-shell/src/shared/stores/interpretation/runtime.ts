@@ -8,7 +8,7 @@
  * settings, which the extraction part reads). It is handed them directly; nothing is lent.
  */
 import type { DatasetHandle, InterpretationPort, ParentRef } from '@we/backend-shared';
-import { type DatasetProxy, getEntityForDataset, ModelRun } from '@we/entities';
+import { ALWAYS_INTERPRETED, type DatasetProxy, getEntityForDataset, ModelRun } from '@we/entities';
 import type { ReactivityPort } from '@we/reactivity';
 
 import { gatherTranscriptTurns, type TurnRecord } from '../../interpretation/transcriptTurns';
@@ -181,7 +181,7 @@ export interface InterpretationRuntimeDeps {
   candidatesLoaded: () => boolean;
   /** What one collection extracts: its own list, else the space's default. */
   targetsFor: (collectionId: string) => string[];
-  setTargetFor: (collectionId: string, entity: string, on: boolean) => Promise<void>;
+  setTargetFor: (collectionId: string, entity: string | readonly string[], on: boolean) => Promise<void>;
   setAutoFor: (collectionId: string, on: boolean) => Promise<void>;
   /**
    * One collection's gate and class list, read for the dataset named rather than the space on
@@ -286,10 +286,14 @@ export function createInterpretationRuntime(deps: InterpretationRuntimeDeps): In
     */
     interpretationTargets: (collectionId: string) => {
       const active = targetsForCollection(collectionId);
-      return deps.candidates().map((entity) => ({
-        entity,
-        selected: active.includes(entity),
-      }));
+      // Not the always-on models: they are no choice, so no switch is offered for them.
+      return deps
+        .candidates()
+        .filter((entity) => !ALWAYS_INTERPRETED.includes(entity))
+        .map((entity) => ({
+          entity,
+          selected: active.includes(entity),
+        }));
     },
     /*
       Whether that list is the whole of it yet. A space's own models and the classes it already had
@@ -299,7 +303,7 @@ export function createInterpretationRuntime(deps: InterpretationRuntimeDeps): In
     */
     interpretationTargetsLoaded: () => deps.candidatesLoaded(),
     setAutoInterpret: (collectionId: string, on: boolean) => deps.setAutoFor(collectionId, on),
-    setInterpretationTarget: (collectionId: string, entity: string, on: boolean) =>
+    setInterpretationTarget: (collectionId: string, entity: string | readonly string[], on: boolean) =>
       deps.setTargetFor(collectionId, entity, on),
 
     // Gathering the turns is the host's half of the job: the port takes turns, and a module has no

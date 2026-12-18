@@ -11,13 +11,17 @@
  *   a `data` step changes one and the template follows.
  * - `actions` — store methods the template calls, as `{ 'store.method': outcome }`. Every call is
  *   recorded; `outcome` says what it answers: `{ resolve: v }` a promise resolving `v`, `{ reject: m }`
- *   one rejecting with an `Error(m)`, `{ returns: v }` a plain value. `gated` names the ones the host
+ *   one rejecting with an `Error(m)`, `{ returns: v }` a plain value, `{ pending: why }` and
+ *   `{ refuse: why, message }` a promise resolving an outcome that ends so. `gated` names the ones the host
  *   refuses to run without a gesture — they go through the host's real gate.
  * - `params` — the URL query parameters at mount, for `syncParam`.
  * - `storage` — device storage at mount, for `persist`.
  * - `identities` — the profiles the host can answer for `$agent`, by DID.
  * - A template with a `leaveGuard` anywhere in it records, in each expect entry, the messages of the
  *   guards that are active (`null` for one with none), in the order their nodes mounted (`leaving`).
+ * - `views` — the space's views, as `{ id, segment, schema }`: what a `$views` marker routes and a
+ *   `$viewSlot` can take.
+ * - `parts` — the parts the host's modules publish, by id, as `{ node, inputs? }`.
  * - `spaceGate` — what the host knows of the space at `start` (whether its held datasets are known,
  *   whether one answers to the space's id, and the dataset on screen) and the node it draws as its
  *   gate. The host decides by `spaceGateFor`: the gate in place of the template, nothing, or the
@@ -38,9 +42,18 @@
  * Case ids are append-only: a case is never renamed or reused, so a renderer's known-gap list keeps
  * meaning what it said.
  */
-import type { SchemaNode } from '@we/schema-shared';
+import type { SchemaNode, TemplateSchema } from '@we/schema-shared';
 
-export type RenderOutcome = { resolve?: unknown; reject?: string; returns?: unknown };
+export type RenderOutcome = {
+  resolve?: unknown;
+  reject?: string;
+  returns?: unknown;
+  /** Answers, later, an outcome pending for this `why`. */
+  pending?: string;
+  /** Answers, later, an outcome refused for this `why`, with `message`. */
+  refuse?: string;
+  message?: string;
+};
 
 export type RenderStep =
   | { op: 'click'; target: string }
@@ -61,6 +74,10 @@ export interface RenderCase {
   storage?: Record<string, string>;
   /** Profiles the host knows, by DID, for `$agent`. */
   identities?: Record<string, Record<string, unknown>>;
+  /** The space's views, for `$views` and `$viewSlot`. */
+  views?: { id: string; segment: string; schema: TemplateSchema }[];
+  /** Parts by id, for `$part`: what each draws, and its inputs with their defaults. */
+  parts?: Record<string, { node: SchemaNode; inputs?: Record<string, { default?: string | number | boolean }> }>;
   /** What the host knows of the space at `start`, and its gate — see the list above. */
   spaceGate?: {
     heldKnown: boolean;
@@ -116,10 +133,37 @@ const SPACE_TEMPLATE: SchemaNode = {
   ],
 };
 
+/** A view that draws a flow and says what it was handed. */
+const flowView = (id: string, says: string): NonNullable<RenderCase['views']>[number] => ({
+  id,
+  segment: id,
+  schema: {
+    schemaVersion: 2,
+    meta: {
+      name: says,
+      description: says,
+      icon: 'kanban',
+      role: 'view',
+      draws: [{ subject: 'record', entity: 'Flow' }],
+    },
+    type: 'Column',
+    children: [text(`${says} `, { $: 'subject.id' })],
+  },
+});
+const FLOW_SLOT: SchemaNode = {
+  type: '$viewSlot',
+  props: {
+    id: 'flow',
+    accepts: { subject: 'record', entity: 'Flow' },
+    subject: { $: "{ type: 'record', entity: 'Flow', id: app.flow }" },
+    default: text('default ', { $: 'subject.id' }),
+  },
+};
+
 /** The host's gate, saying which of its two cases stands at the address. */
 const GATE: SchemaNode = {
   type: 'Column',
-  children: [text({ $: "spaceStore.spaceGate == 'join' ? 'Join this space' : 'Set up this space'" })],
+  children: [text({ $: "weApp.spaces.spaceGate == 'join' ? 'Join this space' : 'Set up this space'" })],
 };
 
 export const RENDER_CASES: RenderCase[] = [
@@ -562,7 +606,7 @@ export const RENDER_CASES: RenderCase[] = [
             { $setLocal: 'saved', value: { $: 'result' } },
             { $invoke: 'act.after', args: [{ $: 'result' }] },
           ],
-          onError: [{ $invoke: 'act.failed' }],
+          onRefused: [{ $invoke: 'act.failed' }],
           onFinally: [{ $invoke: 'act.done' }],
         }),
         text({ $: "'saved:' + local.saved" }),
@@ -579,8 +623,8 @@ export const RENDER_CASES: RenderCase[] = [
     },
   ),
   C(
-    'render.handler.on-error',
-    'onError runs after a rejection, with `result` the error; onFinally runs either way',
+    'render.handler.on-refused',
+    'a rejection ends refused: onRefused runs with `result` the outcome (`why` failed, the message); onFinally runs either way',
     {
       type: 'Column',
       $localState: { error: { type: 'string', initial: '' } },
@@ -588,8 +632,8 @@ export const RENDER_CASES: RenderCase[] = [
         button('save', {
           $invoke: 'act.save',
           onSuccess: [{ $invoke: 'act.after' }],
-          onError: [{ $setLocal: 'error', value: { $: 'result.message' } }],
-          onFinally: [{ $invoke: 'act.done' }],
+          onRefused: [{ $setLocal: 'error', value: { $: "result.why + ': ' + result.message" } }],
+          onFinally: [{ $invoke: 'act.done', args: [{ $: 'result.status' }] }],
         }),
         text({ $: "'error:' + local.error" }),
       ],
@@ -600,13 +644,83 @@ export const RENDER_CASES: RenderCase[] = [
     },
   ),
   C(
-    'render.handler.sync-lifecycle',
-    'a method that returns a plain value runs no lifecycle callback',
+    'render.handler.sync-done',
+    'a method that returns a plain value ends done at once: onSuccess runs with it',
     {
       type: 'Column',
-      children: [button('go', { $invoke: 'act.go', onSuccess: [{ $invoke: 'act.after' }] })],
+      children: [button('go', { $invoke: 'act.go', onSuccess: [{ $invoke: 'act.after', args: [{ $: 'result' }] }] })],
     },
     { actions: { 'act.go': { returns: 5 }, 'act.after': { returns: null } }, steps: [{ op: 'click', target: 'go' }] },
+  ),
+  C(
+    'render.handler.on-pending',
+    'an action asked and waiting ends pending: onPending runs with `why`, and onSuccess does not',
+    {
+      type: 'Column',
+      $localState: { said: { type: 'string', initial: '' } },
+      children: [
+        button('move', {
+          $invoke: 'act.move',
+          onSuccess: [{ $invoke: 'act.place' }],
+          onPending: [{ $setLocal: 'said', value: { $: "result.status + ': ' + result.why" } }],
+          onRefused: [{ $invoke: 'act.failed' }],
+        }),
+        text({ $: "'said:' + local.said" }),
+      ],
+    },
+    {
+      actions: {
+        'act.move': { pending: 'approvals' },
+        'act.place': { returns: null },
+        'act.failed': { returns: null },
+      },
+      steps: [{ op: 'click', target: 'move' }],
+    },
+  ),
+  C(
+    'render.handler.refused-typed',
+    'a refusal with a reason of its own ends refused with that `why`; one a template does not know is still a refusal',
+    {
+      type: 'Column',
+      $localState: { said: { type: 'string', initial: '' } },
+      children: [
+        button('delete', {
+          $invoke: 'act.delete',
+          onSuccess: [{ $invoke: 'act.after' }],
+          onRefused: [{ $setLocal: 'said', value: { $: "result.why + ' / ' + result.message" } }],
+        }),
+        text({ $: "'said:' + local.said" }),
+      ],
+    },
+    {
+      actions: {
+        'act.delete': { refuse: 'not-permitted', message: 'This space’s rules do not let you do that.' },
+        'act.after': { returns: null },
+      },
+      steps: [{ op: 'click', target: 'delete' }],
+    },
+  ),
+  C(
+    'render.handler.status-is-a-value',
+    'a value that merely has a `status` key is done, with that value',
+    {
+      type: 'Column',
+      children: [
+        button('save', {
+          $invoke: 'act.save',
+          onSuccess: [{ $invoke: 'act.after', args: [{ $: 'result.status' }] }],
+          onRefused: [{ $invoke: 'act.failed' }],
+        }),
+      ],
+    },
+    {
+      actions: {
+        'act.save': { resolve: { id: 't1', status: 'refused' } },
+        'act.after': { returns: null },
+        'act.failed': { returns: null },
+      },
+      steps: [{ op: 'click', target: 'save' }],
+    },
   ),
   C(
     'render.handler.array',
@@ -924,7 +1038,7 @@ export const RENDER_CASES: RenderCase[] = [
   ),
   C(
     'render.local.persist',
-    'a persist field starts from device storage and writes back to it; $resetLocal clears it',
+    "a persist field starts from the signed-in agent's device storage (we-local:<did>:<key>) and writes back to it; $resetLocal clears it; another agent's entry is not read",
     {
       type: 'Column',
       $localState: { density: { type: 'string', initial: 'cosy', persist: 'cards.density' } },
@@ -935,7 +1049,12 @@ export const RENDER_CASES: RenderCase[] = [
       ],
     },
     {
-      storage: { 'we-local:cards.density': '"roomy"' },
+      data: { $me: { did: 'did:alice' } },
+      storage: {
+        'we-local:did:alice:cards.density': '"roomy"',
+        'we-local:did:bob:cards.density': '"tight"',
+        'we-local:cards.density': '"unscoped"',
+      },
       steps: [
         { op: 'click', target: 'compact' },
         { op: 'click', target: 'reset' },
@@ -1063,6 +1182,25 @@ export const RENDER_CASES: RenderCase[] = [
     },
     { data: { app: { author: 'did:ann' } }, identities: { 'did:ann': { did: 'did:ann', name: 'Ann' } } },
   ),
+  C(
+    'render.agent.person-changes',
+    '$agent draws nobody once `did` names a person whose profile has not arrived, or nobody at all, and the person again once it names them',
+    {
+      type: 'Column',
+      children: [
+        { type: '$agent', props: { did: { $: 'app.author' }, as: 'who' }, children: [text({ $: 'who.name' })] },
+      ],
+    },
+    {
+      data: { app: { author: 'did:ann' } },
+      identities: { 'did:ann': { did: 'did:ann', name: 'Ann' } },
+      steps: [
+        { op: 'data', store: 'app', member: 'author', value: 'did:unknown' },
+        { op: 'data', store: 'app', member: 'author', value: 'did:ann' },
+        { op: 'data', store: 'app', member: 'author', value: null },
+      ],
+    },
+  ),
   C('render.panels.outlet', 'a $panels outlet is handed to the host as a lane, its props untouched', {
     type: 'Column',
     children: [{ type: '$panels', props: { lane: 'left', direction: 'column' } }],
@@ -1085,6 +1223,25 @@ export const RENDER_CASES: RenderCase[] = [
     'render.degrade.unknown-element',
     'a we-* element nobody defined renders the missing marker, saying so, not an empty element',
     { type: 'Column', children: [{ type: 'we-no-such-element', children: ['inside'] }] },
+  ),
+  C(
+    'render.degrade.unknown-prop',
+    'a prop the element does not declare is ignored: the element and its siblings draw as without it',
+    {
+      type: 'Column',
+      children: [{ type: 'we-badge', props: { sparkle: true, glowRadius: '4px' }, children: ['New'] }, text('after')],
+    },
+  ),
+  C(
+    'render.degrade.unknown-token',
+    'a token value no theme names draws as the prop’s default, never as a failure: the node and its siblings draw',
+    {
+      type: 'Column',
+      children: [
+        { type: 'Row', props: { p: 'enormous', bg: 'not-a-role' }, children: [text('inside')] },
+        text('after'),
+      ],
+    },
   ),
   C('render.degrade.unknown-part', 'a part no module publishes resolves to a frame naming it, with nothing inside', {
     type: 'Column',
@@ -1566,6 +1723,197 @@ export const RENDER_CASES: RenderCase[] = [
         { op: 'data', store: 'app', member: 'uploading', value: true },
         { op: 'navigate', to: '/elsewhere' },
         { op: 'data', store: 'app', member: 'uploading', value: false },
+      ],
+    },
+  ),
+  C(
+    'render.routes.redirect-bare',
+    'a route with a bare `redirect` draws nothing and sends the address there, joined to its parent’s path',
+    {
+      type: 'Column',
+      children: [{ type: '$routes' }],
+      routes: [
+        {
+          path: '/shop',
+          type: 'Column',
+          children: [text('shop '), { type: '$routes' }],
+          routes: [
+            { path: '/old', redirect: '/new' },
+            { path: '/new', type: 'Column', children: [text('new')] },
+          ],
+        },
+      ],
+    },
+    { start: '/shop/old' },
+  ),
+  C(
+    'render.routes.keep-alive',
+    'a route with `keepAlive` is mounted once and hidden while a sibling shows, so what it holds is there on return; a sibling without it starts again',
+    {
+      type: 'Column',
+      children: [{ type: '$routes' }],
+      routes: [
+        {
+          path: '/space',
+          type: 'Column',
+          children: [{ type: '$routes' }],
+          routes: [
+            {
+              path: '/map',
+              keepAlive: true,
+              type: 'Column',
+              $localState: { zoom: { type: 'number', initial: 1 } },
+              children: [text('zoom ', { $: 'local.zoom' }), button('zoom', { $setLocal: 'zoom', value: 5 })],
+            },
+            {
+              path: '/list',
+              type: 'Column',
+              $localState: { page: { type: 'number', initial: 1 } },
+              children: [text('page ', { $: 'local.page' }), button('page', { $setLocal: 'page', value: 2 })],
+            },
+          ],
+        },
+      ],
+    },
+    {
+      start: '/space/map',
+      steps: [
+        { op: 'click', target: 'zoom' },
+        { op: 'navigate', to: '/space/list' },
+        { op: 'click', target: 'page' },
+        { op: 'navigate', to: '/space/map' },
+        { op: 'navigate', to: '/space/list' },
+      ],
+    },
+  ),
+  C(
+    'render.routes.views-marker',
+    'the $views marker becomes one route per view of the space, at the segment the space gave it, beside the template’s own',
+    {
+      type: 'Column',
+      children: [{ type: '$routes' }],
+      routes: [
+        {
+          path: '/space',
+          type: 'Column',
+          children: [text('shell '), { type: '$routes' }],
+          routes: [{ path: '$views' }, { path: '/own', type: 'Column', children: [text('own page')] }],
+        },
+      ],
+    },
+    {
+      start: '/space/posts',
+      views: [
+        {
+          id: 'view-posts',
+          segment: 'posts',
+          schema: {
+            schemaVersion: 2,
+            meta: { name: 'Posts', description: 'Posts', icon: 'note', role: 'view', segment: 'suggested' },
+            type: 'Column',
+            children: [text('posts view')],
+          },
+        },
+        {
+          id: 'view-map',
+          segment: 'map',
+          schema: {
+            schemaVersion: 2,
+            meta: { name: 'Map', description: 'Map', icon: 'map-pin', role: 'view' },
+            type: 'Column',
+            children: [text('map view')],
+          },
+        },
+      ],
+      steps: [
+        { op: 'navigate', to: '/space/map' },
+        { op: 'navigate', to: '/space/own' },
+      ],
+    },
+  ),
+  C(
+    'render.view-slot.default',
+    'a $viewSlot with nothing chosen draws its default, with `subject` bound; a new subject is drawn in its place',
+    { type: 'Column', children: [FLOW_SLOT] },
+    {
+      data: { app: { flow: 'f1' }, spaceSettings: { currentSpace: {} } },
+      views: [flowView('board', 'board')],
+      steps: [{ op: 'data', store: 'app', member: 'flow', value: 'f2' }],
+    },
+  ),
+  C(
+    'render.view-slot.choices',
+    'the reader’s choice is drawn before the community’s, and the community’s before the default; a choice naming no view that fits is passed over',
+    {
+      type: 'Column',
+      children: [{ type: '$routes' }],
+      routes: [{ path: '/flow', type: 'Column', children: [FLOW_SLOT] }],
+    },
+    {
+      start: '/flow?view-flow=list',
+      data: {
+        app: { flow: 'f1' },
+        spaceSettings: { currentSpace: { slotViews: { flow: 'board' } } },
+      },
+      views: [flowView('board', 'board'), flowView('list', 'list')],
+      steps: [
+        { op: 'navigate', to: '/flow?view-flow=nowhere' },
+        { op: 'data', store: 'spaceSettings', member: 'currentSpace', value: { slotViews: {} } },
+      ],
+    },
+  ),
+  C(
+    'render.part.inputs',
+    'a $part’s inputs are bound by name in the part: what the placement gives over the part’s defaults, read live',
+    {
+      type: 'Column',
+      children: [{ type: '$part', props: { id: 'cards.greeting', inputs: { name: { $: 'app.who' } } } }],
+    },
+    {
+      data: { app: { who: 'Ann' } },
+      parts: {
+        'cards.greeting': {
+          node: text({ $: 'greeting' }, ' ', { $: 'name' }),
+          inputs: { greeting: { default: 'Hello' }, name: { default: 'nobody' } },
+        },
+      },
+      steps: [{ op: 'data', store: 'app', member: 'who', value: 'Ben' }],
+    },
+  ),
+  C(
+    'render.page.own-address',
+    'a $page in a panel draws the template’s routes at an address of its own: moving it leaves the address on screen, and moving that leaves it',
+    {
+      type: 'Column',
+      meta: {
+        panels: [
+          {
+            id: 'side',
+            node: {
+              type: 'Column',
+              children: [{ type: '$page', props: { path: '/a', query: { tab: 'one', gone: '' } } }],
+            },
+          },
+        ],
+      },
+      children: [{ type: '$routes' }],
+      routes: [
+        { path: '/', type: 'Column', children: [text('home')] },
+        {
+          path: '/a',
+          type: 'Column',
+          children: [
+            text('page a, tab ', { $: 'navigation.params.tab' }),
+            button('to-b', { $invoke: 'navigation.navigate', args: ['/b'] }),
+          ],
+        },
+        { path: '/b', type: 'Column', children: [text('page b')] },
+      ],
+    } as SchemaNode,
+    {
+      steps: [
+        { op: 'click', target: 'to-b' },
+        { op: 'navigate', to: '/a?tab=two' },
       ],
     },
   ),

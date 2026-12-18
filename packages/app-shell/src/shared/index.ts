@@ -19,6 +19,9 @@ export * from './initializeIntegrations';
 // Utils
 export * from './utils';
 
+// Connecting to a host by its address: the hosting index's list, the sign-in, the kept session
+export * from './connect';
+
 // Guest invite links — what one is, in both directions
 export * from './guestLink';
 

@@ -15,6 +15,7 @@
  * Reference for the flat `$query` grammar: the `$query` docs in `packages/schema-system/AGENTS.md`.
  */
 import type { Aggregation, Filter, IncludeMap, IncludeSpec, Op, QueryIR, Scalar, Scope, SortKey } from './queryIR';
+import { queryProblems } from './queryProblems';
 import { RANGE_OPS } from './rangeCompare';
 
 /** What a query asks, beside which entity it asks it of. */
@@ -73,19 +74,9 @@ export interface CompileResult {
 export function leafFilter(field: string, cond: unknown): Filter {
   if (cond !== null && typeof cond === 'object' && !Array.isArray(cond)) {
     const c = cond as Record<string, unknown>;
-    // `{ comments: { some: {} } }` — has at least one; `{ some: { body: 'spam' } }` — has one that
-    // matches. An empty clause is "any", so the nested where is dropped rather than compiled to a
-    // filter that matches everything.
-    for (const op of ['some', 'none'] as const) {
-      if (op in c) {
-        const nested = c[op];
-        const where =
-          nested && typeof nested === 'object' && Object.keys(nested).length
-            ? translateWhere(nested as Record<string, unknown>)
-            : undefined;
-        return { rel: field, op, ...(where ? { where } : {}) };
-      }
-    }
+    // A quantifier over a relation. `translateCondition` compiles one with the clause it holds; here,
+    // where a value is tested with no relations to follow, only that it is a quantifier matters.
+    for (const op of ['some', 'none'] as const) if (op in c) return { rel: field, op };
     if ('contains' in c) return { field, op: 'contains', value: c.contains as Scalar };
     // `startsWith`/`endsWith` were in the IR and the engine from the start and unreachable from a
     // flat where clause, so a prefix match fell through to the equality below and compared a field
@@ -112,24 +103,66 @@ export function leafFilter(field: string, cond: unknown): Filter {
       const v = c.not;
       return Array.isArray(v) ? { field, op: 'nin', value: v as Scalar[] } : { field, op: 'ne', value: v as Scalar };
     }
+    // `{ eq: v }` is `v`, spelled so that who wrote the value can be asked beside it. Nothing here
+    // reads that second half, and answering the first alone would be a wider question than was asked:
+    // a query is refused over it (`queryProblems`), and a matcher, which refuses nothing, finds
+    // nothing.
+    if ('eq' in c) return 'author' in c ? { field, op: 'in', value: [] } : equals(field, c.eq);
   }
-  return Array.isArray(cond)
-    ? { field, op: 'in', value: cond as Scalar[] }
-    : { field, op: 'eq', value: cond as Scalar };
+  return equals(field, cond);
 }
 
+/** Equality with a value, or with any of a list of them. */
+function equals(field: string, value: unknown): Filter {
+  return Array.isArray(value)
+    ? { field, op: 'in', value: value as Scalar[] }
+    : { field, op: 'eq', value: value as Scalar };
+}
+
+/** {@link leafFilter}, with a quantifier's own clause compiled too. */
+function translateCondition(field: string, cond: unknown): Filter {
+  if (isRecord(cond)) {
+    for (const op of ['some', 'none'] as const) {
+      if (!(op in cond)) continue;
+      const nested = cond[op];
+      const where = isRecord(nested) && Object.keys(nested).length ? translateWhere(nested) : undefined;
+      return { rel: field, op, ...(where ? { where } : {}) };
+    }
+  }
+  return leafFilter(field, cond);
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+/**
+ * A where-object as a filter, or `undefined` when it holds of every record, as `{}` does.
+ *
+ * Both constants are worked out here rather than left in the filter, so no backend is handed an empty
+ * clause to have an opinion about: an `OR` with a branch that always holds is no condition, and a
+ * `NOT` of one is a filter nothing passes, written as the `OR` of no branches.
+ *
+ * An empty branch is taken at its word. A template whose operand has no value yet drops the branch
+ * before the query gets here (`pruneUnresolvedWhere`); read here as "no branch", `{ NOT: {} }` would
+ * answer with everything.
+ */
 function translateWhere(where: Record<string, unknown>): Filter | undefined {
   const clauses: Filter[] = [];
+  const branches = (value: unknown) => (value as Record<string, unknown>[]).map((clause) => translateWhere(clause));
+  const narrows = (filter: Filter | undefined): filter is Filter => filter !== undefined;
   for (const [key, cond] of Object.entries(where)) {
     if (key === 'OR') {
-      clauses.push({ or: (cond as Record<string, unknown>[]).map(translateWhere).filter(Boolean) as Filter[] });
+      const any = branches(cond);
+      if (any.every(narrows)) clauses.push({ or: any });
     } else if (key === 'AND') {
-      clauses.push({ and: (cond as Record<string, unknown>[]).map(translateWhere).filter(Boolean) as Filter[] });
+      const all = branches(cond).filter(narrows);
+      if (all.length) clauses.push({ and: all });
     } else if (key === 'NOT') {
-      const f = translateWhere(cond as Record<string, unknown>);
-      if (f) clauses.push({ not: f });
+      const negated = translateWhere(cond as Record<string, unknown>);
+      clauses.push(negated ? { not: negated } : { or: [] });
     } else {
-      clauses.push(leafFilter(key, cond));
+      clauses.push(translateCondition(key, cond));
     }
   }
   if (clauses.length === 0) return undefined;
@@ -153,7 +186,7 @@ function translateOrder(order: Record<string, 'asc' | 'desc'>): SortKey[] {
 
 // ─── include → IncludeMap + top-level aggregates ────────────────────────────────
 
-function translateIncludeSpec(spec: Record<string, unknown>, path: string, unsupported: string[]): IncludeSpec {
+function translateIncludeSpec(spec: Record<string, unknown>): IncludeSpec {
   const out: IncludeSpec = {};
   if (spec.where) out.filter = translateWhere(spec.where as Record<string, unknown>);
   if (spec.order) out.sort = translateOrder(spec.order as Record<string, 'asc' | 'desc'>);
@@ -162,18 +195,14 @@ function translateIncludeSpec(spec: Record<string, unknown>, path: string, unsup
   }
   if (spec.select) out.select = spec.select as string[];
   if (spec.include) {
-    const nested = translateInclude(spec.include as Record<string, unknown>, `${path}.include`, unsupported);
+    const nested = translateInclude(spec.include as Record<string, unknown>);
     if (Object.keys(nested.map).length) out.include = nested.map;
     if (nested.aggregates.length) out.aggregate = nested.aggregates;
   }
   return out;
 }
 
-function translateInclude(
-  include: Record<string, unknown>,
-  path: string,
-  unsupported: string[],
-): { map: IncludeMap; aggregates: Aggregation[] } {
+function translateInclude(include: Record<string, unknown>): { map: IncludeMap; aggregates: Aggregation[] } {
   const map: IncludeMap = {};
   const aggregates: Aggregation[] = [];
   for (const [key, val] of Object.entries(include)) {
@@ -204,7 +233,7 @@ function translateInclude(
     if (val === true) {
       map[key] = true;
     } else {
-      map[key] = translateIncludeSpec(val as Record<string, unknown>, `${path}.${key}`, unsupported);
+      map[key] = translateIncludeSpec(val as Record<string, unknown>);
     }
   }
   return { map, aggregates };
@@ -213,8 +242,11 @@ function translateInclude(
 // ─── top level ──────────────────────────────────────────────────────────────────
 
 export function compileQuery(query: FlatQuery): CompileResult {
-  const unsupported: string[] = [];
   const ir: QueryIR = { irVersion: 1, entity: query.entity };
+  // First, and alone when it finds anything: a query with a key nobody reads is not translated to the
+  // part somebody does.
+  const unsupported = queryProblems(query).map(({ path, message }) => `${path.join('.')}: ${message}`);
+  if (unsupported.length) return { ir, unsupported };
 
   if (query.where) {
     const filter = translateWhere(query.where);
@@ -228,7 +260,7 @@ export function compileQuery(query: FlatQuery): CompileResult {
     unsupported.push('offset without limit');
   }
   if (query.include) {
-    const { map, aggregates } = translateInclude(query.include, 'include', unsupported);
+    const { map, aggregates } = translateInclude(query.include);
     if (Object.keys(map).length) ir.include = map;
     if (aggregates.length) ir.aggregate = aggregates;
   }

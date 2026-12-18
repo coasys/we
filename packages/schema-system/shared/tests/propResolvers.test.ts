@@ -380,7 +380,7 @@ describe('propResolvers (combined)', () => {
     const action = {
       $invoke: 'myStore.fail',
       args: [],
-      onError: [{ $invoke: 'myStore.handleError', args: [{ $: 'result.message' }] }],
+      onRefused: [{ $invoke: 'myStore.handleError', args: [{ $: 'result.message' }] }],
     };
     const fn = resolveProp(action, stores, {}) as () => void;
     fn();
@@ -407,7 +407,7 @@ describe('propResolvers (combined)', () => {
     const stores = { myStore: { fail: () => Promise.reject(new Error('boom')), cleanup: finallySpy, onErr: errorSpy } };
     const action = {
       $invoke: 'myStore.fail',
-      onError: [{ $invoke: 'myStore.onErr', args: [] }],
+      onRefused: [{ $invoke: 'myStore.onErr', args: [] }],
       onFinally: [{ $invoke: 'myStore.cleanup', args: [] }],
     };
     const fn = resolveProp(action, stores, {}) as () => void;
@@ -436,7 +436,7 @@ describe('propResolvers (combined)', () => {
     expect(storedValue).toBe(false);
   });
 
-  it('logs error to console when async action rejects and no onError is provided', async () => {
+  it('logs error to console when async action rejects and no onRefused is provided', async () => {
     const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
     const stores = { myStore: { fail: () => Promise.reject(new Error('unhandled')) } };
     const action = { $invoke: 'myStore.fail', args: [] };
@@ -447,16 +447,16 @@ describe('propResolvers (combined)', () => {
     consoleSpy.mockRestore();
   });
 
-  it('does not attach lifecycle handlers for synchronous (non-promise) actions', () => {
+  it('runs onSuccess at once for a synchronous answer, with the value as result', () => {
     const successSpy = vi.fn();
     const stores = { myStore: { sync: () => 42, notify: successSpy } };
     const action = {
       $invoke: 'myStore.sync',
-      onSuccess: [{ $invoke: 'myStore.notify', args: [] }],
+      onSuccess: [{ $invoke: 'myStore.notify', args: [{ $: 'result' }] }],
     };
     const fn = resolveProp(action, stores, {}) as () => unknown;
     fn();
-    expect(successSpy).not.toHaveBeenCalled();
+    expect(successSpy).toHaveBeenCalledWith(42);
   });
 
   // --- interpolation ---
@@ -817,5 +817,31 @@ describe('dispatcher integration — validation tokens', () => {
     handler.onClick();
     expect(setTouched).toHaveBeenCalledWith(true);
     expect(submit).not.toHaveBeenCalled();
+  });
+});
+
+describe('a list of actions', () => {
+  it('is one handler on a prop not named as an event, read when it is called', () => {
+    const close = vi.fn();
+    const stores = { s: { close, ready: false } };
+    const { close: handler } = resolveProps(
+      {
+        close: [
+          { $if: { condition: { $: 's.ready' }, then: { $invoke: 's.close', args: ['if'] } } },
+          { $invoke: 's.close', args: ['always'] },
+        ],
+      },
+      stores,
+      {},
+    );
+    expect(handler).toBeTypeOf('function');
+    stores.s.ready = true;
+    (handler as () => void)();
+    expect(close.mock.calls).toEqual([['if'], ['always']]);
+  });
+
+  it('leaves a list of values a list', () => {
+    expect(resolveProp([{ label: 'One' }, { $: "'two'" }], {}, {}, noMemo)).toHaveLength(2);
+    expect(resolveProp([], {}, {}, noMemo)).toEqual([]);
   });
 });

@@ -20,13 +20,13 @@ a product that has not shipped since #248.
 | `lookup`   | A larger core (~30K), adding the expression grammar and design-system props, plus the components and stores the template and request implicate | One `we_reference` tool fetching components, stores or sections by name                                          |
 | `toolset`  | The `template` documentation topic (~7K), as a host's agent gets it. **What the editor ships.**                                                | `template_read`'s first answer carries the entries the edit needs; the rest are topics `get_documentation` reads |
 
-See `packages/agent-tools/src/templates/contextStrategies.ts`.
+See `packages/agent-tools/src/records/template/contextStrategies.ts`.
 
 ## Cases
 
-`cases.ts` has 17 edits across two starting templates: renames, styling, navigation, lists over store
+`cases.ts` has edits on small and large starting templates: renames, styling, navigation, lists over store
 data, queries, routes and tabs, forms with validation, conditionals, a responsive grid, and a
-confirmation dialog. Each has a structural check and a hand-written reference solution.
+dialog opened from a row. Each has a structural check and a hand-written reference solution.
 `tests/evalCases.test.ts` runs in CI and proves, for every case, that doing nothing fails the check
 and the reference solution passes it and validates.
 
@@ -34,8 +34,8 @@ A run passes a case when the check holds and the final template has no validatio
 
 ## Running it
 
-It needs a running executor with the models you want to compare, and it spends tokens: 17 cases ×
-3 strategies × each model, with up to 6 model calls per case.
+It needs a running executor with the models you want to compare, and it spends tokens: every case ×
+every strategy × each model, with up to 6 model calls per case.
 
 ```sh
 WE_EVAL_TOKEN=<token> \
@@ -47,16 +47,22 @@ pnpm --filter @we/app-shell eval:context
 eval imports the package's `dist/`, not its source, so a run on a stale build measures the code as
 it was, and nothing says so.
 
-| Variable             | Default                  |                                                                                                                  |
-| -------------------- | ------------------------ | ---------------------------------------------------------------------------------------------------------------- |
-| `WE_EVAL_URL`        | `http://localhost:12000` | The executor's HTTP base.                                                                                        |
-| `WE_EVAL_TOKEN`      | none                     | A token with `AI_PROMPT`. For the desktop app's executor, the `--admin-credential` in `pgrep -fa ad4m-executor`. |
-| `WE_EVAL_MODELS`     | `default`                | Model names or ids as Settings → AI shows them, comma-separated. `default` is the node's default LLM.            |
-| `WE_EVAL_STRATEGIES` | all four                 | Any of `full,sections,lookup,toolset`.                                                                           |
-| `WE_EVAL_CASES`      | all at the chosen scale  | Case ids from `cases.ts`. Overrides `WE_EVAL_SCALE`.                                                             |
-| `WE_EVAL_SCALE`      | `small`                  | `small`, `large`, or both. See **Two scales** below — a large run costs several times more.                      |
-| `WE_EVAL_REPEAT`     | `1`                      | Runs per combination. Models are not deterministic; use 3 before drawing a conclusion.                           |
-| `WE_EVAL_TIMEOUT`    | `180`                    | Seconds one turn may take. Raise it for a local model — see below.                                               |
+| Variable                  | Default                                  |                                                                                                       |
+| ------------------------- | ---------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| `WE_EVAL_URL`             | `http://localhost:12000`                 | The executor's HTTP base.                                                                             |
+| `WE_EVAL_TOKEN`           | none                                     | A token with `AI_PROMPT`. See below.                                                                  |
+| `WE_EVAL_MODELS`          | `default`                                | Model names or ids as Settings → AI shows them, comma-separated. `default` is the node's default LLM. |
+| `WE_EVAL_STRATEGIES`      | all four                                 | Any of `full,sections,lookup,toolset`.                                                                |
+| `WE_EVAL_CASES`           | all at the chosen scale                  | Case ids from `cases.ts`. Overrides `WE_EVAL_SCALE`.                                                  |
+| `WE_EVAL_SCALE`           | `small`                                  | `small`, `large`, or both. See **Two scales** below — a large run costs several times more.           |
+| `WE_EVAL_REPEAT`          | `1`                                      | Runs per combination. Models are not deterministic; use 3 before drawing a conclusion.                |
+| `WE_EVAL_TIMEOUT`         | `180`                                    | Seconds one turn may take. Raise it for a local model — see below.                                    |
+| `WE_EVAL_TEMPLATE_BUDGET` | high enough to send every template whole | The most characters of the template a request carries. Lower it to measure what bounding does.        |
+
+For the token, start an executor of your own with `AD4M_ADMIN_CREDENTIAL=<a value you choose>` on a data
+folder that has the models you want. Pass that value as `WE_EVAL_TOKEN`, and the executor's address as
+`WE_EVAL_URL`. An app token with `AI_PROMPT` works too. The desktop app's executor takes a free port
+between 12000 and 13000, so the default address may not be the one it is on.
 
 Start small: `WE_EVAL_CASES=rename-heading,todo-tasks WE_EVAL_STRATEGIES=full` confirms the setup
 before a full run.
@@ -66,17 +72,16 @@ before a full run.
 The cases come in two groups, and mixing them in one run produces a number that cannot be compared
 with anything.
 
-**`small`** — seventeen cases on `blank` (394 chars) and `feed` (1,146). Every baseline so far is
-of these. The template is about 1% of an ~86K payload, so what they measure is the **reference**
+**`small`** — cases on `blank` and `feed`, templates of about a thousand characters or less. The template is about 1% of an ~86K payload, so what they measure is the **reference**
 half of the context budget: which parts of the generated schema reference a strategy puts in front
 of the model. They are nearly blind to the template half — a strategy that sent no template at all
 would still pass most of them.
 
-**`large`** — four cases on `trello` (until 2026-10-27 `kanban`, and "Boards" in the picker), a real template (57,440 chars, 37,516 compacted). Here the
+**`large`** — cases on `trello` and `workshop`, real templates of tens of thousands of characters and more. Here the
 proportions invert and the template is the bigger half. These exist to measure what bounding the
 template does, which the small cases cannot see.
 
-One of the four turns on something no small case can reach. Trello shares shapes: its card is one
+One of the `trello` cases turns on something no small case can reach. Trello shares shapes: its card is one
 shape used four times, its column header one used twice. So `trello-card-radius` ("the cards") is
 right only when the shape itself changes — a model that patches one use leaves three cards behind.
 
@@ -198,3 +203,25 @@ Raising it needs a dispatcher with `headersTimeout` disabled, which means adding
   cost. A provider caches a repeated system prompt, so `full` is far cheaper on Claude than this
   column suggests. Sections loaded through tools sit in the conversation, not the system prompt, so
   they are not cached.
+
+# Persona eval
+
+Measures the space's assistant: five people come to a Blank slate space and say what it is for, and
+after each turn a few checks read the space itself — its kinds of record, its records, its layout,
+its look. The checks never read the reply's wording, so a persona passes when the space became what
+was asked for, however the assistant put it.
+
+It runs `runAssistant` from `@we/agent-tools`, the agent the app's panel runs, in an in-memory space,
+with the model reached through a live node. The personas are in `assistant/personas.ts`, each with
+core turns and one stretch turn (a globe, a canvas, a graph, something unusual), scored apart. A turn
+whose `needs` names a tool not built yet is skipped and the report says so; when the tool lands, add
+it to `AVAILABLE` in `assistant/assistant.eval.ts`.
+
+`tests/assistantPersonas.test.ts` runs in CI and proves every check fails on an untouched space.
+
+```sh
+WE_EVAL_URL=http://localhost:12000 WE_EVAL_TOKEN=… pnpm --filter @we/app-shell eval:assistant
+# WE_EVAL_MODELS=a,b to compare models; WE_EVAL_PERSONAS=book-club to run one
+```
+
+A report and the raw results are written under `eval/results/assistant-<time>/`.

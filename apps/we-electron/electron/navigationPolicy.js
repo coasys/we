@@ -10,8 +10,20 @@
  * list for free.
  */
 
-/** Origins allowed to load in this window, hold media permissions, and receive navigation. */
-export function trustedOrigins({ appUrl, seedPorts = {}, launcherPort = 9080 } = {}) {
+/**
+ * Origins allowed to load in this window, hold media permissions, and receive navigation.
+ *
+ * `appDevServers` are the development servers the seed gives its apps (`paths.devServer`), and count
+ * only with `development`: a packaged build never loads one, so there whatever happens to answer on
+ * that port is a stranger.
+ */
+export function trustedOrigins({
+  appUrl,
+  seedPorts = {},
+  launcherPort = 9080,
+  development = false,
+  appDevServers = [],
+} = {}) {
   const origins = new Set();
   const add = (url) => {
     const origin = safeOrigin(url);
@@ -27,6 +39,19 @@ export function trustedOrigins({ appUrl, seedPorts = {}, launcherPort = 9080 } =
   // embed URLs from this same file, so the host trusts exactly the origins the app will load
   // rather than a second list that drifts from it.
   for (const port of Object.values(seedPorts)) add(`http://localhost:${port}`);
+
+  // In development an app that names its own server is loaded from there instead: the same address
+  // `resolveAppUrl` builds in `@we/app-shell`'s desktop platform. An entry with no port is skipped,
+  // since `http://localhost` alone is an origin nobody named. So is one on any other host: whatever
+  // the seed says, this list decides who holds the camera and may take over the window, and only this
+  // machine's own servers may. Read from the parsed address, so a port cannot smuggle a host in.
+  if (development) {
+    for (const server of appDevServers) {
+      if (!server?.port) continue;
+      const url = `http://${server.host || 'localhost'}:${server.port}`;
+      if (isLocalhost(url)) add(url);
+    }
+  }
 
   return origins;
 }
@@ -54,6 +79,15 @@ export function safeOrigin(url) {
     return url ? new URL(url).origin : null;
   } catch {
     return null;
+  }
+}
+
+/** Whether a URL is on `localhost` itself, by that name: not a name that merely contains it. */
+function isLocalhost(url) {
+  try {
+    return new URL(url).hostname === 'localhost';
+  } catch {
+    return false;
   }
 }
 

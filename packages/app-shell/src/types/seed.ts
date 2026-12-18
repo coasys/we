@@ -147,6 +147,15 @@ export interface WeSeedFile {
   bundles?: string[];
 
   /**
+   * Examples this deployment offers in its library, by id, each read from
+   * `bundles/examples/<id>.example.json`.
+   *
+   * An example is a whole composition to look at and fork, not an app a space runs. Omit to offer none.
+   * `pnpm --filter @we/app-shell generate-bundles` writes them into the build.
+   */
+  examples?: string[];
+
+  /**
    * Built-in view ids this deployment ships — a space's *sections*, as opposed to `templates`, which
    * are whole interfaces.
    *
@@ -181,11 +190,6 @@ export interface WeSeedFile {
 
   /** Host app customization (WE shell) — optional white-labeling */
   host?: {
-    /** Theme overrides for the host */
-    theme?: {
-      colors?: Record<string, string>;
-      fonts?: Record<string, string>;
-    };
     /** Launcher UI customization */
     ui?: {
       /** Custom boot screen schema (replaces default) */
@@ -201,6 +205,12 @@ export interface WeSeedFile {
        * Defaults to WE's own. An agent may choose one of their own copies instead.
        */
       app?: string;
+      /**
+       * Whether this deployment offers the assistant: the panel that builds the space on screen and
+       * holds the person's own conversations. Default true. A white-label whose app has not taken it
+       * on says `false`, and it never opens, not even over a new space.
+       */
+      assistant?: boolean;
     };
   };
 
@@ -231,8 +241,9 @@ export interface WeSeedFile {
      */
     linkServerUrl?: string;
     /**
-     * The `ad4m-executor` binary the desktop hosts bundle, relative to the workspace root (or
-     * absolute). Required — `setup-workspace` and `validate-seed` both fail without it.
+     * An `ad4m-executor` binary of your own for the desktop hosts to run, relative to the workspace
+     * root (or absolute). Leave it out to run the one that matches the pinned AD4M version, which
+     * `pnpm ad4m:executor` downloads.
      */
     executorPath?: string;
     /**
@@ -309,6 +320,11 @@ export interface WeSeedFile {
      * update only over the same id. Default `io.weco.we`; `desktop.appId` is not used.
      */
     appId?: string;
+    /**
+     * The icon, as an SVG file relative to the repository root. Default `desktop.icon`, else WE's
+     * own mark.
+     */
+    icon?: string;
   };
 
   /** Electron-specific configuration */
@@ -316,6 +332,14 @@ export interface WeSeedFile {
     /** Path to the built app dist (relative to we-electron) */
     appDistPath?: string;
     /** Base port for Express servers serving embedded app bundles */
+    basePort?: number;
+  };
+
+  /** Tauri-specific configuration */
+  tauri?: {
+    /** Path to the built app dist (relative to we-tauri) */
+    appDistPath?: string;
+    /** Base port for the servers serving embedded app bundles. Default `8080`. */
     basePort?: number;
   };
 
@@ -334,6 +358,20 @@ export interface WeSeedFile {
    * create dialog to offer. Absent, a space starts with its structure and nothing else.
    */
   spaceStarters?: SpaceStarter[];
+
+  /**
+   * The hosting index this app lists hosts from, and that a host's operator lists their computer on,
+   * for each network a build can belong to (`WE_NETWORK`): a build reads its own network's, e.g.
+   * `{ "production": "https://hosting.example.org", "staging": "https://hosting-staging.example.org" }`.
+   * Each address is also allowed as an image source, for the hosts' pictures.
+   *
+   * Absent, or absent for the build's network: the host choice lists no hosts (a person can still add
+   * one by its address), and Settings → Hosting can host for free but cannot list this computer.
+   */
+  hostingIndex?: { development?: string; staging?: string; production?: string };
+
+  /** The unit the hosting index's prices are in, as written after a number ("HF"). Omitted, prices show bare. */
+  hostingIndexUnit?: string;
 
   /**
    * The neighbourhood URL of the module marketplace.
@@ -383,27 +421,4 @@ export interface WeSeedFile {
       webUrl?: string;
     };
   }>;
-}
-
-/**
- * Validation result returned by the seed CLI validator.
- */
-export interface SeedValidationResult {
-  valid: boolean;
-  errors?: Array<{ path: string; message: string }>;
-  warnings?: Array<{ path: string; message: string }>;
-}
-
-/**
- * Metadata returned by the seed processor (legacy code-generation tooling).
- */
-export interface SeedMetadata {
-  seed: WeSeedFile;
-  processedAt: string;
-  integrationId: string;
-  outputPaths: {
-    schema: string;
-    components: string;
-    routes: string;
-  };
 }

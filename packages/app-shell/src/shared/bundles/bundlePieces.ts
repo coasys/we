@@ -5,7 +5,7 @@
  * records and nothing a bundle brings can take the id of a built-in or of somebody's own template;
  * every template is stamped with where it came from; and every reference a bundle makes to its own
  * pieces is rewritten to match — a template's `meta.themeId`, and the template the display policy
- * names, the themes a template lists, the page a brand's About opens, and the template and theme a
+ * names, the views a template draws its records with (`meta.recordViews`), the themes a template lists, the page a brand's About opens, and the template and theme a
  * space starter sets. One function for both routes, so a seed bundle and an installed one cannot
  * drift apart in what they put where.
  */
@@ -22,10 +22,15 @@ import {
   type TemplateSchema,
 } from '@we/schema-shared';
 
+import { type SlotNeed, slotNeedsOf } from '../wiring';
+import { requiredRecordTypesOf } from './requiredRecordTypes';
+
 export interface BundlePieces {
   bundleId: string;
   version: string;
   name: string;
+  /** What the bundle says about itself — the line the Social DNA list shows. */
+  description: string;
   icon: string;
   app?: TemplateSchema & { id: string };
   /** Space templates — whole interfaces a space renders with. */
@@ -37,8 +42,12 @@ export interface BundlePieces {
   /** The themes it offers, its default first, each under the bundle's id. */
   themes: BundleTheme[];
   recordTypes: BundleRecordType[];
+  /** Every record type its templates list (`meta.requires.recordTypes`), name to IRI: its own, WE's and the space's. */
+  requiredRecordTypes: Record<string, string>;
   /** The workflows its records move through, installed when a space is set up for it. */
   workflows: WorkflowDefinition[];
+  /** The slots its workflows count by (`needsRoles`, `needsParts`), which each space wires to its own roles. */
+  slots: SlotNeed[];
   /** Its declared operations, by bare name — registered under its id while it is here. */
   operations: Record<string, OperationDefinition>;
   /** The policy, with the template it names already put under the bundle's id. */
@@ -60,6 +69,7 @@ export function bundlePieces(bundle: Bundle): BundlePieces {
   // A theme named by its id in the bundle means the bundle's theme; any other is left as written,
   // since it may be a built-in the app expects to be there.
   const themeRef = (themeId: string) => (own.has(themeId) ? id(themeId) : themeId);
+  const ownTemplates = new Set((bundle.templates ?? []).map((t) => t.id));
 
   const land = (template: TemplateSchema & { id: string }): TemplateSchema & { id: string } => {
     const copy = JSON.parse(JSON.stringify(template)) as TemplateSchema & { id: string };
@@ -67,17 +77,27 @@ export function bundlePieces(bundle: Bundle): BundlePieces {
     copy.source = { bundle: bundle.id, version: bundle.version, piece: template.id };
     if (copy.meta.themeId) copy.meta.themeId = themeRef(copy.meta.themeId);
     if (copy.meta.themeIds) copy.meta.themeIds = copy.meta.themeIds.map(themeRef);
+    // A record's view is named by id, or written out in place; only a name of the bundle's own moves.
+    if (copy.meta.recordViews) {
+      copy.meta.recordViews = Object.fromEntries(
+        Object.entries(copy.meta.recordViews).map(([type, view]) => [
+          type,
+          typeof view === 'string' && ownTemplates.has(view) ? id(view) : view,
+        ]),
+      );
+    }
     return copy;
   };
 
   // A starter's template and theme, named by their ids in the bundle, land on the bundle's pieces.
-  const ownTemplates = new Set((bundle.templates ?? []).map((t) => t.id));
   const landStarter = (starter: SpaceStarter): SpaceStarter => {
     const settings = { ...starter.settings };
     const template = settings.defaultTemplateId;
     if (typeof template === 'string' && ownTemplates.has(template)) settings.defaultTemplateId = id(template);
     if (typeof settings.defaultThemeId === 'string') settings.defaultThemeId = themeRef(settings.defaultThemeId);
-    return { ...starter, ...(starter.settings ? { settings } : {}) };
+    // The template a starter forks into the space, named the same way: forked from the landed piece.
+    const fork = starter.template && ownTemplates.has(starter.template) ? { template: id(starter.template) } : {};
+    return { ...starter, ...(starter.settings ? { settings } : {}), ...fork };
   };
 
   const templates = (bundle.templates ?? []).map(land);
@@ -85,6 +105,7 @@ export function bundlePieces(bundle: Bundle): BundlePieces {
     bundleId: bundle.id,
     version: bundle.version,
     name: bundle.name,
+    description: bundle.description,
     icon: bundle.icon || 'app-window',
     ...(bundle.app ? { app: land(bundle.app) } : {}),
     spaceTemplates: templates.filter((t) => t.meta.role !== 'view'),
@@ -92,7 +113,14 @@ export function bundlePieces(bundle: Bundle): BundlePieces {
     pages: (bundle.pages ?? []).map(land),
     themes: themes.map((theme) => ({ ...theme, id: id(theme.id) })),
     recordTypes: bundle.recordTypes ?? [],
+    requiredRecordTypes: requiredRecordTypesOf([
+      bundle.app,
+      ...(bundle.templates ?? []),
+      ...(bundle.pages ?? []),
+      bundle.base,
+    ]),
     workflows: bundle.workflows ?? [],
+    slots: slotNeedsOf(bundle),
     operations: bundle.operations ?? {},
     ...(bundle.display
       ? {

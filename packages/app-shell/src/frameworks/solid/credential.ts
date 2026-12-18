@@ -9,3 +9,6 @@ import { createCredential } from '@shared/credential';
 import { solidReactivity } from '@we/reactivity-solid';
 
 export const credential = createCredential(solidReactivity);
+
+/** Separate host-only secret for SMTP: index login must never submit the mail password. */
+export const smtpCredential = createCredential(solidReactivity);

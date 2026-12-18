@@ -295,7 +295,9 @@ describe.each(reactivityPorts)('the status part, under %s', (_name, makePort) =>
         members = createSpaceStatus({
           ...h.ctx,
           sessionStore: { ...h.ctx.sessionStore, lifecycle: () => lifecycle },
+          // One signal stands for whichever surface is open.
           settingsOpenFor: settingsFor,
+          panelInSight: () => true,
           settingsViewOpen: viewOpen,
         }).members;
       }),
@@ -304,6 +306,13 @@ describe.each(reactivityPorts)('the status part, under %s', (_name, makePort) =>
   }
 
   const tick = (ms = 0) => vi.advanceTimersByTimeAsync(ms);
+
+  /** The settings go from `from` to `to`, and the Status section drawn for one is drawn for the other. */
+  const walk = (built: Awaited<ReturnType<typeof build>>, from: string, to: string) => {
+    built.openSettingsFor(to);
+    built.members.unwatchSpaceStatus(from, 'panel');
+    built.members.watchSpaceStatus(to, 'panel');
+  };
 
   it('reads nothing until a Status section opens', async () => {
     const { members, statusReads, logReads } = await build();
@@ -318,7 +327,7 @@ describe.each(reactivityPorts)('the status part, under %s', (_name, makePort) =>
     const { members, openSettingsFor, answer } = await build();
     answer.status = status({ state: 'local' });
     openSettingsFor('ds-b');
-    members.watchSpaceStatus('ds-b');
+    members.watchSpaceStatus('ds-b', 'panel');
     await tick();
 
     expect(members.spaceStatus()).toMatchObject({ phase: 'ready', state: 'Only on this device', light: '' });
@@ -328,7 +337,7 @@ describe.each(reactivityPorts)('the status part, under %s', (_name, makePort) =>
   it('reads the open space every 5 seconds, and stops when its settings close', async () => {
     const { members, statusReads, openSettingsFor } = await build();
     openSettingsFor('ds-a');
-    members.watchSpaceStatus('ds-a');
+    members.watchSpaceStatus('ds-a', 'panel');
     await tick();
 
     expect(statusReads).toEqual(['ds-a']);
@@ -338,12 +347,14 @@ describe.each(reactivityPorts)('the status part, under %s', (_name, makePort) =>
     await tick(5_000);
     expect(statusReads).toEqual(['ds-a', 'ds-a']);
 
+    // The panel closes, and its Status section goes with it.
     openSettingsFor(null);
+    members.unwatchSpaceStatus('ds-a', 'panel');
     await tick(20_000);
     expect(statusReads).toEqual(['ds-a', 'ds-a']);
     expect(members.spaceStatus().phase).toBe('off');
 
-    // The watch went with the settings: opening them again starts nothing until Status is chosen.
+    // Opening the settings again starts nothing until the section is drawn.
     openSettingsFor('ds-a');
     await tick(10_000);
     expect(statusReads).toEqual(['ds-a', 'ds-a']);
@@ -352,7 +363,7 @@ describe.each(reactivityPorts)('the status part, under %s', (_name, makePort) =>
   it('ignores a watch for a space whose settings are not open', async () => {
     const { members, statusReads, openSettingsFor } = await build();
     openSettingsFor('ds-b');
-    members.watchSpaceStatus('ds-a');
+    members.watchSpaceStatus('ds-a', 'panel');
     await tick(10_000);
 
     expect(statusReads).toEqual([]);
@@ -363,7 +374,7 @@ describe.each(reactivityPorts)('the status part, under %s', (_name, makePort) =>
     let answerFirst!: (read: DatasetStatus) => void;
     answer.status = new Promise<DatasetStatus>((resolve) => (answerFirst = resolve));
     openSettingsFor('ds-a');
-    members.watchSpaceStatus('ds-a');
+    members.watchSpaceStatus('ds-a', 'panel');
     await tick();
 
     // A read slower than the interval is not overlapped by the next one.
@@ -390,20 +401,23 @@ describe.each(reactivityPorts)('the status part, under %s', (_name, makePort) =>
     expect(members.spaceSync()['ds-a']).toEqual({ light: 'synced', label: 'Synced' });
   });
 
-  it('follows the settings to another space with Status open, and never shows or copies the last one’s log', async () => {
-    const { h, members, statusReads, logReads, openSettingsFor } = await build();
+  it('moves with the section to another space, and never shows or copies the last one’s log', async () => {
+    const built = await build();
+    const { h, members, statusReads, logReads, openSettingsFor } = built;
     openSettingsFor('ds-a');
-    members.watchSpaceStatus('ds-a');
+    members.watchSpaceStatus('ds-a', 'panel');
     await tick();
     members.followSpaceLog(false);
     expect(members.spaceLog().text).toMatch(/ds-a line 1$/);
 
-    // The docked panel stays on Status as you walk to another space.
+    // The docked panel stays on Status as you walk to another space. Before its section is drawn
+    // there, nothing of the last one shows.
     openSettingsFor('ds-b');
     expect(members.spaceLog().text).toBe('');
     expect(members.spaceLog().available).toBe(false);
     await members.copySpaceLog();
     expect(h.platform.copied).toEqual([]);
+    walk(built, 'ds-a', 'ds-b');
 
     await tick();
     expect(statusReads).toEqual(['ds-a', 'ds-b']);
@@ -420,10 +434,52 @@ describe.each(reactivityPorts)('the status part, under %s', (_name, makePort) =>
     expect(statusReads).toEqual(['ds-a', 'ds-b', 'ds-b']);
   });
 
+  it('reads the Settings page’s space while it covers a docked panel, then the panel’s again', async () => {
+    const { members, statusReads, logReads, openSettingsFor, answer } = await build();
+    answer.log = (_after, id) => (id === 'ds-b' ? null : { lines: [], next: 0, dropped: false });
+    openSettingsFor('ds-a');
+    members.watchSpaceStatus('ds-a', 'panel');
+    await tick();
+
+    // The page opens over the panel: nothing is read until its own Status section is drawn.
+    openSettingsFor('ds-b');
+    await tick(10_000);
+    expect(statusReads).toEqual(['ds-a']);
+    expect(members.spaceStatus().phase).toBe('off');
+    members.watchSpaceStatus('ds-b', 'page');
+    await tick();
+    expect(statusReads).toEqual(['ds-a', 'ds-b']);
+    expect(members.spaceLog().available).toBe(false);
+
+    // The page closes. The panel's section is still drawn, and its log is asked for again.
+    openSettingsFor('ds-a');
+    members.unwatchSpaceStatus('ds-b', 'page');
+    await tick();
+    expect(statusReads).toEqual(['ds-a', 'ds-b', 'ds-a']);
+    expect(logReads.map((r) => r.id)).toEqual(['ds-a', 'ds-b', 'ds-a']);
+    expect(members.spaceLog().available).toBe(true);
+  });
+
+  it('keeps reading while another section still holds the same space', async () => {
+    const { members, statusReads, openSettingsFor } = await build();
+    openSettingsFor('ds-a');
+    members.watchSpaceStatus('ds-a', 'panel');
+    members.watchSpaceStatus('ds-a', 'panel');
+    await tick();
+    members.unwatchSpaceStatus('ds-a', 'panel');
+    await tick(5_000);
+    expect(statusReads).toEqual(['ds-a', 'ds-a']);
+
+    members.unwatchSpaceStatus('ds-a', 'panel');
+    await tick(10_000);
+    expect(statusReads).toEqual(['ds-a', 'ds-a']);
+    expect(members.spaceStatus().phase).toBe('off');
+  });
+
   it('stops when the settings go to no space, and starts nothing for the next one', async () => {
     const { members, statusReads, logReads, openSettingsFor } = await build();
     openSettingsFor('ds-a');
-    members.watchSpaceStatus('ds-a');
+    members.watchSpaceStatus('ds-a', 'panel');
     await tick();
 
     // The panel draws its "open a space" note, so the Status tab is gone with it.
@@ -440,7 +496,7 @@ describe.each(reactivityPorts)('the status part, under %s', (_name, makePort) =>
   it('says a failed read, keeping what an earlier one read', async () => {
     const { members, openSettingsFor, answer } = await build();
     openSettingsFor('ds-a');
-    members.watchSpaceStatus('ds-a');
+    members.watchSpaceStatus('ds-a', 'panel');
     await tick();
     answer.status = new Error('not found');
     await tick(5_000);
@@ -452,7 +508,7 @@ describe.each(reactivityPorts)('the status part, under %s', (_name, makePort) =>
   it('says status is not available on a backend whose spaces never sync', async () => {
     const { members, openSettingsFor } = await build({ withStatus: false });
     openSettingsFor('ds-a');
-    members.watchSpaceStatus('ds-a');
+    members.watchSpaceStatus('ds-a', 'panel');
     await tick();
 
     expect(members.spaceStatus().phase).toBe('unavailable');
@@ -462,7 +518,7 @@ describe.each(reactivityPorts)('the status part, under %s', (_name, makePort) =>
   it('follows the log every 2 seconds from where it left off, pauses, and starts again for another level', async () => {
     const { members, logReads, openSettingsFor } = await build();
     openSettingsFor('ds-a');
-    members.watchSpaceStatus('ds-a');
+    members.watchSpaceStatus('ds-a', 'panel');
     await tick();
     await tick(2_000);
 
@@ -493,7 +549,7 @@ describe.each(reactivityPorts)('the status part, under %s', (_name, makePort) =>
     const { h, members, logReads, openSettingsFor, answer } = await build();
     answer.log = () => null;
     openSettingsFor('ds-a');
-    members.watchSpaceStatus('ds-a');
+    members.watchSpaceStatus('ds-a', 'panel');
     expect(members.spaceLog().available).toBe(false);
     await tick();
 
@@ -509,9 +565,9 @@ describe.each(reactivityPorts)('the status part, under %s', (_name, makePort) =>
     await tick();
     expect(logReads).toHaveLength(1);
     answer.log = () => ({ lines: [], next: 0, dropped: false });
-    members.watchSpaceStatus('');
+    members.unwatchSpaceStatus('ds-a', 'panel');
     openSettingsFor('ds-a');
-    members.watchSpaceStatus('ds-a');
+    members.watchSpaceStatus('ds-a', 'panel');
     await tick();
     expect(logReads).toHaveLength(2);
     expect(members.spaceLog().available).toBe(true);
@@ -521,7 +577,7 @@ describe.each(reactivityPorts)('the status part, under %s', (_name, makePort) =>
     const { members, logReads, openSettingsFor, answer } = await build();
     answer.log = () => new Error('executor restarting');
     openSettingsFor('ds-a');
-    members.watchSpaceStatus('ds-a');
+    members.watchSpaceStatus('ds-a', 'panel');
     await tick();
     await tick(2_000);
 
@@ -533,7 +589,7 @@ describe.each(reactivityPorts)('the status part, under %s', (_name, makePort) =>
     const { members, openSettingsFor, answer } = await build();
     answer.log = () => ({ lines: [], next: 9, dropped: true });
     openSettingsFor('ds-a');
-    members.watchSpaceStatus('ds-a');
+    members.watchSpaceStatus('ds-a', 'panel');
     await tick();
 
     expect(members.spaceLog().dropped).toBe(true);
@@ -552,7 +608,7 @@ describe.each(reactivityPorts)('the status part, under %s', (_name, makePort) =>
       dropped: false,
     });
     openSettingsFor('ds-a');
-    members.watchSpaceStatus('ds-a');
+    members.watchSpaceStatus('ds-a', 'panel');
     await tick();
     expect(members.spaceLog().dropped).toBe(false);
 
@@ -574,7 +630,7 @@ describe.each(reactivityPorts)('the status part, under %s', (_name, makePort) =>
       dropped: false,
     });
     openSettingsFor('ds-a');
-    members.watchSpaceStatus('ds-a');
+    members.watchSpaceStatus('ds-a', 'panel');
     await tick();
     expect(members.spaceLog().dropped).toBe(false);
 
@@ -596,7 +652,7 @@ describe.each(reactivityPorts)('the status part, under %s', (_name, makePort) =>
       dropped: false,
     });
     openSettingsFor('ds-a');
-    members.watchSpaceStatus('ds-a');
+    members.watchSpaceStatus('ds-a', 'panel');
     await tick();
 
     expect(members.spaceLog().text).toMatch(/^\S+ ERROR x+$/);
@@ -606,7 +662,7 @@ describe.each(reactivityPorts)('the status part, under %s', (_name, makePort) =>
   it('leaves the log as it is when a read brings nothing new', async () => {
     const { members, logReads, openSettingsFor, answer } = await build();
     openSettingsFor('ds-a');
-    members.watchSpaceStatus('ds-a');
+    members.watchSpaceStatus('ds-a', 'panel');
     await tick();
     const before = members.spaceLog();
 
@@ -622,7 +678,7 @@ describe.each(reactivityPorts)('the status part, under %s', (_name, makePort) =>
   it('copies the log to the clipboard', async () => {
     const { h, members, openSettingsFor } = await build();
     openSettingsFor('ds-a');
-    members.watchSpaceStatus('ds-a');
+    members.watchSpaceStatus('ds-a', 'panel');
     await tick();
     await members.copySpaceLog();
 
@@ -659,7 +715,7 @@ describe.each(reactivityPorts)('the status part, under %s', (_name, makePort) =>
     const { h, members, openSettingsFor, openSettingsView, answer } = await build();
     answer.status = status({ outbound: { queuedDiffs: 3, queuedBytes: 900, parkedDiffs: 0 } });
     openSettingsFor('ds-a');
-    members.watchSpaceStatus('ds-a');
+    members.watchSpaceStatus('ds-a', 'panel');
     await tick();
     // While the Status section is open, the changes it read as waiting keep the light amber.
     expect(members.spaceSync()['ds-a']).toEqual({ light: 'waiting', label: 'Syncing' });
@@ -682,13 +738,14 @@ describe.each(reactivityPorts)('the status part, under %s', (_name, makePort) =>
   });
 
   it('drops a late answer for the space the watch left, of its status and of its log', async () => {
-    const { members, statusReads, logReads, openSettingsFor, answer } = await build();
+    const built = await build();
+    const { members, statusReads, logReads, openSettingsFor, answer } = built;
     let answerA!: (read: DatasetStatus) => void;
     let answerALog!: (log: DatasetLog) => void;
     answer.status = new Promise<DatasetStatus>((resolve) => (answerA = resolve));
     answer.log = () => new Promise<DatasetLog>((resolve) => (answerALog = resolve));
     openSettingsFor('ds-a');
-    members.watchSpaceStatus('ds-a');
+    members.watchSpaceStatus('ds-a', 'panel');
     await tick();
     expect(statusReads).toEqual(['ds-a']);
     expect(logReads.map((r) => r.id)).toEqual(['ds-a']);
@@ -700,7 +757,7 @@ describe.each(reactivityPorts)('the status part, under %s', (_name, makePort) =>
       next: 1,
       dropped: false,
     });
-    openSettingsFor('ds-b');
+    walk(built, 'ds-a', 'ds-b');
     await tick();
     expect(statusReads).toEqual(['ds-a', 'ds-b']);
     expect(logReads.map((r) => r.id)).toEqual(['ds-a', 'ds-b']);

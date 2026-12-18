@@ -20,12 +20,12 @@ import {
   shadow,
   space,
   TYPE_ROLE_KEYS,
-  type TypeRole,
+  TYPE_ROLES,
   type TypeRoleKey,
   typeRoleVar,
 } from '@we/tokens';
 
-import type { ComponentOverride, ThemeOverrides, TypeStyle } from './overrides';
+import type { ComponentOverride, ThemeOverrides } from './overrides';
 
 /**
  * A shadow token as the value a component reads. `glow` has no variable of its own — it is written
@@ -64,17 +64,25 @@ const TYPE_VALUE: Record<TypeRoleKey, (value: string) => string> = {
   letterSpacing: (v) => (has(font.letterSpacing, v) ? `var(--we-letter-spacing-${v})` : v),
   lineHeight: (v) => (has(font.lineHeight, v) ? `var(--we-line-height-${v})` : v),
   textTransform: (v) => v,
+  stretch: (v) => v,
   color: roleColor,
 };
 
-/** Write each type role a theme sets: `--we-type-heading-weight: 300`. */
+/**
+ * Write every type role: `--we-type-heading-weight: 300` where the theme sets it, `initial` where it
+ * does not.
+ *
+ * All of them, because a theme may be applied below another (a space's inside the app's). One that says
+ * nothing of its headings' colour otherwise inherited the colour the theme around it gave its own.
+ * `initial` is a custom property with no value, which each reader answers with its own fallback.
+ */
 export function writeTypeStyles(theme: ThemeOverrides, into: Record<string, string>): void {
-  for (const [role, style] of Object.entries(theme.typeStyles ?? {}) as [TypeRole, TypeStyle][]) {
+  for (const role of TYPE_ROLES) {
+    const style = theme.typeStyles?.[role];
     for (const key of Object.keys(TYPE_ROLE_KEYS) as TypeRoleKey[]) {
       if (!roleTakes(role, key)) continue;
       const value = style?.[key];
-      if (value === undefined || value === '') continue;
-      into[typeRoleVar(role, key)] = TYPE_VALUE[key](String(value));
+      into[typeRoleVar(role, key)] = value === undefined || value === '' ? 'initial' : TYPE_VALUE[key](String(value));
     }
   }
 }
@@ -90,6 +98,7 @@ export const COMPONENT_TYPE_PROPERTIES: Record<string, TypeRoleKey> = {
   letterSpacing: 'letterSpacing',
   lineHeight: 'lineHeight',
   textTransform: 'textTransform',
+  fontStretch: 'stretch',
 };
 
 function writeOverride(

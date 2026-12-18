@@ -138,7 +138,7 @@ describe('the picker offers the app apart from the templates', () => {
     expect(edit).toBeDefined();
     expect((edit!.props as Record<string, unknown>).condition).toEqual({ $: 'app.editable' });
     const steps = clickOf(edit!) as { $invoke?: string; args?: unknown[] }[];
-    expect(actionNames(steps)).toEqual(['editorStore.editApp']);
+    expect(actionNames(steps)).toEqual(['weApp.editor.editApp']);
     expect(steps[0].args).toEqual([{ $: 'app.value' }]);
   });
 
@@ -146,13 +146,13 @@ describe('the picker offers the app apart from the templates', () => {
     expect(fork).toBeDefined();
     expect(fork!.type).toBe('we-tooltip');
     const steps = clickOf(fork!) as { $invoke?: string; args?: unknown[] }[];
-    expect(actionNames(steps)).toEqual(['editorStore.forkApp']);
+    expect(actionNames(steps)).toEqual(['weApp.editor.forkApp']);
     expect(steps[0].args).toEqual([{ $: 'app.value' }]);
   });
 
   it('comes before the templates', () => {
     const text = JSON.stringify(picker);
-    expect(text.indexOf('templateStore.appTemplateOptions')).toBeGreaterThan(-1);
-    expect(text.indexOf('templateStore.appTemplateOptions')).toBeLessThan(text.indexOf('appearance.switcherGroups'));
+    expect(text.indexOf('weApp.templates.appTemplateOptions')).toBeGreaterThan(-1);
+    expect(text.indexOf('weApp.templates.appTemplateOptions')).toBeLessThan(text.indexOf('appearance.switcherGroups'));
   });
 });

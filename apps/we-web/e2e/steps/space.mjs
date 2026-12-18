@@ -15,41 +15,29 @@ import { until } from '@we/e2e/waits';
 /**
  * How many are in this page's call, or null when the page is not in a call.
  *
- * Read where the call says it: the "N participants" line of the call's own settings popover, which
- * counts the tiles the stage shows. The bar carries no count of its own any more, so the popover is
- * opened for the read and put back the way it was found — closed, unless it was already open — so a
- * poll leaves nothing on screen that a test step would then have to work around.
+ * Counted on the stage, the way a person would: the participant tiles it shows (`data-call-tile`,
+ * one per person, yourself included). Alone with no picture the stage shows "Only you're here." in
+ * place of the one tile, which counts as 1. Nothing is opened for the read.
  *
  * In a call means a "Leave the call" button on screen: the stage's bar, or the strip that stands in
- * for it while the stage is put away. The count lives on the stage, so a call with the stage put
+ * for it while the stage is put away. The people are on the stage, so a call with the stage put
  * away is an error rather than a guess.
  */
 export async function inTheCall(page) {
   const leave = page.getByRole('button', { name: 'Leave the call' });
   if (!(await anyVisible(leave))) return null;
-  const count = page.getByText(PARTICIPANTS, { exact: true });
-  if (await anyVisible(count)) return participants(count);
-  const toggle = await openCallSettings(page);
-  if (!toggle) {
-    // The call ended between the two looks, or the stage is not on screen to hold the count.
-    if (!(await anyVisible(leave))) return null;
-    throw new Error('in a call, but the stage is not on screen, so nothing says how many are in it');
-  }
-  try {
-    await count.first().waitFor({ state: 'visible', timeout: 5_000 });
-    return await participants(count);
-  } finally {
-    // The same control again: the gear and the menu line both toggle the popover.
-    await toggle().catch(() => {});
-  }
+  const tiles = await visibleCount(page.locator('[data-call-tile]'));
+  if (tiles > 0) return tiles;
+  if (await anyVisible(page.getByText("Only you're here.", { exact: true }))) return 1;
+  // The call ended between the two looks, or the stage is not on screen to show anyone.
+  if (!(await anyVisible(leave))) return null;
+  throw new Error('in a call, but the stage is not on screen, so nothing says how many are in it');
 }
 
-const PARTICIPANTS = /^\d+ participants?$/;
-
-async function participants(locator) {
-  const texts = await locator.allInnerTexts();
-  const shown = texts.map((t) => t.trim()).find((t) => PARTICIPANTS.test(t));
-  return shown === undefined ? null : Number.parseInt(shown, 10);
+async function visibleCount(locator) {
+  let n = 0;
+  for (const el of await locator.all()) if (await el.isVisible()) n += 1;
+  return n;
 }
 
 async function anyVisible(locator) {
@@ -58,27 +46,34 @@ async function anyVisible(locator) {
 }
 
 /**
- * Opens the call settings popover through the bar, and resolves with what closes it again — or null
- * when there is no bar to open it from. The gear while the bar has room, the "Call settings…" line
- * of its More menu when it does not; the gear has no name of its own, only its tooltip's
- * `aria-description`.
+ * One of the sidebar's three trees, as its `we-tree` host: 'Knowledge' (the space and what it holds),
+ * 'This space' (the Feed, the calls and the views placed there; the default) and 'Social DNA' (each
+ * bundle's Shapes, Flows and Views). The `role=tree` element is in the host's shadow root and its rows
+ * are slotted children, so they are not DOM descendants of it: rows are found from the host.
  */
-async function openCallSettings(page) {
-  const gear = page.locator('[aria-description="Call settings"]');
-  if (await anyVisible(gear)) {
-    const press = () => gear.first().click({ timeout: 5_000 });
-    await press();
-    return press;
-  }
-  const more = page.getByRole('button', { name: 'More controls' });
-  if (!(await anyVisible(more))) return null;
-  const press = async () => {
-    await more.first().click({ timeout: 5_000 });
-    await page.getByRole('menuitem', { name: 'Call settings…' }).first().click({ timeout: 5_000 });
-  };
-  await press();
-  return press;
+export const spaceTree = (page, tree = 'This space') =>
+  page.locator('we-tree').filter({ has: page.getByRole('tree', { name: tree, exact: true }) });
+
+/** A row of one of the sidebar's trees (the Space list unless `tree` names another). */
+export const treeRow = (page, name, tree = 'This space') => spaceTree(page, tree).getByRole('treeitem', { name });
+
+/**
+ * Opens a row of a sidebar tree, as a person does: the tree starts with every row closed, and a row
+ * stays open for that person once opened. Waits for the row, and presses its caret only if it is closed,
+ * so a row left open by an earlier step is not closed again. `row` is a locator.
+ */
+export async function expandRow(row) {
+  await row.first().waitFor({ timeout: 60_000 });
+  if ((await row.first().getAttribute('aria-expanded')) !== 'true') await row.first().locator('[part="caret"]').click();
+  await until(
+    () => row.first().getAttribute('aria-expanded'),
+    (open) => open === 'true',
+    { timeout: 30_000, what: 'the row to open' },
+  );
 }
+
+/** The Calls group, open: the calls are its rows. */
+export const openCalls = (page) => expandRow(treeRow(page, /^Calls\b/));
 
 /** Answers the first-run name prompt, which is per account and covers the page until answered. */
 export async function dismissNamePrompt(page, name = 'Dev') {

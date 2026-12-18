@@ -17,8 +17,8 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { operationCatalog, registerOperations } from '@we/entities';
-import type { ContextData, ContextFragment, StoreEntry } from '@we/schema-shared';
-import { FUNCTION_CATALOGS, listFunctions } from '@we/schema-shared';
+import type { ContextData, ContextFragment, CoreCatalog, StoreEntry } from '@we/schema-shared';
+import { buildCoreCatalog, FUNCTION_CATALOGS, listFunctions, nextCoreCatalog } from '@we/schema-shared';
 import { format, resolveConfig } from 'prettier';
 
 import { aggregateFragments } from './aggregate.js';
@@ -44,12 +44,14 @@ import { extractComponentProps } from './extractors/typescript.js';
 import { designSystemProps } from './fragments/design-system-props.js';
 import { panels } from './fragments/panels.js';
 import { patterns } from './fragments/patterns.js';
+import { recipes } from './fragments/recipes.js';
 import { routing } from './fragments/routing.js';
 import { rules } from './fragments/rules.js';
 import { schemaOperators } from './fragments/schema-operators.js';
 import { storePatterns } from './fragments/store-patterns.js';
 import { actionsNeedingArgs, generateStoresText, storeEntries } from './fragments/stores.js';
 import { layoutFiles } from './layout.js';
+import type { ComponentEntry } from './types.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 // From src/generate.ts: up to ai-context/, up to packages/, up to repo root
@@ -204,6 +206,9 @@ function readContextConfig(pkg: unknown): { name?: string; context?: ContextConf
   return out;
 }
 
+const exportedBy = (name: string | undefined, entries: ComponentEntry[]) =>
+  entries.map((entry) => ({ ...entry, package: name }));
+
 async function discoverFragments(): Promise<ContextFragment[]> {
   const fragments: ContextFragment[] = [];
 
@@ -231,10 +236,10 @@ async function discoverFragments(): Promise<ContextFragment[]> {
         fragments.push({ primitives: extractPrimitives(src) });
         break;
       case 'components':
-        fragments.push({ components: extractComponentProps(src, 'components') });
+        fragments.push({ components: exportedBy(pkg.name, extractComponentProps(src, 'components')) });
         break;
       case 'widgets':
-        fragments.push({ components: extractComponentProps(src, 'widgets') });
+        fragments.push({ components: exportedBy(pkg.name, extractComponentProps(src, 'widgets')) });
         break;
       case 'tokens':
         fragments.push({ tokens: extractTokens(src) });
@@ -294,13 +299,23 @@ async function main() {
   const destructive = extractDestructiveMembers(
     resolve(repoRoot, 'packages/app-shell/src/shared/registries/templateSurface.ts'),
   );
-  // The group each store member is granted under — what the validator sorts host-only uses by.
+  /*
+    The group each member is granted under, which the schema CLI sorts a template's uses of WE's app
+    contracts by. A WE app contract's member has its home store's group; a neutral contract's members
+    carry theirs in the contract itself.
+  */
   const groups = extractMemberGroups(resolve(repoRoot, 'packages/app-shell/src/shared/registries/templateSurface.ts'));
   for (const store of contextData.storeEntries) {
     const byMember = groups.get(store.name);
     if (byMember && !store.homes) {
       const own = [...Object.keys(store.state), ...store.actions].filter((member) => byMember.has(member));
       if (own.length) store.groups = Object.fromEntries(own.sort().map((member) => [member, byMember.get(member)!]));
+    } else if (store.homes && store.name.startsWith('weApp.')) {
+      const own = Object.entries(store.homes)
+        .map(([member, home]) => [member, groups.get(home)?.get(member)] as const)
+        .filter((pair): pair is readonly [string, string] => pair[1] !== undefined)
+        .sort(([a], [b]) => a.localeCompare(b));
+      if (own.length) store.groups = Object.fromEntries(own);
     }
     // A namespace's member is classified where its store holds it.
     const home = (action: string) => store.homes?.[action] ?? store.name;
@@ -411,6 +426,7 @@ async function main() {
       // the reference lists exactly the members the validator accepts.
       stores: generateStoresText(contextData.storeEntries ?? [], undescribedMembers),
       storePatterns,
+      recipes,
       patterns,
       rules,
     },
@@ -447,7 +463,15 @@ async function main() {
   const contextJsonPath = resolve(packageRoot, 'context.json');
   const contextJson: ContextData = {
     primitives: context.primitives,
-    components: context.components,
+    // Without the heading and the shapes, which only the reference prints.
+    components: context.components.map(({ name, description, deprecated, superclass, props, source }) => ({
+      name,
+      description,
+      deprecated,
+      superclass,
+      props,
+      source,
+    })),
     models: context.models,
     tokens: context.tokens,
     storeEntries: context.storeEntries,
@@ -562,6 +586,36 @@ async function main() {
     }),
   );
   console.log(`  Written: ${catalogNodePropsPath}`);
+
+  /*
+    The core catalog as one versioned document, beside node props: every element and its props, the
+    design-system props, token names, theme parameters and transitions. Its version is stepped from
+    the committed document by what changed, never written by hand, and a removal that was not
+    deprecated first stops the build here (see `catalogs/core.ts`).
+  */
+  const catalogCorePath = resolve(packageRoot, '../schema-system/conformance/catalog/core.json');
+  let committedCore: CoreCatalog | null = null;
+  try {
+    committedCore = JSON.parse(readFileSync(catalogCorePath, 'utf8')) as CoreCatalog;
+  } catch {
+    committedCore = null;
+  }
+  const core = nextCoreCatalog(committedCore, buildCoreCatalog(contextJson, '1.0.0', componentNodeProps));
+  if (committedCore && core.version !== committedCore.version)
+    console.log(`  Core catalog: ${committedCore.version} → ${core.version}`);
+  await writeFormatted(catalogCorePath, JSON.stringify(core));
+  console.log(`  Written: ${catalogCorePath}`);
+  // Its version as the host advertises it in `requires` checks, for code that cannot read the file.
+  const coreVersionPath = resolve(packageRoot, '../schema-system/shared/src/generated/coreCatalog.ts');
+  await writeFormatted(
+    coreVersionPath,
+    [
+      '// Generated by @we/ai-context from `conformance/catalog/core.json`; do not edit.',
+      '/** The core catalog version this build provides: what `requires.catalogs.core` is compared with. */',
+      `export const CORE_CATALOG_VERSION = ${JSON.stringify(core.version)};`,
+      '',
+    ].join('\n'),
+  );
 
   /*
     An example teaching a spelling the validator rejects fails the build.

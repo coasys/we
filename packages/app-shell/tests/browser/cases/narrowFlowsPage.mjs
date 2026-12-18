@@ -1,11 +1,11 @@
 /**
- * The Flows page in a narrow window: the workflow list and the open workflow stack rather than
- * squeezing each other, so the open workflow's headings keep their words.
+ * The Flows page in a narrow window: the open flow has the page's whole width, so its headings keep
+ * their words and nothing runs past the page's edge.
  *
- * Side by side, the list took its 240px and the open workflow was left a few pixels: "Going through
- * it" and the workflow's own name broke a letter to a line.
+ * When the list of flows stood beside it, the list took its 240px and the open flow was left a few
+ * pixels: its headings and its own name broke a letter to a line.
  */
-export const name = 'the Flows page stacks its panes at a narrow width';
+export const name = 'the Flows page keeps an open flow whole at a narrow width';
 export const scenario = 'coasys:flows-page';
 // 240px: a lane narrower than the detail pane's 16rem floor and the page's padding.
 export const widths = [240, 300, 450];
@@ -15,7 +15,7 @@ export async function check({ evaluate, screenshot }) {
     const find = () => {
       const walk = (root) => {
         for (const el of root.querySelectorAll('*')) {
-          if (el.localName === 'we-text' && (el.textContent ?? '').trim() === 'Going through it') return el;
+          if (el.localName === 'we-text' && (el.textContent ?? '').trim() === 'In use') return el;
           if (el.shadowRoot) {
             const inner = walk(el.shadowRoot);
             if (inner) return inner;
@@ -49,16 +49,14 @@ export async function check({ evaluate, screenshot }) {
     walk(document.getElementById('mount'));
     return {
       width: el.getBoundingClientRect().width,
-      word: Math.max(...'Going through it'.split(' ').map((w) => c.measureText(w).width)),
+      word: Math.max(...'In use'.split(' ').map((w) => c.measureText(w).width)),
       past,
     };
   });
   await screenshot?.('narrow-flows-page');
-  if (!found) return ['no "Going through it" heading'];
+  if (!found) return ['no "In use" heading'];
   const problems = found.past.map((t) => `"${t}" runs past the page's right edge`);
   if (found.width + 1 < found.word)
-    problems.push(
-      `"Going through it" is ${Math.round(found.width)}px wide, its longest word ${Math.round(found.word)}px`,
-    );
+    problems.push(`"In use" is ${Math.round(found.width)}px wide, its longest word ${Math.round(found.word)}px`);
   return problems;
 }

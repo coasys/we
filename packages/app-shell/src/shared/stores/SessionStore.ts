@@ -1,7 +1,7 @@
 /**
  * SessionStore — the connection to the backend and the authenticated identity.
  *
- * Owns: the client handle, connection details (port/token/url), boot state, login/logout, and
+ * Owns: the backend's ports, connection details (port/token/url), boot state, login/logout, and
  * `me` (the agent's identity). Everything downstream — datasets, spaces, profiles — depends on
  * this store; it depends on nothing but the host-supplied backend connector.
  *
@@ -21,21 +21,27 @@ import {
   type IdentityCapabilities,
   type IdentityStatusView,
   isAgentExists,
+  isBackendUnsupported,
   isSessionTimeout,
   NO_IDENTITY_CAPABILITIES,
   trace,
 } from '@we/backend-shared';
 import { DEV_FEATURES, devToolsEnabled, setDevToolsMuted, setTestPeopleOn, testPeopleEnabled } from '@we/module-shared';
 import type { Accessor, ReactivityPort } from '@we/reactivity';
+import { type ActionOutcome, done, refused } from '@we/schema-shared';
 
 import type { BackendAccountInfo, BackendConnectionDetails, BackendConnector, BackendHostInfo } from '../backend/types';
+import { createHostedAccount, type CreditGateView, type HostBilling } from '../connect/hostedAccount';
 import type { Credential } from '../credential';
 import { distinctSignal } from '../distinctSignal';
 import type { FirstScreen } from '../firstScreen';
 import type { PlatformAdapter } from '../platform/types';
 import { selfAcrossDevices } from '../selfAcrossDevices';
+import { describeSignIn, type SignInStepView } from '../signInFlow';
 import { type SignInStep, signInStep as stepOf } from '../signInStep';
 import type { AccountStore } from './AccountStore';
+import { BASE_CONNECTION_KEY } from './BaseStore';
+import type { HostPrompts } from './prompts';
 
 /**
  * Where boot has got to.
@@ -76,6 +82,12 @@ export interface SessionStore {
    * asks rather than working it out from the boot state and the accounts itself.
    */
   signInStep: Accessor<SignInStep>;
+  /**
+   * The current step of signing in, described as data — what it asks for, what can be done, why the
+   * last attempt failed — for a template drawing sign-in in its own style. See `shared/signInFlow.ts`
+   * and `docs/spec/host-contracts/session.md`.
+   */
+  signIn: Accessor<SignInStepView>;
   /** Why the boot failed, when it did. Empty otherwise. */
   bootError: Accessor<string>;
   passwordError: Accessor<boolean>;
@@ -89,11 +101,9 @@ export interface SessionStore {
   /** Set when `createAgent` failed; carries the backend's message for display. */
   createAgentError: Accessor<string>;
   createAgentLoading: Accessor<boolean>;
-  /** The backend client, opaque to the shell — handed to adapter helpers, never inspected. */
-  client: Accessor<unknown>;
-  /** The agent-session port over that client. Null until connected. */
+  /** The agent-session port. Null until connected. */
   agentSession: Accessor<AgentSessionPort | null>;
-  /** The dataset-lifecycle port over that client. Null until connected. */
+  /** The dataset-lifecycle port. Null until connected. */
   lifecycle: Accessor<DatasetLifecyclePort | null>;
   /** The full port bundle the connector supplied. Null until connected. */
   backendPorts: Accessor<BackendPorts | null>;
@@ -135,6 +145,47 @@ export interface SessionStore {
    * name, since the usual explanation ("your account was set up outside WE") is untrue here.
    */
   isGuest: Accessor<boolean>;
+  /**
+   * What the "Add credits to start" screen shows, or null while it is down: set when this session is
+   * a customer's of a host that charges, the person has nothing left to spend, and the host does
+   * not give them free access — or when a call was refused for credits. See `shared/connect/hostedAccount.ts`.
+   */
+  creditGate: Accessor<CreditGateView | null>;
+  /**
+   * Save the wallet address and ask the host for a payment of `amount` HoloFuel. Never rejects: how
+   * it went is `creditGate`'s `status` and `message`.
+   */
+  topUp: (address: string, amount: string) => Promise<void>;
+  /** Whether this session is a customer's of a host: signed in to one, by password or by a device key. */
+  hosted: Accessor<boolean>;
+  /**
+   * The balance of a hosted session, live, for Settings: null on any other session, and until the host
+   * has said. Unlike `creditGate` it is there while nothing is owed.
+   */
+  billing: Accessor<HostBilling | null>;
+  /** Open the "Add credits" screen from Settings, before the host asks for it. See `HostedAccount.open`. */
+  addCredits: () => void;
+  /** Close the "Add credits" screen when the person opened it. One the host needs stays. */
+  dismissCreditGate: () => void;
+  /**
+   * Leave this host and come back to the choice of hosts, to pick another or add one by address.
+   * Ends the session the way `logout` does where the session is the connection, forgets the host
+   * remembered for the next start, and reloads. Nothing else on this device is cleared.
+   */
+  changeHost: () => Promise<void>;
+  /**
+   * Resolves once the app may use this account: the host has said what it is owed and the credit
+   * gate is down. The load after unlock waits on it, so a zero balance never starts a load that
+   * every call of would be refused. False when the session was ended while it waited (Sign out on
+   * the credit screen): the load stops there, and the boot stays where sign-out leaves it.
+   */
+  whenCreditsAllow: () => Promise<boolean>;
+  /**
+   * A store's catch for an error it would show: true when the error is the host refusing for lack of
+   * credits, which the credit gate says already. The store then stays quiet, and `retry` runs once
+   * when the gate comes down. `key` makes a second refusal of the same work replace its retry.
+   */
+  creditRefusal: (error: unknown, key: string, retry: () => void | Promise<void>) => boolean;
   /**
    * What the backend can do with this person's identity beyond the session — change a password, list
    * devices, run bots. Every flag off until the backend answers, and for good on a backend with no
@@ -185,7 +236,10 @@ export interface SessionStore {
    * see `credential.ts` — so this is what a Sign in button is gated on.
    */
   credentialEntered: Accessor<boolean>;
-  /** A new password has been typed twice and the same both times. What Create account is gated on. */
+  /**
+   * A new password of at least 8 characters has been typed twice and the same both times. What
+   * Create account is gated on.
+   */
   credentialConfirmed: Accessor<boolean>;
 
   // Actions
@@ -232,7 +286,7 @@ export interface SessionStore {
    * Start the whole boot again, from the failure screen.
    *
    * A reload rather than a second `initialise()`: a failed boot can have got anywhere before it
-   * threw — a client set but no ports, a connect UI already mounted — and re-entering over that
+   * threw — a host recorded but no ports, a connect UI already mounted — and re-entering over that
    * would produce a second attempt racing the remains of the first. Reloading is the one way to
    * retry that is the same on every host and leaves nothing behind.
    */
@@ -249,6 +303,28 @@ export interface SessionStore {
   markReady: () => void;
   /** Register the post-unlock loader. Runs on boot when already unlocked, and after login(). */
   onSessionUnlocked: (handler: () => Promise<void>) => void;
+  /**
+   * Answer the current sign-in step with one of its actions and the values of its fields, by name. Ends
+   * as every action does: done, or refused with a `why` (`no-step` when the step has moved on,
+   * `invalid` for a value it refuses, `failed`). The password is read from the host's own field,
+   * never from `values`.
+   */
+  submitSignIn: (action: string, values?: Record<string, unknown>) => Promise<ActionOutcome>;
+  /**
+   * What answering a step needs from the stores built after this one: the profile's account setup,
+   * the picture a person chose, the AI step. Lent once, by the composition.
+   */
+  provideSignInSteps: (steps: SignInStepHandlers) => void;
+}
+
+/** What answering a sign-in step needs from the stores built after the session. */
+export interface SignInStepHandlers {
+  /** Make the account with the host field's password, and publish its name and pending picture. */
+  completeAccountSetup: (name: string) => Promise<void>;
+  /** Hold the picture a person chose, as their upload answered it (a file token), for the setup to publish. */
+  choosePicture: (picked: unknown) => Promise<void>;
+  /** Leave the AI choice for later. */
+  skipAiSetup: () => void;
 }
 
 export interface SessionStoreDeps {
@@ -260,6 +336,8 @@ export interface SessionStoreDeps {
   /** The host's first-screen gate, held from the moment the backend starts coming up. */
   firstScreen: Pick<FirstScreen, 'hold' | 'whenOpen'>;
   accountStore: Pick<AccountStore, 'switchingTo' | 'creating'>;
+  /** Where the credit gate's state is kept, with the host's other safety prompts. Its own when absent. */
+  prompts?: Pick<HostPrompts, 'cell'>;
 }
 
 export function createSessionStore(deps: SessionStoreDeps): SessionStore {
@@ -289,9 +367,23 @@ export function createSessionStore(deps: SessionStoreDeps): SessionStore {
     }),
   );
 
+  const signIn = memo(() =>
+    describeSignIn({
+      step: signInStep(),
+      passwordError: passwordError(),
+      loginError: loginError(),
+      bootError: bootError(),
+      createAgentError: createAgentError(),
+      loginLoading: loginLoading(),
+      createAgentLoading: createAgentLoading(),
+    }),
+  );
+  let signInSteps: SignInStepHandlers | null = null;
+
   // Set for the duration of a first run, so markReady() lands on 'finishing' instead of 'ready'.
   let settingUp = false;
-  const [client, setClient] = flag<unknown>(undefined);
+  // Counts the sessions that were ended by a sign-out, so a wait that began before one can tell.
+  let endedSessions = 0;
   const [agentSession, setAgentSession] = flag<AgentSessionPort | null>(null);
   const [lifecycle, setLifecycle] = flag<DatasetLifecyclePort | null>(null);
   const [me, setMe] = flag<SessionIdentity | undefined>(undefined);
@@ -318,6 +410,12 @@ export function createSessionStore(deps: SessionStoreDeps): SessionStore {
   const [identityCapabilities, setIdentityCapabilities] = flag<IdentityCapabilities>(NO_IDENTITY_CAPABILITIES);
   const [host, setHost] = flag<BackendHostInfo | undefined>(undefined);
   const [hostAccount, setHostAccount] = flag<BackendAccountInfo | undefined>(undefined);
+  const [hosted, setHosted] = flag(false);
+  const hostedAccount = createHostedAccount({
+    reactivity,
+    timers: platform.timers,
+    gate: deps.prompts?.cell('core:creditsGate'),
+  });
 
   const [backendPorts, setBackendPorts] = flag<BackendPorts | null>(null);
   // Supplied by connectors whose session is the connection rather than an unlocked keystore.
@@ -371,7 +469,16 @@ export function createSessionStore(deps: SessionStoreDeps): SessionStore {
       pendingLoad = true;
       return;
     }
-    await loadUserData();
+    try {
+      await loadUserData();
+    } catch (error) {
+      // However the session was reached, so the sign-in form does not stay up with nothing said.
+      if (isBackendUnsupported(error)) {
+        setBootError(error.message);
+        setBootState('error');
+      }
+      throw error;
+    }
   }
 
   /**
@@ -433,12 +540,12 @@ export function createSessionStore(deps: SessionStoreDeps): SessionStore {
       // acquisition, settling delays) — the shell receives a ready backend and runs the session
       // state machine over it.
       const {
-        client: c,
         ports,
         connection,
         disconnect,
         host: hostInfo,
         account,
+        hosted: isHosted,
         guest,
       } = await backend.initialize({
         selfId: () => me()?.did,
@@ -449,7 +556,8 @@ export function createSessionStore(deps: SessionStoreDeps): SessionStore {
       setHost(hostInfo);
       setHostAccount(account);
       setIsGuest(guest === true);
-      setClient(c);
+      setHosted(isHosted === true);
+      hostedAccount.attach(ports.credits, isHosted === true);
       setBackendPorts(ports);
       const session = ports.agentSession;
       // Another backend is another person, or the same one reached afresh: nothing read of who this
@@ -548,6 +656,48 @@ export function createSessionStore(deps: SessionStoreDeps): SessionStore {
     if (!password) return;
     await login(password);
     credential.clear();
+  }
+
+  async function submitSignIn(action: string, values: Record<string, unknown> = {}): Promise<ActionOutcome> {
+    const step = untrack(signIn);
+    if (!step.actions.some((offered) => offered.id === action))
+      return refused('no-step', 'That is not something this step offers any more.');
+    try {
+      switch (action) {
+        case 'unlock': {
+          if (!credential.entered()) return refused('invalid', 'Enter your password.');
+          // A refused sign-in throws and also sets the store's own error: report it from there, so a
+          // wrong password is `invalid` and a slow backend is `failed`, with the words the screen shows.
+          const thrown = await unlock().then(
+            () => null,
+            (error: unknown) => (error instanceof Error ? error : new Error(String(error))),
+          );
+          if (untrack(passwordError)) return refused('invalid', 'Incorrect password.');
+          const timedOut = untrack(loginError);
+          if (timedOut) return refused('failed', timedOut);
+          if (thrown) throw thrown;
+          return done();
+        }
+        case 'create': {
+          const name = typeof values.name === 'string' ? values.name.trim() : '';
+          if (!name) return refused('invalid', 'A name is needed.');
+          if (!signInSteps) return refused('failed', 'This host cannot make an account from here.');
+          if (values.picture) await signInSteps.choosePicture(values.picture);
+          await signInSteps.completeAccountSetup(name);
+          const failed = untrack(createAgentError);
+          return failed ? refused('failed', failed) : done();
+        }
+        case 'skip':
+          signInSteps?.skipAiSetup();
+          return done();
+        case 'retry':
+          platform.reload();
+          return done();
+      }
+    } catch (error) {
+      return refused('failed', error instanceof Error ? error.message : String(error));
+    }
+    return refused('no-step');
   }
 
   /** Create the agent, then run the same post-sign-in load login does. */
@@ -656,6 +806,9 @@ export function createSessionStore(deps: SessionStoreDeps): SessionStore {
       joins one of this session's reads, or is answered with what it last said.
     */
     backendPorts()?.livePool.dispose();
+    // Before `detach` wakes a boot waiting on the credit gate, so that boot sees the session ended.
+    endedSessions++;
+    hostedAccount.detach();
     try {
       if (await session.signOut()) {
         // Ended by the port.
@@ -686,6 +839,19 @@ export function createSessionStore(deps: SessionStoreDeps): SessionStore {
     }
   }
 
+  async function changeHost(): Promise<void> {
+    // The host remembered for the next start would take the person straight back in.
+    try {
+      platform.storage.removeItem(BASE_CONNECTION_KEY);
+    } catch (error) {
+      console.warn('SessionStore: could not forget the host', error);
+    }
+    // Where the session is the connection (a browser, a phone), it ends first: a browser's token is
+    // told to the host and forgotten, or the reload would resume it.
+    if (disconnectBackend) await logout();
+    platform.reload();
+  }
+
   // Once, as soon as the store's owner runs its effects. Untracked: nothing initialise reads on its
   // way to its first await is a reason to connect again.
   effect(() => void untrack(initialise));
@@ -693,13 +859,13 @@ export function createSessionStore(deps: SessionStoreDeps): SessionStore {
   const store: SessionStore = {
     bootState,
     signInStep,
+    signIn,
     bootError,
     passwordError,
     loginError,
     loginLoading,
     createAgentError,
     createAgentLoading,
-    client,
     agentSession,
     lifecycle,
     backendPorts,
@@ -713,6 +879,19 @@ export function createSessionStore(deps: SessionStoreDeps): SessionStore {
     host,
     hostAccount,
     isGuest,
+    creditGate: hostedAccount.view,
+    topUp: hostedAccount.topUp,
+    hosted,
+    billing: hostedAccount.billing,
+    addCredits: hostedAccount.open,
+    dismissCreditGate: hostedAccount.dismiss,
+    changeHost,
+    whenCreditsAllow: async () => {
+      const began = endedSessions;
+      await hostedAccount.whenAllowed();
+      return endedSessions === began;
+    },
+    creditRefusal: hostedAccount.refused,
     identityCapabilities,
     devFeatures: () => DEV_FEATURES,
     devTools,
@@ -740,6 +919,10 @@ export function createSessionStore(deps: SessionStoreDeps): SessionStore {
       void loadIdentityCapabilities();
     },
     onSessionUnlocked,
+    submitSignIn,
+    provideSignInSteps: (steps) => {
+      signInSteps = steps;
+    },
   };
 
   return store;

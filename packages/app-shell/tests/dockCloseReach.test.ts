@@ -12,7 +12,7 @@ import { describe, expect, it } from 'vitest';
 
 import { dockCloseButton, dockRegistry } from '../src/shared/registries/dockRegistry';
 import { registerCoreSlots, slotRegistry } from '../src/shared/registries/slotRegistry';
-import { CHROME_TIER, inspectTemplateSurface, TEMPLATE_SURFACE } from '../src/shared/registries/templateSurface';
+import { CHROME_TIER, classify, inspectTemplateSurface } from '../src/shared/registries/templateSurface';
 
 if (!slotRegistry.get('core:bootScreen')) registerCoreSlots();
 
@@ -43,7 +43,7 @@ describe('the close button on a docked panel the host registers', () => {
         if (namespace === 'modules') continue;
         if (CONTRACT_NAMESPACES.has(namespace))
           expect(CONTRACT_MEMBERS.has(`${namespace}.${member}`), `${path} is no contract's member`).toBe(true);
-        else expect(TEMPLATE_SURFACE[namespace]?.[member], `${path} is not on the template surface`).toBeDefined();
+        else expect(classify(path)?.spec, `${path} is not on the template surface`).toBeDefined();
       }
     });
   }

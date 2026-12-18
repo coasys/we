@@ -2,7 +2,7 @@
  * GENERATED from src/manifest/Space.ts — do not edit here.
  *
  * The manifest module is the source of truth: its schema, hints and prose. Rebuild with
- * `pnpm --filter @we/entities generate:classes` after changing it.
+ * `pnpm --filter @we/backend-ad4m generate:classes` after changing it.
  */
 import { fileToDataUri, Flag, HasMany, HasManyMethods, HasOne, Model, Property } from '@coasys/ad4m';
 import { FILE_STORAGE_LANGUAGE } from '@we/entities';
@@ -14,9 +14,9 @@ import { TaskState } from './TaskState';
 import { TypeStyle } from './TypeStyle';
 import { WeNode } from './WeNode';
 
-@Model({ name: 'Space' })
+@Model({ name: 'Space', namespace: 'we://' })
 export class Space extends WeNode {
-  @Flag({ through: 'we://flag', value: 'we://space' })
+  @Flag({ through: 'http://www.w3.org/1999/02/22-rdf-syntax-ns#type', value: 'we://Space' })
   flag: string = '';
 
   @Property({ through: 'we://uuid' })
@@ -28,7 +28,12 @@ export class Space extends WeNode {
   @Property({ through: 'we://name', required: true })
   name: string = '';
 
-  @Property({ through: 'we://description', required: true })
+  /**
+   * Not `required`, deliberately. Required would mean the constructor writing the literal
+   * `uninitialized` for every space made without a description, and that text then shows under the
+   * space's name and in its settings. Left unset, nothing is written and the space reads empty.
+   */
+  @Property({ through: 'we://description' })
   description: string = '';
 
   @Property({ through: 'we://discovery' })
@@ -90,6 +95,27 @@ export class Space extends WeNode {
   slotViews?: unknown;
 
   /**
+   * The space's own calendars, id to calendar document: the units of time it keeps besides the
+   * Gregorian one (a festival year, a sprint cycle, a school's terms). Read by templates through
+   * the `calendar` host functions, which take a document or the id of a shipped example. A value
+   * rather than records because a calendar is read whole, every time, by everyone, and changed
+   * rarely, as one thing. A document that does not read is kept but places nothing.
+   */
+  @Property({ through: 'we://calendars' })
+  calendars?: unknown;
+
+  /**
+   * The views the space has put in its sidebar's Space list, under the Feed and the calls, in order
+   * — each as `<slot id>|<view id>`, the pair a view row names. Every member sees the same list: what the
+   * space lists is a fact about the space, as `enabledViews` is. Not `enabledViews`: that list is the
+   * space's routable sections, and a slot's view is not one — a view a slot shows has no section of
+   * its own, and putting its id there would add a tab. A value rather than a relation, for the same
+   * reason as there: the ids come from a registry, not from records in the space. Empty means none placed.
+   */
+  @Property({ through: 'we://placed_views' })
+  placedViews?: unknown;
+
+  /**
    * Which candidate models a new collection here starts out interpreting — a call, a channel, the
    * space's own collection — as a list of entity names.
    *
@@ -132,7 +158,7 @@ export class Space extends WeNode {
    * community can switch it off for everyone, and it does nothing at all on a node with no model
    * configured — `available` answers that separately and refuses first.
    */
-  @Property({ through: 'we://auto_interpret', datatype: 'xsd://boolean' })
+  @Property({ through: 'we://auto_interpret', datatype: 'http://www.w3.org/2001/XMLSchema#boolean' })
   autoInterpret: boolean = true;
 
   /**
@@ -245,7 +271,7 @@ export class Space extends WeNode {
    * of these; this is what they fall back to. The same shape as `taskStates` — a vocabulary
    * decision, one record per fact, so two people colouring two kinds at once are two writes.
    *
-   * The predicate is the record's own flag value, as `we://signal` is for a node's signals.
+   * The predicate is `we://type_style`, the way `we://signal` is for a node's signals.
    */
   @HasMany(() => TypeStyle, { through: 'we://type_style' })
   typeStyles: string[] = [];

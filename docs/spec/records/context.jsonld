@@ -1,0 +1,29 @@
+{
+  "@context": {
+    "@version": 1.1,
+    "rec": "https://we.example/ns/records#",
+    "@vocab": "https://we.example/ns/records#",
+    "version": "rec:version",
+    "namespace": { "@id": "rec:namespace", "@type": "@id" },
+    "entities": { "@id": "rec:recordType", "@container": "@index", "@index": "rec:name" },
+    "operations": { "@id": "rec:operations", "@type": "@json" },
+    "description": "rec:description",
+    "extends": "rec:extends",
+    "abstract": "rec:abstract",
+    "implements": { "@id": "rec:implements", "@type": "@json" },
+    "properties": { "@id": "rec:property", "@container": "@index", "@index": "rec:name" },
+    "relations": { "@id": "rec:relation", "@container": "@index", "@index": "rec:name" },
+    "type": "rec:valueType",
+    "required": "rec:required",
+    "default": "rec:default",
+    "options": { "@id": "rec:options", "@container": "@list" },
+    "predicate": { "@id": "rec:predicate", "@type": "@id" },
+    "target": "rec:target",
+    "cardinality": "rec:cardinality",
+    "reverseOf": "rec:reverseOf",
+    "containment": "rec:containment",
+    "ordered": "rec:ordered",
+    "polymorphic": "rec:polymorphic",
+    "annotations": { "@id": "rec:annotations", "@type": "@json" }
+  }
+}

@@ -60,6 +60,8 @@ export interface LayoutComponentConfig<P extends LayoutProps, H = unknown> {
   direction?: 'row' | 'column' | ((props: P) => 'row' | 'column');
   /** Optional last-step transform over the computed style (Grid template, Card opacity). */
   finalizeStyle?: (style: JSX.CSSProperties, props: P) => JSX.CSSProperties;
+  /** What the component's own props come to inside a breakpoint's bag (Grid's tracks). */
+  tierStyle?: (bag: Partial<P>) => Record<string, string | undefined>;
   /**
    * Optional per-component behaviour that needs the element itself.
    *
@@ -162,7 +164,9 @@ export function createLayoutComponent<P extends LayoutProps, H = unknown>(
       designSystemProps.disabledProps ||
       tierKeys.some((key) => (designSystemProps as Record<string, unknown>)[key]);
 
-    const { style, attrs, checkSurface } = useStateProps(baseStyle, designSystemProps, direction());
+    const { style, attrs, checkSurface } = useStateProps(baseStyle, designSystemProps, direction(), (bag) =>
+      config.tierStyle ? config.tierStyle(bag as Partial<P>) : {},
+    );
     const extras = config.hook?.(designSystemProps);
 
     const composedRef = (el: HTMLElement) => {

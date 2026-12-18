@@ -23,7 +23,6 @@ const manifest: EntityManifest = {
     },
     Collection: {
       extends: 'Node',
-      flag: { predicate: 'we://flag', value: 'we://collection' },
       properties: {
         kind: { type: 'string', predicate: 'we://kind' },
         indent: { type: 'number', predicate: 'we://indent' },
@@ -95,9 +94,8 @@ describe('manifestEntries', () => {
     expect(comment.properties.find((p) => p.name === 'post')).toMatchObject({ reverse: true, reverseOf: 'comments' });
   });
 
-  it('carries the flag value as the target class, and tolerates its absence', () => {
-    expect(entry('Collection').targetClass).toBe('we://collection');
-    expect(entry('Image').targetClass).toBe('');
+  it("names no class: forming its IRI is the backend's, under the declaring author's namespace", () => {
+    expect(entry('Collection').targetClass).toBe('');
   });
 });
 

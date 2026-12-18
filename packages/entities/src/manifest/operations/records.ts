@@ -112,6 +112,45 @@ export const RECORD_OPERATIONS: Record<string, OperationDefinition> = {
     steps: [{ update: { entity: { $: 'entity' }, oneOf: ANY, id: { $: 'id' }, fields: { $: 'fields' } } }],
   },
 
+  reviseRecord: {
+    description:
+      'Change one record of any type as `editRecord` does, and make the records filled in with it: a picture swapped for a new one, a lesson added to a course.',
+    params: {
+      entity: { type: 'string', required: true, description: 'Its entity.' },
+      id: { type: 'string', required: true, description: 'The record.' },
+      fields: { type: 'object', required: true, description: 'The fields to write, as `editRecord` takes them.' },
+      relations: RELATIONS_PARAM,
+    },
+    steps: [
+      { update: { entity: { $: 'entity' }, oneOf: ANY, id: { $: 'id' }, fields: { $: 'fields' } } },
+      relationSteps({ $: 'entity' }, { $: 'id' }),
+    ],
+  },
+
+  editRecords: {
+    description:
+      'Change the named fields of several records of any type as one act — marking a list read, archiving a selection — each { entity, id, fields }, leaving the rest of each record.',
+    params: { records: { type: 'list', required: true, description: 'Each { entity, id, fields }.' } },
+    steps: [
+      {
+        forEach: {
+          in: { $: 'records' },
+          as: 'record',
+          steps: [
+            {
+              update: {
+                entity: { $: 'record.entity' },
+                oneOf: ANY,
+                id: { $: 'record.id' },
+                fields: { $: 'record.fields' },
+              },
+            },
+          ],
+        },
+      },
+    ],
+  },
+
   deleteRecords: {
     description: 'Delete several records of any type, for everyone, as one act. Not undoable.',
     params: { records: { type: 'list', required: true, description: 'Each { entity, id }.' } },

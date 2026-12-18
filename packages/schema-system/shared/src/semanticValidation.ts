@@ -1,3 +1,4 @@
+import { CORE_RECORD_NAMESPACE, moduleNamespace, operationIri } from '@we/backend-shared';
 import {
   BASE_CLASS_LAYERS,
   CSS_PROP_TO_VAR_SUFFIX,
@@ -17,16 +18,40 @@ import {
   referencedPaths,
   walkExpr,
 } from '@we/expressions';
+import { queryProblems } from '@we/query';
 import { radius, role, semanticValues, space, TONES } from '@we/tokens';
 
 import { FUNCTION_CATALOG_OF, FUNCTION_CATALOGS } from './catalogs';
-import type { ContextData, OperationEntry, StateMemberMeta } from './contextTypes';
-import { catalogsNamedBy, CONTRACT_NAMESPACES, describeHostOnly, hostOnlyUses } from './contracts';
+import type { ContextData, OperationEntry, PropEntry, StateMemberMeta } from './contextTypes';
+import {
+  catalogsNamedBy,
+  CONTRACT_NAMESPACES,
+  elementCatalogsNamedBy,
+  HOST_CONTRACTS,
+  mergeNameSources,
+  NAME_KINDS,
+  type NameSources,
+  requiredNames,
+  unlistedNames,
+  WE_APP_CONTRACT_OF,
+  WE_APP_CONTRACTS,
+  WE_APP_ROOT,
+} from './contracts';
+import { READ_STATUS_PROPERTIES, statusName } from './contracts/readStatus';
 import { expandDefinitions, REF_TYPE, type RefProps, unresolvedRef } from './definitions';
-import { HOST_PART_IDS, isHostPartId } from './hostPartIds';
+import { HOST_PART_IDS, HOST_PARTS, type HostPartId, isHostPartId } from './hostPartIds';
+import { messageKeysCalled } from './messages';
 import { isRelativePath } from './navigationPaths';
 import { parseRecordViewKey } from './recordViews';
 import { defineRendererFunctions } from './rendererFunctions';
+import {
+  caretRange,
+  isVersionRange,
+  normalizeRequires,
+  satisfies,
+  VERSIONED_REQUIRE_KEYS,
+  writesRequires,
+} from './requiresShape';
 import { isTemplateElement } from './templateElements';
 import { TEMPLATE_SCHEMA_VERSION, templateVersionProblem } from './templateFormat';
 import { type ChildPosition, type ChildPositionKind, childrenOf, forEachChild, nodePropsOf } from './treeUtils';
@@ -80,7 +105,31 @@ export type ValidationContext = {
    */
   movedMembers: Map<string, string>;
   entityNames: Set<string>;
+  /**
+   * WE's built-in record types, by name, to their class IRI. A template lists each it names in
+   * `meta.requires.recordTypes` as any other, and may not list one under another IRI.
+   */
+  coreEntityIris?: Map<string, string>;
+  /**
+   * What names mean here, by kind (`hostNames`): WE's built-in types and operations, the modules', and
+   * whatever was added since (`withNames`): a space's own types, the bundle carrying the template. What
+   * a validator tells an author to list a name as, and what tooling fills a template's lists from.
+   */
+  names?: NameSources;
+  /**
+   * The names the bundle carrying the template declares (`withBundle`). A template lists them as it
+   * lists anything else, and may not list one under an IRI other than the bundle's.
+   */
+  ownNames?: NameSources;
   dsPropToLayer: Map<string, string>;
+  /**
+   * Elements and props their declarations mark `@deprecated`, with what to use instead: a warning
+   * where a template names one, since it goes at the next major of the core catalog.
+   */
+  deprecatedElements?: Map<string, string>;
+  deprecatedProps?: Map<string, Map<string, string>>;
+  /** The element prefixes of the custom elements this deployment allows beyond `we-`: extension catalogs. */
+  foreignPrefixes?: string[];
   /**
    * Functions the host lends to expressions beyond the core library and the renderer's own: every
    * catalog's (`FUNCTION_CATALOGS`), and every function a module in the context lends.
@@ -146,21 +195,6 @@ export type ValidationContext = {
     Map<string, { key: string; categories: string[]; names: Map<string, string[]>; bare?: boolean }>
   >;
   /**
-   * Report the store members a schema uses outside every host contract — see
-   * {@link withHostOnlyReport}. Off unless asked for.
-   */
-  reportHostOnly?: boolean;
-  /**
-   * The WE-host-only uses a portable template is held to while it converts, by member — see
-   * {@link withHostOnlyBaseline}. Absent, a portable template is allowed none.
-   */
-  hostOnlyBaseline?: Readonly<Record<string, number>>;
-  /**
-   * Whether a count below {@link hostOnlyBaseline} is reported. True for a recorded baseline, which is
-   * lowered in the change that lowers a count; false for a ceiling an edit is held under.
-   */
-  hostOnlyBaselineRecorded?: boolean;
-  /**
    * Judge the schema as one of the deployment's own space or view templates, which must say what it
    * needs of a host — see {@link asBuiltIn}.
    */
@@ -200,8 +234,10 @@ function suggest(name: string, knownNames: Iterable<string>): string | undefined
 
 // DS layer keys whose runtime type isn't a plain token string (see DesignSystemProps
 // in @we/design-types). Every other layer key is a token/CSS string.
-const DS_PROP_TYPE_OVERRIDES: Record<string, string> = {
+export const DS_PROP_TYPE_OVERRIDES: Record<string, string> = {
   wrap: 'boolean',
+  // On or off. Listed as a string before it was listed at all, so a string is still taken.
+  containerUnits: 'string|boolean',
   opacity: 'number',
   bgImageOpacity: 'number',
   zIndex: 'string|number',
@@ -218,7 +254,7 @@ const DS_PROP_TYPE_OVERRIDES: Record<string, string> = {
   rotate: 'string|number',
 };
 
-function classifyPropType(typeText: string): string {
+export function classifyPropType(typeText: string): string {
   if (!typeText || typeText === 'unknown') return 'unknown';
   const t = typeText.replace(/\s*\|\s*undefined/g, '').trim();
   /*
@@ -275,7 +311,7 @@ const CSS_LENGTH_RE =
  */
 const CSS_COMPUTED_LENGTH_RE = /^(calc|min|max|clamp|env|var)\(/i;
 
-function extractAllowedValues(typeText: string): string[] | null {
+export function extractAllowedValues(typeText: string): string[] | null {
   const t = typeText.replace(/\s*\|\s*undefined/g, '').trim();
   if (!t.includes('|')) {
     // Single literal e.g. "'primary'"
@@ -311,6 +347,47 @@ function isTokenObject(value: unknown): boolean {
 export function withEntities(context: ValidationContext, names: Iterable<string>): ValidationContext {
   const extra = [...names].filter((name) => !context.entityNames.has(name));
   return extra.length ? { ...context, entityNames: new Set([...context.entityNames, ...extra]) } : context;
+}
+
+/**
+ * The same context, knowing what more names mean — a space's own types by their stored IRIs, say. Each
+ * record type becomes a name a query may ask for, as {@link withEntities} makes it.
+ */
+export function withNames(context: ValidationContext, names: Partial<NameSources>): ValidationContext {
+  const widened = withEntities(context, Object.keys(names.recordTypes ?? {}));
+  return { ...widened, names: mergeNameSources(names, context.names) };
+}
+
+/**
+ * The same context, judging a template a bundle carries: the bundle's own record types, workflows and
+ * operations are names it may use, and must list at the IRIs the bundle gives them
+ * (`bundleNameSources`).
+ */
+export function withBundle(context: ValidationContext, own: NameSources): ValidationContext {
+  return { ...withNames(context, own), ownNames: own };
+}
+
+/**
+ * What the names a host's catalogue declares mean: each built-in type `we://<Name>`, each module's type
+ * under the module's namespace, each operation under its declarer's (`we://operations/<name>` for
+ * WE's own `core.<name>`). WE declares no workflow: a space's workflows are its own or a bundle's.
+ */
+export function hostNames(data: Pick<ContextData, 'models' | 'modules' | 'operations'>): NameSources {
+  const recordTypes: Record<string, string> = {};
+  for (const model of data.models) recordTypes[model.name] = `${CORE_RECORD_NAMESPACE}${model.name}`;
+  const moduleIds = new Set<string>();
+  for (const entry of data.modules ?? []) {
+    moduleIds.add(entry.id);
+    for (const entity of entry.entities) recordTypes[entity.name] ??= `${moduleNamespace(entry.id)}${entity.name}`;
+  }
+  const operations: Record<string, string> = {};
+  for (const { name } of data.operations ?? []) {
+    const dot = name.indexOf('.');
+    const [namespace, bare] = [name.slice(0, dot), name.slice(dot + 1)];
+    if (namespace === 'core') operations[name] = operationIri(CORE_RECORD_NAMESPACE, bare);
+    else if (moduleIds.has(namespace)) operations[name] = operationIri(moduleNamespace(namespace), bare);
+  }
+  return { recordTypes, workflows: {}, operations };
 }
 
 /**
@@ -355,6 +432,23 @@ export function withOperations(context: ValidationContext, entries: Iterable<Ope
     hostConfirmed: context.hostConfirmed ? hostConfirmed : undefined,
   };
 }
+
+/**
+ * The props every node takes whatever its type: the element's own attributes a renderer passes
+ * through, the raw-style escape hatch, and the breakpoint bags (`mdUpProps`, …).
+ */
+export const UNIVERSAL_PROPS: readonly string[] = [
+  'style',
+  'styles',
+  'children',
+  'ref',
+  'key',
+  'title',
+  'id',
+  'class',
+  'tabindex',
+  ...tierKeys,
+];
 
 export function buildValidationContext(data: ContextData): ValidationContext {
   const componentNames = new Set<string>();
@@ -456,18 +550,22 @@ export function buildValidationContext(data: ContextData): ValidationContext {
   // are not in `layerKeyMap` either: a layer answers "which kinds of property does this element
   // accept", and a tier is not a kind of property but a condition under which any of them apply.
   // What a tier bag may contain is bounded by the element's own layers where the CSS is generated.
-  const universalProps = new Set([
-    'style',
-    'styles',
-    'children',
-    'ref',
-    'key',
-    'title',
-    'id',
-    'class',
-    'tabindex',
-    ...tierKeys,
-  ]);
+  // What the declarations deprecate, from their `@deprecated` tags.
+  const deprecatedElements = new Map<string, string>();
+  const deprecatedProps = new Map<string, Map<string, string>>();
+  const noteDeprecated = (name: string, own: string | undefined, props: readonly PropEntry[]) => {
+    if (own !== undefined) deprecatedElements.set(name, own);
+    for (const prop of props)
+      if (prop.deprecated !== undefined) {
+        const map = deprecatedProps.get(name) ?? new Map<string, string>();
+        map.set(prop.name, prop.deprecated);
+        deprecatedProps.set(name, map);
+      }
+  };
+  for (const prim of data.primitives) noteDeprecated(prim.tagName, prim.deprecated, prim.ownProps);
+  for (const comp of data.components) noteDeprecated(comp.name, comp.deprecated, comp.props);
+
+  const universalProps = new Set(UNIVERSAL_PROPS);
 
   // Stores
   const storeNames = new Set<string>();
@@ -483,6 +581,9 @@ export function buildValidationContext(data: ContextData): ValidationContext {
     for (const [key, meta] of Object.entries(store.state)) {
       members.add(key);
       metaMap.set(key, meta);
+      // Every state member has its read status beside it (`recordTypes.declaredStatus`).
+      members.add(statusName(key));
+      metaMap.set(statusName(key), { type: 'object', properties: [...READ_STATUS_PROPERTIES] });
     }
     for (const a of store.actions) members.add(a);
     storeMembers.set(store.name, members);
@@ -500,11 +601,16 @@ export function buildValidationContext(data: ContextData): ValidationContext {
   storeNames.add('modules');
   // Declared operations, invoked as `ops.<namespace>.<name>` — a namespace too, checked below.
   storeNames.add('ops');
+  // WE's own app contracts, one segment deeper: `weApp.<area>.<member>`, each area its own entry.
+  storeNames.add(WE_APP_ROOT);
+  storeMembers.set(WE_APP_ROOT, new Set(WE_APP_CONTRACTS.map((contract) => contract.area)));
 
   // Models
   const entityNames = new Set<string>();
+  const coreEntityIris = new Map<string, string>();
   for (const model of data.models) {
     entityNames.add(model.name);
+    coreEntityIris.set(model.name, `${CORE_RECORD_NAMESPACE}${model.name}`);
   }
 
   for (const name of data.shellComponents ?? []) {
@@ -597,7 +703,12 @@ export function buildValidationContext(data: ContextData): ValidationContext {
     storeMemberMeta,
     movedMembers,
     entityNames,
+    coreEntityIris,
+    names: hostNames(data),
     dsPropToLayer,
+    deprecatedElements,
+    deprecatedProps,
+    foreignPrefixes: [...new Set((data.foreignElements ?? []).map((element) => element.tagName.split('-')[0]))],
     hostFunctions,
     ...(modules ? { modules } : {}),
   };
@@ -755,6 +866,10 @@ function walkNode(
   }
 
   if ('leaveGuard' in n) checkLeaveGuard(n.leaveGuard, path, ctx, updateLocalScope(n, state), errors);
+  // A theme answered by an expression reads like a prop of the node, in its scope.
+  if (n.theme && typeof n.theme === 'object' && '$' in n.theme) {
+    checkTokenValue(n.theme, path ? `${path}.theme` : 'theme', ctx, updateLocalScope(n, state), errors);
+  }
 
   const type = n.type as string | undefined;
   if (!type || typeof type !== 'string') {
@@ -915,6 +1030,36 @@ function walkNode(
     return;
   }
 
+  /**
+   * `$page` — a page of the template's routes drawn at `path`, under an address of its own.
+   *
+   * Checked for the reason `$panels` is: the host rewrites the marker, and a page with no address
+   * would open at the template's root and look like a working page. `path` is a string, or an
+   * expression answering one (a panel's `panel.inputs.path`). Only inside a panel's node: a page in
+   * the template's own flow is a route, which is what the main view already is.
+   */
+  if (type === '$page') {
+    const pagePath = (n.props as { path?: unknown } | undefined)?.path;
+    const isExpression = typeof pagePath === 'object' && pagePath !== null && '$' in pagePath;
+    if (!isExpression && (typeof pagePath !== 'string' || !pagePath)) {
+      errors.push({
+        path: `${path}.props.path`,
+        message:
+          '{ type: "$page" } needs a "path": the address the page opens at, a string or an expression (`{ "$": "panel.inputs.path" }`)',
+        severity: 'error',
+      });
+    }
+    if (!state.insidePanel) {
+      errors.push({
+        path: `${path}.type`,
+        message:
+          '{ type: "$page" } belongs in a panel\'s node: the template\'s own flow draws its routes with "$routes"',
+        severity: 'error',
+      });
+    }
+    return;
+  }
+
   /*
     A shared shape that could not be put in its place. The tree is walked expanded, so a `$ref` still
     here is one `expandDefinitions` left standing: it names no definition, or one already open above
@@ -1011,6 +1156,13 @@ function walkNode(
     walkChildren(n, path, ctx, state, errors);
     return;
   }
+  const elementDeprecation = ctx.deprecatedElements?.get(type);
+  if (elementDeprecation !== undefined)
+    errors.push({
+      path: `${path}.type`,
+      message: `"${type}" is deprecated${elementDeprecation ? `: ${elementDeprecation.replace(/\.$/, '')}` : ''}. It goes at the next major of the core catalog.`,
+      severity: 'warning',
+    });
 
   /**
    * Bring this node's own `$localState` into scope *before* reading its props.
@@ -1028,6 +1180,7 @@ function walkNode(
   const props = n.props as Record<string, unknown> | undefined;
   if (props && typeof props === 'object') {
     checkProps(props, path, type, ctx, newState, errors);
+    if (type === 'we-button') checkWordlessButton(n, props, path, errors);
   }
 
   // Check routes
@@ -1110,6 +1263,23 @@ function walkOperatorNode(
 
   if (type === VIEW_SLOT) checkViewSlot(props, path, ctx, state, errors);
 
+  // A name a handler binds for itself hides the item inside every handler below: `event.id` in an
+  // onClick reads the click, not the row, and the write lands nowhere with no error to say why.
+  // Only flagged when some handler below reads the name; a row named `event` that no handler
+  // touches is fine.
+  if (
+    BINDING_DEFAULTS[type] !== undefined &&
+    typeof props.as === 'string' &&
+    HANDLER_NAMES.has(props.as) &&
+    handlerReads(n, props.as)
+  ) {
+    errors.push({
+      path: `${path}.props.as`,
+      message: `"${props.as}" is a name every handler binds for what it was given, so inside an onClick or onChange below it reads that and not this ${type === '$each' ? 'row' : 'value'}. Name it something else ("ev", "row", "it").`,
+      severity: 'warning',
+    });
+  }
+
   // Walk children of operator nodes, with whatever name this one binds for them.
   walkChildren(n, path, ctx, withBoundName(type, props, state), errors);
 }
@@ -1156,6 +1326,30 @@ function checkViewSlot(
   const withSubject = { ...state, contextScope: new Set([...state.contextScope, 'subject']) };
   if (props.default && typeof props.default === 'object')
     checkBranchSlot(props.default, `${path}.props.default`, ctx, withSubject, errors);
+}
+
+/** Names a handler binds for what it was given (see `propResolvers`), and so hides inside it. */
+const HANDLER_NAMES = new Set(['event', 'result', 'arg']);
+
+/** Whether a handler anywhere under `node` reads `name` in one of its expressions. */
+function handlerReads(node: unknown, name: string): boolean {
+  const reads = new RegExp(`(^|[^\\w.$])${name}\\b`);
+  const inHandler = (value: unknown): boolean => {
+    if (typeof value === 'string') return false;
+    if (Array.isArray(value)) return value.some(inHandler);
+    if (!value || typeof value !== 'object') return false;
+    const record = value as Record<string, unknown>;
+    if (typeof record.$ === 'string' && reads.test(record.$)) return true;
+    return Object.values(record).some(inHandler);
+  };
+  const visit = (value: unknown): boolean => {
+    if (Array.isArray(value)) return value.some(visit);
+    if (!value || typeof value !== 'object') return false;
+    return Object.entries(value as Record<string, unknown>).some(([key, child]) =>
+      /^on[A-Z]/.test(key) || key.startsWith('on:') ? inHandler(child) : visit(child),
+    );
+  };
+  return visit(node);
 }
 
 /** The context name a binding operator gives its subtree, if this is one. */
@@ -1242,6 +1436,20 @@ function checkExpressionToken(
   }
   for (const message of includedRelationComparisons(ast, state.queryIncludes)) {
     errors.push({ path: `${path}.$`, message, severity: 'warning' });
+  }
+  /*
+    `currentDataset` is the backend's own handle, so its fields are that backend's: an in-memory one
+    has an `id` where another has none, and a read that works in one host is empty in the next. Only
+    its presence, and passing it on as a dataset, mean the same everywhere.
+  */
+  for (const { root, path: read } of referencedPaths(ast)) {
+    if (root !== 'currentDataset' || !read.length) continue;
+    errors.push({
+      path: `${path}.$`,
+      message: `currentDataset.${read.join('.')}: currentDataset is the backend's own dataset handle, and what fields it has differs by backend. Use it only as a value (a condition, a dataset). The space on screen is spaceSettings.currentSpace.`,
+      severity: 'error',
+    });
+    break;
   }
   if (state.unseenLocals?.size) {
     const warned = new Set<string>();
@@ -1473,10 +1681,9 @@ function updateLocalScope(n: Record<string, unknown>, state: WalkState): WalkSta
   if (hasQueries)
     for (const key of Object.keys(queries)) {
       newQueries.add(key);
-      // The renderer exposes a `<name>Loaded` flag beside each hoisted query —
-      // false until the first result set — so templates can hold a skeleton
-      // instead of flashing their empty state. Read-only, like the query itself.
-      newQueries.add(`${key}Loaded`);
+      // Each hoisted query has its read status beside it (`<name>Status`), so a template can hold a
+      // skeleton instead of flashing its empty state. Read-only, like the query itself.
+      newQueries.add(statusName(key));
     }
   // A `$localState` field on the same node shadows the hoisted query of that name, so the write
   // check below must not treat it as read-only any more.
@@ -1538,6 +1745,66 @@ function checkComposerHandshake(
 }
 
 /**
+ * A button given only a `label` draws with nothing in it: `label` is what a screen reader says, for a
+ * button whose face is an icon. It is the natural first guess for a button's words, and nothing about
+ * the result says why it is blank.
+ */
+function checkWordlessButton(
+  node: Record<string, unknown>,
+  props: Record<string, unknown>,
+  path: string,
+  errors: ValidationError[],
+): void {
+  if (props.label === undefined || props.text !== undefined) return;
+  const children = node.children;
+  if (Array.isArray(children) ? children.length : children !== undefined) return;
+  if (node.slots !== undefined) return;
+  // A bare button given a height of its own is a place to press laid over a drawing, not a blank one.
+  if (props.variant === 'bare' && props.height !== undefined) return;
+  errors.push({
+    path: `${path}.props.label`,
+    message:
+      'This we-button draws blank: `label` is only read aloud, for a button showing just an icon. Put the words it ' +
+      'shows in `text`, or in its children.',
+    severity: 'error',
+  });
+}
+
+/**
+ * The strings an expression can answer with, as far as its text says: each arm of a choice, either
+ * side of `??`, what a list or a lookup written out in it holds. A string it only works with is not
+ * one: `':'` in `split(item.start, ':')` is never the value of the prop, nor is one compared with or
+ * joined into a longer text.
+ */
+function literalAnswers(source: string): string[] {
+  const answersOf = (e: Expr): string[] => {
+    switch (e.kind) {
+      case 'literal':
+        return typeof e.value === 'string' ? [e.value] : [];
+      case 'conditional':
+        return [...answersOf(e.consequent), ...answersOf(e.alternate)];
+      case 'logical':
+        return e.op === '??' ? [...answersOf(e.left), ...answersOf(e.right)] : [];
+      case 'list':
+        return e.elements.flatMap(answersOf);
+      case 'object':
+        return e.entries.flatMap((entry) => answersOf(entry.value));
+      case 'member':
+      case 'index':
+        return answersOf(e.object);
+      default:
+        return [];
+    }
+  };
+  try {
+    return answersOf(parseExpression(source));
+  } catch {
+    // Reported by the expression's own check.
+    return [];
+  }
+}
+
+/**
  * Semantic roles as a *template* spells them — kebab-case — mapped from the camelCase a `ThemeRole`
  * uses. The two spellings are unavoidable (one is a TypeScript key, the other a CSS custom property)
  * and confusing them fails in the worst possible way: `tokenVar` does not recognise `surfaceSunken`,
@@ -1556,9 +1823,7 @@ const BORDER_PROPS = new Set(['border', 'borderTop', 'borderRight', 'borderBotto
 function checkColourValue(propName: string, value: unknown, path: string, errors: ValidationError[]): void {
   // A colour computed by an expression is one of its string literals — `open ? 'accentSoft' : 'surface'`.
   if (isExpressionToken(value)) {
-    for (const literal of value.$.matchAll(/'([^'\\]*)'|"([^"\\]*)"/g)) {
-      checkColourValue(propName, literal[1] ?? literal[2], path, errors);
-    }
+    for (const literal of new Set(literalAnswers(value.$))) checkColourValue(propName, literal, path, errors);
     return;
   }
   if (typeof value === 'string') {
@@ -1622,6 +1887,38 @@ const PROP_BAGS = new Set(['hoverProps', 'activeProps', 'focusProps', 'disabledP
 const DROPPED_IN_BAGS = new Set(
   ['position', 'top', 'right', 'bottom', 'left'].filter((prop) => !CSS_PROP_TO_VAR_SUFFIX.has(prop)),
 );
+/** A grid's tracks: its own props, which its breakpoints carry too. */
+const GRID_TRACK_PROPS = new Set(['template', 'columns', 'minChildWidth', 'rows']);
+
+/**
+ * Why a key written in a state or breakpoint bag does nothing, or undefined where it is read.
+ *
+ * Each of these drew the base value and said nothing, which looks like a breakpoint nobody has
+ * crossed yet. A component's own props are the easy mistake: `mdUpProps: { columns: 2 }` reads as
+ * naturally as `mdUpProps: { gap: '500' }`, and only a grid carries it.
+ */
+function unreadInBag(key: string, bag: string, componentType: string, ctx: ValidationContext): string | undefined {
+  const tier = (tierKeys as readonly string[]).includes(bag);
+  if (DROPPED_IN_BAGS.has(key)) {
+    return (
+      `"${key}" does not vary by state or breakpoint — "${bag}" accepts it and nothing reads it. ` +
+      `Move something at a breakpoint with "x", "y" or "rotate", which compose into a transform and do vary.`
+    );
+  }
+  if (key === 'direction' && !tier) return `"direction" varies by breakpoint and not by state, so "${bag}" drops it.`;
+  if (ctx.dsPropToLayer.has(key) || ctx.universalProps.has(key)) return undefined;
+  if (GRID_TRACK_PROPS.has(key)) {
+    if (componentType !== 'Grid')
+      return `"${key}" belongs to Grid, so "${bag}" on "${componentType}" does nothing with it.`;
+    return tier ? undefined : `A grid's "${key}" varies by breakpoint and not by state, so "${bag}" drops it.`;
+  }
+  const suggestion = suggest(key, [...ctx.dsPropToLayer.keys()]);
+  return (
+    `"${key}" is not a design-system prop, so "${bag}" does nothing with it` +
+    (suggestion ? ` — did you mean "${suggestion}"?` : `. Choose a component's own prop with { $: … } instead.`)
+  );
+}
+
 const CSS_KEYWORD_RE = /^(auto|inherit|initial|unset|revert)$/i;
 
 function checkSpaceValue(propName: string, value: unknown, path: string, errors: ValidationError[]): void {
@@ -1629,9 +1926,7 @@ function checkSpaceValue(propName: string, value: unknown, path: string, errors:
   if (!isPadding && propName !== 'gap' && !MARGIN_AND_OFFSET_PROPS.has(propName)) return;
   // A spacing computed by an expression is one of its string literals — `open ? '400' : '050'`.
   if (isExpressionToken(value)) {
-    for (const literal of value.$.matchAll(/'([^'\\]*)'|"([^"\\]*)"/g)) {
-      checkSpaceValue(propName, literal[1] ?? literal[2], path, errors);
-    }
+    for (const literal of new Set(literalAnswers(value.$))) checkSpaceValue(propName, literal, path, errors);
     return;
   }
   if (typeof value !== 'string') return;
@@ -1672,9 +1967,7 @@ const RADIUS_NAMES = new Set([...Object.keys(radius), ...Object.keys(semanticVal
 function checkRadiusValue(propName: string, value: unknown, path: string, errors: ValidationError[]): void {
   if (!RADIUS_PROPS.has(propName)) return;
   if (isExpressionToken(value)) {
-    for (const literal of value.$.matchAll(/'([^'\\]*)'|"([^"\\]*)"/g)) {
-      checkRadiusValue(propName, literal[1] ?? literal[2], path, errors);
-    }
+    for (const literal of new Set(literalAnswers(value.$))) checkRadiusValue(propName, literal, path, errors);
     return;
   }
   if (typeof value !== 'string') return;
@@ -1988,15 +2281,8 @@ function checkProps(
       for (const [bagProp, bagValue] of Object.entries(propValue)) {
         checkSpaceValue(bagProp, bagValue, `${propPath}.${bagProp}`, errors);
         checkRadiusValue(bagProp, bagValue, `${propPath}.${bagProp}`, errors);
-        if (DROPPED_IN_BAGS.has(bagProp)) {
-          errors.push({
-            path: `${propPath}.${bagProp}`,
-            message:
-              `"${bagProp}" does not vary by state or breakpoint — "${propName}" accepts it and nothing reads it. ` +
-              `Move something at a breakpoint with "x", "y" or "rotate", which compose into a transform and do vary.`,
-            severity: 'error',
-          });
-        }
+        const unread = unreadInBag(bagProp, propName, componentType, ctx);
+        if (unread) errors.push({ path: `${propPath}.${bagProp}`, message: unread, severity: 'error' });
       }
     }
 
@@ -2053,6 +2339,13 @@ function checkProps(
       continue;
     }
 
+    const propDeprecation = ctx.deprecatedProps?.get(componentType)?.get(propName);
+    if (propDeprecation !== undefined)
+      errors.push({
+        path: propPath,
+        message: `"${propName}" on "${componentType}" is deprecated${propDeprecation ? `: ${propDeprecation.replace(/\.$/, '')}` : ''}. It goes at the next major of the core catalog.`,
+        severity: 'warning',
+      });
     checkLegacyReference(propValue, propPath, errors);
 
     // Check prop type category (only for static values, not token objects)
@@ -2061,11 +2354,7 @@ function checkProps(
       if (expectedCategory && expectedCategory !== 'unknown') {
         const actualType = typeof propValue;
         if (actualType === 'string' || actualType === 'boolean' || actualType === 'number') {
-          const allowed =
-            expectedCategory === 'string|number'
-              ? actualType === 'string' || actualType === 'number'
-              : actualType === expectedCategory;
-          if (!allowed) {
+          if (!expectedCategory.split('|').includes(actualType)) {
             errors.push({
               path: propPath,
               message: `Prop "${propName}" on "${componentType}" expects ${expectedCategory}, got ${actualType}`,
@@ -2352,6 +2641,16 @@ function checkQueryInternals(
   state: WalkState,
   errors: ValidationError[],
 ): void {
+  /*
+    A key or an operator the query language does not have, found by the walk a query is refused by when
+    it is asked, so the author hears now what the screen would have said. Here and not in the
+    structural check, which a stored template is refused whole by: one query that cannot be asked
+    costs the list it fills, not the template around it.
+  */
+  const { when: _when, dataset: _dataset, ...asked } = query;
+  for (const problem of queryProblems(asked, { templated: true })) {
+    errors.push({ path: [path, ...problem.path].join('.'), message: problem.message, severity: 'error' });
+  }
   for (const [key, value] of Object.entries(query)) {
     // `entity` is a bare model name, already checked by the caller.
     if (key === 'entity') continue;
@@ -2554,8 +2853,11 @@ function checkInvokeRef(ref: string, path: string, ctx: ValidationContext, error
   const dotIdx = ref.indexOf('.');
   if (dotIdx === -1) return; // malformed, structural validation handles this
 
-  const storeName = ref.slice(0, dotIdx);
-  const methodName = ref.slice(dotIdx + 1);
+  // WE's own app contracts are one segment deeper: `weApp.<area>.<member>`.
+  const deeper = ref.indexOf('.', dotIdx + 1);
+  const nested = deeper !== -1 && ctx.storeNames.has(ref.slice(0, deeper));
+  const storeName = nested ? ref.slice(0, deeper) : ref.slice(0, dotIdx);
+  const methodName = nested ? ref.slice(deeper + 1) : ref.slice(dotIdx + 1);
 
   if (!ctx.storeNames.has(storeName)) {
     const known = [...ctx.storeNames].join(', ');
@@ -2618,7 +2920,9 @@ function checkInvokeRef(ref: string, path: string, ctx: ValidationContext, error
     errors.push({
       path,
       message: `Unknown method "${methodName}" on store "${storeName}". Known members: ${known}`,
-      severity: 'warning',
+      // A namespace one segment deeper (`weApp.session`) is generated from what the host offers, so
+      // a member it does not list is not there; a plain store's list may lag behind it.
+      severity: nested ? 'error' : 'warning',
     });
   }
 }
@@ -3051,41 +3355,6 @@ export function withOwnModule(context: ValidationContext, moduleId: string): Val
 }
 
 /**
- * The same context, reporting every store member a schema uses that no host contract holds:
- * one `info` per schema, naming the neutral equivalent where there is one.
- *
- * Such a member works in WE and nowhere else, which is worth knowing about a template written for WE
- * alone and is no fault in one, so it is advice and off by default. The schema CLI asks for it; an
- * editing session that refuses a template for any new issue does not. A template that declares itself
- * portable is told about each such use as an error whether this is on or not: see `checkRequires`.
- */
-export function withHostOnlyReport(context: ValidationContext): ValidationContext {
-  return { ...context, reportHostOnly: true };
-}
-
-/**
- * The same context, holding a portable template to a recorded count of WE-host-only uses, by member,
- * rather than to none.
- *
- * A deployment's own templates declared themselves portable before they were: they lean on WE's
- * stores in hundreds of places, and converting them is work done a member at a time. The baseline is
- * what each may still use while it converts, and it moves one way. A use past it is an error, as any
- * would be; and so is a count below it, so the lowered number is recorded in the same change that
- * lowered it and can never be spent again.
- *
- * `recorded: false` makes it a ceiling only: an edit of such a template — a copy somebody is changing,
- * an evaluation's starting point — is held to the uses it started with, and converting one away is
- * nothing to report.
- */
-export function withHostOnlyBaseline(
-  context: ValidationContext,
-  baseline: Readonly<Record<string, number>>,
-  { recorded = true }: { recorded?: boolean } = {},
-): ValidationContext {
-  return { ...context, hostOnlyBaseline: baseline, hostOnlyBaselineRecorded: recorded };
-}
-
-/**
  * The same context, judging the schema as one of the deployment's own space or view templates.
  *
  * Such a template must write `meta.requires.contracts`: a template WE ships for every space is the
@@ -3113,6 +3382,8 @@ export function validateSemantic(schema: unknown, context: ValidationContext): V
   // stores and modules are added below.
   const declared = context;
   context = withAbsentOptional(schema, context);
+  // The types it lists in `meta.requires.recordTypes` are types it may name, whoever provides them.
+  context = withEntities(context, Object.keys(requiredNames(schema).recordTypes));
   // If the schema declares custom stores/components in meta, extend the known sets for this validation
   // meta.stores supports two formats:
   //   string[]  — just declares store names exist (original behavior)
@@ -3280,15 +3551,6 @@ export function validateSemantic(schema: unknown, context: ValidationContext): V
     }
   }
 
-  /*
-    What this schema needs of a host beyond the contracts, said once for the whole schema: a host's
-    own chrome names hundreds of such members, and each is advice rather than a fault.
-  */
-  if (context.reportHostOnly) {
-    const uses = hostOnlyUses(schema, declared.storeMembers);
-    if (uses.length) errors.push({ path: '', message: describeHostOnly(uses), severity: 'info' });
-  }
-
   return {
     valid: errors.filter((e) => e.severity === 'error').length === 0,
     errors,
@@ -3329,7 +3591,7 @@ export function requiresIssues(schema: unknown, context: ValidationContext): Val
     errors.push({
       path: 'meta.requires',
       message:
-        'A space or view template this deployment ships says what it needs of a host: write meta.requires.contracts, listing the host contracts it names (contracts: [] for none), and its function catalogs and modules beside them.',
+        'A space or view template this deployment ships says what it needs of a host: write meta.requires.contracts, listing the host contracts it names (contracts: {} for none), and its function catalogs and modules beside them.',
       severity: 'error',
     });
 
@@ -3339,25 +3601,199 @@ export function requiresIssues(schema: unknown, context: ValidationContext): Val
     exists to make visible: an install would refuse it. A module it does without, in
     `optionalModules`, is never reported missing.
   */
-  const required = meta?.requires?.modules;
-  if (context.modules && Array.isArray(required))
-    required.forEach((id, index) => {
-      if (typeof id === 'string' && !context.modules!.members.has(id))
+  const required = [...normalizeRequires(schema).modules.keys()];
+  if (context.modules && writesRequires(schema))
+    required.forEach((id) => {
+      if (!context.modules!.members.has(id))
         errors.push({
-          path: `meta.requires.modules[${index}]`,
+          path: `meta.requires.modules.${id}`,
           message: `Requires module "${id}", which this deployment does not ship. This deployment ships: ${[...context.modules!.members.keys()].join(', ')}`,
           severity: 'error',
         });
     });
 
   checkRequires(schema, context, errors);
+  checkMessages(schema, errors);
+  checkRequiredNames(schema, context, errors);
   return errors;
+}
+
+/**
+ * Every versioned entry of `meta.requires` (format 2): a range this format understands, depths only
+ * from the fixed set and only on contracts, a contract or function catalog at a range this host's
+ * version satisfies, and every host part the template places listed in `parts` or `optionalParts`
+ * wherever `requires` is written.
+ */
+function checkVersionedEntries(schema: unknown, errors: ValidationError[]): void {
+  const normalized = normalizeRequires(schema);
+  for (const key of VERSIONED_REQUIRE_KEYS)
+    for (const [id, req] of normalized[key]) {
+      const path = `meta.requires.${key}.${id}`;
+      if (!isVersionRange(req.range)) {
+        errors.push({
+          path,
+          message: `"${req.range}" is not a version range. Write "*", a version, or one prefixed with ^, ~ or >= ("^0.5").`,
+          severity: 'error',
+        });
+        continue;
+      }
+      if (req.depth && key !== 'contracts' && key !== 'optionalContracts')
+        errors.push({ path, message: 'Only a contract is met at a depth.', severity: 'error' });
+      const have =
+        key === 'contracts' || key === 'optionalContracts'
+          ? (HOST_CONTRACTS.find((c) => c.id === id) ?? WE_APP_CONTRACT_OF.get(id))?.version
+          : key === 'functions'
+            ? FUNCTION_CATALOG_OF.get(id)?.version
+            : key === 'parts' || key === 'optionalParts'
+              ? (HOST_PARTS as Record<string, { version: string } | undefined>)[id]?.version
+              : undefined;
+      if ((key === 'parts' || key === 'optionalParts') && have === undefined)
+        errors.push({
+          path,
+          message: `"${id}" is not a host part. The parts are: ${HOST_PART_IDS.join(', ')}.`,
+          severity: 'error',
+        });
+      if (have !== undefined && !satisfies(have, req.range))
+        errors.push({
+          path,
+          message: `Asks for "${id}" at ${req.range}; this host provides ${have}, so it would refuse the template.`,
+          severity: 'error',
+        });
+    }
+  if (!writesRequires(schema)) return;
+  const listed = new Set([...normalized.parts.keys(), ...normalized.optionalParts.keys()]);
+  for (const id of hostPartsPlacedBy(schema))
+    if (!listed.has(id))
+      errors.push({
+        path: 'meta.requires.parts',
+        message: `Places the host part "${id}", which neither meta.requires.parts nor meta.requires.optionalParts lists. Add it as "${id}": "${caretRange(HOST_PARTS[id as HostPartId]?.version ?? '1.0.0')}".`,
+        severity: 'error',
+      });
+}
+
+/** The host parts (`host.*`) a template places with `$part`. */
+function hostPartsPlacedBy(schema: unknown): Set<string> {
+  const found = new Set<string>();
+  const walk = (value: unknown): void => {
+    if (Array.isArray(value)) return value.forEach(walk);
+    if (!value || typeof value !== 'object') return;
+    const node = value as Record<string, unknown>;
+    if (node.type === '$part') {
+      const id = (node.props as { id?: unknown } | undefined)?.id;
+      if (typeof id === 'string' && isHostPartId(id)) found.add(id);
+    }
+    for (const entry of Object.values(node)) walk(entry);
+  };
+  walk(schema);
+  return found;
+}
+
+/** The last segment of an IRI: what follows its namespace, after the last "/", "#" or "://". */
+function iriTail(iri: string): string {
+  const at = Math.max(iri.lastIndexOf('/'), iri.lastIndexOf('#'));
+  return at === -1 ? '' : iri.slice(at + 1);
+}
+
+/** What one entry of each alias list names, for messages. */
+const REQUIRED_KIND = { recordTypes: 'record type', workflows: 'workflow', operations: 'operation' } as const;
+
+/**
+ * `meta.requires.recordTypes`, `workflows` and `operations`: every name the body uses, listed, each at
+ * an absolute IRI.
+ *
+ * Once `requires` is written, every record type, workflow and operation the template names is listed,
+ * whoever provides it: WE, a module, the bundle carrying the template or the space. A bundle or a host
+ * satisfies an entry; nothing exempts one. A template that leaves its bundle, or is drawn by a host
+ * other than WE, has only the list to say what it needs, so a name missing from it is found when the
+ * template is installed rather than when it is drawn. Each is reported where the body first uses it,
+ * with the entry to add where this context knows the name's IRI.
+ *
+ * A record type's IRI is its namespace followed by its name, so the type a space holds under an
+ * entry's IRI is called by the IRI's last segment: an entry whose name differs from it names a type no
+ * space can hold under that name. An entry naming one of WE's built-in types, or one the carrying
+ * bundle declares, must give that one's own IRI, or the body's name would mean two things.
+ */
+function checkRequiredNames(schema: unknown, context: ValidationContext, errors: ValidationError[]): void {
+  const lists = requiredNames(schema);
+  if (writesRequires(schema)) {
+    const unlisted = unlistedNames(schema);
+    for (const kind of NAME_KINDS)
+      for (const { name, at } of unlisted[kind]) {
+        const iri = context.names?.[kind][name];
+        errors.push({
+          path: at || 'meta.requires',
+          message: `Uses the ${REQUIRED_KIND[kind]} "${name}", which meta.requires.${kind} does not list. A template lists every ${REQUIRED_KIND[kind]} it uses, even one its bundle or WE provides: ${
+            iri ? `add "${name}": "${iri}".` : `add "${name}" with the IRI it means.`
+          }`,
+          severity: 'error',
+        });
+      }
+  }
+  const absolute = /^[a-z][a-z0-9+.-]*:\S+$/i;
+  for (const kind of NAME_KINDS)
+    for (const [name, iri] of Object.entries(lists[kind])) {
+      const path = `meta.requires.${kind}.${name}`;
+      if (!absolute.test(iri)) {
+        errors.push({
+          path,
+          message: `"${iri}" is not an IRI. List each ${REQUIRED_KIND[kind]} by the IRI it means.`,
+          severity: 'error',
+        });
+        continue;
+      }
+      const own = context.ownNames?.[kind][name];
+      if (own !== undefined && own !== iri)
+        errors.push({
+          path,
+          message: `"${name}" is this bundle's own ${REQUIRED_KIND[kind]}, ${own}; listing it as ${iri} would make the name mean two things. List it as ${own}.`,
+          severity: 'error',
+        });
+      if (kind !== 'recordTypes') continue;
+      if (iriTail(iri) !== name)
+        errors.push({
+          path,
+          message: `Lists "${name}" as ${iri}, but a space holds that type under the name "${iriTail(iri)}": a type's IRI ends with its name. Use "${iriTail(iri)}" in the body and here.`,
+          severity: 'error',
+        });
+      const builtIn = context.coreEntityIris?.get(name);
+      if (own === undefined && builtIn !== undefined && builtIn !== iri)
+        errors.push({
+          path,
+          message: `"${name}" is WE's built-in type ${builtIn}; listing it as ${iri} would make the name mean two things. List it as ${builtIn}.`,
+          severity: 'error',
+        });
+    }
+}
+
+/**
+ * A key t() names that the template's own table does not hold draws as the key itself: a warning,
+ * since the template still draws, but the person reads an identifier. See `messages.ts`.
+ */
+function checkMessages(schema: unknown, errors: ValidationError[]): void {
+  const ownMeta = (schema as { meta?: { messages?: Record<string, Record<string, unknown>>; language?: string } }).meta;
+  if (ownMeta?.messages && typeof ownMeta.messages === 'object') {
+    const tag = ownMeta.language;
+    const own = tag
+      ? Object.entries(ownMeta.messages).find(([lang]) => lang.toLowerCase() === tag.toLowerCase())?.[1]
+      : undefined;
+    for (const [key, path] of messageKeysCalled(schema)) {
+      const held = own ? key in own : Object.values(ownMeta.messages).some((table) => table && key in table);
+      if (!held)
+        errors.push({
+          path: path || 'meta.messages',
+          message: tag
+            ? `t() names the message "${key}", which the "${tag}" table (meta.language) does not hold, so it draws as the key.`
+            : `t() names the message "${key}", which no table in meta.messages holds, so it draws as the key.`,
+          severity: 'warning',
+        });
+    }
+  }
 }
 
 /**
  * A template's `meta.requires` against what it names.
  *
- * Absent, nothing is checked: the template is written for WE's host, and a host-only use is advice.
+ * Absent, nothing is checked: the template is written for WE alone.
  * Present, the declaration is a promise a host relies on before drawing anything, so:
  *
  * - every module the template names (`modules.<id>`, a part of its, a panel placing it, a call of a
@@ -3367,15 +3803,13 @@ export function requiresIssues(schema: unknown, context: ValidationContext): Val
  *   judged by;
  * - with `contracts` or `functions` written, every function catalog it calls must be listed in
  *   `functions`, and a listed id must be a catalog;
- * - with `contracts` written, the template declares itself portable: every contract whose namespace it
- *   names must be listed in `contracts` or `optionalContracts`, a listed id must be a contract, and
- *   every WE-host-only use is an error, since a template that leans on WE's stores runs nowhere else —
- *   past what the context's baseline still allows it ({@link withHostOnlyBaseline}). Below that
- *   baseline is an error too, so the lower count is recorded. `optionalContracts` is held to being
- *   contracts wherever it is written.
+ * - with `contracts` written, every contract whose namespace it names must be listed in `contracts`
+ *   or `optionalContracts`, and a listed id must be a contract: a neutral one, or one of WE's own
+ *   (`we://app/<area>`, named under `weApp.<area>`), which says the template needs WE.
+ *   `optionalContracts` is held to being contracts wherever it is written.
  *
  * `modules` alone keeps its earlier meaning — a WE template saying which modules it leans on — so a
- * template that lists modules and no contracts is not judged as portable.
+ * template that lists modules and no contracts is not held to listing its contracts.
  */
 function checkRequires(schema: unknown, context: ValidationContext, errors: ValidationError[]): void {
   const moduleFunctions = context.modules?.functions;
@@ -3394,13 +3828,21 @@ function checkRequires(schema: unknown, context: ValidationContext, errors: Vali
     modules?: unknown;
     optionalModules?: unknown;
   };
+  // A format-1 list of ids or a format-2 map keyed by id (`requiresShape.ts`): the ids either way.
   const strings = (value: unknown) =>
-    new Set(Array.isArray(value) ? value.filter((v): v is string => typeof v === 'string') : []);
+    new Set(
+      Array.isArray(value)
+        ? value.filter((v): v is string => typeof v === 'string')
+        : value && typeof value === 'object'
+          ? Object.keys(value)
+          : [],
+    );
   const modules = new Set([...strings(listedModules), ...strings(listedOptional)]);
+  checkVersionedEntries(schema, errors);
   const lenders = moduleFunctions
     ? new Map([...moduleFunctions].flatMap(([name, ids]) => (ids[0] ? [[name, ids[0]] as const] : [])))
     : undefined;
-  const named = catalogsNamedBy(schema, lenders);
+  const named = { ...catalogsNamedBy(schema, lenders), elements: elementCatalogsNamedBy(schema) };
 
   for (const [id, via] of named.modules)
     if (!modules.has(id))
@@ -3432,9 +3874,39 @@ function checkRequires(schema: unknown, context: ValidationContext, errors: Vali
           message: `Calls ${via}, a function of the "${id}" catalog, which meta.requires.functions does not list. Add "${id}" to it.`,
           severity: 'error',
         });
+
+    /*
+      The element catalogs, judged on the same condition: a template that says what it needs of a
+      host says which catalogs its elements come from, `core` for the design system's and an
+      extension's prefix for any other custom element, so a host whose core catalog is older, or
+      that lacks the extension, refuses it before drawing.
+    */
+    const elementCatalogs = strings((requires as { catalogs?: unknown }).catalogs);
+    const extensionPrefixes = new Set((context.foreignPrefixes ?? []).map(String));
+    for (const id of elementCatalogs)
+      if (id !== 'core' && !extensionPrefixes.has(id) && !named.elements.has(id))
+        errors.push({
+          path: 'meta.requires.catalogs',
+          message: `"${id}" is not an element catalog this template uses or this host knows. Catalogs are "core" and an extension's element prefix.`,
+          severity: 'error',
+        });
+    for (const [id, via] of named.elements)
+      if (!elementCatalogs.has(id))
+        errors.push({
+          path: 'meta.requires.catalogs',
+          message:
+            id === 'core'
+              ? `Draws ${via}, from the core catalog, which meta.requires.catalogs does not list. Add "catalogs": { "core": "^1" }.`
+              : `Draws ${via}, from the "${id}" element catalog, which meta.requires.catalogs does not list. Add "${id}" to it.`,
+          severity: 'error',
+        });
   }
 
-  const known = new Set([...CONTRACT_NAMESPACES.values()].map((contract) => contract.id));
+  // The neutral contracts and WE's own app contracts (`we://app/<area>`), which tie a template to WE.
+  const known = new Set([
+    ...[...CONTRACT_NAMESPACES.values()].map((contract) => contract.id),
+    ...WE_APP_CONTRACT_OF.keys(),
+  ]);
   const optionalContracts = strings(listedOptionalContracts);
   const unknownContract = (list: 'contracts' | 'optionalContracts', ids: Set<string>) =>
     [...ids].forEach((id) => {
@@ -3454,44 +3926,9 @@ function checkRequires(schema: unknown, context: ValidationContext, errors: Vali
     if (!contracts.has(id) && !optionalContracts.has(id))
       errors.push({
         path: 'meta.requires.contracts',
-        message: `Names ${via}, a member of the "${id}" contract, which neither meta.requires.contracts nor meta.requires.optionalContracts lists. Add "${id}" to contracts if the template cannot work without it, or to optionalContracts if it does without, gating those parts on { $: '${[...CONTRACT_NAMESPACES.values()].find((c) => c.id === id)?.namespace ?? id}' }.`,
+        message: `Names ${via}, ${via.endsWith(' element') ? 'brought by' : 'a member of'} the "${id}" contract, which neither meta.requires.contracts nor meta.requires.optionalContracts lists. Add "${id}" to contracts if the template cannot work without it, or to optionalContracts if it does without, gating those parts on { $: '${([...CONTRACT_NAMESPACES.values()].find((c) => c.id === id) ?? WE_APP_CONTRACT_OF.get(id))?.namespace ?? id}' }.`,
         severity: 'error',
       });
-
-  /*
-    Every WE-host-only use, one error per member: the template says it runs on any host with its
-    contracts, and each of these is a place it would not. A deployment converting its own templates
-    holds each to a recorded count instead — see `withHostOnlyBaseline` — and that count is the most
-    it may use, and the least: a count below it is the baseline to lower, in the same change.
-  */
-  const baseline = context.hostOnlyBaseline;
-  const uses = hostOnlyUses(schema, context.storeMembers);
-  const times = (n: number) => (n === 1 ? 'once' : `${n} times`);
-  for (const use of uses) {
-    const allowed = baseline?.[use.member] ?? 0;
-    if (use.count <= allowed) continue;
-    const instead = use.equivalent ? ` Write ${use.equivalent} instead.` : '';
-    const held = !baseline
-      ? ''
-      : allowed > 0
-        ? ` Its recorded baseline allows ${times(allowed)}.`
-        : ' Its recorded baseline does not hold it.';
-    errors.push({
-      path: 'meta.requires',
-      message: `Uses ${use.member} ${times(use.count)}, outside every host contract: it works only in WE, and this template declares itself portable (meta.requires.contracts).${held}${instead}`,
-      severity: 'error',
-    });
-  }
-  if (baseline && context.hostOnlyBaselineRecorded !== false)
-    for (const [member, allowed] of Object.entries(baseline)) {
-      const count = uses.find((use) => use.member === member)?.count ?? 0;
-      if (count < allowed)
-        errors.push({
-          path: 'meta.requires',
-          message: `Uses ${member} ${count ? times(count) : 'nowhere now'}, below the ${allowed} its recorded baseline holds: lowered; run \`pnpm validate:schemas --lower-baseline\` and commit it.`,
-          severity: 'error',
-        });
-    }
 }
 
 export function validateSchema(schema: unknown, context: ValidationContext): ValidationResult {

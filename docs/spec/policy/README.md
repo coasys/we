@@ -51,7 +51,7 @@ prohibition is not a policy of this profile.
 | ----------------------------- | ------------------------------------------------------------------------------ |
 | [This file](#levels)          | What a policy is for, levels, terms, open questions.                           |
 | [Format](format.md)           | The policy document: permissions, actions, actors, conditions; a valid policy. |
-| [Judgement](judgement.md)     | Whether a write is allowed; refusals; the policy in force.                     |
+| [Judgement](judgement.md)     | Whether a write is allowed; refusals; the policy in force; asking first.       |
 | [ODRL reading](odrl.md)       | The ODRL policy each document is.                                              |
 | [Conformance](conformance.md) | The vectors.                                                                   |
 
@@ -98,10 +98,10 @@ given to it.
 
 ## Pending renames
 
-| Key today                     | Means                       | Proposed                      |
-| ----------------------------- | --------------------------- | ----------------------------- |
-| `Entity` in an action         | the record type's name      | kept: the action names a type |
-| `RoleGrant`, `Policy`, `Role` | the governance record types | kept                          |
+| Key today                                                 | Means                                           | Proposed                      |
+| --------------------------------------------------------- | ----------------------------------------------- | ----------------------------- |
+| `Entity` in an action                                     | the record type's name                          | kept: the action names a type |
+| `RoleGrant`, `RoleRevocation`, `Policy`, `Role`, `Wiring` | the governance record types, known by class IRI | kept                          |
 
 ---
 

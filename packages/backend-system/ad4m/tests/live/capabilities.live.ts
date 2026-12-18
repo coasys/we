@@ -362,11 +362,10 @@ describe('ad4mCapabilities against the executor', () => {
     client = new Ad4mClient(url, token);
     perspective = await client.perspective.add(`we-verify-${Date.now()}`);
 
-    const flag = (value: string) => ({ through: 'ad4m://type', value });
     const classes: Record<string, ModelClass> = {};
-    classes.VerifyGroup = buildEntityFromEntry(ENTRIES[0], { flag: flag(`${P}group`) }) as ModelClass;
+    classes.VerifyGroup = buildEntityFromEntry(ENTRIES[0], { classIri: `${P}group` }) as ModelClass;
     classes.VerifyItem = buildEntityFromEntry(ENTRIES[1], {
-      flag: flag(`${P}item`),
+      classIri: `${P}item`,
       classResolver: (name: string) => classes[name],
     }) as ModelClass;
     await Ad4mModel.registerAll(perspective, [classes.VerifyGroup, classes.VerifyItem]);
@@ -387,7 +386,7 @@ describe('ad4mCapabilities against the executor', () => {
         'the snapshot of coasys/ad4m@$1',
       );
     const lines = [
-      `Pinned: @coasys/ad4m ${pinned('@coasys/ad4m')}, @coasys/ad4m-connect ${pinned('@coasys/ad4m-connect')}`,
+      `Pinned: @coasys/ad4m ${pinned('@coasys/ad4m')}`,
       `Executor: ${info?.ad4mExecutorVersion ?? 'unknown version'}${process.env.AD4M_COMMIT ? `, built from coasys/ad4m@${process.env.AD4M_COMMIT.slice(0, 9)}` : ''}`,
       '',
       ...results.map((r) => `${MARK[r.outcome]} ${r.name.padEnd(width)}  ${r.outcome}`),

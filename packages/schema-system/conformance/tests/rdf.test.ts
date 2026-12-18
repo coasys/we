@@ -70,7 +70,7 @@ describe('rdf.json', () => {
     expect(await recordRdf()).toEqual(committed);
   });
 
-  for (const c of RDF_CASES)
+  for (const c of RDF_CASES.filter((c) => !c.retired))
     it(`${c.id} reads back as the template`, async () => {
       expect(canonical(await fromNQuads(await toNQuads(c.template)))).toEqual(canonical(c.template));
     });
@@ -93,7 +93,7 @@ describe('rdf.json', () => {
 
 describe('props as triples', () => {
   it('reads each prop under we:prop/<name>, never through a key of the format', async () => {
-    const lines = await toNQuads(RDF_CASES.find((c) => c.id === 'rdf.props-as-triples')!.template);
+    const lines = await toNQuads(RDF_CASES.find((c) => c.id === 'rdf.props-as-triples-valid')!.template);
     const prop = (name: string) => `<https://we.example/ns/template#prop/${name}>`;
     for (const name of ['gap', 'wrap', 'type', 'id', 'options', 'items', 'then', 'onClick'])
       expect(

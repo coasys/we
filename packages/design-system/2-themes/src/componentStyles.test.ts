@@ -26,14 +26,22 @@ describe('typeStyles', () => {
     expect(style['--we-type-overline-line-height']).toBe('var(--we-line-height-snug)');
   });
 
-  it('writes nothing for a role it does not set', () => {
+  // A theme may be applied inside another, whose headings would otherwise show through it.
+  it('clears what it does not set', () => {
     const style = themeParametersToStyle({ typeStyles: { heading: { weight: 'semibold' } } });
     expect(style['--we-type-heading-weight']).toBe('var(--we-font-weight-semibold)');
-    expect(Object.keys(style).filter((k) => k.startsWith('--we-type-body'))).toEqual([]);
+    expect(style['--we-type-heading-color']).toBe('initial');
+    expect(style['--we-type-body-family']).toBe('initial');
   });
 });
 
 describe('components', () => {
+  it('clears what a built-in theme sets and this one does not', () => {
+    const name = '--we-theme-text--heading-md-text';
+    expect(themeParametersToStyle({ themeName: 'dark' })[name]).toBe('var(--we-role-accent-text)');
+    expect(themeParametersToStyle({ polarity: 'light' })[name]).toBe('initial');
+  });
+
   it('writes the family keys under the component’s name', () => {
     const style = themeParametersToStyle({
       components: { button: { radius: 'pill', padding: '200 400', fill: 'surfaceRaised', borderWidth: '1.5px' } },
@@ -106,7 +114,14 @@ describe('surfaceImages', () => {
     const style = themeParametersToStyle({
       surfaceImages: { surface: 'url(https://e.example/beacon.png)', surfaceRaised: 'red' },
     });
-    expect(style['--we-surface-image-surface']).toBeUndefined();
-    expect(style['--we-surface-image-surface-raised']).toBeUndefined();
+    expect(style['--we-surface-image-surface']).toBe('none');
+    expect(style['--we-surface-image-surface-raised']).toBe('none');
+  });
+
+  it('writes none for every surface it has no image for, so a theme inside another does not wear its images', () => {
+    const style = themeParametersToStyle({ surfaceImages: { page: 'linear-gradient(red, blue)' } });
+    expect(style['--we-surface-image-page']).toBe('linear-gradient(red, blue)');
+    for (const role of ['chrome', 'surface', 'surface-raised', 'surface-sunken'])
+      expect(style[`--we-surface-image-${role}`]).toBe('none');
   });
 });

@@ -15,6 +15,8 @@ const alias = { '@shared': r('./src/shared'), '@solid': r('./src/frameworks/soli
   run again), inlined so Node's own resolution does not hand back the server build.
 */
 const STORE_TESTS = [
+  'tests/hostingFlow.test.ts',
+  'tests/hostingServer.test.ts',
   'tests/accountStore.test.ts',
   'tests/appStore.test.ts',
   'tests/canvasHistory.test.ts',
@@ -28,6 +30,7 @@ const STORE_TESTS = [
   'tests/editTarget.test.ts',
   'tests/followLive.test.ts',
   'tests/identityStore.test.ts',
+  'tests/inboxStore.test.ts',
   'tests/interpretationExtraction.test.ts',
   'tests/interpretationStore.test.ts',
   'tests/keyedSignals.test.ts',
@@ -104,6 +107,7 @@ const SOLID_TESTS = [
   'tests/liveSchema.test.tsx',
   // Mounts a part's frame and changes its subject under it: real Solid effects and cleanups.
   'tests/partWhileShown.test.tsx',
+  'tests/onDemand.test.tsx',
   // An installed app's sign-in screen drawn through the real renderer, its host part with the chrome bag.
   'tests/appTier.test.tsx',
   'tests/executorFreeBoot.test.tsx',
@@ -128,6 +132,10 @@ const SOLID_TESTS = [
   'tests/baseStore.test.tsx',
   'tests/baseBoot.test.tsx',
   'tests/shellOverlayRemount.test.tsx',
+  // Draws cursor trails on a canvas over time: real Solid, and the animation frames it runs on.
+  'tests/cursorTrails.test.tsx',
+  // The centred assistant over its moving field, and its fade when it docks: real Solid and timers.
+  'tests/assistantCentred.test.tsx',
   // Not a component test, but it drives real `we-iframe` elements with shadow roots and real
   // `MessageEvent`s — the DOM is what is under test.
   'tests/appBridge.test.ts',
@@ -152,8 +160,11 @@ const SOLID_TESTS = [
   'tests/threadDepth.test.tsx',
   // A record form held in a template's locals, drawn through the real renderer and catalog functions.
   'tests/heldRecordForm.test.tsx',
+  'tests/recordFormPicture.test.tsx',
   // A workflow being written, held in the Workflows page's locals and drawn through the real renderer.
   'tests/workflowEditor.test.tsx',
+  // A space's calendar drawn through the real renderer, bounded by a clock's range in view.
+  'tests/calendarSystem.test.tsx',
   'tests/homeLaneState.test.tsx',
   // A lane holding any panel: renders the shell store's real reactivity, so the node build would not do.
   'tests/laneSections.test.tsx',
@@ -219,10 +230,14 @@ const SOLID_TESTS = [
   'tests/keepAliveRoutes.test.tsx',
   // The same pieces, with the routes on one side of a condition: which page comes back.
   'tests/routesBehindCondition.test.tsx',
+  // `$page`: the template's routes under an address of their own, with its own `navigation`.
+  'tests/pageOutlet.test.tsx',
   // Drives the create-space modal's schema through the real renderer: what reaches createSpace.
   'tests/createSpaceServer.test.tsx',
   // The AI settings schema through the real renderer: what an install's progress re-renders.
   'tests/localAiProgressRender.test.tsx',
+  // Renders a space's settings panel and resizes it: when its Status section holds the store's watch.
+  'tests/spaceStatusVisibility.test.tsx',
 ];
 
 export default defineConfig({
@@ -252,7 +267,7 @@ export default defineConfig({
         effect.
       */
       include: ['src/**/*.{ts,tsx}'],
-      exclude: ['**/node_modules/**', 'tests/**', 'src/**/index.ts', 'src/seed/cli.ts', 'src/seed/examples.ts'],
+      exclude: ['**/node_modules/**', 'tests/**', 'src/**/index.ts'],
       /*
         Still no threshold, deliberately. A gate set to today's number ratchets only by accident,
         and the first honest reading is the input to deciding what to test rather than a line to

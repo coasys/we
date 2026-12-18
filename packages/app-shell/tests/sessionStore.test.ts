@@ -5,11 +5,17 @@
  *
  * Plain store tests, run once under each engine (Solid, the test port, Vue).
  */
-import type { AgentCredentials, AgentSessionPort, AgentSessionStatus } from '@we/backend-shared';
+import type {
+  AgentCredentials,
+  AgentSessionPort,
+  AgentSessionStatus,
+  CreditAccountReading,
+  CreditsPort,
+} from '@we/backend-shared';
 import { createLivePool, NO_IDENTITY_CAPABILITIES, SessionTimeoutError } from '@we/backend-shared';
 import { createLiveView } from '@we/query';
 import type { ReactivityPort } from '@we/reactivity';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { createCredential, type Credential } from '../src/shared/credential';
 import { createFirstScreen } from '../src/shared/firstScreen';
@@ -56,7 +62,15 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
 
   function mount(
     session: AgentSessionPort,
-    options: { onUnlock?: (store: SessionStore) => Promise<void>; identity?: Record<string, unknown> } = {},
+    options: {
+      /** What the boot does after unlock; false stops it, as `startBoot` does for a session that ended. */
+      onUnlock?: (store: SessionStore) => Promise<boolean | void>;
+      identity?: Record<string, unknown>;
+      /** What the backend answers its start with, beside the ports: the client, `hosted`. */
+      init?: Record<string, unknown>;
+      /** The backend's credits port, for a host that charges. */
+      credits?: CreditsPort;
+    } = {},
   ) {
     let store!: SessionStore;
     const firstScreen = createFirstScreen({ signal: reactivity.signal });
@@ -66,6 +80,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       lifecycle: {},
       identity: { capabilities: async () => ({ ...NO_IDENTITY_CAPABILITIES, keyLog: true }), ...options.identity },
       ephemeral: () => null,
+      ...(options.credits ? { credits: options.credits } : {}),
       livePool: createLivePool({
         releaseGraceMs: 0,
         datasetKey: (handle) => handle as object,
@@ -77,7 +92,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
         store = createSessionStore({
           reactivity,
           platform: platform as never,
-          backend: { initialize: () => Promise.resolve({ client: {}, ports }) } as never,
+          backend: { initialize: () => Promise.resolve({ client: {}, ports, ...options.init }) } as never,
           credential,
           firstScreen,
           accountStore: { switchingTo: () => null, creating: () => false },
@@ -85,12 +100,12 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
         // As the boot controller does: the load after unlocking, which reports back with markReady.
         store.onSessionUnlocked(async () => {
           await store.refreshMe();
-          await options.onUnlock?.(store);
+          if ((await options.onUnlock?.(store)) === false) return;
           store.markReady();
         });
       }),
     );
-    return { store, firstScreen };
+    return { store, firstScreen, platform };
   }
 
   beforeEach(() => {
@@ -166,6 +181,99 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     expect(store.credentialEntered()).toBe(false);
   });
 
+  describe('answering a step (session.submitSignIn)', () => {
+    it('refuses an action the current step does not offer', async () => {
+      const { store } = mount(agentSession({ hasAgent: true, unlocked: false }).port);
+      await flush();
+      expect(store.signIn().actions.map((a) => a.id)).toEqual(['unlock']);
+      expect(await store.submitSignIn('create', { name: 'Ada' })).toMatchObject({
+        status: 'refused',
+        why: 'no-step',
+      });
+    });
+
+    it('unlocks with the host field, and says an empty field or a wrong password is invalid', async () => {
+      const session = agentSession({ hasAgent: true, unlocked: false });
+      const { store } = mount(session.port);
+      await flush();
+      expect(await store.submitSignIn('unlock')).toMatchObject({ status: 'refused', why: 'invalid' });
+      expect(session.asked).toEqual([]);
+
+      session.state.refuse = new Error('Incorrect password');
+      credential.set('nope');
+      expect(await store.submitSignIn('unlock')).toMatchObject({ status: 'refused', why: 'invalid' });
+      expect(store.signIn().error).not.toBe('');
+
+      session.state.refuse = null;
+      credential.set('hunter2');
+      expect(await store.submitSignIn('unlock', { password: 'ignored' })).toMatchObject({ status: 'done' });
+      await flush();
+      // The password came from the host field, never from the values.
+      expect(session.asked).toEqual(['signIn:nope', 'signIn:hunter2']);
+      expect(store.bootState()).toBe('ready');
+    });
+
+    it('says a sign-in that timed out failed, in the words the screen shows', async () => {
+      const session = agentSession({ hasAgent: true, unlocked: false });
+      const { store } = mount(session.port);
+      await flush();
+      session.state.refuse = new SessionTimeoutError();
+      credential.set('right');
+      const outcome = await store.submitSignIn('unlock');
+      expect(outcome).toMatchObject({ status: 'refused', why: 'failed' });
+      expect(JSON.stringify(outcome)).toContain('taking longer than usual');
+    });
+
+    it('creates an account through the lent steps, picture first, and refuses a missing name', async () => {
+      const { store } = mount(agentSession({ hasAgent: false, unlocked: false }).port);
+      await flush();
+      const calls: string[] = [];
+      expect(await store.submitSignIn('create', { name: 'Ada' })).toMatchObject({ why: 'failed' });
+      store.provideSignInSteps({
+        completeAccountSetup: async (name) => void calls.push(`setup:${name}`),
+        choosePicture: async (picked) => void calls.push(`picture:${String(picked)}`),
+        skipAiSetup: () => void calls.push('skip'),
+      });
+      expect(await store.submitSignIn('create', { name: '  ' })).toMatchObject({ why: 'invalid' });
+      expect(calls).toEqual([]);
+      expect(await store.submitSignIn('create', { name: ' Ada ', picture: 'file:1' })).toMatchObject({
+        status: 'done',
+      });
+      expect(calls).toEqual(['picture:file:1', 'setup:Ada']);
+    });
+
+    it('reports a setup that throws as failed, with its message', async () => {
+      const { store } = mount(agentSession({ hasAgent: false, unlocked: false }).port);
+      await flush();
+      store.provideSignInSteps({
+        completeAccountSetup: () => Promise.reject(new Error('Disk full')),
+        choosePicture: async () => {},
+        skipAiSetup: () => {},
+      });
+      expect(await store.submitSignIn('create', { name: 'Ada' })).toMatchObject({
+        status: 'refused',
+        why: 'failed',
+      });
+    });
+
+    it('skips the AI step through the lent steps', async () => {
+      const session = agentSession({ hasAgent: false, unlocked: false });
+      const { store } = mount(session.port);
+      await flush();
+      const calls: string[] = [];
+      store.provideSignInSteps({
+        completeAccountSetup: async () => {},
+        choosePicture: async () => {},
+        skipAiSetup: () => void calls.push('skip'),
+      });
+      await store.createAgent('pw');
+      store.holdForAiSetup();
+      expect(store.signIn().part).toBe('host.signIn.form');
+      expect(await store.submitSignIn('skip')).toMatchObject({ status: 'done' });
+      expect(calls).toEqual(['skip']);
+    });
+  });
+
   it('says a refused password is wrong, and stops saying so once the field is edited', async () => {
     const session = agentSession({ hasAgent: true, unlocked: false });
     const { store } = mount(session.port);
@@ -237,6 +345,175 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     expect(store.bootState()).toBe('login');
     expect(store.me()).toBeUndefined();
     expect(store.identityCapabilities()).toEqual(NO_IDENTITY_CAPABILITIES);
+  });
+
+  describe('the credit gate', () => {
+    /** A credits port whose account the test sets; `onRefused` is there to be listened to. */
+    function hostedClient(balance: string, freeAccess = false) {
+      let reading: CreditAccountReading = {
+        account: { id: 'did:key:a', email: 'a@example.org', balance, walletAddress: null, freeAccess },
+        settled: true,
+      };
+      const listeners = new Set<(next: CreditAccountReading) => void>();
+      const port: CreditsPort & { credit(next: string): void } = {
+        unit: 'HF',
+        currency: 'HoloFuel',
+        /** The host's account changes: everybody following it is told. */
+        credit(next: string) {
+          reading = { account: { ...reading.account!, balance: next }, settled: true };
+          for (const listener of [...listeners]) listener(reading);
+        },
+        watchAccount(listener) {
+          listeners.add(listener);
+          listener(reading);
+          return () => listeners.delete(listener);
+        },
+        onRefused: () => () => {},
+        isRefusal: () => false,
+        setWalletAddress: async () => true,
+        requestCredits: async (amount) => ({ success: true, amount }),
+      };
+      return port;
+    }
+
+    it('is up for a hosted session with no credits, and never for the operator of a local executor', async () => {
+      const hosted = mount(agentSession({ hasAgent: true, unlocked: true }).port, {
+        credits: hostedClient('0'),
+        init: { hosted: true },
+      });
+      await flush();
+      expect(hosted.store.creditGate()).toMatchObject({ balance: '0 HF', status: 'idle' });
+
+      for (const init of [{}, { hosted: false }]) {
+        const local = mount(agentSession({ hasAgent: true, unlocked: true }).port, {
+          init,
+          credits: hostedClient('0'),
+        });
+        await flush();
+        expect(local.store.creditGate()).toBeNull();
+      }
+    });
+
+    it('is down for a host that gives free access, and for a balance above zero', async () => {
+      for (const client of [hostedClient('0', true), hostedClient('3')]) {
+        const { store } = mount(agentSession({ hasAgent: true, unlocked: true }).port, {
+          credits: client,
+          init: { hosted: true },
+        });
+        await flush();
+        expect(store.creditGate()).toBeNull();
+      }
+    });
+
+    it('holds the load after unlock until credits arrive', async () => {
+      const client = hostedClient('0');
+      // As composeStores starts the load: it waits on the gate before anything is asked of the host.
+      const { store } = mount(agentSession({ hasAgent: true, unlocked: true }).port, {
+        credits: client,
+        init: { hosted: true },
+        onUnlock: (s) => s.whenCreditsAllow(),
+      });
+      await flush();
+      expect(store.creditGate()).not.toBeNull();
+      expect(store.bootState()).not.toBe('ready');
+
+      client.credit('5');
+      await flush();
+      expect(store.creditGate()).toBeNull();
+      expect(store.bootState()).toBe('ready');
+    });
+
+    it('shows the balance of any hosted session at any time, and opens the same screen to add credits', async () => {
+      const client = hostedClient('7');
+      const { store } = mount(agentSession({ hasAgent: true, unlocked: true }).port, {
+        credits: client,
+        init: { hosted: true },
+      });
+      await flush();
+      expect(store.hosted()).toBe(true);
+      expect(store.creditGate()).toBeNull();
+      expect(store.billing()).toEqual({ free: false, balance: '7 HF' });
+
+      store.addCredits();
+      expect(store.creditGate()).toMatchObject({ balance: '7 HF', required: false });
+      store.dismissCreditGate();
+      expect(store.creditGate()).toBeNull();
+
+      client.credit('2');
+      await flush();
+      expect(store.billing()).toEqual({ free: false, balance: '2 HF' });
+    });
+
+    it('is no billing on a session that is not a host customer', async () => {
+      const { store } = mount(agentSession({ hasAgent: true, unlocked: true }).port, {
+        credits: hostedClient('7'),
+        init: { hosted: false },
+      });
+      await flush();
+      expect(store.hosted()).toBe(false);
+      expect(store.billing()).toBeNull();
+      store.addCredits();
+      expect(store.creditGate()).toBeNull();
+    });
+
+    it('does not turn ready when Sign out on the credit screen ends the session the boot waits on', async () => {
+      const { store } = mount(agentSession({ hasAgent: true, unlocked: true }).port, {
+        credits: hostedClient('0'),
+        init: { hosted: true },
+        onUnlock: (s) => s.whenCreditsAllow(),
+      });
+      await flush();
+      expect(store.creditGate()).not.toBeNull();
+
+      await store.logout();
+      await flush();
+
+      expect(store.bootState()).toBe('login');
+    });
+
+    it('is down again once the session is signed out', async () => {
+      const { store } = mount(agentSession({ hasAgent: true, unlocked: true }).port, {
+        credits: hostedClient('0'),
+        init: { hosted: true },
+      });
+      await flush();
+      expect(store.creditGate()).not.toBeNull();
+      await store.logout();
+      expect(store.creditGate()).toBeNull();
+    });
+  });
+
+  describe('changing host', () => {
+    it('ends a session that is the connection, forgets the remembered host and reloads', async () => {
+      const disconnect = vi.fn(async () => {});
+      const session = agentSession({ hasAgent: true, unlocked: true });
+      // A browser's or a phone's session: the port has nothing to end, the connection is the session.
+      session.state.signedOutByPort = false;
+      const { store, platform } = mount(session.port, { init: { client: {}, disconnect } });
+      await flush();
+      platform.storage.setItem('we.base.connection', 'host:https://h.example');
+      platform.storage.setItem('we.hosted.other', 'kept');
+
+      await store.changeHost();
+
+      expect(disconnect).toHaveBeenCalledTimes(1);
+      expect(platform.storage.getItem('we.base.connection')).toBeNull();
+      expect(platform.storage.getItem('we.hosted.other')).toBe('kept');
+      expect(platform.reloads()).toBeGreaterThan(0);
+    });
+
+    it('reloads without signing out where the session is not the connection', async () => {
+      const session = agentSession({ hasAgent: true, unlocked: true });
+      const { store, platform } = mount(session.port, { init: { client: {} } });
+      await flush();
+      platform.storage.setItem('we.base.connection', 'server:abc');
+
+      await store.changeHost();
+
+      expect(session.asked).not.toContain('signOut');
+      expect(platform.storage.getItem('we.base.connection')).toBeNull();
+      expect(platform.reloads()).toBe(1);
+    });
   });
 
   it('a backend that cannot connect is kept as a boot error', async () => {

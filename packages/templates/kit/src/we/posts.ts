@@ -22,8 +22,7 @@ export const postParts = (row: string): string =>
  * Whether the viewer may delete a post somebody else wrote — a moderator, or anybody in an open
  * space. What a surface gates a delete on another person's post with.
  */
-export const MAY_DELETE_ANY_POST =
-  "can({ policy: spaceSettings.policy, action: 'CollectionBlock.delete', record: { author: '' } })";
+export const MAY_DELETE_ANY_POST = "can({ action: 'CollectionBlock.delete', record: { author: '' } })";
 
 /** A moderator's delete of a post and its blocks: destructive, so the host asks first. */
 const moderatorDelete = (post: string, parts: string, onDeleted: SchemaProp[]): SchemaProp => ({
@@ -64,10 +63,10 @@ function takeBack(target: { post: string; parts?: string }, parts: string, onDel
     $invoke: 'ops.core.deletePost',
     args: [{ $: target.parts ? `{ post: ${target.post}, parts: ${target.parts} }` : `{ post: ${target.post} }` }],
     ...(onDeleted.length && { onSuccess: onDeleted }),
-    onError: [
+    onRefused: [
       {
         $if: {
-          condition: { $: `result.code == 'othersBuiltOnIt' && ${MAY_DELETE_ANY_POST}` },
+          condition: { $: `result.why == 'othersBuiltOnIt' && ${MAY_DELETE_ANY_POST}` },
           then: moderatorDelete(target.post, parts, onDeleted),
         },
       },

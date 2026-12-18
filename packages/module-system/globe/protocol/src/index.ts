@@ -38,10 +38,35 @@ export interface LayerEventBus {
 export interface LayerClock {
   /** The moment shown, in milliseconds since 1970, or `null` for no particular moment. */
   at(): number | null;
-  /** Hear each change of the moment — every frame while it plays. Returns the unsubscribe. */
+  /**
+   * The range in view, `[from, to]` in milliseconds, or `null` when nothing has narrowed it — what a
+   * timeline beside the globe is scrolled to. A layer that follows the view draws only rows within it.
+   */
+  view(): readonly [number, number] | null;
+  /** Hear each change of the moment or the view — every frame while it plays. Returns the unsubscribe. */
   subscribe(listener: () => void): () => void;
   /** The span this layer's data covers, so the clock's range includes it. `null` withdraws it. */
   extent(span: readonly [number, number] | null): void;
+}
+
+/**
+ * An area of the earth, in degrees. `east` is less than `west` when the area crosses the antimeridian:
+ * from 170° east to 170° west is `{ west: 170, east: -170 }`, twenty degrees wide.
+ */
+export interface GeoBounds {
+  west: number;
+  south: number;
+  east: number;
+  north: number;
+}
+
+/**
+ * Where a layer's data is, which a globe asked to `fit` frames. The same shape as the clock's span:
+ * a layer that draws data says where it lies, and the globe covers every layer's area.
+ */
+export interface LayerFrame {
+  /** The area this layer's data covers. `null` withdraws it. */
+  extent(area: GeoBounds | null): void;
 }
 
 /** What every renderer receives, whatever its engine. */
@@ -53,6 +78,8 @@ export interface RendererContext {
   events: LayerEventBus;
   /** The moment to draw. Always present; reads `null` when there is no clock. */
   clock: LayerClock;
+  /** Where to say this layer's data is. Always present; heard by nobody when the globe does not fit. */
+  frame: LayerFrame;
   /** Register something to undo when the layer unmounts. Everything a renderer adds goes here. */
   onCleanup: (cleanup: () => void) => void;
 }

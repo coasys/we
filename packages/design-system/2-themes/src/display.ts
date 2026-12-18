@@ -118,6 +118,8 @@ export function withDisplay(theme: ThemeOverrides, display: ResolvedDisplay): Th
     // A theme's own `more` block, which knows what more contrast means for its colours, over the
     // general rule rather than instead of it.
     result = mergeRoles(mergeRoles(result, MORE_CONTRAST), modes?.more ?? {});
+    // A texture is a veil over the text, however faint: more contrast takes it away.
+    delete result.texture;
   }
   if (display.textSize !== 1) result = { ...result, fontScale: (result.fontScale ?? 1) * display.textSize };
   if (display.density !== 'normal') {

@@ -34,6 +34,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 let ports: Partial<BackendPorts> | null = null;
 
+/** What the agent holds, for the record upgrade. */
+let datasets: { id: string; name: string; sharedUri?: string; handle: object }[] = [];
+
 /** What the AI step reads of the session, and what it asks of it. */
 const session = vi.hoisted(() => ({
   step: 'ready',
@@ -95,6 +98,7 @@ const build = (): RuntimeStore =>
     shellStore: shellStub as never,
     platform: { ...platform, executor: executorHost },
     prompts: createHostPrompts(reactivity),
+    datasets: () => datasets,
   });
 
 const buildAi = (): ModelAdminStore =>
@@ -411,6 +415,46 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       };
       return { runtime, host, calls };
     }
+
+    it('does not read the connection settings again when one is edited with Settings open', async () => {
+      // The load effect followed the whole hosting-server view, which changes with every edit and
+      // every load, so an edit was answered by a read that put the saved settings back over it.
+      const { runtime, host, calls } = configBackend();
+      const read = vi.spyOn(runtime, 'executorConfig');
+      const settings = {
+        tlsEnabled: false,
+        tlsCertPath: '',
+        tlsKeyPath: '',
+        tlsPort: '12001',
+        smtpEnabled: false,
+        smtpHost: 'saved.example',
+        smtpPort: '587',
+        smtpUser: '',
+        smtpFrom: '',
+        smtpPasswordFile: '',
+      };
+      runtime.hosting = {
+        serverSettingsFrom: () => settings,
+        serverSettingsWrite: () => ({}),
+        meteredOperations: () => [],
+      } as unknown as NonNullable<typeof runtime.hosting>;
+      platform = { ...platform, platform: 'electron' } as TestPlatform;
+      executorHost = host;
+      setActiveView('settings');
+      ports = { runtime };
+      const store = mount();
+
+      await vi.waitFor(() => expect(store.hostingServer().fields.smtpHost).toBe('saved.example'));
+      await vi.waitFor(() => expect(store.hostingServer().busy).toBe(false));
+      const reads = read.mock.calls.length;
+
+      store.hostingServerSet('smtpHost', 'edited.example');
+      await new Promise((resolve) => setTimeout(resolve, 20));
+
+      expect(store.hostingServer().fields.smtpHost).toBe('edited.example');
+      expect(read.mock.calls.length).toBe(reads);
+      expect(calls.filter((c) => c.startsWith('set:'))).toEqual([]);
+    });
 
     it('writes MCP and log levels into the file, and restarts through the backend', async () => {
       const { runtime, host, calls } = configBackend();
@@ -1098,7 +1142,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
 
       expect(store.aiModels()[0]).toMatchObject({
         endpointName: 'Ollama 11434',
-        kindLabel: 'Language model',
+        kindLabel: 'Chat',
         statusText: 'Downloading 30%',
         ready: false,
       });
@@ -1829,7 +1873,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
         canInstall: true,
       });
       expect(store.localAi().items.map((item) => [item.label, item.name, item.sizeText])).toEqual([
-        ['Language model', 'test-chat', '2.5 GB'],
+        ['Chat', 'test-chat', '2.5 GB'],
         ['Model server', 'llama-server b1 · Vulkan', '40 MB'],
       ]);
     });
@@ -1867,13 +1911,13 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       expect(store.localAi().runtimes).toEqual([
         {
           id: 'llama-server',
-          label: 'Language model · llama-server b1 · Vulkan',
+          label: 'Chat · llama-server b1 · Vulkan',
           stateText: 'Running · on the GPU (3.0 GB)',
           ok: true,
           tone: 'success',
         },
       ]);
-      expect(store.aiEndpoints()[0]).toMatchObject({ kindLabel: 'This device', editable: false });
+      expect(store.aiEndpoints()[0]).toMatchObject({ kindLabel: 'Local AI', editable: false });
     });
 
     it('keeps a failed install’s reason on screen', async () => {
@@ -2498,6 +2542,90 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       mount();
       await vi.waitFor(() => expect(calls).toContain('trustedAgents'));
       expect(calls).not.toContain('networkMetrics');
+    });
+  });
+
+  describe('upgrading what an earlier version stored', () => {
+    const none = { records: 0, types: 0, changedElsewhere: 0, unknown: 0, misdated: 0 };
+    let held: Record<string, typeof none>;
+    let ran: string[];
+    const nameOf = (dataset: unknown) => (dataset as { name: string }).name;
+
+    beforeEach(() => {
+      ran = [];
+      held = { Garden: { ...none, records: 3, types: 1, misdated: 1 }, Notes: none, Odd: { ...none, unknown: 2 } };
+      datasets = ['Garden', 'Notes', 'Odd'].map((name) => ({
+        id: name.toLowerCase(),
+        name,
+        handle: { name },
+        ...(name === 'Garden' ? { sharedUri: 'shared://garden' } : {}),
+      }));
+      ports = {
+        recordUpgrade: {
+          check: async (dataset) => held[nameOf(dataset)],
+          run: async (dataset) => {
+            const found = held[nameOf(dataset)];
+            ran.push(nameOf(dataset));
+            held[nameOf(dataset)] = none;
+            return found;
+          },
+        },
+      };
+    });
+    afterEach(() => {
+      datasets = [];
+    });
+
+    it('is not offered by a backend with nothing to upgrade from', () => {
+      ports = {};
+      expect(mount().canUpgradeRecords()).toBe(false);
+    });
+
+    it('lists what a check finds, and changes nothing', async () => {
+      const store = mount();
+      await store.checkRecordUpgrades();
+      expect(store.recordUpgrades()).toEqual([
+        {
+          id: 'garden',
+          name: 'Garden',
+          shared: true,
+          pending: true,
+          summary: '3 records and 1 model to update. 1 record will show a later date or another author.',
+        },
+        {
+          id: 'odd',
+          name: 'Odd',
+          shared: false,
+          pending: false,
+          summary: '2 records of a type nothing here declares will be left.',
+        },
+      ]);
+      expect(store.recordUpgradeStatus()).toBe('');
+      expect(ran).toEqual([]);
+    });
+
+    it('upgrades the one asked for, says what it did, and looks again', async () => {
+      const store = mount();
+      await store.checkRecordUpgrades();
+      await store.upgradeRecords('garden');
+      expect(ran).toEqual(['Garden']);
+      expect(store.recordUpgradeStatus()).toBe('Updated 3 records and 1 model. Reload the app to see them.');
+      expect(store.recordUpgrades().map((row) => row.id)).toEqual(['odd']);
+      await store.checkRecordUpgrades();
+      expect(store.recordUpgradeStatus()).toBe('Nothing to update.');
+    });
+
+    it('names a dataset it could not read, and still reads the rest', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      const { check } = ports!.recordUpgrade!;
+      ports!.recordUpgrade!.check = async (dataset) => {
+        if (nameOf(dataset) === 'Notes') throw new Error('timed out');
+        return check(dataset);
+      };
+      const store = mount();
+      await store.checkRecordUpgrades();
+      expect(store.recordUpgrades().map((row) => row.id)).toEqual(['garden', 'odd']);
+      expect(store.recordUpgradeStatus()).toBe('Could not finish: Notes. Try again for these.');
     });
   });
 

@@ -60,7 +60,7 @@ describe('the identity window', () => {
       error: null,
     }).lead;
     expect(lead).toContain('may still have your master key');
-    expect(lead).toContain('Replace your master key');
+    expect(lead).toContain('Rotate your master key');
     // Not a claim about what the device holds: the log says it may, not that it does.
     expect(lead).not.toMatch(/keeps a copy|stays valid/);
   });
@@ -155,7 +155,7 @@ describe('the identity window', () => {
     expect(revoke.lead).toContain('Asked by d2, listed as “Laptop”');
     expect(revoke.lead).toContain('same code and key');
     expect(revoke.lead).toContain('d3 may still have your master key');
-    expect(revoke.lead).toContain('Replace your master key');
+    expect(revoke.lead).toContain('Rotate your master key');
     expect(revoke.lead).not.toContain('d4 may');
     expect(targetLine(targets[0])).toBe('d3 · key WxYz 5678 · listed as “Old desktop” · may have master key');
     expect(targetLine(targets[1])).toBe('d4 · key QrSt 9012');
@@ -199,15 +199,15 @@ describe('the identity window', () => {
   });
 
   it('titles the device steps as the Devices page names them', () => {
-    expect(heading({ screen: 'enter-code', error: null }).title).toBe('Enter code');
+    expect(heading({ screen: 'enter-code', error: null }).title).toBe('Enter link');
     // The phone joins by the offer a device of the identity shows; the screen is not a last one.
     const join = { screen: 'enter-offer', error: null } as const;
     expect(heading(join).title).toBe('Link this computer');
     expect(heading(join, 'phone').title).toBe('Link this phone');
-    expect(heading(join).lead).toContain('Link a device');
+    expect(heading(join).lead).toContain('Link a host or phone');
     expect(isLast(join)).toBe(false);
     expect(heading({ screen: 'device-code', code: 'coasys:device:1:x', qrSvg: '', expires: 0 }).lead).toContain(
-      'choose Enter code',
+      'choose Enter link',
     );
     const asked = heading({ screen: 'asked', keyId: 'd2', fingerprint: 'AbCd 1234', code: 'R7K Q2M' }).lead;
     expect(asked).toContain('Accept master key');
@@ -329,25 +329,23 @@ describe('the identity window', () => {
     expect(windowSource).toMatch(/function draw\(screen: Screen\) \{[\s\S]*?turn\.mark\(\);/);
   });
 
-  it('says what the words do: add and remove devices, restore the identity, replace the master key', () => {
+  it('says what the words do: add and remove devices, restore the identity, rotate the master key', () => {
     const lead = heading({ screen: 'show-words', words: [] }).lead;
-    expect(lead).toContain('links and removes your devices');
-    expect(lead).toContain('restore your identity');
-    expect(lead).toContain('replace your master key');
-    // Nothing this app cannot do: the words bring back no stolen data and no other keys.
-    expect(lead).not.toMatch(/stolen|restore everything/);
+    expect(lead).toBe('Write down these 12 words in order. Only you see them, and only now.');
+    // No explanation of the master key on the screen that shows the words.
+    expect(lead).not.toMatch(/master key|stolen|restore everything/);
   });
 
   it('titles the words entry by what the words are for', () => {
     const entry = { screen: 'enter-words' as const, error: null, position: null };
-    expect(heading({ ...entry, purpose: 'replace' }).title).toBe('Replace master key');
-    // The new key comes from the same words: a replace does not help against leaked words.
-    expect(heading({ ...entry, purpose: 'replace' }).lead).toContain('same 12 words');
-    expect(heading({ ...entry, purpose: 'replace' }).lead).toContain('not someone who has your words');
+    expect(heading({ ...entry, purpose: 'rotate' }).title).toBe('Rotate master key');
+    // The new key comes from the same words: a rotation does not help against leaked words.
+    expect(heading({ ...entry, purpose: 'rotate' }).lead).toContain('same 12 words');
+    expect(heading({ ...entry, purpose: 'rotate' }).lead).toContain('not someone who has your words');
     expect(heading({ ...entry, purpose: 'restore' }).title).toBe('Restore with recovery phrase');
-    expect(heading({ ...entry, purpose: 'revoke' }).lead).toContain('also replaces your master key');
+    expect(heading({ ...entry, purpose: 'revoke' }).lead).toContain('also rotates your master key');
     expect(heading({ ...entry, purpose: 'answer' }).lead).toContain('12 words');
-    expect(isLast({ ...entry, purpose: 'replace' })).toBe(false);
+    expect(isLast({ ...entry, purpose: 'rotate' })).toBe(false);
   });
 
   it('spreads a pasted phrase over the word fields from the one it was pasted into', () => {
@@ -364,12 +362,12 @@ describe('the identity window', () => {
     expect(spreadWords('abandon', 4)).toEqual([]);
   });
 
-  it('says what replacing, restoring and removing the master key did', () => {
-    const replaced = heading({ screen: 'master-replaced', index: 1, revoked: ['d2'], note: null });
-    expect(replaced.title).toBe('Master key replaced');
-    expect(replaced.lead).toContain('The old one no longer works on any device.');
-    expect(replaced.lead).toContain('Also removed: 1 device.');
-    expect(heading({ screen: 'master-replaced', index: 2, revoked: [], note: 'Late.' }).lead).not.toContain('removed');
+  it('says what rotating, restoring and removing the master key did', () => {
+    const rotated = heading({ screen: 'master-rotated', index: 1, revoked: ['d2'], note: null });
+    expect(rotated.title).toBe('Master key rotated');
+    expect(rotated.lead).toContain('The old one no longer works on any device.');
+    expect(rotated.lead).toContain('Also removed: 1 device.');
+    expect(heading({ screen: 'master-rotated', index: 2, revoked: [], note: 'Late.' }).lead).not.toContain('removed');
     const restored = heading({
       screen: 'restored',
       did: 'did:scid:coasys:1:Qm',
@@ -381,9 +379,9 @@ describe('the identity window', () => {
     expect(restored.title).toBe('Identity restored');
     expect(restored.lead).toContain('linked as Laptop');
     expect(restored.lead).toContain('Removed: 1 device.');
-    expect(heading({ ...replaced0(), revoked: ['d1', 'd2'] }).lead).toContain('Also removed: 2 devices.');
+    expect(heading({ ...rotated0(), revoked: ['d1', 'd2'] }).lead).toContain('Also removed: 2 devices.');
     // A completion screen names no key id: the person has just chosen, and ids mean nothing to them.
-    for (const done of [restored, replaced]) expect(done.lead).not.toMatch(/\bd\d\b/);
+    for (const done of [restored, rotated]) expect(done.lead).not.toMatch(/\bd\d\b/);
     expect(heading({ screen: 'master-removed' }).title).toBe('Master key removed');
     expect(heading({ screen: 'remove-master', error: null }).lead).toContain(
       'your recovery phrase, can still add and remove',
@@ -398,7 +396,7 @@ describe('the identity window', () => {
     expect(devices).toContain("Couldn't read your device list, so devices show without names.");
   });
 
-  it('says the key is replaced even when this computer could not keep it, and offers to try again', () => {
+  it('says the key is rotated even when this computer could not keep it, and offers to try again', () => {
     const notKept: Screen = {
       screen: 'master-not-kept',
       index: 2,
@@ -436,16 +434,16 @@ describe('the identity window', () => {
     );
   });
 
-  it('words the make, restore and replace for the phone they run on, and never for a computer', () => {
+  it('words the make, restore and rotate for the phone they run on, and never for a computer', () => {
     const screens: Screen[] = [
       { screen: 'show-words', words: Array.from({ length: 12 }, () => 'word') },
       { screen: 'name-device', name: 'Phone' },
       { screen: 'enter-words', purpose: 'restore', error: null, position: null },
-      { screen: 'enter-words', purpose: 'replace', error: null, position: null },
+      { screen: 'enter-words', purpose: 'rotate', error: null, position: null },
       { screen: 'restore-devices', did: 'did:scid:coasys:1:Qm', devices: [], note: null },
       { screen: 'restored', did: 'did:scid:coasys:1:Qm', name: 'Phone', keyId: 'd3', revoked: [], note: null },
       { screen: 'restore-not-linked', did: 'did:scid:coasys:1:Qm', revoked: [], reason: 'Offline.' },
-      { screen: 'master-replaced', index: 1, revoked: [], note: null },
+      { screen: 'master-rotated', index: 1, revoked: [], note: null },
       { screen: 'master-not-kept', index: 1, revoked: [], reason: 'Cancelled.', note: null },
       { screen: 'make-stopped', reason: 'The store did not answer.', pending: true },
       { screen: 'make-stopped', reason: 'The store did not answer.', pending: false },
@@ -596,23 +594,27 @@ describe('the identity window', () => {
 
   it('adds a note to the identity being ready, which a later step left', () => {
     const ready: Screen = { screen: 'identity-ready', did: 'did:scid:coasys:1:Qm', keyId: 'd1', note: 'Late.' };
-    expect(heading(ready).lead).toMatch(/ Late\.$/);
-    expect(heading({ ...ready, note: null }).lead).not.toContain('null');
+    expect(heading(ready).lead).toBe('Late.');
+    expect(heading({ ...ready, note: null }).lead).toBe('');
+    expect(heading(ready).lead).not.toContain('first device');
   });
 
-  it('draws a DID only where the identity is made', () => {
+  it('draws a DID on no screen that makes an identity, and no key log either', () => {
     // Each `textContent: screen.did` in the window, by the case that draws it.
     const cases = [...windowSource.matchAll(/case '([a-z-]+)':(?:(?!case ')[\s\S])*?textContent: screen\.did/g)].map(
       (m) => m[1],
     );
-    expect(cases).toContain('identity-ready');
-    expect(cases.filter((c) => !['identity-ready', 'device-match', 'pending-refused'].includes(c))).toEqual([]);
+    expect(cases).not.toContain('identity-ready');
+    expect(cases.filter((c) => !['device-match', 'pending-refused'].includes(c))).toEqual([]);
+    expect(heading({ screen: 'identity-ready', did: 'did:scid:coasys:1:Qm', keyId: 'd1' }).lead).not.toMatch(
+      /did:|key log/i,
+    );
     for (const restoreScreen of ['restore-devices', 'restore-not-linked', 'restored']) {
       expect(cases).not.toContain(restoreScreen);
     }
   });
 
-  it('says the master key is replaced but the devices are not revoked yet, and retries only the revoke', () => {
+  it('says the master key is rotated but the devices are not revoked yet, and retries only the revoke', () => {
     const screen: Screen = {
       screen: 'rotated-not-revoked',
       index: 2,
@@ -623,7 +625,7 @@ describe('the identity window', () => {
     };
     const { title, lead } = heading(screen);
     expect(title).toBe('Device not revoked yet');
-    expect(lead).toContain('Your master key was replaced (master #2)');
+    expect(lead).toContain('Your master key was rotated (master #2)');
     expect(lead).toContain('d2 is not revoked yet');
     // A name from the record stands in for the key id; a device without one falls back to it.
     expect(heading({ ...screen, names: ['Test laptop'] }).lead).toContain('but Test laptop is not revoked yet.');
@@ -641,7 +643,7 @@ describe('the identity window', () => {
     // The retry lives only in this window: closing it, or a restart, drops it, and the manual way
     // is the Devices list. Never said to resume.
     expect(lead).toContain('Closing this window ends the retry. The device stays unlinked.');
-    expect(lead).toContain('To revoke it later, use Devices > Revoke with "Also replace master key" unticked.');
+    expect(lead).toContain('To revoke it later, use Devices > Revoke with "Also rotate master key" unticked.');
     for (const sentence of lead.split(/(?<=\.) /)) expect(sentence).toMatch(/\.$/);
     expect(lead).not.toMatch(/executor|\b400\b/);
     expect(lead).not.toMatch(/resume/i);
@@ -652,8 +654,8 @@ describe('the identity window', () => {
     );
   });
 
-  it('keeps the missing-since picker on the revoke with a replaced master key, and on the restore lock-out', () => {
-    // The picker is never disabled by the replace tick, and its time goes with the revoke.
+  it('keeps the missing-since picker on the revoke with a rotated master key, and on the restore lock-out', () => {
+    // The picker is never disabled by the rotate tick, and its time goes with the revoke.
     expect(windowSource).not.toMatch(/since\.disabled/);
     expect(windowSource).toMatch(/kind: 'revoke',\s*rotate: rotate\.checked,[\s\S]*?since: at/);
     expect(windowSource).toMatch(/kind: 'lock-out',[\s\S]*?since: at/);
@@ -697,7 +699,7 @@ describe('the identity window', () => {
         .map((m) => m[1])
         .filter((kind) => kind !== 'button' && kind !== 'checkbox'),
     );
-    expect([...kinds].sort()).toEqual(['datetime-local', 'password', 'text', 'url']);
+    expect([...kinds].sort()).toEqual(['datetime-local', 'password', 'text']);
     for (const kind of kinds)
       expect(css).toMatch(new RegExp(`input\\[type='${kind}'\\][,\\s][^{]*\\{[^}]*background: var\\(--sunken\\)`));
   });
@@ -716,7 +718,7 @@ describe('the identity window', () => {
         position: 3,
       },
       { screen: 'restore-devices', did: 'did:scid:coasys:1:Qm', devices: [], note: null },
-      { screen: 'master-replaced', index: 1, revoked: [], note: null },
+      { screen: 'master-rotated', index: 1, revoked: [], note: null },
       { screen: 'restored', did: 'did:scid:coasys:1:Qm', name: 'Laptop', keyId: 'd3', revoked: [], note: null },
       { screen: 'master-removed' },
     ];
@@ -757,7 +759,7 @@ describe('the identity window', () => {
       { screen: 'request-answered' as const, kind: 'send-master' as const, device: 'Phone', note: null },
       { screen: 'asked' as const, keyId: 'd2', fingerprint: 'AbCd 1234', code: 'R7K Q2M' },
       { screen: 'renamed' as const, keyId: 'd2', name: 'Laptop' },
-      { screen: 'master-replaced' as const, index: 1, revoked: [], note: null },
+      { screen: 'master-rotated' as const, index: 1, revoked: [], note: null },
       {
         screen: 'restored' as const,
         did: 'did:scid:coasys:1:Qm',
@@ -818,6 +820,6 @@ describe('the identity window', () => {
   });
 });
 
-function replaced0(): Extract<Screen, { screen: 'master-replaced' }> {
-  return { screen: 'master-replaced', index: 1, revoked: [], note: null };
+function rotated0(): Extract<Screen, { screen: 'master-rotated' }> {
+  return { screen: 'master-rotated', index: 1, revoked: [], note: null };
 }

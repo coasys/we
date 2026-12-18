@@ -312,6 +312,18 @@ export default class Markdown extends DesignSystemElement {
       table.parentNode!.replaceChild(band, table);
       band.appendChild(table);
     }
+    /*
+      A link to another site opens beside the app rather than in place of it: followed in place, a
+      link in a post replaced the whole space with somebody's web page. Links within the app, and
+      `#` anchors, stay where they are. Set after sanitising, for the same reason as the tables.
+    */
+    for (const anchor of [...fragment.querySelectorAll('a[href]')]) {
+      const url = URL.parse(anchor.getAttribute('href')!, location.href);
+      if (url && /^https?:$/.test(url.protocol) && url.origin !== location.origin) {
+        anchor.setAttribute('target', '_blank');
+        anchor.setAttribute('rel', 'noopener noreferrer');
+      }
+    }
     return html`<div part="base">${fragment}</div>`;
   }
 }

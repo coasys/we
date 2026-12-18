@@ -19,6 +19,7 @@ import {
 
 import { ensureFileStorageLanguage } from './agentHelpers';
 import { rpcStatus } from './rpcStatus';
+import { createStoreFormatCheck, OlderStoreError } from './storeFormat';
 
 const SCHEME = 'neighbourhood://';
 
@@ -112,6 +113,12 @@ export function createAd4mDatasetLifecycle(
   options: Ad4mLifecycleOptions = {},
 ): DatasetLifecyclePort {
   const client = backendClient as Ad4mClient;
+
+  /**
+   * Asked before any dataset leaves this adapter: every write needs the handle it gives out, so none
+   * reaches an executor whose store is older than this build writes for. See `storeFormat.ts`.
+   */
+  const checkStore = createStoreFormatCheck();
 
   /** The SDK's handle for one perspective. The SDK keeps one per uuid and brings it up to date in place. */
   const listed = async (uuid: string): Promise<PerspectiveProxy | undefined> =>
@@ -259,16 +266,28 @@ export function createAd4mDatasetLifecycle(
   return {
     sharedIdOf: (uri) => uri.replace(SCHEME, ''),
     async list() {
-      return toRefs(await client.perspective.all());
+      const perspectives = await client.perspective.all();
+      await checkStore(perspectives);
+      return toRefs(perspectives);
     },
 
     async get(id) {
       const p = await listed(id);
-      return p ? toRef(p) : null;
+      if (!p) return null;
+      await checkStore([p]);
+      return toRef(p);
     },
 
     async create(name) {
-      return toRef(await client.perspective.add(name));
+      const made = await client.perspective.add(name);
+      try {
+        await checkStore([made]);
+      } catch (error) {
+        // Nothing is in it yet, and nobody was told of it.
+        if (error instanceof OlderStoreError) await client.perspective.remove(made.uuid);
+        throw error;
+      }
+      return toRef(made);
     },
 
     async remove(id) {
@@ -312,9 +331,11 @@ export function createAd4mDatasetLifecycle(
     async join(idOrUri) {
       // Accept a bare shared id: this backend's URIs carry the neighbourhood scheme.
       const uri = idOrUri.includes('://') ? idOrUri : SCHEME + idOrUri;
+      await checkStore(await client.perspective.all());
       const { uuid } = await client.neighbourhood.joinFromUrl(uri);
       const joined = await listed(uuid);
       if (!joined) throw new Error(`join: no dataset handle after joining ${uri}`);
+      await checkStore([joined]);
       return toRef(joined);
     },
 
@@ -418,8 +439,8 @@ export interface Ad4mAgentSessionOptions {
   /**
    * The connector already read `agent.status` and found the agent unlocked, before the port existed.
    *
-   * ad4m-connect hands a web app its client only once `agent.status` has answered initialised and
-   * unlocked (`readAuth` → `authenticated`), so the shell's own first `status()` asked the executor a
+   * The web connector (`apps/we-web/src/platform/hostedConnector.ts`) hands the app its client only
+   * after reading `agent.status` and finding it initialised and unlocked, so the shell's own first `status()` asked the executor a
    * question the connection had just answered. With this set, that first answer is the one the
    * connection got; every later `status()` asks the executor, so a lock afterwards is still seen.
    */

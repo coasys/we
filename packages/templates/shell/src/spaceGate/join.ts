@@ -4,11 +4,11 @@ import { gatePrompt } from '@we/template-kit';
 
 // The join prompt body differs depending on whether this is the WE global discovery space
 // or just a regular shared space the user hasn't joined yet.
-const isGlobalSpace = { $: 'navigation.segments[1] == datasetStore.globalSpaceId' };
+const isGlobalSpace = { $: 'navigation.segments[1] == weApp.spaces.globalSpaceId' };
 
 // Whether the join running right now is this route's. The store holds the id rather than a flag,
 // so this is also what stops a join started elsewhere from spinning the button here.
-const joiningThisSpace = { $: 'spaceStore.joiningSpace == navigation.segments[1]' };
+const joiningThisSpace = { $: 'weApp.spaces.joiningSpace == navigation.segments[1]' };
 
 /**
  * The join control, and the two things a join needs to be able to say.
@@ -38,7 +38,7 @@ function joinControls(label: string): SchemaNode[] {
     {
       type: '$if',
       props: {
-        condition: expr`${joiningThisSpace} && spaceStore.joinSlow`,
+        condition: expr`${joiningThisSpace} && weApp.spaces.joinSlow`,
         then: {
           type: 'we-text',
           props: { variant: 'footnote', color: 'text-faint', textAlign: 'center', maxWidth: '400px' },
@@ -50,11 +50,11 @@ function joinControls(label: string): SchemaNode[] {
       type: '$if',
       props: {
         // The failure has to be *this* space's, not merely the most recent one anywhere.
-        condition: { $: 'spaceStore.joinError.spaceId == navigation.segments[1]' },
+        condition: { $: 'weApp.spaces.joinError.spaceId == navigation.segments[1]' },
         then: {
           type: 'we-text',
           props: { variant: 'footnote', color: 'danger-text', textAlign: 'center', maxWidth: '400px' },
-          children: [{ $: 'spaceStore.joinError.message' }],
+          children: [{ $: 'weApp.spaces.joinError.message' }],
         },
       },
     },

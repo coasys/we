@@ -6,7 +6,7 @@
     {
       "path": "conv://text",
       "name": "text",
-      "datatype": "xsd://string",
+      "datatype": "http://www.w3.org/2001/XMLSchema#string",
       "min_count": 1,
       "max_count": 1,
       "writable": true,
@@ -17,7 +17,7 @@
     {
       "path": "conv://askedBy",
       "name": "askedBy",
-      "datatype": "xsd://string",
+      "datatype": "http://www.w3.org/2001/XMLSchema#string",
       "min_count": 0,
       "max_count": 1,
       "writable": true,

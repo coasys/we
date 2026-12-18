@@ -7,7 +7,7 @@
  * handshake, profile hydration, *and* an unrelated WebRTC protocol, all inside one backend-coupled
  * composable. Splitting them is the point.)
  *
- * Two shape decisions carry the design; see notes/we/August-2026/presence-port.md for the reasoning.
+ * Two shape decisions carry the design:
  *
  * 1. **`focus` is one value; `activities` is a list.** A call is not a place you are *instead of* the
  *    Kanban board — it is something you are *in* while also being somewhere. Routes are exclusive;

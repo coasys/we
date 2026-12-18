@@ -300,7 +300,7 @@ export function codePane(options: {
                       variant: 'ghost',
                       square: true,
                       label: `Copy ${options.label.toLowerCase()}`,
-                      onClick: { $invoke: 'clipboard.copy', args: [options.value, options.label] },
+                      onClick: { $invoke: 'weApp.chrome.copy', args: [options.value, options.label] },
                     },
                     children: [{ type: 'we-icon', props: { name: 'copy' } }],
                   },
@@ -478,7 +478,7 @@ const passEntry: SchemaNode = {
 /** The passes still in flight. Always listed — this is the half somebody is waiting on. */
 const runningList: SchemaNode = {
   type: '$each',
-  props: { items: { $: 'interpretationStore.runningPasses' }, as: 'pass' },
+  props: { items: { $: 'weApp.content.runningPasses' }, as: 'pass' },
   children: [passEntry],
 };
 
@@ -587,7 +587,7 @@ export const interpretationActivity: SchemaNode = {
       started it, with its phase and its elapsed clock. A row appears when somebody begins and leaves
       when the durable entry takes over.
     */
-    condition: { $: `interpretationStore.runningCount && (${VIEWING_LIVE_EXPR})` },
+    condition: { $: `weApp.content.runningCount && (${VIEWING_LIVE_EXPR})` },
     then: {
       type: 'Column',
       $localState: activityLocalState,

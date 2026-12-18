@@ -4,7 +4,7 @@
  *
  * On a phone the panel covers the window (`PanelLane`'s `foldEmpty`), and its tabs across the
  * top scrolled sideways: "Features" was cut at the edge and Vocabulary off the screen, and a person
- * had to know to swipe for them. Below `sm` (`layoutStore.narrowWindow`, the window rather than the
+ * had to know to swipe for them. Below `sm` (`weApp.layout.narrowWindow`, the window rather than the
  * panel's own box, which is as narrow as a phone's on a desktop) the two take turns the way app
  * Settings does on a phone: the list, then the section chosen, with Back to the list.
  *
@@ -25,10 +25,8 @@ const handlers = (value: unknown): Node[] => (Array.isArray(value) ? value : val
 function value(prop: unknown, state: State): unknown {
   if (!prop || typeof prop !== 'object' || !('$' in prop)) return prop;
   const roots: Record<string, unknown> = {
-    layoutStore: { narrowWindow: state.narrow },
-    shellStore: { spaceSettingsTab: state.openedOn },
+    weApp: { layout: { narrowWindow: state.narrow }, chrome: { spaceSettingsTab: state.openedOn } },
     local: { tab: state.tab, tabPage: state.tabPage, tabFrom: state.tabFrom },
-    datasetStore: { currentDataset: { id: 'space-1' } },
     // The panel asks whether a space is open by the name a template reads it under.
     currentDataset: { id: 'space-1' },
     space: { id: 'space-1', isWeSpace: true, canAdminister: true },
@@ -115,13 +113,7 @@ function press(button: Node, state: State): State {
   return next;
 }
 
-const LABELS = ['About', 'People', 'Appearance', 'Features', 'Vocabulary', 'Workflows', 'Status'];
-
-/** The space each press asks to have its status read, in order. `''` is none. */
-const watched = (button: Node, state: State) =>
-  handlers(props(button).onClick)
-    .filter((h) => h.$invoke === 'spaceStore.watchSpaceStatus')
-    .map((h) => value((h.args as unknown[])[0], state));
+const LABELS = ['About', 'People', 'Appearance', 'Features', 'Vocabulary', 'Flows', 'Status'];
 
 describe("a space's settings on a phone", () => {
   it('opens on the list of its sections, with no tab strip and no section yet', () => {
@@ -152,16 +144,6 @@ describe("a space's settings on a phone", () => {
       // Focus goes back to the entry that opened the section: the list is put away, not unmounted.
       expect(value(props(again.entry(label)!).autofocus, back), label).toBe(true);
     }
-  });
-
-  it('reads the status only while the Status section is open', () => {
-    const list = initialState({ narrow: true, openedOn: 'about' });
-    for (const label of LABELS) {
-      const entry = drawn(list).entry(label)!;
-      expect(watched(entry, list), label).toEqual([label === 'Status' ? 'space-1' : '']);
-    }
-    const opened = press(drawn(list).entry('Status')!, list);
-    expect(watched(drawn(opened).backs[0], opened)).toEqual(['']);
   });
 
   it('makes Back a real button that takes focus as the section arrives', () => {

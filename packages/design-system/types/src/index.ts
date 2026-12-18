@@ -30,6 +30,24 @@ export type Display =
   | 'table-cell'
   | 'list-item'
   | 'none';
+/** How an element may mix with what is behind it: `mix-blend-mode`'s keywords. */
+export type BlendMode =
+  | 'normal'
+  | 'multiply'
+  | 'screen'
+  | 'overlay'
+  | 'darken'
+  | 'lighten'
+  | 'color-dodge'
+  | 'color-burn'
+  | 'hard-light'
+  | 'soft-light'
+  | 'difference'
+  | 'exclusion'
+  | 'hue'
+  | 'saturation'
+  | 'color'
+  | 'luminosity';
 export type FlexDirection = 'row' | 'row-reverse' | 'column' | 'column-reverse';
 export type FlexMainAxis = 'start' | 'center' | 'end' | 'between' | 'around' | 'even';
 export type FlexCrossAxis = 'start' | 'center' | 'end' | 'stretch';
@@ -198,6 +216,28 @@ export interface DesignSystemProps {
   x?: number | string;
   y?: number | string;
   rotate?: number | string;
+  /**
+   * How the element is drawn: CSS filter functions — `grayscale(1)`, `sepia(0.4) contrast(1.2)`,
+   * `blur(4px)`, `drop-shadow(0 2px 6px rgb(0 0 0 / 0.3))` — or `none`.
+   *
+   * With `hoverProps: { filter: 'none' }` a photograph printed in grey comes up in colour under the
+   * pointer; bound to a record (`filter: { $: "row.mono ? 'grayscale(1)' : 'none'" }`) each picture
+   * keeps its own treatment. Only the functions: a `url()` would name an SVG filter somewhere else,
+   * which is a fetch, so a value with one (or with a backslash, which can spell one) is dropped.
+   */
+  filter?: string;
+  /**
+   * How the element mixes with what is behind it (`mix-blend-mode`): `multiply` lays ink on paper —
+   * black type stays black, white goes clear — and `screen` the light equivalent. `normal` by default.
+   */
+  blend?: BlendMode;
+  /**
+   * Where the element is cut (`clip-path`): one basic shape — `polygon(0 0, 100% 0, 100% 70%, 85% 100%,
+   * 0 100%)`, `inset(0 0 12px 0 round 8px)`, `circle(50%)`, `ellipse(…)`, `path('M0 0 …')` — perhaps
+   * with its reference box, or `none`. What is cut away takes no pointer and shows what is behind.
+   * Shapes only: no `url()`.
+   */
+  clip?: string;
   transition?: string;
 
   // Typography
@@ -209,6 +249,11 @@ export interface DesignSystemProps {
   letterSpacing?: LetterSpacingValue;
   textDecoration?: TextDecoration;
   textTransform?: TextTransform;
+  /**
+   * How wide a face with a width axis is set: `'118%'`, or a keyword such as `'condensed'`. A face
+   * without one ignores it.
+   */
+  fontStretch?: string;
   whiteSpace?: WhiteSpace;
   overflowWrap?: OverflowWrap;
 
@@ -228,6 +273,16 @@ export interface DesignSystemProps {
    * it is given, before anything inside it has loaded: a film's frame, a square tile.
    */
   aspectRatio?: string;
+  /**
+   * Make this box the one container units measure: inside it, `cqw` and `cqi` are shares of its
+   * width. A card sized in its own width — its corner marks, its type — then scales as one piece, and a
+   * quarter-size copy nested inside it lays itself out by the same rule.
+   *
+   * Like a surface, the box's width can no longer depend on what is inside it, so give it a width
+   * from outside (a grid track, `width`, `flex`). It is not a surface: `mdUpProps` inside it still
+   * answer to the surface around it.
+   */
+  containerUnits?: boolean;
   maxHeight?: string;
   display?: Display;
   direction?: FlexDirection;
@@ -248,6 +303,11 @@ export interface DesignSystemProps {
   overflowY?: Overflow;
   scrollbarWidth?: ScrollbarWidth;
   scrollbarGutter?: ScrollbarGutter;
+  /**
+   * CSS `zoom`: draws the element and everything in it at this scale — text, icons, padding and
+   * gaps together — while it keeps the width its parent gives it. `0.7` makes a dense panel.
+   */
+  zoom?: number | string;
   zIndex?: ZIndexValue;
   position?: Position;
   top?: string;
@@ -321,6 +381,9 @@ export interface DesignSystemProps {
    *
    * Cascading-through is automatic: at `lg`, something set only in `smUpProps` still applies,
    * because each tier's declaration falls back through the one below it.
+   *
+   * A tier may turn a box round: `direction: 'row'` in the bag of a `Column` stacks it on a phone and
+   * lays it out in a row from there up, with `ax` and `ay` still meaning across and down.
    *
    * ### Why `mdUpProps` and not `mdProps`
    *

@@ -7,7 +7,7 @@
  * What the phone can run: joining an identity by an offer (scanned or pasted), adding a device by
  * the code it shows, taking, asking for and sending the master key, answering a revoke request,
  * naming and revoking a device, and the three flows of the 12 words — making an identity
- * (`create`), restoring one (`restore`) and replacing the master key (`replace-master`) — which
+ * (`create`), restoring one (`restore`) and rotating the master key (`rotate-master`) — which
  * the plugin runs as step machines (`startMake`, `startRestore`, `startRotate`, `identityStep`).
  *
  * **The words.** They cross this page twice: shown once by `show-words`, and typed into
@@ -57,21 +57,6 @@ export interface PhoneTransportDeps {
   leave(outcome: PhoneOutcome): void;
   /** The name the phone suggests for itself when it joins. */
   hint?: string;
-  /**
-   * The executor the phone logs in to with its device key (WE's `we-phone/key-host`). Given, the
-   * join screen asks for it beside the offer, and it is kept once the offer is claimed.
-   */
-  keyHost?: { read(): string | null; remember(url: string): void };
-}
-
-/** The executor's address, when it is an http(s) URL. */
-export function executorUrl(text: string): string | null {
-  try {
-    const url = new URL(text.trim());
-    return url.protocol === 'https:' || url.protocol === 'http:' ? url.href.replace(/\/+$/, '') : null;
-  } catch {
-    return null;
-  }
 }
 
 /**
@@ -125,6 +110,12 @@ export function backPath(search: string, origin: string): string {
 export const NO_HARDWARE_PROTECTION =
   'This phone keeps your sign-in key without hardware protection. Anyone who can read the phone’s files could use it.';
 
+/**
+ * Said on the match screen while the store of the offer does not answer: the claim may not have
+ * arrived, so the code will not either.
+ */
+export const STORE_UNREACHABLE = "Can't reach the store. Check your connection, or cancel and scan a new code.";
+
 /** What the code of a device to add starts with: the one code the phone reads without handing it to the page. */
 const DEVICE_CODE_PREFIX = 'coasys:device:1:';
 
@@ -139,15 +130,15 @@ export const ON_A_COMPUTER = 'This phone can’t do this. Do it on a linked comp
 const NO_MASTER_WAITING =
   'The master key hasn’t been sent to this phone yet. Send it from the device that has it, then choose “Accept master key” again.';
 
-/** A revoke that also replaces the master key: the phone does the two one after the other. */
+/** A revoke that also rotates the master key: the phone does the two one after the other. */
 export const ROTATE_AFTER =
-  'Remove the device here without replacing the master key, then choose “Replace master key” in Settings.';
+  'Remove the device here without rotating the master key, then choose “Rotate master key” in Settings.';
 
-/** A revoke request that also replaces the master key, which the phone does not answer in one step. */
-export const ANSWER_ON_A_COMPUTER = 'This request also replaces the master key. Answer it on a linked computer.';
+/** A revoke request that also rotates the master key, which the phone does not answer in one step. */
+export const ANSWER_ON_A_COMPUTER = 'This request also rotates the master key. Answer it on a linked computer.';
 
 /** The changes the plugin runs as a flow of the 12 words, and the call that starts each. */
-const FLOWS = { create: 'startMake', restore: 'startRestore', 'replace-master': 'startRotate' } as const;
+const FLOWS = { create: 'startMake', restore: 'startRestore', 'rotate-master': 'startRotate' } as const;
 type FlowKind = keyof typeof FLOWS;
 
 const isFlow = (kind: string): kind is FlowKind => Object.hasOwn(FLOWS, kind);
@@ -167,7 +158,7 @@ export function flowRefusal(kind: FlowKind, error: unknown): string {
     case 'AlreadyJoined':
       return 'This phone is already linked. To create or restore an identity, use a phone that isn’t linked.';
     case 'NoIdentity':
-      return 'This phone isn’t linked yet, so it has no master key to replace.';
+      return 'This phone isn’t linked yet, so it has no master key to rotate.';
     case 'Unavailable':
       return 'Can’t save your identity. Nothing was changed. Try again when this phone is online.';
     default:
@@ -218,6 +209,17 @@ export interface PhoneTransport extends IdentityTransport {
   gone(): Promise<void>;
 }
 
+/**
+ * The store is not answering a claim: the phone could not reach it (`unreachable`), or it answered
+ * with a failure the claim goes on through (`http <status>`: a 5xx, or a non-2xx with no readable
+ * body). A store that answers normally (`open`, `claimed`) is not. `unreadable` (a 2xx the phone
+ * could not read) is left out: the store did answer, so "check your connection" would mislead.
+ */
+function storeNotAnswering(progress: { state: string; detail?: string }): boolean {
+  const { state, detail } = progress;
+  return state === 'waiting' && (detail === 'unreachable' || !!detail?.startsWith('http '));
+}
+
 export function phoneTransport(start: PhoneStart, deps: PhoneTransportDeps): PhoneTransport {
   const { plugin } = deps;
   /** The holder link `scan-device` runs, while it runs. */
@@ -225,12 +227,14 @@ export function phoneTransport(start: PhoneStart, deps: PhoneTransportDeps): Pho
   let cancelled = false;
   /** The phone keeps the device key without hardware protection: the join says so. */
   let unprotected = false;
+  /** The code card shown for a join, and whether the store last failed to answer for it. */
+  let match: { code: string; did: string; unreachable: boolean } | null = null;
   /** The last screen's name only: a screen of the words is never held here. */
   let last: Screen['screen'] | null = null;
   /** The request `answer-request` shows, and the device `revoke` and `rename` act on. */
   let request: (Screen & { screen: 'request' }) | null = null;
   let device: PhoneDeviceView | null = null;
-  /** The plugin's make, restore or replace while it runs, by its id. */
+  /** The plugin's make, restore or rotate while it runs, by its id. */
   let flow: string | null = null;
   /** Whether the window is marked secure now. */
   let secure = false;
@@ -273,7 +277,7 @@ export function phoneTransport(start: PhoneStart, deps: PhoneTransportDeps): Pho
     }
   }
 
-  /** Starts the make, restore or replace: the window is secure before any word exists. */
+  /** Starts the make, restore or rotate: the window is secure before any word exists. */
   async function startFlow(kind: FlowKind): Promise<Screen> {
     const status = await plugin.status();
     if (!status.keys) await plugin.create();
@@ -351,7 +355,9 @@ export function phoneTransport(start: PhoneStart, deps: PhoneTransportDeps): Pho
   }
 
   /** The code card. A phone joins with its own key, never as a desktop's first run: nothing to accept here. */
-  function matching(code: string, did: string): Screen {
+  function matching(code: string, did: string, unreachable = false): Screen {
+    match = { code, did, unreachable };
+    const notices = [...(unreachable ? [STORE_UNREACHABLE] : []), ...(unprotected ? [NO_HARDWARE_PROTECTION] : [])];
     return {
       screen: 'device-match',
       code,
@@ -359,7 +365,7 @@ export function phoneTransport(start: PhoneStart, deps: PhoneTransportDeps): Pho
       needsAccept: false,
       accepted: false,
       confirmed: false,
-      ...(unprotected ? { notice: NO_HARDWARE_PROTECTION } : {}),
+      ...(notices.length ? { notice: notices.join(' ') } : {}),
     };
   }
 
@@ -369,17 +375,24 @@ export function phoneTransport(start: PhoneStart, deps: PhoneTransportDeps): Pho
     const protection = status.keys ? status.protection : (await plugin.create()).protection;
     unprotected = protection === 'software' || protection === 'unknown';
     if (status.pending) return matching(status.pending.matchCode, status.pending.did);
-    return offerScreen(null, deps.keyHost?.read() ?? '');
+    return offerScreen(null);
   }
 
-  function offerScreen(error: string | null, host: string): Screen {
-    return deps.keyHost ? { screen: 'enter-offer', error, host } : { screen: 'enter-offer', error };
+  /** The offer screen. Shown again with an error, it keeps the link the person gave. */
+  function offerScreen(error: string | null, link?: string): Screen {
+    return link ? { screen: 'enter-offer', error, link } : { screen: 'enter-offer', error };
   }
 
   async function waitJoined(): Promise<Screen> {
     for (;;) {
       if (cancelled) return failed('Cancelled.');
       const { progress } = await plugin.waitJoined({ seconds: JOIN_WAIT_SECONDS });
+      // The window waits again on the screen it is given. The plugin keeps asking while the store
+      // answers, so a screen comes back when the notice has to appear or go.
+      if (progress.state === 'waiting' && match) {
+        const unreachable = storeNotAnswering(progress);
+        if (unreachable || match.unreachable) return matching(match.code, match.did, unreachable);
+      }
       if (progress.state === 'joined') {
         const keyId = await plugin.identityStatus().then(
           (view) => view.keyId,
@@ -487,17 +500,11 @@ export function phoneTransport(start: PhoneStart, deps: PhoneTransportDeps): Pho
   async function advance(input: StepInput): Promise<Screen> {
     switch (input.kind) {
       case 'offer': {
-        const typedHost = input.host ?? '';
-        const host = deps.keyHost ? executorUrl(typedHost) : null;
-        if (deps.keyHost && !host) {
-          return offerScreen('Enter the host’s full address, starting with https://.', typedHost);
-        }
         try {
           const joined = await plugin.join({ link: input.link, ...(deps.hint ? { hint: deps.hint } : {}) });
-          if (host) deps.keyHost?.remember(host);
-          return matching(joined.matchCode, joined.did);
+          return matching(joined.matchCode, joined.did, storeNotAnswering(joined.progress));
         } catch (error) {
-          return offerScreen(reason(error), typedHost);
+          return offerScreen(reason(error), input.link);
         }
       }
       case 'wait-join':
@@ -604,8 +611,12 @@ export function phoneTransport(start: PhoneStart, deps: PhoneTransportDeps): Pho
     step: (input) => guarded(() => advance(input)),
     async cancel(drawn) {
       await endLink();
+      // A join's claim stays in the key file until the store ends it, so Cancel drops it: or the
+      // next join would open the same old code. No pending claim is no error, and a joined
+      // identity is never touched; the other flows have no claim to drop.
+      if (start.kind === 'join') await plugin.cancelJoin().catch(() => undefined);
       await leaving('cancelled', drawn);
-      // A phone joins with its own key and claims nothing: its cancel always ends the step.
+      // A phone's cancel always ends the step.
       return null;
     },
     finish(drawn) {

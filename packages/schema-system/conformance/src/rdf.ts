@@ -170,6 +170,10 @@ export async function fromNQuads(lines: string[]): Promise<Record<string, unknow
 export async function recordRdf() {
   const cases = [];
   for (const c of RDF_CASES)
-    cases.push({ id: c.id, note: c.note, template: c.template, nquads: await toNQuads(c.template) });
+    cases.push(
+      c.retired
+        ? { id: c.id, note: c.note, retired: c.retired }
+        : { id: c.id, note: c.note, template: c.template, nquads: await toNQuads(c.template) },
+    );
   return { version: 1, context: 'docs/spec/template/context.jsonld', cases };
 }
