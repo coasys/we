@@ -502,11 +502,43 @@ const modeStep = step(
   },
 );
 
+/**
+ * The public address on the dashboard: a background re-check runs after every restart, and the
+ * dashboard does not wait for it. Checking, verified at a time, or a warning with a re-check.
+ */
+const reachabilityNotice: SchemaNode = stack(
+  [
+    when(
+      "weApp.runtime.hostingReachability.outcome == 'checking' && weApp.runtime.hostingReachability.publicUrl",
+      hint({ $: '`Checking that your node answers at ${weApp.runtime.hostingReachability.publicUrl}…`' }),
+    ),
+    when("weApp.runtime.hostingReachability.outcome == 'success'", hint(value('hostingReachability.status'))),
+    when("weApp.runtime.hostingReachability.outcome == 'failure'", {
+      type: 'we-alert',
+      props: { tone: 'warning' },
+      children: [
+        stack([
+          body({
+            $: '`Your node isn’t reachable at ${weApp.runtime.hostingReachability.publicUrl}: ${weApp.runtime.hostingReachability.status}`',
+          }),
+          row([button('Verify again', 'hostingRecheckReachability')]),
+        ]),
+      ],
+    }),
+  ],
+  '200',
+);
+
 const freeDashboard: SchemaNode = when(
   "weApp.runtime.hostingFreeAccess && weApp.runtime.hostingWizard.step == 'dashboard'",
   card(
     'Free hosting is ready',
-    [users, row([button('Change hosting mode', 'hostingWizardEdit', ['mode'])]), inlineStatus('dashboard')],
+    [
+      reachabilityNotice,
+      users,
+      row([button('Change hosting mode', 'hostingWizardEdit', ['mode'])]),
+      inlineStatus('dashboard'),
+    ],
     { blurb: 'Everyone hosted here has free access. No ledger account or wallet is needed.' },
   ),
 );
@@ -894,6 +926,7 @@ const paidDashboard: SchemaNode = when(
         ),
         when('weApp.runtime.hostingSnapshot.installError', pre(value('hostingSnapshot.installError'))),
         when('weApp.runtime.hostingSnapshot.balanceError', pre(value('hostingSnapshot.balanceError'))),
+        reachabilityNotice,
         users,
         inlineStatus('dashboard'),
       ],
