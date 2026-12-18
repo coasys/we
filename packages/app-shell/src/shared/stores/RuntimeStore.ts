@@ -55,6 +55,7 @@ import type {
 import { createHosting } from './runtime/hosting';
 import type { HostingDashboardView } from './runtime/hostingDashboard';
 import type { HostingEarnings } from './runtime/hostingEarnings';
+import { createHostingPayout, type HostingPayoutView } from './runtime/hostingPayout';
 import { createHostingServer, type HostingServerFields, type HostingServerView } from './runtime/hostingServer';
 import { createNetworkDiagnostics } from './runtime/network';
 import { createRecordUpgrades, type RecordUpgradeRow, type UpgradableDataset } from './runtime/recordUpgrade';
@@ -123,8 +124,24 @@ export interface RuntimeStore {
   hostMode: Accessor<boolean>;
   /** Reads only whether the node hosts; at start, so a host opens on its dashboard. */
   hostingReadEnabled: () => Promise<void>;
-  /** The node can pay earnings out automatically (`HostingAdminPort.payout`); false until the executor offers it. */
+  /** The node can pay earnings out automatically (`HostingAdminPort.payout`, ad4m#2274); false until it says so. */
   hostingPayoutSupported: Accessor<boolean>;
+  /** Automatic payout: settings with times in local time, where it stands, the next run and the log. */
+  hostingPayout: Accessor<HostingPayoutView>;
+  /** Reads the payout settings, status and log. */
+  hostingPayoutLoad: () => Promise<void>;
+  /** Saves a new payout address once its last four characters are typed back; pauses payouts until one by hand succeeds. */
+  hostingPayoutSetAddress: (address: string, lastFour: string) => Promise<void>;
+  hostingPayoutSetEnabled: (enabled: boolean) => Promise<void>;
+  /** Saves the daily times (local `HH:MM`, comma-separated) and the amounts; an empty amount keeps its value. */
+  hostingPayoutSetSchedule: (
+    timesLocal: string,
+    keepBalance: string,
+    minAmount: string,
+    maxAmount: string,
+  ) => Promise<void>;
+  /** Pays out now, past the threshold and the cap; confirms a new address when it succeeds. */
+  hostingPayoutNow: () => Promise<void>;
   /** The host dashboard: user counts, who is online, earnings on the loaded page, balance, what needs attention. */
   hostingDashboard: Accessor<HostingDashboardView>;
   /** The pending transfer, described; empty when none awaits confirmation. */
@@ -376,6 +393,12 @@ export function createRuntimeStore(deps: RuntimeStoreDeps): RuntimeStore {
     credential: deps.credential,
     now: platform.now,
   });
+  const payout = createHostingPayout({
+    reactivity,
+    port: () => runtime()?.hosting?.payout,
+    allowed: hosting.canManageHosting,
+    timers: platform.timers,
+  });
   const hostingServer = createHostingServer({
     reactivity,
     copyText: platform.copyText,
@@ -458,9 +481,17 @@ export function createRuntimeStore(deps: RuntimeStoreDeps): RuntimeStore {
     });
   });
 
+  // The node pushes nothing when a payout fails: while the host view is open, its status is read again.
+  effect(() => {
+    if (shell.activeView() !== 'host' || !hosting.hostMode()) return;
+    const stop = untrack(() => payout.startPolling());
+    onCleanup(stop);
+  });
+
   return {
     ...access,
     ...hosting,
+    ...payout.members,
     ...(({ loadHostingServer: _load, ...members }) => members)(hostingServer),
     hostingLoad: async () => {
       await Promise.all([hosting.hostingLoad(), hostingServer.loadHostingServer()]);

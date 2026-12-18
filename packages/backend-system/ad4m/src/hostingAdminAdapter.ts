@@ -26,6 +26,10 @@ import type {
   HostingAdminPort,
   HostingLedgerPort,
   HostingModel,
+  HostingPayoutConfig,
+  HostingPayoutPort,
+  HostingPayoutRun,
+  HostingPayoutStatus,
   HostingRate,
   HostingRefusal,
   HostingSnapshot,
@@ -47,6 +51,71 @@ import { hostingSetupGuide } from './hostingSetupGuide';
 import { recordMissingMethod } from './missingMethods';
 
 export { toHostingBalance, toHostingHistory } from './hostingLedger';
+
+/** The `runtime.info` feature naming the `hosting.payout*` RPCs. */
+export const HOSTING_AUTO_PAYOUT = 'hostingAutoPayout';
+
+/** The payout RPCs' answers as the executor sends them; times may arrive as bigint from the SDK's types. */
+type WireTime = number | bigint | string;
+interface WirePayoutConfig {
+  enabled: boolean;
+  address: string | null;
+  timesUtc: string[];
+  keepBalance: string;
+  minAmount: string;
+  maxAmount: string;
+  addressConfirmed: boolean;
+}
+interface WirePayoutRun {
+  id: string;
+  at: WireTime;
+  trigger: string;
+  outcome: HostingPayoutRun['outcome'];
+  amount: string | null;
+  address: string | null;
+  tx: string | null;
+  reason: string | null;
+}
+interface WirePayoutStatus {
+  phase: HostingPayoutStatus['phase'];
+  nextRunAt: WireTime | null;
+  consecutiveFailures: number;
+  pausedReason: string | null;
+  lastRun: WirePayoutRun | null;
+}
+
+function toPayoutConfig(c: WirePayoutConfig): HostingPayoutConfig {
+  return {
+    enabled: !!c.enabled,
+    address: c.address ?? null,
+    timesUtc: [...(c.timesUtc ?? [])],
+    keepBalance: String(c.keepBalance),
+    minAmount: String(c.minAmount),
+    maxAmount: String(c.maxAmount),
+    addressConfirmed: !!c.addressConfirmed,
+  };
+}
+function toPayoutRun(r: WirePayoutRun): HostingPayoutRun {
+  return {
+    id: String(r.id),
+    at: Number(r.at),
+    trigger: r.trigger,
+    outcome: r.outcome,
+    amount: r.amount ?? null,
+    address: r.address ?? null,
+    tx: r.tx ?? null,
+    reason: r.reason ?? null,
+  };
+}
+function toPayoutStatus(s: WirePayoutStatus): HostingPayoutStatus {
+  return {
+    phase: s.phase,
+    nextRunAt: s.nextRunAt === null || s.nextRunAt === undefined ? null : Number(s.nextRunAt),
+    consecutiveFailures: s.consecutiveFailures ?? 0,
+    pausedReason: s.pausedReason ?? null,
+    lastRun: s.lastRun ? toPayoutRun(s.lastRun) : null,
+  };
+}
 
 /** The executor RPCs this adapter calls, as `@coasys/ad4m`'s `RuntimeClient` on ad4m dev names them. */
 export interface HostingRpc {
@@ -204,7 +273,32 @@ export function createAd4mHostingAdmin(backendClient: unknown): HostingAdminPort
     send: (recipient, amount) => rpc.unytSendHot(recipient, amount),
   };
 
+  /*
+    Automatic payout (ad4m#2274): offered when the executor lists the feature in `runtime.info` and
+    this client's SDK has the methods. Either missing, `supported()` is false and nothing else is called.
+  */
+  const payoutCall = <T>(name: string, ...args: unknown[]): Promise<T> =>
+    invoke<T>(name, `hosting.${name.replace(/^hosting(\w)/, (_, c: string) => c.toLowerCase())}`, args);
+  const payout: HostingPayoutPort = {
+    async supported() {
+      if (typeof runtime.hostingPayoutConfig !== 'function' || typeof runtime.info !== 'function') return false;
+      try {
+        const info = (await (runtime.info as () => Promise<{ features?: unknown }>).call(runtime)) ?? {};
+        return Array.isArray(info.features) && info.features.includes(HOSTING_AUTO_PAYOUT);
+      } catch {
+        return false;
+      }
+    },
+    config: async () => toPayoutConfig(await payoutCall<WirePayoutConfig>('hostingPayoutConfig')),
+    setConfig: async (patch) => toPayoutConfig(await payoutCall<WirePayoutConfig>('hostingSetPayoutConfig', patch)),
+    status: async () => toPayoutStatus(await payoutCall<WirePayoutStatus>('hostingPayoutStatus')),
+    log: async (offset, limit) =>
+      (await payoutCall<WirePayoutRun[]>('hostingPayoutLog', { offset, limit })).map(toPayoutRun),
+    payNow: async () => toPayoutRun(await payoutCall<WirePayoutRun>('hostingPayoutNow')),
+  };
+
   return {
+    payout,
     hostingEnabled: () => rpc.multiUserEnabled(),
     async setHostingEnabled(enabled) {
       await rpc.setMultiUserEnabled(enabled);

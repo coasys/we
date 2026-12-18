@@ -240,3 +240,72 @@ describe('hosting missing-method diagnostics', () => {
     expect(missingExecutorMethods().map((entry) => entry.method)).toContain('runtime.unytStatus');
   });
 });
+
+describe('automatic payout (ad4m#2274)', () => {
+  const config = {
+    enabled: true,
+    address: 'uhCAkOwner9f2a',
+    timesUtc: ['02:00'],
+    keepBalance: '0.5',
+    minAmount: '1',
+    maxAmount: '500',
+    addressConfirmed: false,
+  };
+  const run = {
+    id: 'r1',
+    at: 1766023200n,
+    trigger: 'manual',
+    outcome: 'sent',
+    amount: '1.6',
+    address: 'uhCAkOwner9f2a',
+    tx: 'uhCkk',
+    reason: null,
+  };
+  function payoutRuntime(features: string[]) {
+    return {
+      info: vi.fn(async () => ({ features })),
+      hostingPayoutConfig: vi.fn(async () => config),
+      hostingSetPayoutConfig: vi.fn(async (patch: object) => ({ ...config, ...patch })),
+      hostingPayoutStatus: vi.fn(async () => ({
+        phase: 'awaitingConfirmation',
+        nextRunAt: 1766030400n,
+        consecutiveFailures: 0,
+        pausedReason: 'new address',
+        lastRun: run,
+      })),
+      hostingPayoutLog: vi.fn(async () => [run]),
+      hostingPayoutNow: vi.fn(async () => run),
+    };
+  }
+
+  it('is supported only when runtime.info lists the feature and the SDK has the methods', async () => {
+    expect(await createAd4mHostingAdmin({ runtime: payoutRuntime(['hostingAutoPayout']) }).payout!.supported()).toBe(
+      true,
+    );
+    expect(await createAd4mHostingAdmin({ runtime: payoutRuntime([]) }).payout!.supported()).toBe(false);
+    expect(
+      await createAd4mHostingAdmin({
+        runtime: { info: async () => ({ features: ['hostingAutoPayout'] }) },
+      }).payout!.supported(),
+    ).toBe(false);
+    const failing = {
+      ...payoutRuntime(['hostingAutoPayout']),
+      info: vi.fn(async () => Promise.reject(new Error('down'))),
+    };
+    expect(await createAd4mHostingAdmin({ runtime: failing }).payout!.supported()).toBe(false);
+  });
+
+  it('calls the hosting.payout* methods and turns their times into numbers', async () => {
+    const runtime = payoutRuntime(['hostingAutoPayout']);
+    const payout = createAd4mHostingAdmin({ runtime }).payout!;
+    expect(await payout.config()).toEqual(config);
+    await payout.setConfig({ address: 'uhCAkNew', timesUtc: ['01:00'] });
+    expect(runtime.hostingSetPayoutConfig).toHaveBeenCalledWith({ address: 'uhCAkNew', timesUtc: ['01:00'] });
+    const status = await payout.status();
+    expect(status.nextRunAt).toBe(1766030400);
+    expect(status.lastRun?.at).toBe(1766023200);
+    await payout.log(20, 10);
+    expect(runtime.hostingPayoutLog).toHaveBeenCalledWith({ offset: 20, limit: 10 });
+    expect((await payout.payNow()).outcome).toBe('sent');
+  });
+});

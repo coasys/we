@@ -76,7 +76,6 @@ export type HostingMembers = Pick<
   | 'hostingConfirmTransfer'
   | 'hostMode'
   | 'hostingReadEnabled'
-  | 'hostingPayoutSupported'
   | 'hostingDashboard'
 >;
 
@@ -553,7 +552,6 @@ export function createHosting(deps: HostingDeps): HostingMembers {
         // Settings reads it again, with the error where it belongs.
       }
     },
-    hostingPayoutSupported: r.memo(() => !!deps.port()?.payout?.address),
     hostingSetEnabled: (on) =>
       run(on ? 'Turning hosting on…' : 'Turning hosting off…', async (port, current) => {
         if (on && blockReason()) throw new Error(blockDetails());

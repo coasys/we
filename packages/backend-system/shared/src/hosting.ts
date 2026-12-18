@@ -222,8 +222,8 @@ export interface HostingAdminPort {
    */
   ledger?: HostingLedgerPort;
   /**
-   * Automatic payout of the node's earnings to the operator's own address. Absent: the node does not
-   * offer it yet (the executor work is in progress), and the app says so rather than pretending.
+   * Automatic payout of the node's earnings to the operator's own address. Absent, or `supported()`
+   * false: the node does not offer it, and the app says so and offers a transfer by hand.
    */
   payout?: HostingPayoutPort;
   /**
@@ -286,11 +286,68 @@ export interface HostingLedgerPort {
   send(recipient: string, amount: string): Promise<string>;
 }
 
+/** The node's automatic-payout settings. Amounts are decimal strings in the ledger's unit. */
+export interface HostingPayoutConfig {
+  enabled: boolean;
+  /** The operator's own ledger address; null until set. */
+  address: string | null;
+  /** Daily payout times, `HH:MM` in UTC. */
+  timesUtc: string[];
+  /** Left on the node after a payout. */
+  keepBalance: string;
+  /** A scheduled payout smaller than this is skipped. */
+  minAmount: string;
+  /** A scheduled payout larger than this waits for a payout by hand. */
+  maxAmount: string;
+  /** False after the address changed, until one payout by hand to it succeeded. */
+  addressConfirmed: boolean;
+}
+
+/** What `setConfig` changes; an omitted field keeps its value, an empty address clears it. */
+export type HostingPayoutConfigPatch = Partial<Omit<HostingPayoutConfig, 'addressConfirmed' | 'address'>> & {
+  address?: string;
+};
+
+export type HostingPayoutPhase = 'disabled' | 'noAddress' | 'awaitingConfirmation' | 'armed' | 'running' | 'failed';
+
+/** One payout attempt. */
+export interface HostingPayoutRun {
+  id: string;
+  /** Unix seconds. */
+  at: number;
+  /** What started it, as the node says (`schedule`, `manual`, …). */
+  trigger: string;
+  outcome: 'sent' | 'skipped' | 'failed' | 'interrupted';
+  amount: string | null;
+  address: string | null;
+  /** The transfer's id on the ledger, for a sent payout. */
+  tx: string | null;
+  /** Why it failed or was skipped. */
+  reason: string | null;
+}
+
+export interface HostingPayoutStatus {
+  phase: HostingPayoutPhase;
+  /** Unix seconds of the next automatic attempt; null when none is planned. */
+  nextRunAt: number | null;
+  consecutiveFailures: number;
+  pausedReason: string | null;
+  lastRun: HostingPayoutRun | null;
+}
+
 /**
- * Automatic payout of a host's earnings. No backend implements it yet: the shape is the app's
- * question, and the executor's RPC names are still open. Every member may be absent.
+ * Automatic payout of a host's earnings to the operator's own address, run by the node on a daily
+ * schedule (it has to run with the app closed). Writes need the node's admin credential and are
+ * refused from anywhere but this computer. Nothing is pushed: read `status` again to follow it.
  */
 export interface HostingPayoutPort {
-  /** The payout address the node sends earnings to, or null when none is set. */
-  address?(): Promise<string | null>;
+  /** Whether the node offers it. A node that does not answers false, never throws. */
+  supported(): Promise<boolean>;
+  config(): Promise<HostingPayoutConfig>;
+  setConfig(patch: HostingPayoutConfigPatch): Promise<HostingPayoutConfig>;
+  status(): Promise<HostingPayoutStatus>;
+  /** Attempts, newest first. */
+  log(offset?: number, limit?: number): Promise<HostingPayoutRun[]>;
+  /** Pays out now, past the threshold and the cap; confirms a new address when it succeeds. */
+  payNow(): Promise<HostingPayoutRun>;
 }
