@@ -19,6 +19,7 @@ export { installPrompt } from './InstallPrompt.schema';
 export { changeHostAction } from './AccountSettingsPages';
 export { creditsGate } from './CreditsGate.schema';
 export { hostCredits } from './HostSettings.schema';
+export { hostModeTemplate } from './HostMode.schema';
 export { namePrompt } from './NamePrompt.schema';
 export { landingPageTemplate } from './about';
 export { marketplaceTemplate } from './marketplace';

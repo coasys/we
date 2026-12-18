@@ -33,13 +33,13 @@ const pre = (content: string | ExpressionToken): SchemaNode => ({
   props: { variant: 'footnote', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' },
   children: [content],
 });
-const row = (children: SchemaNode[]): SchemaNode => ({
+export const row = (children: SchemaNode[]): SchemaNode => ({
   type: 'Row',
   props: { gap: '200', wrap: true },
   children,
 });
 /** A page's heading: the same title and one muted line as Profile, Security and Devices. */
-const heading = (title: string, blurb: string | ExpressionToken): SchemaNode => ({
+export const heading = (title: string, blurb: string | ExpressionToken): SchemaNode => ({
   type: 'Column',
   props: { gap: '100' },
   children: [
@@ -48,7 +48,7 @@ const heading = (title: string, blurb: string | ExpressionToken): SchemaNode => 
   ],
 });
 /** One card: an optional "Step n of 5", a title and one muted line, then what it holds. */
-const card = (
+export const card = (
   title: string | ExpressionToken,
   children: SchemaNode[],
   options: { step?: string; blurb?: string | ExpressionToken } = {},
@@ -74,12 +74,12 @@ const card = (
   ],
 });
 /** A row with a rule around it, for a record in a list: the shape of the Developer switches. */
-const listRow = (children: SchemaNode[]): SchemaNode => ({
+export const listRow = (children: SchemaNode[]): SchemaNode => ({
   type: 'Row',
   props: { gap: '300', ay: 'center', ax: 'between', wrap: true, p: '300', r: '300', border: '1px solid border' },
   children,
 });
-function button(
+export function button(
   label: string | ExpressionToken,
   action: string,
   args: SchemaProp[] = [],
@@ -161,7 +161,8 @@ const step = (
   options: { step?: string; blurb?: string | ExpressionToken } = {},
 ): SchemaNode =>
   when(`weApp.runtime.hostingWizard.step == '${id}'`, card(title, [...children, inlineStatus(id)], options));
-const users: SchemaNode = stack(
+/** The hosted users, one row each: the wizard's dashboards and the host mode's Users page share it. */
+export const hostingUsersList: SchemaNode = stack(
   [
     { type: 'we-text', props: { variant: 'label' }, children: ['Hosted users'] },
     when('!count(weApp.runtime.hostingUsers)', hint('No hosted users.')),
@@ -418,7 +419,7 @@ const freeDashboard: SchemaNode = when(
   "weApp.runtime.hostingFreeAccess && weApp.runtime.hostingWizard.step == 'dashboard'",
   card(
     'Free hosting is ready',
-    [users, row([button('Change hosting mode', 'hostingWizardEdit', ['mode'])]), inlineStatus('dashboard')],
+    [hostingUsersList, row([button('Change hosting mode', 'hostingWizardEdit', ['mode'])]), inlineStatus('dashboard')],
     { blurb: 'Everyone hosted here has free access. No ledger account or wallet is needed.' },
   ),
 );
@@ -528,84 +529,87 @@ const joinStep = step(
   },
 );
 
+/** The rate table and its editor: the wizard's prices step and the host mode's Prices page share it. */
+export const hostingRatesEditor: SchemaNode[] = [
+  stack(
+    [
+      { type: 'we-text', props: { variant: 'label' }, children: ['Rates'] },
+      hint(
+        ledgerText(
+          'What hosted users pay in {unit} for each operation this host meters. Free access skips billing. AI models are priced one by one, by model name. Add models in the AI settings.',
+        ),
+      ),
+      {
+        type: '$each',
+        props: { items: value('hostingRates.rows'), as: 'rate' },
+        children: [
+          listRow([
+            stack([{ type: 'we-text', children: [{ $: 'rate.label' }] }, pre({ $: 'rate.summary' })], '100'),
+            button('Edit', 'hostingSetRate', [], {
+              variant: 'ghost',
+              onClick: [
+                { $setLocal: 'hostingRateName', value: { $: 'rate.key' } },
+                { $setLocal: 'hostingRatePrice', value: { $: '`${rate.effective}`' } },
+              ],
+            }),
+          ]),
+        ],
+      },
+    ],
+    '200',
+  ),
+  when('weApp.runtime.hostingRates.unsaved', {
+    type: 'we-alert',
+    props: { tone: 'warning' },
+    children: [
+      stack([
+        body('Some operations have no saved rate. Each is billed at the node’s default, shown beside it.'),
+        hint('Suggested: link writes 0, transcription 0.01 per word, embeddings 0.001 and LLMs 0.05 per token.'),
+        row([button('Save suggested rates', 'hostingSaveSuggestedRates')]),
+      ]),
+    ],
+  }),
+  when(
+    'local.hostingRateName',
+    stack([
+      { type: 'we-text', props: { variant: 'label' }, children: [{ $: '`Rate for ${local.hostingRateName}`' }] },
+      field(ledgerText('{unit} per unit'), 'hostingRatePrice', 'number'),
+      row([
+        button('Save rate', 'hostingSetRate', [{ $: 'local.hostingRateName' }, { $: 'local.hostingRatePrice' }], {
+          variant: 'solid',
+        }),
+        button('Cancel', 'hostingSetRate', [], {
+          variant: 'ghost',
+          onClick: { $setLocal: 'hostingRateName', value: '' },
+        }),
+      ]),
+    ]),
+  ),
+  when(
+    'count(weApp.runtime.hostingRates.unmetered)',
+    stack(
+      [
+        hint('Saved but not billed by this host (old entries or removed models):'),
+        {
+          type: '$each',
+          props: { items: value('hostingRates.unmetered'), as: 'rate' },
+          children: [pre({ $: "`${rate.description}: ${rate.price} ${weApp.runtime.hostingLedger.unit ?? ''}`" })],
+        },
+      ],
+      '100',
+    ),
+  ),
+];
+
 const pricesStep = step(
   'prices',
   'Set your prices',
-  [
-    stack(
-      [
-        { type: 'we-text', props: { variant: 'label' }, children: ['Rates'] },
-        hint(
-          ledgerText(
-            'What hosted users pay in {unit} for each operation this host meters. Free access skips billing. AI models are priced one by one, by model name. Add models in the AI settings.',
-          ),
-        ),
-        {
-          type: '$each',
-          props: { items: value('hostingRates.rows'), as: 'rate' },
-          children: [
-            listRow([
-              stack([{ type: 'we-text', children: [{ $: 'rate.label' }] }, pre({ $: 'rate.summary' })], '100'),
-              button('Edit', 'hostingSetRate', [], {
-                variant: 'ghost',
-                onClick: [
-                  { $setLocal: 'hostingRateName', value: { $: 'rate.key' } },
-                  { $setLocal: 'hostingRatePrice', value: { $: '`${rate.effective}`' } },
-                ],
-              }),
-            ]),
-          ],
-        },
-      ],
-      '200',
-    ),
-    when('weApp.runtime.hostingRates.unsaved', {
-      type: 'we-alert',
-      props: { tone: 'warning' },
-      children: [
-        stack([
-          body('Some operations have no saved rate. Each is billed at the node’s default, shown beside it.'),
-          hint('Suggested: link writes 0, transcription 0.01 per word, embeddings 0.001 and LLMs 0.05 per token.'),
-          row([button('Save suggested rates', 'hostingSaveSuggestedRates')]),
-        ]),
-      ],
-    }),
-    when(
-      'local.hostingRateName',
-      stack([
-        { type: 'we-text', props: { variant: 'label' }, children: [{ $: '`Rate for ${local.hostingRateName}`' }] },
-        field(ledgerText('{unit} per unit'), 'hostingRatePrice', 'number'),
-        row([
-          button('Save rate', 'hostingSetRate', [{ $: 'local.hostingRateName' }, { $: 'local.hostingRatePrice' }], {
-            variant: 'solid',
-          }),
-          button('Cancel', 'hostingSetRate', [], {
-            variant: 'ghost',
-            onClick: { $setLocal: 'hostingRateName', value: '' },
-          }),
-        ]),
-      ]),
-    ),
-    when(
-      'count(weApp.runtime.hostingRates.unmetered)',
-      stack(
-        [
-          hint('Saved but not billed by this host (old entries or removed models):'),
-          {
-            type: '$each',
-            props: { items: value('hostingRates.unmetered'), as: 'rate' },
-            children: [pre({ $: "`${rate.description}: ${rate.price} ${weApp.runtime.hostingLedger.unit ?? ''}`" })],
-          },
-        ],
-        '100',
-      ),
-    ),
-    row([button('Continue to connectivity', 'hostingWizardContinue', [], { variant: 'solid' })]),
-  ],
+  [...hostingRatesEditor, row([button('Continue to connectivity', 'hostingWizardContinue', [], { variant: 'solid' })])],
   { step: 'Step 4 of 5' },
 );
 
-const transferCard: SchemaNode = card(
+/** Sending from the host's wallet, behind the typed SEND gate. Shared with the host mode's Wallet page. */
+export const hostingTransferCard: SchemaNode = card(
   'Transfer out',
   [
     field('Recipient (agent key or hosted user email)', 'hostingTransferTo'),
@@ -652,7 +656,8 @@ const transferCard: SchemaNode = card(
   },
 );
 
-const walletCard: SchemaNode = card(
+/** The host's wallet, earnings on the loaded page and history. Shared with the host mode's Wallet page. */
+export const hostingWalletCard: SchemaNode = card(
   'Wallet & earnings',
   [
     pre(value('hostingWallet')),
@@ -709,7 +714,7 @@ const paidDashboard: SchemaNode = when(
         ),
         when('weApp.runtime.hostingSnapshot.installError', pre(value('hostingSnapshot.installError'))),
         when('weApp.runtime.hostingSnapshot.balanceError', pre(value('hostingSnapshot.balanceError'))),
-        users,
+        hostingUsersList,
         inlineStatus('dashboard'),
       ],
       {
@@ -717,8 +722,8 @@ const paidDashboard: SchemaNode = when(
         blurb: ledgerText('{currency} setup saved. Review payments, hosted users and your wallet here.'),
       },
     ),
-    walletCard,
-    transferCard,
+    hostingWalletCard,
+    hostingTransferCard,
   ]),
 );
 
@@ -730,6 +735,18 @@ export const hostingSection: SchemaNode = when(
       heading(
         'Hosting',
         ledgerText('Share this computer with other people for free, or earn {currency} for the resources they use.'),
+      ),
+      // While hosting is on the app is in host mode; this is the way back to its dashboard.
+      when(
+        "weApp.runtime.hostMode && shell.activeView != 'host'",
+        listRow([
+          hint('This computer is a host.'),
+          {
+            type: 'we-button',
+            props: { variant: 'solid', size: 'sm', onClick: { $invoke: 'shell.openView', args: ['host'] } },
+            children: ['Open host dashboard'],
+          },
+        ]),
       ),
       enableCard,
       when(
