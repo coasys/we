@@ -1,10 +1,17 @@
+//! The generator of `world.json`: put this file at `ad4m-identity-core/tests/world_fixture.rs` in
+//! an ad4m checkout and run
+//! `WORLD_OUT=<path to world.json> cargo test -p ad4m-identity-core --features build --test world_fixture -- --ignored`.
+//! The fixture follows the identity core: run it again when the core's seal, receipt or device
+//! string formats change.
+#![cfg(feature = "build")]
 #![allow(unused_imports, dead_code)]
-#[path = "<ad4m checkout>/ad4m-identity-core/tests/common/mod.rs"]
 mod common;
 
 use ad4m_hash_chain::sha256;
 use ad4m_identity_core::inbox::*;
+use ed25519_dalek::SigningKey;
 use ad4m_identity_core::link::OfferKind;
+use ad4m_identity_core::build::Signer;
 use ad4m_identity_core::record::*;
 use ad4m_identity_core::{x25519_multikey_of, KeyLife};
 use common::*;
@@ -14,7 +21,9 @@ fn hexs(b: &[u8]) -> String {
     b.iter().map(|x| format!("{x:02x}")).collect()
 }
 
-fn main() {
+#[test]
+#[ignore = "writes the WE identity-site fixture; run by hand"]
+fn world() {
     let browser = dev(4);
     let enc4 = enc_secret(4);
     let log0 = devices_log();
@@ -27,7 +36,7 @@ fn main() {
         &log0,
         ad4m_identity_core::link::Offer {
             device_key: Some(mk(&browser)),
-            ..link_offer(&log0, OfferKind::Device, None)
+            ..link_offer(&log0, OfferKind::Device)
         },
     );
     let body = InboxBody::OfferTicket(Box::new(OfferTicket {
@@ -42,6 +51,7 @@ fn main() {
     let sealed_msg = seal(
         &x25519_multikey_of(&enc4),
         &InboxAddress::Pre(address.clone()),
+        Some(&device_r()),
         &payload,
         &mut TestRng::new("fixture ticket"),
     )
@@ -63,7 +73,7 @@ fn main() {
     rec.pending_revocations.clear();
     let store = sk("the identity store");
     let sealed_record = seal_record(&log1.chain, 1, &rec, None, &dev(1), &mut TestRng::new("fixture record")).unwrap();
-    let receipt = sign_receipt(log1.chain.id(), &sealed_record, log1.chain.head().seq, &store).unwrap();
+    let receipt = sign_receipt(log1.chain.id(), &sealed_record, &log1.chain.head(), LINK_NOW, &store).unwrap();
 
     let out = json!({
         "now": LINK_NOW,
@@ -86,5 +96,6 @@ fn main() {
         "receipt": receipt,
         "executorAddress": "ws://127.0.0.1:4403",
     });
-    println!("{}", serde_json::to_string_pretty(&out).unwrap());
+    let path = std::env::var("WORLD_OUT").expect("WORLD_OUT: where to write world.json");
+    std::fs::write(path, serde_json::to_string_pretty(&out).unwrap() + "\n").unwrap();
 }

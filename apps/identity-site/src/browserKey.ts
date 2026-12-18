@@ -31,6 +31,16 @@ export interface BrowserKey {
   scid?: string;
   /** This key's id in the identity's key log. */
   keyId?: string;
+  /** What this browser has accepted of the identity's private record; a read refuses an older record and raises it. */
+  seen?: RecordSeen;
+}
+
+/** The marks `openRecord` keeps between reads (`Seen` in the identity core). */
+export interface RecordSeen {
+  version: number;
+  seq: number;
+  attestations: Record<string, number>;
+  holderFacts: Record<string, number>;
 }
 
 export interface KeyVault {

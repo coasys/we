@@ -71,7 +71,6 @@ export class StoreClient {
     const auth = {
       address: preInboxAddress(key.signMultikey, key.r),
       sign: key.signMultikey,
-      r: key.r,
       store: this.storeKey,
       method,
       path,

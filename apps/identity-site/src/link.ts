@@ -47,7 +47,7 @@ export interface LinkRun {
  */
 async function ticketIn(run: LinkRun, address: string, sealed: string): Promise<OfferTicket | undefined> {
   try {
-    const payload = await withEnc<unknown>(run.key, (enc) => openMessage(enc, address, sealed));
+    const payload = await withEnc<unknown>(run.key, (enc) => openMessage(enc, address, run.key.r, sealed));
     const scid = ticketScid(payload);
     if (!scid) return undefined;
     const chain = await run.store.log(scid);
@@ -80,7 +80,7 @@ export async function runLink(run: LinkRun): Promise<BrowserKey> {
       await store.ackInbox(key, message.id);
       if (!ticket) continue;
       await store.claim(key, ticket, run.hint);
-      run.onMatch(matchCode(ticket.scid, ticket.offerId, key.signMultikey));
+      run.onMatch(matchCode(ticket.scid, ticket.offerId, key.signMultikey, key.r));
       return finish(run, ticket);
     }
   }

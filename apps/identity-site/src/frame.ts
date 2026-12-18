@@ -95,7 +95,7 @@ export function startFrame(deps: FrameDeps): () => void {
 
   async function connect(request: ConnectRequest, origin: string): Promise<void> {
     const key = await ensureLinked();
-    const devices = await pickerList(store, key, key.keyId as string, key.scid as string);
+    const devices = await pickerList(store, key, vault, key.keyId as string, key.scid as string);
     if (!devices.length) return screen.message('No device to connect to', 'None of your devices runs an executor.');
     const device = await pick(devices);
     const executor = executorFor(device.address);

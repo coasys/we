@@ -23,9 +23,9 @@ import { App, BaseBoot, PlatformProvider } from '@we/app-shell/solid';
 import weSeed from '@we/seed-file';
 import { render } from 'solid-js/web';
 
+import { createSessionConnector, takeBootSession } from './platform/bootSession';
 import { chooseHost } from './platform/chooseBaseHost';
 import { deviceKeyPlugin } from './platform/deviceKey';
-import { createSessionConnector, takeBootSession } from './platform/bootSession';
 import { createGuestConnector, parseGuestParams, storedGuestHost } from './platform/guestConnector';
 import { webPlatform } from './platform/webPlatform';
 

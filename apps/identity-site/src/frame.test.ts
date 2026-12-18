@@ -2,8 +2,9 @@ import { statementBytes } from '@coasys/identity-wasm';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { browserSignature, FakeExecutor, fakeRegistry, FakeStore, fixtureKey, world } from '../tests/fakes.ts';
-import { type BrowserKey, KEY_MAX_AGE_MS, type KeyVault } from './browserKey.ts';
+import { type BrowserKey, KEY_MAX_AGE_MS, type KeyVault, type RecordSeen } from './browserKey.ts';
 import { startFrame } from './frame.ts';
+import { pickerList } from './record.ts';
 import { platformRegistry } from './registry.ts';
 import { StoreClient } from './store.ts';
 import { Screen, TOO_OLD } from './ui.ts';
@@ -183,6 +184,29 @@ describe('the Connect frame', () => {
     ]);
     expect(t.vault()).toMatchObject({ scid: world.scid, keyId: world.browser.keyId });
     expect(t.store.refused).toEqual([]);
+  });
+
+  it('keeps what it accepted of the private record in the vault, and refuses an older record afterwards', async () => {
+    const t = await setup({ linked: true });
+    await t.connect();
+    expect(t.vault()?.seen).toMatchObject({ version: 1 });
+
+    const fake = new FakeStore('https://store.test');
+    fake.claimed = { offerId: world.browser.offerId };
+    const store = new StoreClient(fake.base, fake.storeKey, fake.fetch as typeof fetch, () => NOW);
+    let saved: BrowserKey | undefined;
+    const vault: KeyVault = {
+      load: async () => saved,
+      save: async (k) => void (saved = k),
+      clear: async () => void (saved = undefined),
+    };
+    const key = { ...(await fixtureKey(NOW)), scid: world.scid, keyId: world.browser.keyId };
+    expect(await pickerList(store, key, vault, world.browser.keyId, world.scid)).toHaveLength(1);
+    expect(saved?.seen).toMatchObject({ version: 1 });
+
+    // the store serves version 1 again to a browser that has accepted version 2
+    const ahead = { ...key, seen: { ...(saved?.seen as RecordSeen), version: 2 } };
+    await expect(pickerList(store, ahead, vault, world.browser.keyId, world.scid)).rejects.toBeDefined();
   });
 
   it('shows the device link of the browser key, and lists only the device that runs an executor', async () => {

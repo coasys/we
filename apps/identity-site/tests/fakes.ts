@@ -126,7 +126,7 @@ export class FakeStore {
 
   /** The match code the holder shows for the offer. */
   match(): string {
-    return matchCode(this.scid, world.browser.offerId, world.browser.signMultikey);
+    return matchCode(this.scid, world.browser.offerId, world.browser.signMultikey, world.browser.r);
   }
 
   /** The ticket the sealed message holds, as the identity core checks it: what the browser's claim is signed over. */
@@ -135,7 +135,7 @@ export class FakeStore {
     const chain = KelChain.fold(world.logBefore);
     try {
       return checkMessage(
-        openMessage(enc, world.browser.address, world.ticketSealed),
+        openMessage(enc, world.browser.address, world.browser.r, world.ticketSealed),
         world.browser.signMultikey,
         chain,
         world.now,
@@ -162,12 +162,7 @@ export class FakeStore {
     if (path.startsWith('/v1/inbox/pre/')) {
       const [address, id] = path.slice(14).split('/');
       const { sig, ...auth } = header(request, 'X-Coasys-Inbox');
-      if (
-        address !== world.browser.address ||
-        auth.address !== address ||
-        auth.sign !== world.browser.signMultikey ||
-        auth.r !== world.browser.r
-      )
+      if (address !== world.browser.address || auth.address !== address || auth.sign !== world.browser.signMultikey)
         return bad('inbox-identity');
       if (auth.store !== this.storeKey || auth.method !== request.method || auth.path !== path)
         return bad('inbox-fields');

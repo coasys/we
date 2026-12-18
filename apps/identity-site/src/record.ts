@@ -1,6 +1,6 @@
 import { openRecord, pickerDevices } from '@coasys/identity-wasm';
 
-import { type BrowserKey, withEnc } from './browserKey';
+import { type BrowserKey, type KeyVault, type RecordSeen, withEnc } from './browserKey';
 import type { StoreClient } from './store';
 import { ready } from './wasm';
 
@@ -12,14 +12,23 @@ export interface PickerDevice {
   address: string;
 }
 
+/** What `openRecord` returns: the record, and the marks it raised. */
+interface OpenedRecord {
+  record: unknown;
+  seen: RecordSeen;
+}
+
 /**
  * The devices that run an executor, from the person's private record. The log is replayed first;
  * the record is opened only after the store's receipt, the writer's signature and the log agree
  * (`openRecord` throws otherwise), so a store cannot hand this browser a device list of its own.
+ * The browser keeps what it has accepted (`key.seen`, saved in the vault) so that a store cannot
+ * later serve it an older record; a first read starts from nothing.
  */
 export async function pickerList(
   store: StoreClient,
   key: BrowserKey,
+  vault: KeyVault,
   keyId: string,
   scid: string,
 ): Promise<PickerDevice[]> {
@@ -28,10 +37,13 @@ export async function pickerList(
   try {
     const answer = await store.privateRecord(key, chain, keyId);
     if (!answer) return [];
-    const opened = await withEnc<unknown>(key, (enc) =>
-      openRecord(answer.record, answer.receipt, chain, [store.storeKey], keyId, enc),
+    const opened = await withEnc<OpenedRecord>(
+      key,
+      (enc) => openRecord(answer.record, answer.receipt, chain, [store.storeKey], key.seen, keyId, enc) as OpenedRecord,
     );
-    return pickerDevices(opened) as PickerDevice[];
+    key.seen = opened.seen;
+    await vault.save(key);
+    return pickerDevices(opened.record) as PickerDevice[];
   } finally {
     chain.free();
   }
