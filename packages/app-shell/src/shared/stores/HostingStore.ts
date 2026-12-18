@@ -13,7 +13,9 @@
  * and an address; the backend adds the AI models and rates from its own state and signs in to the
  * index itself. The listing's state follows the backend's `index-listing-changed` event, so a host
  * that stopped answering, or that the index took down, shows its state and the reason without a
- * reload. Withdrawing takes effect at once.
+ * reload. Withdrawing asks the index to take the listing down; `withdraw` answers `true` only once the index shows it
+ * gone (otherwise the listing says "Removing" and Withdraw stays on offer). A publish and a withdrawal never overlap: each is refused while the other is on its way,
+ * so a late publish cannot list again what a withdrawal just took down.
  *
  * Chrome tier only (`hosting` in `templateSurface.ts`): a space template never sees any of it.
  */
@@ -296,7 +298,7 @@ export function createHostingStore({
       const p = port();
       // What passed validation is what is sent: typing while the device is pointed at the index changes the next listing.
       const snapshot = draft();
-      if (!p || publishing() || listingProblem(snapshot)) return false;
+      if (!p || publishing() || withdrawing() || listingProblem(snapshot)) return false;
       const mine = epoch;
       setPublishing(true);
       try {
@@ -309,6 +311,10 @@ export function createHostingStore({
         return true;
       } catch (e) {
         if (mine !== epoch) return false;
+        // The index may have been pointed at before the listing failed: read the device's state back, so
+        // what shows is what the executor holds, then say what failed.
+        await refresh();
+        if (mine !== epoch) return false;
         setError(message(e));
         return false;
       } finally {
@@ -317,7 +323,8 @@ export function createHostingStore({
     },
     withdraw: async () => {
       const p = port();
-      if (!p || withdrawing()) return false;
+      // A withdrawal that overtook a publish still on its way to the index would be undone by it.
+      if (!p || withdrawing() || publishing()) return false;
       const mine = epoch;
       setWithdrawing(true);
       try {
@@ -325,7 +332,10 @@ export function createHostingStore({
         if (mine !== epoch) return false;
         setError('');
         await refresh();
-        return true;
+        if (mine !== epoch) return false;
+        // The request returning is not the removal: true only when the index shows the listing gone.
+        const state = (status()?.listing ?? status()?.remembered)?.state;
+        return state === 'withdrawn' || state === 'delisted';
       } catch (e) {
         if (mine !== epoch) return false;
         setError(message(e));

@@ -5,7 +5,9 @@
  * the same states and the same moves between them: nothing listed, then `listed` once the operator
  * publishes, still `listed` (same id, new text) when they publish again, and `withdrawn` once they
  * withdraw. A withdrawn listing stays on the record, as the index keeps it; publishing again lists
- * it afresh under the same id. The operator is always known and always admitted: there is nobody to
+ * it afresh under the same id. A listing call is refused while the index is
+ * not enabled with an address, as the executor refuses it, and a disabled index shows no listing (the
+ * device still remembers it). The operator is always known and always admitted: there is nobody to
  * refuse them.
  *
  * What the host runs — its AI models and their rates — is added by the backend to what the operator
@@ -33,6 +35,13 @@ const RATES: readonly ListedRate[] = [
   { description: 'test-llm', credits: 0 },
 ];
 
+/** What the executor answers to a listing call without a usable index config (`client_for`). */
+function refusal(config: HostingIndexConfig): Error | null {
+  if (!config.enabled) return new Error('the hosting index is off; call index.configure with a url and enabled: true');
+  if (!config.url) return new Error('no hosting index URL is set');
+  return null;
+}
+
 export function createInMemoryHostingPort(options: InMemoryHostingOptions = {}): HostingPort {
   let config: HostingIndexConfig = { url: '', enabled: false };
   let listing: OwnListingView | null = options.listing ? structuredClone(options.listing) : null;
@@ -49,7 +58,9 @@ export function createInMemoryHostingPort(options: InMemoryHostingOptions = {}):
         config: { ...config },
         hasOperator: true,
         allowed: config.enabled ? true : null,
-        listing: listing ? structuredClone(listing) : null,
+        // The index shows the listing only when it is called; a disabled one answers nothing, and the
+        // device remembers what it last knew.
+        listing: config.enabled && listing ? structuredClone(listing) : null,
         remembered: listing ? structuredClone(listing) : null,
         indexError: null,
       });
@@ -59,6 +70,8 @@ export function createInMemoryHostingPort(options: InMemoryHostingOptions = {}):
       return Promise.resolve({ ...config });
     },
     publish(text: ListingText) {
+      const refused = refusal(config);
+      if (refused) return Promise.reject(refused);
       listing = {
         name: text.name,
         description: text.description,
@@ -75,6 +88,8 @@ export function createInMemoryHostingPort(options: InMemoryHostingOptions = {}):
       return Promise.resolve(published);
     },
     withdraw() {
+      const refused = refusal(config);
+      if (refused) return Promise.reject(refused);
       // Nothing listed, nothing to take down: the index answers the same.
       if (listing && listing.state !== 'withdrawn') {
         listing = { ...listing, state: 'withdrawn', reason: null };

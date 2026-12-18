@@ -8,6 +8,7 @@
  * change what a person picks.
  */
 import type { ListedModel, ListedRate } from '@we/backend-shared';
+import { hostingIndexProblem } from '@we/csp/hosting-index';
 
 /** Who may join a host, as the host's own settings say. */
 export type HostSignup = 'anyone' | 'by_invite' | 'no_one';
@@ -30,7 +31,9 @@ export interface HostEntry {
 
 /** Where the host list reads. `null` when the deployment names no platform API. */
 export function hostIndexUrl(platformApiUrl: string | undefined): string | null {
-  return platformApiUrl ? `${platformApiUrl.replace(/\/+$/, '')}/v1/index` : null;
+  // The seed check's rule (`@we/csp/hosting-index`): an address it refuses names no index here either.
+  if (platformApiUrl === undefined || hostingIndexProblem(platformApiUrl)) return null;
+  return `${platformApiUrl.trim().replace(/\/+$/, '')}/v1/index`;
 }
 
 type Raw = Record<string, unknown>;

@@ -185,6 +185,7 @@ export const CHROME_TIER: readonly CapabilityGroup[] = [
     Chrome and installed apps only, an app only where the person agreed at install. Listing a device
     tells the hosting index where it is and who runs it, and reading the index is a request to the
     platform that a community's template could make on every page view, so no space template names it.
+    Choosing a host to join is not in it: that opens the custody flow, which is `devices`.
   */
   'hosting',
 ];
@@ -2031,7 +2032,9 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     Reading the index is a request to the platform, so `loadHosts` is not ambient: it runs from a
     press ("Add a cloud device", "Try again"), never because a screen mounted. Choosing a host records
     the choice and starts "Add a cloud device" with it, so `choose` and `chooseAddress` are actions too:
-    only a person's request may open that flow. Editing the address and the draft stays ambient.
+    only a person's request may open that flow. They open the custody flow `devices.addCloudDevice`
+    does, so they need the `devices` grant, as it does: an app granted `hosting` alone reads the
+    index and lists the device, and cannot start an enrolment. Editing the address and the draft stays ambient.
   */
   hostingStore: {
     hosts: state('hosting'),
@@ -2056,8 +2059,8 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     withdrawing: state('hosting'),
     loadHosts: action('hosting'),
     setAddress: ambient('hosting'),
-    choose: action('hosting'),
-    chooseAddress: action('hosting'),
+    choose: action('devices'),
+    chooseAddress: action('devices'),
     clearChoice: ambient('hosting'),
     setDraftField: ambient('hosting'),
     refresh: WIRING,

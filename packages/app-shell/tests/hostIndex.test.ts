@@ -43,6 +43,18 @@ describe('hostIndexUrl', () => {
     expect(hostIndexUrl('https://api.example')).toBe('https://api.example/v1/index');
     expect(hostIndexUrl('https://api.example/')).toBe('https://api.example/v1/index');
     expect(hostIndexUrl(undefined)).toBeNull();
+    expect(hostIndexUrl('https://api.example:8443')).toBe('https://api.example:8443/v1/index');
+  });
+
+  it('names no index for an address the seed check refuses', () => {
+    for (const bad of [
+      'https:api.example',
+      'https://api.example/v1',
+      'http://api.example',
+      'https://u:p@api.example',
+      'https:\\\\api.example',
+    ])
+      expect(hostIndexUrl(bad)).toBeNull();
   });
 });
 
@@ -57,6 +69,13 @@ describe('readHostEntry', () => {
       models: 'llama',
       joinable: true,
     });
+  });
+
+  it('shows the address of a host a person joins by it, and none for the one Coasys runs', () => {
+    expect(hostRow(readHostEntry(raw())!).address).toBe('https://riverbank.example');
+    // Joining "Coasys cloud" names no address: it goes to the cloud the custody names, so showing the
+    // directory's address beside it could name a different host from the one joined.
+    expect(hostRow(readHostEntry(raw({ runByCoasys: true }))!).address).toBe('');
   });
 
   it('skips an entry with no id or no address a person could join', () => {

@@ -16,24 +16,6 @@ const WORKSPACE_ROOT = path.resolve(__dirname, '..');
 // The seed this run is for: `WE_SEED`, or WE's own `we-seed.json`. See `scripts/seed.cjs`.
 const SEED_FILE = require('./seed.cjs').seedPath();
 
-/** An https URL that is only an origin: a host, maybe a port; no credentials, path, query or fragment. */
-function isHttpsOrigin(value) {
-  if (typeof value !== 'string' || /\s/.test(value) || /[?#]/.test(value)) return false;
-  try {
-    const url = new URL(value);
-    return (
-      url.protocol === 'https:' &&
-      !!url.hostname &&
-      !url.username &&
-      !url.password &&
-      (url.pathname === '/' || url.pathname === '') &&
-      !value.slice('https://'.length).includes('/')
-    );
-  } catch {
-    return false;
-  }
-}
-
 let errors = [];
 let warnings = [];
 
@@ -127,15 +109,6 @@ function main() {
       } else {
         success(`ad4m.linkServerUrl is ${seed.ad4m.linkServerUrl} (server link language offered for shared spaces)`);
       }
-    }
-  }
-
-  // The host list reads `<platformApiUrl>/v1/index/hosts`, so the value is an origin and nothing more.
-  if (seed.platformApiUrl !== undefined) {
-    if (!isHttpsOrigin(seed.platformApiUrl)) {
-      error(`platformApiUrl must be an https origin with no path, got: ${seed.platformApiUrl}`);
-    } else {
-      success(`platformApiUrl is ${seed.platformApiUrl} (the host list reads the hosting index there)`);
     }
   }
 
@@ -396,7 +369,18 @@ function main() {
     fresh install (CI's) cannot build anything.
   */
   return import(require('url').pathToFileURL(path.join(WORKSPACE_ROOT, 'packages/csp/src/index.js')).href)
-    .then(({ seedSources }) => {
+    .then(async ({ seedSources }) => {
+      // The host list reads `<platformApiUrl>/v1/index/hosts`, so the value is an origin and nothing more:
+      // the rule for a hosting index address, which the app applies to it too.
+      if (seed.platformApiUrl !== undefined) {
+        const { hostingIndexProblem } = await import(
+          require('url').pathToFileURL(path.join(WORKSPACE_ROOT, 'packages/csp/src/hostingIndex.js')).href
+        );
+        const problem = hostingIndexProblem(seed.platformApiUrl);
+        if (problem)
+          error(`platformApiUrl must be an https origin with no path (${problem}), got: ${seed.platformApiUrl}`);
+        else success(`platformApiUrl is ${seed.platformApiUrl} (the host list reads the hosting index there)`);
+      }
       try {
         seedSources(seed);
         if (seed.contentSecurity) success('contentSecurity sources are valid origins');

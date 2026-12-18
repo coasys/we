@@ -134,3 +134,29 @@ describe('a read status for every state member', () => {
     expect(bag.workflows.detailsStatus).toEqual(failed);
   });
 });
+
+describe('choosing a host from the hosting index', () => {
+  const groupOf = (member: string) => {
+    const spec = TEMPLATE_SURFACE.hostingStore[member];
+    return typeof spec === 'object' ? spec.group : undefined;
+  };
+  const stores = () => ({
+    hostingStore: { loadHosts: () => 'read', choose: () => 'enrolling', chooseAddress: () => 'enrolling' },
+  });
+  const hostingOf = (grants: Parameters<typeof buildTemplateBag>[1]['grants']) =>
+    (buildTemplateBag(stores(), { grants }) as Record<string, Record<string, Record<string, unknown>>>).weApp.hosting;
+
+  it('starts an enrolment only for a bag that also holds the devices grant', () => {
+    // The same custody flow `devices.addCloudDevice` opens, so the same grant.
+    expect(groupOf('choose')).toBe('devices');
+    expect(groupOf('chooseAddress')).toBe('devices');
+    expect(groupOf('loadHosts')).toBe('hosting');
+    const hostingOnly = hostingOf(['hosting']);
+    expect(hostingOnly.loadHosts).toBeTypeOf('function');
+    expect(hostingOnly.choose).toBeUndefined();
+    expect(hostingOnly.chooseAddress).toBeUndefined();
+    const both = hostingOf(['hosting', 'devices']);
+    expect(both.choose).toBeTypeOf('function');
+    expect(both.chooseAddress).toBeTypeOf('function');
+  });
+});

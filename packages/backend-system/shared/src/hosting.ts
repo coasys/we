@@ -358,7 +358,11 @@ export interface HostingPort {
   configure(config: HostingIndexConfig): Promise<HostingIndexConfig>;
   /** Lists this device, or updates its listing. */
   publish(text: ListingText): Promise<OwnListingView>;
-  /** Takes the listing down at once. */
+  /**
+   * Asks the index to take the listing down. It returns when the request was answered, not when the
+   * removal was confirmed: `status` says which (`withdrawn`, or `withdrawing` while the index has not
+   * confirmed).
+   */
   withdraw(): Promise<void>;
   /** Called each time the listing's state changes. Returns the way to stop. */
   onListingChanged(handler: (listing: OwnListingView) => void): () => void;

@@ -35,6 +35,9 @@ describe('validate:seed platformApiUrl', () => {
     'https://user:pw@api.example',
     'http://api.example',
     'https://',
+    'https:api.example',
+    'https:/api.example',
+    'https:\\\\api.example',
     'https://api.example/ x',
   ])('refuses %s', (url) => {
     expect(validate(url)).toContain('platformApiUrl must be');

@@ -353,8 +353,11 @@ export function createAd4mBackendPorts(
     persons: createAd4mPersonPort(backendClient),
     // The agent's own key, so what this person exports is signed and checks on any host.
     signer: createAd4mSignerPort(backendClient as Ad4mClient),
-    // This device's listing in the hosting index: the device's own executor signs in to the index.
-    hosting: createAd4mHostingPort(options.identityClient ?? backendClient),
+    // The listing in the hosting index of the device that serves this session — the page says "this
+    // device" of the executor behind `backendClient`, as the operator half of the host port does — and
+    // that executor signs in to the index. Only its operator may list or withdraw it, so a session that
+    // is only a tenant of a host (`administersNode: false`) is offered none.
+    ...(options.administersNode === false ? {} : { hosting: createAd4mHostingPort(backendClient) }),
     // The tenant half signs in to a host with this computer's own executor, which only the desktop
     // (the custody service's computer) may ask. A phone's custody says `addsHost: false`: it has no such
     // executor to sign with, so it gets no host port.
