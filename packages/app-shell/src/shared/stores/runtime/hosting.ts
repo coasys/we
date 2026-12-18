@@ -203,7 +203,8 @@ export function storablePublicUrl(input: string, port: HostingAdminPort | undefi
   let url: URL;
   try {
     // A bare host name is accepted (the endpoint check reads it as https://): store it as typed.
-    url = new URL(input.includes('://') ? input : `https://${input}`);
+    const address = input.trim();
+    url = new URL(address.includes('://') ? address : `https://${address}`);
   } catch {
     return false;
   }
