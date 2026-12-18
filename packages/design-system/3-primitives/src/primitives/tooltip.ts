@@ -436,7 +436,8 @@ export default class Tooltip extends LayoutElement {
 
   /** Text, or anything slotted into `content` — the two ways a bubble is given something to show. */
   private _hasSomethingToSay(): boolean {
-    if (this.content.trim()) return true;
+    // A bound value that has not arrived reaches the property as undefined, whatever its declared type.
+    if ((this.content ?? '').trim()) return true;
     const slotted = this.querySelector('[slot="content"]');
     return Boolean(slotted && shownText(slotted).trim());
   }
