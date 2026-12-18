@@ -55,10 +55,18 @@ export default defineConfig({
   // Vite's dep optimizer cache to serve stale content after restart.
   optimizeDeps: { exclude: ['@coasys/ad4m'] },
   resolve: {
-    alias: {
+    alias: [
       // Resolve @we/app-shell internal aliases
-      '@shared': path.resolve(import.meta.dirname, '../../packages/app-shell/src/shared'),
-      '@solid': path.resolve(import.meta.dirname, '../../packages/app-shell/src/frameworks/solid'),
-    },
+      { find: '@shared', replacement: path.resolve(import.meta.dirname, '../../packages/app-shell/src/shared') },
+      { find: '@solid', replacement: path.resolve(import.meta.dirname, '../../packages/app-shell/src/frameworks/solid') },
+      // `@we/app-shell/solid` is the package's source, and it reaches the shared code as `@shared`. The
+      // package export `@we/app-shell/shared` is its built copy. Both in one page are two instances of every
+      // module with state: the seed `BaseApp` provides is not the seed the web host's hosting index reads,
+      // so the host list was always empty. One source copy for both.
+      {
+        find: /^@we\/app-shell\/shared$/,
+        replacement: path.resolve(import.meta.dirname, '../../packages/app-shell/src/shared/index.ts'),
+      },
+    ],
   },
 });
