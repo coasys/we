@@ -115,7 +115,7 @@ export const DOCK_LAYOUT_ENTRY_POINTS = [
 ] as const;
 
 /** The collapsed shell sidebar. Mirrors `SHELL_SIDEBAR_WIDTH`, in pixels for arithmetic. */
-export const SIDEBAR_PX = 80;
+export const SIDEBAR_PX = 72;
 
 /**
  * What a docked panel must leave for chrome that lives at the same edge: nothing.
