@@ -41,6 +41,7 @@ import {
   withoutCustodyCredential,
 } from './executorProcess.js';
 import { LOG_WORDS, startFailureWords, stoppedWords } from './executorWords.js';
+import { checkFiles } from './fileCheck.js';
 import { createIdentity, IDENTITY_PAGE, IDENTITY_SCHEME, identityFile, isIdentityPage } from './identityWindow.js';
 import { executorSpawnEnv, handleFromWindow, isFromWindow } from './ipcSender.js';
 import {
@@ -1225,6 +1226,13 @@ handle('executor-choose-file', async (_event, { save, defaultName, kind } = {}) 
   window/origin guard as every `handle`. The password is never logged.
 */
 handle('executor-save-smtp-password', (_event, password) => saveSmtpPassword(resolveAd4mDataPath(), password));
+
+/*
+  Whether paths the settings form names exist, are files and can be read by this user — the
+  executor's user too, so the answer before a save is the executor's answer at its next start.
+  Metadata only, plus a boolean for a required PEM marker; contents never cross (`fileCheck.js`).
+*/
+handle('executor-check-files', (_event, files) => checkFiles(files));
 
 /*
   Restarts run one after another. Two at once — a crash restart and a settings restart or an

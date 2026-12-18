@@ -149,6 +149,28 @@ export interface ExecutorSettings {
   logLevels: Record<string, string>;
 }
 
+/** What a check of one path on this machine answers. File contents never cross the boundary. */
+export interface HostFileCheck {
+  /** The path as it was asked about. */
+  path: string;
+  /** Something is there. */
+  exists: boolean;
+  /** What is there is a plain file — not a directory, a socket or a device. */
+  isFile: boolean;
+  /**
+   * This process can open it for reading. The backend runs as the same user on this machine, so
+   * this is also its answer — a permission problem named here is one the backend would hit.
+   */
+  readable: boolean;
+  /**
+   * Where a PEM block was asked for (`expect` on the request): the file holds it. A boolean only —
+   * a certificate's or a key's bytes are the file's own business and stay there.
+   */
+  contentOk?: boolean;
+  /** Why a check failed, where the OS gave a reason — "permission denied" and the like. */
+  error?: string;
+}
+
 export interface ExecutorHost {
   /**
    * Settings the host keeps and passes to the backend at startup. Absent where the backend keeps
@@ -180,6 +202,17 @@ export interface ExecutorHost {
    * take a path on *its* filesystem, so a browser File, which carries no path, cannot serve them.
    */
   chooseFile?(options: { save: boolean; defaultName?: string; kind?: 'json' | 'tls' | 'any' }): Promise<string | null>;
+  /**
+   * What the backend would find opening each path: does it exist, is it a file, can it be read.
+   * The backend runs as this user, so these are its answers, given before a saved path is relied
+   * on — a certificate path typed with a typo would otherwise only surface as a listener that
+   * silently never opened.
+   *
+   * `expect` additionally asks whether the file holds the PEM block its role needs — the answer
+   * is `contentOk`, a boolean; the bytes are never returned. Absent where the host has no
+   * filesystem to check (web): a caller then skips the check rather than failing it.
+   */
+  checkFiles?(files: { path: string; expect?: 'certificate' | 'private-key' }[]): Promise<HostFileCheck[]>;
   /**
    * Keep the hosting SMTP password where the backend reads it, and resolve to that file's path for
    * `smtp_config.password_file` (the backend refuses an inline password).
