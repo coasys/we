@@ -394,6 +394,10 @@
       "group": "runtime-admin",
       "kind": "action"
     },
+    "runtimeStore.hostingRecheckReachability": {
+      "group": "runtime-admin",
+      "kind": "action"
+    },
     "runtimeStore.hostingUpdateListingUrl": {
       "group": "runtime-admin",
       "kind": "action"

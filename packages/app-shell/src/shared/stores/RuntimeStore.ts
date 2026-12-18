@@ -84,6 +84,7 @@ export interface RuntimeStore {
   hostingReachability: Accessor<HostingReachabilityView>;
   hostingPublicUrlChanged: (input: string) => void;
   hostingVerifyReachability: (input: string) => Promise<void>;
+  hostingRecheckReachability: () => void;
   hostingUpdateListingUrl: (name?: string, description?: string, location?: string) => Promise<void>;
   hostingError: Accessor<string>;
   /** Step where hostingError() belongs, for inline display; null when no error. */

@@ -3544,7 +3544,10 @@ export const contextData: ContextData = {
           type: 'object',
           properties: ['fields', 'fileErrors', 'urlHint', 'status', 'error', 'busy', 'restartPending', 'can'],
         },
-        hostingReachability: { type: 'object', properties: ['publicUrl', 'status', 'verified', 'private', 'outcome'] },
+        hostingReachability: {
+          type: 'object',
+          properties: ['publicUrl', 'status', 'verified', 'private', 'outcome', 'settled'],
+        },
         hostingSnapshot: {
           type: 'object',
           properties: [
@@ -3639,6 +3642,7 @@ export const contextData: ContextData = {
         'hostingCopyAgentInstructions',
         'hostingPublicUrlChanged',
         'hostingVerifyReachability',
+        'hostingRecheckReachability',
         'hostingUpdateListingUrl',
         'hostingSignup',
         'hostingLogin',
@@ -3702,6 +3706,7 @@ export const contextData: ContextData = {
         hostingReachability: 'runtimeStore',
         hostingPublicUrlChanged: 'runtimeStore',
         hostingVerifyReachability: 'runtimeStore',
+        hostingRecheckReachability: 'runtimeStore',
         hostingUpdateListingUrl: 'runtimeStore',
         hostingSnapshot: 'runtimeStore',
         hostingTerms: 'runtimeStore',
@@ -3837,6 +3842,7 @@ export const contextData: ContextData = {
         hostingPublicUrlChanged: 'runtime-admin',
         hostingRates: 'runtime-admin',
         hostingReachability: 'runtime-admin',
+        hostingRecheckReachability: 'runtime-admin',
         hostingResend: 'runtime-admin',
         hostingRestartServer: 'runtime-admin',
         hostingReviewTransfer: 'runtime-admin',

@@ -40,6 +40,7 @@ export type HostingMembers = Pick<
   | 'hostingReachability'
   | 'hostingPublicUrlChanged'
   | 'hostingVerifyReachability'
+  | 'hostingRecheckReachability'
   | 'hostingUpdateListingUrl'
   | 'hostingWizard'
   | 'hostingError'
@@ -115,6 +116,12 @@ export interface HostingReachabilityView {
   private: boolean;
   /** Where the last reachability check stands: idle, checking, success or failure. */
   outcome: 'idle' | 'checking' | 'success' | 'failure';
+  /**
+   * The setup does not wait on a check for this URL: it verified, or it is the address restored
+   * from an earlier verified run (re-checked in the background on load). The dashboard shows while
+   * that re-check runs or after it fails, with a warning instead of the reachability step.
+   */
+  settled: boolean;
 }
 
 /** The hosting-index account, as the template reads it. */
@@ -146,6 +153,7 @@ export function deriveWizardStep(s: {
   pricesConfirmed: boolean;
   ratesUnsaved: boolean;
   editing: HostingWizardStep | null;
+  /** The URL verified, or is the restored one an earlier run verified (see `HostingReachabilityView.settled`). */
   reachabilityVerified?: boolean;
 }): HostingWizardStep {
   if (s.enabled !== true) return 'off';
@@ -263,13 +271,21 @@ export function createHosting(deps: HostingDeps): HostingMembers {
   const [blockDetails, setBlockDetails] = r.signal('');
   const [blockRemedy, setBlockRemedy] = r.signal('');
   const [publicUrl, setPublicUrl] = r.signal(storedPublicUrl(deps));
+  // The address an earlier run verified and stored: the setup does not hold on it again after a
+  // restart; it is re-checked in the background instead. Cleared when the field is cleared.
+  const [restoredUrl, setRestoredUrl] = r.signal(r.untrack(publicUrl));
   const [verifiedUrl, setVerifiedUrl] = r.signal('');
   const [verifiedReach, setVerifiedReach] = r.signal<'' | 'private' | 'public'>('');
   const [reachabilityStatus, setReachabilityStatus] = r.signal('Not verified.');
   const [reachabilityOutcome, setReachabilityOutcome] = r.signal<'idle' | 'checking' | 'success' | 'failure'>('idle');
   const reachabilityVerified = r.memo(() => !!verifiedUrl() && verifiedUrl() === publicUrl());
   const reachabilityPrivate = r.memo(() => reachabilityVerified() && verifiedReach() === 'private');
+  const reachabilitySettled = r.memo(
+    () => reachabilityVerified() || (!!restoredUrl() && restoredUrl() === publicUrl()),
+  );
   let probeGeneration = 0;
+  /** The restored URL was re-checked on this connection already. */
+  let autoChecked = false;
   const [busy, setBusy] = r.signal(false);
   const [error, setError] = r.signal('');
   const [progress, setProgress] = r.signal('');
@@ -309,7 +325,7 @@ export function createHosting(deps: HostingDeps): HostingMembers {
   const ratesUnsaved = r.memo(() => rateRows().some((row) => row.saved === null));
   const wizardStep = r.memo(() =>
     deriveWizardStep({
-      reachabilityVerified: reachabilityVerified(),
+      reachabilityVerified: reachabilitySettled(),
       enabled: enabled(),
       joined: snapshot()?.joined === true,
       free: free(),
@@ -340,6 +356,7 @@ export function createHosting(deps: HostingDeps): HostingMembers {
     heldPort = port;
     signOut();
     probeGeneration++;
+    autoChecked = false;
     setVerifiedUrl('');
     setVerifiedReach('');
     setReachabilityStatus('Not verified.');
@@ -441,6 +458,102 @@ export function createHosting(deps: HostingDeps): HostingMembers {
     const failure = results.find((result) => result.status === 'rejected');
     if (failure?.status === 'rejected') throw failure.reason;
   }
+  /** `HH:MM` on the device's clock, or `` without one. */
+  function clockTime(): string {
+    const ms = deps.now?.();
+    if (ms === undefined || !Number.isFinite(ms)) return '';
+    const d = new Date(ms);
+    return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+  }
+  /**
+   * The reachability check: the node's endpoint check, then the files the server settings name,
+   * then the HTTPS/WSS probe with its time limits. `background` is the automatic re-check of a
+   * restored address: it says when it verified, and leaves the progress line alone.
+   */
+  async function probeReachability(
+    port: HostingAdminPort,
+    input: string,
+    current: () => boolean,
+    background: boolean,
+  ): Promise<void> {
+    setPublicUrl(input);
+    setVerifiedUrl('');
+    setVerifiedReach('');
+    const attempt = ++probeGeneration;
+    // The node's endpoint check first: a refused address (credentials, plain http) is never
+    // stored, and the probe would refuse it the same way.
+    try {
+      port.publicEndpoint(input);
+    } catch (error) {
+      setReachabilityOutcome('failure');
+      setReachabilityStatus(error instanceof Error ? error.message : String(error));
+      if (!background) setProgress('');
+      return;
+    }
+    if (storablePublicUrl(input, port)) deps.storage?.setItem(HOSTING_PUBLIC_URL_KEY, input);
+    setReachabilityStatus(background ? 'Checking…' : 'Checking HTTPS and WSS…');
+    setReachabilityOutcome('checking');
+    // A file the form names but the node could not read is the real failure to report:
+    // probing the address would only say the listener is not there. A check that itself fails
+    // is a failure too: the probe runs only after the files were vouched for.
+    const fileProblem = deps.checkServerFiles
+      ? await deps
+          .checkServerFiles()
+          .catch((e: unknown) => `The files could not be checked: ${e instanceof Error ? e.message : String(e)}`)
+      : null;
+    if (!current() || attempt !== probeGeneration) return;
+    if (fileProblem) {
+      setReachabilityStatus(fileProblem);
+      setReachabilityOutcome('failure');
+      if (!background) setProgress('');
+      return;
+    }
+    try {
+      const result = await port.checkReachable(input, { timers: deps.timers });
+      if (!current() || attempt !== probeGeneration || publicUrl() !== input) return;
+      setVerifiedUrl(input);
+      setVerifiedReach(result.reach);
+      setRestoredUrl(input);
+      setReachabilityOutcome('success');
+      const at = clockTime();
+      setReachabilityStatus(
+        background
+          ? `${at ? `Verified at ${at}` : 'Verified'}: ${result.https} answers over HTTPS and WSS.${result.reach === 'private' ? ' Only on this private network.' : ''}`
+          : result.reach === 'private'
+            ? `Verified on this private network only: ${result.https}. People outside this network cannot connect.`
+            : `Verified HTTPS and WSS from this browser: ${result.https}. Also test from another network.`,
+      );
+      if (!background) setProgress('Connectivity verified. Continue to your dashboard.');
+    } catch (error) {
+      // The status line is this step's error surface: reporting it through hostingError too
+      // would draw the same failure twice, once under the button and once at the card's foot.
+      if (current() && attempt === probeGeneration) {
+        setReachabilityOutcome('failure');
+        setReachabilityStatus(error instanceof Error ? error.message : String(error));
+        if (!background) setProgress('');
+      }
+    }
+  }
+  /**
+   * Re-checks the current address without holding the page: no busy state, no step change. The
+   * dashboard stays while it runs; a failure shows as a warning on it.
+   */
+  function recheckInBackground(): void {
+    const port = deps.port();
+    const input = r.untrack(publicUrl).trim();
+    if (!port || !input || !r.untrack(allowed) || r.untrack(reachabilityOutcome) === 'checking') return;
+    const current = () => deps.port() === port && r.untrack(allowed);
+    void probeReachability(port, input, current, true).catch(() => undefined);
+  }
+  // After a restart: hosting on and an address an earlier run verified → check it again, once per
+  // connection, in the background. The setup does not wait for it.
+  r.effect(() => {
+    if (enabled() !== true || !deps.port() || autoChecked) return;
+    const restored = r.untrack(restoredUrl);
+    if (!restored || r.untrack(publicUrl) !== restored) return;
+    autoChecked = true;
+    recheckInBackground();
+  });
   async function load(): Promise<void> {
     await run('Reading this node…', async (port, current) => {
       // Independent reads: an unjoined wallet must not hide host rates or the signup form.
@@ -580,6 +693,7 @@ export function createHosting(deps: HostingDeps): HostingMembers {
       verified: reachabilityVerified(),
       private: reachabilityPrivate(),
       outcome: reachabilityOutcome(),
+      settled: reachabilitySettled(),
     })),
     hostingPublicUrlChanged: (input) => {
       if (input === publicUrl()) return;
@@ -587,7 +701,10 @@ export function createHosting(deps: HostingDeps): HostingMembers {
       // A draft stays in memory: it is stored only once Verify's endpoint check accepts it.
       setPublicUrl(input);
       // Clearing the field is explicit: forget the saved address too. Other drafts stay in memory.
-      if (!input.trim()) deps.storage?.removeItem(HOSTING_PUBLIC_URL_KEY);
+      if (!input.trim()) {
+        deps.storage?.removeItem(HOSTING_PUBLIC_URL_KEY);
+        setRestoredUrl('');
+      }
       setVerifiedUrl('');
       setVerifiedReach('');
       setReachabilityStatus('URL changed. Verify HTTPS and WSS again.');
@@ -598,60 +715,9 @@ export function createHosting(deps: HostingDeps): HostingMembers {
     hostingVerifyReachability: (input) =>
       run('Checking public HTTPS and WSS…', async (port, current) => {
         setEditing('reachability');
-        setPublicUrl(input);
-        setVerifiedUrl('');
-        setVerifiedReach('');
-        const attempt = ++probeGeneration;
-        // The node's endpoint check first: a refused address (credentials, plain http) is never
-        // stored, and the probe would refuse it the same way.
-        try {
-          port.publicEndpoint(input);
-        } catch (error) {
-          setReachabilityOutcome('failure');
-          setReachabilityStatus(error instanceof Error ? error.message : String(error));
-          setProgress('');
-          return;
-        }
-        if (storablePublicUrl(input, port)) deps.storage?.setItem(HOSTING_PUBLIC_URL_KEY, input);
-        // A file the form names but the node could not read is the real failure to report:
-        // probing the address would only say the listener is not there. A check that itself fails
-        // is a failure too: the probe runs only after the files were vouched for.
-        const fileProblem = deps.checkServerFiles
-          ? await deps
-              .checkServerFiles()
-              .catch((e: unknown) => `The files could not be checked: ${e instanceof Error ? e.message : String(e)}`)
-          : null;
-        if (!current() || attempt !== probeGeneration) return;
-        if (fileProblem) {
-          setReachabilityStatus(fileProblem);
-          setReachabilityOutcome('failure');
-          setProgress('');
-          return;
-        }
-        setReachabilityStatus('Checking HTTPS and WSS…');
-        setReachabilityOutcome('checking');
-        try {
-          const result = await port.checkReachable(input, { timers: deps.timers });
-          if (!current() || attempt !== probeGeneration || publicUrl() !== input) return;
-          setVerifiedUrl(input);
-          setVerifiedReach(result.reach);
-          setReachabilityOutcome('success');
-          setReachabilityStatus(
-            result.reach === 'private'
-              ? `Verified on this private network only: ${result.https}. People outside this network cannot connect.`
-              : `Verified HTTPS and WSS from this browser: ${result.https}. Also test from another network.`,
-          );
-          setProgress('Connectivity verified. Continue to your dashboard.');
-        } catch (error) {
-          // The status line is this step's error surface: reporting it through hostingError too
-          // would draw the same failure twice, once under the button and once at the card's foot.
-          if (current() && attempt === probeGeneration) {
-            setReachabilityOutcome('failure');
-            setReachabilityStatus(error instanceof Error ? error.message : String(error));
-            setProgress('');
-          }
-        }
+        await probeReachability(port, input, current, false);
       }),
+    hostingRecheckReachability: () => recheckInBackground(),
     hostingUpdateListingUrl: (name, description = '', location = '') =>
       run('Updating index profile URL…', async (port, current) => {
         if (!reachabilityVerified()) throw new Error('Verify the current public URL first.');

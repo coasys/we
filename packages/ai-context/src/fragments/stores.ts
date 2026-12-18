@@ -137,7 +137,7 @@ export const storeEntries: StoreEntry[] = [
       hostingTransferReview: { type: 'string' },
       hostingReachability: {
         type: 'object',
-        properties: ['publicUrl', 'status', 'verified', 'private', 'outcome'],
+        properties: ['publicUrl', 'status', 'verified', 'private', 'outcome', 'settled'],
       },
       hostingServer: {
         type: 'object',
@@ -1442,7 +1442,7 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
         'HostingEarnings | null — incoming payments on the loaded history page (not lifetime revenue; may include gifts/refunds): total, count, recent[{amount, from, date}], perUser[{did, email (null when the account has none), total, count}] when payers match hosted users, scope note',
       hostingTransferReview: 'string — the transfer awaiting typed SEND confirmation; empty when none',
       hostingReachability:
-        "{ publicUrl, status, verified, private, outcome } — the public-address check: publicUrl is the current HTTPS/WSS address, restored after a desktop restart for automatic verification — only an address Verify’s endpoint check accepted is kept across starts, a typed draft stays in memory; status is the result of the last check (empty before any), shown in the reachability step; verified is the entered URL answering over HTTPS and WSS — it gates continuing past the reachability step; private is the verified URL being reachable on a private network only (loopback, RFC1918, tailnet/local names): it can be probed but must not be published to the index; outcome is 'idle' | 'checking' | 'success' | 'failure' — where the last check stands",
+        "{ publicUrl, status, verified, private, outcome, settled } — the public-address check: publicUrl is the current HTTPS/WSS address, restored after a desktop restart for automatic verification — only an address Verify’s endpoint check accepted is kept across starts, a typed draft stays in memory; status is the result of the last check (empty before any), shown in the reachability step; verified is the entered URL answering over HTTPS and WSS — it gates continuing past the reachability step; private is the verified URL being reachable on a private network only (loopback, RFC1918, tailnet/local names): it can be probed but must not be published to the index; outcome is 'idle' | 'checking' | 'success' | 'failure' — where the last check stands; settled is the setup not waiting on a check: the URL verified, or it is the address an earlier run verified, re-checked in the background after a restart — the dashboard shows while that runs or after it fails, so draw a warning with status and a re-check button there instead of sending the operator back to the reachability step",
 
       canManageTrust: 'boolean — gate the trusted-agents section on this',
       canManageNetwork: 'boolean — gate the peer-network section on this',
@@ -1527,6 +1527,8 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
         '(input: string): records an edited public URL (in memory only, never stored) and clears the previous verification',
       hostingVerifyReachability:
         '(input: string): checks that the public URL answers this node over HTTPS and WSS. Refuses an address the node’s endpoint check rejects (credentials, query) before storing or probing it, then checks the files the server settings name — a file the node could not read, or a file check that failed or could not settle, is reported instead of probing',
+      hostingRecheckReachability:
+        '(): checks the current public URL again in the background — no busy state, no step change; the dashboard stays and hostingReachability.status says Checking…, Verified at HH:MM or the failure',
       hostingUpdateListingUrl:
         '(name?: string, description?: string, location?: string): publishes the verified URL and optional profile to the hosting-index directory',
       hostingConfirmTransfer:

@@ -459,6 +459,7 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     hostingReachability: state('runtime-admin'),
     hostingPublicUrlChanged: action('runtime-admin'),
     hostingVerifyReachability: action('runtime-admin'),
+    hostingRecheckReachability: action('runtime-admin'),
     hostingUpdateListingUrl: action('runtime-admin'),
     // Compatibility accessors for the host/tests; templates use hostingWizard.stepErrors.
     hostingError: WIRING,
@@ -2721,6 +2722,7 @@ export const WE_APP_HOMES: Readonly<Record<string, Readonly<Record<string, reado
       'hostingReachability',
       'hostingPublicUrlChanged',
       'hostingVerifyReachability',
+      'hostingRecheckReachability',
       'hostingUpdateListingUrl',
       'hostingSnapshot',
       'hostingTerms',

@@ -117,7 +117,12 @@ afterEach(() => {
 });
 
 describe.each(reactivityPorts)('hosting under %s', (_, makePort) => {
-  function mount(desktop = true, checkServerFiles?: () => Promise<string | null>, storage?: Map<string, string>) {
+  function mount(
+    desktop = true,
+    checkServerFiles?: () => Promise<string | null>,
+    storage?: Map<string, string>,
+    now: () => number = () => Date.now(),
+  ) {
     const r: ReactivityPort = makePort();
     const node = port();
     const index = client();
@@ -131,7 +136,7 @@ describe.each(reactivityPorts)('hosting under %s', (_, makePort) => {
           port: active,
           desktop,
           timers: globalThis,
-          now: () => Date.now(),
+          now,
           credential,
           index,
           checkServerFiles,
@@ -159,7 +164,11 @@ describe.each(reactivityPorts)('hosting under %s', (_, makePort) => {
     await second.flow.hostingSetEnabled(true);
     second.flow.hostingPublicUrlChanged('https://user:secret@host.example/?token=abc');
     await second.flow.hostingVerifyReachability('https://user:secret@host.example/?token=abc');
-    expect(second.node.checkReachable).not.toHaveBeenCalled();
+    // The restored address is re-checked in the background; the refused one is never probed.
+    expect(second.node.checkReachable).not.toHaveBeenCalledWith(
+      'https://user:secret@host.example/?token=abc',
+      expect.anything(),
+    );
     expect(second.flow.hostingReachability().outcome).toBe('failure');
     expect([...storage.values()].join()).not.toContain('secret');
   });
@@ -189,6 +198,65 @@ describe.each(reactivityPorts)('hosting under %s', (_, makePort) => {
     const storage = new Map([[HOSTING_PUBLIC_URL_KEY, 'https://user:secret@host.example/?token=abc']]);
     expect(mount(true, undefined, storage).flow.hostingReachability().publicUrl).toBe('');
     expect(storage.has(HOSTING_PUBLIC_URL_KEY)).toBe(false);
+  });
+
+  it('after a restart, shows the dashboard at once and re-checks the saved address in the background', async () => {
+    const storage = new Map([[HOSTING_PUBLIC_URL_KEY, 'https://host.example']]);
+    const at = new Date(2026, 11, 18, 19, 5).getTime();
+    const { flow, node } = mount(true, undefined, storage, () => at);
+    let answer!: (value: HostingEndpoint) => void;
+    const probe = vi.mocked(node.checkReachable!).mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          answer = resolve;
+        }),
+    );
+    await flow.hostingSetEnabled(true);
+    await flow.hostingSetFreeAccess(true);
+    flow.hostingWizardContinue();
+    await vi.waitFor(() => expect(probe).toHaveBeenCalledTimes(1));
+    expect(probe).toHaveBeenCalledWith('https://host.example', { timers: globalThis });
+    // Not gated on the check, and the page is not held while it runs.
+    expect(flow.hostingWizard().step).toBe('dashboard');
+    expect(flow.hostingWizard().busy).toBe(false);
+    expect(flow.hostingReachability()).toMatchObject({ outcome: 'checking', status: 'Checking…', settled: true });
+    answer({ https: 'https://host.example', reach: 'public' });
+    await vi.waitFor(() => expect(flow.hostingReachability().outcome).toBe('success'));
+    expect(flow.hostingReachability().status).toBe(
+      'Verified at 19:05: https://host.example answers over HTTPS and WSS.',
+    );
+    expect(flow.hostingReachability().verified).toBe(true);
+    expect(flow.hostingWizard().step).toBe('dashboard');
+    // Once per connection: another load does not probe again.
+    await flow.hostingLoad();
+    expect(probe).toHaveBeenCalledTimes(1);
+  });
+  it('keeps the dashboard when the background re-check fails, and Verify again re-checks in place', async () => {
+    const storage = new Map([[HOSTING_PUBLIC_URL_KEY, 'https://host.example']]);
+    const { flow, node } = mount(true, undefined, storage);
+    const probe = vi.mocked(node.checkReachable!).mockRejectedValue(new Error('WSS did not answer within 10 s'));
+    await flow.hostingSetEnabled(true);
+    await flow.hostingSetFreeAccess(true);
+    flow.hostingWizardContinue();
+    await vi.waitFor(() => expect(flow.hostingReachability().outcome).toBe('failure'));
+    expect(flow.hostingReachability().status).toBe('WSS did not answer within 10 s');
+    expect(flow.hostingWizard().step).toBe('dashboard');
+    probe.mockResolvedValue({ https: 'https://host.example', reach: 'public' });
+    flow.hostingRecheckReachability();
+    await vi.waitFor(() => expect(flow.hostingReachability().outcome).toBe('success'));
+    expect(probe).toHaveBeenCalledTimes(2);
+    expect(flow.hostingWizard().step).toBe('dashboard');
+    // A new address is not the verified one: that one gates the setup again until it verifies.
+    flow.hostingPublicUrlChanged('https://other.example');
+    expect(flow.hostingReachability().settled).toBe(false);
+    expect(flow.hostingWizard().step).toBe('reachability');
+  });
+  it('does not re-check a saved address while hosting is off', async () => {
+    const storage = new Map([[HOSTING_PUBLIC_URL_KEY, 'https://host.example']]);
+    const { flow, node } = mount(true, undefined, storage);
+    await flow.hostingLoad();
+    expect(flow.hostingWizard().step).toBe('off');
+    expect(node.checkReachable).not.toHaveBeenCalled();
   });
 
   it('requires a real successful probe and invalidates on URL change', async () => {
