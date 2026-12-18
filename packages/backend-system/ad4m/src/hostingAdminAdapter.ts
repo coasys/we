@@ -290,12 +290,10 @@ export function createAd4mHostingAdmin(backendClient: unknown): HostingAdminPort
   const payout: HostingPayoutPort = {
     async supported() {
       if (typeof runtime.hostingPayoutConfig !== 'function' || typeof runtime.info !== 'function') return false;
-      try {
-        const info = (await (runtime.info as () => Promise<{ features?: unknown }>).call(runtime)) ?? {};
-        return Array.isArray(info.features) && info.features.includes(HOSTING_AUTO_PAYOUT);
-      } catch {
-        return false;
-      }
+      // A `runtime.info` failure is not an answer: it rejects, and the caller probes again rather
+      // than caching "not supported".
+      const info = (await (runtime.info as () => Promise<{ features?: unknown }>).call(runtime)) ?? {};
+      return Array.isArray(info.features) && info.features.includes(HOSTING_AUTO_PAYOUT);
     },
     config: async () => toPayoutConfig(await payoutCall<WirePayoutConfig>('hostingPayoutConfig')),
     setConfig: async (patch) => toPayoutConfig(await payoutCall<WirePayoutConfig>('hostingSetPayoutConfig', patch)),

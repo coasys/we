@@ -341,7 +341,10 @@ export interface HostingPayoutStatus {
  * refused from anywhere but this computer. Nothing is pushed: read `status` again to follow it.
  */
 export interface HostingPayoutPort {
-  /** Whether the node offers it. A node that does not answers false, never throws. */
+  /**
+   * Whether the node offers it. False is a definitive answer, kept; a rejection means the check
+   * itself could not be answered and is worth trying again.
+   */
   supported(): Promise<boolean>;
   config(): Promise<HostingPayoutConfig>;
   setConfig(patch: HostingPayoutConfigPatch): Promise<HostingPayoutConfig>;

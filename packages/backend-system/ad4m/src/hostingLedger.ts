@@ -159,11 +159,12 @@ const BALANCE_KEYS = [
   'amount',
 ];
 
-/** `12.5`, `"12.5"` or `"12.5 HF"` as a decimal string; null for anything else. */
+/** `12.5`, `"12.5"`, `"1.5e-7"` or `"12.5 HF"` as a decimal string; null for anything else. */
 function amountText(v: unknown): string | null {
   if (typeof v === 'number') return Number.isFinite(v) ? String(v) : null;
   if (typeof v !== 'string') return null;
-  const m = /^\s*(-?\d+(?:\.\d+)?)\b/.exec(v);
+  // The lookahead keeps a token cut off mid-number ("12.5e", "5.") from answering as its prefix.
+  const m = /^\s*(-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)(?![\d.eE+-])/.exec(v);
   return m ? m[1] : null;
 }
 

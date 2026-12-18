@@ -332,11 +332,13 @@ describe('automatic payout (ad4m#2274)', () => {
         runtime: { info: async () => ({ features: ['hostingAutoPayout'] }) },
       }).payout!.supported(),
     ).toBe(false);
+    // A failed runtime.info is not "not supported": the probe rejects so the caller retries.
     const failing = {
       ...payoutRuntime(['hostingAutoPayout']),
       info: vi.fn(async () => Promise.reject(new Error('down'))),
     };
-    expect(await createAd4mHostingAdmin({ runtime: failing }).payout!.supported()).toBe(false);
+    await expect(createAd4mHostingAdmin({ runtime: failing }).payout!.supported()).rejects.toThrow('down');
+    expect(await createAd4mHostingAdmin({ runtime: { info: failing.info } }).payout!.supported()).toBe(false);
   });
 
   it('calls the hosting.payout* methods and turns their times into numbers', async () => {

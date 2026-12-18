@@ -414,6 +414,52 @@ describe('datasets over the SDK’s perspective list', () => {
     expect((await lifecycle.list()).map((d) => d.id)).toEqual(['mine', 'legacy']);
   });
 
+  it('asks the agent DID again after a failed read rather than caching it as "unknown"', async () => {
+    let reads = 0;
+    const executor = connectToFakeExecutor(
+      [
+        { ...wirePerspective('mine', 'Mine'), owners: [DID] },
+        { ...wirePerspective('hosted', 'Somebody else'), owners: ['did:key:zHostedUser'] },
+      ],
+      {
+        'agent.get': () => {
+          reads++;
+          if (reads === 1) throw new Error('agent locked');
+          return { did: DID, perspective: { links: [] } };
+        },
+      },
+    );
+    open.push(executor.client);
+    const lifecycle = createAd4mDatasetLifecycle(executor.client);
+
+    // The failed read hides nothing rather than the wrong thing.
+    expect((await lifecycle.list()).map((d) => d.id)).toEqual(['mine', 'hosted']);
+    // And the next list asks again: the answered DID then filters as it should.
+    expect((await lifecycle.list()).map((d) => d.id)).toEqual(['mine']);
+  });
+
+  it("announces nothing for a hosted user's perspective once the agent DID lands", async () => {
+    const executor = connectToFakeExecutor([
+      { ...wirePerspective('mine', 'Mine'), owners: [DID] },
+      { ...wirePerspective('hosted', 'Somebody else'), owners: ['did:key:zHostedUser'] },
+    ]);
+    open.push(executor.client);
+    const lifecycle = createAd4mDatasetLifecycle(executor.client);
+    const { heard, handlers } = recorder();
+    lifecycle.subscribe(handlers);
+    await settle();
+
+    // The baseline is compared only once the owners filter can run, so 'hosted' was never seeded
+    // and its executor-side removal is no event of ours either.
+    expect(heard).toEqual([]);
+    executor.announceRemoval('hosted');
+    await settle();
+    expect(heard).toEqual([]);
+    executor.announceRemoval('mine');
+    await settle();
+    expect(heard).toEqual([['removed', 'mine']]);
+  });
+
   it('announces what is added, changed and removed, with the list showing it and nothing read again', async () => {
     const { executor, lifecycle } = connect();
     const { heard, handlers } = recorder();
