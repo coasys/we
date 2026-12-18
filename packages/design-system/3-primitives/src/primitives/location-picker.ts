@@ -124,6 +124,25 @@ const styles = css`
   :host([disabled]) {
     pointer-events: none;
   }
+
+  /*
+    Inline: the map is the control, drawn in place at the host's height, with no trigger, popover or
+    confirm step — a press on the map is the choice. Rounded as a field is, since it stands in one's
+    place in a form.
+  */
+  :host([inline]) [part='base'] {
+    height: 100%;
+  }
+
+  :host([inline]) [part='map-container'] {
+    height: 100%;
+    min-height: 96px;
+    border-radius: var(--we-theme-input-radius, var(--we-radius-300));
+    overflow: hidden;
+    background: var(--we-role-surface-sunken);
+    border: var(--we-border-width, 1px) solid var(--we-role-border);
+    box-sizing: border-box;
+  }
 `;
 
 @customElement('we-location-picker')
@@ -135,6 +154,12 @@ export default class LocationPicker extends DesignSystemElement {
   @property({ type: String }) placeholder = 'Set location…';
   @property({ type: Boolean, reflect: true }) disabled = false;
   @property({ type: Boolean }) reverseGeocode = true;
+  /**
+   * The map drawn in place, at the height the host is given, rather than behind a button: a press on
+   * it places the pin and reports it at once. For a form with room for a map, where seeing the place
+   * is the point. Off by default.
+   */
+  @property({ type: Boolean, reflect: true }) inline = false;
   @property({ type: Object }) styles?: Record<string, string | number | undefined>;
 
   @state() private _open = false;
@@ -170,6 +195,7 @@ export default class LocationPicker extends DesignSystemElement {
    * mid-gesture. Where the press began is what the user means by inside/outside.
    */
   private _onDocPointerDown(e: Event) {
+    if (this.inline) return;
     if (!this.contains(e.target as Node)) {
       this._open = false;
       this._destroyMap();
@@ -198,7 +224,11 @@ export default class LocationPicker extends DesignSystemElement {
     // click was being added to a `Map | null`. Narrowing by hand with a non-null assertion would
     // have said the same thing less honestly: the map is genuinely non-null for the life of these
     // handlers, because they are registered on it.
-    const map = L.map(this._mapDiv, { zoomControl: true }).setView([initialLat, initialLng], initialZoom);
+    // Inline, the map sits in a scrolling form: the wheel scrolls the form, not the map.
+    const map = L.map(this._mapDiv, { zoomControl: true, scrollWheelZoom: !this.inline }).setView(
+      [initialLat, initialLng],
+      initialZoom,
+    );
     this._map = map;
 
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
@@ -235,6 +265,8 @@ export default class LocationPicker extends DesignSystemElement {
         this._marker = L.marker([lat, lng], { icon: pinIcon }).addTo(map);
       }
       this.requestUpdate();
+      // Inline there is no confirm step: the press is the choice.
+      if (this.inline) void this._confirm();
     });
   }
 
@@ -303,8 +335,16 @@ export default class LocationPicker extends DesignSystemElement {
         composed: true,
       }),
     );
+    if (this.inline) return;
     this._open = false;
     this._destroyMap();
+  }
+
+  /** Inline, the map is drawn as soon as its container exists. */
+  protected firstUpdated() {
+    if (!this.inline) return;
+    this._mapDiv = this.shadowRoot?.querySelector('[part="map-container"]') as HTMLElement | null;
+    void this._initMap().then(() => this._map?.invalidateSize());
   }
 
   private _formatCoords(lat: number, lng: number): string {
@@ -325,6 +365,13 @@ export default class LocationPicker extends DesignSystemElement {
   }
 
   render() {
+    if (this.inline) {
+      return html`
+        <div part="base" style=${styleMap({ position: 'relative', ...this.styles })}>
+          <div part="map-container" role="application" aria-label=${this.placeholder}></div>
+        </div>
+      `;
+    }
     const hasValue = this.latitude != null && this.longitude != null;
     const popoverPos = this._open ? this._popoverPosition() : {};
 

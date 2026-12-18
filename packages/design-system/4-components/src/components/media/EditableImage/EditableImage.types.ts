@@ -10,6 +10,13 @@ export interface EditableImageProps extends Partial<DesignSystemProps> {
   fit?: 'cover' | 'contain' | 'fill' | 'none' | 'scale-down';
   /** Placeholder icon name when no image is set */
   placeholderIcon?: string;
+  /** The placeholder glyph's size while there is no image. Default: 32px. */
+  placeholderIconSize?: string;
+  /**
+   * Words under the placeholder glyph while there is no image — "Add a cover image" — for a drop zone
+   * that says what it is for before anybody points at it. Absent, the glyph stands alone.
+   */
+  placeholderLabel?: string;
   /** Callback when a new image is selected and cropped */
   onImageChange?: (file: File) => void;
   /**

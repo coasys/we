@@ -37,6 +37,8 @@ const componentKeys = [
   'alt',
   'fit',
   'placeholderIcon',
+  'placeholderIconSize',
+  'placeholderLabel',
   'onImageChange',
   'onImageHeld',
   'onImageRemove',
@@ -249,8 +251,17 @@ export function EditableImage(allProps: EditableImageProps) {
         <Show
           when={props.src}
           fallback={
-            <Column class="editable-image__placeholder" width="100%" height="100%" ax="center" ay="center">
-              <we-icon name={props.placeholderIcon || 'image'} size="32px" color="text-faint" />
+            <Column class="editable-image__placeholder" width="100%" height="100%" ax="center" ay="center" gap="200">
+              <we-icon
+                name={props.placeholderIcon || 'image'}
+                size={props.placeholderIconSize || '32px'}
+                color="text-faint"
+              />
+              <Show when={props.placeholderLabel}>
+                <we-text color="text-faint" textAlign="center">
+                  {props.placeholderLabel}
+                </we-text>
+              </Show>
             </Column>
           }
         >
