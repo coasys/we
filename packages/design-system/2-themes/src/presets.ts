@@ -257,13 +257,32 @@ export const THEME_PRESETS = {
         onSelected: 'var(--we-role-accent-text)',
         overlay: 'oklch(0.12 0.02 258 / 0.72)',
         shadowColor: 'oklch(0.08 0.02 258)',
+        /*
+          The families the panels tint with — a flow's done and waiting steps, a kind's tile, a role's
+          chip — as translucent washes of the hue with text near the gamut's edge. Derived from the
+          ramp, a dark theme's tints came out opaque a step off the surface and its text nearly grey.
+        */
+        successSoft: 'oklch(0.7 0.14 155 / 0.16)',
+        successText: 'oklch(0.8 0.13 155)',
+        orangeSoft: 'oklch(0.72 0.13 60 / 0.16)',
+        orangeText: 'oklch(0.82 0.1 60)',
+        purpleSoft: 'oklch(0.7 0.12 300 / 0.16)',
+        purpleText: 'oklch(0.81 0.1 300)',
+        tealSoft: 'oklch(0.72 0.1 190 / 0.16)',
+        tealText: 'oklch(0.82 0.09 190)',
       },
       /*
         A chosen chip or segment says so in the accent's text colour; a chosen row of a tree keeps
         ordinary text on its tint, since a whole label in the accent reads as a link.
       */
-      components: { tree: { variants: { selected: { text: 'text' } } } },
+      components: {
+        tree: { variants: { selected: { text: 'text' } } },
+        // A light knob on the track, as in the designs, though the label on the accent is dark: the
+        // page's own text, near-white here. The light side keeps the default (its label is white).
+        switch: { text: 'text' },
+      },
       light: {
+        components: { tree: { variants: { selected: { text: 'text' } } } },
         polarity: 'light',
         lightnessFloor: '0%',
         lightnessCeiling: '100%',
@@ -287,6 +306,14 @@ export const THEME_PRESETS = {
           onAccent: 'oklch(0.99 0 0)',
           overlay: 'oklch(0.25 0.02 258 / 0.45)',
           shadowColor: 'oklch(0.3 0.04 258)',
+          successSoft: 'oklch(0.6 0.14 155 / 0.12)',
+          successText: 'oklch(0.48 0.13 155)',
+          orangeSoft: 'oklch(0.7 0.14 60 / 0.16)',
+          orangeText: 'oklch(0.52 0.14 55)',
+          purpleSoft: 'oklch(0.6 0.14 300 / 0.12)',
+          purpleText: 'oklch(0.48 0.16 300)',
+          tealSoft: 'oklch(0.65 0.1 190 / 0.14)',
+          tealText: 'oklch(0.48 0.09 190)',
         },
       },
     },

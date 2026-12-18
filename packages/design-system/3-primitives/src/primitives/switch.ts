@@ -80,8 +80,12 @@ const styles = css`
     top: 2px;
     left: 2px;
     border-radius: var(--we-theme-switch-radius, var(--we-radius-full));
-    /* The label on the accent the track turns when on, so it is measured against that fill. */
-    background: var(--we-role-on-accent);
+    /*
+      The label on the accent the track turns when on, so it is measured against that fill. A theme
+      whose label on the accent is dark, but which wants a light knob, says so with
+      components.switch.text: the thumb is the switch's one piece of "text".
+    */
+    background: var(--we-theme-switch-text, var(--we-role-on-accent));
     transition: transform var(--we-transition-200, 150ms) ease;
     box-shadow: 0 1px 3px color-mix(in srgb, var(--we-role-shadow-color) 20%, transparent);
   }

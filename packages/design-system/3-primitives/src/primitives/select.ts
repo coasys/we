@@ -280,6 +280,41 @@ const styles = css`
   :host([disabled]) {
     pointer-events: none;
   }
+
+  /*
+    A token: a choice standing inside a sentence — "Only [members] may [delete] [decisions]" — drawn
+    as a pill in the selected tint rather than as a field, so the sentence reads as one line of words
+    with the parts you can change marked in it. As wide as its widest option, as 'fit' is, since a
+    word in a sentence never fills the line.
+  */
+  :host([variant='token']) {
+    display: inline-block;
+    vertical-align: middle;
+    width: var(--we-select-width, fit-content);
+    min-width: var(--we-select-min-width, 0);
+  }
+
+  :host([variant='token']) [part='input-wrapper'] {
+    background: var(--we-role-selected);
+    color: var(--we-role-on-selected);
+    border-color: var(--we-role-accent-border);
+    border-radius: var(--we-radius-200);
+    font-weight: var(--we-font-weight-semibold);
+  }
+
+  :host([variant='token']) [part='input-wrapper']:hover:not([disabled]) {
+    background: var(--we-role-selected);
+    border-color: var(--we-role-accent);
+  }
+
+  :host([variant='token']) [part='native-button'] {
+    padding: 0 var(--we-space-100) 0 var(--we-space-300);
+  }
+
+  :host([variant='token']) [part='toggle'] {
+    padding: 0 var(--we-space-200) 0 0;
+    opacity: 0.8;
+  }
 `;
 
 /**
@@ -304,6 +339,11 @@ export default class Select extends DesignSystemElement {
    * carry user text, which is why filling the container stays the default.
    */
   @property({ type: Boolean, reflect: true }) fit = false;
+  /**
+   * How it is drawn: a form's field (empty, the default), or `token`, a pill in the selected tint
+   * for a choice inside running text. A token is sized as `fit` sizes a field.
+   */
+  @property({ type: String, reflect: true }) variant: '' | 'token' = '';
   @property({ type: String }) name = '';
   /**
    * What this control is called, for anybody who cannot see the label beside it. Rendered as
@@ -605,7 +645,7 @@ export default class Select extends DesignSystemElement {
                       <span part="value-label">${this._displayValue || this.placeholder || nothing}</span>
                     </span>
                     ${
-                      this.fit
+                      this.fit || this.variant === 'token'
                         ? html`
                             <span part="sizer" aria-hidden="true">
                               ${this.options.map(

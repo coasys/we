@@ -488,6 +488,19 @@ function roleColor(name: ThemeRole, theme: ThemeOverrides): Rgba | null {
 }
 
 /**
+ * A background as text sees it. A translucent one — a family's tint, pinned as a wash of its hue — is
+ * whatever shows through it, and it is drawn on a card, so it is measured composited over `surface`.
+ * Measured as it stood, a 16% wash read as the solid hue under it and no text could clear it.
+ */
+function groundColor(name: ThemeRole, theme: ThemeOverrides): Rgba | null {
+  const colour = roleColor(name, theme);
+  const card = roleColor('surface' as ThemeRole, theme);
+  if (!colour || colour.a >= 1 || !card) return colour;
+  const mix = (top: number, under: number) => top * colour.a + under * (1 - colour.a);
+  return { r: mix(colour.r, card.r), g: mix(colour.g, card.g), b: mix(colour.b, card.b), a: 1 };
+}
+
+/**
  * Coverage, not a second copy of the runtime's table.
  *
  * This used to be `LEGIBLE_PAIRS`, the suite's own list of which foreground is measured against
@@ -537,7 +550,7 @@ describe.each(Object.keys(PRESETS) as ThemeName[])('%s', (name) => {
 
   it.each(PAIRS)('clears AA for $what', (pair) => {
     const fg = roleColor(pair.fg, theme);
-    const bg = roleColor(pair.bg, theme);
+    const bg = groundColor(pair.bg, theme);
     // A pair this resolver cannot compute is a gap in the resolver, not a pass.
     expect(fg, `could not resolve ${pair.fg}`).toBeTruthy();
     expect(bg, `could not resolve ${pair.bg}`).toBeTruthy();
@@ -563,7 +576,7 @@ describe.each(Object.keys(PRESETS) as ThemeName[])('%s', (name) => {
   */
   it.each(PAIRS)('clears APCA Lc for $what', (pair) => {
     const fg = roleColor(pair.fg, theme);
-    const bg = roleColor(pair.bg, theme);
+    const bg = groundColor(pair.bg, theme);
     expect(fg, `could not resolve ${pair.fg}`).toBeTruthy();
     expect(bg, `could not resolve ${pair.bg}`).toBeTruthy();
 
@@ -617,7 +630,7 @@ const bundleThemeCases: { label: string; theme: ThemeOverrides }[] = readdirSync
 describe.each(bundleThemeCases)('$label', ({ label, theme }) => {
   it.each(PAIRS)('clears AA for $what', (pair) => {
     const fg = roleColor(pair.fg, theme);
-    const bg = roleColor(pair.bg, theme);
+    const bg = groundColor(pair.bg, theme);
     expect(fg, `could not resolve ${pair.fg}`).toBeTruthy();
     expect(bg, `could not resolve ${pair.bg}`).toBeTruthy();
     const ratio = contrastRatio(fg!, bg!);
@@ -629,7 +642,7 @@ describe.each(bundleThemeCases)('$label', ({ label, theme }) => {
 
   it.each(PAIRS)('clears APCA Lc for $what', (pair) => {
     const fg = roleColor(pair.fg, theme);
-    const bg = roleColor(pair.bg, theme);
+    const bg = groundColor(pair.bg, theme);
     expect(fg, `could not resolve ${pair.fg}`).toBeTruthy();
     expect(bg, `could not resolve ${pair.bg}`).toBeTruthy();
     const lc = apcaContrast(fg!, bg!);
