@@ -1,4 +1,4 @@
-import { type BackendConnector, type BackendInitResult, directKey, MESSAGE_LETTERS } from '@we/app-shell/shared';
+import { type BackendConnector, type BackendInitResult } from '@we/app-shell/shared';
 import { moduleRegistry } from '@we/app-shell/solid';
 import {
   createInMemoryBackendPorts,
@@ -9,6 +9,8 @@ import {
 import type { ConversationReply, ConversationRequest, LanguageModelPort } from '@we/backend-shared';
 import { getEntity } from '@we/entities';
 import { applyFixture, datasetIdFor, type Fixture, type FixtureId, FIXTURES, pathFor } from '@we/template-fixtures';
+
+import { answerAs, seedSampleMessages, STRANGERS } from './sampleMessages';
 
 /**
  * The whole difference between this host and we-web.
@@ -58,30 +60,6 @@ export function startRoute(fixture: Fixture): string {
   const path = requested ?? '/';
   if (path.startsWith('/space/')) return path;
   return `/space/${datasetIdFor(fixture)}${path === '/' ? '' : path}`;
-}
-
-/** Somebody this agent shares no space with, who writes first: what a request looks like. */
-const STRANGER = { did: 'did:preview:stranger', firstName: 'Marta', lastName: 'Quill', handle: 'marta', bio: '' };
-
-/**
- * Letters waiting when the app opens, so Messages has something in it: a conversation with the
- * fixture's first person, who shares the space, and a request from somebody who shares none. Handed in
- * as each of them sent it; they have no backend of their own here.
- */
-function seedLetters(letters: ReturnType<typeof createInMemoryLetterNetwork>, me: string, friend?: string): void {
-  const say = (from: string, key: string, text: string, minutesAgo: number) => {
-    const at = new Date(Date.now() - minutesAgo * 60_000).toISOString();
-    letters.deliver(from, me, {
-      kind: MESSAGE_LETTERS.line,
-      at,
-      body: { conversation: { key: directKey(me, from), members: [me, from], title: '' }, key, text, sentAt: at },
-    });
-  };
-  if (friend) {
-    say(friend, 'seed-1', 'Are you coming to the work day on Saturday?', 90);
-    say(friend, 'seed-2', 'We could use another pair of hands on the beds.', 88);
-  }
-  say(STRANGER.did, 'seed-3', 'Hi! I saw your post about the seed swap. Is it open to anyone?', 30);
 }
 
 type PageModel = (request: Omit<ConversationRequest, 'onText' | 'signal'>) => Promise<ConversationReply>;
@@ -155,7 +133,7 @@ export const inMemoryConnector: BackendConnector = {
           bio: agent.bio ?? '',
           ...(agent.avatar ? { avatar: agent.avatar } : {}),
         })),
-        STRANGER,
+        ...STRANGERS,
       ],
       presence,
     });
@@ -199,7 +177,16 @@ export const inMemoryConnector: BackendConnector = {
       fixture,
     );
 
-    seedLetters(letters, 'did:preview:me', fixture.agents[0]?.did);
+    // Conversations waiting in Messages, and people who answer what is written to them: see
+    // `sampleMessages.ts`.
+    const people = fixture.agents.map((agent) => agent.did);
+    seedSampleMessages(letters, 'did:preview:me', people);
+    answerAs(
+      letters,
+      'did:preview:me',
+      people,
+      STRANGERS.map((s) => s.did),
+    );
 
     presence.push(
       ...(fixture.presence ?? []).map((peer) => ({
