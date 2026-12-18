@@ -720,6 +720,93 @@ describe.each(reactivityPorts)('hosting under %s', (_, makePort) => {
     setActive(undefined);
     expect(flow.hostingEnabled()).toBeNull();
   });
+  it('sets one user’s free access and credits, then re-reads the users', async () => {
+    const { flow, node } = mount();
+    await flow.hostingLoad();
+    vi.mocked(node.users).mockClear();
+    await flow.hostingSetUserFreeAccess('did:t', true);
+    expect(node.setUserFreeAccess).toHaveBeenCalledWith('did:t', true);
+    expect(node.users).toHaveBeenCalledTimes(1);
+    await flow.hostingSetUserCredits('did:t', ' 12.5 ');
+    expect(node.setUserCredits).toHaveBeenCalledWith('did:t', 12.5);
+    expect(node.users).toHaveBeenCalledTimes(2);
+    expect(flow.hostingWizard().progress).toBe('Credits saved.');
+  });
+  it('refuses negative or non-numeric credits without calling the node', async () => {
+    const { flow, node } = mount();
+    await flow.hostingSetUserCredits('did:t', '-1');
+    expect(flow.hostingError()).toBe('Credits cannot be negative.');
+    await flow.hostingSetUserCredits('did:t', 'lots');
+    expect(flow.hostingError()).toBe('Enter the credits as a number.');
+    expect(node.setUserCredits).not.toHaveBeenCalled();
+  });
+  it('shows a refused per-user change in hostingError', async () => {
+    const { flow, node } = mount();
+    vi.mocked(node.setUserFreeAccess).mockRejectedValueOnce(new Error('admin credential required'));
+    await flow.hostingSetUserFreeAccess('did:t', true);
+    expect(flow.hostingError()).toBe('admin credential required');
+  });
+  it('drops a per-user re-read that lands after the connection changed', async () => {
+    const { flow, node, setActive } = mount();
+    let release!: () => void;
+    vi.mocked(node.setUserFreeAccess).mockImplementationOnce(() => new Promise<void>((done) => (release = done)));
+    vi.mocked(node.users).mockResolvedValue([
+      { email: 'x@y.z', id: 'did:x', lastSeen: null, credits: '1', freeAccess: true, walletAddress: null },
+    ]);
+    const pending = flow.hostingSetUserFreeAccess('did:x', true);
+    setActive(port());
+    release();
+    await pending;
+    expect(flow.hostingUserRows()).toEqual([]);
+  });
+  it('keeps a payout address on this device and refuses a non-address', async () => {
+    const storage = new Map<string, string>();
+    const { flow } = mount(true, undefined, storage);
+    await flow.hostingSetPayoutAddress('not an address');
+    expect(flow.hostingError()).toMatch(/not an address/);
+    expect(flow.hostingPayoutAddress()).toBe('');
+    const address = `uhCAk${'e'.repeat(48)}`;
+    await flow.hostingSetPayoutAddress(address);
+    expect(flow.hostingPayoutAddress()).toBe(address);
+    expect(storage.get('we.hosting.payoutAddress')).toBe(address);
+  });
+  it('lists users with last seen and builds the wallet view from the loaded page', async () => {
+    const { flow, node } = mount();
+    const wallet = `uhCAk${'f'.repeat(48)}`;
+    vi.mocked(node.users).mockResolvedValue([
+      {
+        email: 'a@example.org',
+        id: 'did:a',
+        lastSeen: new Date().toISOString(),
+        credits: '3',
+        freeAccess: false,
+        walletAddress: wallet,
+        perspectiveCount: 2,
+      },
+    ]);
+    vi.mocked(node.wallet).mockResolvedValue({
+      agentKey: 'uhCAkSelf',
+      balance: { amount: '4', unit: null, readable: '' },
+    });
+    vi.mocked(node.history).mockResolvedValue({
+      entries: [toLedgerEntry({ amount: '2', direction: 'incoming', counterparty: wallet })],
+      readable: '',
+    });
+    await flow.hostingLoad();
+    await flow.hostingLoadWallet();
+    expect(flow.hostingUserRows()[0]).toMatchObject({
+      name: 'a@example.org',
+      online: true,
+      paid: '2.00 HF',
+      perspectives: '2 spaces',
+    });
+    expect(flow.hostingUsersSummary()).toEqual({ total: 1, online: 1, metered: 1, free: 0 });
+    expect(flow.hostingWalletView()).toMatchObject({
+      balance: '4.00 HF',
+      address: 'uhCAkSelf',
+      incoming: { total: '2.00 HF', count: 1 },
+    });
+  });
 });
 
 describe('deriveWizardStep', () => {

@@ -55,6 +55,8 @@ import type {
 import { createHosting } from './runtime/hosting';
 import type { HostingEarnings } from './runtime/hostingEarnings';
 import { createHostingServer, type HostingServerFields, type HostingServerView } from './runtime/hostingServer';
+import type { HostingUserRow, HostingUsersSummary } from './runtime/hostingUsersView';
+import type { HostingWalletView } from './runtime/hostingWalletView';
 import { createNetworkDiagnostics } from './runtime/network';
 import { createRecordUpgrades, type RecordUpgradeRow, type UpgradableDataset } from './runtime/recordUpgrade';
 import type { SessionStore } from './SessionStore';
@@ -123,6 +125,19 @@ export interface RuntimeStore {
   hostingReviewTransfer: (recipient: string, amount: string) => Promise<void>;
   hostingCancelTransfer: () => void;
   hostingConfirmTransfer: (confirmation: string) => Promise<void>;
+  /** Hosted users as the page lists them: online first, with last seen, standing and what they paid. */
+  hostingUserRows: Accessor<HostingUserRow[]>;
+  hostingUsersSummary: Accessor<HostingUsersSummary>;
+  /** The node's wallet: balance, receive address, in/out totals and entries of the loaded page. */
+  hostingWalletView: Accessor<HostingWalletView>;
+  /** Gives or ends free access for one hosted user (by DID), then re-reads the users. */
+  hostingSetUserFreeAccess: (did: string, enabled: boolean) => Promise<void>;
+  /** Sets one hosted user's credits (by DID) from typed text, then re-reads the users. */
+  hostingSetUserCredits: (did: string, amount: string) => Promise<void>;
+  /** The operator's payout address, kept on this device only; empty when none. */
+  hostingPayoutAddress: Accessor<string>;
+  /** Saves (or, empty, removes) the payout address; refuses text that is not a ledger address. */
+  hostingSetPayoutAddress: (address: string) => Promise<void>;
 
   // Hosting server: the executor's HTTPS/WSS listener and SMTP account (`multi_user_config`), applied
   // by a restart. The SMTP password is read from the host credential, never an argument or a field.
@@ -365,6 +380,8 @@ export function createRuntimeStore(deps: RuntimeStoreDeps): RuntimeStore {
     credential: deps.credential,
     // The reachability step's Verify checks the same files the server-settings save checks.
     checkServerFiles: () => hostingServer.checkServerFiles(),
+    live: () => shell.activeView() === 'settings',
+    now: platform.now,
   });
   const hostingServer = createHostingServer({
     reactivity,

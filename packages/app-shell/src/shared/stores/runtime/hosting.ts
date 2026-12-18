@@ -7,6 +7,7 @@ import type {
   HostingRate,
   HostingSnapshot,
   HostingUser,
+  HostingWallet,
 } from '@we/backend-shared';
 import type { ReactivityPort } from '@we/reactivity';
 
@@ -31,6 +32,8 @@ import {
   withUnit,
 } from './hostingRates';
 import { describeTransfer, reviewTransfer, TRANSFER_CONFIRMATION, type TransferReview } from './hostingTransfer';
+import { hostingUserRows, hostingUsersSummary } from './hostingUsersView';
+import { hostingWalletView } from './hostingWalletView';
 
 export type HostingMembers = Pick<
   RuntimeStore,
@@ -73,6 +76,13 @@ export type HostingMembers = Pick<
   | 'hostingReviewTransfer'
   | 'hostingCancelTransfer'
   | 'hostingConfirmTransfer'
+  | 'hostingUserRows'
+  | 'hostingUsersSummary'
+  | 'hostingWalletView'
+  | 'hostingSetUserFreeAccess'
+  | 'hostingSetUserCredits'
+  | 'hostingPayoutAddress'
+  | 'hostingSetPayoutAddress'
 >;
 
 export type HostingWizardStep =
@@ -171,7 +181,17 @@ export interface HostingDeps {
    */
   checkServerFiles?: () => Promise<string | null>;
   index?: HostingIndexClient;
+  /**
+   * The Hosting page is on screen: while it is and hosting is on, hosted users and the wallet are
+   * re-read every {@link HOSTING_POLL_MS}. Absent: no polling.
+   */
+  live?: () => boolean;
+  /** The clock "last seen" and "online" are measured against. Defaults to `Date.now`. */
+  now?: () => number;
 }
+
+/** How often the open Hosting page re-reads hosted users and the wallet. */
+export const HOSTING_POLL_MS = 60_000;
 
 /** What a step that needs the ledger says on a node that has none. */
 export const NO_LEDGER = 'This node cannot charge for hosting: it has no ledger to join. It can still host for free.';
@@ -191,6 +211,17 @@ export interface HostingLedgerNames {
 
 /** Storage key of the public URL the operator typed. */
 export const HOSTING_PUBLIC_URL_KEY = 'we.hosting.publicUrl';
+/** Storage key of the operator's payout address. Kept on this device only; the node stores none. */
+export const HOSTING_PAYOUT_ADDRESS_KEY = 'we.hosting.payoutAddress';
+
+/** Credits as an operator typed them: a finite number, zero or more; otherwise why not. */
+export function parseCredits(text: string): number | string {
+  const trimmed = text.trim();
+  const n = Number(trimmed);
+  if (trimmed === '' || !Number.isFinite(n)) return 'Enter the credits as a number.';
+  if (n < 0) return 'Credits cannot be negative.';
+  return n;
+}
 
 export function createHosting(deps: HostingDeps): HostingMembers {
   const { reactivity: r, credential } = deps;
@@ -224,6 +255,11 @@ export function createHosting(deps: HostingDeps): HostingMembers {
   const [history, setHistory] = r.signal('');
   const [models, setModels] = r.signal<HostingModel[]>([]);
   const [rawHistory, setRawHistory] = r.signal<HostingHistory | null>(null);
+  const [rawWallet, setRawWallet] = r.signal<HostingWallet | null>(null);
+  const clock = deps.now ?? (() => Date.now());
+  /** When users were last read: "last seen" is measured against it, so it moves with each read. */
+  const [readAt, setReadAt] = r.signal(clock());
+  const [payout, setPayout] = r.signal(deps.storage?.getItem(HOSTING_PAYOUT_ADDRESS_KEY) ?? '');
   const [transfer, setTransfer] = r.signal<TransferReview | null>(null);
   /** The ledger's names, or null on a node with none. */
   const ledgerNames = r.memo((): HostingLedgerNames | null => {
@@ -288,6 +324,7 @@ export function createHosting(deps: HostingDeps): HostingMembers {
     setHistory('');
     setModels([]);
     setRawHistory(null);
+    setRawWallet(null);
     setTransfer(null);
     setEnabled(null);
     setBlockReason('');
@@ -366,7 +403,10 @@ export function createHosting(deps: HostingDeps): HostingMembers {
   async function readWallet(ledger: NonNullable<HostingAdminPort['ledger']>, current: () => boolean): Promise<void> {
     const results = await Promise.allSettled([ledger.wallet(), ledger.history()]);
     if (!current()) return;
-    if (results[0].status === 'fulfilled') setWallet(formatHostingWallet(results[0].value, ledger.unit));
+    if (results[0].status === 'fulfilled') {
+      setRawWallet(results[0].value);
+      setWallet(formatHostingWallet(results[0].value, ledger.unit));
+    }
     if (results[1].status === 'fulfilled') {
       setRawHistory(results[1].value);
       setHistory(formatHostingHistory(results[1].value, ledger.unit));
@@ -400,6 +440,7 @@ export function createHosting(deps: HostingDeps): HostingMembers {
       if (answers[2].status === 'fulfilled') setRates(answers[2].value);
       if (answers[3].status === 'fulfilled') {
         setUsers(answers[3].value);
+        setReadAt(clock());
         // A hosted user's payout address may have changed since the review.
         setTransfer(null);
       }
@@ -465,6 +506,41 @@ export function createHosting(deps: HostingDeps): HostingMembers {
         setProgress(stage() === 'ready' ? 'Index account ready.' : 'Check your email for the verification code.');
     });
   }
+  /** Re-reads the users after a per-user change; the review's recipient may name one of them. */
+  async function rereadUsers(port: HostingAdminPort, current: () => boolean): Promise<void> {
+    const next = await port.users();
+    if (!current()) return;
+    setUsers(next);
+    setReadAt(clock());
+  }
+  // The open page's quiet refresh: users and wallet only, outside `run`, so forms are not disabled
+  // every minute. A failed read keeps what was shown; the next full load reports it.
+  r.effect(() => {
+    if (!deps.live?.() || enabled() !== true || !allowed()) return;
+    const port = deps.port();
+    if (!port) return;
+    const epoch = generation;
+    const id = deps.timers.setInterval(() => {
+      if (r.untrack(busy) || epoch !== generation || deps.port() !== port) return;
+      const current = () => epoch === generation && deps.port() === port && !r.untrack(busy);
+      void port
+        .users()
+        .then((next) => {
+          if (!current()) return;
+          setUsers(next);
+          setReadAt(clock());
+        })
+        .catch(() => undefined);
+      const ledger = port.ledger;
+      if (ledger && r.untrack(snapshot)?.joined === true) void readWallet(ledger, current).catch(() => undefined);
+    }, HOSTING_POLL_MS);
+    r.onCleanup(() => deps.timers.clearInterval(id));
+  });
+  const earnings = r.memo(() => {
+    const page = rawHistory();
+    return page ? summarizeEarnings(page, users(), unit()) : null;
+  });
+  const userRows = r.memo(() => hostingUserRows(users(), earnings(), readAt()));
   const stepErrors = r.memo(() => {
     const step = errorStep();
     return step && error() ? { ...loadErrors(), [step]: error() } : loadErrors();
@@ -734,10 +810,40 @@ export function createHosting(deps: HostingDeps): HostingMembers {
         await readWallet(ledgerOf(port), current);
         if (current()) setProgress('Wallet refreshed.');
       }),
-    hostingEarnings: r.memo(() => {
-      const page = rawHistory();
-      return page ? summarizeEarnings(page, users(), unit()) : null;
-    }),
+    hostingEarnings: earnings,
+    hostingUserRows: userRows,
+    hostingUsersSummary: r.memo(() => hostingUsersSummary(userRows())),
+    hostingWalletView: r.memo(() => hostingWalletView(rawWallet(), rawHistory(), users(), unit())),
+    hostingSetUserFreeAccess: (did, on) =>
+      run(on ? 'Giving free access…' : 'Ending free access…', async (port, current) => {
+        if (!did) throw new Error('Choose a hosted user.');
+        await port.setUserFreeAccess(did, on);
+        if (!current()) return;
+        await rereadUsers(port, current);
+        if (current()) setProgress(on ? 'Free access given.' : 'Free access ended. Usage is metered.');
+      }),
+    hostingSetUserCredits: (did, amountText) =>
+      run('Saving credits…', async (port, current) => {
+        if (!did) throw new Error('Choose a hosted user.');
+        const amount = parseCredits(amountText);
+        if (typeof amount === 'string') throw new Error(amount);
+        await port.setUserCredits(did, amount);
+        if (!current()) return;
+        await rereadUsers(port, current);
+        if (current()) setProgress('Credits saved.');
+      }),
+    hostingPayoutAddress: payout,
+    hostingSetPayoutAddress: (text) =>
+      run('Saving payout address…', (port, current) => {
+        const address = text.trim();
+        if (address && !ledgerOf(port).isAddress(address))
+          throw new Error(`That is not an address on ${currency()}. Expected ${ledgerOf(port).addressHint}.`);
+        if (!current()) return Promise.resolve();
+        setPayout(address);
+        deps.storage?.setItem(HOSTING_PAYOUT_ADDRESS_KEY, address);
+        setProgress(address ? 'Payout address saved on this device.' : 'Payout address removed.');
+        return Promise.resolve();
+      }),
     hostingTransferReview: r.memo(() => {
       const t = transfer();
       return t ? describeTransfer(t, unit()) : '';
