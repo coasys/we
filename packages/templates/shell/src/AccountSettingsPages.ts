@@ -10,7 +10,7 @@
  * card: the words are shown once, and restoring with them is on Devices (`restoreButton`).
  */
 import type { SchemaNode } from '@we/schema-shared';
-import { comingSoon, confirmModal } from '@we/template-kit';
+import { comingSoon, confirmModal, GUEST_LOGOUT_FLAG, guestLogoutQuestion, logOutOrAskGuest } from '@we/template-kit';
 
 import { accountSettings } from './AccountSettings.schema.ts';
 import { cloudUsageCard, peopleCard, signupsCard } from './CloudSettingsPages.ts';
@@ -254,7 +254,7 @@ export const planPage: SchemaNode = {
 export const logOutAction: SchemaNode = {
   type: 'Column',
   $localState: {
-    confirmGuestLogout: { type: 'boolean', initial: false },
+    [GUEST_LOGOUT_FLAG]: { type: 'boolean', initial: false },
     confirmMasterLogout: { type: 'boolean', initial: false },
   },
   children: [
@@ -267,15 +267,9 @@ export const logOutAction: SchemaNode = {
         color: 'danger-text',
         onClick: {
           $if: {
-            condition: { $: 'weApp.session.isGuest' },
-            then: { $setLocal: 'confirmGuestLogout', value: true },
-            else: {
-              $if: {
-                condition: { $: 'weApp.devices.canRemoveMaster' },
-                then: { $setLocal: 'confirmMasterLogout', value: true },
-                else: { $invoke: 'weApp.session.logout' },
-              },
-            },
+            condition: { $: '!weApp.session.isGuest && weApp.devices.canRemoveMaster' },
+            then: { $setLocal: 'confirmMasterLogout', value: true },
+            else: logOutOrAskGuest,
           },
         },
       },
@@ -284,16 +278,7 @@ export const logOutAction: SchemaNode = {
         { type: 'we-text', children: ['Log out'] },
       ],
     },
-    confirmModal({
-      open: { $: 'local.confirmGuestLogout' },
-      close: { $setLocal: 'confirmGuestLogout', value: false },
-      title: 'Sign out of this guest account?',
-      body: 'This identity was created by the invite link you followed. It has no password and no other way back in, so signing out ends it for good — along with anything you have posted from it.',
-      detail: 'To keep it, stay signed in on this browser.',
-      confirmLabel: 'Sign out anyway',
-      cancelLabel: 'Stay signed in',
-      confirm: { $invoke: 'weApp.session.logout' },
-    }),
+    guestLogoutQuestion,
     confirmModal({
       open: { $: 'local.confirmMasterLogout' },
       close: { $setLocal: 'confirmMasterLogout', value: false },
@@ -317,6 +302,51 @@ export const logOutAction: SchemaNode = {
       cancel: [{ $setLocal: 'confirmMasterLogout', value: false }, { $invoke: 'weApp.session.logout' }],
     }),
   ],
+};
+
+/**
+ * Leaving the host this session is on, from Settings, to pick another or add one by address.
+ *
+ * Only on a hosted session: where the executor is this computer's there is no host to leave. The same
+ * on a password session and a device-key one, which is why it reads `hosted` and not `host`: only a
+ * password session knows the host's name. It signs out (`weApp.session.changeHost`) and lands on the
+ * choice of hosts. Nothing is cleared that the person did not choose: the hosts they added stay listed.
+ */
+export const changeHostAction: SchemaNode = {
+  type: '$if',
+  props: {
+    condition: { $: 'weApp.session.hosted' },
+    then: {
+      type: 'Column',
+      $localState: { confirmChangeHost: { type: 'boolean', initial: false } },
+      children: [
+        {
+          type: 'we-button',
+          props: {
+            variant: 'ghost',
+            width: '100%',
+            ax: 'start',
+            onClick: { $setLocal: 'confirmChangeHost', value: true },
+          },
+          children: [
+            { type: 'we-icon', props: { name: 'arrows-left-right' } },
+            { type: 'we-text', children: ['Change host'] },
+          ],
+        },
+        confirmModal({
+          open: { $: 'local.confirmChangeHost' },
+          close: { $setLocal: 'confirmChangeHost', value: false },
+          title: 'Change host?',
+          body: "You'll be signed out of this host. Then pick another host, or add one by its address.",
+          detail: 'Your spaces stay on this host.',
+          tone: 'accent',
+          confirmLabel: 'Change host',
+          cancelLabel: 'Stay',
+          confirm: { $invoke: 'weApp.session.changeHost' },
+        }),
+      ],
+    },
+  },
 };
 
 // ─── Devices ────────────────────────────────────────────────────────────────────

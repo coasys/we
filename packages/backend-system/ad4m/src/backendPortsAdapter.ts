@@ -8,6 +8,7 @@ import { Ad4mModel } from '@coasys/ad4m';
 import type {
   BackendPorts,
   BackendPortsContext,
+  CreditsPort,
   DataBindingDeps,
   DatasetHandle,
   EntityManifest,
@@ -40,6 +41,7 @@ import { createAd4mAgentPort } from './agentPort';
 import { installCallerIds } from './callerIds';
 import { createAd4mCallPort } from './callPort';
 import { installContainmentPredicate } from './containment';
+import { createAd4mCreditsPort } from './creditsPort';
 import { Space } from './entities';
 import { createAd4mHostPort } from './hostPort';
 import { type Ad4mCustodyHost, type Ad4mServing, createAd4mIdentityPort, custodyAddsHost } from './identityPort';
@@ -243,6 +245,11 @@ export function installModelLayer(model: typeof Ad4mModel, selfId: () => string 
   installCallerIds(model);
 }
 
+/** The credits member, only when the client has the calls: absent, the shell asks nobody for credits. */
+function withCredits(credits: CreditsPort | undefined): { credits?: CreditsPort } {
+  return credits ? { credits } : {};
+}
+
 export function createAd4mBackendPorts(
   backendClient: unknown,
   ctx: BackendPortsContext,
@@ -359,6 +366,9 @@ export function createAd4mBackendPorts(
           }),
         }
       : {}),
+    // A hosted account's credits, and the executor turning calls down for want of them. The shell asks
+    // only on a session the connector marked as a customer's of the host.
+    ...withCredits(createAd4mCreditsPort(backendClient)),
     // Per-dataset like interpretation: every operation names the space the call is in.
     call: createAd4mCallPort(),
     ephemeral,

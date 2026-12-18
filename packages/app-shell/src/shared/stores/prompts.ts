@@ -15,6 +15,7 @@
 import type { ConsentRequest } from '@we/backend-shared';
 import type { Accessor, ReactivityPort } from '@we/reactivity';
 
+import type { CreditGateView } from '../connect/hostedAccount';
 import { distinctSignal } from '../distinctSignal';
 import type { ScreenSource } from '../platform/types';
 import type { HeldBundleInstall } from './BundleStore';
@@ -42,6 +43,8 @@ export interface HostPromptStates {
   'core:joinPrompt': PendingJoin | null;
   /** The question in front of a navigation away from work a template's guard says would be lost. */
   'core:leavePrompt': PendingLeave | null;
+  /** What the "Add credits to start" screen shows while a paid host needs credits before the app can start. */
+  'core:creditsGate': CreditGateView | null;
 }
 
 export type HostPromptId = keyof HostPromptStates;
@@ -57,6 +60,7 @@ const NOTHING_ASKED: { [K in HostPromptId]: HostPromptStates[K] } = {
   'core:destructivePrompt': null,
   'core:joinPrompt': null,
   'core:leavePrompt': null,
+  'core:creditsGate': null,
 };
 
 /** The ids of the prompts this owner holds, in the order above. */

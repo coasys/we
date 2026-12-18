@@ -10,6 +10,7 @@
  */
 import type { AgentPort } from './agents';
 import type { CallPort } from './call';
+import type { CreditsPort } from './credits';
 import type { DatasetHandle, RendererDataBindings } from './dataSource';
 import type { EphemeralPort } from './ephemeral';
 import type { HostPort } from './host';
@@ -344,6 +345,12 @@ export interface BackendPorts {
    * {@link SignerPort}.
    */
   signer?: SignerPort;
+  /**
+   * The account a person holds with a host that charges for use, and the host turning calls down for
+   * want of credits. Optional: a backend whose hosts never charge omits it, and nobody is asked for
+   * credits. See {@link CreditsPort}.
+   */
+  credits?: CreditsPort;
   /**
    * Whether WE holds people to a space's rules here: who may write what, and who administers the
    * space. Absent, they are not held to: the rules and roles are kept and shown, and nobody is

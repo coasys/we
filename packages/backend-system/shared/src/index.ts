@@ -275,6 +275,26 @@ export type {
   UnsupportedCapability,
 } from './runtimeAdmin';
 export type {
+  HostingAdminPort,
+  HostingBalance,
+  HostingEndpoint,
+  HostingHistory,
+  HostingJoinResult,
+  HostingLedgerEntry,
+  HostingLedgerPort,
+  HostingMeteredOperation,
+  HostingRate,
+  HostingServerSettings,
+  HostingSnapshot,
+  HostingUser,
+  HostingModel,
+  HostingProbeOptions,
+  HostingRefusal,
+  HostingSetupFacts,
+  HostingWallet,
+} from './hosting';
+export type { CreditAccount, CreditAccountReading, CreditRequestResult, CreditsPort } from './credits';
+export type {
   CreateOptions,
   IncludeExtras,
   IncludeOf,

@@ -3,7 +3,7 @@
  * pnpm bump:ad4m [dev | <commit> | #<ad4m PR> | <ad4m PR URL> | <version> | <npm tag> | staging]
  *                [--no-install | --lockfile-only] [--allow-older] [--if-newer] [--pr-body <file>]
  *
- * Moves WE's pin of @coasys/ad4m and @coasys/ad4m-connect: the root `pnpm.overrides`, which decide
+ * Moves WE's pin of @coasys/ad4m: the root `pnpm.overrides`, which decide
  * what every workspace package installs. Nothing else declares a version (the packages say `*`), so
  * a bump is that and the lockfile — and the ad4m revs of the Rust manifests (the Tauri app's, and
  * the phone app's library, whose Cargo.lock moves too), which build ad4m's custody crates, the
@@ -20,11 +20,11 @@
  * - **An npm version**: a version, a dist-tag, or `staging` — the newest version published from a
  *   commit on ad4m's `staging` branch. What a release pins, since a version never expires.
  *
- * Refuses a target whose two packages are not both published, and one behind the current pin
- * unless given --allow-older: either would quietly undo ad4m changes WE already has.
+ * Refuses a target that is not published, and one behind the current pin unless given
+ * --allow-older: either would quietly undo ad4m changes WE already has.
  *
  * pnpm records no integrity for a tarball URL, so a frozen install would accept whatever bytes the
- * URL served. So for a snapshot this downloads both tarballs, and after the install writes their
+ * URL served. So for a snapshot this downloads the tarball, and after the install writes its
  * sha512 into the lockfile, where pnpm keeps and enforces it. The merge gate fails a lockfile
  * without it.
  *
@@ -134,7 +134,7 @@ async function snapshotCommit(spec) {
   return undefined;
 }
 
-/** Both packages' snapshot tarballs at one commit, with the integrity pnpm will check them against. */
+/** The snapshot tarballs at one commit, with the integrity pnpm will check them against. */
 async function snapshotTarballs(commit) {
   const tarballs = {};
   for (const name of PACKAGES) {
@@ -191,7 +191,7 @@ async function resolveVersion(spec) {
   return tags?.[spec] ?? spec;
 }
 
-/** The commit a version was published from, after checking both packages are published from it. */
+/** The commit a version was published from, after checking it is published. */
 async function versionTarget(version) {
   const published = await Promise.all(
     PACKAGES.map((name) => getJson(`${REGISTRY}/${name.replace('/', '%2f')}/${encodeURIComponent(version)}`)),
@@ -200,17 +200,10 @@ async function versionTarget(version) {
   if (missing.length) {
     notYet(
       `${missing.join(' and ')} ${missing.length > 1 ? 'are' : 'is'} not published at ${version}.\n` +
-        `  Both packages have to exist at one version before WE can move to it.`,
+        `  The package has to exist at that version before WE can move to it.`,
     );
   }
-  const [sdk, connect] = published;
-  if (sdk.gitHead && connect.gitHead && sdk.gitHead !== connect.gitHead) {
-    notYet(
-      `${version} of the two packages was published from different commits ` +
-        `(${sdk.gitHead.slice(0, 9)} and ${connect.gitHead.slice(0, 9)}). Publish both from one commit.`,
-    );
-  }
-  return sdk.gitHead;
+  return published[0].gitHead;
 }
 
 /**
@@ -258,7 +251,7 @@ try {
 }
 
 const lockPath = join(ROOT, 'pnpm-lock.yaml');
-/** For a snapshot, whether the lockfile already lists both tarballs, each with its integrity. */
+/** For a snapshot, whether the lockfile already lists the tarballs, each with its integrity. */
 const lockHasIntegrity = () => {
   if (!commit) return true;
   const listed = lockfileSnapshots(readFileSync(lockPath, 'utf8')).filter((s) => tarballs[s.tarball]);
@@ -386,7 +379,7 @@ if (commit) {
     writeFileSync(lockPath, withIntegrity(readFileSync(lockPath, 'utf8'), tarballs));
     const recorded = lockfileSnapshots(readFileSync(lockPath, 'utf8')).filter((s) => tarballs[s.tarball]);
     if (recorded.length !== PACKAGES.length || recorded.some((s) => s.integrity !== tarballs[s.tarball])) {
-      fail(`The lockfile does not list both snapshots where this expected them; check pnpm-lock.yaml by hand.`);
+      fail(`The lockfile does not list the snapshot where this expected it; check pnpm-lock.yaml by hand.`);
     }
     console.log('Wrote the snapshots’ integrity into pnpm-lock.yaml.');
   } else {
