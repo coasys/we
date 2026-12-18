@@ -227,6 +227,11 @@ describe('the Connect frame', () => {
     t.send(request());
     await until(() => /coasys:device:1:/.test(t.root.innerHTML), 'the link');
     expect(t.text()).toContain('Notes at https://app.test wants to connect');
+    // The holder lists the device as a browser only when it reads this web link (`browser_link` in ad4m).
+    expect(t.root.querySelector('.link')?.textContent).toMatch(
+      new RegExp(`^${window.location.origin.replace(/[.:/]/g, '\\$&')}/link#coasys:device:1:`),
+    );
+    expect(window.location.origin).toMatch(/^https?:\/\//);
     t.store.offer();
     await until(t.picker, 'the picker');
     expect([...t.root.querySelectorAll('.devices button')].map((b) => b.textContent)).toEqual([

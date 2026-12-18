@@ -76,7 +76,8 @@ export function startFrame(deps: FrameDeps): () => void {
     const key = saved ?? (await makeKey(now()));
     if (!saved) await vault.save(key);
     const abort = new AbortController();
-    const link = await deviceLink(key, store.base, deps.hint, Math.floor(now() / 1000));
+    // The web form of the device string: a holder that reads it lists this device as a browser.
+    const link = `${deps.self.location.origin}/link#${await deviceLink(key, store.base, deps.hint, Math.floor(now() / 1000))}`;
     screen.link({ link, qrSvg: qrSvg(link) }, () => abort.abort());
     return runLink({
       key,

@@ -12,8 +12,8 @@ The site has no backend. It talks to the identity store, the platform's app regi
 
 1. The app posts `connect`. The frame checks `event.origin` against the registry (`GET {platform}/v1/connect/apps/{appId}`), and shows the app's name and its origin on every screen.
 2. A browser without WebCrypto Ed25519 and X25519 sees "This browser is too old for Coasys". There is no fallback.
-3. A browser with no key makes one (non-extractable, kept in IndexedDB) and shows "Link this browser": a QR code and a device link, no password field. The holder opens the link; the offer ticket arrives in the browser's pre-join inbox.
-4. The person picks a device from their own private record (only devices that run an executor). The frame asks that executor for a session challenge, signs a key statement, logs in, and posts the answer to the app's exact origin.
+3. A browser with no key makes one (non-extractable, kept in IndexedDB) and shows "Link this browser": a QR code and a device link (`https://<this site>/link#coasys:device:1:…`, the web form by which the holder lists the device as a browser), no password field. The holder opens the link; the offer ticket arrives in the browser's pre-join inbox. Once the offer is spent, the frame replays the key log for its own key id, and the picker waits until the holder has sealed the private record to it.
+4. The person picks a device from their own private record (only devices that run an executor at an address: a host). The frame asks that executor for a session challenge, signs a key statement, logs in, and posts the answer to the app's exact origin.
 5. The app can renew (`renew`) and sign out (`sign-out`). A browser key older than 30 days is dropped.
 
 ## Layout
