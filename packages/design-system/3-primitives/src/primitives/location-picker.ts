@@ -4,7 +4,7 @@ import { customElement, property, state } from 'lit/decorators.js';
 import { styleMap } from 'lit/directives/style-map.js';
 
 import { DesignSystemElement } from '../shared/design-system-element';
-import { fieldSurface } from '../shared/field-surface';
+import { FIELD_RADIUS, fieldSurface } from '../shared/field-surface';
 import { floatingPanel } from '../shared/panel-style';
 import sharedStyles from '../shared/styles';
 import { leafletCss } from './leaflet-css';
@@ -137,7 +137,7 @@ const styles = css`
   :host([inline]) [part='map-container'] {
     height: 100%;
     min-height: 96px;
-    border-radius: var(--we-theme-input-radius, var(--we-radius-300));
+    border-radius: ${FIELD_RADIUS};
     overflow: hidden;
     background: var(--we-role-surface-sunken);
     border: var(--we-border-width, 1px) solid var(--we-role-border);

@@ -48,6 +48,13 @@ import { css, type CSSResult, unsafeCSS } from 'lit';
  *                  field wants `:focus-within`, since the ring has to follow the caret inside it and
  *                  `:focus-visible` never matches the wrapper at all.
  */
+/**
+ * A field's corner: the input family's radius, falling back to the input's own default (the one
+ * we-input has). For a box that stands in a field's place without being one, such as an inline map
+ * in a form, so it is reshaped with every other field.
+ */
+export const FIELD_RADIUS = unsafeCSS('var(--we-theme-input-radius, var(--we-radius-300))');
+
 export function fieldSurface(
   part: string,
   focusWith: ':focus-visible' | ':focus-within' = ':focus-visible',
@@ -59,8 +66,7 @@ export function fieldSurface(
   return css`
     ${box} {
       border: var(--we-border-width, 1px) solid var(--we-role-border);
-      /* The input family's radius, falling back to the input's own default — the same one we-input has. */
-      border-radius: var(--we-theme-input-radius, var(--we-radius-300));
+      border-radius: ${FIELD_RADIUS};
       background: var(--we-role-field);
     }
 
