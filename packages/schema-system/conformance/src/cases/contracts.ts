@@ -1788,6 +1788,16 @@ export const CONTRACT_CASES: ContractCase[] = [
     args: ['settings'],
   }),
   c({
+    id: 'shell.open-view-at-page',
+    contract: 'shell',
+    note: 'A view opened at one of its pages says where inside it stands, as a rail lights that page.',
+    world: 'app',
+    address: '/space/garden',
+    observe: ['shell.activeView', 'shell.viewPath'],
+    action: 'shell.openView',
+    args: ['settings', '/appearance'],
+  }),
+  c({
     id: 'shell.open-own-page',
     contract: 'shell',
     note: 'One of the app’s own pages opens by its id.',
