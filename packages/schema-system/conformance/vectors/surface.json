@@ -2632,7 +2632,10 @@
     "shellStore.takePendingPath": {
       "wiring": true
     },
-    "shellStore.hasPendingPath": {
+    "shellStore.openRequests": {
+      "wiring": true
+    },
+    "shellStore.peekPendingPath": {
       "wiring": true
     },
     "layoutStore.provideModuleGate": {

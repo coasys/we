@@ -77,10 +77,13 @@ export function ShellRouterRoot(
     if (restoreTo && restoreTo !== location.pathname + location.search) navigate(restoreTo, { replace: true });
   });
   // A page asked for while this overlay is already up — host mode's rail moving between the host
-  // pages — is taken and gone to here, since nothing remounts to take it.
+  // pages — is gone to here, since nothing remounts to take it. Not taken: a remount right after
+  // (a route table rebuilt) still finds it pending and opens there.
+  const asked = untrack(() => shell.openRequests?.() ?? 0);
   createEffect(() => {
-    if (!shell.hasPendingPath?.()) return;
-    const path = untrack(() => shell.takePendingPath());
+    const count = shell.openRequests?.() ?? 0;
+    if (count === asked) return;
+    const path = untrack(() => shell.peekPendingPath?.());
     if (path && path !== untrack(() => location.pathname + location.search)) navigate(path);
   });
 

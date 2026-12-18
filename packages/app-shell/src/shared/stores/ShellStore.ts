@@ -87,11 +87,13 @@ export interface ShellStore {
    */
   takePendingPath: () => string | null;
   /**
-   * Whether a path was asked for that the overlay has not taken yet: a control outside an overlay
-   * that is already open (host mode's rail) asking for another page in it. The overlay's router
-   * takes it as soon as it is there.
+   * Counts the times a view was asked to open, with the path asked for (`peekPendingPath`): a control
+   * outside an overlay that is already up (host mode's rail) asking for another page in it. The
+   * overlay's router goes there on each count; the path stays pending, so a remount still takes it.
    */
-  hasPendingPath?: Accessor<boolean>;
+  openRequests?: Accessor<number>;
+  /** The path the last open asked for, without taking it; null when none is pending. */
+  peekPendingPath?: () => string | null;
   /**
    * Report where the open overlay currently is, so a remount can put it back.
    *
