@@ -30,7 +30,7 @@ const config: CapacitorConfig = {
   loggingBehavior: 'none',
   server: {
     // The WebView's own origin is https://localhost: a secure context, and WE's stored session
-    // (ad4m-connect's localStorage) lives under it.
+    // (in localStorage) lives under it.
     androidScheme: 'https',
     // Below the WebView floor, or when WE's page fails to load. See src/webViewFloor.ts.
     errorPath: ERROR_PAGE_PATH,

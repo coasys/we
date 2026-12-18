@@ -404,6 +404,46 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       return { runtime, host, calls };
     }
 
+    it('does not read the connection settings again when one is edited with Settings open', async () => {
+      // The load effect followed the whole hosting-server view, which changes with every edit and
+      // every load, so an edit was answered by a read that put the saved settings back over it.
+      const { runtime, host, calls } = configBackend();
+      const read = vi.spyOn(runtime, 'executorConfig');
+      const settings = {
+        tlsEnabled: false,
+        tlsCertPath: '',
+        tlsKeyPath: '',
+        tlsPort: '12001',
+        smtpEnabled: false,
+        smtpHost: 'saved.example',
+        smtpPort: '587',
+        smtpUser: '',
+        smtpFrom: '',
+        smtpPasswordFile: '',
+      };
+      runtime.hosting = {
+        serverSettingsFrom: () => settings,
+        serverSettingsWrite: () => ({}),
+        meteredOperations: () => [],
+      } as unknown as NonNullable<typeof runtime.hosting>;
+      platform = { ...platform, platform: 'electron' } as TestPlatform;
+      executorHost = host;
+      setActiveView('settings');
+      ports = { runtime };
+      const store = mount();
+
+      await vi.waitFor(() => expect(store.hostingServer().fields.smtpHost).toBe('saved.example'));
+      await vi.waitFor(() => expect(store.hostingServer().busy).toBe(false));
+      const reads = read.mock.calls.length;
+
+      store.hostingServerSet('smtpHost', 'edited.example');
+      await new Promise((resolve) => setTimeout(resolve, 20));
+
+      expect(store.hostingServer().fields.smtpHost).toBe('edited.example');
+      expect(read.mock.calls.length).toBe(reads);
+      expect(calls.filter((c) => c.startsWith('set:'))).toEqual([]);
+    });
+
     it('writes MCP and log levels into the file, and restarts through the backend', async () => {
       const { runtime, host, calls } = configBackend();
       executorHost = host;

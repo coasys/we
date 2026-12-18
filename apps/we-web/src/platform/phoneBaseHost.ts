@@ -1,8 +1,9 @@
 /**
  * The phone's base host: the identity is the `DeviceKey` plugin's (its custody, `phoneCustody.ts`), and
- * a session is had with the device key from a host the person added (Settings → Devices, also asked for
- * at the connection choice). That is the one way in: the phone never shows AD4M Connect, and this
- * module imports nothing of it.
+ * a session is had with the device key from a host the person added (Settings → Devices, or at the
+ * connection choice by its address or from the hosting index's list). That is the one way in: the
+ * phone is signed in to a host with its key, never with an email and a password, so a host that does
+ * not know the key refuses it and the person is told so at the choice.
  *
  * The first run's three doors all open here: "Create new identity" makes one with its 12 words and
  * keeps its master key on this phone, "Link to another device" joins one by a device's offer, and
@@ -10,13 +11,18 @@
  * (`apps/we-mobile/src/identity`), the only place a secret is shown or typed, and the app boots again
  * when that page sends the person back.
  */
-import type {
-  BackendConnector,
-  BaseConnection,
-  BaseHost,
-  BaseHostEntry,
-  BaseHostList,
-  BaseIdentitySource,
+import {
+  type BackendConnector,
+  type BaseConnection,
+  type BaseHost,
+  type BaseHostEntry,
+  type BaseHostList,
+  type BaseIdentitySource,
+  defaultHostingIndex,
+  type DirectoryDeps,
+  parseHostAddress,
+  problemWords,
+  readHostDirectory,
 } from '@we/app-shell/shared';
 import { readCustody } from '@we/backend-ad4m';
 
@@ -41,6 +47,10 @@ export interface PhoneHostDeps {
   online?: () => boolean;
   /** How the key login is made; `createDeviceKeyConnector` with the phone's own parts by default. */
   keyConnector?: (deps: DeviceKeyConnectorDeps) => BackendConnector;
+  /** What reads the hosting index: the page's `fetch` and timers by default. */
+  directory?: DirectoryDeps;
+  /** The hosting index's address; the build network's by default. */
+  index?: string;
 }
 
 /** The phone's identity, read from its plugin, and its three doors to the identity page. */
@@ -119,6 +129,21 @@ export function phoneBaseHost(deps: PhoneHostDeps): BaseHost {
     kind: 'phone',
     identity: phoneIdentitySource(deps.plugin, nav, declined),
     hosts,
+    hosted: {
+      directory: () =>
+        readHostDirectory(
+          deps.index ?? defaultHostingIndex(),
+          deps.directory ?? {
+            fetch: (input, init) => fetch(input, init),
+            timers: { setTimeout: (fn, ms) => setTimeout(fn, ms), clearTimeout: (id) => clearTimeout(id as never) },
+          },
+        ),
+      async addByAddress(typed) {
+        const parsed = parseHostAddress(typed);
+        if (parsed.problem) throw new Error(problemWords(parsed.problem, typed));
+        return keyHostConnection(await hosts.add(parsed.address));
+      },
+    },
     connections: async () => (await hosts.list()).map(keyHostConnection),
     // A login goes to the host that was picked (its id is its address), whichever one the join page
     // last remembered.

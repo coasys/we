@@ -24,6 +24,8 @@ declare global {
       applyAccountSelection: () => Promise<void>;
       restartExecutor: () => Promise<void>;
       chooseFile: (options: { save: boolean; defaultName?: string }) => Promise<string | null>;
+      // Absent in an older preload.
+      saveHostingSmtpPassword?: (password: string) => Promise<string>;
       saveFile: (file: { name: string; type: string; bytes: Uint8Array }) => Promise<boolean>;
       // The custody sidecar's window and public state; absent where there is no custody service.
       custody?: Ad4mCustodyHost;

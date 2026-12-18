@@ -139,6 +139,28 @@ function main() {
     }
   }
 
+  if (seed.hostingIndex !== undefined) {
+    const index = seed.hostingIndex;
+    if (typeof index !== 'object' || index === null || Array.isArray(index)) {
+      error('Invalid field: hostingIndex (must be an object of development, staging and production addresses)');
+    } else {
+      // The addresses themselves are checked below, by `seedSources` (`@we/csp`): the same rule
+      // the app's index client applies.
+      for (const network of Object.keys(index)) {
+        if (!['development', 'staging', 'production'].includes(network)) {
+          error(`hostingIndex.${network}: the networks are development, staging and production`);
+        }
+      }
+    }
+  }
+
+  if (
+    seed.hostingIndexUnit !== undefined &&
+    (typeof seed.hostingIndexUnit !== 'string' || !seed.hostingIndexUnit.trim())
+  ) {
+    error('Invalid field: hostingIndexUnit (must be a non-empty string, such as "HF")');
+  }
+
   if (seed.desktop !== undefined) {
     const desktop = seed.desktop;
     if (typeof desktop !== 'object' || desktop === null || Array.isArray(desktop)) {
@@ -378,6 +400,7 @@ function main() {
       try {
         seedSources(seed);
         if (seed.contentSecurity) success('contentSecurity sources are valid origins');
+        if (seed.hostingIndex) success('hostingIndex addresses are valid');
       } catch (e) {
         error(e.message);
       }

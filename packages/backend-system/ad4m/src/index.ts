@@ -62,6 +62,16 @@ export {
   createAd4mDatasetLifecycle,
 } from './lifecycleAdapter';
 export { createAd4mModelAdmin } from './modelAdminAdapter';
+export { createAd4mHostingAdmin, CUSTODY_BLOCK, explainHostingRefusal } from './hostingAdminAdapter';
+export { serverSettingsFrom, serverSettingsWrite } from './hostingServerConfig';
+export {
+  isAgentKey,
+  LEDGER_ADDRESS_HINT,
+  LEDGER_CURRENCY,
+  LEDGER_UNIT,
+  meteredOperations,
+  toLedgerEntry,
+} from './hostingLedger';
 export { type Ad4mRuntimeOptions, createAd4mRuntimeAdmin } from './runtimeAdminAdapter';
 export {
   type Ad4mConnectionOptions,

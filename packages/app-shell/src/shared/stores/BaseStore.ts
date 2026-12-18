@@ -35,6 +35,9 @@
 import type { IdentityChangeOutcome, IdentityCustodyView } from '@we/backend-shared';
 import type { Accessor, ReactivityPort } from '@we/reactivity';
 
+import type { DirectoryHost } from '../connect/hostDirectory';
+import { problemWords, type SignInView } from '../connect/hostedSignIn';
+import type { Credential } from '../credential';
 import { custodyDevice, DEVICE_ICONS, THIS_COMPUTER, THIS_PHONE, UNNAMED_DEVICE } from '../identityRows';
 import type {
   BaseConnection,
@@ -94,6 +97,35 @@ export interface BaseStore {
   signInFirst: Accessor<BaseSignIn | ''>;
   /** The places a session can be had from here, for the connection choice. */
   connections: Accessor<BaseConnectionRow[]>;
+  /** "This computer": the backend this device runs, as a row; empty where it runs none. */
+  thisComputer: Accessor<BaseConnectionRow[]>;
+  /** "My hosts": the hosts used before. */
+  myHosts: Accessor<BaseConnectionRow[]>;
+  /** This device reaches a host by its address and reads the hosting index. */
+  canAddByAddress: Accessor<boolean>;
+  /**
+   * "Add a host by address": `value` as typed, why the address was not taken in words a person reads
+   * (`error`, empty when it was or none was tried), and whether a check is under way (`busy`).
+   */
+  hostByAddress: Accessor<{ value: string; error: string; busy: boolean }>;
+  setByAddress: (address: string) => void;
+  /** Takes the address typed: signs in to the host there, or adds it where the device's key signs in. */
+  useAddress: () => Promise<void>;
+  /** "Find a host": the hosting index's list. `offline` when the index does not answer. */
+  directory: Accessor<BaseDirectory>;
+  /** Reads the index's list again ("Try again"). */
+  findHosts: () => Promise<void>;
+  /** Picks a host of the index's list, by its address. */
+  pickListed: (address: string) => Promise<void>;
+  /** The sign-in to a host by email and password, as it stands; null where this device has none. */
+  hostedSignIn: Accessor<BaseHostSignIn | null>;
+  setSignInEmail: (email: string) => void;
+  /** Takes the email, to sign in with its password, or, with `create`, to make an account. */
+  submitEmail: (create?: boolean) => void;
+  /** Signs in, or creates the account, with the password typed. */
+  submitPassword: () => Promise<void>;
+  /** One step back in the sign-in; from its first step, back to the connection choice. */
+  signInBack: () => void;
   /** This device keeps a list of hosts the person adds (the phone): Settings is offered before a session. */
   canAddHosts: Accessor<boolean>;
   /** The hosts added, each also one of `connections`. */
@@ -147,7 +179,34 @@ export interface BaseStore {
 }
 
 export type BaseStage =
-  'loading' | 'starting' | 'failed' | 'first-run' | 'connect' | 'offline' | 'handing-off' | 'session';
+  'loading' | 'starting' | 'failed' | 'first-run' | 'connect' | 'sign-in' | 'offline' | 'handing-off' | 'session';
+
+/** A host of the index's list, as a row. */
+export interface BaseListedRow {
+  address: string;
+  label: string;
+  /** Where it is and what it costs, in a line; with "Private network only" where that is so. */
+  detail: string;
+  imageUrl: string;
+}
+
+export interface BaseDirectory {
+  state: 'idle' | 'loading' | 'listed' | 'offline';
+  hosts: BaseListedRow[];
+}
+
+/** The sign-in to a host, worded for its screens. */
+export interface BaseHostSignIn {
+  step: SignInView['step'];
+  /** The host as a person reads it: its address's host. */
+  host: string;
+  /** The email as typed, or the one the sign-in is under once the address step is past. */
+  email: string;
+  /** What went wrong, in words a person reads; empty when nothing did. */
+  problem: string;
+  /** The password field has what the step needs: something typed, or, for a new account, a good pair. */
+  passwordReady: boolean;
+}
 
 export type BasePage = '' | 'settings' | 'devices' | 'security';
 
@@ -196,6 +255,8 @@ export interface BaseStoreDeps extends BaseStoreOptions {
   reactivity: ReactivityPort;
   /** Where the choice is remembered, the retry's timer, and the window coming back online. */
   platform: Pick<PlatformPort, 'storage' | 'timers' | 'listen'>;
+  /** The host's password field state (`shared/credential.ts`), which a template cannot read. */
+  credential?: Credential;
 }
 
 export interface BaseStoreOptions {
@@ -230,7 +291,7 @@ const CONNECTION_ICONS: Record<BaseConnection['kind'], string> = {
   'this-device': 'laptop',
   server: 'hard-drives',
   'key-host': 'hard-drives',
-  connect: 'plugs-connected',
+  hosted: 'globe',
 };
 
 /** What a device is, as the private record's kinds go, in a word for its row. */
@@ -275,8 +336,6 @@ export function unreachableWords(connection: BaseConnection, error: unknown, app
     return `Can't reach ${host}.`;
   }
   if (connection.kind === 'this-device') return `${appName} isn't responding.`;
-  // The sign-in screen's row names a kind of place, not one: there is no host to name without a URL.
-  if (connection.kind === 'connect') return "Can't reach the host.";
   return `Can't reach ${connection.label}.`;
 }
 
@@ -306,6 +365,15 @@ export function createBaseStore(host: BaseHost, options: BaseStoreDeps): BaseSto
   const [hostAddress, setHostAddress] = signal('');
   const [hostError, setHostError] = signal('');
   const [hostBusy, setHostBusy] = signal(false);
+  const hosted = host.hosted;
+  const flow = hosted?.signIn;
+  const [byAddress, setByAddress] = signal('');
+  const [byAddressError, setByAddressError] = signal('');
+  const [byAddressBusy, setByAddressBusy] = signal(false);
+  const [directory, setDirectory] = signal<BaseDirectory>({ state: 'idle', hosts: [] });
+  const [signInView, setSignInView] = signal<SignInView | null>(flow ? { ...flow.view() } : null);
+  const [signInEmail, setSignInEmail] = signal('');
+  const { credential } = options;
   const [executor, setExecutor] = signal<BaseExecutorState | null>(host.executor?.state() ?? null);
   const [custody, setCustody] = signal<IdentityCustodyView | null>(null);
   // Read with `custody`, and as old as it.
@@ -317,6 +385,67 @@ export function createBaseStore(host: BaseHost, options: BaseStoreDeps): BaseSto
   const [error, setError] = signal('');
   const [offlineReason, setOfflineReason] = signal('');
   const [startNowChosen, setStartNowChosen] = signal(safely(() => storage.getItem(START_NOW_HERE_KEY) === '1', false));
+
+  // The connection a sign-in is for; the hand-off follows once it ends.
+  let signInTarget: BaseConnection | null = null;
+
+  const listedRow = (h: DirectoryHost): BaseListedRow => ({
+    address: h.address,
+    label: h.label,
+    detail: [h.location, h.price, h.privateNetwork ? 'Private network only' : '']
+      .filter((part) => part !== '')
+      .join(' · '),
+    imageUrl: h.imageUrl ?? '',
+  });
+
+  async function findHosts(): Promise<void> {
+    if (!hosted || directory().state === 'loading') return;
+    setDirectory({ state: 'loading', hosts: [] });
+    const read = await hosted.directory();
+    setDirectory(
+      read.state === 'listed' ? { state: 'listed', hosts: read.hosts.map(listedRow) } : { state: 'offline', hosts: [] },
+    );
+  }
+
+  /** The connection choice is up: the index's list is read the first time, and again after it failed. */
+  function showChoice(): void {
+    setStage('connect');
+    const state = directory().state;
+    if (state === 'idle' || state === 'offline') void findHosts();
+  }
+
+  async function startSignIn(connection: BaseConnection): Promise<void> {
+    if (!flow) return;
+    signInTarget = connection;
+    batch(() => {
+      setSignInEmail('');
+      credential?.clear();
+      setError('');
+      clearPages();
+      setStage('sign-in');
+    });
+    flow.reset();
+    await flow.start(connection.address ?? connection.id);
+  }
+
+  /** A connection picked, or made by an address: signed in to first where a host needs it, else handed off. */
+  async function enter(connection: BaseConnection): Promise<void> {
+    if (flow && hosted?.needsSignIn?.(connection)) await startSignIn(connection);
+    else await choose(connection.id, { chosen: true });
+  }
+
+  async function openAddress(address: string): Promise<boolean> {
+    if (!hosted) return false;
+    try {
+      const connection = await hosted.addByAddress(address);
+      await loadConnections(() => stage() !== 'session');
+      await enter(connection);
+      return true;
+    } catch (e) {
+      setByAddressError(message(e));
+      return false;
+    }
+  }
 
   const deviceNoun = () => (host.kind === 'phone' ? 'phone' : host.kind === 'browser' ? 'browser' : 'computer');
 
@@ -447,7 +576,7 @@ export function createBaseStore(host: BaseHost, options: BaseStoreDeps): BaseSto
       await choose(remembered.id);
       return;
     }
-    setStage('connect');
+    showChoice();
   }
 
   async function open(step: BaseIdentityStep | null, note: string): Promise<IdentityChangeOutcome> {
@@ -493,7 +622,7 @@ export function createBaseStore(host: BaseHost, options: BaseStoreDeps): BaseSto
     const connection = connections().find((c) => c.id === id);
     if (!connection) {
       setError("That option isn't available anymore.");
-      setStage('connect');
+      showChoice();
       return;
     }
     if (busy() && stage() === 'handing-off') return;
@@ -524,7 +653,7 @@ export function createBaseStore(host: BaseHost, options: BaseStoreDeps): BaseSto
         setStage('offline');
       } else {
         setError(message(e));
-        setStage('connect');
+        showChoice();
       }
     } finally {
       setBusy(false);
@@ -624,6 +753,103 @@ export function createBaseStore(host: BaseHost, options: BaseStoreDeps): BaseSto
     connections: memo(() =>
       connections().map((c) => ({ ...c, icon: CONNECTION_ICONS[c.kind], chosen: c.id === chosen() })),
     ),
+    thisComputer: memo(() =>
+      connections()
+        .filter((c) => c.kind === 'this-device')
+        .map((c) => ({ ...c, icon: CONNECTION_ICONS[c.kind], chosen: c.id === chosen() })),
+    ),
+    myHosts: memo(() =>
+      connections()
+        .filter((c) => c.kind !== 'this-device')
+        .map((c) => ({ ...c, icon: CONNECTION_ICONS[c.kind], chosen: c.id === chosen() })),
+    ),
+    canAddByAddress: () => !!hosted,
+    hostByAddress: memo(() => ({ value: byAddress(), error: byAddressError(), busy: byAddressBusy() })),
+    setByAddress: (address) => {
+      setByAddress(address);
+      if (byAddressError()) setByAddressError('');
+    },
+    useAddress: async () => {
+      const address = byAddress().trim();
+      if (!hosted || byAddressBusy()) return;
+      if (!address) {
+        setByAddressError(problemWords('empty', ''));
+        return;
+      }
+      batch(() => {
+        setByAddressBusy(true);
+        setByAddressError('');
+      });
+      try {
+        if (await openAddress(address)) setByAddress('');
+      } finally {
+        setByAddressBusy(false);
+      }
+    },
+    directory,
+    findHosts,
+    pickListed: async (address) => {
+      if (byAddressBusy()) return;
+      setByAddressBusy(true);
+      try {
+        await openAddress(address);
+      } finally {
+        setByAddressBusy(false);
+      }
+    },
+    hostedSignIn: () => {
+      const view = signInView();
+      if (!view) return null;
+      let hostName = view.address;
+      try {
+        hostName = new URL(view.address).host;
+      } catch {
+        // Nothing typed yet: no host to name.
+      }
+      return {
+        step: view.step,
+        host: hostName,
+        // The field is the truth while the email is being typed, even when cleared; the flow's
+        // after that.
+        email: view.step === 'email' ? signInEmail() : signInEmail() || view.email,
+        problem: view.problem ? problemWords(view.problem, hostName, view.detail) : '',
+        passwordReady: credential ? (view.step === 'create' ? credential.confirmed() : credential.entered()) : false,
+      };
+    },
+    setSignInEmail,
+    submitEmail: (create = false) => {
+      const email = signInEmail().trim();
+      // The field keeps what the flow got, so the shown address and the sent one never differ.
+      if (email !== signInEmail()) setSignInEmail(email);
+      flow?.submitEmail(email, create);
+    },
+    submitPassword: async () => {
+      if (!flow) return;
+      if (!credential) return;
+      const password = credential.read();
+      const create = flow.view().step === 'create';
+      const session = await (create ? flow.createAccount(password) : flow.signIn(password));
+      // Used once: a wrong password is typed again, a right one is not kept.
+      credential.clear();
+      const target = signInTarget;
+      if (session && target) {
+        signInTarget = null;
+        await loadConnections(() => stage() !== 'session');
+        await choose(target.id, { chosen: true });
+      }
+    },
+    signInBack: () => {
+      if (!flow) return;
+      const step = flow.view().step;
+      credential?.clear();
+      if (step === 'email' || step === 'address' || step === 'checking') {
+        signInTarget = null;
+        flow.reset();
+        void store.showConnections();
+        return;
+      }
+      flow.back();
+    },
     busy,
     lastOutcome,
     error,
@@ -676,7 +902,7 @@ export function createBaseStore(host: BaseHost, options: BaseStoreDeps): BaseSto
       }
       const asked = ++generation;
       const list = await loadConnections(() => asked === generation);
-      if (list) setStage('connect');
+      if (list) showChoice();
     },
     openPage: (next) => {
       if (!PAGES.includes(next)) return clearPages();
@@ -733,7 +959,7 @@ export function createBaseStore(host: BaseHost, options: BaseStoreDeps): BaseSto
         batch(() => {
           setBusy(false);
           setError(reason);
-          setStage('connect');
+          showChoice();
         });
         return;
       }
@@ -744,6 +970,10 @@ export function createBaseStore(host: BaseHost, options: BaseStoreDeps): BaseSto
       });
     },
   };
+
+  if (flow) {
+    reactivity.onCleanup(flow.subscribe(() => setSignInView({ ...flow.view() })));
+  }
 
   // The hosts already added, for Settings; the connection choice reads its own list.
   void host.hosts?.list().then(setHosts, (e: unknown) => setHostError(`Couldn't load your hosts: ${message(e)}`));

@@ -181,7 +181,10 @@ export interface DatasetStoreDeps {
   /** The host's first-screen gate: the personal space's schema waits for it. */
   firstScreen: Pick<FirstScreen, 'whenOpen'>;
   toasts: Pick<Toasts, 'error'>;
-  sessionStore: Pick<SessionStore, 'bootState' | 'lifecycle' | 'backendPorts' | 'me' | 'ownDids' | 'ephemeralPort'>;
+  sessionStore: Pick<
+    SessionStore,
+    'bootState' | 'lifecycle' | 'backendPorts' | 'me' | 'ownDids' | 'ephemeralPort' | 'creditRefusal'
+  >;
   /** The clock a switch's trace is timed on. */
   platform: Pick<PlatformPort, 'elapsed'>;
 }
@@ -519,6 +522,12 @@ export function createDatasetStore(deps: DatasetStoreDeps): DatasetStoreWithLend
     }
   }
 
+  /** The system datasets again, with the list republished, for a start a credit refusal cut short. */
+  async function rerunSystemDatasets(): Promise<void> {
+    const known = await initSystemDatasets();
+    if (known) await loadDatasets(known);
+  }
+
   async function initSystemDatasets(known?: AppDataset[] | null): Promise<AppDataset[] | null> {
     const lifecycle = session.lifecycle();
     if (!lifecycle) return null;
@@ -535,6 +544,8 @@ export function createDatasetStore(deps: DatasetStoreDeps): DatasetStoreWithLend
     // dataset to have asked in, learns it here.
     const failed = (which: string) => (error: unknown) => {
       if (isBackendUnsupported(error)) throw error;
+      // Refused for credits: the credit screen says so, and the datasets are made again once it is down.
+      if (session.creditRefusal(error, 'dataset:system', rerunSystemDatasets)) return;
       console.error(`DatasetStore: ${which} dataset error`, error);
     };
     await Promise.all([
@@ -652,6 +663,7 @@ export function createDatasetStore(deps: DatasetStoreDeps): DatasetStoreWithLend
       setPersonalDataset(personal);
       return personal;
     } catch (error) {
+      if (session.creditRefusal(error, 'dataset:system', rerunSystemDatasets)) return null;
       console.error('DatasetStore: personal dataset error', error);
       return null;
     }

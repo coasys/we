@@ -47,7 +47,11 @@ is `development`, `staging` or `production`. Unset means `development`, so a
 build nobody labelled (`pnpm dev`, `electron:dev`, `tauri:dev`, a package built
 locally) is never taken for a release. `scripts/seed.cjs` (`networkOf`) refuses
 any other value, and holds the one per-network table of the suffixes below.
-There is no switch in the app.
+The client gets the same value as `__WE_NETWORK__` (`buildNetwork` in
+`scripts/seed-vite.mjs`) and reads its network's entry of the seed's `hostingIndex`
+(`{ "production": …, "staging": …, "development": … }`): the index the host choice lists
+hosts from and Settings → Hosting lists this computer on. A seed that names none lists no
+hosts. There is no switch in the app.
 
 |                                                      | Production                                                         | Staging                                                                                                  | Development                                                  |
 | ---------------------------------------------------- | ------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
@@ -414,7 +418,26 @@ place the app learns it: the host list reads `<platformApiUrl>/v1/index/hosts`
 when a person asks for it. Leave it out and the app does not read the hosting
 index at all; "Find a host" still takes an address ("Add by its address"). The value is public
 (the list needs no sign-in), and the platform must allow the app's origins to
-read it.
+read it. It is not `hostingIndex`: that is a different service (the one a node signs up with and
+joins the ledger through, below), read by the host choice; `platformApiUrl` is the platform's
+directory where an operator lists a device ("Earn with it") and where a person's own listing is read.
+
+### `hostingIndex`
+
+The hosting index of each network, `{ "production": …, "staging": …, "development": … }`, each an
+`https://` address with no path, credentials, query or fragment (one rule, `hostingIndexProblem` in
+`@we/csp`, for the seed check, the CSP and the app; a trailing slash is fine, and `http://` is not, not even on
+localhost). An address that breaks it fails `pnpm validate:seed` and the build; if one reaches the app anyway,
+the app lists no hosts and still opens. A build reads its own network's entry (see "One network per build"):
+the host choice lists the hosts that index lists, and Settings → Hosting lists this computer on it.
+Each address is also allowed as an image source, for the hosts' pictures. Optional: an app that names
+no index, or none for the build's network, lists no hosts (a host can still be added by its address),
+and its operators can host for free but not list their computer.
+
+### `hostingIndexUnit`
+
+The unit the hosting index's prices are in, as written after a number: `"HF"` in the Coasys seeds. The
+host choice shows a host's price as "From 0.5 HF". Optional: without it, prices show as bare numbers.
 
 ### `desktop`
 

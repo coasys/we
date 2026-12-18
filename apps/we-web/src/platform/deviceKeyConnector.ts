@@ -400,6 +400,8 @@ export function createDeviceKeyConnector(deps: DeviceKeyConnectorDeps = defaultD
 
       return {
         client,
+        // Customer device-key sessions use the same paid-host credit gate as password logins.
+        hosted: session.role !== 'operator',
         ports: createAd4mBackendPorts(client, ctx, {
           // The operator's own identity logs in with the operator role; anyone else's is a session
           // on the agent that speaks for them, which is not somebody who runs the node.
