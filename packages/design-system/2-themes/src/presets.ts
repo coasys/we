@@ -209,6 +209,83 @@ export const THEME_PRESETS = {
       },
     },
   },
+  /*
+    Blue-grey chrome and a bright blue accent carrying a dark label: the look the Dec 2026 space
+    panel, messaging and create-space designs were drawn in.
+
+    Those designs were written against WE's own role names, so this preset states their roles as
+    they were drawn rather than fitting a ramp to approximate them. The surface stack is stated the
+    way `role.ts` derives it, each plane relative to the one below, so the whole stack still moves
+    with `chrome`. Borders and text are stated too: the ramp's grey at this hue lands a few points
+    off each, and the designs are the specification.
+  */
+  slate: {
+    name: 'Slate',
+    icon: 'drop',
+    parameters: {
+      schemaVersion: THEME_SCHEMA_VERSION,
+      polarity: 'dark',
+      lightnessFloor: '20%',
+      lightnessCeiling: '121%',
+      neutralHue: 258,
+      accentHue: 255,
+      successHue: 155,
+      controlRadius: '9px',
+      inputRadius: '9px',
+      surfaceRadius: '14px',
+      controlHeightOffset: '-6px',
+      typeStyles: { body: { size: '200' }, heading: { weight: 500 } },
+      roles: {
+        chrome: 'oklch(0.205 0.017 258)',
+        page: 'oklch(from var(--we-role-chrome) calc(l + 0.025) c h)',
+        surfaceRaised: 'oklch(from var(--we-role-surface) calc(l + 0.03) c h)',
+        surfaceSunken: 'oklch(from var(--we-role-chrome) calc(l - 0.02) c h)',
+        surfaceHover: 'oklch(from var(--we-role-surface) calc(l + 0.02) c h)',
+        itemHover: 'color-mix(in srgb, var(--we-role-text) 7%, transparent)',
+        border: 'oklch(0.33 0.02 258)',
+        borderHover: 'oklch(0.42 0.025 258)',
+        borderStrong: 'oklch(0.5 0.025 258)',
+        text: 'oklch(0.95 0.008 258)',
+        accent: 'oklch(0.67 0.155 255)',
+        accentHover: 'oklch(0.72 0.15 255)',
+        accentActive: 'oklch(0.62 0.15 255)',
+        accentSoft: 'oklch(0.67 0.155 255 / 0.16)',
+        accentBorder: 'oklch(0.67 0.155 255 / 0.45)',
+        accentText: 'oklch(0.8 0.11 255)',
+        onAccent: 'oklch(0.16 0.03 258)',
+        selected: 'var(--we-role-accent-soft)',
+        onSelected: 'var(--we-role-accent-text)',
+        overlay: 'oklch(0.12 0.02 258 / 0.72)',
+        shadowColor: 'oklch(0.08 0.02 258)',
+      },
+      light: {
+        polarity: 'light',
+        lightnessFloor: '0%',
+        lightnessCeiling: '100%',
+        roles: {
+          chrome: 'oklch(0.955 0.006 258)',
+          page: 'oklch(from var(--we-role-chrome) calc(l + 0.025) c h)',
+          surfaceRaised: 'oklch(1 0 0)',
+          surfaceSunken: 'oklch(from var(--we-role-chrome) calc(l - 0.012) c h)',
+          surfaceHover: 'oklch(0.985 0.004 258)',
+          itemHover: 'color-mix(in srgb, var(--we-role-text) 6%, transparent)',
+          border: 'oklch(0.89 0.008 258)',
+          borderHover: 'oklch(0.8 0.012 258)',
+          borderStrong: 'oklch(0.7 0.015 258)',
+          text: 'oklch(0.22 0.02 258)',
+          accent: 'oklch(0.55 0.19 258)',
+          accentHover: 'oklch(0.5 0.19 258)',
+          accentActive: 'oklch(0.46 0.18 258)',
+          accentSoft: 'oklch(0.55 0.19 258 / 0.1)',
+          accentBorder: 'oklch(0.55 0.19 258 / 0.35)',
+          accentText: 'oklch(0.47 0.19 258)',
+          onAccent: 'oklch(0.99 0 0)',
+          overlay: 'oklch(0.25 0.02 258 / 0.45)',
+          shadowColor: 'oklch(0.3 0.04 258)',
+        },
+      },
+    },
+  },
   black: {
     name: 'Black',
     icon: 'square',

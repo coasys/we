@@ -28,7 +28,7 @@ one before, and each step you skip is one fewer thing that can go wrong in a tem
 
 ## 1. Start from a preset
 
-`themeName` names the built-in a theme builds on: `light`, `dark`, `black`, `retro` or `cyberpunk`.
+`themeName` names the built-in a theme builds on: `light`, `dark`, `slate`, `black`, `retro` or `cyberpunk`.
 It brings that preset's settings and its CSS; everything the theme sets is
 laid over them. A preset is the cheapest way to get a polarity, a lightness range and a set of
 considered role pins at once.
