@@ -14,7 +14,7 @@ tooling, is [`contracts.json`](contracts.json).
 | [View state](#view-state) | `viewState` | 0.4.0 | 22 |
 | [Session](#session) | `session` | 0.2.0 | 3 |
 | [Layout](#layout) | `layout` | 0.2.0 | 6 |
-| [Presence](#presence) | `presence` | 0.1.0 | 7 |
+| [Presence](#presence) | `presence` | 0.2.0 | 8 |
 | [Identity](#identity) | `identity` | 0.5.0 | 10 |
 | [Space settings](#space-settings) | `spaceSettings` | 0.6.0 | 10 |
 | [Appearance](#appearance) | `appearance` | 0.4.0 | 17 |
@@ -160,7 +160,7 @@ Defined by [host-contracts/session.md](../host-contracts/session.md): each membe
 
 ## presence
 
-**Presence, version 0.1.0, written under `presence`.** Who else is in the space on screen right now, and what this person says about themselves to them. Nothing here is stored: it is said while the person is present and gone when they are not.
+**Presence, version 0.2.0, written under `presence`.** Who else is in the space on screen right now, and what this person says about themselves to them. Nothing here is stored: it is said while the person is present and gone when they are not.
 
 ### State
 
@@ -170,6 +170,7 @@ Defined by [host-contracts/session.md](../host-contracts/session.md): each membe
 | `presence.peers` | `PresentAgent[]` | `presence` | `roster` | — | — | — | Every peer known in the space on screen, offline included, most recently seen first. A PresentAgent is { did, name, avatar, tone, focus, activities, availability }. |
 | `presence.online` | `PresentAgent[]` | `presence` | `roster` | — | — | — | The peers who are not offline: who is here. |
 | `presence.onlineHere` | `PresentAgent[]` | `presence` | `roster` | — | — | — | The peers on the same page as this person, for a presence strip on a page. It changes when they move and when this person does. |
+| `presence.availability` | `'available' \| 'busy' \| 'away' \| 'invisible'` | `presence` | `self` | — | — | — | What this person says about their own availability, as it is published to others: available until they say otherwise. What their own presence dot reads. |
 
 ### Actions
 
@@ -184,6 +185,7 @@ Defined by [host-contracts/session.md](../host-contracts/session.md): each membe
 | Event | Changes | When |
 | --- | --- | --- |
 | `roster` | `presence.available`, `presence.peers`, `presence.online`, `presence.onlineHere` | Somebody arrived, left, moved, or changed what they say about themselves — this person included, so their own move to another page, which changes who shares it, is one too. |
+| `self` | `presence.availability` | This person changed what they say about their own availability. |
 
 ## identity
 
