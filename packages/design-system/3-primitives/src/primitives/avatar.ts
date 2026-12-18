@@ -7,7 +7,7 @@ import { styleMap } from 'lit/directives/style-map.js';
 import { unsafeSVG } from 'lit/directives/unsafe-svg.js';
 
 import { LayoutVisualElement } from '../shared/design-system-element';
-import { seededFill } from '../shared/seededColor';
+import { seededFill, seededVivid } from '../shared/seededColor';
 import sharedStyles from '../shared/styles';
 import type { SizeValue } from '../types';
 
@@ -99,6 +99,22 @@ const styles = css`
   :host([size='xxl']) {
     --we-avatar-size: var(--we-avatar-size-xxl);
   }
+  /*
+    A shape of its own, set as the avatar-radius variable on this face alone, for an avatar that stands for a different kind of thing than the people the
+    theme's avatar shape is chosen for. \`tile\` is a space's: a rounded square whose corner is in
+    proportion to the face, so an 18px chip and a 42px rail tile are the same shape at two sizes.
+    \`circle\` keeps a person round whatever the theme chose. Unset, the theme decides.
+  */
+  :host([shape='tile']) {
+    --we-theme-avatar-radius: 30%;
+  }
+  :host([shape='circle']) {
+    --we-theme-avatar-radius: 50%;
+  }
+  /* A vivid fill is a gradient, so it paints as a background image over the disc's colour. */
+  [part='base'] {
+    background-image: var(--we-avatar-bg-image, none);
+  }
   [part='base'] {
     position: relative;
     align-items: center;
@@ -174,6 +190,16 @@ const styles = css`
   [part='initials'][data-single] {
     font-size: calc(var(--we-avatar-size) * 0.5);
   }
+
+  /*
+    A tile is a mark rather than a face, and carries its letters smaller: about 0.29 of the side
+    reads as a label on a coloured square, where the disc's 0.4 reads as a person's initials. One
+    proportion, so an 18px chip and a 64px header tile are the same mark at two sizes.
+  */
+  :host([shape='tile']) [part='initials'],
+  :host([shape='tile']) [part='initials'][data-single] {
+    font-size: calc(var(--we-avatar-size) * 0.29);
+  }
 `;
 
 @customElement('we-avatar')
@@ -218,6 +244,16 @@ export default class Avatar extends LayoutVisualElement {
    * apart. `AvatarStack` sets it; a face on its own has no use for one.
    */
   @property({ type: String }) edgeColor = '';
+  /**
+   * \`tile\` (a rounded square in proportion to the face, for a space) or \`circle\` (for a person,
+   * whatever shape the theme gives avatars). Empty for the theme's own avatar shape.
+   */
+  @property({ type: String, reflect: true }) shape: '' | 'tile' | 'circle' = '';
+  /**
+   * \`vivid\`: a strong generated fill with white letters, for a mark to be seen at a glance (a
+   * space's tile). Empty for the tinted disc a person's letters sit on. Only drawn under letters.
+   */
+  @property({ type: String, reflect: true }) fill: '' | 'vivid' = '';
   @property({ type: Object }) styles?: Record<string, string | number | undefined>;
 
   // Before render rather than after, so the disc is already gone on the frame the picture first
@@ -279,7 +315,12 @@ export default class Avatar extends LayoutVisualElement {
    */
   private initialsFill(): Record<string, string> {
     if (this.image || !this.derivedInitials) return {};
-    const { bg, fg } = seededFill(this.hash || this.initials);
+    const seed = this.hash || this.initials;
+    if (this.fill === 'vivid') {
+      const { bg, fg } = seededVivid(seed);
+      return { '--we-avatar-bg-image': bg, color: fg };
+    }
+    const { bg, fg } = seededFill(seed);
     return { '--we-avatar-bg': bg, color: fg };
   }
 

@@ -14,7 +14,7 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import { seededFill, seededHue } from '../shared/seededColor';
+import { seededFill, seededHue, seededVivid } from '../shared/seededColor';
 import { avatarInnerRings } from './avatar';
 
 describe('what it draws', () => {
@@ -110,5 +110,26 @@ describe('a ring on a face', () => {
 
   it('paints nothing when asked for nothing', () => {
     expect(avatarInnerRings({})).toBe('');
+  });
+});
+
+describe('a vivid fill', () => {
+  it('is stable for a seed and shares its hue with the tinted fill', () => {
+    expect(seededVivid('did:a')).toEqual(seededVivid('did:a'));
+    expect(seededVivid('did:a').bg).toContain(`oklch(0.66 `);
+    expect(seededVivid('did:a').bg).toContain(` ${seededHue('did:a')})`);
+  });
+
+  it('keeps its own lightness, so a space is one colour in a light theme and a dark one', () => {
+    // A ramp step flips with polarity; a fill must not.
+    expect(seededVivid('space').bg).not.toContain('--we-color-lightness');
+  });
+
+  it('draws white letters', () => {
+    expect(seededVivid('space').fg).toBe('oklch(0.99 0 0)');
+  });
+
+  it('follows the theme saturation, so a muted theme mutes its tiles', () => {
+    expect(seededVivid('space').bg).toContain('var(--we-color-saturation');
   });
 });
