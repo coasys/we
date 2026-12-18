@@ -6,8 +6,14 @@ export const widths = [390, 1280];
 export async function check(api) {
   const problems = await hostModePage(api, {
     label: 'host-mode-dashboard',
-    expected: ['Host mode', '12.50', 'out-of-credits@example.org is out of credits.', 'No rate saved for'],
-    absent: [],
+    expected: [
+      'Host mode',
+      '12.50',
+      'out-of-credits@example.org is out of credits.',
+      'No rate saved for',
+      '2026-12-14 19:05',
+    ],
+    absent: ['T18:05:00'],
   });
   await api.click('we-button:text-is("Stop hosting")');
   const confirm = await api.evaluate(() => ({

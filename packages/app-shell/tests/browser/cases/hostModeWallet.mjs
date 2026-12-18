@@ -6,6 +6,11 @@ export const widths = [390, 1280];
 export const check = (api) =>
   hostModePage(api, {
     label: 'host-mode-wallet',
-    expected: ['Pay out automatically', 'uhCAkExampleOperatorPayoutWalletKey'],
-    absent: [],
+    expected: [
+      'Pay out automatically',
+      'uhCAkExampleOperatorPayoutWalletKey',
+      'skips payouts under 5.00.',
+      'tenant@example.org · 2026-12-14 19:05',
+    ],
+    absent: ['above .', 'T18:05:00'],
   });
