@@ -4,8 +4,8 @@ import type { Content } from '../types.ts';
 
 /** One choice of a `segmented` control. */
 export interface SegmentOption {
-  /** What choosing it sets. */
-  value: string;
+  /** What choosing it sets: a word, or a number such as a count of steps. */
+  value: string | number;
   /** Its words. A segment with only a glyph needs `hint`, so it has a name to a reader. */
   label?: string;
   /** A Phosphor glyph, before the words or in place of them. */
@@ -19,7 +19,7 @@ export interface SegmentedOptions {
   value: SchemaProp;
   options: SegmentOption[];
   /** The handler that chooses one, given its value — `(v) => ({ $setLocal: 'view', value: v })`. */
-  onChoose: (value: string) => SchemaProp;
+  onChoose: (value: string | number) => SchemaProp;
   /** `sm` for a toolbar beside a search field; the default suits a form. */
   size?: 'sm' | 'md';
 }
@@ -47,7 +47,8 @@ export function segmented(opts: SegmentedOptions): SchemaNode {
       role: 'group',
     },
     children: opts.options.map((option): SchemaNode => {
-      const on = `(${valueExpr(opts.value)}) == '${option.value}'`;
+      const literal = typeof option.value === 'number' ? String(option.value) : `'${option.value}'`;
+      const on = `(${valueExpr(opts.value)}) == ${literal}`;
       return {
         type: 'we-button',
         props: {
@@ -81,6 +82,13 @@ export interface ToggleChipOptions {
   onClick: SchemaProp;
   /** A Phosphor glyph before the words. */
   icon?: SchemaProp;
+  /**
+   * A tick before the words while on, in place of `icon`: for a row of chips that each answer yes or
+   * no for themselves — what to look for — rather than narrowing a list to one.
+   */
+  checked?: boolean;
+  /** Whether it can be pressed: a setting only some people may change. */
+  disabled?: SchemaProp;
 }
 
 /**
@@ -95,6 +103,7 @@ export function toggleChip(opts: ToggleChipOptions): SchemaNode {
       variant: 'bare',
       pressed: opts.on,
       onClick: opts.onClick,
+      ...(opts.disabled !== undefined ? { disabled: opts.disabled } : {}),
       height: '1.875rem',
       px: '0.6875rem',
       gap: '100',
@@ -107,7 +116,16 @@ export function toggleChip(opts: ToggleChipOptions): SchemaNode {
       border: { $: `(${on}) ? '1px solid accent-border' : '1px solid border'` },
     },
     children: [
-      ...(opts.icon ? [{ type: 'we-icon', props: { name: opts.icon, size: 'xs' } } as SchemaNode] : []),
+      ...(opts.checked
+        ? [
+            {
+              type: '$if',
+              props: { condition: { $: on }, then: { type: 'we-icon', props: { name: 'check', size: 'xs' } } },
+            } as SchemaNode,
+          ]
+        : opts.icon
+          ? [{ type: 'we-icon', props: { name: opts.icon, size: 'xs' } } as SchemaNode]
+          : []),
       opts.label,
     ],
   };
