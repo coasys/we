@@ -2,11 +2,14 @@ import type { SchemaNode, TemplatePanel, TemplateSchema } from '@we/schema-share
 import {
   closeWhenCompact,
   GUEST_LOGOUT_FLAG,
+  hostRailFooter,
+  hostRailPages,
   railAccount,
   railAddSpace,
   railGroup,
   railItem,
   railShell,
+  unlessHosting,
 } from '@we/template-kit';
 
 import { coasysFirstRun } from './firstRun.ts';
@@ -125,7 +128,7 @@ const rail: SchemaNode = railShell({
       {
         type: '$if',
         props: {
-          condition: { $: '!weApp.layout.narrowWindow || local.expanded' },
+          condition: { $: '!weApp.runtime.hostMode && (!weApp.layout.narrowWindow || local.expanded)' },
           then: {
             type: 'Column',
             props: { px: '200', width: '100%' },
@@ -141,87 +144,102 @@ const rail: SchemaNode = railShell({
       },
     ],
   },
-  footer: {
-    type: 'Column',
-    props: { width: '100%', gap: '200' },
-    children: [
-      /*
+  footer: unlessHosting(
+    {
+      type: 'Column',
+      props: { width: '100%', gap: '200' },
+      children: [
+        /*
         The spec family, as a map: a page for the people working on the specs, so in the rail only
         while developer tools are on (Settings), as the shell's own developer pages are. `$if` rather
         than a hidden row, so a hidden entry is not reachable by keyboard either.
       */
-      {
-        type: '$if',
-        props: {
-          condition: { $: 'weApp.session.devTools' },
-          then: railItem({
-            icon: 'graph',
-            label: 'Spec family',
-            active: viewing('specs'),
-            onClick: [
-              shutOnPhone,
-              { $invoke: 'weApp.apps.deactivateApp' },
-              { $invoke: 'shell.openView', args: ['specs'] },
-            ],
-          }),
-        },
-      },
-      railItem({
-        icon: 'gear-six',
-        label: 'Settings',
-        active: viewing('settings'),
-        onClick: [
-          shutOnPhone,
-          { $invoke: 'weApp.apps.deactivateApp' },
-          { $invoke: 'shell.openView', args: ['settings'] },
-        ],
-      }),
-      // The person, a menu behind their own face; and a guest's question before logging out.
-      ...railAccount({
-        about: 'About Coasys',
-        onChoose: shutOnPhone,
-        // Above the person on a phone, where the rail is the window's width and there is no right of it.
-        placement: { $: "weApp.layout.narrowWindow ? 'top-start' : 'right-end'" },
-      }),
-    ],
-  },
-  children: [
-    railGroup({
-      id: 'spaces',
-      label: 'Spaces',
-      // The rail's only group: folded, it would leave the rail empty. See `railGroup`'s `foldable`.
-      foldable: false,
-      reorderable: true,
-      onReorder: { $invoke: 'shell.reorderSpaces', args: [{ $: 'arg.detail' }] },
-      // The ways to a new space, under the spaces — WE's sidebar draws the same rows.
-      after: railAddSpace({ onChoose: shutOnPhone }),
-      children: [
         {
-          type: '$each',
-          props: { items: { $: 'shell.spaces' }, as: 'space' },
-          children: [
-            railItem({
-              id: { $: 'space.id' },
-              avatar: { src: { $: 'space.avatar' }, name: { $: 'space.name' }, hash: { $: 'space.id' } },
-              label: { $: 'space.name' },
-              active: { $: 'space.spaceId == navigation.segments[1] && !shell.activeView' },
-              /*
+          type: '$if',
+          props: {
+            condition: { $: 'weApp.session.devTools' },
+            then: railItem({
+              icon: 'graph',
+              label: 'Spec family',
+              active: viewing('specs'),
+              onClick: [
+                shutOnPhone,
+                { $invoke: 'weApp.apps.deactivateApp' },
+                { $invoke: 'shell.openView', args: ['specs'] },
+              ],
+            }),
+          },
+        },
+        railItem({
+          icon: 'gear-six',
+          label: 'Settings',
+          active: viewing('settings'),
+          onClick: [
+            shutOnPhone,
+            { $invoke: 'weApp.apps.deactivateApp' },
+            { $invoke: 'shell.openView', args: ['settings'] },
+          ],
+        }),
+        // The person, a menu behind their own face; and a guest's question before logging out.
+        ...railAccount({
+          about: 'About Coasys',
+          onChoose: shutOnPhone,
+          // Above the person on a phone, where the rail is the window's width and there is no right of it.
+          placement: { $: "weApp.layout.narrowWindow ? 'top-start' : 'right-end'" },
+        }),
+      ],
+    },
+    hostRailFooter({ onChoose: shutOnPhone }),
+  ),
+  children: [
+    // While this computer hosts, the rail holds the host's pages instead: see `hostRailPages`.
+    unlessHosting(
+      {
+        type: 'Column',
+        props: { styles: { display: 'contents' } },
+        children: [
+          railGroup({
+            id: 'spaces',
+            label: 'Spaces',
+            // The rail's only group: folded, it would leave the rail empty. See `railGroup`'s `foldable`.
+            foldable: false,
+            reorderable: true,
+            onReorder: { $invoke: 'shell.reorderSpaces', args: [{ $: 'arg.detail' }] },
+            // The ways to a new space, under the spaces — WE's sidebar draws the same rows.
+            after: railAddSpace({ onChoose: shutOnPhone }),
+            children: [
+              {
+                type: '$each',
+                props: { items: { $: 'shell.spaces' }, as: 'space' },
+                children: [
+                  railItem({
+                    id: { $: 'space.id' },
+                    avatar: { src: { $: 'space.avatar' }, name: { $: 'space.name' }, hash: { $: 'space.id' } },
+                    label: { $: 'space.name' },
+                    active: { $: 'space.spaceId == navigation.segments[1] && !shell.activeView' },
+                    /*
                 Only the navigation: it closes whatever overlay is up itself, once the space has
                 switched under it. Closing it first exposed the page behind the landing overlay — the
                 spaces, as cards — for as long as the switch took, which on the first space after a
                 boot is long enough to see.
               */
-              onClick: [shutOnPhone, { $invoke: 'navigation.navigateToSpace', args: [{ $: 'space.spaceId' }] }],
-              // The space a call is running in, so the way back to it is on the rail.
-              live: {
-                when: { $: 'modules.call.active && `neighbourhood://${space.spaceId}` == modules.call.callSpace.uri' },
-                icon: 'phone-call',
+                    onClick: [shutOnPhone, { $invoke: 'navigation.navigateToSpace', args: [{ $: 'space.spaceId' }] }],
+                    // The space a call is running in, so the way back to it is on the rail.
+                    live: {
+                      when: {
+                        $: 'modules.call.active && `neighbourhood://${space.spaceId}` == modules.call.callSpace.uri',
+                      },
+                      icon: 'phone-call',
+                    },
+                  }),
+                ],
               },
-            }),
-          ],
-        },
-      ],
-    }),
+            ],
+          }),
+        ],
+      },
+      hostRailPages({ onChoose: shutOnPhone }),
+    ),
   ],
 });
 
