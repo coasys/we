@@ -99,8 +99,10 @@ const PEM_PROBLEM: Record<'certificate' | 'private-key', string> = {
 };
 
 /**
- * One unusable path, in the words the field's error line says. `undefined` when the check says the
- * path is fine — a missing result (a host check that failed wholesale) reports nothing either.
+ * One unusable path, in the words the field's error line says. `undefined` only when the check
+ * positively says the path is fine. A host that can check fails closed: a missing result (the
+ * check failed wholesale or answered short), an `error` beside otherwise-true flags, or a role's
+ * content check that did not answer all count as unusable.
  */
 export function fileProblem(
   label: string,
@@ -108,13 +110,14 @@ export function fileProblem(
   check: HostFileCheck | undefined,
 ): string | undefined {
   const { path, expect } = request;
-  if (!check) return undefined;
+  if (!check) return `${label} could not be checked: ${path}`;
   if (!check.exists)
     return check.error ? `${label} cannot be checked (${check.error}): ${path}` : `${label} not found: ${path}`;
   if (!check.isFile) return `${label} is not a file: ${path}`;
-  if (!check.readable)
+  if (!check.readable || check.error)
     return `${label} cannot be read${check.error ? ` (${check.error})` : ''} — the node runs as your user and needs read access: ${path}`;
   if (expect && check.contentOk === false) return `${label} ${PEM_PROBLEM[expect]}: ${path}`;
+  if (expect && check.contentOk !== true) return `${label} could not be checked for its PEM content: ${path}`;
   return undefined;
 }
 
@@ -302,8 +305,8 @@ export function createHostingServer(deps: HostingServerDeps): HostingServerMembe
   /**
    * Check every file the form names, on the machine the executor runs on, and set the per-field
    * errors; answers the same errors so the caller can refuse. A host without `checkFiles` checks
-   * nothing — it cannot look, so it must not pretend — and a check that itself fails reports
-   * nothing: the write's own validation still applies to the fields it covers.
+   * nothing — it cannot look, so it must not pretend. A host that has it fails closed: a check
+   * that rejects or answers short marks every path it did not vouch for as unusable.
    */
   async function checkFormFiles(includeSmtpFile: boolean): Promise<Record<HostingServerFileField, string> | null> {
     // An edit while the host looks makes the answer obsolete: check the new form instead, a few
@@ -332,16 +335,20 @@ export function createHostingServer(deps: HostingServerDeps): HostingServerMembe
     }
     if (includeSmtpFile && form.smtpPasswordFile.trim())
       requests.push({ field: 'smtpPasswordFile', path: form.smtpPasswordFile.trim() });
-    let results: HostFileCheck[] | undefined;
-    if (host?.checkFiles && requests.length) {
-      try {
-        results = await host.checkFiles(requests.map(({ path, expect }) => ({ path, expect })));
-      } catch {
-        /* a check that cannot run names nothing; the save's own validation still applies */
-      }
+    if (!host?.checkFiles || !requests.length) return errors;
+    let results: (HostFileCheck | undefined)[] = [];
+    let failure = '';
+    try {
+      const answered = await host.checkFiles(requests.map(({ path, expect }) => ({ path, expect })));
+      results = Array.isArray(answered) ? answered : [];
+    } catch (e) {
+      failure = message(e);
     }
     requests.forEach((request, i) => {
-      errors[request.field] = fileProblem(FILE_FIELD_LABELS[request.field], request, results?.[i]) ?? '';
+      const label = FILE_FIELD_LABELS[request.field];
+      errors[request.field] = failure
+        ? `${label} could not be checked (${failure}): ${request.path}`
+        : (fileProblem(label, request, results[i]) ?? '');
     });
     return errors;
   }
@@ -630,8 +637,9 @@ export function createHostingServer(deps: HostingServerDeps): HostingServerMembe
      */
     checkServerFiles: async () => {
       const checked = await checkFormFiles(!deps.credential?.entered());
-      // A form that kept changing during the check has no answer to report; the probe decides.
-      const problems = checked ? Object.values(checked).filter(Boolean) : [];
+      // A form that kept changing during the check has no answer: refuse, as a save does.
+      if (!checked) return 'The settings changed while their files were being checked. Verify again.';
+      const problems = Object.values(checked).filter(Boolean);
       return problems.length ? problems.join('\n') : null;
     },
   };

@@ -327,10 +327,46 @@ describe.each(reactivityPorts)('hosting server under %s', (_, makePort) => {
     expect(errs.tlsKeyPath).toMatch(/cannot be read \(permission denied\).*needs read access: \/locked/);
     expect(errs.smtpPasswordFile).toBe('');
     expect(node.writes).toHaveLength(0);
-    // The check itself failed → nothing is claimed; the write's own validation still applies.
-    checkFiles.mockRejectedValue(new Error('IPC down'));
+  });
+
+  it('fails closed when a host that can check files does not vouch for them', async () => {
+    const node = runtimePort({ enabled: true });
+    const checkFiles = vi.fn(async (_files: { path: string; expect?: string }[]): Promise<HostFileCheck[]> => []);
+    const restart = vi.fn();
+    const { s } = mount(node.port, { restart, checkFiles });
+    await s.loadHostingServer();
+    s.hostingServerSet('tlsEnabled', true);
+    s.hostingServerSet('tlsCertPath', '/srv/cert.pem');
+    s.hostingServerSet('tlsKeyPath', '/srv/key.pem');
+
+    // The check rejects: every path it was asked about is unusable, and nothing is written.
+    checkFiles.mockRejectedValueOnce(new Error('IPC down'));
     await s.hostingSaveServerSettings();
-    expect(s.hostingServer().error).not.toContain('IPC down');
+    expect(s.hostingServer().fileErrors.tlsCertPath).toBe(
+      'Certificate file could not be checked (IPC down): /srv/cert.pem',
+    );
+    expect(s.hostingServer().error).toContain('IPC down');
+    expect(node.writes).toHaveLength(0);
+
+    // A short answer: the path it left out is not vouched for.
+    checkFiles.mockResolvedValueOnce([
+      { path: '/srv/cert.pem', exists: true, isFile: true, readable: true, contentOk: true },
+    ]);
+    await s.hostingSaveServerSettings();
+    expect(s.hostingServer().fileErrors.tlsCertPath).toBe('');
+    expect(s.hostingServer().fileErrors.tlsKeyPath).toBe('Private key file could not be checked: /srv/key.pem');
+    expect(node.writes).toHaveLength(0);
+
+    // Opened, then the read failed: the flags say fine, the error and the missing content say not.
+    checkFiles.mockResolvedValueOnce([
+      { path: '/srv/cert.pem', exists: true, isFile: true, readable: true, error: 'EIO: i/o error' },
+      { path: '/srv/key.pem', exists: true, isFile: true, readable: true },
+    ]);
+    await s.hostingSaveServerSettings();
+    expect(s.hostingServer().fileErrors.tlsCertPath).toContain('cannot be read (EIO: i/o error)');
+    expect(s.hostingServer().fileErrors.tlsKeyPath).toContain('could not be checked for its PEM content');
+    expect(node.writes).toHaveLength(0);
+    expect(restart).not.toHaveBeenCalled();
   });
 
   it('checks the password file when set, unless a password is being typed over it', async () => {
@@ -416,6 +452,23 @@ describe.each(reactivityPorts)('hosting server under %s', (_, makePort) => {
     expect(await s.checkServerFiles()).toBeNull();
     expect(checkFiles).toHaveBeenCalledTimes(2);
     expect(s.hostingServer().fileErrors.tlsCertPath).toBe('');
+  });
+
+  it('refuses the reachability step when the form kept changing through every check', async () => {
+    const node = runtimePort({ enabled: true });
+    let s!: ReturnType<typeof mount>['s'];
+    let calls = 0;
+    const checkFiles = vi.fn(async (files: { path: string; expect?: string }[]) => {
+      s.hostingServerSet('tlsCertPath', `/moving-${calls++}.pem`);
+      return files.map(({ path }) => ({ path, exists: true, isFile: true, readable: true, contentOk: true }));
+    });
+    ({ s } = mount(node.port, { restart: vi.fn(), checkFiles }));
+    await s.loadHostingServer();
+    s.hostingServerSet('tlsEnabled', true);
+    s.hostingServerSet('tlsCertPath', '/a.pem');
+    s.hostingServerSet('tlsKeyPath', '/b.pem');
+    expect(await s.checkServerFiles()).toContain('changed while their files were being checked');
+    expect(checkFiles).toHaveBeenCalledTimes(3);
   });
 
   it('warns while a portless HTTPS address meets a TLS port that is not 443', async () => {
