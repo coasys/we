@@ -14,7 +14,7 @@
  */
 import { spawn, spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -50,6 +50,13 @@ export function freePort() {
  * - `binary` — the executor to run; default the one `scripts/ad4m-executor.mjs` chooses.
  * - `passphrase` — the main agent's.
  * - `logFile` — where its output is written when it stops; default `WE_LIVE_LOG`, else nowhere.
+ * - `seed` — a bootstrap seed file to start from instead of the executor's own (`init
+ *   --network-bootstrap-seed`): how a test runs languages that are not published yet. Default
+ *   `AD4M_SEED`.
+ * - `languageSettings` — settings for languages, by address (`{ "<address>": { … } }`), or the path
+ *   of a JSON file holding them; written where the executor reads them when it loads a language,
+ *   after `init` and before `run`. Default `AD4M_LANGUAGE_SETTINGS`. A seed's local
+ *   language-language, for one, finds published languages through its `storagePath`.
  */
 export async function startExecutor({
   multiUser = true,
@@ -59,6 +66,8 @@ export async function startExecutor({
   passphrase = 'we-live',
   readyTimeout = 120_000,
   logFile = process.env.WE_LIVE_LOG,
+  seed = process.env.AD4M_SEED || undefined,
+  languageSettings = process.env.AD4M_LANGUAGE_SETTINGS || undefined,
 } = {}) {
   const dataPath = mkdtempSync(join(tmpdir(), DATA_PREFIX));
   const [port, hcAdminPort, hcAppPort] = [await freePort(), await freePort(), await freePort()];
@@ -67,10 +76,21 @@ export async function startExecutor({
   // Kept, not printed: it is only worth reading when something went wrong, and then all of it is.
   const output = [];
 
-  const init = spawnSync(binary, ['init', '--data-path', dataPath], { encoding: 'utf8' });
+  const init = spawnSync(
+    binary,
+    ['init', '--data-path', dataPath, ...(seed ? ['--network-bootstrap-seed', seed] : [])],
+    { encoding: 'utf8' },
+  );
   if (init.status !== 0) {
     rmSync(dataPath, { recursive: true, force: true });
     throw new Error(`ad4m-executor init failed: ${init.stderr || init.error}`);
+  }
+  const settings =
+    typeof languageSettings === 'string' ? JSON.parse(readFileSync(languageSettings, 'utf8')) : languageSettings;
+  for (const [address, value] of Object.entries(settings ?? {})) {
+    const dir = join(dataPath, 'ad4m', 'languages', address);
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, 'settings.json'), JSON.stringify(value));
   }
 
   // prettier-ignore
