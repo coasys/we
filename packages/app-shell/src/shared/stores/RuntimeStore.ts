@@ -53,6 +53,7 @@ import type {
   HostingWizardView,
 } from './runtime/hosting';
 import { createHosting } from './runtime/hosting';
+import type { HostingDashboardView } from './runtime/hostingDashboard';
 import type { HostingEarnings } from './runtime/hostingEarnings';
 import { createHostingServer, type HostingServerFields, type HostingServerView } from './runtime/hostingServer';
 import { createNetworkDiagnostics } from './runtime/network';
@@ -118,6 +119,10 @@ export interface RuntimeStore {
   hostingLoadWallet: () => Promise<void>;
   hostingSaveSuggestedRates: () => Promise<void>;
   hostingEarnings: Accessor<HostingEarnings | null>;
+  /** Hosting is on for this node: the app shows the host dashboard (`host` view) instead of the person's own UI. */
+  hostMode: Accessor<boolean>;
+  /** The host dashboard: user counts, who is online, earnings on the loaded page, balance, what needs attention. */
+  hostingDashboard: Accessor<HostingDashboardView>;
   /** The pending transfer, described; empty when none awaits confirmation. */
   hostingTransferReview: Accessor<string>;
   hostingReviewTransfer: (recipient: string, amount: string) => Promise<void>;
@@ -298,6 +303,9 @@ export type RuntimeSession = Pick<SessionStore, 'backendPorts'>;
 /** What it reads of the shell store: whether the settings overlay is open. */
 export interface RuntimeShell {
   activeView: Accessor<string | null>;
+  /** Opens the host dashboard when hosting turns on, and closes it when it turns off. */
+  openView?: (id: string, path?: string) => void;
+  closeView?: () => void;
 }
 
 export interface RuntimeStoreDeps {
@@ -362,6 +370,7 @@ export function createRuntimeStore(deps: RuntimeStoreDeps): RuntimeStore {
     desktop: platform.platform === 'electron' || platform.platform === 'tauri',
     timers: platform.timers,
     credential: deps.credential,
+    now: platform.now,
   });
   const hostingServer = createHostingServer({
     reactivity,
@@ -400,7 +409,7 @@ export function createRuntimeStore(deps: RuntimeStoreDeps): RuntimeStore {
   // overlay is the actual demand signal, and it is already reactive state. The model-admin store
   // keeps its own, since its sections are also on a first run's AI step.
   effect(() => {
-    if (shell.activeView() !== 'settings') return;
+    if (shell.activeView() !== 'settings' && shell.activeView() !== 'host') return;
     // A new backend is read afresh; the reads themselves are not what the effect follows.
     void session.backendPorts();
     const wanted = {
@@ -418,6 +427,29 @@ export function createRuntimeStore(deps: RuntimeStoreDeps): RuntimeStore {
       if (wanted.apps) void access.loadAuthorizedApps();
       if (wanted.languages) void access.loadLanguages();
       if (wanted.executor) void executor.loadExecutorSettings();
+    });
+  });
+
+  // ── Host mode ────────────────────────────────────────────────────────────────
+  // Whether the node hosts is read at start, so a host opens on its dashboard rather than on the
+  // person's spaces. Once: a failed read leaves the app as it was, and Settings reads it again.
+  let hostingRead = false;
+  effect(() => {
+    if (!hosting.canManageHosting() || hostingRead) return;
+    hostingRead = true;
+    untrack(() => void hosting.hostingLoad());
+  });
+  // Into the dashboard when hosting turns on (at start, or from Settings → Hosting, where setup
+  // continues on the dashboard's Node page), and out of it when hosting turns off.
+  let wasHost = false;
+  effect(() => {
+    const host = hosting.hostMode();
+    if (host === wasHost) return;
+    wasHost = host;
+    untrack(() => {
+      const view = shell.activeView();
+      if (host) shell.openView?.('host', view === 'settings' ? '/node' : undefined);
+      else if (view === 'host') shell.closeView?.();
     });
   });
 

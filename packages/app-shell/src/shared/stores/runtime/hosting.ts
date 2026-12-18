@@ -19,6 +19,7 @@ import {
 } from '../../hosting/indexClient';
 import type { PlatformTimers } from '../../platform/port';
 import type { RuntimeStore } from '../RuntimeStore';
+import { deriveHostingDashboard } from './hostingDashboard';
 import { summarizeEarnings } from './hostingEarnings';
 import { formatHostingHistory, formatHostingWallet } from './hostingLedgerFormat';
 import {
@@ -73,6 +74,8 @@ export type HostingMembers = Pick<
   | 'hostingReviewTransfer'
   | 'hostingCancelTransfer'
   | 'hostingConfirmTransfer'
+  | 'hostMode'
+  | 'hostingDashboard'
 >;
 
 export type HostingWizardStep =
@@ -163,6 +166,8 @@ export interface HostingDeps {
   timers: PlatformTimers;
   credential?: Credential;
   index?: HostingIndexClient;
+  /** The clock the dashboard counts online users by; `Date.now` when absent. */
+  now?: () => number;
 }
 
 /** What a step that needs the ledger says on a node that has none. */
@@ -711,6 +716,22 @@ export function createHosting(deps: HostingDeps): HostingMembers {
         await readWallet(ledgerOf(port), current);
         if (current()) setProgress('Wallet refreshed.');
       }),
+    // Hosting is on: the app is a host and shows the host dashboard. Not only once setup is done,
+    // since after a restart the wizard asks for the address check again, and the node still hosts.
+    hostMode: r.memo(() => allowed() && enabled() === true),
+    hostingDashboard: r.memo(() => {
+      const page = rawHistory();
+      return deriveHostingDashboard({
+        users: users(),
+        free: free(),
+        rates: rateRows(),
+        reachable: reachabilityOutcome() !== 'failure',
+        earnings: page ? summarizeEarnings(page, users(), unit()) : null,
+        balance: snapshot()?.balance ?? null,
+        unit: unit(),
+        now: (deps.now ?? Date.now)(),
+      });
+    }),
     hostingEarnings: r.memo(() => {
       const page = rawHistory();
       return page ? summarizeEarnings(page, users(), unit()) : null;

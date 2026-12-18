@@ -424,6 +424,8 @@ weApp.runtime (WE's own we://app/runtime contract, 0.1.0; needs WE):
   - hostingWallet: string — readable operator balance (two decimals, in the ledger unit), with field-by-field fallback
   - hostingHistory: string — readable transaction rows with signed amounts, directions and UTC dates
   - hostingEarnings: HostingEarnings | null — incoming payments on the loaded history page (not lifetime revenue; may include gifts/refunds): total, count, recent[{amount, from, date}], perUser[{did, email (null when the account has none), total, count}] when payers match hosted users, scope note
+  - hostMode: boolean — hosting is on for this node: the app opens the host dashboard (shell view 'host') instead of the person's own spaces; it closes when hosting is turned off
+  - hostingDashboard: { users, online, onlineUsers, earned, earnedScope, balance, attention, recent } — the host dashboard: users and online are counts (online = seen within the executor's 10-minute window); onlineUsers[{id, name (email or short DID), standing}]; earned is incoming payments on the loaded wallet page only, with earnedScope saying so, empty without a page; balance is the node's spendable amount, empty when unknown; attention[{text, page: 'users'|'prices'|'node'}] lists users out of credits, metered operations without a saved rate and an unreachable node; recent is the last incoming payments. Never names or content of a hosted user's spaces
   - hostingTransferReview: string — the transfer awaiting typed SEND confirmation; empty when none
   - canManageTrust: boolean — gate the trusted-agents section on this
   - canManageNetwork: boolean — gate the peer-network section on this

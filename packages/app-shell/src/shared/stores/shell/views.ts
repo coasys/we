@@ -31,6 +31,8 @@ function initialShellView(platform: Pick<PlatformPort, 'location'>): string {
 export const HOST_VIEWS: ReadonlySet<string> = new Set([
   'about',
   'settings',
+  // The host dashboard, open while this node hosts (`weApp.runtime.hostMode`).
+  'host',
   'profile',
   'marketplace',
   'inbox',
