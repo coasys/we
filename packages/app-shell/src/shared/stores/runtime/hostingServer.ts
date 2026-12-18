@@ -193,8 +193,8 @@ export interface HostingServerDeps {
   afterWrite?: () => void;
   /** The public address as typed on the reachability step; the port hint checks it against tlsPort. */
   publicUrl?: Accessor<string>;
-  /** Re-check tuning, for tests. */
-  retry?: { attempts: number; delayMs: number; busyWaitMs: number };
+  /** Re-check and file-check timing, for tests. */
+  retry?: { attempts: number; delayMs: number; busyWaitMs: number; fileCheckMs?: number };
 }
 
 export function createHostingServer(deps: HostingServerDeps): HostingServerMembers & {
@@ -207,6 +207,8 @@ export function createHostingServer(deps: HostingServerDeps): HostingServerMembe
   const now = deps.now;
   const storage = now ? deps.storage : undefined;
   const retry = deps.retry ?? { attempts: 6, delayMs: 3000, busyWaitMs: 30_000 };
+  /** Longest a file check may run before every path it named is reported unusable. */
+  const fileCheckDeadlineMs = deps.retry?.fileCheckMs ?? 10_000;
   const [fields, setFieldsSignal] = r.signal<HostingServerFields>({ ...DEFAULT_SERVER_FIELDS });
   /**
    * Bumped on every change to the form (an edit, a chosen file, a load or reset). A file check
@@ -333,16 +335,29 @@ export function createHostingServer(deps: HostingServerDeps): HostingServerMembe
       if (form.tlsKeyPath.trim())
         requests.push({ field: 'tlsKeyPath', path: form.tlsKeyPath.trim(), expect: 'private-key' });
     }
-    if (includeSmtpFile && form.smtpPasswordFile.trim())
+    // The retained password file is the mail section's to name: settings that switch SMTP off
+    // do not fail a save on a file nothing will read.
+    if (includeSmtpFile && form.smtpEnabled && form.smtpPasswordFile.trim())
       requests.push({ field: 'smtpPasswordFile', path: form.smtpPasswordFile.trim() });
     if (!host?.checkFiles || !requests.length) return errors;
     let results: (HostFileCheck | undefined)[] = [];
     let failure = '';
+    // A named path on a stalled mount can hold this call forever: the deadline fails the check
+    // instead, releasing the caller, and whatever the host answers after it lands nowhere.
+    let deadline: unknown;
     try {
-      const answered = await host.checkFiles(requests.map(({ path, expect }) => ({ path, expect })));
-      results = Array.isArray(answered) ? answered : [];
+      const answered = await Promise.race([
+        host.checkFiles(requests.map(({ path, expect }) => ({ path, expect }))),
+        new Promise<'timed-out'>((resolve) => {
+          deadline = timers.setTimeout(() => resolve('timed-out'), fileCheckDeadlineMs);
+        }),
+      ]);
+      if (answered === 'timed-out') failure = 'timed out';
+      else results = Array.isArray(answered) ? answered : [];
     } catch (e) {
       failure = message(e);
+    } finally {
+      timers.clearTimeout(deadline);
     }
     requests.forEach((request, i) => {
       const label = FILE_FIELD_LABELS[request.field];
@@ -440,6 +455,13 @@ export function createHostingServer(deps: HostingServerDeps): HostingServerMembe
         waited += 250;
       }
       if (!current()) return;
+      // Verify saves the address it is asked about, and the field is editable again while a
+      // retry waits — the old address is owed another attempt only while it is still the one
+      // the field names, never after the operator cleared or replaced it.
+      if (deps.publicUrl && deps.publicUrl().trim() !== publicUrl) {
+        setStatus('Restarted.');
+        return;
+      }
       setStatus(`Checking HTTPS and WSS after the restart (attempt ${attempt} of ${retry.attempts})…`);
       try {
         await deps.verify(publicUrl);
@@ -636,7 +658,12 @@ export function createHostingServer(deps: HostingServerDeps): HostingServerMembe
      * reachability step to show where its probe's result would go.
      */
     checkServerFiles: async () => {
-      const checked = await checkFormFiles(!deps.credential?.entered());
+      // The credential is not part of the form revision the check retries on, so whether a
+      // password was entered is re-read after the await: one typed mid-check replaces the file
+      // the check was just asked about, which is then checked again without it.
+      const includeSmtpFile = !credential?.entered();
+      let checked = await checkFormFiles(includeSmtpFile);
+      if (checked && includeSmtpFile !== !credential?.entered()) checked = await checkFormFiles(!includeSmtpFile);
       // A form that kept changing during the check has no answer: refuse, as a save does.
       if (!checked) return 'The settings changed while their files were being checked. Verify again.';
       const problems = Object.values(checked).filter(Boolean);

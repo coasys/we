@@ -117,12 +117,17 @@ afterEach(() => {
 });
 
 describe.each(reactivityPorts)('hosting under %s', (_, makePort) => {
-  function mount(desktop = true, checkServerFiles?: () => Promise<string | null>, storage?: Map<string, string>) {
+  function mount(
+    desktop = true,
+    checkServerFiles?: () => Promise<string | null>,
+    storage?: Map<string, string>,
+    withPort = true,
+  ) {
     const r: ReactivityPort = makePort();
     const node = port();
     const index = client();
     const credential = createCredential(r);
-    const [active, setActive] = r.signal<HostingAdminPort | undefined>(node);
+    const [active, setActive] = r.signal<HostingAdminPort | undefined>(withPort ? node : undefined);
     let flow!: ReturnType<typeof createHosting>;
     cleanups.push(
       r.root(() => {
@@ -188,6 +193,24 @@ describe.each(reactivityPorts)('hosting under %s', (_, makePort) => {
     const storage = new Map([[HOSTING_PUBLIC_URL_KEY, 'https://user:secret@host.example/?token=abc']]);
     expect(mount(true, undefined, storage).flow.hostingReachability().publicUrl).toBe('');
     expect(storage.has(HOSTING_PUBLIC_URL_KEY)).toBe(false);
+  });
+  it('keeps a restored URL while no port can check it, then clears one the endpoint check rejects', () => {
+    for (const bad of ['http://host.example', 'https://host.example/proxy']) {
+      const storage = new Map([[HOSTING_PUBLIC_URL_KEY, bad]]);
+      const { flow, node, setActive } = mount(true, undefined, storage, false);
+      // While the backend port is missing the endpoint check cannot run: the saved value is kept.
+      expect(flow.hostingReachability().publicUrl).toBe(bad);
+      expect(storage.get(HOSTING_PUBLIC_URL_KEY)).toBe(bad);
+      // Once it arrives the check runs on the restored value and a rejected one is forgotten.
+      setActive(node);
+      expect(flow.hostingReachability().publicUrl).toBe('');
+      expect(storage.has(HOSTING_PUBLIC_URL_KEY)).toBe(false);
+    }
+    const good = new Map([[HOSTING_PUBLIC_URL_KEY, 'https://host.example:12001']]);
+    const kept = mount(true, undefined, good, false);
+    kept.setActive(kept.node);
+    expect(kept.flow.hostingReachability().publicUrl).toBe('https://host.example:12001');
+    expect(good.get(HOSTING_PUBLIC_URL_KEY)).toBe('https://host.example:12001');
   });
 
   it('requires a real successful probe and invalidates on URL change', async () => {
