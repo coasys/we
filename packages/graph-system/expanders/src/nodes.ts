@@ -111,7 +111,11 @@ export function rowToNode(
     id: entityAddress(dataset, entity, id),
     kind: 'entity',
     type: entity,
-    label: (labelKey ? trim(row[labelKey]) : undefined) ?? trim(row.name) ?? entity,
+    // The named field first; where a record leaves it empty — a reply has no title — what it says.
+    label:
+      (labelKey ? trim(row[labelKey]) : undefined) ??
+      LABEL_CANDIDATES.reduce<string | undefined>((found, key) => found ?? trim(row[key]), undefined) ??
+      entity,
     // The record's own id, beside its fields: a style rule matches on data, and a record's node id is
     // an address with the dataset in it, which an interface cannot build.
     data: { ...scalars(row, shape), recordId: id },

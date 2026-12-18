@@ -530,6 +530,11 @@
   // The node's fade, on what is *drawn* — see `--node-opacity`. Set on the wrapper it would take the
   // resize handles and the action buttons with it, and a faded control reads as a disabled one.
   opacity: var(--node-opacity, 1);
+
+  // A ring standing clear of the dot (`NodeStyle.ring`): an outline, so it keeps clear of the
+  // selection's box shadow and of the clipping above. Absent, the width is zero and nothing is drawn.
+  outline: var(--node-ring-width, 0) solid var(--node-ring, transparent);
+  outline-offset: var(--node-ring-width, 0);
 }
 
 .we-graph__chip {
