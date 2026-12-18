@@ -104,7 +104,9 @@ export const phoneTabBar: SchemaNode = {
               icon: 'chat-circle-dots',
               label: 'Messages',
               active: "shell.activeView == 'messages'",
-              count: '(weApp.messages.unread + count(weApp.messages.requests))',
+              // None where the person turned Messages off in their notifications.
+              count:
+                '(weApp.activity.preferences.inWe.messages == false ? 0 : weApp.messages.unread + count(weApp.messages.requests))',
               onClick: [{ $invoke: 'weApp.apps.deactivateApp' }, { $invoke: 'shell.openView', args: ['messages'] }],
             }),
           },

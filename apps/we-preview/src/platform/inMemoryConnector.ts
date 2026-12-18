@@ -126,6 +126,8 @@ export const inMemoryConnector: BackendConnector = {
     const letters = createInMemoryLetterNetwork();
     const ports = createInMemoryBackendPorts(ctx, {
       agent: { id: ME, unlocked: true },
+      // So Activity says when a decision was put to somebody, rather than a moment in 1970.
+      clock: Date.now,
       letters,
       // Seeded with a `sharedUri` rather than created and published, so the id is knowable before
       // boot — the shoot script navigates straight to `/space/<id>/...` on first load, and an

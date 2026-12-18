@@ -21,6 +21,7 @@ import { aiSection, modelAdminError } from './AiSettings.schema.ts';
 import { spaceChecklist } from './BundlePrompt.schema.ts';
 import { keyLogPage } from './IdentitySettingsPages.ts';
 import { languagesLocalState, languagesSection } from './LanguageSettings.schema.ts';
+import { notificationsPage } from './NotificationSettings.schema.ts';
 import {
   backup,
   connectedApps,
@@ -1757,6 +1758,8 @@ export const settingsTemplate: TemplateSchema = {
     // This app — how it looks and what it does here.
     // How things look — and only that. What you run is its own page, below.
     { path: '/appearance', ...page([themeScopeSection, themesSection, displaySection]) },
+    // What the person hears about, everywhere; each space turns itself down from its own panel.
+    { path: '/notifications', ...page([notificationsPage]) },
     // What you run: the app around every space, the apps you installed, and the templates spaces
     // are drawn with. A question apart from how they look, and from the spaces themselves.
     { path: '/apps', ...page([appSection, appsSection, templatesSection, templateUpdatesSection]) },
@@ -1897,6 +1900,14 @@ export const settingsTemplate: TemplateSchema = {
                 navGroup('This app', [
                   // How it looks, what it is drawn with, what it can do — then what you keep.
                   navItem('Appearance', 'palette', '/appearance'),
+                  // Where the app has Activity, which is what there is to hear about.
+                  {
+                    type: '$if',
+                    props: {
+                      condition: { $: 'weApp.activity.available' },
+                      then: navItem('Notifications', 'bell', '/notifications'),
+                    },
+                  },
                   navItem('Apps & templates', 'app-window', '/apps'),
                   navItem('Modules', 'squares-four', '/modules'),
                   navItem('Spaces & data', 'stack', '/spaces'),

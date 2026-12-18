@@ -92,7 +92,8 @@ const VOCABULARY: { entity: string; fields: Record<string, unknown> }[] = [
 
 /**
  * What Activity shows of the house, as the messaging designs do: a mention and a reply to the person
- * viewing, people reacting to something they wrote, and people going to the event they started.
+ * viewing, people reacting to something they wrote, people going to the event they started, and a
+ * chore somebody gave them. The decision put to the house waits on them too, from the example itself.
  * Times are counted back from when the preview opens, so Today and Earlier both have rows.
  */
 /** The space collection (`Space.root`), which the example's fixture does not carry. */
@@ -171,6 +172,15 @@ function activitySample(me: string, people: string[]): FixtureRecord[] {
       relations: { node: 'larch-activity-party' },
       author: priya ?? ade,
       createdAt: ago(28),
+    },
+    // A part somebody gave the person, which waits on them under Needs you: the meters nobody reads.
+    {
+      entity: 'Involvement',
+      id: 'larch-activity-assigned',
+      fields: { agent: me, kind: 'assignee' },
+      relations: { node: 'larch-chore-3' },
+      author: rosa ?? ade,
+      createdAt: ago(0.04),
     },
   ];
 }

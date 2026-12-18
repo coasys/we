@@ -1,5 +1,5 @@
 import type { SchemaNode, SchemaProp, TemplateSchema } from '@we/schema-shared';
-import { badgedAvatar, toggleChip } from '@we/template-kit';
+import { badgedAvatar, stepPath, toggleChip } from '@we/template-kit';
 
 const text = (children: SchemaNode['children'], props: Record<string, SchemaProp> = {}): SchemaNode => ({
   type: 'we-text',
@@ -20,8 +20,12 @@ const KEPT = `(${FILTERS.reduce(
   (rest, f) => `local.filter == '${f.key}' ? [${f.kinds.map((k) => `'${k}'`).join(', ')}] : ${rest}`,
   'null',
 )})`;
-/** The rows the filters keep. */
-const SHOWN = `weApp.activity.items.filter(i, (local.space == '' || i.spaceId == local.space) && (${KEPT} == null || indexOf(${KEPT}, i.kind) >= 0))`;
+/** The rows the filters keep; none while only what waits on the person is asked for. */
+const SHOWN = `weApp.activity.items.filter(i, local.filter != 'needs' && (local.space == '' || i.spaceId == local.space) && (${KEPT} == null || indexOf(${KEPT}, i.kind) >= 0))`;
+/** What is waiting on the person, in the space chosen, under All and Needs you. */
+const NEEDS = `weApp.activity.needs.filter(n, (local.filter == 'all' || local.filter == 'needs') && (local.space == '' || n.spaceId == local.space))`;
+/** Whether the row opened is one of what waits, rather than something that happened. */
+const NEED_OPEN = 'count(filter(weApp.activity.needs, { id: local.selected })) > 0';
 
 const DID = {
   reply: "'replied to your post'",
@@ -38,12 +42,12 @@ const KIND_ICON =
   "{ reply: 'arrow-bend-up-left', mention: 'at', going: 'calendar-check', maybe: 'calendar-blank', reaction: 'heart' }[item.kind]";
 
 /** A space's mark, small: its picture, or its letters on its own colour. */
-const spaceTile = (size: string): SchemaNode => ({
+const spaceTile = (size: string, of = 'item'): SchemaNode => ({
   type: 'we-avatar',
   props: {
-    image: { $: 'item.spaceAvatar' },
-    initials: { $: 'item.spaceName' },
-    hash: { $: 'item.spaceId' },
+    image: { $: `${of}.spaceAvatar` },
+    initials: { $: `${of}.spaceName` },
+    hash: { $: `${of}.spaceId` },
     shape: 'tile',
     fill: 'vivid',
     size,
@@ -82,98 +86,360 @@ const sentence: SchemaNode = text(
 );
 
 /** One thing that happened: who, what they did, what they said, and in which space and when. */
-const row: SchemaNode = {
-  type: '$agent',
-  props: { did: { $: 'item.author' }, as: 'person' },
-  children: [
-    {
-      type: 'we-button',
-      props: {
-        variant: 'bare',
-        width: '100%',
-        // Beside the list where there is room for it; where there is not, straight to it in its space.
-        onClick: {
-          $if: {
-            condition: { $: WIDE },
-            then: { $setLocal: 'selected', value: { $: 'item.id' } },
-            else: { $invoke: 'weApp.activity.openItem', args: [{ $: 'item.id' }] },
-          },
-        },
-      },
-      children: [
+export function activityRow(beside: boolean): SchemaNode {
+  return {
+    type: '$agent',
+    props: { did: { $: 'item.author' }, as: 'person' },
+    children: [
+      leaving(
         {
-          type: 'Row',
+          type: 'we-button',
           props: {
+            variant: 'bare',
             width: '100%',
-            gap: '300',
-            px: '10px',
-            py: '300',
-            ay: 'start',
-            textAlign: 'left',
-            r: '500',
-            bg: { $: `${WIDE} && local.selected == item.id ? 'surface-raised' : 'transparent'` },
-            hoverProps: { bg: { $: `${WIDE} && local.selected == item.id ? 'surface-raised' : 'surface-hover'` } },
+            // Beside the list where there is room for it; where there is not, straight to it in its space.
+            onClick: pressRow(beside, 'item'),
           },
           children: [
-            badgedAvatar({
-              avatar: { src: { $: 'person.avatar' }, name: { $: 'person.name' }, hash: { $: 'person.did' } },
-              size: '34px',
-              badge: { icon: { $: KIND_ICON }, tone: 'neutral' },
-            }),
             {
-              type: 'Column',
-              props: { flex: '1', minWidth: '0', gap: '200' },
-              children: [
-                sentence,
-                {
-                  type: '$if',
-                  props: {
-                    condition: { $: 'item.text' },
-                    then: {
-                      type: 'Row',
-                      props: { borderLeft: '2px solid border-strong', pl: '300' },
-                      children: [
-                        text([{ $: 'item.text' }], {
-                          fontSize: '200',
-                          color: 'text-muted',
-                          truncate: true,
-                          minWidth: '0',
-                        }),
-                      ],
-                    },
+              type: 'Row',
+              props: {
+                width: '100%',
+                gap: '300',
+                px: '10px',
+                py: '300',
+                ay: 'start',
+                textAlign: 'left',
+                r: '500',
+                bg: {
+                  $: beside
+                    ? `${WIDE} && local.selected == item.id ? 'surface-raised' : 'transparent'`
+                    : "'transparent'",
+                },
+                hoverProps: {
+                  bg: {
+                    $: beside
+                      ? `${WIDE} && local.selected == item.id ? 'surface-raised' : 'surface-hover'`
+                      : "'surface-hover'",
                   },
                 },
+              },
+              children: [
+                badgedAvatar({
+                  avatar: { src: { $: 'person.avatar' }, name: { $: 'person.name' }, hash: { $: 'person.did' } },
+                  size: '34px',
+                  badge: { icon: { $: KIND_ICON }, tone: 'neutral' },
+                }),
                 {
-                  type: 'Row',
-                  props: { gap: '200', ay: 'center' },
+                  type: 'Column',
+                  props: { flex: '1', minWidth: '0', gap: '200' },
                   children: [
-                    spaceTile('16px'),
-                    text([{ $: 'item.spaceName' }], { fontSize: '100', color: 'text-muted', truncate: true }),
-                    text(['·'], { fontSize: '100', color: 'text-faint' }),
+                    sentence,
                     {
-                      type: 'we-timestamp',
-                      props: { value: { $: 'item.at' }, glance: true, fontSize: '100', color: 'text-faint' },
+                      type: '$if',
+                      props: {
+                        condition: { $: 'item.text' },
+                        then: {
+                          type: 'Row',
+                          props: { borderLeft: '2px solid border-strong', pl: '300' },
+                          children: [
+                            text([{ $: 'item.text' }], {
+                              fontSize: '200',
+                              color: 'text-muted',
+                              truncate: true,
+                              minWidth: '0',
+                            }),
+                          ],
+                        },
+                      },
+                    },
+                    {
+                      type: 'Row',
+                      props: { gap: '200', ay: 'center' },
+                      children: [
+                        spaceTile('16px'),
+                        text([{ $: 'item.spaceName' }], { fontSize: '100', color: 'text-muted', truncate: true }),
+                        text(['·'], { fontSize: '100', color: 'text-faint' }),
+                        {
+                          type: 'we-timestamp',
+                          props: { value: { $: 'item.at' }, glance: true, fontSize: '100', color: 'text-faint' },
+                        },
+                      ],
                     },
                   ],
                 },
-              ],
-            },
-            {
-              type: '$if',
-              props: {
-                condition: { $: 'item.isNew' },
-                then: {
-                  type: 'Column',
-                  props: { width: '7px', height: '7px', r: 'full', bg: 'accent', mt: '6px', flexShrink: '0' },
+                {
+                  type: '$if',
+                  props: {
+                    condition: { $: 'item.isNew' },
+                    then: {
+                      type: 'Column',
+                      props: { width: '7px', height: '7px', r: 'full', bg: 'accent', mt: '6px', flexShrink: '0' },
+                    },
+                  },
                 },
-              },
+              ],
             },
           ],
         },
-      ],
+        beside,
+      ),
+    ],
+  };
+}
+
+/** Where a row goes when pressed: beside the list where there is room on this page, else to it in its space. */
+function pressRow(beside: boolean, of: string): SchemaProp {
+  return beside
+    ? {
+        $if: {
+          condition: { $: WIDE },
+          then: { $setLocal: 'selected', value: { $: `${of}.id` } },
+          else: { $invoke: 'weApp.activity.openItem', args: [{ $: `${of}.id` }] },
+        },
+      }
+    : { $invoke: 'weApp.activity.openItem', args: [{ $: `${of}.id` }] };
+}
+
+/**
+ * A press that goes somewhere, in a quick look: it takes the popover with it (`we-popover`'s
+ * `data-popover-dismiss`). On the page it is the press alone.
+ */
+function leaving(node: SchemaNode, beside: boolean): SchemaNode {
+  return beside
+    ? node
+    : { type: 'div', props: { 'data-popover-dismiss': 'true', style: { display: 'contents' } }, children: [node] };
+}
+
+/** A small button on a row, answering it where it is. */
+function rowButton(label: string, onClick: SchemaProp, solid = false): SchemaNode {
+  return { type: 'we-button', props: { size: 'sm', variant: solid ? 'solid' : 'outline', onClick }, children: [label] };
+}
+
+/** What a row waiting on the person says: whose answer is asked on what, or who gave them what. */
+const needSentence: SchemaNode = text(
+  [
+    {
+      type: '$if',
+      props: {
+        condition: { $: "need.kind == 'step'" },
+        then: text(['Your answer is asked on '], { inline: true }),
+        else: text([{ $: 'person.name' }], { inline: true, fontWeight: 'medium' }),
+      },
+    },
+    {
+      type: '$if',
+      props: {
+        condition: { $: "need.kind == 'assigned'" },
+        then: text([{ $: "need.partName == 'Assigned' ? ' assigned you ' : ' put you on '" }], {
+          inline: true,
+          color: 'text-muted',
+        }),
+      },
+    },
+    text([{ $: "need.about != '' ? need.about : 'something'" }], { inline: true, fontWeight: 'medium' }),
+    {
+      type: '$if',
+      props: {
+        condition: { $: "need.kind == 'assigned' && need.partName != 'Assigned'" },
+        then: text([{ $: "' as ' + need.partName" }], { inline: true, color: 'text-muted' }),
+      },
     },
   ],
-};
+  { fontSize: '200', lineHeight: 'snug' },
+);
+
+/**
+ * One thing waiting on the person, with the answer to it on the row: a step asks for their say, and is
+ * put aside for later; a part somebody gave them is taken on, or turned down.
+ *
+ * `beside`: pressing it opens it beside the list where there is room — on the Activity page; in a
+ * quick look, it goes straight to it in its space.
+ */
+export function needRow(beside: boolean): SchemaNode {
+  const selected = beside ? `${WIDE} && local.selected == need.id` : 'false';
+  return {
+    type: '$agent',
+    props: { did: { $: 'need.author' }, as: 'person' },
+    children: [
+      {
+        type: 'Row',
+        props: {
+          width: '100%',
+          gap: '300',
+          px: '10px',
+          py: '300',
+          ay: 'start',
+          r: '500',
+          bg: { $: `${selected} ? 'surface-raised' : 'transparent'` },
+        },
+        children: [
+          {
+            type: '$if',
+            props: {
+              condition: { $: "need.kind == 'step'" },
+              // A step is the flow's, not a person's: its mark is a hand raised, on the colour of something asked.
+              then: {
+                type: 'Column',
+                props: {
+                  width: '34px',
+                  height: '34px',
+                  r: '400',
+                  bg: 'orange-soft',
+                  ax: 'center',
+                  ay: 'center',
+                  flexShrink: '0',
+                },
+                children: [{ type: 'we-icon', props: { name: 'hand-pointing', size: 'sm', color: 'orange-text' } }],
+              },
+              else: badgedAvatar({
+                avatar: { src: { $: 'person.avatar' }, name: { $: 'person.name' }, hash: { $: 'person.did' } },
+                size: '34px',
+                badge: { icon: 'user-plus', tone: 'neutral' },
+              }),
+            },
+          },
+          {
+            type: 'Column',
+            props: { flex: '1', minWidth: '0', gap: '200' },
+            children: [
+              leaving(
+                {
+                  type: 'we-button',
+                  props: { variant: 'bare', width: '100%', onClick: pressRow(beside, 'need') },
+                  children: [
+                    {
+                      type: 'Column',
+                      props: { width: '100%', gap: '200', textAlign: 'left' },
+                      children: [
+                        needSentence,
+                        {
+                          type: '$if',
+                          props: {
+                            condition: { $: "need.note != ''" },
+                            then: {
+                              type: 'Row',
+                              props: { borderLeft: '2px solid border-strong', pl: '300' },
+                              children: [
+                                text([{ $: 'need.note' }], {
+                                  fontSize: '200',
+                                  color: 'text-muted',
+                                  truncate: true,
+                                  minWidth: '0',
+                                }),
+                              ],
+                            },
+                          },
+                        },
+                        {
+                          type: 'Row',
+                          props: { gap: '200', ay: 'center' },
+                          children: [
+                            spaceTile('16px', 'need'),
+                            text([{ $: 'need.spaceName' }], { fontSize: '100', color: 'text-muted', truncate: true }),
+                            {
+                              type: '$if',
+                              props: {
+                                condition: { $: "need.at != ''" },
+                                then: {
+                                  type: 'Row',
+                                  props: { gap: '200', ay: 'center' },
+                                  children: [
+                                    text(['·'], { fontSize: '100', color: 'text-faint' }),
+                                    {
+                                      type: 'we-timestamp',
+                                      props: {
+                                        value: { $: 'need.at' },
+                                        glance: true,
+                                        fontSize: '100',
+                                        color: 'text-faint',
+                                      },
+                                    },
+                                  ],
+                                },
+                              },
+                            },
+                          ],
+                        },
+                      ],
+                    },
+                  ],
+                },
+                beside,
+              ),
+              {
+                type: '$if',
+                props: {
+                  condition: { $: "need.kind == 'step'" },
+                  then: {
+                    type: 'Row',
+                    props: { gap: '200', pt: '100' },
+                    children: [
+                      leaving(rowButton('Have your say', pressRow(beside, 'need'), true), beside),
+                      rowButton('Later', { $invoke: 'weApp.activity.later', args: [{ $: 'need.id' }] }),
+                    ],
+                  },
+                  else: {
+                    type: 'Row',
+                    props: { gap: '200', pt: '100' },
+                    children: [
+                      rowButton('Accept', { $invoke: 'weApp.activity.accept', args: [{ $: 'need.id' }] }),
+                      rowButton('Can’t', { $invoke: 'weApp.activity.decline', args: [{ $: 'need.id' }] }),
+                    ],
+                  },
+                },
+              },
+            ],
+          },
+          {
+            type: '$if',
+            props: {
+              condition: { $: 'need.isNew' },
+              then: {
+                type: 'Column',
+                props: { width: '7px', height: '7px', r: 'full', bg: 'accent', mt: '6px', flexShrink: '0' },
+              },
+            },
+          },
+        ],
+      },
+    ],
+  };
+}
+
+/** A group's heading: small capitals, with how many where that is worth saying. */
+const groupHeading = (label: string, count?: string): SchemaNode => ({
+  type: 'Row',
+  props: { gap: '200', ay: 'baseline', px: '10px', pt: '400', pb: '200' },
+  children: [
+    text([label], {
+      color: 'text-faint',
+      textTransform: 'uppercase',
+      letterSpacing: 'wide',
+      fontWeight: 'medium',
+      fontSize: '11px',
+    }),
+    ...(count ? [text([{ $: count }], { color: 'orange-text', fontWeight: 'medium', fontSize: '11px' })] : []),
+  ],
+});
+
+/** What is waiting on the person, first in the list, under its own heading. */
+export function needsGroup(items: string, beside: boolean, heading = true): SchemaNode {
+  return {
+    type: '$if',
+    props: {
+      condition: { $: `count(${items}) > 0` },
+      then: {
+        type: 'Column',
+        props: { gap: '2px' },
+        children: [
+          ...(heading ? [groupHeading('Needs you', `count(${items})`)] : []),
+          { type: '$each', props: { items: { $: items }, as: 'need' }, children: [needRow(beside)] },
+        ],
+      },
+    },
+  };
+}
 
 const nothing: SchemaNode = {
   type: 'Column',
@@ -262,7 +528,7 @@ const spaceFilter: SchemaNode = {
 const filters: SchemaNode = {
   type: 'Row',
   props: { gap: '200', ay: 'center', px: '100', overflowX: 'auto', flexShrink: '0' },
-  children: [chip('all', 'All'), ...FILTERS.map((f) => chip(f.key, f.label)), spaceFilter],
+  children: [chip('all', 'All'), chip('needs', 'Needs you'), ...FILTERS.map((f) => chip(f.key, f.label)), spaceFilter],
 };
 
 /** One group of rows under a heading, drawn only when it has any. */
@@ -274,17 +540,12 @@ const group = (label: string, which: string): SchemaNode => ({
       type: 'Column',
       props: { gap: '2px' },
       children: [
-        text([label], {
-          color: 'text-faint',
-          px: '10px',
-          pt: '400',
-          pb: '200',
-          textTransform: 'uppercase',
-          letterSpacing: 'wide',
-          fontWeight: 'medium',
-          fontSize: '11px',
-        }),
-        { type: '$each', props: { items: { $: `${SHOWN}.filter(i, ${which})` }, as: 'item' }, children: [row] },
+        groupHeading(label),
+        {
+          type: '$each',
+          props: { items: { $: `${SHOWN}.filter(i, ${which})` }, as: 'item' },
+          children: [activityRow(true)],
+        },
       ],
     },
   },
@@ -293,9 +554,12 @@ const group = (label: string, which: string): SchemaNode => ({
 const list: SchemaNode = {
   type: '$if',
   props: {
-    condition: { $: `count(${SHOWN}) > 0` },
-    // What happened today, then the rest.
-    then: { type: 'Column', children: [group('Today', 'i.today'), group('Earlier', '!i.today')] },
+    condition: { $: `count(${SHOWN}) + count(${NEEDS}) > 0` },
+    // What is waiting on the person, then what happened today, then the rest.
+    then: {
+      type: 'Column',
+      children: [needsGroup(NEEDS, true), group('Today', 'i.today'), group('Earlier', '!i.today')],
+    },
     else: {
       type: '$if',
       props: {
@@ -308,11 +572,22 @@ const list: SchemaNode = {
         else: {
           type: '$if',
           props: {
-            condition: { $: 'count(weApp.activity.items) > 0' },
+            condition: {
+              $: "count(weApp.activity.items) + count(weApp.activity.needs) > 0 || local.filter == 'needs'",
+            },
             then: {
               type: 'Column',
               props: { ax: 'center', px: '500', py: '800' },
-              children: [text(['Nothing here with these filters.'], { fontSize: '200', color: 'text-muted' })],
+              children: [
+                text(
+                  [
+                    {
+                      $: "local.filter == 'needs' ? 'Nothing is waiting on you.' : 'Nothing here with these filters.'",
+                    },
+                  ],
+                  { fontSize: '200', color: 'text-muted' },
+                ),
+              ],
             },
             else: nothing,
           },
@@ -322,11 +597,269 @@ const list: SchemaNode = {
   },
 };
 
+/** One thing said under a record: who, when, and what, as a line of a conversation. */
+const replyLine: SchemaNode = {
+  type: '$agent',
+  props: { did: { $: 'reply.author' }, as: 'person' },
+  children: [
+    {
+      type: 'Column',
+      props: { gap: '100' },
+      children: [
+        {
+          type: 'Row',
+          props: { gap: '200', ay: 'baseline', pl: '44px' },
+          children: [
+            text([{ $: 'person.name' }], { fontSize: '11px', fontWeight: 'medium', color: 'text-muted' }),
+            {
+              type: 'we-timestamp',
+              props: { value: { $: 'reply.at' }, glance: true, fontSize: '11px', color: 'text-faint' },
+            },
+          ],
+        },
+        {
+          type: 'Row',
+          props: { gap: '300', ay: 'end' },
+          children: [
+            {
+              type: 'we-avatar',
+              props: {
+                image: { $: 'person.avatar' },
+                initials: { $: 'person.name' },
+                hash: { $: 'person.did' },
+                shape: 'circle',
+                size: '32px',
+                flexShrink: '0',
+              },
+            },
+            {
+              type: 'Column',
+              props: { px: '300', py: '200', r: '500', bg: 'surface-raised', maxWidth: '560px' },
+              children: [text([{ $: 'reply.text' }], { fontSize: '200', whiteSpace: 'pre-wrap' })],
+            },
+          ],
+        },
+      ],
+    },
+  ],
+};
+
+/** The answer to a step, in the pane: a word under the record, and the vote itself. */
+const answerBox: SchemaNode = {
+  type: 'Column',
+  props: { gap: '300', p: '400', r: '600', bg: 'surface', border: '1px solid accent-border' },
+  children: [
+    text(['Your answer'], { fontSize: '200', fontWeight: 'medium' }),
+    {
+      type: 'we-input',
+      props: {
+        label: 'Your answer',
+        placeholder: 'What would you weigh up?',
+        value: { $: 'local.answer' },
+        onInput: { $setLocal: 'answer', value: { $: 'event.detail' } },
+      },
+    },
+    {
+      type: 'Row',
+      props: { gap: '200', ay: 'center' },
+      children: [
+        {
+          type: 'we-button',
+          props: {
+            size: 'sm',
+            variant: 'outline',
+            disabled: { $: "trim(local.answer) == ''" },
+            onClick: [
+              { $invoke: 'weApp.activity.reply', args: [{ $: 'need.id' }, { $: 'local.answer' }] },
+              { $setLocal: 'answer', value: '' },
+            ],
+          },
+          children: ['Reply'],
+        },
+        { type: 'Column', props: { flex: '1' } },
+        {
+          type: 'we-button',
+          props: {
+            size: 'sm',
+            variant: 'outline',
+            onClick: { $invoke: 'weApp.activity.against', args: [{ $: 'need.id' }] },
+          },
+          children: ['Against'],
+        },
+        {
+          type: 'we-button',
+          props: {
+            size: 'sm',
+            variant: 'solid',
+            onClick: [
+              { $invoke: 'weApp.activity.agree', args: [{ $: 'need.id' }, { $: 'trim(local.answer)' }] },
+              { $setLocal: 'answer', value: '' },
+            ],
+          },
+          children: [{ $: 'need.agree' }],
+        },
+      ],
+    },
+  ],
+};
+
+/**
+ * What waits on the person, opened beside the list: the record itself — where it is, what it says, the
+ * flow it is going through as a line of steps, what was said under it — and the answer, there.
+ */
+const needPane: SchemaNode = {
+  type: '$each',
+  props: { items: { $: 'filter(weApp.activity.needs, { id: local.selected }, 1)' }, as: 'need' },
+  children: [
+    {
+      type: 'Column',
+      $localState: { answer: { type: 'string', initial: '' } },
+      children: [
+        {
+          type: 'Row',
+          props: {
+            gap: '200',
+            ay: 'center',
+            px: '500',
+            py: '300',
+            minHeight: '60px',
+            borderBottom: '1px solid border',
+          },
+          children: [
+            spaceTile('18px', 'need'),
+            text([{ $: 'need.spaceName' }], { fontSize: '200', color: 'text-muted', truncate: true }),
+            {
+              type: '$if',
+              props: {
+                condition: { $: "need.kind == 'step'" },
+                then: {
+                  type: 'Row',
+                  props: { gap: '200', ay: 'center', minWidth: '0' },
+                  children: [
+                    { type: 'we-icon', props: { name: 'caret-right', size: 'xs', color: 'text-faint' } },
+                    text([{ $: 'need.workflowLabel' }], { fontSize: '200', color: 'text-muted', truncate: true }),
+                  ],
+                },
+              },
+            },
+            { type: 'Column', props: { flex: '1' } },
+            {
+              type: 'we-button',
+              props: {
+                size: 'sm',
+                variant: 'outline',
+                text: 'Open in space',
+                onClick: { $invoke: 'weApp.activity.openItem', args: [{ $: 'need.id' }] },
+              },
+              children: [{ type: 'we-icon', slot: 'start', props: { name: 'arrow-square-out' } }],
+            },
+          ],
+        },
+        {
+          type: 'Column',
+          props: { gap: '400', px: '600', py: '600', maxWidth: '760px' },
+          children: [
+            {
+              type: 'Row',
+              children: [
+                {
+                  type: 'we-tag',
+                  props: { bg: 'selected', color: 'on-selected' },
+                  children: [
+                    {
+                      type: 'we-icon',
+                      props: { name: { $: "need.kind == 'step' ? 'flow-arrow' : 'user-plus'" }, size: 'xs' },
+                    },
+                    { $: "need.kind == 'step' ? need.workflowLabel + ' · ' + need.stateLabel : need.partName" },
+                  ],
+                },
+              ],
+            },
+            text([{ $: "need.about != '' ? need.about : 'Something waiting on you'" }], {
+              tag: 'h2',
+              fontSize: '28px',
+              fontWeight: 'regular',
+            }),
+            {
+              type: '$if',
+              props: {
+                condition: { $: "need.text != ''" },
+                then: text([{ $: 'need.text' }], { fontSize: '200', color: 'text-muted', lineHeight: 'relaxed' }),
+              },
+            },
+            {
+              type: '$if',
+              props: {
+                condition: { $: "need.kind == 'step'" },
+                // The step it stands at is the one asking, with how far the asking has come.
+                then: stepPath({
+                  items: { $: 'need.steps' },
+                  label: {
+                    $: "step.stage == 'current' ? step.label + ' · ' + need.soFar + ' of ' + need.needed : step.label",
+                  },
+                  tone: { $: "step.stage == 'current' ? 'orange' : ''" },
+                }),
+              },
+            },
+            {
+              type: 'Column',
+              props: { gap: '400', pt: '400', borderTop: '1px solid border' },
+              children: [
+                { type: '$each', props: { items: { $: 'need.replies ?? []' }, as: 'reply' }, children: [replyLine] },
+                {
+                  type: '$if',
+                  props: {
+                    condition: { $: "need.kind == 'step'" },
+                    then: answerBox,
+                    else: {
+                      type: '$agent',
+                      props: { did: { $: 'need.author' }, as: 'person' },
+                      children: [
+                        {
+                          type: 'Column',
+                          props: { gap: '300' },
+                          children: [
+                            text(
+                              [
+                                {
+                                  $: "person.name + (need.partName == 'Assigned' ? ' assigned this to you.' : ' put you on this as ' + need.partName + '.')",
+                                },
+                              ],
+                              { fontSize: '200', color: 'text-muted' },
+                            ),
+                            {
+                              type: 'Row',
+                              props: { gap: '200' },
+                              children: [
+                                rowButton(
+                                  'Accept',
+                                  { $invoke: 'weApp.activity.accept', args: [{ $: 'need.id' }] },
+                                  true,
+                                ),
+                                rowButton('Can’t', { $invoke: 'weApp.activity.decline', args: [{ $: 'need.id' }] }),
+                              ],
+                            },
+                          ],
+                        },
+                      ],
+                    },
+                  },
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    },
+  ],
+};
+
 /** The row opened, beside the list: where it is, what it is about, who said what, and the way to it. */
 const preview: SchemaNode = {
   type: 'Column',
   props: { flex: '1', minWidth: '0', height: '100%', overflowY: 'auto', borderLeft: '1px solid border', bg: 'page' },
   children: [
+    needPane,
     {
       type: '$each',
       props: { items: { $: 'filter(weApp.activity.items, { id: local.selected }, 1)' }, as: 'item' },
@@ -442,7 +975,7 @@ const preview: SchemaNode = {
     {
       type: '$if',
       props: {
-        condition: { $: 'count(filter(weApp.activity.items, { id: local.selected })) == 0' },
+        condition: { $: `count(filter(weApp.activity.items, { id: local.selected })) == 0 && !(${NEED_OPEN})` },
         then: {
           type: 'Column',
           props: { flex: '1', ax: 'center', ay: 'center', gap: '200', p: '600' },
@@ -492,6 +1025,25 @@ const heading: SchemaNode = {
               children: [{ type: 'we-icon', props: { name: 'checks' } }],
             },
           },
+        },
+      },
+    },
+    // What the person hears about, and from where: their Notifications settings. A phone has the
+    // glyph for marking read alone beside the title, as the designs do; Settings is a tab away.
+    {
+      type: '$if',
+      props: {
+        condition: { $: WIDE },
+        then: {
+          type: 'we-button',
+          props: {
+            variant: 'ghost',
+            size: 'sm',
+            label: 'Notification settings',
+            color: 'text-muted',
+            onClick: { $invoke: 'shell.openView', args: ['settings', '/notifications'] },
+          },
+          children: [{ type: 'we-icon', props: { name: 'gear-six' } }],
         },
       },
     },
@@ -549,3 +1101,97 @@ export const activityTemplate: TemplateSchema = {
     },
   ],
 };
+
+/** How many of what happened a quick look shows, under what is waiting. */
+const QUICK = 4;
+
+/**
+ * Activity at a glance, in a popover from the rail's bell: what is waiting on the person, with its
+ * answers on the rows, then the newest of what happened — and the way to all of it. The space the
+ * person is in stays where it is behind it; a row pressed goes to its record and takes the popover
+ * with it. `after` is what the rail does behind a press that goes somewhere (closing itself on a phone).
+ */
+export function activityQuickLook(after: SchemaProp[] = []): SchemaNode {
+  return {
+    type: 'Column',
+    props: {
+      width: '420px',
+      maxHeight: '70vh',
+      bg: 'surface',
+      border: '1px solid border',
+      r: '600',
+      shadow: 'xl',
+      overflow: 'hidden',
+    },
+    children: [
+      {
+        type: 'Row',
+        props: { gap: '200', ay: 'center', px: '400', py: '300', borderBottom: '1px solid border', flexShrink: '0' },
+        children: [
+          text(['Activity'], { flex: '1', fontSize: '300', fontWeight: 'medium' }),
+          {
+            type: 'we-button',
+            props: {
+              size: 'sm',
+              variant: 'outline',
+              text: 'Mark read',
+              disabled: { $: 'weApp.activity.unread == 0' },
+              onClick: { $invoke: 'weApp.activity.markSeen' },
+            },
+            children: [{ type: 'we-icon', slot: 'start', props: { name: 'checks' } }],
+          },
+        ],
+      },
+      {
+        type: 'Column',
+        props: { flex: '1', minHeight: '0', overflowY: 'auto', px: '200', py: '200', gap: '2px' },
+        children: [
+          needsGroup('weApp.activity.needs', false, false),
+          {
+            type: '$each',
+            props: { items: { $: `slice(weApp.activity.items, 0, ${QUICK})` }, as: 'item' },
+            children: [activityRow(false)],
+          },
+          {
+            type: '$if',
+            props: {
+              condition: { $: 'count(weApp.activity.items) + count(weApp.activity.needs) == 0' },
+              then: {
+                type: 'Column',
+                props: { ax: 'center', px: '500', py: '700' },
+                children: [text(['Nothing yet.'], { fontSize: '200', color: 'text-muted' })],
+              },
+            },
+          },
+        ],
+      },
+      {
+        type: 'Row',
+        props: { px: '400', py: '300', borderTop: '1px solid border', flexShrink: '0' },
+        children: [
+          leaving(
+            {
+              type: 'we-button',
+              props: {
+                variant: 'bare',
+                color: 'accent-text',
+                fontSize: '200',
+                gap: '100',
+                ay: 'center',
+                // The page says it has all been seen, as the rail's press always did.
+                onClick: [
+                  { $invoke: 'weApp.apps.deactivateApp' },
+                  { $invoke: 'weApp.activity.markSeen' },
+                  { $invoke: 'shell.openView', args: ['activity'] },
+                  ...after,
+                ],
+              },
+              children: ['See everything', { type: 'we-icon', props: { name: 'caret-right', size: 'xs' } }],
+            },
+            false,
+          ),
+        ],
+      },
+    ],
+  };
+}

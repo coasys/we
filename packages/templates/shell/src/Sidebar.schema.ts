@@ -9,6 +9,7 @@ import {
   railShell,
 } from '@we/template-kit';
 
+import { activityQuickLook } from './Activity.schema';
 import { brandMark } from './brandMark';
 
 /**
@@ -286,7 +287,10 @@ const rail: SchemaNode = railShell({
             ]),
             // How many conversations wait on the person, counting requests from people they don't know.
             notice: {
-              when: { $: 'weApp.messages.unread > 0 || count(weApp.messages.requests) > 0' },
+              // None where the person turned Messages off in their notifications.
+              when: {
+                $: 'weApp.activity.preferences.inWe.messages != false && (weApp.messages.unread > 0 || count(weApp.messages.requests) > 0)',
+              },
               count: { $: 'weApp.messages.unread + count(weApp.messages.requests)' },
             },
           }),
@@ -294,27 +298,64 @@ const rail: SchemaNode = railShell({
         },
       },
     },
-    // What happened to the person across their spaces, where the app in use has Activity.
+    /*
+      What happened to the person across their spaces, where the app in use has Activity. The bell is a
+      quick look beside the rail, leaving the space where it is; the whole page is a press from there.
+      In the open rail (a phone's menu) the row goes to the page, as every other row goes somewhere.
+    */
     {
       type: '$if',
       props: {
         condition: { $: 'weApp.activity.available' },
         then: {
-          ...railItem({
-            ...tile,
-            tooltip: 'Activity',
-            icon: 'bell',
-            label: 'Activity',
-            active: { $: "shell.activeView == 'activity'" },
-            // Opening it is what says it has been seen, so the dot goes.
-            onClick: andClose([
-              { $invoke: 'weApp.apps.deactivateApp' },
-              { $invoke: 'weApp.activity.markSeen' },
-              { $invoke: 'shell.openView', args: ['activity'] },
-            ]),
-            notice: { when: { $: 'weApp.activity.unread > 0' } },
-          }),
+          type: 'Column',
           key: 'activity',
+          props: { width: '100%' },
+          children: [
+            {
+              type: 'Column',
+              props: { width: '100%', display: { $: "local.expanded ? 'flex' : 'none'" } },
+              children: [
+                railItem({
+                  tooltip: 'Activity',
+                  icon: 'bell',
+                  label: 'Activity',
+                  active: { $: "shell.activeView == 'activity'" },
+                  // Opening it is what says it has been seen, so the dot goes.
+                  onClick: andClose([
+                    { $invoke: 'weApp.apps.deactivateApp' },
+                    { $invoke: 'weApp.activity.markSeen' },
+                    { $invoke: 'shell.openView', args: ['activity'] },
+                  ]),
+                  notice: { when: { $: 'weApp.activity.unread > 0' } },
+                }),
+              ],
+            },
+            {
+              type: 'Row',
+              props: { width: '100%', ax: 'center', display: { $: "local.expanded ? 'none' : 'flex'" } },
+              children: [
+                {
+                  type: 'we-popover',
+                  props: { placement: 'right-start' },
+                  children: [
+                    {
+                      ...railItem({
+                        ...tile,
+                        tooltip: 'Activity',
+                        icon: 'bell',
+                        label: 'Activity',
+                        active: { $: "shell.activeView == 'activity'" },
+                        notice: { when: { $: 'weApp.activity.unread > 0' } },
+                      }),
+                      slot: 'trigger',
+                    },
+                    { type: 'div', slot: 'content', children: [activityQuickLook([closeOnPhone])] },
+                  ],
+                },
+              ],
+            },
+          ],
         },
       },
     },

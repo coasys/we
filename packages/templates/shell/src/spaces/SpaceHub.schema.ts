@@ -37,6 +37,7 @@ import { CONTENT_COUNT, CONTENT_QUERIES, spaceContentSection } from './SpaceCont
 import { spaceGraphSection } from './SpaceGraph.ts';
 import { spaceHowSection } from './SpaceHow.ts';
 import { spaceLookArea } from './SpaceLookArea.ts';
+import { spaceNotificationsCard } from './SpaceNotifications.ts';
 import { spacePeopleSection } from './SpacePeople.ts';
 import { communitySection, notAWeSpaceNotice, shareSection } from './SpaceSettings.ts';
 import { spaceViewsArea } from './SpaceViewsArea.ts';
@@ -499,6 +500,8 @@ const home: SchemaNode = {
     hero,
     inviteRow,
     { type: 'Grid', props: { columns: 2, gap: '200' }, children: PANEL_AREAS.map((area) => tile(area)) },
+    // What the person hears from the space: theirs alone, so on the hub rather than in an area.
+    spaceNotificationsCard,
     plainTile(ABOUT),
   ],
 };
