@@ -189,8 +189,8 @@ export interface HostingDeps {
    * re-read every {@link HOSTING_POLL_MS}. Absent: no polling.
    */
   live?: () => boolean;
-  /** The clock "last seen" and "online" are measured against. Defaults to `Date.now`. */
-  now?: () => number;
+  /** The clock "last seen" and "online" are measured against (`platform.now`). */
+  now: () => number;
 }
 
 /** How often the open Hosting page re-reads hosted users and the wallet. */
@@ -289,7 +289,7 @@ export function createHosting(deps: HostingDeps): HostingMembers {
   const [models, setModels] = r.signal<HostingModel[]>([]);
   const [rawHistory, setRawHistory] = r.signal<HostingHistory | null>(null);
   const [rawWallet, setRawWallet] = r.signal<HostingWallet | null>(null);
-  const clock = deps.now ?? (() => Date.now());
+  const clock = deps.now;
   /** When users were last read: "last seen" is measured against it, so it moves with each read. */
   const [readAt, setReadAt] = r.signal(clock());
   const [payout, setPayout] = r.signal(deps.storage?.getItem(HOSTING_PAYOUT_ADDRESS_KEY) ?? '');
