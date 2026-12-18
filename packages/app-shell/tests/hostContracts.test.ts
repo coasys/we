@@ -135,6 +135,20 @@ describe('a read status for every state member', () => {
   });
 });
 
+describe('reading the hosting index', () => {
+  it('holds the host list and the listing at loading until their reads answer', () => {
+    const loading = { state: 'loading' };
+    const bag = buildTemplateBag(
+      { hostingStore: { hosts: () => [], listing: () => null, hostsRead: () => loading, listingRead: () => loading } },
+      { grants: ['hosting'] },
+    ) as Record<string, Record<string, Record<string, unknown>>>;
+    expect(bag.weApp.hosting.hostsStatus).toEqual(loading);
+    expect(bag.weApp.hosting.listingStatus).toEqual(loading);
+    expect(bag.weApp.hosting).not.toHaveProperty('hostsRead');
+    expect(bag.weApp.hosting).not.toHaveProperty('listingRead');
+  });
+});
+
 describe('choosing a host from the hosting index', () => {
   const groupOf = (member: string) => {
     const spec = TEMPLATE_SURFACE.hostingStore[member];

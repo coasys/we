@@ -3909,6 +3909,12 @@
       "group": "hosting",
       "kind": "state"
     },
+    "hostingStore.hostsRead": {
+      "wiring": true
+    },
+    "hostingStore.listingRead": {
+      "wiring": true
+    },
     "hostingStore.address": {
       "group": "hosting",
       "kind": "state"

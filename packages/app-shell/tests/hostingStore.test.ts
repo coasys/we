@@ -577,4 +577,109 @@ describe.each(reactivityPorts)('hostingStore under %s', (_engine, makeReactivity
       expect(store.isListed()).toBe(true);
     });
   });
+
+  describe('hostingStore: overlapping host reads', () => {
+    it('keeps the newer answer when an older read fails after it', async () => {
+      let rejectFirst!: (e: Error) => void;
+      let calls = 0;
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(() => {
+          calls++;
+          if (calls === 1) return new Promise((_, reject) => (rejectFirst = reject));
+          return Promise.resolve({ ok: true, status: 200, json: async () => hostBody } as unknown as Response);
+        }),
+      );
+      const store = mount();
+      const first = store.loadHosts();
+      await store.loadHosts();
+      expect(store.hostListState()).toBe('ready');
+      rejectFirst(new TypeError('Failed to fetch'));
+      await first;
+      expect(store.hostListState()).toBe('ready');
+      expect(store.hostListError()).toBe('');
+      expect(store.hosts().map((h) => h.name)).toEqual(['Coasys cloud', 'Zed']);
+    });
+
+    it('keeps the newer failure when an older read succeeds after it', async () => {
+      let resolveFirst!: (r: Response) => void;
+      let calls = 0;
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(() => {
+          calls++;
+          if (calls === 1) return new Promise((resolve) => (resolveFirst = resolve));
+          return Promise.reject(new TypeError('Failed to fetch'));
+        }),
+      );
+      const store = mount();
+      const first = store.loadHosts();
+      await store.loadHosts();
+      expect(store.hostListState()).toBe('down');
+      resolveFirst({ ok: true, status: 200, json: async () => hostBody } as unknown as Response);
+      await first;
+      expect(store.hostListState()).toBe('down');
+      expect(store.hosts()).toEqual([]);
+    });
+  });
+
+  describe('hostingStore: read statuses', () => {
+    it('reads the host list as loading until the index answers, then ready, or error when it is down', async () => {
+      let answer!: (r: Response) => void;
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(() => new Promise((resolve) => (answer = resolve))),
+      );
+      const store = mount();
+      expect(store.hostsRead()).toEqual({ state: 'loading' });
+      const pending = store.loadHosts();
+      expect(store.hostsRead()).toEqual({ state: 'loading' });
+      answer({ ok: true, status: 200, json: async () => hostBody } as unknown as Response);
+      await pending;
+      expect(store.hostsRead()).toEqual({ state: 'ready' });
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async () => Promise.reject(new TypeError('Failed to fetch'))),
+      );
+      await store.loadHosts();
+      expect(store.hostsRead()).toMatchObject({ state: 'error', why: expect.stringMatching(/does not answer/) });
+    });
+
+    it('reads a deployment with no platform API as an error, not as an empty list', () => {
+      expect(mount(null).hostsRead()).toMatchObject({ state: 'error' });
+    });
+
+    it('reads the listing as loading until the backend answers, and an unavailable backend as an error', async () => {
+      const store = mount();
+      await settle();
+      expect(store.listingRead()).toMatchObject({ state: 'error' });
+      let answer!: (s: HostingStatusView) => void;
+      const slow = fakePort();
+      slow.port.status = () => new Promise((resolve) => (answer = resolve));
+      setPorts({ hosting: slow.port });
+      await settle();
+      expect(store.listingRead()).toEqual({ state: 'loading' });
+      answer({
+        config: { url: '', enabled: false },
+        hasOperator: true,
+        allowed: null,
+        listing: null,
+        remembered: null,
+        indexError: null,
+      });
+      await settle();
+      expect(store.listingRead()).toEqual({ state: 'ready' });
+    });
+
+    it('reads the listing as an error when the first read fails', async () => {
+      const fake = fakePort();
+      fake.port.status = async () => {
+        throw new Error('executor down');
+      };
+      setPorts({ hosting: fake.port });
+      const store = mount();
+      await settle();
+      expect(store.listingRead()).toEqual({ state: 'error', why: 'executor down' });
+    });
+  });
 });

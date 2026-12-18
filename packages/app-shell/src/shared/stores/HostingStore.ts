@@ -21,6 +21,7 @@
  */
 import type { BackendPorts, HostingStatusView, ListingText, OwnListingView } from '@we/backend-shared';
 import type { Accessor, ReactivityPort } from '@we/reactivity';
+import { LOADING, type ReadStatus, READY } from '@we/schema-shared';
 
 import { type HostEntry, hostIndexUrl, normaliseHostAddress, readHostIndex } from '../hostIndex';
 import {
@@ -66,6 +67,10 @@ export interface HostingStore {
   hostListState: Accessor<HostListState>;
   /** The line to show when the index did not answer; empty otherwise. */
   hostListError: Accessor<string>;
+  /** The host list's read status: `loading` until the index answers, `error` when it is down or not named. */
+  hostsRead: Accessor<ReadStatus>;
+  /** The device's listing read status: `error` where the backend cannot list, `loading` until it answers. */
+  listingRead: Accessor<ReadStatus>;
   loadHosts: () => Promise<void>;
   /** The address typed under "Add by its address". */
   address: Accessor<string>;
@@ -135,14 +140,23 @@ export function createHostingStore({
   const [address, setAddress] = signal('');
   const [chosen, setChosen] = signal<HostChoice | null>(null);
 
+  // Each read takes a number; only the latest one may write, so an older read ending late changes nothing.
+  let hostsRequest = 0;
+  const [hostsAnswered, setHostsAnswered] = signal(false);
+
   async function loadHosts(): Promise<void> {
     if (!indexUrl) return;
+    const mine = ++hostsRequest;
     setHostListState('loading');
     try {
-      setEntries(await readHostIndex(indexUrl));
+      const read = await readHostIndex(indexUrl);
+      if (mine !== hostsRequest) return;
+      setEntries(read);
       setHostListError('');
+      setHostsAnswered(true);
       setHostListState('ready');
     } catch (e) {
+      if (mine !== hostsRequest) return;
       setEntries([]);
       setHostListError(`The hosting index does not answer. ${message(e)}`);
       setHostListState('down');
@@ -256,6 +270,24 @@ export function createHostingStore({
     hosts: memo(() => entries().map(hostRow)),
     hostListState,
     hostListError,
+    hostsRead: () => {
+      switch (hostListState()) {
+        case 'ready':
+          return READY;
+        case 'down':
+          return { state: 'error', why: hostListError() };
+        case 'unconfigured':
+          return { state: 'error', why: 'This deployment names no hosting index.' };
+        default:
+          // Asked again after an answer, the earlier answer stands; asked for the first time, none yet.
+          return hostsAnswered() ? { state: 'stale' } : LOADING;
+      }
+    },
+    listingRead: () => {
+      if (!available()) return { state: 'error', why: 'This backend cannot list a device in the hosting index.' };
+      if (loaded()) return READY;
+      return error() ? { state: 'error', why: error() } : LOADING;
+    },
     loadHosts,
     address,
     setAddress: (value) => setAddress(String(value ?? '')),

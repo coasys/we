@@ -2040,6 +2040,10 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     hosts: state('hosting'),
     hostListState: state('hosting'),
     hostListError: state('hosting'),
+    // Read as the list's status (`STATUS_OF`), never by name.
+    hostsRead: WIRING,
+    // Read as the listing's status (`STATUS_OF`), never by name.
+    listingRead: WIRING,
     address: state('hosting'),
     addressProblem: state('hosting'),
     chosen: state('hosting'),
@@ -3229,6 +3233,8 @@ export const STATUS_OF: ReadonlyMap<string, readonly [store: string, flag: strin
       [['weApp.keys.status'], 'identityStore', 'statusLoaded'],
       [['weApp.keys.keyLog'], 'identityStore', 'keyLogLoaded'],
       [['weApp.devices.devices'], 'deviceStore', 'devicesLoaded'],
+      [['weApp.hosting.hosts'], 'hostingStore', 'hostsRead'],
+      [['weApp.hosting.listing'], 'hostingStore', 'listingRead'],
       [['weApp.recordTypes.spaceDefined'], 'shapeStore', 'shapesLoaded'],
     ] as const
   ).flatMap(([paths, store, flag]) => paths.map((path) => [path, [store, flag]] as const)),
