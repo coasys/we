@@ -155,10 +155,11 @@ export async function startExecutor({
  */
 export async function signUp(executor, email, password = 'test123') {
   await within(executor.admin.agent.createUser(email, password), 120_000, 'agent.createUser');
-  await executor.admin.runtime.setUserFreeAccess?.(email, true);
   const token = await within(executor.admin.agent.loginUser(email, password), 60_000, 'agent.loginUser');
   const client = new Ad4mClient(executor.url, token);
   const { did } = await within(client.agent.me(), 60_000, 'agent.me');
+  // Accounts are keyed by DID since ad4m 5afb974b4: free access is set on the DID, not the email.
+  await executor.admin.runtime.setUserFreeAccess?.(did, true);
   return { email, password, token, did, client };
 }
 
