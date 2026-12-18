@@ -22,7 +22,7 @@ tooling, is [`contracts.json`](contracts.json).
 | [Record types](#record-types) | `recordTypes` | 0.6.0 | 7 |
 | [Workflows](#workflows) | `workflows` | 0.6.0 | 16 |
 | [History](#history) | `history` | 0.1.0 | 3 |
-| [Shell](#shell) | `shell` | 0.7.0 | 29 |
+| [Shell](#shell) | `shell` | 0.7.0 | 30 |
 
 ## navigation
 
@@ -413,6 +413,7 @@ Defined by [workflows/README.md](../workflows/README.md): each member names its 
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | `shell.spaces` | `{ id: string, spaceId: string, recordId: string, name: string, description: string, avatar: string, kind: 'personal' \| 'shared' \| 'foreign' \| 'joinable', loading: boolean, canAdminister: boolean \| null, discovery: 'listed' \| 'hidden', location: { latitude?: number, longitude?: number, city?: string, country?: string, countryCode?: string } \| null, defaultTemplateId: string, defaultThemeId: string }[]` | `spaces` | `spaces` | `landed` | `on-visit` | — | The person’s spaces, in the order they keep them: every space they hold, a row each, then the ones their order does not name yet in the order the host came to hold them. Where the host offers a space everybody may join and the person has not, a row for joining it comes first (`kind` `joinable`, known by its `spaceId`, with no `recordId`). `id` is the person’s own id for the space, `spaceId` the one it is reached at — `navigation.navigateToSpace` takes either. `kind` is `shared` or `personal` for a space, and `foreign` for something held that is not one yet, which includes a space whose own record has not been read, while `loading` says so. `canAdminister` says the person administers the space, as `spaceSettings.canAdministerCurrentSpace` defines it, and is `null` while the host has not yet read that space’s rules; a host reads them when something offers that space’s settings, never all at once. A row carries no link for reaching the space from outside. A template filters the rows (by `kind`) or sorts them again; the order itself is the host’s to keep. Which spaces there are, and this person’s own changes to one, arrive live; a change somebody else makes to a space arrives at the latest when that space is next on screen. Granted as `spaces`, apart from the rest of `shell`: a space template sees only the space it is in, so it is held by the app’s own chrome, and by an app or a built-in that the person or the host let see which spaces they are in. |
 | `shell.activeView` | `string` | `navigation` | `view` | `held` | `on-visit` | — | The view open above everything: `settings`, `profile`, `about`, one of the app’s own pages by its id, or another view of the host’s own. Empty while none is. |
+| `shell.viewPath` | `string \| null` | `navigation` | `view` | `held` | `on-visit` | — | Where inside the open view it stands, as a path with its query (`/users`, `/spaces/space?id=…`); null before the view has said. A rail lights the entry for one page of a view with it. |
 | `shell.spaceSettingsOpen` | `boolean` | `navigation` | `spaceSettings` | `held` | `on-visit` | — | The panel of the space’s settings is open. |
 | `shell.assistantOpen` | `boolean` | `navigation` | `assistant` | `held` | `on-visit` | — | The assistant is open: the agent that builds a space while somebody talks to it, one panel for the whole app holding the person’s own conversations and each space’s. It opens by itself on a space that is new and nothing has been built in, unless the person closed it there. |
 | `shell.assistantNotice` | `"unread" \| "waiting" \| null` | `navigation` | `assistant` | `held` | `on-visit` | — | Whether any of the assistant’s conversations has something the person has not seen: `unread` for a reply that came back while they were elsewhere, `waiting` for a question or options it waits on them for, which wants a stronger mark. Null for nothing. For a dot on the way into the assistant. |
@@ -451,7 +452,7 @@ Defined by [workflows/README.md](../workflows/README.md): each member names its 
 | Event | Changes | When |
 | --- | --- | --- |
 | `spaces` | `shell.spaces` | A space was made, joined, left or put in another place in the person’s order, what a space says of itself was read or changed, or whether the person administers it was read. |
-| `view` | `shell.activeView` | A view above everything was opened or closed. |
+| `view` | `shell.activeView`, `shell.viewPath` | A view above everything was opened or closed, or moved to another of its pages. |
 | `spaceSettings` | `shell.spaceSettingsOpen` | The panel of the space’s settings was opened or closed. |
 | `assistant` | `shell.assistantOpen`, `shell.assistantNotice`, `shell.assistantNotices` | The assistant was opened or closed, or one of its conversations came to have, or stopped having, something the person has not seen. |
 | `modules` | `shell.moduleLaunchers` | A module became available or stopped being, a panel opened or closed, or a module changed what a launcher says; or a different space is on screen. |

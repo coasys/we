@@ -731,7 +731,6 @@ export const storeEntries: StoreEntry[] = [
     name: 'shellStore',
     state: {
       activeView: { type: 'string' },
-      viewPath: { type: 'string' },
       createSpaceOpen: { type: 'boolean' },
       createSpaceDna: { type: 'string' },
       joinSpaceOpen: { type: 'boolean' },

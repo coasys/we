@@ -2509,7 +2509,8 @@
       "wiring": true
     },
     "shellStore.viewPath": {
-      "wiring": true
+      "group": "navigation",
+      "kind": "state"
     },
     "shellStore.createSpaceOpen": {
       "group": "space-admin",
@@ -2629,6 +2630,9 @@
       "ambient": true
     },
     "shellStore.takePendingPath": {
+      "wiring": true
+    },
+    "shellStore.hasPendingPath": {
       "wiring": true
     },
     "layoutStore.provideModuleGate": {
@@ -4306,6 +4310,7 @@
     "shell": {
       "shellStore": [
         "activeView",
+        "viewPath",
         "openView",
         "closeView",
         "spaceSettingsOpen",
