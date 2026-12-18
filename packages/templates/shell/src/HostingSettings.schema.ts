@@ -137,6 +137,10 @@ export const hostingLocalState = {
   hostingTransferTo: { type: 'string' as const, initial: '' },
   hostingTransferAmount: { type: 'string' as const, initial: '' },
   hostingTransferConfirm: { type: 'string' as const, initial: '' },
+  hostingCreditsFor: { type: 'string' as const, initial: '' },
+  hostingCreditsAmount: { type: 'string' as const, initial: '' },
+  hostingHistoryOpen: { type: 'boolean' as const, initial: false },
+  hostingPayout: { type: 'string' as const, initial: '' },
 };
 
 const inlineStatus = (step: string): SchemaNode =>
@@ -161,20 +165,103 @@ const step = (
   options: { step?: string; blurb?: string | ExpressionToken } = {},
 ): SchemaNode =>
   when(`weApp.runtime.hostingWizard.step == '${id}'`, card(title, [...children, inlineStatus(id)], options));
+/** One hosted user's credits, typed inline under their row. */
+const creditsEditor: SchemaNode = when(
+  'local.hostingCreditsFor == user.id',
+  stack([
+    field('Credits', 'hostingCreditsAmount', 'number'),
+    row([
+      button('Save credits', 'hostingSetUserCredits', [], {
+        variant: 'solid',
+        onClick: [
+          {
+            $invoke: 'weApp.runtime.hostingSetUserCredits',
+            args: [{ $: 'user.id' }, { $: 'local.hostingCreditsAmount' }],
+          },
+          { $setLocal: 'hostingCreditsFor', value: '' },
+        ],
+      }),
+      button('Cancel', 'hostingSetUserCredits', [], {
+        variant: 'ghost',
+        onClick: { $setLocal: 'hostingCreditsFor', value: '' },
+      }),
+    ]),
+  ]),
+);
+/** Who is signed up here: online first, with last seen, standing, spaces and what they paid. */
 const users: SchemaNode = stack(
   [
     { type: 'we-text', props: { variant: 'label' }, children: ['Hosted users'] },
-    when('!count(weApp.runtime.hostingUsers)', hint('No hosted users.')),
+    when(
+      'count(weApp.runtime.hostingUserRows)',
+      hint({
+        $: '`${weApp.runtime.hostingUsersSummary.total} users · ${weApp.runtime.hostingUsersSummary.online} online · ${weApp.runtime.hostingUsersSummary.metered} metered`',
+      }),
+    ),
+    when(
+      '!count(weApp.runtime.hostingUserRows)',
+      stack(
+        [
+          hint('Nobody has signed up yet.'),
+          when(
+            'weApp.runtime.hostingReachability.publicUrl',
+            hint({ $: '`People sign up at ${weApp.runtime.hostingReachability.publicUrl}`' }),
+          ),
+        ],
+        '100',
+      ),
+    ),
     {
       type: '$each',
-      props: { items: value('hostingUsers'), as: 'user' },
+      props: { items: value('hostingUserRows'), as: 'user' },
       children: [
-        listRow([
-          { type: 'we-text', props: { overflowWrap: 'anywhere' }, children: [{ $: 'user.email ?? user.id' }] },
-          hint({ $: "`${user.credits} credits · ${user.freeAccess ? 'Free access' : 'Metered'}`" }),
-        ]),
+        stack(
+          [
+            listRow([
+              stack(
+                [
+                  { type: 'we-text', props: { overflowWrap: 'anywhere' }, children: [{ $: 'user.name' }] },
+                  hint({
+                    $: "`${user.online ? '● Online' : '○ Last seen ' + user.lastSeen} · ${user.standing}${user.perspectives ? ' · ' + user.perspectives : ''}${user.paid ? ' · paid ' + user.paid : ''}`",
+                  }),
+                ],
+                '100',
+              ),
+              row([
+                {
+                  type: 'we-switch',
+                  props: {
+                    label: 'Free access',
+                    checked: { $: 'user.freeAccess' },
+                    disabled: value('hostingWizard.busy'),
+                    onChange: {
+                      $invoke: 'weApp.runtime.hostingSetUserFreeAccess',
+                      args: [{ $: 'user.id' }, { $: 'event.detail' }],
+                    },
+                  },
+                },
+                button('Set credits', 'hostingSetUserCredits', [], {
+                  variant: 'ghost',
+                  onClick: [
+                    { $setLocal: 'hostingCreditsFor', value: { $: 'user.id' } },
+                    { $setLocal: 'hostingCreditsAmount', value: { $: 'user.credits' } },
+                  ],
+                }),
+              ]),
+            ]),
+            creditsEditor,
+          ],
+          '100',
+        ),
       ],
     },
+    when(
+      'weApp.runtime.hostingEarnings.count',
+      hint({
+        $: "`Paid to this host on the loaded wallet page: ${weApp.runtime.hostingEarnings.total} in ${weApp.runtime.hostingEarnings.count} ${weApp.runtime.hostingEarnings.count == 1 ? 'payment' : 'payments'}`",
+      }),
+    ),
+    hint('Online means seen in the last 10 minutes. Paid covers the loaded wallet history only.'),
   ],
   '200',
 );
@@ -528,87 +615,147 @@ const joinStep = step(
   },
 );
 
+/** The price table: every metered operation with its price, edited in place. */
+const rateEditor: SchemaNode[] = [
+  stack(
+    [
+      { type: 'we-text', props: { variant: 'label' }, children: ['Rates'] },
+      hint(
+        ledgerText(
+          'What hosted users pay in {unit} for each operation this host meters. Free access skips billing. AI models are priced one by one, by model name. Add models in the AI settings.',
+        ),
+      ),
+      {
+        type: '$each',
+        props: { items: value('hostingRates.rows'), as: 'rate' },
+        children: [
+          stack(
+            [
+              listRow([
+                stack([{ type: 'we-text', children: [{ $: 'rate.label' }] }, pre({ $: '`${rate.summary}`' })], '100'),
+                row([
+                  when('rate.saved == null', {
+                    type: 'we-badge',
+                    props: { size: 'xs' },
+                    children: ['default'],
+                  }),
+                  button('Edit', 'hostingSetRate', [], {
+                    variant: 'ghost',
+                    onClick: [
+                      { $setLocal: 'hostingRateName', value: { $: 'rate.key' } },
+                      { $setLocal: 'hostingRatePrice', value: { $: 'rate.plain' } },
+                    ],
+                  }),
+                ]),
+              ]),
+              when(
+                'local.hostingRateName == rate.key',
+                stack([
+                  field(ledgerText('{unit} per unit'), 'hostingRatePrice', 'number'),
+                  row([
+                    button(
+                      'Save rate',
+                      'hostingSetRate',
+                      [{ $: 'local.hostingRateName' }, { $: 'local.hostingRatePrice' }],
+                      { variant: 'solid' },
+                    ),
+                    button('Cancel', 'hostingSetRate', [], {
+                      variant: 'ghost',
+                      onClick: { $setLocal: 'hostingRateName', value: '' },
+                    }),
+                  ]),
+                ]),
+              ),
+            ],
+            '100',
+          ),
+        ],
+      },
+    ],
+    '200',
+  ),
+  when('weApp.runtime.hostingRates.unsaved', {
+    type: 'we-alert',
+    props: { tone: 'warning' },
+    children: [
+      stack([
+        body('Some operations have no saved rate. Each is billed at the node’s default, shown beside it.'),
+        hint('Suggested: link writes 0, transcription 0.01 per word, embeddings 0.001 and LLMs 0.05 per token.'),
+        row([button('Save suggested rates', 'hostingSaveSuggestedRates')]),
+      ]),
+    ],
+  }),
+  when(
+    'count(weApp.runtime.hostingRates.unmetered)',
+    stack(
+      [
+        hint('Saved but not billed by this host (old entries or removed models):'),
+        {
+          type: '$each',
+          props: { items: value('hostingRates.unmetered'), as: 'rate' },
+          children: [pre({ $: "`${rate.description}: ${rate.price} ${weApp.runtime.hostingLedger.unit ?? ''}`" })],
+        },
+      ],
+      '100',
+    ),
+  ),
+];
+
 const pricesStep = step(
   'prices',
   'Set your prices',
-  [
-    stack(
-      [
-        { type: 'we-text', props: { variant: 'label' }, children: ['Rates'] },
-        hint(
-          ledgerText(
-            'What hosted users pay in {unit} for each operation this host meters. Free access skips billing. AI models are priced one by one, by model name. Add models in the AI settings.',
-          ),
-        ),
-        {
-          type: '$each',
-          props: { items: value('hostingRates.rows'), as: 'rate' },
-          children: [
-            listRow([
-              stack([{ type: 'we-text', children: [{ $: 'rate.label' }] }, pre({ $: 'rate.summary' })], '100'),
-              button('Edit', 'hostingSetRate', [], {
-                variant: 'ghost',
-                onClick: [
-                  { $setLocal: 'hostingRateName', value: { $: 'rate.key' } },
-                  { $setLocal: 'hostingRatePrice', value: { $: '`${rate.effective}`' } },
-                ],
-              }),
-            ]),
-          ],
-        },
-      ],
-      '200',
-    ),
-    when('weApp.runtime.hostingRates.unsaved', {
-      type: 'we-alert',
-      props: { tone: 'warning' },
-      children: [
-        stack([
-          body('Some operations have no saved rate. Each is billed at the node’s default, shown beside it.'),
-          hint('Suggested: link writes 0, transcription 0.01 per word, embeddings 0.001 and LLMs 0.05 per token.'),
-          row([button('Save suggested rates', 'hostingSaveSuggestedRates')]),
-        ]),
-      ],
-    }),
-    when(
-      'local.hostingRateName',
-      stack([
-        { type: 'we-text', props: { variant: 'label' }, children: [{ $: '`Rate for ${local.hostingRateName}`' }] },
-        field(ledgerText('{unit} per unit'), 'hostingRatePrice', 'number'),
-        row([
-          button('Save rate', 'hostingSetRate', [{ $: 'local.hostingRateName' }, { $: 'local.hostingRatePrice' }], {
-            variant: 'solid',
-          }),
-          button('Cancel', 'hostingSetRate', [], {
-            variant: 'ghost',
-            onClick: { $setLocal: 'hostingRateName', value: '' },
-          }),
-        ]),
-      ]),
-    ),
-    when(
-      'count(weApp.runtime.hostingRates.unmetered)',
-      stack(
-        [
-          hint('Saved but not billed by this host (old entries or removed models):'),
-          {
-            type: '$each',
-            props: { items: value('hostingRates.unmetered'), as: 'rate' },
-            children: [pre({ $: "`${rate.description}: ${rate.price} ${weApp.runtime.hostingLedger.unit ?? ''}`" })],
-          },
-        ],
-        '100',
-      ),
-    ),
-    row([button('Continue to connectivity', 'hostingWizardContinue', [], { variant: 'solid' })]),
-  ],
+  [...rateEditor, row([button('Continue to connectivity', 'hostingWizardContinue', [], { variant: 'solid' })])],
   { step: 'Step 4 of 5' },
 );
 
 const transferCard: SchemaNode = card(
-  'Transfer out',
+  'Send',
   [
+    stack(
+      [
+        field(ledgerText('Payout address (saved on this device only)'), 'hostingPayout', 'text'),
+        row([
+          button('Save payout address', 'hostingSetPayoutAddress', [{ $: 'local.hostingPayout' }]),
+          when(
+            'weApp.runtime.hostingPayoutAddress',
+            button('Send to payout address', 'hostingSetPayoutAddress', [], {
+              variant: 'ghost',
+              onClick: { $setLocal: 'hostingTransferTo', value: value('hostingPayoutAddress') },
+            }),
+          ),
+        ]),
+        when(
+          'weApp.runtime.hostingPayoutAddress',
+          hint({ $: '`Saved payout address: ${weApp.runtime.hostingPayoutAddress}`' }),
+        ),
+      ],
+      '100',
+    ),
     field('Recipient (agent key or hosted user email)', 'hostingTransferTo'),
+    when(
+      'count(weApp.runtime.hostingUsers)',
+      stack(
+        [
+          hint('Or pick a hosted user:'),
+          row([
+            {
+              type: '$each',
+              props: { items: value('hostingUsers'), as: 'payee' },
+              children: [
+                when(
+                  'payee.email && payee.walletAddress',
+                  button({ $: 'payee.email' }, 'hostingReviewTransfer', [], {
+                    variant: 'ghost',
+                    onClick: { $setLocal: 'hostingTransferTo', value: { $: 'payee.email' } },
+                  }),
+                ),
+              ],
+            },
+          ]),
+        ],
+        '100',
+      ),
+    ),
     field(ledgerText('Amount in {unit}'), 'hostingTransferAmount', 'number'),
     row([
       button(
@@ -652,47 +799,48 @@ const transferCard: SchemaNode = card(
   },
 );
 
+/** The node's own wallet, as the ADAM Launcher's Wallet shows it: balance, receive, in/out, history. */
 const walletCard: SchemaNode = card(
-  'Wallet & earnings',
+  'Wallet',
   [
-    pre(value('hostingWallet')),
+    when('weApp.runtime.hostingWalletView.balance', {
+      type: 'we-text',
+      props: { variant: 'heading-sm' },
+      children: [value('hostingWalletView.balance')],
+    }),
+    when('!weApp.runtime.hostingWalletView.balance', pre(value('hostingWallet'))),
+    body({
+      $: '`In: ${weApp.runtime.hostingWalletView.incoming.total} (${weApp.runtime.hostingWalletView.incoming.count}) · Out: ${weApp.runtime.hostingWalletView.outgoing.total} (${weApp.runtime.hostingWalletView.outgoing.count})`',
+    }),
+    hint(value('hostingWalletView.scope')),
+    hint('Incoming payments may include gifts or refunds. This is not a lifetime hosting-earnings statement.'),
     when(
-      'weApp.runtime.hostingEarnings',
-      stack([
-        { type: 'we-text', props: { variant: 'label' }, children: ['Earnings'] },
-        body({
-          $: "`Incoming total: ${weApp.runtime.hostingEarnings.total} (${weApp.runtime.hostingEarnings.count} ${weApp.runtime.hostingEarnings.count == 1 ? 'payment' : 'payments'})`",
-        }),
-        pre(value('hostingEarnings.scope')),
-        hint('Incoming payments may include gifts or refunds. This is not a lifetime hosting-earnings statement.'),
-        when('!weApp.runtime.hostingEarnings.count', hint('No incoming payments yet.')),
-        {
-          type: '$each',
-          props: { items: value('hostingEarnings.recent'), as: 'payment' },
-          children: [pre({ $: "`${payment.amount} · ${payment.from}${payment.date ? ' · ' + payment.date : ''}`" })],
-        },
-        when(
-          'count(weApp.runtime.hostingEarnings.perUser)',
-          stack(
-            [
-              hint('By hosted user'),
-              {
-                type: '$each',
-                props: { items: value('hostingEarnings.perUser'), as: 'payer' },
-                children: [pre({ $: '`${payer.email ?? payer.did}: ${payer.total} (${payer.count})`' })],
-              },
-            ],
-            '100',
-          ),
-        ),
-      ]),
+      'weApp.runtime.hostingWalletView.address',
+      stack(
+        [
+          { type: 'we-text', props: { variant: 'label' }, children: ['Receive'] },
+          hint(ledgerText('Others pay this host at this {currency} address.')),
+          pre(value('hostingWalletView.address')),
+        ],
+        '100',
+      ),
     ),
-    { type: 'we-text', props: { variant: 'label' }, children: ['History'] },
-    pre(value('hostingHistory')),
+    disclosure('Show history', 'hostingHistoryOpen', [
+      when('!count(weApp.runtime.hostingWalletView.entries)', pre(value('hostingHistory'))),
+      {
+        type: '$each',
+        props: { items: value('hostingWalletView.entries'), as: 'entry' },
+        children: [
+          pre({
+            $: "`${entry.amount} · ${entry.direction == 'in' ? 'from' : 'to'} ${entry.counterparty}${entry.date ? ' · ' + entry.date : ''}`",
+          }),
+        ],
+      },
+    ]),
   ],
   {
     blurb: ledgerText(
-      'This is the host operator’s own wallet on the ledger, not a hosted user’s payment wallet. Amounts show in {unit} with two decimals. Entries the ledger doesn’t describe are listed field by field.',
+      'This is the host operator’s own wallet on the ledger, not a hosted user’s payment wallet. Amounts show in {unit} with two decimals.',
     ),
   },
 );
@@ -717,6 +865,9 @@ const paidDashboard: SchemaNode = when(
         blurb: ledgerText('{currency} setup saved. Review payments, hosted users and your wallet here.'),
       },
     ),
+    card('Prices', rateEditor, {
+      blurb: 'Every operation this host meters, with the price hosted users pay. Edit a row to change it.',
+    }),
     walletCard,
     transferCard,
   ]),
