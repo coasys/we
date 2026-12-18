@@ -116,7 +116,7 @@ afterEach(() => {
 });
 
 describe.each(reactivityPorts)('hosting under %s', (_, makePort) => {
-  function mount(desktop = true, checkServerFiles?: () => Promise<string | null>) {
+  function mount(desktop = true, checkServerFiles?: () => Promise<string | null>, storage?: Map<string, string>) {
     const r: ReactivityPort = makePort();
     const node = port();
     const index = client();
@@ -133,11 +133,19 @@ describe.each(reactivityPorts)('hosting under %s', (_, makePort) => {
           credential,
           index,
           checkServerFiles,
+          storage: storage && { getItem: (k) => storage.get(k) ?? null, setItem: (k, v) => void storage.set(k, v) },
         });
       }),
     );
     return { flow, node, index, credential, setActive };
   }
+  it('keeps the typed public URL across a restart', () => {
+    // The field came back empty after every node restart: the URL lived only in memory.
+    const storage = new Map<string, string>();
+    mount(true, undefined, storage).flow.hostingPublicUrlChanged('https://host.example:12001');
+    expect(mount(true, undefined, storage).flow.hostingReachability().publicUrl).toBe('https://host.example:12001');
+  });
+
   it('requires a real successful probe and invalidates on URL change', async () => {
     const { flow, node } = mount();
     const probe = vi.mocked(node.checkReachable!).mockResolvedValue({

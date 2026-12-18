@@ -156,6 +156,8 @@ export function deriveWizardStep(s: {
 
 export interface HostingDeps {
   reactivity: ReactivityPort;
+  /** Keeps the typed public URL across node restarts and app starts. Not secret. */
+  storage?: { getItem(key: string): string | null; setItem(key: string, value: string): void };
   port: () => HostingAdminPort | undefined;
   /** Separate UI gate: a web connection never acquires the desktop's operator area. */
   desktop: boolean;
@@ -187,13 +189,16 @@ export interface HostingLedgerNames {
   addressHint: string;
 }
 
+/** Storage key of the public URL the operator typed. */
+export const HOSTING_PUBLIC_URL_KEY = 'we.hosting.publicUrl';
+
 export function createHosting(deps: HostingDeps): HostingMembers {
   const { reactivity: r, credential } = deps;
   const index = deps.index ?? new HostingIndexClient();
   const [blockReason, setBlockReason] = r.signal('');
   const [blockDetails, setBlockDetails] = r.signal('');
   const [blockRemedy, setBlockRemedy] = r.signal('');
-  const [publicUrl, setPublicUrl] = r.signal('');
+  const [publicUrl, setPublicUrl] = r.signal(deps.storage?.getItem(HOSTING_PUBLIC_URL_KEY) ?? '');
   const [verifiedUrl, setVerifiedUrl] = r.signal('');
   const [verifiedReach, setVerifiedReach] = r.signal<'' | 'private' | 'public'>('');
   const [reachabilityStatus, setReachabilityStatus] = r.signal('Not verified.');
@@ -477,6 +482,7 @@ export function createHosting(deps: HostingDeps): HostingMembers {
       if (input === publicUrl()) return;
       probeGeneration++;
       setPublicUrl(input);
+      deps.storage?.setItem(HOSTING_PUBLIC_URL_KEY, input);
       setVerifiedUrl('');
       setVerifiedReach('');
       setReachabilityStatus('URL changed. Verify HTTPS and WSS again.');

@@ -357,6 +357,7 @@ export function createRuntimeStore(deps: RuntimeStoreDeps): RuntimeStore {
   const executor = createExecutorAdmin({ reactivity, calls, runtime, platform });
   const network = createNetworkDiagnostics({ reactivity, toasts, calls, runtime, platform });
   const hosting = createHosting({
+    storage: platform.storage,
     reactivity,
     port: () => runtime()?.hosting,
     desktop: platform.platform === 'electron' || platform.platform === 'tauri',
