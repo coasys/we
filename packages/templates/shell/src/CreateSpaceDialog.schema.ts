@@ -1,8 +1,8 @@
 /**
- * Making a space, in the WE app: what it is called and who it is for, what it starts as, what else it
- * begins with, and a line saying what it will have. Everything else — its cover, where it is, whether
- * it is on the globe, how it syncs — waits behind one summary line, filled in, so most people never
- * open it.
+ * Making a space, in the WE app: its picture, name and line, whether it is shared, what it starts as
+ * and what else it begins with, and a footer saying what that comes to. Everything else — its cover,
+ * where it is, whether it is on the globe, how it syncs — waits behind one summary line, filled in,
+ * so most people never open it.
  *
  * ## Starts as, and Also add
  *
@@ -10,7 +10,16 @@
  * nothing at all. Then any number of the rest — kits that add words, flows and rules to whatever the
  * space looks like. Both come from the one registry (`weApp.spaces.socialDna`), so which is which is
  * the data's say, not this file's. What is chosen until somebody chooses is the store's default
- * (`defaultSocialDna`), split the same way.
+ * (`defaultSocialDna`), split the same way. Each starter's card is drawn in its entry's own hue, so
+ * the cards differ without anybody choosing a picture for them.
+ *
+ * ## The library pane
+ *
+ * "Browse the library for more" widens the dialog with the library beside it: every kit the registry
+ * offers, searchable, each saying who it is by and what it adds, and below them what the space will
+ * have, each a press from being taken off. The same entries "Also add" lists, so the two never
+ * disagree; the space panel's picker (`spaces/spacePicker.ts`) adds to a space that exists, which a
+ * dialog making one cannot.
  *
  * ## Whose dialog this is
  *
@@ -20,9 +29,9 @@
  * Named `.schema.ts` so `pnpm --filter @we/schema-shared validate` checks it.
  */
 import type { SchemaNode, SchemaProp } from '@we/schema-shared';
-import { discardGuard, field } from '@we/template-kit';
+import { type Content, discardGuard, field, iconDisc } from '@we/template-kit';
 
-const close = { $invoke: 'weApp.chrome.setCreateSpaceOpen', args: [false] };
+import { tileIcon } from './spaces/panelParts.ts';
 
 const ENTRIES = 'weApp.spaces.socialDna';
 const STARTS = `filter(${ENTRIES}, { startsAs: true })`;
@@ -36,26 +45,138 @@ const START = `(local.startTouched ? local.startsAs : ${DEFAULT_START})`;
 const ALSO_CHOSEN = `(local.alsoTouched ? local.alsoAdd : weApp.spaces.defaultSocialDna.filter(d, !find(${ENTRIES}, { id: d }).startsAs))`;
 /** Every entry the space is made with, its start first: what `createSpace` takes. */
 const CHOSEN = `distinct(${START} ? [${START}] : [], ${ALSO_CHOSEN})`;
+/** The same, as entries. */
+const CHOSEN_ENTRIES = `${CHOSEN}.map(c, find(${ENTRIES}, { id: c }))`;
 
 /** The sharing option chosen, or the store's default until somebody chooses. */
-const SHARING =
-  'find(weApp.spaces.sharingOptions, { value: local.sharing ? local.sharing : weApp.spaces.defaultSharing })';
+const SHARING_VALUE = '(local.sharing ? local.sharing : weApp.spaces.defaultSharing)';
+const SHARING = `find(weApp.spaces.sharingOptions, { value: ${SHARING_VALUE} })`;
 const SHARED = "local.access == 'shared'";
+/** The server a server option syncs through: the one chosen, or its first. */
+const SERVER_VALUE = `(local.server ? local.server : first(${SHARING}.servers).value)`;
 
-const text = (children: SchemaNode['children'], props: Record<string, SchemaProp> = {}): SchemaNode => ({
-  type: 'we-text',
-  props,
-  children,
+/** Wider while the library is open beside the form. */
+const BROWSING = 'local.browsing';
+
+/** Who an entry is by, in a word: the deployment's, or this person's own. */
+const ORIGIN = (dna: string) => `(${dna}.origin == 'installed' ? 'yours' : 'by ' + appearance.brand.name)`;
+
+/**
+ * What an entry brings as one line — "4 views · 5 record types · 2 flows" — or, for one that brings
+ * none of those (a deployment's own starter), what its starter writes.
+ */
+function countsLine(dna: string): string {
+  const part = (key: string, one: string, many: string) =>
+    `(${dna}.counts.${key} ? ${dna}.counts.${key} + plural(${dna}.counts.${key}, ' ${one}', ' ${many}') : '')`;
+  const counted = `join([${part('views', 'view', 'views')}, ${part('recordTypes', 'record type', 'record types')}, ${part('flows', 'flow', 'flows')}].filter(s, s), ' · ')`;
+  return `(${counted} ? ${counted} : ${dna}.includes)`;
+}
+
+/** An entry's cover: a gradient in its own hue, drawn by the theme's palette. */
+const COVER = (dna: string): SchemaProp => ({
+  $: `'linear-gradient(135deg, ' + ${dna}.hue + '-text, ' + ${dna}.hue + '-border)'`,
 });
 
-const heading = (label: string, hint?: string): SchemaNode => ({
-  type: 'Column',
-  props: { gap: '100' },
-  children: [
-    text([label], { variant: 'label' }),
-    ...(hint ? [text([hint], { variant: 'footnote', color: 'text-faint' })] : []),
-  ],
-});
+function text(children: SchemaNode['children'], props: Record<string, SchemaProp> = {}): SchemaNode {
+  return { type: 'we-text', props, children };
+}
+
+/** A step's heading, with its hint on the same line. */
+function stepHeading(label: string, hint?: string): SchemaNode {
+  return {
+    type: 'Row',
+    props: { gap: '10px', ay: 'baseline', wrap: true },
+    children: [
+      text([label], { tag: 'h3', fontSize: '15px', fontWeight: 'medium' }),
+      ...(hint ? [text([hint], { fontSize: '100', color: 'text-muted' })] : []),
+    ],
+  };
+}
+
+/** A heading inside the More options panel, with its hint beside it. */
+function panelHeading(label: string, hint?: string): SchemaNode {
+  return {
+    type: 'Row',
+    props: { gap: '200', ay: 'baseline', mb: '0.375rem', wrap: true },
+    children: [
+      text([label], { tag: 'h4', fontSize: '13px', fontWeight: 'medium' }),
+      ...(hint ? [text([hint], { fontSize: '100', color: 'text-muted' })] : []),
+    ],
+  };
+}
+
+/** A setting's words, with the switch or select that sets it at the right. */
+function settingRow(title: string, sub: string, control: SchemaNode): SchemaNode {
+  return {
+    type: 'Row',
+    props: { gap: '300', ay: 'center', py: '10px' },
+    children: [
+      {
+        type: 'Column',
+        props: { gap: '2px', flex: '1', minWidth: '0' },
+        children: [text([title], { fontWeight: 'medium' }), text([sub], { fontSize: '100', color: 'text-muted' })],
+      },
+      control,
+    ],
+  };
+}
+
+/**
+ * One of a few side-by-side choices, as a card: its glyph, its name and a line under it. Chosen, it
+ * is tinted and edged in the accent. `chosen` is an expression.
+ */
+function optionCard(opts: {
+  chosen: string;
+  icon: SchemaProp;
+  title: Content;
+  sub: Content;
+  onClick: SchemaProp;
+}): SchemaNode {
+  return {
+    type: 'Row',
+    props: {
+      role: 'radio',
+      tabindex: 0,
+      'aria-checked': { $: opts.chosen },
+      flex: '1',
+      minWidth: '0',
+      gap: '10px',
+      ay: 'start',
+      px: '12px',
+      py: '10px',
+      r: '12px',
+      cursor: 'pointer',
+      border: { $: `(${opts.chosen}) ? '1px solid accent' : '1px solid border'` },
+      bg: { $: `(${opts.chosen}) ? 'selected' : 'transparent'` },
+      hoverProps: { bg: { $: `(${opts.chosen}) ? 'selected' : 'item-hover'` } },
+      onClick: opts.onClick,
+    },
+    children: [
+      { type: 'we-icon', props: { name: opts.icon, size: '16px', mt: '1px' } },
+      {
+        type: 'Column',
+        props: { gap: '2px', flex: '1', minWidth: '0' },
+        children: [
+          text([opts.title], { fontWeight: 'medium' }),
+          text([opts.sub], { fontSize: '100', color: 'text-muted' }),
+        ],
+      },
+    ],
+  };
+}
+
+/** A round tick at the end of a row that can be added: filled while it is. `on` is an expression. */
+function tick(on: string): SchemaNode {
+  return {
+    type: 'we-icon',
+    props: {
+      name: { $: `(${on}) ? 'check-circle' : 'circle'` },
+      size: '22px',
+      flexShrink: '0',
+      color: { $: `(${on}) ? 'accent-text' : 'text-faint'` },
+    },
+  };
+}
 
 /** Forgets a server choice, for when the control it was made in goes away. */
 const forgetServer = [
@@ -63,258 +184,232 @@ const forgetServer = [
   { $setLocal: 'customServer', value: '' },
 ];
 
-/** One "starts as" choice as a card: chosen, or a press away. `id` is the entry's, '' for empty. */
-function startCard(options: {
-  id: string;
-  icon: string;
-  name: string;
-  description: string;
-  includes?: string;
-}): SchemaNode {
-  const chosen = `${START} == ${options.id}`;
-  return {
-    type: 'Column',
-    props: {
-      role: 'radio',
-      tabindex: 0,
-      'aria-checked': { $: chosen },
-      gap: '100',
-      p: '300',
-      r: '400',
-      minWidth: '0',
-      cursor: 'pointer',
-      border: { $: `${chosen} ? '1px solid accent' : '1px solid border'` },
-      bg: { $: `${chosen} ? 'accent-soft' : 'surface'` },
-      hoverProps: { borderColor: 'border-hover' },
-      onClick: [
-        { $setLocal: 'startsAs', value: { $: options.id } },
-        { $setLocal: 'startTouched', value: true },
-      ],
-    },
-    children: [
-      {
-        type: 'Row',
-        props: { gap: '200', ay: 'center' },
-        children: [
-          {
-            type: 'we-icon',
-            props: { name: { $: options.icon }, color: { $: `${chosen} ? 'accent' : 'text-muted'` } },
-          },
-          text([{ $: options.name }], { fontWeight: 'medium', flex: '1', truncate: true }),
-          {
-            type: '$if',
-            props: {
-              condition: { $: chosen },
-              then: { type: 'we-icon', props: { name: 'check-circle', color: 'accent' } },
-            },
-          },
-        ],
-      },
-      text([{ $: options.description }], { variant: 'footnote', color: 'text-muted', lines: 2 }),
-      ...(options.includes
-        ? [
-            {
-              type: '$if',
-              props: {
-                condition: { $: options.includes },
-                then: text([{ $: options.includes }], { variant: 'footnote', color: 'text-faint', truncate: true }),
-              },
-            } as SchemaNode,
-          ]
-        : []),
-    ],
-  };
-}
+// ── The basics ───────────────────────────────────────────────────────────────────────────────
 
-const startsAs: SchemaNode = {
-  type: 'Column',
-  props: { gap: '300' },
+const basics: SchemaNode = {
+  type: 'Row',
+  props: { gap: '400', ay: 'start' },
   children: [
-    heading('Starts as', 'How the space looks and what it has to begin with. You can change it later.'),
     {
-      type: 'Grid',
-      props: { columns: { $: 'surface.width >= 480 ? 2 : 1' }, gap: '200' },
+      type: 'EditableImage',
+      props: {
+        src: { $: 'local.avatar' },
+        alt: 'Space picture',
+        fit: 'cover',
+        width: { $: "surface.width >= 400 ? '76px' : '60px'" },
+        height: { $: "surface.width >= 400 ? '76px' : '60px'" },
+        r: '20px',
+        bg: 'transparent',
+        border: { $: "local.avatar ? '0' : '1px dashed border-strong'" },
+        placeholderIcon: 'image-square',
+        placeholderIconSize: '24px',
+        uploadLabel: 'Space picture',
+        editLabel: 'Change space picture',
+        fontSize: '100',
+        onImageChange: { $setLocal: 'avatar', value: { $: 'event' } },
+      },
+    },
+    {
+      type: 'Column',
+      props: { gap: '200', flex: '1', minWidth: '0' },
       children: [
-        {
-          type: '$each',
-          props: { items: { $: STARTS }, as: 'dna' },
-          children: [
-            startCard({
-              id: 'dna.id',
-              icon: 'dna.icon',
-              name: 'dna.name',
-              description: 'dna.description',
-              includes: 'dna.includes',
-            }),
-          ],
-        },
-        startCard({
-          id: "''",
-          icon: "'circle-dashed'",
-          name: "'Nothing to begin with'",
-          description: "'No template, records or rules: add views, record types and flows as you need them.'",
+        field({
+          name: 'name',
+          placeholder: 'What is it called?',
+          validated: true,
+          props: { label: 'What is it called?', height: '40px', fontSize: '300' },
+        }),
+        field({
+          name: 'description',
+          placeholder: 'What is it for? (optional)',
+          props: { label: 'What is it for?', height: '40px' },
         }),
       ],
     },
   ],
 };
 
-const IN_ALSO = `indexOf(${ALSO_CHOSEN}, dna.id) >= 0`;
+/** Shared or just me: who the space is for, said first. */
+const access: SchemaNode = {
+  type: 'Row',
+  props: { role: 'radiogroup', 'aria-label': 'Who it is for', gap: '200' },
+  children: [
+    optionCard({
+      chosen: SHARED,
+      icon: 'users-three',
+      title: 'Shared',
+      sub: 'Invite people with a link',
+      onClick: { $setLocal: 'access', value: 'shared' },
+    }),
+    optionCard({
+      chosen: `!(${SHARED})`,
+      icon: 'lock-simple',
+      title: 'Just me',
+      sub: 'Private; share later if you like',
+      onClick: [
+        { $setLocal: 'access', value: 'personal' },
+        { $setLocal: 'discovery', value: 'hidden' },
+        ...forgetServer,
+      ],
+    }),
+  ],
+};
 
-const alsoAdd: SchemaNode = {
+// ── More options ─────────────────────────────────────────────────────────────────────────────
+
+/** How it syncs, in a few words: the server it goes through, or peer to peer. */
+const SYNCS = `(count(${SHARING}.servers) > 0 ? 'Syncs through ' + (${SERVER_VALUE} == 'custom' ? (local.customServer ? local.customServer : 'your own server') : find(${SHARING}.servers, { value: ${SERVER_VALUE} }).label) : 'Syncs ' + lower(${SHARING}.label))`;
+
+/** What "More options" holds, in a line, so it never has to be opened to know. */
+const MORE_SUMMARY = `(${SHARED} ? (count(weApp.spaces.sharingOptions) > 0 ? ${SYNCS} : 'Shared') + ' · ' + (local.discovery == 'listed' ? 'On the globe' : 'Not on the globe') : 'Only on your devices') + ' · ' + (local.location ? (local.location.city ? local.location.city : 'Pinned on the map') : 'No location') + (local.coverImage ? ' · Cover picture' : '')`;
+
+/** The line that stands for More options while it is shut. */
+const moreSummary: SchemaNode = {
+  type: 'Row',
+  props: { gap: '10px', ay: 'center', px: '12px', py: '10px', r: '12px', bg: 'surface', border: '1px solid border' },
+  children: [
+    { type: 'we-icon', props: { name: 'sliders-horizontal', size: '16px', color: 'text-muted' } },
+    text([{ $: MORE_SUMMARY }], { fontSize: '100', color: 'text-muted', flex: '1', minWidth: '0', truncate: true }),
+    {
+      type: 'we-button',
+      props: {
+        variant: 'outline',
+        size: 'sm',
+        gap: '0.375rem',
+        'aria-expanded': { $: 'local.moreOpen' },
+        onClick: { $setLocal: 'moreOpen', value: true },
+      },
+      children: ['More options', { type: 'we-icon', props: { name: 'caret-down', size: 'xs' } }],
+    },
+  ],
+};
+
+const cover: SchemaNode = {
+  type: 'Column',
+  props: { gap: '0' },
+  children: [
+    panelHeading('Cover'),
+    {
+      type: '$if',
+      props: {
+        condition: { $: 'local.coverImage' },
+        then: {
+          type: 'EditableImage',
+          props: {
+            src: { $: 'local.coverImage' },
+            alt: 'Cover image',
+            fit: 'cover',
+            width: '100%',
+            aspect: 4 / 1,
+            r: '10px',
+            uploadLabel: 'Cover image',
+            editLabel: 'Change cover image',
+            onImageChange: { $setLocal: 'coverImage', value: { $: 'event' } },
+          },
+        },
+        // Before there is one, a short drop zone saying what it is for; the crop still asks for 4:1.
+        else: {
+          type: 'EditableImage',
+          props: {
+            alt: 'Cover image',
+            width: '100%',
+            height: '70px',
+            aspect: 4 / 1,
+            r: '10px',
+            bg: 'transparent',
+            border: '1px dashed border-strong',
+            placeholderIcon: 'image-square',
+            placeholderIconSize: '16px',
+            placeholderLabel: 'Add a cover image',
+            uploadLabel: 'Cover image',
+            fontSize: '100',
+            onImageChange: { $setLocal: 'coverImage', value: { $: 'event' } },
+          },
+        },
+      },
+    },
+  ],
+};
+
+const location: SchemaNode = {
+  type: 'Column',
+  props: { gap: '0' },
+  children: [
+    panelHeading('Location', 'Optional — pins the space on the globe if it’s listed'),
+    {
+      type: 'we-location-picker',
+      props: {
+        inline: true,
+        height: '120px',
+        width: '100%',
+        latitude: { $: 'local.location.latitude' },
+        longitude: { $: 'local.location.longitude' },
+        placeholder: 'Where the space is: press the map to pin it',
+        onChange: { $setLocal: 'location', value: { $: 'event.detail' } },
+      },
+    },
+    {
+      type: 'Row',
+      props: { gap: '200', mt: '200' },
+      children: [
+        {
+          type: 'we-input',
+          props: {
+            flex: '1',
+            label: 'City',
+            height: '40px',
+            value: { $: 'local.location.city' },
+            placeholder: 'City',
+            onInput: { $setLocal: 'location', merge: { city: { $: 'event.detail' } } },
+          },
+        },
+        {
+          type: 'we-input',
+          props: {
+            flex: '1',
+            label: 'Country',
+            height: '40px',
+            value: { $: 'local.location.country' },
+            placeholder: 'Country',
+            onInput: { $setLocal: 'location', merge: { country: { $: 'event.detail' } } },
+          },
+        },
+      ],
+    },
+  ],
+};
+
+const globe: SchemaNode = {
   type: '$if',
   props: {
-    condition: { $: `count(${ALSO}) > 0` },
+    condition: { $: SHARED },
     then: {
       type: 'Column',
-      props: { gap: '200' },
+      props: { gap: '0' },
       children: [
-        heading('Also add', 'Optional. Each adds words, flows or rules to whatever the space starts as.'),
+        settingRow('List on the globe', 'People can find it and ask to join.', {
+          type: 'we-switch',
+          props: {
+            checked: { $: "local.discovery == 'listed'" },
+            label: 'List on the globe',
+            disabled: { $: '!weApp.spaces.globalDataset' },
+            onChange: { $setLocal: 'discovery', value: { $: "event.detail ? 'listed' : 'hidden'" } },
+          },
+        }),
         {
-          type: '$each',
-          props: { items: { $: ALSO }, as: 'dna' },
-          children: [
-            {
-              type: 'Row',
-              props: { gap: '300', ay: 'center' },
-              children: [
-                {
-                  type: 'we-checkbox',
-                  props: {
-                    label: { $: 'dna.name' },
-                    checked: { $: IN_ALSO },
-                    onChange: [
-                      {
-                        $setLocal: 'alsoAdd',
-                        value: { $: `${IN_ALSO} ? without(${ALSO_CHOSEN}, dna.id) : concat(${ALSO_CHOSEN}, [dna.id])` },
-                      },
-                      { $setLocal: 'alsoTouched', value: true },
-                    ],
-                  },
-                },
-                { type: 'we-icon', props: { name: { $: 'dna.icon' }, color: 'text-muted' } },
-                {
-                  type: 'Column',
-                  props: { gap: '0', flex: '1', minWidth: '0' },
-                  children: [
-                    text([{ $: 'dna.name' }], { fontWeight: 'medium' }),
-                    text([{ $: 'dna.includes ? dna.includes : dna.description' }], {
-                      variant: 'footnote',
-                      color: 'text-faint',
-                      truncate: true,
-                    }),
-                  ],
-                },
-              ],
-            },
-          ],
+          type: '$if',
+          props: {
+            condition: { $: 'weApp.spaces.globalSpaceConfigured && !weApp.spaces.globalDataset' },
+            then: text([{ $: '`Join the ${appearance.brand.name} discovery space to list your space globally.`' }], {
+              fontSize: '100',
+              color: 'text-muted',
+            }),
+          },
         },
       ],
     },
   },
 };
-
-/** "This space will have…": each entry chosen, with what it brings, and a way to take it off. */
-const willHave: SchemaNode = {
-  type: 'Column',
-  props: { gap: '200', p: '300', r: '400', bg: 'surface-sunken' },
-  children: [
-    text(['This space will have…'], { variant: 'label' }),
-    {
-      type: '$if',
-      props: {
-        condition: { $: `count(${CHOSEN}) == 0` },
-        then: text(['Nothing yet: an empty space, ready for whatever you add.'], {
-          variant: 'footnote',
-          color: 'text-muted',
-        }),
-      },
-    },
-    {
-      type: '$each',
-      props: { items: { $: `${CHOSEN}.map(c, find(${ENTRIES}, { id: c }))` }, as: 'dna' },
-      children: [
-        {
-          type: 'Row',
-          props: { gap: '200', ay: 'center' },
-          children: [
-            { type: 'we-icon', props: { name: { $: 'dna.icon' }, size: 'sm', color: 'text-muted' } },
-            {
-              type: 'we-text',
-              props: { variant: 'footnote', flex: '1', minWidth: '0', truncate: true },
-              children: [{ $: "dna.name + (dna.includes ? ' — ' + dna.includes : '')" }],
-            },
-            {
-              type: 'we-button',
-              props: {
-                variant: 'ghost',
-                size: 'sm',
-                square: true,
-                label: { $: "'Take ' + dna.name + ' off'" },
-                onClick: {
-                  $if: {
-                    condition: { $: `dna.id == ${START}` },
-                    then: [
-                      { $setLocal: 'startsAs', value: '' },
-                      { $setLocal: 'startTouched', value: true },
-                    ],
-                    else: [
-                      { $setLocal: 'alsoAdd', value: { $: `without(${ALSO_CHOSEN}, dna.id)` } },
-                      { $setLocal: 'alsoTouched', value: true },
-                    ],
-                  },
-                },
-              },
-              children: [{ type: 'we-icon', props: { name: 'x' } }],
-            },
-          ],
-        },
-      ],
-    },
-  ],
-};
-
-/** Personal or shared: who the space is for, said first. */
-const access: SchemaNode = {
-  type: 'Row',
-  props: { gap: '300', ay: 'center' },
-  children: [
-    {
-      type: 'Column',
-      props: { gap: '100', flex: '1' },
-      children: [
-        text([{ $: `${SHARED} ? 'Shared space' : 'Personal space'` }], { fontWeight: 'medium' }),
-        text([{ $: `${SHARED} ? 'Anyone with the link can join' : 'Only you'` }], {
-          variant: 'footnote',
-          color: 'text-faint',
-        }),
-      ],
-    },
-    {
-      type: 'we-switch',
-      props: {
-        checked: { $: SHARED },
-        label: 'Shared space',
-        onChange: [
-          {
-            $if: {
-              condition: { $: 'event.detail' },
-              then: { $setLocal: 'access', value: 'shared' },
-              else: [
-                { $setLocal: 'access', value: 'personal' },
-                { $setLocal: 'discovery', value: 'hidden' },
-                ...forgetServer,
-              ],
-            },
-          },
-        ],
-      },
-    },
-  ],
-};
-
-/** What "More options" holds, in a line, so it never has to be opened to know. */
-const MORE_SUMMARY = `(${SHARED} ? (count(weApp.spaces.sharingOptions) > 0 ? 'Syncs through ' + ${SHARING}.label : 'Shared') + ' · ' + (local.discovery == 'listed' ? 'On the globe' : 'Not on the globe') : 'Only on your devices') + ' · ' + (local.location ? (local.location.city ? local.location.city : 'Pinned on the map') : 'No location') + (local.coverImage ? ' · Cover picture' : '')`;
 
 const syncChoice: SchemaNode = {
   type: '$if',
@@ -322,25 +417,33 @@ const syncChoice: SchemaNode = {
     condition: { $: `${SHARED} && count(weApp.spaces.sharingOptions) > 0` },
     then: {
       type: 'Column',
-      props: { gap: '200' },
+      props: { gap: '0' },
       children: [
-        heading('How it syncs', 'Fixed once the space is made: a space cannot change how it syncs afterwards.'),
+        panelHeading('How it syncs', 'Options come from your node'),
         {
-          type: '$if',
+          type: 'Grid',
           props: {
-            condition: { $: 'count(weApp.spaces.sharingOptions) > 1' },
-            then: {
-              type: 'we-select',
-              props: {
-                label: 'How it syncs',
-                value: { $: 'local.sharing ? local.sharing : weApp.spaces.defaultSharing' },
-                options: { $: 'weApp.spaces.sharingOptions' },
-                onChange: [{ $setLocal: 'sharing', value: { $: 'event.detail' } }, ...forgetServer],
-              },
-            },
+            role: 'radiogroup',
+            'aria-label': 'How it syncs',
+            columns: { $: 'surface.width >= 480 ? 2 : 1' },
+            gap: '200',
           },
+          children: [
+            {
+              type: '$each',
+              props: { items: { $: 'weApp.spaces.sharingOptions' }, as: 'option' },
+              children: [
+                optionCard({
+                  chosen: `option.value == ${SHARING_VALUE}`,
+                  icon: { $: "option.icon ? option.icon : 'cloud-check'" },
+                  title: { $: 'option.label' },
+                  sub: { $: 'option.description' },
+                  onClick: [{ $setLocal: 'sharing', value: { $: 'option.value' } }, ...forgetServer],
+                }),
+              ],
+            },
+          ],
         },
-        text([{ $: `${SHARING}.description` }], { variant: 'footnote', color: 'text-muted' }),
         {
           type: '$if',
           props: {
@@ -349,15 +452,16 @@ const syncChoice: SchemaNode = {
               type: 'Column',
               props: { gap: '200' },
               children: [
-                {
+                settingRow('Server', 'Every member syncs through it.', {
                   type: 'we-select',
                   props: {
                     label: 'Server',
-                    value: { $: `local.server ? local.server : first(${SHARING}.servers).value` },
+                    size: 'sm',
+                    value: { $: SERVER_VALUE },
                     options: { $: `${SHARING}.servers` },
                     onChange: { $setLocal: 'server', value: { $: 'event.detail' } },
                   },
-                },
+                }),
                 {
                   type: '$if',
                   props: {
@@ -389,102 +493,234 @@ const syncChoice: SchemaNode = {
             },
           },
         },
+        {
+          type: 'Row',
+          props: { gap: '0.375rem', ay: 'center', mt: '0.375rem', color: 'orange-text' },
+          children: [
+            { type: 'we-icon', props: { name: 'info', size: 'xs' } },
+            text(['Chosen once: how a space syncs can’t be changed after it’s made.'], {
+              fontSize: '100',
+              color: 'orange-text',
+            }),
+          ],
+        },
       ],
     },
   },
 };
 
-const location: SchemaNode = {
+/** "More options", open: the settings behind the summary line, in one panel where the line was. */
+const morePanel: SchemaNode = {
   type: 'Column',
-  props: { gap: '200' },
-  children: [
-    heading('Where it is', 'Optional. A pin on the map, and the place in words.'),
-    {
-      type: 'we-location-picker',
-      props: {
-        latitude: { $: 'local.location.latitude' },
-        longitude: { $: 'local.location.longitude' },
-        placeholder: 'Pin your space on the globe…',
-        onChange: { $setLocal: 'location', value: { $: 'event.detail' } },
-      },
+  props: { gap: '0.875rem', p: '0.875rem', r: '14px', bg: 'surface', border: '1px solid border' },
+  children: [cover, location, globe, syncChoice],
+};
+
+const moreOptions: SchemaNode = {
+  type: '$if',
+  props: { condition: { $: 'local.moreOpen' }, then: morePanel, else: moreSummary },
+};
+
+// ── Starts as ────────────────────────────────────────────────────────────────────────────────
+
+/** One "starts as" choice as a card: its cover, name, line and what it brings. `id` is the entry's, '' for empty. */
+function startCard(options: {
+  id: string;
+  name: string;
+  description: string;
+  counts: string;
+  cover: SchemaNode;
+}): SchemaNode {
+  const chosen = `${START} == ${options.id}`;
+  return {
+    type: 'Column',
+    props: {
+      role: 'radio',
+      tabindex: 0,
+      'aria-checked': { $: chosen },
+      position: 'relative',
+      gap: '0',
+      r: '14px',
+      minWidth: '0',
+      overflow: 'hidden',
+      cursor: 'pointer',
+      bg: 'surface',
+      border: { $: `${chosen} ? '1px solid accent' : '1px solid border'` },
+      ring: { $: `${chosen} ? '0 0 0 1px var(--we-role-accent)' : ''` },
+      hoverProps: { borderColor: { $: `${chosen} ? 'accent' : 'border-hover'` } },
+      onClick: [
+        { $setLocal: 'startsAs', value: { $: options.id } },
+        { $setLocal: 'startTouched', value: true },
+      ],
     },
-    {
-      type: '$if',
-      props: {
-        condition: { $: 'local.location' },
-        then: {
-          type: 'Row',
-          props: { gap: '300' },
-          children: [
-            {
-              type: 'we-input',
-              props: {
-                flex: '1',
-                label: 'City',
-                value: { $: 'local.location.city' },
-                placeholder: 'City…',
-                onInput: { $setLocal: 'location', merge: { city: { $: 'event.detail' } } },
-              },
-            },
-            {
-              type: 'we-input',
-              props: {
-                flex: '1',
-                label: 'Country',
-                value: { $: 'local.location.country' },
-                placeholder: 'Country…',
-                onInput: { $setLocal: 'location', merge: { country: { $: 'event.detail' } } },
-              },
-            },
-          ],
+    children: [
+      options.cover,
+      {
+        type: 'Column',
+        props: { gap: '2px', pt: '10px', px: '12px', pb: '12px' },
+        children: [
+          text([{ $: options.name }], { fontWeight: 'medium', truncate: true }),
+          text([{ $: options.description }], { fontSize: '100', color: 'text-muted', lines: 2 }),
+          text([{ $: options.counts }], { fontSize: '100', color: 'text-faint', mt: '0.375rem', truncate: true }),
+        ],
+      },
+      {
+        type: '$if',
+        props: {
+          condition: { $: chosen },
+          then: {
+            type: 'Column',
+            props: { position: 'absolute', top: '8px', right: '8px' },
+            children: [iconDisc({ icon: 'check', size: '22px', bg: 'accent', color: 'on-accent', iconSize: '14px' })],
+          },
         },
       },
+    ],
+  };
+}
+
+const startsAs: SchemaNode = {
+  type: 'Column',
+  props: { gap: '10px' },
+  children: [
+    stepHeading('Starts as', 'Pick one — you can change it later in the space panel.'),
+    {
+      type: 'Grid',
+      props: {
+        role: 'radiogroup',
+        'aria-label': 'Starts as',
+        columns: { $: 'surface.width >= 560 ? 3 : surface.width >= 360 ? 2 : 1' },
+        gap: '10px',
+      },
+      children: [
+        {
+          type: '$each',
+          props: { items: { $: STARTS }, as: 'dna' },
+          children: [
+            startCard({
+              id: 'dna.id',
+              name: 'dna.name',
+              description: 'dna.description',
+              counts: countsLine('dna'),
+              cover: { type: 'Column', props: { height: '84px', flexShrink: '0', bgImage: COVER('dna') } },
+            }),
+          ],
+        },
+        startCard({
+          id: "''",
+          name: "'Nothing to begin with'",
+          description: "'No template, records or rules: add views, record types and flows as you need them.'",
+          counts: "'Nothing yet'",
+          cover: {
+            type: 'Column',
+            props: {
+              height: '84px',
+              flexShrink: '0',
+              ax: 'center',
+              ay: 'center',
+              color: 'text-faint',
+              bgImage: 'repeating-linear-gradient(45deg, surface, surface 8px, page 8px, page 16px)',
+            },
+            children: [{ type: 'we-icon', props: { name: 'plus', size: 'sm' } }],
+          },
+        }),
+      ],
     },
   ],
 };
 
-const globe: SchemaNode = {
-  type: '$if',
+// ── Also add ─────────────────────────────────────────────────────────────────────────────────
+
+const IN_ALSO = `indexOf(${ALSO_CHOSEN}, dna.id) >= 0`;
+
+/** Ticks `dna` on or off among what else the space begins with. */
+const TOGGLE_ALSO: SchemaProp = [
+  {
+    $setLocal: 'alsoAdd',
+    value: { $: `${IN_ALSO} ? without(${ALSO_CHOSEN}, dna.id) : concat(${ALSO_CHOSEN}, [dna.id])` },
+  },
+  { $setLocal: 'alsoTouched', value: true },
+];
+
+/** One kit "Also add" offers, as a card: its tile, name, line and who it is by, and a tick. */
+const alsoCard: SchemaNode = {
+  type: 'Row',
   props: {
-    condition: { $: SHARED },
-    then: {
+    role: 'checkbox',
+    tabindex: 0,
+    'aria-checked': { $: IN_ALSO },
+    'aria-label': { $: 'dna.name' },
+    gap: '300',
+    ay: 'center',
+    px: '12px',
+    py: '10px',
+    r: '12px',
+    cursor: 'pointer',
+    border: { $: `${IN_ALSO} ? '1px solid accent-border' : '1px solid border'` },
+    bg: { $: `${IN_ALSO} ? 'selected' : 'transparent'` },
+    hoverProps: { bg: { $: `${IN_ALSO} ? 'selected' : 'item-hover'` } },
+    onClick: TOGGLE_ALSO,
+  },
+  children: [
+    tileIcon({ $: 'dna.icon' }, { $: 'dna.hue' }),
+    {
       type: 'Column',
-      props: { gap: '200' },
+      props: { gap: '2px', flex: '1', minWidth: '0' },
       children: [
+        text([{ $: 'dna.name' }], { fontWeight: 'medium' }),
         {
-          type: 'Row',
-          props: { gap: '300', ay: 'center' },
+          type: 'we-text',
+          props: { fontSize: '100', color: 'text-muted', truncate: true },
           children: [
+            { $: 'dna.description ? dna.description : dna.includes' },
             {
-              type: 'Column',
-              props: { gap: '100', flex: '1' },
-              children: [
-                text(['List it on the globe'], { variant: 'label' }),
-                text([{ $: '`Shown on the ${appearance.brand.name} discovery globe, where anybody can find it.`' }], {
-                  variant: 'footnote',
-                  color: 'text-faint',
-                }),
-              ],
-            },
-            {
-              type: 'we-switch',
-              props: {
-                checked: { $: "local.discovery == 'listed'" },
-                label: 'List it on the globe',
-                disabled: { $: '!weApp.spaces.globalDataset' },
-                onChange: { $setLocal: 'discovery', value: { $: "event.detail ? 'listed' : 'hidden'" } },
-              },
+              type: 'we-text',
+              props: { inline: true, color: 'text-faint' },
+              children: [{ $: `' · ' + ${ORIGIN('dna')}` }],
             },
           ],
+        },
+      ],
+    },
+    tick(IN_ALSO),
+  ],
+};
+
+const alsoAdd: SchemaNode = {
+  type: '$if',
+  props: {
+    condition: { $: `count(${ALSO}) > 0` },
+    then: {
+      type: 'Column',
+      props: { gap: '10px' },
+      children: [
+        stepHeading('Also add', 'Optional.'),
+        {
+          type: 'Column',
+          props: { gap: '0.375rem' },
+          children: [{ type: '$each', props: { items: { $: ALSO }, as: 'dna' }, children: [alsoCard] }],
         },
         {
           type: '$if',
           props: {
-            condition: { $: 'weApp.spaces.globalSpaceConfigured && !weApp.spaces.globalDataset' },
-            then: text([{ $: '`Join the ${appearance.brand.name} discovery space to list your space globally.`' }], {
-              variant: 'footnote',
-              color: 'text-muted',
-            }),
+            condition: { $: `!${BROWSING}` },
+            then: {
+              type: 'we-button',
+              props: {
+                variant: 'bare',
+                gap: '0.375rem',
+                ax: 'start',
+                ay: 'center',
+                color: 'accent-text',
+                fontSize: '13px',
+                alignSelf: 'start',
+                onClick: { $setLocal: 'browsing', value: true },
+              },
+              children: [
+                { type: 'we-icon', props: { name: 'book-open', size: '16px' } },
+                'Browse the library for more',
+              ],
+            },
           },
         },
       ],
@@ -492,80 +728,288 @@ const globe: SchemaNode = {
   },
 };
 
-const cover: SchemaNode = {
-  type: 'Column',
-  props: { gap: '200' },
+// ── The library, beside the form ─────────────────────────────────────────────────────────────
+
+/** The kits the library offers, narrowed by what is typed in its search. */
+const FOUND = `${ALSO}.filter(dna, contains(dna.name + ' ' + dna.description + ' ' + dna.includes, local.librarySearch))`;
+
+/** One kit in the library: its tile, name, who it is by, what it adds, and a tick. */
+const libraryCard: SchemaNode = {
+  type: 'Row',
+  props: {
+    role: 'checkbox',
+    tabindex: 0,
+    'aria-checked': { $: IN_ALSO },
+    'aria-label': { $: 'dna.name' },
+    gap: '300',
+    ay: 'start',
+    p: '300',
+    r: '12px',
+    cursor: 'pointer',
+    bg: { $: `${IN_ALSO} ? 'selected' : 'surface'` },
+    border: { $: `${IN_ALSO} ? '1px solid accent' : '1px solid border'` },
+    onClick: TOGGLE_ALSO,
+  },
   children: [
-    heading('Cover picture', 'Optional. The banner across the top of the space.'),
+    tileIcon({ $: 'dna.icon' }, { $: 'dna.hue' }),
     {
-      type: 'EditableImage',
-      props: {
-        src: { $: 'local.coverImage' },
-        alt: 'Cover image',
-        fit: 'cover',
-        width: '100%',
-        aspect: 4 / 1,
-        r: 'surface',
-        placeholderIcon: 'panorama',
-        uploadLabel: 'Cover image',
-        editLabel: 'Change cover image',
-        onImageChange: { $setLocal: 'coverImage', value: { $: 'event' } },
-      },
+      type: 'Column',
+      props: { gap: '2px', flex: '1', minWidth: '0' },
+      children: [
+        text([{ $: 'dna.name' }], { fontWeight: 'medium' }),
+        text([{ $: ORIGIN('dna') }], { fontSize: '100', color: 'text-muted' }),
+        {
+          type: '$if',
+          props: {
+            condition: { $: 'dna.includes' },
+            then: text([{ $: "'Adds: ' + dna.includes" }], { fontSize: '100', mt: '0.375rem' }),
+          },
+        },
+      ],
     },
+    tick(IN_ALSO),
   ],
 };
 
-/** "More options": one line saying what will happen, which opens onto the settings behind it. */
-const moreOptions: SchemaNode = {
-  type: 'Column',
-  props: { gap: '300', pt: '300', borderTop: '1px solid border' },
+/** One line of "This space will have": what it is, what it brings, and — for a kit — a way to take it off. */
+const willHaveRow: SchemaNode = {
+  type: 'Row',
+  props: { gap: '10px', ay: 'center', px: '8px', py: '7px', r: '9px', bg: 'surface' },
   children: [
+    tileIcon({ $: 'dna.icon' }, { $: `dna.id == ${START} ? '' : dna.hue` }, '1.5rem'),
     {
-      type: 'Row',
-      props: {
-        role: 'button',
-        tabindex: 0,
-        'aria-expanded': { $: 'local.moreOpen' },
-        gap: '200',
-        ay: 'center',
-        cursor: 'pointer',
-        onClick: { $setLocal: 'moreOpen', value: { $: '!local.moreOpen' } },
-      },
+      type: 'Column',
+      props: { gap: '0', flex: '1', minWidth: '0' },
       children: [
-        { type: 'we-icon', props: { name: { $: "local.moreOpen ? 'caret-down' : 'caret-right'" }, size: 'sm' } },
-        text(['More options'], { variant: 'label' }),
-        text([{ $: MORE_SUMMARY }], {
-          variant: 'footnote',
-          color: 'text-faint',
-          flex: '1',
-          minWidth: '0',
-          truncate: true,
-        }),
+        text([{ $: 'dna.name' }], { fontSize: '100', truncate: true }),
+        text([{ $: countsLine('dna') }], { fontSize: '100', color: 'text-muted', truncate: true }),
       ],
     },
     {
       type: '$if',
       props: {
-        condition: { $: 'local.moreOpen' },
-        then: { type: 'Column', props: { gap: '500' }, children: [syncChoice, globe, location, cover] },
+        condition: { $: `dna.id != ${START}` },
+        then: {
+          type: 'we-button',
+          props: {
+            variant: 'ghost',
+            size: 'sm',
+            square: true,
+            color: 'text-muted',
+            label: { $: "'Take ' + dna.name + ' off'" },
+            onClick: [
+              { $setLocal: 'alsoAdd', value: { $: `without(${ALSO_CHOSEN}, dna.id)` } },
+              { $setLocal: 'alsoTouched', value: true },
+            ],
+          },
+          children: [{ type: 'we-icon', props: { name: 'x', size: 'xs' } }],
+        },
       },
     },
   ],
 };
 
+const willHave: SchemaNode = {
+  type: 'Column',
+  props: { gap: '100' },
+  children: [
+    text(['This space will have'], { tag: 'h3', fontWeight: 'medium', mb: '0.375rem' }),
+    {
+      type: '$if',
+      props: {
+        condition: { $: `count(${CHOSEN}) == 0` },
+        then: text(['Nothing yet: an empty space, ready for whatever you add.'], {
+          fontSize: '100',
+          color: 'text-muted',
+        }),
+      },
+    },
+    { type: '$each', props: { items: { $: CHOSEN_ENTRIES }, as: 'dna' }, children: [willHaveRow] },
+  ],
+};
+
+const libraryPane: SchemaNode = {
+  type: 'Column',
+  props: {
+    role: 'complementary',
+    'aria-label': 'Library',
+    width: '380px',
+    flexShrink: '0',
+    gap: '10px',
+    px: '1.125rem',
+    py: '1rem',
+    bg: 'chrome',
+    overflowY: 'auto',
+    borderLeft: '1px solid border',
+  },
+  children: [
+    text(['Library'], { tag: 'h3', fontWeight: 'medium' }),
+    {
+      type: 'we-input',
+      props: {
+        label: 'Search the library',
+        placeholder: 'Search packs…',
+        value: { $: 'local.librarySearch' },
+        onInput: { $setLocal: 'librarySearch', value: { $: 'event.detail' } },
+      },
+      children: [
+        {
+          type: 'we-icon',
+          slot: 'start',
+          props: { name: 'magnifying-glass', size: '16px', color: 'text-faint', mr: '0.375rem' },
+        },
+      ],
+    },
+    {
+      type: 'Column',
+      props: { gap: '200' },
+      children: [
+        { type: '$each', props: { items: { $: FOUND }, as: 'dna' }, children: [libraryCard] },
+        {
+          type: '$if',
+          props: {
+            condition: { $: `count(${FOUND}) == 0` },
+            then: text(['Nothing in the library matches that.'], { fontSize: '100', color: 'text-muted' }),
+          },
+        },
+      ],
+    },
+    { type: 'Column', props: { flex: '1', minHeight: '200' } },
+    willHave,
+  ],
+};
+
+// ── The footer ───────────────────────────────────────────────────────────────────────────────
+
+/*
+  The footer's line reads what the space is made with many times over, so it binds the list once, as
+  `made`: an `$each` over a list of that one list.
+*/
+const MADE = `[${CHOSEN_ENTRIES}]`;
+/** The first of what the space is made with, said in full; the rest after it. */
+const LEAD = "(count(made) > 0 ? first(made).name : 'An empty space')";
+const REST =
+  "(count(made) == 2 ? ' + ' + last(made).name : count(made) > 2 ? ' + ' + (count(made) - 1) + ' more' : '')";
+/** While the library is open, what it all comes to. */
+const TOTAL = (key: string, one: string, many: string) =>
+  `sum(made.map(d, d.counts.${key})) + plural(sum(made.map(d, d.counts.${key})), ' ${one}', ' ${many}')`;
+const TOTALS = `(${BROWSING} && sum(made.map(d, d.counts.recordTypes + d.counts.flows)) > 0 ? ' · ' + ${TOTAL('recordTypes', 'record type', 'record types')} + ', ' + ${TOTAL('flows', 'flow', 'flows')} : '')`;
+
 const guard = discardGuard({
   dirty: {
     $: 'local.name || local.description || local.avatar || local.coverImage || local.location || local.customServer',
   },
-  close,
+  close: { $invoke: 'weApp.chrome.setCreateSpaceOpen', args: [false] },
   title: 'Discard this space?',
   body: 'The name, description and images you have entered will be lost. The space has not been created yet.',
   discardLabel: 'Discard',
 });
 
+const footer: SchemaNode = {
+  type: 'Row',
+  slot: 'footer',
+  props: { gap: '10px', ay: 'center', px: '22px', py: '14px', borderTop: '1px solid border', bg: 'chrome' },
+  children: [
+    {
+      type: 'Row',
+      props: { flex: '1', minWidth: '0' },
+      children: [
+        {
+          type: '$each',
+          props: { items: { $: MADE }, as: 'made' },
+          children: [
+            {
+              type: 'we-text',
+              props: { fontSize: '100', color: 'text-muted', minWidth: '0', truncate: true },
+              children: [
+                { type: 'we-text', props: { inline: true, color: 'text' }, children: [{ $: LEAD }] },
+                { $: `${REST} + ${TOTALS}` },
+              ],
+            },
+          ],
+        },
+      ],
+    },
+    { type: 'we-button', props: { variant: 'outline', text: 'Cancel', onClick: guard.close } },
+    {
+      type: 'we-button',
+      props: {
+        text: 'Create space',
+        loading: { $: 'local.submitting' },
+        disabled: { $: 'local.submitting' },
+        onClick: [
+          { $touch: '$all' },
+          { $setLocal: 'submitting', value: true },
+          {
+            $if: {
+              condition: { $: "formValid() && (local.server != 'custom' || local.customServer)" },
+              then: {
+                $invoke: 'weApp.spaces.createSpace',
+                args: [
+                  { $: 'local.name' },
+                  { $: 'local.description' },
+                  { $: 'local.access' },
+                  { $: 'local.discovery' },
+                  { $: 'local.avatar' },
+                  { $: 'local.coverImage' },
+                  { $: 'local.location' },
+                  { $: 'local.sharing' },
+                  { $: "local.server == 'custom' ? local.customServer : local.server" },
+                  { $: CHOSEN },
+                ],
+                onSuccess: [
+                  { $invoke: 'weApp.chrome.setCreateSpaceOpen', args: [false] },
+                  { $invoke: 'navigation.navigateToSpace', args: [{ $: 'result' }] },
+                ],
+                onFinally: [{ $setLocal: 'submitting', value: false }],
+              },
+              else: { $setLocal: 'submitting', value: false },
+            },
+          },
+        ],
+      },
+    },
+  ],
+};
+
+// ── The dialog ───────────────────────────────────────────────────────────────────────────────
+
+/** The form: everything but the library. Scrolls on its own while the library is beside it. */
+const form: SchemaNode = {
+  type: 'Column',
+  props: { flex: '1', minWidth: '0', minHeight: '0', overflowY: 'auto', px: '22px', pb: '22px' },
+  children: [
+    {
+      type: '$surface',
+      props: { width: '100%' },
+      children: [
+        {
+          type: 'Column',
+          props: { gap: '22px', width: '100%' },
+          children: [basics, access, moreOptions, startsAs, alsoAdd],
+        },
+      ],
+    },
+  ],
+};
+
 export const createSpaceDialog: SchemaNode = {
   type: 'we-modal',
-  props: { size: 'md', close: guard.close },
+  props: {
+    size: 'md',
+    close: guard.close,
+    hideclosebutton: true,
+    flush: true,
+    p: '0',
+    gap: '0',
+    r: '20px',
+    bg: 'page',
+    border: '1px solid border',
+    shadow: 'xl',
+    maxWidth: { $: `${BROWSING} ? 'min(1100px, calc(100dvw - 48px))' : 'min(760px, calc(100dvw - 48px))'` },
+    maxHeight: 'calc(100dvh - 80px)',
+    height: { $: `${BROWSING} ? 'calc(100dvh - 80px)' : 'auto'` },
+  },
   $localState: {
     name: { type: 'string', initial: '', validate: [{ rule: 'required', message: 'Name is required' }] },
     description: { type: 'string', initial: '' },
@@ -596,111 +1040,45 @@ export const createSpaceDialog: SchemaNode = {
     alsoAdd: { type: 'array', initial: [] },
     alsoTouched: { type: 'boolean', initial: { $: 'weApp.chrome.createSpaceDna ? true : false' } },
     moreOpen: { type: 'boolean', initial: false },
+    browsing: { type: 'boolean', initial: false },
+    librarySearch: { type: 'string', initial: '' },
     submitting: { type: 'boolean', initial: false },
     ...guard.localState,
   },
   children: [
-    { type: 'we-text', props: { variant: 'heading-md' }, slot: 'header', children: ['New space'] },
-    {
-      type: '$surface',
-      props: { width: '100%' },
-      children: [
-        {
-          type: 'Column',
-          props: { gap: '500', width: '100%' },
-          children: [
-            {
-              type: 'Row',
-              props: { gap: '400', ay: 'start' },
-              children: [
-                {
-                  type: 'EditableImage',
-                  props: {
-                    src: { $: 'local.avatar' },
-                    alt: 'Space picture',
-                    fit: 'cover',
-                    width: { $: "surface.width >= 400 ? '72px' : '56px'" },
-                    height: { $: "surface.width >= 400 ? '72px' : '56px'" },
-                    r: 'avatar',
-                    placeholderIcon: 'image',
-                    uploadLabel: 'Space picture',
-                    editLabel: 'Change space picture',
-                    fontSize: '200',
-                    onImageChange: { $setLocal: 'avatar', value: { $: 'event' } },
-                  },
-                },
-                {
-                  type: 'Column',
-                  props: { gap: '300', flex: '1', minWidth: '0' },
-                  children: [
-                    field({ name: 'name', label: 'Name', placeholder: 'What is it called?', validated: true }),
-                    field({
-                      name: 'description',
-                      label: 'Description',
-                      placeholder: 'What is it for? (optional)',
-                      control: 'textarea',
-                      props: { rows: 2 },
-                    }),
-                  ],
-                },
-              ],
-            },
-            access,
-            startsAs,
-            alsoAdd,
-            willHave,
-            moreOptions,
-          ],
-        },
-      ],
-    },
     {
       type: 'Row',
-      slot: 'footer',
-      props: { gap: '300', ax: 'end' },
+      slot: 'header',
+      props: { gap: '300', ay: 'center', pt: '18px', px: '22px', pb: '14px' },
       children: [
-        { type: 'we-button', props: { variant: 'soft', text: 'Cancel', onClick: guard.close } },
+        text(['New space'], { variant: 'heading-md', fontSize: '22px', flex: '1' }),
         {
           type: 'we-button',
           props: {
-            text: 'Create space',
-            height: '40px',
-            loading: { $: 'local.submitting' },
-            disabled: { $: 'local.submitting' },
-            onClick: [
-              { $touch: '$all' },
-              { $setLocal: 'submitting', value: true },
-              {
-                $if: {
-                  condition: { $: "formValid() && (local.server != 'custom' || local.customServer)" },
-                  then: {
-                    $invoke: 'weApp.spaces.createSpace',
-                    args: [
-                      { $: 'local.name' },
-                      { $: 'local.description' },
-                      { $: 'local.access' },
-                      { $: 'local.discovery' },
-                      { $: 'local.avatar' },
-                      { $: 'local.coverImage' },
-                      { $: 'local.location' },
-                      { $: 'local.sharing' },
-                      { $: "local.server == 'custom' ? local.customServer : local.server" },
-                      { $: CHOSEN },
-                    ],
-                    onSuccess: [
-                      { $invoke: 'weApp.chrome.setCreateSpaceOpen', args: [false] },
-                      { $invoke: 'navigation.navigateToSpace', args: [{ $: 'result' }] },
-                    ],
-                    onFinally: [{ $setLocal: 'submitting', value: false }],
-                  },
-                  else: { $setLocal: 'submitting', value: false },
-                },
-              },
-            ],
+            variant: 'ghost',
+            size: 'sm',
+            square: true,
+            label: 'Close',
+            color: 'text-muted',
+            onClick: guard.close,
           },
+          children: [{ type: 'we-icon', props: { name: 'x' } }],
         },
       ],
     },
+    {
+      type: '$if',
+      props: {
+        condition: { $: BROWSING },
+        then: {
+          type: 'Row',
+          props: { gap: '0', ay: 'stretch', flex: '1', minHeight: '0', height: '100%' },
+          children: [form, libraryPane],
+        },
+        else: form,
+      },
+    },
+    footer,
     guard.node,
   ],
 };
