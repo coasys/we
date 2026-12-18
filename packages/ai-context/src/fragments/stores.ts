@@ -1416,7 +1416,7 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
         'HostingEarnings | null — incoming payments on the loaded history page (not lifetime revenue; may include gifts/refunds): total, count, recent[{amount, from, date}], perUser[{did, email (null when the account has none), total, count}] when payers match hosted users, scope note',
       hostingTransferReview: 'string — the transfer awaiting typed SEND confirmation; empty when none',
       hostingReachability:
-        "{ publicUrl, status, verified, private, outcome } — the public-address check: publicUrl is the current HTTPS/WSS address, restored after a desktop restart for automatic verification; status is the result of the last check (empty before any), shown in the reachability step; verified is the entered URL answering over HTTPS and WSS — it gates continuing past the reachability step; private is the verified URL being reachable on a private network only (loopback, RFC1918, tailnet/local names): it can be probed but must not be published to the index; outcome is 'idle' | 'checking' | 'success' | 'failure' — where the last check stands",
+        "{ publicUrl, status, verified, private, outcome } — the public-address check: publicUrl is the current HTTPS/WSS address, restored after a desktop restart for automatic verification — only an address Verify’s endpoint check accepted is kept across starts, a typed draft stays in memory; status is the result of the last check (empty before any), shown in the reachability step; verified is the entered URL answering over HTTPS and WSS — it gates continuing past the reachability step; private is the verified URL being reachable on a private network only (loopback, RFC1918, tailnet/local names): it can be probed but must not be published to the index; outcome is 'idle' | 'checking' | 'success' | 'failure' — where the last check stands",
 
       canManageTrust: 'boolean — gate the trusted-agents section on this',
       canManageNetwork: 'boolean — gate the peer-network section on this',
@@ -1491,9 +1491,10 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       hostingReviewTransfer:
         '(recipient: string, amount: string): checks a transfer (agent key or hosted user email; positive decimal) and holds it for confirmation',
       hostingCancelTransfer: '(): drops the held transfer',
-      hostingPublicUrlChanged: '(input: string): records an edited public URL and clears the previous verification',
+      hostingPublicUrlChanged:
+        '(input: string): records an edited public URL (in memory only, never stored) and clears the previous verification',
       hostingVerifyReachability:
-        '(input: string): checks that the public URL answers this node over HTTPS and WSS. First checks the files the server settings name — a TLS certificate, key or password file the node could not read is reported instead of probing',
+        '(input: string): checks that the public URL answers this node over HTTPS and WSS. Refuses an address the node’s endpoint check rejects (credentials, query) before storing or probing it, then checks the files the server settings name — a file the node could not read, or a file check that failed or could not settle, is reported instead of probing',
       hostingUpdateListingUrl:
         '(name?: string, description?: string, location?: string): publishes the verified URL and optional profile to the hosting-index directory',
       hostingConfirmTransfer:
@@ -1505,7 +1506,7 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       hostingCopyAgentInstructions:
         '(publicUrl: string): copies a non-secret setup prompt for an AI agent using the current TLS port, URL and certificate/key presence; resolves true when the clipboard took it',
       hostingSaveServerSettings:
-        '(): writes TLS and SMTP into the node’s config file, keeping the hosting switch and every other setting — after checking that every file the form names exists, is a file, reads and holds its PEM block; an unusable one lands in hostingServer.fileErrors and refuses the write. The SMTP password comes from the protected credential field (never an argument or form field) and is stored by the host as a password file; leave it empty to keep the configured file. A refused write shows in hostingServer.error and nothing is applied',
+        '(): writes TLS and SMTP into the node’s config file, keeping the hosting switch and every other setting — after checking that every file the form names exists, is a file, reads and holds its PEM block; an unusable one, or one a capable host’s check did not vouch for, lands in hostingServer.fileErrors and refuses the write. The SMTP password comes from the protected credential field (never an argument or form field) and is stored by the host as a password file; leave it empty to keep the configured file. A refused write shows in hostingServer.error and nothing is applied',
       hostingRestartServer:
         '(publicUrl: string): restarts the node so saved server settings apply, then re-checks HTTPS and WSS at publicUrl (on desktop after the window reloads). Success shows only through hostingReachability.verified',
 
