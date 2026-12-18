@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   isAgentKey,
+  ledgerAmount,
   LINK_WRITE_UNSET_PRICE,
   meteredOperations,
   SUGGESTED_RATES,
@@ -78,5 +79,33 @@ describe('reading Unyt wallet payloads', () => {
     expect(toHostingBalance({ balance: '12.5', unit: 'HOT' })).toMatchObject({ amount: '12.5', unit: 'HOT' });
     expect(toHostingBalance({ balance: 3 })).toMatchObject({ amount: '3', unit: null });
     expect(toHostingBalance(null)).toBeNull();
+  });
+});
+
+describe('balance shapes the Unyt ledger answers with', () => {
+  it('reads the ADAM Launcher shapes: a JSON unit map as a string, and a plain string', () => {
+    // runtime.unytWalletBalance hands over get_ledger as JSON text; the Launcher reads "0", else the first unit.
+    expect(toHostingBalance('{"0":"12.5"}')).toMatchObject({ amount: '12.5' });
+    expect(toHostingBalance('{"0":"12.5","3":"1"}')?.amount).toBe('12.5');
+    expect(toHostingBalance('{"7":"4.25"}')?.amount).toBe('4.25');
+    expect(toHostingBalance('12.5')?.amount).toBe('12.5');
+    expect(toHostingBalance('12.5 HF')?.amount).toBe('12.5');
+    expect(JSON.parse(toHostingBalance('{"0":"12.5"}')!.readable)).toEqual({ '0': '12.5' });
+  });
+  it('reads unit maps and nested balances as objects too', () => {
+    expect(ledgerAmount({ '0': '12.5' })).toBe('12.5');
+    expect(ledgerAmount({ balance: { '0': '9', '3': '1' } })).toBe('9');
+    expect(ledgerAmount({ ledger: { balance: '2.5' } })).toBe('2.5');
+    expect(ledgerAmount({ balances: [{ amount: '1' }] })).toBe(null);
+    expect(ledgerAmount({ spendable: '2', balance: '9' })).toBe('2');
+    expect(ledgerAmount(3.5)).toBe('3.5');
+  });
+  it('names no amount it would have to guess', () => {
+    // Several units and no HoloFuel index: picking one could pay out the wrong currency.
+    expect(ledgerAmount({ '3': '1', '4': '2' })).toBeNull();
+    expect(toHostingBalance('{"3":"1","4":"2"}')).toMatchObject({ amount: null });
+    expect(ledgerAmount('not a number')).toBeNull();
+    expect(ledgerAmount('{broken')).toBeNull();
+    expect(toHostingBalance('')).toBeNull();
   });
 });

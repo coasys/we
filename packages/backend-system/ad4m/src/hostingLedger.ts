@@ -148,18 +148,74 @@ export function toLedgerEntry(entry: unknown): HostingLedgerEntry {
   };
 }
 
-/** The amount a ledger names, when it names one at its top level under a known key. */
-function ledgerAmount(ledger: unknown): string | null {
-  if (!isRecord(ledger)) return null;
-  for (const key of ['balance', 'available', 'amount']) {
-    const value = ledger[key];
-    if (typeof value === 'string' || typeof value === 'number') return String(value);
-  }
-  return null;
+/** Keys a balance sits under, most specific first; the executor's payout reads the same order. */
+const BALANCE_KEYS = [
+  'spendable',
+  'available',
+  'spendable_balance',
+  'available_balance',
+  'balance',
+  'balances',
+  'amount',
+];
+
+/** `12.5`, `"12.5"` or `"12.5 HF"` as a decimal string; null for anything else. */
+function amountText(v: unknown): string | null {
+  if (typeof v === 'number') return Number.isFinite(v) ? String(v) : null;
+  if (typeof v !== 'string') return null;
+  const m = /^\s*(-?\d+(?:\.\d+)?)\b/.exec(v);
+  return m ? m[1] : null;
 }
 
-export function toHostingBalance(ledger: unknown): HostingBalance | null {
-  if (ledger === null || ledger === undefined) return null;
+/**
+ * The amount in a balance answer, whatever its shape. `runtime.unytWalletBalance` and the
+ * ledger in `runtime.unytStatus` are both the Unyt zome's `get_ledger`, whose JSON is open:
+ * - a number, or a string such as `"12.5"` or `"12.5 HF"`;
+ * - a JSON string of any of these (what the SDK hands over);
+ * - an object with the amount under a key in {@link BALANCE_KEYS}, possibly nested
+ *   (`{ balance: { "0": "12.5" } }`);
+ * - a unit map, unit index → amount, as the ADAM Launcher reads it: `"0"` (HoloFuel), else its
+ *   only entry. A map of several units without `"0"` names no amount: guessing one could pay out
+ *   the wrong currency.
+ */
+export function ledgerAmount(ledger: unknown, depth = 0): string | null {
+  if (depth > 6) return null;
+  if (typeof ledger === 'string') {
+    const trimmed = ledger.trim();
+    if (trimmed.startsWith('{') || trimmed.startsWith('[') || trimmed.startsWith('"')) {
+      try {
+        return ledgerAmount(JSON.parse(trimmed), depth + 1);
+      } catch {
+        return null;
+      }
+    }
+    return amountText(trimmed);
+  }
+  if (typeof ledger === 'number') return amountText(ledger);
+  if (!isRecord(ledger)) return null;
+  for (const key of BALANCE_KEYS) {
+    if (!(key in ledger)) continue;
+    const found = ledgerAmount(ledger[key], depth + 1);
+    if (found !== null) return found;
+  }
+  if ('0' in ledger) return ledgerAmount(ledger['0'], depth + 1);
+  const values = Object.values(ledger);
+  return values.length === 1 ? ledgerAmount(values[0], depth + 1) : null;
+}
+
+/** A JSON string answer as the value it encodes; anything else as it came. */
+function decoded(ledger: unknown): unknown {
+  if (typeof ledger !== 'string') return ledger;
+  try {
+    return JSON.parse(ledger) as unknown;
+  } catch {
+    return ledger;
+  }
+}
+
+export function toHostingBalance(answer: unknown): HostingBalance | null {
+  if (answer === null || answer === undefined || answer === '') return null;
+  const ledger = decoded(answer);
   const unit = isRecord(ledger) ? pick(ledger, UNIT_KEYS) : undefined;
   return {
     amount: ledgerAmount(ledger),

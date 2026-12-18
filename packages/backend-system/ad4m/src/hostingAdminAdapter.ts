@@ -244,6 +244,14 @@ export function createAd4mHostingAdmin(backendClient: unknown): HostingAdminPort
     agentKey: () => rpc.unytAgentKey(),
     async snapshot(): Promise<HostingSnapshot> {
       const s = await rpc.unytStatus();
+      // The ADAM Launcher's source for the balance; the status's ledger when the SDK lacks it or
+      // the call fails, and when its answer names no amount the ledger does.
+      const ledgerBalance = s.ledgerError ? null : toHostingBalance(s.ledger);
+      let balance = ledgerBalance;
+      if (s.joined && typeof runtime.unytWalletBalance === 'function') {
+        const wallet = await rpc.unytWalletBalance().then(toHostingBalance, () => null);
+        if (wallet?.amount != null || !ledgerBalance?.amount) balance = wallet ?? ledgerBalance;
+      }
       return {
         joined: s.joined,
         installedVersion: s.installed,
@@ -254,8 +262,8 @@ export function createAd4mHostingAdmin(backendClient: unknown): HostingAdminPort
         networkHash: s.dnaHash,
         expectedNetworkHash: s.expectedDnaHash,
         peers: s.peers,
-        balance: s.ledgerError ? null : toHostingBalance(s.ledger),
-        balanceError: s.ledgerError,
+        balance,
+        balanceError: balance ? null : s.ledgerError,
       };
     },
     async join(provision, replace) {

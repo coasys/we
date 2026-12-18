@@ -91,8 +91,43 @@ describe('which RPC each member calls', () => {
       peers: 3,
       balanceError: null,
     });
-    expect(snap.balance?.amount).toBe('12.5');
-    expect(snap.balance?.readable).toContain('"fees": [1, 2]');
+    // The balance comes from runtime.unytWalletBalance, as in the ADAM Launcher.
+    expect(runtime.unytWalletBalance).toHaveBeenCalledOnce();
+    expect(snap.balance?.amount).toBe('7');
+  });
+
+  it("reads the Launcher's JSON unit map for the balance", async () => {
+    const runtime = stubRuntime();
+    runtime.unytWalletBalance.mockResolvedValueOnce('{"0":"42.75"}' as never);
+    const snap = await createAd4mHostingAdmin({ runtime }).ledger!.snapshot();
+    expect(snap.balance?.amount).toBe('42.75');
+    expect(snap.balanceError).toBeNull();
+  });
+
+  it('falls back to the status ledger when the wallet call fails, is missing, or names no amount', async () => {
+    const failing = stubRuntime();
+    failing.unytWalletBalance.mockRejectedValueOnce(new Error('busy'));
+    const a = await createAd4mHostingAdmin({ runtime: failing }).ledger!.snapshot();
+    expect(a.balance?.amount).toBe('12.5');
+    expect(a.balance?.readable).toContain('"fees": [1, 2]');
+
+    const { unytWalletBalance: _gone, ...older } = stubRuntime();
+    const b = await createAd4mHostingAdmin({ runtime: older }).ledger!.snapshot();
+    expect(b.balance?.amount).toBe('12.5');
+
+    const vague = stubRuntime();
+    vague.unytWalletBalance.mockResolvedValueOnce({ note: 'x', other: 'y' } as never);
+    const c = await createAd4mHostingAdmin({ runtime: vague }).ledger!.snapshot();
+    expect(c.balance?.amount).toBe('12.5');
+  });
+
+  it('does not ask the wallet before the node has joined', async () => {
+    const runtime = stubRuntime();
+    runtime.unytStatus.mockResolvedValueOnce({ ...(await runtime.unytStatus()), joined: false, ledger: null });
+    runtime.unytStatus.mockClear();
+    const snap = await createAd4mHostingAdmin({ runtime }).ledger!.snapshot();
+    expect(runtime.unytWalletBalance).not.toHaveBeenCalled();
+    expect(snap.balance).toBeNull();
   });
 
   it('reports a ledger error instead of a balance', async () => {
@@ -102,9 +137,18 @@ describe('which RPC each member calls', () => {
       ledger: null,
       ledgerError: 'not running',
     });
+    runtime.unytWalletBalance.mockRejectedValueOnce(new Error('not running'));
     const snap = await createAd4mHostingAdmin({ runtime }).ledger!.snapshot();
     expect(snap.balance).toBeNull();
     expect(snap.balanceError).toBe('not running');
+  });
+
+  it('shows the wallet balance even when the status could not read the ledger', async () => {
+    const runtime = stubRuntime();
+    runtime.unytStatus.mockResolvedValueOnce({ ...(await runtime.unytStatus()), ledger: null, ledgerError: 'slow' });
+    const snap = await createAd4mHostingAdmin({ runtime }).ledger!.snapshot();
+    expect(snap.balance?.amount).toBe('7');
+    expect(snap.balanceError).toBeNull();
   });
 
   it('joins with the provision as it came, and the replace flag', async () => {
