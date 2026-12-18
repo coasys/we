@@ -7,6 +7,7 @@
 import type { HostingHistory, HostingUser } from '@we/backend-shared';
 
 import { formatAmount } from './hostingLedgerFormat';
+import { formatLocalDateTime } from './hostingPayout';
 
 export const RECENT_PAYMENTS = 5;
 
@@ -15,7 +16,7 @@ export interface HostingEarnings {
   total: string;
   /** Incoming entries counted. */
   count: number;
-  /** Newest first as the ledger orders them, at most {@link RECENT_PAYMENTS}. */
+  /** Newest first as the ledger orders them, at most {@link RECENT_PAYMENTS}; `date` in local time. */
   recent: { amount: string; from: string; date: string }[];
   /** One row per hosted user who paid on this page; empty when no entry could be attributed. */
   perUser: { did: string; email: string | null; total: string; count: number }[];
@@ -23,7 +24,20 @@ export interface HostingEarnings {
   scope: string;
 }
 
-export function summarizeEarnings(history: HostingHistory, users: HostingUser[], unit: string): HostingEarnings {
+/** A ledger date as a local `2026-12-14 19:05`; empty when absent, unchanged when it is not a date. */
+export function localPaymentDate(date: string | null, offset: number): string {
+  if (!date) return '';
+  const ms = Date.parse(date);
+  return Number.isNaN(ms) ? date : formatLocalDateTime(ms / 1000, offset);
+}
+
+/** `offset`: minutes to add to UTC for local time, as `LocalOffset` gives it. */
+export function summarizeEarnings(
+  history: HostingHistory,
+  users: HostingUser[],
+  unit: string,
+  offset = 0,
+): HostingEarnings {
   const byWallet = new Map<string, HostingUser>();
   for (const u of users) if (u.walletAddress) byWallet.set(u.walletAddress, u);
   let sum = 0;
@@ -46,7 +60,7 @@ export function summarizeEarnings(history: HostingHistory, users: HostingUser[],
       recent.push({
         amount: `+${formatAmount(facts.amount, unit)}`,
         from: payer ? (payer.email ?? payer.id) : facts.counterparty ? shortKey(facts.counterparty) : 'Unknown payer',
-        date: facts.date ?? '',
+        date: localPaymentDate(facts.date, offset),
       });
   }
   return {

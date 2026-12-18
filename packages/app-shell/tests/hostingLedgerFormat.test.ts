@@ -96,6 +96,20 @@ describe('hosting earnings', async () => {
     expect(e.perUser).toEqual([]);
     expect(e.scope).toBe('Loaded wallet entries: 9.');
   });
+  it('dates recent payments in local time, like the payout log', () => {
+    const entries = [
+      entry({ amount: 1, direction: 'incoming', date: '2026-12-14T18:05:00Z' }),
+      entry({ amount: 1, direction: 'incoming', date: '2026-12-14T23:30:00.000Z' }),
+      entry({ amount: 1, direction: 'incoming', date: 'yesterday' }),
+      entry({ amount: 1, direction: 'incoming' }),
+    ];
+    // CET, an hour ahead of UTC; the second payment crosses midnight.
+    const e = summarizeEarnings({ entries, readable: '' }, [], 'CR', 60);
+    expect(e.recent.map((r) => r.date)).toEqual(['2026-12-14 19:05', '2026-12-15 00:30', 'yesterday', '']);
+    expect(summarizeEarnings({ entries: entries.slice(0, 1), readable: '' }, [], 'CR').recent[0].date).toBe(
+      '2026-12-14 18:05',
+    );
+  });
   it('is zero with no history', () => {
     expect(summarizeEarnings({ entries: [], readable: '[]' }, [], 'CR')).toMatchObject({ total: '0.00 CR', count: 0 });
   });

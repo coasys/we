@@ -189,6 +189,11 @@ export interface HostingLedgerNames {
 
 export function createHosting(deps: HostingDeps): HostingMembers {
   const { reactivity: r, credential } = deps;
+  /** Minutes to add to UTC for local time, at the platform's now; UTC without a clock. */
+  const localOffset = () => {
+    const now = deps.now?.();
+    return now === undefined ? 0 : -new Date(now).getTimezoneOffset();
+  };
   const index = deps.index ?? new HostingIndexClient();
   const [blockReason, setBlockReason] = r.signal('');
   const [blockDetails, setBlockDetails] = r.signal('');
@@ -739,7 +744,7 @@ export function createHosting(deps: HostingDeps): HostingMembers {
         free: free(),
         rates: rateRows(),
         reachable: reachabilityOutcome() !== 'failure',
-        earnings: page ? summarizeEarnings(page, users(), unit()) : null,
+        earnings: page ? summarizeEarnings(page, users(), unit(), localOffset()) : null,
         balance: snapshot()?.balance ?? null,
         unit: unit(),
         // Without a clock nobody counts as online; every real platform has one.
@@ -748,7 +753,7 @@ export function createHosting(deps: HostingDeps): HostingMembers {
     }),
     hostingEarnings: r.memo(() => {
       const page = rawHistory();
-      return page ? summarizeEarnings(page, users(), unit()) : null;
+      return page ? summarizeEarnings(page, users(), unit(), localOffset()) : null;
     }),
     hostingTransferReview: r.memo(() => {
       const t = transfer();
