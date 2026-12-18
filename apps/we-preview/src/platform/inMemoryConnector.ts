@@ -196,8 +196,8 @@ export const inMemoryConnector: BackendConnector = {
     );
 
     // Conversations waiting in Messages, and people who answer what is written to them: see
-    // `sampleMessages.ts`.
-    const people = fixture.agents.map((agent) => agent.did);
+    // `sampleMessages.ts`. Somebody else each: an example may count the person viewing among its people.
+    const people = fixture.agents.map((agent) => agent.did).filter((did) => did !== ME);
     seedSampleMessages(letters, ME, people);
     answerAs(
       letters,

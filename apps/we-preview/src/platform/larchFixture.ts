@@ -90,6 +90,91 @@ const VOCABULARY: { entity: string; fields: Record<string, unknown> }[] = [
   })),
 ];
 
+/**
+ * What Activity shows of the house, as the messaging designs do: a mention and a reply to the person
+ * viewing, people reacting to something they wrote, and people going to the event they started.
+ * Times are counted back from when the preview opens, so Today and Earlier both have rows.
+ */
+/** The space collection (`Space.root`), which the example's fixture does not carry. */
+const LARCH_ROOT = 'larch-root';
+
+function activitySample(me: string, people: string[]): FixtureRecord[] {
+  const ago = (hours: number) => new Date(Date.now() - hours * 3_600_000).toISOString();
+  // The example counts the person viewing among its people; everything here is somebody else's doing.
+  const [ade, rosa, mei, tomas, priya] = people.filter((did) => did !== me);
+  const like = 'larch-vocabulary-5';
+  const reactors = [tomas, priya, rosa].filter(Boolean);
+  return [
+    // The space's own collection, which Activity keeps its read marker under and looks into only with.
+    {
+      entity: 'CollectionBlock',
+      id: LARCH_ROOT,
+      fields: { title: 'Larch House' },
+      author: me,
+      createdAt: ago(24 * 30),
+    },
+    {
+      entity: 'CollectionBlock',
+      id: 'larch-activity-mention',
+      fields: { kind: 'message', textContent: 'Can you add the Harlow quote to the decision?', mentions: [me] },
+      author: ade,
+      createdAt: ago(1),
+    },
+    {
+      entity: 'CollectionBlock',
+      id: 'larch-activity-tools',
+      fields: { kind: 'post', title: 'Work day tools', textContent: 'What we need for Saturday, and who has it.' },
+      author: me,
+      createdAt: ago(30),
+    },
+    {
+      entity: 'CollectionBlock',
+      id: 'larch-activity-reply',
+      fields: {
+        kind: 'reply',
+        textContent: 'I can bring the long ladder and the pressure washer',
+        respondsTo: 'larch-activity-tools',
+      },
+      author: mei ?? ade,
+      createdAt: ago(4),
+    },
+    ...reactors.map((did, i) => ({
+      entity: 'Signal',
+      id: `larch-activity-like-${i}`,
+      fields: { signalTypeId: like, value: 1 },
+      author: did,
+      createdAt: ago(26 + i),
+    })),
+    {
+      entity: 'CollectionBlock',
+      id: 'larch-activity-agreement',
+      fields: {
+        kind: 'post',
+        title: 'House agreement — draft 3',
+        textContent: 'The third draft, with the changes from Tuesday.',
+      },
+      relations: { signals: reactors.map((_, i) => `larch-activity-like-${i}`) },
+      author: me,
+      createdAt: ago(50),
+    },
+    {
+      entity: 'CollectionBlock',
+      id: 'larch-activity-party',
+      fields: { kind: 'event', title: 'Summer party', textContent: 'In the yard, from four.' },
+      author: me,
+      createdAt: ago(60),
+    },
+    {
+      entity: 'Involvement',
+      id: 'larch-activity-going',
+      fields: { agent: priya ?? ade, kind: 'going' },
+      relations: { node: 'larch-activity-party' },
+      author: priya ?? ade,
+      createdAt: ago(28),
+    },
+  ];
+}
+
 /** The example's own fixture (`base`, as the dev server builds it), enriched; `me` holds Admin. */
 export function larchFixture(base: Fixture, me: string): Fixture {
   const people = base.agents.map((agent) => agent.did);
@@ -120,6 +205,7 @@ export function larchFixture(base: Fixture, me: string): Fixture {
       ...base.space,
       name: 'Larch House',
       description: 'A housing co-op of fourteen households on Larch Road.',
+      root: LARCH_ROOT,
       coverImage: WIDE[3],
       enabledModules: ['call', 'transcribe', 'live', 'polls'],
       // The house's own colours for its kinds, as in the designs: decisions purple, chores teal.
@@ -141,6 +227,7 @@ export function larchFixture(base: Fixture, me: string): Fixture {
       ...roles,
       ...grants,
       ...VOCABULARY.map((record, index) => ({ ...record, id: `larch-vocabulary-${index}`, author: people[0] })),
+      ...activitySample(me, people),
     ],
   };
 }
