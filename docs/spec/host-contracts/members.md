@@ -176,7 +176,7 @@ Defined by [host-contracts/session.md](../host-contracts/session.md): each membe
 
 | Member | Arguments | Group | Ambient | Events | Does |
 | --- | --- | --- | --- | --- | --- |
-| `presence.setAvailability` | `availability: 'available' \| 'busy' \| 'away' \| 'invisible'` | `presence` | no | `roster` | Sets the status said with this person’s presence. Invisible stops saying anything at all. |
+| `presence.setAvailability` | `availability: 'available' \| 'busy' \| 'away' \| 'invisible'` | `presence` | no | `roster`, `self` | Sets the status said with this person’s presence. Invisible stops saying anything at all. |
 | `presence.setActivity` | `activity: { type: string, id?: string, nodeId?: string, [key: string]: unknown }` | `presence` | no | `roster` | Says or replaces what this person is doing — in a call, editing or typing into a record, claiming some work — keyed by its type and id. |
 | `presence.clearActivity` | `type: string`, `id?: string` | `presence` | no | `roster` | Withdraws an activity; with no id, every one of that type. |
 

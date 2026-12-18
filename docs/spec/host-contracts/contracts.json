@@ -892,7 +892,8 @@
           ],
           "description": "Sets the status said with this person’s presence. Invisible stops saying anything at all.",
           "events": [
-            "roster"
+            "roster",
+            "self"
           ]
         },
         {
