@@ -1,6 +1,7 @@
 import type { DesignSystemProps } from '@we/design-types';
 import { type DSLayer, filterProps, getKeysForLayers, mergeProps } from '@we/design-utils';
-import { css, html, nothing } from 'lit';
+import { componentChain, partChain } from '@we/tokens';
+import { css, html, nothing, unsafeCSS } from 'lit';
 import { customElement, property } from 'lit/decorators.js';
 import { styleMap } from 'lit/directives/style-map.js';
 
@@ -40,7 +41,7 @@ const styles = css`
 
   [part='fill'] {
     height: 100%;
-    border-radius: inherit;
+    border-radius: ${unsafeCSS(partChain('progress-bar', 'fill', 'radius', 'inherit'))};
     transition: width var(--we-transition-300, 250ms) ease;
   }
 `;
@@ -77,8 +78,10 @@ export default class ProgressBar extends DesignSystemElement {
 
   render() {
     const pct = Math.min(100, Math.max(0, (this.value / this.max) * 100));
-    const height = SIZE_HEIGHTS[this.size];
-    const fillColor = fillFor(this.tone);
+    // The bar's thickness from the theme's `progress-bar.height` (per size too), and the fill from
+    // `progress-bar.parts.fill`.
+    const height = componentChain('progress-bar', 'height', null, SIZE_HEIGHTS[this.size]);
+    const fillColor = partChain('progress-bar', 'fill', 'fill', fillFor(this.tone));
 
     return html`
       <div

@@ -126,6 +126,88 @@ export type ComponentThemeState = (typeof COMPONENT_THEME_STATES)[number];
 export const COMPONENT_THEME_STATE_KEYS = ['fill', 'text', 'border', 'borderWidth', 'shadow'] as const;
 export type ComponentThemeStateKey = (typeof COMPONENT_THEME_STATE_KEYS)[number];
 
+/**
+ * The keys a theme can set on one part of a component — `switch: { parts: { thumb: { fill } } }` —
+ * the same words as a component's own keys, plus a part's `width` and `height`.
+ */
+export const COMPONENT_PART_KEYS = [
+  'fill',
+  'text',
+  'border',
+  'borderWidth',
+  'radius',
+  'shadow',
+  'padding',
+  'width',
+  'height',
+] as const;
+export type ComponentPartKey = (typeof COMPONENT_PART_KEYS)[number];
+
+/**
+ * The parts a theme can style by setting, and which keys each reads. `selected` lists the keys the
+ * part also reads when the component is on: a switch's track when checked, a checkbox's box.
+ *
+ * Only parts that are not the component's base, which its own keys already reach. Each is a public
+ * part (`PUBLIC_PARTS` in @we/primitives), and a test holds every key here to a variable the part's
+ * CSS reads, so a key listed is a key that works.
+ */
+export const COMPONENT_PARTS = {
+  switch: {
+    track: { keys: ['fill', 'border', 'borderWidth', 'radius', 'width', 'height'], selected: ['fill', 'border'] },
+    thumb: { keys: ['fill', 'radius', 'shadow', 'width'], selected: ['fill'] },
+  },
+  checkbox: {
+    control: { keys: ['fill', 'border', 'borderWidth', 'radius', 'width'], selected: ['fill', 'border'] },
+    check: { keys: ['text', 'width'], selected: [] },
+  },
+  radio: {
+    control: { keys: ['fill', 'border', 'borderWidth', 'width'], selected: ['fill', 'border'] },
+    dot: { keys: ['fill', 'width'], selected: [] },
+  },
+  modal: {
+    backdrop: { keys: ['fill'], selected: [] },
+  },
+  drawer: {
+    backdrop: { keys: ['fill'], selected: [] },
+  },
+  'progress-bar': {
+    fill: { keys: ['fill', 'radius'], selected: [] },
+  },
+} as const satisfies Record<
+  string,
+  Record<string, { keys: readonly ComponentPartKey[]; selected: readonly ComponentPartKey[] }>
+>;
+export type ThemedPartComponent = keyof typeof COMPONENT_PARTS;
+
+/** One themeable part, as `COMPONENT_PARTS` lists it. */
+export interface ThemedPart {
+  component: string;
+  part: string;
+  keys: readonly ComponentPartKey[];
+  selected: readonly ComponentPartKey[];
+}
+
+/** Every themeable part, in table order. */
+export const themedParts = (): ThemedPart[] =>
+  Object.entries(
+    COMPONENT_PARTS as Record<
+      string,
+      Record<string, { keys: readonly ComponentPartKey[]; selected: readonly ComponentPartKey[] }>
+    >,
+  ).flatMap(([component, parts]) => Object.entries(parts).map(([part, spec]) => ({ component, part, ...spec })));
+
+/** The themeable part `part` of `component`, if it is one. */
+export const themedPart = (component: string, part: string): ThemedPart | undefined =>
+  themedParts().find((p) => p.component === component && p.part === part);
+
+/** The variable a part's key reads: `--we-theme-switch__thumb-fill`, `--we-theme-switch__track-selected-fill`. */
+export const componentPartVar = (component: string, part: string, key: string, selected = false): string =>
+  `--we-theme-${component}__${part}-${selected ? 'selected-' : ''}${kebab(key)}`;
+
+/** A part's key ahead of `fallback`: `var(--we-theme-switch__thumb-fill, <fallback>)`. */
+export const partChain = (component: string, part: string, key: string, fallback: string, selected = false): string =>
+  `var(${componentPartVar(component, part, key, selected)}, ${fallback})`;
+
 /** The variable a component override writes, for every variant or for one. */
 export const componentThemeVar = (component: string, key: string, variant?: string): string =>
   `--we-theme-${component}${variant ? `--${variant}` : ''}-${kebab(key)}`;

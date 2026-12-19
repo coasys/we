@@ -100,6 +100,23 @@ the component already makes in that state. Set for the whole component, `fill`, 
 makes none: `tag: { hover: { shadow: 'sm' } }`. `selected` is the chosen tab, the current menu item, the tree row you are
 on and a toggle button that is on. The resting keys never reach it: `tab: { fill: 'chrome', selected: { fill: 'surface' } }`.
 
+`components.<name>.parts.<part>` styles a part that is not the component's base, with `selected` for the part
+when the component is on: `switch: { parts: { thumb: { width: '14px' }, track: { selected: { fill: 'green' } } } }`.
+The parts and the keys each reads:
+
+- `switch.track`: `fill`, `border`, `borderWidth`, `radius`, `width`, `height`; on: `fill`, `border`
+- `switch.thumb`: `fill`, `radius`, `shadow`, `width`; on: `fill`
+- `checkbox.control`: `fill`, `border`, `borderWidth`, `radius`, `width`; on: `fill`, `border`
+- `checkbox.check`: `text`, `width`
+- `radio.control`: `fill`, `border`, `borderWidth`, `width`; on: `fill`, `border`
+- `radio.dot`: `fill`, `width`
+- `modal.backdrop`: `fill`
+- `drawer.backdrop`: `fill`
+- `progress-bar.fill`: `fill`, `radius`
+
+Every floating list is drawn as a menu: a select's listbox and a picker's panel read `components.menu`, and a
+listbox's options read `components.menu-item` (padding, corner, words, and the `hover` and `selected` fills).
+
 ### Surfaces and elevation
 
 `surfaceImages` lays a gradient over every surface of a kind: `chrome`, `page`, `surface`, `surfaceRaised`, `surfaceSunken`.

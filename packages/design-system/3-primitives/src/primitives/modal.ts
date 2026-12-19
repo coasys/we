@@ -1,6 +1,7 @@
 import type { DesignSystemProps } from '@we/design-types';
 import { type DSLayer, filterProps, getKeysForLayers, mergeProps } from '@we/design-utils';
-import { css, html } from 'lit';
+import { partChain } from '@we/tokens';
+import { css, html, unsafeCSS } from 'lit';
 import { customElement, property } from 'lit/decorators.js';
 
 import { OverlayElement } from '../shared/overlay-element';
@@ -134,7 +135,7 @@ const CSS_STYLES = css`
     position: absolute;
     width: 100%;
     height: 100%;
-    background: var(--we-role-overlay);
+    background: ${unsafeCSS(partChain('modal', 'backdrop', 'fill', 'var(--we-role-overlay)'))};
   }
 
   [part='base'] {

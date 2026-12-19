@@ -1,4 +1,13 @@
-import { COMPONENT_SIZES, PALETTE_HUES, role, SURFACE_IMAGE_ROLES, THEME_SCALES, TYPE_ROLES } from '@we/tokens';
+import {
+  COMPONENT_PART_KEYS,
+  COMPONENT_PARTS,
+  COMPONENT_SIZES,
+  PALETTE_HUES,
+  role,
+  SURFACE_IMAGE_ROLES,
+  THEME_SCALES,
+  TYPE_ROLES,
+} from '@we/tokens';
 import { z } from 'zod';
 
 import { isMessageKey } from './messages';
@@ -76,9 +85,16 @@ const componentOverrideShape = {
   disabled: zComponentState,
   selected: zComponentState,
 };
+// One part's keys (COMPONENT_PART_KEYS), and the same keys when the component is on.
+const partKeysShape = Object.fromEntries(COMPONENT_PART_KEYS.map((key) => [key, z.string().optional()])) as Record<
+  (typeof COMPONENT_PART_KEYS)[number],
+  z.ZodOptional<z.ZodString>
+>;
+const zComponentPart = z.object({ ...partKeysShape, selected: z.object(partKeysShape).strict().optional() }).strict();
 const zComponentOverride = z
   .object({
     ...componentOverrideShape,
+    parts: z.record(z.string(), zComponentPart).optional(),
     variants: z.record(z.string().regex(/^[a-z][a-z0-9-]*$/), z.object(componentOverrideShape).strict()).optional(),
     sizes: z.partialRecord(z.enum(COMPONENT_SIZES), z.object(componentOverrideShape).strict()).optional(),
   })
@@ -168,7 +184,48 @@ const themeParameterShape = {
   fontScale: z.number().optional(),
   typeStyles: z.partialRecord(zTypeRole, zTypeStyle).optional(),
   scales: zThemeScales.optional(),
-  components: z.record(z.string().regex(/^[a-z][a-z0-9-]*$/), zComponentOverride).optional(),
+  components: z
+    .record(z.string().regex(/^[a-z][a-z0-9-]*$/), zComponentOverride)
+    .superRefine((components, ctx) => {
+      // A part, or a key of one, that its component does not read: written, it would do nothing.
+      const table = COMPONENT_PARTS as Record<
+        string,
+        Record<string, { keys: readonly string[]; selected: readonly string[] }>
+      >;
+      for (const [component, override] of Object.entries(components)) {
+        for (const [part, keys] of Object.entries(override.parts ?? {})) {
+          const known = table[component]?.[part];
+          if (!known) {
+            const parts = Object.keys(table[component] ?? {});
+            ctx.addIssue({
+              code: 'custom',
+              path: [component, 'parts', part],
+              message: parts.length
+                ? `${component} has no themeable part "${part}"; it has ${parts.join(', ')}`
+                : `${component} has no themeable parts`,
+            });
+            continue;
+          }
+          for (const key of Object.keys(keys)) {
+            if (key === 'selected') {
+              for (const on of Object.keys(keys.selected ?? {}))
+                if (!known.selected.includes(on))
+                  ctx.addIssue({
+                    code: 'custom',
+                    path: [component, 'parts', part, 'selected', on],
+                    message: `${component}'s ${part} takes ${known.selected.join(', ') || 'nothing'} when on`,
+                  });
+            } else if (!known.keys.includes(key))
+              ctx.addIssue({
+                code: 'custom',
+                path: [component, 'parts', part, key],
+                message: `${component}'s ${part} takes ${known.keys.join(', ')}`,
+              });
+          }
+        }
+      }
+    })
+    .optional(),
   controlRadius: z.string().optional(),
   surfaceRadius: z.string().optional(),
   inputRadius: z.string().optional(),

@@ -8,7 +8,7 @@ import { styleMap } from 'lit/directives/style-map.js';
 import { DesignSystemElement } from '../shared/design-system-element';
 import { fieldSurface } from '../shared/field-surface';
 import { openFloatingPanel } from '../shared/floating-panel';
-import { floatingPanel } from '../shared/panel-style';
+import { floatingPanel, MENU_OPTION, menuPanelPadding } from '../shared/panel-style';
 import sharedStyles from '../shared/styles';
 import type { ComponentSize } from '../types';
 
@@ -197,14 +197,17 @@ const styles = css`
     /* A floating panel, though the control that opens it is an input — see panel-style.ts. */
     ${floatingPanel()}
     margin-top: var(--we-space-100);
-    padding: var(--we-space-100) 0;
+    padding: ${menuPanelPadding('var(--we-space-100) 0')};
   }
 
   [part='option'] {
     display: flex;
     align-items: center;
     gap: var(--we-space-200);
-    padding: var(--we-space-200) var(--we-space-300);
+    padding: ${MENU_OPTION.padding};
+    border-radius: ${MENU_OPTION.radius};
+    background: ${MENU_OPTION.fill};
+    color: ${MENU_OPTION.text};
     cursor: pointer;
     white-space: nowrap;
     transition: background var(--we-transition-200, 150ms) ease;
@@ -241,12 +244,12 @@ const styles = css`
     questions (pointer here, keyboard here, this one is chosen) answered in one colour.
   */
   [part='option']:hover {
-    background: var(--we-role-item-hover);
+    background: ${MENU_OPTION.hoverFill};
   }
 
   [part='option'][aria-selected='true'] {
-    background: var(--we-role-selected);
-    color: var(--we-role-on-selected);
+    background: ${MENU_OPTION.selectedFill};
+    color: ${MENU_OPTION.selectedText};
   }
 
   /*

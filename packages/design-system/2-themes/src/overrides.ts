@@ -8,6 +8,7 @@
  */
 
 import type {
+  ComponentPartKey,
   ComponentSizeName,
   ComponentThemeStateKey,
   PaletteHue,
@@ -134,14 +135,25 @@ export interface ComponentOverride {
    * The same keys for one variant — `button: { variants: { soft: { borderWidth: '1.5px' } } }` —
    * read ahead of the component's own.
    */
-  variants?: Record<string, Omit<ComponentOverride, 'variants' | 'sizes'>>;
+  variants?: Record<string, Omit<ComponentOverride, 'variants' | 'sizes' | 'parts'>>;
   /**
    * The same keys for one size — `button: { sizes: { sm: { padding: '0 10px', radius: '8px' } } }` —
    * read ahead of the component's own and behind a variant's. A design's small button is rarely the
    * large one scaled down: its padding, corners and gap are each their own.
    */
-  sizes?: Partial<Record<ComponentSizeName, Omit<ComponentOverride, 'variants' | 'sizes'>>>;
+  sizes?: Partial<Record<ComponentSizeName, Omit<ComponentOverride, 'variants' | 'sizes' | 'parts'>>>;
+  /**
+   * The component's parts that are not its base — `switch: { parts: { thumb: { fill: 'text', width: '14px' },
+   * track: { selected: { fill: 'green' } } } }`. Which parts and keys each component reads is
+   * `COMPONENT_PARTS` in @we/tokens; `selected` is the part when the component is on.
+   */
+  parts?: Record<string, ComponentPartOverride>;
 }
+
+/** What a theme can say about one part: the part keys, and the colours it takes when the component is on. */
+export type ComponentPartOverride = Partial<Record<ComponentPartKey, string>> & {
+  selected?: Partial<Record<ComponentPartKey, string>>;
+};
 
 /**
  * What a component override can say about one state: colour roles for `fill`, `text` and `border`,

@@ -21,7 +21,7 @@ const DEFAULT_PROPS: Partial<DesignSystemProps> = {
 const styles = css`
   [part='base'] {
     backdrop-filter: ${unsafeCSS(FLOATING_PANEL_BLUR)};
-    padding: var(--we-space-200) 0;
+    padding: var(--we-theme-menu-padding, var(--we-space-200) 0);
     min-width: 200px;
   }
 `;

@@ -16,6 +16,7 @@ import {
   PALETTE_HUES,
   SEMANTIC_FAMILIES,
   SURFACE_IMAGE_ROLES,
+  themedParts,
   TYPE_ROLE_KEYS,
   TYPE_ROLES,
 } from '@we/tokens';
@@ -115,6 +116,18 @@ export function themingReference(level = 2): string {
     'the component already makes in that state. Set for the whole component, `fill`, `text` and `shadow` also add one where it',
     "makes none: `tag: { hover: { shadow: 'sm' } }`. `selected` is the chosen tab, the current menu item, the tree row you are",
     "on and a toggle button that is on. The resting keys never reach it: `tab: { fill: 'chrome', selected: { fill: 'surface' } }`.",
+    '',
+    `${code('components.<name>.parts.<part>')} styles a part that is not the component's base, with \`selected\` for the part`,
+    "when the component is on: `switch: { parts: { thumb: { width: '14px' }, track: { selected: { fill: 'green' } } } }`.",
+    'The parts and the keys each reads:',
+    '',
+    ...themedParts().map(
+      ({ component, part, keys, selected }) =>
+        `- ${code(`${component}.${part}`)}: ${keys.map(code).join(', ')}${selected.length ? `; on: ${selected.map(code).join(', ')}` : ''}`,
+    ),
+    '',
+    `Every floating list is drawn as a menu: a select's listbox and a picker's panel read ${code('components.menu')}, and a`,
+    `listbox's options read ${code('components.menu-item')} (padding, corner, words, and the ${code('hover')} and ${code('selected')} fills).`,
     '',
     h(1, 'Surfaces and elevation'),
     '',

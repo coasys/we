@@ -10,9 +10,12 @@
  * pass through as CSS, so `'600'` and `'0.02em'` work without a token.
  */
 import {
+  COMPONENT_PARTS,
   COMPONENT_SIZES,
   COMPONENT_THEME_STATE_KEYS,
   COMPONENT_THEME_STATES,
+  type ComponentPartKey,
+  componentPartVar,
   componentSizeVar,
   componentThemeVar,
   font,
@@ -206,12 +209,58 @@ function writeOverride(
   }
 }
 
+/** One part key as the value its part reads: a role for a colour, a token where the key takes one. */
+const partValue = (key: ComponentPartKey, value: string): string => {
+  switch (key) {
+    case 'fill':
+    case 'text':
+    case 'border':
+      return roleColor(value);
+    case 'radius':
+      return resolveRadius(value);
+    case 'shadow':
+      return resolveShadow(value);
+    case 'padding':
+      return resolveSpace(value);
+    case 'width':
+    case 'height':
+      return resolveSize(value);
+    default:
+      return value;
+  }
+};
+
+/**
+ * Write a component's parts: `switch: { parts: { thumb: { fill: 'text' } } }` →
+ * `--we-theme-switch__thumb-fill`. Only the parts and keys `COMPONENT_PARTS` lists, which are the ones
+ * a part reads; the validator reports the rest.
+ */
+function writeParts(component: string, parts: ComponentOverride['parts'], into: Record<string, string>): void {
+  const table = (
+    COMPONENT_PARTS as Record<string, Record<string, { keys: readonly string[]; selected: readonly string[] }>>
+  )[component];
+  if (!parts || !table) return;
+  for (const [part, override] of Object.entries(parts)) {
+    const known = table[part];
+    if (!override || !known) continue;
+    for (const key of known.keys) {
+      const value = override[key as ComponentPartKey];
+      if (value) into[componentPartVar(component, part, key)] = partValue(key as ComponentPartKey, value);
+    }
+    for (const key of known.selected) {
+      const value = override.selected?.[key as ComponentPartKey];
+      if (value) into[componentPartVar(component, part, key, true)] = partValue(key as ComponentPartKey, value);
+    }
+  }
+}
+
 /** Write each component override: `--we-theme-button-radius`, `--we-theme-button--soft-border-width`. */
 export function writeComponentOverrides(theme: ThemeOverrides, into: Record<string, string>): void {
   for (const [component, override] of Object.entries(theme.components ?? {})) {
     if (!override || !/^[a-z][a-z0-9-]*$/.test(component)) continue;
-    const { variants, sizes, ...own } = override;
+    const { variants, sizes, parts, ...own } = override;
     writeOverride(component, own, undefined, into);
+    writeParts(component, parts, into);
     for (const [variant, variantOverride] of Object.entries(variants ?? {})) {
       if (variantOverride && /^[a-z][a-z0-9-]*$/.test(variant))
         writeOverride(component, variantOverride, variant, into);

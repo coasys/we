@@ -97,6 +97,23 @@ describe('components', () => {
     expect(style['--we-theme-tag-disabled-text']).toBe('var(--we-role-text-faint)');
   });
 
+  it('writes the parts a component reads, and nothing else', () => {
+    const style = themeParametersToStyle({
+      components: {
+        switch: {
+          parts: { thumb: { fill: 'text', width: '14px', radius: 'pill' }, track: { selected: { fill: 'green' } } },
+        },
+        // Not a part the switch reads, and not a component with parts: nothing written.
+        badge: { parts: { base: { fill: 'accent' } } },
+      },
+    });
+    expect(style['--we-theme-switch__thumb-fill']).toBe('var(--we-role-text)');
+    expect(style['--we-theme-switch__thumb-width']).toBe('14px');
+    expect(style['--we-theme-switch__thumb-radius']).toBe('var(--we-radius-pill)');
+    expect(style['--we-theme-switch__track-selected-fill']).toBe('var(--we-role-green)');
+    expect(Object.keys(style).filter((k) => k.startsWith('--we-theme-badge__'))).toEqual([]);
+  });
+
   it('points a component’s type keys at another role, colour included', () => {
     const style = themeParametersToStyle({ components: { tooltip: { type: 'overline' } } });
     expect(style['--we-theme-tooltip-font-weight']).toBe('var(--we-type-overline-weight)');

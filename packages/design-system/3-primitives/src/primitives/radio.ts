@@ -1,6 +1,6 @@
 import type { DesignSystemProps } from '@we/design-types';
 import { type DSLayer, filterProps, getKeysForLayers, mergeProps } from '@we/design-utils';
-import { FOCUS_OUTLINE } from '@we/tokens';
+import { FOCUS_OUTLINE, partChain } from '@we/tokens';
 import { css, html, nothing, unsafeCSS } from 'lit';
 import { customElement, property } from 'lit/decorators.js';
 import { styleMap } from 'lit/directives/style-map.js';
@@ -8,6 +8,10 @@ import { styleMap } from 'lit/directives/style-map.js';
 import { DesignSystemElement } from '../shared/design-system-element';
 import sharedStyles from '../shared/styles';
 import type { ComponentSize } from '../types';
+
+/** A part's key ahead of its own value, for the theme's `radio.parts` (see COMPONENT_PARTS). */
+const part = (name: 'control' | 'dot', key: string, fallback: string, selected = false) =>
+  unsafeCSS(partChain('radio', name, key, fallback, selected));
 
 const DEFAULT_PROPS: Partial<DesignSystemProps> = {
   display: 'inline-flex',
@@ -55,11 +59,11 @@ const styles = css`
   }
 
   [part='control'] {
-    width: 18px;
-    height: 18px;
-    border: 2px solid var(--we-role-border-strong);
+    width: ${part('control', 'width', '18px')};
+    height: ${part('control', 'width', '18px')};
+    border: ${part('control', 'borderWidth', '2px')} solid ${part('control', 'border', 'var(--we-role-border-strong)')};
     border-radius: 50%;
-    background: transparent;
+    background: ${part('control', 'fill', 'transparent')};
     display: flex;
     align-items: center;
     justify-content: center;
@@ -68,14 +72,15 @@ const styles = css`
   }
 
   :host([checked]) [part='control'] {
-    border-color: var(--we-role-accent);
+    background: ${part('control', 'fill', partChain('radio', 'control', 'fill', 'transparent'), true)};
+    border-color: ${part('control', 'border', 'var(--we-role-accent)', true)};
   }
 
   [part='dot'] {
-    width: 8px;
-    height: 8px;
+    width: ${part('dot', 'width', '8px')};
+    height: ${part('dot', 'width', '8px')};
     border-radius: 50%;
-    background: var(--we-role-accent);
+    background: ${part('dot', 'fill', 'var(--we-role-accent)')};
     display: none;
   }
 
