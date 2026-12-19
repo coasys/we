@@ -46,7 +46,7 @@ ad4m-executor = { path = "{{AD4M_EXECUTOR_PATH}}" }
 # The master-key custody service and its identity flows: ad4m's `ad4m-custody`, from the ad4m
 # commit WE pins (`node scripts/ad4m-pin.mjs --commit`; `pnpm bump:ad4m` moves this rev). Its own
 # crate, so nothing of it links the executor; see the `[patch]` below.
-ad4m-custody = { git = "https://github.com/coasys/ad4m", rev = "8812192ccc892026c003fe82d7dae1a456545aef" }
+ad4m-custody = { git = "https://github.com/coasys/ad4m", rev = "bff0fddfdd4879551ef70b3255153d4cd8dc90fa" }
 uuid = { version = "0.8", features = ["v4"] }
 dirs = "5"
 

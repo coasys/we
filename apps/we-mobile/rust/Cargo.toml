@@ -34,7 +34,7 @@ required-features = ["bindgen"]
 #   ad4m-phone-custody = { path = "<ad4m>/ad4m-phone-custody" }
 # (`AD4M_CHECKOUT=<ad4m> apps/we-mobile/scripts/build-android-rust.sh` does that; the ad4m crates
 # the phone crate takes are path dependencies inside the checkout).
-ad4m-phone-custody = { git = "https://github.com/coasys/ad4m", rev = "8812192ccc892026c003fe82d7dae1a456545aef" }
+ad4m-phone-custody = { git = "https://github.com/coasys/ad4m", rev = "bff0fddfdd4879551ef70b3255153d4cd8dc90fa" }
 uniffi = "0.32"
 
 [profile.release]
