@@ -57,12 +57,12 @@ function renderHub(openedOn: string, addable: { id: string; name: string; instal
     found!.click();
   };
   const text = () => container.textContent ?? '';
-  return { watched, press, text, pressable, addHere };
+  return { watched, press, text, pressable, addHere, container };
 }
 
 describe("WE's space panel", () => {
   it('opens on the space, with a tile for every area, the overview first', () => {
-    const { text } = renderHub('about');
+    const { text, container } = renderHub('about');
     expect(text()).toContain('Allotment');
     for (const area of [
       'Overview',
@@ -76,7 +76,10 @@ describe("WE's space panel", () => {
     ])
       expect(text()).toContain(area);
     expect(text()).not.toContain('About this space');
-    expect(text()).toContain('https://we.example/space/space-1');
+    // The invite link is a read-only field's value, not words on the page.
+    const link = 'https://we.example/space/space-1';
+    const fields = [...container.querySelectorAll('we-input')] as (HTMLElement & { value?: unknown })[];
+    expect(fields.some((field) => field.value === link || field.getAttribute('value') === link)).toBe(true);
   });
 
   it('opens an area from its tile, and Back returns to the hub', () => {
