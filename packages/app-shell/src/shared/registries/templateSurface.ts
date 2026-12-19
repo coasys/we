@@ -488,7 +488,10 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     hostingDelete: destructive('chrome-only'),
     hostingJoin: destructive('chrome-only'),
     hostingEarnings: state('runtime-admin'),
-    hostMode: state('runtime-admin'),
+    // `navigation`, not `runtime-admin`: it decides what an app's rail holds (host mode's pages in
+    // place of the spaces), and an app a deployment builds in is drawn at `APP_TIER`, which has no
+    // `runtime-admin`. Whether this node hosts is no administration of it.
+    hostMode: state('navigation'),
     hostingReadEnabled: WIRING,
     // Read as the host view's first-page choice comes, never by name.
     hostingEnabledFromSettings: WIRING,
