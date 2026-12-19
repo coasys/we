@@ -61,6 +61,7 @@ const componentOverrideShape = {
   padding: z.string().optional(),
   gap: z.string().optional(),
   borderWidth: z.string().optional(),
+  iconSize: z.string().optional(),
   shadow: z.string().optional(),
   type: zTypeRole.optional(),
   fill: z.string().optional(),

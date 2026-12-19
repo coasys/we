@@ -1,3 +1,4 @@
+import { COMPONENT_THEME_KEYS } from '@we/tokens';
 import { describe, expect, it } from 'vitest';
 
 import type { ThemeOverrides } from '../src/types';
@@ -137,6 +138,13 @@ describe('a node-scoped theme', () => {
       light: { polarity: 'light', lightnessFloor: '0%', roles: { page: '#fafafa' } },
       dark: { polarity: 'dark' },
     };
+    expect(validateStructure(themed(theme)).errors).toEqual([]);
+  });
+
+  it('accepts every key a component can be themed by, for every size and every variant', () => {
+    // Kept in step with the design system's list, which this schema once fell behind (iconSize).
+    const one = Object.fromEntries(COMPONENT_THEME_KEYS.map((key) => [key, key === 'type' ? 'body' : '1px'] as const));
+    const theme = { components: { button: { ...one, sizes: { sm: one }, variants: { soft: one } } } };
     expect(validateStructure(themed(theme)).errors).toEqual([]);
   });
 
