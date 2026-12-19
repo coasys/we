@@ -415,7 +415,9 @@ const ITEM_STYLES = css`
     color: var(--we-role-text-muted);
     cursor: pointer;
     outline: none;
-    min-height: var(--we-tree-row-height, 32px);
+    /* The theme's tree height (components.tree.height): the variable read here before it was one nothing
+       wrote. */
+    min-height: var(--we-theme-tree-height, var(--we-size-800));
     box-sizing: border-box;
     position: relative;
   }

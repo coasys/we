@@ -374,12 +374,12 @@ export type ThemeOverrides = {
   /** How bright and wide `shadow: 'glow'` is: the accent as light, for a theme that glows. */
   glowIntensity?: 'none' | 'subtle' | 'medium' | 'strong';
   surfaceOpacity?: number; // --we-theme-surface-opacity  (0–1, background alpha for surfaces)
-  surfaceBlur?: number;
+  surfaceBlur?: number; // --we-theme-surface-blur  (px, backdrop-filter blur for frosted glass)
   /**
    * A gradient laid over every surface of a kind, by surface role: `{ page: 'radial-gradient(…)' }`.
    * Gradients only — anything else is dropped. See `SURFACE_IMAGE_ROLES` in @we/tokens.
    */
-  surfaceImages?: Partial<Record<SurfaceImageRole, string>>; // --we-theme-surface-blur  (px, backdrop-filter blur for frosted glass)
+  surfaceImages?: Partial<Record<SurfaceImageRole, string>>;
 
   // Motion
   animationSpeed?: 'none' | 'fast' | 'normal' | 'slow'; // maps to --we-theme-animation-speed-preset

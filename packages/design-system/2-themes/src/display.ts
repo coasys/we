@@ -159,7 +159,15 @@ export function withDisplay(theme: ThemeOverrides, display: ResolvedDisplay): Th
     result = {
       ...result,
       spacingScale: (result.spacingScale ?? 1) * spacing,
-      ...(heightOffset && !result.controlHeightOffset ? { controlHeightOffset: heightOffset } : {}),
+      // Added to a theme's own offset, not given way to: a theme that sets one used to take away the
+      // person's compact or roomy controls, and the person's choice wins over the theme.
+      ...(heightOffset
+        ? {
+            controlHeightOffset: result.controlHeightOffset
+              ? `calc(${result.controlHeightOffset} + ${heightOffset})`
+              : heightOffset,
+          }
+        : {}),
     };
   }
   if (display.motion === 'reduced') result = { ...result, animationSpeed: 'none' };

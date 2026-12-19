@@ -2,10 +2,9 @@
  * The built-in themes, as parameters.
  *
  * A theme in WE is not a stylesheet — it is a handful of numbers. Colours are generated from a hue,
- * a saturation and a lightness ramp, and `multiplier`/`subtractor` transform that ramp:
- * `adjusted = (lightness - subtractor) * multiplier`. So `multiplier: -1` inverts the whole scale and
- * every token in the system goes dark at once, including tokens that did not exist when the theme was
- * written. That is what makes a theme something a community can author, share and install as data
+ * a saturation and a lightness ramp, which `polarity` and the floor and ceiling place: `polarity:
+ * 'dark'` inverts the whole ramp and every token in the system goes dark at once, including tokens
+ * that did not exist when the theme was written. That is what makes a theme something a community can author, share and install as data
  * rather than as two hundred hand-picked colours.
  *
  * ## Why these live here
@@ -382,7 +381,7 @@ export const THEME_PRESETS = {
       lightnessCeiling: '100%',
       saturation: 97,
       neutralSaturation: 16,
-      // The face is carried by this theme's CSS (`@font-face` for VT323); choosing it is a setting.
+      // The face is carried by the theme itself (`fontFaces`); choosing it is a setting.
       fontFamily: "'VT323', monospace",
       fontFaces: [VT323],
       components: { tooltip: { radius: '0' } },

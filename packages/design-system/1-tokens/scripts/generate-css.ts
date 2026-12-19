@@ -145,8 +145,8 @@ ${reducedVars}
 /*
   The same argument for transparency, which nothing was consulting.
 
-  Every floating panel defaults to glass — a 30% surface behind a 12px backdrop blur — and both are
-  expressed as theme variables, so a single override reaches all of them without any panel knowing
+  A theme can make every floating panel glass — a translucent surface behind a backdrop blur, both
+  opaque and unblurred by default — and both are expressed as theme variables, so a single override reaches all of them without any panel knowing
   about the preference. Somebody who asks their operating system to reduce transparency is usually
   asking because text over a blurred background is hard for them to read, which is exactly what a
   docked panel over content is.

@@ -34,8 +34,8 @@
  * that tints its neutrals gets a tinted stack for free — which the scale positions did not do, and
  * which three hand-pinned presets were approximating by eye.
  *
- * Only the *relationship* is in OKLCH. The ramp underneath is still HSL: how the fourteen scale
- * steps are spaced is a separate decision, and one that changes how every theme looks.
+ * The ramp underneath is OKLCH too, its fourteen steps evenly spaced in lightness: how they are
+ * spaced is a separate decision, and one that changes how every theme looks.
  *
  * Two themes still pin their stacks and both have a reason. `black` sits at the sRGB floor, where a
  * step this size and the page round to the same 8-bit value — no formula can help there. `channels`

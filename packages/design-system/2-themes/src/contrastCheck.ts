@@ -110,7 +110,7 @@ export function clearsFloors(theme: ThemeOverrides, pair: (typeof PAIRS)[number]
   );
 }
 
-/** The lightness the CSS would compute for one step, given a theme's multiplier and subtractor. */
+/** The lightness the CSS would compute for one step, given the theme's polarity, floor and ceiling. */
 export function lightness(step: string, theme: ThemeOverrides): number {
   const floor = parseFloat(theme.lightnessFloor ?? '0%');
   const ceiling = parseFloat(theme.lightnessCeiling ?? '100%');

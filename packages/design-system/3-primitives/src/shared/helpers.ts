@@ -256,7 +256,11 @@ const COMPONENT_CASCADE: Record<string, ComponentCascade> = {
   slider: { gapGroup: '--we-theme-control-gap', gapDefault: 'var(--we-space-300)' },
   'menu-item': {
     typeRole: 'control',
-    paddingGroup: '--we-theme-control-padding-x',
+    // The control family's padding is horizontal only, and this one is written as a shorthand: as
+    // the group's value it padded all four sides (controlPaddingX 16px gave a 16px top and bottom).
+    // So the family reaches the sides alone, through the default, and the item's own key (and its
+    // size) the whole of it.
+    paddingDefault: 'var(--we-space-200) var(--we-theme-control-padding-x, var(--we-space-300))',
     gapGroup: '--we-theme-control-gap',
     gapDefault: 'var(--we-space-300)',
   },

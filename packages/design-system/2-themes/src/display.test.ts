@@ -59,6 +59,13 @@ describe('a theme as a person sees it', () => {
     expect(seen.spacingScale).toBeCloseTo(1.15);
   });
 
+  it("adds the person's density to a theme's own control height offset", () => {
+    expect(withDisplay(theme, { ...plain, density: 'roomy' }).controlHeightOffset).toBe('4px');
+    expect(
+      withDisplay({ ...theme, controlHeightOffset: '2px' }, { ...plain, density: 'compact' }).controlHeightOffset,
+    ).toBe('calc(2px + -4px)');
+  });
+
   it('stops motion whatever speed the theme chose', () => {
     expect(withDisplay(theme, { ...plain, motion: 'reduced' }).animationSpeed).toBe('none');
   });
