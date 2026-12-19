@@ -353,8 +353,9 @@ export function createIdentityStore({
     // The session reads the status again with `me`: a device added or removed changes which authors
     // are this person's (`identity.ownDids`).
     await refresh();
-    // After the read, which clears `error` when it succeeds: why the change failed outlives it.
-    if (reason) setError(reason);
+    // After the read, which clears `error` when it succeeds: why the change failed outlives it,
+    // unless the session moved to another backend during the read.
+    if (reason && port() === identity) setError(reason);
     return outcome;
   }
 
