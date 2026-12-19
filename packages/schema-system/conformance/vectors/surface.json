@@ -244,6 +244,9 @@
     "sessionStore.backendPorts": {
       "wiring": true
     },
+    "sessionStore.onSignOutStart": {
+      "wiring": true
+    },
     "sessionStore.ephemeralPort": {
       "wiring": true
     },
@@ -3585,6 +3588,10 @@
       "group": "devices",
       "kind": "state"
     },
+    "deviceStore.canAddCloudDevice": {
+      "group": "devices",
+      "kind": "state"
+    },
     "deviceStore.canShowCode": {
       "group": "devices",
       "kind": "state"
@@ -3645,6 +3652,10 @@
       "kind": "action"
     },
     "deviceStore.addBot": {
+      "group": "devices",
+      "kind": "action"
+    },
+    "deviceStore.addCloudDevice": {
       "group": "devices",
       "kind": "action"
     },
@@ -3771,6 +3782,117 @@
     "deviceStore.removeServer": {
       "group": "devices",
       "kind": "action"
+    },
+    "hostStore.canViewHost": {
+      "group": "chrome-only",
+      "kind": "state"
+    },
+    "hostStore.isCoasysCloud": {
+      "group": "chrome-only",
+      "kind": "state"
+    },
+    "hostStore.usage": {
+      "group": "chrome-only",
+      "kind": "state"
+    },
+    "hostStore.held": {
+      "group": "chrome-only",
+      "kind": "state"
+    },
+    "hostStore.error": {
+      "group": "chrome-only",
+      "kind": "state"
+    },
+    "hostStore.notice": {
+      "group": "chrome-only",
+      "kind": "state"
+    },
+    "hostStore.busy": {
+      "group": "chrome-only",
+      "kind": "state"
+    },
+    "hostStore.openHost": {
+      "group": "chrome-only",
+      "kind": "action"
+    },
+    "hostStore.leave": {
+      "group": "chrome-only",
+      "kind": "action",
+      "destructive": true
+    },
+    "hostStore.exportData": {
+      "group": "chrome-only",
+      "kind": "action"
+    },
+    "hostStore.importData": {
+      "group": "chrome-only",
+      "kind": "action"
+    },
+    "hostStore.canOperate": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
+    "hostStore.policy": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
+    "hostStore.choiceNeeded": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
+    "hostStore.choiceNeededText": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
+    "hostStore.signupOptions": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
+    "hostStore.invites": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
+    "hostStore.people": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
+    "hostStore.newInvite": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
+    "hostStore.operatorError": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
+    "hostStore.operatorBusy": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
+    "hostStore.setSignup": {
+      "group": "runtime-admin",
+      "kind": "action"
+    },
+    "hostStore.createInvite": {
+      "group": "runtime-admin",
+      "kind": "action"
+    },
+    "hostStore.refreshOperator": {
+      "group": "runtime-admin",
+      "kind": "action"
+    },
+    "hostStore.dismissInvite": {
+      "group": "runtime-admin",
+      "kind": "action"
+    },
+    "hostStore.revokeInvite": {
+      "group": "runtime-admin",
+      "kind": "action",
+      "destructive": true
+    },
+    "hostStore.removePerson": {
+      "group": "runtime-admin",
+      "kind": "action",
+      "destructive": true
     },
     "workflowStore.workflowsAvailable": {
       "group": "content",

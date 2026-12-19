@@ -23,7 +23,7 @@ Stores provide state (readable values) and actions (methods) for dynamic logic i
 Read state in an expression ({ "$": "namespace.member" }) and call actions with $invoke.
 For ephemeral/form state, use $localState with local.* reads and $setLocal writes instead of stores (see Prop-level Dynamic Logic & Expressions).
 
-Host contracts come first. A contract's members are written under its namespace — navigation, viewState, session, layout, presence, identity, spaceSettings, appearance, vocabulary, recordTypes, workflows, history, shell — and every host providing the contract offers them under the same name: { "$": "navigation.params.id" }, { "$invoke": "viewState.openPanel", "args": [...] }. Reach for these, records ($query, record.*) and declared operations (ops.*) first. What only WE provides is under weApp.<area> — weApp.start, weApp.session, weApp.keys, weApp.devices, weApp.runtime, weApp.ai, weApp.recordTypes, weApp.templates, weApp.themes, weApp.bundles, weApp.editor, weApp.apps, weApp.content, weApp.layout, weApp.chrome, weApp.spaces, weApp.inbox, weApp.policy, weApp.profile — and ties a template to WE: list the area's id (we://app/<area>) in meta.requires.contracts. No template names a store (spaceStore, sessionStore, …): the validator reports one as an error and names what to write instead.
+Host contracts come first. A contract's members are written under its namespace — navigation, viewState, session, layout, presence, identity, spaceSettings, appearance, vocabulary, recordTypes, workflows, history, shell — and every host providing the contract offers them under the same name: { "$": "navigation.params.id" }, { "$invoke": "viewState.openPanel", "args": [...] }. Reach for these, records ($query, record.*) and declared operations (ops.*) first. What only WE provides is under weApp.<area> — weApp.start, weApp.session, weApp.keys, weApp.devices, weApp.host, weApp.runtime, weApp.ai, weApp.recordTypes, weApp.templates, weApp.themes, weApp.bundles, weApp.editor, weApp.apps, weApp.content, weApp.layout, weApp.chrome, weApp.spaces, weApp.inbox, weApp.policy, weApp.profile — and ties a template to WE: list the area's id (we://app/<area>) in meta.requires.contracts. No template names a store (spaceStore, sessionStore, …): the validator reports one as an error and names what to write instead.
 Every state member has its read status beside it, by its name with Status after it: recordTypes.declaredStatus, workflows.listStatus, weApp.devices.devicesStatus. It is { state, why? }, state being 'loading' (no answer yet), 'ready', 'stale' (an earlier answer) or 'error'. Gate an empty state on answered(status), true for any state but 'loading': { "$": "answered(workflows.listStatus) && !count(workflows.list)" }. A status is not listed under its member; there is no other "has it loaded" member.
 - navigation (navigation 0.5.0): currentPath, segments, templateSegments, params, navigate, setParam, back, spacePath, viewNav, navigateToSpace, openRecordRef, joinSpace
 - viewState (view-state 0.4.0): panelInstances, openTemplatePanel, closeTemplatePanel, openPanel, dragPanel, revealPanel, closePanel, scrollToId, clocks, play, pause, toggle, seek, seekProgress, setSpeed, setLoop, configure, setView, zoomView, panView, reactionOrders, holdReactionOrder
@@ -361,6 +361,7 @@ weApp.devices (WE's own we://app/devices contract, 0.1.0; needs WE):
   - serving: { label, subtitle, icon } — the device serving this session, for the top of Devices: 'This computer' on the desktop; on a phone, the host it signs in to, by its name in the private record or 'Your host'
   - deviceNoun: 'phone' | 'computer' — what this device is, for the sentences about it: 'This ' + weApp.devices.deviceNoun + ' does not keep your master key'
   - canManage: boolean — Link a device (scanDevice, addDevice, addBot), Rename, Unlink, Revoke and answering requests can be offered: this computer keeps the master key of the identity
+  - canAddCloudDevice: boolean — a cloud device can be added: canManage, and the backend can sign in to a host. Gate the Add a cloud device card on this
   - canShowCode: boolean — "Show code" can be offered: this computer can join an identity and speaks for none yet
   - canAskMaster: boolean — "Ask for master key" can be offered: a device of the identity that does not keep the master key, has none waiting, and could open one (not encMismatch)
   - canRotateMaster: boolean — "Rotate master key" can be offered: a valid device of the identity where the 12 words can be typed. It need not keep the master key: rotating it shuts out a lost device that kept one
@@ -387,6 +388,7 @@ weApp.devices (WE's own we://app/devices contract, 0.1.0; needs WE):
 - Actions:
   - addDevice(): adds a server by an offer link — the backend asks the person wherever it keeps the master key (on the desktop: the offer link and QR code, then the match code, then the confirmation that signs it). Resolves with the outcome; the list is read again
   - addBot(): "Add a bot" — addDevice for a bot: it claims the offer link itself, and its key joins the key log marked as a bot. Resolves with the outcome
+  - addCloudDevice(address?): adds a cloud device: Coasys cloud, or the host at `address` when one is typed. The backend asks for an invite code where the host wants one, shows the match code, and signs the new device into the key log. Resolves with the outcome; the list is read again
   - scanDevice(): "Enter link" — adds a device by the link it shows: the person pastes it, both show a match code, and the confirmation names the device and may let it keep the master key
   - showCode(): "Show code" — on a computer of no identity yet, shows its code (QR and link) until a device of the identity adds it
   - takeMaster(): "Accept master key" — keeps the master key another device sent here. Nothing takes it without this, also where the computer’s own prompt unlocks it
@@ -406,6 +408,37 @@ weApp.devices (WE's own we://app/devices contract, 0.1.0; needs WE):
   - addServer(): logs in to the server at serverAddress with this computer's device key and lists it once it lets this computer in; a refusal lands in serverError. Resolves with { ok, id } or { ok: false, reason, message }
   - serveFrom(id: string): serves this session from that device ('this-computer' or a server's id) from now on; the app starts over against it
   - removeServer(id: string): forgets that server. Not the one serving now
+
+weApp.host (WE's own we://app/host contract, 0.1.0; needs WE):
+- State:
+  - canViewHost: boolean — the person can look at their own place on a host from here: this computer signs in to one as them. Gate the Cloud usage card on this
+  - isCoasysCloud: boolean — the host being looked at is Coasys cloud: show its welcome text
+  - usage: { host, spend, storage, aiRuns, spaces, privateSpaces } | null — what the person uses on the host, worded: `spend` is 'Free during the closed beta' while the host takes no payment; `spaces` is { name, shared }[]. Null until read, and after leaving
+  - held: boolean — the host holds this person: only reading, exporting, usage and leaving work, and every other call is refused. Show that, and offer Export and Leave only
+  - error: string — why the last call to the host failed, or empty
+  - notice: string — what the last export, import or leave did, or empty
+  - busy: boolean — a call to the host is running
+  - canOperate: boolean — this computer runs a host that takes people: Sign-ups and People can be offered
+  - policy: { signup, maxTenants, display, choiceNeeded } | null — the host this computer runs: who may join
+  - choiceNeeded: boolean — the person who runs this host has never chosen who may join: show choiceNeededText
+  - choiceNeededText: string — the sentence to show while choiceNeeded
+  - signupOptions: { value, label }[] — the three answers to who may join, in order; `value` goes to setSignup
+  - invites: { id, note, status, expires, canRevoke }[] — the invites sent, `status` 'Open', 'Used', 'Revoked' or 'Expired'
+  - people: { id, label, state, canRemove, since }[] — the people on this host; `state` 'Joining', 'Active', 'On hold', 'Left', 'Deleted'; `canRemove` for one who left and kept their data here
+  - newInvite: string — the code of the invite just made, shown until dismissInvite; empty before
+  - operatorError: string — why the last Sign-ups or People call failed, or that the lists could not be read, or empty. Show it with a button for refreshOperator
+  - operatorBusy: boolean — a Sign-ups or People call is running
+- Actions:
+  - openHost(address?): looks at the host at `address`, or at Coasys cloud when it is empty, and reads the usage. The session is opened on the first call, signed with the person's identity
+  - leave(keepData: boolean, exportFirst: boolean): leaves the host. exportFirst saves everything to a file first and stops if that fails. A browser download is not proof of a saved file: after one, leave(true, true) goes on, but leave(false, true) stops and asks the person to check the file and leave without exporting. keepData false destroys the data on the host at once and cannot be undone. Resolves true once left
+  - exportData(): saves everything the host keeps for the person to a gzip file they choose. Resolves true once saved, or once a browser download started (not proof the file reached disk)
+  - importData(): asks for a file made by exportData and loads it into new private spaces. Resolves true once loaded
+  - setSignup(signup: 'anyone' | 'by_invite' | 'no_one'): sets who may join this host
+  - createInvite(note: string): makes an invite that lasts a week; its code is in newInvite
+  - revokeInvite(id: string): cancels an open invite
+  - removePerson(id: string): removes a person who left and kept their data here, and that data
+  - refreshOperator(): reads the policy, invites and people again, after a read failed. Changes nothing on the host
+  - dismissInvite(): forgets the code in newInvite, once the person has copied it
 
 weApp.runtime (WE's own we://app/runtime contract, 0.1.0; needs WE):
 - State:

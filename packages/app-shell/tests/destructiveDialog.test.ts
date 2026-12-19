@@ -61,6 +61,17 @@ describe('removing an app', () => {
   });
 });
 
+describe('leaving a host', () => {
+  it('says it is the whole account, and whether the data stays', () => {
+    const kept = describeDestructive('weApp.host.leave', [true, false]);
+    expect(kept.body).toMatch(/whole account/);
+    expect(kept.body).toMatch(/data stays/);
+    const deleted = describeDestructive('weApp.host.leave', [false, false]);
+    expect(deleted.title).toBe('Leave this host and delete your data?');
+    expect(deleted.body).toMatch(/no one can recover it/);
+  });
+});
+
 describe('deleting a shape', () => {
   it('says the records made with it stay', () => {
     const { title, body } = describeDestructive('shell.deleteRecordType', ['shape-1']);

@@ -97,6 +97,8 @@ export interface TestPlatform extends PlatformPort {
   setFocusable(element: unknown, focusable: boolean): void;
   /** Say which origins the embedded frames show, one entry per frame, for `document.postToFrames`. */
   setFrames(origins: readonly string[]): void;
+  /** The bytes the next `document.pickFileBytes` hands back (`null`: the dialog was closed). */
+  setPickedFile(bytes: Uint8Array | null): void;
   /** Every text put on the clipboard, oldest first. */
   readonly copied: string[];
   /**
@@ -127,6 +129,7 @@ export function createTestPlatform(options: TestPlatformOptions = {}): TestPlatf
   let frameOrigins: readonly string[] = [];
   const asked: TestPlatform['asked'] = { themes: [], revealed: [], posted: [], focused: [] };
   const copied: string[] = [];
+  let pickedFile: Uint8Array | null = null;
   const drawn: TestPlatform['drawn'] = {
     properties: new Map(),
     attributes: new Map(),
@@ -209,6 +212,7 @@ export function createTestPlatform(options: TestPlatformOptions = {}): TestPlatf
       },
       applyTheme: (theme, opts) => void asked.themes.push({ theme, ...(opts ?? {}) }),
       setStyleSheet: (id, css) => void drawn.styleSheets.set(id, css),
+      pickFileBytes: () => Promise.resolve(pickedFile),
       readComputedStyle: () => null,
       reveal: (id, opts) => {
         if (!drawnIds.has(id)) return false;
@@ -291,6 +295,9 @@ export function createTestPlatform(options: TestPlatformOptions = {}): TestPlatf
       frameOrigins = [...origins];
     },
     copied,
+    setPickedFile: (bytes) => {
+      pickedFile = bytes;
+    },
     asked,
   };
 }

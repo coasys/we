@@ -65,6 +65,7 @@ import { createDeviceStore } from './stores/DeviceStore';
 import { createEditorStore } from './stores/EditorStore';
 import { createEditTarget } from './stores/editTarget';
 import { createHistoryStore } from './stores/HistoryStore';
+import { createHostStore } from './stores/HostStore';
 import { createIdentityStore } from './stores/IdentityStore';
 import { createInboxStore, inboxOffered } from './stores/InboxStore';
 import { createInterpretationStore } from './stores/InterpretationStore';
@@ -231,6 +232,7 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
   // Identity before devices, whose changes it opens.
   const identityStore = createIdentityStore({ reactivity, platform, sessionStore });
   const deviceStore = createDeviceStore({ reactivity, toasts, sessionStore, identityStore });
+  const hostStore = createHostStore({ reactivity, platform, sessionStore, identityStore });
   const { store: datasetStore, lends: datasetLends } = createDatasetStore({
     reactivity,
     firstScreen,
@@ -896,6 +898,7 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
     editTarget,
     files,
     historyStore,
+    hostStore,
     identityStore,
     inboxStore,
     interpretationStore,
