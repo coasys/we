@@ -28,7 +28,7 @@ const CORS = {
   'access-control-allow-methods': '*',
 };
 
-function listen(port: number, handler: http.RequestListener): Promise<http.Server> {
+export function listen(port: number, handler: http.RequestListener): Promise<http.Server> {
   return new Promise((resolve) => {
     const server = http.createServer(handler);
     server.listen(port, '127.0.0.1', () => resolve(server));
@@ -56,7 +56,7 @@ function adapt(handle: (request: Request) => Promise<Response>): http.RequestLis
 }
 
 /** Serves `dist` the way Cloudflare Pages does: `/connect` is `connect/index.html`, and `_headers` rules apply. */
-function siteListener(dist: string): http.RequestListener {
+export function siteListener(dist: string): http.RequestListener {
   const rules = parseHeaders(readFileSync(path.join(dist, '_headers'), 'utf8'));
   const matches = (rule: string, url: string) =>
     rule.endsWith('/*') ? url.startsWith(rule.slice(0, -1)) : rule === url;

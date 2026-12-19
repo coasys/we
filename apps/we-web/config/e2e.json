@@ -1,0 +1,6 @@
+{
+  "appOrigin": "http://localhost:4410",
+  "identityOrigin": "http://127.0.0.1:4400",
+  "apiOrigin": "http://127.0.0.1:4401",
+  "storeOrigin": "http://127.0.0.1:4402"
+}

@@ -20,13 +20,17 @@ export const APP_ID = 'coasys-app';
 
 const FIELDS: Array<keyof AppEndpoints> = ['appOrigin', 'identityOrigin', 'apiOrigin', 'storeOrigin'];
 
-/** The endpoints in `raw`, or an error naming the field that is not an https origin. */
+/** A loopback host: the one place a build may name an `http:` origin, which is the live Connect suite's. */
+const LOOPBACK = new Set(['localhost', '127.0.0.1']);
+
+/** The endpoints in `raw`, or an error naming the field that is not an https origin (or a loopback http one). */
 export function parseEndpoints(raw: unknown): AppEndpoints {
   const object = (raw ?? {}) as Record<string, unknown>;
   for (const field of FIELDS) {
     const value = object[field];
     const origin = typeof value === 'string' && URL.canParse(value) ? new URL(value) : null;
-    if (!origin || origin.protocol !== 'https:' || origin.origin !== value) {
+    const allowed = origin?.protocol === 'https:' || (origin?.protocol === 'http:' && LOOPBACK.has(origin.hostname));
+    if (!origin || !allowed || origin.origin !== value) {
       throw new Error(`endpoints.${field} must be an https origin, got ${JSON.stringify(value)}`);
     }
   }

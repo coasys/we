@@ -12,5 +12,5 @@
     "allowJs": true,
     "isolatedModules": true
   },
-  "include": ["src", "tests", "e2e", "*.ts", "config/*.mjs"]
+  "include": ["src", "tests", "e2e", "e2e-live", "*.ts", "config/*.mjs"]
 }

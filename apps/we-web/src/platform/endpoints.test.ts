@@ -23,6 +23,12 @@ describe('the build endpoints', () => {
     expect(APP_ENDPOINTS).toEqual(config(process.env.COASYS_ENV ?? 'staging'));
   });
 
+  it('takes the e2e file, whose origins are local, and no http origin but a loopback one', () => {
+    const local = parseEndpoints(config('e2e'));
+    expect(new URL(local.identityOrigin).hostname).toBe('127.0.0.1');
+    expect(() => parseEndpoints({ ...local, identityOrigin: 'http://coasys.id' })).toThrow(/endpoints\.identityOrigin/);
+  });
+
   it('refuses anything that is not a bare https origin, and names the field', () => {
     const good = config('production');
     for (const bad of ['http://coasys.id', 'https://coasys.id/path', 'coasys.id', 'https://coasys.id/', 7, undefined]) {
