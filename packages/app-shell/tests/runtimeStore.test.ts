@@ -431,7 +431,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       platform = { ...platform, platform: 'electron' } as TestPlatform;
       executorHost = {
         ...host,
-        chooseFile: async (options: { kind?: string }) => {
+        chooseFile: async (options: { save: boolean; defaultName?: string; kind?: string }) => {
           kinds.push(options.kind);
           return '/srv/x.pem';
         },
