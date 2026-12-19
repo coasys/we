@@ -590,6 +590,31 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
         expect(identity.error()).toBe('');
       });
 
+      it('drops a refusal that comes back after the session moved to another backend', async () => {
+        let refuse!: (e: Error) => void;
+        const b = backend({ did: DID, events: [incept], devices });
+        setPorts({
+          identity: signing(b.port, {
+            custody: async () => NO_CUSTODY,
+            change: () => new Promise((_, reject) => (refuse = reject)),
+          }),
+        });
+        const { identity } = mount();
+        await flush();
+        await flush();
+        const opened = identity.open({ kind: 'add-device' });
+        await flush();
+        setPorts({ identity: backend({ did: 'did:scid:coasys:1:QmOther', events: [incept], devices }).port });
+        await flush();
+        await flush();
+        refuse(new Error('newer-format: the log uses format v2 at seq 3'));
+        expect(await opened).toBe('failed');
+        await flush();
+        expect(identity.newerFormat()).toBe(false);
+        expect(identity.lastOutcome()).toBe('');
+        expect(identity.error()).toBe('');
+      });
+
       it('still shows the session’s status-read error beside a newer-format refusal, never the refusal’s text', async () => {
         const b = backend({ did: DID, events: [incept], devices });
         let statusFails = false;

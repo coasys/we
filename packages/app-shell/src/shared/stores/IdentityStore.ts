@@ -347,6 +347,8 @@ export function createIdentityStore({
     } finally {
       setRunning(null);
     }
+    // A change that ends after the session moved to another backend is that backend's no longer.
+    if (port() !== identity) return outcome;
     setLastOutcome(outcome);
     // The session reads the status again with `me`: a device added or removed changes which authors
     // are this person's (`identity.ownDids`).
