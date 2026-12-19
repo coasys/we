@@ -506,62 +506,59 @@ const modeStep = step(
  * The public address on the dashboard: a background re-check runs after every restart, and the
  * dashboard does not wait for it. Checking, verified at a time, or a warning with a re-check.
  */
-const reachabilityNotice: SchemaNode = stack(
-  [
-    when(
-      "weApp.runtime.hostingReachability.outcome == 'checking' && weApp.runtime.hostingReachability.publicUrl",
-      hint({ $: '`Checking that your node answers at ${weApp.runtime.hostingReachability.publicUrl}…`' }),
-    ),
-    when("weApp.runtime.hostingReachability.outcome == 'success'", hint(value('hostingReachability.status'))),
-    when(
-      "weApp.runtime.hostingReachability.publicUrl && !weApp.runtime.hostingReachability.settled && weApp.runtime.hostingReachability.outcome == 'idle'",
-      {
-        type: 'we-alert',
-        props: { tone: 'warning' },
-        children: [
-          stack([
-            body({
-              $: '`${weApp.runtime.hostingReachability.publicUrl} is not verified yet. People may not reach this node there.`',
-            }),
-            row([button('Verify now', 'hostingRecheckReachability')]),
-          ]),
-        ],
-      },
-    ),
-    when("!weApp.runtime.hostingReachability.publicUrl && weApp.runtime.hostingReachability.outcome != 'failure'", {
-      type: 'we-alert',
-      props: { tone: 'warning' },
-      children: [
-        stack([
-          body(
-            'No public address is saved on this device. People outside this network can’t sign up here until you add one.',
-          ),
-          row([button('Add public address', 'hostingWizardEdit', ['reachability'])]),
-        ]),
-      ],
-    }),
-    when("weApp.runtime.hostingReachability.outcome == 'failure'", {
+const reachabilityNotice: SchemaNode[] = [
+  when(
+    "weApp.runtime.hostingReachability.outcome == 'checking' && weApp.runtime.hostingReachability.publicUrl",
+    hint({ $: '`Checking that your node answers at ${weApp.runtime.hostingReachability.publicUrl}…`' }),
+  ),
+  when("weApp.runtime.hostingReachability.outcome == 'success'", hint(value('hostingReachability.status'))),
+  when(
+    "weApp.runtime.hostingReachability.publicUrl && !weApp.runtime.hostingReachability.settled && weApp.runtime.hostingReachability.outcome == 'idle'",
+    {
       type: 'we-alert',
       props: { tone: 'warning' },
       children: [
         stack([
           body({
-            $: '`Your node isn’t reachable at ${weApp.runtime.hostingReachability.publicUrl}: ${weApp.runtime.hostingReachability.status}`',
+            $: '`${weApp.runtime.hostingReachability.publicUrl} is not verified yet. People may not reach this node there.`',
           }),
-          row([button('Verify again', 'hostingRecheckReachability')]),
+          row([button('Verify now', 'hostingRecheckReachability')]),
         ]),
       ],
-    }),
-  ],
-  '200',
-);
+    },
+  ),
+  when("!weApp.runtime.hostingReachability.publicUrl && weApp.runtime.hostingReachability.outcome != 'failure'", {
+    type: 'we-alert',
+    props: { tone: 'warning' },
+    children: [
+      stack([
+        body(
+          'No public address is saved on this device. People outside this network can’t sign up here until you add one.',
+        ),
+        row([button('Add public address', 'hostingWizardEdit', ['reachability'])]),
+      ]),
+    ],
+  }),
+  when("weApp.runtime.hostingReachability.outcome == 'failure'", {
+    type: 'we-alert',
+    props: { tone: 'warning' },
+    children: [
+      stack([
+        body({
+          $: '`Your node isn’t reachable at ${weApp.runtime.hostingReachability.publicUrl}: ${weApp.runtime.hostingReachability.status}`',
+        }),
+        row([button('Verify again', 'hostingRecheckReachability')]),
+      ]),
+    ],
+  }),
+];
 
 const freeDashboard: SchemaNode = when(
   "weApp.runtime.hostingFreeAccess && weApp.runtime.hostingWizard.step == 'dashboard'",
   card(
     'Free hosting is ready',
     [
-      reachabilityNotice,
+      ...reachabilityNotice,
       users,
       row([button('Change hosting mode', 'hostingWizardEdit', ['mode'])]),
       inlineStatus('dashboard'),
@@ -953,7 +950,7 @@ const paidDashboard: SchemaNode = when(
         ),
         when('weApp.runtime.hostingSnapshot.installError', pre(value('hostingSnapshot.installError'))),
         when('weApp.runtime.hostingSnapshot.balanceError', pre(value('hostingSnapshot.balanceError'))),
-        reachabilityNotice,
+        ...reachabilityNotice,
         users,
         inlineStatus('dashboard'),
       ],
