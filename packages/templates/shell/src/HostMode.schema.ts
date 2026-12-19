@@ -184,15 +184,12 @@ const manualPayoutCard: SchemaNode = card(
         disabled: {
           $: 'weApp.runtime.hostingWizard.busy || !local.hostPayoutAddress || !weApp.runtime.hostingDashboard.balanceAmount',
         },
-        onClick: [
-          { $setLocal: 'hostingTransferTo', value: { $: 'local.hostPayoutAddress' } },
-          { $setLocal: 'hostingTransferAmount', value: { $: 'weApp.runtime.hostingDashboard.balanceAmount' } },
-          { $setLocal: 'hostingTransferConfirm', value: '' },
-          {
-            $invoke: 'weApp.runtime.hostingReviewTransfer',
-            args: [{ $: 'local.hostPayoutAddress' }, { $: 'weApp.runtime.hostingDashboard.balanceAmount' }],
-          },
-        ],
+        // The review is the store's (`hostingTransferReview`), drawn by the Send section below with
+        // its own SEND confirmation; that section's form fields are its own local state.
+        onClick: {
+          $invoke: 'weApp.runtime.hostingReviewTransfer',
+          args: [{ $: 'local.hostPayoutAddress' }, { $: 'weApp.runtime.hostingDashboard.balanceAmount' }],
+        },
       }),
     ]),
     when(
