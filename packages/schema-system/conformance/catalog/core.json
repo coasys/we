@@ -1,6 +1,6 @@
 {
   "catalog": "core",
-  "version": "1.15.0",
+  "version": "1.16.0",
   "note": "The core catalog: every element a template may name and its props, the design-system props, token names, theme parameters and transitions. Generated from the design system’s declarations; the version is stepped by what changed. Do not edit.",
   "elements": {
     "AudioDisplay": {
@@ -1490,7 +1490,10 @@
     "dangerHover",
     "dangerSoft",
     "dangerText",
+    "divider",
     "field",
+    "fieldBorder",
+    "fieldBorderHover",
     "fieldHover",
     "focus",
     "green",

@@ -25,7 +25,7 @@ const DEFAULT_PROPS: Partial<DesignSystemProps> = {
     the elevation stack has a role for that. The role is `surfaceSunken`.
   */
   bg: 'field',
-  border: '1px solid border',
+  border: '1px solid field-border',
   r: '300',
   color: 'text',
   /*
@@ -44,7 +44,7 @@ const DEFAULT_PROPS: Partial<DesignSystemProps> = {
     variant does — and that variant is what a `Select` trigger is, so an input sitting in a row of
     them was the one control whose edge did not answer the pointer.
   */
-  hoverProps: { bg: 'field-hover', border: '1px solid border-hover' },
+  hoverProps: { bg: 'field-hover', border: '1px solid field-border-hover' },
   // No pressed state, deliberately — a field is clicked INTO, not pushed, so a distinct pressed step
   // is a flash that snaps back on release. States compose, so a press shows whatever hover and focus
   // already say; this once had to repeat hover's values, when a pressed state reset the rest.

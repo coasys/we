@@ -99,6 +99,14 @@ export interface ComponentOverride {
   gap?: string;
   /** The width of the component's border: `'1.5px'`. */
   borderWidth?: string;
+  /** The style of the border the component draws: `'solid'`, `'dashed'`, `'dotted'` or `'double'`. */
+  borderStyle?: 'solid' | 'dashed' | 'dotted' | 'double';
+  /**
+   * Which sides of its border the component draws: `'all'`, `'none'`, a side (`'bottom'`), `'x'`,
+   * `'y'`, or several (`'top bottom'`). A field drawn as an underline is `input: { borderSides: 'bottom' }`.
+   * A variant's sides narrow the component's; they cannot restore a side it removed.
+   */
+  borderSides?: string;
   /** The size of a glyph the component draws beside its words: a length or a size token (`'xs'`). */
   iconSize?: string;
   /** A shadow token (`'sm'`…`'xl'`, `'glow'`) or `'none'`. */

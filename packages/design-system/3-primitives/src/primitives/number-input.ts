@@ -26,11 +26,11 @@ const DEFAULT_PROPS: Partial<DesignSystemProps> = {
   display: 'inline-flex',
   ay: 'center',
   r: '400',
-  border: '1px solid border',
+  border: '1px solid field-border',
   bg: 'field',
   fontSize: '300',
   color: 'text',
-  hoverProps: { bg: 'field-hover', border: '1px solid border-hover' },
+  hoverProps: { bg: 'field-hover', border: '1px solid field-border-hover' },
   // No pressed state, deliberately — a field is clicked INTO, not pushed, so a distinct pressed step
   // is a flash that snaps back on release. States compose, so a press shows whatever hover and focus
   // already say; this once had to repeat hover's values, when a pressed state reset the rest.

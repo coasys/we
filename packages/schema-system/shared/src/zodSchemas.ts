@@ -73,6 +73,14 @@ const componentOverrideShape = {
   padding: z.string().optional(),
   gap: z.string().optional(),
   borderWidth: z.string().optional(),
+  borderStyle: z.enum(['solid', 'dashed', 'dotted', 'double']).optional(),
+  borderSides: z
+    .string()
+    .regex(
+      /^(all|none|top|right|bottom|left|x|y)( (top|right|bottom|left|x|y))*$/,
+      'sides: all, none, top, right, bottom, left, x, y',
+    )
+    .optional(),
   iconSize: z.string().optional(),
   shadow: z.string().optional(),
   type: zTypeRole.optional(),

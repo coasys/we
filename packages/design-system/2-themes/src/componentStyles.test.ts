@@ -97,6 +97,18 @@ describe('components', () => {
     expect(style['--we-theme-tag-disabled-text']).toBe('var(--we-role-text-faint)');
   });
 
+  it('writes a border style, and the sides a component draws as widths of the rest', () => {
+    const style = themeParametersToStyle({
+      components: { input: { borderSides: 'bottom', borderStyle: 'dashed' }, tag: { borderSides: 'x' } },
+    });
+    expect(style['--we-theme-input-border-style']).toBe('dashed');
+    expect(style['--we-theme-input-border-top-width']).toBe('0px');
+    expect(style['--we-theme-input-border-left-width']).toBe('0px');
+    expect(style['--we-theme-input-border-bottom-width']).toBeUndefined();
+    expect(style['--we-theme-tag-border-top-width']).toBe('0px');
+    expect(style['--we-theme-tag-border-left-width']).toBeUndefined();
+  });
+
   it('writes the parts a component reads, and nothing else', () => {
     const style = themeParametersToStyle({
       components: {

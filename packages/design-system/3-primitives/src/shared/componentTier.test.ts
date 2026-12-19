@@ -55,10 +55,12 @@ describe('a border', () => {
     shorthand's text, a theme's border colour and width lost to them, and Glow's outline buttons
     drew 1px in the plain border colour rather than the 1.5px muted outline the theme sets.
   */
-  it('draws every side through the width and colour a theme can reach', async () => {
+  it('draws every side through the width, style, sides and colour a theme can reach', async () => {
     const el = await mount('we-button', { variant: 'outline' });
     expect(el.style.getPropertyValue('--we-button-border-top')).toBe(
-      'var(--we-button-border-width) solid var(--we-button-border-color)',
+      'var(--we-theme-button--outline-border-top-width, var(--we-button-sized-border-top-width, var(--we-theme-button-border-top-width, var(--we-button-border-width)))) ' +
+        'var(--we-theme-button--outline-border-style, var(--we-button-sized-border-style, var(--we-theme-button-border-style, solid))) ' +
+        'var(--we-button-border-color)',
     );
     expect(el.style.getPropertyValue('--we-button-border-color')).toBe(
       'var(--we-theme-button--outline-border, var(--we-button-sized-border, var(--we-theme-button-border, var(--we-role-border))))',

@@ -38,6 +38,9 @@ describe('zodSchemas', () => {
     expect(theme({ switch: { parts: { thumb: { padding: '2px' } } } }).success).toBe(false);
     expect(theme({ checkbox: { parts: { check: { selected: { fill: 'accent' } } } } }).success).toBe(false);
     expect(theme({ badge: { parts: { base: { fill: 'accent' } } } }).success).toBe(false);
+    expect(theme({ input: { borderSides: 'top bottom', borderStyle: 'dashed' } }).success).toBe(true);
+    expect(theme({ input: { borderSides: 'underneath' } }).success).toBe(false);
+    expect(theme({ input: { borderStyle: 'groove' } }).success).toBe(false);
   });
 
   it('takes a leaveGuard of `when` and `message`, and nothing else', () => {

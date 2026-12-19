@@ -65,14 +65,14 @@ export function fieldSurface(
 
   return css`
     ${box} {
-      border: var(--we-border-width, 1px) solid var(--we-role-border);
+      border: var(--we-border-width, 1px) solid var(--we-role-field-border);
       border-radius: ${FIELD_RADIUS};
       background: var(--we-role-field);
     }
 
     ${box}:hover:not([disabled]) {
       background: var(--we-role-field-hover);
-      border-color: var(--we-role-border-hover);
+      border-color: var(--we-role-field-border-hover);
       transition:
         background-color ${stateTransition},
         border-color ${stateTransition};

@@ -92,7 +92,8 @@ export const typeRoleVar = (role: TypeRole, key: TypeRoleKey): string => `--we-t
  * `type` names a type role; `fill`, `text` and `border` name colour roles. The geometry keys take a
  * length or a token, as the family settings do; `height` is a fixed-height component's (a button's,
  * a badge's), most useful per size. `iconSize` is the glyph a component draws beside its words (a
- * field's magnifier), as a length or a size token.
+ * field's magnifier), as a length or a size token. `borderStyle` and `borderSides` shape the border
+ * the component draws itself: `'dashed'`, and which sides it is on (`'bottom'`, `'x'`, `'top bottom'`).
  */
 export const COMPONENT_THEME_KEYS = [
   'height',
@@ -100,6 +101,8 @@ export const COMPONENT_THEME_KEYS = [
   'padding',
   'gap',
   'borderWidth',
+  'borderStyle',
+  'borderSides',
   'iconSize',
   'shadow',
   'type',
@@ -207,6 +210,18 @@ export const componentPartVar = (component: string, part: string, key: string, s
 /** A part's key ahead of `fallback`: `var(--we-theme-switch__thumb-fill, <fallback>)`. */
 export const partChain = (component: string, part: string, key: string, fallback: string, selected = false): string =>
   `var(${componentPartVar(component, part, key, selected)}, ${fallback})`;
+
+/** The sides `borderSides` may name, and the sides each word means. */
+export const BORDER_SIDE_WORDS: Record<string, readonly ('Top' | 'Right' | 'Bottom' | 'Left')[]> = {
+  all: ['Top', 'Right', 'Bottom', 'Left'],
+  none: [],
+  top: ['Top'],
+  right: ['Right'],
+  bottom: ['Bottom'],
+  left: ['Left'],
+  x: ['Left', 'Right'],
+  y: ['Top', 'Bottom'],
+};
 
 /** The variable a component override writes, for every variant or for one. */
 export const componentThemeVar = (component: string, key: string, variant?: string): string =>

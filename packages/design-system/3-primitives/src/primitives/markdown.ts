@@ -76,7 +76,7 @@ const styles = css`
     font-size: 1.45em;
     margin-top: 1.6em;
     padding-top: 0.9em;
-    border-top: 1px solid var(--we-role-border);
+    border-top: 1px solid var(--we-role-divider);
   }
   :host([headings='document']) [part='base'] h3 {
     font-size: 1.2em;
@@ -183,7 +183,7 @@ const styles = css`
   /* Horizontal rule */
   [part='base'] hr {
     border: none;
-    border-top: var(--we-border-width, 1px) solid var(--we-role-border);
+    border-top: var(--we-border-width, 1px) solid var(--we-role-divider);
     margin: var(--we-markdown-gap, 0.5em) 0;
   }
 

@@ -10,6 +10,7 @@
  * pass through as CSS, so `'600'` and `'0.02em'` work without a token.
  */
 import {
+  BORDER_SIDE_WORDS,
   COMPONENT_PARTS,
   COMPONENT_SIZES,
   COMPONENT_THEME_STATE_KEYS,
@@ -182,6 +183,12 @@ function writeOverride(
   set('padding', override.padding && resolveSpace(override.padding));
   set('gap', override.gap && resolveSpace(override.gap));
   set('borderWidth', override.borderWidth);
+  set('borderStyle', override.borderStyle);
+  // `borderSides: 'bottom'` → the other three sides at no width. A side named keeps its own.
+  if (override.borderSides) {
+    const named = new Set(override.borderSides.split(/\s+/).flatMap((word) => BORDER_SIDE_WORDS[word] ?? []));
+    for (const side of BORDER_SIDE_WORDS.all) if (!named.has(side)) set(`border${side}Width`, '0px');
+  }
   set('iconSize', override.iconSize && resolveSize(override.iconSize));
   set('shadow', override.shadow && resolveShadow(override.shadow));
   set('fill', override.fill && roleColor(override.fill));

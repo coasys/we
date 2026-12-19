@@ -47,8 +47,29 @@ radius prop on the element
 
 The component keys are the family keys — `radius`, `padding`, `gap`, `borderWidth`, `shadow`,
 `type`, `fill`, `text`, `border` — and `height` and `iconSize` (the glyph a component draws beside its
-words, as a length or a size token), so the vocabulary does not grow per component. `type` names a type role; `fill`, `text` and `border` name colour roles, and those three
-can also be set for the `hover` and `active` states. Every key can be set for one size,
+words, as a length or a size token), so the vocabulary does not grow per component. `borderStyle`
+and `borderSides` shape the border a component draws itself; `borderSides` is written as the widths
+of the sides it leaves out (`--we-theme-input-border-top-width: 0px`), which `themeBorderSides` in
+`helpers.ts` reads into every side, at rest and in each state. `type` names a type role; `fill`,
+`text` and `border` name colour roles.
+
+The states `hover`, `active`, `focus`, `disabled` and `selected` each take `fill`, `text`, `border`,
+`borderWidth` and `shadow`, written as `--we-theme-<name>[--<variant>]-<state>-<key>`. `selected` is the
+look a component puts on when it is chosen — a tab, the current menu item, a toggle that is on, the
+tree row you are on. Those components report what selection gave them (`getSelectedProps`), and
+`applyComponentTheme` reads the `selected` keys for exactly those values, so a theme's resting keys
+never reach the selected look. A component-wide state `fill`, `text` or `shadow` is also read by the
+static state rule behind the element's own state variable, so it adds a change where a component
+makes none.
+
+`components.<name>.parts.<part>` reaches a part that is not the component's base. `COMPONENT_PARTS`
+in `componentTheme.ts` lists each part and its keys; each part's CSS reads `partChain`, the schema
+refuses parts and keys the table doesn't list, and `componentParts.browser.test.ts` walks the whole
+table. Parts are variables rather than `::part()` CSS because `::part()` only reaches components in the
+document, not ones drawn inside another component. Every floating list reads `menu` and its options
+`menu-item` (`panel-style.ts`).
+
+Every key can be set for one size,
 `components.<name>.sizes.<xs…xl>`: each DS stylesheet aliases `--we-<name>-sized-<key>` to the
 theme's value for the size the element is drawn at, and every chain reads it behind a variant and
 ahead of the component's own. `componentChain` and `componentThemeVar` in

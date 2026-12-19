@@ -81,7 +81,7 @@ each component keeps the value it had for any key the theme leaves unset.
 
 ### Components
 
-`components.<name>` and `components.<name>.variants.<variant>` take `height`, `radius`, `padding`, `gap`, `borderWidth`, `iconSize`, `shadow`, `type`, `fill`, `text`, `border`.
+`components.<name>` and `components.<name>.variants.<variant>` take `height`, `radius`, `padding`, `gap`, `borderWidth`, `borderStyle`, `borderSides`, `iconSize`, `shadow`, `type`, `fill`, `text`, `border`.
 `<name>` is what the component registers: a primitive's tag without `we-` (`button`, `menu-item`),
 a component's own name (`card`, `icon-tile`); any such name is accepted, and one nothing reads does
 nothing. `type` names a type role; `fill`, `text` and `border` name colour
@@ -99,6 +99,10 @@ Either may also take the states `hover`, `active`, `focus`, `disabled` and `sele
 the component already makes in that state. Set for the whole component, `fill`, `text` and `shadow` also add one where it
 makes none: `tag: { hover: { shadow: 'sm' } }`. `selected` is the chosen tab, the current menu item, the tree row you are
 on and a toggle button that is on. The resting keys never reach it: `tab: { fill: 'chrome', selected: { fill: 'surface' } }`.
+
+`borderStyle` and `borderSides` shape the border a component draws itself (never one a template wrote):
+`input: { borderSides: 'bottom' }` draws every field as an underline, in its states too. Fields' edges are the
+`fieldBorder` role and dividers the `divider` role, both the border until a theme says otherwise.
 
 `components.<name>.parts.<part>` styles a part that is not the component's base, with `selected` for the part
 when the component is on: `switch: { parts: { thumb: { width: '14px' }, track: { selected: { fill: 'green' } } } }`.

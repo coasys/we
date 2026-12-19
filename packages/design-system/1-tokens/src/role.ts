@@ -280,6 +280,13 @@ export const role = {
    */
   borderHover: 'color-mix(in oklab, var(--we-role-border) 60%, var(--we-role-border-strong))',
   /**
+   * A line between things that are not boxes: a divider, a rule in prose, the line above a group of
+   * options. The border by default. Its own role because one word was doing two jobs: many designs
+   * draw their dividers fainter than their boxes' edges (shadcn's `border` vs Material's
+   * `outline-variant`), and a theme could only move both.
+   */
+  divider: 'var(--we-role-border)',
+  /**
    * Secondary text on an accent fill — the `textMuted` of fills.
    *
    * The rung that was missing. A surface has three foreground tiers (`text`, `textMuted`,
@@ -377,6 +384,14 @@ export const role = {
   field: 'var(--we-role-surface-sunken)',
   /** A field under the pointer — see `surfaceSunkenHover`, which it follows by default. */
   fieldHover: 'var(--we-role-surface-sunken-hover)',
+  /**
+   * A field's edge — the outline of an input, a select, a picker's trigger. The border by default; its
+   * own role so a design whose fields are outlined more strongly than its cards (shadcn's `input`,
+   * Material's `outline`) can say so without moving every box.
+   */
+  fieldBorder: 'var(--we-role-border)',
+  /** A field's edge under the pointer: the border's hover by default. */
+  fieldBorderHover: 'var(--we-role-border-hover)',
 
   /**
    * The filled neutral of a *control* — a slider track, a switch track, a progress trough, a

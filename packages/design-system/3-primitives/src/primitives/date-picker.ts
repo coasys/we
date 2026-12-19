@@ -165,7 +165,7 @@ const styles = css`
     margin-top: var(--we-space-200);
     padding-top: var(--we-space-200);
     /* Role tokens, like the panel around it — the raw ramp does not follow a theme. */
-    border-top: var(--we-border-width, 1px) solid var(--we-role-border);
+    border-top: var(--we-border-width, 1px) solid var(--we-role-divider);
     color: var(--we-role-text);
   }
 

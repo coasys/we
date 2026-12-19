@@ -1090,6 +1090,35 @@ function staticThemeChain(componentName: string, suffix: string): string | undef
   );
 }
 
+const BORDER_SIDES = ['Top', 'Right', 'Bottom', 'Left'] as const;
+
+/**
+ * A component's own border, drawn through the theme's `borderStyle` and `borderSides`.
+ *
+ * The sides of a border the component chose (not one the author wrote) are written through
+ * `components.<name>.borderStyle` (`'dashed'`) and the per-side widths `borderSides` writes, so a theme
+ * can draw a field as a single underline or a row as a ruled line without touching templates. Unset,
+ * each chain ends at the width and style the component always had.
+ */
+function themeBorderSides(
+  el: HTMLElement,
+  componentName: string,
+  prefix: string,
+  variant: string | null,
+  style: string,
+  width: string,
+  color: string,
+): void {
+  const themedStyle = componentChain(componentName, 'borderStyle', variant, style);
+  for (const side of BORDER_SIDES) {
+    const themedWidth = componentChain(componentName, `border${side}Width`, variant, width);
+    setProperty(el, `${prefix}border-${side.toLowerCase()}`, `${themedWidth} ${themedStyle} ${color}`);
+  }
+}
+
+/** Whether a bag names a border side of its own. */
+const hasOwnSide = (bag: Partial<DesignSystemProps>) => BORDER_SIDES.some((side) => bag[`border${side}`] !== undefined);
+
 /**
  * Put the component tier in front of the defaults this element wrote.
  *
@@ -1137,6 +1166,20 @@ function applyComponentTheme(
       componentChain(componentName, key.key, variant, roleChain(componentName, role, key, value)),
     );
   }
+  const border =
+    props.border && raw.border === undefined && !hasOwnSide(raw) && !hasOwnSide(props) && borderParts(props.border);
+  if (border) {
+    const prefix = `--we-${componentName}-`;
+    themeBorderSides(
+      el,
+      componentName,
+      prefix,
+      variant,
+      border.style,
+      `var(${prefix}border-width)`,
+      `var(${prefix}border-color)`,
+    );
+  }
 }
 
 /** The keys a theme can set per state, but the border's width, which `applyComponentStateTheme` chains on its own. */
@@ -1166,7 +1209,6 @@ const ADDED_STATE_KEYS: Record<string, string> = { bg: 'fill', color: 'text', 'b
  * restates its border (an outline button does, to recolour it) would otherwise put it back to the
  * default width under the pointer.
  */
-const BORDER_SIDES = ['Top', 'Right', 'Bottom', 'Left'] as const;
 
 /**
  * A state that recolours or rethickens the border, and says nothing about its sides, reaches them.
@@ -1217,11 +1259,50 @@ function applyComponentStateTheme(
   stateProps: Partial<DesignSystemProps>,
   raw: Partial<DesignSystemProps> | undefined,
   selected: Partial<DesignSystemProps> | undefined,
+  props: Partial<DesignSystemProps>,
 ): void {
   if (!raw) return; // Everything was passed as explicit.
   const authored = (raw[`${state}Props`] ?? {}) as Partial<DesignSystemProps>;
   const own = (el as { variant?: unknown }).variant;
   const variant = typeof own === 'string' && own !== '' ? own : null;
+  /*
+    The theme's border style and sides hold in a state too: a state that restates the border (an
+    input's hover recolours it) would otherwise put every side back. Its own shorthand where the state
+    has one, else the resting one it recolours (see syncStateBorderSides).
+  */
+  const prefix = `--we-${componentName}-${state}-`;
+  const base = `--we-${componentName}-`;
+  if (!hasOwnSide(stateProps) && !hasOwnSide(authored) && authored.border === undefined) {
+    const stateBorder = stateProps.border && borderParts(stateProps.border);
+    const restBorder =
+      !stateProps.border &&
+      (stateProps.borderColor !== undefined || stateProps.borderWidth !== undefined) &&
+      props.border &&
+      raw.border === undefined &&
+      !hasOwnSide(raw) &&
+      !hasOwnSide(props) &&
+      borderParts(props.border);
+    if (stateBorder)
+      themeBorderSides(
+        el,
+        componentName,
+        prefix,
+        variant,
+        stateBorder.style,
+        `var(${prefix}border-width)`,
+        `var(${prefix}border-color)`,
+      );
+    else if (restBorder)
+      themeBorderSides(
+        el,
+        componentName,
+        prefix,
+        variant,
+        restBorder.style,
+        stateProps.borderWidth ? `var(${prefix}border-width)` : `var(${base}border-width)`,
+        stateProps.borderColor ? `var(${prefix}border-color)` : `var(${base}border-color)`,
+      );
+  }
   if ((COMPONENT_THEME_STATES as readonly string[]).includes(state)) {
     for (const key of STATE_THEMED_KEYS) {
       const value = key.value(stateProps);
@@ -1274,7 +1355,7 @@ export function updateAllCustomVars(
       hasState = true;
       updateCustomVars(el, componentName, withBoxSidesFilled(stateProps, [props]), undefined, state);
       syncStateBorderSides(el, componentName, state, stateProps, props);
-      applyComponentStateTheme(el, componentName, state, stateProps, rawExplicitProps, selected);
+      applyComponentStateTheme(el, componentName, state, stateProps, rawExplicitProps, selected, props);
     }
   });
   /*
