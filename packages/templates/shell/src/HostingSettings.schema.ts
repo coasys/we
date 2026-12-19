@@ -132,16 +132,6 @@ export const hostingLocalState = {
   hostingAccepted: { type: 'boolean' as const, initial: false },
   hostingReplace: { type: 'string' as const, initial: '' },
   hostingDelete: { type: 'string' as const, initial: '' },
-  hostingRateName: { type: 'string' as const, initial: '' },
-  hostingRatePrice: { type: 'string' as const, initial: '' },
-  hostingTransferTo: { type: 'string' as const, initial: '' },
-  hostingTransferAmount: { type: 'string' as const, initial: '' },
-  hostingTransferConfirm: { type: 'string' as const, initial: '' },
-  hostingCreditsFor: { type: 'string' as const, initial: '' },
-  hostingCreditsAmount: { type: 'string' as const, initial: '' },
-  hostingHistoryOpen: { type: 'boolean' as const, initial: false },
-  hostingHistoryRow: { type: 'string' as const, initial: '' },
-  hostingPayout: { type: 'string' as const, initial: '' },
 };
 
 const inlineStatus = (step: string): SchemaNode =>
@@ -190,7 +180,7 @@ const creditsEditor: SchemaNode = when(
   ]),
 );
 /** Who is signed up here: online first, with last seen, standing, spaces and what they paid. */
-const users: SchemaNode = stack(
+const usersBody: SchemaNode = stack(
   [
     { type: 'we-text', props: { variant: 'label' }, children: ['Hosted users'] },
     when(
@@ -199,8 +189,9 @@ const users: SchemaNode = stack(
         $: '`${weApp.runtime.hostingUsersSummary.total} users · ${weApp.runtime.hostingUsersSummary.online} online · ${weApp.runtime.hostingUsersSummary.metered} metered`',
       }),
     ),
+    // Only once the users read has answered: before it, an empty list is not "nobody".
     when(
-      '!count(weApp.runtime.hostingUserRows)',
+      'weApp.runtime.hostingDashboard.usersRead && !count(weApp.runtime.hostingUserRows)',
       stack(
         [
           hint('Nobody has signed up yet.'),
@@ -288,6 +279,14 @@ export const hostingActionStatus: SchemaNode = stack(
   ],
   '200',
 );
+/** Hosted users: online or last seen, standing and credits, spaces, what each paid, free-access switch, Set credits. */
+export const hostedUsersSection: SchemaNode = {
+  ...usersBody,
+  $localState: {
+    hostingCreditsFor: { type: 'string' as const, initial: '' },
+    hostingCreditsAmount: { type: 'string' as const, initial: '' },
+  },
+};
 
 /** The switch row, in the shape of the Developer page's switches. */
 const enableRow: SchemaNode = {
@@ -528,36 +527,60 @@ const modeStep = step(
  * The public address on the dashboard: a background re-check runs after every restart, and the
  * dashboard does not wait for it. Checking, verified at a time, or a warning with a re-check.
  */
-const reachabilityNotice: SchemaNode = stack(
-  [
-    when(
-      "weApp.runtime.hostingReachability.outcome == 'checking' && weApp.runtime.hostingReachability.publicUrl",
-      hint({ $: '`Checking that your node answers at ${weApp.runtime.hostingReachability.publicUrl}…`' }),
-    ),
-    when("weApp.runtime.hostingReachability.outcome == 'success'", hint(value('hostingReachability.status'))),
-    when("weApp.runtime.hostingReachability.outcome == 'failure'", {
+const reachabilityNotice: SchemaNode[] = [
+  when(
+    "weApp.runtime.hostingReachability.outcome == 'checking' && weApp.runtime.hostingReachability.publicUrl",
+    hint({ $: '`Checking that your node answers at ${weApp.runtime.hostingReachability.publicUrl}…`' }),
+  ),
+  when("weApp.runtime.hostingReachability.outcome == 'success'", hint(value('hostingReachability.status'))),
+  when(
+    "weApp.runtime.hostingReachability.publicUrl && !weApp.runtime.hostingReachability.settled && weApp.runtime.hostingReachability.outcome == 'idle'",
+    {
       type: 'we-alert',
       props: { tone: 'warning' },
       children: [
         stack([
           body({
-            $: '`Your node isn’t reachable at ${weApp.runtime.hostingReachability.publicUrl}: ${weApp.runtime.hostingReachability.status}`',
+            $: '`${weApp.runtime.hostingReachability.publicUrl} is not verified yet. People may not reach this node there.`',
           }),
-          row([button('Verify again', 'hostingRecheckReachability')]),
+          row([button('Verify now', 'hostingRecheckReachability')]),
         ]),
       ],
-    }),
-  ],
-  '200',
-);
+    },
+  ),
+  when("!weApp.runtime.hostingReachability.publicUrl && weApp.runtime.hostingReachability.outcome != 'failure'", {
+    type: 'we-alert',
+    props: { tone: 'warning' },
+    children: [
+      stack([
+        body(
+          'No public address is saved on this device. People outside this network can’t sign up here until you add one.',
+        ),
+        row([button('Add public address', 'hostingWizardEdit', ['reachability'])]),
+      ]),
+    ],
+  }),
+  when("weApp.runtime.hostingReachability.outcome == 'failure'", {
+    type: 'we-alert',
+    props: { tone: 'warning' },
+    children: [
+      stack([
+        body({
+          $: '`Your node isn’t reachable at ${weApp.runtime.hostingReachability.publicUrl}: ${weApp.runtime.hostingReachability.status}`',
+        }),
+        row([button('Verify again', 'hostingRecheckReachability')]),
+      ]),
+    ],
+  }),
+];
 
 const freeDashboard: SchemaNode = when(
   "weApp.runtime.hostingFreeAccess && weApp.runtime.hostingWizard.step == 'dashboard'",
   card(
     'Free hosting is ready',
     [
-      reachabilityNotice,
-      users,
+      ...reachabilityNotice,
+      hostedUsersSection,
       row([button('Change hosting mode', 'hostingWizardEdit', ['mode'])]),
       inlineStatus('dashboard'),
     ],
@@ -671,7 +694,7 @@ const joinStep = step(
 );
 
 /** The price table: every metered operation with its price, edited in place. */
-const rateEditor: SchemaNode[] = [
+const rateRows: SchemaNode[] = [
   stack(
     [
       { type: 'we-text', props: { variant: 'label' }, children: ['Rates'] },
@@ -756,14 +779,23 @@ const rateEditor: SchemaNode[] = [
   ),
 ];
 
+/** The price table: every metered operation, a `default` badge when unsaved, edited in place. */
+export const pricesSection: SchemaNode = {
+  ...stack(rateRows, '200'),
+  $localState: {
+    hostingRateName: { type: 'string' as const, initial: '' },
+    hostingRatePrice: { type: 'string' as const, initial: '' },
+  },
+};
+
 const pricesStep = step(
   'prices',
   'Set your prices',
-  [...rateEditor, row([button('Continue to connectivity', 'hostingWizardContinue', [], { variant: 'solid' })])],
+  [pricesSection, row([button('Continue to connectivity', 'hostingWizardContinue', [], { variant: 'solid' })])],
   { step: 'Step 4 of 5' },
 );
 
-const transferCard: SchemaNode = card(
+const sendCard: SchemaNode = card(
   'Send',
   [
     stack(
@@ -890,7 +922,7 @@ const historyRow: SchemaNode = stack(
 );
 
 /** The node's own wallet, as the ADAM Launcher's Wallet shows it: balance, receive, in/out, history. */
-const walletCard: SchemaNode = card(
+const walletBody: SchemaNode = card(
   'Wallet',
   [
     {
@@ -936,6 +968,31 @@ const walletCard: SchemaNode = card(
   },
 );
 
+/*
+ * The dashboard's sections, exported for other pages (host mode's Users page) to embed unchanged.
+ * Each carries its own `$localState`, so it needs nothing from the page around it, and reads only
+ * `weApp.runtime.hosting*` members.
+ */
+
+/** The node's own wallet: balance, pending and fees, settled in/out, receive address, history rows. */
+export const walletSection: SchemaNode = {
+  ...walletBody,
+  $localState: {
+    hostingHistoryOpen: { type: 'boolean' as const, initial: false },
+    hostingHistoryRow: { type: 'string' as const, initial: '' },
+  },
+};
+/** Send: payout address, recipient (or a hosted user), amount, review, and the typed SEND confirmation. */
+export const sendSection: SchemaNode = {
+  ...sendCard,
+  $localState: {
+    hostingPayout: { type: 'string' as const, initial: '' },
+    hostingTransferTo: { type: 'string' as const, initial: '' },
+    hostingTransferAmount: { type: 'string' as const, initial: '' },
+    hostingTransferConfirm: { type: 'string' as const, initial: '' },
+  },
+};
+
 const paidDashboard: SchemaNode = when(
   "weApp.runtime.hostingWizard.step == 'dashboard'",
   stack([
@@ -948,8 +1005,8 @@ const paidDashboard: SchemaNode = when(
         ),
         when('weApp.runtime.hostingSnapshot.installError', pre(value('hostingSnapshot.installError'))),
         when('weApp.runtime.hostingSnapshot.balanceError', pre(value('hostingSnapshot.balanceError'))),
-        reachabilityNotice,
-        users,
+        ...reachabilityNotice,
+        hostedUsersSection,
         inlineStatus('dashboard'),
       ],
       {
@@ -957,11 +1014,11 @@ const paidDashboard: SchemaNode = when(
         blurb: ledgerText('{currency} setup saved. Review payments, hosted users and your wallet here.'),
       },
     ),
-    card('Prices', rateEditor, {
+    card('Prices', [pricesSection], {
       blurb: 'Every operation this host meters, with the price hosted users pay. Edit a row to change it.',
     }),
-    walletCard,
-    transferCard,
+    walletSection,
+    sendSection,
   ]),
 );
 
@@ -1035,13 +1092,3 @@ export const hostingSection: SchemaNode = when(
     '400',
   ),
 );
-
-/*
-  The sections host mode's pages embed (`HostMode.schema.ts`), the same nodes this page draws: its
-  Users page is the users list (paid, credits, free access), Prices the rate editor, Wallet the
-  readable wallet and the transfer card.
-*/
-export const hostingUsersList: SchemaNode = users;
-export const hostingRatesEditor: SchemaNode[] = rateEditor;
-export const hostingWalletCard: SchemaNode = walletCard;
-export const hostingTransferCard: SchemaNode = transferCard;

@@ -21,15 +21,15 @@ import {
   card,
   field,
   heading,
+  hostedUsersSection,
   hostingActionStatus,
   hostingLocalState,
-  hostingRatesEditor,
   hostingSection,
-  hostingTransferCard,
-  hostingUsersList,
-  hostingWalletCard,
   listRow,
+  pricesSection,
   row,
+  sendSection,
+  walletSection,
 } from './HostingSettings.schema';
 
 const go = (path: string) => ({ $invoke: 'navigation.navigate', args: [path] });
@@ -146,7 +146,7 @@ const dashboardPage: SchemaNode = stack(
 const usersPage = stack(
   [
     heading('Users', 'The people this computer hosts. Their spaces stay theirs: you see counts and credits only.'),
-    card('', [hostingUsersList]),
+    card('', [hostedUsersSection]),
   ],
   '500',
 );
@@ -160,7 +160,7 @@ const pricesPage = stack(
       props: { tone: 'neutral' },
       children: [hint('Hosting is free for everyone. Prices apply once you switch to paid hosting on the Node page.')],
     }),
-    card('', hostingRatesEditor),
+    card('', [pricesSection]),
   ],
   '500',
 );
@@ -553,8 +553,8 @@ const walletPage = stack(
     heading('Wallet', 'This computer’s own wallet: what hosted users paid, and sending it on.'),
     hostingActionStatus,
     payoutCard,
-    hostingWalletCard,
-    hostingTransferCard,
+    walletSection,
+    sendSection,
   ],
   '500',
 );

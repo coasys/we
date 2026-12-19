@@ -160,9 +160,20 @@ export function deriveWizardStep(s: {
   editing: HostingWizardStep | null;
   /** The URL verified, or is the restored one an earlier run verified (see `HostingReachabilityView.settled`). */
   reachabilityVerified?: boolean;
+  /**
+   * This device finished the setup once (it reached the dashboard), so a restart does not replay
+   * it. Counts only while the node still holds what the setup made: hosting on and, for paid
+   * hosting, a joined network. The free/paid mode is the node's own answer.
+   */
+  setupDone?: boolean;
 }): HostingWizardStep {
   if (s.enabled !== true) return 'off';
-  if (s.editing && s.editing !== 'off' && (s.editing !== 'dashboard' || s.reachabilityVerified)) return s.editing;
+  const complete = !!s.setupDone && (s.free || s.joined);
+  // A step opens again only through its edit button; a finished setup otherwise always opens on
+  // the dashboard, where an unverified address is a warning, not a step.
+  if (s.editing && s.editing !== 'off' && (s.editing !== 'dashboard' || s.reachabilityVerified || complete))
+    return s.editing;
+  if (complete) return 'dashboard';
   if (!s.modeConfirmed && !s.joined) return 'mode';
   if (s.free) return s.reachabilityVerified ? 'dashboard' : 'reachability';
   if (s.stage === 'verify') return 'verify';
@@ -230,6 +241,11 @@ export interface HostingLedgerNames {
 
 /** Storage key of the public URL the operator typed. */
 export const HOSTING_PUBLIC_URL_KEY = 'we.hosting.publicUrl';
+/**
+ * Storage key set once the setup reached the dashboard on this device. Only a mark: whether the
+ * setup is still complete is read from the node each time (see `deriveWizardStep`'s `setupDone`).
+ */
+export const HOSTING_SETUP_DONE_KEY = 'we.hosting.setupDone';
 /** Storage key of the operator's payout address. Kept on this device only; the node stores none. */
 export const HOSTING_PAYOUT_ADDRESS_KEY = 'we.hosting.payoutAddress';
 
@@ -359,8 +375,10 @@ export function createHosting(deps: HostingDeps): HostingMembers {
   const [loadErrors, setLoadErrors] = r.signal<Partial<Record<HostingWizardStep, string>>>({});
   const [errorStep, setErrorStep] = r.signal<HostingWizardStep | null>(null);
   const ratesUnsaved = r.memo(() => rateRows().some((row) => row.saved === null));
+  const [setupDone, setSetupDone] = r.signal(deps.storage?.getItem(HOSTING_SETUP_DONE_KEY) === 'true');
   const wizardStep = r.memo(() =>
     deriveWizardStep({
+      setupDone: setupDone(),
       reachabilityVerified: reachabilitySettled(),
       enabled: enabled(),
       joined: snapshot()?.joined === true,
@@ -597,6 +615,13 @@ export function createHosting(deps: HostingDeps): HostingMembers {
     const current = () => deps.port() === port && r.untrack(allowed);
     void probeReachability(port, input, current, true).catch(() => undefined);
   }
+  // The first time the setup reaches the dashboard, mark it done on this device: later starts open
+  // on the dashboard while the node still holds the setup.
+  r.effect(() => {
+    if (wizardStep() !== 'dashboard' || r.untrack(setupDone)) return;
+    deps.storage?.setItem(HOSTING_SETUP_DONE_KEY, 'true');
+    setSetupDone(true);
+  });
   // After a restart: hosting on and an address an earlier run verified → check it again, once per
   // connection, in the background. The setup does not wait for it.
   r.effect(() => {

@@ -9,7 +9,7 @@ import { bundlePieces } from '@shared/bundles/bundlePieces';
 import { defaultSocialDna, socialDnaEntry, socialDnaList } from '@shared/bundles/socialDna';
 import { resolveParts } from '@shared/registries/moduleParts';
 import { provenanceOf } from '@shared/stores/BundleStore';
-import { createHosting } from '@shared/stores/runtime/hosting';
+import { createHosting, HOSTING_PUBLIC_URL_KEY } from '@shared/stores/runtime/hosting';
 import { createHostingServer } from '@shared/stores/runtime/hostingServer';
 import type { ExecutorConfig, HostingAdminPort, RuntimeAdminPort } from '@we/backend-shared';
 import { ToastContainer, toastService } from '@we/components/solid';
@@ -104,7 +104,7 @@ import {
   standingGlyph,
 } from '../../../templates/cartridges/src/examples/arkhive/marks.ts';
 import { devicesPage } from '../../../templates/shell/src/AccountSettingsPages.ts';
-import { hostingSection } from '../../../templates/shell/src/HostingSettings.schema.ts';
+import { hostedUsersSection, hostingSection } from '../../../templates/shell/src/HostingSettings.schema.ts';
 import { channelList } from '../../../templates/views/src/views/FluxView/ChannelList.ts';
 import { smtpCredential } from '../../src/frameworks/solid/credential';
 import { custodyDevice, deviceRows, servingDevice, UNNAMED_DEVICE } from '../../src/shared/identityRows';
@@ -5047,12 +5047,21 @@ const hostingSettings = (
     publicEndpoint: AD4M_HOSTING.publicEndpoint,
     checkReachable: AD4M_HOSTING.checkReachable,
   } as unknown as HostingAdminPort;
+  // A finished setup has a saved public address; earlier steps start without one.
+  const saved = new Map<string, string>(
+    initial === 'dashboard' ? [[HOSTING_PUBLIC_URL_KEY, 'https://host.example:12001']] : [],
+  );
   const connectivity = createHosting({
     reactivity: solidReactivity,
     desktop: true,
     timers: globalThis,
     now: () => Date.now(),
     port: () => connectivityPort,
+    storage: {
+      getItem: (key) => saved.get(key) ?? null,
+      setItem: (key, value) => void saved.set(key, value),
+      removeItem: (key) => void saved.delete(key),
+    },
   });
   const runtimeStore = {
     get hostingReachability() {
@@ -5911,6 +5920,16 @@ export const scenarios: Record<string, (scale?: number) => Scenario> = {
   'hosting:hidden': () => ({
     ...hostingSettings('account', { allowed: false }),
     node: { type: 'Column', children: [hostingSection] },
+  }),
+  // The users section on its own, as host mode's Users page embeds it: no page state around it.
+  'hosting:users-alone': () => ({
+    ...hostingSettings('dashboard'),
+    node: {
+      type: 'Column',
+      theme: BUNDLE_LAB_THEMES.find((theme) => theme.label === 'coasys-glow')!.theme,
+      props: { width: '100%', bg: 'surface', p: '400' },
+      children: [hostedUsersSection],
+    },
   }),
   'hosting:shell': hostingShell,
   'host-mode:dashboard': () => hostMode('/'),
