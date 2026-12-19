@@ -14,6 +14,9 @@ import {
   getMarginValues,
   getPaddingValues,
   getRadiusValues,
+  gridAreasValue,
+  gridColumnsValue,
+  gridPlacement,
   HOST_LAYOUT_SPECS as HOST_LAYOUT,
   isBgImageFaded,
   joinDeclsCSS as joinDecls,
@@ -26,6 +29,7 @@ import {
   resolveFontFamily,
   resolveFontWeight,
   resolveLineHeight,
+  safeBackdropFilter,
   safeClip,
   safeFilter,
   TIER_PROP_KEYS,
@@ -724,6 +728,8 @@ function updateCustomVars(
   setProperty(el, `${prefix}max-height`, props.maxHeight);
   setProperty(el, `${prefix}aspect-ratio`, props.aspectRatio);
   setProperty(el, `${prefix}container-type`, props.containerUnits ? 'inline-size' : undefined);
+  setProperty(el, `${prefix}grid-area`, gridPlacement(props));
+  setProperty(el, `${prefix}scroll-snap-align`, props.scrollSnapAlign);
   setProperty(el, `${prefix}position`, props.position);
   /*
     Offsets resolve space tokens, exactly as margin, padding and gap do.
@@ -844,6 +850,8 @@ function updateCustomVars(
     props.blend && (BLEND_MODES as readonly string[]).includes(props.blend) ? props.blend : undefined,
   );
   setProperty(el, `${prefix}clip`, safeClip(props.clip));
+  setProperty(el, `${prefix}transform-origin`, props.transformOrigin);
+  setProperty(el, `${prefix}backdrop-filter`, safeBackdropFilter(props.backdropFilter));
   setProperty(el, `${prefix}cursor`, props.cursor);
   setProperty(el, `${prefix}pointer-events`, props.pointerEvents);
   setProperty(el, `${prefix}visibility`, props.visibility);
@@ -859,9 +867,12 @@ function updateCustomVars(
     hasRadius && radiusExplicit ? getRadiusValues(props, cascadeRestFor(componentName, 'radius')) : undefined,
   );
 
-  // Layout on base
-  setProperty(el, `${prefix}display`, props.display);
-  setProperty(el, `${prefix}overflow`, props.overflow);
+  // Layout on base. `lineClamp` needs a box that clamps — `-webkit-box`, hidden overflow — unless the
+  // element has said what it is itself.
+  setProperty(el, `${prefix}display`, props.display ?? (props.lineClamp ? '-webkit-box' : undefined));
+  setProperty(el, `${prefix}overflow`, props.overflow ?? (props.lineClamp ? 'hidden' : undefined));
+  setProperty(el, `${prefix}scroll-snap`, props.scrollSnap);
+  setProperty(el, `${prefix}user-select`, props.userSelect);
   setProperty(el, `${prefix}overflow-x`, props.overflowX);
   setProperty(el, `${prefix}overflow-y`, props.overflowY);
   setProperty(el, `${prefix}scrollbar-width`, props.scrollbarWidth);
@@ -878,6 +889,11 @@ function updateCustomVars(
   // When not explicit, the static CSS fallback chain handles it via --we-theme-control-gap.
   const gapExplicit = !rawExplicitProps || rawExplicitProps['gap'] !== undefined;
   setProperty(el, `${prefix}gap`, props.gap && gapExplicit ? tokenVar('space', props.gap) : undefined);
+  setProperty(el, `${prefix}row-gap`, props.rowGap ? tokenVar('space', props.rowGap) : undefined);
+  setProperty(el, `${prefix}column-gap`, props.columnGap ? tokenVar('space', props.columnGap) : undefined);
+  setProperty(el, `${prefix}grid-columns`, gridColumnsValue(props.gridColumns));
+  setProperty(el, `${prefix}grid-rows`, props.gridRows);
+  setProperty(el, `${prefix}grid-areas`, gridAreasValue(props.gridAreas));
   const hasPadding = paddingKeys.some((k) => props[k] !== undefined && props[k] !== null);
   // Same guard as radius — only set the instance padding var when explicitly passed.
   const paddingExplicit = !rawExplicitProps || paddingKeys.some((k) => rawExplicitProps[k] !== undefined);
@@ -907,6 +923,13 @@ function updateCustomVars(
   // component writes `--we-<name>-font-style` from its own CSS, as `we-text`'s `italic` does.)
   setProperty(el, `${prefix}white-space`, props.whiteSpace);
   setProperty(el, `${prefix}overflow-wrap`, props.overflowWrap);
+  // A component may write `font-style` from its own CSS (`we-text`'s `italic`); the prop is written
+  // only when given, so that still works where it is not.
+  setProperty(el, `${prefix}font-style`, props.fontStyle);
+  setProperty(el, `${prefix}font-variant-numeric`, props.fontVariantNumeric);
+  setProperty(el, `${prefix}text-overflow`, props.textOverflow);
+  setProperty(el, `${prefix}line-clamp`, props.lineClamp ? String(props.lineClamp) : undefined);
+  setProperty(el, `${prefix}box-orient`, props.lineClamp ? 'vertical' : undefined);
 }
 
 /**
@@ -1600,6 +1623,11 @@ export function getStaticDSStyles(
   const baseFlex: PropSpec[] = BASE_FLEX.flatMap((spec) => {
     if (spec[1] === 'gap') {
       return [cascadeSpec(componentName, 'gap', 'gap', cascade?.gapGroup, gapDefault)];
+    }
+    // An axis of the gap falls back to the gap itself, its whole chain — see the spec's note.
+    if (spec[1] === 'row-gap' || spec[1] === 'column-gap') {
+      const gap = cascadeSpec(componentName, 'gap', 'gap', cascade?.gapGroup, gapDefault);
+      return [[spec[0], spec[1], gap[2] ? `var({p}gap, ${gap[2]})` : 'var({p}gap)'] as PropSpec];
     }
     if (spec[1] === 'padding') {
       if (cascade?.nativePadding) return []; // padding owned by CSS_STYLES, not [part='base']

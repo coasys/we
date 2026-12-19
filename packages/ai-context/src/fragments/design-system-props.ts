@@ -192,6 +192,12 @@ we-animated-icon, we-divider, we-icon, we-menu-group, we-popover, we-tooltip
 | scrollbarWidth | "auto" \\| "thin" \\| "none" | How much room the scrollbar takes. \`none\` for a strip in fixed-height chrome, where a gutter would not fit. **Use \`none\` or leave it unset — never \`thin\` or \`auto\`:** Chromium reads this property as "use the platform scrollbar" and drops the app's own styling for that element, so it becomes the one scroll region that does not match the rest (a different colour, square corners, and stepper arrows on Linux). \`none\` is safe because a hidden bar has nothing to style. |
 | scrollbarGutter | "auto" \\| "stable" \\| "stable both-edges" | Reserve the gutter whether or not it scrolls, so content does not shift when a scrollbar appears |
 | zoom | number \\| string | Draw the element and everything in it at this scale (text, icons, padding, gaps), at the width its parent gives it. \`0.7\` makes a dense panel |
+| gridColumn | string | Which columns this child spans in a grid parent: \`'1 / 3'\`, \`'span 2'\` |
+| gridRow | string | Which rows it spans, same spelling |
+| gridArea | string | The named area it sits in (\`'side'\`), from the parent's \`gridAreas\`. Wins over \`gridColumn\` / \`gridRow\` |
+| scrollSnap | string | Snap scrolling on this scroll box (scroll-snap-type): \`'x mandatory'\`, \`'y proximity'\` |
+| scrollSnapAlign | "start" \\| "center" \\| "end" \\| "none" | Where a child of a snapping box comes to rest |
+| userSelect | "auto" \\| "none" \\| "text" \\| "all" | Whether its text can be selected. \`all\` selects a code or an id in one click |
 | m | SpaceValue | Margin (all sides) |
 | mx | SpaceValue | Margin left + right |
 | my | SpaceValue | Margin top + bottom |
@@ -250,6 +256,11 @@ the item is never asked to be narrower than its content in the first place.
 | cursor | "pointer" \\| "default" \\| "text" \\| "not-allowed" | Cursor style |
 | pointerEvents | "none" \\| "auto" | Pointer events |
 | transform | string | CSS transform |
+| scale | number \\| string | Draw it larger or smaller (\`1.02\`), composed into \`transform\` with \`x\` / \`y\` / \`rotate\`. Takes no layout space, so a hover lift does not move its neighbours. Unlike \`zoom\`, which changes the size it is laid out at |
+| transformOrigin | string | The point \`scale\` and \`rotate\` turn about (\`'top left'\`, \`'50% 100%'\`). Default: the centre |
+| backdropFilter | string | Filters what is *behind* it (backdrop-filter): \`'blur(12px)'\`, \`'blur(8px) saturate(1.4)'\`. Frosted glass over a translucent \`bg\`. No \`url()\` |
+| ring | string | A box-shadow layer drawn in front of \`shadow\`: \`'0 0 0 2px accent'\`. An outline that takes no space |
+| visibility | "visible" \\| "hidden" \\| "collapse" | Hidden but still taking its space, unlike \`$if\` |
 | x | number \\| string | Horizontal offset from where the element would otherwise sit. A bare number is px; a string carries its own unit. Composes into \`transform\` |
 | y | number \\| string | Vertical offset, same rules |
 | rotate | number \\| string | Degrees clockwise about the element's own centre. A bare number is degrees |
@@ -313,6 +324,11 @@ pointer.
 | ay | "start" \\| "center" \\| "end" \\| "between" \\| "around" \\| "even" \\| "stretch" | Cross-axis alignment |
 | wrap | boolean | Enable flex wrap |
 | gap | SpaceValue | Gap between children (token) |
+| rowGap | SpaceValue | Gap between rows alone (a grid, or a wrapping row). Defaults to \`gap\` |
+| columnGap | SpaceValue | Gap between columns alone. Defaults to \`gap\` |
+| gridColumns | number \\| string | With \`display: 'grid'\`: a number is that many equal columns (\`3\`); a string is a track list (\`'240px 1fr'\`, \`'repeat(auto-fill, minmax(200px, 1fr))'\`) |
+| gridRows | string | The row tracks, same spelling as a \`gridColumns\` string |
+| gridAreas | string[] \\| string | Named areas, one string per row: \`['head head', 'side main']\`. Children take a name with \`gridArea\` |
 | p | SpaceValue | Padding (all sides) |
 | px | SpaceValue | Padding left + right |
 | py | SpaceValue | Padding top + bottom |
@@ -336,6 +352,10 @@ pointer.
 | fontStretch | string | How wide a face with a width axis is set ('118%', 'condensed'); a face without one ignores it |
 | whiteSpace | "normal" \\| "nowrap" \\| "pre" \\| "pre-wrap" \\| "pre-line" \\| "break-spaces" | How whitespace and line breaks in the source text are treated |
 | overflowWrap | "normal" \\| "break-word" \\| "anywhere" | Where a line may break inside a word too long to fit. **Defaults to \`anywhere\`** — see below |
+| fontStyle | "normal" \\| "italic" \\| "oblique" | Italic text |
+| fontVariantNumeric | string | Figure style: \`'tabular-nums'\` so counts and prices line up in a column, \`'oldstyle-nums'\`, \`'slashed-zero'\` |
+| textOverflow | "clip" \\| "ellipsis" | How one line cut short ends. Needs \`whiteSpace: 'nowrap'\` and \`overflow: 'hidden'\` |
+| lineClamp | number | Show at most this many lines and end with an ellipsis: \`2\` for a card's summary. Sets the display and overflow it needs unless you set them |
 
 **Text that cannot break is text that breaks the page.** \`overflowWrap\` defaults to \`anywhere\` on
 every typography component and on \`Column\`/\`Row\`/\`Grid\`/\`Card\`, so a URL, a DID, or a transcriber's

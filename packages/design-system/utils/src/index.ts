@@ -79,6 +79,13 @@ export const layoutKeys = [
   'scrollbarWidth',
   'scrollbarGutter',
   'zoom',
+  // A grid child's place, and a snapping scroller's stops — see `DesignSystemProps`.
+  'gridColumn',
+  'gridRow',
+  'gridArea',
+  'scrollSnap',
+  'scrollSnapAlign',
+  'userSelect',
   ...marginKeys,
 ] as const;
 
@@ -116,17 +123,32 @@ export const visualKeys = [
   'x',
   'y',
   'rotate',
+  'scale',
+  'transformOrigin',
   // How the element is drawn and where it is cut: see `DesignSystemProps.filter` / `blend` / `clip`.
   'filter',
   'blend',
   'clip',
+  'backdropFilter',
   'transition',
   ...borderKeys,
   ...radiusKeys,
 ] as const;
 
 /** Flex layer: container layout for arranging children. */
-export const flexKeys = ['direction', 'ax', 'ay', 'wrap', 'gap', ...paddingKeys] as const;
+export const flexKeys = [
+  'direction',
+  'ax',
+  'ay',
+  'wrap',
+  'gap',
+  'rowGap',
+  'columnGap',
+  'gridColumns',
+  'gridRows',
+  'gridAreas',
+  ...paddingKeys,
+] as const;
 
 /** Typography layer: text styling. */
 export const typographyKeys = [
@@ -141,6 +163,10 @@ export const typographyKeys = [
   'fontStretch',
   'whiteSpace',
   'overflowWrap',
+  'fontStyle',
+  'fontVariantNumeric',
+  'textOverflow',
+  'lineClamp',
 ] as const;
 
 // --- Layer composition ---
@@ -614,6 +640,40 @@ export function safeFilter(value: string | undefined): string | undefined {
   return fetchesNothing(value) && FILTER_FUNCTION.test(value) ? value.trim() : undefined;
 }
 
+/** `backdropFilter` as it may be written: filter functions, as `filter` takes them, or `none`. */
+export const safeBackdropFilter = safeFilter;
+
+/** `gridColumns` as CSS: a count is that many equal columns that may shrink below their content. */
+export function gridColumnsValue(value: string | number | undefined): string | undefined {
+  if (value === undefined || value === '') return undefined;
+  const n = typeof value === 'number' ? value : /^\d+$/.test(value.trim()) ? Number(value) : undefined;
+  return n !== undefined ? `repeat(${n}, minmax(0, 1fr))` : String(value);
+}
+
+/**
+ * A grid child's place as one `grid-area`: a named area as it is, or `gridRow` and `gridColumn` folded
+ * into `row-start / column-start / row-end / column-end` (`gridColumn: 'span 2'` is `auto / span 2 /
+ * auto / auto`). `gridArea` wins over the other two.
+ */
+export function gridPlacement(
+  props: Pick<DesignSystemProps, 'gridArea' | 'gridRow' | 'gridColumn'>,
+): string | undefined {
+  if (props.gridArea) return props.gridArea;
+  if (!props.gridRow && !props.gridColumn) return undefined;
+  const [rowStart = 'auto', rowEnd = 'auto'] = (props.gridRow ?? 'auto').split('/').map((s) => s.trim());
+  const [colStart = 'auto', colEnd = 'auto'] = (props.gridColumn ?? 'auto').split('/').map((s) => s.trim());
+  return `${rowStart} / ${colStart} / ${rowEnd} / ${colEnd}`;
+}
+
+/** `gridAreas` as CSS: one quoted string per row. */
+export function gridAreasValue(value: string[] | string | undefined): string | undefined {
+  if (value === undefined) return undefined;
+  const rows = Array.isArray(value) ? value : [value];
+  if (!rows.length) return undefined;
+  // A row already quoted is taken as written; one that is not is quoted.
+  return rows.map((row) => (/^\s*["']/.test(row) ? row.trim() : `"${row.trim().replace(/"/g, '')}"`)).join(' ');
+}
+
 /** `clip` as it may be written: one basic shape, perhaps with its reference box, or `none`. */
 export function safeClip(value: string | undefined): string | undefined {
   if (!value) return undefined;
@@ -637,18 +697,24 @@ export function safeClip(value: string | undefined): string | undefined {
  * Returns `undefined` when there is nothing to say, so callers can keep emitting on presence.
  */
 export function composeTransform(
-  props: Pick<DesignSystemProps, 'x' | 'y' | 'rotate' | 'transform'>,
+  props: Pick<DesignSystemProps, 'x' | 'y' | 'rotate' | 'scale' | 'transform'>,
 ): string | undefined {
   const x = cssLength(props.x);
   const y = cssLength(props.y);
   const rotate = cssAngle(props.rotate);
-  if (x === undefined && y === undefined && rotate === undefined) return props.transform || undefined;
+  const scale =
+    props.scale === undefined || props.scale === '' || !Number.isFinite(Number(props.scale))
+      ? undefined
+      : String(Number(props.scale));
+  if (x === undefined && y === undefined && rotate === undefined && scale === undefined)
+    return props.transform || undefined;
 
   const parts: string[] = [];
   // One `translate` even when only one axis was given: two would be valid and longer, and the
   // absent axis is zero either way.
   if (x !== undefined || y !== undefined) parts.push(`translate(${x ?? '0'}, ${y ?? '0'})`);
   if (rotate !== undefined) parts.push(`rotate(${rotate})`);
+  if (scale !== undefined) parts.push(`scale(${scale})`);
   if (props.transform) parts.push(props.transform);
   return parts.join(' ');
 }
@@ -968,6 +1034,13 @@ export const HOST_LAYOUT_SPECS: PropSpec[] = [
   ['left', 'left'],
   ['z-index', 'z-index'],
   ['margin', 'margin'],
+  /*
+    `gridArea`, `gridRow` and `gridColumn` as one `grid-area` — see `gridPlacement`. Three
+    declarations would undo each other: an unset `grid-area` variable after `grid-column` is invalid
+    at computed-value time, which resets every longhand of the shorthand, column included.
+  */
+  ['grid-area', 'grid-area'],
+  ['scroll-snap-align', 'scroll-snap-align'],
   ['flex', 'flex'],
   /*
     `flex-shrink` as well as `flex`, because they are not the same prop and the shorthand is not a
@@ -1017,6 +1090,8 @@ export const BASE_VISUAL_SPECS: PropSpec[] = [
   ['filter', 'filter'],
   ['mix-blend-mode', 'blend'],
   ['clip-path', 'clip'],
+  ['transform-origin', 'transform-origin'],
+  ['backdrop-filter', 'backdrop-filter'],
   ['cursor', 'cursor'],
   ['pointer-events', 'pointer-events'],
   ['visibility', 'visibility'],
@@ -1031,6 +1106,8 @@ export const BASE_LAYOUT_SPECS: PropSpec[] = [
   ['scrollbar-width', 'scrollbar-width'],
   ['scrollbar-gutter', 'scrollbar-gutter'],
   ['zoom', 'zoom'],
+  ['scroll-snap-type', 'scroll-snap'],
+  ['user-select', 'user-select'],
 ];
 
 export const BASE_FLEX_SPECS: PropSpec[] = [
@@ -1039,6 +1116,17 @@ export const BASE_FLEX_SPECS: PropSpec[] = [
   ['align-items', 'cross-axis'],
   ['flex-wrap', 'wrap'],
   ['gap', 'gap'],
+  /*
+    After `gap`, so an axis of its own wins over the shorthand — and each falls back to the gap's own
+    value, since an unset one would otherwise reset that axis of every element's gap to nothing
+    (see the note on `gridPlacement` for the same trap). The primitives' sheet points the fallback
+    at the gap's whole chain.
+  */
+  ['row-gap', 'row-gap', 'var({p}gap)'],
+  ['column-gap', 'column-gap', 'var({p}gap)'],
+  ['grid-template-columns', 'grid-columns'],
+  ['grid-template-rows', 'grid-rows'],
+  ['grid-template-areas', 'grid-areas'],
   ['padding', 'padding'],
 ];
 
@@ -1073,6 +1161,11 @@ export const BASE_TYPOGRAPHY_SPECS: PropSpec[] = [
     declaration. The fallback has to live here to survive.
   */
   ['overflow-wrap', 'overflow-wrap', 'anywhere'],
+  ['font-variant-numeric', 'font-variant-numeric'],
+  ['text-overflow', 'text-overflow'],
+  // `lineClamp`: the standard property and the prefixed pair Chromium and WebKit still need.
+  ['-webkit-line-clamp', 'line-clamp'],
+  ['-webkit-box-orient', 'box-orient'],
 ];
 
 /**
@@ -1352,6 +1445,26 @@ export type LayoutStyleProps = DesignSystemProps & {
   styles?: CSSStyleObject;
 };
 
+/** The layout props alone, as `buildLayoutStyles` takes them: a box's size, place and margin. */
+export type LayoutBoxProps = Partial<Pick<DesignSystemProps, (typeof layoutKeys)[number]>>;
+
+/**
+ * The styles of a box's layout props alone — its size, its place among its siblings, its margin —
+ * for a component that draws something other than a flex container (an editor, a canvas) and still
+ * has to sit in a layout. Without the flex container `buildLayoutStyles` starts from, unless the
+ * props name a `display`.
+ */
+export function layoutBoxStyles(props: Record<string, unknown>): CSSStyleObject {
+  const picked = Object.fromEntries(
+    (layoutKeys as readonly string[]).filter((k) => props[k] !== undefined).map((k) => [k, props[k]]),
+  ) as LayoutStyleProps;
+  const style = buildLayoutStyles(picked, 'column');
+  if (!picked.display) delete style.display;
+  delete style['flex-direction'];
+  delete style['flex-wrap'];
+  return style;
+}
+
 export function buildLayoutStyles(props: LayoutStyleProps, direction: 'row' | 'column'): CSSStyleObject {
   // Base flex container styles
   const style: CSSStyleObject = {
@@ -1447,6 +1560,9 @@ export function buildLayoutStyles(props: LayoutStyleProps, direction: 'row' | 'c
   if (props.blend && (BLEND_MODES as readonly string[]).includes(props.blend)) style['mix-blend-mode'] = props.blend;
   const clip = safeClip(props.clip);
   if (clip) style['clip-path'] = clip;
+  if (props.transformOrigin) style['transform-origin'] = props.transformOrigin;
+  const backdropFilter = safeBackdropFilter(props.backdropFilter);
+  if (backdropFilter) style['backdrop-filter'] = backdropFilter;
 
   // Typography
   if (props.textAlign) style['text-align'] = props.textAlign;
@@ -1466,8 +1582,18 @@ export function buildLayoutStyles(props: LayoutStyleProps, direction: 'row' | 'c
   if (props.fontStretch) style['font-stretch'] = props.fontStretch;
   if (props.whiteSpace) style['white-space'] = props.whiteSpace;
   if (props.overflowWrap) style['overflow-wrap'] = props.overflowWrap;
+  if (props.fontStyle) style['font-style'] = props.fontStyle;
+  if (props.fontVariantNumeric) style['font-variant-numeric'] = props.fontVariantNumeric;
+  if (props.textOverflow) style['text-overflow'] = props.textOverflow;
+  if (props.lineClamp) {
+    style['-webkit-line-clamp'] = String(props.lineClamp);
+    style['-webkit-box-orient'] = 'vertical';
+    if (!props.display) style.display = '-webkit-box';
+    if (!props.overflow) style.overflow = 'hidden';
+  }
 
   // Interaction
+  if (props.userSelect) style['user-select'] = props.userSelect;
   if (props.cursor) style.cursor = props.cursor;
   if (props.pointerEvents) style['pointer-events'] = props.pointerEvents;
   if (props.visibility) style.visibility = props.visibility;
@@ -1491,6 +1617,17 @@ export function buildLayoutStyles(props: LayoutStyleProps, direction: 'row' | 'c
   if (main !== undefined) style['justify-content'] = main;
   if (cross !== undefined) style['align-items'] = cross;
   if (props.gap) style.gap = tokenVar('space', props.gap, '0', 'gap');
+  if (props.rowGap) style['row-gap'] = tokenVar('space', props.rowGap, '0', 'gap');
+  if (props.columnGap) style['column-gap'] = tokenVar('space', props.columnGap, '0', 'gap');
+  const columns = gridColumnsValue(props.gridColumns);
+  if (columns) style['grid-template-columns'] = columns;
+  if (props.gridRows) style['grid-template-rows'] = props.gridRows;
+  const areas = gridAreasValue(props.gridAreas);
+  if (areas) style['grid-template-areas'] = areas;
+  const placement = gridPlacement(props);
+  if (placement) style['grid-area'] = placement;
+  if (props.scrollSnap) style['scroll-snap-type'] = props.scrollSnap;
+  if (props.scrollSnapAlign) style['scroll-snap-align'] = props.scrollSnapAlign;
   if (props.overflow) style.overflow = props.overflow;
   if (props.overflowX) style['overflow-x'] = props.overflowX;
   if (props.overflowY) style['overflow-y'] = props.overflowY;

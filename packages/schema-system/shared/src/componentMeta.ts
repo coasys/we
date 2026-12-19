@@ -74,6 +74,8 @@ const DS_PROP_OPTIONS: Record<string, string[]> = {
   pb: SPACE,
   pl: SPACE,
   gap: SPACE,
+  rowGap: SPACE,
+  columnGap: SPACE,
   // radius
   r: RADIUS,
   rt: RADIUS,
@@ -119,6 +121,10 @@ const DS_PROP_OPTIONS: Record<string, string[]> = {
   blend: [...BLEND_MODES],
   scrollbarWidth: ['auto', 'thin', 'none'],
   scrollbarGutter: ['auto', 'stable', 'stable both-edges'],
+  fontStyle: ['normal', 'italic', 'oblique'],
+  textOverflow: ['clip', 'ellipsis'],
+  userSelect: ['auto', 'none', 'text', 'all'],
+  scrollSnapAlign: ['start', 'center', 'end', 'none'],
 };
 
 /**
@@ -191,6 +197,7 @@ const EDITOR_LAYER_FOR_KEY: Record<string, PropLayer> = {
   scrollbarWidth: 'size',
   scrollbarGutter: 'size',
   zoom: 'size',
+  scrollSnap: 'size',
   // Position — positioning in the page flow
   position: 'position',
   top: 'position',
@@ -198,6 +205,10 @@ const EDITOR_LAYER_FOR_KEY: Record<string, PropLayer> = {
   bottom: 'position',
   left: 'position',
   zIndex: 'position',
+  gridColumn: 'position',
+  gridRow: 'position',
+  gridArea: 'position',
+  scrollSnapAlign: 'position',
   /*
     Grouped with positioning rather than with `transform`, which lives under visual.
 
@@ -229,6 +240,11 @@ const EDITOR_LAYER_FOR_KEY: Record<string, PropLayer> = {
   ay: 'flex',
   wrap: 'flex',
   gap: 'flex',
+  rowGap: 'flex',
+  columnGap: 'flex',
+  gridColumns: 'flex',
+  gridRows: 'flex',
+  gridAreas: 'flex',
   // Visual — appearance, decoration, borders, radius
   bg: 'visual',
   bgImage: 'visual',
@@ -248,6 +264,10 @@ const EDITOR_LAYER_FOR_KEY: Record<string, PropLayer> = {
   filter: 'visual',
   blend: 'visual',
   clip: 'visual',
+  scale: 'visual',
+  transformOrigin: 'visual',
+  backdropFilter: 'visual',
+  userSelect: 'visual',
   transition: 'visual',
   border: 'visual',
   borderColor: 'visual',
@@ -277,6 +297,10 @@ const EDITOR_LAYER_FOR_KEY: Record<string, PropLayer> = {
   fontStretch: 'typography',
   whiteSpace: 'typography',
   overflowWrap: 'typography',
+  fontStyle: 'typography',
+  fontVariantNumeric: 'typography',
+  textOverflow: 'typography',
+  lineClamp: 'typography',
 };
 
 // ── Skip filter ─────────────────────────────────────────────────────────────

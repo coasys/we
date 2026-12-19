@@ -238,6 +238,20 @@ export interface DesignSystemProps {
    * Shapes only: no `url()`.
    */
   clip?: string;
+  /**
+   * Grows or shrinks the element as drawn, from `transformOrigin`: `1.02` for a card that lifts
+   * under the pointer (`hoverProps: { scale: 1.02 }`), `0.96` for a pressed one. Composes with
+   * `x`/`y`/`rotate` into one `transform`; its neighbours do not move.
+   */
+  scale?: number | string;
+  /** The point `scale` and `rotate` work from: `'center'` (the default), `'top left'`, `'50% 100%'`. */
+  transformOrigin?: string;
+  /**
+   * What shows through the element is drawn through this (`backdrop-filter`): `'blur(12px)'` for
+   * frosted glass over a picture, `'blur(8px) saturate(1.4)'`. Give the element a translucent `bg`
+   * or nothing shows. Functions only: a `url()` is dropped.
+   */
+  backdropFilter?: string;
   transition?: string;
 
   // Typography
@@ -256,8 +270,24 @@ export interface DesignSystemProps {
   fontStretch?: string;
   whiteSpace?: WhiteSpace;
   overflowWrap?: OverflowWrap;
+  /** `italic` for a quotation or a title set in italic; `normal` undoes one inherited. */
+  fontStyle?: 'normal' | 'italic' | 'oblique';
+  /**
+   * How numbers are drawn (`font-variant-numeric`): `'tabular-nums'` so a column of figures, a clock
+   * or a count lines up digit under digit; `'oldstyle-nums'`, `'slashed-zero'`, `'diagonal-fractions'`.
+   */
+  fontVariantNumeric?: string;
+  /** What a line cut short ends with (`text-overflow`): `'ellipsis'`. Needs `whiteSpace: 'nowrap'` and `overflow: 'hidden'`. */
+  textOverflow?: 'clip' | 'ellipsis';
+  /**
+   * At most this many lines, the last ending in an ellipsis — on any element with words in it. Hides
+   * what overflows; `display` and `overflow` are set for it unless the element sets its own.
+   */
+  lineClamp?: number;
 
   // Interaction
+  /** Whether a person can select the text in it: `'none'` on a control's label, `'all'` on a code to copy. */
+  userSelect?: 'auto' | 'none' | 'text' | 'all';
   cursor?: Cursor;
   pointerEvents?: PointerEvents;
   visibility?: Visibility;
@@ -290,6 +320,35 @@ export interface DesignSystemProps {
   ay?: FlexMainAxis | FlexCrossAxis;
   wrap?: boolean;
   gap?: GapValue;
+  /** The gap between rows alone, a space token or a length — over `gap` on that axis. */
+  rowGap?: GapValue;
+  /** The gap between columns alone, a space token or a length — over `gap` on that axis. */
+  columnGap?: GapValue;
+  /**
+   * The columns of a `display: 'grid'` box, as CSS writes them (`'240px 1fr'`, `'repeat(3, 1fr)'`),
+   * or a count for that many equal columns.
+   */
+  gridColumns?: string | number;
+  /** The rows of a `display: 'grid'` box, as CSS writes them: `'auto 1fr auto'`. */
+  gridRows?: string;
+  /**
+   * Named areas of a `display: 'grid'` box, one string per row: `['head head', 'side main']`. A
+   * child takes one with `gridArea: 'main'`.
+   */
+  gridAreas?: string[] | string;
+  /** Which columns of its grid the element spans: `'1 / 3'`, `'span 2'`, `'1 / -1'` for the full width. */
+  gridColumn?: string;
+  /** Which rows of its grid the element spans: `'span 2'`, `'2 / 4'`. */
+  gridRow?: string;
+  /** The named area of its grid the element sits in (see `gridAreas`), or `'row / col / row-end / col-end'`. */
+  gridArea?: string;
+  /**
+   * Scrolling stops on children rather than anywhere (`scroll-snap-type`): `'x mandatory'` for a
+   * carousel, `'y proximity'` for a feed of full cards. The children say where with `scrollSnapAlign`.
+   */
+  scrollSnap?: string;
+  /** Where this child stops a snapping scroller (`scroll-snap-align`): `'start'`, `'center'`, `'end'`. */
+  scrollSnapAlign?: 'start' | 'center' | 'end' | 'none';
   flex?: string;
   /**
    * `flex-shrink`. The shorthand `flex` can express this, but only by also committing to a

@@ -252,6 +252,12 @@ export const DS_PROP_TYPE_OVERRIDES: Record<string, string> = {
   x: 'string|number',
   y: 'string|number',
   rotate: 'string|number',
+  scale: 'string|number',
+  zoom: 'string|number',
+  flexShrink: 'string|number',
+  // A count of columns (`repeat(n, minmax(0, 1fr))`) or a track list.
+  gridColumns: 'string|number',
+  lineClamp: 'number',
 };
 
 export function classifyPropType(typeText: string): string {
@@ -274,8 +280,10 @@ export function classifyPropType(typeText: string): string {
   if (t === 'string') return 'string';
   // Union of string literals (e.g. "'primary' | 'secondary' | 'ghost'")
   if (t.includes('|') && extractAllowedValues(t)) return 'string';
-  // Union containing 'string' → string
-  if (t.includes('|') && t.split('|').some((p) => p.trim() === 'string')) return 'string';
+  // Union containing 'string' → string, and a number too where the union names one: a
+  // `string | number` prop written `0.7` is written the ordinary way, not wrongly.
+  if (t.includes('|') && t.split('|').some((p) => p.trim() === 'string'))
+    return t.split('|').some((p) => p.trim() === 'number') ? 'string|number' : 'string';
   // Named types that accept both strings and numbers (e.g. ZIndexValue)
   if (t === 'ZIndexValue') return 'string|number';
   // Named types (e.g. ButtonVariant, SpaceValue) — all current enums are string-based
@@ -315,15 +323,16 @@ export function extractAllowedValues(typeText: string): string[] | null {
   const t = typeText.replace(/\s*\|\s*undefined/g, '').trim();
   if (!t.includes('|')) {
     // Single literal e.g. "'primary'"
-    const single = /^'([^']*)'$/.exec(t);
-    return single ? [single[1]] : null;
+    const single = /^(['"])([^'"]*)\1$/.exec(t);
+    return single ? [single[2]] : null;
   }
   const parts = t.split('|').map((p) => p.trim());
   const values: string[] = [];
   for (const part of parts) {
-    const m = /^'([^']*)'$/.exec(part);
+    // Either quote: the declaration extractor prints a resolved alias with double quotes.
+    const m = /^(['"])([^'"]*)\1$/.exec(part);
     if (!m) return null; // Not a pure string literal union
-    values.push(m[1]);
+    values.push(m[2]);
   }
   return values.length > 0 ? values : null;
 }
