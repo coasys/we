@@ -127,7 +127,8 @@ export interface RuntimeStore {
   hostMode: Accessor<boolean>;
   /**
    * Whether the node hosts, read once per backend port at start so a host opens on its dashboard;
-   * a failed read is retried on the timers' backoff before Settings' own load answers.
+   * a failed read is retried on the timers' backoff, then on a slower recovery cadence until the
+   * node answers or the store is gone.
    */
   hostingReadEnabled: () => Promise<void>;
   /** Hosting was turned on by `hostingSetEnabled` (Settings), not found already on at start; `keepHostView` picks the host view's first page on it. */
@@ -513,7 +514,7 @@ export function createRuntimeStore(deps: RuntimeStoreDeps): RuntimeStore {
   // Whether the node hosts is read at start (that one read, not the whole hosting state), so a host
   // opens on its dashboard rather than on the person's spaces. What is followed is the port itself:
   // a backend that replaces it is detected again, and a failed read is retried on the timers'
-  // backoff before it is left to the load Settings runs on open.
+  // backoff, then on a slower recovery cadence until the node answers or the store is gone.
   effect(() => {
     void runtime()?.hosting;
     untrack(() => void hosting.hostingReadEnabled());

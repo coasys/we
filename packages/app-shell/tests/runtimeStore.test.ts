@@ -79,7 +79,7 @@ import { createTestPlatform, type TestPlatform } from '../src/shared/platform/te
 import { createModelAdminStore, type ModelAdminStore } from '../src/shared/stores/ModelAdminStore';
 import { createHostPrompts } from '../src/shared/stores/prompts';
 import { executorConfigRows } from '../src/shared/stores/runtime/executor';
-import { HOSTING_DETECT_BACKOFF_MS } from '../src/shared/stores/runtime/hosting';
+import { HOSTING_DETECT_BACKOFF_MS, HOSTING_DETECT_RECOVERY_MS } from '../src/shared/stores/runtime/hosting';
 import { parsePeerInfos } from '../src/shared/stores/runtime/network';
 import { createRuntimeStore, type RuntimeStore } from '../src/shared/stores/RuntimeStore';
 import { reactivityPorts } from './support/engines';
@@ -2470,7 +2470,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       }
     });
 
-    it('gives up after a few retries and leaves the read to Settings', async () => {
+    it('keeps asking a still-silent node on a slower cadence, and opens host mode when it answers', async () => {
       vi.useFakeTimers();
       try {
         const hosting = hostingPort();
@@ -2479,11 +2479,44 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
         ports = { runtime: { hosting: hosting.port } };
         const store = mount();
         await vi.waitFor(() => expect(hosting.port.hostingEnabled).toHaveBeenCalledTimes(1));
-        // Past the schedule nothing more is asked: the app is as it was, hosting still unknown.
+        // The start-up schedule spent itself: the asks continue, but one per recovery window.
         await vi.advanceTimersByTimeAsync(HOSTING_DETECT_BACKOFF_MS.at(-1)! * 4);
         expect(hosting.port.hostingEnabled).toHaveBeenCalledTimes(1 + HOSTING_DETECT_BACKOFF_MS.length);
         expect(store.hostingEnabled()).toBeNull();
         expect(store.hostMode()).toBe(false);
+        // The executor comes up after the window: the recovery ask reaches it, and host mode
+        // opens on its own — Settings was never opened.
+        vi.mocked(hosting.port.hostingEnabled).mockResolvedValue(true);
+        await vi.advanceTimersByTimeAsync(HOSTING_DETECT_RECOVERY_MS);
+        await vi.waitFor(() => expect(store.hostMode()).toBe(true));
+        expect(shellStub.openView).toHaveBeenCalledWith('host', '/');
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('stops retrying and commits nothing once the store is disposed', async () => {
+      vi.useFakeTimers();
+      try {
+        const hosting = hostingPort();
+        vi.mocked(hosting.port.hostingEnabled).mockRejectedValue(new Error('executor down'));
+        platform = { ...platform, platform: 'electron' } as TestPlatform;
+        ports = { runtime: { hosting: hosting.port } };
+        const store = mount();
+        await vi.waitFor(() => expect(hosting.port.hostingEnabled).toHaveBeenCalledTimes(1));
+        // One retry ran; the store is disposed during the next wait.
+        await vi.advanceTimersByTimeAsync(HOSTING_DETECT_BACKOFF_MS[0]);
+        expect(hosting.port.hostingEnabled).toHaveBeenCalledTimes(2);
+        disposers.pop()?.();
+        // Past every remaining wait and several recovery windows: no more asks, no commits.
+        await vi.advanceTimersByTimeAsync(HOSTING_DETECT_BACKOFF_MS.at(-1)! + HOSTING_DETECT_RECOVERY_MS * 3);
+        expect(hosting.port.hostingEnabled).toHaveBeenCalledTimes(2);
+        expect(store.hostingEnabled()).toBeNull();
+        expect(store.hostMode()).toBe(false);
+        // A store mounted after it detects the same node for itself.
+        vi.mocked(hosting.port.hostingEnabled).mockResolvedValue(true);
+        const reconnected = mount();
+        await vi.waitFor(() => expect(reconnected.hostMode()).toBe(true));
       } finally {
         vi.useRealTimers();
       }

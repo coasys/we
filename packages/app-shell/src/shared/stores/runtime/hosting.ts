@@ -232,9 +232,16 @@ export const DASHBOARD_CLOCK_MS = 30_000;
 
 /**
  * The waits before each retry of a failed start-up `hostingEnabled` read: a node still starting is
- * asked a few times on the timers, then left for the load Settings runs on open.
+ * asked a few times on the timers, then left for the slower recovery cadence.
  */
 export const HOSTING_DETECT_BACKOFF_MS: readonly number[] = [1_000, 2_000, 4_000];
+
+/**
+ * Once the start-up backoff is spent, how often a node that has not answered is asked again: an
+ * executor that recovers late still opens host mode, rather than waiting on the load Settings
+ * runs on open.
+ */
+export const HOSTING_DETECT_RECOVERY_MS = 30_000;
 
 /** The node's ledger, or the reason a paid step cannot run without one. */
 function ledgerOf(port: HostingAdminPort): HostingLedgerPort {
@@ -409,8 +416,16 @@ export function createHosting(deps: HostingDeps): HostingMembers {
    * being on follows this one, so it moves only when the change has settled.
    */
   const [settledEnabled, setSettledEnabled] = r.signal<boolean | null>(null);
-  /** An authoritative `enabled` answer updates both; the optimistic write updates `enabled` alone. */
+  /** Bumped when an operation commits a new `enabled`; reads issued before it are dropped. */
+  let enabledStamp = 0;
+  /**
+   * An authoritative `enabled` answer updates both; the optimistic write updates `enabled` alone.
+   * Each commit also opens a new epoch (`enabledStamp`): a start-up detection read issued before
+   * it — including one issued while a Settings write was in flight — is older knowledge and lands
+   * nowhere.
+   */
   const commitEnabled = (value: boolean | null) => {
+    enabledStamp++;
     setEnabled(value);
     setSettledEnabled(value);
   };
@@ -444,15 +459,32 @@ export function createHosting(deps: HostingDeps): HostingMembers {
   );
   let session: HostSession | null = null;
   let generation = 0;
-  /** Bumped when an operation commits a new `enabled`; reads issued before it are dropped. */
-  let enabledStamp = 0;
+  /** Set by the store's cleanup: a pending detection wait ends and its loop never asks again. */
+  let disposed = false;
   let heldPort: HostingAdminPort | undefined;
   /**
-   * The port the start-up detection claimed: its read runs once, retried on the backoff until it
-   * answers or the waits run out. The claim is the port's own — a replacement backend is detected
-   * again, and a second call for the same port asks nothing more.
+   * The port the start-up detection claimed: its read runs once, retried on the backoff and then
+   * on the recovery cadence until it answers or the port is gone. The claim is the port's own —
+   * a replacement backend is detected again, a second call for the same port asks nothing more,
+   * and the claim is released when the chain ends unanswered.
    */
   let detectionPort: HostingAdminPort | undefined;
+  /**
+   * The pending waits of in-flight detection retries: the store's cleanup cancels them, waking
+   * each loop only so it ends — no late RPC and no commit after the store is gone.
+   */
+  const detectionWaits = new Set<() => void>();
+  function detectionWait(ms: number): Promise<void> {
+    return new Promise((resolve) => {
+      const cancel = () => {
+        detectionWaits.delete(cancel);
+        deps.timers.clearTimeout(id);
+        resolve();
+      };
+      const id = deps.timers.setTimeout(cancel, ms);
+      detectionWaits.add(cancel);
+    });
+  }
   const allowed = r.memo(() => deps.desktop && !!deps.port());
 
   function signOut(): void {
@@ -493,7 +525,10 @@ export function createHosting(deps: HostingDeps): HostingMembers {
     pendingFreeSeq.clear();
     delete readErrors.users;
     delete readErrors.wallet;
-    commitEnabled(null);
+    // Forgetting the old port's answer is not a commit — it must not invalidate a read the
+    // replacement port already issued — so the epoch is left where it was.
+    setEnabled(null);
+    setSettledEnabled(null);
     setEnabledFromSettings(false);
     setBlockReason('');
     setBlockDetails('');
@@ -517,6 +552,8 @@ export function createHosting(deps: HostingDeps): HostingMembers {
   });
   r.onCleanup(() => {
     generation++;
+    disposed = true;
+    for (const cancel of [...detectionWaits]) cancel();
     session = null;
     credential?.clear();
   });
@@ -1071,8 +1108,8 @@ export function createHosting(deps: HostingDeps): HostingMembers {
     hostingEnabled: enabled,
     // Only whether the node hosts: what the app needs at start to open as a host. The rest is read
     // when Settings or the host view opens. The claim is the port's — a replacement backend is
-    // detected again — and a failed read is retried on the backoff rather than spent: a node still
-    // starting answers a later ask.
+    // detected again — and a failed read is retried rather than spent: on the backoff first, then
+    // on a slower cadence, so a node that comes up late still opens host mode.
     hostingReadEnabled: async () => {
       const port = deps.port();
       if (!port) {
@@ -1084,13 +1121,18 @@ export function createHosting(deps: HostingDeps): HostingMembers {
       if (!allowed() || port === detectionPort) return;
       detectionPort = port;
       for (let attempt = 0; ; attempt += 1) {
-        // A port that left mid-read ends the chain — the one that replaced it asks for itself.
-        if (deps.port() !== port) return;
+        // A port that left mid-read ends the chain — the one that replaced it asks for itself —
+        // and a disposed store's ends with it. The claim is released either way, so the same
+        // port asked again after the loop is detected afresh.
+        if (deps.port() !== port || disposed) {
+          if (detectionPort === port) detectionPort = undefined;
+          return;
+        }
         const stamp = enabledStamp;
         try {
           const on = await port.hostingEnabled();
-          // An answer issued before a newer write committed is older knowledge: the write stands.
-          if (deps.port() === port && stamp === enabledStamp) {
+          // An answer issued before a newer commit is older knowledge: the commit stands.
+          if (deps.port() === port && !disposed && stamp === enabledStamp) {
             // A read's commit publishes its source too: the host view's first page is the
             // dashboard, not the node page a Settings enable opens for.
             setEnabledFromSettings(false);
@@ -1098,11 +1140,13 @@ export function createHosting(deps: HostingDeps): HostingMembers {
           }
           return;
         } catch {
-          // Past the schedule the failure is Settings' to surface, from its own load.
-          if (attempt >= HOSTING_DETECT_BACKOFF_MS.length) return;
-          await new Promise<void>((resolve) =>
-            deps.timers.setTimeout(() => resolve(), HOSTING_DETECT_BACKOFF_MS[attempt]),
-          );
+          // Past the start-up schedule the ask slows to the recovery cadence rather than
+          // stopping: an executor that recovers later is still found, without Settings' load.
+          const wait =
+            attempt < HOSTING_DETECT_BACKOFF_MS.length
+              ? HOSTING_DETECT_BACKOFF_MS[attempt]
+              : HOSTING_DETECT_RECOVERY_MS;
+          await detectionWait(wait);
         }
       }
     },
@@ -1110,7 +1154,9 @@ export function createHosting(deps: HostingDeps): HostingMembers {
       run(on ? 'Turning hosting on…' : 'Turning hosting off…', async (port, current) => {
         if (on && blockReason()) throw new Error(blockDetails());
         const previous = r.untrack(enabled);
-        // A hostingEnabled read issued before this operation must not overwrite what it commits.
+        // A hostingEnabled read issued before this operation must not overwrite what it commits;
+        // the commit itself opens a new epoch, so one issued while the write was in flight and
+        // landing after it is dropped the same way (see `commitEnabled`).
         enabledStamp++;
         // we-switch changes its own checked property before dispatching. Mirror that optimistic
         // value so the authoritative read (including rollback) causes a real reactive DOM write.

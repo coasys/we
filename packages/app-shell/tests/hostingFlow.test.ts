@@ -24,6 +24,7 @@ import {
   createHosting,
   deriveWizardStep,
   EMAIL_UNVERIFIED_MESSAGE,
+  HOSTING_DETECT_BACKOFF_MS,
   HOSTING_POLL_MS,
   HOSTING_PUBLIC_URL_KEY,
   HOSTING_SETUP_DONE_KEY,
@@ -1001,6 +1002,70 @@ describe.each(reactivityPorts)('hosting under %s', (_, makePort) => {
     await startup;
     expect(flow.hostingEnabled()).toBe(true);
     expect(flow.hostMode()).toBe(true);
+  });
+  it('drops a retry read issued during a pending enable when it lands after the commit', async () => {
+    vi.useFakeTimers();
+    try {
+      const { flow, node } = mount();
+      // The first detection read fails; its retry waits on the backoff.
+      vi.mocked(node.hostingEnabled).mockRejectedValueOnce(new Error('executor still starting'));
+      const startup = flow.hostingReadEnabled();
+      await vi.waitFor(() => expect(node.hostingEnabled).toHaveBeenCalledTimes(1));
+      // Settings' enable write starts while the retry waits — held, so the retry fires first.
+      let ack!: () => void;
+      vi.mocked(node.setHostingEnabled).mockImplementationOnce(() => new Promise<void>((res) => (ack = res)));
+      const turning = flow.hostingSetEnabled(true);
+      await vi.waitFor(() => expect(node.setHostingEnabled).toHaveBeenCalled());
+      // The retry fires while the write is pending: it shares the write's stamp.
+      let retryAnswer!: (on: boolean) => void;
+      vi.mocked(node.hostingEnabled)
+        .mockImplementationOnce(() => new Promise<boolean>((res) => (retryAnswer = res)))
+        .mockResolvedValueOnce(true); // the write's own read-back
+      await vi.advanceTimersByTimeAsync(HOSTING_DETECT_BACKOFF_MS[0]);
+      await vi.waitFor(() => expect(node.hostingEnabled).toHaveBeenCalledTimes(2));
+      // The write commits its authoritative answer first: hosting on, from Settings.
+      ack();
+      await turning;
+      expect(flow.hostingEnabled()).toBe(true);
+      expect(flow.hostingEnabledFromSettings()).toBe(true);
+      // The retry's stale off answer lands late — it must not overwrite the write.
+      retryAnswer(false);
+      await startup;
+      expect(flow.hostingEnabled()).toBe(true);
+      expect(flow.hostingEnabledFromSettings()).toBe(true);
+      expect(flow.hostMode()).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+  it('drops a retry read issued during a pending disable when it lands after the commit', async () => {
+    vi.useFakeTimers();
+    try {
+      const { flow, node } = mount();
+      vi.mocked(node.hostingEnabled).mockRejectedValueOnce(new Error('executor still starting'));
+      const startup = flow.hostingReadEnabled();
+      await vi.waitFor(() => expect(node.hostingEnabled).toHaveBeenCalledTimes(1));
+      let ack!: () => void;
+      vi.mocked(node.setHostingEnabled).mockImplementationOnce(() => new Promise<void>((res) => (ack = res)));
+      const turning = flow.hostingSetEnabled(false);
+      await vi.waitFor(() => expect(node.setHostingEnabled).toHaveBeenCalled());
+      let retryAnswer!: (on: boolean) => void;
+      vi.mocked(node.hostingEnabled)
+        .mockImplementationOnce(() => new Promise<boolean>((res) => (retryAnswer = res)))
+        .mockResolvedValueOnce(false); // the write's own read-back
+      await vi.advanceTimersByTimeAsync(HOSTING_DETECT_BACKOFF_MS[0]);
+      await vi.waitFor(() => expect(node.hostingEnabled).toHaveBeenCalledTimes(2));
+      ack();
+      await turning;
+      expect(flow.hostingEnabled()).toBe(false);
+      // The retry's stale on answer lands late — the committed off stands.
+      retryAnswer(true);
+      await startup;
+      expect(flow.hostingEnabled()).toBe(false);
+      expect(flow.hostMode()).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
   });
   it('is never in host mode on a connection that cannot manage hosting', async () => {
     const { flow, node } = mount(false);
