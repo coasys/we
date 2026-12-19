@@ -83,6 +83,20 @@ export const roleTakes = (role: TypeRole, key: TypeRoleKey): boolean => !(role =
  */
 export const typeRoleSizeVar = (role: TypeRole, size: ComponentSizeName): string => `--we-type-${role}-size-${size}`;
 
+/**
+ * The heading levels a theme can set one by one — `we-text`'s `heading-sm` … `heading-xl` — and the
+ * keys it can set per level. A design's headings are a scale, each step its own size, weight,
+ * tracking and leading; one value for the role flattened them.
+ */
+export const HEADING_LEVELS = ['sm', 'md', 'lg', 'xl'] as const;
+export type HeadingLevel = (typeof HEADING_LEVELS)[number];
+export const HEADING_LEVEL_KEYS = ['size', 'weight', 'letterSpacing', 'lineHeight'] as const;
+export type HeadingLevelKey = (typeof HEADING_LEVEL_KEYS)[number];
+
+/** One key of one heading level: `--we-type-heading-xl-size`. */
+export const headingLevelVar = (level: HeadingLevel, key: HeadingLevelKey): string =>
+  `--we-type-heading-${level}-${kebab(key)}`;
+
 /** The variable one key of one role writes: `--we-type-heading-weight`. */
 export const typeRoleVar = (role: TypeRole, key: TypeRoleKey): string => `--we-type-${role}-${kebab(key)}`;
 
@@ -94,6 +108,8 @@ export const typeRoleVar = (role: TypeRole, key: TypeRoleKey): string => `--we-t
  * a badge's), most useful per size. `iconSize` is the glyph a component draws beside its words (a
  * field's magnifier), as a length or a size token. `borderStyle` and `borderSides` shape the border
  * the component draws itself: `'dashed'`, and which sides it is on (`'bottom'`, `'x'`, `'top bottom'`).
+ * The type keys (`fontSize`, `fontWeight`, `letterSpacing`, `lineHeight`, `textTransform`,
+ * `fontFamily`) set one component's words where swapping its whole `type` role would say too much.
  */
 export const COMPONENT_THEME_KEYS = [
   'height',
@@ -106,6 +122,12 @@ export const COMPONENT_THEME_KEYS = [
   'iconSize',
   'shadow',
   'type',
+  'fontFamily',
+  'fontSize',
+  'fontWeight',
+  'letterSpacing',
+  'lineHeight',
+  'textTransform',
   'fill',
   'text',
   'border',

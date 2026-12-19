@@ -34,7 +34,7 @@ describe('a primitive’s own defaults', () => {
     const el = await mount('we-text', { variant: 'heading-md' });
     expect(el.style.getPropertyValue('--we-text-font-weight')).toBe(
       'var(--we-theme-text--heading-md-font-weight, var(--we-text-sized-font-weight, var(--we-theme-text-font-weight, ' +
-        'var(--we-type-heading-weight, var(--we-font-weight-bold)))))',
+        'var(--we-type-heading-md-weight, var(--we-type-heading-weight, var(--we-font-weight-bold))))))',
     );
   });
 

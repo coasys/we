@@ -2,6 +2,8 @@ import {
   COMPONENT_PART_KEYS,
   COMPONENT_PARTS,
   COMPONENT_SIZES,
+  HEADING_LEVEL_KEYS,
+  HEADING_LEVELS,
   PALETTE_HUES,
   role,
   SURFACE_IMAGE_ROLES,
@@ -56,6 +58,18 @@ const zTypeStyle = z
     textTransform: z.enum(['none', 'uppercase', 'lowercase', 'capitalize']).optional(),
     stretch: z.string().optional(),
     color: z.string().optional(),
+    levels: z
+      .partialRecord(
+        z.enum(HEADING_LEVELS),
+        z
+          .object(
+            Object.fromEntries(
+              HEADING_LEVEL_KEYS.map((key) => [key, z.union([z.string(), z.number()]).optional()]),
+            ) as Record<(typeof HEADING_LEVEL_KEYS)[number], z.ZodOptional<z.ZodUnion<[z.ZodString, z.ZodNumber]>>>,
+          )
+          .strict(),
+      )
+      .optional(),
   })
   .strict();
 // What a component override says about one state (COMPONENT_THEME_STATE_KEYS).
@@ -74,6 +88,12 @@ const componentOverrideShape = {
   gap: z.string().optional(),
   borderWidth: z.string().optional(),
   borderStyle: z.enum(['solid', 'dashed', 'dotted', 'double']).optional(),
+  fontFamily: z.string().optional(),
+  fontSize: z.string().optional(),
+  fontWeight: z.union([z.string(), z.number()]).optional(),
+  letterSpacing: z.string().optional(),
+  lineHeight: z.string().optional(),
+  textTransform: z.enum(['none', 'uppercase', 'lowercase', 'capitalize']).optional(),
   borderSides: z
     .string()
     .regex(

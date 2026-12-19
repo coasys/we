@@ -11,6 +11,8 @@ import type {
   ComponentPartKey,
   ComponentSizeName,
   ComponentThemeStateKey,
+  HeadingLevel,
+  HeadingLevelKey,
   PaletteHue,
   RoleToken,
   SurfaceImageRole,
@@ -81,6 +83,12 @@ export interface TypeStyle {
   stretch?: string;
   /** A colour role, kebab-case: `'accent-text'`. */
   color?: string;
+  /**
+   * Headings only: each level its own — `levels: { xl: { size: '48px', weight: 800, letterSpacing:
+   * '-0.02em' }, sm: { size: '18px' } }`. Read ahead of the role's own keys by `we-text`'s
+   * `heading-sm` … `heading-xl`.
+   */
+  levels?: Partial<Record<HeadingLevel, Partial<Record<HeadingLevelKey, string | number>>>>;
 }
 
 /**
@@ -111,6 +119,17 @@ export interface ComponentOverride {
   iconSize?: string;
   /** A shadow token (`'sm'`…`'xl'`, `'glow'`) or `'none'`. */
   shadow?: string;
+  /** The component's face: `'heading'`, `'mono'`, `'base'`, or a stack. */
+  fontFamily?: string;
+  /** The component's text size: a font-size step (`'250'`) or a length. */
+  fontSize?: string;
+  /** Its weight: `600`, or a weight name (`'semibold'`). */
+  fontWeight?: string | number;
+  /** Its tracking: `'0.02em'`, or a name (`'wide'`). */
+  letterSpacing?: string;
+  /** Its leading: `'1.3'`, or a name (`'snug'`). */
+  lineHeight?: string;
+  textTransform?: 'none' | 'uppercase' | 'lowercase' | 'capitalize';
   /** The type role the component's words are set in, in place of its own. */
   type?: TypeRole;
   /** A colour role for the component's fill. */

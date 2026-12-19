@@ -43,6 +43,11 @@ import {
   componentSizeAliases,
   componentSizedVar,
   componentThemeVar,
+  HEADING_LEVEL_KEYS,
+  HEADING_LEVELS,
+  type HeadingLevel,
+  type HeadingLevelKey,
+  headingLevelVar,
   roleTakes,
   type SurfaceImageRole,
   surfaceImageRoleOf,
@@ -363,17 +368,21 @@ const COMPONENT_CASCADE: Record<string, ComponentCascade> = {
   blockquote: { radiusGroup: '--we-theme-surface-radius', paddingGroup: '--we-theme-surface-padding' },
   code: { radiusGroup: '--we-theme-surface-radius' },
   /*
-    Text takes its role from its variant: the four heading sizes are headings and `label` is a
-    label. Every other variant, and no variant, takes nothing — plain text inherits, so a `we-text`
-    inside a button is set in the button's control type rather than reset to body text.
+    Text takes its role from its variant: the four heading sizes are headings, `label` is a label,
+    `body` is body text and a footnote is set as a caption. No variant takes nothing — plain text
+    inherits, so a `we-text` inside a button is set in the button's control type rather than reset to
+    body text. `subheading` and `ingress` have no role of their own; a theme reaches them as
+    `components.text.variants.<variant>` with the type keys.
   */
   text: {
     typeRole: (variant) =>
       variant?.startsWith('heading')
         ? 'heading'
-        : variant && TEXT_VARIANT_ROLES.has(variant)
-          ? (variant as TypeRole)
-          : undefined,
+        : variant === 'footnote'
+          ? 'caption'
+          : variant && TEXT_VARIANT_ROLES.has(variant)
+            ? (variant as TypeRole)
+            : undefined,
   },
 };
 
@@ -1039,8 +1048,8 @@ const THEMED_KEYS: ThemedKey[] = [
   },
 ];
 
-/** The `we-text` variants drawn in the type role of the same name. */
-const TEXT_VARIANT_ROLES = new Set<string>(['label', 'overline', 'caption', 'title', 'code']);
+/** The `we-text` variants drawn in the type role of the same name (`footnote` is drawn as a caption). */
+const TEXT_VARIANT_ROLES = new Set<string>(['body', 'label', 'overline', 'caption', 'title', 'code']);
 
 const THEMED_SUFFIXES = new Map(THEMED_KEYS.map((k) => [k.suffix, k]));
 
@@ -1067,10 +1076,28 @@ function roleFor(componentName: string, variant: string | null): TypeRole | unde
  * A role's size can be stated per component size; the component's sheet aliases the one for the
  * size it is drawn at (see `componentSizeAliases`), read ahead of the role's single size.
  */
-const roleChain = (componentName: string, role: TypeRole | undefined, key: ThemedKey, fallback: string | undefined) => {
-  if (!(role && key.roleKey && roleTakes(role, key.roleKey))) return fallback;
-  const one = `var(${typeRoleVar(role, key.roleKey)}${fallback ? `, ${fallback}` : ''})`;
-  return key.roleKey === 'size' ? `var(--we-${componentName}-sized-role-size, ${one})` : one;
+const roleChain = (
+  componentName: string,
+  role: TypeRole | undefined,
+  key: ThemedKey,
+  fallback: string | undefined,
+  level: HeadingLevel | null = null,
+) => {
+  const chain = (() => {
+    if (!(role && key.roleKey && roleTakes(role, key.roleKey))) return fallback;
+    const one = `var(${typeRoleVar(role, key.roleKey)}${fallback ? `, ${fallback}` : ''})`;
+    return key.roleKey === 'size' ? `var(--we-${componentName}-sized-role-size, ${one})` : one;
+  })();
+  // A heading's own level, ahead of the role: `typeStyles.heading.levels.xl.size`.
+  if (role !== 'heading' || !level || !key.roleKey || !(HEADING_LEVEL_KEYS as readonly string[]).includes(key.roleKey))
+    return chain;
+  return `var(${headingLevelVar(level, key.roleKey as HeadingLevelKey)}${chain ? `, ${chain}` : ''})`;
+};
+
+/** The heading level a variant draws at — `we-text`'s `heading-xl` is `xl` — or none. */
+const headingLevelOf = (variant: string | null): HeadingLevel | null => {
+  const level = variant?.startsWith('heading-') ? variant.slice('heading-'.length) : null;
+  return level && (HEADING_LEVELS as readonly string[]).includes(level) ? (level as HeadingLevel) : null;
 };
 
 /**
@@ -1163,7 +1190,12 @@ function applyComponentTheme(
     setProperty(
       el,
       `--we-${componentName}-${key.suffix}`,
-      componentChain(componentName, key.key, variant, roleChain(componentName, role, key, value)),
+      componentChain(
+        componentName,
+        key.key,
+        variant,
+        roleChain(componentName, role, key, value, headingLevelOf(variant)),
+      ),
     );
   }
   const border =

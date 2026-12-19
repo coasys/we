@@ -145,7 +145,14 @@ describe('a node-scoped theme', () => {
 
   it('accepts every key a component can be themed by, for every size and every variant', () => {
     // Kept in step with the design system's list, which this schema once fell behind (iconSize).
-    const SAMPLE: Record<string, string> = { type: 'body', borderStyle: 'dashed', borderSides: 'bottom' };
+    const SAMPLE: Record<string, string> = {
+      type: 'body',
+      borderStyle: 'dashed',
+      borderSides: 'bottom',
+      textTransform: 'uppercase',
+      fontFamily: 'heading',
+      fontWeight: '600',
+    };
     const one = Object.fromEntries(COMPONENT_THEME_KEYS.map((key) => [key, SAMPLE[key] ?? '1px'] as const));
     const theme = { components: { button: { ...one, sizes: { sm: one }, variants: { soft: one } } } };
     expect(validateStructure(themed(theme)).errors).toEqual([]);

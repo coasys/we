@@ -131,6 +131,24 @@ describe('components', () => {
     expect(style['--we-transition-300']).toBeDefined();
   });
 
+  it("writes a component's type keys and each heading level", () => {
+    const style = themeParametersToStyle({
+      components: {
+        badge: { fontSize: '100', fontWeight: 'semibold', letterSpacing: 'wide', textTransform: 'uppercase' },
+      },
+      typeStyles: { heading: { levels: { xl: { size: '48px', weight: 800 }, sm: { lineHeight: '1.3' } } } },
+    });
+    expect(style['--we-theme-badge-font-size']).toBe('var(--we-font-size-100)');
+    expect(style['--we-theme-badge-font-weight']).toBe('var(--we-font-weight-semibold)');
+    expect(style['--we-theme-badge-letter-spacing']).toBe('var(--we-letter-spacing-wide)');
+    expect(style['--we-theme-badge-text-transform']).toBe('uppercase');
+    expect(style['--we-type-heading-xl-size']).toBe('48px');
+    expect(style['--we-type-heading-xl-weight']).toBe('var(--we-font-weight-800)');
+    expect(style['--we-type-heading-sm-line-height']).toBe('1.3');
+    // Every level is written, so a theme below another does not inherit its levels.
+    expect(style['--we-type-heading-md-size']).toBe('initial');
+  });
+
   it('writes the parts a component reads, and nothing else', () => {
     const style = themeParametersToStyle({
       components: {

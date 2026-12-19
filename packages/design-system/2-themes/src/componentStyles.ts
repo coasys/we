@@ -9,6 +9,7 @@
  * one (`'semibold'`, `'300'`, `'pill'`), a role name for a colour, otherwise raw CSS. Unknown words
  * pass through as CSS, so `'600'` and `'0.02em'` work without a token.
  */
+import { resolveFontFamily } from '@we/design-utils';
 import {
   animation,
   BORDER_SIDE_WORDS,
@@ -22,6 +23,9 @@ import {
   componentThemeVar,
   font,
   GLOW_SHADOW,
+  HEADING_LEVEL_KEYS,
+  HEADING_LEVELS,
+  headingLevelVar,
   radius,
   roleTakes,
   shadow,
@@ -110,6 +114,16 @@ export function writeTypeStyles(theme: ThemeOverrides, into: Record<string, stri
       }
     }
   }
+  // A heading per level: `heading: { levels: { xl: { size: '48px', weight: 800 } } }`. Every level's
+  // keys are written, `initial` where unset, for the reason every role's are (see above).
+  const levels = theme.typeStyles?.heading?.levels;
+  for (const level of HEADING_LEVELS) {
+    for (const key of HEADING_LEVEL_KEYS) {
+      const value = levels?.[level]?.[key];
+      into[headingLevelVar(level, key)] =
+        value === undefined || value === '' ? 'initial' : TYPE_VALUE[key](String(value));
+    }
+  }
 }
 
 /** A length a scale step may be: a number with `px`, `rem` or `em`. Anything else is dropped. */
@@ -184,6 +198,13 @@ function writeOverride(
   set('padding', override.padding && resolveSpace(override.padding));
   set('gap', override.gap && resolveSpace(override.gap));
   set('borderWidth', override.borderWidth);
+  // One component's words, where swapping its whole type role would say too much.
+  set('fontFamily', override.fontFamily && resolveFontFamily(override.fontFamily));
+  set('fontSize', override.fontSize && TYPE_VALUE.size(override.fontSize));
+  set('fontWeight', override.fontWeight !== undefined ? TYPE_VALUE.weight(String(override.fontWeight)) : undefined);
+  set('letterSpacing', override.letterSpacing && TYPE_VALUE.letterSpacing(override.letterSpacing));
+  set('lineHeight', override.lineHeight && TYPE_VALUE.lineHeight(override.lineHeight));
+  set('textTransform', override.textTransform);
   set('borderStyle', override.borderStyle);
   // `borderSides: 'bottom'` → the other three sides at no width. A side named keeps its own.
   if (override.borderSides) {
