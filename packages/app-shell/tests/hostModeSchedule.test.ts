@@ -135,6 +135,14 @@ describe('host mode dashboard and pages', () => {
     const gated = ifsWith('usersRead').map((n) => JSON.stringify(n.props?.then));
     expect(gated.some((t) => t.includes('Hosted users'))).toBe(true);
     expect(gated.some((t) => t.includes('Nobody is online right now.'))).toBe(true);
+    // The embedded users section says nobody signed up only after the read: no flash on Users.
+    expect(
+      ifsWith('usersRead').some(
+        (n) =>
+          condition(n).includes('!count(weApp.runtime.hostingUserRows)') &&
+          JSON.stringify(n).includes('Nobody has signed up yet.'),
+      ),
+    ).toBe(true);
     // The two user stats are themselves the gated block — once per dashboard page route ('/' and '*').
     expect(
       ifsWith('usersRead').filter((n) => condition(n) === 'weApp.runtime.hostingDashboard.usersRead'),
