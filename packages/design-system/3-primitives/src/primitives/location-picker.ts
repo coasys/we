@@ -109,7 +109,7 @@ const styles = css`
     font-weight: 500;
     padding: var(--we-space-200) var(--we-space-400);
     border-radius: var(--we-radius-400);
-    transition: background var(--we-transition-200, 150ms) ease;
+    transition: background var(--we-transition-200, 150ms) var(--we-ease-standard);
   }
 
   [part='confirm']:hover {

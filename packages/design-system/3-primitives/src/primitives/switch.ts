@@ -99,8 +99,8 @@ const styles = css`
     border-radius: ${part('track', 'radius', 'var(--we-theme-switch-radius, var(--we-radius-pill))')};
     background: ${part('track', 'fill', 'var(--we-role-control-surface)')};
     transition:
-      background var(--we-transition-200, 150ms) ease,
-      border-color var(--we-transition-200, 150ms) ease;
+      background var(--we-transition-200, 150ms) var(--we-ease-standard),
+      border-color var(--we-transition-200, 150ms) var(--we-ease-standard);
     flex-shrink: 0;
   }
 
@@ -123,8 +123,8 @@ const styles = css`
     */
     background: ${part('thumb', 'fill', 'var(--we-theme-switch-text, var(--we-role-on-accent))')};
     transition:
-      transform var(--we-transition-200, 150ms) ease,
-      background var(--we-transition-200, 150ms) ease;
+      transform var(--we-transition-200, 150ms) var(--we-ease-standard),
+      background var(--we-transition-200, 150ms) var(--we-ease-standard);
     box-shadow: ${part('thumb', 'shadow', '0 1px 3px color-mix(in srgb, var(--we-role-shadow-color) 20%, transparent)')};
   }
 
@@ -176,7 +176,7 @@ const styles = css`
 
   [part='off-label'],
   [part='on-label'] {
-    transition: opacity var(--we-transition-200, 150ms) ease;
+    transition: opacity var(--we-transition-200, 150ms) var(--we-ease-standard);
     cursor: pointer;
     user-select: none;
     font-size: var(--we-font-size-200);

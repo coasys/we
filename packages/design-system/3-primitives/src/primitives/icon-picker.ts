@@ -190,8 +190,8 @@ const styles = css`
     font-weight: 500;
     color: var(--we-role-text-muted);
     transition:
-      background var(--we-transition-200, 150ms) ease,
-      color var(--we-transition-200, 150ms) ease;
+      background var(--we-transition-200, 150ms) var(--we-ease-standard),
+      color var(--we-transition-200, 150ms) var(--we-ease-standard);
   }
 
   [part='tab']:hover {
@@ -246,8 +246,8 @@ const styles = css`
     cursor: pointer;
     border: var(--we-border-width, 1px) solid transparent;
     transition:
-      background var(--we-transition-200, 150ms) ease,
-      border-color var(--we-transition-200, 150ms) ease;
+      background var(--we-transition-200, 150ms) var(--we-ease-standard),
+      border-color var(--we-transition-200, 150ms) var(--we-ease-standard);
   }
 
   [part='icon-btn']:hover {
@@ -272,7 +272,7 @@ const styles = css`
     color: var(--we-role-accent);
     cursor: pointer;
     border-radius: var(--we-radius-300);
-    transition: background var(--we-transition-200, 150ms) ease;
+    transition: background var(--we-transition-200, 150ms) var(--we-ease-standard);
   }
 
   [part='load-more']:hover {
@@ -306,8 +306,8 @@ const styles = css`
     font-size: 1.2em;
     line-height: 1;
     transition:
-      background var(--we-transition-200, 150ms) ease,
-      border-color var(--we-transition-200, 150ms) ease;
+      background var(--we-transition-200, 150ms) var(--we-ease-standard),
+      border-color var(--we-transition-200, 150ms) var(--we-ease-standard);
   }
 
   [part='emoji-btn']:hover {

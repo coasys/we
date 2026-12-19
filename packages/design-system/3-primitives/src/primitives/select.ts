@@ -202,7 +202,7 @@ const styles = css`
     color: ${MENU_OPTION.text};
     cursor: pointer;
     white-space: nowrap;
-    transition: background var(--we-transition-200, 150ms) ease;
+    transition: background var(--we-transition-200, 150ms) var(--we-ease-standard);
   }
 
   /* Option icons are wayfinding, not content — tinted toward the accent so they read as a system

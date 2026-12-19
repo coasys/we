@@ -64,7 +64,7 @@ const styles = css`
     width: 16px;
     height: 16px;
     opacity: 0.6;
-    transition: opacity var(--we-transition-200, 150ms) ease;
+    transition: opacity var(--we-transition-200, 150ms) var(--we-ease-standard);
   }
 
   [part='dismiss']:hover {

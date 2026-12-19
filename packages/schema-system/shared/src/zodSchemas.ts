@@ -192,6 +192,23 @@ const themeParameterShape = {
   fontScale: z.number().optional(),
   typeStyles: z.partialRecord(zTypeRole, zTypeStyle).optional(),
   scales: zThemeScales.optional(),
+  motion: z
+    .object({
+      durations: z.partialRecord(z.enum(['100', '200', '300', '400', '500']), z.string()).optional(),
+      easings: z.partialRecord(z.enum(['standard', 'out', 'in']), z.string()).optional(),
+    })
+    .strict()
+    .optional(),
+  shadows: z
+    .object({
+      sm: z.string().optional(),
+      md: z.string().optional(),
+      lg: z.string().optional(),
+      xl: z.string().optional(),
+      surface: z.string().optional(),
+    })
+    .strict()
+    .optional(),
   components: z
     .record(z.string().regex(/^[a-z][a-z0-9-]*$/), zComponentOverride)
     .superRefine((components, ctx) => {

@@ -10,6 +10,7 @@
  * pass through as CSS, so `'600'` and `'0.02em'` work without a token.
  */
 import {
+  animation,
   BORDER_SIDE_WORDS,
   COMPONENT_PARTS,
   COMPONENT_SIZES,
@@ -214,6 +215,36 @@ function writeOverride(
       );
     }
   }
+}
+
+/**
+ * A theme's own shadows: `shadows: { md: '0 2px 4px rgb(0 0 0 / .12), 0 8px 16px rgb(0 0 0 / .08)' }`
+ * restates `--we-shadow-md`, so every `shadow: 'md'` is the design's, layers and all. `surface` is
+ * what a resting surface wears (`--we-theme-shadow`, which `shadowIntensity` otherwise picks): a step,
+ * `'none'` or a shadow of its own.
+ *
+ * Written after the derived variables, which restate the default steps wherever a theme applies.
+ */
+export function writeShadows(theme: ThemeOverrides, into: Record<string, string>): void {
+  const shadows = theme.shadows;
+  if (!shadows) return;
+  for (const step of Object.keys(shadow) as (keyof typeof shadow)[]) {
+    const value = shadows[step];
+    if (value) into[`--we-shadow-${step}`] = value;
+  }
+  if (shadows.surface) into['--we-theme-shadow'] = resolveShadow(shadows.surface);
+}
+
+/**
+ * A theme's own motion: `motion: { durations: { '200': '120ms' }, easings: { out: 'cubic-bezier(.2,.8,.2,1)' } }`
+ * restates `--we-transition-<step>` and `--we-ease-<name>`, which every transition in the design
+ * system reads. Written after `animationSpeed`, so a step it names wins over the preset's.
+ */
+export function writeMotion(theme: ThemeOverrides, into: Record<string, string>): void {
+  for (const [step, value] of Object.entries(theme.motion?.durations ?? {}))
+    if (value && has(animation.transition, step) && step !== '0') into[`--we-transition-${step}`] = value;
+  for (const [name, value] of Object.entries(theme.motion?.easings ?? {}))
+    if (value && has(animation.easing, name)) into[`--we-ease-${name}`] = value;
 }
 
 /** One part key as the value its part reads: a role for a colour, a token where the key takes one. */

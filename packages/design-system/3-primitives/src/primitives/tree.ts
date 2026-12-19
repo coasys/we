@@ -479,7 +479,7 @@ const ITEM_STYLES = css`
     height: 16px;
     flex: 0 0 auto;
     color: var(--we-role-text-faint);
-    transition: transform var(--we-transition-200, 150ms) ease;
+    transition: transform var(--we-transition-200, 150ms) var(--we-ease-standard);
     position: relative;
     cursor: pointer;
   }

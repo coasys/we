@@ -109,6 +109,28 @@ describe('components', () => {
     expect(style['--we-theme-tag-border-left-width']).toBeUndefined();
   });
 
+  it("writes a theme's own shadows over the steps, and the one a surface rests at", () => {
+    const layered = '0 1px 3px rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1)';
+    const style = themeParametersToStyle({ shadowIntensity: 'dramatic', shadows: { md: layered, surface: 'sm' } });
+    expect(style['--we-shadow-md']).toBe(layered);
+    expect(style['--we-theme-shadow']).toBe('var(--we-shadow-sm)');
+    expect(themeParametersToStyle({ shadows: { surface: 'none' } })['--we-theme-shadow']).toBe('none');
+    // The steps it leaves alone are the derived defaults.
+    expect(style['--we-shadow-lg']).toContain('--we-role-shadow-color');
+  });
+
+  it("writes a theme's own durations and curves over the speed preset", () => {
+    const style = themeParametersToStyle({
+      animationSpeed: 'slow',
+      motion: { durations: { '200': '120ms' }, easings: { out: 'cubic-bezier(0.2, 0.8, 0.2, 1)' } },
+    });
+    expect(style['--we-transition-200']).toBe('120ms');
+    expect(style['--we-ease-out']).toBe('cubic-bezier(0.2, 0.8, 0.2, 1)');
+    // A step it leaves alone keeps the preset's.
+    expect(style['--we-transition-300']).not.toBe('120ms');
+    expect(style['--we-transition-300']).toBeDefined();
+  });
+
   it('writes the parts a component reads, and nothing else', () => {
     const style = themeParametersToStyle({
       components: {

@@ -104,6 +104,8 @@ describe('a node-scoped theme', () => {
       fontScale: 1.125,
       iconWeight: 'light',
       iconTextScale: 1.2,
+      shadows: { md: '0 2px 4px rgb(0 0 0 / 0.2)', surface: 'sm' },
+      motion: { durations: { '200': '120ms' }, easings: { out: 'linear' } },
       glowIntensity: 'medium',
       surfaceImages: { surface: 'linear-gradient(red, blue)' },
       contrast: { more: { roles: { border: '#000' } } },

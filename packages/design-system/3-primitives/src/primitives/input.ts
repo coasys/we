@@ -205,8 +205,8 @@ const styles = css`
     color: var(--we-role-text-muted);
     cursor: pointer;
     transition:
-      color var(--we-transition-200, 150ms) ease,
-      opacity var(--we-transition-200, 150ms) ease;
+      color var(--we-transition-200, 150ms) var(--we-ease-standard),
+      opacity var(--we-transition-200, 150ms) var(--we-ease-standard);
   }
 
   [part='reveal']:hover {

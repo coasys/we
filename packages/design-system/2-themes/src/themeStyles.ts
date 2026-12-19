@@ -35,7 +35,7 @@ import {
   THEME_DERIVED_VARIABLES,
 } from '@we/tokens';
 
-import { writeComponentOverrides, writeScales, writeTypeStyles } from './componentStyles';
+import { writeComponentOverrides, writeMotion, writeScales, writeShadows, writeTypeStyles } from './componentStyles';
 import { currentDisplay, onDisplayChange, withDisplay } from './display';
 import { applyFontFaces } from './fontFaces';
 import type { ThemeOverrides, ThemeRole } from './overrides';
@@ -435,11 +435,14 @@ export function themeParametersToStyle(overrides: ThemeOverrides): Record<string
   // shadowIntensity → --we-theme-shadow (used by Card and other surface components)
   if (theme.shadowIntensity) Object.assign(style, SHADOW_INTENSITY_VALUES[theme.shadowIntensity]);
   if (theme.glowIntensity) Object.assign(style, GLOW_INTENSITY_VALUES[theme.glowIntensity]);
+  // A design's own shadows, after the intensity, so its resting `surface` wins over the preset's.
+  writeShadows(theme, style);
 
   // animationSpeed → override --we-transition-N tokens consumed by all primitives
   if (theme.animationSpeed) {
     Object.assign(style, ANIMATION_SPEED_VARS[theme.animationSpeed]);
   }
+  writeMotion(theme, style);
 
   // Type roles and component overrides: plain variables, read by chains where components draw.
   Object.assign(style, BODY_TYPE);

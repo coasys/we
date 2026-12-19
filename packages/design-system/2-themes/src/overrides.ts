@@ -302,6 +302,19 @@ export type ThemeOverrides = {
    */
   scales?: ThemeScales;
   /**
+   * The theme's own shadows, step by step — layered values welcome:
+   * `shadows: { md: '0 1px 3px rgb(0 0 0 / .1), 0 1px 2px -1px rgb(0 0 0 / .1)' }`. Every `shadow: 'md'`
+   * draws it. Name the `shadowColor` role (`var(--we-role-shadow-color)`) to keep the theme's shadow
+   * colour. `surface` is what a resting surface wears: a step (`'sm'`), `'none'`, or a shadow.
+   */
+  shadows?: ThemeShadows;
+  /**
+   * The theme's own motion: a duration for each transition step (`'100'`…`'500'`) and the curves
+   * (`standard`, `out` for arriving, `in` for leaving). `motion: { durations: { '200': '120ms' },
+   * easings: { out: 'cubic-bezier(0.2, 0.8, 0.2, 1)' } }`. A step it names wins over `animationSpeed`.
+   */
+  motion?: ThemeMotion;
+  /**
    * Components set apart from their family, by name as the component registers it (`button`,
    * `card`, `menu-item`). See `ComponentOverride`.
    */
@@ -438,6 +451,15 @@ export type ThemeOverrides = {
 
 /** One side of a two-sided theme: any parameter of the base, except the sides and the bookkeeping. */
 export type ThemeSide = Omit<ThemeOverrides, 'light' | 'dark' | 'contrast' | 'schemaVersion' | 'themeName'>;
+
+/** A theme's own durations and curves. See `ThemeOverrides.motion`. */
+export interface ThemeMotion {
+  durations?: Partial<Record<'100' | '200' | '300' | '400' | '500', string>>;
+  easings?: Partial<Record<'standard' | 'out' | 'in', string>>;
+}
+
+/** A theme's own shadow for each step, and the one a resting surface wears. See `ThemeOverrides.shadows`. */
+export type ThemeShadows = Partial<Record<'sm' | 'md' | 'lg' | 'xl' | 'surface', string>>;
 
 /** A theme's own lengths for the steps of each scale it restates. See `ThemeOverrides.scales`. */
 export type ThemeScales = Partial<Record<ThemeScaleName, Record<string, string>>>;

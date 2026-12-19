@@ -134,7 +134,7 @@ const styles = css`
     width: 32px;
     height: 32px;
     border-radius: var(--we-radius-400);
-    transition: background var(--we-transition-200, 150ms) ease;
+    transition: background var(--we-transition-200, 150ms) var(--we-ease-standard);
   }
 
   [part='day']:hover {
@@ -216,7 +216,7 @@ const styles = css`
     padding: var(--we-space-200) var(--we-space-300);
     cursor: pointer;
     white-space: nowrap;
-    transition: background var(--we-transition-200, 150ms) ease;
+    transition: background var(--we-transition-200, 150ms) var(--we-ease-standard);
   }
 
   [part='time-option']:hover,

@@ -214,6 +214,8 @@ but which mode is worn is the person's, and it applies over every theme, a space
 - `fontFaces` — Typefaces the theme carries, as data: URLs, so a family it names can be one nobody has installed.
 - `typeStyles` — How each kind of text looks, by type role.
 - `scales` — The theme's own length for each step of a scale — `space`, `fontSize`, `radius`, `size`, `componentHeight`, `avatarSize` — so a template naming steps matches a design exactly.
+- `motion` — The theme's own duration for each transition step (`'100'`…`'500'`) and its curves (`standard`, `out`, `in`), over `animationSpeed`.
+- `shadows` — The theme's own shadow for each step (`sm`, `md`, `lg`, `xl`), layers included, and `surface`, the one a resting surface wears.
 - `components` — One component apart from its family, by its registered name, with the family keys.
 - `light` — What differs on the light side of a two-sided theme.
 - `dark` — What differs on the dark side.

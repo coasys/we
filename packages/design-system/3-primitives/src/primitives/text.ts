@@ -60,9 +60,12 @@ const styles = css`
        that animate color. Excluding color here prevents we-text from starting its own
        independent ease curve on the inherited color value, which would compound the easing. */
     --we-text-transition:
-      background var(--we-transition-200, 150ms) ease, border-color var(--we-transition-200, 150ms) ease,
-      opacity var(--we-transition-200, 150ms) ease, box-shadow var(--we-transition-200, 150ms) ease,
-      transform var(--we-transition-200, 150ms) ease, border-radius var(--we-transition-200, 150ms) ease;
+      background var(--we-transition-200, 150ms) var(--we-ease-standard),
+      border-color var(--we-transition-200, 150ms) var(--we-ease-standard),
+      opacity var(--we-transition-200, 150ms) var(--we-ease-standard),
+      box-shadow var(--we-transition-200, 150ms) var(--we-ease-standard),
+      transform var(--we-transition-200, 150ms) var(--we-ease-standard),
+      border-radius var(--we-transition-200, 150ms) var(--we-ease-standard);
   }
 
   :host([uppercase]) {

@@ -104,7 +104,7 @@ const styles = css`
     width: 32px;
     flex-shrink: 0;
     opacity: 0.6;
-    transition: opacity var(--we-transition-200, 150ms) ease;
+    transition: opacity var(--we-transition-200, 150ms) var(--we-ease-standard);
     user-select: none;
   }
 

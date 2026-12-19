@@ -74,8 +74,8 @@ const styles = css`
     align-items: center;
     justify-content: center;
     transition:
-      background-color var(--we-transition-200, 150ms) ease,
-      border-color var(--we-transition-200, 150ms) ease;
+      background-color var(--we-transition-200, 150ms) var(--we-ease-standard),
+      border-color var(--we-transition-200, 150ms) var(--we-ease-standard);
     flex-shrink: 0;
   }
 

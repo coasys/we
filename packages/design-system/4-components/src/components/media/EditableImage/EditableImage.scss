@@ -19,7 +19,7 @@
 
   // The token rather than a hardcoded duration, so this follows the theme's animationSpeed like
   // every other transition. It was 0.5s, slow enough on a hover to read as lag.
-  transition: opacity var(--we-transition-300, 250ms) ease;
+  transition: opacity var(--we-transition-300, 250ms) var(--we-ease-standard);
 }
 
 // :focus-visible as well as :hover — the tile is keyboard-reachable now, and a focused control
@@ -34,7 +34,7 @@
 // upload icon as a second, fainter mark. Hide it while the overlay is up; the overlay's glyph says
 // the same thing.
 .editable-image__placeholder {
-  transition: opacity var(--we-transition-300, 250ms) ease;
+  transition: opacity var(--we-transition-300, 250ms) var(--we-ease-standard);
 }
 
 .editable-image:hover .editable-image__placeholder,
@@ -45,7 +45,7 @@
 
 .editable-image__remove {
   opacity: 0;
-  transition: opacity var(--we-transition-300, 250ms) ease;
+  transition: opacity var(--we-transition-300, 250ms) var(--we-ease-standard);
 }
 
 // Also on its own focus, not only the tile's: tabbing from the tile lands here, and the parent

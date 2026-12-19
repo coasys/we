@@ -5,7 +5,7 @@
   min-width: 0;
   container-type: inline-size;
   transform: translateY(calc(-1 * var(--we-capture-lift, 0px)));
-  transition: transform 120ms ease-out;
+  transition: transform 120ms var(--we-ease-out);
 }
 
 .we-capture-bar__notice {
@@ -82,7 +82,7 @@
   background: var(--we-role-accent);
   color: var(--we-role-on-accent);
   transition:
-    transform 120ms ease-out,
+    transform 120ms var(--we-ease-out),
     background 120ms;
 
   &:hover:not(:disabled) {

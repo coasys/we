@@ -61,7 +61,7 @@
     cursor: pointer;
     border-radius: var(--we-radius-400);
     font-size: var(--we-font-size-300);
-    transition: background var(--we-transition-100) ease;
+    transition: background var(--we-transition-100) var(--we-ease-standard);
     position: relative;
 
     &:hover {

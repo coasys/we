@@ -42,7 +42,7 @@ const styles = css`
   [part='fill'] {
     height: 100%;
     border-radius: ${unsafeCSS(partChain('progress-bar', 'fill', 'radius', 'inherit'))};
-    transition: width var(--we-transition-300, 250ms) ease;
+    transition: width var(--we-transition-300, 250ms) var(--we-ease-standard);
   }
 `;
 
