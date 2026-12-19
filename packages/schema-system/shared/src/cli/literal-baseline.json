@@ -48,7 +48,7 @@
   "packages/templates/shell/src/PhoneTabBar.schema.ts": 4,
   "packages/templates/shell/src/Profile.schema.ts": 3,
   "packages/templates/shell/src/Settings.schema.ts": 23,
-  "packages/templates/shell/src/Sidebar.schema.ts": 52,
+  "packages/templates/shell/src/Sidebar.schema.ts": 44,
   "packages/templates/shell/src/about/index.ts": 47,
   "packages/templates/shell/src/index.ts": 143,
   "packages/templates/showcase/src/WorkshopTemplate.schema.ts": 9,

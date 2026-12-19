@@ -43,7 +43,7 @@ const COLLAPSED_WIDTH = `${RAIL_WIDTH_PX}px`;
  * Between the rail's tiles: 10px, a little more air than rows want, since a tile has no label to
  * separate it from the next.
  */
-const TILE_GAP = '0.625rem';
+const TILE_GAP = '250';
 
 /** Every row of this rail is a tile, named by its tooltip — see `RailItemOptions.face`. */
 const tile = { face: 'tile' } as const;
