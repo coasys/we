@@ -41,7 +41,7 @@ export function graphKey(items: GraphKeyItem[]): SchemaNode {
     children: items.map((item) => ({
       type: 'Row',
       props: { gap: '200', ay: 'center' },
-      children: [swatch(item), text(item.label, { fontSize: '11px', color: 'text-muted' })],
+      children: [swatch(item), text(item.label, { fontSize: '50', color: 'text-muted' })],
     })),
   };
 }
@@ -97,7 +97,7 @@ export function graphCard(o: GraphCardOptions): SchemaNode {
             type: 'Column',
             props: { gap: '100' },
             children: [
-              text(o.title, { fontSize: '14px', fontWeight: '650', color: 'text' }),
+              text(o.title, { fontSize: '200', fontWeight: '650', color: 'text' }),
               ...(o.subtitle ? [text(o.subtitle, { fontSize: '11.5px', color: 'text-muted' })] : []),
             ],
           },

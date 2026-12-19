@@ -121,7 +121,7 @@ const header: SchemaNode = {
       children: [
         {
           type: 'we-text',
-          props: { tag: 'span', fontSize: '15px', fontWeight: '800', fontStretch: '118%', lineHeight: '1.2' },
+          props: { tag: 'span', fontSize: '250', fontWeight: '800', fontStretch: '118%', lineHeight: '1.2' },
           children: [{ $: "spaceSettings.currentSpace.name ?? 'The tale'" }],
         },
       ],
@@ -173,8 +173,8 @@ const corners: SchemaNode = {
     width: '100%',
     ax: 'between',
     ay: 'end',
-    px: '24px',
-    pb: '24px',
+    px: '500',
+    pb: '500',
     pointerEvents: 'none',
     mdUpProps: { display: 'flex' },
   },

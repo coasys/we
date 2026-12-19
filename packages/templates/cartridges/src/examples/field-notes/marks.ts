@@ -157,7 +157,7 @@ export const inkButton = (label: string, onClick?: SchemaProp, size = '13px'): S
     {
       type: 'Row',
       props: {
-        px: '8px',
+        px: '200',
         py: '3px',
         r: '3px',
         bg: 'surface-inverse',

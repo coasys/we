@@ -8,8 +8,8 @@ import { col, display } from '../everyday/ui.ts';
 import { book, fund, houseAnswers, lanes, thisWeek } from './blocks.ts';
 
 const inside = (props: Record<string, unknown>, ...children: SchemaNode[]) =>
-  col({ width: '100%', maxWidth: '1240px', mx: 'auto', px: '16px', ...props }, ...children);
-const PAGE = { pt: '24px', pb: '72px', gap: '48px', mdUpProps: { px: '40px', pt: '36px', pb: '96px', gap: '64px' } };
+  col({ width: '100%', maxWidth: '1240px', mx: 'auto', px: '400', ...props }, ...children);
+const PAGE = { pt: '500', pb: '72px', gap: '800', mdUpProps: { px: '700', pt: '650', pb: '1000', gap: '900' } };
 
 const view = (
   segment: string,
@@ -31,10 +31,10 @@ export const views = [
     'House',
     'buildings',
     'What the house is being asked, with a light for everybody who agrees, and the week below.',
-    inside({ pt: '20px', mdUpProps: { px: '40px', pt: '36px' } }, place(houseAnswers)),
+    inside({ pt: '450', mdUpProps: { px: '700', pt: '650' } }, place(houseAnswers)),
     col(
       { width: '100%', flex: '1', bg: 'surface-sunken', borderTop: '4px solid border-strong' },
-      inside({ pt: '30px', pb: '56px', mdUpProps: { px: '40px', pt: '44px', pb: '72px' } }, place(thisWeek)),
+      inside({ pt: '30px', pb: '850', mdUpProps: { px: '700', pt: '750', pb: '72px' } }, place(thisWeek)),
     ),
   ),
   view(

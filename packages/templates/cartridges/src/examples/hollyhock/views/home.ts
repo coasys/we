@@ -108,7 +108,7 @@ const head: SchemaNode = col(
     ),
     press(
       { $toggleLocal: 'oldest' },
-      { gap: '6px', px: '200', height: '32px', r: 'pill', hoverProps: { bg: 'item-hover' }, flex: '0 0 auto' },
+      { gap: '150', px: '200', height: '32px', r: 'pill', hoverProps: { bg: 'item-hover' }, flex: '0 0 auto' },
       [
         icon('sliders-horizontal', { size: 'sm', color: 'text-muted' }),
         t({ fontSize: '200', fontWeight: 'medium', color: 'text-muted' }, $("local.oldest ? 'Oldest' : 'Newest'")),
@@ -144,7 +144,7 @@ const aboutCard: SchemaNode = when(
           press(
             { $setLocal: 'onlyTopic', value: $("local.onlyTopic == topic.id ? '' : topic.id") },
             {
-              gap: '6px',
+              gap: '150',
               px: '200',
               height: '26px',
               r: 'pill',
@@ -180,7 +180,7 @@ const comingUp: SchemaNode = card(
       [
         dateTile(`${whenOf('event')}.startDate`),
         col(
-          { flex: '1', minWidth: '0', gap: '2px', ax: 'start' },
+          { flex: '1', minWidth: '0', gap: '50', ax: 'start' },
           t({ fontSize: '200', fontWeight: 'semibold', truncate: true, maxWidth: '100%' }, $('event.title')),
           row(
             { gap: '100', maxWidth: '100%' },
@@ -224,7 +224,7 @@ const hereNow: SchemaNode = card(
     'person',
     press(
       go('~/profile', '{ id: person }'),
-      { width: '100%', gap: '300', py: '6px', px: '200', mx: '-8px', r: '400', hoverProps: { bg: 'item-hover' } },
+      { width: '100%', gap: '300', py: '150', px: '200', mx: '-8px', r: '400', hoverProps: { bg: 'item-hover' } },
       [
         presentAvatar('person', 'sm'),
         col(
@@ -363,7 +363,7 @@ function answer(as: string, depth: number): SchemaNode {
       { gap: '300', ay: 'start' },
       avatar(`${as}.author`, depth ? 'sm' : 'md'),
       col(
-        { flex: '1', minWidth: '0', gap: '6px' },
+        { flex: '1', minWidth: '0', gap: '150' },
         row(
           { gap: '200', ay: 'baseline' },
           t({ fontSize: '200', fontWeight: 'semibold' }, $(`${profile(`${as}.author`)}.name`)),
@@ -422,7 +422,7 @@ const thread: SchemaNode = col(
     gap: '400',
     mdUpProps: { px: '600' },
   },
-  press(go('~/home', '{}'), { gap: '6px', px: '200', height: '32px', r: 'pill', hoverProps: { bg: 'item-hover' } }, [
+  press(go('~/home', '{}'), { gap: '150', px: '200', height: '32px', r: 'pill', hoverProps: { bg: 'item-hover' } }, [
     icon('arrow-left', { size: 'sm', color: 'text-muted' }),
     t({ fontSize: '200', fontWeight: 'medium', color: 'text-muted' }, 'Back to the feed'),
   ]),

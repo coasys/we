@@ -309,7 +309,7 @@ const headerLink = (href: string, text: string, props: Record<string, unknown> =
   props: {
     href,
     target: '_blank',
-    fontSize: '16px',
+    fontSize: '300',
     fontWeight: '500',
     color: 'text-muted',
     textDecoration: 'none',
@@ -326,7 +326,7 @@ const headerLink = (href: string, text: string, props: Record<string, unknown> =
  * its header seemed to run on to the right of everything under it; one column is what reads as
  * balanced.
  */
-const PAGE_BOX = { width: '100%', maxWidth: '1040px', px: '22px', smUpProps: { px: '40px' } };
+const PAGE_BOX = { width: '100%', maxWidth: '1040px', px: '22px', smUpProps: { px: '700' } };
 
 /**
  * The site's header, over the top of the hero: the logo and name, its two papers, Discord, and AD4M
@@ -357,7 +357,7 @@ const header: SchemaNode = {
             gap: '15px',
             color: 'text',
             textDecoration: 'none',
-            fontSize: '24px',
+            fontSize: '600',
             fontWeight: '800',
             // The name is one word: a phone's column is narrow enough that, free to break anywhere as
             // text is, it broke inside itself ("coasy / s"). It keeps its width; the row's gap gives.
@@ -382,7 +382,7 @@ const header: SchemaNode = {
         },
         {
           type: 'Row',
-          props: { gap: '14px', ay: 'center', smUpProps: { gap: '22px' } },
+          props: { gap: '350', ay: 'center', smUpProps: { gap: '22px' } },
           children: [
             headerLink(`${SITE}/Synergy_whitepaper.pdf`, 'Synergy paper', {
               display: 'none',
@@ -419,27 +419,27 @@ const header: SchemaNode = {
                 border: `1px solid ${HAIRLINE}`,
                 color: 'text',
                 textDecoration: 'none',
-                fontSize: '14px',
+                fontSize: '200',
                 fontWeight: '600',
               },
               children: [
                 {
                   type: 'Row',
-                  props: { ay: 'center', gap: '8px', pl: '14px', pr: '12px' },
+                  props: { ay: 'center', gap: '200', pl: '350', pr: '300' },
                   children: [
                     // Regular, not fill: Phosphor's filled mark is the bare cat, the site's is the ringed one.
                     { type: 'we-icon', props: { name: 'github-logo', size: '450' } },
                     {
                       type: 'we-text',
-                      props: { fontSize: '14px', fontWeight: '600', display: 'none', smUpProps: { display: 'inline' } },
+                      props: { fontSize: '200', fontWeight: '600', display: 'none', smUpProps: { display: 'inline' } },
                       children: ['GitHub'],
                     },
                   ],
                 },
                 {
                   type: 'Row',
-                  props: { ay: 'center', pl: '12px', pr: '14px', bg: WASH, borderLeft: `1px solid ${HAIRLINE}` },
-                  children: [{ type: 'we-text', props: { fontSize: '14px', fontWeight: '600' }, children: ['★ 100'] }],
+                  props: { ay: 'center', pl: '300', pr: '350', bg: WASH, borderLeft: `1px solid ${HAIRLINE}` },
+                  children: [{ type: 'we-text', props: { fontSize: '200', fontWeight: '600' }, children: ['★ 100'] }],
                 },
               ],
             },
@@ -602,7 +602,7 @@ function filmFrame(
 const filmMeta = (children: SchemaNode['children']): SchemaNode => ({
   type: 'Row',
   props: { gap: '100', ay: 'center', wrap: true },
-  children: [{ type: 'we-text', props: { fontSize: '13px', color: 'text-muted' }, children }],
+  children: [{ type: 'we-text', props: { fontSize: '150', color: 'text-muted' }, children }],
 });
 
 const heroFilm: SchemaNode = {
@@ -612,7 +612,7 @@ const heroFilm: SchemaNode = {
   children: [
     {
       type: 'we-text',
-      props: { tag: 'p', color: 'text-muted', fontSize: '17px', lineHeight: '1.45', maxWidth: '800px' },
+      props: { tag: 'p', color: 'text-muted', fontSize: '350', lineHeight: '1.45', maxWidth: '800px' },
       children: [FILM.lead],
     },
     filmFrame(FILM, `The Coasys film · ${FILM.length} · with sound`, 'playing', true),
@@ -620,14 +620,14 @@ const heroFilm: SchemaNode = {
       type: 'Row',
       props: { gap: '100', ay: 'center', wrap: true },
       children: [
-        { type: 'we-text', props: { fontSize: '13px', color: 'text-muted' }, children: ['Captions on ·'] },
+        { type: 'we-text', props: { fontSize: '150', color: 'text-muted' }, children: ['Captions on ·'] },
         {
           // The site's transcript toggle: mint words, no box.
           type: 'we-button',
           props: {
             variant: 'bare',
             color: 'accent-text',
-            fontSize: '13px',
+            fontSize: '150',
             fontWeight: '600',
             expanded: { $: 'local.transcript' },
             onClick: { $toggleLocal: 'transcript' },
@@ -687,7 +687,7 @@ const hero: SchemaNode = {
     {
       type: 'Column',
       // Clear of the header, which sits over the top of the hero as the site's does.
-      props: { ...PAGE_BOX, pt: '110px', pb: '56px', gap: '400', mdUpProps: { pt: '124px', pb: '70px' } },
+      props: { ...PAGE_BOX, pt: '110px', pb: '850', gap: '400', mdUpProps: { pt: '124px', pb: '70px' } },
       children: [
         { type: 'we-text', props: { variant: 'overline', color: 'accent-text' }, children: ['Coasys'] },
         {
@@ -729,7 +729,7 @@ const hero: SchemaNode = {
 
 /** A section's eyebrow and heading, the heading's last words in mint, as the site sets them. */
 /** The site's section heading sizes: 30px on a phone, 40px, then 60px. */
-const H2_SIZE = { fontSize: '30px', smUpProps: { fontSize: '40px' }, mdUpProps: { fontSize: '60px' } };
+const H2_SIZE = { fontSize: '30px', smUpProps: { fontSize: '800' }, mdUpProps: { fontSize: '60px' } };
 
 const sectionHead = (eyebrow: string, plain: string, mint: string): SchemaNode[] => [
   { type: 'we-text', props: { variant: 'overline', color: 'accent-text', mb: '18px' }, children: [eyebrow] },
@@ -741,7 +741,7 @@ const sectionHead = (eyebrow: string, plain: string, mint: string): SchemaNode[]
       lineHeight: '1.12',
       letterSpacing: '-0.01em',
       maxWidth: '900px',
-      mb: '28px',
+      mb: '550',
       ...H2_SIZE,
     },
     // The mint words are part of the heading, so they are set at its sizes: a we-text inside another
@@ -761,16 +761,16 @@ const sectionHead = (eyebrow: string, plain: string, mint: string): SchemaNode[]
 const statusPill = (status: Status, color = 'text-muted'): SchemaNode => ({
   type: 'we-text',
   props: {
-    fontSize: '12px',
+    fontSize: '100',
     fontWeight: '700',
     letterSpacing: '0.06em',
     uppercase: true,
     color,
     alignSelf: 'flex-start',
-    px: '12px',
+    px: '300',
     py: '3px',
     r: '999px',
-    mt: '8px',
+    mt: '200',
     ...(status === STATUS.next
       ? { border: '1px solid rgba(199,201,220,.55)' }
       : status === STATUS.design
@@ -822,10 +822,10 @@ const appSection = section('app', { bgImage: APP_WASH }, [
     type: 'we-text',
     props: {
       color: 'text-muted',
-      fontSize: '18px',
+      fontSize: '400',
       lineHeight: '29px',
       maxWidth: '760px',
-      mb: '28px',
+      mb: '550',
       mdUpProps: { fontSize: '22px', lineHeight: '34px' },
     },
     children: ['Three minutes with one team and its AI agents, in the space they share: chat, calls and a board.'],
@@ -834,7 +834,7 @@ const appSection = section('app', { bgImage: APP_WASH }, [
   // A wrapping row says that without a breakpoint, which a flex direction cannot change at.
   {
     type: 'Row',
-    props: { wrap: true, gap: '36px', mt: '8px', ay: 'start' },
+    props: { wrap: true, gap: '650', mt: '200', ay: 'start' },
     children: [
       {
         type: 'Column',
@@ -850,12 +850,12 @@ const appSection = section('app', { bgImage: APP_WASH }, [
           children: [
             {
               type: 'we-text',
-              props: { tag: 'h3', fontSize: '20px', lineHeight: '28px', fontWeight: '500', color: 'text', mb: '4px' },
+              props: { tag: 'h3', fontSize: '500', lineHeight: '28px', fontWeight: '500', color: 'text', mb: '100' },
               children: [point.title],
             },
             {
               type: 'we-text',
-              props: { fontSize: '16px', lineHeight: '25px', color: 'text-muted' },
+              props: { fontSize: '300', lineHeight: '25px', color: 'text-muted' },
               children: [point.text],
             },
             statusPill(point.status),
@@ -867,7 +867,7 @@ const appSection = section('app', { bgImage: APP_WASH }, [
   // Where the site asks for an email for its waitlist, the app has the thing itself.
   {
     type: 'Row',
-    props: { mt: '36px' },
+    props: { mt: '650' },
     children: [
       {
         type: 'we-button',
@@ -916,10 +916,10 @@ const layerCard = (layer: (typeof LAYERS)[number]): SchemaNode => ({
             position: 'absolute',
             top: '12px',
             left: '12px',
-            px: '12px',
-            py: '4px',
+            px: '300',
+            py: '100',
             r: '999px',
-            fontSize: '12px',
+            fontSize: '100',
             fontWeight: '700',
             letterSpacing: '0.1em',
             uppercase: true,
@@ -933,16 +933,16 @@ const layerCard = (layer: (typeof LAYERS)[number]): SchemaNode => ({
     },
     {
       type: 'Column',
-      props: { flex: '1 1 auto', pt: '20px', px: '22px', pb: '22px' },
+      props: { flex: '1 1 auto', pt: '450', px: '22px', pb: '22px' },
       children: [
         {
           type: 'we-text',
           props: {
-            fontSize: '14px',
+            fontSize: '200',
             letterSpacing: '0.06em',
             uppercase: true,
             color: 'text-muted',
-            mb: '8px',
+            mb: '200',
           },
           children: [
             {
@@ -962,14 +962,14 @@ const layerCard = (layer: (typeof LAYERS)[number]): SchemaNode => ({
         },
         {
           type: 'we-text',
-          props: { fontSize: '17px', lineHeight: '27px', color: 'text-muted' },
+          props: { fontSize: '350', lineHeight: '27px', color: 'text-muted' },
           children: [layer.line],
         },
         statusPill(layer.status),
         // At the foot of the card, however long its line.
         {
           type: 'we-text',
-          props: { mt: 'auto', pt: '18px', fontSize: '16px', fontWeight: '600', color: layer.color },
+          props: { mt: 'auto', pt: '18px', fontSize: '300', fontWeight: '600', color: layer.color },
           children: ['More →'],
         },
       ],
@@ -981,13 +981,13 @@ const layersSection = section('layers', {}, [
   ...sectionHead('Underneath', 'Three layers,', 'a short film each.'),
   {
     type: 'Row',
-    props: { wrap: true, gap: '22px', mt: '12px', ay: 'stretch' },
+    props: { wrap: true, gap: '22px', mt: '300', ay: 'stretch' },
     children: LAYERS.map(layerCard),
   },
   // The rest of the site lives on the site: the team, the blog and the community change too often to copy.
   {
     type: 'we-text',
-    props: { color: 'text-muted', mt: '36px' },
+    props: { color: 'text-muted', mt: '650' },
     children: ['The team, the blog and the open source community are on ', link(SITE, 'coasys.org'), '.'],
   },
 ]);

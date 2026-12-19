@@ -86,7 +86,7 @@ const head: SchemaNode = row(
   row(
     { gap: '300', ay: 'center', wrap: true },
     row(
-      { p: '2px', gap: '2px', r: 'pill', flex: '0 0 auto', bg: 'surface-sunken', border: '1px solid border' },
+      { p: '50', gap: '50', r: 'pill', flex: '0 0 auto', bg: 'surface-sunken', border: '1px solid border' },
       segmented('List', 'list-bullets', 'list'),
       segmented('Month', 'squares-four', 'month'),
     ),
@@ -223,7 +223,7 @@ const month: SchemaNode = card(
                     hour: '2-digit',
                     minute: '2-digit',
                     hourCycle: 'h23',
-                    fontSize: '11px',
+                    fontSize: '50',
                     color: $(`${myAnswer('event')} == 'going' ? 'white' : ${topicTone(topicOf('event'))} + '-text'`),
                   },
                 },
@@ -271,7 +271,7 @@ const fact = (iconName: string | null, lead: SchemaNode | null, title: SchemaNod
         { width: '40px', height: '40px', r: '400', bg: 'accent-soft', ax: 'center', ay: 'center', flex: '0 0 auto' },
         icon(iconName!, { color: 'accent-text' }),
       ),
-    col({ flex: '1', minWidth: '0', gap: '2px' }, title, sub),
+    col({ flex: '1', minWidth: '0', gap: '50' }, title, sub),
   );
 
 /** Whether the reader is one of its hosts, who is coming without being asked. */
@@ -336,7 +336,7 @@ const rsvpCard: SchemaNode = card(
             onSuccess: [{ $setLocal: 'invited', value: $('navigation.params.id') }],
           },
         ],
-        { gap: '6px', px: '200', height: '32px', r: 'pill', hoverProps: { bg: 'item-hover' } },
+        { gap: '150', px: '200', height: '32px', r: 'pill', hoverProps: { bg: 'item-hover' } },
         [
           icon($("local.invited == event.id ? 'check' : 'arrow-up-right'"), { size: 'sm', color: 'text-muted' }),
           t(
@@ -385,7 +385,7 @@ const person = (did: string, host: string): SchemaNode =>
 const roster: SchemaNode = card(
   { p: '400', gap: '400' },
   row(
-    { p: '2px', r: 'pill', bg: 'surface-sunken', border: '1px solid border' },
+    { p: '50', r: 'pill', bg: 'surface-sunken', border: '1px solid border' },
     ...(['going', 'maybe'] as const).map((tab) =>
       press(
         { $setLocal: 'roster', value: tab },
@@ -432,7 +432,7 @@ const detail: SchemaNode = each(
     { gap: '500', width: '100%' },
     press(
       go('~/events', '{}'),
-      { gap: '6px', px: '200', height: '32px', r: 'pill', hoverProps: { bg: 'item-hover' } },
+      { gap: '150', px: '200', height: '32px', r: 'pill', hoverProps: { bg: 'item-hover' } },
       [
         icon('caret-left', { size: 'sm', color: 'text-muted' }),
         t({ fontSize: '200', fontWeight: 'medium', color: 'text-muted' }, 'Events'),

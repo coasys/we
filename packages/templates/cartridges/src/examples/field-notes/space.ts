@@ -133,7 +133,7 @@ const edition: SchemaNode = {
   type: 'Column',
   props: {
     display: 'none',
-    gap: '4px',
+    gap: '100',
     pl: cq(1),
     borderLeft: '1px solid #777777',
     smUpProps: { display: 'flex' },
@@ -228,7 +228,7 @@ const registrationTick: SchemaNode = {
 /** On a phone the nav folds into "INDEX +", which opens a dark card of the same links. */
 const mobileIndex: SchemaNode = {
   type: 'Column',
-  props: { position: 'relative', alignSelf: 'start', pt: '14px', mdUpProps: { display: 'none' } },
+  props: { position: 'relative', alignSelf: 'start', pt: '350', mdUpProps: { display: 'none' } },
   children: [
     {
       type: 'we-button',
@@ -236,7 +236,7 @@ const mobileIndex: SchemaNode = {
       children: [
         {
           type: 'we-text',
-          props: { variant: 'label', fontSize: '15px', color: 'on-inverse' },
+          props: { variant: 'label', fontSize: '250', color: 'on-inverse' },
           children: [{ $: "local.indexOpen ? 'Index −' : 'Index +'" }],
         },
       ],
@@ -257,7 +257,7 @@ const mobileCard: SchemaNode = {
         zIndex: 2,
         width: 'min(260px, 80cqi)',
         px: '15px',
-        py: '8px',
+        py: '200',
         bg: 'surface-inverse',
         color: 'on-inverse',
         border: '1px solid #d8d8d8',
@@ -422,9 +422,9 @@ export const rubric = (items: SchemaNode[]): SchemaNode => ({
   props: {
     ax: 'between',
     ay: 'center',
-    gap: '20px',
-    pt: '8px',
-    pb: '12px',
+    gap: '450',
+    pt: '200',
+    pb: '300',
     borderBottom: '1px solid #777777',
     width: '100%',
   },

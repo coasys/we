@@ -54,7 +54,7 @@ const card: SchemaNode = {
       children: [
         {
           type: 'Column',
-          props: { flex: '1', minWidth: '0', gap: '8px' },
+          props: { flex: '1', minWidth: '0', gap: '200' },
           children: [
             label([$('`0${index + 1} / 0${count(local.stories)}`')], { fontSize: '9px', opacity: '0.8' }),
             text([$('story.title')], {
@@ -95,13 +95,13 @@ const card: SchemaNode = {
 
 const chooser: SchemaNode = {
   type: 'Column',
-  props: { flex: '1', mt: '24px', borderTop: RULE },
+  props: { flex: '1', mt: '500', borderTop: RULE },
   children: [{ type: '$each', props: { items: $('local.stories'), as: 'story' }, children: [card] }],
 };
 
 const story: SchemaNode = {
   type: 'Column',
-  props: { px: GUTTER, pt: 'clamp(56px, 10vh, 110px)', pb: '80px', gap: '42px' },
+  props: { px: GUTTER, pt: 'clamp(56px, 10vh, 110px)', pb: '950', gap: '42px' },
   children: [
     display([$(`${STORY}.title`)], { maxWidth: chars(16, DISPLAY) }),
     {
@@ -111,7 +111,7 @@ const story: SchemaNode = {
         alignSelf: 'end',
         gap: '1em',
         borderTop: RULE,
-        pt: '20px',
+        pt: '450',
         mdUpProps: { width: MEASURE_MD },
       },
       children: [
@@ -161,7 +161,7 @@ export const aboutView: TemplateSchema & { id: string } = {
       children: [
         {
           type: 'Row',
-          props: { ax: 'between', ay: 'center', gap: '15px', pt: '24px', px: GUTTER },
+          props: { ax: 'between', ay: 'center', gap: '15px', pt: '500', px: GUTTER },
           children: [
             {
               type: '$if',

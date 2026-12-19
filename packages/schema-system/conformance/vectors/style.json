@@ -3590,6 +3590,138 @@
       }
     },
     {
+      "id": "token.gap.350.light",
+      "note": "a bundle token value resolved under the light theme",
+      "props": {
+        "gap": "350"
+      },
+      "theme": "light",
+      "direction": "row",
+      "style": {
+        "display": "flex",
+        "flex-direction": "row",
+        "flex-wrap": "nowrap",
+        "gap": "var(--we-space-350)"
+      },
+      "resolved": {
+        "gap": {
+          "token": "350",
+          "var": "--we-space-350",
+          "px": 14
+        }
+      }
+    },
+    {
+      "id": "token.gap.350.dark",
+      "note": "a bundle token value resolved under the dark theme",
+      "props": {
+        "gap": "350"
+      },
+      "theme": "dark",
+      "direction": "row",
+      "style": {
+        "display": "flex",
+        "flex-direction": "row",
+        "flex-wrap": "nowrap",
+        "gap": "var(--we-space-350)"
+      },
+      "resolved": {
+        "gap": {
+          "token": "350",
+          "var": "--we-space-350",
+          "px": 14
+        }
+      }
+    },
+    {
+      "id": "token.gap.350.black",
+      "note": "a bundle token value resolved under the black theme",
+      "props": {
+        "gap": "350"
+      },
+      "theme": "black",
+      "direction": "row",
+      "style": {
+        "display": "flex",
+        "flex-direction": "row",
+        "flex-wrap": "nowrap",
+        "gap": "var(--we-space-350)"
+      },
+      "resolved": {
+        "gap": {
+          "token": "350",
+          "var": "--we-space-350",
+          "px": 14
+        }
+      }
+    },
+    {
+      "id": "token.gap.350.retro",
+      "note": "a bundle token value resolved under the retro theme",
+      "props": {
+        "gap": "350"
+      },
+      "theme": "retro",
+      "direction": "row",
+      "style": {
+        "display": "flex",
+        "flex-direction": "row",
+        "flex-wrap": "nowrap",
+        "gap": "var(--we-space-350)"
+      },
+      "resolved": {
+        "gap": {
+          "token": "350",
+          "var": "--we-space-350",
+          "px": 14
+        }
+      }
+    },
+    {
+      "id": "token.gap.350.cyberpunk",
+      "note": "a bundle token value resolved under the cyberpunk theme",
+      "props": {
+        "gap": "350"
+      },
+      "theme": "cyberpunk",
+      "direction": "row",
+      "style": {
+        "display": "flex",
+        "flex-direction": "row",
+        "flex-wrap": "nowrap",
+        "gap": "var(--we-space-350)"
+      },
+      "resolved": {
+        "gap": {
+          "token": "350",
+          "var": "--we-space-350",
+          "px": 11.375
+        }
+      }
+    },
+    {
+      "id": "token.gap.350.glow",
+      "note": "a bundle token value resolved under the glow theme",
+      "props": {
+        "gap": "350"
+      },
+      "theme": "glow",
+      "direction": "row",
+      "style": {
+        "display": "flex",
+        "flex-direction": "row",
+        "flex-wrap": "nowrap",
+        "gap": "var(--we-space-350)"
+      },
+      "resolved": {
+        "gap": {
+          "token": "350",
+          "var": "--we-space-350",
+          "px": 14
+        }
+      }
+    },
+    {
       "id": "token.gap.400.light",
       "note": "a bundle token value resolved under the light theme",
       "props": {
@@ -3982,6 +4114,138 @@
           "token": "600",
           "var": "--we-space-600",
           "px": 32
+        }
+      }
+    },
+    {
+      "id": "token.gap.650.light",
+      "note": "a bundle token value resolved under the light theme",
+      "props": {
+        "gap": "650"
+      },
+      "theme": "light",
+      "direction": "row",
+      "style": {
+        "display": "flex",
+        "flex-direction": "row",
+        "flex-wrap": "nowrap",
+        "gap": "var(--we-space-650)"
+      },
+      "resolved": {
+        "gap": {
+          "token": "650",
+          "var": "--we-space-650",
+          "px": 36
+        }
+      }
+    },
+    {
+      "id": "token.gap.650.dark",
+      "note": "a bundle token value resolved under the dark theme",
+      "props": {
+        "gap": "650"
+      },
+      "theme": "dark",
+      "direction": "row",
+      "style": {
+        "display": "flex",
+        "flex-direction": "row",
+        "flex-wrap": "nowrap",
+        "gap": "var(--we-space-650)"
+      },
+      "resolved": {
+        "gap": {
+          "token": "650",
+          "var": "--we-space-650",
+          "px": 36
+        }
+      }
+    },
+    {
+      "id": "token.gap.650.black",
+      "note": "a bundle token value resolved under the black theme",
+      "props": {
+        "gap": "650"
+      },
+      "theme": "black",
+      "direction": "row",
+      "style": {
+        "display": "flex",
+        "flex-direction": "row",
+        "flex-wrap": "nowrap",
+        "gap": "var(--we-space-650)"
+      },
+      "resolved": {
+        "gap": {
+          "token": "650",
+          "var": "--we-space-650",
+          "px": 36
+        }
+      }
+    },
+    {
+      "id": "token.gap.650.retro",
+      "note": "a bundle token value resolved under the retro theme",
+      "props": {
+        "gap": "650"
+      },
+      "theme": "retro",
+      "direction": "row",
+      "style": {
+        "display": "flex",
+        "flex-direction": "row",
+        "flex-wrap": "nowrap",
+        "gap": "var(--we-space-650)"
+      },
+      "resolved": {
+        "gap": {
+          "token": "650",
+          "var": "--we-space-650",
+          "px": 36
+        }
+      }
+    },
+    {
+      "id": "token.gap.650.cyberpunk",
+      "note": "a bundle token value resolved under the cyberpunk theme",
+      "props": {
+        "gap": "650"
+      },
+      "theme": "cyberpunk",
+      "direction": "row",
+      "style": {
+        "display": "flex",
+        "flex-direction": "row",
+        "flex-wrap": "nowrap",
+        "gap": "var(--we-space-650)"
+      },
+      "resolved": {
+        "gap": {
+          "token": "650",
+          "var": "--we-space-650",
+          "px": 29.25
+        }
+      }
+    },
+    {
+      "id": "token.gap.650.glow",
+      "note": "a bundle token value resolved under the glow theme",
+      "props": {
+        "gap": "650"
+      },
+      "theme": "glow",
+      "direction": "row",
+      "style": {
+        "display": "flex",
+        "flex-direction": "row",
+        "flex-wrap": "nowrap",
+        "gap": "var(--we-space-650)"
+      },
+      "resolved": {
+        "gap": {
+          "token": "650",
+          "var": "--we-space-650",
+          "px": 36
         }
       }
     },
@@ -5174,6 +5438,402 @@
       }
     },
     {
+      "id": "token.mt.650.light",
+      "note": "a bundle token value resolved under the light theme",
+      "props": {
+        "mt": "650"
+      },
+      "theme": "light",
+      "direction": "row",
+      "style": {
+        "display": "flex",
+        "flex-direction": "row",
+        "flex-wrap": "nowrap",
+        "margin": "var(--we-space-650) 0 0 0"
+      },
+      "resolved": {
+        "mt": {
+          "token": "650",
+          "var": "--we-space-650",
+          "px": 36
+        }
+      }
+    },
+    {
+      "id": "token.mt.650.dark",
+      "note": "a bundle token value resolved under the dark theme",
+      "props": {
+        "mt": "650"
+      },
+      "theme": "dark",
+      "direction": "row",
+      "style": {
+        "display": "flex",
+        "flex-direction": "row",
+        "flex-wrap": "nowrap",
+        "margin": "var(--we-space-650) 0 0 0"
+      },
+      "resolved": {
+        "mt": {
+          "token": "650",
+          "var": "--we-space-650",
+          "px": 36
+        }
+      }
+    },
+    {
+      "id": "token.mt.650.black",
+      "note": "a bundle token value resolved under the black theme",
+      "props": {
+        "mt": "650"
+      },
+      "theme": "black",
+      "direction": "row",
+      "style": {
+        "display": "flex",
+        "flex-direction": "row",
+        "flex-wrap": "nowrap",
+        "margin": "var(--we-space-650) 0 0 0"
+      },
+      "resolved": {
+        "mt": {
+          "token": "650",
+          "var": "--we-space-650",
+          "px": 36
+        }
+      }
+    },
+    {
+      "id": "token.mt.650.retro",
+      "note": "a bundle token value resolved under the retro theme",
+      "props": {
+        "mt": "650"
+      },
+      "theme": "retro",
+      "direction": "row",
+      "style": {
+        "display": "flex",
+        "flex-direction": "row",
+        "flex-wrap": "nowrap",
+        "margin": "var(--we-space-650) 0 0 0"
+      },
+      "resolved": {
+        "mt": {
+          "token": "650",
+          "var": "--we-space-650",
+          "px": 36
+        }
+      }
+    },
+    {
+      "id": "token.mt.650.cyberpunk",
+      "note": "a bundle token value resolved under the cyberpunk theme",
+      "props": {
+        "mt": "650"
+      },
+      "theme": "cyberpunk",
+      "direction": "row",
+      "style": {
+        "display": "flex",
+        "flex-direction": "row",
+        "flex-wrap": "nowrap",
+        "margin": "var(--we-space-650) 0 0 0"
+      },
+      "resolved": {
+        "mt": {
+          "token": "650",
+          "var": "--we-space-650",
+          "px": 29.25
+        }
+      }
+    },
+    {
+      "id": "token.mt.650.glow",
+      "note": "a bundle token value resolved under the glow theme",
+      "props": {
+        "mt": "650"
+      },
+      "theme": "glow",
+      "direction": "row",
+      "style": {
+        "display": "flex",
+        "flex-direction": "row",
+        "flex-wrap": "nowrap",
+        "margin": "var(--we-space-650) 0 0 0"
+      },
+      "resolved": {
+        "mt": {
+          "token": "650",
+          "var": "--we-space-650",
+          "px": 36
+        }
+      }
+    },
+    {
+      "id": "token.mb.100.light",
+      "note": "a bundle token value resolved under the light theme",
+      "props": {
+        "mb": "100"
+      },
+      "theme": "light",
+      "direction": "row",
+      "style": {
+        "display": "flex",
+        "flex-direction": "row",
+        "flex-wrap": "nowrap",
+        "margin": "0 0 var(--we-space-100) 0"
+      },
+      "resolved": {
+        "mb": {
+          "token": "100",
+          "var": "--we-space-100",
+          "px": 4
+        }
+      }
+    },
+    {
+      "id": "token.mb.100.dark",
+      "note": "a bundle token value resolved under the dark theme",
+      "props": {
+        "mb": "100"
+      },
+      "theme": "dark",
+      "direction": "row",
+      "style": {
+        "display": "flex",
+        "flex-direction": "row",
+        "flex-wrap": "nowrap",
+        "margin": "0 0 var(--we-space-100) 0"
+      },
+      "resolved": {
+        "mb": {
+          "token": "100",
+          "var": "--we-space-100",
+          "px": 4
+        }
+      }
+    },
+    {
+      "id": "token.mb.100.black",
+      "note": "a bundle token value resolved under the black theme",
+      "props": {
+        "mb": "100"
+      },
+      "theme": "black",
+      "direction": "row",
+      "style": {
+        "display": "flex",
+        "flex-direction": "row",
+        "flex-wrap": "nowrap",
+        "margin": "0 0 var(--we-space-100) 0"
+      },
+      "resolved": {
+        "mb": {
+          "token": "100",
+          "var": "--we-space-100",
+          "px": 4
+        }
+      }
+    },
+    {
+      "id": "token.mb.100.retro",
+      "note": "a bundle token value resolved under the retro theme",
+      "props": {
+        "mb": "100"
+      },
+      "theme": "retro",
+      "direction": "row",
+      "style": {
+        "display": "flex",
+        "flex-direction": "row",
+        "flex-wrap": "nowrap",
+        "margin": "0 0 var(--we-space-100) 0"
+      },
+      "resolved": {
+        "mb": {
+          "token": "100",
+          "var": "--we-space-100",
+          "px": 4
+        }
+      }
+    },
+    {
+      "id": "token.mb.100.cyberpunk",
+      "note": "a bundle token value resolved under the cyberpunk theme",
+      "props": {
+        "mb": "100"
+      },
+      "theme": "cyberpunk",
+      "direction": "row",
+      "style": {
+        "display": "flex",
+        "flex-direction": "row",
+        "flex-wrap": "nowrap",
+        "margin": "0 0 var(--we-space-100) 0"
+      },
+      "resolved": {
+        "mb": {
+          "token": "100",
+          "var": "--we-space-100",
+          "px": 3.25
+        }
+      }
+    },
+    {
+      "id": "token.mb.100.glow",
+      "note": "a bundle token value resolved under the glow theme",
+      "props": {
+        "mb": "100"
+      },
+      "theme": "glow",
+      "direction": "row",
+      "style": {
+        "display": "flex",
+        "flex-direction": "row",
+        "flex-wrap": "nowrap",
+        "margin": "0 0 var(--we-space-100) 0"
+      },
+      "resolved": {
+        "mb": {
+          "token": "100",
+          "var": "--we-space-100",
+          "px": 4
+        }
+      }
+    },
+    {
+      "id": "token.mb.200.light",
+      "note": "a bundle token value resolved under the light theme",
+      "props": {
+        "mb": "200"
+      },
+      "theme": "light",
+      "direction": "row",
+      "style": {
+        "display": "flex",
+        "flex-direction": "row",
+        "flex-wrap": "nowrap",
+        "margin": "0 0 var(--we-space-200) 0"
+      },
+      "resolved": {
+        "mb": {
+          "token": "200",
+          "var": "--we-space-200",
+          "px": 8
+        }
+      }
+    },
+    {
+      "id": "token.mb.200.dark",
+      "note": "a bundle token value resolved under the dark theme",
+      "props": {
+        "mb": "200"
+      },
+      "theme": "dark",
+      "direction": "row",
+      "style": {
+        "display": "flex",
+        "flex-direction": "row",
+        "flex-wrap": "nowrap",
+        "margin": "0 0 var(--we-space-200) 0"
+      },
+      "resolved": {
+        "mb": {
+          "token": "200",
+          "var": "--we-space-200",
+          "px": 8
+        }
+      }
+    },
+    {
+      "id": "token.mb.200.black",
+      "note": "a bundle token value resolved under the black theme",
+      "props": {
+        "mb": "200"
+      },
+      "theme": "black",
+      "direction": "row",
+      "style": {
+        "display": "flex",
+        "flex-direction": "row",
+        "flex-wrap": "nowrap",
+        "margin": "0 0 var(--we-space-200) 0"
+      },
+      "resolved": {
+        "mb": {
+          "token": "200",
+          "var": "--we-space-200",
+          "px": 8
+        }
+      }
+    },
+    {
+      "id": "token.mb.200.retro",
+      "note": "a bundle token value resolved under the retro theme",
+      "props": {
+        "mb": "200"
+      },
+      "theme": "retro",
+      "direction": "row",
+      "style": {
+        "display": "flex",
+        "flex-direction": "row",
+        "flex-wrap": "nowrap",
+        "margin": "0 0 var(--we-space-200) 0"
+      },
+      "resolved": {
+        "mb": {
+          "token": "200",
+          "var": "--we-space-200",
+          "px": 8
+        }
+      }
+    },
+    {
+      "id": "token.mb.200.cyberpunk",
+      "note": "a bundle token value resolved under the cyberpunk theme",
+      "props": {
+        "mb": "200"
+      },
+      "theme": "cyberpunk",
+      "direction": "row",
+      "style": {
+        "display": "flex",
+        "flex-direction": "row",
+        "flex-wrap": "nowrap",
+        "margin": "0 0 var(--we-space-200) 0"
+      },
+      "resolved": {
+        "mb": {
+          "token": "200",
+          "var": "--we-space-200",
+          "px": 6.5
+        }
+      }
+    },
+    {
+      "id": "token.mb.200.glow",
+      "note": "a bundle token value resolved under the glow theme",
+      "props": {
+        "mb": "200"
+      },
+      "theme": "glow",
+      "direction": "row",
+      "style": {
+        "display": "flex",
+        "flex-direction": "row",
+        "flex-wrap": "nowrap",
+        "margin": "0 0 var(--we-space-200) 0"
+      },
+      "resolved": {
+        "mb": {
+          "token": "200",
+          "var": "--we-space-200",
+          "px": 8
+        }
+      }
+    },
+    {
       "id": "token.mb.300.light",
       "note": "a bundle token value resolved under the light theme",
       "props": {
@@ -5434,6 +6094,138 @@
           "token": "500",
           "var": "--we-space-500",
           "px": 24
+        }
+      }
+    },
+    {
+      "id": "token.mb.550.light",
+      "note": "a bundle token value resolved under the light theme",
+      "props": {
+        "mb": "550"
+      },
+      "theme": "light",
+      "direction": "row",
+      "style": {
+        "display": "flex",
+        "flex-direction": "row",
+        "flex-wrap": "nowrap",
+        "margin": "0 0 var(--we-space-550) 0"
+      },
+      "resolved": {
+        "mb": {
+          "token": "550",
+          "var": "--we-space-550",
+          "px": 28
+        }
+      }
+    },
+    {
+      "id": "token.mb.550.dark",
+      "note": "a bundle token value resolved under the dark theme",
+      "props": {
+        "mb": "550"
+      },
+      "theme": "dark",
+      "direction": "row",
+      "style": {
+        "display": "flex",
+        "flex-direction": "row",
+        "flex-wrap": "nowrap",
+        "margin": "0 0 var(--we-space-550) 0"
+      },
+      "resolved": {
+        "mb": {
+          "token": "550",
+          "var": "--we-space-550",
+          "px": 28
+        }
+      }
+    },
+    {
+      "id": "token.mb.550.black",
+      "note": "a bundle token value resolved under the black theme",
+      "props": {
+        "mb": "550"
+      },
+      "theme": "black",
+      "direction": "row",
+      "style": {
+        "display": "flex",
+        "flex-direction": "row",
+        "flex-wrap": "nowrap",
+        "margin": "0 0 var(--we-space-550) 0"
+      },
+      "resolved": {
+        "mb": {
+          "token": "550",
+          "var": "--we-space-550",
+          "px": 28
+        }
+      }
+    },
+    {
+      "id": "token.mb.550.retro",
+      "note": "a bundle token value resolved under the retro theme",
+      "props": {
+        "mb": "550"
+      },
+      "theme": "retro",
+      "direction": "row",
+      "style": {
+        "display": "flex",
+        "flex-direction": "row",
+        "flex-wrap": "nowrap",
+        "margin": "0 0 var(--we-space-550) 0"
+      },
+      "resolved": {
+        "mb": {
+          "token": "550",
+          "var": "--we-space-550",
+          "px": 28
+        }
+      }
+    },
+    {
+      "id": "token.mb.550.cyberpunk",
+      "note": "a bundle token value resolved under the cyberpunk theme",
+      "props": {
+        "mb": "550"
+      },
+      "theme": "cyberpunk",
+      "direction": "row",
+      "style": {
+        "display": "flex",
+        "flex-direction": "row",
+        "flex-wrap": "nowrap",
+        "margin": "0 0 var(--we-space-550) 0"
+      },
+      "resolved": {
+        "mb": {
+          "token": "550",
+          "var": "--we-space-550",
+          "px": 22.75
+        }
+      }
+    },
+    {
+      "id": "token.mb.550.glow",
+      "note": "a bundle token value resolved under the glow theme",
+      "props": {
+        "mb": "550"
+      },
+      "theme": "glow",
+      "direction": "row",
+      "style": {
+        "display": "flex",
+        "flex-direction": "row",
+        "flex-wrap": "nowrap",
+        "margin": "0 0 var(--we-space-550) 0"
+      },
+      "resolved": {
+        "mb": {
+          "token": "550",
+          "var": "--we-space-550",
+          "px": 28
         }
       }
     },
@@ -6626,6 +7418,138 @@
       }
     },
     {
+      "id": "token.pb.850.light",
+      "note": "a bundle token value resolved under the light theme",
+      "props": {
+        "pb": "850"
+      },
+      "theme": "light",
+      "direction": "row",
+      "style": {
+        "display": "flex",
+        "flex-direction": "row",
+        "flex-wrap": "nowrap",
+        "padding": "0 0 var(--we-space-850) 0"
+      },
+      "resolved": {
+        "pb": {
+          "token": "850",
+          "var": "--we-space-850",
+          "px": 56
+        }
+      }
+    },
+    {
+      "id": "token.pb.850.dark",
+      "note": "a bundle token value resolved under the dark theme",
+      "props": {
+        "pb": "850"
+      },
+      "theme": "dark",
+      "direction": "row",
+      "style": {
+        "display": "flex",
+        "flex-direction": "row",
+        "flex-wrap": "nowrap",
+        "padding": "0 0 var(--we-space-850) 0"
+      },
+      "resolved": {
+        "pb": {
+          "token": "850",
+          "var": "--we-space-850",
+          "px": 56
+        }
+      }
+    },
+    {
+      "id": "token.pb.850.black",
+      "note": "a bundle token value resolved under the black theme",
+      "props": {
+        "pb": "850"
+      },
+      "theme": "black",
+      "direction": "row",
+      "style": {
+        "display": "flex",
+        "flex-direction": "row",
+        "flex-wrap": "nowrap",
+        "padding": "0 0 var(--we-space-850) 0"
+      },
+      "resolved": {
+        "pb": {
+          "token": "850",
+          "var": "--we-space-850",
+          "px": 56
+        }
+      }
+    },
+    {
+      "id": "token.pb.850.retro",
+      "note": "a bundle token value resolved under the retro theme",
+      "props": {
+        "pb": "850"
+      },
+      "theme": "retro",
+      "direction": "row",
+      "style": {
+        "display": "flex",
+        "flex-direction": "row",
+        "flex-wrap": "nowrap",
+        "padding": "0 0 var(--we-space-850) 0"
+      },
+      "resolved": {
+        "pb": {
+          "token": "850",
+          "var": "--we-space-850",
+          "px": 56
+        }
+      }
+    },
+    {
+      "id": "token.pb.850.cyberpunk",
+      "note": "a bundle token value resolved under the cyberpunk theme",
+      "props": {
+        "pb": "850"
+      },
+      "theme": "cyberpunk",
+      "direction": "row",
+      "style": {
+        "display": "flex",
+        "flex-direction": "row",
+        "flex-wrap": "nowrap",
+        "padding": "0 0 var(--we-space-850) 0"
+      },
+      "resolved": {
+        "pb": {
+          "token": "850",
+          "var": "--we-space-850",
+          "px": 45.5
+        }
+      }
+    },
+    {
+      "id": "token.pb.850.glow",
+      "note": "a bundle token value resolved under the glow theme",
+      "props": {
+        "pb": "850"
+      },
+      "theme": "glow",
+      "direction": "row",
+      "style": {
+        "display": "flex",
+        "flex-direction": "row",
+        "flex-wrap": "nowrap",
+        "padding": "0 0 var(--we-space-850) 0"
+      },
+      "resolved": {
+        "pb": {
+          "token": "850",
+          "var": "--we-space-850",
+          "px": 56
+        }
+      }
+    },
+    {
       "id": "token.pl.300.light",
       "note": "a bundle token value resolved under the light theme",
       "props": {
@@ -6754,6 +7678,138 @@
           "token": "300",
           "var": "--we-space-300",
           "px": 12
+        }
+      }
+    },
+    {
+      "id": "token.pl.350.light",
+      "note": "a bundle token value resolved under the light theme",
+      "props": {
+        "pl": "350"
+      },
+      "theme": "light",
+      "direction": "row",
+      "style": {
+        "display": "flex",
+        "flex-direction": "row",
+        "flex-wrap": "nowrap",
+        "padding": "0 0 0 var(--we-space-350)"
+      },
+      "resolved": {
+        "pl": {
+          "token": "350",
+          "var": "--we-space-350",
+          "px": 14
+        }
+      }
+    },
+    {
+      "id": "token.pl.350.dark",
+      "note": "a bundle token value resolved under the dark theme",
+      "props": {
+        "pl": "350"
+      },
+      "theme": "dark",
+      "direction": "row",
+      "style": {
+        "display": "flex",
+        "flex-direction": "row",
+        "flex-wrap": "nowrap",
+        "padding": "0 0 0 var(--we-space-350)"
+      },
+      "resolved": {
+        "pl": {
+          "token": "350",
+          "var": "--we-space-350",
+          "px": 14
+        }
+      }
+    },
+    {
+      "id": "token.pl.350.black",
+      "note": "a bundle token value resolved under the black theme",
+      "props": {
+        "pl": "350"
+      },
+      "theme": "black",
+      "direction": "row",
+      "style": {
+        "display": "flex",
+        "flex-direction": "row",
+        "flex-wrap": "nowrap",
+        "padding": "0 0 0 var(--we-space-350)"
+      },
+      "resolved": {
+        "pl": {
+          "token": "350",
+          "var": "--we-space-350",
+          "px": 14
+        }
+      }
+    },
+    {
+      "id": "token.pl.350.retro",
+      "note": "a bundle token value resolved under the retro theme",
+      "props": {
+        "pl": "350"
+      },
+      "theme": "retro",
+      "direction": "row",
+      "style": {
+        "display": "flex",
+        "flex-direction": "row",
+        "flex-wrap": "nowrap",
+        "padding": "0 0 0 var(--we-space-350)"
+      },
+      "resolved": {
+        "pl": {
+          "token": "350",
+          "var": "--we-space-350",
+          "px": 14
+        }
+      }
+    },
+    {
+      "id": "token.pl.350.cyberpunk",
+      "note": "a bundle token value resolved under the cyberpunk theme",
+      "props": {
+        "pl": "350"
+      },
+      "theme": "cyberpunk",
+      "direction": "row",
+      "style": {
+        "display": "flex",
+        "flex-direction": "row",
+        "flex-wrap": "nowrap",
+        "padding": "0 0 0 var(--we-space-350)"
+      },
+      "resolved": {
+        "pl": {
+          "token": "350",
+          "var": "--we-space-350",
+          "px": 11.375
+        }
+      }
+    },
+    {
+      "id": "token.pl.350.glow",
+      "note": "a bundle token value resolved under the glow theme",
+      "props": {
+        "pl": "350"
+      },
+      "theme": "glow",
+      "direction": "row",
+      "style": {
+        "display": "flex",
+        "flex-direction": "row",
+        "flex-wrap": "nowrap",
+        "padding": "0 0 0 var(--we-space-350)"
+      },
+      "resolved": {
+        "pl": {
+          "token": "350",
+          "var": "--we-space-350",
+          "px": 14
         }
       }
     },
@@ -7682,6 +8738,138 @@
       }
     },
     {
+      "id": "token.pt.450.light",
+      "note": "a bundle token value resolved under the light theme",
+      "props": {
+        "pt": "450"
+      },
+      "theme": "light",
+      "direction": "row",
+      "style": {
+        "display": "flex",
+        "flex-direction": "row",
+        "flex-wrap": "nowrap",
+        "padding": "var(--we-space-450) 0 0 0"
+      },
+      "resolved": {
+        "pt": {
+          "token": "450",
+          "var": "--we-space-450",
+          "px": 20
+        }
+      }
+    },
+    {
+      "id": "token.pt.450.dark",
+      "note": "a bundle token value resolved under the dark theme",
+      "props": {
+        "pt": "450"
+      },
+      "theme": "dark",
+      "direction": "row",
+      "style": {
+        "display": "flex",
+        "flex-direction": "row",
+        "flex-wrap": "nowrap",
+        "padding": "var(--we-space-450) 0 0 0"
+      },
+      "resolved": {
+        "pt": {
+          "token": "450",
+          "var": "--we-space-450",
+          "px": 20
+        }
+      }
+    },
+    {
+      "id": "token.pt.450.black",
+      "note": "a bundle token value resolved under the black theme",
+      "props": {
+        "pt": "450"
+      },
+      "theme": "black",
+      "direction": "row",
+      "style": {
+        "display": "flex",
+        "flex-direction": "row",
+        "flex-wrap": "nowrap",
+        "padding": "var(--we-space-450) 0 0 0"
+      },
+      "resolved": {
+        "pt": {
+          "token": "450",
+          "var": "--we-space-450",
+          "px": 20
+        }
+      }
+    },
+    {
+      "id": "token.pt.450.retro",
+      "note": "a bundle token value resolved under the retro theme",
+      "props": {
+        "pt": "450"
+      },
+      "theme": "retro",
+      "direction": "row",
+      "style": {
+        "display": "flex",
+        "flex-direction": "row",
+        "flex-wrap": "nowrap",
+        "padding": "var(--we-space-450) 0 0 0"
+      },
+      "resolved": {
+        "pt": {
+          "token": "450",
+          "var": "--we-space-450",
+          "px": 20
+        }
+      }
+    },
+    {
+      "id": "token.pt.450.cyberpunk",
+      "note": "a bundle token value resolved under the cyberpunk theme",
+      "props": {
+        "pt": "450"
+      },
+      "theme": "cyberpunk",
+      "direction": "row",
+      "style": {
+        "display": "flex",
+        "flex-direction": "row",
+        "flex-wrap": "nowrap",
+        "padding": "var(--we-space-450) 0 0 0"
+      },
+      "resolved": {
+        "pt": {
+          "token": "450",
+          "var": "--we-space-450",
+          "px": 16.25
+        }
+      }
+    },
+    {
+      "id": "token.pt.450.glow",
+      "note": "a bundle token value resolved under the glow theme",
+      "props": {
+        "pt": "450"
+      },
+      "theme": "glow",
+      "direction": "row",
+      "style": {
+        "display": "flex",
+        "flex-direction": "row",
+        "flex-wrap": "nowrap",
+        "padding": "var(--we-space-450) 0 0 0"
+      },
+      "resolved": {
+        "pt": {
+          "token": "450",
+          "var": "--we-space-450",
+          "px": 20
+        }
+      }
+    },
+    {
       "id": "token.pt.500.light",
       "note": "a bundle token value resolved under the light theme",
       "props": {
@@ -7942,6 +9130,270 @@
           "token": "100",
           "var": "--we-space-100",
           "px": 4
+        }
+      }
+    },
+    {
+      "id": "token.pr.300.light",
+      "note": "a bundle token value resolved under the light theme",
+      "props": {
+        "pr": "300"
+      },
+      "theme": "light",
+      "direction": "row",
+      "style": {
+        "display": "flex",
+        "flex-direction": "row",
+        "flex-wrap": "nowrap",
+        "padding": "0 var(--we-space-300) 0 0"
+      },
+      "resolved": {
+        "pr": {
+          "token": "300",
+          "var": "--we-space-300",
+          "px": 12
+        }
+      }
+    },
+    {
+      "id": "token.pr.300.dark",
+      "note": "a bundle token value resolved under the dark theme",
+      "props": {
+        "pr": "300"
+      },
+      "theme": "dark",
+      "direction": "row",
+      "style": {
+        "display": "flex",
+        "flex-direction": "row",
+        "flex-wrap": "nowrap",
+        "padding": "0 var(--we-space-300) 0 0"
+      },
+      "resolved": {
+        "pr": {
+          "token": "300",
+          "var": "--we-space-300",
+          "px": 12
+        }
+      }
+    },
+    {
+      "id": "token.pr.300.black",
+      "note": "a bundle token value resolved under the black theme",
+      "props": {
+        "pr": "300"
+      },
+      "theme": "black",
+      "direction": "row",
+      "style": {
+        "display": "flex",
+        "flex-direction": "row",
+        "flex-wrap": "nowrap",
+        "padding": "0 var(--we-space-300) 0 0"
+      },
+      "resolved": {
+        "pr": {
+          "token": "300",
+          "var": "--we-space-300",
+          "px": 12
+        }
+      }
+    },
+    {
+      "id": "token.pr.300.retro",
+      "note": "a bundle token value resolved under the retro theme",
+      "props": {
+        "pr": "300"
+      },
+      "theme": "retro",
+      "direction": "row",
+      "style": {
+        "display": "flex",
+        "flex-direction": "row",
+        "flex-wrap": "nowrap",
+        "padding": "0 var(--we-space-300) 0 0"
+      },
+      "resolved": {
+        "pr": {
+          "token": "300",
+          "var": "--we-space-300",
+          "px": 12
+        }
+      }
+    },
+    {
+      "id": "token.pr.300.cyberpunk",
+      "note": "a bundle token value resolved under the cyberpunk theme",
+      "props": {
+        "pr": "300"
+      },
+      "theme": "cyberpunk",
+      "direction": "row",
+      "style": {
+        "display": "flex",
+        "flex-direction": "row",
+        "flex-wrap": "nowrap",
+        "padding": "0 var(--we-space-300) 0 0"
+      },
+      "resolved": {
+        "pr": {
+          "token": "300",
+          "var": "--we-space-300",
+          "px": 9.75
+        }
+      }
+    },
+    {
+      "id": "token.pr.300.glow",
+      "note": "a bundle token value resolved under the glow theme",
+      "props": {
+        "pr": "300"
+      },
+      "theme": "glow",
+      "direction": "row",
+      "style": {
+        "display": "flex",
+        "flex-direction": "row",
+        "flex-wrap": "nowrap",
+        "padding": "0 var(--we-space-300) 0 0"
+      },
+      "resolved": {
+        "pr": {
+          "token": "300",
+          "var": "--we-space-300",
+          "px": 12
+        }
+      }
+    },
+    {
+      "id": "token.pr.350.light",
+      "note": "a bundle token value resolved under the light theme",
+      "props": {
+        "pr": "350"
+      },
+      "theme": "light",
+      "direction": "row",
+      "style": {
+        "display": "flex",
+        "flex-direction": "row",
+        "flex-wrap": "nowrap",
+        "padding": "0 var(--we-space-350) 0 0"
+      },
+      "resolved": {
+        "pr": {
+          "token": "350",
+          "var": "--we-space-350",
+          "px": 14
+        }
+      }
+    },
+    {
+      "id": "token.pr.350.dark",
+      "note": "a bundle token value resolved under the dark theme",
+      "props": {
+        "pr": "350"
+      },
+      "theme": "dark",
+      "direction": "row",
+      "style": {
+        "display": "flex",
+        "flex-direction": "row",
+        "flex-wrap": "nowrap",
+        "padding": "0 var(--we-space-350) 0 0"
+      },
+      "resolved": {
+        "pr": {
+          "token": "350",
+          "var": "--we-space-350",
+          "px": 14
+        }
+      }
+    },
+    {
+      "id": "token.pr.350.black",
+      "note": "a bundle token value resolved under the black theme",
+      "props": {
+        "pr": "350"
+      },
+      "theme": "black",
+      "direction": "row",
+      "style": {
+        "display": "flex",
+        "flex-direction": "row",
+        "flex-wrap": "nowrap",
+        "padding": "0 var(--we-space-350) 0 0"
+      },
+      "resolved": {
+        "pr": {
+          "token": "350",
+          "var": "--we-space-350",
+          "px": 14
+        }
+      }
+    },
+    {
+      "id": "token.pr.350.retro",
+      "note": "a bundle token value resolved under the retro theme",
+      "props": {
+        "pr": "350"
+      },
+      "theme": "retro",
+      "direction": "row",
+      "style": {
+        "display": "flex",
+        "flex-direction": "row",
+        "flex-wrap": "nowrap",
+        "padding": "0 var(--we-space-350) 0 0"
+      },
+      "resolved": {
+        "pr": {
+          "token": "350",
+          "var": "--we-space-350",
+          "px": 14
+        }
+      }
+    },
+    {
+      "id": "token.pr.350.cyberpunk",
+      "note": "a bundle token value resolved under the cyberpunk theme",
+      "props": {
+        "pr": "350"
+      },
+      "theme": "cyberpunk",
+      "direction": "row",
+      "style": {
+        "display": "flex",
+        "flex-direction": "row",
+        "flex-wrap": "nowrap",
+        "padding": "0 var(--we-space-350) 0 0"
+      },
+      "resolved": {
+        "pr": {
+          "token": "350",
+          "var": "--we-space-350",
+          "px": 11.375
+        }
+      }
+    },
+    {
+      "id": "token.pr.350.glow",
+      "note": "a bundle token value resolved under the glow theme",
+      "props": {
+        "pr": "350"
+      },
+      "theme": "glow",
+      "direction": "row",
+      "style": {
+        "display": "flex",
+        "flex-direction": "row",
+        "flex-wrap": "nowrap",
+        "padding": "0 var(--we-space-350) 0 0"
+      },
+      "resolved": {
+        "pr": {
+          "token": "350",
+          "var": "--we-space-350",
+          "px": 14
         }
       }
     },
@@ -9530,6 +10982,138 @@
       }
     },
     {
+      "id": "token.fontSize.150.light",
+      "note": "a bundle token value resolved under the light theme",
+      "props": {
+        "fontSize": "150"
+      },
+      "theme": "light",
+      "direction": "row",
+      "style": {
+        "display": "flex",
+        "flex-direction": "row",
+        "flex-wrap": "nowrap",
+        "font-size": "var(--we-font-size-150)"
+      },
+      "resolved": {
+        "fontSize": {
+          "token": "150",
+          "var": "--we-font-size-150",
+          "px": 13
+        }
+      }
+    },
+    {
+      "id": "token.fontSize.150.dark",
+      "note": "a bundle token value resolved under the dark theme",
+      "props": {
+        "fontSize": "150"
+      },
+      "theme": "dark",
+      "direction": "row",
+      "style": {
+        "display": "flex",
+        "flex-direction": "row",
+        "flex-wrap": "nowrap",
+        "font-size": "var(--we-font-size-150)"
+      },
+      "resolved": {
+        "fontSize": {
+          "token": "150",
+          "var": "--we-font-size-150",
+          "px": 13
+        }
+      }
+    },
+    {
+      "id": "token.fontSize.150.black",
+      "note": "a bundle token value resolved under the black theme",
+      "props": {
+        "fontSize": "150"
+      },
+      "theme": "black",
+      "direction": "row",
+      "style": {
+        "display": "flex",
+        "flex-direction": "row",
+        "flex-wrap": "nowrap",
+        "font-size": "var(--we-font-size-150)"
+      },
+      "resolved": {
+        "fontSize": {
+          "token": "150",
+          "var": "--we-font-size-150",
+          "px": 13
+        }
+      }
+    },
+    {
+      "id": "token.fontSize.150.retro",
+      "note": "a bundle token value resolved under the retro theme",
+      "props": {
+        "fontSize": "150"
+      },
+      "theme": "retro",
+      "direction": "row",
+      "style": {
+        "display": "flex",
+        "flex-direction": "row",
+        "flex-wrap": "nowrap",
+        "font-size": "var(--we-font-size-150)"
+      },
+      "resolved": {
+        "fontSize": {
+          "token": "150",
+          "var": "--we-font-size-150",
+          "px": 13
+        }
+      }
+    },
+    {
+      "id": "token.fontSize.150.cyberpunk",
+      "note": "a bundle token value resolved under the cyberpunk theme",
+      "props": {
+        "fontSize": "150"
+      },
+      "theme": "cyberpunk",
+      "direction": "row",
+      "style": {
+        "display": "flex",
+        "flex-direction": "row",
+        "flex-wrap": "nowrap",
+        "font-size": "var(--we-font-size-150)"
+      },
+      "resolved": {
+        "fontSize": {
+          "token": "150",
+          "var": "--we-font-size-150",
+          "px": 10.5625
+        }
+      }
+    },
+    {
+      "id": "token.fontSize.150.glow",
+      "note": "a bundle token value resolved under the glow theme",
+      "props": {
+        "fontSize": "150"
+      },
+      "theme": "glow",
+      "direction": "row",
+      "style": {
+        "display": "flex",
+        "flex-direction": "row",
+        "flex-wrap": "nowrap",
+        "font-size": "var(--we-font-size-150)"
+      },
+      "resolved": {
+        "fontSize": {
+          "token": "150",
+          "var": "--we-font-size-150",
+          "px": 13
+        }
+      }
+    },
+    {
       "id": "token.fontSize.200.light",
       "note": "a bundle token value resolved under the light theme",
       "props": {
@@ -9794,6 +11378,138 @@
       }
     },
     {
+      "id": "token.fontSize.350.light",
+      "note": "a bundle token value resolved under the light theme",
+      "props": {
+        "fontSize": "350"
+      },
+      "theme": "light",
+      "direction": "row",
+      "style": {
+        "display": "flex",
+        "flex-direction": "row",
+        "flex-wrap": "nowrap",
+        "font-size": "var(--we-font-size-350)"
+      },
+      "resolved": {
+        "fontSize": {
+          "token": "350",
+          "var": "--we-font-size-350",
+          "px": 17
+        }
+      }
+    },
+    {
+      "id": "token.fontSize.350.dark",
+      "note": "a bundle token value resolved under the dark theme",
+      "props": {
+        "fontSize": "350"
+      },
+      "theme": "dark",
+      "direction": "row",
+      "style": {
+        "display": "flex",
+        "flex-direction": "row",
+        "flex-wrap": "nowrap",
+        "font-size": "var(--we-font-size-350)"
+      },
+      "resolved": {
+        "fontSize": {
+          "token": "350",
+          "var": "--we-font-size-350",
+          "px": 17
+        }
+      }
+    },
+    {
+      "id": "token.fontSize.350.black",
+      "note": "a bundle token value resolved under the black theme",
+      "props": {
+        "fontSize": "350"
+      },
+      "theme": "black",
+      "direction": "row",
+      "style": {
+        "display": "flex",
+        "flex-direction": "row",
+        "flex-wrap": "nowrap",
+        "font-size": "var(--we-font-size-350)"
+      },
+      "resolved": {
+        "fontSize": {
+          "token": "350",
+          "var": "--we-font-size-350",
+          "px": 17
+        }
+      }
+    },
+    {
+      "id": "token.fontSize.350.retro",
+      "note": "a bundle token value resolved under the retro theme",
+      "props": {
+        "fontSize": "350"
+      },
+      "theme": "retro",
+      "direction": "row",
+      "style": {
+        "display": "flex",
+        "flex-direction": "row",
+        "flex-wrap": "nowrap",
+        "font-size": "var(--we-font-size-350)"
+      },
+      "resolved": {
+        "fontSize": {
+          "token": "350",
+          "var": "--we-font-size-350",
+          "px": 17
+        }
+      }
+    },
+    {
+      "id": "token.fontSize.350.cyberpunk",
+      "note": "a bundle token value resolved under the cyberpunk theme",
+      "props": {
+        "fontSize": "350"
+      },
+      "theme": "cyberpunk",
+      "direction": "row",
+      "style": {
+        "display": "flex",
+        "flex-direction": "row",
+        "flex-wrap": "nowrap",
+        "font-size": "var(--we-font-size-350)"
+      },
+      "resolved": {
+        "fontSize": {
+          "token": "350",
+          "var": "--we-font-size-350",
+          "px": 13.8125
+        }
+      }
+    },
+    {
+      "id": "token.fontSize.350.glow",
+      "note": "a bundle token value resolved under the glow theme",
+      "props": {
+        "fontSize": "350"
+      },
+      "theme": "glow",
+      "direction": "row",
+      "style": {
+        "display": "flex",
+        "flex-direction": "row",
+        "flex-wrap": "nowrap",
+        "font-size": "var(--we-font-size-350)"
+      },
+      "resolved": {
+        "fontSize": {
+          "token": "350",
+          "var": "--we-font-size-350",
+          "px": 17
+        }
+      }
+    },
+    {
       "id": "token.fontSize.400.light",
       "note": "a bundle token value resolved under the light theme",
       "props": {
@@ -9922,6 +11638,270 @@
           "token": "400",
           "var": "--we-font-size-400",
           "px": 18
+        }
+      }
+    },
+    {
+      "id": "token.fontSize.500.light",
+      "note": "a bundle token value resolved under the light theme",
+      "props": {
+        "fontSize": "500"
+      },
+      "theme": "light",
+      "direction": "row",
+      "style": {
+        "display": "flex",
+        "flex-direction": "row",
+        "flex-wrap": "nowrap",
+        "font-size": "var(--we-font-size-500)"
+      },
+      "resolved": {
+        "fontSize": {
+          "token": "500",
+          "var": "--we-font-size-500",
+          "px": 20
+        }
+      }
+    },
+    {
+      "id": "token.fontSize.500.dark",
+      "note": "a bundle token value resolved under the dark theme",
+      "props": {
+        "fontSize": "500"
+      },
+      "theme": "dark",
+      "direction": "row",
+      "style": {
+        "display": "flex",
+        "flex-direction": "row",
+        "flex-wrap": "nowrap",
+        "font-size": "var(--we-font-size-500)"
+      },
+      "resolved": {
+        "fontSize": {
+          "token": "500",
+          "var": "--we-font-size-500",
+          "px": 20
+        }
+      }
+    },
+    {
+      "id": "token.fontSize.500.black",
+      "note": "a bundle token value resolved under the black theme",
+      "props": {
+        "fontSize": "500"
+      },
+      "theme": "black",
+      "direction": "row",
+      "style": {
+        "display": "flex",
+        "flex-direction": "row",
+        "flex-wrap": "nowrap",
+        "font-size": "var(--we-font-size-500)"
+      },
+      "resolved": {
+        "fontSize": {
+          "token": "500",
+          "var": "--we-font-size-500",
+          "px": 20
+        }
+      }
+    },
+    {
+      "id": "token.fontSize.500.retro",
+      "note": "a bundle token value resolved under the retro theme",
+      "props": {
+        "fontSize": "500"
+      },
+      "theme": "retro",
+      "direction": "row",
+      "style": {
+        "display": "flex",
+        "flex-direction": "row",
+        "flex-wrap": "nowrap",
+        "font-size": "var(--we-font-size-500)"
+      },
+      "resolved": {
+        "fontSize": {
+          "token": "500",
+          "var": "--we-font-size-500",
+          "px": 20
+        }
+      }
+    },
+    {
+      "id": "token.fontSize.500.cyberpunk",
+      "note": "a bundle token value resolved under the cyberpunk theme",
+      "props": {
+        "fontSize": "500"
+      },
+      "theme": "cyberpunk",
+      "direction": "row",
+      "style": {
+        "display": "flex",
+        "flex-direction": "row",
+        "flex-wrap": "nowrap",
+        "font-size": "var(--we-font-size-500)"
+      },
+      "resolved": {
+        "fontSize": {
+          "token": "500",
+          "var": "--we-font-size-500",
+          "px": 16.25
+        }
+      }
+    },
+    {
+      "id": "token.fontSize.500.glow",
+      "note": "a bundle token value resolved under the glow theme",
+      "props": {
+        "fontSize": "500"
+      },
+      "theme": "glow",
+      "direction": "row",
+      "style": {
+        "display": "flex",
+        "flex-direction": "row",
+        "flex-wrap": "nowrap",
+        "font-size": "var(--we-font-size-500)"
+      },
+      "resolved": {
+        "fontSize": {
+          "token": "500",
+          "var": "--we-font-size-500",
+          "px": 20
+        }
+      }
+    },
+    {
+      "id": "token.fontSize.600.light",
+      "note": "a bundle token value resolved under the light theme",
+      "props": {
+        "fontSize": "600"
+      },
+      "theme": "light",
+      "direction": "row",
+      "style": {
+        "display": "flex",
+        "flex-direction": "row",
+        "flex-wrap": "nowrap",
+        "font-size": "var(--we-font-size-600)"
+      },
+      "resolved": {
+        "fontSize": {
+          "token": "600",
+          "var": "--we-font-size-600",
+          "px": 24
+        }
+      }
+    },
+    {
+      "id": "token.fontSize.600.dark",
+      "note": "a bundle token value resolved under the dark theme",
+      "props": {
+        "fontSize": "600"
+      },
+      "theme": "dark",
+      "direction": "row",
+      "style": {
+        "display": "flex",
+        "flex-direction": "row",
+        "flex-wrap": "nowrap",
+        "font-size": "var(--we-font-size-600)"
+      },
+      "resolved": {
+        "fontSize": {
+          "token": "600",
+          "var": "--we-font-size-600",
+          "px": 24
+        }
+      }
+    },
+    {
+      "id": "token.fontSize.600.black",
+      "note": "a bundle token value resolved under the black theme",
+      "props": {
+        "fontSize": "600"
+      },
+      "theme": "black",
+      "direction": "row",
+      "style": {
+        "display": "flex",
+        "flex-direction": "row",
+        "flex-wrap": "nowrap",
+        "font-size": "var(--we-font-size-600)"
+      },
+      "resolved": {
+        "fontSize": {
+          "token": "600",
+          "var": "--we-font-size-600",
+          "px": 24
+        }
+      }
+    },
+    {
+      "id": "token.fontSize.600.retro",
+      "note": "a bundle token value resolved under the retro theme",
+      "props": {
+        "fontSize": "600"
+      },
+      "theme": "retro",
+      "direction": "row",
+      "style": {
+        "display": "flex",
+        "flex-direction": "row",
+        "flex-wrap": "nowrap",
+        "font-size": "var(--we-font-size-600)"
+      },
+      "resolved": {
+        "fontSize": {
+          "token": "600",
+          "var": "--we-font-size-600",
+          "px": 24
+        }
+      }
+    },
+    {
+      "id": "token.fontSize.600.cyberpunk",
+      "note": "a bundle token value resolved under the cyberpunk theme",
+      "props": {
+        "fontSize": "600"
+      },
+      "theme": "cyberpunk",
+      "direction": "row",
+      "style": {
+        "display": "flex",
+        "flex-direction": "row",
+        "flex-wrap": "nowrap",
+        "font-size": "var(--we-font-size-600)"
+      },
+      "resolved": {
+        "fontSize": {
+          "token": "600",
+          "var": "--we-font-size-600",
+          "px": 19.5
+        }
+      }
+    },
+    {
+      "id": "token.fontSize.600.glow",
+      "note": "a bundle token value resolved under the glow theme",
+      "props": {
+        "fontSize": "600"
+      },
+      "theme": "glow",
+      "direction": "row",
+      "style": {
+        "display": "flex",
+        "flex-direction": "row",
+        "flex-wrap": "nowrap",
+        "font-size": "var(--we-font-size-600)"
+      },
+      "resolved": {
+        "fontSize": {
+          "token": "600",
+          "var": "--we-font-size-600",
+          "px": 24
         }
       }
     },

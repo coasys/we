@@ -25,7 +25,7 @@ export const cornerMementer: SchemaNode = {
     variant: 'bare',
     label: 'Mementer',
     onClick: goTo('~/mementer'),
-    p: '6px',
+    p: '150',
     bg: 'surface',
     r: '18px',
     shadow: '0 2px 12px rgb(0 0 0 / 0.18)',

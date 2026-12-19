@@ -83,13 +83,13 @@ const countPill = (count: string, signal = false): SchemaNode =>
       {
         minWidth: '20px',
         height: '20px',
-        px: '6px',
+        px: '150',
         r: 'pill',
         ax: 'center',
         ay: 'center',
         bg: signal ? 'warning' : 'surface-inverse',
       },
-      t({ fontSize: '11px', fontWeight: 'bold', color: signal ? 'on-warning' : 'on-inverse' }, $(count)),
+      t({ fontSize: '50', fontWeight: 'bold', color: signal ? 'on-warning' : 'on-inverse' }, $(count)),
     ),
   );
 
@@ -143,7 +143,7 @@ const sidebar: SchemaNode = col(
       $('spaceSettings.currentSpace.name'),
     ),
     row(
-      { gap: '6px', ay: 'center' },
+      { gap: '150', ay: 'center' },
       row({ width: '7px', height: '7px', r: 'full', bg: 'success' }),
       t(
         { fontSize: '100', color: 'text-muted' },
@@ -177,7 +177,7 @@ const sidebar: SchemaNode = col(
   ),
   // The pages.
   col(
-    { gap: '2px' },
+    { gap: '50' },
     each(
       PAGES,
       'page',
@@ -274,7 +274,7 @@ const phoneBar: SchemaNode = row(
     'page',
     press(
       OPEN_PAGE,
-      { direction: 'column', gap: '2px', ay: 'center', px: '300', py: '100', r: '400' },
+      { direction: 'column', gap: '50', ay: 'center', px: '300', py: '100', r: '400' },
       [
         row(
           { position: 'relative' },

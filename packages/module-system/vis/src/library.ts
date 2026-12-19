@@ -44,7 +44,7 @@ export function chartKey(items: KeyItem[]): SchemaNode {
     children: items.map((item) => ({
       type: 'Row',
       props: { gap: '200', ay: 'center' },
-      children: [swatch(item), text(item.label, { fontSize: '12px', color: 'text-muted' })],
+      children: [swatch(item), text(item.label, { fontSize: '100', color: 'text-muted' })],
     })),
   };
 }
@@ -119,7 +119,7 @@ export function chartCard(o: ChartCardOptions): SchemaNode {
         type: 'Column',
         props: { gap: '100' },
         children: [
-          text(o.title, { fontSize: '15px', fontWeight: '600', color: 'text' }),
+          text(o.title, { fontSize: '250', fontWeight: '600', color: 'text' }),
           ...(o.subtitle ? [text(o.subtitle, { fontSize: '12.5px', color: 'text-muted' })] : []),
         ],
       },
@@ -165,7 +165,7 @@ export function viewSwitch(options: string[], selected: string): SchemaNode {
     children: options.map((o) => ({
       type: 'Column',
       props: { px: '300', py: '100', r: '200', ...(o === selected ? { bg: 'surface-sunken' } : {}) },
-      children: [text(o, { fontSize: '11px', color: o === selected ? 'text' : 'text-muted' })],
+      children: [text(o, { fontSize: '50', color: o === selected ? 'text' : 'text-muted' })],
     })),
   };
 }
@@ -457,7 +457,7 @@ export function sparklineList(o: SparklineListOptions): SchemaNode {
   const f = (name: string) => ({ $: `${as}.${name}` });
   const cols = o.columns ?? ['Channel', 'Posts', 'vs prior', 'Last 30 days'];
   const head = (label: string, align: 'start' | 'end' = 'start') =>
-    text(label, { fontSize: '11px', color: 'text-muted', textAlign: align === 'end' ? 'right' : 'left' });
+    text(label, { fontSize: '50', color: 'text-muted', textAlign: align === 'end' ? 'right' : 'left' });
   const grid = { template: '1fr 56px 64px 124px', gap: '300', ay: 'center' };
   return chartCard({
     title: o.title ?? 'Channel activity',
@@ -482,20 +482,20 @@ export function sparklineList(o: SparklineListOptions): SchemaNode {
                 {
                   type: 'Column',
                   children: [
-                    text(f(o.name ?? 'name') as never, { fontSize: '13px', color: 'text' }),
+                    text(f(o.name ?? 'name') as never, { fontSize: '150', color: 'text' }),
                     text({ $: `${as}.${o.detail ?? 'members'} + ' members'` } as never, {
-                      fontSize: '11px',
+                      fontSize: '50',
                       color: 'text-muted',
                     }),
                   ],
                 },
-                text(f(o.value ?? 'posts') as never, { fontSize: '13px', fontWeight: '600', textAlign: 'right' }),
+                text(f(o.value ?? 'posts') as never, { fontSize: '150', fontWeight: '600', textAlign: 'right' }),
                 text(
                   {
                     $: `(${as}.${o.change ?? 'change'} >= 0 ? '↗ +' : '↘ −') + round(abs(${as}.${o.change ?? 'change'}) * 100) + '%'`,
                   } as never,
                   {
-                    fontSize: '12px',
+                    fontSize: '100',
                     textAlign: 'right',
                     color: { $: `${as}.${o.change ?? 'change'} >= 0 ? 'success-text' : 'danger-text'` },
                   },
@@ -560,7 +560,7 @@ export function progressRing(done: unknown, of: unknown, size = 52): SchemaNode 
       ],
       slots: [{ at: 'center' }],
     },
-    [text({ $: `round(${String(done)} / ${String(of)} * 100)` } as never, { fontSize: '11px', fontWeight: '600' })],
+    [text({ $: `round(${String(done)} / ${String(of)} * 100)` } as never, { fontSize: '50', fontWeight: '600' })],
   );
 }
 
@@ -588,7 +588,7 @@ export function donutChart(o: DonutOptions): SchemaNode {
         props: { ax: 'center', gap: '0' },
         children: [
           text(String(o.total ?? '276'), { fontSize: '30px', fontWeight: '600', lineHeight: '1' }),
-          text(o.unit ?? 'members', { fontSize: '12px', color: 'text-muted' }),
+          text(o.unit ?? 'members', { fontSize: '100', color: 'text-muted' }),
         ],
       },
     ],
@@ -620,7 +620,7 @@ export function donutChart(o: DonutOptions): SchemaNode {
                 props: { flex: '1' },
                 children: [
                   text({ $: `part.${label}` } as never, { fontSize: '12.5px' }),
-                  text({ $: `part.${value} + ' members'` } as never, { fontSize: '11px', color: 'text-muted' }),
+                  text({ $: `part.${value} + ' members'` } as never, { fontSize: '50', color: 'text-muted' }),
                 ],
               },
               text({ $: `round(part.${value} / 276 * 100) + '%'` } as never, { fontSize: '12.5px', fontWeight: '600' }),
@@ -636,7 +636,7 @@ export function donutChart(o: DonutOptions): SchemaNode {
           type: 'Column',
           props: { gap: '300', pl: '400', borderLeft: '1px solid border' },
           children: [
-            text('Onboarding', { fontSize: '11px', color: 'text-muted' }),
+            text('Onboarding', { fontSize: '50', color: 'text-muted' }),
             {
               type: '$each',
               props: { items: o.steps as never, as: 'step' },
@@ -654,7 +654,7 @@ export function donutChart(o: DonutOptions): SchemaNode {
                       type: 'Column',
                       children: [
                         text({ $: 'step.label' } as never, { fontSize: '12.5px' }),
-                        text({ $: "step.done + ' of ' + step.of" } as never, { fontSize: '11px', color: 'text-muted' }),
+                        text({ $: "step.done + ' of ' + step.of" } as never, { fontSize: '50', color: 'text-muted' }),
                       ],
                     },
                   ],
@@ -728,8 +728,8 @@ export function activityHeatmap(o: ActivityHeatmapOptions): SchemaNode {
       type: 'Column',
       props: { ax: 'end' },
       children: [
-        text(String(o.total ?? '1,144'), { fontSize: '17px', fontWeight: '600' }),
-        text('contributions', { fontSize: '11px', color: 'text-muted' }),
+        text(String(o.total ?? '1,144'), { fontSize: '350', fontWeight: '600' }),
+        text('contributions', { fontSize: '50', color: 'text-muted' }),
       ],
     },
     body: [
@@ -1371,7 +1371,7 @@ export function cycleWheel(o: CycleWheelOptions): SchemaNode {
                 ],
               },
               text(`${units[(i * 3 + 11) % 12]} · ${units[(i * 3) % 12]} · ${units[(i * 3 + 1) % 12]}`, {
-                fontSize: '11px',
+                fontSize: '50',
                 color: 'text-muted',
               }),
             ],
@@ -1637,13 +1637,13 @@ export function kpiTiles(o: KpiTilesOptions): SchemaNode {
               type: 'Column',
               props: { gap: '200', p: '400', r: '300', border: '1px solid border' },
               children: [
-                text({ $: `${as}.label` } as never, { fontSize: '12px', color: 'text-muted' }),
+                text({ $: `${as}.label` } as never, { fontSize: '100', color: 'text-muted' }),
                 {
                   type: 'Row',
                   props: { gap: '200', ay: 'baseline' },
                   children: [
                     text({ $: `${as}.value` } as never, { fontSize: '28px', fontWeight: '600', lineHeight: '1' }),
-                    text({ $: `${as}.unit ?? ''` } as never, { fontSize: '13px', color: 'text-muted' }),
+                    text({ $: `${as}.unit ?? ''` } as never, { fontSize: '150', color: 'text-muted' }),
                     text(
                       {
                         $: `(${as}.value >= ${as}.prev ? '▲ +' : '▼ −') + round(abs(${as}.value / ${as}.prev - 1) * 100) + '% vs Q3'`,
@@ -1663,11 +1663,11 @@ export function kpiTiles(o: KpiTilesOptions): SchemaNode {
                   props: { ax: 'between' },
                   children: [
                     text({ $: `'Target ' + ${as}.target + (${as}.unit ? ' ' + ${as}.unit : '')` } as never, {
-                      fontSize: '11px',
+                      fontSize: '50',
                       color: 'text-muted',
                     }),
                     text({ $: `${as}.higherIsBetter ? 'Higher is better' : 'Lower is better'` } as never, {
-                      fontSize: '11px',
+                      fontSize: '50',
                       color: 'text-muted',
                     }),
                   ],
@@ -1763,11 +1763,11 @@ export function waffleChart(o: WaffleOptions): SchemaNode {
                       props: { flex: '1' },
                       children: [
                         text({ $: `part.${label}` } as never, { fontSize: '12.5px' }),
-                        text({ $: `part.${value} + ' members'` } as never, { fontSize: '11px', color: 'text-muted' }),
+                        text({ $: `part.${value} + ' members'` } as never, { fontSize: '50', color: 'text-muted' }),
                       ],
                     },
                     text({ $: `round(part.${value} / 276 * 100) + '%'` } as never, {
-                      fontSize: '15px',
+                      fontSize: '250',
                       fontWeight: '700',
                     }),
                   ],

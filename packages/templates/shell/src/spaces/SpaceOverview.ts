@@ -279,7 +279,7 @@ const hero: SchemaNode = {
         },
         {
           type: 'Row',
-          props: { gap: '150', wrap: true, mt: '0.625rem' },
+          props: { gap: '150', wrap: true, mt: '250' },
           children: [
             fact({ $: `${SHARED} ? 'users-three' : 'lock-simple'` }, { $: `${SHARED} ? 'Shared' : 'Just you'` }),
             {

@@ -62,9 +62,9 @@ export const projects: Block = {
       primary('New project', set('adding', true), 'plus'),
     ),
     col(
-      { width: '100%', gap: '12px', mb: '16px', mdUpProps: { direction: 'row', ax: 'between', ay: 'center' } },
+      { width: '100%', gap: '300', mb: '400', mdUpProps: { direction: 'row', ax: 'between', ay: 'center' } },
       row(
-        { gap: '6px', overflowX: 'auto', scrollbarWidth: 'none', minWidth: '0' },
+        { gap: '150', overflowX: 'auto', scrollbarWidth: 'none', minWidth: '0' },
         each(
           "['All', 'Under way', 'Late', 'Planned', 'Done']",
           'word',
@@ -72,9 +72,9 @@ export const projects: Block = {
             'local.show == word',
             set('show', $('word')),
             $('word'),
-            t({ fontSize: '14px', color: 'inherit' }, $('word')),
+            t({ fontSize: '200', color: 'inherit' }, $('word')),
             t(
-              { fontSize: '14px', fontWeight: 'regular', color: 'inherit', opacity: 0.7 },
+              { fontSize: '200', fontWeight: 'regular', color: 'inherit', opacity: 0.7 },
               $(`count(local.projects.filter(p, word == 'All' || ${standing('p')} == word))`),
             ),
           ),
@@ -98,7 +98,7 @@ export const projects: Block = {
         SHOWN,
         'project',
         line(
-          { gap: '12px', py: '14px', mdUpProps: { gap: '20px' } },
+          { gap: '300', py: '350', mdUpProps: { gap: '450' } },
           patch('project.id', {
             width: '44px',
             height: '44px',
@@ -110,7 +110,7 @@ export const projects: Block = {
             small({}, $('project.area')),
             // On a phone, who is on it goes under its name.
             row(
-              { pt: '8px', mdUpProps: { display: 'none' } },
+              { pt: '200', mdUpProps: { display: 'none' } },
               faces('local.people.filter(i, i.node == project.id).map(i, i.agent)', 'xs', 'page'),
             ),
           ),
@@ -121,11 +121,11 @@ export const projects: Block = {
           col(
             { display: 'none', flex: '1.2', minWidth: '0', gap: '5px', mdUpProps: { display: 'flex' } },
             meter(doneOf('project'), 'count(project.tasks)', $('`How far along ${project.title} is`')),
-            small({ fontSize: '13px' }, $(`\`\${${doneOf('project')}} of \${count(project.tasks)} jobs\``)),
+            small({ fontSize: '150' }, $(`\`\${${doneOf('project')}} of \${count(project.tasks)} jobs\``)),
           ),
           col(
             { display: 'none', width: '70px', flex: '0 0 auto', mdUpProps: { display: 'flex' } },
-            when('project.dueDate', date('project.dueDate', { ...DAY_MONTH, fontSize: '14px', color: 'text-muted' })),
+            when('project.dueDate', date('project.dueDate', { ...DAY_MONTH, fontSize: '200', color: 'text-muted' })),
           ),
           row(
             { flex: '0 0 auto', ax: 'end', mdUpProps: { width: '92px' } },
@@ -136,7 +136,7 @@ export const projects: Block = {
     ),
     when(
       `answered(local.projectsStatus) && count(${SHOWN}) == 0`,
-      small({ py: '16px' }, $("count(local.projects) ? 'Nothing matches that.' : 'No projects yet.'")),
+      small({ py: '400' }, $("count(local.projects) ? 'Nothing matches that.' : 'No projects yet.'")),
     ),
     adding('Project', 'adding', 'New project', ['title', 'area', 'dueDate', 'summary']),
   ],
@@ -158,28 +158,28 @@ export const board: Block = {
       button('Add a job', set('adding', true), { size: 'sm', icon: 'plus' }),
     ),
     grid(
-      { width: '100%', columns: 1, gap: '20px', mdUpProps: { columns: 3 } },
+      { width: '100%', columns: 1, gap: '450', mdUpProps: { columns: 3 } },
       each(
         "[{ id: 'todo', name: 'To do' }, { id: 'doing', name: 'Doing' }, { id: 'done', name: 'Done' }]",
         'lane',
         col(
-          { gap: '10px', minWidth: '0' },
+          { gap: '250', minWidth: '0' },
           row(
-            { ax: 'between', pb: '6px', borderBottom: '1px solid border-strong' },
+            { ax: 'between', pb: '150', borderBottom: '1px solid border-strong' },
             strong($('lane.name')),
-            t({ fontSize: '16px', color: 'text-muted' }, $(`count(${weekOf('lane.id')})`)),
+            t({ fontSize: '300', color: 'text-muted' }, $(`count(${weekOf('lane.id')})`)),
           ),
           each(
             weekOf('lane.id'),
             'job',
             card(
-              { p: '16px', gap: '12px' },
+              { p: '400', gap: '300' },
               strong($('job.title')),
               row(
-                { ax: 'between', ay: 'center', gap: '8px' },
+                { ax: 'between', ay: 'center', gap: '200' },
                 when('job.assignee', avatar('job.assignee', '26px'), small({}, 'Nobody yet')),
                 row(
-                  { gap: '8px', ay: 'center' },
+                  { gap: '200', ay: 'center' },
                   when("job.status != 'done'", dueTag('job.dueDate')),
                   button('', invoke('record.update', 'TaskBlock', $('job.id'), $(`{ status: ${NEXT} }`)), {
                     variant: 'ghost',

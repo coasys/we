@@ -30,7 +30,7 @@ const turn = (t: string): SchemaNode => ({
           type: 'we-text',
           props: {
             tag: 'span',
-            fontSize: '15px',
+            fontSize: '250',
             fontWeight: '800',
             color: 'blue',
             fontStretch: '125%',
@@ -40,7 +40,7 @@ const turn = (t: string): SchemaNode => ({
         },
         {
           type: 'we-text',
-          props: { tag: 'span', fontSize: '16px', fontWeight: '700' },
+          props: { tag: 'span', fontSize: '300', fontWeight: '700' },
           children: [{ $: `${firstName(`${t}.author`)} + ', ' + ${duration(`${t}.durationMs ?? 0`)}` }],
         },
       ],
@@ -69,7 +69,7 @@ const turn = (t: string): SchemaNode => ({
         },
         {
           type: 'Column',
-          props: { flex: '1 1 0', gap: '4px', minWidth: '0' },
+          props: { flex: '1 1 0', gap: '100', minWidth: '0' },
           children: [
             {
               type: 'we-shape',
@@ -88,7 +88,7 @@ const turn = (t: string): SchemaNode => ({
                 ],
               },
             },
-            pencil([{ $: `'0:00 / ' + ${duration(`${t}.durationMs ?? 0`)}` }], { fontSize: '13px' }),
+            pencil([{ $: `'0:00 / ' + ${duration(`${t}.durationMs ?? 0`)}` }], { fontSize: '150' }),
           ],
         },
       ],
@@ -104,7 +104,7 @@ const turn = (t: string): SchemaNode => ({
       type: '$if',
       props: {
         condition: { $: `local.playing == ${t}.id && ${t}.kind == 'words'` },
-        then: pencil([{ $: `${t}.written ?? ''` }], { fontSize: '16px', color: 'text', pl: 'calc(1rem + 12px)' }),
+        then: pencil([{ $: `${t}.written ?? ''` }], { fontSize: '300', color: 'text', pl: 'calc(1rem + 12px)' }),
       },
     },
   ],
@@ -147,13 +147,13 @@ export const roundView: TemplateSchema & { id: string } = {
         {
           type: 'we-button',
           props: { variant: 'bare', onClick: goTo('~/mine'), alignSelf: 'start' },
-          children: [pencil(['‹ Mine'], { tag: 'span', fontSize: '17px', fontWeight: '700' })],
+          children: [pencil(['‹ Mine'], { tag: 'span', fontSize: '350', fontWeight: '700' })],
         },
         {
           type: '$if',
           props: {
             condition: { $: `!${ROUND}` },
-            then: pencil(['This round is not in the tale.'], { fontSize: '17px' }),
+            then: pencil(['This round is not in the tale.'], { fontSize: '350' }),
           },
         },
         {
@@ -187,7 +187,7 @@ export const roundView: TemplateSchema & { id: string } = {
                               },
                             },
                           ],
-                          { fontSize: '14px' },
+                          { fontSize: '200' },
                         ),
                         {
                           type: 'we-text',
@@ -206,7 +206,7 @@ export const roundView: TemplateSchema & { id: string } = {
                       type: '$if',
                       props: {
                         condition: { $: SEED },
-                        then: { type: 'we-text', props: { fontSize: '17px' }, children: [{ $: `${SEED}.title` }] },
+                        then: { type: 'we-text', props: { fontSize: '350' }, children: [{ $: `${SEED}.title` }] },
                       },
                     },
                     {
@@ -214,19 +214,19 @@ export const roundView: TemplateSchema & { id: string } = {
                       props: { gap: '200', ay: 'center', wrap: true },
                       children: [
                         pencil([{ $: `join(${PLAYERS}, ', ') + '. Hosted by ' + ${firstName(`${R}.author`)} + '.'` }], {
-                          fontSize: '16px',
+                          fontSize: '300',
                         }),
                         chip(['In the tale'], 'done'),
                       ],
                     },
                     {
                       type: 'we-text',
-                      props: { fontSize: '16px', fontWeight: '700' },
+                      props: { fontSize: '300', fontWeight: '700' },
                       children: ['In the tale, as one thread.'],
                     },
                     {
                       type: 'we-text',
-                      props: { tag: 'h2', fontSize: '18px', fontWeight: '700', pt: '500' },
+                      props: { tag: 'h2', fontSize: '400', fontWeight: '700', pt: '500' },
                       children: ['The string'],
                     },
                     {
@@ -244,7 +244,7 @@ export const roundView: TemplateSchema & { id: string } = {
                       children: [
                         {
                           type: 'we-text',
-                          props: { tag: 'span', fontSize: '16px', fontWeight: '700' },
+                          props: { tag: 'span', fontSize: '300', fontWeight: '700' },
                           children: [{ $: `(local.codes ? '▾ ' : '▸ ') + 'Codes for guests to claim their turns'` }],
                         },
                       ],
@@ -254,7 +254,7 @@ export const roundView: TemplateSchema & { id: string } = {
                       props: {
                         condition: { $: 'local.codes' },
                         then: pencil(['Every turn in this round is claimed: there are no codes waiting.'], {
-                          fontSize: '15px',
+                          fontSize: '250',
                         }),
                       },
                     },

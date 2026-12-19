@@ -732,7 +732,7 @@ const runHeading: SchemaNode = {
       [
         {
           type: 'Row',
-          props: { gap: '150', ay: 'baseline', pl: '44px', pt: '200' },
+          props: { gap: '150', ay: 'baseline', pl: '750', pt: '200' },
           children: [
             text([{ $: 'sender.name' }], { fontSize: '50', fontWeight: 'medium', color: 'text-muted' }),
             {
@@ -857,7 +857,7 @@ const lineRow: SchemaNode = {
                   type: '$if',
                   props: {
                     condition: { $: 'line.firstOfRun' },
-                    then: withPerson('line.from', [face('line.from', '30px', { alignSelf: 'start', mt: '2px' })]),
+                    then: withPerson('line.from', [face('line.from', '30px', { alignSelf: 'start', mt: '50' })]),
                     else: { type: 'Column', props: { width: '30px', flexShrink: '0' } },
                   },
                 },
@@ -1258,7 +1258,7 @@ const detailsPane: SchemaNode = {
                     type: 'Row',
                     props: { gap: '200', px: '200', ay: 'start', color: 'text-muted' },
                     children: [
-                      icon('lock-simple', { size: 'xs', mt: '2px' }),
+                      icon('lock-simple', { size: 'xs', mt: '50' }),
                       text(
                         [
                           {

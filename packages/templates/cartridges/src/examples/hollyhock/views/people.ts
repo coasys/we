@@ -352,7 +352,7 @@ const profileBody: SchemaNode = each(
             when(
               `${INTRO}.status`,
               row(
-                { gap: '6px', ay: 'center' },
+                { gap: '150', ay: 'center' },
                 icon('chat-circle-dots', { size: 'sm', color: 'text-muted' }),
                 t({ fontSize: '200', color: 'text-muted' }, $(`${INTRO}.status`)),
               ),
@@ -370,7 +370,7 @@ const profileBody: SchemaNode = each(
               press(
                 { $setLocal: 'tab', value: tab },
                 {
-                  gap: '6px',
+                  gap: '150',
                   ay: 'center',
                   py: '300',
                   borderBottom: $(`local.tab == '${tab}' ? '2px solid accent' : '2px solid transparent'`),
@@ -447,7 +447,7 @@ const profileBody: SchemaNode = each(
               { p: '400', gap: '300' },
               t({ fontSize: '200', fontWeight: 'semibold' }, 'Into'),
               row(
-                { gap: '6px', wrap: true },
+                { gap: '150', wrap: true },
                 each(
                   interestsOf('who'),
                   'interest',
@@ -579,7 +579,7 @@ export const notificationsView: TemplateSchema & { id: string } = {
         `count(${NOTICES}.filter(n, time(n.at) > ${SINCE})) > 0`,
         press(
           [{ $invoke: 'navigation.navigate', args: ['~/notifications', $('{ query: {} }')] }, markSeen],
-          { gap: '6px', px: '300', height: '32px', r: 'pill', hoverProps: { bg: 'item-hover' } },
+          { gap: '150', px: '300', height: '32px', r: 'pill', hoverProps: { bg: 'item-hover' } },
           [
             icon('checks', { size: 'sm', color: 'text-muted' }),
             t({ fontSize: '200', fontWeight: 'semibold', color: 'text-muted' }, 'Mark all read'),

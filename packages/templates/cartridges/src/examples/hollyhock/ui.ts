@@ -147,7 +147,7 @@ export const roleBadge = (did: string): SchemaNode =>
     `${roleOf(did)} && ${roleOf(did)} != 'member'`,
     row(
       {
-        px: '6px',
+        px: '150',
         height: '18px',
         ay: 'center',
         r: 'pill',
@@ -156,7 +156,7 @@ export const roleBadge = (did: string): SchemaNode =>
       },
       t(
         {
-          fontSize: '11px',
+          fontSize: '50',
           fontWeight: 'semibold',
           color: $(`${roleTone(did)} == 'neutral' ? 'text-muted' : ${roleTone(did)} + '-text'`),
           lineHeight: 'none',
@@ -378,11 +378,11 @@ export function reactions(record: string, opts: { size?: 'sm' | 'xs'; add?: bool
       'kind',
       row(
         {
-          gap: '6px',
+          gap: '150',
           ay: 'center',
           height: small ? '26px' : '30px',
-          pl: '8px',
-          pr: '10px',
+          pl: '200',
+          pr: '250',
           r: 'pill',
           cursor: 'pointer',
           bg: $(`${mine(record, 'kind')} ? 'accent-soft' : 'surface-sunken'`),
@@ -421,7 +421,7 @@ export function reactions(record: string, opts: { size?: 'sm' | 'xs'; add?: bool
                 ay: 'center',
                 ax: 'center',
                 height: small ? '26px' : '30px',
-                px: '8px',
+                px: '200',
                 r: 'pill',
                 border: '1px dashed border',
                 color: 'text-faint',
@@ -429,7 +429,7 @@ export function reactions(record: string, opts: { size?: 'sm' | 'xs'; add?: bool
                 hoverProps: { borderColor: 'border-hover', color: 'text-muted' },
               },
               icon('smiley', { size: 'sm' }),
-              t({ fontSize: '12px', fontWeight: 'bold', mt: '-8px', ml: '-2px' }, '+'),
+              t({ fontSize: '100', fontWeight: 'bold', mt: '-8px', ml: '-2px' }, '+'),
             ),
             reactionPicker(record),
             { label: 'Add a reaction' },

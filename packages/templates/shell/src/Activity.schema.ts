@@ -174,7 +174,7 @@ export function activityRow(beside: boolean): SchemaNode {
                     condition: { $: 'item.isNew' },
                     then: {
                       type: 'Column',
-                      props: { width: '7px', height: '7px', r: 'pill', bg: 'accent', mt: '6px', flexShrink: '0' },
+                      props: { width: '7px', height: '7px', r: 'pill', bg: 'accent', mt: '150', flexShrink: '0' },
                     },
                   },
                 },
@@ -397,7 +397,7 @@ export function needRow(beside: boolean): SchemaNode {
               condition: { $: 'need.isNew' },
               then: {
                 type: 'Column',
-                props: { width: '7px', height: '7px', r: 'pill', bg: 'accent', mt: '6px', flexShrink: '0' },
+                props: { width: '7px', height: '7px', r: 'pill', bg: 'accent', mt: '150', flexShrink: '0' },
               },
             },
           },
@@ -608,7 +608,7 @@ const replyLine: SchemaNode = {
       children: [
         {
           type: 'Row',
-          props: { gap: '200', ay: 'baseline', pl: '44px' },
+          props: { gap: '200', ay: 'baseline', pl: '750' },
           children: [
             text([{ $: 'person.name' }], { fontSize: '50', fontWeight: 'medium', color: 'text-muted' }),
             {
@@ -919,7 +919,7 @@ const preview: SchemaNode = {
                   children: [
                     {
                       type: 'Row',
-                      props: { gap: '200', ay: 'baseline', pl: '44px' },
+                      props: { gap: '200', ay: 'baseline', pl: '750' },
                       children: [
                         text([{ $: 'person.name' }], { fontSize: '50', fontWeight: 'medium', color: 'text-muted' }),
                         {

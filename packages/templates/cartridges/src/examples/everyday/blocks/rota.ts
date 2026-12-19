@@ -57,7 +57,7 @@ const newChore: SchemaNode = {
   props: { size: 'sm', close: CLOSE },
   children: [
     col(
-      { gap: '20px', width: '100%' },
+      { gap: '450', width: '100%' },
       display('24px', { tag: 'h2' }, 'Add a chore'),
       {
         type: 'we-input',
@@ -71,23 +71,23 @@ const newChore: SchemaNode = {
         },
       },
       col(
-        { gap: '8px', width: '100%' },
-        t({ fontSize: '14px', fontWeight: 'medium' }, 'Which days'),
+        { gap: '200', width: '100%' },
+        t({ fontSize: '200', fontWeight: 'medium' }, 'Which days'),
         row(
-          { gap: '6px', wrap: true },
+          { gap: '150', wrap: true },
           ...WEEKDAYS.map((day) =>
             choice(
               `(${day} in local.days)`,
               // The week, filtered: `+` adds numbers and joins text, and does not join lists.
               set('days', $(`[${WEEKDAYS.join(', ')}].filter(d, (d in local.days) != (d == ${day}))`)),
               undefined,
-              t({ fontSize: '14px', color: 'inherit' }, DAY_NAMES[day]),
+              t({ fontSize: '200', color: 'inherit' }, DAY_NAMES[day]),
             ),
           ),
         ),
       ),
       row(
-        { gap: '8px', ax: 'end', width: '100%' },
+        { gap: '200', ax: 'end', width: '100%' },
         button('Cancel', CLOSE, { variant: 'ghost' }),
         button(
           'Add it',
@@ -121,20 +121,20 @@ export const rota: Block = {
           day: 'numeric',
           month: 'long',
           locale: 'en-GB',
-          fontSize: '15px',
+          fontSize: '250',
           color: 'text-muted',
         }),
-        t({ fontSize: '15px', color: 'text-muted' }, 'to'),
+        t({ fontSize: '250', color: 'text-muted' }, 'to'),
         date(`last(${SHOWN_WEEK}).date`, {
           day: 'numeric',
           month: 'long',
           locale: 'en-GB',
-          fontSize: '15px',
+          fontSize: '250',
           color: 'text-muted',
         }),
       ),
       row(
-        { gap: '8px' },
+        { gap: '200' },
         button('', set('week', $('local.week - 1')), {
           size: 'sm',
           icon: 'caret-left',
@@ -168,7 +168,7 @@ export const rota: Block = {
           'local.chores',
           'chore',
           row(
-            { gap: '10px', ay: 'center', borderBottom: '1px solid border', minWidth: '0' },
+            { gap: '250', ay: 'center', borderBottom: '1px solid border', minWidth: '0' },
             icon($("chore.icon ? chore.icon : 'broom'"), { size: '18px', color: 'text-muted' }),
             strong($('chore.title')),
           ),
@@ -216,7 +216,7 @@ export const rota: Block = {
       ),
     ),
     nothing('chores', 'No chores yet. Add the first job that comes round every week.'),
-    row({ pt: '12px' }, button('Add a chore', set('adding', true), { size: 'sm', icon: 'plus' })),
+    row({ pt: '300' }, button('Add a chore', set('adding', true), { size: 'sm', icon: 'plus' })),
     when('local.adding', newChore),
   ],
 };
@@ -246,25 +246,25 @@ export const shifts: Block = {
       button('Add a shift', set('adding', true), { size: 'sm', icon: 'plus' }),
     ),
     grid(
-      { width: '100%', columns: 1, gap: '16px', mdUpProps: { columns: 3 } },
+      { width: '100%', columns: 1, gap: '400', mdUpProps: { columns: 3 } },
       each(
         SHIFTS,
         'shift',
         card(
-          { gap: '16px' },
+          { gap: '400' },
           row(
-            { ax: 'between', gap: '8px' },
+            { ax: 'between', gap: '200' },
             col(
-              { gap: '4px', minWidth: '0' },
+              { gap: '100', minWidth: '0' },
               display('19px', { tag: 'h3', lineHeight: '1.2', letterSpacing: '-0.015em' }, $('shift.title')),
               row(
-                { gap: '6px', wrap: true },
+                { gap: '150', wrap: true },
                 date('shift.date', {
                   weekday: 'short',
                   day: 'numeric',
                   month: 'short',
                   locale: 'en-GB',
-                  fontSize: '14px',
+                  fontSize: '200',
                   color: 'text-muted',
                 }),
                 small({}, $('`${shift.start} to ${shift.end}`')),
@@ -276,7 +276,7 @@ export const shifts: Block = {
             ),
           ),
           row(
-            { gap: '6px', wrap: true },
+            { gap: '150', wrap: true },
             each(on('shift'), 'who', avatar('who', '32px')),
             each(
               `slice([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12], 0, ${short('shift')})`,
@@ -292,7 +292,7 @@ export const shifts: Block = {
         ),
       ),
     ),
-    when(`answered(local.shiftsStatus) && count(${SHIFTS}) == 0`, small({ py: '16px' }, 'No shifts coming up.')),
+    when(`answered(local.shiftsStatus) && count(${SHIFTS}) == 0`, small({ py: '400' }, 'No shifts coming up.')),
     adding('Shift', 'adding', 'Add a shift', ['title', 'date', 'start', 'end', 'places']),
   ],
 };
@@ -315,7 +315,7 @@ export const turns: Block = {
         COMING,
         'next',
         line(
-          { gap: '14px', py: '13px' },
+          { gap: '350', py: '13px' },
           when(
             'next.turn',
             avatar('next.turn.agent', '44px'),
@@ -341,7 +341,7 @@ export const turns: Block = {
               when(
                 'next.date == today()',
                 small({}, 'today'),
-                date('next.date', { weekday: 'long', fontSize: '14px', color: 'text-muted' }),
+                date('next.date', { weekday: 'long', fontSize: '200', color: 'text-muted' }),
               ),
             ),
           ),

@@ -98,7 +98,7 @@ export const labelLink = (words: string, icon: string, onClick: SchemaProp, prop
   children: [
     {
       type: 'Row',
-      props: { gap: '6px', ay: 'center', py: '6px' },
+      props: { gap: '150', ay: 'center', py: '150' },
       children: [label([words]), ...(icon ? [arrow(icon, '10px')] : [])],
     },
   ],
@@ -200,8 +200,8 @@ function indexRow(options: {
     props: {
       width: '100%',
       minHeight: '44px',
-      py: '8px',
-      gap: '12px',
+      py: '200',
+      gap: '300',
       ay: 'center',
       ...props,
       mdUpProps: { minHeight: '34px' },
@@ -211,14 +211,14 @@ function indexRow(options: {
   if (options.folds) {
     const open = `local.${options.folds}`;
     return row({ py: '0', gap: '0', borderBottom: rule }, [
-      press(fromIndex(options.onClick), { flex: '1', minWidth: '0' }, [row({ gap: '12px' }, indexWords(options))]),
+      press(fromIndex(options.onClick), { flex: '1', minWidth: '0' }, [row({ gap: '300' }, indexWords(options))]),
       press(
         { $toggleLocal: options.folds },
         {
           label: $(`${open} ? 'Fold the list away' : 'Open the list'`),
           expanded: $(open),
           alignSelf: 'stretch',
-          px: '10px',
+          px: '250',
         },
         [caret($(`${open} ? 'caret-down' : 'caret-right'`))],
       ),
@@ -227,7 +227,7 @@ function indexRow(options: {
   return press(fromIndex(options.onClick), { width: '100%' }, [
     row({ borderBottom: rule }, [
       ...indexWords(options),
-      ...(options.after ? [caret(options.after, { mr: '10px' })] : []),
+      ...(options.after ? [caret(options.after, { mr: '250' })] : []),
     ]),
   ]);
 }
@@ -344,7 +344,7 @@ export function rail(page: 'home' | 'about'): SchemaNode {
     children: [
       {
         type: 'Row',
-        props: { ax: 'between', ay: 'center', gap: '10px', height: '54px', mdUpProps: { ay: 'start', height: '77px' } },
+        props: { ax: 'between', ay: 'center', gap: '250', height: '54px', mdUpProps: { ay: 'start', height: '77px' } },
         children: [
           {
             type: 'we-button',
@@ -369,7 +369,7 @@ export function rail(page: 'home' | 'about'): SchemaNode {
           },
           {
             type: 'Row',
-            props: { gap: '14px', ay: 'center', flexShrink: '0', mdUpProps: { gap: '18px', mt: '24px' } },
+            props: { gap: '350', ay: 'center', flexShrink: '0', mdUpProps: { gap: '18px', mt: '500' } },
             children: [
               {
                 type: 'we-button',
@@ -385,7 +385,7 @@ export function rail(page: 'home' | 'about'): SchemaNode {
                   text([$("local.indexOpen ? 'Index −' : 'Index +'")], {
                     tag: 'span',
                     fontFamily: 'var(--we-font-mono)',
-                    fontSize: '12px',
+                    fontSize: '100',
                     whiteSpace: 'nowrap',
                     color: 'inherit',
                   }),
@@ -403,7 +403,7 @@ export function rail(page: 'home' | 'about'): SchemaNode {
         props: {
           display: $("local.indexOpen ? 'flex' : 'none'"),
           borderTop: RULE,
-          pb: '10px',
+          pb: '250',
           mdUpProps: { display: 'flex', pb: '0' },
         },
         children: page === 'home' ? homeIndex : aboutIndex,
@@ -435,14 +435,14 @@ export const signButton: SchemaNode = {
         px: '18px',
         r: '0',
         ax: 'between',
-        gap: '28px',
+        gap: '550',
         pointerEvents: $(`${AT} < ${REFERENCES_AT} ? 'auto' : 'none'`),
         onClick: scrollTo(SIGN_ID),
         hoverProps: { shadow: '0 8px 28px rgb(21 58 25 / 0.12)' },
         transition: 'box-shadow 200 ease',
       },
       children: [
-        text(['Sign the declaration'], { tag: 'span', fontSize: '15px', fontWeight: '450' }),
+        text(['Sign the declaration'], { tag: 'span', fontSize: '250', fontWeight: '450' }),
         { type: 'we-icon', props: { name: 'arrow-up-right', size: 'xxs' } },
       ],
     },

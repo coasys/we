@@ -15,13 +15,13 @@ const bar = row(
       maxWidth: '1180px',
       mx: 'auto',
       height: '64px',
-      px: '16px',
-      gap: '14px',
+      px: '400',
+      gap: '350',
       ay: 'center',
-      mdUpProps: { px: '32px', gap: '28px' },
+      mdUpProps: { px: '600', gap: '550' },
     },
     row(
-      { gap: '10px', ay: 'center', flex: '0 0 auto' },
+      { gap: '250', ay: 'center', flex: '0 0 auto' },
       col(
         {
           width: '28px',
@@ -45,7 +45,7 @@ const bar = row(
       ),
     ),
     row(
-      { gap: '4px', flex: '1', minWidth: '0', overflowX: 'auto', scrollbarWidth: 'none' },
+      { gap: '100', flex: '1', minWidth: '0', overflowX: 'auto', scrollbarWidth: 'none' },
       each(
         'navigation.viewNav',
         'page',
@@ -54,9 +54,9 @@ const bar = row(
           props: {
             text: $('page.label'),
             flex: '0 0 auto',
-            px: '12px',
+            px: '300',
             height: '36px',
-            fontSize: '15px',
+            fontSize: '250',
             fontWeight: 'medium',
             bg: $(`${HERE} ? 'surface-sunken' : 'transparent'`),
             color: $(`${HERE} ? 'text' : 'text-muted'`),

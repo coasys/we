@@ -71,7 +71,7 @@ const tools: SchemaNode = {
     id: 'fn-archive-tools',
     ax: 'between',
     ay: 'center',
-    gap: '12px',
+    gap: '300',
     wrap: true,
     p: fl(7, 0.65, 12),
     border: '1.5px solid border-strong',
@@ -81,7 +81,7 @@ const tools: SchemaNode = {
   children: [
     {
       type: 'Row',
-      props: { wrap: true, gap: '4px' },
+      props: { wrap: true, gap: '100' },
       children: [
         filterButton(['All'], "''"),
         {
@@ -93,7 +93,7 @@ const tools: SchemaNode = {
     },
     {
       type: 'Row',
-      props: { ay: 'center', gap: '4px', flex: '1 1 220px', minWidth: '0', mdUpProps: { flex: '0 1 17em' } },
+      props: { ay: 'center', gap: '100', flex: '1 1 220px', minWidth: '0', mdUpProps: { flex: '0 1 17em' } },
       children: [
         { type: 'we-text', props: { fontSize: '22px', lineHeight: '1' }, children: ['⌕'] },
         {
@@ -141,7 +141,7 @@ const viewBar: SchemaNode = {
 /** The discipline, with its mark, and what kind of piece it is. */
 const recordMeta = (r: string, spread = true): SchemaNode => ({
   type: spread ? 'Row' : 'Column',
-  props: spread ? { ax: 'between', ay: 'center', gap: '8px' } : { gap: '4px' },
+  props: spread ? { ax: 'between', ay: 'center', gap: '200' } : { gap: '100' },
   children: [
     {
       type: 'Row',
@@ -160,7 +160,7 @@ export const plateCard = (r: string): SchemaNode =>
       photo(`${r}.plate.src`, { aspectRatio: '1.18', r: '5px' }, tone(r), photoStamp([date(`${r}.date`)])),
       {
         type: 'Column',
-        props: { py: '10px', gap: '8px' },
+        props: { py: '250', gap: '200' },
         children: [
           recordMeta(r),
           headline([{ $: `${r}.title` }], fl(23, 2.3, 46), {
@@ -207,7 +207,7 @@ const listRow = (r: string): SchemaNode =>
 
 const empty: SchemaNode = {
   type: 'Column',
-  props: { ay: 'start', gap: '20px', py: cq(9) },
+  props: { ay: 'start', gap: '450', py: cq(9) },
   children: [
     headline(['No matching records.'], '48px', { lineHeight: '1' }),
     inkButton(

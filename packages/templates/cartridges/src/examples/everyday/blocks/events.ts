@@ -67,12 +67,12 @@ export const whatsOn: Block = {
       primary('Add an event', set('adding', true), 'plus'),
     ),
     grid(
-      { width: '100%', gap: '16px', columns: 1, mdUpProps: { columns: 2 } },
+      { width: '100%', gap: '400', columns: 1, mdUpProps: { columns: 2 } },
       each(
         AHEAD,
         'ev',
         card(
-          { p: '16px', gap: '18px', height: '100%', minWidth: '0', mdUpProps: { p: '20px' } },
+          { p: '400', gap: '18px', height: '100%', minWidth: '0', mdUpProps: { p: '450' } },
           row(
             { gap: '18px', width: '100%', flex: '1' },
             col(
@@ -82,15 +82,15 @@ export const whatsOn: Block = {
                 letterSpacing: '-0.04em',
                 color: 'accent-text',
               }),
-              date('ev.startDate', { month: 'short', fontSize: '14px', fontWeight: 'semibold', mt: '6px' }),
+              date('ev.startDate', { month: 'short', fontSize: '200', fontWeight: 'semibold', mt: '150' }),
             ),
             col(
-              { flex: '1', minWidth: '0', gap: '4px' },
+              { flex: '1', minWidth: '0', gap: '100' },
               display('21px', { tag: 'h3', lineHeight: '1.2', letterSpacing: '-0.02em' }, $('ev.title')),
               row(
-                { gap: '6px', wrap: true },
-                date('ev.startDate', { weekday: 'long', fontSize: '14px', color: 'text-muted' }),
-                date('ev.startDate', { ...TIME, fontSize: '14px', color: 'text-muted' }),
+                { gap: '150', wrap: true },
+                date('ev.startDate', { weekday: 'long', fontSize: '200', color: 'text-muted' }),
+                date('ev.startDate', { ...TIME, fontSize: '200', color: 'text-muted' }),
               ),
               when('ev.description', small({ lines: 3 }, $('ev.description'))),
             ),
@@ -100,13 +100,13 @@ export const whatsOn: Block = {
               width: '100%',
               ax: 'between',
               ay: 'center',
-              gap: '8px',
+              gap: '200',
               wrap: true,
               borderTop: '1px solid border',
-              pt: '14px',
+              pt: '350',
             },
             row(
-              { gap: '8px', ay: 'center', minWidth: '0' },
+              { gap: '200', ay: 'center', minWidth: '0' },
               when(`count(${COMING})`, faces(COMING, 'sm', 'surface', 3)),
               small({ whiteSpace: 'nowrap' }, $(`count(${COMING}) ? count(${COMING}) + ' coming' : 'Nobody yet'`)),
             ),
@@ -117,7 +117,7 @@ export const whatsOn: Block = {
     ),
     when(
       `answered(local.eventsStatus) && count(${AHEAD}) == 0`,
-      small({ py: '16px' }, 'Add the first event and people can say they are coming.'),
+      small({ py: '400' }, 'Add the first event and people can say they are coming.'),
     ),
     adding('EventBlock', 'adding', 'Add an event', ['title', 'startDate', 'endDate', 'location', 'description']),
   ],
@@ -153,35 +153,35 @@ export const findADate: Block = {
       button('Suggest a day', set('adding', true), { size: 'sm', icon: 'plus' }),
     ),
     col(
-      { width: '100%', gap: '32px' },
+      { width: '100%', gap: '600' },
       each(
         'distinct(local.options.filter(o, o.date >= today()).map(o, o.what))',
         'what',
         col(
-          { width: '100%', gap: '12px' },
-          row({ gap: '10px', ay: 'center' }, strong($('what')), when(SETTLED, tag("'success'", 'On the calendar'))),
+          { width: '100%', gap: '300' },
+          row({ gap: '250', ay: 'center' }, strong($('what')), when(SETTLED, tag("'success'", 'On the calendar'))),
           grid(
-            { width: '100%', gap: '12px', columns: 1, mdUpProps: { columns: 3 } },
+            { width: '100%', gap: '300', columns: 1, mdUpProps: { columns: 3 } },
             each(
               OPTIONS,
               'option',
               card(
                 {
                   p: '18px',
-                  gap: '14px',
+                  gap: '350',
                   border: $(
                     `${CHOSEN('option')} ? '2px solid success' : !${SETTLED} && count(${CAN}) == ${MOST} ? '2px solid accent' : '1px solid border'`,
                   ),
                   opacity: $(`${SETTLED} && !${CHOSEN('option')} ? 0.7 : 1`),
                 },
                 row(
-                  { width: '100%', ax: 'between', ay: 'start', gap: '8px' },
+                  { width: '100%', ax: 'between', ay: 'start', gap: '200' },
                   col(
-                    { gap: '2px', minWidth: '0' },
+                    { gap: '50', minWidth: '0' },
                     displayDate('option.date', DAY_MONTH, '28px', { lineHeight: '1', letterSpacing: '-0.03em' }),
                     row(
-                      { gap: '6px' },
-                      date('option.date', { weekday: 'long', fontSize: '14px', color: 'text-muted' }),
+                      { gap: '150' },
+                      date('option.date', { weekday: 'long', fontSize: '200', color: 'text-muted' }),
                       when('option.time', small({}, $('option.time'))),
                     ),
                   ),
@@ -192,13 +192,13 @@ export const findADate: Block = {
                   ),
                 ),
                 row(
-                  { gap: '10px', ay: 'center', minHeight: '32px' },
+                  { gap: '250', ay: 'center', minHeight: '32px' },
                   when(`count(${CAN})`, faces(CAN, 'sm', 'surface', 3)),
                   small({ whiteSpace: 'nowrap' }, $(`count(${CAN}) ? count(${CAN}) + ' can' : 'Nobody yet'`)),
                 ),
                 meter(`count(${CAN})`, MOST, $(`count(${CAN}) + ' can make it'`)),
                 row(
-                  { width: '100%', gap: '8px', ax: 'between', ay: 'center', wrap: true },
+                  { width: '100%', gap: '200', ax: 'between', ay: 'center', wrap: true },
                   yes('can', 'option', 'can-come', 'I can', 'I can'),
                   // Whoever put it on the calendar can take it off, which opens the days again.
                   when(

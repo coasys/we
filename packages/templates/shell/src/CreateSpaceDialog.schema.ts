@@ -97,7 +97,7 @@ function stepHeading(label: string, hint?: string): SchemaNode {
 function panelHeading(label: string, hint?: string): SchemaNode {
   return {
     type: 'Row',
-    props: { gap: '200', ay: 'baseline', mb: '0.375rem', wrap: true },
+    props: { gap: '200', ay: 'baseline', mb: '150', wrap: true },
     children: [
       text([label], { tag: 'h4', fontSize: '150', fontWeight: 'medium' }),
       ...(hint ? [text([hint], { fontSize: '100', color: 'text-muted' })] : []),
@@ -495,7 +495,7 @@ const syncChoice: SchemaNode = {
         },
         {
           type: 'Row',
-          props: { gap: '150', ay: 'center', mt: '0.375rem', color: 'orange-text' },
+          props: { gap: '150', ay: 'center', mt: '150', color: 'orange-text' },
           children: [
             { type: 'we-icon', props: { name: 'info', size: 'xs' } },
             text(['Chosen once: how a space syncs can’t be changed after it’s made.'], {
@@ -561,7 +561,7 @@ function startCard(options: {
         children: [
           text([{ $: options.name }], { fontWeight: 'medium', truncate: true }),
           text([{ $: options.description }], { fontSize: '100', color: 'text-muted', lines: 2 }),
-          text([{ $: options.counts }], { fontSize: '100', color: 'text-faint', mt: '0.375rem', truncate: true }),
+          text([{ $: options.counts }], { fontSize: '100', color: 'text-faint', mt: '150', truncate: true }),
         ],
       },
       {
@@ -759,7 +759,7 @@ const libraryCard: SchemaNode = {
           type: '$if',
           props: {
             condition: { $: 'dna.includes' },
-            then: text([{ $: "'Adds: ' + dna.includes" }], { fontSize: '100', mt: '0.375rem' }),
+            then: text([{ $: "'Adds: ' + dna.includes" }], { fontSize: '100', mt: '150' }),
           },
         },
       ],
@@ -810,7 +810,7 @@ const willHave: SchemaNode = {
   type: 'Column',
   props: { gap: '100' },
   children: [
-    text(['This space will have'], { tag: 'h3', fontWeight: 'medium', mb: '0.375rem' }),
+    text(['This space will have'], { tag: 'h3', fontWeight: 'medium', mb: '150' }),
     {
       type: '$if',
       props: {
@@ -853,7 +853,7 @@ const libraryPane: SchemaNode = {
         {
           type: 'we-icon',
           slot: 'start',
-          props: { name: 'magnifying-glass', size: 'xs', color: 'text-faint', mr: '0.375rem' },
+          props: { name: 'magnifying-glass', size: 'xs', color: 'text-faint', mr: '150' },
         },
       ],
     },

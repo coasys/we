@@ -371,7 +371,7 @@ const composer = (placeholder: string): SchemaNode =>
                 label: $('kind.name'),
                 onClick: { $setLocal: 'draft', value: $("(local.draft ?? '') + kind.icon") },
               },
-              children: [t({ fontSize: '18px', lineHeight: 'none' }, $('kind.icon'))],
+              children: [t({ fontSize: '400', lineHeight: 'none' }, $('kind.icon'))],
             }),
           ],
         },

@@ -183,16 +183,16 @@ export const keyStamp: SchemaNode = {
 /** `why` is an expression for a reason it is shown (`'New in the tale'`), added to the meta line. */
 export const caption = (z: string, why?: string): SchemaNode => ({
   type: 'Column',
-  props: { gap: '4px', pt: '200', width: '100%' },
+  props: { gap: '100', pt: '200', width: '100%' },
   children: [
     {
       type: 'we-text',
-      props: { fontSize: '15px', fontWeight: '700', lineHeight: '1.25', lineClamp: 2 },
+      props: { fontSize: '250', fontWeight: '700', lineHeight: '1.25', lineClamp: 2 },
       children: [{ $: `${z}.title` }],
     },
     {
       type: 'we-text',
-      props: { fontSize: '13px', fontWeight: '400', color: 'text-muted', lineHeight: '1.45' },
+      props: { fontSize: '150', fontWeight: '400', color: 'text-muted', lineHeight: '1.45' },
       children: [
         { $: `${firstName(`${z}.author`)} + ' · '` },
         {
@@ -233,11 +233,11 @@ export const askLabel = (z: string): SchemaNode => ({
     condition: { $: `${z}.ask == true` },
     then: {
       type: 'Column',
-      props: { mt: '200', px: '200', py: '4px', border: '1px solid blue', bg: 'surface' },
+      props: { mt: '200', px: '200', py: '100', border: '1px solid blue', bg: 'surface' },
       children: [
         {
           type: 'we-text',
-          props: { fontSize: '12px', fontWeight: '700', color: 'blue-text', lineHeight: '1.35' },
+          props: { fontSize: '100', fontWeight: '700', color: 'blue-text', lineHeight: '1.35' },
           children: [
             {
               $: `'Asks' + (count(${z}.askKinds ?? []) > 0 ? ' · ' + join(${z}.askKinds, ' or ') : '') + (${z}.askMaxMs ? ' · ' + round(${z}.askMaxMs / 1000) + ' s' : '') + (${askUntil(z)} != '' ? ' · until ' : '')`,
@@ -262,7 +262,7 @@ export const askLabel = (z: string): SchemaNode => ({
 /** A face-down pile: three cards' edges behind one lying face down. */
 export const facedownPile = (width: string): SchemaNode => ({
   type: 'Column',
-  props: { position: 'relative', width, flex: '0 0 auto', pr: '6px', pb: '6px' },
+  props: { position: 'relative', width, flex: '0 0 auto', pr: '150', pb: '150' },
   children: [
     ...[6, 3].map((d) => ({
       type: 'Column',
@@ -294,6 +294,6 @@ export const facedownPile = (width: string): SchemaNode => ({
 /** The sentence a list ends with. */
 export const endLine = (text: string | { $: string }): SchemaNode => ({
   type: 'we-text',
-  props: { color: 'text-muted', fontSize: '17px', maxWidth: '26rem', lineHeight: '1.45' },
+  props: { color: 'text-muted', fontSize: '350', maxWidth: '26rem', lineHeight: '1.45' },
   children: [text] as SchemaNode['children'],
 });

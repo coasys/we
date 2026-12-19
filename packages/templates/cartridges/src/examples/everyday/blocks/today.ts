@@ -53,37 +53,37 @@ export const greeting: Block = {
   queries: { events: EVENTS },
   body: [
     col(
-      { width: '100%', gap: '24px', mdUpProps: { direction: 'row', ax: 'between', ay: 'end' } },
+      { width: '100%', gap: '500', mdUpProps: { direction: 'row', ax: 'between', ay: 'end' } },
       col(
-        { gap: '8px', minWidth: '0' },
+        { gap: '200', minWidth: '0' },
         date('today()', {
           weekday: 'long',
           day: 'numeric',
           month: 'long',
           locale: 'en-GB',
-          fontSize: '13px',
+          fontSize: '150',
           fontWeight: 'semibold',
           color: 'text-muted',
         }),
         display('clamp(34px, 5vw, 56px)', { tag: 'h1' }, $(`\`Hello, \${${firstNameOf(ME)}}\``)),
       ),
       grid(
-        { template: 'repeat(7, minmax(0, 1fr))', gap: '4px', mdUpProps: { width: '350px' } },
+        { template: 'repeat(7, minmax(0, 1fr))', gap: '100', mdUpProps: { width: '350px' } },
         each(
           WEEK,
           'day',
           col(
             {
               ax: 'center',
-              gap: '2px',
-              pt: '8px',
-              pb: '10px',
+              gap: '50',
+              pt: '200',
+              pb: '250',
               r: 'min(var(--we-theme-control-radius, var(--we-radius-400)), 18px)',
               bg: $("day.isToday ? 'surface-inverse' : 'transparent'"),
               color: $("day.isToday ? 'on-inverse' : 'text'"),
             },
             t(
-              { fontSize: '13px', color: $("day.isToday ? 'on-inverse' : 'text-muted'"), lineHeight: '1.5' },
+              { fontSize: '150', color: $("day.isToday ? 'on-inverse' : 'text-muted'"), lineHeight: '1.5' },
               $('day.label'),
             ),
             t({ fontSize: '19px', fontWeight: 'semibold', color: 'inherit', lineHeight: '1.5' }, $('day.day')),
@@ -120,13 +120,13 @@ export const nextUp: Block = {
           color: 'on-accent',
           r: 'surface',
           p: '22px',
-          gap: '20px',
-          mdUpProps: { p: '32px', direction: 'row', ay: 'center', gap: '32px' },
+          gap: '450',
+          mdUpProps: { p: '600', direction: 'row', ay: 'center', gap: '600' },
         },
         row(
-          { gap: '20px', flex: '1', minWidth: '0', ay: 'stretch', mdUpProps: { gap: '32px' } },
+          { gap: '450', flex: '1', minWidth: '0', ay: 'stretch', mdUpProps: { gap: '600' } },
           col(
-            { gap: '12px', ay: 'center', flex: '0 0 auto' },
+            { gap: '300', ay: 'center', flex: '0 0 auto' },
             displayDate('ev.startDate', { day: 'numeric' }, '64px', {
               lineHeight: '0.8',
               letterSpacing: '-0.05em',
@@ -135,30 +135,30 @@ export const nextUp: Block = {
             }),
             col(
               { ay: 'center' },
-              date('ev.startDate', { weekday: 'long', color: 'on-accent', fontWeight: 'semibold', fontSize: '16px' }),
-              date('ev.startDate', { month: 'long', color: 'on-accent', opacity: 0.85, fontSize: '14px' }),
+              date('ev.startDate', { weekday: 'long', color: 'on-accent', fontWeight: 'semibold', fontSize: '300' }),
+              date('ev.startDate', { month: 'long', color: 'on-accent', opacity: 0.85, fontSize: '200' }),
             ),
           ),
           row({ width: '1px', bg: 'on-accent', opacity: 0.35, flex: '0 0 auto' }),
           col(
-            { gap: '6px', ay: 'center', flex: '1', minWidth: '0' },
+            { gap: '150', ay: 'center', flex: '1', minWidth: '0' },
             row(
               { gap: '5px', opacity: 0.85 },
-              t({ fontSize: '14px', color: 'on-accent' }, 'Next up,'),
-              date('ev.startDate', { relative: true, fontSize: '14px', color: 'on-accent' }),
+              t({ fontSize: '200', color: 'on-accent' }, 'Next up,'),
+              date('ev.startDate', { relative: true, fontSize: '200', color: 'on-accent' }),
             ),
-            display('24px', { tag: 'h2', color: 'on-accent', mdUpProps: { fontSize: '32px' } }, $('ev.title')),
+            display('24px', { tag: 'h2', color: 'on-accent', mdUpProps: { fontSize: '700' } }, $('ev.title')),
             row(
               { gap: '0', wrap: true, opacity: 0.9 },
-              date('ev.startDate', { ...TIME, fontSize: '16px', color: 'on-accent' }),
-              when('ev.endDate', t({ fontSize: '16px', color: 'on-accent', whiteSpace: 'pre' }, ' to ')),
-              when('ev.endDate', date('ev.endDate', { ...TIME, fontSize: '16px', color: 'on-accent' })),
+              date('ev.startDate', { ...TIME, fontSize: '300', color: 'on-accent' }),
+              when('ev.endDate', t({ fontSize: '300', color: 'on-accent', whiteSpace: 'pre' }, ' to ')),
+              when('ev.endDate', date('ev.endDate', { ...TIME, fontSize: '300', color: 'on-accent' })),
             ),
-            when('ev.description', t({ fontSize: '16px', color: 'on-accent', opacity: 0.9 }, $('ev.description'))),
+            when('ev.description', t({ fontSize: '300', color: 'on-accent', opacity: 0.9 }, $('ev.description'))),
           ),
         ),
         row(
-          { gap: '12px', ay: 'center', ax: 'between', flex: '0 0 auto' },
+          { gap: '300', ay: 'center', ax: 'between', flex: '0 0 auto' },
           faces(going('ev'), 'md', 'accent'),
           button($(`${amGoing('ev')} ? 'You’re coming' : 'I’m coming'`), toggleGoing('ev'), {
             props: {
@@ -174,24 +174,24 @@ export const nextUp: Block = {
     when(
       `answered(local.eventsStatus) && count(${UPCOMING}) == 0`,
       col(
-        { width: '100%', bg: 'surface-sunken', r: 'surface', p: '32px', gap: '6px' },
+        { width: '100%', bg: 'surface-sunken', r: 'surface', p: '600', gap: '150' },
         display('24px', { tag: 'h2' }, 'Nothing on yet'),
-        small({ fontSize: '16px' }, 'The next event somebody adds will show here.'),
+        small({ fontSize: '300' }, 'The next event somebody adds will show here.'),
       ),
     ),
   ],
 };
 
-const RULED = { pl: '24px', borderLeft: '1px solid border' };
+const RULED = { pl: '500', borderLeft: '1px solid border' };
 /** One number in the row: the figure, what it counts, and the thing worth knowing about it. */
 const stat = (index: number, figure: string, label: string, note: string) =>
   col(
     {
       flex: '1 1 160px',
       minWidth: '0',
-      pt: '16px',
-      pb: '14px',
-      pr: '16px',
+      pt: '400',
+      pb: '350',
+      pr: '400',
       // Two to a row on a phone, where the third opens a line of its own.
       ...(index === 0 ? {} : index === 2 ? { mdUpProps: RULED } : RULED),
     },
@@ -259,7 +259,7 @@ export const dueTag = (due: string) =>
         day: 'numeric',
         month: 'short',
         locale: 'en-GB',
-        fontSize: '14px',
+        fontSize: '200',
         color: 'text-muted',
       }),
     ),
@@ -283,7 +283,7 @@ export const yourJobs: Block = {
         LISTED,
         'job',
         line(
-          { gap: '14px', py: '13px' },
+          { gap: '350', py: '13px' },
           press(
             $("job.status == 'done' ? 'Mark as not done' : 'Mark as done'"),
             invoke('record.update', 'TaskBlock', $('job.id'), $("{ status: job.status == 'done' ? 'todo' : 'done' }")),
@@ -306,7 +306,7 @@ export const yourJobs: Block = {
             {
               flex: '1',
               minWidth: '0',
-              fontSize: '16px',
+              fontSize: '300',
               color: $("job.status == 'done' ? 'text-faint' : 'text'"),
               textDecoration: $("job.status == 'done' ? 'line-through' : 'none'"),
             },
@@ -316,7 +316,7 @@ export const yourJobs: Block = {
         ),
       ),
     ),
-    when(`answered(local.jobsStatus) && count(${LISTED}) == 0`, small({ py: '16px' }, 'Nothing on your list.')),
+    when(`answered(local.jobsStatus) && count(${LISTED}) == 0`, small({ py: '400' }, 'Nothing on your list.')),
     // Yours, since it is added to your own list: asked for, a job given to somebody else or nobody
     // was saved and never shown here.
     adding('TaskBlock', 'adding', 'Add a job', ['title', 'dueDate', 'description'], $(`{ assignee: ${ME} }`)),
@@ -337,18 +337,18 @@ export const comingUp: Block = {
         `slice(${UPCOMING}, 0, 4)`,
         'ev',
         line(
-          { gap: '16px', py: '14px' },
+          { gap: '400', py: '350' },
           col(
             { width: '46px', flex: '0 0 auto' },
             displayDate('ev.startDate', { day: 'numeric' }, '26px', { lineHeight: '1.1', letterSpacing: '-0.03em' }),
-            date('ev.startDate', { weekday: 'short', fontSize: '13px', color: 'text-muted' }),
+            date('ev.startDate', { weekday: 'short', fontSize: '150', color: 'text-muted' }),
           ),
           col(
             { flex: '1', minWidth: '0' },
             strong($('ev.title')),
             row(
-              { gap: '8px', width: '100%' },
-              date('ev.startDate', { ...TIME, fontSize: '14px', color: 'text-muted', flex: '0 0 auto' }),
+              { gap: '200', width: '100%' },
+              date('ev.startDate', { ...TIME, fontSize: '200', color: 'text-muted', flex: '0 0 auto' }),
               small({ lines: 1, flex: '1', minWidth: '0' }, $('ev.description')),
             ),
           ),
@@ -356,7 +356,7 @@ export const comingUp: Block = {
         ),
       ),
     ),
-    when(`answered(local.eventsStatus) && count(${UPCOMING}) == 0`, small({ py: '16px' }, 'Nothing is planned yet.')),
+    when(`answered(local.eventsStatus) && count(${UPCOMING}) == 0`, small({ py: '400' }, 'Nothing is planned yet.')),
     adding('EventBlock', 'adding', 'Add an event', ['title', 'startDate', 'endDate', 'location', 'description']),
   ],
 };
@@ -373,14 +373,14 @@ export const thanks: Block = {
   body: [
     heading('Thank-yous'),
     col(
-      { gap: '12px', width: '100%' },
+      { gap: '300', width: '100%' },
       each(
         'local.thanks',
         'note',
         col(
           {
             width: '100%',
-            gap: '12px',
+            gap: '300',
             p: '18px',
             r: 'surface',
             bg: $("['orange', 'pink', 'teal', 'blue'][index % 4] + '-soft'"),
@@ -392,15 +392,15 @@ export const thanks: Block = {
             $('`${note.title}, ${note.textContent}`'),
           ),
           row(
-            { gap: '8px', ay: 'center' },
+            { gap: '200', ay: 'center' },
             avatar('note.author', '26px'),
-            t({ fontSize: '13px', color: 'inherit' }, $(nameOf('note.author'))),
+            t({ fontSize: '150', color: 'inherit' }, $(nameOf('note.author'))),
           ),
         ),
       ),
       nothing('thanks', 'Nobody has been thanked yet. Start it off.'),
       row(
-        { gap: '8px', width: '100%' },
+        { gap: '200', width: '100%' },
         {
           type: 'we-input',
           props: {
@@ -453,16 +453,16 @@ export const target: Block = {
       'local.targets',
       'target',
       col(
-        { width: '100%', gap: '10px' },
+        { width: '100%', gap: '250' },
         row(
-          { ax: 'between', ay: 'end', gap: '16px', wrap: true },
+          { ax: 'between', ay: 'end', gap: '400', wrap: true },
           row(
-            { ay: 'end', gap: '10px', wrap: true },
+            { ay: 'end', gap: '250', wrap: true },
             display('44px', { lineHeight: '1', letterSpacing: '-0.04em' }, $('target.unit'), number('target.raised')),
             strong($('target.title')),
           ),
           row(
-            { ay: 'center', gap: '10px' },
+            { ay: 'center', gap: '250' },
             small({}, $('target.unit'), number('max(target.goal - target.raised, 0)'), ' to go'),
             button('Update', set('changing', $('target.id')), { size: 'sm' }),
           ),
@@ -473,7 +473,7 @@ export const target: Block = {
     when(
       'answered(local.targetsStatus) && count(local.targets) == 0',
       row(
-        { gap: '12px', ay: 'center', wrap: true },
+        { gap: '300', ay: 'center', wrap: true },
         small({}, 'No target has been set.'),
         button('Set one', set('adding', true), { size: 'sm', icon: 'plus' }),
       ),

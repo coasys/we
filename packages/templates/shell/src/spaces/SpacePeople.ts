@@ -301,7 +301,7 @@ const searchField: SchemaNode = {
   type: 'we-input',
   props: {
     width: '100%',
-    mb: '0.375rem',
+    mb: '150',
     placeholder: { $: `'Search ' + count(${MEMBERS}) + (count(${MEMBERS}) == 1 ? ' member' : ' members')` },
     value: { $: 'local.memberQuery' },
     onInput: { $setLocal: 'memberQuery', value: { $: 'event.detail' } },
@@ -450,7 +450,7 @@ function presetCard(opts: {
               ax: 'center',
               ay: 'center',
               bg: 'item-hover',
-              mb: '0.375rem',
+              mb: '150',
             },
             children: [{ type: 'we-icon', props: { name: opts.icon, size: 'xs' } }],
           },
@@ -660,7 +660,7 @@ const token = (key: string, options: SchemaProp, label: string): SchemaNode => (
  */
 const ruleBuilder: SchemaNode = {
   type: 'Column',
-  props: { gap: '250', mt: '0.625rem', p: '350', r: '500', border: '1px dashed border-strong' },
+  props: { gap: '250', mt: '250', p: '350', r: '500', border: '1px dashed border-strong' },
   $localState: {
     ruleWho: { type: 'string', initial: 'member' },
     ruleVerb: { type: 'string', initial: 'delete' },
@@ -682,7 +682,7 @@ const ruleBuilder: SchemaNode = {
       type: 'Row',
       props: { gap: '200', ay: 'start', color: 'text-muted' },
       children: [
-        { type: 'we-icon', props: { name: 'info', size: 'xs', mt: '2px' } },
+        { type: 'we-icon', props: { name: 'info', size: 'xs', mt: '50' } },
         words(
           [
             {
@@ -741,10 +741,10 @@ const rulesBody: SchemaNode = {
             r: '450',
             bg: 'orange-soft',
             color: 'orange-text',
-            mb: '0.625rem',
+            mb: '250',
           },
           children: [
-            { type: 'we-icon', props: { name: 'info', size: 'sm', mt: '2px' } },
+            { type: 'we-icon', props: { name: 'info', size: 'sm', mt: '50' } },
             words(
               [
                 {

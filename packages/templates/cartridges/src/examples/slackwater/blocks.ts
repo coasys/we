@@ -52,8 +52,8 @@ const dayName = (day: string, options: Record<string, unknown> = {}) =>
 const noTide: SchemaNode = when(
   'answered(local.tidesStatus) && count(local.tides) == 0',
   row(
-    { gap: '16px', ay: 'center', wrap: true, py: '20px' },
-    small({ fontSize: '16px' }, 'Write in one high water from the tide table, and the tide is drawn from it.'),
+    { gap: '400', ay: 'center', wrap: true, py: '450' },
+    small({ fontSize: '300' }, 'Write in one high water from the tide table, and the tide is drawn from it.'),
     button('Add a high water', set('addingTide', true), { size: 'sm', icon: 'waves' }),
   ),
 );
@@ -159,14 +159,14 @@ export const tideStrip: Block = {
       when(
         'count(sea.turns)',
         col(
-          { width: '100%', gap: '14px' },
+          { width: '100%', gap: '350' },
           said(
             { role: 'img', 'aria-label': 'The height of the tide, hour by hour' },
             row(
               {
                 width: '100%',
                 ay: 'end',
-                gap: '2px',
+                gap: '50',
                 height: '130px',
                 mdUpProps: { height: '230px' },
               },
@@ -190,14 +190,14 @@ export const tideStrip: Block = {
                 {
                   ax: 'between',
                   ay: 'center',
-                  gap: '12px',
+                  gap: '300',
                   py: '9px',
                   borderBottom: '1px solid border',
                   mdUpProps: {
                     direction: 'column',
                     ax: 'start',
                     ay: 'start',
-                    gap: '4px',
+                    gap: '100',
                     borderBottom: 'none',
                     py: '0',
                   },
@@ -206,7 +206,7 @@ export const tideStrip: Block = {
                 when(
                   CROSSING,
                   t(
-                    { fontSize: '15px', color: 'text-muted' },
+                    { fontSize: '250', color: 'text-muted' },
                     $(
                       `(index > 0 && index == count(sea.days) - 1 ? 'Walk home ' : 'Walk over ') + ${clock(`${CROSSING}.from`)} + ' to ' + ${clock(`${CROSSING}.to`)}`,
                     ),
@@ -233,7 +233,7 @@ export const crossings: Block = {
   state: ADDING_TIDE,
   body: [
     row(
-      { width: '100%', ax: 'between', ay: 'end', gap: '16px', wrap: true, mb: '16px' },
+      { width: '100%', ax: 'between', ay: 'end', gap: '400', wrap: true, mb: '400' },
       display('28px', { tag: 'h2' }, 'When the road is dry'),
       button('Add a high or low water', set('addingTide', true), { size: 'sm', icon: 'plus' }),
     ),
@@ -246,7 +246,7 @@ export const crossings: Block = {
           'count(sea.turns) ? sea.days : []',
           'day',
           row(
-            { width: '100%', gap: '10px', ay: 'center', wrap: true, py: '14px', borderBottom: '1px solid border' },
+            { width: '100%', gap: '250', ay: 'center', wrap: true, py: '350', borderBottom: '1px solid border' },
             display(
               '20px',
               { tag: 'h3', flex: '1 1 100%', mdUpProps: { flex: '1 1 140px' } },
@@ -256,9 +256,9 @@ export const crossings: Block = {
               `${CROSSINGS}.filter(c, c.from + 2 >= 0 && ${dayOf('c.from + 2')} == indexOf(sea.days, day))`,
               'crossing',
               row(
-                { bg: SAND, color: 'on-warning', px: '12px', height: '36px', ay: 'center' },
+                { bg: SAND, color: 'on-warning', px: '300', height: '36px', ay: 'center' },
                 t(
-                  { fontSize: '16px', fontWeight: 'semibold', color: 'inherit', whiteSpace: 'nowrap' },
+                  { fontSize: '300', fontWeight: 'semibold', color: 'inherit', whiteSpace: 'nowrap' },
                   $(`${clock('crossing.from')} + ' to ' + ${clock('crossing.to')}`),
                 ),
               ),
@@ -295,7 +295,7 @@ export const coming: Block = {
     when(
       NEXT,
       col(
-        { width: '100%', gap: '20px', mdUpProps: { direction: 'row', gap: '64px', ay: 'end' } },
+        { width: '100%', gap: '450', mdUpProps: { direction: 'row', gap: '900', ay: 'end' } },
         display(
           '34px',
           {
@@ -307,9 +307,9 @@ export const coming: Block = {
         ),
         col(
           { gap: '22px', mdUpProps: { flex: '1 1 0', minWidth: '0' } },
-          t({ fontSize: '17px', color: 'text-muted', maxWidth: '480px' }, $('spaceSettings.currentSpace.description')),
+          t({ fontSize: '350', color: 'text-muted', maxWidth: '480px' }, $('spaceSettings.currentSpace.description')),
           row(
-            { gap: '8px', wrap: true },
+            { gap: '200', wrap: true },
             button(
               $(`${I_AM} ? 'You’re coming' : 'I’m coming'`),
               invoke('ops.core.setOwnInvolvement', $(`{ node: ${NEXT}.id, kind: 'going', on: !${I_AM} }`)),
@@ -322,7 +322,7 @@ export const coming: Block = {
           when(
             `count(${COMING})`,
             row(
-              { gap: '10px', ay: 'center' },
+              { gap: '250', ay: 'center' },
               faces(COMING, 'sm', 'page', 5),
               small({ whiteSpace: 'nowrap' }, $(`count(${COMING}) + ' coming so far'`)),
             ),
@@ -333,7 +333,7 @@ export const coming: Block = {
     when(
       `answered(local.eventsStatus) && !(${NEXT})`,
       row(
-        { gap: '16px', ay: 'center', wrap: true },
+        { gap: '400', ay: 'center', wrap: true },
         display('34px', { tag: 'h2' }, 'When is it?'),
         primary('Add the festival’s dates', set('adding', true), 'plus'),
       ),
@@ -370,19 +370,19 @@ export const lineUp: Block = {
         width: '100%',
         maxWidth: '1520px',
         mx: 'auto',
-        px: '16px',
-        py: '40px',
-        gap: '36px',
-        mdUpProps: { px: '40px', py: '56px' },
+        px: '400',
+        py: '700',
+        gap: '650',
+        mdUpProps: { px: '700', py: '850' },
       },
       grid(
         {
           width: '100%',
           columns: 1,
-          gap: '36px',
+          gap: '650',
           mdUpProps: {
             columns: $(`max(min(count(${DAYS.replace('local.tides', 'local.items')}), 4), 1)`),
-            gap: '40px',
+            gap: '700',
           },
         },
         each(
@@ -411,10 +411,10 @@ export const lineUp: Block = {
                   $('act.title'),
                 ),
                 row(
-                  { gap: '8px', ay: 'center' },
+                  { gap: '200', ay: 'center' },
                   row({ width: '9px', height: '9px', flex: '0 0 auto', bg: $(stageTone('act.stage')) }),
                   t(
-                    { fontSize: '14px', color: 'on-inverse', opacity: 0.8 },
+                    { fontSize: '200', color: 'on-inverse', opacity: 0.8 },
                     $("act.who ? act.stage + '. ' + act.who : act.stage"),
                   ),
                 ),
@@ -424,7 +424,7 @@ export const lineUp: Block = {
         ),
       ),
       row(
-        { gap: '16px', ay: 'center', wrap: true },
+        { gap: '400', ay: 'center', wrap: true },
         when(
           'answered(local.itemsStatus) && count(local.items) == 0',
           display('34px', { tag: 'h2', color: 'on-inverse' }, 'Who is playing?'),
@@ -509,7 +509,7 @@ const sheet: SchemaNode = col(
           `${NIGHT}.filter(h, h >= night.opens && h < night.closes && (h - night.opens) % 2 == 0)`,
           'hour',
           t(
-            { position: 'absolute', top: '8px', left: $(along('hour')), fontSize: '13px', color: 'text-muted' },
+            { position: 'absolute', top: '8px', left: $(along('hour')), fontSize: '150', color: 'text-muted' },
             $(clock('hour')),
           ),
         ),
@@ -521,7 +521,7 @@ const sheet: SchemaNode = col(
       row(
         { position: 'relative', width: '100%', height: '118px', borderBottom: '1px solid border' },
         row(
-          { width: SIDE, flex: '0 0 auto', pl: '16px', pr: '8px', pt: '18px' },
+          { width: SIDE, flex: '0 0 auto', pl: '400', pr: '200', pt: '18px' },
           display('18px', { tag: 'h2', fontStretch: '75%' }, $('stage')),
         ),
         row(
@@ -550,7 +550,7 @@ const sheet: SchemaNode = col(
               // The place on the sheet says when; the words only where there is room for both. Short words share a line.
               when(
                 `${lasts('item')} >= 1.5 && count(split(item.title, ' ').filter(w, count(split(w, '')) > 3)) <= 2`,
-                t({ fontSize: '13px', color: 'inherit' }, $("item.start + ' to ' + item.end")),
+                t({ fontSize: '150', color: 'inherit' }, $("item.start + ' to ' + item.end")),
               ),
             ),
           ),
@@ -569,8 +569,8 @@ const sheet: SchemaNode = col(
               position: 'absolute',
               top: '9px',
               left: $(along('crossing.from')),
-              pl: '10px',
-              fontSize: '14px',
+              pl: '250',
+              fontSize: '200',
               fontWeight: 'semibold',
               color: `${SAND}-text`,
               whiteSpace: 'nowrap',
@@ -587,7 +587,7 @@ const sheet: SchemaNode = col(
 const AFTER = `sortBy(concat(night.sets.map(i, { at: ${hours('i.start')}, ends: ${ends('i')}, item: i }), ${DRY}.filter(c, c.starts > night.opens).map(c, { at: c.starts, ends: c.starts + 1, words: 'You can walk across from now until ' + ${clock('c.stops')} }), ${DRY}.filter(c, c.stops < night.closes).map(c, { at: c.stops, ends: c.stops + 1, wet: true, words: 'The road goes under. Nobody leaves until it is dry again' })), 'at')`;
 
 const running: SchemaNode = col(
-  { width: '100%', gap: '4px', mdUpProps: { display: 'none' } },
+  { width: '100%', gap: '100', mdUpProps: { display: 'none' } },
   each(
     `[{ all: ${AFTER} }]`,
     'evening',
@@ -595,9 +595,9 @@ const running: SchemaNode = col(
       'evening.all',
       'next',
       row(
-        { width: '100%', gap: '10px', ay: 'stretch' },
+        { width: '100%', gap: '250', ay: 'stretch' },
         col(
-          { width: '52px', flex: '0 0 auto', gap: '2px' },
+          { width: '52px', flex: '0 0 auto', gap: '50' },
           when(
             'count(sea.turns)',
             each(
@@ -623,8 +623,8 @@ const running: SchemaNode = col(
               flex: '1',
               minWidth: '0',
               px: '13px',
-              pt: '12px',
-              pb: '14px',
+              pt: '300',
+              pb: '350',
               gap: '5px',
               minHeight: $('`${round(64 + (next.ends - next.at - 1) * 34)}px`'),
               bg: $(stageTone('next.item.stage')),
@@ -632,7 +632,7 @@ const running: SchemaNode = col(
             },
             display('22px', { tag: 'h3', color: 'inherit' }, $('next.item.title')),
             t(
-              { fontSize: '14px', color: 'inherit' },
+              { fontSize: '200', color: 'inherit' },
               $("next.item.start + ' to ' + next.item.end + ', ' + next.item.stage"),
             ),
           ),
@@ -640,15 +640,15 @@ const running: SchemaNode = col(
             {
               flex: '1',
               minWidth: '0',
-              gap: '10px',
+              gap: '250',
               ay: 'center',
               px: '13px',
-              py: '10px',
+              py: '250',
               bg: $(`next.wet ? '${WATER}-soft' : '${SAND}-soft'`),
               color: $(`next.wet ? '${WATER}-text' : '${SAND}-text'`),
             },
-            t({ fontSize: '14px', fontWeight: 'bold', color: 'inherit' }, $(clock('next.at'))),
-            t({ fontSize: '14px', color: 'inherit', flex: '1' }, $('next.words')),
+            t({ fontSize: '200', fontWeight: 'bold', color: 'inherit' }, $(clock('next.at'))),
+            t({ fontSize: '200', color: 'inherit', flex: '1' }, $('next.words')),
           ),
         ),
       ),
@@ -669,16 +669,16 @@ export const programme: Block = {
       SEA,
       'sea',
       col(
-        { width: '100%', gap: '24px' },
+        { width: '100%', gap: '500' },
         row(
-          { width: '100%', ax: 'between', ay: 'end', gap: '16px', wrap: true },
+          { width: '100%', ax: 'between', ay: 'end', gap: '400', wrap: true },
           display(
             '48px',
             { tag: 'h1', fontStretch: '70%', mdUpProps: { fontSize: '76px' } },
             when('count(local.items)', dayName(SHOWN_DAY), t({ color: 'inherit', fontSize: 'inherit' }, 'Programme')),
           ),
           row(
-            { gap: '4px', wrap: true },
+            { gap: '100', wrap: true },
             when(
               'count(local.items) && count(sea.days) > 1',
               each(
@@ -688,7 +688,7 @@ export const programme: Block = {
                   `pick == ${SHOWN_DAY}`,
                   set('day', $('pick')),
                   $('pick'),
-                  date('pick', { weekday: 'long', fontSize: '15px', fontWeight: 'bold', color: 'inherit' }),
+                  date('pick', { weekday: 'long', fontSize: '250', fontWeight: 'bold', color: 'inherit' }),
                 ),
               ),
             ),
@@ -705,7 +705,7 @@ export const programme: Block = {
             when(
               `${DRY}.exists(c, true)`,
               t(
-                { fontSize: '16px', color: 'text-muted', maxWidth: '68ch', pt: '4px' },
+                { fontSize: '300', color: 'text-muted', maxWidth: '68ch', pt: '100' },
                 'Gold is when the causeway is dry. Blue is when it is under water, and nobody comes or goes.',
               ),
             ),
@@ -716,7 +716,7 @@ export const programme: Block = {
     when(
       'answered(local.itemsStatus) && count(local.items) == 0',
       small(
-        { py: '20px', fontSize: '16px' },
+        { py: '450', fontSize: '300' },
         'Nothing on the programme yet. Add the first set, with its stage and its hours.',
       ),
     ),
