@@ -23,7 +23,7 @@ Stores provide state (readable values) and actions (methods) for dynamic logic i
 Read state in an expression ({ "$": "namespace.member" }) and call actions with $invoke.
 For ephemeral/form state, use $localState with local.* reads and $setLocal writes instead of stores (see Prop-level Dynamic Logic & Expressions).
 
-Host contracts come first. A contract's members are written under its namespace — navigation, viewState, session, layout, presence, identity, spaceSettings, appearance, vocabulary, recordTypes, workflows, history, shell — and every host providing the contract offers them under the same name: { "$": "navigation.params.id" }, { "$invoke": "viewState.openPanel", "args": [...] }. Reach for these, records ($query, record.*) and declared operations (ops.*) first. What only WE provides is under weApp.<area> — weApp.start, weApp.session, weApp.keys, weApp.devices, weApp.host, weApp.runtime, weApp.ai, weApp.recordTypes, weApp.templates, weApp.themes, weApp.bundles, weApp.editor, weApp.apps, weApp.content, weApp.layout, weApp.chrome, weApp.spaces, weApp.inbox, weApp.policy, weApp.profile — and ties a template to WE: list the area's id (we://app/<area>) in meta.requires.contracts. No template names a store (spaceStore, sessionStore, …): the validator reports one as an error and names what to write instead.
+Host contracts come first. A contract's members are written under its namespace — navigation, viewState, session, layout, presence, identity, spaceSettings, appearance, vocabulary, recordTypes, workflows, history, shell — and every host providing the contract offers them under the same name: { "$": "navigation.params.id" }, { "$invoke": "viewState.openPanel", "args": [...] }. Reach for these, records ($query, record.*) and declared operations (ops.*) first. What only WE provides is under weApp.<area> — weApp.start, weApp.session, weApp.keys, weApp.devices, weApp.host, weApp.hosting, weApp.runtime, weApp.ai, weApp.recordTypes, weApp.templates, weApp.themes, weApp.bundles, weApp.editor, weApp.apps, weApp.content, weApp.layout, weApp.chrome, weApp.spaces, weApp.inbox, weApp.policy, weApp.profile — and ties a template to WE: list the area's id (we://app/<area>) in meta.requires.contracts. No template names a store (spaceStore, sessionStore, …): the validator reports one as an error and names what to write instead.
 Every state member has its read status beside it, by its name with Status after it: recordTypes.declaredStatus, workflows.listStatus, weApp.devices.devicesStatus. It is { state, why? }, state being 'loading' (no answer yet), 'ready', 'stale' (an earlier answer) or 'error'. Gate an empty state on answered(status), true for any state but 'loading': { "$": "answered(workflows.listStatus) && !count(workflows.list)" }. A status is not listed under its member; there is no other "has it loaded" member.
 - navigation (navigation 0.5.0): currentPath, segments, templateSegments, params, navigate, setParam, back, spacePath, viewNav, navigateToSpace, openRecordRef, joinSpace
 - viewState (view-state 0.4.0): panelInstances, openTemplatePanel, closeTemplatePanel, openPanel, dragPanel, revealPanel, closePanel, scrollToId, clocks, play, pause, toggle, seek, seekProgress, setSpeed, setLoop, configure, setView, zoomView, panView, reactionOrders, holdReactionOrder
@@ -439,6 +439,35 @@ weApp.host (WE's own we://app/host contract, 0.1.0; needs WE):
   - removePerson(id: string): removes a person who left and kept their data here, and that data
   - refreshOperator(): reads the policy, invites and people again, after a read failed. Changes nothing on the host
   - dismissInvite(): forgets the code in newInvite, once the person has copied it
+
+weApp.hosting (WE's own we://app/hosting contract, 0.1.0; needs WE):
+- State:
+  - hosts: { id, name, details, address, runByCoasys, signup, charge, models, joinable }[] — the hosts the hosting index lists, Coasys cloud first, then by name, each worded for a row. Empty until loadHosts has answered. `joinable` is false for a full host or one taking no new people
+  - hostListState: string — 'idle' (not read yet), 'loading', 'ready', 'down' (the index did not answer) or 'unconfigured' (the deployment names no platform API)
+  - hostListError: string — the sentence to show when the index did not answer, or empty
+  - address: string — the address typed under "Add by its address"
+  - addressProblem: string — why the typed address cannot be used, or empty (also empty before anything is typed)
+  - chosen: { kind: 'listed', host } | { kind: 'address', url } | null — the host the person chose; "Add a cloud device" takes it from here
+  - available: boolean — this backend can list its device on the index. Gate Earn with it on it
+  - error: string — why the last read or change failed, or empty
+  - notAllowed: boolean — the index does not admit this operator
+  - noOperator: boolean — the device has no operator identity to list for
+  - indexError: string — the index did not answer; what shows is what the device remembers. Empty when it answered
+  - listing: { name, address, label, tone, line, models, rates, confirmed } | null — this device's listing, worded. `label` and `tone` go in a badge; `line` says what the index says now, with the reason when it removed the listing; `confirmed` is false when it is only what the device remembers
+  - isListed: boolean — the listing is up (listed, or cannot be reached for now): Withdraw can be offered
+  - draft: { name, description, location, url } — the listing text being edited
+  - problem: string — what is missing or too long in the draft, or empty when it can be listed
+  - publishing: boolean — List is under way
+  - withdrawing: boolean — Withdraw is under way
+- Actions:
+  - loadHosts(): reads the host list from the platform API. Call it from a button: it reaches the network, so nothing may run it on mount
+  - setAddress(value: string): sets the address typed under "Add by its address"
+  - choose(id: string): chooses a listed host by its id and, where deviceStore.canAddCloudDevice, starts "Add a cloud device" with it (Coasys cloud for the host Coasys runs, else its address)
+  - chooseAddress(): chooses the address typed, when it is a usable https address, and starts "Add a cloud device" with it as choose does. This is the one place an address is typed
+  - clearChoice(): forgets the chosen host
+  - setDraftField(field: 'name' | 'description' | 'location' | 'url', value: string): edits the listing text
+  - publish(): points the device at the index if it is not yet, then lists it with the draft. Resolves true when listed
+  - withdraw(): takes the listing off the index at once. Resolves true when withdrawn
 
 weApp.runtime (WE's own we://app/runtime contract, 0.1.0; needs WE):
 - State:

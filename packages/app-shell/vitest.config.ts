@@ -30,6 +30,7 @@ const STORE_TESTS = [
   'tests/editTarget.test.ts',
   'tests/followLive.test.ts',
   'tests/hostStore.test.ts',
+  'tests/hostingStore.test.ts',
   'tests/identityStore.test.ts',
   'tests/inboxStore.test.ts',
   'tests/interpretationExtraction.test.ts',

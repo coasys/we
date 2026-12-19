@@ -101,6 +101,7 @@ export const CAPABILITY_GROUPS = {
   keys: 'See your identity and its key log, and ask to make or change it — you confirm every change yourself',
   devices: 'See the devices that act as you, and ask to add or remove one — you confirm every change yourself',
   spaces: "See which spaces you're in",
+  hosting: 'Read the hosting index to find a host, and list or withdraw this device in it',
 } as const;
 
 export type CapabilityGroup = keyof typeof CAPABILITY_GROUPS;
@@ -180,6 +181,13 @@ export const CHROME_TIER: readonly CapabilityGroup[] = [
     the Default template's home page hold it as WE's own; a copy of one does not, and asks.
   */
   'spaces',
+  /*
+    Chrome and installed apps only, an app only where the person agreed at install. Listing a device
+    tells the hosting index where it is and who runs it, and reading the index is a request to the
+    platform that a community's template could make on every page view, so no space template names it.
+    Choosing a host to join is not in it: that opens the custody flow, which is `devices`.
+  */
+  'hosting',
 ];
 
 /**
@@ -2021,6 +2029,50 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
   },
 
   /*
+    Reading the index is a request to the platform, so `loadHosts` is not ambient: it runs from a
+    press ("Add a cloud device", "Try again"), never because a screen mounted. Choosing a host records
+    the choice and starts "Add a cloud device" with it, so `choose` and `chooseAddress` are actions too:
+    only a person's request may open that flow. They open the custody flow `devices.addCloudDevice`
+    does, so they need the `devices` grant, as it does: an app granted `hosting` alone reads the
+    index and lists the device, and cannot start an enrolment. Editing the address and the draft stays ambient.
+  */
+  hostingStore: {
+    hosts: state('hosting'),
+    hostListState: state('hosting'),
+    hostListError: state('hosting'),
+    // Read as the list's status (`STATUS_OF`), never by name.
+    hostsRead: WIRING,
+    // Read as the listing's status (`STATUS_OF`), never by name.
+    listingRead: WIRING,
+    address: state('hosting'),
+    addressProblem: state('hosting'),
+    chosen: state('hosting'),
+    available: state('hosting'),
+    loaded: WIRING,
+    error: state('hosting'),
+    // Read by the store's own tests and other hosts; the page gates on `noOperator` and `notAllowed`.
+    canOffer: WIRING,
+    notAllowed: state('hosting'),
+    noOperator: state('hosting'),
+    indexError: state('hosting'),
+    listing: state('hosting'),
+    isListed: state('hosting'),
+    draft: state('hosting'),
+    problem: state('hosting'),
+    publishing: state('hosting'),
+    withdrawing: state('hosting'),
+    loadHosts: action('hosting'),
+    setAddress: ambient('hosting'),
+    choose: action('devices'),
+    chooseAddress: action('devices'),
+    clearChoice: ambient('hosting'),
+    setDraftField: ambient('hosting'),
+    refresh: WIRING,
+    publish: action('hosting'),
+    withdraw: action('hosting'),
+  },
+
+  /*
     A workflow's records and moves are the community's content, so reading them and asking for a move are
     `content`; templates read them as the `workflows` contract. Which workflow a page shows, and the draft
     of one being written, are the page's own state. Writing a workflow — saving, removing — changes the
@@ -2615,6 +2667,35 @@ export const WE_APP_HOMES: Readonly<Record<string, Readonly<Record<string, reado
       'dismissInvite',
     ],
   },
+  'weApp.hosting': {
+    hostingStore: [
+      'hosts',
+      'hostListState',
+      'hostListError',
+      'address',
+      'addressProblem',
+      'chosen',
+      'available',
+      'error',
+      'notAllowed',
+      'noOperator',
+      'indexError',
+      'listing',
+      'isListed',
+      'draft',
+      'problem',
+      'publishing',
+      'withdrawing',
+      'loadHosts',
+      'setAddress',
+      'choose',
+      'chooseAddress',
+      'clearChoice',
+      'setDraftField',
+      'publish',
+      'withdraw',
+    ],
+  },
   'weApp.editor': {
     editorStore: [
       'pickerOpen',
@@ -3152,6 +3233,8 @@ export const STATUS_OF: ReadonlyMap<string, readonly [store: string, flag: strin
       [['weApp.keys.status'], 'identityStore', 'statusLoaded'],
       [['weApp.keys.keyLog'], 'identityStore', 'keyLogLoaded'],
       [['weApp.devices.devices'], 'deviceStore', 'devicesLoaded'],
+      [['weApp.hosting.hosts'], 'hostingStore', 'hostsRead'],
+      [['weApp.hosting.listing'], 'hostingStore', 'listingRead'],
       [['weApp.recordTypes.spaceDefined'], 'shapeStore', 'shapesLoaded'],
     ] as const
   ).flatMap(([paths, store, flag]) => paths.map((path) => [path, [store, flag]] as const)),

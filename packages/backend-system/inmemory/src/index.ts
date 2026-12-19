@@ -99,5 +99,6 @@ export {
   type InMemoryLifecycle,
   type SeededPeer,
 } from './lifecycle';
+export { createInMemoryHostingPort, type InMemoryHostingOptions } from './hosting';
 export { inMemoryCapabilities, inMemoryQueryAdapter } from './queryAdapter';
 export { createInMemoryWorkflowPort, type InMemoryWorkflowPort } from './workflows';

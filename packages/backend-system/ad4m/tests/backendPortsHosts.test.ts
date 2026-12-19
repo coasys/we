@@ -76,3 +76,53 @@ describe('the host port when another host serves this computer', () => {
     expect(calls).toEqual(['own']);
   });
 });
+
+describe('the hosting listing port', () => {
+  const answering = (name: string, calls: string[]): unknown =>
+    new Proxy(() => {}, {
+      get: (_target, key) =>
+        key === 'hostingIndex'
+          ? {
+              status: async () => {
+                calls.push(name);
+                return {
+                  config: { url: '', enabled: false },
+                  hasOperator: true,
+                  allowed: null,
+                  local: null,
+                  indexError: null,
+                };
+              },
+            }
+          : key === 'then'
+            ? undefined
+            : client,
+      apply: () => client,
+    });
+
+  it('lists the device that serves this session, not the computer that only signs', async () => {
+    const calls: string[] = [];
+    const served = createAd4mBackendPorts(
+      answering('serving', calls),
+      { selfId: () => undefined },
+      { custody: desktop, identityClient: answering('own', calls), administersNode: true },
+    );
+    await served.hosting!.status();
+    expect(calls).toEqual(['serving']);
+  });
+
+  it('is not offered to a session that is only a tenant of its host', () => {
+    const calls: string[] = [];
+    const served = createAd4mBackendPorts(
+      answering('serving', calls),
+      { selfId: () => undefined },
+      { custody: desktop, identityClient: answering('own', calls), administersNode: false },
+    );
+    expect(served.hosting).toBeUndefined();
+    expect(calls).toEqual([]);
+  });
+
+  it('is offered where this computer serves itself', () => {
+    expect(ports().hosting).toBeDefined();
+  });
+});

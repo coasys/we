@@ -16,6 +16,7 @@
     "appId": "org.coasys.app"
   },
   "bundles": ["coasys", "project-management"],
+  "platformApiUrl": "https://api.coasys.app",
   "contentSecurity": {
     "images": ["https://coasys.org"],
     "media": ["https://coasys.org"]

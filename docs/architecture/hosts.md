@@ -74,13 +74,31 @@ installed app never reaches them. A failed read keeps the controls and shows Try
 through but whose list refresh failed says so, and Try again reads without repeating the change. While the operator has never chosen who may join, `choiceNeeded` is true and the
 view says so.
 
+## The hosting index
+
+A person finds a host in Settings > Devices > Find a host: Coasys cloud first, then the hosts the
+hosting index lists, then an address typed in. The list is a public read of
+`<platformApiUrl>/v1/index/hosts` (`platformApiUrl` in the seed) that runs only when the person
+presses a button, never because a screen mounted. The index is a convenience: with it down, or no
+`platformApiUrl`, the typed address still works. Choosing an entry records it and starts "Add a
+cloud device" with that host.
+
+An operator lists their own device from Settings > This device > Earn with it. The backend's
+`hosting` port starts the executor's `index.*` calls; the executor signs in to the index with its
+device key and adds the AI models and rates to the listing from its own tables. The listing follows
+the backend's `index-listing-changed` event (listed, can't be reached, removed and why), and
+withdrawing takes effect at once. Both halves are chrome only (`hosting` in `templateSurface.ts`).
+
 ## Where it lives
 
-| Piece                       | Path                                                                  |
-| --------------------------- | --------------------------------------------------------------------- |
-| Port types, `isNotAdmitted` | `packages/backend-system/shared/src/host.ts`                          |
-| AD4M implementation         | `packages/backend-system/ad4m/src/hostPort.ts`, `deviceKeySession.ts` |
-| Store                       | `packages/app-shell/src/shared/stores/HostStore.ts`                   |
-| Wording of rows             | `packages/app-shell/src/shared/hostRows.ts`                           |
-| Settings cards              | `packages/templates/shell/src/CloudSettingsPages.ts`                  |
-| Custody step and address    | `ad4m-custody/src/cloud.rs` (ad4m repo)                               |
+| Piece                       | Path                                                                       |
+| --------------------------- | -------------------------------------------------------------------------- |
+| Port types, `isNotAdmitted` | `packages/backend-system/shared/src/host.ts`                               |
+| AD4M implementation         | `packages/backend-system/ad4m/src/hostPort.ts`, `deviceKeySession.ts`      |
+| Store                       | `packages/app-shell/src/shared/stores/HostStore.ts`                        |
+| Wording of rows             | `packages/app-shell/src/shared/hostRows.ts`                                |
+| Settings cards              | `packages/templates/shell/src/CloudSettingsPages.ts`                       |
+| Hosting index port          | `packages/backend-system/shared/src/hosting.ts`, `ad4m/src/hostingPort.ts` |
+| Hosting index store         | `packages/app-shell/src/shared/stores/HostingStore.ts`, `hostIndex.ts`     |
+| Hosting settings cards      | `packages/templates/shell/src/HostingSettingsPages.ts`                     |
+| Custody step and address    | `ad4m-custody/src/cloud.rs` (ad4m repo)                                    |

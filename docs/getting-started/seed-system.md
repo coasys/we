@@ -410,6 +410,18 @@ and everything that reaches it goes with it — the discovery entry in the space
 list, the "listed" switch when creating a space, the marketplace icon and the
 "Browse the marketplace" buttons in space settings.
 
+### `platformApiUrl`
+
+The origin of the platform API this deployment's environment talks to, for
+example `https://api.coasys.app` — an `https` address with no path. It is the one
+place the app learns it: the host list reads `<platformApiUrl>/v1/index/hosts`
+when a person asks for it. Leave it out and the app does not read the hosting
+index at all; "Find a host" still takes an address ("Add by its address"). The value is public
+(the list needs no sign-in), and the platform must allow the app's origins to
+read it. It is not `hostingIndex`: that is a different service (the one a node signs up with and
+joins the ledger through, below), read by the host choice; `platformApiUrl` is the platform's
+directory where an operator lists a device ("Earn with it") and where a person's own listing is read.
+
 ### `hostingIndex`
 
 The hosting index of each network, `{ "production": …, "staging": …, "development": … }`, each an

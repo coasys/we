@@ -52,6 +52,7 @@ import { CORE_MANIFEST } from '@we/entities/manifest';
 import { type QueryOptions } from '@we/query';
 
 import { compileEntities, type EntityRuntime, runInMemoryTransaction } from './entities';
+import { createInMemoryHostingPort, type InMemoryHostingOptions } from './hosting';
 import { inMemoryQueryAdapter } from './queryAdapter';
 import { createInMemoryReferencePort } from './references';
 import { createInMemoryWorkflowPort } from './workflows';
@@ -433,6 +434,13 @@ export interface InMemoryBackendPortsOptions {
    * special-cased — see {@link startSeededPresence} for why they have to keep beating.
    */
   presence?: readonly SeededPeer[];
+  /**
+   * Offer the `hosting` port: this device's listing in the hosting index, kept in memory (see
+   * {@link createInMemoryHostingPort}). Off unless asked, like the other optional ports a backend
+   * may leave out: with it on, Settings offers "Earn with it", which a test that never asked for a
+   * listing should not find. `true` starts with nothing listed; an object may start with a listing.
+   */
+  hosting?: boolean | InMemoryHostingOptions;
 }
 
 /**
@@ -652,6 +660,7 @@ export function createInMemoryBackendPorts(
     */
     signer: createInMemorySigner(),
     references: createInMemoryReferencePort(CORE_MANIFEST),
+    ...(opts.hosting ? { hosting: createInMemoryHostingPort(opts.hosting === true ? {} : opts.hosting) } : {}),
     ephemeral,
     dataBindings: (deps) => ({
       $currentDataset: deps.currentDataset,
