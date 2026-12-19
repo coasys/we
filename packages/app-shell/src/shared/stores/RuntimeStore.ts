@@ -512,9 +512,10 @@ export function createRuntimeStore(deps: RuntimeStoreDeps): RuntimeStore {
 
   // ── Host mode ────────────────────────────────────────────────────────────────
   // Whether the node hosts is read at start (that one read, not the whole hosting state), so a host
-  // opens on its dashboard rather than on the person's spaces. What is followed is the port itself:
-  // a backend that replaces it is detected again, and a failed read is retried on the timers'
-  // backoff, then on a slower recovery cadence until the node answers or the store is gone.
+  // opens on its dashboard rather than on the person's spaces. What is followed is the connection
+  // itself: a reset — the port leaving, or coming back as the same object — detects afresh, and a
+  // failed read is retried on the timers' backoff, then on a slower recovery cadence until the
+  // node answers or the store is gone.
   effect(() => {
     void runtime()?.hosting;
     untrack(() => void hosting.hostingReadEnabled());

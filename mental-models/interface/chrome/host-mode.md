@@ -8,7 +8,7 @@
 
 <details><summary>How it works</summary>
 
-1. Whether the node hosts is read once per backend port at start (`hostingReadEnabled` — a failed read is retried a few times on the timers' backoff) and again by Settings and the host pages; `hostMode` is the settled answer for the port that answered, cleared when the port changes.
+1. Whether the node hosts is read once per connection at start (`hostingReadEnabled` — a failed read is retried on a fast backoff, then once every 30 s until the node answers) and again by Settings and the host pages; `hostMode` is the settled answer for the connection that answered. Detection is bound to the connection, not the port object: a reset — the port leaving, or coming back as the same object — ends its reads, waits and claim, and while a Settings write owns the state no detection answer commits.
 2. On the transition to hosting, `keepHostView` opens the host view on the dashboard, or on its Node page when the operator enabled hosting in Settings (`enabledFromSettings`) — setup continues there.
 3. While hosting, the allowed views are `host` and `settings` (`HOST_MODE_VIEWS`). A closed view or any other view id puts `host` back, reopened where it was left — the open carries the path the view last reported ([Routing](routing.md)).
 4. `AgentChatSheet` draws over whichever view is up and is not a view, so the same effect closes `chat.sheet` while hosting — one open on entry, or one opened during it.

@@ -2567,6 +2567,40 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       expect(store.hostMode()).toBe(false);
       expect(shellStub.openView).not.toHaveBeenCalledWith('host', '/');
     });
+
+    it('lets a retry answer landing before the enabling write settles open /node, never the dashboard', async () => {
+      vi.useFakeTimers();
+      try {
+        const hosting = hostingPort();
+        // The first detection read fails; its retry waits on the backoff.
+        vi.mocked(hosting.port.hostingEnabled).mockRejectedValueOnce(new Error('executor still starting'));
+        platform = { ...platform, platform: 'electron' } as TestPlatform;
+        ports = { runtime: { hosting: hosting.port } };
+        const store = mount();
+        await vi.waitFor(() => expect(hosting.port.hostingEnabled).toHaveBeenCalledTimes(1));
+
+        // The Settings enable write starts while the retry waits — held, so the retry fires first.
+        const turning = store.hostingSetEnabled(true);
+        await vi.waitFor(() => expect(hosting.port.setHostingEnabled).toHaveBeenCalled());
+        // The retry sees the newly enabled backend and lands BEFORE the write settles: while the
+        // write owns the state the answer commits nothing — the transition is the write's to
+        // publish, with its /node source, once the write itself commits.
+        vi.mocked(hosting.port.hostingEnabled).mockResolvedValue(true);
+        await vi.advanceTimersByTimeAsync(HOSTING_DETECT_BACKOFF_MS[0]);
+        await vi.waitFor(() => expect(hosting.port.hostingEnabled).toHaveBeenCalledTimes(2));
+        await vi.advanceTimersByTimeAsync(0);
+        expect(store.hostMode()).toBe(false);
+        expect(shellStub.openView).not.toHaveBeenCalled();
+
+        hosting.settleWrite();
+        await turning;
+        expect(store.hostMode()).toBe(true);
+        expect(shellStub.openView).toHaveBeenCalledWith('host', '/node');
+        expect(shellStub.openView).not.toHaveBeenCalledWith('host', '/');
+      } finally {
+        vi.useRealTimers();
+      }
+    });
   });
 
   describe('parsePeerInfos', () => {

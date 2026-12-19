@@ -419,10 +419,16 @@ export function createHosting(deps: HostingDeps): HostingMembers {
   /** Bumped when an operation commits a new `enabled`; reads issued before it are dropped. */
   let enabledStamp = 0;
   /**
+   * `hostingSetEnabled` writes in flight. Between write start and settlement the write owns the
+   * state: no detection read may commit, and one issued in the window is dropped even where it
+   * lands first — the write's own commit is what publishes that transition.
+   */
+  let enabledWrites = 0;
+  /**
    * An authoritative `enabled` answer updates both; the optimistic write updates `enabled` alone.
    * Each commit also opens a new epoch (`enabledStamp`): a start-up detection read issued before
-   * it — including one issued while a Settings write was in flight — is older knowledge and lands
-   * nowhere.
+   * it is older knowledge and lands nowhere — and one issued while a Settings write was in
+   * flight never commits at all (see `enabledWrites`).
    */
   const commitEnabled = (value: boolean | null) => {
     enabledStamp++;
@@ -463,15 +469,17 @@ export function createHosting(deps: HostingDeps): HostingMembers {
   let disposed = false;
   let heldPort: HostingAdminPort | undefined;
   /**
-   * The port the start-up detection claimed: its read runs once, retried on the backoff and then
-   * on the recovery cadence until it answers or the port is gone. The claim is the port's own —
-   * a replacement backend is detected again, a second call for the same port asks nothing more,
-   * and the claim is released when the chain ends unanswered.
+   * The port the start-up detection claimed. The claim object is the connection's token: the
+   * port reset drops every claim whose port is not the one now held — including a port that
+   * left and came back as the same object — so a read, a claim release or a wait bound to a
+   * dead claim lands nowhere and holds nothing, and a claim made for the port that is only
+   * now being installed survives whichever order the reset's effects run in.
    */
-  let detectionPort: HostingAdminPort | undefined;
+  let detectionClaim: { port: HostingAdminPort } | undefined;
   /**
-   * The pending waits of in-flight detection retries: the store's cleanup cancels them, waking
-   * each loop only so it ends — no late RPC and no commit after the store is gone.
+   * The pending waits of in-flight detection retries: a reset or the store's cleanup cancels
+   * them, waking each loop only so it ends — no late RPC and no commit after the connection
+   * or the store is gone.
    */
   const detectionWaits = new Set<() => void>();
   function detectionWait(ms: number): Promise<void> {
@@ -500,6 +508,12 @@ export function createHosting(deps: HostingDeps): HostingMembers {
     const port = deps.port();
     if (port === heldPort) return;
     heldPort = port;
+    // Detection belongs to the connection that asked: every claim a reset does not hold —
+    // which is all of them but a claim made for the port only now being installed — is dead.
+    // A read still out lands nowhere, and a wait pending from before the reset is woken to end
+    // at once rather than sleeping its backoff out on the port that came back.
+    if (detectionClaim?.port !== port) detectionClaim = undefined;
+    for (const cancel of [...detectionWaits]) cancel();
     signOut();
     probeGeneration++;
     autoChecked = false;
@@ -1107,32 +1121,40 @@ export function createHosting(deps: HostingDeps): HostingMembers {
     hostingAccount: r.memo((): HostingAccountView => ({ email: email(), stage: stage() })),
     hostingEnabled: enabled,
     // Only whether the node hosts: what the app needs at start to open as a host. The rest is read
-    // when Settings or the host view opens. The claim is the port's — a replacement backend is
-    // detected again — and a failed read is retried rather than spent: on the backoff first, then
-    // on a slower cadence, so a node that comes up late still opens host mode.
+    // when Settings or the host view opens. The claim is the connection's — a port the connector
+    // hands back as the same object is detected again — and a failed read is retried rather than
+    // spent: on the backoff first, then on a slower cadence, so a node that comes up late still
+    // opens host mode.
     hostingReadEnabled: async () => {
       const port = deps.port();
       if (!port) {
         // Nothing to ask: the claim dies with the port, so the backend that follows is detected
         // again — even one the connector hands back as this same object.
-        detectionPort = undefined;
+        detectionClaim = undefined;
         return;
       }
-      if (!allowed() || port === detectionPort) return;
-      detectionPort = port;
+      if (!allowed() || detectionClaim?.port === port) return;
+      const claim = (detectionClaim = { port });
+      // The chain ends where its claim died — a reset dropped it or another chain superseded it —
+      // or where its port or store is gone. Only a claim still held is released: one a newer
+      // connection already made is not this chain's to give back.
+      const ended = () => deps.port() !== port || disposed || detectionClaim !== claim;
+      const release = () => {
+        if (detectionClaim === claim) detectionClaim = undefined;
+      };
       for (let attempt = 0; ; attempt += 1) {
-        // A port that left mid-read ends the chain — the one that replaced it asks for itself —
-        // and a disposed store's ends with it. The claim is released either way, so the same
-        // port asked again after the loop is detected afresh.
-        if (deps.port() !== port || disposed) {
-          if (detectionPort === port) detectionPort = undefined;
+        if (ended()) {
+          release();
           return;
         }
         const stamp = enabledStamp;
+        const duringWrite = enabledWrites > 0;
         try {
           const on = await port.hostingEnabled();
-          // An answer issued before a newer commit is older knowledge: the commit stands.
-          if (deps.port() === port && !disposed && stamp === enabledStamp) {
+          // An answer issued before a newer commit, a reset or inside a Settings write's window
+          // — write start to settlement — lands nowhere: the commit stands, and while a write
+          // owns the state it is the write's answer, not a read's, that publishes the transition.
+          if (!ended() && !duringWrite && enabledWrites === 0 && stamp === enabledStamp) {
             // A read's commit publishes its source too: the host view's first page is the
             // dashboard, not the node page a Settings enable opens for.
             setEnabledFromSettings(false);
@@ -1140,6 +1162,12 @@ export function createHosting(deps: HostingDeps): HostingMembers {
           }
           return;
         } catch {
+          // A rejection landing after cleanup or after the connection reset registers no wait:
+          // nothing would cancel it, and the chain it belonged to is already over.
+          if (ended()) {
+            release();
+            return;
+          }
           // Past the start-up schedule the ask slows to the recovery cadence rather than
           // stopping: an executor that recovers later is still found, without Settings' load.
           const wait =
@@ -1152,39 +1180,49 @@ export function createHosting(deps: HostingDeps): HostingMembers {
     },
     hostingSetEnabled: (on) =>
       run(on ? 'Turning hosting on…' : 'Turning hosting off…', async (port, current) => {
-        if (on && blockReason()) throw new Error(blockDetails());
-        const previous = r.untrack(enabled);
-        // A hostingEnabled read issued before this operation must not overwrite what it commits;
-        // the commit itself opens a new epoch, so one issued while the write was in flight and
-        // landing after it is dropped the same way (see `commitEnabled`).
-        enabledStamp++;
-        // we-switch changes its own checked property before dispatching. Mirror that optimistic
-        // value so the authoritative read (including rollback) causes a real reactive DOM write.
-        setEnabled(on);
-        let failure: unknown;
+        // From here until the write settles the state is the write's: a detection read issued
+        // in the window never commits, even one landing before this commit does — it is the
+        // write's own commit that publishes the transition (see `enabledWrites`).
+        enabledWrites += 1;
         try {
-          await port.setHostingEnabled(on);
-        } catch (e) {
-          failure = e;
+          if (on && blockReason()) throw new Error(blockDetails());
+          const previous = r.untrack(enabled);
+          // A hostingEnabled read issued before this operation must not overwrite what it commits;
+          // the commit itself opens a new epoch, so one issued while the write was in flight and
+          // landing after it is dropped the same way (see `commitEnabled`).
+          enabledStamp++;
+          // we-switch changes its own checked property before dispatching. Mirror that optimistic
+          // value so the authoritative read (including rollback) causes a real reactive DOM write.
+          setEnabled(on);
+          let failure: unknown;
+          try {
+            await port.setHostingEnabled(on);
+          } catch (e) {
+            failure = e;
+          }
+          // An acknowledged write is the best knowledge when the read-back fails; a refused one is not.
+          let actual: boolean | null = failure ? previous : on;
+          try {
+            actual = await port.hostingEnabled();
+          } catch (e) {
+            failure ??= e;
+          }
+          if (!current()) return unconfirmed();
+          // Where this off→on came from: the action, not the start-up read. `keepHostView` opens the
+          // host view's node page for it — the setup continues there — and the dashboard otherwise.
+          setEnabledFromSettings(actual === true && previous !== true);
+          commitEnabled(actual);
+          if (failure)
+            throw failure instanceof Error
+              ? failure
+              : new Error(
+                  typeof failure === 'string' ? failure : 'The executor could not confirm the hosting setting.',
+                );
+          setEditing(null);
+          setProgress(actual ? 'Hosting is on.' : 'Hosting is off.');
+        } finally {
+          enabledWrites -= 1;
         }
-        // An acknowledged write is the best knowledge when the read-back fails; a refused one is not.
-        let actual: boolean | null = failure ? previous : on;
-        try {
-          actual = await port.hostingEnabled();
-        } catch (e) {
-          failure ??= e;
-        }
-        if (!current()) return unconfirmed();
-        // Where this off→on came from: the action, not the start-up read. `keepHostView` opens the
-        // host view's node page for it — the setup continues there — and the dashboard otherwise.
-        setEnabledFromSettings(actual === true && previous !== true);
-        commitEnabled(actual);
-        if (failure)
-          throw failure instanceof Error
-            ? failure
-            : new Error(typeof failure === 'string' ? failure : 'The executor could not confirm the hosting setting.');
-        setEditing(null);
-        setProgress(actual ? 'Hosting is on.' : 'Hosting is off.');
       }),
     hostingWizard: r.memo((): HostingWizardView => ({
       step: wizardStep(),

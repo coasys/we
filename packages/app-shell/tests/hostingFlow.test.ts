@@ -136,30 +136,29 @@ describe.each(reactivityPorts)('hosting under %s', (_, makePort) => {
     const credential = createCredential(r);
     const [active, setActive] = r.signal<HostingAdminPort | undefined>(withPort ? node : undefined);
     let flow!: ReturnType<typeof createHosting>;
-    cleanups.push(
-      r.root(() => {
-        flow = createHosting({
-          reactivity: r,
-          port: active,
-          desktop,
-          timers: globalThis,
-          ...(extra ?? {}),
-          credential,
-          index,
-          checkServerFiles,
-          now,
-          storage:
-            storage instanceof Map
-              ? {
-                  getItem: (k) => storage.get(k) ?? null,
-                  setItem: (k, v) => void storage.set(k, v),
-                  removeItem: (k) => void storage.delete(k),
-                }
-              : storage,
-        });
-      }),
-    );
-    return { flow, node, index, credential, setActive };
+    const dispose = r.root(() => {
+      flow = createHosting({
+        reactivity: r,
+        port: active,
+        desktop,
+        timers: globalThis,
+        ...(extra ?? {}),
+        credential,
+        index,
+        checkServerFiles,
+        now,
+        storage:
+          storage instanceof Map
+            ? {
+                getItem: (k) => storage.get(k) ?? null,
+                setItem: (k, v) => void storage.set(k, v),
+                removeItem: (k) => void storage.delete(k),
+              }
+            : storage,
+      });
+    });
+    cleanups.push(dispose);
+    return { flow, node, index, credential, setActive, dispose };
   }
   it('keeps a public URL Verify accepted across a restart, and never stores a draft', async () => {
     // The field came back empty after every node restart: the URL lived only in memory.
@@ -1066,6 +1065,103 @@ describe.each(reactivityPorts)('hosting under %s', (_, makePort) => {
     } finally {
       vi.useRealTimers();
     }
+  });
+  it('drops a retry read issued during a pending enable when it lands before the commit', async () => {
+    vi.useFakeTimers();
+    try {
+      const { flow, node } = mount();
+      // The first detection read fails; its retry waits on the backoff.
+      vi.mocked(node.hostingEnabled).mockRejectedValueOnce(new Error('executor still starting'));
+      const startup = flow.hostingReadEnabled();
+      await vi.waitFor(() => expect(node.hostingEnabled).toHaveBeenCalledTimes(1));
+      // Settings' enable write starts while the retry waits — held, so the retry fires first.
+      let ack!: () => void;
+      vi.mocked(node.setHostingEnabled).mockImplementationOnce(() => new Promise<void>((res) => (ack = res)));
+      const turning = flow.hostingSetEnabled(true);
+      await vi.waitFor(() => expect(node.setHostingEnabled).toHaveBeenCalled());
+      // The retry fires while the write is pending and sees the newly enabled backend before the
+      // write settles: the window is the write's, so the retry's answer commits nothing — not
+      // the transition, and not the off→on source `keepHostView` reads.
+      vi.mocked(node.hostingEnabled).mockResolvedValue(true);
+      await vi.advanceTimersByTimeAsync(HOSTING_DETECT_BACKOFF_MS[0]);
+      await vi.waitFor(() => expect(node.hostingEnabled).toHaveBeenCalledTimes(2));
+      await startup;
+      expect(flow.hostMode()).toBe(false);
+      // The write's own commit is what publishes the transition — with its source.
+      ack();
+      await turning;
+      expect(flow.hostingEnabled()).toBe(true);
+      expect(flow.hostingEnabledFromSettings()).toBe(true);
+      expect(flow.hostMode()).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+  it('detects afresh when the port leaves and comes back as the same object', async () => {
+    const { flow, node, setActive } = mount();
+    // Both reads stay out: the old one from before the reset, the fresh one from after.
+    const answers: Array<(on: boolean) => void> = [];
+    vi.mocked(node.hostingEnabled).mockImplementation(() => new Promise<boolean>((resolve) => answers.push(resolve)));
+    const startup = flow.hostingReadEnabled();
+    await vi.waitFor(() => expect(answers.length).toBe(1));
+    setActive(undefined);
+    await flow.hostingReadEnabled(); // nothing to ask — the claim dies with the port
+    setActive(node);
+    // The restored connection detects for itself even though the port object never changed.
+    const redetect = flow.hostingReadEnabled();
+    await vi.waitFor(() => expect(answers.length).toBe(2));
+    // The pre-reset answer arrives first: identity matches but the connection does not, so it
+    // lands nowhere — and must not make the fresh true answer stale in turn.
+    answers[0](false);
+    await startup;
+    answers[1](true);
+    await redetect;
+    expect(flow.hostingEnabled()).toBe(true);
+    expect(flow.hostMode()).toBe(true);
+  });
+  it('ends a failed read’s backoff when the connection resets — the restored port detects afresh', async () => {
+    vi.useFakeTimers();
+    try {
+      const { flow, node, setActive } = mount();
+      vi.mocked(node.hostingEnabled).mockRejectedValue(new Error('executor still starting'));
+      const startup = flow.hostingReadEnabled();
+      await vi.waitFor(() => expect(node.hostingEnabled).toHaveBeenCalledTimes(1));
+      // The retry is waiting out the backoff when the port leaves and comes back the same object.
+      setActive(undefined);
+      await flow.hostingReadEnabled();
+      setActive(node);
+      vi.mocked(node.hostingEnabled).mockResolvedValue(true);
+      const redetect = flow.hostingReadEnabled();
+      await vi.waitFor(() => expect(node.hostingEnabled).toHaveBeenCalledTimes(2));
+      await redetect;
+      expect(flow.hostingEnabled()).toBe(true);
+      expect(flow.hostMode()).toBe(true);
+      // The old chain's pending wait was cancelled with its connection: past its backoff and the
+      // recovery window it has asked nothing more.
+      await vi.advanceTimersByTimeAsync(HOSTING_DETECT_BACKOFF_MS[0] + 30_000);
+      expect(node.hostingEnabled).toHaveBeenCalledTimes(2);
+      await startup;
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+  it('registers no retry wait when an in-flight detection read rejects after cleanup', async () => {
+    const setTimeoutSpy = vi.fn((cb: () => void, ms?: number) => globalThis.setTimeout(cb, ms));
+    const timers = {
+      ...globalThis,
+      setTimeout: setTimeoutSpy as unknown as typeof globalThis.setTimeout,
+    };
+    const { flow, node, dispose } = mount(true, undefined, undefined, true, undefined, { timers });
+    let refuse!: (e: unknown) => void;
+    vi.mocked(node.hostingEnabled).mockImplementation(() => new Promise<boolean>((_, reject) => (refuse = reject)));
+    const startup = flow.hostingReadEnabled();
+    await vi.waitFor(() => expect(node.hostingEnabled).toHaveBeenCalledTimes(1));
+    setTimeoutSpy.mockClear();
+    dispose();
+    // The rejection lands after cleanup: no wait may be scheduled — nothing would cancel it.
+    refuse(new Error('executor down'));
+    await startup;
+    expect(setTimeoutSpy).not.toHaveBeenCalled();
   });
   it('is never in host mode on a connection that cannot manage hosting', async () => {
     const { flow, node } = mount(false);
