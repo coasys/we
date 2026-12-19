@@ -8,7 +8,7 @@
  */
 import type { HostingHistory, HostingLedgerEntry, HostingUser, HostingWallet } from '@we/backend-shared';
 
-import { historyScope, type ReadEntry, readEntries, shortKey } from './hostingEarnings';
+import { historyScope, readEntries, type ReadEntry, shortKey } from './hostingEarnings';
 import { formatAmount, formatLocalDate, formatUnknown, parseJson } from './hostingLedgerFormat';
 
 export interface HostingWalletEntry {
