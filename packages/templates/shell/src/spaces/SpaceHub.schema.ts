@@ -63,7 +63,7 @@ const plural = (n: string, one: string, many: string) => `${n} + (${n} == 1 ? ' 
 const TEMPLATE_NAME = `find(concat(weApp.templates.spaceTemplates, weApp.templates.builtInTemplates), { id: space.defaultTemplateId }).meta.name`;
 const THEME_NAME = `find(concat(appearance.spaceThemes, appearance.builtInThemes, appearance.installedThemes), { id: space.defaultThemeId }).name`;
 
-/** The areas, in the order the overview and the list down the side name them. The hub itself is the overview. */
+/** The areas, in the order the hub's tiles and the list down the side name them, after the overview. */
 export const PANEL_AREAS: Area[] = [
   {
     key: 'content',
@@ -110,15 +110,30 @@ export const PANEL_AREAS: Area[] = [
   },
 ];
 
+/**
+ * The space itself, as an area of its own: its pictures, name and description, the invite, who is in
+ * it and how sync is going. First on the hub, and where a widened panel opens.
+ */
+const OVERVIEW: Area = {
+  key: 'overview',
+  label: 'Overview',
+  icon: 'house',
+  sum: 'About, invite, status',
+  live: "'About, invite, status'",
+};
+
+/** Every area: the overview, then the rest. */
+const ALL_AREAS = [OVERVIEW, ...PANEL_AREAS];
+
 /** The open area's name, as an expression. */
 const AREA_LABEL = (): string =>
-  PANEL_AREAS.reduceRight((rest, a) => `local.area == '${a.key}' ? '${a.label}' : (${rest})`, "''");
+  ALL_AREAS.reduceRight((rest, a) => `local.area == '${a.key}' ? '${a.label}' : (${rest})`, "''");
 
 /**
  * Where the panel opens when something elsewhere points at a setting: the old tab names, which
  * `shell.openSpaceSettings` callers still pass (`'features'`, `'vocabulary'`), read as the area that
- * holds them now. Anything else opens the overview — `'about'` too, which is what the gear passes, and
- * the overview is where the space's own picture, name and invite are.
+ * holds them now. Anything else opens the hub — `'about'` too, which is what the gear passes, and
+ * the hub is where the space's own picture, name and invite are.
  */
 const OLD_TABS: Array<[string, string]> = [
   ['people', 'people'],
@@ -187,9 +202,29 @@ const pressable = (key: string): Record<string, SchemaProp> => ({
   onClick: goTo(key),
 });
 
-/** An area as an entry down the side of the widened panel. */
-function entry(area: Area): SchemaNode {
-  const on = `local.area == '${area.key}'`;
+/** An area as a tile on the hub: its glyph above its name and what it holds now. */
+function tile(area: Area): SchemaNode {
+  return {
+    type: 'Column',
+    props: {
+      ...pressable(area.key),
+      gap: '0.625rem',
+      p: '300',
+      r: '14px',
+      bg: 'surface',
+      border: '1px solid border',
+      hoverProps: { borderColor: 'border-hover' },
+      transition: 'border-color 150',
+    },
+    children: [chip(area.icon, '2.125rem'), words(area, true)],
+  };
+}
+
+/**
+ * An area as an entry down the side of the widened panel. `on` says when it is the one open, where
+ * that is more than its key: the overview is open on arrival too.
+ */
+function entry(area: Area, on = `local.area == '${area.key}'`): SchemaNode {
   return {
     type: 'Row',
     props: {
@@ -438,7 +473,111 @@ const areaBody: SchemaNode = {
   })),
 };
 
-/** The overview, where no area is open. */
+/** The space itself, at the top of the hub: its cover and picture, what it is, and how sync is going. */
+const hero: SchemaNode = {
+  type: 'Column',
+  props: { bg: 'surface', border: '1px solid border', r: '600', overflow: 'hidden' },
+  children: [
+    {
+      type: 'Column',
+      props: {
+        height: '74px',
+        // Its cover; without one, a quiet band of the card's own ground rather than a colour nobody chose.
+        bgImage: {
+          $: "spaceSettings.currentSpace.coverImage ? spaceSettings.currentSpace.coverImage : 'linear-gradient(135deg, surface-raised, surface-sunken)'",
+        },
+        bgFit: 'cover',
+      },
+    },
+    {
+      type: 'Column',
+      props: { gap: '0.625rem', px: '400', pb: '400', mt: '-30px', ax: 'start' },
+      children: [
+        spaceTile('4rem', { ring: '0 0 0 4px var(--we-role-surface)' }),
+        {
+          type: 'Column',
+          props: { gap: '100' },
+          children: [
+            text([{ $: 'space.name' }], { fontSize: '500', fontWeight: 'medium', tag: 'h2' }),
+            {
+              type: '$if',
+              props: {
+                condition: { $: 'space.description' },
+                then: text([{ $: 'space.description' }], { fontSize: '100', color: 'text-muted', lines: 3 }),
+              },
+            },
+            {
+              type: '$if',
+              props: {
+                condition: { $: SYNC },
+                then: {
+                  type: 'Row',
+                  props: { gap: '0.375rem', ay: 'center', mt: '100' },
+                  children: [
+                    led(syncTone),
+                    text([{ $: `${SYNC}.label` }], { fontSize: '100', color: { $: `(${syncTone}) + '-text'` } }),
+                  ],
+                },
+              },
+            },
+          ],
+        },
+      ],
+    },
+  ],
+};
+
+/** The invite, one Copy away. The full card, with the guest link, is in the overview. */
+const INVITE = 'weApp.spaces.spaceInvites[space.id]';
+const inviteRow: SchemaNode = {
+  type: '$if',
+  props: {
+    condition: { $: `${INVITE}.shareLink` },
+    then: {
+      type: 'Row',
+      props: { gap: '200', ay: 'center' },
+      children: [
+        text([{ $: `${INVITE}.shareLink` }], {
+          fontFamily: 'mono',
+          fontSize: '100',
+          flex: '1 1 auto',
+          minWidth: '0',
+          truncate: true,
+          px: '300',
+          height: '2.25rem',
+          ay: 'center',
+          r: '300',
+          bg: 'field',
+          color: 'text-muted',
+          border: '1px solid border',
+        }),
+        {
+          type: 'we-button',
+          props: {
+            variant: 'solid',
+            size: 'sm',
+            height: '2.125rem',
+            onClick: { $invoke: 'weApp.spaces.copyShareLink', args: [{ $: 'space.id' }] },
+          },
+          children: [{ type: 'we-icon', props: { name: 'copy', size: 'xs' } }, 'Invite'],
+        },
+      ],
+    },
+  },
+};
+
+/** The hub, where no area is open: the space, the invite, and a tile for each area. */
+const home: SchemaNode = {
+  type: 'Column',
+  props: { gap: '300' },
+  children: [
+    hero,
+    inviteRow,
+    { type: 'Grid', props: { columns: 2, gap: '200' }, children: ALL_AREAS.map((area) => tile(area)) },
+  ],
+};
+
+/** The overview, as an area. */
 const overview: SchemaNode = spaceOverview({
   goTo,
   live: Object.fromEntries(PANEL_AREAS.map((area) => [area.key, area.live ?? `'${area.sum}'`])),
@@ -454,7 +593,14 @@ const scroller = (children: SchemaNode[], props: Record<string, SchemaProp> = {}
 
 /** Narrow: the hub, or one area. */
 const narrow: SchemaNode = scroller([
-  { type: '$if', props: { condition: { $: "local.area == ''" }, then: overview, else: areaBody } },
+  {
+    type: '$if',
+    props: {
+      condition: { $: "local.area == ''" },
+      then: home,
+      else: { type: '$if', props: { condition: { $: "local.area == 'overview'" }, then: overview, else: areaBody } },
+    },
+  },
 ]);
 
 /**
@@ -478,7 +624,8 @@ const wide: SchemaNode = {
         borderRight: '1px solid border',
       },
       children: [
-        entry({ key: '', label: 'Overview', icon: 'house', sum: 'About, invite, status' }),
+        // Widened, the panel opens on the overview, so its entry is lit on arrival as well.
+        entry(OVERVIEW, "local.area == '' || local.area == 'overview'"),
         ...PANEL_AREAS.map((area) => entry(area)),
       ],
     },
@@ -502,7 +649,7 @@ const wide: SchemaNode = {
             {
               type: '$if',
               props: {
-                condition: { $: "local.area == ''" },
+                condition: { $: "local.area == '' || local.area == 'overview'" },
                 then: overview,
                 else: areaBody,
               },
@@ -595,7 +742,18 @@ export const spaceHubPanel: SchemaNode = {
     {
       type: 'Column',
       // The app's page ground, with the panel's own top drawn by the body — see `panelTop`.
-      props: { width: '100%', height: '100%', overflow: 'hidden', bg: 'page' },
+      props: {
+        width: '100%',
+        height: '100%',
+        overflow: 'hidden',
+        bg: 'page',
+        /*
+          A hairline down its left edge, as under its own top: a space's template can paint the same
+          ground, and the panel then reads as part of the page. Not on a phone's sheet, which has no
+          neighbour on that side.
+        */
+        borderLeft: { $: `weApp.layout.dockGeometry['${DOCK}'].sheet ? '0' : '1px solid border'` },
+      },
       children: [
         {
           type: '$if',

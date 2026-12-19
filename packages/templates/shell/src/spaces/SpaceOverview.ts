@@ -1,20 +1,18 @@
 /**
- * The space panel's overview: the space itself, before any one area of it.
+ * The space panel's overview: the space itself, as one area of the panel, the first tile on its hub.
  *
- * Everything somebody opening the panel most often wants, on one page: the space's cover and
- * picture, its name and what it says about itself (changed in place by whoever runs it), how sync is
- * going, the invite, a line for each part of it with who is in it at a glance, what they hear from it,
- * where it shows up, and at the foot, leaving. There is no separate About page: what one held is here.
+ * The space's cover and picture, its name and what it says about itself (changed in place by
+ * whoever runs it), how sync is going, the invite with its guest link, who is in it at a glance and
+ * what it runs on, what the person hears from it, where it shows up, and at the foot, leaving. There
+ * is no separate About page: what one held is here.
  *
- * Each line of the summary opens its area, and the sync line opens Advanced, so every area is a press
- * away from here without a grid of tiles standing between the space and what is in it.
+ * The summary's lines open the areas they summarise, and the sync line opens Advanced.
  */
 import type { SchemaNode, SchemaProp } from '@we/schema-shared';
 import { type Content, MEMBERS, spaceImageChange } from '@we/template-kit';
 
 import { onSpace } from './onSpace.ts';
 import { cardRow, fold, panelCard, tileIcon, words } from './panelParts.ts';
-import { CONTENT_COUNT } from './SpaceContent.ts';
 import { spaceNotificationsJustForYou } from './SpaceNotifications.ts';
 import { isListed, locationEditor } from './SpaceSettings.ts';
 
@@ -497,13 +495,6 @@ const summary = (opts: OverviewOptions): SchemaNode =>
   panelCard({
     tight: true,
     children: [
-      summaryRow(
-        tileIcon('tree-structure', 'accent'),
-        'Content',
-        { $: `${CONTENT_COUNT} + (${CONTENT_COUNT} == 1 ? ' record' : ' records') + ', as a tree'` },
-        opts.goTo('content'),
-      ),
-      summaryRow(tileIcon('graph', 'accent'), 'Graph', 'How its records connect', opts.goTo('graph')),
       summaryRow(
         faces,
         { $: "count(identity.memberDids) + (count(identity.memberDids) == 1 ? ' member' : ' members')" },
