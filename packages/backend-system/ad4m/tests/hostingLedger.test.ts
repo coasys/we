@@ -156,6 +156,8 @@ describe('reading the shapes a real Unyt cell answers', () => {
   });
   it('keeps a validated decimal string’s precision instead of rounding through a float', () => {
     expect(toHostingBalance({ balance: { '0': '1.0000000000000001' } })!.amount).toBe('1.0000000000000001');
+    // The RPC may answer the balance as bare JSON text of the amount: it must survive identically.
+    expect(toHostingBalance('1.0000000000000001')!.amount).toBe('1.0000000000000001');
     expect(toHostingBalance('2.5000000000000004')!.amount).toBe('2.5000000000000004');
     expect(toHostingBalance({ balance: { '0': '0.30000000000000004' } })!.amount).toBe('0.30000000000000004');
   });
@@ -164,7 +166,18 @@ describe('reading the shapes a real Unyt cell answers', () => {
     const entry = toLedgerEntry({ ...accept, amount: { '3': '4' } });
     expect(entry.unit).toBe('unit 3');
     expect(toLedgerEntry({ ...accept, amount: { '0': '4' } }).unit).toBeNull();
-    expect(toLedgerEntry({ ...accept, amount: { '3': '4' }, fee: { '3': '0.01' } }).fee).toBe(0.01);
+    expect(toLedgerEntry({ ...accept, amount: { '3': '4' }, fee: { '3': '0.01' } }).fee).toBeUndefined();
+  });
+  it('shows an ancillary amount only while it sits under HF’s own index, never as another unit’s', () => {
+    // Proposed balance, fees owed and a fee are shown as HF: an answer under another index is no
+    // HF reading, so nothing is shown rather than a mislabelled amount.
+    const offUnit = toHostingBalance({ ...ledger, proposed_balance: { '3': '5' }, fees_owed: { '3': 0.1 } })!;
+    expect(offUnit.proposed ?? null).toBeNull();
+    expect(offUnit.feesOwed ?? null).toBeNull();
+    const onUnit = toHostingBalance({ ...ledger, proposed_balance: { '0': '5' }, fees_owed: { '0': 0.1 } })!;
+    expect(onUnit).toMatchObject({ proposed: '5', feesOwed: '0.1' });
+    expect(toLedgerEntry({ ...accept, fee: { '0': '0.01' } }).fee).toBe(0.01);
+    expect(toLedgerEntry({ ...accept, fee: { '3': '0.01' } }).fee).toBeUndefined();
   });
   it('marks a tx_type it does not know as a named-but-unplaced standing, not settled', () => {
     const odd = toLedgerEntry({ ...accept, tx_type: 'WeirdNewStep' });

@@ -127,6 +127,9 @@ export function ledgerDate(v: unknown): string | null {
 /** The text the RPC answered, parsed when it is JSON (the runtime may hand back either). */
 function parsed(v: unknown): unknown {
   if (typeof v !== 'string') return v;
+  // A bare decimal is the amount itself: keep its text rather than rounding through a float —
+  // `JSON.parse('1.0000000000000001')` loses the tail `amountText` was keeping.
+  if (/^-?\d+(\.\d+)?$/.test(v.trim())) return v.trim();
   try {
     return JSON.parse(v);
   } catch {
@@ -171,6 +174,17 @@ function namedUnit(explicit: unknown, unitIndex: string | null): string | null {
   return null;
 }
 
+/**
+ * An amount the page would print beside an HF reading, read only while it sits under HF's index —
+ * or names no index at all (a bare string or number carries none to contradict HF). One under
+ * another index is not HF, and is dropped rather than mislabelled. Whether an Unyt cell can answer
+ * ancillary fields in a second unit is not a documented guarantee; this is the safe side.
+ */
+function hfAmount(v: unknown): { value: unknown } | null {
+  const { unitIndex, value } = unytEntry(v);
+  return unitIndex !== null && unitIndex !== UNYT_HF_UNIT ? null : { value };
+}
+
 /** Unyt's `tx_type` → where the transfer stands, as the Launcher's Wallet reads it. */
 function unytStatus(txType: string): 'completed' | 'pending' | 'rejected' | null {
   if (txType === 'Accept' || txType === 'Receipt') return 'completed';
@@ -200,7 +214,8 @@ export function toLedgerEntry(entry: unknown): HostingLedgerEntry {
   const named = pick(entry, UNIT_KEYS);
   const otherRaw = pick(entry, COUNTERPARTY_KEYS);
   const other: unknown = Array.isArray(otherRaw) ? (otherRaw as unknown[])[0] : otherRaw;
-  const fee = unytAmount(entry.fee);
+  const feeField = hfAmount(entry.fee);
+  const fee = feeField === null ? null : toNumber(feeField.value);
   const id = entry.id;
   return {
     amount: raw === null ? null : Math.abs(raw),
@@ -231,6 +246,12 @@ function ledgerAmount(v: unknown): { amount: string | null; unitIndex: string | 
   return { amount: amountText(value), unitIndex };
 }
 
+/** The same read for an amount shown only as HF: an off-HF index answers null instead. */
+function hfAmountText(v: unknown): string | null {
+  const field = hfAmount(v);
+  return field === null ? null : amountText(field.value);
+}
+
 /**
  * The node's balance from `get_ledger` (`{ balance: {"0": 1020}, proposed_balance, fees_owed, … }`)
  * or from `runtime.unytWalletBalance()` (that map as JSON text, or a plain amount).
@@ -248,8 +269,8 @@ export function toHostingBalance(ledger: unknown): HostingBalance | null {
     amount = read.amount;
     unitIndex = read.unitIndex;
   } else amount = ledgerAmount(value).amount;
-  const proposed = isRecord(value) ? ledgerAmount(value.proposed_balance).amount : null;
-  const feesOwed = isRecord(value) ? ledgerAmount(value.fees_owed).amount : null;
+  const proposed = isRecord(value) ? hfAmountText(value.proposed_balance) : null;
+  const feesOwed = isRecord(value) ? hfAmountText(value.fees_owed) : null;
   return {
     amount,
     unit: namedUnit(named, unitIndex),
