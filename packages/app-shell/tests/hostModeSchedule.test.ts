@@ -137,7 +137,7 @@ describe('host mode dashboard and pages', () => {
     expect(gated.some((t) => t.includes('Nobody is online right now.'))).toBe(true);
     // The embedded users section says nobody signed up only after the read: no flash on Users.
     expect(
-      ifsWith('usersRead').some(
+      ifsWith('hostingUsersRead').some(
         (n) =>
           condition(n).includes('!count(weApp.runtime.hostingUserRows)') &&
           JSON.stringify(n).includes('Nobody has signed up yet.'),

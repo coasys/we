@@ -2,7 +2,8 @@
  * Host earnings from the operator's wallet history page: incoming payments, their total, and a
  * per-user split where an entry names the payer's address and that address is a hosted user's
  * wallet address. Entries the backend could not read an amount or a direction from are left out
- * rather than guessed, and so are entries in another unit than the ledger's.
+ * rather than guessed, and so are entries in another unit than the ledger's or ones naming a
+ * standing the backend does not know.
  */
 import type { HostingHistory, HostingLedgerEntry, HostingUser } from '@we/backend-shared';
 
@@ -38,9 +39,15 @@ export function readEntries(history: HostingHistory, unit: string): ReadEntry[] 
   );
 }
 
-/** Settled read entries: an offer still waiting, or one refused, moved nothing and is not counted. */
+/**
+ * Settled read entries: an offer still waiting, or one refused, moved nothing and is not counted.
+ * Neither is an entry whose `tx_type` the backend could not place (`status` explicitly `null`,
+ * distinct from naming none) — it is kept for listing but never counts toward a total.
+ */
 export function countableEntries(history: HostingHistory, unit: string): ReadEntry[] {
-  return readEntries(history, unit).filter((e) => e.status !== 'pending' && e.status !== 'rejected');
+  return readEntries(history, unit).filter(
+    (e) => e.status !== 'pending' && e.status !== 'rejected' && e.status !== null,
+  );
 }
 
 /** Says what a total covers: the loaded history page only. */

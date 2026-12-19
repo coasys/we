@@ -3635,6 +3635,7 @@ export const contextData: ContextData = {
             'walletAddress',
           ],
         },
+        hostingUsersRead: { type: 'object' },
         hostingUsersSummary: { type: 'object', properties: ['total', 'online', 'metered', 'free'] },
         hostingWalletView: {
           type: 'object',
@@ -3788,6 +3789,7 @@ export const contextData: ContextData = {
         hostingCancelTransfer: 'runtimeStore',
         hostingConfirmTransfer: 'runtimeStore',
         hostingUserRows: 'runtimeStore',
+        hostingUsersRead: 'runtimeStore',
         hostingUsersSummary: 'runtimeStore',
         hostingWalletView: 'runtimeStore',
         hostingPayoutAddress: 'runtimeStore',
@@ -3928,6 +3930,7 @@ export const contextData: ContextData = {
         hostingUpdateListingUrl: 'runtime-admin',
         hostingUserRows: 'runtime-admin',
         hostingUsers: 'runtime-admin',
+        hostingUsersRead: 'runtime-admin',
         hostingUsersSummary: 'runtime-admin',
         hostingVerify: 'runtime-admin',
         hostingVerifyReachability: 'runtime-admin',

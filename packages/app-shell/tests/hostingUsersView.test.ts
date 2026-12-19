@@ -78,13 +78,23 @@ describe('hostingUserRows', () => {
     expect(hostingUsersSummary(rows)).toEqual({ total: 3, online: 1, metered: 2, free: 1 });
   });
 
-  it('counts everyone free under the node-wide mode without touching the per-user override', () => {
-    const rows = hostingUserRows([user('a', iso(0)), user('b', null)], null, NOW, true);
-    // The standing is free for all — a row's `freeAccess` is still the user's own override.
-    expect(rows.map((r) => r.standing)).toEqual(['Free access', 'Free access']);
-    expect(rows.map((r) => r.freeAccess)).toEqual([false, false]);
-    expect(hostingUsersSummary(rows, true)).toEqual({ total: 2, online: 1, metered: 0, free: 2 });
-    // And without it, the same users stand metered again.
-    expect(hostingUsersSummary(rows, false)).toEqual({ total: 2, online: 1, metered: 2, free: 0 });
+  it('counts the effective policy under host-wide free, keeping the switch on the account flag', () => {
+    const rows = hostingUserRows([user('a', iso(0)), user('b', null, { freeAccess: true })], null, NOW, {
+      hostFree: true,
+    });
+    expect(rows.map((r) => [r.id, r.freeAccess, r.metered, r.standing])).toEqual([
+      ['a', false, false, 'Free access'],
+      ['b', true, false, 'Free access'],
+    ]);
+    expect(hostingUsersSummary(rows)).toEqual({ total: 2, online: 1, metered: 0, free: 2 });
+  });
+
+  it('draws a pending free-access write on the row until a fresh read lands', () => {
+    const rows = hostingUserRows([user('a', null)], null, NOW, { pending: new Map([['a', true]]) });
+    expect(rows[0]).toMatchObject({ freeAccess: true, metered: false, standing: 'Free access' });
+    const rowsOff = hostingUserRows([user('b', null, { freeAccess: true })], null, NOW, {
+      pending: new Map([['b', false]]),
+    });
+    expect(rowsOff[0]).toMatchObject({ freeAccess: false, metered: true, standing: 'Metered · 5 credits' });
   });
 });

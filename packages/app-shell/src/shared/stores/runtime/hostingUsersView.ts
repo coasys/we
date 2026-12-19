@@ -22,11 +22,13 @@ export interface HostingUserRow {
   lastSeen: string;
   /** Seen within {@link ONLINE_WINDOW_MS}; false when never seen. */
   online: boolean;
-  /** `Free access` or `Metered · 12.5 credits` — the effective standing: free while the node hosts free, or this user's own override is on. */
+  /** `Free access` or `Metered · 12.5 credits` — the effective policy, host-wide free included. */
   standing: string;
   credits: string;
-  /** The user's own free-access override — what its switch is bound to, unaffected by the node-wide mode. */
+  /** The account's own flag (or a write still in flight): what the switch sets, not the policy in effect. */
   freeAccess: boolean;
+  /** The policy in effect: usage is billed. False under host-wide free mode whatever the account flag. */
+  metered: boolean;
   /** What this user paid on the loaded wallet page, `` when nothing is attributed. */
   paid: string;
   /** `3 spaces`, `` when the backend does not say. */
@@ -61,16 +63,19 @@ function seenAt(user: HostingUser): number | null {
   return Number.isNaN(t) ? null : t;
 }
 
-/**
- * Rows, online first, then most recently seen, never-seen last. `free` is the node-wide free mode:
- * while it is on every row's standing reads free — `freeAccess` stays the user's own override, what
- * the row's switch is bound to.
- */
+export interface HostingUsersOptions {
+  /** Host-wide free mode: nobody on this host is billed, whatever an account's own flag says. */
+  hostFree?: boolean;
+  /** Free-access writes still in flight (or committed but not yet re-read), keyed by DID. */
+  pending?: ReadonlyMap<string, boolean>;
+}
+
+/** Rows, online first, then most recently seen, never-seen last. */
 export function hostingUserRows(
   users: HostingUser[],
   earnings: HostingEarnings | null,
   now: number,
-  free = false,
+  options: HostingUsersOptions = {},
 ): HostingUserRow[] {
   const paidBy = new Map((earnings?.perUser ?? []).map((p) => [p.did, p.total]));
   return users
@@ -78,14 +83,18 @@ export function hostingUserRows(
       const at = seenAt(user);
       const online = at !== null && now - at <= ONLINE_WINDOW_MS;
       const count = user.perspectiveCount;
+      // The switch draws the write in flight until a fresh read replaces the account flag.
+      const accountFree = options.pending?.get(user.id) ?? user.freeAccess;
+      const metered = !(options.hostFree || accountFree);
       const row: HostingUserRow = {
         id: user.id,
         name: user.email ?? shortDid(user.id),
         lastSeen: at !== null && Number.isFinite(now) ? ago(now - at) : (user.lastSeen ?? 'Never'),
         online,
-        standing: free || user.freeAccess ? 'Free access' : `Metered · ${user.credits} credits`,
+        standing: metered ? `Metered · ${user.credits} credits` : 'Free access',
         credits: user.credits,
-        freeAccess: user.freeAccess,
+        freeAccess: accountFree,
+        metered,
         paid: paidBy.get(user.id) ?? '',
         perspectives:
           typeof count === 'number' && Number.isFinite(count) ? `${count} ${count === 1 ? 'space' : 'spaces'}` : '',
@@ -101,12 +110,12 @@ export function hostingUserRows(
     .map((x) => x.row);
 }
 
-export function hostingUsersSummary(rows: HostingUserRow[], free = false): HostingUsersSummary {
-  const freeCount = rows.filter((r) => free || r.freeAccess).length;
+/** The summary counts the effective policy: host-wide free meters nobody. */
+export function hostingUsersSummary(rows: HostingUserRow[]): HostingUsersSummary {
   return {
     total: rows.length,
     online: rows.filter((r) => r.online).length,
-    metered: rows.length - freeCount,
-    free: freeCount,
+    metered: rows.filter((r) => r.metered).length,
+    free: rows.filter((r) => !r.metered).length,
   };
 }

@@ -25,4 +25,11 @@ describe('hosting incoming totals never guess ledger semantics', () => {
     );
     expect(summarizeEarnings(history, [], 'CR')).toMatchObject({ total: '1.00 CR', count: 1 });
   });
+  it('does not count an entry whose named standing the backend could not place', () => {
+    const history = page(
+      entry({ amount: 1, direction: 'incoming', status: 'completed' }),
+      entry({ amount: 100, direction: 'incoming', status: null, kind: 'WeirdStep' }),
+    );
+    expect(summarizeEarnings(history, [], 'CR')).toMatchObject({ total: '1.00 CR', count: 1 });
+  });
 });

@@ -2,21 +2,26 @@
  * The node's own wallet as the Hosting page shows it: balance, the address others pay it at, what
  * came in and went out on the loaded history page, and one line per transfer. Built from the same
  * readings as the earnings summary; entries without a readable amount, direction or with another
- * unit are left out of the totals and the list. Offers still waiting and refused ones are listed
- * but not totalled: they moved nothing.
+ * unit stay out of the totals but keep a line of their own marked `Unclassified`, with the raw
+ * record in its details. Offers still waiting and refused ones are listed but not totalled: they
+ * moved nothing. Neither is an entry whose `tx_type` the backend could not place.
  */
 import type { HostingHistory, HostingLedgerEntry, HostingUser, HostingWallet } from '@we/backend-shared';
 
-import { historyScope, readEntries, shortKey } from './hostingEarnings';
-import { formatAmount, formatLocalDate } from './hostingLedgerFormat';
+import { historyScope, readEntries, type ReadEntry, shortKey } from './hostingEarnings';
+import { formatAmount, formatLocalDate, formatUnknown, parseJson } from './hostingLedgerFormat';
 
 export interface HostingWalletEntry {
   /** Stable within the page, for opening one row's details. */
   key: string;
-  direction: 'in' | 'out';
-  /** What happened, for a person: `Received`, `Sent`, `Sending`, `Incoming proposal`, `Rejected`. */
+  /** 'unknown' when the reading named none; only an unclassified row carries it. */
+  direction: 'in' | 'out' | 'unknown';
+  /**
+   * What happened, for a person: `Received`, `Sent`, `Sending`, `Incoming proposal`, `Rejected` —
+   * or `Unclassified` when the entry's standing or shape could not be read.
+   */
   label: string;
-  /** Signed, with unit: `+1,000.00 HF`, `-2.50 HF`. */
+  /** Signed, with unit: `+1,000.00 HF`, `-2.50 HF`; unsigned for an unclassified row's amount, `` when unreadable. */
   amount: string;
   /** A hosted user's email when the address is theirs, else the shortened address (`uhCAk…wxyz`). */
   counterparty: string;
@@ -24,6 +29,8 @@ export interface HostingWalletEntry {
   date: string;
   /** `label: value` lines for the opened row: the full address, the ledger's type and id, the fee. */
   details: string[];
+  /** The reading stayed out of the totals: details show the raw record. */
+  unclassified?: boolean;
 }
 
 export interface HostingWalletView {
@@ -44,12 +51,41 @@ export interface HostingWalletView {
   scope: string;
 }
 
-/** As the Launcher's Wallet names them, from where the transfer stands and which way it went. */
+/**
+ * As the Launcher's Wallet names them, from where the transfer stands and which way it went. A
+ * `tx_type` the backend could not place (`status` explicitly `null`) is `Unclassified`, not `Sent`.
+ */
 function labelFor(e: HostingLedgerEntry & { direction: 'incoming' | 'outgoing' }): string {
   const incoming = e.direction === 'incoming';
   if (e.status === 'rejected') return 'Rejected';
   if (e.status === 'pending') return incoming ? 'Incoming proposal' : 'Sending';
+  if (e.status === null && e.kind) return 'Unclassified';
   return incoming ? 'Received' : 'Sent';
+}
+
+/** One row for an entry that stayed out of the totals: what was read, and the raw record. */
+function unclassifiedEntry(
+  e: HostingLedgerEntry,
+  key: string,
+  unit: string,
+  counterparty: string,
+  date: string,
+): HostingWalletEntry {
+  return {
+    key,
+    direction: e.direction === 'incoming' ? 'in' : e.direction === 'outgoing' ? 'out' : 'unknown',
+    label: 'Unclassified',
+    amount: e.amount !== null ? formatAmount(e.amount, e.unit ?? unit) : '',
+    counterparty,
+    date,
+    details: [
+      e.kind ? `Ledger type: ${e.kind}` : '',
+      e.id ? `Id: ${e.id}` : '',
+      e.counterparty ? `Other side: ${e.counterparty}` : '',
+      formatUnknown(parseJson(e.readable)),
+    ].filter(Boolean),
+    unclassified: true,
+  };
 }
 
 export function hostingWalletView(
@@ -60,35 +96,42 @@ export function hostingWalletView(
 ): HostingWalletView {
   const byWallet = new Map<string, HostingUser>();
   for (const u of users) if (u.walletAddress) byWallet.set(u.walletAddress, u);
-  const read = history ? readEntries(history, unit) : [];
+  const counted = new Set<HostingLedgerEntry>(history ? readEntries(history, unit) : []);
   let inSum = 0;
   let outSum = 0;
   let inCount = 0;
   let outCount = 0;
-  const entries: HostingWalletEntry[] = read.map((e, i) => {
-    const incoming = e.direction === 'incoming';
-    const settled = e.status !== 'pending' && e.status !== 'rejected';
+  const entries: HostingWalletEntry[] = (history?.entries ?? []).map((e, i) => {
+    const key = e.id ?? `entry-${i}`;
+    const user = e.counterparty ? byWallet.get(e.counterparty) : undefined;
+    const counterparty = user ? (user.email ?? user.id) : e.counterparty ? shortKey(e.counterparty) : 'Unknown';
+    const date = formatLocalDate(e.date) ?? '';
+    if (!counted.has(e)) return unclassifiedEntry(e, key, unit, counterparty, date);
+    // `counted` holds exactly the read entries: an amount and a direction in the ledger's unit.
+    const read = e as ReadEntry;
+    const incoming = read.direction === 'incoming';
+    // `status` explicitly null — a `tx_type` the backend could not place — never counts.
+    const settled = read.status !== 'pending' && read.status !== 'rejected' && read.status !== null;
     if (settled && incoming) {
-      inSum += e.amount;
+      inSum += read.amount;
       inCount++;
     } else if (settled) {
-      outSum += e.amount;
+      outSum += read.amount;
       outCount++;
     }
-    const user = e.counterparty ? byWallet.get(e.counterparty) : undefined;
     const details = [
-      e.counterparty ? `${incoming ? 'From' : 'To'}: ${e.counterparty}` : '',
-      e.kind ? `Ledger type: ${e.kind}` : '',
-      e.fee ? `Fee: ${formatAmount(e.fee, unit)}` : '',
-      e.id ? `Id: ${e.id}` : '',
+      read.counterparty ? `${incoming ? 'From' : 'To'}: ${read.counterparty}` : '',
+      read.kind ? `Ledger type: ${read.kind}` : '',
+      read.fee ? `Fee: ${formatAmount(read.fee, unit)}` : '',
+      read.id ? `Id: ${read.id}` : '',
     ].filter(Boolean);
     return {
-      key: e.id ?? `entry-${i}`,
+      key,
       direction: incoming ? 'in' : 'out',
-      label: labelFor(e),
-      amount: `${incoming ? '+' : '-'}${formatAmount(e.amount, unit)}`,
-      counterparty: user ? (user.email ?? user.id) : e.counterparty ? shortKey(e.counterparty) : 'Unknown',
-      date: formatLocalDate(e.date) ?? '',
+      label: labelFor(read),
+      amount: `${incoming ? '+' : '-'}${formatAmount(read.amount, unit)}`,
+      counterparty,
+      date,
       details,
     };
   });

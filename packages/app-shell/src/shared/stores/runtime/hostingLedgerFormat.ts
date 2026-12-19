@@ -5,7 +5,8 @@
  */
 import type { HostingHistory, HostingLedgerEntry, HostingWallet } from '@we/backend-shared';
 
-function parse(text: string): unknown {
+/** A `readable` JSON payload back as a value; the text itself when it is not JSON. */
+export function parseJson(text: string): unknown {
   try {
     return JSON.parse(text);
   } catch {
@@ -80,7 +81,7 @@ export function formatUnknown(v: unknown, indent = ''): string {
 
 /** One history entry → `+1.00 HF incoming · 2026-12-14 18:00`, or its readable lines. */
 export function formatHistoryEntry(entry: HostingLedgerEntry, unit: string): string {
-  if (entry.amount === null) return formatUnknown(parse(entry.readable));
+  if (entry.amount === null) return formatUnknown(parseJson(entry.readable));
   const { direction } = entry;
   const sign = direction === 'outgoing' ? '-' : direction === 'incoming' ? '+' : '';
   const parts = [`${sign}${formatAmount(entry.amount, entry.unit ?? unit)}${direction ? ` ${direction}` : ''}`];
@@ -94,13 +95,13 @@ export function formatHostingWallet(wallet: HostingWallet, unit: string): string
   const balance = wallet.balance;
   if (!balance) return 'No balance yet.';
   if (balance.amount !== null) return `Balance: ${formatAmount(balance.amount, balance.unit ?? unit)}`;
-  return formatUnknown(parse(balance.readable));
+  return formatUnknown(parseJson(balance.readable));
 }
 
 /** History page → one row per entry, newest as the ledger orders them. */
 export function formatHostingHistory(history: HostingHistory, unit: string): string {
   if (history.entries.length > 0) return history.entries.map((e) => formatHistoryEntry(e, unit)).join('\n');
-  const page = parse(history.readable);
+  const page = parseJson(history.readable);
   if (page === null || (Array.isArray(page) && page.length === 0) || page === '') return 'No transactions yet.';
   return formatUnknown(page);
 }

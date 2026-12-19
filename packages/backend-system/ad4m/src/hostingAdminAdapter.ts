@@ -237,6 +237,13 @@ export function createAd4mHostingAdmin(backendClient: unknown): HostingAdminPort
     multiUserEnabled: () => invoke('multiUserEnabled', 'user.multiUserEnabled', []),
     setMultiUserEnabled: (enabled) => invoke('setMultiUserEnabled', 'user.setMultiUserEnabled', [enabled]),
   };
+  /**
+   * A setter RPC resolving `false` means the executor refused the change without an error. As the
+   * Launcher's Hosting screen reads it: report it as a refusal rather than a success.
+   */
+  async function confirm(write: Promise<boolean>, what: string): Promise<void> {
+    if ((await write) === false) throw new Error(`The node refused the ${what} change.`);
+  }
   // The Unyt cell: HoloFuel, which paid hosting is settled in.
   const ledger: HostingLedgerPort = {
     currency: LEDGER_CURRENCY,
@@ -323,7 +330,7 @@ export function createAd4mHostingAdmin(backendClient: unknown): HostingAdminPort
     payout,
     hostingEnabled: () => rpc.multiUserEnabled(),
     async setHostingEnabled(enabled) {
-      await rpc.setMultiUserEnabled(enabled);
+      await confirm(rpc.setMultiUserEnabled(enabled), 'hosting');
     },
     explainRefusal: explainHostingRefusal,
     ledger,
@@ -341,13 +348,16 @@ export function createAd4mHostingAdmin(backendClient: unknown): HostingAdminPort
     serverSettingsWrite,
     freeAccess: () => rpc.freeHostingEnabled(),
     async setFreeAccess(enabled) {
-      await rpc.setFreeHostingEnabled(enabled);
+      await confirm(rpc.setFreeHostingEnabled(enabled), 'free-access');
     },
     async rates(): Promise<HostingRate[]> {
       return (await rpc.hostRates()).map((r) => ({ description: r.description, price: r.priceInHOT }));
     },
     async setRates(rates) {
-      await rpc.setHostRates(rates.map((r) => ({ description: r.description, priceInHOT: r.price })));
+      await confirm(
+        rpc.setHostRates(rates.map((r) => ({ description: r.description, priceInHOT: r.price }))),
+        'rate table',
+      );
     },
     async users(): Promise<HostingUser[]> {
       return (await rpc.listUsers()).map((u) => ({
@@ -361,10 +371,10 @@ export function createAd4mHostingAdmin(backendClient: unknown): HostingAdminPort
       }));
     },
     async setUserCredits(did, amount) {
-      await rpc.setUserCredits(did, amount);
+      await confirm(rpc.setUserCredits(did, amount), 'credits');
     },
     async setUserFreeAccess(did, enabled) {
-      await rpc.setUserFreeAccess(did, enabled);
+      await confirm(rpc.setUserFreeAccess(did, enabled), 'free-access');
     },
     async models(): Promise<HostingModel[]> {
       try {

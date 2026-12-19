@@ -20,7 +20,7 @@ import { toReadableJson } from './readableJson';
 export const LEDGER_CURRENCY = 'HoloFuel';
 // The executor pays in the HF unit and forwards the amount unchanged, so amounts need no conversion.
 export const LEDGER_UNIT = 'HF';
-export const LEDGER_ADDRESS_HINT = 'an agent key (uhCAk…)';
+export const LEDGER_ADDRESS_HINT = 'a Unyt wallet address (uhCAk…, shown under Receive in the Unyt app)';
 
 /** A Holochain agent public key in its `uhCAk…` text form (53 characters). */
 export function isAgentKey(text: string): boolean {
@@ -144,17 +144,37 @@ function parsed(v: unknown): unknown {
 const UNYT_HF_UNIT = '0';
 
 /**
+ * What a Unyt map key that is not HF's names on a reading: `unit 3` — the index kept, never read
+ * as HF. Entries and balances carrying it stay out of the HF totals.
+ */
+export const unknownUnit = (index: string): string => `unit ${index}`;
+
+/**
+ * The value a Unyt amount map names, and the unit index it was named under (`{"0": 1000}` →
+ * `unitIndex "0"`). The Launcher's Wallet reads the map's first value; this keeps which key it sat
+ * under so a unit that is not HF is never mistaken for it. A non-map amount has no index.
+ */
+function unytEntry(v: unknown): { unitIndex: string | null; value: unknown } {
+  if (!isRecord(v)) return { unitIndex: null, value: v };
+  if (UNYT_HF_UNIT in v) return { unitIndex: UNYT_HF_UNIT, value: v[UNYT_HF_UNIT] };
+  const first = Object.entries(v)[0];
+  return first === undefined ? { unitIndex: null, value: undefined } : { unitIndex: first[0], value: first[1] };
+}
+
+/**
  * An amount as a number. Unyt writes amounts as maps from unit index to value (`{"0": 1000}`,
  * values numbers or strings); HF is unit `"0"`, else the map's first value is read, as the ADAM
  * Launcher's Wallet does. An empty map is no amount.
  */
 export function unytAmount(v: unknown): number | null {
-  if (isRecord(v)) {
-    if (UNYT_HF_UNIT in v) return toNumber(v[UNYT_HF_UNIT]);
-    const first = Object.values(v)[0];
-    return first === undefined ? null : toNumber(first);
-  }
-  return toNumber(v);
+  return toNumber(unytEntry(v).value);
+}
+
+/** How `value` names its unit: the entry's own key when it names one, else the map index read. */
+function namedUnit(explicit: unknown, unitIndex: string | null): string | null {
+  if (typeof explicit === 'string' && explicit) return explicit;
+  if (unitIndex !== null && unitIndex !== UNYT_HF_UNIT) return unknownUnit(unitIndex);
+  return null;
 }
 
 /** Unyt's `tx_type` → where the transfer stands, as the Launcher's Wallet reads it. */
@@ -169,7 +189,8 @@ function unytStatus(txType: string): 'completed' | 'pending' | 'rejected' | null
 export function toLedgerEntry(entry: unknown): HostingLedgerEntry {
   const readable = toReadableJson(entry ?? null);
   if (!isRecord(entry)) return { amount: null, direction: null, unit: null, date: null, counterparty: null, readable };
-  const raw = unytAmount(pick(entry, AMOUNT_KEYS));
+  const amountField = unytEntry(pick(entry, AMOUNT_KEYS));
+  const raw = toNumber(amountField.value);
   const txType = typeof entry.tx_type === 'string' ? entry.tx_type : null;
   const rawDirection = pick(entry, DIRECTION_KEYS);
   const dirText = typeof rawDirection === 'string' ? rawDirection.toLowerCase() : '';
@@ -182,7 +203,7 @@ export function toLedgerEntry(entry: unknown): HostingLedgerEntry {
       : txType && raw !== null && raw > 0
         ? 'incoming'
         : null;
-  const unit = pick(entry, UNIT_KEYS);
+  const named = pick(entry, UNIT_KEYS);
   const otherRaw = pick(entry, COUNTERPARTY_KEYS);
   const other: unknown = Array.isArray(otherRaw) ? (otherRaw as unknown[])[0] : otherRaw;
   const fee = unytAmount(entry.fee);
@@ -190,7 +211,7 @@ export function toLedgerEntry(entry: unknown): HostingLedgerEntry {
   return {
     amount: raw === null ? null : Math.abs(raw),
     direction,
-    unit: typeof unit === 'string' && unit ? unit : null,
+    unit: namedUnit(named, amountField.unitIndex),
     date: ledgerDate(pick(entry, DATE_KEYS)),
     counterparty: typeof other === 'string' && other ? other : null,
     ...(txType ? { status: unytStatus(txType), kind: txType } : {}),
@@ -219,19 +240,21 @@ function plainDecimal(token: string): string {
   return m[1] + text.replace(/^0+(?=\d)/, '');
 }
 
-/** A non-empty Unyt amount map (or plain amount) as a decimal string; null for none or empty. */
-function ledgerAmount(v: unknown): string | null {
-  // A decimal token keeps its digits through exponent expansion; `unytAmount`'s double rounds them.
-  if (typeof v === 'string') {
-    const token = v.trim();
-    return DECIMAL_TOKEN.test(token) ? plainDecimal(token) : null;
-  }
-  if (isRecord(v)) {
-    const inner = UNYT_HF_UNIT in v ? v[UNYT_HF_UNIT] : Object.values(v)[0];
-    return inner === undefined ? null : ledgerAmount(inner);
-  }
-  const n = unytAmount(v);
+/**
+ * A validated amount as it came: a finite decimal string stays itself (`"1.0000000000000001"`
+ * keeps its tail rather than rounding through a float), a number becomes one.
+ */
+function amountText(v: unknown): string | null {
+  // An exponent (`1.5e-7`) is written out: `send` takes a plain decimal. Other digits stay as typed.
+  if (typeof v === 'string' && v.trim() !== '' && Number.isFinite(Number(v))) return plainDecimal(v.trim());
+  const n = toNumber(v);
   return n === null ? null : plainDecimal(String(n));
+}
+
+/** A non-empty Unyt amount map (or plain amount) as a decimal string, with the index it sat under. */
+function ledgerAmount(v: unknown): { amount: string | null; unitIndex: string | null } {
+  const { unitIndex, value } = unytEntry(v);
+  return { amount: amountText(value), unitIndex };
 }
 
 /**
@@ -241,18 +264,21 @@ function ledgerAmount(v: unknown): string | null {
 export function toHostingBalance(ledger: unknown): HostingBalance | null {
   if (ledger === null || ledger === undefined || ledger === '') return null;
   const value = parsed(ledger);
-  const unit = isRecord(value) ? pick(value, UNIT_KEYS) : undefined;
+  const named = isRecord(value) ? pick(value, UNIT_KEYS) : undefined;
   let amount: string | null = null;
+  let unitIndex: string | null = null;
   if (isRecord(value)) {
     const top = pick(value, ['balance', 'available', 'amount']);
     // A bare unit map (`{"0": "1020"}`) is the balance itself.
-    amount = top !== undefined ? ledgerAmount(top) : ledgerAmount(value);
-  } else amount = ledgerAmount(value);
-  const proposed = isRecord(value) ? ledgerAmount(value.proposed_balance) : null;
-  const feesOwed = isRecord(value) ? ledgerAmount(value.fees_owed) : null;
+    const read = ledgerAmount(top !== undefined ? top : value);
+    amount = read.amount;
+    unitIndex = read.unitIndex;
+  } else amount = ledgerAmount(value).amount;
+  const proposed = isRecord(value) ? ledgerAmount(value.proposed_balance).amount : null;
+  const feesOwed = isRecord(value) ? ledgerAmount(value.fees_owed).amount : null;
   return {
     amount,
-    unit: typeof unit === 'string' && unit ? unit : null,
+    unit: namedUnit(named, unitIndex),
     ...(proposed !== null ? { proposed } : {}),
     ...(feesOwed !== null ? { feesOwed } : {}),
     readable: toReadableJson(value),
@@ -300,7 +326,11 @@ function rootId(tx: Record<string, unknown>): string | null {
   return deepest(tx) ?? own;
 }
 
-/** Which step of a flow stands for it: a refusal over a settlement over a commitment over the offer. */
+/**
+ * Which step of a flow stands for it: a refusal over a settlement over a commitment over the
+ * offer. `unytStatus`'s rejected spellings must all rank here — an unranked one loses to a pending
+ * proposal of the same flow and reads as still offered.
+ */
 const STEP_PRIORITY: Record<string, number> = {
   Reject: 5,
   Rejection: 5,

@@ -239,7 +239,11 @@ describe('which RPC each member calls', () => {
 
   it('names the ledger, its unit and its addresses, and what the executor bills, for the shell to show', () => {
     const port = createAd4mHostingAdmin({ runtime: stubRuntime() });
-    expect(port.ledger).toMatchObject({ currency: 'HoloFuel', unit: 'HF', addressHint: 'an agent key (uhCAk…)' });
+    expect(port.ledger).toMatchObject({
+      currency: 'HoloFuel',
+      unit: 'HF',
+      addressHint: 'a Unyt wallet address (uhCAk…, shown under Receive in the Unyt app)',
+    });
     expect(port.ledger!.isAddress(`uhCAk${'x'.repeat(48)}`)).toBe(true);
     expect(port.ledger!.isAddress('someone@example.com')).toBe(false);
     expect(port.meteredOperations([{ name: 'Qwen', kind: 'LLM' }]).map((o) => o.key)).toEqual(['link write', 'Qwen']);
@@ -249,6 +253,19 @@ describe('which RPC each member calls', () => {
     const runtime = stubRuntime();
     await expect(createAd4mHostingAdmin({ runtime }).ledger!.send('uhCAkR', '1.5')).resolves.toBe('uhCkkProposalHash');
     expect(runtime.unytSendHot).toHaveBeenCalledWith('uhCAkR', '1.5');
+  });
+
+  it('refuses a write the executor answers false rather than reporting a save', async () => {
+    const runtime = stubRuntime();
+    const port = createAd4mHostingAdmin({ runtime });
+    runtime.setUserCredits.mockResolvedValueOnce(false);
+    runtime.setUserFreeAccess.mockResolvedValueOnce(false);
+    runtime.setFreeHostingEnabled.mockResolvedValueOnce(false);
+    runtime.setHostRates.mockResolvedValueOnce(false);
+    await expect(port.setUserCredits('did:key:a', 10)).rejects.toThrow(/refused/);
+    await expect(port.setUserFreeAccess('did:key:a', true)).rejects.toThrow(/refused/);
+    await expect(port.setFreeAccess(true)).rejects.toThrow(/refused/);
+    await expect(port.setRates([{ description: 'x', price: 1 }])).rejects.toThrow(/refused/);
   });
 });
 
@@ -271,6 +288,11 @@ describe('hosting on/off is the executor multi-user switch', () => {
       }),
     };
     await expect(createAd4mHostingAdmin({ runtime }).setHostingEnabled(true)).rejects.toThrow(/403/);
+  });
+
+  it('refuses a change the executor answers false', async () => {
+    const runtime = { setMultiUserEnabled: vi.fn(async () => false) };
+    await expect(createAd4mHostingAdmin({ runtime }).setHostingEnabled(true)).rejects.toThrow(/refused/);
   });
 });
 
