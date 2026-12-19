@@ -13,6 +13,7 @@ import type {
   HostingHistory,
   HostingLedgerPort,
   HostingSnapshot,
+  HostingUser,
 } from '@we/backend-shared';
 import type { ReactivityPort } from '@we/reactivity';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -23,7 +24,9 @@ import {
   createHosting,
   deriveWizardStep,
   EMAIL_UNVERIFIED_MESSAGE,
+  HOSTING_POLL_MS,
   HOSTING_PUBLIC_URL_KEY,
+  HOSTING_VERIFIED_URL_KEY,
   NO_LEDGER,
 } from '../src/shared/stores/runtime/hosting';
 import { reactivityPorts } from './support/engines';
@@ -123,6 +126,7 @@ describe.each(reactivityPorts)('hosting under %s', (_, makePort) => {
     storage?: Map<string, string>,
     withPort = true,
     now: () => number = () => Date.now(),
+    extra?: { live?: () => boolean; timers?: Parameters<typeof createHosting>[0]['timers'] },
   ) {
     const r: ReactivityPort = makePort();
     const node = port();
@@ -137,6 +141,7 @@ describe.each(reactivityPorts)('hosting under %s', (_, makePort) => {
           port: active,
           desktop,
           timers: globalThis,
+          ...(extra ?? {}),
           credential,
           index,
           checkServerFiles,
@@ -220,7 +225,11 @@ describe.each(reactivityPorts)('hosting under %s', (_, makePort) => {
   });
 
   it('after a restart, shows the dashboard at once and re-checks the saved address in the background', async () => {
-    const storage = new Map([[HOSTING_PUBLIC_URL_KEY, 'https://host.example']]);
+    // The background re-check is earned by the verification record: a typed draft alone waits.
+    const storage = new Map([
+      [HOSTING_PUBLIC_URL_KEY, 'https://host.example'],
+      [HOSTING_VERIFIED_URL_KEY, 'https://host.example'],
+    ]);
     const at = new Date(2026, 11, 18, 19, 5).getTime();
     const { flow, node } = mount(true, undefined, storage, true, () => at);
     let answer!: (value: HostingEndpoint) => void;
@@ -251,7 +260,10 @@ describe.each(reactivityPorts)('hosting under %s', (_, makePort) => {
     expect(probe).toHaveBeenCalledTimes(1);
   });
   it('keeps the dashboard when the background re-check fails, and Verify again re-checks in place', async () => {
-    const storage = new Map([[HOSTING_PUBLIC_URL_KEY, 'https://host.example']]);
+    const storage = new Map([
+      [HOSTING_PUBLIC_URL_KEY, 'https://host.example'],
+      [HOSTING_VERIFIED_URL_KEY, 'https://host.example'],
+    ]);
     const { flow, node } = mount(true, undefined, storage);
     const probe = vi.mocked(node.checkReachable!).mockRejectedValue(new Error('WSS did not answer within 10 s'));
     await flow.hostingSetEnabled(true);
@@ -276,6 +288,41 @@ describe.each(reactivityPorts)('hosting under %s', (_, makePort) => {
     await flow.hostingLoad();
     expect(flow.hostingWizard().step).toBe('off');
     expect(node.checkReachable).not.toHaveBeenCalled();
+  });
+
+  it('drops a poll answer issued before a write when it lands after the write re-reads', async () => {
+    const hosted = (id: string): HostingUser => ({
+      id,
+      email: null,
+      lastSeen: null,
+      credits: '0',
+      freeAccess: false,
+      walletAddress: null,
+    });
+    let tick!: () => void;
+    const timers = {
+      ...globalThis,
+      setInterval: vi.fn((cb: () => void, ms?: number) => {
+        if (ms === HOSTING_POLL_MS) tick = cb;
+        return 1 as never;
+      }),
+      clearInterval: vi.fn(),
+    };
+    const { flow, node } = mount(true, undefined, undefined, true, undefined, { live: () => true, timers });
+    await flow.hostingSetEnabled(true);
+    expect(tick).toBeDefined();
+    // The poll's users read is still out when the write starts.
+    let release!: (users: HostingUser[]) => void;
+    vi.mocked(node.users)
+      .mockImplementationOnce(() => new Promise((res) => (release = res)))
+      .mockResolvedValue([hosted('did:fresh')]);
+    tick();
+    await flow.hostingSetUserFreeAccess('did:fresh', true);
+    expect(flow.hostingUserRows().map((row) => row.id)).toEqual(['did:fresh']);
+    // The pre-write answer lands late and is dropped: `busy` alone cannot order it.
+    release([hosted('did:stale')]);
+    await Promise.resolve();
+    expect(flow.hostingUserRows().map((row) => row.id)).toEqual(['did:fresh']);
   });
 
   it('requires a real successful probe and invalidates on URL change', async () => {

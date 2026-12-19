@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   isAgentKey,
   LINK_WRITE_UNSET_PRICE,
+  mergeHostingBalance,
   meteredOperations,
   SUGGESTED_RATES,
   toHostingBalance,
@@ -121,6 +122,35 @@ describe('reading the shapes a real Unyt cell answers', () => {
     expect(toHostingBalance({ balance: { '0': 1.5e-7 } })!.amount).toBe('0.00000015');
     expect(toHostingBalance({ balance: { '0': '1e21' } })!.amount).toBe(`1${'0'.repeat(21)}`);
   });
+  it('keeps every digit a decimal token carries, where a double would round it', () => {
+    // `send` submits the text it is handed: a balance Number() cannot hold must not arrive rounded.
+    const precise = '0.99999999999999999';
+    expect(toHostingBalance({ balance: precise })!.amount).toBe(precise);
+    expect(toHostingBalance({ balance: { '0': precise } })!.amount).toBe(precise);
+    expect(toHostingBalance(`{"0":"${precise}"}`)!.amount).toBe(precise);
+    // A bare decimal answer is the amount itself, not JSON to be parsed through a double.
+    expect(toHostingBalance(precise)!.amount).toBe(precise);
+    // And an exponent in the token still comes out as plain decimal.
+    expect(toHostingBalance({ balance: '2.5e-3' })!.amount).toBe('0.0025');
+  });
+  it('folds two reads of one wallet: the spendable amount kept, the ledger’s metadata beside it', () => {
+    const ledger = toHostingBalance({
+      balance: { '0': '1020' },
+      unit: 'HF',
+      proposed_balance: { '0': '5' },
+      fees_owed: { '0': '0.1' },
+    })!;
+    const wallet = toHostingBalance('{"0":"7"}')!;
+    expect(mergeHostingBalance(wallet, ledger)).toMatchObject({
+      amount: '7',
+      unit: 'HF',
+      proposed: '5',
+      feesOwed: '0.1',
+    });
+    // Nothing to fold: a missing read hands back the other as it is.
+    expect(mergeHostingBalance(null, ledger)).toBe(ledger);
+    expect(mergeHostingBalance(wallet, null)).toBe(wallet);
+  });
   it('reads a history entry: unit-map amount, µs timestamp, signed direction, status from tx_type', () => {
     expect(toLedgerEntry(accept)).toMatchObject({
       amount: 1000,
@@ -149,5 +179,15 @@ describe('reading the shapes a real Unyt cell answers', () => {
     ]);
     // The RPC may answer the page as JSON text.
     expect(toHostingHistory(JSON.stringify([accept])).entries).toHaveLength(1);
+  });
+  it('folds a rejection alias naming the proposal over it, whichever spelling the executor sends', () => {
+    const proposal = { ...accept, id: 'uhCkkProposal', tx_type: 'Proposal', history: [], timestamp: 1797590000000000 };
+    for (const alias of ['Rejection', 'Declined', 'Cancelled']) {
+      const refused = { ...accept, id: `uhCkk${alias}`, tx_type: alias, timestamp: 1797591000000000 };
+      // The refusal's history names the proposal's root, so they are one flow — and it stands.
+      expect(toHostingHistory([proposal, refused]).entries.map((e) => [e.id, e.status])).toEqual([
+        [`uhCkk${alias}`, 'rejected'],
+      ]);
+    }
   });
 });

@@ -17,6 +17,12 @@ export const HOST_MODE_VIEWS: ReadonlySet<string> = new Set(['host', 'settings']
 export function keepHostView(deps: {
   reactivity: Pick<ReactivityPort, 'effect' | 'untrack'>;
   hostMode: Accessor<boolean>;
+  /**
+   * The committed transition that turned hosting on came from `hostingSetEnabled` — the operator
+   * turning it on in Settings — rather than the start-up read finding it already on. Read on the
+   * transition, never inferred from which view happens to be open.
+   */
+  enabledFromSettings: Accessor<boolean>;
   shell: {
     activeView: Accessor<string | null>;
     openView?: (id: string, path?: string) => void;
@@ -33,7 +39,7 @@ export function keepHostView(deps: {
     untrack(() => {
       if (host !== wasHost) {
         wasHost = host;
-        if (host) shell.openView?.('host', view === 'settings' ? '/node' : '/');
+        if (host) shell.openView?.('host', deps.enabledFromSettings() ? '/node' : '/');
         else if (view === 'host') shell.closeView?.();
         return;
       }

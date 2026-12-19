@@ -14,9 +14,10 @@ afterEach(() => cleanups.splice(0).forEach((c) => c()));
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 describe.each(reactivityPorts)('host mode view under %s', (_, makePort) => {
-  function mount(initialView = '') {
+  function mount(initialView = '', fromSettings = false) {
     const r: ReactivityPort = makePort();
     const [hostMode, setHostMode] = r.signal(false);
+    const [enabledFromSettings] = r.signal(fromSettings);
     const [view, setView] = r.signal<string | null>(initialView);
     const opened: [string, string | undefined][] = [];
     const shell = {
@@ -27,7 +28,7 @@ describe.each(reactivityPorts)('host mode view under %s', (_, makePort) => {
       },
       closeView: () => setView(''),
     };
-    cleanups.push(r.root(() => keepHostView({ reactivity: r, hostMode, shell })));
+    cleanups.push(r.root(() => keepHostView({ reactivity: r, hostMode, enabledFromSettings, shell })));
     return { setHostMode, view, setView, opened, shell };
   }
 
@@ -38,10 +39,19 @@ describe.each(reactivityPorts)('host mode view under %s', (_, makePort) => {
     expect(a.view()).toBe('host');
     expect(a.opened[0]).toEqual(['host', '/']);
 
-    const b = mount('settings');
+    const b = mount('settings', true);
     b.setHostMode(true);
     await settle();
     expect(b.opened[0]).toEqual(['host', '/node']);
+  });
+
+  it('opens the dashboard when the start-up read finds hosting on — even with Settings open', async () => {
+    // The view on screen is not the source of the transition: Settings left open while the node's
+    // own answer lands is detection, not the operator enabling it there.
+    const m = mount('settings');
+    m.setHostMode(true);
+    await settle();
+    expect(m.opened[0]).toEqual(['host', '/']);
   });
 
   it('lets Settings open over host mode, and comes back to the host view when it closes', async () => {

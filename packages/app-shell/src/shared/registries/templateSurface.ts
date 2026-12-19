@@ -490,6 +490,8 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     hostingEarnings: state('runtime-admin'),
     hostMode: state('runtime-admin'),
     hostingReadEnabled: WIRING,
+    // Read as the host view's first-page choice comes, never by name.
+    hostingEnabledFromSettings: WIRING,
     hostingPayoutSupported: state('runtime-admin'),
     hostingPayout: state('runtime-admin'),
     hostingPayoutLoad: WIRING,
@@ -1399,9 +1401,17 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
       surface's remembered location would be a way to redirect somebody else's page.
     */
     rememberShellPath: WIRING,
-    // Where the view up stands: which page of it a rail entry marks as the one open (host mode's rail),
-    // and which settings page the policy store reads to know whose it is.
+    // Where the view up stands: which page of it a rail entry marks as the one open (host mode's
+    // rail). The store answers it with the query stripped, so whose settings page is open — a space's
+    // id, the host's to know — is not something this member hands a template. The full route, query
+    // included, is `viewRoute`, which the host reads itself.
     viewPath: state('navigation'),
+    /*
+      The router's own answer, query included, for the host's wiring — the policy store reads it to
+      know whose settings page is open. A template reading it would learn the id of a space it is not
+      in, so it stays the host's, as `rememberShellPath` does.
+    */
+    viewRoute: WIRING,
     createSpaceOpen: state('space-admin'),
     createSpaceDna: state('space-admin'),
     // The dialog's own open state, which the dialog closes itself by: chrome's.
@@ -1495,6 +1505,7 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     takePendingPath: WIRING,
     openRequests: WIRING,
     peekPendingPath: WIRING,
+    acknowledgeOpenPath: WIRING,
   },
 
   /*

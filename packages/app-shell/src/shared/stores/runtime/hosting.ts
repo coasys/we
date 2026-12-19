@@ -78,6 +78,7 @@ export type HostingMembers = Pick<
   | 'hostingConfirmTransfer'
   | 'hostMode'
   | 'hostingReadEnabled'
+  | 'hostingEnabledFromSettings'
   | 'hostingDashboard'
   | 'hostingUserRows'
   | 'hostingUsersSummary'
@@ -230,6 +231,12 @@ export interface HostingLedgerNames {
 
 /** Storage key of the public URL the operator typed. */
 export const HOSTING_PUBLIC_URL_KEY = 'we.hosting.publicUrl';
+/**
+ * Storage key of the public URL a reachability check accepted. Separate from the draft: a typed
+ * address is kept so the field fills again, but only a verification that ran lets a restart skip
+ * the check — a draft that never verified has no such record.
+ */
+export const HOSTING_VERIFIED_URL_KEY = 'we.hosting.verifiedUrl';
 /** Storage key of the operator's payout address. Kept on this device only; the node stores none. */
 export const HOSTING_PAYOUT_ADDRESS_KEY = 'we.hosting.payoutAddress';
 
@@ -284,9 +291,10 @@ export function createHosting(deps: HostingDeps): HostingMembers {
   const [blockDetails, setBlockDetails] = r.signal('');
   const [blockRemedy, setBlockRemedy] = r.signal('');
   const [publicUrl, setPublicUrl] = r.signal(storedPublicUrl(deps));
-  // The address an earlier run verified and stored: the setup does not hold on it again after a
-  // restart; it is re-checked in the background instead. Cleared when the field is cleared.
-  const [restoredUrl, setRestoredUrl] = r.signal(r.untrack(publicUrl));
+  // The address an earlier run verified: the setup does not hold on it again after a restart; it is
+  // re-checked in the background instead. Only the verification record says so — the stored draft
+  // alone is something typed, never something checked. Cleared when the field is cleared.
+  const [restoredUrl, setRestoredUrl] = r.signal(deps.storage?.getItem(HOSTING_VERIFIED_URL_KEY) ?? '');
   const [verifiedUrl, setVerifiedUrl] = r.signal('');
   const [verifiedReach, setVerifiedReach] = r.signal<'' | 'private' | 'public'>('');
   const [reachabilityStatus, setReachabilityStatus] = r.signal('Not verified.');
@@ -315,6 +323,9 @@ export function createHosting(deps: HostingDeps): HostingMembers {
   const [users, setUsers] = r.signal<HostingUser[]>([]);
   /** Whether the hosted-users read has answered; until it has, an empty `users` is not "nobody". */
   const [usersRead, setUsersRead] = r.signal(false);
+  // The last committed hosting write came from `hostingSetEnabled` (Settings), true; from the
+  // start-up read or another client, false — the host view picks its first page on it.
+  const [enabledFromSettings, setEnabledFromSettings] = r.signal(false);
   /** The newest structured balance known — from the snapshot read, then each successful wallet read. */
   const [balance, setBalance] = r.signal<HostingBalance | null>(null);
   const [models, setModels] = r.signal<HostingModel[]>([]);
@@ -376,6 +387,8 @@ export function createHosting(deps: HostingDeps): HostingMembers {
   let generation = 0;
   /** Bumped when an operation commits a new `enabled`; reads issued before it are dropped. */
   let enabledStamp = 0;
+  /** Bumped when an action starts; a poll read issued before it is stale even where `busy` is clear. */
+  let actionStamp = 0;
   let heldPort: HostingAdminPort | undefined;
   const allowed = r.memo(() => deps.desktop && !!deps.port());
 
@@ -423,13 +436,19 @@ export function createHosting(deps: HostingDeps): HostingMembers {
     setErrorStep(null);
     setLoadErrors({});
     // A restored URL was kept while there was no port to run the endpoint check; one the check
-    // now rejects is forgotten — out of storage, and off the field while it still fills it.
+    // now rejects is forgotten — out of storage, and off the field while it still fills it. The
+    // verification record goes with it: it vouched for an address the node will not take.
     if (port)
       r.untrack(() => {
         const stored = deps.storage?.getItem(HOSTING_PUBLIC_URL_KEY);
         if (stored && !storablePublicUrl(stored, port)) {
           deps.storage?.removeItem(HOSTING_PUBLIC_URL_KEY);
           if (publicUrl() === stored) setPublicUrl('');
+        }
+        const verified = deps.storage?.getItem(HOSTING_VERIFIED_URL_KEY);
+        if (verified && !storablePublicUrl(verified, port)) {
+          deps.storage?.removeItem(HOSTING_VERIFIED_URL_KEY);
+          if (restoredUrl() === verified) setRestoredUrl('');
         }
       });
   });
@@ -439,13 +458,18 @@ export function createHosting(deps: HostingDeps): HostingMembers {
     credential?.clear();
   });
 
-  async function run(
+  function run(label: string, fn: (port: HostingAdminPort, current: () => boolean) => Promise<void>): Promise<void> {
+    return runBool(label, fn).then(() => undefined);
+  }
+
+  async function runBool(
     label: string,
     fn: (port: HostingAdminPort, current: () => boolean) => Promise<void>,
-  ): Promise<void> {
-    if (r.untrack(busy) || !allowed()) return;
+  ): Promise<boolean> {
+    if (r.untrack(busy) || !allowed()) return false;
     const port = deps.port();
-    if (!port) return;
+    if (!port) return false;
+    actionStamp++;
     const epoch = generation;
     const current = () => epoch === generation && deps.port() === port && allowed();
     const step = r.untrack(wizardStep);
@@ -462,6 +486,7 @@ export function createHosting(deps: HostingDeps): HostingMembers {
         if (step === 'prices' && modelsError) next.prices = modelsError;
         setLoadErrors(next);
       }
+      return true;
     } catch (e) {
       if (current()) {
         const refusal = port.explainRefusal?.(e) ?? null;
@@ -483,6 +508,7 @@ export function createHosting(deps: HostingDeps): HostingMembers {
         }
         setProgress('');
       }
+      return false;
     } finally {
       setBusy(false);
     }
@@ -566,6 +592,10 @@ export function createHosting(deps: HostingDeps): HostingMembers {
       setVerifiedUrl(input);
       setVerifiedReach(result.reach);
       setRestoredUrl(input);
+      // The verification record — only a check that ran earns the bypass a restart gives it.
+      deps.storage?.setItem(HOSTING_VERIFIED_URL_KEY, input);
+      // This run just checked the address: it is this connection's re-check too.
+      autoChecked = true;
       setReachabilityOutcome('success');
       const at = clockTime();
       setReachabilityStatus(
@@ -707,6 +737,7 @@ export function createHosting(deps: HostingDeps): HostingMembers {
     const next = await port.users();
     if (!current()) return;
     setUsers(next);
+    setUsersRead(true);
     setReadAt(readClock());
   }
   // The open page's quiet refresh: users and wallet only, outside `run`, so forms are not disabled
@@ -718,12 +749,16 @@ export function createHosting(deps: HostingDeps): HostingMembers {
     const epoch = generation;
     const id = deps.timers.setInterval(() => {
       if (r.untrack(busy) || epoch !== generation || deps.port() !== port) return;
-      const current = () => epoch === generation && deps.port() === port && !r.untrack(busy);
+      // Reads issued now go stale the moment an action starts: `busy` only says one is running,
+      // so an answer captured before a write and landing after it must not overwrite its re-read.
+      const stamp = actionStamp;
+      const current = () => epoch === generation && deps.port() === port && !r.untrack(busy) && actionStamp === stamp;
       void port
         .users()
         .then((next) => {
           if (!current()) return;
           setUsers(next);
+          setUsersRead(true);
           setReadAt(readClock());
         })
         .catch(() => undefined);
@@ -737,7 +772,7 @@ export function createHosting(deps: HostingDeps): HostingMembers {
     // A payment's date converts with the offset that instant had, not today's.
     return page ? summarizeEarnings(page, users(), unit(), localOffset) : null;
   });
-  const userRows = r.memo(() => hostingUserRows(users(), earnings(), readAt()));
+  const userRows = r.memo(() => hostingUserRows(users(), earnings(), readAt(), free()));
   const stepErrors = r.memo(() => {
     const step = errorStep();
     return step && error() ? { ...loadErrors(), [step]: error() } : loadErrors();
@@ -757,9 +792,11 @@ export function createHosting(deps: HostingDeps): HostingMembers {
       probeGeneration++;
       // A draft stays in memory: it is stored only once Verify's endpoint check accepts it.
       setPublicUrl(input);
-      // Clearing the field is explicit: forget the saved address too. Other drafts stay in memory.
+      // Clearing the field is explicit: forget the saved address and its verification record.
+      // Other drafts stay in memory.
       if (!input.trim()) {
         deps.storage?.removeItem(HOSTING_PUBLIC_URL_KEY);
+        deps.storage?.removeItem(HOSTING_VERIFIED_URL_KEY);
         setRestoredUrl('');
       }
       setVerifiedUrl('');
@@ -837,6 +874,9 @@ export function createHosting(deps: HostingDeps): HostingMembers {
           failure ??= e;
         }
         if (!current()) return;
+        // Where this off→on came from: the action, not the start-up read. `keepHostView` opens the
+        // host view's node page for it — the setup continues there — and the dashboard otherwise.
+        setEnabledFromSettings(actual === true && previous !== true);
         commitEnabled(actual);
         if (failure)
           throw failure instanceof Error
@@ -999,6 +1039,7 @@ export function createHosting(deps: HostingDeps): HostingMembers {
     // Host mode follows the settled value only: a refused enable never swaps the views for a
     // setting that rolled back, and the refusal is still read where the switch is.
     hostMode: r.memo(() => allowed() && settledEnabled() === true),
+    hostingEnabledFromSettings: enabledFromSettings,
     hostingDashboard: r.memo(() => {
       const page = rawHistory();
       return deriveHostingDashboard({
@@ -1016,18 +1057,33 @@ export function createHosting(deps: HostingDeps): HostingMembers {
     }),
     hostingEarnings: earnings,
     hostingUserRows: userRows,
-    hostingUsersSummary: r.memo(() => hostingUsersSummary(userRows())),
+    hostingUsersSummary: r.memo(() => hostingUsersSummary(userRows(), free())),
     hostingWalletView: r.memo(() => hostingWalletView(rawWallet(), rawHistory(), users(), unit())),
     hostingSetUserFreeAccess: (did, on) =>
       run(on ? 'Giving free access…' : 'Ending free access…', async (port, current) => {
         if (!did) throw new Error('Choose a hosted user.');
-        await port.setUserFreeAccess(did, on);
+        // The switch flips before the answer comes: hold the asked value on the row so it keeps
+        // showing the choice while the write runs — a refusal puts the node's last answer back,
+        // which is what writes the switch's `checked` again.
+        const before = r.untrack(users);
+        setUsers(before.map((user) => (user.id === did ? { ...user, freeAccess: on } : user)));
+        try {
+          await port.setUserFreeAccess(did, on);
+        } catch (e) {
+          if (current()) setUsers(before);
+          throw e;
+        }
         if (!current()) return;
         await rereadUsers(port, current);
         if (current()) setProgress(on ? 'Free access given.' : 'Free access ended. Usage is metered.');
       }),
-    hostingSetUserCredits: (did, amountText) =>
-      run('Saving credits…', async (port, current) => {
+    /*
+      Resolves whether the credits saved — an `$invoke`'s `onSuccess` fires whenever the call
+      settles, and `run` catches rather than rejects, so the editor reads `result`: it closes only
+      on true, and keeps the typed amount on the attempt that failed. As `addPeerInfos` resolves.
+    */
+    hostingSetUserCredits: (did, amountText): Promise<boolean> =>
+      runBool('Saving credits…', async (port, current) => {
         if (!did) throw new Error('Choose a hosted user.');
         const amount = parseCredits(amountText);
         if (typeof amount === 'string') throw new Error(amount);

@@ -84,7 +84,11 @@ export function ShellRouterRoot(
     const count = shell.openRequests?.() ?? 0;
     if (count === asked) return;
     const path = untrack(() => shell.peekPendingPath?.());
-    if (path && path !== untrack(() => location.pathname + location.search)) navigate(path);
+    if (!path) return;
+    // Already standing where the open asked: the request is answered, so it is acknowledged rather
+    // than left pending — a remount taking it would open a page the person has since left.
+    if (path === untrack(() => location.pathname + location.search)) shell.acknowledgeOpenPath?.(path);
+    else navigate(path);
   });
 
   return <>{props.children}</>;

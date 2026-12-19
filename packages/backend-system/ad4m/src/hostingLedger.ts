@@ -124,9 +124,15 @@ export function ledgerDate(v: unknown): string | null {
   return d.toISOString();
 }
 
+/** A bare decimal the RPC answered as text — one `JSON.parse` would round through a double first. */
+const DECIMAL_TOKEN = /^-?\d+(\.\d+)?([eE][+-]?\d+)?$/;
+
 /** The text the RPC answered, parsed when it is JSON (the runtime may hand back either). */
 function parsed(v: unknown): unknown {
   if (typeof v !== 'string') return v;
+  // A bare decimal token is itself the answer: parsing it as JSON rounds digits a double cannot hold.
+  const token = v.trim();
+  if (DECIMAL_TOKEN.test(token)) return token;
   try {
     return JSON.parse(v);
   } catch {
@@ -215,6 +221,15 @@ function plainDecimal(token: string): string {
 
 /** A non-empty Unyt amount map (or plain amount) as a decimal string; null for none or empty. */
 function ledgerAmount(v: unknown): string | null {
+  // A decimal token keeps its digits through exponent expansion; `unytAmount`'s double rounds them.
+  if (typeof v === 'string') {
+    const token = v.trim();
+    return DECIMAL_TOKEN.test(token) ? plainDecimal(token) : null;
+  }
+  if (isRecord(v)) {
+    const inner = UNYT_HF_UNIT in v ? v[UNYT_HF_UNIT] : Object.values(v)[0];
+    return inner === undefined ? null : ledgerAmount(inner);
+  }
   const n = unytAmount(v);
   return n === null ? null : plainDecimal(String(n));
 }
@@ -245,6 +260,28 @@ export function toHostingBalance(ledger: unknown): HostingBalance | null {
 }
 
 /**
+ * Two reads of the same wallet folded into one: `wallet`'s spendable amount is kept and whatever
+ * its answer did not carry — the unit, a promised balance, fees owed — stays as `ledger` read it,
+ * the ledger's whole payload beside it. Either read path ends here, since callers merge nothing.
+ */
+export function mergeHostingBalance(
+  wallet: HostingBalance | null,
+  ledger: HostingBalance | null,
+): HostingBalance | null {
+  if (!wallet) return ledger;
+  if (!ledger) return wallet;
+  const proposed = wallet.proposed ?? ledger.proposed;
+  const feesOwed = wallet.feesOwed ?? ledger.feesOwed;
+  return {
+    amount: wallet.amount ?? ledger.amount,
+    unit: wallet.unit ?? ledger.unit,
+    ...(proposed != null ? { proposed } : {}),
+    ...(feesOwed != null ? { feesOwed } : {}),
+    readable: ledger.readable,
+  };
+}
+
+/**
  * The flow an entry belongs to: Unyt nests each step's predecessors in `history`, so the deepest
  * one is the proposal it started from. As the Launcher's Wallet groups them.
  */
@@ -264,7 +301,16 @@ function rootId(tx: Record<string, unknown>): string | null {
 }
 
 /** Which step of a flow stands for it: a refusal over a settlement over a commitment over the offer. */
-const STEP_PRIORITY: Record<string, number> = { Reject: 5, Accept: 4, Receipt: 4, Commitment: 2, Proposal: 1 };
+const STEP_PRIORITY: Record<string, number> = {
+  Reject: 5,
+  Rejection: 5,
+  Declined: 5,
+  Cancelled: 5,
+  Accept: 4,
+  Receipt: 4,
+  Commitment: 2,
+  Proposal: 1,
+};
 
 /**
  * One entry per transfer, newest first: the steps of one Unyt flow (proposal, commitment,

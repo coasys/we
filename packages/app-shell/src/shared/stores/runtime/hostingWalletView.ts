@@ -38,6 +38,8 @@ export interface HostingWalletView {
   incoming: { total: string; count: number };
   outgoing: { total: string; count: number };
   entries: HostingWalletEntry[];
+  /** The history was read at least once: only then does an empty `entries` mean no transactions. */
+  historyRead: boolean;
   /** Says the totals cover the loaded history page only. */
   scope: string;
 }
@@ -100,6 +102,7 @@ export function hostingWalletView(
     incoming: { total: formatAmount(inSum, unit), count: inCount },
     outgoing: { total: formatAmount(outSum, unit), count: outCount },
     entries,
+    historyRead: history != null,
     scope: history ? historyScope(history) : 'No wallet history loaded yet.',
   };
 }

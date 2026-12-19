@@ -751,6 +751,65 @@ describe('datasets over the SDK’s perspective list', () => {
     expect(heard).toEqual([['removed', 'hosted']]);
   });
 
+  it('re-filters an open subscription when a later list answers the DID its first read failed to', async () => {
+    let reads = 0;
+    const executor = connectToFakeExecutor(
+      [
+        { ...wirePerspective('mine', 'Mine'), owners: [DID] },
+        { ...wirePerspective('hosted', 'Somebody else'), owners: ['did:key:zHostedUser'] },
+      ],
+      {
+        'agent.get': () => {
+          reads++;
+          if (reads === 1) throw new Error('agent locked');
+          return { did: DID, perspective: { links: [] } };
+        },
+      },
+    );
+    open.push(executor.client);
+    const lifecycle = createAd4mDatasetLifecycle(executor.client);
+    const { heard, handlers } = recorder();
+    lifecycle.subscribe(handlers);
+    await settle();
+
+    // The failed read hid nothing, so 'hosted' was shown. A `list` then retries the DID read and
+    // answers it: the subscription hears the removal then, not on the next perspective snapshot.
+    expect((await lifecycle.list()).map((d) => d.id)).toEqual(['mine']);
+    await settle();
+
+    expect(heard).toEqual([['removed', 'hosted']]);
+  });
+
+  it('announces a filtered returned ref to every open subscription, not only the first to reconcile', async () => {
+    let reads = 0;
+    const executor = connectToFakeExecutor(
+      [
+        { ...wirePerspective('mine', 'Mine'), owners: [DID] },
+        { ...wirePerspective('hosted', 'Somebody else'), owners: ['did:key:zHostedUser'] },
+      ],
+      {
+        'agent.get': () => {
+          reads++;
+          if (reads === 1) throw new Error('agent locked');
+          return { did: DID, perspective: { links: [] } };
+        },
+      },
+    );
+    open.push(executor.client);
+    const lifecycle = createAd4mDatasetLifecycle(executor.client);
+
+    // 'hosted' went out in this answer and stays held — each subscription owes its caller its removal.
+    expect((await lifecycle.list()).map((d) => d.id)).toEqual(['mine', 'hosted']);
+    const a = recorder();
+    const b = recorder();
+    lifecycle.subscribe(a.handlers);
+    lifecycle.subscribe(b.handlers);
+    await settle();
+
+    expect(a.heard).toEqual([['removed', 'hosted']]);
+    expect(b.heard).toEqual([['removed', 'hosted']]);
+  });
+
   it('stops replaying the queued changes once a handler releases the subscription', async () => {
     const { timers, fire } = manualTimers();
     const live = liveList([queryable(wirePerspective('a', 'Alpha'))]);

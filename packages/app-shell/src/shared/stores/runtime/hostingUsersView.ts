@@ -22,9 +22,10 @@ export interface HostingUserRow {
   lastSeen: string;
   /** Seen within {@link ONLINE_WINDOW_MS}; false when never seen. */
   online: boolean;
-  /** `Free access` or `Metered · 12.5 credits`. */
+  /** `Free access` or `Metered · 12.5 credits` — the effective standing: free while the node hosts free, or this user's own override is on. */
   standing: string;
   credits: string;
+  /** The user's own free-access override — what its switch is bound to, unaffected by the node-wide mode. */
   freeAccess: boolean;
   /** What this user paid on the loaded wallet page, `` when nothing is attributed. */
   paid: string;
@@ -60,8 +61,17 @@ function seenAt(user: HostingUser): number | null {
   return Number.isNaN(t) ? null : t;
 }
 
-/** Rows, online first, then most recently seen, never-seen last. */
-export function hostingUserRows(users: HostingUser[], earnings: HostingEarnings | null, now: number): HostingUserRow[] {
+/**
+ * Rows, online first, then most recently seen, never-seen last. `free` is the node-wide free mode:
+ * while it is on every row's standing reads free — `freeAccess` stays the user's own override, what
+ * the row's switch is bound to.
+ */
+export function hostingUserRows(
+  users: HostingUser[],
+  earnings: HostingEarnings | null,
+  now: number,
+  free = false,
+): HostingUserRow[] {
   const paidBy = new Map((earnings?.perUser ?? []).map((p) => [p.did, p.total]));
   return users
     .map((user) => {
@@ -73,7 +83,7 @@ export function hostingUserRows(users: HostingUser[], earnings: HostingEarnings 
         name: user.email ?? shortDid(user.id),
         lastSeen: at !== null && Number.isFinite(now) ? ago(now - at) : (user.lastSeen ?? 'Never'),
         online,
-        standing: user.freeAccess ? 'Free access' : `Metered · ${user.credits} credits`,
+        standing: free || user.freeAccess ? 'Free access' : `Metered · ${user.credits} credits`,
         credits: user.credits,
         freeAccess: user.freeAccess,
         paid: paidBy.get(user.id) ?? '',
@@ -91,11 +101,12 @@ export function hostingUserRows(users: HostingUser[], earnings: HostingEarnings 
     .map((x) => x.row);
 }
 
-export function hostingUsersSummary(rows: HostingUserRow[]): HostingUsersSummary {
+export function hostingUsersSummary(rows: HostingUserRow[], free = false): HostingUsersSummary {
+  const freeCount = rows.filter((r) => free || r.freeAccess).length;
   return {
     total: rows.length,
     online: rows.filter((r) => r.online).length,
-    metered: rows.filter((r) => !r.freeAccess).length,
-    free: rows.filter((r) => r.freeAccess).length,
+    metered: rows.length - freeCount,
+    free: freeCount,
   };
 }

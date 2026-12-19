@@ -146,6 +146,7 @@ const dashboardPage: SchemaNode = stack(
 const usersPage = stack(
   [
     heading('Users', 'The people this computer hosts. Their spaces stay theirs: you see counts and credits only.'),
+    hostingActionStatus,
     card('', [hostingUsersList]),
   ],
   '500',
@@ -252,6 +253,15 @@ const autoPayoutCard: SchemaNode = card(
       type: 'we-alert',
       props: { tone: 'danger' },
       children: [hint(pv('error'))],
+    }),
+    when('weApp.runtime.hostingPayout.readError', {
+      type: 'we-alert',
+      props: { tone: 'warning' },
+      children: [
+        hint({
+          $: "'The node could not be re-read: ' + weApp.runtime.hostingPayout.readError + ' Shown values are the last answers it gave.'",
+        }),
+      ],
     }),
     when('weApp.runtime.hostingPayout.progress', hint(pv('progress'))),
     when('weApp.runtime.hostingPayout.statusText', {
@@ -388,12 +398,15 @@ const autoPayoutCard: SchemaNode = card(
                 disabled: payoutBusy,
                 onClick: [
                   { $setLocal: 'hostPayoutTimes', value: pv('timesLocal') },
-                  // The value the editor opened with: "was the times field edited" is measured
-                  // against it, since the stored times may themselves move while the editor sits.
+                  // The values the editor opened with: "was the field edited" is measured against
+                  // them, since the stored ones may themselves move while the editor sits.
                   { $setLocal: 'hostPayoutTimesOpen', value: pv('timesLocal') },
                   { $setLocal: 'hostPayoutKeep', value: pv('keepBalance') },
                   { $setLocal: 'hostPayoutMin', value: pv('minAmount') },
                   { $setLocal: 'hostPayoutMax', value: pv('maxAmount') },
+                  { $setLocal: 'hostPayoutKeepOpen', value: pv('keepBalance') },
+                  { $setLocal: 'hostPayoutMinOpen', value: pv('minAmount') },
+                  { $setLocal: 'hostPayoutMaxOpen', value: pv('maxAmount') },
                   { $setLocal: 'hostPayoutScheduling', value: true },
                 ],
               },
@@ -416,23 +429,24 @@ const autoPayoutCard: SchemaNode = card(
                   {
                     $: 'local.hostPayoutTimes == local.hostPayoutTimesOpen ? null : local.hostPayoutTimes',
                   },
-                  { $: 'local.hostPayoutKeep' },
-                  { $: 'local.hostPayoutMin' },
-                  { $: 'local.hostPayoutMax' },
+                  { $: 'local.hostPayoutKeep == local.hostPayoutKeepOpen ? null : local.hostPayoutKeep' },
+                  { $: 'local.hostPayoutMin == local.hostPayoutMinOpen ? null : local.hostPayoutMin' },
+                  { $: 'local.hostPayoutMax == local.hostPayoutMaxOpen ? null : local.hostPayoutMax' },
                 ],
                 {
                   variant: 'solid',
                   onClick: {
                     $invoke: 'weApp.runtime.hostingPayoutSetSchedule',
                     args: [
-                      // The stored times are rewritten only from an edited field (null keeps them):
-                      // edited means changed since the editor opened, not since the node last read.
+                      // The stored values are rewritten only from an edited field (null keeps them):
+                      // edited means changed since the editor opened, not since the node last read,
+                      // so a value another admin moved in between is not overwritten by an untouched one.
                       {
                         $: 'local.hostPayoutTimes == local.hostPayoutTimesOpen ? null : local.hostPayoutTimes',
                       },
-                      { $: 'local.hostPayoutKeep' },
-                      { $: 'local.hostPayoutMin' },
-                      { $: 'local.hostPayoutMax' },
+                      { $: 'local.hostPayoutKeep == local.hostPayoutKeepOpen ? null : local.hostPayoutKeep' },
+                      { $: 'local.hostPayoutMin == local.hostPayoutMinOpen ? null : local.hostPayoutMin' },
+                      { $: 'local.hostPayoutMax == local.hostPayoutMaxOpen ? null : local.hostPayoutMax' },
                     ],
                     onSuccess: [
                       {
@@ -458,12 +472,14 @@ const autoPayoutCard: SchemaNode = card(
     ),
     // A payout by hand: past the threshold and the cap, and what confirms a new address. The
     // confirmation is gated on the settings on screen being a current read — a stale or failed
-    // config read could otherwise approve a payout under settings the node no longer holds.
+    // config read could otherwise approve a payout under settings the node no longer holds. It is
+    // also held to the settings it was opened on: the address or the kept amount changing —
+    // a fresh read included — closes it, and it has to be opened again for what is now shown.
     when(
       'weApp.runtime.hostingPayout.address',
       stack([
         when(
-          '!local.hostPayNowConfirm',
+          '!local.hostPayNowConfirm || weApp.runtime.hostingPayout.address != local.hostPayNowAddress || weApp.runtime.hostingPayout.keepBalance != local.hostPayNowKeep',
           row([
             {
               type: 'we-button',
@@ -473,49 +489,56 @@ const autoPayoutCard: SchemaNode = card(
                 disabled: {
                   $: 'weApp.runtime.hostingPayout.busy || !weApp.runtime.hostingPayout.configFresh',
                 },
-                onClick: { $setLocal: 'hostPayNowConfirm', value: true },
+                onClick: [
+                  { $setLocal: 'hostPayNowAddress', value: pv('address') },
+                  { $setLocal: 'hostPayNowKeep', value: pv('keepBalance') },
+                  { $setLocal: 'hostPayNowConfirm', value: true },
+                ],
               },
               children: ['Pay out now'],
             },
           ]),
         ),
         when(
-          '!weApp.runtime.hostingPayout.configFresh',
+          '!weApp.runtime.hostingPayout.configFresh && !weApp.runtime.hostingPayout.readError',
           hint('Reading the node’s current payout settings — the payout can be confirmed once they arrive.'),
         ),
-        when('local.hostPayNowConfirm', {
-          type: 'we-alert',
-          props: { tone: 'warning' },
-          children: [
-            stack([
-              {
-                type: 'we-text',
-                children: [
-                  {
-                    $: "'Send everything above the amount kept on the node to ' + weApp.runtime.hostingPayout.address + ' now?'",
-                  },
-                ],
-              },
-              row([
-                payoutButton('Pay out now', 'hostingPayoutNow', [], {
-                  variant: 'solid',
-                  disabled: {
-                    $: 'weApp.runtime.hostingPayout.busy || !weApp.runtime.hostingPayout.configFresh',
-                  },
-                  onClick: [
-                    { $setLocal: 'hostPayNowConfirm', value: false },
-                    { $invoke: 'weApp.runtime.hostingPayoutNow', args: [] },
-                  ],
-                }),
+        when(
+          'local.hostPayNowConfirm && weApp.runtime.hostingPayout.address == local.hostPayNowAddress && weApp.runtime.hostingPayout.keepBalance == local.hostPayNowKeep',
+          {
+            type: 'we-alert',
+            props: { tone: 'warning' },
+            children: [
+              stack([
                 {
-                  type: 'we-button',
-                  props: { variant: 'ghost', size: 'sm', onClick: { $setLocal: 'hostPayNowConfirm', value: false } },
-                  children: ['Cancel'],
+                  type: 'we-text',
+                  children: [
+                    {
+                      $: "'Send everything above the amount kept on the node to ' + weApp.runtime.hostingPayout.address + ' now?'",
+                    },
+                  ],
                 },
+                row([
+                  payoutButton('Pay out now', 'hostingPayoutNow', [], {
+                    variant: 'solid',
+                    disabled: {
+                      $: 'weApp.runtime.hostingPayout.busy || !weApp.runtime.hostingPayout.configFresh',
+                    },
+                    onClick: [
+                      { $setLocal: 'hostPayNowConfirm', value: false },
+                      { $invoke: 'weApp.runtime.hostingPayoutNow', args: [] },
+                    ],
+                  }),
+                  {
+                    type: 'we-button',
+                    props: { variant: 'ghost', size: 'sm', onClick: { $setLocal: 'hostPayNowConfirm', value: false } },
+                    children: ['Cancel'],
+                  },
+                ]),
               ]),
-            ]),
-          ],
-        }),
+            ],
+          },
+        ),
       ]),
     ),
     // The log, newest first.
@@ -579,6 +602,7 @@ const header: SchemaNode = {
 const stopPage: SchemaNode = stack(
   [
     heading('Stop hosting', 'Turn hosting off and go back to your own spaces.'),
+    hostingActionStatus,
     {
       type: 'we-alert',
       props: { tone: 'warning' },
@@ -616,7 +640,12 @@ const page = (children: SchemaNode[]) => ({
     hostPayoutKeep: { type: 'string' as const, initial: '' },
     hostPayoutMin: { type: 'string' as const, initial: '' },
     hostPayoutMax: { type: 'string' as const, initial: '' },
+    hostPayoutKeepOpen: { type: 'string' as const, initial: '' },
+    hostPayoutMinOpen: { type: 'string' as const, initial: '' },
+    hostPayoutMaxOpen: { type: 'string' as const, initial: '' },
     hostPayNowConfirm: { type: 'boolean' as const, initial: false },
+    hostPayNowAddress: { type: 'string' as const, initial: '' },
+    hostPayNowKeep: { type: 'string' as const, initial: '' },
   },
   type: 'Column' as const,
   props: { gap: '600', width: '100%' },

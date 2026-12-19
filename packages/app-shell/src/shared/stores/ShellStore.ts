@@ -95,6 +95,12 @@ export interface ShellStore {
   /** The path the last open asked for, without taking it; null when none is pending. */
   peekPendingPath?: () => string | null;
   /**
+   * The router was already standing where an open asked to go: that ask is answered, so it is
+   * cleared rather than left pending for a remount to replay. `ShellRouterRoot` reports it; a
+   * pending path for somewhere else stays until the router reaches it.
+   */
+  acknowledgeOpenPath?: (path: string) => void;
+  /**
    * Report where the open overlay currently is, so a remount can put it back.
    *
    * Called by `ShellRouterRoot` as the overlay navigates. It lives up here rather than in
@@ -103,7 +109,15 @@ export interface ShellStore {
    * store is above the Router, which is what makes it the only place the answer survives.
    */
   rememberShellPath: (path: string) => void;
-  /** Where the view up is standing, as its router last reported it — the host's own read. */
+  /**
+   * Where the view up is standing, as its router last reported it, query included — the host's own
+   * read, what `spaceSettingsPageFor` answers from.
+   */
+  viewRoute: Accessor<string | null>;
+  /**
+   * The same, with the query stripped: what a template sees as `shell.viewPath`. A space's settings
+   * page names its space as a query value, and which spaces the person is in is the host's to know.
+   */
   viewPath: Accessor<string | null>;
   /**
    * Whether the create-space modal is open.

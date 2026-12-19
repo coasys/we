@@ -15,6 +15,7 @@
 import { createMemoryHistory, MemoryRouter, Route } from '@solidjs/router';
 import { render, waitFor } from '@solidjs/testing-library';
 import { solidReactivity } from '@we/reactivity-solid';
+import { createSignal } from 'solid-js';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { ShellRouterRoot } from '../src/frameworks/solid/layouts/ShellRouterRoot';
@@ -28,18 +29,38 @@ import type { StoreRegistry } from '../src/shared/stores/storeRegistry';
 const shellMock = {
   pending: null as string | null,
   remembered: [] as string[],
+  acknowledged: [] as string[],
 };
+
+/** An openView's count, as the store's `openRequests` exposes it — a test bumps it as openView does. */
+let asks: () => number;
+let setAsks: (n: number) => void;
 
 const stores = {
   shellStore: {
-    takePendingPath: () => shellMock.pending,
-    rememberShellPath: (path: string) => shellMock.remembered.push(path),
+    takePendingPath: () => {
+      const path = shellMock.pending;
+      shellMock.pending = null;
+      return path;
+    },
+    peekPendingPath: () => shellMock.pending,
+    openRequests: () => asks(),
+    acknowledgeOpenPath: (path: string) => {
+      shellMock.acknowledged.push(path);
+      if (shellMock.pending === path) shellMock.pending = null;
+    },
+    rememberShellPath: (path: string) => {
+      shellMock.remembered.push(path);
+      if (shellMock.pending === path) shellMock.pending = null;
+    },
   },
 } as unknown as Partial<StoreRegistry>;
 
 beforeEach(() => {
   shellMock.pending = null;
   shellMock.remembered = [];
+  shellMock.acknowledged = [];
+  [asks, setAsks] = createSignal(0);
   readAtSetup = undefined;
 });
 
@@ -199,6 +220,28 @@ describe('shellRouteStore remount survival', () => {
     const store = await mountStore('/spaces/abc');
 
     await waitFor(() => expect(store.currentPath()).toBe('/spaces/abc'));
+  });
+
+  it('acknowledges an open ask for the page it already stands on rather than leaving it pending', async () => {
+    // Stop hosting pressed twice while `/stop` is open: the second ask must not wait in pending for
+    // a remount to replay over wherever the person moved on to.
+    const store = await mountStore('/stop');
+    shellMock.pending = '/stop';
+    setAsks(1);
+
+    await waitFor(() => expect(shellMock.acknowledged).toEqual(['/stop']));
+    expect(shellMock.pending).toBeNull();
+    expect(store.currentPath()).toBe('/stop');
+  });
+
+  it('navigates to an open ask for another page, acknowledged by the report of arriving', async () => {
+    const store = await mountStore('/stop');
+    shellMock.pending = '/users';
+    setAsks(1);
+
+    await waitFor(() => expect(store.currentPath()).toBe('/users'));
+    await waitFor(() => expect(shellMock.pending).toBeNull());
+    expect(shellMock.acknowledged).toEqual([]);
   });
 });
 

@@ -414,7 +414,7 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
     datasetStore,
     mySpaces: spaceStore.mySpaces,
     currentSpace: spaceStore.currentSpace,
-    settingsOpenFor: () => spaceSettingsPageFor(shellStore.activeView(), shellStore.viewPath()),
+    settingsOpenFor: () => spaceSettingsPageFor(shellStore.activeView(), shellStore.viewRoute()),
   });
   provideAdministration(policyStore);
 

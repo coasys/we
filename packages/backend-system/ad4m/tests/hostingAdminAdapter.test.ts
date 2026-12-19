@@ -122,6 +122,24 @@ describe('which RPC each member calls', () => {
     expect(c.balance?.amount).toBe('12.5');
   });
 
+  it('keeps the ledger’s proposed balance and fees beside the wallet’s spendable amount', async () => {
+    const runtime = stubRuntime();
+    const status = await runtime.unytStatus();
+    runtime.unytStatus.mockResolvedValue({
+      ...status,
+      ledger: { balance: { '0': '1020' }, proposed_balance: { '0': '5' }, fees_owed: { '0': '0.1' } },
+    });
+    runtime.unytWalletBalance.mockResolvedValue('{"0":"7"}' as never);
+    const port = createAd4mHostingAdmin({ runtime });
+    // The status path: the wallet's spendable amount wins and the ledger's metadata is kept.
+    const snap = await port.ledger!.snapshot();
+    expect(snap.balance).toMatchObject({ amount: '7', proposed: '5', feesOwed: '0.1' });
+    // The wallet read path merges the same way — the store does not merge the two reads itself.
+    const wallet = await port.ledger!.wallet();
+    expect(wallet.balance).toMatchObject({ amount: '7', proposed: '5', feesOwed: '0.1' });
+    expect(runtime.unytStatus).toHaveBeenCalledTimes(3);
+  });
+
   it('does not ask the wallet before the node has joined', async () => {
     const runtime = stubRuntime();
     runtime.unytStatus.mockResolvedValueOnce({ ...(await runtime.unytStatus()), joined: false, ledger: null });

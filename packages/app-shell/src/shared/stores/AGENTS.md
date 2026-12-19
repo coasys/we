@@ -37,7 +37,7 @@ Every state member has its read status beside it, by its name with Status after 
 - recordTypes (record-types 0.6.0): displays, kinds, creatable, declared, spaceDefined, hintable, interpretable
 - workflows (workflows 0.6.0): workflowsAvailable, capabilities, list, runs, byRecord, details, active, moves, start, move, reject, abstain, withdraw, loadMoves, save, remove
 - history (history 0.1.0): of, undo, redo
-- shell (shell 0.7.0): spaces, activeView, viewPath, openView, closeView, spaceSettingsOpen, openSpaceSettings, closeSpaceSettings, assistantOpen, assistantNotice, assistantNotices, openAssistant, closeAssistant, toggleAssistant, openCreateSpace, openJoinSpace, openRecordTypeEditor, openRecordTypeHints, deleteRecordType, reorderSpaces, openChat, startFork, startFresh, startView, editView, enterTemplateEditing, enterThemeEditing, startThemeFork, moduleLaunchers, launchModule
+- shell (shell 0.8.0): spaces, activeView, viewPath, openView, closeView, spaceSettingsOpen, openSpaceSettings, closeSpaceSettings, assistantOpen, assistantNotice, assistantNotices, openAssistant, closeAssistant, toggleAssistant, openCreateSpace, openJoinSpace, openRecordTypeEditor, openRecordTypeHints, deleteRecordType, reorderSpaces, openChat, startFork, startFresh, startView, editView, enterTemplateEditing, enterThemeEditing, startThemeFork, moduleLaunchers, launchModule
 
 navigation (the navigation contract, 0.5.0):
 - State:
@@ -205,11 +205,11 @@ history (the history contract, 0.1.0):
   - undo(key: string): puts back the latest act recorded under key, whole; where it no longer applies (somebody changed what it would put back) it is dropped, the person is told, and nothing older is undone on that press. An act is recorded by invoking an operation with { history: key, label } as its second argument. Needs a press
   - redo(key: string): does again the latest act undone under key, whole, or drops it as undo does. Needs a press
 
-shell (the shell contract, 0.7.0):
+shell (the shell contract, 0.8.0):
 - State:
   - spaces: { id, spaceId, recordId, name, description, avatar, kind: 'personal' | 'shared' | 'foreign' | 'joinable', loading, canAdminister, discovery, location, defaultTemplateId, defaultThemeId }[] — the person's spaces in the order they keep them: what a sidebar, a home page or a list of spaces draws. canAdminister is null until that space's rules have been read. A row for joining a space everybody may join comes first while the person has not (kind 'joinable', known by its spaceId, no recordId). Filter it by kind — { $: "filter(shell.spaces, { kind: ['personal', 'shared'] })" } for the spaces themselves — or sort it again; never rebuild the order. kind 'foreign' is something held that is not a space yet, or one whose record is still `loading`. navigation.navigateToSpace takes a row's id or spaceId. No row carries a link into its space
   - activeView: string — the view open above everything: 'settings', 'profile', 'about', one of the app's own pages by its id, or another of the host's own; '' while none is. Light a rail item with shell.activeView == 'settings'
-  - viewPath: string | null — where inside the open view it stands, as a path with its query ('/users', '/spaces/space?id=…'); null before the view has said. Light a rail item for one page of a view with shell.activeView == 'host' && shell.viewPath == '/users'
+  - viewPath: string | null — where inside the open view it stands, as a path without its query ('/users', '/spaces/space'); null before the view has said. What the page answers as parameters stays the host's. Light a rail item for one page of a view with shell.activeView == 'host' && shell.viewPath == '/users'
   - spaceSettingsOpen: boolean — the panel of the space's settings is open. It is about the space on screen, so it needs no id; bind a gear's active state to it
   - assistantOpen: boolean — the assistant is open: the agent that builds a space while somebody talks to it, one panel for the whole app. Bind a launcher's active state to it
   - assistantNotice: 'unread' | 'waiting' | null — one of the assistant's conversations has a reply the person has not seen (unread), or waits on them (waiting, mark it more strongly). For a dot on the way into the assistant

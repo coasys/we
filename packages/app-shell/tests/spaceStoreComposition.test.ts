@@ -221,7 +221,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       // The docked panel stays open under the overlay, about the space on screen.
       spaceSettingsOpen: () => true,
       activeView: view,
-      viewPath: () => '/spaces/space?id=ds-b',
+      viewRoute: () => '/spaces/space?id=ds-b',
     });
     h.datasets.show('ds-a');
     await flush();
