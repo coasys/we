@@ -143,7 +143,7 @@ describe('named tokens of a scale', () => {
 
     expect(tokenVar('space', '075', '0', 'gap')).toBe('var(--we-space-075)');
     expect(spy).toHaveBeenCalledOnce();
-    expect(spy.mock.calls[0]![0]).toContain('The space scale is 0, 100');
+    expect(spy.mock.calls[0]![0]).toContain('The space scale is 0, 50, 100');
   });
 
   it('does not report a step that exists', () => {
