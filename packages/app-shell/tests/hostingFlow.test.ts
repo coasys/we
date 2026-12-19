@@ -24,6 +24,7 @@ import {
   deriveWizardStep,
   EMAIL_UNVERIFIED_MESSAGE,
   HOSTING_PUBLIC_URL_KEY,
+  HOSTING_SETUP_DONE_KEY,
   NO_LEDGER,
 } from '../src/shared/stores/runtime/hosting';
 import { reactivityPorts } from './support/engines';
@@ -265,10 +266,11 @@ describe.each(reactivityPorts)('hosting under %s', (_, makePort) => {
     await vi.waitFor(() => expect(flow.hostingReachability().outcome).toBe('success'));
     expect(probe).toHaveBeenCalledTimes(2);
     expect(flow.hostingWizard().step).toBe('dashboard');
-    // A new address is not the verified one: that one gates the setup again until it verifies.
+    // A new address is not the verified one; the finished setup still opens on the dashboard,
+    // where the template warns about it.
     flow.hostingPublicUrlChanged('https://other.example');
     expect(flow.hostingReachability().settled).toBe(false);
-    expect(flow.hostingWizard().step).toBe('reachability');
+    expect(flow.hostingWizard().step).toBe('dashboard');
   });
   it('does not re-check a saved address while hosting is off', async () => {
     const storage = new Map([[HOSTING_PUBLIC_URL_KEY, 'https://host.example']]);
@@ -276,6 +278,56 @@ describe.each(reactivityPorts)('hosting under %s', (_, makePort) => {
     await flow.hostingLoad();
     expect(flow.hostingWizard().step).toBe('off');
     expect(node.checkReachable).not.toHaveBeenCalled();
+  });
+
+  it('opens a finished setup on the dashboard after a restart, without a Verify', async () => {
+    const storage = new Map<string, string>();
+    const first = mount(true, undefined, storage);
+    await first.flow.hostingSetEnabled(true);
+    await first.flow.hostingSetFreeAccess(true);
+    first.flow.hostingWizardContinue();
+    await first.flow.hostingVerifyReachability('https://host.example');
+    first.flow.hostingWizardContinue();
+    expect(first.flow.hostingWizard().step).toBe('dashboard');
+    expect(storage.get(HOSTING_SETUP_DONE_KEY)).toBe('true');
+
+    // App restarted: a new store over the same node (hosting on, free mode) and the same device
+    // storage. The address check fails this time; the setup must not come back for it.
+    const second = mount(true, undefined, storage);
+    vi.mocked(second.node.hostingEnabled).mockResolvedValue(true);
+    vi.mocked(second.node.freeAccess).mockResolvedValue(true);
+    vi.mocked(second.node.checkReachable!).mockRejectedValue(new Error('WSS did not answer within 10 s'));
+    await second.flow.hostingLoad();
+    expect(second.flow.hostingWizard().step).toBe('dashboard');
+    await vi.waitFor(() => expect(second.flow.hostingReachability().outcome).toBe('failure'));
+    expect(second.flow.hostingWizard().step).toBe('dashboard');
+    // A step opens again only through its edit button.
+    second.flow.hostingWizardEdit('reachability');
+    expect(second.flow.hostingWizard().step).toBe('reachability');
+  });
+  it('holds a first setup on the reachability step until an address verifies', async () => {
+    const { flow } = mount();
+    await flow.hostingSetEnabled(true);
+    await flow.hostingSetFreeAccess(true);
+    flow.hostingWizardContinue();
+    flow.hostingPublicUrlChanged('https://host.example');
+    flow.hostingWizardContinue();
+    expect(flow.hostingWizard().step).toBe('reachability');
+  });
+  it('opens a finished paid setup on the dashboard, and replays it once the node no longer holds it', async () => {
+    const storage = new Map([[HOSTING_SETUP_DONE_KEY, 'true']]);
+    const { flow, node } = mount(true, undefined, storage);
+    vi.mocked(node.hostingEnabled).mockResolvedValue(true);
+    vi.mocked(node.snapshot).mockResolvedValue({ ...snapshot, joined: true });
+    await flow.hostingLoad();
+    // Signed out of the index (its session is not kept) and default prices: still the dashboard.
+    expect(flow.hostingAccount().stage).toBe('signed-out');
+    expect(flow.hostingWizard().step).toBe('dashboard');
+    // Another node that never joined: the mark alone does not skip its setup.
+    const other = mount(true, undefined, storage);
+    vi.mocked(other.node.hostingEnabled).mockResolvedValue(true);
+    await other.flow.hostingLoad();
+    expect(other.flow.hostingWizard().step).not.toBe('dashboard');
   });
 
   it('requires a real successful probe and invalidates on URL change', async () => {
@@ -295,7 +347,8 @@ describe.each(reactivityPorts)('hosting under %s', (_, makePort) => {
     expect(flow.hostingWizard().step).toBe('dashboard');
     flow.hostingPublicUrlChanged('https://other.example');
     expect(flow.hostingReachability().verified).toBe(false);
-    expect(flow.hostingWizard().step).toBe('reachability');
+    // The setup is done: the changed address is a warning on the dashboard, not a step again.
+    expect(flow.hostingWizard().step).toBe('dashboard');
     expect(flow.hostingReachability().status).toContain('URL changed');
     probe.mockRejectedValue(new Error('TLS failed'));
     await flow.hostingVerifyReachability('https://other.example');
