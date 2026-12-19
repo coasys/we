@@ -5134,11 +5134,16 @@ const hostingSettings = (
       '# ADAM Executor Index — Beta Terms of Service\n\n**DRAFT — PENDING LEGAL REVIEW**\n\nThis software is provided as beta software for testing and evaluation purposes only.\n\n## No Warranty\n\nTHE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.\n\n## Financial Risk\n\nHoloFuel held within this application is held in a beta environment and may be\nlost through software bugs, network issues, or other failures. You are strongly\nadvised to:\n\n- Keep balances small and limited to testing amounts\n- Move HoloFuel to a separate wallet regularly\n- Do not rely on balances shown in the application as an accurate record of\n  your holdings\n\nBy using this software you acknowledge and accept these risks.',
     hostingRawRates: joined ? rates : [],
     hostingLedger: HOSTING_FIXTURE_LEDGER,
-    hostingRates: {
-      rows: meteredRateRows(joined ? rates : [], meteredOperations(HOSTING_FIXTURE_MODELS), LEDGER_UNIT),
-      unmetered: [],
-      unsaved: !joined,
-    },
+    hostingRates: (() => {
+      const rows = meteredRateRows(joined ? rates : [], meteredOperations(HOSTING_FIXTURE_MODELS), LEDGER_UNIT);
+      return {
+        rows,
+        unmetered: [],
+        // Some metered operation has no saved rate — a sliced rates table leaves one, as the
+        // store's own `ratesUnsaved` derives it; `!joined` hid it on every joined dashboard.
+        unsaved: rows.some((row) => row.saved === null),
+      };
+    })(),
     hostingEarnings: summarizeEarnings(
       joined ? HOSTING_FIXTURE_HISTORY : { entries: [], readable: '' },
       HOSTING_FIXTURE_USERS,

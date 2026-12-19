@@ -82,8 +82,8 @@ describe('hostingWalletView', () => {
       [],
       'HF',
     );
-    expect(view.entries[0]).toMatchObject({ label: 'Unclassified', amount: '+9.00 HF' });
-    expect(view.entries[0].unclassified).toBeFalsy();
+    expect(view.entries[0]).toMatchObject({ label: 'Unclassified', amount: '9.00 HF', unclassified: true });
+    expect(view.entries[0].details).toEqual(['Ledger type: WeirdStep', '(empty)']);
     expect(view.incoming).toEqual({ total: '1.00 HF', count: 1 });
   });
 
