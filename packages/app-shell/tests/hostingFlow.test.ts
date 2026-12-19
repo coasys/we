@@ -1066,7 +1066,7 @@ describe.each(reactivityPorts)('hosting under %s', (_, makePort) => {
       vi.useRealTimers();
     }
   });
-  it('drops a retry read issued during a pending enable when it lands before the commit', async () => {
+  it('holds a retry read issued during a pending enable until the write settles, then asks again', async () => {
     vi.useFakeTimers();
     try {
       const { flow, node } = mount();
@@ -1081,17 +1081,22 @@ describe.each(reactivityPorts)('hosting under %s', (_, makePort) => {
       await vi.waitFor(() => expect(node.setHostingEnabled).toHaveBeenCalled());
       // The retry fires while the write is pending and sees the newly enabled backend before the
       // write settles: the window is the write's, so the retry's answer commits nothing — not
-      // the transition, and not the off→on source `keepHostView` reads.
+      // the transition, and not the off→on source `keepHostView` reads. It is not dropped either:
+      // the chain keeps its claim parked behind the write.
       vi.mocked(node.hostingEnabled).mockResolvedValue(true);
       await vi.advanceTimersByTimeAsync(HOSTING_DETECT_BACKOFF_MS[0]);
       await vi.waitFor(() => expect(node.hostingEnabled).toHaveBeenCalledTimes(2));
-      await startup;
+      await vi.advanceTimersByTimeAsync(0);
       expect(flow.hostMode()).toBe(false);
       // The write's own commit is what publishes the transition — with its source.
       ack();
       await turning;
+      // Parked, the chain re-asks after the settle: the fourth read commits — its answer is a
+      // read's, so the source flips back off Settings once it lands.
+      await startup;
+      expect(node.hostingEnabled).toHaveBeenCalledTimes(4);
       expect(flow.hostingEnabled()).toBe(true);
-      expect(flow.hostingEnabledFromSettings()).toBe(true);
+      expect(flow.hostingEnabledFromSettings()).toBe(false);
       expect(flow.hostMode()).toBe(true);
     } finally {
       vi.useRealTimers();
@@ -1963,6 +1968,180 @@ describe.each(reactivityPorts)('hosting under %s', (_, makePort) => {
       address: 'uhCAkSelf',
       incoming: { total: '2.00 HF', count: 1 },
     });
+  });
+  it('recovers host mode on the same port object while an old write is still out', async () => {
+    const { flow, node, setActive } = mount();
+    // A deferred Settings write on the first connection: nothing it does is the next one's.
+    let settle!: () => void;
+    vi.mocked(node.setHostingEnabled).mockImplementationOnce(() => new Promise<void>((res) => (settle = res)));
+    const turning = flow.hostingSetEnabled(true);
+    await vi.waitFor(() => expect(node.setHostingEnabled).toHaveBeenCalled());
+    // A → absent → A: the connector hands back the same object and the fresh connection detects.
+    setActive(undefined);
+    await flow.hostingReadEnabled(); // nothing to ask while the port is gone
+    setActive(node);
+    vi.mocked(node.hostingEnabled).mockResolvedValue(true);
+    await flow.hostingReadEnabled();
+    // The old write is still out, yet the fresh answer committed: host mode recovered with no
+    // Settings load — its ownership died with its connection.
+    expect(flow.hostingEnabled()).toBe(true);
+    expect(flow.hostMode()).toBe(true);
+    // The old write's late settle: acknowledged on the dead connection, it lands nowhere here.
+    settle();
+    await turning;
+    expect(flow.hostingEnabled()).toBe(true);
+    expect(flow.hostMode()).toBe(true);
+  });
+  it('recovers host mode on a different node while an old write is still out', async () => {
+    const { flow, node, setActive } = mount();
+    let settle!: () => void;
+    vi.mocked(node.setHostingEnabled).mockImplementationOnce(() => new Promise<void>((res) => (settle = res)));
+    const turning = flow.hostingSetEnabled(true);
+    await vi.waitFor(() => expect(node.setHostingEnabled).toHaveBeenCalled());
+    // A → B: the fresh connection's detection answers while the write on A is still out.
+    const nodeB = port();
+    setActive(nodeB);
+    vi.mocked(nodeB.hostingEnabled).mockResolvedValue(true);
+    await flow.hostingReadEnabled();
+    expect(nodeB.hostingEnabled).toHaveBeenCalledTimes(1);
+    expect(flow.hostingEnabled()).toBe(true);
+    expect(flow.hostMode()).toBe(true);
+    settle();
+    await turning;
+    expect(flow.hostingEnabled()).toBe(true);
+    expect(flow.hostMode()).toBe(true);
+  });
+  it('waits out a pending write and asks again instead of dropping the detection answer', async () => {
+    const { flow, node } = mount();
+    let answer!: (on: boolean) => void;
+    vi.mocked(node.hostingEnabled).mockImplementationOnce(() => new Promise<boolean>((res) => (answer = res)));
+    const startup = flow.hostingReadEnabled();
+    await vi.waitFor(() => expect(node.hostingEnabled).toHaveBeenCalledTimes(1));
+    // The Settings write is out when the read's answer lands: the chain parks behind it.
+    let ack!: () => void;
+    vi.mocked(node.setHostingEnabled).mockImplementationOnce(() => new Promise<void>((res) => (ack = res)));
+    const turning = flow.hostingSetEnabled(true);
+    await vi.waitFor(() => expect(node.setHostingEnabled).toHaveBeenCalled());
+    answer(true);
+    vi.mocked(node.hostingEnabled).mockResolvedValue(true);
+    ack();
+    await turning;
+    // The write's read-back is the second read; the parked chain's re-ask is the third — its
+    // claim stayed the whole wait, so the answer was never dropped for good.
+    await startup;
+    expect(node.hostingEnabled).toHaveBeenCalledTimes(3);
+    expect(flow.hostingEnabled()).toBe(true);
+    expect(flow.hostMode()).toBe(true);
+  });
+  it('frees the action lock on a reset — a dead connection’s run frees nothing the fresh one took', async () => {
+    const { flow, node, setActive } = mount();
+    let settleA!: () => void;
+    vi.mocked(node.setHostingEnabled).mockImplementationOnce(() => new Promise<void>((res) => (settleA = res)));
+    const turningA = flow.hostingSetEnabled(true);
+    await vi.waitFor(() => expect(node.setHostingEnabled).toHaveBeenCalled());
+    // The write on A stays out across A → B: without the reset freeing it, `busy` would refuse
+    // every action on the fresh connection.
+    const nodeB = port();
+    let settleB!: () => void;
+    vi.mocked(nodeB.setHostingEnabled).mockImplementationOnce(() => new Promise<void>((res) => (settleB = res)));
+    vi.mocked(nodeB.hostingEnabled).mockResolvedValue(true);
+    setActive(nodeB);
+    const turningB = flow.hostingSetEnabled(true);
+    await vi.waitFor(() => expect(nodeB.setHostingEnabled).toHaveBeenCalled());
+    // The old run's late settle frees nothing: B's run still holds the lock.
+    settleA();
+    await turningA;
+    const refused = await flow.hostingSetUserCredits('did:z', '1');
+    expect(refused).toMatchObject({ status: 'refused', why: 'busy' });
+    expect(nodeB.setUserCredits).not.toHaveBeenCalled();
+    settleB();
+    await turningB;
+    expect(flow.hostingEnabled()).toBe(true);
+  });
+  it('drops a quiet users read that outlived its connection when the port comes back the same', async () => {
+    vi.useFakeTimers();
+    try {
+      const { flow, node, setActive } = mount(true, undefined, undefined, true, undefined, { live: () => true });
+      vi.mocked(node.hostingEnabled).mockResolvedValue(true);
+      await flow.hostingReadEnabled();
+      const staleUser = {
+        email: 'stale@example.org',
+        id: 'did:stale',
+        lastSeen: '2026-12-18T00:00:00Z',
+        credits: '1',
+        freeAccess: false,
+        walletAddress: null,
+      };
+      let staleAnswer!: (u: HostingUser[]) => void;
+      vi.mocked(node.users).mockImplementationOnce(() => new Promise((res) => (staleAnswer = res)));
+      await vi.advanceTimersByTimeAsync(HOSTING_POLL_MS);
+      await vi.waitFor(() => expect(node.users).toHaveBeenCalledTimes(1));
+      // A → absent → A before the read's answer lands: the same port object, a new connection.
+      setActive(undefined);
+      setActive(node);
+      staleAnswer([staleUser]);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(flow.hostingUsers()).toEqual([]);
+      expect(flow.hostingDashboard().usersRead).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+  it('keeps the fresh connection’s stale mark when an old preflight read lands late', async () => {
+    const { flow, node, setActive } = mount();
+    // A write on A commits but its re-read fails: the stale mark is on.
+    vi.mocked(node.users).mockRejectedValueOnce(new Error('list read failed'));
+    await flow.hostingSetUserCredits('did:x', '5');
+    // A second write's preflight re-read stays out.
+    let listAnswer!: (u: HostingUser[]) => void;
+    vi.mocked(node.users).mockImplementationOnce(() => new Promise((res) => (listAnswer = res)));
+    const second = flow.hostingSetUserCredits('did:x', '5');
+    await vi.waitFor(() => expect(node.users).toHaveBeenCalledTimes(2));
+    // A → B; B's write commits but its re-read fails too — the fresh connection's own mark.
+    const nodeB = port();
+    vi.mocked(nodeB.users).mockRejectedValueOnce(new Error('B list read failed'));
+    setActive(nodeB);
+    await flow.hostingSetUserCredits('did:y', '5');
+    // The old preflight answer lands: it must not lift B's mark.
+    listAnswer([]);
+    await second;
+    vi.mocked(nodeB.users).mockResolvedValue([]);
+    const retried = await flow.hostingSetUserCredits('did:y', '5');
+    expect(retried).toMatchObject({ status: 'refused', why: 'stale' });
+    // The refused retry wrote nothing: it read once and refused once.
+    expect(nodeB.setUserCredits).toHaveBeenCalledTimes(1);
+  });
+  it('keeps the fresh connection’s pending flag when an old write’s failure lands late', async () => {
+    const { flow, node, setActive } = mount();
+    const user = {
+      email: 'x@example.org',
+      id: 'did:x',
+      lastSeen: null,
+      credits: '1',
+      freeAccess: false,
+      walletAddress: null,
+    };
+    // A's free-access write for did:x stays out at the node call.
+    let failA!: (e: unknown) => void;
+    vi.mocked(node.setUserFreeAccess).mockImplementationOnce(() => new Promise((_, rej) => (failA = rej)));
+    vi.mocked(node.users).mockResolvedValue([user]);
+    const first = flow.hostingSetUserFreeAccess('did:x', true);
+    await vi.waitFor(() => expect(node.setUserFreeAccess).toHaveBeenCalled());
+    // A → B; the row reads on the fresh connection, then B's write for the same DID flags it.
+    const nodeB = port();
+    vi.mocked(nodeB.users).mockResolvedValue([user]);
+    setActive(nodeB);
+    await flow.hostingLoad();
+    let settleB!: () => void;
+    vi.mocked(nodeB.setUserFreeAccess).mockImplementationOnce(() => new Promise<void>((res) => (settleB = res)));
+    const second = flow.hostingSetUserFreeAccess('did:x', true);
+    await vi.waitFor(() => expect(nodeB.setUserFreeAccess).toHaveBeenCalled());
+    // A's write fails late: its catch releases nothing on this connection.
+    failA(new Error('A write refused'));
+    await first;
+    expect(flow.hostingUserRows().find((row) => row.id === 'did:x')?.freeAccess).toBe(true);
+    settleB();
+    await second;
   });
 });
 

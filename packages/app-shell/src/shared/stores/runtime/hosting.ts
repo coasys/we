@@ -347,6 +347,11 @@ export function createHosting(deps: HostingDeps): HostingMembers {
   /** The restored URL was re-checked on this connection already. */
   let autoChecked = false;
   const [busy, setBusy] = r.signal(false);
+  /**
+   * The live `run`, by token: only its own settle clears `busy`. A reset frees the lock a dead
+   * connection's run still holds — and that run's late settle then frees nothing a new run took.
+   */
+  let activeRun: { port: HostingAdminPort | undefined } | undefined;
   const [error, setError] = r.signal('');
   const [progress, setProgress] = r.signal('');
   const [snapshot, setSnapshot] = r.signal<HostingSnapshot | null>(null);
@@ -419,16 +424,42 @@ export function createHosting(deps: HostingDeps): HostingMembers {
   /** Bumped when an operation commits a new `enabled`; reads issued before it are dropped. */
   let enabledStamp = 0;
   /**
-   * `hostingSetEnabled` writes in flight. Between write start and settlement the write owns the
-   * state: no detection read may commit, and one issued in the window is dropped even where it
-   * lands first — the write's own commit is what publishes that transition.
+   * The connection this phase of the port lifecycle stands for: the reset installs a fresh
+   * object each time the held port changes — including a port that leaves and comes back as the
+   * same object — so anything bound to a connection dies with the phase it started in.
    */
-  let enabledWrites = 0;
+  let heldConn: { port: HostingAdminPort | undefined } = { port: undefined };
+  /**
+   * The `hostingSetEnabled` write that owns `enabled`, bound to the connection it started on.
+   * Between write start and settlement the write owns that connection's state: a detection read
+   * landing in the window waits for the settle and asks again, and the write's own commit is
+   * what publishes the transition. A write whose connection reset owns nothing — `heldConn`
+   * moved on, so its late settle clears an ownership the fresh connection never reads.
+   */
+  let writeOwner: { port: HostingAdminPort | undefined } | undefined;
+  /**
+   * Wakes a detection read parked behind `writeOwner`: the write's settle, a connection reset
+   * and the store's cleanup all notify, so a parked chain always re-checks `ended` and never
+   * sleeps on a dead connection's wait.
+   */
+  const writeSettles = new Set<() => void>();
+  function writeSettled(): Promise<void> {
+    return new Promise((resolve) => {
+      const notify = () => {
+        writeSettles.delete(notify);
+        resolve();
+      };
+      writeSettles.add(notify);
+    });
+  }
+  function settleWrites(): void {
+    for (const notify of [...writeSettles]) notify();
+  }
   /**
    * An authoritative `enabled` answer updates both; the optimistic write updates `enabled` alone.
    * Each commit also opens a new epoch (`enabledStamp`): a start-up detection read issued before
    * it is older knowledge and lands nowhere — and one issued while a Settings write was in
-   * flight never commits at all (see `enabledWrites`).
+   * flight never commits at all (see `writeOwner`).
    */
   const commitEnabled = (value: boolean | null) => {
     enabledStamp++;
@@ -514,6 +545,15 @@ export function createHosting(deps: HostingDeps): HostingMembers {
     // at once rather than sleeping its backoff out on the port that came back.
     if (detectionClaim?.port !== port) detectionClaim = undefined;
     for (const cancel of [...detectionWaits]) cancel();
+    // The connection is a fresh token even when the port object never changed: write ownership
+    // the old phase still holds dies with it, a detection read parked behind it wakes to end,
+    // and the busy lock a run on the dead port still holds is freed — its own late settle frees
+    // nothing the fresh connection took (see `activeRun`).
+    heldConn = { port };
+    writeOwner = undefined;
+    settleWrites();
+    activeRun = undefined;
+    setBusy(false);
     signOut();
     probeGeneration++;
     autoChecked = false;
@@ -568,6 +608,7 @@ export function createHosting(deps: HostingDeps): HostingMembers {
     generation++;
     disposed = true;
     for (const cancel of [...detectionWaits]) cancel();
+    settleWrites();
     session = null;
     credential?.clear();
   });
@@ -595,6 +636,7 @@ export function createHosting(deps: HostingDeps): HostingMembers {
     const epoch = generation;
     const current = () => epoch === generation && deps.port() === port && allowed();
     const step = r.untrack(wizardStep);
+    const mine = (activeRun = { port });
     setBusy(true);
     setError('');
     setErrorStep(null);
@@ -637,7 +679,12 @@ export function createHosting(deps: HostingDeps): HostingMembers {
       }
       return fromError(e);
     } finally {
-      setBusy(false);
+      // Only this run's own settle frees the lock: a run that outlived its connection leaves a
+      // fresh run's `busy` alone (a reset already freed it — see `activeRun`).
+      if (activeRun === mine) {
+        activeRun = undefined;
+        setBusy(false);
+      }
     }
   }
   function account(): HostSession {
@@ -673,6 +720,9 @@ export function createHosting(deps: HostingDeps): HostingMembers {
    * while nothing fresher answered that resource since.
    */
   async function readWallet(ledger: NonNullable<HostingAdminPort['ledger']>, current: () => boolean): Promise<void> {
+    // A call that outlived its connection asks nothing and bumps no sequence — the fresh
+    // connection's read order stays the newest issued.
+    if (!current()) return;
     const seq = ++walletIssuedSeq;
     const results = await Promise.allSettled([ledger.wallet(), ledger.history()]);
     if (!current() || (seq <= walletAppliedSeq && seq <= historyAppliedSeq)) return;
@@ -967,6 +1017,9 @@ export function createHosting(deps: HostingDeps): HostingMembers {
 
   /** Re-reads the users after a per-user change; the review's recipient may name one of them. */
   async function rereadUsers(port: HostingAdminPort, current: () => boolean): Promise<void> {
+    // A call that outlived its connection asks nothing and bumps no sequence — the fresh
+    // connection's read order stays the newest issued.
+    if (!current()) return;
     const seq = ++usersIssuedSeq;
     let next: HostingUser[];
     try {
@@ -1000,8 +1053,12 @@ export function createHosting(deps: HostingDeps): HostingMembers {
   async function requireFreshUsers(port: HostingAdminPort, current: () => boolean): Promise<void> {
     if (!usersStale) return;
     await rereadUsers(port, current);
-    usersStale = false;
-    if (current()) throw staleUsersError();
+    // Only a live preflight lifts the mark: a read that outlived its connection leaves the
+    // fresh connection's mark alone — it is that connection's own next write to refuse once.
+    if (current()) {
+      usersStale = false;
+      throw staleUsersError();
+    }
   }
 
   /** The switch's shown value for `did`: `on` while the write is in flight, `null` to release it. */
@@ -1024,7 +1081,10 @@ export function createHosting(deps: HostingDeps): HostingMembers {
     if (!port) return;
     const id = deps.timers.setInterval(() => {
       if (r.untrack(busy) || deps.port() !== port) return;
-      const current = () => deps.port() === port && !r.untrack(busy);
+      // The tick's connection, not just its port object: a read issued here must land nowhere
+      // when the port left and came back the same object — port equality alone cannot tell.
+      const conn = heldConn;
+      const current = () => deps.port() === port && heldConn === conn && !r.untrack(busy);
       const seq = ++usersIssuedSeq;
       void port
         .users()
@@ -1148,18 +1208,28 @@ export function createHosting(deps: HostingDeps): HostingMembers {
           return;
         }
         const stamp = enabledStamp;
-        const duringWrite = enabledWrites > 0;
         try {
           const on = await port.hostingEnabled();
-          // An answer issued before a newer commit, a reset or inside a Settings write's window
-          // — write start to settlement — lands nowhere: the commit stands, and while a write
-          // owns the state it is the write's answer, not a read's, that publishes the transition.
-          if (!ended() && !duringWrite && enabledWrites === 0 && stamp === enabledStamp) {
-            // A read's commit publishes its source too: the host view's first page is the
-            // dashboard, not the node page a Settings enable opens for.
-            setEnabledFromSettings(false);
-            commitEnabled(on);
+          if (ended()) {
+            release();
+            return;
           }
+          if (writeOwner === heldConn) {
+            // A Settings write owns this connection's `enabled` until it settles: the answer we
+            // hold is pre-commit knowledge and the write's own commit publishes the transition —
+            // so wait the write out, then ask again rather than dropping the detection for good
+            // (the claim stays ours through the wait).
+            await writeSettled();
+            continue;
+          }
+          // A commit that landed while this read was out — a Settings write's own commit, or a
+          // Settings load's — already published fresher knowledge: this answer is older, so it
+          // lands nowhere and the chain is done for this connection.
+          if (stamp !== enabledStamp) return;
+          // A read's commit publishes its source too: the host view's first page is the
+          // dashboard, not the node page a Settings enable opens for.
+          setEnabledFromSettings(false);
+          commitEnabled(on);
           return;
         } catch {
           // A rejection landing after cleanup or after the connection reset registers no wait:
@@ -1180,10 +1250,12 @@ export function createHosting(deps: HostingDeps): HostingMembers {
     },
     hostingSetEnabled: (on) =>
       run(on ? 'Turning hosting on…' : 'Turning hosting off…', async (port, current) => {
-        // From here until the write settles the state is the write's: a detection read issued
-        // in the window never commits, even one landing before this commit does — it is the
-        // write's own commit that publishes the transition (see `enabledWrites`).
-        enabledWrites += 1;
+        // From here until the write settles this connection's state is the write's: a detection
+        // read issued in the window waits for the settle and asks again instead of committing —
+        // it is the write's own commit that publishes the transition (see `writeOwner`). The
+        // ownership dies with the connection: after a reset this finally clears nothing the
+        // fresh connection reads, and the parked chains it wakes end with their claims.
+        const mine = (writeOwner = heldConn);
         try {
           if (on && blockReason()) throw new Error(blockDetails());
           const previous = r.untrack(enabled);
@@ -1221,7 +1293,11 @@ export function createHosting(deps: HostingDeps): HostingMembers {
           setEditing(null);
           setProgress(actual ? 'Hosting is on.' : 'Hosting is off.');
         } finally {
-          enabledWrites -= 1;
+          // Release this connection's ownership, then wake the reads parked behind it so they
+          // ask again. An old connection's write clears an ownership that is already nobody's —
+          // the reset made the fresh connection's, which is a different object.
+          if (writeOwner === mine) writeOwner = undefined;
+          settleWrites();
         }
       }),
     hostingWizard: r.memo((): HostingWizardView => ({
@@ -1422,22 +1498,25 @@ export function createHosting(deps: HostingDeps): HostingMembers {
         // failed re-read as much as a refused write — draws the stored value back onto the
         // switch, not just a refusal of the write itself. A successful preflight's read settles
         // it, and the stale refusal that follows lands on the fresh rows.
+        const conn = heldConn;
         pendingFlag(did, on);
         try {
           await requireFreshUsers(port, current);
           if (!current()) {
-            // A cancelled attempt keeps no flag: the port's own reset owns what it held.
-            pendingFlag(did, null);
+            // A cancelled attempt keeps no flag: the port's own reset owns what it held — but
+            // only this connection's flag is ours to release; a fresh connection's flag for the
+            // same DID is not.
+            if (heldConn === conn) pendingFlag(did, null);
             return cancelled();
           }
           await port.setUserFreeAccess(did, on);
         } catch (e) {
-          pendingFlag(did, null);
+          if (heldConn === conn) pendingFlag(did, null);
           throw e;
         }
         // The write committed: reads issued before now may carry pre-write rows and must not
         // settle the acknowledged flag — the post-write read below, or the next poll, can.
-        pendingFreeSeq.set(did, usersIssuedSeq);
+        if (heldConn === conn) pendingFreeSeq.set(did, usersIssuedSeq);
         if (!current()) return unconfirmed();
         try {
           await rereadUsers(port, current);
