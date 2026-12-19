@@ -2,11 +2,14 @@ import type { SchemaNode, SchemaProp } from '@we/schema-shared';
 import {
   closeWhenCompact,
   GUEST_LOGOUT_FLAG,
+  hostRailFooter,
+  hostRailPages,
   railAccount,
   railAddSpace,
   railGroup,
   railItem,
   railShell,
+  unlessHosting,
 } from '@we/template-kit';
 
 import { brandMark } from './brandMark';
@@ -64,8 +67,13 @@ const andClose = (onClick: SchemaProp): SchemaProp[] => [
 const brandSquare: SchemaNode = {
   // No box of its own — `we-tooltip` is `display: contents`, so the Column below is the flex
   // child the rail sizes, exactly as it was before the tooltip was wrapped around it.
+  // While hosting, About does not exist — host mode replaces it with the host view — so the mark
+  // then says the name and nothing opens.
   type: 'we-tooltip',
-  props: { content: { $: '`About ${appearance.brand.name}`' }, placement: 'right' },
+  props: {
+    content: { $: 'weApp.runtime.hostMode ? appearance.brand.name : `About ${appearance.brand.name}`' },
+    placement: 'right',
+  },
   children: [
     {
       type: 'Column',
@@ -75,10 +83,27 @@ const brandSquare: SchemaNode = {
         flex: '0 0 auto',
         ax: 'center',
         ay: 'center',
-        cursor: 'pointer',
-        onClick: { $invoke: 'shell.openView', args: ['about'] },
       },
-      children: [brandMark({ width: '38px', height: '38px', gradient: 'var(--we-gradient-accent)' })],
+      children: [
+        {
+          // In host mode the mark is static — About does not exist then; in personal mode it is a
+          // labeled button so keyboard focus and activation reach it.
+          type: '$if',
+          props: {
+            condition: { $: 'weApp.runtime.hostMode' },
+            then: brandMark({ width: '38px', height: '38px', gradient: 'var(--we-gradient-accent)' }),
+            else: {
+              type: 'we-button',
+              props: {
+                variant: 'bare',
+                label: 'About',
+                onClick: [{ $invoke: 'shell.openView', args: ['about'] }],
+              },
+              children: [brandMark({ width: '38px', height: '38px', gradient: 'var(--we-gradient-accent)' })],
+            },
+          },
+        },
+      ],
     },
   ],
 };
@@ -167,11 +192,12 @@ const rail: SchemaNode = railShell({
     type: '$if',
     props: { condition: { $: 'weApp.layout.narrowWindow' }, then: menuSquare, else: brandSquare },
   },
-  footer: {
-    type: 'Column',
-    props: { width: '100%', gap: '200' },
-    children: [
-      /*
+  footer: unlessHosting(
+    {
+      type: 'Column',
+      props: { width: '100%', gap: '200' },
+      children: [
+        /*
         A developer's page, so it is in the rail only where developer affordances are.
 
         `sessionStore.devTools` rather than `isDevelopment`: the first is "should this be visible",
@@ -182,121 +208,129 @@ const rail: SchemaNode = railShell({
         still found by find-in-page — and the rail is chrome, so an invisible entry in it is a
         control somebody can reach by keyboard and cannot see.
       */
-      {
-        type: '$if',
-        props: {
-          condition: { $: 'weApp.session.devTools' },
-          then: railItem({
-            icon: 'flask',
-            label: 'Schema Tests',
-            active: { $: "shell.activeView == 'schema-tests'" },
+        {
+          type: '$if',
+          props: {
+            condition: { $: 'weApp.session.devTools' },
+            then: railItem({
+              icon: 'flask',
+              label: 'Schema Tests',
+              active: { $: "shell.activeView == 'schema-tests'" },
+              onClick: andClose([
+                { $invoke: 'weApp.apps.deactivateApp' },
+                { $invoke: 'shell.openView', args: ['schema-tests'] },
+              ]),
+            }),
+          },
+        },
+        {
+          ...railItem({
+            icon: 'gear',
+            label: 'Settings',
+            active: { $: "shell.activeView == 'settings'" },
             onClick: andClose([
               { $invoke: 'weApp.apps.deactivateApp' },
-              { $invoke: 'shell.openView', args: ['schema-tests'] },
+              { $invoke: 'shell.openView', args: ['settings'] },
             ]),
           }),
+          // What the space's assistant points at it by (`point_at`'s `my_settings_button`).
+          key: 'app-settings',
         },
-      },
-      {
-        ...railItem({
-          icon: 'gear',
-          label: 'Settings',
-          active: { $: "shell.activeView == 'settings'" },
-          onClick: andClose([
-            { $invoke: 'weApp.apps.deactivateApp' },
-            { $invoke: 'shell.openView', args: ['settings'] },
-          ]),
-        }),
-        // What the space's assistant points at it by (`point_at`'s `my_settings_button`).
-        key: 'app-settings',
-      },
-      /*
+        /*
         The person, a menu behind their own face: their profile and logging out, with the question
         a guest is asked first, since logging out ends a guest's account for good. No About in it:
         the mark at the top of the rail is the way to About.
       */
-      ...railAccount({
-        onChoose: closeOnPhone,
-        // Above the person on a phone, where the rail is the window's width and there is no right of it.
-        placement: { $: "weApp.layout.narrowWindow ? 'top-start' : 'right-end'" },
-      }),
-    ],
-  },
+        ...railAccount({
+          onChoose: closeOnPhone,
+          // Above the person on a phone, where the rail is the window's width and there is no right of it.
+          placement: { $: "weApp.layout.narrowWindow ? 'top-start' : 'right-end'" },
+        }),
+      ],
+    },
+    hostRailFooter({ onChoose: closeOnPhone }),
+  ),
   children: [
-    /*
+    // While this computer hosts, the rail holds the host's pages instead: see `hostRailPages`.
+    unlessHosting(
+      {
+        type: 'Column',
+        props: { styles: { display: 'contents' } },
+        children: [
+          /*
       The assistant, first: one conversation panel for the whole app, opened from here wherever the
       person is, as the Coasys rail opens it. A dot on it says a reply came back somewhere the person
       was not looking — the warning colour when one waits on them — and the space it came back in
       carries the same dot on its face below.
     */
-    {
-      ...railItem({
-        icon: 'sparkle',
-        label: 'Assistant',
-        active: { $: 'shell.assistantOpen' },
-        onClick: andClose({ $invoke: 'shell.toggleAssistant' }),
-        notice: { when: { $: 'shell.assistantNotice' }, urgent: { $: "shell.assistantNotice == 'waiting'" } },
-      }),
-      // What the assistant points at it by (`point_at`'s `assistant_button`).
-      key: 'assistant',
-    },
-    // What happened to the person across their spaces, where the app in use has an inbox.
-    {
-      type: '$if',
-      props: {
-        condition: { $: 'weApp.inbox.available' },
-        then: {
-          ...railItem({
-            icon: 'bell',
-            label: 'Inbox',
-            active: { $: "shell.activeView == 'inbox'" },
-            // Opening it is what says it has been seen, so the dot goes.
-            onClick: andClose([
-              { $invoke: 'weApp.apps.deactivateApp' },
-              { $invoke: 'weApp.inbox.markSeen' },
-              { $invoke: 'shell.openView', args: ['inbox'] },
-            ]),
-            notice: { when: { $: 'weApp.inbox.unread > 0' } },
-          }),
-          key: 'inbox',
-        },
-      },
-    },
-    /*
+          {
+            ...railItem({
+              icon: 'sparkle',
+              label: 'Assistant',
+              active: { $: 'shell.assistantOpen' },
+              onClick: andClose({ $invoke: 'shell.toggleAssistant' }),
+              notice: { when: { $: 'shell.assistantNotice' }, urgent: { $: "shell.assistantNotice == 'waiting'" } },
+            }),
+            // What the assistant points at it by (`point_at`'s `assistant_button`).
+            key: 'assistant',
+          },
+          // What happened to the person across their spaces, where the app in use has an inbox.
+          {
+            type: '$if',
+            props: {
+              condition: { $: 'weApp.inbox.available' },
+              then: {
+                ...railItem({
+                  icon: 'bell',
+                  label: 'Inbox',
+                  active: { $: "shell.activeView == 'inbox'" },
+                  // Opening it is what says it has been seen, so the dot goes.
+                  onClick: andClose([
+                    { $invoke: 'weApp.apps.deactivateApp' },
+                    { $invoke: 'weApp.inbox.markSeen' },
+                    { $invoke: 'shell.openView', args: ['inbox'] },
+                  ]),
+                  notice: { when: { $: 'weApp.inbox.unread > 0' } },
+                }),
+                key: 'inbox',
+              },
+            },
+          },
+          /*
       The library: the marketplace where the seed names one, the person's own things, and the
       examples the app ships. Where there is neither a marketplace nor an example, the overlay is a
       dead end saying so, and it is not offered. Without a marketplace it opens on the examples.
     */
-    {
-      type: '$if',
-      props: {
-        condition: { $: 'weApp.spaces.marketplaceConfigured || count(weApp.bundles.examples) > 0' },
-        then: {
-          ...railItem({
-            icon: 'book-open',
-            label: 'Library',
-            active: { $: "shell.activeView == 'marketplace'" },
-            onClick: andClose([
-              { $invoke: 'weApp.apps.deactivateApp' },
-              {
-                $invoke: 'shell.openView',
-                args: ['marketplace', { $: "weApp.spaces.marketplaceConfigured ? '/templates' : '/examples'" }],
+          {
+            type: '$if',
+            props: {
+              condition: { $: 'weApp.spaces.marketplaceConfigured || count(weApp.bundles.examples) > 0' },
+              then: {
+                ...railItem({
+                  icon: 'book-open',
+                  label: 'Library',
+                  active: { $: "shell.activeView == 'marketplace'" },
+                  onClick: andClose([
+                    { $invoke: 'weApp.apps.deactivateApp' },
+                    {
+                      $invoke: 'shell.openView',
+                      args: ['marketplace', { $: "weApp.spaces.marketplaceConfigured ? '/templates' : '/examples'" }],
+                    },
+                  ]),
+                }),
+                key: 'marketplace',
               },
-            ]),
-          }),
-          key: 'marketplace',
-        },
-      },
-    },
+            },
+          },
 
-    railGroup({
-      id: 'spaces',
-      label: 'Spaces',
-      reorderable: true,
-      // `$arg.detail` is where we-sortable puts the reordered ids. The event is `reorder`, which
-      // Solid reaches from `onReorder` by lowercasing — a listener named `we-reorder` never fires.
-      onReorder: { $invoke: 'shell.reorderSpaces', args: [{ $: 'arg.detail' }] },
-      /*
+          railGroup({
+            id: 'spaces',
+            label: 'Spaces',
+            reorderable: true,
+            // `$arg.detail` is where we-sortable puts the reordered ids. The event is `reorder`, which
+            // Solid reaches from `onReorder` by lowercasing — a listener named `we-reorder` never fires.
+            onReorder: { $invoke: 'shell.reorderSpaces', args: [{ $: 'arg.detail' }] },
+            /*
         The two ways a space gets into this list, as rows beneath it.
 
         Creating one used to mean going to Settings first, which is a long way round for the thing
@@ -306,34 +340,34 @@ const rail: SchemaNode = railShell({
         Rows rather than a + on the heading, which is only there while the rail is open; see
         `railAddSpace`.
       */
-      after: railAddSpace({ onChoose: closeOnPhone }),
-      children: [
-        {
-          type: '$each',
-          props: { items: { $: 'shell.spaces' }, as: 'space' },
-          children: [
-            railItem({
-              id: { $: 'space.id' },
-              // Seeded by id, not name: the generated colour is this space's identity, so it
-              // must not change when somebody renames it.
-              avatar: { src: { $: 'space.avatar' }, name: { $: 'space.name' }, hash: { $: 'space.id' } },
-              label: { $: 'space.name' },
-              active: { $: 'space.spaceId == navigation.segments[1]' },
-              onClick: andClose({ $invoke: 'navigation.navigateToSpace', args: [{ $: 'space.spaceId' }] }),
-              /*
+            after: railAddSpace({ onChoose: closeOnPhone }),
+            children: [
+              {
+                type: '$each',
+                props: { items: { $: 'shell.spaces' }, as: 'space' },
+                children: [
+                  railItem({
+                    id: { $: 'space.id' },
+                    // Seeded by id, not name: the generated colour is this space's identity, so it
+                    // must not change when somebody renames it.
+                    avatar: { src: { $: 'space.avatar' }, name: { $: 'space.name' }, hash: { $: 'space.id' } },
+                    label: { $: 'space.name' },
+                    active: { $: 'space.spaceId == navigation.segments[1]' },
+                    onClick: andClose({ $invoke: 'navigation.navigateToSpace', args: [{ $: 'space.spaceId' }] }),
+                    /*
                 The space's settings, from beside it rather than from inside it. They are the
                 settings of the space on screen, so another space's cog goes to that space first;
                 nothing closes the panel on the way, so it opens there.
               */
-              action: {
-                icon: 'gear',
-                label: 'Space settings',
-                onClick: andClose([
-                  { $invoke: 'navigation.navigateToSpace', args: [{ $: 'space.spaceId' }] },
-                  { $invoke: 'shell.openSpaceSettings' },
-                ]),
-              },
-              /*
+                    action: {
+                      icon: 'gear',
+                      label: 'Space settings',
+                      onClick: andClose([
+                        { $invoke: 'navigation.navigateToSpace', args: [{ $: 'space.spaceId' }] },
+                        { $invoke: 'shell.openSpaceSettings' },
+                      ]),
+                    },
+                    /*
                 Which space the call is in — now that a call outlives leaving its space, that is a
                 question the rail has to be able to answer.
 
@@ -346,22 +380,24 @@ const rail: SchemaNode = railShell({
                 it marks the way back rather than being a second one. `modules.call.*` resolves to
                 nothing when the module is not installed, so the ring simply never appears.
               */
-              live: {
-                when: { $: 'modules.call.active && `neighbourhood://${space.spaceId}` == modules.call.callSpace.uri' },
-                icon: 'phone-call',
+                    live: {
+                      when: {
+                        $: 'modules.call.active && `neighbourhood://${space.spaceId}` == modules.call.callSpace.uri',
+                      },
+                      icon: 'phone-call',
+                    },
+                    // The assistant's news in this space: a reply that came back, or one waiting on the person.
+                    notice: {
+                      when: { $: 'shell.assistantNotices[space.id]' },
+                      urgent: { $: "shell.assistantNotices[space.id] == 'waiting'" },
+                    },
+                  }),
+                ],
               },
-              // The assistant's news in this space: a reply that came back, or one waiting on the person.
-              notice: {
-                when: { $: 'shell.assistantNotices[space.id]' },
-                urgent: { $: "shell.assistantNotices[space.id] == 'waiting'" },
-              },
-            }),
-          ],
-        },
-      ],
-    }),
+            ],
+          }),
 
-    /*
+          /*
       Apps — embedded external apps, with WE itself as the first entry.
 
       ## Why the guard counts `apps` while the list iterates `appsWithWe`
@@ -387,39 +423,43 @@ const rail: SchemaNode = railShell({
       iframe loading its `src` — so hiding this group alone would have left a remote request at
       every boot for something nobody could reach.
     */
-    {
-      type: '$if',
-      props: {
-        condition: { $: 'count(weApp.apps.apps)' },
-        then: railGroup({
-          id: 'apps',
-          label: 'Apps',
-          children: [
-            {
-              type: '$each',
-              props: { items: { $: 'weApp.apps.appsWithWe' }, as: 'app' },
-              children: [
-                railItem({
-                  avatar: { src: { $: 'app.image' }, name: { $: 'app.name' }, hash: { $: 'app.id' } },
-                  label: { $: 'app.name' },
-                  active: { $: "app.id == 'we' ? !weApp.apps.activeAppId : app.id == weApp.apps.activeAppId" },
-                  onClick: andClose({
-                    $if: {
-                      condition: { $: "app.id == 'we'" },
-                      then: [{ $invoke: 'weApp.apps.deactivateApp' }, { $invoke: 'shell.closeView' }],
-                      else: [
-                        { $invoke: 'shell.closeView' },
-                        { $invoke: 'weApp.apps.activateApp', args: [{ $: 'app.id' }] },
-                      ],
-                    },
-                  }),
-                }),
-              ],
+          {
+            type: '$if',
+            props: {
+              condition: { $: 'count(weApp.apps.apps)' },
+              then: railGroup({
+                id: 'apps',
+                label: 'Apps',
+                children: [
+                  {
+                    type: '$each',
+                    props: { items: { $: 'weApp.apps.appsWithWe' }, as: 'app' },
+                    children: [
+                      railItem({
+                        avatar: { src: { $: 'app.image' }, name: { $: 'app.name' }, hash: { $: 'app.id' } },
+                        label: { $: 'app.name' },
+                        active: { $: "app.id == 'we' ? !weApp.apps.activeAppId : app.id == weApp.apps.activeAppId" },
+                        onClick: andClose({
+                          $if: {
+                            condition: { $: "app.id == 'we'" },
+                            then: [{ $invoke: 'weApp.apps.deactivateApp' }, { $invoke: 'shell.closeView' }],
+                            else: [
+                              { $invoke: 'shell.closeView' },
+                              { $invoke: 'weApp.apps.activateApp', args: [{ $: 'app.id' }] },
+                            ],
+                          },
+                        }),
+                      }),
+                    ],
+                  },
+                ],
+              }),
             },
-          ],
-        }),
+          },
+        ],
       },
-    },
+      hostRailPages({ onChoose: closeOnPhone }),
+    ),
   ],
 });
 

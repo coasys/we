@@ -520,7 +520,7 @@ export interface SpaceStoreDeps {
     Partial<Pick<ShapeStore, 'spaceDefined'>>;
   /** The kinds an interpretation pass may write here, which extraction offers. */
   recordStore: SpaceExtractionDeps['recordStore'];
-  shellStore: SpaceNavigationDeps['shellStore'] & Pick<ShellStore, 'spaceSettingsOpen' | 'viewPath'>;
+  shellStore: SpaceNavigationDeps['shellStore'] & Pick<ShellStore, 'spaceSettingsOpen' | 'viewRoute'>;
   layoutStore: SpaceModulesDeps['layoutStore'];
   templateStore: SpaceListDeps['templateStore'] &
     SpaceNavigationDeps['templateStore'] &
@@ -755,7 +755,7 @@ export function createSpaceStore(deps: SpaceStoreDeps): SpaceStoreWithLends {
   const status = createSpaceStatus({
     ...ctx,
     settingsOpenFor: (surface) => {
-      if (surface === 'page') return spaceSettingsPageFor(shellStore.activeView(), shellStore.viewPath());
+      if (surface === 'page') return spaceSettingsPageFor(shellStore.activeView(), shellStore.viewRoute());
       return shellStore.spaceSettingsOpen() ? (datasetStore.currentDataset()?.id ?? null) : null;
     },
     // The docked panel stays mounted while it is folded, put away, behind another tab or under an

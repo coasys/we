@@ -54,7 +54,13 @@ export function ShellRouterRoot(
   */
   askBeforeLeaving(
     untrack(() => props.leaveGuards),
-    (message) => shell.requestLeave(message),
+    async (message, to) => {
+      const leave = await shell.requestLeave(message);
+      // Stay answers the open that asked for the refused destination: it stays open no longer
+      // pending, so a remount does not replay a move the person just declined.
+      if (!leave && typeof to === 'string') shell.acknowledgeOpenPath?.(to);
+      return leave;
+    },
   );
   createEffect(() => {
     store.setCurrentPath(location.pathname);
@@ -75,6 +81,20 @@ export function ShellRouterRoot(
   // the account page, having asked for neither.
   onMount(() => {
     if (restoreTo && restoreTo !== location.pathname + location.search) navigate(restoreTo, { replace: true });
+  });
+  // A page asked for while this overlay is already up — host mode's rail moving between the host
+  // pages — is gone to here, since nothing remounts to take it. Not taken: a remount right after
+  // (a route table rebuilt) still finds it pending and opens there.
+  const asked = untrack(() => shell.openRequests?.() ?? 0);
+  createEffect(() => {
+    const count = shell.openRequests?.() ?? 0;
+    if (count === asked) return;
+    const path = untrack(() => shell.peekPendingPath?.());
+    if (!path) return;
+    // Already standing where the open asked: the request is answered, so it is acknowledged rather
+    // than left pending — a remount taking it would open a page the person has since left.
+    if (path === untrack(() => location.pathname + location.search)) shell.acknowledgeOpenPath?.(path);
+    else navigate(path);
   });
 
   return <>{props.children}</>;

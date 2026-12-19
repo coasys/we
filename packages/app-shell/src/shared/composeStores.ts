@@ -219,6 +219,7 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
     platform,
     sessionStore,
     shellStore,
+    chatStore,
     prompts,
     credential,
     smtpCredential: deps.smtpCredential,
@@ -414,7 +415,7 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
     datasetStore,
     mySpaces: spaceStore.mySpaces,
     currentSpace: spaceStore.currentSpace,
-    settingsOpenFor: () => spaceSettingsPageFor(shellStore.activeView(), shellStore.viewPath()),
+    settingsOpenFor: () => spaceSettingsPageFor(shellStore.activeView(), shellStore.viewRoute()),
   });
   provideAdministration(policyStore);
 

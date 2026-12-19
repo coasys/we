@@ -488,7 +488,24 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     hostingDelete: destructive('chrome-only'),
     hostingJoin: destructive('chrome-only'),
     hostingEarnings: state('runtime-admin'),
+    // `navigation`, not `runtime-admin`: it decides what an app's rail holds (host mode's pages in
+    // place of the spaces), and an app a deployment builds in is drawn at `APP_TIER`, which has no
+    // `runtime-admin`. Whether this node hosts is no administration of it.
+    hostMode: state('navigation'),
+    hostingReadEnabled: WIRING,
+    // Read as the host view's first-page choice comes, never by name.
+    hostingEnabledFromSettings: WIRING,
+    hostingPayoutSupported: state('runtime-admin'),
+    hostingPayout: state('runtime-admin'),
+    hostingPayoutLoad: WIRING,
+    hostingPayoutSetAddress: action('runtime-admin'),
+    hostingPayoutSetEnabled: action('runtime-admin'),
+    hostingPayoutSetSchedule: action('runtime-admin'),
+    // Sends the node's money: confirmed in the page before it is invoked.
+    hostingPayoutNow: destructive('runtime-admin'),
+    hostingDashboard: state('runtime-admin'),
     hostingTransferReview: state('runtime-admin'),
+    hostingTransferRecipient: state('runtime-admin'),
     hostingSaveSuggestedRates: action('runtime-admin'),
     hostingReviewTransfer: action('runtime-admin'),
     hostingCancelTransfer: action('runtime-admin'),
@@ -1389,8 +1406,17 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
       surface's remembered location would be a way to redirect somebody else's page.
     */
     rememberShellPath: WIRING,
-    // Where the view up stands, which the policy store reads to know whose settings page is open.
-    viewPath: WIRING,
+    // Where the view up stands: which page of it a rail entry marks as the one open (host mode's
+    // rail). The store answers it with the query stripped, so whose settings page is open — a space's
+    // id, the host's to know — is not something this member hands a template. The full route, query
+    // included, is `viewRoute`, which the host reads itself.
+    viewPath: state('navigation'),
+    /*
+      The router's own answer, query included, for the host's wiring — the policy store reads it to
+      know whose settings page is open. A template reading it would learn the id of a space it is not
+      in, so it stays the host's, as `rememberShellPath` does.
+    */
+    viewRoute: WIRING,
     createSpaceOpen: state('space-admin'),
     createSpaceDna: state('space-admin'),
     // The dialog's own open state, which the dialog closes itself by: chrome's.
@@ -1482,6 +1508,9 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     scrollToId: ambient('view-state'),
 
     takePendingPath: WIRING,
+    openRequests: WIRING,
+    peekPendingPath: WIRING,
+    acknowledgeOpenPath: WIRING,
   },
 
   /*
@@ -2325,6 +2354,7 @@ export const CONTRACT_HOMES: Readonly<Record<string, Readonly<Record<string, rea
   shell: {
     shellStore: [
       'activeView',
+      'viewPath',
       'openView',
       'closeView',
       'spaceSettingsOpen',
@@ -2746,7 +2776,16 @@ export const WE_APP_HOMES: Readonly<Record<string, Readonly<Record<string, reado
       'hostingDelete',
       'hostingJoin',
       'hostingEarnings',
+      'hostMode',
+      'hostingPayoutSupported',
+      'hostingPayout',
+      'hostingPayoutSetAddress',
+      'hostingPayoutSetEnabled',
+      'hostingPayoutSetSchedule',
+      'hostingPayoutNow',
+      'hostingDashboard',
       'hostingTransferReview',
+      'hostingTransferRecipient',
       'hostingSaveSuggestedRates',
       'hostingReviewTransfer',
       'hostingCancelTransfer',

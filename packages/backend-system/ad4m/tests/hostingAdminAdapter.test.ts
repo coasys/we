@@ -92,8 +92,61 @@ describe('which RPC each member calls', () => {
       peers: 3,
       balanceError: null,
     });
-    expect(snap.balance?.amount).toBe('12.5');
-    expect(snap.balance?.readable).toContain('"fees": [1, 2]');
+    // The balance comes from runtime.unytWalletBalance, as in the ADAM Launcher.
+    expect(runtime.unytWalletBalance).toHaveBeenCalledOnce();
+    expect(snap.balance?.amount).toBe('7');
+  });
+
+  it("reads the Launcher's JSON unit map for the balance", async () => {
+    const runtime = stubRuntime();
+    runtime.unytWalletBalance.mockResolvedValueOnce('{"0":"42.75"}' as never);
+    const snap = await createAd4mHostingAdmin({ runtime }).ledger!.snapshot();
+    expect(snap.balance?.amount).toBe('42.75');
+    expect(snap.balanceError).toBeNull();
+  });
+
+  it('falls back to the status ledger when the wallet call fails, is missing, or names no amount', async () => {
+    const failing = stubRuntime();
+    failing.unytWalletBalance.mockRejectedValueOnce(new Error('busy'));
+    const a = await createAd4mHostingAdmin({ runtime: failing }).ledger!.snapshot();
+    expect(a.balance?.amount).toBe('12.5');
+    expect(a.balance?.readable).toContain('"fees": [1, 2]');
+
+    const { unytWalletBalance: _gone, ...older } = stubRuntime();
+    const b = await createAd4mHostingAdmin({ runtime: older }).ledger!.snapshot();
+    expect(b.balance?.amount).toBe('12.5');
+
+    const vague = stubRuntime();
+    vague.unytWalletBalance.mockResolvedValueOnce({ note: 'x', other: 'y' } as never);
+    const c = await createAd4mHostingAdmin({ runtime: vague }).ledger!.snapshot();
+    expect(c.balance?.amount).toBe('12.5');
+  });
+
+  it('keeps the ledger’s proposed balance and fees beside the wallet’s spendable amount', async () => {
+    const runtime = stubRuntime();
+    const status = await runtime.unytStatus();
+    runtime.unytStatus.mockResolvedValue({
+      ...status,
+      ledger: { balance: { '0': '1020' }, proposed_balance: { '0': '5' }, fees_owed: { '0': '0.1' } },
+    });
+    runtime.unytWalletBalance.mockResolvedValue('{"0":"7"}' as never);
+    const port = createAd4mHostingAdmin({ runtime });
+    // The status path: the wallet's spendable amount wins and the ledger's metadata is kept.
+    const snap = await port.ledger!.snapshot();
+    expect(snap.balance).toMatchObject({ amount: '7', proposed: '5', feesOwed: '0.1' });
+    // The wallet read path merges the same way — the store does not merge the two reads itself.
+    const wallet = await port.ledger!.wallet();
+    expect(wallet.balance).toMatchObject({ amount: '7', proposed: '5', feesOwed: '0.1' });
+    expect(runtime.unytStatus).toHaveBeenCalledTimes(3);
+  });
+
+  it('does not ask the wallet before the node has joined', async () => {
+    const runtime = stubRuntime();
+    runtime.unytStatus.mockResolvedValueOnce({ ...(await runtime.unytStatus()), joined: false, ledger: null });
+    runtime.unytStatus.mockClear();
+    const snap = await createAd4mHostingAdmin({ runtime }).ledger!.snapshot();
+    expect(runtime.unytWalletBalance).not.toHaveBeenCalled();
+    expect(snap.balance).toBeNull();
   });
 
   it('reports a ledger error instead of a balance', async () => {
@@ -103,9 +156,18 @@ describe('which RPC each member calls', () => {
       ledger: null,
       ledgerError: 'not running',
     });
+    runtime.unytWalletBalance.mockRejectedValueOnce(new Error('not running'));
     const snap = await createAd4mHostingAdmin({ runtime }).ledger!.snapshot();
     expect(snap.balance).toBeNull();
     expect(snap.balanceError).toBe('not running');
+  });
+
+  it('shows the wallet balance even when the status could not read the ledger', async () => {
+    const runtime = stubRuntime();
+    runtime.unytStatus.mockResolvedValueOnce({ ...(await runtime.unytStatus()), ledger: null, ledgerError: 'slow' });
+    const snap = await createAd4mHostingAdmin({ runtime }).ledger!.snapshot();
+    expect(snap.balance?.amount).toBe('7');
+    expect(snap.balanceError).toBeNull();
   });
 
   it('joins with the provision as it came, and the replace flag', async () => {
@@ -277,5 +339,76 @@ describe('hosting missing-method diagnostics', () => {
     const client = { runtime: { unytStatus: fail } };
     await expect(createAd4mHostingAdmin(client).ledger!.snapshot()).rejects.toBe(error);
     expect(missingExecutorMethods().map((entry) => entry.method)).toContain('runtime.unytStatus');
+  });
+});
+
+describe('automatic payout (ad4m#2274)', () => {
+  const config = {
+    enabled: true,
+    address: 'uhCAkOwner9f2a',
+    timesUtc: ['02:00'],
+    keepBalance: '0.5',
+    minAmount: '1',
+    maxAmount: '500',
+    addressConfirmed: false,
+  };
+  const run = {
+    id: 'r1',
+    at: 1766023200n,
+    trigger: 'manual',
+    outcome: 'sent',
+    amount: '1.6',
+    address: 'uhCAkOwner9f2a',
+    tx: 'uhCkk',
+    reason: null,
+  };
+  function payoutRuntime(features: string[]) {
+    return {
+      info: vi.fn(async () => ({ features })),
+      hostingPayoutConfig: vi.fn(async () => config),
+      hostingSetPayoutConfig: vi.fn(async (patch: object) => ({ ...config, ...patch })),
+      hostingPayoutStatus: vi.fn(async () => ({
+        phase: 'awaitingConfirmation',
+        nextRunAt: 1766030400n,
+        consecutiveFailures: 0,
+        pausedReason: 'new address',
+        lastRun: run,
+      })),
+      hostingPayoutLog: vi.fn(async () => [run]),
+      hostingPayoutNow: vi.fn(async () => run),
+    };
+  }
+
+  it('is supported only when runtime.info lists the feature and the SDK has the methods', async () => {
+    expect(await createAd4mHostingAdmin({ runtime: payoutRuntime(['hostingAutoPayout']) }).payout!.supported()).toBe(
+      true,
+    );
+    expect(await createAd4mHostingAdmin({ runtime: payoutRuntime([]) }).payout!.supported()).toBe(false);
+    expect(
+      await createAd4mHostingAdmin({
+        runtime: { info: async () => ({ features: ['hostingAutoPayout'] }) },
+      }).payout!.supported(),
+    ).toBe(false);
+    // A failed runtime.info is not "not supported": the probe rejects so the caller retries.
+    const failing = {
+      ...payoutRuntime(['hostingAutoPayout']),
+      info: vi.fn(async () => Promise.reject(new Error('down'))),
+    };
+    await expect(createAd4mHostingAdmin({ runtime: failing }).payout!.supported()).rejects.toThrow('down');
+    expect(await createAd4mHostingAdmin({ runtime: { info: failing.info } }).payout!.supported()).toBe(false);
+  });
+
+  it('calls the hosting.payout* methods and turns their times into numbers', async () => {
+    const runtime = payoutRuntime(['hostingAutoPayout']);
+    const payout = createAd4mHostingAdmin({ runtime }).payout!;
+    expect(await payout.config()).toEqual(config);
+    await payout.setConfig({ address: 'uhCAkNew', timesUtc: ['01:00'] });
+    expect(runtime.hostingSetPayoutConfig).toHaveBeenCalledWith({ address: 'uhCAkNew', timesUtc: ['01:00'] });
+    const status = await payout.status();
+    expect(status.nextRunAt).toBe(1766030400);
+    expect(status.lastRun?.at).toBe(1766023200);
+    await payout.log(20, 10);
+    expect(runtime.hostingPayoutLog).toHaveBeenCalledWith({ offset: 20, limit: 10 });
+    expect((await payout.payNow()).outcome).toBe('sent');
   });
 });

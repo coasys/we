@@ -33,13 +33,13 @@ const pre = (content: string | ExpressionToken): SchemaNode => ({
   props: { variant: 'footnote', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' },
   children: [content],
 });
-const row = (children: SchemaNode[]): SchemaNode => ({
+export const row = (children: SchemaNode[]): SchemaNode => ({
   type: 'Row',
   props: { gap: '200', wrap: true },
   children,
 });
 /** A page's heading: the same title and one muted line as Profile, Security and Devices. */
-const heading = (title: string, blurb: string | ExpressionToken): SchemaNode => ({
+export const heading = (title: string, blurb: string | ExpressionToken): SchemaNode => ({
   type: 'Column',
   props: { gap: '100' },
   children: [
@@ -48,7 +48,7 @@ const heading = (title: string, blurb: string | ExpressionToken): SchemaNode => 
   ],
 });
 /** One card: an optional "Step n of 5", a title and one muted line, then what it holds. */
-const card = (
+export const card = (
   title: string | ExpressionToken,
   children: SchemaNode[],
   options: { step?: string; blurb?: string | ExpressionToken } = {},
@@ -74,12 +74,12 @@ const card = (
   ],
 });
 /** A row with a rule around it, for a record in a list: the shape of the Developer switches. */
-const listRow = (children: SchemaNode[]): SchemaNode => ({
+export const listRow = (children: SchemaNode[]): SchemaNode => ({
   type: 'Row',
   props: { gap: '300', ay: 'center', ax: 'between', wrap: true, p: '300', r: '300', border: '1px solid border' },
   children,
 });
-function button(
+export function button(
   label: string | ExpressionToken,
   action: string,
   args: SchemaProp[] = [],
@@ -91,13 +91,15 @@ function button(
       variant: 'soft',
       size: 'sm',
       disabled: value('hostingWizard.busy'),
-      onClick: { $invoke: `weApp.runtime.${action}`, args },
+      // A refusal is the store's to show (the step's error, the block reason, the progress line),
+      // so it is handled here rather than logged as an unhandled failure.
+      onClick: { $invoke: `weApp.runtime.${action}`, args, onRefused: [] },
       ...extra,
     },
     children: [label],
   };
 }
-function field(label: string | ExpressionToken, name: string, type = 'text', placeholder = ''): SchemaNode {
+export function field(label: string | ExpressionToken, name: string, type = 'text', placeholder = ''): SchemaNode {
   return {
     type: 'we-form-field',
     props: { label },
@@ -210,6 +212,7 @@ const usersBody: SchemaNode = stack(
         $: '`${weApp.runtime.hostingUsersSummary.total} users · ${weApp.runtime.hostingUsersSummary.online} online · ${weApp.runtime.hostingUsersSummary.metered} metered`',
       }),
     ),
+    // Only once the users read has answered: before it, an empty list is not "nobody".
     when(
       "!count(weApp.runtime.hostingUserRows) && weApp.runtime.hostingUsersRead == 'ok'",
       stack(
@@ -292,6 +295,27 @@ const usersBody: SchemaNode = stack(
   '200',
 );
 
+/**
+ * Where a hosting action's failure or progress lands on pages outside the wizard's Node page —
+ * a refused transfer on Wallet, a refused rate save on Prices; inlineStatus only covers wizard steps.
+ */
+export const hostingActionStatus: SchemaNode = stack(
+  [
+    {
+      type: '$each',
+      props: { items: { $: 'values(weApp.runtime.hostingWizard.stepErrors)' }, as: 'failure' },
+      children: [
+        {
+          type: 'we-alert',
+          props: { tone: 'danger' },
+          children: [pre({ $: 'failure' })],
+        },
+      ],
+    },
+    when('weApp.runtime.hostingWizard.progress', hint(value('hostingWizard.progress'))),
+  ],
+  '200',
+);
 /** Hosted users: online or last seen, standing and credits, spaces, what each paid, free-access switch, Set credits. */
 export const hostedUsersSection: SchemaNode = {
   ...usersBody,
@@ -323,7 +347,8 @@ const enableRow: SchemaNode = {
         label: 'Host other people on this computer?',
         checked: value('hostingEnabled'),
         disabled: { $: 'weApp.runtime.hostingWizard.busy || weApp.runtime.hostingWizard.blockReason' },
-        onChange: { $invoke: 'weApp.runtime.hostingSetEnabled', args: [{ $: 'event.detail' }] },
+        // A refusal (an older executor's custody block) is drawn by the section from the store.
+        onChange: { $invoke: 'weApp.runtime.hostingSetEnabled', args: [{ $: 'event.detail' }], onRefused: [] },
       },
     },
   ],
@@ -825,11 +850,13 @@ const sendCard: SchemaNode = card(
             button('Send to payout address', 'hostingSetPayoutAddress', [], {
               variant: 'ghost',
               onClick: [
-                // A shortcut that changes the recipient voids the review taken on the old one.
+                // A shortcut whose target is not the reviewed recipient voids that review — the
+                // review's own address is compared, not the field, which another page's review
+                // (Send now) never wrote.
                 {
                   $if: {
                     condition: {
-                      $: 'weApp.runtime.hostingTransferReview && local.hostingTransferTo != weApp.runtime.hostingPayoutAddress',
+                      $: 'weApp.runtime.hostingTransferReview && weApp.runtime.hostingTransferRecipient != weApp.runtime.hostingPayoutAddress',
                     },
                     then: [
                       { $invoke: 'weApp.runtime.hostingCancelTransfer' },
@@ -891,11 +918,13 @@ const sendCard: SchemaNode = card(
                   button({ $: 'payee.email' }, 'hostingReviewTransfer', [], {
                     variant: 'ghost',
                     onClick: [
-                      // A pick that changes the recipient voids the review taken on the old one.
+                      // A pick whose wallet is not the reviewed recipient voids that review — the
+                      // review's own address is compared, not the field, which another page's
+                      // review (Send now) never wrote.
                       {
                         $if: {
                           condition: {
-                            $: 'weApp.runtime.hostingTransferReview && local.hostingTransferTo != payee.email',
+                            $: 'weApp.runtime.hostingTransferReview && weApp.runtime.hostingTransferRecipient != payee.walletAddress',
                           },
                           then: [
                             { $invoke: 'weApp.runtime.hostingCancelTransfer' },
@@ -935,17 +964,51 @@ const sendCard: SchemaNode = card(
       'weApp.runtime.hostingTransferReview',
       stack([
         { type: 'we-alert', props: { tone: 'warning' }, children: [body(value('hostingTransferReview'))] },
-        field('Type SEND to confirm', 'hostingTransferConfirm'),
+        // The typed SEND is bound to the review it was typed under: a review that replaces it —
+        // Send now included — asks for its own.
+        {
+          type: 'we-form-field',
+          props: { label: 'Type SEND to confirm' },
+          children: [
+            {
+              type: 'we-input',
+              props: {
+                type: 'text',
+                value: { $: 'local.hostingTransferConfirm' },
+                disabled: value('hostingWizard.busy'),
+                onInput: [
+                  { $setLocal: 'hostingTransferConfirm', value: { $: 'event.detail' } },
+                  { $setLocal: 'hostingTransferConfirmFor', value: value('hostingTransferReview') },
+                ],
+              },
+            },
+          ],
+        },
         row([
           button(ledgerText('Send {unit}'), 'hostingConfirmTransfer', [{ $: 'local.hostingTransferConfirm' }], {
             variant: 'solid',
-            disabled: { $: "weApp.runtime.hostingWizard.busy || local.hostingTransferConfirm != 'SEND'" },
+            disabled: {
+              $: "weApp.runtime.hostingWizard.busy || local.hostingTransferConfirm != 'SEND' || local.hostingTransferConfirmFor != weApp.runtime.hostingTransferReview",
+            },
             onClick: [
               { $invoke: 'weApp.runtime.hostingConfirmTransfer', args: [{ $: 'local.hostingTransferConfirm' }] },
               { $setLocal: 'hostingTransferConfirm', value: '' },
+              { $setLocal: 'hostingTransferConfirmFor', value: '' },
             ],
           }),
-          button('Cancel', 'hostingCancelTransfer', [], { variant: 'ghost' }),
+          {
+            type: 'we-button',
+            props: {
+              variant: 'ghost',
+              size: 'sm',
+              onClick: [
+                { $invoke: 'weApp.runtime.hostingCancelTransfer' },
+                { $setLocal: 'hostingTransferConfirm', value: '' },
+                { $setLocal: 'hostingTransferConfirmFor', value: '' },
+              ],
+            },
+            children: ['Cancel'],
+          },
         ]),
       ]),
     ),
@@ -1007,9 +1070,13 @@ const walletBody: SchemaNode = card(
     },
     when('weApp.runtime.hostingWalletView.proposed', body(value('hostingWalletView.proposed'))),
     when('weApp.runtime.hostingWalletView.feesOwed', body(value('hostingWalletView.feesOwed'))),
-    body({
-      $: '`In: ${weApp.runtime.hostingWalletView.incoming.total} (${weApp.runtime.hostingWalletView.incoming.count}) · Out: ${weApp.runtime.hostingWalletView.outgoing.total} (${weApp.runtime.hostingWalletView.outgoing.count})`',
-    }),
+    // Totals over the loaded history page only — before a page is read they are not zero.
+    when(
+      'weApp.runtime.hostingWalletView.historyRead',
+      body({
+        $: '`In: ${weApp.runtime.hostingWalletView.incoming.total} (${weApp.runtime.hostingWalletView.incoming.count}) · Out: ${weApp.runtime.hostingWalletView.outgoing.total} (${weApp.runtime.hostingWalletView.outgoing.count})`',
+      }),
+    ),
     hint(value('hostingWalletView.scope')),
     hint('Incoming payments may include gifts or refunds. This is not a lifetime hosting-earnings statement.'),
     when(
@@ -1024,7 +1091,10 @@ const walletBody: SchemaNode = card(
       ),
     ),
     disclosure('Show history', 'hostingHistoryOpen', [
-      when('!count(weApp.runtime.hostingWalletView.entries)', hint('No transactions on the loaded page.')),
+      when(
+        'weApp.runtime.hostingWalletView.historyRead && !count(weApp.runtime.hostingWalletView.entries)',
+        hint('No transactions on the loaded page.'),
+      ),
       {
         type: '$each',
         props: { items: value('hostingWalletView.entries'), as: 'entry' },
@@ -1061,6 +1131,8 @@ export const sendSection: SchemaNode = {
     hostingTransferTo: { type: 'string' as const, initial: '' },
     hostingTransferAmount: { type: 'string' as const, initial: '' },
     hostingTransferConfirm: { type: 'string' as const, initial: '' },
+    // The review text the typed SEND belongs to — a replaced review is not confirmed by it.
+    hostingTransferConfirmFor: { type: 'string' as const, initial: '' },
   },
 };
 
@@ -1101,6 +1173,18 @@ export const hostingSection: SchemaNode = when(
       heading(
         'Hosting',
         ledgerText('Share this computer with other people for free, or earn {currency} for the resources they use.'),
+      ),
+      // While hosting is on the app is in host mode; this is the way back to its dashboard.
+      when(
+        "weApp.runtime.hostMode && shell.activeView != 'host'",
+        listRow([
+          hint('This computer is a host.'),
+          {
+            type: 'we-button',
+            props: { variant: 'solid', size: 'sm', onClick: { $invoke: 'shell.openView', args: ['host'] } },
+            children: ['Open host dashboard'],
+          },
+        ]),
       ),
       enableCard,
       when(

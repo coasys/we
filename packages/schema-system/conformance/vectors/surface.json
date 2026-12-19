@@ -487,7 +487,53 @@
       "group": "runtime-admin",
       "kind": "state"
     },
+    "runtimeStore.hostMode": {
+      "group": "navigation",
+      "kind": "state"
+    },
+    "runtimeStore.hostingReadEnabled": {
+      "wiring": true
+    },
+    "runtimeStore.hostingEnabledFromSettings": {
+      "wiring": true
+    },
+    "runtimeStore.hostingPayoutSupported": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
+    "runtimeStore.hostingPayout": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
+    "runtimeStore.hostingPayoutLoad": {
+      "wiring": true
+    },
+    "runtimeStore.hostingPayoutSetAddress": {
+      "group": "runtime-admin",
+      "kind": "action"
+    },
+    "runtimeStore.hostingPayoutSetEnabled": {
+      "group": "runtime-admin",
+      "kind": "action"
+    },
+    "runtimeStore.hostingPayoutSetSchedule": {
+      "group": "runtime-admin",
+      "kind": "action"
+    },
+    "runtimeStore.hostingPayoutNow": {
+      "group": "runtime-admin",
+      "kind": "action",
+      "destructive": true
+    },
+    "runtimeStore.hostingDashboard": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
     "runtimeStore.hostingTransferReview": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
+    "runtimeStore.hostingTransferRecipient": {
       "group": "runtime-admin",
       "kind": "state"
     },
@@ -2498,6 +2544,10 @@
       "wiring": true
     },
     "shellStore.viewPath": {
+      "group": "navigation",
+      "kind": "state"
+    },
+    "shellStore.viewRoute": {
       "wiring": true
     },
     "shellStore.createSpaceOpen": {
@@ -2618,6 +2668,15 @@
       "ambient": true
     },
     "shellStore.takePendingPath": {
+      "wiring": true
+    },
+    "shellStore.openRequests": {
+      "wiring": true
+    },
+    "shellStore.peekPendingPath": {
+      "wiring": true
+    },
+    "shellStore.acknowledgeOpenPath": {
       "wiring": true
     },
     "layoutStore.provideModuleGate": {
@@ -4303,6 +4362,7 @@
     "shell": {
       "shellStore": [
         "activeView",
+        "viewPath",
         "openView",
         "closeView",
         "spaceSettingsOpen",

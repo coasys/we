@@ -10,6 +10,7 @@ The **chrome** is the app furniture around a template that stays across spaces: 
 
 - [Panels](panels.md): docks, lanes, seats, the four panel states, and who moves for whom.
 - [Routing](routing.md): the four tiers of UI state, who owns which part of the path, and relative paths.
+- [Host mode](host-mode.md): hosting turns the app into the host's pages and keeps them up.
 - [Boards](boards.md): a board as columns that are saved queries with an arrangement.
 - [Protected pieces](protected-pieces.md): the password field, the safety prompts and safe mode.
 

@@ -13,7 +13,7 @@
     "record-types": "0.6.0",
     "workflows": "0.6.0",
     "history": "0.1.0",
-    "shell": "0.7.0"
+    "shell": "0.8.0"
   },
   "worlds": {
     "community": {
@@ -18247,6 +18247,27 @@
       },
       "after": {
         "shell.activeView": "settings"
+      },
+      "events": {
+        "shell": ["view"]
+      }
+    },
+    {
+      "id": "shell.open-view-at-page",
+      "contract": "shell",
+      "note": "A view opened at one of its pages is up at once; where inside it stands is what its router reports, never the ask itself.",
+      "world": "app",
+      "address": "/space/garden",
+      "observe": ["shell.activeView", "shell.viewPath"],
+      "action": "shell.openView",
+      "args": ["settings", "/appearance"],
+      "before": {
+        "shell.activeView": "",
+        "shell.viewPath": null
+      },
+      "after": {
+        "shell.activeView": "settings",
+        "shell.viewPath": null
       },
       "events": {
         "shell": ["view"]

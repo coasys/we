@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   isAgentKey,
   LINK_WRITE_UNSET_PRICE,
+  mergeHostingBalance,
   meteredOperations,
   SUGGESTED_RATES,
   toHostingBalance,
@@ -115,6 +116,45 @@ describe('reading the shapes a real Unyt cell answers', () => {
     expect(toHostingBalance('{"0":"1020"}')!.amount).toBe('1020');
     expect(toHostingBalance('42.5')!.amount).toBe('42.5');
     expect(toHostingBalance('')).toBeNull();
+  });
+  it('writes an exponent amount as the plain decimal a transfer takes', () => {
+    // `send` takes a plain decimal: a tiny or huge balance must not come back as `1.5e-7`.
+    expect(toHostingBalance({ balance: { '0': 1.5e-7 } })!.amount).toBe('0.00000015');
+    expect(toHostingBalance({ balance: { '0': '1e21' } })!.amount).toBe(`1${'0'.repeat(21)}`);
+  });
+  it('keeps every digit a decimal token carries, where a double would round it', () => {
+    // `send` submits the text it is handed: a balance Number() cannot hold must not arrive rounded.
+    const precise = '0.99999999999999999';
+    expect(toHostingBalance({ balance: precise })!.amount).toBe(precise);
+    expect(toHostingBalance({ balance: { '0': precise } })!.amount).toBe(precise);
+    expect(toHostingBalance(`{"0":"${precise}"}`)!.amount).toBe(precise);
+    // A bare decimal answer is the amount itself, not JSON to be parsed through a double.
+    expect(toHostingBalance(precise)!.amount).toBe(precise);
+    // And an exponent in the token still comes out as plain decimal.
+    expect(toHostingBalance({ balance: '2.5e-3' })!.amount).toBe('0.0025');
+  });
+  it('folds two reads of one wallet: the spendable amount kept, the ledger’s metadata beside it', () => {
+    const ledger = toHostingBalance({
+      balance: { '0': '1020' },
+      unit: 'HF',
+      proposed_balance: { '0': '5' },
+      fees_owed: { '0': '0.1' },
+    })!;
+    const wallet = toHostingBalance('{"0":"7"}')!;
+    expect(mergeHostingBalance(wallet, ledger)).toMatchObject({
+      amount: '7',
+      // The unit belongs to the reading the amount came from: '7' is the wallet's number, so
+      // the ledger's 'HF' must not label it.
+      unit: null,
+      proposed: '5',
+      feesOwed: '0.1',
+    });
+    // And when the wallet read held no amount, the ledger's amount keeps the ledger's unit.
+    const bare = toHostingBalance({ proposed_balance: { '0': '1' } })!;
+    expect(mergeHostingBalance(bare, ledger)).toMatchObject({ amount: '1020', unit: 'HF' });
+    // Nothing to fold: a missing read hands back the other as it is.
+    expect(mergeHostingBalance(null, ledger)).toBe(ledger);
+    expect(mergeHostingBalance(wallet, null)).toBe(wallet);
   });
   it('reads a history entry: unit-map amount, µs timestamp, signed direction, status from tx_type', () => {
     expect(toLedgerEntry(accept)).toMatchObject({

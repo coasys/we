@@ -134,7 +134,52 @@ export const storeEntries: StoreEntry[] = [
         properties: ['rows', 'unmetered', 'unsaved'],
       },
       hostingEarnings: { type: 'object', properties: ['total', 'count', 'recent', 'perUser', 'scope'] },
+      hostMode: { type: 'boolean' },
+      hostingPayoutSupported: { type: 'boolean' },
+      hostingPayout: {
+        type: 'object',
+        properties: [
+          'supported',
+          'probeFailed',
+          'loaded',
+          'busy',
+          'error',
+          'progress',
+          'enabled',
+          'address',
+          'addressConfirmed',
+          'configFresh',
+          'timesLocal',
+          'keepBalance',
+          'minAmount',
+          'maxAmount',
+          'phase',
+          'statusText',
+          'nextRun',
+          'consecutiveFailures',
+          'pausedReason',
+          'log',
+          'logRead',
+        ],
+      },
+      hostingDashboard: {
+        type: 'object',
+        properties: [
+          'usersRead',
+          'users',
+          'online',
+          'onlineUsers',
+          'earned',
+          'earnedScope',
+          'balance',
+          'balanceUnit',
+          'balanceAmount',
+          'attention',
+          'recent',
+        ],
+      },
       hostingTransferReview: { type: 'string' },
+      hostingTransferRecipient: { type: 'string' },
       hostingReachability: {
         type: 'object',
         properties: ['publicUrl', 'status', 'verified', 'private', 'outcome', 'settled'],
@@ -193,6 +238,10 @@ export const storeEntries: StoreEntry[] = [
       'hostingReviewTransfer',
       'hostingCancelTransfer',
       'hostingConfirmTransfer',
+      'hostingPayoutSetAddress',
+      'hostingPayoutSetEnabled',
+      'hostingPayoutSetSchedule',
+      'hostingPayoutNow',
       'hostingSetUserFreeAccess',
       'hostingSetUserCredits',
       'hostingSetPayoutAddress',
@@ -1244,6 +1293,8 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
         "{ id, spaceId, recordId, name, description, avatar, kind: 'personal' | 'shared' | 'foreign' | 'joinable', loading, canAdminister, discovery, location, defaultTemplateId, defaultThemeId }[] — the person's spaces in the order they keep them: what a sidebar, a home page or a list of spaces draws. canAdminister is null until that space's rules have been read. A row for joining a space everybody may join comes first while the person has not (kind 'joinable', known by its spaceId, no recordId). Filter it by kind — { $: \"filter(shell.spaces, { kind: ['personal', 'shared'] })\" } for the spaces themselves — or sort it again; never rebuild the order. kind 'foreign' is something held that is not a space yet, or one whose record is still `loading`. navigation.navigateToSpace takes a row's id or spaceId. No row carries a link into its space",
       activeView:
         "string — the view open above everything: 'settings', 'profile', 'about', one of the app's own pages by its id, or another of the host's own; '' while none is. Light a rail item with shell.activeView == 'settings'",
+      viewPath:
+        "string | null — where inside the open view it stands, as a path without its query ('/users', '/spaces/space'); null before the view has said. What the page answers as parameters stays the host's. Light a rail item for one page of a view with shell.activeView == 'host' && shell.viewPath == '/users'",
       spaceSettingsOpen:
         "boolean — the panel of the space's settings is open. It is about the space on screen, so it needs no id; bind a gear's active state to it",
       assistantOpen:
@@ -1446,6 +1497,16 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       hostingEarnings:
         'HostingEarnings | null — incoming payments on the loaded history page (not lifetime revenue; may include gifts/refunds): total, count, recent[{amount, from, date}], perUser[{did, email (null when the account has none), total, count}] when payers match hosted users, scope note',
       hostingTransferReview: 'string — the transfer awaiting typed SEND confirmation; empty when none',
+      hostingTransferRecipient:
+        "string — the pending transfer's resolved recipient: a hosted user's email already read as their wallet address, so a recipient shortcut compares the review's own address, not the field. Empty when none",
+      hostMode:
+        "boolean — hosting is on for this node: the app opens the host dashboard (shell view 'host') instead of the person's own spaces; it closes when hosting is turned off",
+      hostingPayoutSupported:
+        'boolean — the node offers automatic payout. The probe checks only two things: runtime.info lists hostingAutoPayout, and the client has the hostingPayoutConfig method — the write, status, log and pay-now calls (hosting.payout*) are not probed, so a failure there surfaces as that action’s error, not as unsupported. False also while the check itself failed: it is retried (hostingPayout.probeFailed says so), so prefer a "could not check" wording over a flat "not supported", and either way offer a manual send through hostingReviewTransfer',
+      hostingPayout:
+        "{ supported, probeFailed, probeAnswered, revision, loaded, busy, error, readError, progress, enabled, address, addressConfirmed, configFresh, timesLocal, keepBalance, minAmount, maxAmount, phase, statusText, nextRun, consecutiveFailures, pausedReason, log, logRead } — automatic payout run by the node (ad4m#2274), read while the host view is open and polled every 30 s (the node pushes nothing): times and nextRun are in the person's local time; probeFailed is the support check having failed rather than answered no — it is retried and supported stays false meanwhile, and probeAnswered is false until this port's check has answered at all (say 'checking' then, not 'unsupported'); addressConfirmed is false after the address changed, until one hostingPayoutNow succeeded, and payouts stay paused until then; configFresh is the shown settings being a current read of this node — gate a payout confirmation on it; revision bumps whenever the committed settings change — bind an editor baseline or a confirmation to it, so a settings change since drops it; readError says what a re-read could not get back (an action's refusal is error — the shown values stay the last answers); phase is 'disabled' | 'noAddress' | 'awaitingConfirmation' | 'armed' | 'running' | 'failed' with statusText saying it in a sentence; log[{id, when, outcome, text, tx}] newest first, and logRead says the log was read at least once — only then does an empty log mean no payouts. Amounts are decimal strings in the ledger unit",
+      hostingDashboard:
+        "{ usersRead, users, online, onlineUsers, earned, earnedScope, balance, balanceUnit, balanceAmount, attention, recent } — the host dashboard: usersRead says the latest hosted-users read succeeded — gate user counts and 'no users' empty states on it, since without it an empty list is not known to be nobody. It is not a sticky load-completion flag: a failed poll sets it back to false while the rows it last answered remain on screen; users and online are counts (online = seen within the executor's 10-minute window); onlineUsers[{id, name (email or short DID), standing}]; earned is incoming payments on the loaded wallet page only, with earnedScope saying so, empty without a page; balance is the node's spendable amount with its unit, balanceUnit the unit the read named (the ledger's own when it named none), and balanceAmount the same as a plain decimal — only while the read was in the ledger's unit, so the payout shortcut never prepares another unit's balance as one; all three empty when unknown; attention[{text, page: 'users'|'prices'|'node'}] lists users out of credits, metered operations without a saved rate and an unreachable node; recent is the last incoming payments. Never names or content of a hosted user's spaces",
       hostingReachability:
         "{ publicUrl, status, verified, private, outcome, settled } — the public-address check: publicUrl is the current HTTPS/WSS address, restored after a desktop restart for automatic verification — only an address Verify’s endpoint check accepted is kept across starts, a typed draft stays in memory; status is the result of the last check (empty before any), shown in the reachability step; verified is the entered URL answering over HTTPS and WSS — it gates continuing past the reachability step and any 'sign up at this address' hint; private is the verified URL being reachable on a private network only (loopback, RFC1918, tailnet/local names): it can be probed but must not be published to the index; outcome is 'idle' | 'checking' | 'success' | 'failure' — where the last check stands; settled is the setup not waiting on a check for this URL — it verified on this connection. A saved address restored from an earlier run is only a candidate: it is re-checked in the background and counts as unsettled until that answers, so the dashboard draws a warning with a re-check button rather than recommending it as this node’s signup address",
 
@@ -1523,9 +1584,9 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
         '(recipient: string, amount: string): checks a transfer (Unyt wallet address uhCAk… or hosted user email; positive decimal) and holds it for confirmation',
       hostingCancelTransfer: '(): drops the held transfer',
       hostingSetUserFreeAccess:
-        "(did: string, enabled: boolean): gives or ends free access for one hosted user (hostingUserRows[].id), then re-reads the users. Ends done or refused — a committed write whose re-read failed refuses with why 'stale', and so does a retry while the read has not recovered: handle result.why in onRefused rather than repeating the old value",
+        "(did: string, enabled: boolean): gives or ends free access for one hosted user (hostingUserRows[].id), then re-reads the users. Ends done or refused. A committed write whose re-read failed refuses with the read's own error — and marks the list suspect, so the NEXT call re-reads first and refuses with why 'stale' only once that refresh succeeds: 'stale' means the write was already saved and the rows are current — handle result.why in onRefused rather than repeating the old value",
       hostingSetUserCredits:
-        "(did: string, amount: string): sets one hosted user’s credits from typed text (a number, zero or more), then re-reads the users. Same outcome contract as hostingSetUserFreeAccess — credits are an absolute assignment, so a 'stale' refusal means wait for a fresh read, not resend the old amount",
+        "(did: string, amount: string): sets one hosted user’s credits from typed text (a number, zero or more), then re-reads the users. Same outcome contract as hostingSetUserFreeAccess — 'stale' is returned only after the refresh succeeds, so it means the rows are current and the earlier write landed: close the editor on it, do not resend the old amount",
       hostingSetPayoutAddress:
         '(address: string): saves the payout address on this device; refuses text that is not an address on the ledger; empty removes it',
       hostingPublicUrlChanged:
@@ -1536,6 +1597,13 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
         '(): checks the current public URL again in the background — no busy state, no step change; the dashboard stays and hostingReachability.status says Checking…, Verified at HH:MM or the failure',
       hostingUpdateListingUrl:
         '(name?: string, description?: string, location?: string): publishes the verified URL and optional profile to the hosting-index directory',
+      hostingPayoutSetAddress:
+        '(address: string, lastFour: string): saves a new payout address only when lastFour equals its last four characters; pauses automatic payouts until one hostingPayoutNow to it succeeds; admin credential on this computer required',
+      hostingPayoutSetEnabled: '(enabled: boolean): turns automatic payout on or off; admin credential required',
+      hostingPayoutSetSchedule:
+        "(timesLocal: string, keepBalance: string, minAmount: string, maxAmount: string): saves one to four daily times given in local 'HH:MM' (comma-separated; sent to the node in UTC) and the amounts; an empty amount keeps its value; admin credential required",
+      hostingPayoutNow:
+        '(): pays out now, past the threshold and the cap, and confirms a new address when it succeeds; sends the node’s money, so confirm with the person first; admin credential required',
       hostingConfirmTransfer:
         "(confirmation: string): sends the held transfer when confirmation is 'SEND'; one send per review",
       hostingServerSet:
@@ -2153,6 +2221,8 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
     state: {
       activeView:
         "string — id of the view open above everything ('about' | 'settings' | 'profile' | 'marketplace' | 'schema-tests', or one of the app’s own pages), or '' while none is. A template reads it as shell.activeView",
+      viewPath:
+        'string | null — the path inside the open view as its router last reported it, with the query stripped — an open only asks, so it is null until the router has said. A template reads it as shell.viewPath',
       joinSpaceLink:
         "string — the address the join-a-space dialog opens holding, from whoever opened it with openJoinSpace, or ''",
       spaceSettingsOpen:

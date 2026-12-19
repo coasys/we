@@ -8,6 +8,7 @@
  */
 export {
   bootScreen,
+  hostModeTemplate,
   inboxTemplate,
   landingPageTemplate,
   marketplaceTemplate,

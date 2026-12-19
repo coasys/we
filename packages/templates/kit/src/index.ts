@@ -186,6 +186,8 @@ export {
 export { spaceFace, spaceFaceEdit } from './we/spaceFace.ts';
 export type { SpaceFaceOptions } from './we/spaceFace.ts';
 export type { RailAccountOptions } from './we/accountRail.ts';
+export { HOST_RAIL_PAGES, hostRailFooter, hostRailPages, HOSTING, unlessHosting } from './we/hostRail.ts';
+export type { HostRailOptions } from './we/hostRail.ts';
 export { typePicker, typePickerLists } from './we/typePicker.ts';
 export type { TypePickerOptions } from './we/typePicker.ts';
 export {
