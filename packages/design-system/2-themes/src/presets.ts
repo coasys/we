@@ -246,6 +246,7 @@ export const THEME_PRESETS = {
         badge: { size: { xs: '50' }, weight: 600 },
       },
       controlPaddingX: '0.75rem',
+      belowContrastFloors: ['textMuted', 'textFaint'],
       roles: {
         chrome: 'oklch(0.205 0.017 258)',
         page: 'oklch(from var(--we-role-chrome) calc(l + 0.025) c h)',
@@ -258,10 +259,12 @@ export const THEME_PRESETS = {
         borderStrong: 'oklch(0.5 0.025 258)',
         text: 'oklch(0.95 0.008 258)',
         /*
-          Muted and faint text are left to the ramp. The designs draw them at L 0.74 and 0.58, which
-          measure Lc 54 and Lc 29 on a card, under the floors of 60 and 45 every theme is held to; the
-          ramp's values are the dimmest that clear them.
+          Muted and faint text as the designs draw them, at L 0.74 and 0.58: Lc 54 and Lc 29 on a card,
+          under the floors of 60 and 45. Listed in belowContrastFloors, so the theme list says so and
+          a person who turns on recommended contrast gets the ramp's values, the dimmest that clear.
         */
+        textMuted: 'oklch(0.74 0.018 258)',
+        textFaint: 'oklch(0.58 0.02 258)',
         accent: 'oklch(0.67 0.155 255)',
         accentHover: 'oklch(0.72 0.15 255)',
         accentActive: 'oklch(0.62 0.15 255)',
@@ -311,6 +314,8 @@ export const THEME_PRESETS = {
         lightnessFloor: '0%',
         lightnessCeiling: '100%',
         roles: {
+          textMuted: 'oklch(0.45 0.02 258)',
+          textFaint: 'oklch(0.6 0.015 258)',
           chrome: 'oklch(0.955 0.006 258)',
           page: 'oklch(from var(--we-role-chrome) calc(l + 0.025) c h)',
           surfaceRaised: 'oklch(1 0 0)',
