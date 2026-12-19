@@ -226,7 +226,7 @@ const where: SchemaNode = {
         sectionHead(['Where']),
         {
           type: 'Column',
-          props: { width: '100%', height: '210px', r: '8px', overflow: 'hidden', border: '1px solid border' },
+          props: { width: '100%', height: '210px', r: '400', overflow: 'hidden', border: '1px solid border' },
           children: [
             {
               type: 'CesiumGlobe',

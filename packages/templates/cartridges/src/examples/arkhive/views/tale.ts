@@ -227,7 +227,7 @@ const map: SchemaNode = {
   props: {
     width: '100%',
     height: { $: `${WIDE_SURFACE} ? '378px' : '300px'` },
-    r: '8px',
+    r: '400',
     overflow: 'hidden',
     border: '1px solid border',
   },

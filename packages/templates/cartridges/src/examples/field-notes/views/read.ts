@@ -102,7 +102,7 @@ const opening: SchemaNode = {
       children: [
         {
           type: 'Column',
-          props: { r: '3px', overflow: 'hidden', bg: 'surface-sunken', ax: 'center' },
+          props: { r: '150', overflow: 'hidden', bg: 'surface-sunken', ax: 'center' },
           children: [
             {
               type: 'we-image',
@@ -244,7 +244,7 @@ const figure: SchemaNode = {
   type: 'Column',
   props: { gap: '200', minWidth: '0' },
   children: [
-    photo('ch.figure.src', { aspectRatio: '1.3', r: '3px' }, tone('ch')),
+    photo('ch.figure.src', { aspectRatio: '1.3', r: '150' }, tone('ch')),
     small([{ $: 'ch.caption' }], { fontSize: fl(10, 0.82, 13), lineHeight: '1.45' }),
   ],
 };

@@ -86,7 +86,7 @@ export const ideas: Block = {
                 border: $(`${VOTED} ? '1px solid accent' : '1px solid border'`),
                 hoverProps: { borderColor: 'accent' },
               },
-              icon('caret-up', { size: '16px', weight: 'bold', color: $(`${VOTED} ? 'on-accent' : 'text-muted'`) }),
+              icon('caret-up', { size: '400', weight: 'bold', color: $(`${VOTED} ? 'on-accent' : 'text-muted'`) }),
               display('24px', { color: 'inherit', lineHeight: '1' }, $(`count(${VOTES})`)),
             ),
           ),

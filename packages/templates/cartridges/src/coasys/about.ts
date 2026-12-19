@@ -414,7 +414,7 @@ const header: SchemaNode = {
                 display: 'flex',
                 ay: 'stretch',
                 height: '36px',
-                r: '18px',
+                r: '650',
                 overflow: 'hidden',
                 border: `1px solid ${HAIRLINE}`,
                 color: 'text',
@@ -588,7 +588,7 @@ function filmFrame(
     props: {
       width: '100%',
       aspectRatio: '16 / 9',
-      r: '18px',
+      r: '650',
       overflow: 'hidden',
       border: '1px solid accent-border',
       bg: 'chrome',
@@ -663,7 +663,7 @@ const heroFilm: SchemaNode = {
             mt: '200',
             maxHeight: '320px',
             overflowY: 'auto',
-            r: '12px',
+            r: '500',
             border: '1px solid border',
             bg: 'surface-sunken',
           },
@@ -769,7 +769,7 @@ const statusPill = (status: Status, color = 'text-muted'): SchemaNode => ({
     alignSelf: 'flex-start',
     px: '300',
     py: '3px',
-    r: '999px',
+    r: 'pill',
     mt: '200',
     ...(status === STATUS.next
       ? { border: '1px solid rgba(199,201,220,.55)' }
@@ -892,7 +892,7 @@ const layerCard = (layer: (typeof LAYERS)[number]): SchemaNode => ({
     // Three across where each has 260px, one per row on a phone, two and one in between.
     flex: '1 1 260px',
     minWidth: '0',
-    r: '16px',
+    r: '600',
     overflow: 'hidden',
     bg: 'rgba(27,30,69,.7)',
     border: '1px solid border',
@@ -918,7 +918,7 @@ const layerCard = (layer: (typeof LAYERS)[number]): SchemaNode => ({
             left: '12px',
             px: '300',
             py: '100',
-            r: '999px',
+            r: 'pill',
             fontSize: '100',
             fontWeight: '700',
             letterSpacing: '0.1em',

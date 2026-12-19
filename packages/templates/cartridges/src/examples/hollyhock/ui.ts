@@ -537,7 +537,7 @@ export function reactionPicker(record: string): SchemaNode {
             },
           },
         },
-        children: [icon($('kind.icon'), { size: '18px' })],
+        children: [icon($('kind.icon'), { size: '450' })],
       }),
     ],
   };

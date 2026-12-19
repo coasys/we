@@ -169,7 +169,7 @@ export const rota: Block = {
           'chore',
           row(
             { gap: '250', ay: 'center', borderBottom: '1px solid border', minWidth: '0' },
-            icon($("chore.icon ? chore.icon : 'broom'"), { size: '18px', color: 'text-muted' }),
+            icon($("chore.icon ? chore.icon : 'broom'"), { size: '450', color: 'text-muted' }),
             strong($('chore.title')),
           ),
           each(
@@ -205,7 +205,7 @@ export const rota: Block = {
                         border: '1.5px dashed danger',
                         hoverProps: { bg: 'danger-soft' },
                       },
-                      icon('plus', { size: '16px', weight: 'bold', color: 'danger-text' }),
+                      icon('plus', { size: '400', weight: 'bold', color: 'danger-text' }),
                     ),
                   ),
                 ),
@@ -329,7 +329,7 @@ export const turns: Block = {
                 r: 'full',
                 border: '1.5px dashed danger',
               },
-              icon($("next.chore.icon ? next.chore.icon : 'broom'"), { size: '20px', color: 'danger-text' }),
+              icon($("next.chore.icon ? next.chore.icon : 'broom'"), { size: '500', color: 'danger-text' }),
             ),
           ),
           col(

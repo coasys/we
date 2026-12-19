@@ -47,7 +47,7 @@ const filterButton = (label: unknown[], value: string, mark?: SchemaNode): Schem
         gap: '0.55em',
         px: fl(6, 0.7, 10),
         py: '5px',
-        r: '2px',
+        r: '100',
         border: '1px solid transparent',
         bg: { $: `local.discipline == ${value} ? 'text' : 'transparent'` },
         color: { $: `local.discipline == ${value} ? 'page' : 'text'` },
@@ -75,7 +75,7 @@ const tools: SchemaNode = {
     wrap: true,
     p: fl(7, 0.65, 12),
     border: '1.5px solid border-strong',
-    r: '5px',
+    r: '250',
     bg: 'surface',
   },
   children: [
@@ -157,7 +157,7 @@ export const plateCard = (r: string): SchemaNode =>
   pressable(openDispatch(r), {
     type: 'Column',
     children: [
-      photo(`${r}.plate.src`, { aspectRatio: '1.18', r: '5px' }, tone(r), photoStamp([date(`${r}.date`)])),
+      photo(`${r}.plate.src`, { aspectRatio: '1.18', r: '250' }, tone(r), photoStamp([date(`${r}.date`)])),
       {
         type: 'Column',
         props: { py: '250', gap: '200' },
@@ -185,7 +185,7 @@ const listRow = (r: string): SchemaNode =>
       hoverProps: { bg: 'surface' },
     },
     children: [
-      photo(`${r}.plate.src`, { height: '64px', r: '2px' }, tone(r)),
+      photo(`${r}.plate.src`, { height: '64px', r: '100' }, tone(r)),
       {
         type: 'Grid',
         props: { template: cols('145px minmax(0, 1fr) 12%', '1fr'), ay: 'center', gap: cq(1.6) },

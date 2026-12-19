@@ -27,7 +27,7 @@ export const cornerMementer: SchemaNode = {
     onClick: goTo('~/mementer'),
     p: '150',
     bg: 'surface',
-    r: '18px',
+    r: '650',
     shadow: '0 2px 12px rgb(0 0 0 / 0.18)',
   },
   children: [cornerDial],

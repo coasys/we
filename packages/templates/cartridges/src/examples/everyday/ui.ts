@@ -165,7 +165,7 @@ export const button = (
       onClick,
       ...opts.props,
     },
-    children: [...(opts.icon ? [icon(opts.icon, { size: '16px' })] : []), ...(label ? [label] : [])],
+    children: [...(opts.icon ? [icon(opts.icon, { size: '400' })] : []), ...(label ? [label] : [])],
   }) as unknown as SchemaNode;
 
 export const primary = (label: string | Expr, onClick: unknown, iconName?: string): SchemaNode =>

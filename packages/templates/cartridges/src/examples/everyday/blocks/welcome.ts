@@ -307,7 +307,7 @@ export const invitation: Block = {
           `local.going.exists(g, g.node == ${NEXT_EVENT}.id && g.agent in identity.ownDids)`,
           row(
             { gap: '200', ay: 'center' },
-            icon('check-circle', { size: '20px', weight: 'fill', color: 'on-inverse' }),
+            icon('check-circle', { size: '500', weight: 'fill', color: 'on-inverse' }),
             t({ fontSize: '300', fontWeight: 'semibold', color: 'on-inverse' }, 'See you there'),
           ),
           primary(

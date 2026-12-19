@@ -261,7 +261,7 @@ const mobileCard: SchemaNode = {
         bg: 'surface-inverse',
         color: 'on-inverse',
         border: '1px solid #d8d8d8',
-        r: '4px',
+        r: '200',
         shadow: 'md',
         pointerEvents: 'auto',
       },
@@ -333,7 +333,7 @@ const footer: SchemaNode = {
       props: {
         flex: '1 1 300px',
         minHeight: '29px',
-        r: '3px',
+        r: '150',
         bgImage:
           'linear-gradient(90deg, #3b2a6b, #1c5fa8 18%, #1f9e8f 34%, #8fbf3a 50%, #f2c230 64%, #e8692c 80%, #b0234a)',
         filter: 'grayscale(1)',

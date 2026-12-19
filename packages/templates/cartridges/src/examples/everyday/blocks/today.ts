@@ -299,7 +299,7 @@ export const yourJobs: Block = {
                 bg: $("job.status == 'done' ? 'success' : 'transparent'"),
                 hoverProps: { borderColor: 'success' },
               },
-              when("job.status == 'done'", icon('check', { size: '14px', weight: 'bold', color: 'surface' })),
+              when("job.status == 'done'", icon('check', { size: '350', weight: 'bold', color: 'surface' })),
             ),
           ),
           t(

@@ -116,9 +116,9 @@ const MY_FLAT = 'local.flats.find(f, f.resident in identity.ownDids)';
 const PLATE = `[first(split(spaceSettings.currentSpace.name ?? '', ' '))].map(w, count(split(w, '')) > 3 ? first(split(w, '')) : w)[0]`;
 export const plate = (props: Record<string, unknown> = {}): SchemaNode =>
   row(
-    { bg: 'blue', color: 'on-inverse', r: '5px', p: '50', flex: '0 0 auto', ...props },
+    { bg: 'blue', color: 'on-inverse', r: '250', p: '50', flex: '0 0 auto', ...props },
     row(
-      { border: '1px solid currentColor', r: '4px', px: '200', height: '30px', ay: 'center' },
+      { border: '1px solid currentColor', r: '200', px: '200', height: '30px', ay: 'center' },
       display('19px', { color: 'inherit', fontWeight: '800', lineHeight: '1' }, $(PLATE)),
     ),
   );
@@ -132,7 +132,7 @@ const NEXT_TURN = 'local.turns.find(x, x.chore == chore.id && x.date >= today())
 const front = (asked: string): SchemaNode =>
   col(
     { width: '100%', maxWidth: '520px', mx: 'auto' },
-    row({ width: '100%', height: '14px', bg: 'accent-active', r: '4px', position: 'relative', zIndex: '1' }),
+    row({ width: '100%', height: '14px', bg: 'accent-active', r: '200', position: 'relative', zIndex: '1' }),
     row(
       { width: '100%', px: '250', mt: '-6px' },
       col(
@@ -178,7 +178,7 @@ const front = (asked: string): SchemaNode =>
                           ax: 'center',
                           ay: 'center',
                         },
-                        icon('hand-palm', { size: '26px', weight: 'fill', color: 'on-danger' }),
+                        icon('hand-palm', { size: '650', weight: 'fill', color: 'on-danger' }),
                       ),
                     ),
                   ),
@@ -605,7 +605,7 @@ const talking: SchemaNode = each(
             $(`${firstNameOf('proposal.author')} + ', ' + ${replies('proposal')}`),
           ),
         ),
-        icon($("local.open == proposal.id ? 'caret-up' : 'caret-down'"), { size: '16px', color: 'text-muted' }),
+        icon($("local.open == proposal.id ? 'caret-up' : 'caret-down'"), { size: '400', color: 'text-muted' }),
       ),
     ),
     when(

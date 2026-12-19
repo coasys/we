@@ -64,7 +64,7 @@ const TOKEN_PROPS: Record<string, string[]> = {
   letterSpacing: ['tight', 'wide'],
   // 'card' is no radius name (cards are the surface family) and the validator refuses it; kept as the
   // case pinning what a resolver emits for an unknown name — a var() no theme declares.
-  r: ['0', '200', '300', '400', '500', '600', 'surface', 'control', 'card', 'full'],
+  r: ['0', '200', '300', '400', '500', '600', '650', 'pill', 'surface', 'control', 'card', 'full'],
   rbl: ['500'],
   rbr: ['500'],
   shadow: ['lg'],

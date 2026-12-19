@@ -65,7 +65,7 @@ const cover: SchemaNode = withValue(
     props: {
       position: 'relative',
       aspectRatio: '2.24',
-      r: '6px',
+      r: '300',
       overflow: 'hidden',
       mdUpProps: { height: TOP, aspectRatio: 'auto' },
     },
@@ -89,7 +89,7 @@ const cover: SchemaNode = withValue(
           pt: cq(0.38),
           pb: cq(0.45),
           border: '1.5px solid border-strong',
-          r: '7px',
+          r: '350',
           bg: 'rgba(208, 208, 208, 0.79)',
         },
         children: [
@@ -179,7 +179,7 @@ const featureSpread: SchemaNode = withValue(slot('portrait'), 'p', {
       openDispatch('p'),
       photo(
         'p.plate.src',
-        { aspectRatio: '0.687', r: '6px' },
+        { aspectRatio: '0.687', r: '300' },
         MONO_TONE,
         photoStamp([{ $: 'p.discipline.name' }], true),
       ),
@@ -261,7 +261,7 @@ const essayPair: SchemaNode = {
         },
         pressable(
           openDispatch('e'),
-          photo('e.plate.src', { aspectRatio: '1.13', r: '6px' }, tone('e'), photoStamp([{ $: 'e.discipline.name' }])),
+          photo('e.plate.src', { aspectRatio: '1.13', r: '300' }, tone('e'), photoStamp([{ $: 'e.discipline.name' }])),
         ),
       ],
     }),
@@ -270,7 +270,7 @@ const essayPair: SchemaNode = {
 
 const registerStrip: SchemaNode = {
   type: 'Row',
-  props: { ax: 'between', ay: 'center', mt: G, p: cq(1.1), r: '5px', bg: 'surface-sunken', gap: '300' },
+  props: { ax: 'between', ay: 'center', mt: G, p: cq(1.1), r: '250', bg: 'surface-sunken', gap: '300' },
   children: [
     {
       type: 'we-text',
@@ -394,7 +394,7 @@ const leadMeta: SchemaNode[] = [
         props: {
           gap: '5px',
           p: '250',
-          r: '4px',
+          r: '200',
           bg: 'surface-inverse',
           color: 'on-inverse',
           hoverProps: { bg: '#303030' },
@@ -622,7 +622,7 @@ const surveyFile: SchemaNode = withValue(
   'st',
   pressable(openDispatch('st'), {
     type: 'Column',
-    props: { p: cq(0.8), r: '6px', bg: 'surface' },
+    props: { p: cq(0.8), r: '300', bg: 'surface' },
     children: [
       headline(['Survey file'], fl(18, 1.55, 29), { lineHeight: '1' }),
       {
@@ -658,7 +658,7 @@ const field = (label: string, key: string, flex = '1'): SchemaNode => ({
     fontSize: '150',
     bg: 'transparent',
     border: '1px solid text',
-    r: '2px',
+    r: '100',
   },
 });
 
@@ -881,7 +881,7 @@ const articlesDesk: SchemaNode = {
             children: [
               photo(
                 'lead.plate.src',
-                { height: '100%', minHeight: '220px', r: '4px' },
+                { height: '100%', minHeight: '220px', r: '200' },
                 { filter: 'grayscale(1) contrast(1.035)', hoverProps: { filter: 'none' } },
               ),
               {
@@ -922,7 +922,7 @@ const articlesDesk: SchemaNode = {
                     borderBottom: '1px solid border',
                   },
                   children: [
-                    photo('r.plate.src', { aspectRatio: '1.7', r: '2px' }, tone('r')),
+                    photo('r.plate.src', { aspectRatio: '1.7', r: '100' }, tone('r')),
                     {
                       type: 'Column',
                       props: { gap: '100', minWidth: '0' },
