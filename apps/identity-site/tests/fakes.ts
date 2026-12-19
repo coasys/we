@@ -165,9 +165,15 @@ export class FakeStore {
     if (Number(url.searchParams.get('wait') ?? 0) > 8) return bad('wait-over-8s');
     if (path === `/v1/logs/${this.scid}`) {
       // The real store lets a browser keep the head page for 10 s (`cache-control: public, max-age=10`):
-      // a read that does not ask to revalidate gets the copy the browser kept.
+      // a read that does not ask to revalidate gets the copy the browser kept. A direct call carries
+      // the mode in `init`; behind the HTTP servers of the browser tests the browser sends it as
+      // `cache-control: max-age=0` (Chromium) or `no-cache`, and `new Request` of a Node listener has no `init`.
+      const revalidates =
+        init?.cache === 'no-cache' ||
+        request.cache === 'no-cache' ||
+        /no-cache|max-age=0/.test(`${request.headers.get('cache-control')} ${request.headers.get('pragma')}`);
       const kept = this.browserCache.get(request.url);
-      if (kept && init?.cache !== 'no-cache') return json(kept);
+      if (kept && !revalidates) return json(kept);
       const log = this.claimed ? world.logAfter : world.logBefore;
       const page = { events: log.slice(Number(url.searchParams.get('from') ?? 0)) };
       this.browserCache.set(request.url, page);
