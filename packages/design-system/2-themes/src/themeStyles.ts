@@ -332,6 +332,12 @@ function namedThemeParameters(name: string): ThemeOverrides | undefined {
  * is resolved where it is declared: a space theme's own `--we-font-family` has to be read on the
  * space's wrapper, or its text would inherit a face resolved against the document's theme.
  */
+/** What a theme that states a body size sets its running text in. */
+const BODY_FONT_SIZE = 'var(--we-type-body-size)';
+
+/** The documents whose `<body>` this module sized, so a later theme with no body size can undo it. */
+const sizedBodies = new WeakSet<Document>();
+
 export const BODY_TYPE: Record<string, string> = {
   'font-family': 'var(--we-type-body-family, var(--we-font-family))',
   'font-weight': 'var(--we-type-body-weight, normal)',
@@ -449,12 +455,6 @@ export function themeParametersToStyle(overrides: ThemeOverrides): Record<string
 
   // Type roles and component overrides: plain variables, read by chains where components draw.
   Object.assign(style, BODY_TYPE);
-  /*
-    The body's size only where a theme states one. Unstated, text keeps the size it inherits, as it
-    always has; stated, the theme's running text is that size wherever the theme applies, which is
-    what a design's body size means. Without this the role's size reached only `we-text variant="body"`.
-  */
-  if (theme.typeStyles?.body?.size !== undefined) style['font-size'] = 'var(--we-type-body-size)';
   writeScales(theme, style);
   writeTypeStyles(theme, style);
   Object.assign(style, clearedComponentVars());
@@ -597,6 +597,14 @@ export function themeParametersToStyle(overrides: ThemeOverrides): Record<string
     style['font-size'] = `${theme.fontScale * 16}px`;
     style[SCOPED_FONT_SCALE_VAR] = String(theme.fontScale);
   }
+  /*
+    The body's size only where a theme states one. Unstated, text keeps the size it inherits, as it
+    always has; stated, the theme's running text is that size wherever the theme applies, which is
+    what a design's body size means. Without this the role's size reached only `we-text variant="body"`.
+    After the font scale: below the document the steps carry the scale themselves, so the scope's own
+    size is the body's. At the document `applyThemeVars` moves it to the body (see there).
+  */
+  if (theme.typeStyles?.body?.size !== undefined) style['font-size'] = BODY_FONT_SIZE;
 
   /*
     No parameter may fetch.
@@ -763,6 +771,27 @@ export function applyThemeVars(root: HTMLElement, asked: ThemeOverrides, options
   else root.removeAttribute?.(TEXTURE_ATTRIBUTE);
   // The font scale: the root font size at the document, the scoped variable anywhere below it.
   if (root === root.ownerDocument?.documentElement) delete styles[SCOPED_FONT_SCALE_VAR];
+  /*
+    The body's size, at the document, on <body> rather than <html>. Every rem is the root's font
+    size, so a body size written there moved every step a theme or template names: under a 17px body,
+    text set at '250' drew at 16px rather than 15, and every space step grew with it. The root keeps
+    the font scale's size, which is meant to move them.
+  */
+  const page = root === root.ownerDocument?.documentElement ? root.ownerDocument : undefined;
+  if (page) {
+    const sizesBody = styles['font-size'] === BODY_FONT_SIZE;
+    if (sizesBody) {
+      if (theme.fontScale !== undefined) styles['font-size'] = `${theme.fontScale * 16}px`;
+      else delete styles['font-size'];
+    }
+    if (sizesBody && page.body) {
+      page.body.style.setProperty('font-size', BODY_FONT_SIZE);
+      sizedBodies.add(page);
+    } else if (sizedBodies.has(page)) {
+      page.body?.style.removeProperty('font-size');
+      sizedBodies.delete(page);
+    }
+  }
   const previous = appliedThemeVars.get(root);
 
   /*

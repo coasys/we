@@ -153,6 +153,29 @@ describe('the font scale', () => {
     expect(props.has(SCOPED_FONT_SCALE_VAR)).toBe(false);
   });
 
+  it("sizes the document's body, never its root, by a body size, so rem and every step stay put", () => {
+    const root = document.documentElement;
+    applyThemeVars(root, { typeStyles: { body: { size: '17px' } } });
+    expect(root.style.getPropertyValue('font-size')).toBe('');
+    expect(document.body.style.getPropertyValue('font-size')).toBe('var(--we-type-body-size)');
+    // With a font scale the root takes the scale's size, and the body still the body's.
+    applyThemeVars(root, { typeStyles: { body: { size: '17px' } }, fontScale: 1.25 });
+    expect(root.style.getPropertyValue('font-size')).toBe('20px');
+    expect(document.body.style.getPropertyValue('font-size')).toBe('var(--we-type-body-size)');
+    // A theme with no body size takes the body's size away again.
+    applyThemeVars(root, {});
+    expect(root.style.getPropertyValue('font-size')).toBe('');
+    expect(document.body.style.getPropertyValue('font-size')).toBe('');
+  });
+
+  it('sizes a scope by its body size over its font scale, which the steps already carry', () => {
+    const scope = document.createElement('div');
+    document.body.append(scope);
+    applyThemeVars(scope, { typeStyles: { body: { size: '17px' } }, fontScale: 1.25 });
+    expect(scope.style.getPropertyValue('font-size')).toBe('var(--we-type-body-size)');
+    scope.remove();
+  });
+
   it('scales the font-size and spacing steps below the document, where rem cannot move', () => {
     const { el, props } = element(false);
     applyThemeVars(el, { fontScale: 1.25 });
