@@ -91,7 +91,9 @@ export function button(
       variant: 'soft',
       size: 'sm',
       disabled: value('hostingWizard.busy'),
-      onClick: { $invoke: `weApp.runtime.${action}`, args },
+      // A refusal is the store's to show (the step's error, the block reason, the progress line),
+      // so it is handled here rather than logged as an unhandled failure.
+      onClick: { $invoke: `weApp.runtime.${action}`, args, onRefused: [] },
       ...extra,
     },
     children: [label],
@@ -328,7 +330,8 @@ const enableRow: SchemaNode = {
         label: 'Host other people on this computer?',
         checked: value('hostingEnabled'),
         disabled: { $: 'weApp.runtime.hostingWizard.busy || weApp.runtime.hostingWizard.blockReason' },
-        onChange: { $invoke: 'weApp.runtime.hostingSetEnabled', args: [{ $: 'event.detail' }] },
+        // A refusal (an older executor's custody block) is drawn by the section from the store.
+        onChange: { $invoke: 'weApp.runtime.hostingSetEnabled', args: [{ $: 'event.detail' }], onRefused: [] },
       },
     },
   ],
