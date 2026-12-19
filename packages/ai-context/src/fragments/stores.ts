@@ -88,8 +88,6 @@ export const storeEntries: StoreEntry[] = [
       hostingAccount: { type: 'object', properties: ['email', 'stage'] },
       hostingFreeAccess: { type: 'boolean' },
       hostingLedger: { type: 'object', properties: ['currency', 'unit', 'addressHint'] },
-      hostingWallet: { type: 'string' },
-      hostingHistory: { type: 'string' },
       hostingSnapshot: {
         type: 'object',
         properties: [
@@ -108,8 +106,29 @@ export const storeEntries: StoreEntry[] = [
       },
       hostingUsers: {
         type: 'array',
-        properties: ['id', 'email', 'credits', 'freeAccess', 'lastSeen', 'walletAddress'],
+        properties: ['id', 'email', 'credits', 'freeAccess', 'lastSeen', 'walletAddress', 'perspectiveCount'],
       },
+      hostingUserRows: {
+        type: 'array',
+        properties: [
+          'id',
+          'name',
+          'lastSeen',
+          'online',
+          'standing',
+          'credits',
+          'freeAccess',
+          'paid',
+          'perspectives',
+          'walletAddress',
+        ],
+      },
+      hostingUsersSummary: { type: 'object', properties: ['total', 'online', 'metered', 'free'] },
+      hostingWalletView: {
+        type: 'object',
+        properties: ['balance', 'proposed', 'feesOwed', 'address', 'incoming', 'outgoing', 'entries', 'scope'],
+      },
+      hostingPayoutAddress: { type: 'string' },
       hostingRates: {
         type: 'object',
         properties: ['rows', 'unmetered', 'unsaved'],
@@ -161,7 +180,7 @@ export const storeEntries: StoreEntry[] = [
       hostingTransferReview: { type: 'string' },
       hostingReachability: {
         type: 'object',
-        properties: ['publicUrl', 'status', 'verified', 'private', 'outcome'],
+        properties: ['publicUrl', 'status', 'verified', 'private', 'outcome', 'settled'],
       },
       hostingServer: {
         type: 'object',
@@ -221,6 +240,9 @@ export const storeEntries: StoreEntry[] = [
       'hostingPayoutSetEnabled',
       'hostingPayoutSetSchedule',
       'hostingPayoutNow',
+      'hostingSetUserFreeAccess',
+      'hostingSetUserCredits',
+      'hostingSetPayoutAddress',
       'hostingServerSet',
       'hostingChooseServerFile',
       'hostingSaveServerSettings',
@@ -1452,15 +1474,19 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       hostingFreeAccess: 'boolean — global free hosting; bypasses billing for every hosted user',
       hostingLedger:
         '{ currency, unit, addressHint } | null — what the node’s ledger is called, the unit amounts are in and how an address on it looks; name them from here, never by hand. Null on a node that cannot charge',
-      hostingWallet:
-        'string — readable operator balance (two decimals, in the ledger unit), with field-by-field fallback',
-      hostingHistory: 'string — readable transaction rows with signed amounts, directions and UTC dates',
       hostingSnapshot:
         'HostingSnapshot | null — installed and bundled DNA, key, joined provision, network, install errors and ledger',
       hostingUsers:
         'HostingUser[] — hosted accounts and their credits, not the index account; an account is keyed by its DID (id) and its email may be null',
+      hostingUserRows:
+        'HostingUserRow[] — hosted users for display, online first, then most recently seen: id (DID), name (email, else shortened DID), lastSeen ("3 min ago" | "Never"), online (seen within 10 minutes, the executor’s own window; there is no live presence signal), standing ("Free access" | "Metered · N credits"), credits, freeAccess, paid (what they paid on the loaded wallet page, empty when none is attributed), perspectives ("3 spaces", empty when unknown), walletAddress. No sign-up date: the node does not record one',
+      hostingUsersSummary: '{ total, online, metered, free } — counts over hostingUserRows',
+      hostingWalletView:
+        '{ balance, proposed, feesOwed, address, incoming, outgoing, entries, scope } — the operator wallet: balance formatted with unit (`1,020.00 HF`; empty when unreadable); proposed and feesOwed are one plain line each, empty when the ledger names none; address is the node’s own ledger key to receive at; incoming/outgoing are { total, count } of settled transfers on the loaded history page only (offers still waiting and refused ones are listed but not counted); entries[{ key, direction "in"|"out", label ("Received", "Sent", "Sending", "Incoming proposal", "Rejected"), amount (signed, with unit), counterparty (hosted user email when the address is theirs, else shortened address), date (device-local), details (label: value lines for an opened row) }], one per transfer; scope says what the totals cover',
+      hostingPayoutAddress:
+        'string — the operator’s payout address, saved on this device only (the node stores none); prefill the transfer recipient from it',
       hostingRates:
-        '{ rows, unmetered, unsaved } — the price table: rows is HostingRateRow[] — one row per operation the node bills, as the backend lists them: key, label, unit (what one price buys: per link, per token…), saved (null when unsaved), effective (saved, else what the node bills unsaved), suggested, summary; unmetered is HostingRate[] — saved rates no billing path reads (old free-text keys, deleted models); unsaved is some metered key having no saved rate',
+        '{ rows, unmetered, unsaved } — the price table: rows is HostingRateRow[] — one row per operation the node bills, as the backend lists them: key, label, unit (what one price buys: per link, per token…), saved (null when unsaved), effective (saved, else what the node bills unsaved), plain (effective as plain decimal text, for an edit field), suggested, summary; unmetered is HostingRate[] — saved rates no billing path reads (old free-text keys, deleted models); unsaved is some metered key having no saved rate',
       hostingEarnings:
         'HostingEarnings | null — incoming payments on the loaded history page (not lifetime revenue; may include gifts/refunds): total, count, recent[{amount, from, date}], perUser[{did, email (null when the account has none), total, count}] when payers match hosted users, scope note',
       hostingTransferReview: 'string — the transfer awaiting typed SEND confirmation; empty when none',
@@ -1473,7 +1499,7 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       hostingDashboard:
         "{ usersRead, users, online, onlineUsers, earned, earnedScope, balance, balanceAmount, attention, recent } — the host dashboard: usersRead says the hosted-users read answered at least once — gate user counts and 'no users' empty states on it, since before it an empty list is not known to be nobody; users and online are counts (online = seen within the executor's 10-minute window); onlineUsers[{id, name (email or short DID), standing}]; earned is incoming payments on the loaded wallet page only, with earnedScope saying so, empty without a page; balance is the node's spendable amount with its unit and balanceAmount the same as a plain decimal (for a payout's amount), both empty when unknown; attention[{text, page: 'users'|'prices'|'node'}] lists users out of credits, metered operations without a saved rate and an unreachable node; recent is the last incoming payments. Never names or content of a hosted user's spaces",
       hostingReachability:
-        "{ publicUrl, status, verified, private, outcome } — the public-address check: publicUrl is the current HTTPS/WSS address, restored after a desktop restart for automatic verification — only an address Verify’s endpoint check accepted is kept across starts, a typed draft stays in memory; status is the result of the last check (empty before any), shown in the reachability step; verified is the entered URL answering over HTTPS and WSS — it gates continuing past the reachability step; private is the verified URL being reachable on a private network only (loopback, RFC1918, tailnet/local names): it can be probed but must not be published to the index; outcome is 'idle' | 'checking' | 'success' | 'failure' — where the last check stands",
+        "{ publicUrl, status, verified, private, outcome, settled } — the public-address check: publicUrl is the current HTTPS/WSS address, restored after a desktop restart for automatic verification — only an address Verify’s endpoint check accepted is kept across starts, a typed draft stays in memory; status is the result of the last check (empty before any), shown in the reachability step; verified is the entered URL answering over HTTPS and WSS — it gates continuing past the reachability step; private is the verified URL being reachable on a private network only (loopback, RFC1918, tailnet/local names): it can be probed but must not be published to the index; outcome is 'idle' | 'checking' | 'success' | 'failure' — where the last check stands; settled is the setup not waiting on a check: the URL verified, or it is the address an earlier run verified, re-checked in the background after a restart — the dashboard shows while that runs or after it fails, so draw a warning with status and a re-check button there instead of sending the operator back to the reachability step",
 
       canManageTrust: 'boolean — gate the trusted-agents section on this',
       canManageNetwork: 'boolean — gate the peer-network section on this',
@@ -1548,10 +1574,18 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       hostingReviewTransfer:
         '(recipient: string, amount: string): checks a transfer (agent key or hosted user email; positive decimal) and holds it for confirmation',
       hostingCancelTransfer: '(): drops the held transfer',
+      hostingSetUserFreeAccess:
+        '(did: string, enabled: boolean): gives or ends free access for one hosted user (hostingUserRows[].id), then re-reads the users',
+      hostingSetUserCredits:
+        '(did: string, amount: string): sets one hosted user’s credits from typed text (a number, zero or more), then re-reads the users',
+      hostingSetPayoutAddress:
+        '(address: string): saves the payout address on this device; refuses text that is not an address on the ledger; empty removes it',
       hostingPublicUrlChanged:
         '(input: string): records an edited public URL (in memory only, never stored) and clears the previous verification',
       hostingVerifyReachability:
         '(input: string): checks that the public URL answers this node over HTTPS and WSS. Refuses an address the node’s endpoint check rejects (credentials, query) before storing or probing it, then checks the files the server settings name — a file the node could not read, or a file check that failed or could not settle, is reported instead of probing',
+      hostingRecheckReachability:
+        '(): checks the current public URL again in the background — no busy state, no step change; the dashboard stays and hostingReachability.status says Checking…, Verified at HH:MM or the failure',
       hostingUpdateListingUrl:
         '(name?: string, description?: string, location?: string): publishes the verified URL and optional profile to the hosting-index directory',
       hostingPayoutSetAddress:

@@ -8,6 +8,7 @@ import type {
   HostingRate,
   HostingSnapshot,
   HostingUser,
+  HostingWallet,
 } from '@we/backend-shared';
 import type { ReactivityPort } from '@we/reactivity';
 
@@ -22,7 +23,6 @@ import type { PlatformStorage, PlatformTimers } from '../../platform/port';
 import type { RuntimeStore } from '../RuntimeStore';
 import { deriveHostingDashboard } from './hostingDashboard';
 import { summarizeEarnings } from './hostingEarnings';
-import { formatHostingHistory, formatHostingWallet } from './hostingLedgerFormat';
 import {
   type HostingRateRow,
   meteredRateRows,
@@ -33,6 +33,8 @@ import {
   withUnit,
 } from './hostingRates';
 import { describeTransfer, reviewTransfer, TRANSFER_CONFIRMATION, type TransferReview } from './hostingTransfer';
+import { hostingUserRows, hostingUsersSummary } from './hostingUsersView';
+import { hostingWalletView } from './hostingWalletView';
 
 export type HostingMembers = Pick<
   RuntimeStore,
@@ -40,6 +42,7 @@ export type HostingMembers = Pick<
   | 'hostingReachability'
   | 'hostingPublicUrlChanged'
   | 'hostingVerifyReachability'
+  | 'hostingRecheckReachability'
   | 'hostingUpdateListingUrl'
   | 'hostingWizard'
   | 'hostingError'
@@ -56,8 +59,6 @@ export type HostingMembers = Pick<
   | 'hostingRawRates'
   | 'hostingRates'
   | 'hostingUsers'
-  | 'hostingWallet'
-  | 'hostingHistory'
   | 'hostingLoad'
   | 'hostingSignup'
   | 'hostingLogin'
@@ -78,6 +79,13 @@ export type HostingMembers = Pick<
   | 'hostMode'
   | 'hostingReadEnabled'
   | 'hostingDashboard'
+  | 'hostingUserRows'
+  | 'hostingUsersSummary'
+  | 'hostingWalletView'
+  | 'hostingSetUserFreeAccess'
+  | 'hostingSetUserCredits'
+  | 'hostingPayoutAddress'
+  | 'hostingSetPayoutAddress'
 >;
 
 export type HostingWizardStep =
@@ -113,6 +121,12 @@ export interface HostingReachabilityView {
   private: boolean;
   /** Where the last reachability check stands: idle, checking, success or failure. */
   outcome: 'idle' | 'checking' | 'success' | 'failure';
+  /**
+   * The setup does not wait on a check for this URL: it verified, or it is the address restored
+   * from an earlier verified run (re-checked in the background on load). The dashboard shows while
+   * that re-check runs or after it fails, with a warning instead of the reachability step.
+   */
+  settled: boolean;
 }
 
 /** The hosting-index account, as the template reads it. */
@@ -144,6 +158,7 @@ export function deriveWizardStep(s: {
   pricesConfirmed: boolean;
   ratesUnsaved: boolean;
   editing: HostingWizardStep | null;
+  /** The URL verified, or is the restored one an earlier run verified (see `HostingReachabilityView.settled`). */
   reachabilityVerified?: boolean;
 }): HostingWizardStep {
   if (s.enabled !== true) return 'off';
@@ -179,9 +194,20 @@ export interface HostingDeps {
    */
   checkServerFiles?: () => Promise<string | null>;
   index?: HostingIndexClient;
-  /** The clock the dashboard counts online users by; without it nobody counts as online. */
+  /**
+   * The Hosting page is on screen: while it is and hosting is on, hosted users and the wallet are
+   * re-read every {@link HOSTING_POLL_MS}. Absent: no polling.
+   */
+  live?: () => boolean;
+  /**
+   * The clock "last seen" and "online" are measured against (`platform.now`). Absent: nobody is
+   * shown online and "last seen" is the node's own timestamp, not an age.
+   */
   now?: () => number;
 }
+
+/** How often the open Hosting page re-reads hosted users and the wallet. */
+export const HOSTING_POLL_MS = 60_000;
 
 /** What a step that needs the ledger says on a node that has none. */
 export const NO_LEDGER = 'This node cannot charge for hosting: it has no ledger to join. It can still host for free.';
@@ -204,6 +230,17 @@ export interface HostingLedgerNames {
 
 /** Storage key of the public URL the operator typed. */
 export const HOSTING_PUBLIC_URL_KEY = 'we.hosting.publicUrl';
+/** Storage key of the operator's payout address. Kept on this device only; the node stores none. */
+export const HOSTING_PAYOUT_ADDRESS_KEY = 'we.hosting.payoutAddress';
+
+/** Credits as an operator typed them: a finite number, zero or more; otherwise why not. */
+export function parseCredits(text: string): number | string {
+  const trimmed = text.trim();
+  const n = Number(trimmed);
+  if (trimmed === '' || !Number.isFinite(n)) return 'Enter the credits as a number.';
+  if (n < 0) return 'Credits cannot be negative.';
+  return n;
+}
 
 /**
  * Whether `input` may be written to storage: an address without credentials, query or fragment
@@ -247,13 +284,21 @@ export function createHosting(deps: HostingDeps): HostingMembers {
   const [blockDetails, setBlockDetails] = r.signal('');
   const [blockRemedy, setBlockRemedy] = r.signal('');
   const [publicUrl, setPublicUrl] = r.signal(storedPublicUrl(deps));
+  // The address an earlier run verified and stored: the setup does not hold on it again after a
+  // restart; it is re-checked in the background instead. Cleared when the field is cleared.
+  const [restoredUrl, setRestoredUrl] = r.signal(r.untrack(publicUrl));
   const [verifiedUrl, setVerifiedUrl] = r.signal('');
   const [verifiedReach, setVerifiedReach] = r.signal<'' | 'private' | 'public'>('');
   const [reachabilityStatus, setReachabilityStatus] = r.signal('Not verified.');
   const [reachabilityOutcome, setReachabilityOutcome] = r.signal<'idle' | 'checking' | 'success' | 'failure'>('idle');
   const reachabilityVerified = r.memo(() => !!verifiedUrl() && verifiedUrl() === publicUrl());
   const reachabilityPrivate = r.memo(() => reachabilityVerified() && verifiedReach() === 'private');
+  const reachabilitySettled = r.memo(
+    () => reachabilityVerified() || (!!restoredUrl() && restoredUrl() === publicUrl()),
+  );
   let probeGeneration = 0;
+  /** The restored URL was re-checked on this connection already. */
+  let autoChecked = false;
   const [busy, setBusy] = r.signal(false);
   const [error, setError] = r.signal('');
   const [progress, setProgress] = r.signal('');
@@ -270,12 +315,15 @@ export function createHosting(deps: HostingDeps): HostingMembers {
   const [users, setUsers] = r.signal<HostingUser[]>([]);
   /** Whether the hosted-users read has answered; until it has, an empty `users` is not "nobody". */
   const [usersRead, setUsersRead] = r.signal(false);
-  const [wallet, setWallet] = r.signal('');
   /** The newest structured balance known — from the snapshot read, then each successful wallet read. */
   const [balance, setBalance] = r.signal<HostingBalance | null>(null);
-  const [history, setHistory] = r.signal('');
   const [models, setModels] = r.signal<HostingModel[]>([]);
   const [rawHistory, setRawHistory] = r.signal<HostingHistory | null>(null);
+  const [rawWallet, setRawWallet] = r.signal<HostingWallet | null>(null);
+  const clock = deps.now ?? (() => Number.NaN);
+  /** When users were last read: "last seen" is measured against it, so it moves with each read. */
+  const [readAt, setReadAt] = r.signal(clock());
+  const [payout, setPayout] = r.signal(deps.storage?.getItem(HOSTING_PAYOUT_ADDRESS_KEY) ?? '');
   const [transfer, setTransfer] = r.signal<TransferReview | null>(null);
   /** The ledger's names, or null on a node with none. */
   const ledgerNames = r.memo((): HostingLedgerNames | null => {
@@ -312,7 +360,7 @@ export function createHosting(deps: HostingDeps): HostingMembers {
   const ratesUnsaved = r.memo(() => rateRows().some((row) => row.saved === null));
   const wizardStep = r.memo(() =>
     deriveWizardStep({
-      reachabilityVerified: reachabilityVerified(),
+      reachabilityVerified: reachabilitySettled(),
       enabled: enabled(),
       joined: snapshot()?.joined === true,
       free: free(),
@@ -345,6 +393,7 @@ export function createHosting(deps: HostingDeps): HostingMembers {
     heldPort = port;
     signOut();
     probeGeneration++;
+    autoChecked = false;
     setVerifiedUrl('');
     setVerifiedReach('');
     setReachabilityStatus('Not verified.');
@@ -357,11 +406,10 @@ export function createHosting(deps: HostingDeps): HostingMembers {
     setRates([]);
     setUsers([]);
     setUsersRead(false);
-    setWallet('');
     setBalance(null);
-    setHistory('');
     setModels([]);
     setRawHistory(null);
+    setRawWallet(null);
     setTransfer(null);
     commitEnabled(null);
     setBlockReason('');
@@ -451,17 +499,112 @@ export function createHosting(deps: HostingDeps): HostingMembers {
     const results = await Promise.allSettled([ledger.wallet(), ledger.history()]);
     if (!current()) return;
     if (results[0].status === 'fulfilled') {
-      setWallet(formatHostingWallet(results[0].value, ledger.unit));
+      setRawWallet(results[0].value);
       // The structured balance too, so the dashboard's fields move with a successful wallet read.
       setBalance(results[0].value.balance);
     }
     if (results[1].status === 'fulfilled') {
       setRawHistory(results[1].value);
-      setHistory(formatHostingHistory(results[1].value, ledger.unit));
     }
     const failure = results.find((result) => result.status === 'rejected');
     if (failure?.status === 'rejected') throw failure.reason;
   }
+  /** `HH:MM` on the device's clock, or `` without one. */
+  function clockTime(): string {
+    const ms = deps.now?.();
+    if (ms === undefined || !Number.isFinite(ms)) return '';
+    const d = new Date(ms);
+    return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+  }
+  /**
+   * The reachability check: the node's endpoint check, then the files the server settings name,
+   * then the HTTPS/WSS probe with its time limits. `background` is the automatic re-check of a
+   * restored address: it says when it verified, and leaves the progress line alone.
+   */
+  async function probeReachability(
+    port: HostingAdminPort,
+    input: string,
+    current: () => boolean,
+    background: boolean,
+  ): Promise<void> {
+    setPublicUrl(input);
+    setVerifiedUrl('');
+    setVerifiedReach('');
+    const attempt = ++probeGeneration;
+    // The node's endpoint check first: a refused address (credentials, plain http) is never
+    // stored, and the probe would refuse it the same way.
+    try {
+      port.publicEndpoint(input);
+    } catch (error) {
+      setReachabilityOutcome('failure');
+      setReachabilityStatus(error instanceof Error ? error.message : String(error));
+      if (!background) setProgress('');
+      return;
+    }
+    if (storablePublicUrl(input, port)) deps.storage?.setItem(HOSTING_PUBLIC_URL_KEY, input);
+    setReachabilityStatus(background ? 'Checking…' : 'Checking HTTPS and WSS…');
+    setReachabilityOutcome('checking');
+    // A file the form names but the node could not read is the real failure to report:
+    // probing the address would only say the listener is not there. A check that itself fails
+    // is a failure too: the probe runs only after the files were vouched for.
+    const fileProblem = deps.checkServerFiles
+      ? await deps
+          .checkServerFiles()
+          .catch((e: unknown) => `The files could not be checked: ${e instanceof Error ? e.message : String(e)}`)
+      : null;
+    if (!current() || attempt !== probeGeneration) return;
+    if (fileProblem) {
+      setReachabilityStatus(fileProblem);
+      setReachabilityOutcome('failure');
+      if (!background) setProgress('');
+      return;
+    }
+    try {
+      const result = await port.checkReachable(input, { timers: deps.timers });
+      if (!current() || attempt !== probeGeneration || publicUrl() !== input) return;
+      setVerifiedUrl(input);
+      setVerifiedReach(result.reach);
+      setRestoredUrl(input);
+      setReachabilityOutcome('success');
+      const at = clockTime();
+      setReachabilityStatus(
+        background
+          ? `${at ? `Verified at ${at}` : 'Verified'}: ${result.https} answers over HTTPS and WSS.${result.reach === 'private' ? ' Only on this private network.' : ''}`
+          : result.reach === 'private'
+            ? `Verified on this private network only: ${result.https}. People outside this network cannot connect.`
+            : `Verified HTTPS and WSS from this browser: ${result.https}. Also test from another network.`,
+      );
+      if (!background) setProgress('Connectivity verified. Continue to your dashboard.');
+    } catch (error) {
+      // The status line is this step's error surface: reporting it through hostingError too
+      // would draw the same failure twice, once under the button and once at the card's foot.
+      if (current() && attempt === probeGeneration) {
+        setReachabilityOutcome('failure');
+        setReachabilityStatus(error instanceof Error ? error.message : String(error));
+        if (!background) setProgress('');
+      }
+    }
+  }
+  /**
+   * Re-checks the current address without holding the page: no busy state, no step change. The
+   * dashboard stays while it runs; a failure shows as a warning on it.
+   */
+  function recheckInBackground(): void {
+    const port = deps.port();
+    const input = r.untrack(publicUrl).trim();
+    if (!port || !input || !r.untrack(allowed) || r.untrack(reachabilityOutcome) === 'checking') return;
+    const current = () => deps.port() === port && r.untrack(allowed);
+    void probeReachability(port, input, current, true).catch(() => undefined);
+  }
+  // After a restart: hosting on and an address an earlier run verified → check it again, once per
+  // connection, in the background. The setup does not wait for it.
+  r.effect(() => {
+    if (enabled() !== true || !deps.port() || autoChecked) return;
+    const restored = r.untrack(restoredUrl);
+    if (!restored || r.untrack(publicUrl) !== restored) return;
+    autoChecked = true;
+    recheckInBackground();
+  });
   async function load(): Promise<void> {
     await run('Reading this node…', async (port, current) => {
       // Independent reads: an unjoined wallet must not hide host rates or the signup form.
@@ -492,6 +635,7 @@ export function createHosting(deps: HostingDeps): HostingMembers {
       if (answers[3].status === 'fulfilled') {
         setUsers(answers[3].value);
         setUsersRead(true);
+        setReadAt(clock());
         // A hosted user's payout address may have changed since the review.
         setTransfer(null);
       }
@@ -557,6 +701,42 @@ export function createHosting(deps: HostingDeps): HostingMembers {
         setProgress(stage() === 'ready' ? 'Index account ready.' : 'Check your email for the verification code.');
     });
   }
+  /** Re-reads the users after a per-user change; the review's recipient may name one of them. */
+  async function rereadUsers(port: HostingAdminPort, current: () => boolean): Promise<void> {
+    const next = await port.users();
+    if (!current()) return;
+    setUsers(next);
+    setReadAt(clock());
+  }
+  // The open page's quiet refresh: users and wallet only, outside `run`, so forms are not disabled
+  // every minute. A failed read keeps what was shown; the next full load reports it.
+  r.effect(() => {
+    if (!deps.live?.() || enabled() !== true || !allowed()) return;
+    const port = deps.port();
+    if (!port) return;
+    const epoch = generation;
+    const id = deps.timers.setInterval(() => {
+      if (r.untrack(busy) || epoch !== generation || deps.port() !== port) return;
+      const current = () => epoch === generation && deps.port() === port && !r.untrack(busy);
+      void port
+        .users()
+        .then((next) => {
+          if (!current()) return;
+          setUsers(next);
+          setReadAt(clock());
+        })
+        .catch(() => undefined);
+      const ledger = port.ledger;
+      if (ledger && r.untrack(snapshot)?.joined === true) void readWallet(ledger, current).catch(() => undefined);
+    }, HOSTING_POLL_MS);
+    r.onCleanup(() => deps.timers.clearInterval(id));
+  });
+  const earnings = r.memo(() => {
+    const page = rawHistory();
+    // A payment's date converts with the offset that instant had, not today's.
+    return page ? summarizeEarnings(page, users(), unit(), localOffset) : null;
+  });
+  const userRows = r.memo(() => hostingUserRows(users(), earnings(), readAt()));
   const stepErrors = r.memo(() => {
     const step = errorStep();
     return step && error() ? { ...loadErrors(), [step]: error() } : loadErrors();
@@ -569,6 +749,7 @@ export function createHosting(deps: HostingDeps): HostingMembers {
       verified: reachabilityVerified(),
       private: reachabilityPrivate(),
       outcome: reachabilityOutcome(),
+      settled: reachabilitySettled(),
     })),
     hostingPublicUrlChanged: (input) => {
       if (input === publicUrl()) return;
@@ -576,7 +757,10 @@ export function createHosting(deps: HostingDeps): HostingMembers {
       // A draft stays in memory: it is stored only once Verify's endpoint check accepts it.
       setPublicUrl(input);
       // Clearing the field is explicit: forget the saved address too. Other drafts stay in memory.
-      if (!input.trim()) deps.storage?.removeItem(HOSTING_PUBLIC_URL_KEY);
+      if (!input.trim()) {
+        deps.storage?.removeItem(HOSTING_PUBLIC_URL_KEY);
+        setRestoredUrl('');
+      }
       setVerifiedUrl('');
       setVerifiedReach('');
       setReachabilityStatus('URL changed. Verify HTTPS and WSS again.');
@@ -587,60 +771,9 @@ export function createHosting(deps: HostingDeps): HostingMembers {
     hostingVerifyReachability: (input) =>
       run('Checking public HTTPS and WSS…', async (port, current) => {
         setEditing('reachability');
-        setPublicUrl(input);
-        setVerifiedUrl('');
-        setVerifiedReach('');
-        const attempt = ++probeGeneration;
-        // The node's endpoint check first: a refused address (credentials, plain http) is never
-        // stored, and the probe would refuse it the same way.
-        try {
-          port.publicEndpoint(input);
-        } catch (error) {
-          setReachabilityOutcome('failure');
-          setReachabilityStatus(error instanceof Error ? error.message : String(error));
-          setProgress('');
-          return;
-        }
-        if (storablePublicUrl(input, port)) deps.storage?.setItem(HOSTING_PUBLIC_URL_KEY, input);
-        // A file the form names but the node could not read is the real failure to report:
-        // probing the address would only say the listener is not there. A check that itself fails
-        // is a failure too: the probe runs only after the files were vouched for.
-        const fileProblem = deps.checkServerFiles
-          ? await deps
-              .checkServerFiles()
-              .catch((e: unknown) => `The files could not be checked: ${e instanceof Error ? e.message : String(e)}`)
-          : null;
-        if (!current() || attempt !== probeGeneration) return;
-        if (fileProblem) {
-          setReachabilityStatus(fileProblem);
-          setReachabilityOutcome('failure');
-          setProgress('');
-          return;
-        }
-        setReachabilityStatus('Checking HTTPS and WSS…');
-        setReachabilityOutcome('checking');
-        try {
-          const result = await port.checkReachable(input, { timers: deps.timers });
-          if (!current() || attempt !== probeGeneration || publicUrl() !== input) return;
-          setVerifiedUrl(input);
-          setVerifiedReach(result.reach);
-          setReachabilityOutcome('success');
-          setReachabilityStatus(
-            result.reach === 'private'
-              ? `Verified on this private network only: ${result.https}. People outside this network cannot connect.`
-              : `Verified HTTPS and WSS from this browser: ${result.https}. Also test from another network.`,
-          );
-          setProgress('Connectivity verified. Continue to your dashboard.');
-        } catch (error) {
-          // The status line is this step's error surface: reporting it through hostingError too
-          // would draw the same failure twice, once under the button and once at the card's foot.
-          if (current() && attempt === probeGeneration) {
-            setReachabilityOutcome('failure');
-            setReachabilityStatus(error instanceof Error ? error.message : String(error));
-            setProgress('');
-          }
-        }
+        await probeReachability(port, input, current, false);
       }),
+    hostingRecheckReachability: () => recheckInBackground(),
     hostingUpdateListingUrl: (name, description = '', location = '') =>
       run('Updating index profile URL…', async (port, current) => {
         if (!reachabilityVerified()) throw new Error('Verify the current public URL first.');
@@ -751,8 +884,6 @@ export function createHosting(deps: HostingDeps): HostingMembers {
       unsaved: ratesUnsaved(),
     })),
     hostingUsers: users,
-    hostingWallet: wallet,
-    hostingHistory: history,
     hostingLoad: load,
     hostingSignup: (address, accepted) => authenticate('signup', address, accepted),
     hostingLogin: (address) => authenticate('login', address),
@@ -874,7 +1005,7 @@ export function createHosting(deps: HostingDeps): HostingMembers {
         free: free(),
         rates: rateRows(),
         reachable: reachabilityOutcome() !== 'failure',
-        earnings: page ? summarizeEarnings(page, users(), unit(), localOffset) : null,
+        earnings: page ? earnings() : null,
         balance: balance(),
         unit: unit(),
         // Without a clock nobody counts as online; every real platform has one.
@@ -882,11 +1013,40 @@ export function createHosting(deps: HostingDeps): HostingMembers {
         usersRead: usersRead(),
       });
     }),
-    hostingEarnings: r.memo(() => {
-      const page = rawHistory();
-      // A payment's date converts with the offset that instant had, not today's.
-      return page ? summarizeEarnings(page, users(), unit(), localOffset) : null;
-    }),
+    hostingEarnings: earnings,
+    hostingUserRows: userRows,
+    hostingUsersSummary: r.memo(() => hostingUsersSummary(userRows())),
+    hostingWalletView: r.memo(() => hostingWalletView(rawWallet(), rawHistory(), users(), unit())),
+    hostingSetUserFreeAccess: (did, on) =>
+      run(on ? 'Giving free access…' : 'Ending free access…', async (port, current) => {
+        if (!did) throw new Error('Choose a hosted user.');
+        await port.setUserFreeAccess(did, on);
+        if (!current()) return;
+        await rereadUsers(port, current);
+        if (current()) setProgress(on ? 'Free access given.' : 'Free access ended. Usage is metered.');
+      }),
+    hostingSetUserCredits: (did, amountText) =>
+      run('Saving credits…', async (port, current) => {
+        if (!did) throw new Error('Choose a hosted user.');
+        const amount = parseCredits(amountText);
+        if (typeof amount === 'string') throw new Error(amount);
+        await port.setUserCredits(did, amount);
+        if (!current()) return;
+        await rereadUsers(port, current);
+        if (current()) setProgress('Credits saved.');
+      }),
+    hostingPayoutAddress: payout,
+    hostingSetPayoutAddress: (text) =>
+      run('Saving payout address…', (port, current) => {
+        const address = text.trim();
+        if (address && !ledgerOf(port).isAddress(address))
+          throw new Error(`That is not an address on ${currency()}. Expected ${ledgerOf(port).addressHint}.`);
+        if (!current()) return Promise.resolve();
+        setPayout(address);
+        deps.storage?.setItem(HOSTING_PAYOUT_ADDRESS_KEY, address);
+        setProgress(address ? 'Payout address saved on this device.' : 'Payout address removed.');
+        return Promise.resolve();
+      }),
     hostingTransferReview: r.memo(() => {
       const t = transfer();
       return t ? describeTransfer(t, unit()) : '';

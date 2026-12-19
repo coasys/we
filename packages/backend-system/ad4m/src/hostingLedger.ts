@@ -124,40 +124,75 @@ export function ledgerDate(v: unknown): string | null {
   return d.toISOString();
 }
 
+/** The text the RPC answered, parsed when it is JSON (the runtime may hand back either). */
+function parsed(v: unknown): unknown {
+  if (typeof v !== 'string') return v;
+  try {
+    return JSON.parse(v);
+  } catch {
+    return v;
+  }
+}
+
+/** The ledger's own unit index for HF in a Unyt amount map. */
+const UNYT_HF_UNIT = '0';
+
+/**
+ * An amount as a number. Unyt writes amounts as maps from unit index to value (`{"0": 1000}`,
+ * values numbers or strings); HF is unit `"0"`, else the map's first value is read, as the ADAM
+ * Launcher's Wallet does. An empty map is no amount.
+ */
+export function unytAmount(v: unknown): number | null {
+  if (isRecord(v)) {
+    if (UNYT_HF_UNIT in v) return toNumber(v[UNYT_HF_UNIT]);
+    const first = Object.values(v)[0];
+    return first === undefined ? null : toNumber(first);
+  }
+  return toNumber(v);
+}
+
+/** Unyt's `tx_type` → where the transfer stands, as the Launcher's Wallet reads it. */
+function unytStatus(txType: string): 'completed' | 'pending' | 'rejected' | null {
+  if (txType === 'Accept' || txType === 'Receipt') return 'completed';
+  if (txType === 'Proposal' || txType === 'Commitment') return 'pending';
+  if (['Reject', 'Rejection', 'Declined', 'Cancelled'].includes(txType)) return 'rejected';
+  return null;
+}
+
 /** One history entry, read as far as its field names allow. */
 export function toLedgerEntry(entry: unknown): HostingLedgerEntry {
   const readable = toReadableJson(entry ?? null);
   if (!isRecord(entry)) return { amount: null, direction: null, unit: null, date: null, counterparty: null, readable };
-  const raw = toNumber(pick(entry, AMOUNT_KEYS));
+  const raw = unytAmount(pick(entry, AMOUNT_KEYS));
+  const txType = typeof entry.tx_type === 'string' ? entry.tx_type : null;
   const rawDirection = pick(entry, DIRECTION_KEYS);
   const dirText = typeof rawDirection === 'string' ? rawDirection.toLowerCase() : '';
+  // A Unyt entry carries its direction in the amount's sign: negative is this node sending
+  // (`unyt_service::send_hot` negates the amount), positive is this node receiving.
   const direction = INCOMING.has(dirText)
     ? 'incoming'
     : OUTGOING.has(dirText) || (raw !== null && raw < 0)
       ? 'outgoing'
-      : null;
+      : txType && raw !== null && raw > 0
+        ? 'incoming'
+        : null;
   const unit = pick(entry, UNIT_KEYS);
-  const other = pick(entry, COUNTERPARTY_KEYS);
+  const otherRaw = pick(entry, COUNTERPARTY_KEYS);
+  const other: unknown = Array.isArray(otherRaw) ? (otherRaw as unknown[])[0] : otherRaw;
+  const fee = unytAmount(entry.fee);
+  const id = entry.id;
   return {
     amount: raw === null ? null : Math.abs(raw),
     direction,
     unit: typeof unit === 'string' && unit ? unit : null,
     date: ledgerDate(pick(entry, DATE_KEYS)),
     counterparty: typeof other === 'string' && other ? other : null,
+    ...(txType ? { status: unytStatus(txType), kind: txType } : {}),
+    ...(typeof id === 'string' || typeof id === 'number' ? { id: String(id) } : {}),
+    ...(fee !== null && fee !== 0 ? { fee: Math.abs(fee) } : {}),
     readable,
   };
 }
-
-/** Keys a balance sits under, most specific first; the executor's payout reads the same order. */
-const BALANCE_KEYS = [
-  'spendable',
-  'available',
-  'spendable_balance',
-  'available_balance',
-  'balance',
-  'balances',
-  'amount',
-];
 
 /**
  * `"1.5e-7"` → `"0.00000015"`, `"-2E+2"` → `"-200"`: the same amount written as a plain decimal,
@@ -178,77 +213,87 @@ function plainDecimal(token: string): string {
   return m[1] + text.replace(/^0+(?=\d)/, '');
 }
 
-/** `12.5`, `"12.5"`, `"1.5e-7"` or `"12.5 HF"` as a plain decimal string; null for anything else. */
-function amountText(v: unknown): string | null {
-  if (typeof v === 'number') return Number.isFinite(v) ? plainDecimal(String(v)) : null;
-  if (typeof v !== 'string') return null;
-  // The lookahead keeps a token cut off mid-number ("12.5e", "5.") from answering as its prefix.
-  const m = /^\s*(-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)(?![\d.eE+-])/.exec(v);
-  return m ? plainDecimal(m[1]) : null;
+/** A non-empty Unyt amount map (or plain amount) as a decimal string; null for none or empty. */
+function ledgerAmount(v: unknown): string | null {
+  const n = unytAmount(v);
+  return n === null ? null : plainDecimal(String(n));
 }
 
 /**
- * The amount in a balance answer, whatever its shape. `runtime.unytWalletBalance` and the
- * ledger in `runtime.unytStatus` are both the Unyt zome's `get_ledger`, whose JSON is open:
- * - a number, or a string such as `"12.5"` or `"12.5 HF"`;
- * - a JSON string of any of these (what the SDK hands over);
- * - an object with the amount under a key in {@link BALANCE_KEYS}, possibly nested
- *   (`{ balance: { "0": "12.5" } }`);
- * - a unit map, unit index → amount, as the ADAM Launcher reads it: `"0"` (HoloFuel), else its
- *   only entry. A map of several units without `"0"` names no amount: guessing one could pay out
- *   the wrong currency.
+ * The node's balance from `get_ledger` (`{ balance: {"0": 1020}, proposed_balance, fees_owed, … }`)
+ * or from `runtime.unytWalletBalance()` (that map as JSON text, or a plain amount).
  */
-export function ledgerAmount(ledger: unknown, depth = 0): string | null {
-  if (depth > 6) return null;
-  if (typeof ledger === 'string') {
-    const trimmed = ledger.trim();
-    if (trimmed.startsWith('{') || trimmed.startsWith('[') || trimmed.startsWith('"')) {
-      try {
-        return ledgerAmount(JSON.parse(trimmed), depth + 1);
-      } catch {
-        return null;
-      }
-    }
-    return amountText(trimmed);
-  }
-  if (typeof ledger === 'number') return amountText(ledger);
-  if (!isRecord(ledger)) return null;
-  for (const key of BALANCE_KEYS) {
-    if (!(key in ledger)) continue;
-    const found = ledgerAmount(ledger[key], depth + 1);
-    if (found !== null) return found;
-  }
-  if ('0' in ledger) return ledgerAmount(ledger['0'], depth + 1);
-  const values = Object.values(ledger);
-  return values.length === 1 ? ledgerAmount(values[0], depth + 1) : null;
-}
-
-/** A JSON string answer as the value it encodes; anything else as it came. */
-function decoded(ledger: unknown): unknown {
-  if (typeof ledger !== 'string') return ledger;
-  try {
-    return JSON.parse(ledger) as unknown;
-  } catch {
-    return ledger;
-  }
-}
-
-export function toHostingBalance(answer: unknown): HostingBalance | null {
-  if (answer === null || answer === undefined || answer === '') return null;
-  const ledger = decoded(answer);
-  const unit = isRecord(ledger) ? pick(ledger, UNIT_KEYS) : undefined;
+export function toHostingBalance(ledger: unknown): HostingBalance | null {
+  if (ledger === null || ledger === undefined || ledger === '') return null;
+  const value = parsed(ledger);
+  const unit = isRecord(value) ? pick(value, UNIT_KEYS) : undefined;
+  let amount: string | null = null;
+  if (isRecord(value)) {
+    const top = pick(value, ['balance', 'available', 'amount']);
+    // A bare unit map (`{"0": "1020"}`) is the balance itself.
+    amount = top !== undefined ? ledgerAmount(top) : ledgerAmount(value);
+  } else amount = ledgerAmount(value);
+  const proposed = isRecord(value) ? ledgerAmount(value.proposed_balance) : null;
+  const feesOwed = isRecord(value) ? ledgerAmount(value.fees_owed) : null;
   return {
-    amount: ledgerAmount(ledger),
+    amount,
     unit: typeof unit === 'string' && unit ? unit : null,
-    readable: toReadableJson(ledger),
+    ...(proposed !== null ? { proposed } : {}),
+    ...(feesOwed !== null ? { feesOwed } : {}),
+    readable: toReadableJson(value),
   };
 }
 
+/**
+ * The flow an entry belongs to: Unyt nests each step's predecessors in `history`, so the deepest
+ * one is the proposal it started from. As the Launcher's Wallet groups them.
+ */
+function rootId(tx: Record<string, unknown>): string | null {
+  const deepest = (t: Record<string, unknown>): string | null => {
+    const h = t.history;
+    if (!Array.isArray(h) || h.length === 0) return null;
+    for (const x of h) {
+      const d = isRecord(x) ? deepest(x) : null;
+      if (d) return d;
+    }
+    const last: unknown = h[h.length - 1];
+    return isRecord(last) && (typeof last.id === 'string' || typeof last.id === 'number') ? String(last.id) : null;
+  };
+  const own = typeof tx.id === 'string' || typeof tx.id === 'number' ? String(tx.id) : null;
+  return deepest(tx) ?? own;
+}
+
+/** Which step of a flow stands for it: a refusal over a settlement over a commitment over the offer. */
+const STEP_PRIORITY: Record<string, number> = { Reject: 5, Accept: 4, Receipt: 4, Commitment: 2, Proposal: 1 };
+
+/**
+ * One entry per transfer, newest first: the steps of one Unyt flow (proposal, commitment,
+ * accept) fold into the step that says where it stands, as the Launcher's Wallet shows them.
+ */
+function collapseFlows(list: unknown[]): unknown[] {
+  const flows = new Map<string, Record<string, unknown>>();
+  const loose: unknown[] = [];
+  for (const tx of list) {
+    const root = isRecord(tx) && typeof tx.tx_type === 'string' ? rootId(tx) : null;
+    if (!root || !isRecord(tx)) {
+      loose.push(tx);
+      continue;
+    }
+    const existing = flows.get(root);
+    const rank = (t: Record<string, unknown>) => STEP_PRIORITY[String(t.tx_type)] ?? 0;
+    if (!existing || rank(tx) > rank(existing)) flows.set(root, tx);
+  }
+  if (flows.size === 0) return list;
+  const time = (t: unknown) => (isRecord(t) ? (toNumber(t.timestamp) ?? 0) : 0);
+  return [...flows.values(), ...loose].sort((a, b) => time(b) - time(a));
+}
+
 export function toHostingHistory(page: unknown): HostingHistory {
-  const list = Array.isArray(page)
-    ? page
-    : isRecord(page) && Array.isArray(page.items)
-      ? (page.items as unknown[])
+  const value = parsed(page);
+  const list = Array.isArray(value)
+    ? value
+    : isRecord(value) && Array.isArray(value.items)
+      ? (value.items as unknown[])
       : [];
-  return { entries: list.map(toLedgerEntry), readable: toReadableJson(page ?? null) };
+  return { entries: collapseFlows(list).map(toLedgerEntry), readable: toReadableJson(value ?? null) };
 }

@@ -137,6 +137,11 @@ export const hostingLocalState = {
   hostingTransferTo: { type: 'string' as const, initial: '' },
   hostingTransferAmount: { type: 'string' as const, initial: '' },
   hostingTransferConfirm: { type: 'string' as const, initial: '' },
+  hostingCreditsFor: { type: 'string' as const, initial: '' },
+  hostingCreditsAmount: { type: 'string' as const, initial: '' },
+  hostingHistoryOpen: { type: 'boolean' as const, initial: false },
+  hostingHistoryRow: { type: 'string' as const, initial: '' },
+  hostingPayout: { type: 'string' as const, initial: '' },
 };
 
 const inlineStatus = (step: string): SchemaNode =>
@@ -161,21 +166,103 @@ const step = (
   options: { step?: string; blurb?: string | ExpressionToken } = {},
 ): SchemaNode =>
   when(`weApp.runtime.hostingWizard.step == '${id}'`, card(title, [...children, inlineStatus(id)], options));
-/** The hosted users, one row each: the wizard's dashboards and the host mode's Users page share it. */
-export const hostingUsersList: SchemaNode = stack(
+/** One hosted user's credits, typed inline under their row. */
+const creditsEditor: SchemaNode = when(
+  'local.hostingCreditsFor == user.id',
+  stack([
+    field('Credits', 'hostingCreditsAmount', 'number'),
+    row([
+      button('Save credits', 'hostingSetUserCredits', [], {
+        variant: 'solid',
+        onClick: [
+          {
+            $invoke: 'weApp.runtime.hostingSetUserCredits',
+            args: [{ $: 'user.id' }, { $: 'local.hostingCreditsAmount' }],
+          },
+          { $setLocal: 'hostingCreditsFor', value: '' },
+        ],
+      }),
+      button('Cancel', 'hostingSetUserCredits', [], {
+        variant: 'ghost',
+        onClick: { $setLocal: 'hostingCreditsFor', value: '' },
+      }),
+    ]),
+  ]),
+);
+/** Who is signed up here: online first, with last seen, standing, spaces and what they paid. */
+const users: SchemaNode = stack(
   [
     { type: 'we-text', props: { variant: 'label' }, children: ['Hosted users'] },
-    when('weApp.runtime.hostingDashboard.usersRead && !count(weApp.runtime.hostingUsers)', hint('No hosted users.')),
+    when(
+      'count(weApp.runtime.hostingUserRows)',
+      hint({
+        $: '`${weApp.runtime.hostingUsersSummary.total} users · ${weApp.runtime.hostingUsersSummary.online} online · ${weApp.runtime.hostingUsersSummary.metered} metered`',
+      }),
+    ),
+    when(
+      '!count(weApp.runtime.hostingUserRows)',
+      stack(
+        [
+          hint('Nobody has signed up yet.'),
+          when(
+            'weApp.runtime.hostingReachability.publicUrl',
+            hint({ $: '`People sign up at ${weApp.runtime.hostingReachability.publicUrl}`' }),
+          ),
+        ],
+        '100',
+      ),
+    ),
     {
       type: '$each',
-      props: { items: value('hostingUsers'), as: 'user' },
+      props: { items: value('hostingUserRows'), as: 'user' },
       children: [
-        listRow([
-          { type: 'we-text', props: { overflowWrap: 'anywhere' }, children: [{ $: 'user.email ?? user.id' }] },
-          hint({ $: "`${user.credits} credits · ${user.freeAccess ? 'Free access' : 'Metered'}`" }),
-        ]),
+        stack(
+          [
+            listRow([
+              stack(
+                [
+                  { type: 'we-text', props: { overflowWrap: 'anywhere' }, children: [{ $: 'user.name' }] },
+                  hint({
+                    $: "`${user.online ? '● Online' : '○ Last seen ' + user.lastSeen} · ${user.standing}${user.perspectives ? ' · ' + user.perspectives : ''}${user.paid ? ' · paid ' + user.paid : ''}`",
+                  }),
+                ],
+                '100',
+              ),
+              row([
+                {
+                  type: 'we-switch',
+                  props: {
+                    label: 'Free access',
+                    checked: { $: 'user.freeAccess' },
+                    disabled: value('hostingWizard.busy'),
+                    onChange: {
+                      $invoke: 'weApp.runtime.hostingSetUserFreeAccess',
+                      args: [{ $: 'user.id' }, { $: 'event.detail' }],
+                    },
+                  },
+                },
+                button('Set credits', 'hostingSetUserCredits', [], {
+                  variant: 'ghost',
+                  onClick: [
+                    { $setLocal: 'hostingCreditsFor', value: { $: 'user.id' } },
+                    { $setLocal: 'hostingCreditsAmount', value: { $: 'user.credits' } },
+                  ],
+                }),
+              ]),
+            ]),
+            creditsEditor,
+          ],
+          '100',
+        ),
       ],
     },
+    when(
+      'weApp.runtime.hostingEarnings.count',
+      hint({
+        $: "`Paid to this host on the loaded wallet page: ${weApp.runtime.hostingEarnings.total} in ${weApp.runtime.hostingEarnings.count} ${weApp.runtime.hostingEarnings.count == 1 ? 'payment' : 'payments'}`",
+      }),
+    ),
+    hint('Online means seen in the last 10 minutes. Paid covers the loaded wallet history only.'),
   ],
   '200',
 );
@@ -437,11 +524,43 @@ const modeStep = step(
   },
 );
 
+/**
+ * The public address on the dashboard: a background re-check runs after every restart, and the
+ * dashboard does not wait for it. Checking, verified at a time, or a warning with a re-check.
+ */
+const reachabilityNotice: SchemaNode = stack(
+  [
+    when(
+      "weApp.runtime.hostingReachability.outcome == 'checking' && weApp.runtime.hostingReachability.publicUrl",
+      hint({ $: '`Checking that your node answers at ${weApp.runtime.hostingReachability.publicUrl}…`' }),
+    ),
+    when("weApp.runtime.hostingReachability.outcome == 'success'", hint(value('hostingReachability.status'))),
+    when("weApp.runtime.hostingReachability.outcome == 'failure'", {
+      type: 'we-alert',
+      props: { tone: 'warning' },
+      children: [
+        stack([
+          body({
+            $: '`Your node isn’t reachable at ${weApp.runtime.hostingReachability.publicUrl}: ${weApp.runtime.hostingReachability.status}`',
+          }),
+          row([button('Verify again', 'hostingRecheckReachability')]),
+        ]),
+      ],
+    }),
+  ],
+  '200',
+);
+
 const freeDashboard: SchemaNode = when(
   "weApp.runtime.hostingFreeAccess && weApp.runtime.hostingWizard.step == 'dashboard'",
   card(
     'Free hosting is ready',
-    [hostingUsersList, row([button('Change hosting mode', 'hostingWizardEdit', ['mode'])]), inlineStatus('dashboard')],
+    [
+      reachabilityNotice,
+      users,
+      row([button('Change hosting mode', 'hostingWizardEdit', ['mode'])]),
+      inlineStatus('dashboard'),
+    ],
     { blurb: 'Everyone hosted here has free access. No ledger account or wallet is needed.' },
   ),
 );
@@ -551,8 +670,8 @@ const joinStep = step(
   },
 );
 
-/** The rate table and its editor: the wizard's prices step and the host mode's Prices page share it. */
-export const hostingRatesEditor: SchemaNode[] = [
+/** The price table: every metered operation with its price, edited in place. */
+const rateEditor: SchemaNode[] = [
   stack(
     [
       { type: 'we-text', props: { variant: 'label' }, children: ['Rates'] },
@@ -565,16 +684,46 @@ export const hostingRatesEditor: SchemaNode[] = [
         type: '$each',
         props: { items: value('hostingRates.rows'), as: 'rate' },
         children: [
-          listRow([
-            stack([{ type: 'we-text', children: [{ $: 'rate.label' }] }, pre({ $: 'rate.summary' })], '100'),
-            button('Edit', 'hostingSetRate', [], {
-              variant: 'ghost',
-              onClick: [
-                { $setLocal: 'hostingRateName', value: { $: 'rate.key' } },
-                { $setLocal: 'hostingRatePrice', value: { $: '`${rate.effective}`' } },
-              ],
-            }),
-          ]),
+          stack(
+            [
+              listRow([
+                stack([{ type: 'we-text', children: [{ $: 'rate.label' }] }, pre({ $: '`${rate.summary}`' })], '100'),
+                row([
+                  when('rate.saved == null', {
+                    type: 'we-badge',
+                    props: { size: 'xs' },
+                    children: ['default'],
+                  }),
+                  button('Edit', 'hostingSetRate', [], {
+                    variant: 'ghost',
+                    onClick: [
+                      { $setLocal: 'hostingRateName', value: { $: 'rate.key' } },
+                      { $setLocal: 'hostingRatePrice', value: { $: 'rate.plain' } },
+                    ],
+                  }),
+                ]),
+              ]),
+              when(
+                'local.hostingRateName == rate.key',
+                stack([
+                  field(ledgerText('{unit} per unit'), 'hostingRatePrice', 'number'),
+                  row([
+                    button(
+                      'Save rate',
+                      'hostingSetRate',
+                      [{ $: 'local.hostingRateName' }, { $: 'local.hostingRatePrice' }],
+                      { variant: 'solid' },
+                    ),
+                    button('Cancel', 'hostingSetRate', [], {
+                      variant: 'ghost',
+                      onClick: { $setLocal: 'hostingRateName', value: '' },
+                    }),
+                  ]),
+                ]),
+              ),
+            ],
+            '100',
+          ),
         ],
       },
     ],
@@ -591,22 +740,6 @@ export const hostingRatesEditor: SchemaNode[] = [
       ]),
     ],
   }),
-  when(
-    'local.hostingRateName',
-    stack([
-      { type: 'we-text', props: { variant: 'label' }, children: [{ $: '`Rate for ${local.hostingRateName}`' }] },
-      field(ledgerText('{unit} per unit'), 'hostingRatePrice', 'number'),
-      row([
-        button('Save rate', 'hostingSetRate', [{ $: 'local.hostingRateName' }, { $: 'local.hostingRatePrice' }], {
-          variant: 'solid',
-        }),
-        button('Cancel', 'hostingSetRate', [], {
-          variant: 'ghost',
-          onClick: { $setLocal: 'hostingRateName', value: '' },
-        }),
-      ]),
-    ]),
-  ),
   when(
     'count(weApp.runtime.hostingRates.unmetered)',
     stack(
@@ -626,15 +759,58 @@ export const hostingRatesEditor: SchemaNode[] = [
 const pricesStep = step(
   'prices',
   'Set your prices',
-  [...hostingRatesEditor, row([button('Continue to connectivity', 'hostingWizardContinue', [], { variant: 'solid' })])],
+  [...rateEditor, row([button('Continue to connectivity', 'hostingWizardContinue', [], { variant: 'solid' })])],
   { step: 'Step 4 of 5' },
 );
 
-/** Sending from the host's wallet, behind the typed SEND gate. Shared with the host mode's Wallet page. */
-export const hostingTransferCard: SchemaNode = card(
-  'Transfer out',
+const transferCard: SchemaNode = card(
+  'Send',
   [
+    stack(
+      [
+        field(ledgerText('Payout address (saved on this device only)'), 'hostingPayout', 'text'),
+        row([
+          button('Save payout address', 'hostingSetPayoutAddress', [{ $: 'local.hostingPayout' }]),
+          when(
+            'weApp.runtime.hostingPayoutAddress',
+            button('Send to payout address', 'hostingSetPayoutAddress', [], {
+              variant: 'ghost',
+              onClick: { $setLocal: 'hostingTransferTo', value: value('hostingPayoutAddress') },
+            }),
+          ),
+        ]),
+        when(
+          'weApp.runtime.hostingPayoutAddress',
+          hint({ $: '`Saved payout address: ${weApp.runtime.hostingPayoutAddress}`' }),
+        ),
+      ],
+      '100',
+    ),
     field('Recipient (agent key or hosted user email)', 'hostingTransferTo'),
+    when(
+      'count(weApp.runtime.hostingUsers)',
+      stack(
+        [
+          hint('Or pick a hosted user:'),
+          row([
+            {
+              type: '$each',
+              props: { items: value('hostingUsers'), as: 'payee' },
+              children: [
+                when(
+                  'payee.email && payee.walletAddress',
+                  button({ $: 'payee.email' }, 'hostingReviewTransfer', [], {
+                    variant: 'ghost',
+                    onClick: { $setLocal: 'hostingTransferTo', value: { $: 'payee.email' } },
+                  }),
+                ),
+              ],
+            },
+          ]),
+        ],
+        '100',
+      ),
+    ),
     field(ledgerText('Amount in {unit}'), 'hostingTransferAmount', 'number'),
     row([
       button(
@@ -678,48 +854,84 @@ export const hostingTransferCard: SchemaNode = card(
   },
 );
 
-/** The host's wallet, earnings on the loaded page and history. Shared with the host mode's Wallet page. */
-export const hostingWalletCard: SchemaNode = card(
-  'Wallet & earnings',
+/** One transfer: what happened, when, how much and with whom; Details opens the rest. */
+const historyRow: SchemaNode = stack(
   [
-    pre(value('hostingWallet')),
-    when(
-      'weApp.runtime.hostingEarnings',
-      stack([
-        { type: 'we-text', props: { variant: 'label' }, children: ['Earnings (your time)'] },
-        body({
-          $: "`Incoming total: ${weApp.runtime.hostingEarnings.total} (${weApp.runtime.hostingEarnings.count} ${weApp.runtime.hostingEarnings.count == 1 ? 'payment' : 'payments'})`",
+    listRow([
+      stack(
+        [
+          { type: 'we-text', children: [{ $: '`${entry.label} · ${entry.amount}`' }] },
+          hint({
+            $: "`${entry.direction == 'in' ? 'from' : 'to'} ${entry.counterparty}${entry.date ? ' · ' + entry.date : ''}`",
+          }),
+        ],
+        '100',
+      ),
+      when(
+        'count(entry.details)',
+        button({ $: "local.hostingHistoryRow == entry.key ? 'Hide' : 'Details'" }, 'hostingLoadWallet', [], {
+          variant: 'ghost',
+          // Opening a row reads nothing, so it stays usable while the wallet reloads.
+          disabled: false,
+          onClick: {
+            $setLocal: 'hostingHistoryRow',
+            value: { $: "local.hostingHistoryRow == entry.key ? '' : entry.key" },
+          },
         }),
-        pre(value('hostingEarnings.scope')),
-        hint('Incoming payments may include gifts or refunds. This is not a lifetime hosting-earnings statement.'),
-        when('!weApp.runtime.hostingEarnings.count', hint('No incoming payments yet.')),
+      ),
+    ]),
+    when('local.hostingHistoryRow == entry.key', {
+      type: '$each',
+      props: { items: { $: 'entry.details' }, as: 'line' },
+      children: [pre({ $: 'line' })],
+    }),
+  ],
+  '100',
+);
+
+/** The node's own wallet, as the ADAM Launcher's Wallet shows it: balance, receive, in/out, history. */
+const walletCard: SchemaNode = card(
+  'Wallet',
+  [
+    {
+      type: 'we-text',
+      props: { variant: 'heading-lg' },
+      children: [
         {
-          type: '$each',
-          props: { items: value('hostingEarnings.recent'), as: 'payment' },
-          children: [pre({ $: "`${payment.amount} · ${payment.from}${payment.date ? ' · ' + payment.date : ''}`" })],
+          $: "weApp.runtime.hostingWalletView.balance ? weApp.runtime.hostingWalletView.balance : 'No balance yet'",
         },
-        when(
-          'count(weApp.runtime.hostingEarnings.perUser)',
-          stack(
-            [
-              hint('By hosted user'),
-              {
-                type: '$each',
-                props: { items: value('hostingEarnings.perUser'), as: 'payer' },
-                children: [pre({ $: '`${payer.email ?? payer.did}: ${payer.total} (${payer.count})`' })],
-              },
-            ],
-            '100',
-          ),
-        ),
-      ]),
+      ],
+    },
+    when('weApp.runtime.hostingWalletView.proposed', body(value('hostingWalletView.proposed'))),
+    when('weApp.runtime.hostingWalletView.feesOwed', body(value('hostingWalletView.feesOwed'))),
+    body({
+      $: '`In: ${weApp.runtime.hostingWalletView.incoming.total} (${weApp.runtime.hostingWalletView.incoming.count}) · Out: ${weApp.runtime.hostingWalletView.outgoing.total} (${weApp.runtime.hostingWalletView.outgoing.count})`',
+    }),
+    hint(value('hostingWalletView.scope')),
+    hint('Incoming payments may include gifts or refunds. This is not a lifetime hosting-earnings statement.'),
+    when(
+      'weApp.runtime.hostingWalletView.address',
+      stack(
+        [
+          { type: 'we-text', props: { variant: 'label' }, children: ['Receive'] },
+          hint(ledgerText('Others pay this host at this {currency} address.')),
+          pre(value('hostingWalletView.address')),
+        ],
+        '100',
+      ),
     ),
-    { type: 'we-text', props: { variant: 'label' }, children: ['History (UTC)'] },
-    pre(value('hostingHistory')),
+    disclosure('Show history', 'hostingHistoryOpen', [
+      when('!count(weApp.runtime.hostingWalletView.entries)', hint('No transactions on the loaded page.')),
+      {
+        type: '$each',
+        props: { items: value('hostingWalletView.entries'), as: 'entry' },
+        children: [historyRow],
+      },
+    ]),
   ],
   {
     blurb: ledgerText(
-      'This is the host operator’s own wallet on the ledger, not a hosted user’s payment wallet. Amounts show in {unit} with two decimals. Entries the ledger doesn’t describe are listed field by field.',
+      'This is the host operator’s own wallet on the ledger, not a hosted user’s payment wallet. Amounts show in {unit} with two decimals.',
     ),
   },
 );
@@ -736,7 +948,8 @@ const paidDashboard: SchemaNode = when(
         ),
         when('weApp.runtime.hostingSnapshot.installError', pre(value('hostingSnapshot.installError'))),
         when('weApp.runtime.hostingSnapshot.balanceError', pre(value('hostingSnapshot.balanceError'))),
-        hostingUsersList,
+        reachabilityNotice,
+        users,
         inlineStatus('dashboard'),
       ],
       {
@@ -744,8 +957,11 @@ const paidDashboard: SchemaNode = when(
         blurb: ledgerText('{currency} setup saved. Review payments, hosted users and your wallet here.'),
       },
     ),
-    hostingWalletCard,
-    hostingTransferCard,
+    card('Prices', rateEditor, {
+      blurb: 'Every operation this host meters, with the price hosted users pay. Edit a row to change it.',
+    }),
+    walletCard,
+    transferCard,
   ]),
 );
 
@@ -819,3 +1035,13 @@ export const hostingSection: SchemaNode = when(
     '400',
   ),
 );
+
+/*
+  The sections host mode's pages embed (`HostMode.schema.ts`), the same nodes this page draws: its
+  Users page is the users list (paid, credits, free access), Prices the rate editor, Wallet the
+  readable wallet and the transfer card.
+*/
+export const hostingUsersList: SchemaNode = users;
+export const hostingRatesEditor: SchemaNode[] = rateEditor;
+export const hostingWalletCard: SchemaNode = walletCard;
+export const hostingTransferCard: SchemaNode = transferCard;

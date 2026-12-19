@@ -122,7 +122,7 @@ describe.each(reactivityPorts)('hosting under %s', (_, makePort) => {
     checkServerFiles?: () => Promise<string | null>,
     storage?: Map<string, string>,
     withPort = true,
-    now?: () => number,
+    now: () => number = () => Date.now(),
   ) {
     const r: ReactivityPort = makePort();
     const node = port();
@@ -137,6 +137,7 @@ describe.each(reactivityPorts)('hosting under %s', (_, makePort) => {
           port: active,
           desktop,
           timers: globalThis,
+          now,
           credential,
           index,
           checkServerFiles,
@@ -165,7 +166,11 @@ describe.each(reactivityPorts)('hosting under %s', (_, makePort) => {
     await second.flow.hostingSetEnabled(true);
     second.flow.hostingPublicUrlChanged('https://user:secret@host.example/?token=abc');
     await second.flow.hostingVerifyReachability('https://user:secret@host.example/?token=abc');
-    expect(second.node.checkReachable).not.toHaveBeenCalled();
+    // The restored address is re-checked in the background; the refused one is never probed.
+    expect(second.node.checkReachable).not.toHaveBeenCalledWith(
+      'https://user:secret@host.example/?token=abc',
+      expect.anything(),
+    );
     expect(second.flow.hostingReachability().outcome).toBe('failure');
     expect([...storage.values()].join()).not.toContain('secret');
   });
@@ -213,6 +218,65 @@ describe.each(reactivityPorts)('hosting under %s', (_, makePort) => {
     kept.setActive(kept.node);
     expect(kept.flow.hostingReachability().publicUrl).toBe('https://host.example:12001');
     expect(good.get(HOSTING_PUBLIC_URL_KEY)).toBe('https://host.example:12001');
+  });
+
+  it('after a restart, shows the dashboard at once and re-checks the saved address in the background', async () => {
+    const storage = new Map([[HOSTING_PUBLIC_URL_KEY, 'https://host.example']]);
+    const at = new Date(2026, 11, 18, 19, 5).getTime();
+    const { flow, node } = mount(true, undefined, storage, true, () => at);
+    let answer!: (value: HostingEndpoint) => void;
+    const probe = vi.mocked(node.checkReachable!).mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          answer = resolve;
+        }),
+    );
+    await flow.hostingSetEnabled(true);
+    await flow.hostingSetFreeAccess(true);
+    flow.hostingWizardContinue();
+    await vi.waitFor(() => expect(probe).toHaveBeenCalledTimes(1));
+    expect(probe).toHaveBeenCalledWith('https://host.example', { timers: globalThis });
+    // Not gated on the check, and the page is not held while it runs.
+    expect(flow.hostingWizard().step).toBe('dashboard');
+    expect(flow.hostingWizard().busy).toBe(false);
+    expect(flow.hostingReachability()).toMatchObject({ outcome: 'checking', status: 'Checking…', settled: true });
+    answer({ https: 'https://host.example', reach: 'public' });
+    await vi.waitFor(() => expect(flow.hostingReachability().outcome).toBe('success'));
+    expect(flow.hostingReachability().status).toBe(
+      'Verified at 19:05: https://host.example answers over HTTPS and WSS.',
+    );
+    expect(flow.hostingReachability().verified).toBe(true);
+    expect(flow.hostingWizard().step).toBe('dashboard');
+    // Once per connection: another load does not probe again.
+    await flow.hostingLoad();
+    expect(probe).toHaveBeenCalledTimes(1);
+  });
+  it('keeps the dashboard when the background re-check fails, and Verify again re-checks in place', async () => {
+    const storage = new Map([[HOSTING_PUBLIC_URL_KEY, 'https://host.example']]);
+    const { flow, node } = mount(true, undefined, storage);
+    const probe = vi.mocked(node.checkReachable!).mockRejectedValue(new Error('WSS did not answer within 10 s'));
+    await flow.hostingSetEnabled(true);
+    await flow.hostingSetFreeAccess(true);
+    flow.hostingWizardContinue();
+    await vi.waitFor(() => expect(flow.hostingReachability().outcome).toBe('failure'));
+    expect(flow.hostingReachability().status).toBe('WSS did not answer within 10 s');
+    expect(flow.hostingWizard().step).toBe('dashboard');
+    probe.mockResolvedValue({ https: 'https://host.example', reach: 'public' });
+    flow.hostingRecheckReachability();
+    await vi.waitFor(() => expect(flow.hostingReachability().outcome).toBe('success'));
+    expect(probe).toHaveBeenCalledTimes(2);
+    expect(flow.hostingWizard().step).toBe('dashboard');
+    // A new address is not the verified one: that one gates the setup again until it verifies.
+    flow.hostingPublicUrlChanged('https://other.example');
+    expect(flow.hostingReachability().settled).toBe(false);
+    expect(flow.hostingWizard().step).toBe('reachability');
+  });
+  it('does not re-check a saved address while hosting is off', async () => {
+    const storage = new Map([[HOSTING_PUBLIC_URL_KEY, 'https://host.example']]);
+    const { flow, node } = mount(true, undefined, storage);
+    await flow.hostingLoad();
+    expect(flow.hostingWizard().step).toBe('off');
+    expect(node.checkReachable).not.toHaveBeenCalled();
   });
 
   it('requires a real successful probe and invalidates on URL change', async () => {
@@ -938,6 +1002,93 @@ describe.each(reactivityPorts)('hosting under %s', (_, makePort) => {
     expect(flow.hostingWizard().step).toBe('off');
     setActive(undefined);
     expect(flow.hostingEnabled()).toBeNull();
+  });
+  it('sets one user’s free access and credits, then re-reads the users', async () => {
+    const { flow, node } = mount();
+    await flow.hostingLoad();
+    vi.mocked(node.users).mockClear();
+    await flow.hostingSetUserFreeAccess('did:t', true);
+    expect(node.setUserFreeAccess).toHaveBeenCalledWith('did:t', true);
+    expect(node.users).toHaveBeenCalledTimes(1);
+    await flow.hostingSetUserCredits('did:t', ' 12.5 ');
+    expect(node.setUserCredits).toHaveBeenCalledWith('did:t', 12.5);
+    expect(node.users).toHaveBeenCalledTimes(2);
+    expect(flow.hostingWizard().progress).toBe('Credits saved.');
+  });
+  it('refuses negative or non-numeric credits without calling the node', async () => {
+    const { flow, node } = mount();
+    await flow.hostingSetUserCredits('did:t', '-1');
+    expect(flow.hostingError()).toBe('Credits cannot be negative.');
+    await flow.hostingSetUserCredits('did:t', 'lots');
+    expect(flow.hostingError()).toBe('Enter the credits as a number.');
+    expect(node.setUserCredits).not.toHaveBeenCalled();
+  });
+  it('shows a refused per-user change in hostingError', async () => {
+    const { flow, node } = mount();
+    vi.mocked(node.setUserFreeAccess).mockRejectedValueOnce(new Error('admin credential required'));
+    await flow.hostingSetUserFreeAccess('did:t', true);
+    expect(flow.hostingError()).toBe('admin credential required');
+  });
+  it('drops a per-user re-read that lands after the connection changed', async () => {
+    const { flow, node, setActive } = mount();
+    let release!: () => void;
+    vi.mocked(node.setUserFreeAccess).mockImplementationOnce(() => new Promise<void>((done) => (release = done)));
+    vi.mocked(node.users).mockResolvedValue([
+      { email: 'x@y.z', id: 'did:x', lastSeen: null, credits: '1', freeAccess: true, walletAddress: null },
+    ]);
+    const pending = flow.hostingSetUserFreeAccess('did:x', true);
+    setActive(port());
+    release();
+    await pending;
+    expect(flow.hostingUserRows()).toEqual([]);
+  });
+  it('keeps a payout address on this device and refuses a non-address', async () => {
+    const storage = new Map<string, string>();
+    const { flow } = mount(true, undefined, storage);
+    await flow.hostingSetPayoutAddress('not an address');
+    expect(flow.hostingError()).toMatch(/not an address/);
+    expect(flow.hostingPayoutAddress()).toBe('');
+    const address = `uhCAk${'e'.repeat(48)}`;
+    await flow.hostingSetPayoutAddress(address);
+    expect(flow.hostingPayoutAddress()).toBe(address);
+    expect(storage.get('we.hosting.payoutAddress')).toBe(address);
+  });
+  it('lists users with last seen and builds the wallet view from the loaded page', async () => {
+    const { flow, node } = mount();
+    const wallet = `uhCAk${'f'.repeat(48)}`;
+    vi.mocked(node.users).mockResolvedValue([
+      {
+        email: 'a@example.org',
+        id: 'did:a',
+        lastSeen: new Date().toISOString(),
+        credits: '3',
+        freeAccess: false,
+        walletAddress: wallet,
+        perspectiveCount: 2,
+      },
+    ]);
+    vi.mocked(node.wallet).mockResolvedValue({
+      agentKey: 'uhCAkSelf',
+      balance: { amount: '4', unit: null, readable: '' },
+    });
+    vi.mocked(node.history).mockResolvedValue({
+      entries: [toLedgerEntry({ amount: '2', direction: 'incoming', counterparty: wallet })],
+      readable: '',
+    });
+    await flow.hostingLoad();
+    await flow.hostingLoadWallet();
+    expect(flow.hostingUserRows()[0]).toMatchObject({
+      name: 'a@example.org',
+      online: true,
+      paid: '2.00 HF',
+      perspectives: '2 spaces',
+    });
+    expect(flow.hostingUsersSummary()).toEqual({ total: 1, online: 1, metered: 1, free: 0 });
+    expect(flow.hostingWalletView()).toMatchObject({
+      balance: '4.00 HF',
+      address: 'uhCAkSelf',
+      incoming: { total: '2.00 HF', count: 1 },
+    });
   });
 });
 

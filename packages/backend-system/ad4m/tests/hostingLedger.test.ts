@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 
 import {
   isAgentKey,
-  ledgerAmount,
   LINK_WRITE_UNSET_PRICE,
   meteredOperations,
   SUGGESTED_RATES,
@@ -82,41 +81,73 @@ describe('reading Unyt wallet payloads', () => {
   });
 });
 
-describe('balance shapes the Unyt ledger answers with', () => {
-  it('reads the ADAM Launcher shapes: a JSON unit map as a string, and a plain string', () => {
-    // runtime.unytWalletBalance hands over get_ledger as JSON text; the Launcher reads "0", else the first unit.
-    expect(toHostingBalance('{"0":"12.5"}')).toMatchObject({ amount: '12.5' });
-    expect(toHostingBalance('{"0":"12.5","3":"1"}')?.amount).toBe('12.5');
-    expect(toHostingBalance('{"7":"4.25"}')?.amount).toBe('4.25');
-    expect(toHostingBalance('12.5')?.amount).toBe('12.5');
-    expect(toHostingBalance('12.5 HF')?.amount).toBe('12.5');
-    expect(JSON.parse(toHostingBalance('{"0":"12.5"}')!.readable)).toEqual({ '0': '12.5' });
+describe('reading the shapes a real Unyt cell answers', () => {
+  const own = `uhCAk${'o'.repeat(45)}self`;
+  const peer = `uhCAk${'p'.repeat(45)}peer`;
+  // `get_ledger`, as a node answered it.
+  const ledger = { balance: { '0': 1020 }, carry_forward_units: {}, fees_owed: {}, proposed_balance: {} };
+  // One `get_history` entry, as a node answered it.
+  const accept = {
+    id: 'uhCkkAccept',
+    tx_type: 'Accept',
+    amount: { '0': 1000 },
+    fee: {},
+    counterparty: peer,
+    timestamp: 1797590588358123,
+    creator: own,
+    history: [{ id: 'uhCkkProposal', tx_type: 'Proposal', amount: { '0': 1000 } }],
+    details: { Accept: {} },
+  };
+
+  it('reads the balance from the unit map, and names no proposed balance or fees when their maps are empty', () => {
+    const balance = toHostingBalance(ledger)!;
+    expect(balance.amount).toBe('1020');
+    expect(balance.proposed ?? null).toBeNull();
+    expect(balance.feesOwed ?? null).toBeNull();
   });
-  it('reads unit maps and nested balances as objects too', () => {
-    expect(ledgerAmount({ '0': '12.5' })).toBe('12.5');
-    expect(ledgerAmount({ balance: { '0': '9', '3': '1' } })).toBe('9');
-    expect(ledgerAmount({ ledger: { balance: '2.5' } })).toBe('2.5');
-    expect(ledgerAmount({ balances: [{ amount: '1' }] })).toBe(null);
-    expect(ledgerAmount({ spendable: '2', balance: '9' })).toBe('2');
-    expect(ledgerAmount(3.5)).toBe('3.5');
+  it('reads string values, the first unit when "0" is absent, and non-empty proposed and fee maps', () => {
+    expect(toHostingBalance({ ...ledger, balance: { '0': '1020.5' } })!.amount).toBe('1020.5');
+    expect(toHostingBalance({ balance: { '3': 7 } })!.amount).toBe('7');
+    const busy = toHostingBalance({ ...ledger, proposed_balance: { '0': '5' }, fees_owed: { '0': 0.1 } })!;
+    expect(busy).toMatchObject({ proposed: '5', feesOwed: '0.1' });
   });
-  it('reads an exponent amount exactly, as the plain decimal a transfer takes', () => {
-    // `send` takes a positive plain decimal, so an exponent token becomes one digit by digit —
-    // never through Number, which would round a long mantissa or hand the exponent form back.
-    expect(ledgerAmount('1.5e-7')).toBe('0.00000015');
-    expect(ledgerAmount('12.5e3')).toBe('12500');
-    expect(ledgerAmount('-2E+2 HF')).toBe('-200');
-    expect(ledgerAmount(1e21)).toBe(`1${'0'.repeat(21)}`);
-    expect(toHostingBalance('{"balance":"1e3"}')).toMatchObject({ amount: '1000' });
-    // A dangling 'e' is no exponent: the token is refused rather than guessed.
-    expect(ledgerAmount('12.5e')).toBeNull();
-  });
-  it('names no amount it would have to guess', () => {
-    // Several units and no HoloFuel index: picking one could pay out the wrong currency.
-    expect(ledgerAmount({ '3': '1', '4': '2' })).toBeNull();
-    expect(toHostingBalance('{"3":"1","4":"2"}')).toMatchObject({ amount: null });
-    expect(ledgerAmount('not a number')).toBeNull();
-    expect(ledgerAmount('{broken')).toBeNull();
+  it('reads runtime.unytWalletBalance() as JSON text of the map or as a plain amount, as the Launcher does', () => {
+    expect(toHostingBalance('{"0":"1020"}')!.amount).toBe('1020');
+    expect(toHostingBalance('42.5')!.amount).toBe('42.5');
     expect(toHostingBalance('')).toBeNull();
+  });
+  it('writes an exponent amount as the plain decimal a transfer takes', () => {
+    // `send` takes a plain decimal: a tiny or huge balance must not come back as `1.5e-7`.
+    expect(toHostingBalance({ balance: { '0': 1.5e-7 } })!.amount).toBe('0.00000015');
+    expect(toHostingBalance({ balance: { '0': '1e21' } })!.amount).toBe(`1${'0'.repeat(21)}`);
+  });
+  it('reads a history entry: unit-map amount, µs timestamp, signed direction, status from tx_type', () => {
+    expect(toLedgerEntry(accept)).toMatchObject({
+      amount: 1000,
+      direction: 'incoming',
+      status: 'completed',
+      kind: 'Accept',
+      id: 'uhCkkAccept',
+      counterparty: peer,
+      date: new Date(1797590588358).toISOString(),
+    });
+    expect(toLedgerEntry({ ...accept, amount: { '0': '-0.5' }, fee: { '0': '0.01' } })).toMatchObject({
+      amount: 0.5,
+      direction: 'outgoing',
+      fee: 0.01,
+    });
+    expect(toLedgerEntry({ ...accept, tx_type: 'Proposal' }).status).toBe('pending');
+    expect(toLedgerEntry({ ...accept, tx_type: 'Reject' }).status).toBe('rejected');
+  });
+  it('folds the steps of one flow into the step that says where it stands, newest first', () => {
+    const proposal = { ...accept, id: 'uhCkkProposal', tx_type: 'Proposal', history: [], timestamp: 1797590000000000 };
+    const older = { ...accept, id: 'uhCkkOld', history: [], timestamp: 1797500000000000, amount: { '0': -3 } };
+    const page = toHostingHistory([proposal, older, accept]);
+    expect(page.entries.map((e) => [e.id, e.status])).toEqual([
+      ['uhCkkAccept', 'completed'],
+      ['uhCkkOld', 'completed'],
+    ]);
+    // The RPC may answer the page as JSON text.
+    expect(toHostingHistory(JSON.stringify([accept])).entries).toHaveLength(1);
   });
 });

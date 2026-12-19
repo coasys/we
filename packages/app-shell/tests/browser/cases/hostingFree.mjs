@@ -34,9 +34,9 @@ export const widths = [390, 1280];
 export async function check({ evaluate, measureText, screenshot, click, type }) {
   const problems = [...(await onlyStep(evaluate, 'free')), ...(await noOverflow(evaluate))];
 
-  if (!(await measureText('25.00 credits · Free access'))) problems.push('free user missing');
+  if (!(await measureText('2 users · 1 online · 0 metered'))) problems.push('free user missing');
   const paid = await evaluate(() =>
-    /Wallet & earnings|Transfer out|HoloFuel · details/.test(document.getElementById('mount').textContent),
+    /Review transfer|Show history|HoloFuel · details/.test(document.getElementById('mount').textContent),
   );
   if (paid) problems.push('paid-only cards shown in free mode');
   await screenshot('harness-fixture-hosting-free');
