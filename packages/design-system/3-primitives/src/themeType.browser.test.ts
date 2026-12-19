@@ -120,4 +120,33 @@ describe('type a theme sets', () => {
     ]);
     expect(footnote['font-size']).toBe('11px');
   });
+  it("spaces prose paragraphs by the theme's paragraph spacing, else by 1em", async () => {
+    const markup = '<we-text tag="p" style="font-size:20px">Words</we-text>';
+    const themed = await base(markup, { '--we-theme-paragraph-spacing': '24px' }, ['margin-bottom']);
+    expect(themed['margin-bottom']).toBe('24px');
+    const unthemed = await base(markup, {}, ['margin-bottom']);
+    expect(unthemed['margin-bottom']).toBe('20px');
+  });
+  it("draws a blockquote's rule and slant, in the theme's colour and width, and a link's line from the theme", async () => {
+    const props = ['border-left-width', 'border-left-style', 'border-left-color', 'border-top-width', 'font-style'];
+    const plain = await base('<we-blockquote>Q</we-blockquote>', {}, props);
+    expect(plain['border-left-width']).toBe('3px');
+    expect(plain['border-left-style']).toBe('solid');
+    expect(plain['border-top-width']).toBe('0px');
+    expect(plain['font-style']).toBe('italic');
+    const themed = await base(
+      '<we-blockquote>Q</we-blockquote>',
+      { '--we-theme-blockquote-border': 'rgb(162, 70, 46)', '--we-theme-blockquote-border-width': '5px' },
+      props,
+    );
+    expect(themed['border-left-color']).toBe('rgb(162, 70, 46)');
+    expect(themed['border-left-width']).toBe('5px');
+    expect(themed['border-top-width']).toBe('0px');
+    const link = await base('<we-link href="#">L</we-link>', { '--we-theme-link-text-decoration': 'underline' }, [
+      'text-decoration-line',
+    ]);
+    expect(link['text-decoration-line']).toBe('underline');
+    const plainLink = await base('<we-link href="#">L</we-link>', {}, ['text-decoration-line']);
+    expect(plainLink['text-decoration-line']).toBe('none');
+  });
 });

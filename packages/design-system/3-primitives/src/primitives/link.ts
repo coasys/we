@@ -25,8 +25,11 @@ const styles = css`
     --we-link-host-display: inline;
   }
 
+  /*
+    No underline of its own: a theme draws one (link: { textDecoration: 'underline' }), or a node
+    does. One written here never showed, as the DS sheet's text-decoration is declared after it.
+  */
   [part='base'] {
-    text-decoration: underline;
     text-underline-offset: 2px;
     transition: opacity var(--we-transition-200, 150ms) var(--we-ease-standard);
   }

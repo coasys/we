@@ -739,10 +739,15 @@ exports[`token CSS generation > space.css 1`] = `
   --we-space-400: calc(var(--we-theme-space-400, 1rem) * var(--we-theme-spacing-scale, 1) * var(--we-theme-scoped-font-scale, 1));
   --we-space-450: calc(var(--we-theme-space-450, 1.25rem) * var(--we-theme-spacing-scale, 1) * var(--we-theme-scoped-font-scale, 1));
   --we-space-500: calc(var(--we-theme-space-500, 1.5rem) * var(--we-theme-spacing-scale, 1) * var(--we-theme-scoped-font-scale, 1));
+  --we-space-550: calc(var(--we-theme-space-550, 1.75rem) * var(--we-theme-spacing-scale, 1) * var(--we-theme-scoped-font-scale, 1));
   --we-space-600: calc(var(--we-theme-space-600, 2rem) * var(--we-theme-spacing-scale, 1) * var(--we-theme-scoped-font-scale, 1));
+  --we-space-650: calc(var(--we-theme-space-650, 2.25rem) * var(--we-theme-spacing-scale, 1) * var(--we-theme-scoped-font-scale, 1));
   --we-space-700: calc(var(--we-theme-space-700, 2.5rem) * var(--we-theme-spacing-scale, 1) * var(--we-theme-scoped-font-scale, 1));
+  --we-space-750: calc(var(--we-theme-space-750, 2.75rem) * var(--we-theme-spacing-scale, 1) * var(--we-theme-scoped-font-scale, 1));
   --we-space-800: calc(var(--we-theme-space-800, 3rem) * var(--we-theme-spacing-scale, 1) * var(--we-theme-scoped-font-scale, 1));
+  --we-space-850: calc(var(--we-theme-space-850, 3.5rem) * var(--we-theme-spacing-scale, 1) * var(--we-theme-scoped-font-scale, 1));
   --we-space-900: calc(var(--we-theme-space-900, 4rem) * var(--we-theme-spacing-scale, 1) * var(--we-theme-scoped-font-scale, 1));
+  --we-space-950: calc(var(--we-theme-space-950, 5rem) * var(--we-theme-spacing-scale, 1) * var(--we-theme-scoped-font-scale, 1));
   --we-space-1000: calc(var(--we-theme-space-1000, 6rem) * var(--we-theme-spacing-scale, 1) * var(--we-theme-scoped-font-scale, 1));
 }"
 `;

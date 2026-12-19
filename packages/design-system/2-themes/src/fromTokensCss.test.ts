@@ -150,6 +150,7 @@ const SAMPLES: Record<keyof typeof THEME_SETTINGS, unknown> = {
   borderWidth: '2px',
   focusRingWidth: '3px',
   focusRingOffset: '2px',
+  paragraphSpacing: '24px',
   stateDuration: '120ms',
   disabledOpacity: 0.4,
   fontFamily: "'Inter', sans-serif",

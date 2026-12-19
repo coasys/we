@@ -104,6 +104,7 @@ The type keys `fontFamily`, `fontSize`, `fontWeight`, `letterSpacing`, `lineHeig
 `textTransform` set one component's words without swapping its `type`: `text: { variants: { ingress: { fontSize: '21px' } } }`.
 Headings take a level each in `typeStyles.heading.levels`: `{ xl: { size: '48px', weight: 800, letterSpacing: '-0.02em' } }`,
 read ahead of the heading role by `we-text`'s `heading-sm` … `heading-xl`.
+`textDecoration` puts a line on a component's words: `link: { textDecoration: 'underline' }` underlines every link.
 
 A row's `height` (a menu item's, a tab's, a tree's) is the least it is, so a row whose words wrap still fits. A select's
 and a picker's height for each size follow the input's (`input: { sizes: { md: { height: '40px' } } }`) unless set
@@ -182,6 +183,7 @@ but which mode is worn is the person's, and it applies over every theme, a space
 - `borderWidth` — Every border's width: hairline or heavy.
 - `focusRingWidth` — The focus ring's thickness.
 - `focusRingOffset` — A gap between a focused thing and its ring, painted in the `focusGap` role. 0 unless set.
+- `paragraphSpacing` — The space under a paragraph of prose: a `we-text` set as a `p`, and markdown paragraphs.
 - `stateDuration` — How long a hover, press or focus takes to arrive. Departures snap.
 - `disabledOpacity` — 0–1, how far a disabled control fades.
 - `fontFamily` — The body face, as a font stack.

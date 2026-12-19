@@ -35,6 +35,14 @@ describe('typeStyles', () => {
     expect(style['--we-type-heading-color']).toBe('initial');
     expect(style['--we-type-body-family']).toBe('initial');
   });
+
+  // A design's body size is the size of its running text, not only of `we-text variant="body"`.
+  it('sizes the text it applies to by the body size, only where one is stated', () => {
+    const sized = themeParametersToStyle({ typeStyles: { body: { size: '200', lineHeight: '20px' } } });
+    expect(sized['--we-type-body-size']).toBe('var(--we-font-size-200)');
+    expect(sized['font-size']).toBe('var(--we-type-body-size)');
+    expect(themeParametersToStyle({ typeStyles: { body: { lineHeight: '20px' } } })['font-size']).toBeUndefined();
+  });
 });
 
 describe('components', () => {
@@ -135,6 +143,7 @@ describe('components', () => {
     const style = themeParametersToStyle({
       components: {
         badge: { fontSize: '100', fontWeight: 'semibold', letterSpacing: 'wide', textTransform: 'uppercase' },
+        link: { textDecoration: 'underline' },
       },
       typeStyles: { heading: { levels: { xl: { size: '48px', weight: 800 }, sm: { lineHeight: '1.3' } } } },
     });
@@ -142,6 +151,7 @@ describe('components', () => {
     expect(style['--we-theme-badge-font-weight']).toBe('var(--we-font-weight-semibold)');
     expect(style['--we-theme-badge-letter-spacing']).toBe('var(--we-letter-spacing-wide)');
     expect(style['--we-theme-badge-text-transform']).toBe('uppercase');
+    expect(style['--we-theme-link-text-decoration']).toBe('underline');
     expect(style['--we-type-heading-xl-size']).toBe('48px');
     expect(style['--we-type-heading-xl-weight']).toBe('var(--we-font-weight-800)');
     expect(style['--we-type-heading-sm-line-height']).toBe('1.3');
@@ -245,6 +255,14 @@ describe('writeScales', () => {
     writeScales({ scales }, into);
     return into;
   };
+
+  // A page's rhythm (24, 28, 32px; 72 and 80px sections) needs the half steps above 500 as well.
+  it('takes the upper space half steps, 550 to 950', () => {
+    const vars = write({ space: { '550': '28px', '750': '44px', '950': '80px' } });
+    expect(vars['--we-theme-space-550']).toBe('1.75rem');
+    expect(vars['--we-theme-space-750']).toBe('2.75rem');
+    expect(vars['--we-theme-space-950']).toBe('5rem');
+  });
 
   it("writes a theme's own step, in rem so text size still moves it", () => {
     const vars = write({ space: { '250': '10px' }, fontSize: { '50': '11px' }, radius: { '450': '0.6rem' } });

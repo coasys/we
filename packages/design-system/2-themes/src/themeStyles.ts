@@ -449,6 +449,12 @@ export function themeParametersToStyle(overrides: ThemeOverrides): Record<string
 
   // Type roles and component overrides: plain variables, read by chains where components draw.
   Object.assign(style, BODY_TYPE);
+  /*
+    The body's size only where a theme states one. Unstated, text keeps the size it inherits, as it
+    always has; stated, the theme's running text is that size wherever the theme applies, which is
+    what a design's body size means. Without this the role's size reached only `we-text variant="body"`.
+  */
+  if (theme.typeStyles?.body?.size !== undefined) style['font-size'] = 'var(--we-type-body-size)';
   writeScales(theme, style);
   writeTypeStyles(theme, style);
   Object.assign(style, clearedComponentVars());

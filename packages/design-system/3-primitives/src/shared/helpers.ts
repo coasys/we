@@ -761,9 +761,9 @@ function updateCustomVars(
   setProperty(el, `${prefix}left`, props.left ? tokenVar('space', props.left) : undefined);
   setProperty(el, `${prefix}z-index`, zIndexVar(props.zIndex));
   setProperty(el, `${prefix}margin`, hasMargin ? getMarginValues(props) : undefined);
-  setProperty(el, `${prefix}flex`, props.flex);
+  setProperty(el, `${prefix}flex`, props.flex === undefined ? undefined : String(props.flex));
   /*
-    `flexShrink` is a number or a string, and the only prop here that is.
+    `flexShrink` is a number or a string (as `flex` is, written above as a string).
 
     Missing entirely until now — this path and the `HOST_LAYOUT_SPECS` declaration it feeds both
     skipped it — so `flexShrink` on a `we-*` element set nothing and read nothing. The same hazard
@@ -1079,6 +1079,14 @@ const THEMED_KEYS: ThemedKey[] = [
     value: (p) => p.textTransform,
     explicit: (raw) => raw.textTransform !== undefined,
   },
+  // A line on the words: a design's links drawn underlined, which the theme says once for all of them.
+  {
+    prop: 'textDecoration',
+    suffix: 'text-decoration',
+    key: 'textDecoration',
+    value: (p) => p.textDecoration,
+    explicit: (raw) => raw.textDecoration !== undefined,
+  },
   {
     prop: 'fontStretch',
     suffix: 'font-stretch',
@@ -1252,6 +1260,28 @@ function applyComponentTheme(
       `var(${prefix}border-width)`,
       `var(${prefix}border-color)`,
     );
+    return;
+  }
+  /*
+    A border the component draws on some sides only — a blockquote's rule down its left — takes the
+    theme's colour, width and style too, on the sides it draws. Without this, a side the component
+    chose was beyond the theme: `blockquote: { border: 'accent' }` left the rule grey.
+  */
+  if (raw.border !== undefined || hasOwnSide(raw) || props.border) return;
+  const prefix = `--we-${componentName}-`;
+  for (const side of BORDER_SIDES) {
+    const value = props[`border${side}`];
+    const parts = typeof value === 'string' ? borderParts(value) : undefined;
+    if (!parts) continue;
+    const width = componentChain(
+      componentName,
+      `border${side}Width`,
+      variant,
+      componentChain(componentName, 'borderWidth', variant, parts.width),
+    );
+    const style = componentChain(componentName, 'borderStyle', variant, parts.style);
+    const color = componentChain(componentName, 'border', variant, parts.color);
+    setProperty(el, `${prefix}border-${side.toLowerCase()}`, `${width} ${style} ${color}`);
   }
 }
 

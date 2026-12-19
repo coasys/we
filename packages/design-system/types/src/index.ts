@@ -50,7 +50,7 @@ export type BlendMode =
   | 'luminosity';
 export type FlexDirection = 'row' | 'row-reverse' | 'column' | 'column-reverse';
 export type FlexMainAxis = 'start' | 'center' | 'end' | 'between' | 'around' | 'even';
-export type FlexCrossAxis = 'start' | 'center' | 'end' | 'stretch';
+export type FlexCrossAxis = 'start' | 'center' | 'end' | 'stretch' | 'baseline';
 export type Position = 'static' | 'relative' | 'absolute' | 'fixed' | 'sticky';
 export type Overflow = 'visible' | 'hidden' | 'clip' | 'scroll' | 'auto' | 'overlay';
 export type TextAlign = 'left' | 'center' | 'right' | 'justify';
@@ -349,7 +349,8 @@ export interface DesignSystemProps {
   scrollSnap?: string;
   /** Where this child stops a snapping scroller (`scroll-snap-align`): `'start'`, `'center'`, `'end'`. */
   scrollSnapAlign?: 'start' | 'center' | 'end' | 'none';
-  flex?: string;
+  /** `flex`: `1` (or `'1'`) to take the room left, `'0 0 240px'` for a fixed basis. */
+  flex?: string | number;
   /**
    * `flex-shrink`. The shorthand `flex` can express this, but only by also committing to a
    * grow and basis — this is for the common "just don't let it shrink" case, which the

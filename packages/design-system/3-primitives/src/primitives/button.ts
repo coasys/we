@@ -469,7 +469,9 @@ export default class Button extends DesignSystemElement {
       const on = variantDefaults.activeProps;
       props.bg = on.bg;
       props.hoverProps = { ...props.hoverProps, bg: on.bg };
-      this.selectedLook = { bg: on.bg };
+      // Its words and edge too, so a theme's `selected.text` and `selected.border` reach a toggle that is
+      // on, not only its fill: an on chip drawn dark with light words needs all three.
+      this.selectedLook = { bg: on.bg, color: props.color, border: props.border };
     } else this.selectedLook = undefined;
 
     return props;

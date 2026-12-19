@@ -121,6 +121,7 @@ export function themingReference(level = 2): string {
     `${code('textTransform')} set one component's words without swapping its ${code('type')}: \`text: { variants: { ingress: { fontSize: '21px' } } }\`.`,
     `Headings take a level each in ${code('typeStyles.heading.levels')}: \`{ xl: { size: '48px', weight: 800, letterSpacing: '-0.02em' } }\`,`,
     "read ahead of the heading role by `we-text`'s `heading-sm` … `heading-xl`.",
+    `${code('textDecoration')} puts a line on a component's words: \`link: { textDecoration: 'underline' }\` underlines every link.`,
     '',
     "A row's `height` (a menu item's, a tab's, a tree's) is the least it is, so a row whose words wrap still fits. A select's",
     "and a picker's height for each size follow the input's (`input: { sizes: { md: { height: '40px' } } }`) unless set",

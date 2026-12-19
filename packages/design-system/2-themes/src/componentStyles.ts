@@ -251,6 +251,7 @@ function writeOverride(
   set('letterSpacing', override.letterSpacing && TYPE_VALUE.letterSpacing(override.letterSpacing));
   set('lineHeight', override.lineHeight && TYPE_VALUE.lineHeight(override.lineHeight));
   set('textTransform', override.textTransform);
+  set('textDecoration', override.textDecoration);
   set('borderStyle', override.borderStyle);
   // `borderSides: 'bottom'` → the other three sides at no width. A side named keeps its own.
   if (override.borderSides) {

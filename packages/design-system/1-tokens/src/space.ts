@@ -18,10 +18,15 @@ export type SpaceToken =
   | '400'
   | '450'
   | '500'
+  | '550'
   | '600'
+  | '650'
   | '700'
+  | '750'
   | '800'
+  | '850'
   | '900'
+  | '950'
   | '1000';
 
 // Branded type to allow both tokens and raw spacing values (px, rem, %, etc.) while preserving autocomplete
@@ -47,10 +52,12 @@ export type GapValue = SpaceValue | SemanticGap;
  * The defaults: a theme gives any step its own length (`scales.space` — see `themeInputs.ts`), so a
  * template names the step and the theme says how much room it is.
  *
- * The half-steps (50, 150, 250, 350, 450) are there so a design's own spacing fits the scale without
- * two of its values landing on one step. A design drawn at 2, 4, 6, 8, 10, 12, 14, 16 and 20px needs
- * nine distinct steps where the whole steps offer five, and with too few, a template could only say
- * those values as literals, which no theme reaches. None of the whole steps moved.
+ * The half-steps (50 to 950) are there so a design's own spacing fits the scale without two of its
+ * values landing on one step. A design drawn at 2, 4, 6, 8, 10, 12, 14, 16 and 20px needs nine
+ * distinct steps where the whole steps offer five, and with too few, a template could only say those
+ * values as literals, which no theme reaches. The upper ones (550 to 950) are a page's rhythm: a
+ * landing page drawn at 24, 28 and 32px, or with 72 and 80px sections, had nowhere to put the middle
+ * value. None of the whole steps moved.
  */
 export const space = {
   '0': '0rem', // 0px
@@ -64,9 +71,14 @@ export const space = {
   '400': '1rem', // 16px — default
   '450': '1.25rem', // 20px
   '500': '1.5rem', // 24px — medium
+  '550': '1.75rem', // 28px
   '600': '2rem', // 32px — large
+  '650': '2.25rem', // 36px
   '700': '2.5rem', // 40px — xl
+  '750': '2.75rem', // 44px
   '800': '3rem', // 48px — 2xl
+  '850': '3.5rem', // 56px
   '900': '4rem', // 64px — 3xl
+  '950': '5rem', // 80px
   '1000': '6rem', // 96px — 4xl
 } satisfies Record<SpaceToken, string>;

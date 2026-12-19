@@ -330,7 +330,7 @@ pointer.
 |------|------|-------------|
 | direction | "row" \| "row-reverse" \| "column" \| "column-reverse" | Flex direction |
 | ax | "start" \| "center" \| "end" \| "between" \| "around" \| "even" \| "stretch" | Main-axis alignment |
-| ay | "start" \| "center" \| "end" \| "between" \| "around" \| "even" \| "stretch" | Cross-axis alignment |
+| ay | "start" \| "center" \| "end" \| "between" \| "around" \| "even" \| "stretch" \| "baseline" | Cross-axis alignment (`baseline` in a row: first lines share a baseline) |
 | wrap | boolean | Enable flex wrap |
 | gap | SpaceValue | Gap between children (token) |
 | rowGap | SpaceValue | Gap between rows alone (a grid, or a wrapping row). Defaults to `gap` |

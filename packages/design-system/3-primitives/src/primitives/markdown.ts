@@ -33,7 +33,7 @@ const styles = css`
 
   /* Paragraphs */
   [part='base'] p {
-    margin: 0 0 var(--we-markdown-gap, 0.5em) 0;
+    margin: 0 0 var(--we-markdown-gap, var(--we-theme-paragraph-spacing, 0.5em)) 0;
   }
   [part='base'] p:last-child {
     margin-bottom: 0;

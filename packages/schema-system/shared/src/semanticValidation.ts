@@ -254,6 +254,7 @@ export const DS_PROP_TYPE_OVERRIDES: Record<string, string> = {
   rotate: 'string|number',
   scale: 'string|number',
   zoom: 'string|number',
+  flex: 'string|number',
   flexShrink: 'string|number',
   // A count of columns (`repeat(n, minmax(0, 1fr))`) or a track list.
   gridColumns: 'string|number',

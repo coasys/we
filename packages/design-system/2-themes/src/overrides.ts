@@ -130,6 +130,8 @@ export interface ComponentOverride {
   /** Its leading: `'1.3'`, or a name (`'snug'`). */
   lineHeight?: string;
   textTransform?: 'none' | 'uppercase' | 'lowercase' | 'capitalize';
+  /** A line on its words: `'underline'` draws every link underlined; `'none'` takes it off. */
+  textDecoration?: 'none' | 'underline' | 'line-through' | 'overline';
   /** The type role the component's words are set in, in place of its own. */
   type?: TypeRole;
   /** A colour role for the component's fill. */
@@ -408,6 +410,12 @@ export type ThemeOverrides = {
    * unless pinned. None by default: the ring sits against the edge.
    */
   focusRingOffset?: string;
+  /**
+   * The space under a paragraph of prose (`'24px'`, `'1.2em'`): a `we-text` set as a `p`, and the
+   * paragraphs of markdown. A design's reading rhythm, which templates should not restate per node.
+   * 1em under a `we-text` paragraph and 0.5em in markdown when unset.
+   */
+  paragraphSpacing?: string;
 
   // Density — padding/gap cascade: component p=/gap= prop → component theme → group theme → size default
   controlPaddingX?: string; // --we-theme-control-padding-x  (button / badge / tag horizontal padding)

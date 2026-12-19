@@ -147,6 +147,24 @@ describe('the selected state', () => {
     expect(hovered['background-color']).toBe(CHOSEN);
   });
 
+  it("a theme's selected text and border reach a toggle that is on, over its variant's resting text", async () => {
+    const [on, off] = await render(
+      '<we-button id="on" variant="outline">On</we-button><we-button id="off" variant="outline">Off</we-button>',
+      {
+        '--we-theme-button--outline-text': RESTING,
+        '--we-theme-button-selected-text': CHOSEN,
+        '--we-theme-button-selected-border': BAR,
+      },
+      reads,
+      ['color', 'border-top-color'],
+      undefined,
+      '#on',
+    );
+    expect(on.color).toBe(CHOSEN);
+    expect(on['border-top-color']).toBe(BAR);
+    expect(off.color).toBe(RESTING);
+  });
+
   it("a theme's selected keys reach the tree row you are on", async () => {
     const [on, off] = await render(
       '<we-tree selected="a"><we-tree-item id="on" value="a" label="A"></we-tree-item><we-tree-item id="off" value="b" label="B"></we-tree-item></we-tree>',
@@ -200,5 +218,44 @@ describe('the interaction states', () => {
       '#b',
     );
     expect(followed['border-top-width']).toBe('2px');
+  });
+});
+
+describe('an avatar under a theme', () => {
+  const avatar = '<we-avatar id="a" initials="Maya Okafor"></we-avatar>';
+  const reads: [string, string][] = [['#a', '[part=base]']];
+  const initials: [string, string][] = [['#a', '[part=initials]']];
+
+  it("draws its letters on the theme's fill and in the theme's text, over the colour it would generate", async () => {
+    const [plain] = await render(avatar, {}, reads, ['background-color']);
+    const [themed] = await render(avatar, { '--we-theme-avatar-fill': CHOSEN, '--we-theme-avatar-text': BAR }, reads, [
+      'background-color',
+      'color',
+    ]);
+    // Unthemed, a generated colour of its own; themed, the theme's.
+    expect(plain['background-color']).not.toBe(CHOSEN);
+    expect(plain['background-color']).not.toBe('rgba(0, 0, 0, 0)');
+    expect(themed['background-color']).toBe(CHOSEN);
+    expect(themed.color).toBe(BAR);
+  });
+
+  it("sets its letters at the theme's size and weight", async () => {
+    const [letters] = await render(
+      avatar,
+      { '--we-theme-avatar-font-size': '15px', '--we-theme-avatar-font-weight': '700' },
+      initials,
+      ['font-size', 'font-weight'],
+    );
+    expect(letters).toEqual({ 'font-size': '15px', 'font-weight': '700' });
+  });
+
+  it('keeps a fill the template gave it over the theme', async () => {
+    const [own] = await render(
+      '<we-avatar id="a" initials="Maya Okafor" bg="rgb(9, 9, 9)"></we-avatar>',
+      { '--we-theme-avatar-fill': CHOSEN },
+      reads,
+      ['background-color'],
+    );
+    expect(own['background-color']).toBe('rgb(9, 9, 9)');
   });
 });

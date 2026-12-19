@@ -125,6 +125,7 @@ describe('a node-scoped theme', () => {
       stateDuration: '120ms',
       focusRingWidth: '2px',
       focusRingOffset: '2px',
+      paragraphSpacing: '24px',
       controlPaddingX: '16px',
       controlGap: '8px',
       controlHeightOffset: '4px',

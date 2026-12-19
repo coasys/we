@@ -93,7 +93,8 @@ Shape and density go by family of component: `controlRadius`, `surfaceRadius`, `
 `borderWidth`, `focusRingWidth`. `spacingScale` and `controlHeightOffset` move the whole scale.
 `focusRingOffset` sets a gap between a focused thing and its ring (`"2px"`), painted in the
 `focusGap` role (the page unless pinned); the ring's colour is the `focus` role, which takes a
-translucent colour for a soft ring.
+translucent colour for a soft ring. `paragraphSpacing` is the space under a paragraph of prose
+(`"24px"`): a `we-text` set as a `p`, and markdown's paragraphs.
 
 Templates space things by what separates them, and each name is a setting: `tightGap` (an icon and its
 words), `inlineGap` (things side by side in a row), `stackGap` (items in a column) and `regionGap` (a
@@ -116,7 +117,7 @@ template names:
 ```
 
 `space`, `fontSize`, `radius`, `size`, `componentHeight` and `avatarSize` each take the steps the
-token scale has, half steps included (space 50, 150, 250, 350, 450; type 50, 150, 250, 350; radius
+token scale has, half steps included (space 50 to 950; type 50, 150, 250, 350; radius
 150 to 650). `size` is the numeric scale icons and avatars name (100 is 4px: `450` is 18px, every
 pixel from `250` to `600`, every 2px to `1200`, then `1400` to `3000`), plus the icon names `xxs` to
 `xxl`; `avatarSize` takes the avatar names. `fontWeight` takes the weights (`100` to `900`, and `regular`,
@@ -245,7 +246,9 @@ is **the person's choice and wins over the theme**. Design for every mode; do no
 
 When one component should differ from its family, set it under `components`, by the name it
 registers (`button`, `menu-item`, `card`), with the family's own keys: `radius`, `padding`, `gap`,
-`borderWidth`, `shadow`, `type`, `fill`, `text`, `border`, `height`. The states `hover`, `active`,
+`borderWidth`, `shadow`, `type`, `fill`, `text`, `border`, `height`, and the type keys `fontFamily`,
+`fontSize`, `fontWeight`, `letterSpacing`, `lineHeight`, `textTransform` and `textDecoration`
+(`"link": { "textDecoration": "underline" }` underlines every link). The states `hover`, `active`,
 `focus`, `disabled` and `selected` each take `fill`, `text`, `border`, `borderWidth` and `shadow`.
 `selected` is the chosen one: the selected tab, the current menu item, the tree row you are on, a
 toggle button that is on. A theme's resting `fill` never reaches it. `parts` styles a part that is

@@ -1,4 +1,5 @@
 import type { DesignSystemProps } from '@we/design-types';
+import { type DSLayer, filterProps, getKeysForLayers, mergeProps } from '@we/design-utils';
 import { AVATAR_SIZE_ALIASES, AVATAR_TONES, type AvatarTone, avatarToneColor } from '@we/tokens';
 import { toSvg } from 'jdenticon';
 import { css, html } from 'lit';
@@ -45,10 +46,8 @@ const styles = css`
     --we-avatar-height: var(--we-avatar-size);
     --we-avatar-size: var(--we-avatar-size-md);
     --we-avatar-border: none;
-    --we-avatar-color: var(--we-role-text);
-    /* The disc behind an identicon or initials — a sunken surface, whose default is the
-       neutral-100 that was here, so nothing moves. */
-    --we-avatar-bg: var(--we-role-surface-sunken);
+    /* The disc's fill and letters are instance defaults (see getInstanceProps), not set here: a
+       variable set on the host outranks the theme's components.avatar fill and text. */
     /* How thick a ring and an edge are, by size — see ringColor. Thinner small, since 2px is a fifth
        of the radius of a 20px face. Overridable per avatar with ringWidth, or by a theme. */
     --we-avatar-ring-width: 2px;
@@ -183,14 +182,14 @@ const styles = css`
     line-height so the box is the letters and nothing more; the disc centres it.
   */
   [part='initials'] {
-    font-size: calc(var(--we-avatar-size) * 0.4);
+    font-size: var(--we-theme-avatar-font-size, calc(var(--we-avatar-size) * 0.4));
     line-height: 1;
-    font-weight: 600;
+    font-weight: var(--we-theme-avatar-font-weight, 600);
     text-transform: uppercase;
   }
 
   [part='initials'][data-single] {
-    font-size: calc(var(--we-avatar-size) * 0.5);
+    font-size: var(--we-theme-avatar-font-size, calc(var(--we-avatar-size) * 0.5));
   }
 
   /*
@@ -200,7 +199,7 @@ const styles = css`
   */
   :host([shape='tile']) [part='initials'],
   :host([shape='tile']) [part='initials'][data-single] {
-    font-size: calc(var(--we-avatar-size) * 0.29);
+    font-size: var(--we-theme-avatar-font-size, calc(var(--we-avatar-size) * 0.29));
   }
 `;
 
@@ -321,8 +320,25 @@ export default class Avatar extends LayoutVisualElement {
       const { bg, fg } = seededVivid(seed);
       return { '--we-avatar-bg-image': bg, color: fg };
     }
-    const { bg, fg } = seededFill(seed);
-    return { '--we-avatar-bg': bg, color: fg };
+    return {};
+  }
+
+  /*
+    The disc's fill and its letters' colour, as instance defaults: a theme's components.avatar fill
+    and text rank above them, and a caller's own bg and color above that. The generated colour under
+    a person's letters is the default when the theme says nothing; the sunken surface otherwise, and
+    nothing at all behind a picture.
+  */
+  override getInstanceProps() {
+    const ctor = this.constructor as typeof Avatar & { __dsLayers: readonly DSLayer[] };
+    const usedProps = filterProps(this as unknown as Record<string, unknown>, getKeysForLayers([...ctor.__dsLayers]));
+    let look: Partial<DesignSystemProps> = { bg: 'surface-sunken', color: 'text' };
+    if (this.image) look = { bg: 'transparent', color: 'text' };
+    else if (this.derivedInitials && this.fill !== 'vivid') {
+      const { bg, fg } = seededFill(this.hash || this.initials);
+      look = { bg, color: fg };
+    }
+    return mergeProps(usedProps, mergeProps(look, DEFAULT_PROPS)) as Partial<DesignSystemProps>;
   }
 
   render() {

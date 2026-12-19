@@ -292,7 +292,14 @@ const flexMainAxisMap = {
   even: 'space-evenly',
 } as const;
 
-const flexCrossAxisMap = { start: 'flex-start', center: 'center', end: 'flex-end', stretch: 'stretch' } as const;
+const flexCrossAxisMap = {
+  start: 'flex-start',
+  center: 'center',
+  end: 'flex-end',
+  stretch: 'stretch',
+  // First lines' baselines in line: a name and the smaller timestamp beside it.
+  baseline: 'baseline',
+} as const;
 
 function isRawCSSValue(value: string): boolean {
   // Check for raw CSS values: var(), px, rem, em, %, vh, vw, rgba, rgb, hsl, negative values,
@@ -1599,7 +1606,7 @@ export function buildLayoutStyles(props: LayoutStyleProps, direction: 'row' | 'c
   if (props.visibility) style.visibility = props.visibility;
 
   // Flex item
-  if (props.flex) style.flex = props.flex;
+  if (props.flex !== undefined && props.flex !== '') style.flex = String(props.flex);
   // `0` is the value that matters here and is falsy, so test for presence rather than truth.
   if (props.flexShrink !== undefined) style['flex-shrink'] = props.flexShrink;
   if (props.alignSelf) style['align-self'] = props.alignSelf;

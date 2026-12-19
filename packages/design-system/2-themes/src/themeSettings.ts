@@ -186,6 +186,10 @@ export const THEME_SETTINGS: { [K in DirectSetting]: ThemeSetting<K> } = {
     doc: 'A gap between a focused thing and its ring, painted in the `focusGap` role. 0 unless set.',
     variable: '--we-theme-focus-ring-offset',
   },
+  paragraphSpacing: {
+    doc: 'The space under a paragraph of prose: a `we-text` set as a `p`, and markdown paragraphs.',
+    variable: '--we-theme-paragraph-spacing',
+  },
   stateDuration: {
     doc: 'How long a hover, press or focus takes to arrive. Departures snap.',
     variable: '--we-theme-state-duration',

@@ -131,10 +131,10 @@ const styles = css`
   /*
     Prose keeps the space under it, for the reader that wants stacked paragraphs rather than a
     gapped column — a margin on the paragraph itself, apart from any the margin props give the host,
-    and so on top of them.
+    and so on top of them. How much is the theme's paragraphSpacing (a design's rhythm), else 1em.
   */
   :host([tag='p']) {
-    --we-text-flow-margin: 0 0 1em 0;
+    --we-text-flow-margin: 0 0 var(--we-theme-paragraph-spacing, 1em) 0;
   }
 
   /*

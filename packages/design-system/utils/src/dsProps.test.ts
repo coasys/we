@@ -186,6 +186,11 @@ describe('mapFlexAxes', () => {
     expect(mapFlexAxes({ ay: 'between' }, 'column').main).toBe('space-between');
     expect(mapFlexAxes({ ax: 'stretch' }, 'column').cross).toBe('stretch');
   });
+
+  // A name and the smaller time beside it line up on their words, not their boxes.
+  it('aligns a row on its first baselines', () => {
+    expect(mapFlexAxes({ ay: 'baseline' }, 'row').cross).toBe('baseline');
+  });
 });
 
 describe('filterProps', () => {

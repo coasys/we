@@ -95,6 +95,7 @@ const componentOverrideShape = {
   letterSpacing: z.string().optional(),
   lineHeight: z.string().optional(),
   textTransform: z.enum(['none', 'uppercase', 'lowercase', 'capitalize']).optional(),
+  textDecoration: z.enum(['none', 'underline', 'line-through', 'overline']).optional(),
   borderSides: z
     .string()
     .regex(
@@ -296,6 +297,7 @@ const themeParameterShape = {
   stateDuration: z.string().optional(),
   focusRingWidth: z.string().optional(),
   focusRingOffset: z.string().optional(),
+  paragraphSpacing: z.string().optional(),
   controlPaddingX: z.string().optional(),
   controlGap: z.string().optional(),
   controlHeightOffset: z.string().optional(),
