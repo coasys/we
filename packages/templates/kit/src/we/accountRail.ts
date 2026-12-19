@@ -117,7 +117,7 @@ export function railAddSpace(opts: RailRowOptions = {}): SchemaNode[] {
                   color: 'text-faint',
                   hoverProps: { color: 'text', border: '1px dashed border-strong' },
                 },
-                children: [{ type: 'we-icon', props: { name: 'plus', size: '1.125rem' } }],
+                children: [{ type: 'we-icon', props: { name: 'plus', size: '450' } }],
               },
             ],
           },

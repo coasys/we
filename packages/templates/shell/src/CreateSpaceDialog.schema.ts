@@ -171,7 +171,7 @@ function tick(on: string): SchemaNode {
     type: 'we-icon',
     props: {
       name: { $: `(${on}) ? 'check-circle' : 'circle'` },
-      size: '22px',
+      size: '550',
       flexShrink: '0',
       color: { $: `(${on}) ? 'accent-text' : 'text-faint'` },
     },

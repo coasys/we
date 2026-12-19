@@ -129,7 +129,7 @@ function accountBadge(account: string): SchemaNode {
         props: {
           image: { $: `${account}.avatar` },
           initials: { $: `${account}.name` },
-          size: '120px',
+          size: '3000',
           bg: 'accent-soft',
         },
       },

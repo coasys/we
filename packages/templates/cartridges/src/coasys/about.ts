@@ -403,7 +403,7 @@ const header: SchemaNode = {
                 display: 'none',
                 smUpProps: { display: 'flex' },
               },
-              children: [{ type: 'we-icon', props: { name: 'discord-logo', weight: 'fill', size: '22px' } }],
+              children: [{ type: 'we-icon', props: { name: 'discord-logo', weight: 'fill', size: '550' } }],
             },
             {
               type: 'we-link',
@@ -428,7 +428,7 @@ const header: SchemaNode = {
                   props: { ay: 'center', gap: '8px', pl: '14px', pr: '12px' },
                   children: [
                     // Regular, not fill: Phosphor's filled mark is the bare cat, the site's is the ringed one.
-                    { type: 'we-icon', props: { name: 'github-logo', size: '18px' } },
+                    { type: 'we-icon', props: { name: 'github-logo', size: '450' } },
                     {
                       type: 'we-text',
                       props: { fontSize: '14px', fontWeight: '600', display: 'none', smUpProps: { display: 'inline' } },
@@ -711,7 +711,7 @@ const hero: SchemaNode = {
               type: 'we-button',
               props: { variant: 'solid', size: 'lg', onClick: { $setLocal: 'playing', value: true } },
               // Outlined, as the site's is.
-              children: [{ type: 'we-icon', props: { name: 'play', size: '20px' } }, 'Watch the film'],
+              children: [{ type: 'we-icon', props: { name: 'play', size: '500' } }, 'Watch the film'],
             },
             {
               type: 'we-button',

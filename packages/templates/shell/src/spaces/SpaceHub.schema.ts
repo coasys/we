@@ -179,7 +179,7 @@ const chip = (icon: string, size: string): SchemaNode => ({
     bg: 'accent-soft',
     color: 'accent-text',
   },
-  children: [{ type: 'we-icon', props: { name: icon, size: '1.125rem' } }],
+  children: [{ type: 'we-icon', props: { name: icon, size: '450' } }],
 });
 
 /** A tile's words: the area, and what it holds. */
@@ -317,7 +317,7 @@ const backHeader: SchemaNode = {
     'aria-label': 'Back to the space',
   },
   children: [
-    { type: 'we-icon', props: { name: 'caret-left', size: '1.25rem', color: 'text-muted' } },
+    { type: 'we-icon', props: { name: 'caret-left', size: '500', color: 'text-muted' } },
     {
       type: 'Column',
       props: { gap: '0', minWidth: '0' },

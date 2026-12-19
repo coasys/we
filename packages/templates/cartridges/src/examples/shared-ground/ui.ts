@@ -168,7 +168,7 @@ const indexWords = (options: { number?: unknown; words: unknown; current: string
 
 const caret = (name: SchemaProp, props: Props = {}): SchemaNode => ({
   type: 'we-icon',
-  props: { name, size: '14px', color: 'currentColor', flexShrink: '0', ...props },
+  props: { name, size: '350', color: 'currentColor', flexShrink: '0', ...props },
 });
 
 /**
@@ -443,7 +443,7 @@ export const signButton: SchemaNode = {
       },
       children: [
         text(['Sign the declaration'], { tag: 'span', fontSize: '15px', fontWeight: '450' }),
-        { type: 'we-icon', props: { name: 'arrow-up-right', size: '12px' } },
+        { type: 'we-icon', props: { name: 'arrow-up-right', size: 'xxs' } },
       ],
     },
   ],

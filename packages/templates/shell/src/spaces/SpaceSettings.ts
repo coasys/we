@@ -687,7 +687,7 @@ const moduleRow: SchemaNode = {
       type: 'Row',
       props: { gap: '300', ay: 'center' },
       children: [
-        { type: 'we-icon', props: { name: { $: 'mod.icon' }, size: '20px' } },
+        { type: 'we-icon', props: { name: { $: 'mod.icon' }, size: '500' } },
         {
           type: 'Column',
           props: { gap: '100' },

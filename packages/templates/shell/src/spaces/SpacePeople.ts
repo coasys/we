@@ -146,7 +146,7 @@ const memberFace: SchemaNode = {
     {
       type: 'we-avatar',
       props: {
-        size: '2.125rem',
+        size: '850',
         shape: 'circle',
         image: { $: 'member.avatar' },
         initials: { $: 'member.name' },

@@ -224,7 +224,7 @@ const recordTypeRow: SchemaNode = cardRow(
       children: [
         {
           type: 'we-icon',
-          props: { name: { $: "rt.icon ? rt.icon : 'cube'" }, size: '1.125rem', color: { $: kindGlyph('rt.name') } },
+          props: { name: { $: "rt.icon ? rt.icon : 'cube'" }, size: '450', color: { $: kindGlyph('rt.name') } },
         },
       ],
     },

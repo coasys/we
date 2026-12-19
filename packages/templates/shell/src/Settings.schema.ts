@@ -104,7 +104,7 @@ const appSection: SchemaNode = {
                       type: 'Row',
                       props: { gap: '300', ay: 'center', flex: '1', minWidth: '0' },
                       children: [
-                        { type: 'we-icon', props: { name: { $: "app.icon ? app.icon : 'app-window'" }, size: '20px' } },
+                        { type: 'we-icon', props: { name: { $: "app.icon ? app.icon : 'app-window'" }, size: '500' } },
                         {
                           type: 'we-text',
                           props: { variant: 'body', fontWeight: 'medium', truncate: true },
@@ -224,7 +224,7 @@ const appsSection: SchemaNode = {
               type: 'Row',
               props: { gap: '300', ay: 'center', flex: '1', minWidth: '0' },
               children: [
-                { type: 'we-icon', props: { name: { $: "app.icon ? app.icon : 'app-window'" }, size: '20px' } },
+                { type: 'we-icon', props: { name: { $: "app.icon ? app.icon : 'app-window'" }, size: '500' } },
                 {
                   type: 'Column',
                   props: { minWidth: '0' },
@@ -387,7 +387,7 @@ const templatesSection: SchemaNode = {
                   type: 'Row',
                   props: { gap: '300', ay: 'center', flex: '1', minWidth: '0' },
                   children: [
-                    { type: 'we-icon', props: { name: { $: 'template.icon' }, size: '20px' } },
+                    { type: 'we-icon', props: { name: { $: 'template.icon' }, size: '500' } },
                     {
                       type: 'Column',
                       children: [
@@ -564,7 +564,7 @@ function refusedTemplatesGroup(): SchemaNode {
                 type: 'Row',
                 props: { gap: '300', ay: 'center', p: '300', r: '200', bg: 'surface' },
                 children: [
-                  { type: 'we-icon', props: { name: 'warning', size: '20px', color: 'warning-text' } },
+                  { type: 'we-icon', props: { name: 'warning', size: '500', color: 'warning-text' } },
                   {
                     type: 'Column',
                     props: { flex: '1', minWidth: '0' },
@@ -962,7 +962,7 @@ const themesSection: SchemaNode = {
                       type: 'Row',
                       props: { gap: '300', ay: 'center', flex: '1', minWidth: '0' },
                       children: [
-                        { type: 'we-icon', props: { name: { $: 'theme.icon' }, size: '20px' } },
+                        { type: 'we-icon', props: { name: { $: 'theme.icon' }, size: '500' } },
                         {
                           type: 'we-text',
                           props: { variant: 'body', fontWeight: 'medium' },
@@ -1116,7 +1116,7 @@ function moduleRow(control: SchemaNode): SchemaNode {
         type: 'Row',
         props: { gap: '300', ay: 'center' },
         children: [
-          { type: 'we-icon', props: { name: { $: 'mod.icon' }, size: '20px' } },
+          { type: 'we-icon', props: { name: { $: 'mod.icon' }, size: '500' } },
           {
             type: 'Column',
             props: { gap: '100' },
@@ -1365,7 +1365,7 @@ const modulesSection: SchemaNode = {
           type: 'Row',
           props: { gap: '200', ay: 'center' },
           children: [
-            { type: 'we-icon', props: { name: 'puzzle-piece', size: '20px' } },
+            { type: 'we-icon', props: { name: 'puzzle-piece', size: '500' } },
             { type: 'we-text', props: { variant: 'heading-sm' }, children: ['Modules'] },
           ],
         },

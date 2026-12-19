@@ -286,7 +286,7 @@ function subHeader(text: string, icon?: string) {
       type: 'Row',
       props: { gap: '250', ay: 'center', mb: '-10px' },
       children: [
-        { type: 'we-icon', props: { name: icon, size: '36px', gradient: 'accent' } },
+        { type: 'we-icon', props: { name: icon, size: '900', gradient: 'accent' } },
         { type: 'we-text', props: { variant: 'heading-sm', color: 'accent-text' }, children: [text] },
       ],
     };
@@ -471,7 +471,7 @@ function roadmapItem(item: { title: string; description: string }, status: Roadm
         type: 'we-icon',
         props: {
           name: iconName,
-          size: '30px',
+          size: '750',
           gradient: 'accent',
           weight: 'bold',
         },
@@ -750,7 +750,7 @@ const weAboutPage: SchemaNode = {
                 },
                 {
                   type: 'we-icon',
-                  props: { name: 'hand-pointing', size: '28px', color: 'text-faint' },
+                  props: { name: 'hand-pointing', size: '700', color: 'text-faint' },
                   // styles: { transform: 'rotate(180deg)' },
                 },
                 // { type: 'we-icon', props: { name: 'arrow-down', color: 'text-faint' } },
@@ -877,7 +877,7 @@ const weAboutPage: SchemaNode = {
                 //     },
                 //     {
                 //       type: 'we-icon',
-                //       props: { name: 'hand-pointing', size: '28px', color: 'text-faint' },
+                //       props: { name: 'hand-pointing', size: '700', color: 'text-faint' },
                 //       // styles: { transform: 'rotate(180deg)' },
                 //     },
                 //     // { type: 'we-icon', props: { name: 'arrow-down', color: 'text-faint' } },

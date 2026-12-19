@@ -170,7 +170,7 @@ const legend: SchemaNode = {
       type: 'Row',
       props: { gap: '0.3125rem', ay: 'center' },
       children: [
-        { type: 'we-icon', props: { name: 'eye', size: '13px' } },
+        { type: 'we-icon', props: { name: 'eye', size: '325' } },
         words(['just for you'], { fontSize: '50', color: 'text-faint' }),
       ],
     },

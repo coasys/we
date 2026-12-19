@@ -247,7 +247,7 @@ export function profilePage({ as, editable }: ProfilePageOptions): SchemaNode {
             {
               type: 'we-avatar',
               props: {
-                size: '120px',
+                size: '3000',
                 image: { $: p('avatar') },
                 initials: { $: p('name') },
                 hash: { $: p('did') },
@@ -313,7 +313,7 @@ export function profilePage({ as, editable }: ProfilePageOptions): SchemaNode {
                 type: 'Row',
                 props: { gap: '200', ay: 'center' },
                 children: [
-                  { type: 'we-icon', props: { name: 'map-pin', size: '20px' } },
+                  { type: 'we-icon', props: { name: 'map-pin', size: '500' } },
                   {
                     type: 'we-text',
                     props: { variant: 'body' },
@@ -328,7 +328,7 @@ export function profilePage({ as, editable }: ProfilePageOptions): SchemaNode {
             type: 'Row',
             props: { gap: '200', ay: 'center' },
             children: [
-              { type: 'we-icon', props: { name: 'key', size: '20px' } },
+              { type: 'we-icon', props: { name: 'key', size: '500' } },
               {
                 type: 'we-text',
                 props: { variant: 'body', truncate: true, minWidth: '0' },

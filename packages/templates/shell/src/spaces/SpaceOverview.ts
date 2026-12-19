@@ -47,7 +47,7 @@ function fact(icon: SchemaProp, label: Content): SchemaNode {
       color: 'text-muted',
     },
     children: [
-      { type: 'we-icon', props: { name: icon, size: '0.8125rem' } },
+      { type: 'we-icon', props: { name: icon, size: '325' } },
       words([label], { fontSize: '100', whiteSpace: 'nowrap' }),
     ],
   };

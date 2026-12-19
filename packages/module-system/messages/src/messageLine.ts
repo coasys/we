@@ -278,7 +278,7 @@ export function messageLine(opts: {
                                     badge's height is fixed per size, so a larger glyph fills it
                                     rather than stretching it.
                                   */
-                        children: [{ type: 'we-icon', props: { name: 'keyboard', size: '14px' } }],
+                        children: [{ type: 'we-icon', props: { name: 'keyboard', size: '350' } }],
                       },
                     ],
                   },

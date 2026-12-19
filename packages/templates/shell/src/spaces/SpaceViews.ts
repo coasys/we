@@ -110,7 +110,7 @@ const viewRow: SchemaNode = {
             },
           },
         },
-        { type: 'we-icon', props: { name: { $: 'view.icon' }, size: '20px' } },
+        { type: 'we-icon', props: { name: { $: 'view.icon' }, size: '500' } },
         {
           type: 'Column',
           props: { gap: '100' },

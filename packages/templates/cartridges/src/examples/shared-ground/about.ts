@@ -86,7 +86,7 @@ const card: SchemaNode = {
             hoverProps: { bg: 'text', color: 'page' },
             transition: 'background-color 300, color 300',
           },
-          children: [{ type: 'we-icon', props: { name: 'arrow-up-right', size: '14px', color: 'currentColor' } }],
+          children: [{ type: 'we-icon', props: { name: 'arrow-up-right', size: '350', color: 'currentColor' } }],
         },
       ],
     },

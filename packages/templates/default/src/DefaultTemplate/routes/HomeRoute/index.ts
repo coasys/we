@@ -63,7 +63,7 @@ export const homeRoute: RouteSchema = {
                           props: {
                             image: { $: 'space.avatar' },
                             initials: { $: 'space.name' },
-                            size: '56px',
+                            size: '1400',
                           },
                         },
                         {

@@ -194,7 +194,7 @@ const continueButton = (onClick: SchemaProp, skippable?: string): SchemaNode => 
       fontSize: BODY,
       color: 'inherit',
     }),
-    { type: 'we-icon', props: { name: 'arrow-elbow-down-left', size: '18px', color: 'currentColor' } },
+    { type: 'we-icon', props: { name: 'arrow-elbow-down-left', size: '450', color: 'currentColor' } },
   ],
 });
 
@@ -286,7 +286,7 @@ function option(
                       ? { type: 'Column', props: { width: '9px', height: '9px', r: 'full', bg: 'currentColor' } }
                       : {
                           type: 'we-icon',
-                          props: { name: 'check', size: '13px', weight: 'bold', color: 'currentColor' },
+                          props: { name: 'check', size: '325', weight: 'bold', color: 'currentColor' },
                         },
                 },
               },
@@ -424,7 +424,7 @@ const steps: SchemaNode[] = [
         },
         children: [
           text(['Sign the declaration'], { tag: 'span', fontSize: BODY, color: 'inherit' }),
-          { type: 'we-icon', props: { name: 'arrow-up-right', size: '16px', color: 'on-accent' } },
+          { type: 'we-icon', props: { name: 'arrow-up-right', size: 'xs', color: 'on-accent' } },
         ],
       },
     ],

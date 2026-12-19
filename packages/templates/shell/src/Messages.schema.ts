@@ -1164,7 +1164,7 @@ const sharedSpaceRow: SchemaNode = {
             hash: { $: 's.id' },
             shape: 'tile',
             fill: 'vivid',
-            size: '28px',
+            size: '700',
           },
         },
         text([{ $: 's.name' }], { fontSize: '200', truncate: true, flex: '1', textAlign: 'left' }),

@@ -290,13 +290,11 @@ export function needRow(beside: boolean): SchemaNode {
                   ay: 'center',
                   flexShrink: '0',
                 },
-                children: [
-                  { type: 'we-icon', props: { name: 'hand-pointing', size: '1.125rem', color: 'orange-text' } },
-                ],
+                children: [{ type: 'we-icon', props: { name: 'hand-pointing', size: '450', color: 'orange-text' } }],
               },
               else: badgedAvatar({
                 avatar: { src: { $: 'person.avatar' }, name: { $: 'person.name' }, hash: { $: 'person.did' } },
-                size: '34px',
+                size: '850',
                 badge: { icon: 'user-plus', tone: 'neutral' },
               }),
             },

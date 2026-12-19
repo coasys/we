@@ -179,7 +179,7 @@ const origin: SchemaNode = {
             {
               type: 'we-badge',
               props: { size: 'xs', tone: 'accent' },
-              children: [{ type: 'we-icon', props: { name: 'robot', size: '14px' } }],
+              children: [{ type: 'we-icon', props: { name: 'robot', size: '350' } }],
             },
           ],
         },

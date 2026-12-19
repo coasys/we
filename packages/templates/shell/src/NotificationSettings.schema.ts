@@ -197,7 +197,7 @@ const blocked: SchemaNode = {
                             image: { $: 'person.avatar' },
                             initials: { $: 'person.name' },
                             hash: { $: 'person.did' },
-                            size: '28px',
+                            size: '700',
                           },
                         },
                         text([{ $: 'person.name' }], { fontSize: '200', flex: '1', truncate: true }),

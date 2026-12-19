@@ -139,7 +139,7 @@ export const spacesListSection: SchemaNode = {
       type: 'Row',
       props: { gap: '200', ay: 'center' },
       children: [
-        { type: 'we-icon', props: { name: 'stack', size: '20px' } },
+        { type: 'we-icon', props: { name: 'stack', size: '500' } },
         { type: 'we-text', props: { variant: 'heading-sm' }, children: ['Spaces'] },
       ],
     },
