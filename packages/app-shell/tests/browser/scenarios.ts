@@ -102,6 +102,16 @@ import {
   makerSeal,
   standingGlyph,
 } from '../../../templates/cartridges/src/examples/arkhive/marks.ts';
+import {
+  agents as pmAgents,
+  flatten as pmFlatten,
+  HEX as PM_HEX,
+} from '../../../templates/cartridges/src/project-management/sample.ts';
+import {
+  backlogView as pmBacklog,
+  boardView as pmBoard,
+  itemView as pmItem,
+} from '../../../templates/cartridges/src/project-management/views.ts';
 import { devicesPage } from '../../../templates/shell/src/AccountSettingsPages.ts';
 import { hostedUsersSection, hostingSection } from '../../../templates/shell/src/HostingSettings.schema.ts';
 import { channelList } from '../../../templates/views/src/views/FluxView/ChannelList.ts';
@@ -146,6 +156,11 @@ export interface Scenario {
    * data arrives through a store rather than a query (`profile('act', [name, ...args])`).
    */
   actions?: Record<string, (...args: unknown[]) => void>;
+  /**
+   * Called with the backend the scenario is mounted on, for a store that writes where the views read:
+   * `mutate` changes a table and tells every query, as a write does.
+   */
+  attach?: (backend: { mutate: (fn: (tables: Record<string, Record<string, unknown>[]>) => void) => void }) => void;
 }
 
 /**
@@ -4694,6 +4709,83 @@ const boardsList = (landmarked: boolean): Scenario => ({
 });
 
 /**
+ * Project management's board (or backlog) in a space whose work was owned the way the real one was
+ * spelled: one person on many items, a shared item, and a bot, Hex, on some. The Owner filter has to
+ * list each human member once, by name, and never the bot.
+ */
+const projectBoard = (view: SchemaNode): Scenario => {
+  const { goals, items } = pmFlatten();
+  const owned = items.map((item, index) => ({
+    ...item,
+    owners: [...item.owners, ...(index % 4 === 0 ? [PM_HEX] : [])],
+  }));
+  return {
+    node: { type: 'Column', props: { width: '100%', height: '760px' }, children: [view] },
+    tables: {
+      StateOfAffair: goals.map((goal) => ({ ...goal, assignees: [], status: 'red', modality: 'intention' })),
+      WorkItem: owned.map(({ at: _at, ...item }) => item),
+    },
+    stores: {
+      datasetStore: { currentDataset: { id: 'space-1' } },
+      sessionStore: { ownDids: [pmAgents[0].did] },
+      profileStore: { profiles: pmAgents.map((a) => ({ did: a.did, name: a.firstName, kind: a.kind })) },
+      spaceStore: {
+        mutedDids: [],
+        memberDids: pmAgents.map((a) => a.did),
+        currentSpace: { id: 'space-1', root: 'root' },
+        spacePath: '/space/plan',
+      },
+      routeStore: { params: {}, currentPath: '/', segments: [], templateSegments: [], navigate: () => {} },
+      workflowStore: {
+        workflowsAvailable: true,
+        runs: { Work: owned.map((item) => ({ record: item.id, state: item.at })) },
+        moves: { Work: {} },
+        byRecord: {},
+      },
+    },
+  };
+};
+
+/**
+ * A work item's page above the board, on the same work: picking who has the item on the page must
+ * show that person's name on the item's card and nowhere as a DID. `record.update` writes where the
+ * board reads, and tells it, as a write does.
+ */
+const projectItemOwners = (): Scenario => {
+  const board = projectBoard(pmBoard);
+  const items = board.tables.WorkItem;
+  // The item whose page is open starts with nobody, so the pick is the only thing that gives it an owner.
+  const open = { ...items[0], id: items[0].id as string, title: 'Draft the launch note', owners: [] as string[] };
+  items[0] = open;
+  let mutate: Parameters<NonNullable<Scenario['attach']>>[0]['mutate'] | undefined;
+  return {
+    ...board,
+    node: {
+      type: 'Column',
+      props: { width: '100%', gap: '0' },
+      children: [
+        { type: 'Column', props: { width: '100%', height: '520px' }, children: [pmItem] },
+        { type: 'Column', props: { width: '100%', height: '760px' }, children: [pmBoard] },
+      ],
+    },
+    attach: (backend) => {
+      mutate = backend.mutate;
+    },
+    stores: {
+      ...board.stores,
+      subject: { type: 'record', entity: 'WorkItem', id: open.id },
+      record: {
+        update: (entity: string, id: string, fields: Record<string, unknown>) =>
+          mutate?.((tables) => {
+            const row = tables[entity].find((r) => r.id === id);
+            if (row) Object.assign(row, fields);
+          }),
+      },
+    },
+  };
+};
+
+/**
  * Making a board from the Boards view, rendered as a space template is: the "New board" sheet calls
  * `ops.core.createBoard` with one params object, and the board it answers with opens. The operation
  * host here writes the board where the view will read it and says what it was asked.
@@ -5865,4 +5957,7 @@ export const scenarios: Record<string, (scale?: number) => Scenario> = {
   'boards:landmark': () => boardsList(true),
   'boards:no-landmark': () => boardsList(false),
   'boards:create': boardsCreate,
+  'pm:board': () => projectBoard(pmBoard),
+  'pm:backlog': () => projectBoard(pmBacklog),
+  'pm:item': projectItemOwners,
 };

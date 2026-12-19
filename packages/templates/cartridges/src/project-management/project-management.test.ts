@@ -20,6 +20,7 @@ import { describe, expect, it } from 'vitest';
 import { cartridgeBundles } from '../bundles.ts';
 import { BUNDLE_ID, flatten, projectManagementBundle, projectManagementShapes } from './index.ts';
 import { FLOW, STEPS, workFlow } from './model.ts';
+import { agents, ALICE, BOB, CAROL, HEX } from './sample.ts';
 import { backlogView, boardView, goalsView, goalView, itemView, planViews } from './views.ts';
 
 type Entity = {
@@ -75,7 +76,6 @@ describe('the classes', () => {
       status: 'soa://status',
       confidence: 'soa://confidence',
       priority: 'soa://priority',
-      assignee: 'soa://assignee',
       tags: 'soa://tags',
       source: 'soa://source',
     });
@@ -83,7 +83,8 @@ describe('the classes', () => {
   });
 
   it('is the goal tree by containment, with no second tree relation', () => {
-    const { children, ...links } = entityOf('StateOfAffair').relations!;
+    const { children, assignees, ...links } = entityOf('StateOfAffair').relations!;
+    expect(assignees).toBeDefined();
     expect(children).toMatchObject({ containment: true, ordered: true, cardinality: 'many' });
     expect(Object.keys(links).sort()).toEqual(
       ['blocks', 'contradicts', 'enables', 'refines', 'requires', 'same', 'similar', 'supports'].sort(),
@@ -99,11 +100,39 @@ describe('the classes', () => {
     const item = entityOf('WorkItem');
     expect(item.extends).toBe('WeNode');
     expect(Object.keys(item.properties).sort()).toEqual(
-      ['description', 'due', 'link', 'owner', 'priority', 'rank', 'size', 'title'].sort(),
+      ['description', 'due', 'link', 'priority', 'rank', 'size', 'title'].sort(),
     );
     expect(item.properties.priority.options).toEqual(['urgent', 'high', 'medium', 'low']);
     expect(item.properties.size.options).toEqual(['S', 'M', 'L']);
     expect(item.properties.rank.type).toBe('number');
+  });
+
+  // The owner is a member of the space, never a free string: a string made every distinct spelling
+  // ("Josh, Hex", "Josh or James", "all") its own choice, and let a bot be an owner.
+  it('has owners and assignees refer to members by DID, one person each, not free text', () => {
+    const item = entityOf('WorkItem');
+    const goal = entityOf('StateOfAffair');
+    expect(item.properties).not.toHaveProperty('owner');
+    expect(goal.properties).not.toHaveProperty('assignee');
+    for (const relation of [item.relations!.owners, goal.relations!.assignees]) {
+      // The DID bag WeNode.participants and mentions are: many agents, not records.
+      expect(relation).toMatchObject({ target: '', cardinality: 'many', polymorphic: false });
+    }
+    expect(goal.relations!.assignees.predicate).toBe('soa://assignee');
+  });
+
+  it('tells the AI to give the name as heard, never a group or a bot, and to leave it empty when nobody was named', () => {
+    for (const hint of [
+      entityOf('WorkItem').relations!.owners.interpretationHint,
+      entityOf('StateOfAffair').relations!.assignees.interpretationHint,
+    ]) {
+      expect(hint).toMatch(/as the transcript names them/i);
+      expect(hint).toMatch(/matches each name to exactly one human member/i);
+      expect(hint).toMatch(/never a bot/i);
+      expect(hint).toMatch(/leave empty/i);
+      // The team's own bots are not named in it: the host drops a bot, whoever it is.
+      expect(hint).not.toMatch(/hex|nico|josh/i);
+    }
   });
 
   it('keeps the two on separate predicates, so no property of one reads as the other', () => {
@@ -357,11 +386,26 @@ function draw(
 /** The record a page is about: its subject, as the view reads it. */
 const recordId = (roots: Record<string, unknown>) => (roots as { subject: { id: string } }).subject.id;
 
+/**
+ * The space's people as the identity contract answers: one DID per member, a profile each (a bot's
+ * says `kind: 'bot'`), and a profile for a second device of Alice's under that device's own DID.
+ */
+const LAPTOP = 'did:pm:alice-laptop';
+const identity = {
+  memberDids: agents.map((a) => a.did),
+  profiles: [
+    ...agents.map((a) => ({ did: a.did, name: a.firstName, ...(a.kind ? { kind: a.kind } : {}) })),
+    { did: LAPTOP, name: 'Alice' },
+  ],
+  ownDids: [ALICE],
+};
+
 /** `handed`: the record is the subject, as the inspector and the record page hand it. Absent: the plan slot's. */
-const roots = (handed?: { entity: string; id: string }) => ({
+const roots = (handed?: { entity: string; id: string }, people = identity) => ({
   subject: handed ? { type: 'record', ...handed } : { type: 'space', id: 'space' },
   navigation: { params: {}, spacePath: '/space/plan' },
   workflows: { runs: { [FLOW]: runs }, moves: { [FLOW]: {} } },
+  identity: people,
 });
 
 describe('the four views, drawn with the seed data', () => {
@@ -398,8 +442,76 @@ describe('the four views, drawn with the seed data', () => {
     // Doing holds three, and each card names its goal.
     expect(texts).toContain('Write the call down as a transcript');
     expect(texts).toContain('Show who is speaking');
-    // The owners the filter offers are the people planning.
-    for (const owner of ['Alice', 'Bob', 'Carol']) expect(texts).toContain(owner);
+    // The owners the filter offers are the space's people, each once.
+    for (const owner of ['Alice', 'Bob', 'Carol']) expect(texts.filter((t) => t === owner)).toEqual([owner]);
+  });
+
+  // What went wrong in the real space: every distinct owner string was a choice, bots included.
+  it('offers each human member once in the Owner filter, however many items they have, and no bot', () => {
+    const crowded = items.map((item, index) => ({
+      ...item,
+      // Alice on every item, once under a second device too; Hex, a bot, on every other one.
+      owners: [ALICE, ...(index % 2 ? [HEX] : []), ...(index % 3 ? [LAPTOP] : [])],
+    }));
+    for (const view of [backlogView, boardView]) {
+      const { texts } = draw(view, roots(), {}, { goals, items: crowded });
+      expect(texts.filter((t) => t === 'Owner')).toHaveLength(1);
+      for (const person of ['Alice', 'Bob', 'Carol']) expect(texts.filter((t) => t === person)).toEqual([person]);
+      expect(texts).not.toContain('Hex');
+      expect(texts.join('|')).not.toContain('did:');
+    }
+  });
+
+  it('narrows to a person by their DID, and never by a name that two members could share', () => {
+    const { texts } = draw(backlogView, roots(), { fOwner: BOB });
+    const mine = items.filter((w) => w.at !== 'Done' && w.owners.includes(BOB)).map((w) => w.title);
+    const all = items.filter((w) => w.at !== 'Done').map((w) => w.title);
+    expect(mine.length).toBeGreaterThan(0);
+    expect(texts.filter((t) => all.includes(t))).toEqual(mine);
+  });
+
+  it('says "Someone" for an owner whose profile has not arrived, never the DID', () => {
+    const item = { ...items[0], owners: ['did:pm:stranger'] };
+    const { texts } = draw(
+      itemView,
+      roots({ entity: 'WorkItem', id: item.id }, identity),
+      {},
+      {
+        goals,
+        items: [item],
+      },
+    );
+    expect(texts).toContain('Someone');
+    expect(texts.join('|')).not.toContain('did:pm:stranger');
+  });
+
+  it('does not draw a bot as the owner of a work item', () => {
+    const item = { ...items[0], owners: [HEX] };
+    const { texts } = draw(itemView, roots({ entity: 'WorkItem', id: item.id }), {}, { goals, items: [item] });
+    expect(texts).not.toContain('Hex');
+    expect(texts).toContain('No owner');
+  });
+
+  it('draws a shared work item with both owners by name', () => {
+    const item = { ...items[0], owners: [ALICE, BOB] };
+    const { texts } = draw(itemView, roots({ entity: 'WorkItem', id: item.id }), {}, { goals, items: [item] });
+    expect(texts).toEqual(expect.arrayContaining(['Alice', 'Bob']));
+  });
+
+  it('draws who carries a goal by name, and not a bot', () => {
+    const goal = { ...goals[1], assignees: [CAROL, HEX] };
+    const { texts } = draw(
+      goalView,
+      roots({ entity: 'StateOfAffair', id: goal.id }),
+      {},
+      {
+        goals: [goals[0], goal],
+        items: [],
+      },
+    );
+    expect(texts).toContain('Carried by');
+    expect(texts).toContain('Carol');
+    expect(texts).not.toContain('Hex');
   });
 
   it('draws one work item with its step, link, owner, due date and goal', () => {
@@ -483,5 +595,77 @@ describe('the four views, drawn with the seed data', () => {
       );
     // Handed no record it draws none.
     expect(draw(goalView, roots()).texts).not.toContain(goal.title);
+  });
+});
+
+describe('the owner picker on a work item and a goal', () => {
+  /** The picker as the item page and the goal page draw it, found in the view. */
+  const pickerIn = (view: unknown, relation: string): SchemaNode | undefined => {
+    const found: SchemaNode[] = [];
+    const visit = (node: unknown): void => {
+      if (!node || typeof node !== 'object') return;
+      if (Array.isArray(node)) return node.forEach(visit);
+      const n = node as SchemaNode;
+      if (n.type === 'DropdownMenu') found.push(n);
+      visit(n.children);
+      for (const prop of Object.values(n.props ?? {})) visit(prop);
+    };
+    visit(view);
+    return found.find((n) => JSON.stringify(n.props?.onSelect).includes(`"${relation}"`));
+  };
+
+  const evaluate = (source: string, scope: Record<string, unknown>) =>
+    evaluateExpression(parseExpression(source), {
+      root: (name) => ({ bound: name in scope, value: scope[name] }),
+      call: (name, args) =>
+        listFunctions()
+          .find((f) => f.name === name)
+          ?.impl(args, { context: {}, stores: {} }),
+    });
+  const itemsOf = (menu: SchemaNode, record: Record<string, unknown>) =>
+    evaluate((menu.props!.items as { $: string }).$, { identity, item: record, goal: record }) as Array<{
+      id: string;
+      label: string;
+      checked: boolean;
+    }>;
+
+  it('is on the work item page and on the goal page', () => {
+    expect(pickerIn(itemView, 'owners')).toBeDefined();
+    expect(pickerIn(goalView, 'assignees')).toBeDefined();
+  });
+
+  it('offers each human member once, the viewer as "(you)", no bot, and ticks who has it', () => {
+    const menu = pickerIn(itemView, 'owners')!;
+    const offered = itemsOf(menu, { id: 'w', owners: [BOB] });
+    expect(offered.map((o) => o.label)).toEqual(['Alice (you)', 'Bob', 'Carol']);
+    expect(offered.map((o) => o.id)).toEqual([ALICE, BOB, CAROL]);
+    expect(offered.filter((o) => o.checked).map((o) => o.id)).toEqual([BOB]);
+    expect(JSON.stringify(offered)).not.toContain(HEX);
+  });
+
+  it('keeps a person who has left the space in the menu while they hold the item, so they can be taken off', () => {
+    const offered = itemsOf(pickerIn(itemView, 'owners')!, { id: 'w', owners: ['did:pm:left', HEX] });
+    const gone = offered.find((o) => o.id === 'did:pm:left');
+    expect(gone).toMatchObject({ label: 'Someone', checked: true });
+    expect(offered.find((o) => o.id === HEX)).toBeUndefined();
+  });
+
+  it('writes the whole DID list: pressing an unticked member adds them, a ticked one takes them off', () => {
+    for (const [view, relation, scope] of [
+      [itemView, 'owners', 'item'],
+      [goalView, 'assignees', 'goal'],
+    ] as const) {
+      const menu = pickerIn(view, relation)!;
+      const action = menu.props!.onSelect as { $invoke: string; args: unknown[] };
+      const [entity, id, fields] = action.args as [string, { $: string }, Record<string, { $: string }>];
+      expect(action.$invoke).toBe('record.update');
+      expect(entity).toBe(relation === 'owners' ? 'WorkItem' : 'StateOfAffair');
+      expect(evaluate(id.$, { [scope]: { id: 'r1' } })).toBe('r1');
+      const next = (held: string[], arg: { id: string; checked: boolean }) =>
+        evaluate(fields[relation].$, { [scope]: { id: 'r1', [relation]: held }, arg });
+      expect(next([ALICE], { id: BOB, checked: false })).toEqual([ALICE, BOB]);
+      expect(next([ALICE, BOB], { id: ALICE, checked: true })).toEqual([BOB]);
+      expect(next([BOB], { id: BOB, checked: false })).toEqual([BOB]);
+    }
   });
 });

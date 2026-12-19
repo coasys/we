@@ -516,6 +516,8 @@ function mountShell(): Stores {
       sessionStore,
       datasetStore,
       profileStore,
+      // This host names nobody, so no relation of agents is settled.
+      agentRelations: { people: () => [], entities: () => [], add: () => Promise.resolve() },
       parts: { extraction: parts.extraction },
       platform,
     });

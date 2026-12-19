@@ -13,10 +13,18 @@ const REPO = 'https://github.com/example/app';
 const issue = (n: number) => `${REPO}/issues/${n}`;
 const pull = (n: number) => `${REPO}/pull/${n}`;
 
+/** The members of the sample space. Work is owned by their DIDs, never by a name. */
+export const ALICE = 'did:pm:alice';
+export const BOB = 'did:pm:bob';
+export const CAROL = 'did:pm:carol';
+/** A bot in the space: it posts build results and is never an owner. */
+export const HEX = 'did:pm:hex';
+
 export const agents: FixtureAgent[] = [
-  { did: 'did:pm:alice', firstName: 'Alice', handle: 'alice', bio: 'Identity and calls.' },
-  { did: 'did:pm:bob', firstName: 'Bob', handle: 'bob', bio: 'Devices and release notes.' },
-  { did: 'did:pm:carol', firstName: 'Carol', handle: 'carol', bio: 'Recovery and the board.' },
+  { did: ALICE, firstName: 'Alice', handle: 'alice', bio: 'Identity and calls.' },
+  { did: BOB, firstName: 'Bob', handle: 'bob', bio: 'Devices and release notes.' },
+  { did: CAROL, firstName: 'Carol', handle: 'carol', bio: 'Recovery and the board.' },
+  { did: HEX, firstName: 'Hex', handle: 'hex', bio: 'Posts the build results.', kind: 'bot' },
 ];
 
 type Step = (typeof STEPS)[number];
@@ -26,7 +34,8 @@ interface Item {
   title: string;
   priority: 'urgent' | 'high' | 'medium' | 'low';
   size?: 'S' | 'M' | 'L';
-  owner?: string;
+  /** The members who have it, by DID: one person each, two where the work is shared. */
+  owners?: string[];
   due?: string;
   link?: string;
   /** Where it stands in the Work flow. */
@@ -55,7 +64,7 @@ export const PLAN: Goal = {
           title: 'Sign in with a passkey on a new phone',
           priority: 'urgent',
           size: 'M',
-          owner: 'Alice',
+          owners: [ALICE],
           due: '2026-12-15',
           link: issue(12),
           at: 'Doing',
@@ -66,7 +75,7 @@ export const PLAN: Goal = {
           title: 'Link a second device from a QR code',
           priority: 'high',
           size: 'M',
-          owner: 'Bob',
+          owners: [BOB],
           due: '2026-12-16',
           link: pull(47),
           at: 'Review',
@@ -77,7 +86,7 @@ export const PLAN: Goal = {
           title: 'Recover an account with twelve words',
           priority: 'high',
           size: 'L',
-          owner: 'Carol',
+          owners: [CAROL],
           due: '2026-12-17',
           link: issue(21),
           at: 'Ready',
@@ -94,7 +103,7 @@ export const PLAN: Goal = {
           title: 'Join a call from a shared link',
           priority: 'high',
           size: 'S',
-          owner: 'Bob',
+          owners: [BOB],
           due: '2026-12-11',
           link: pull(41),
           at: 'Done',
@@ -104,7 +113,7 @@ export const PLAN: Goal = {
           title: 'Show who is speaking',
           priority: 'medium',
           size: 'S',
-          owner: 'Carol',
+          owners: [CAROL],
           due: '2026-12-11',
           link: pull(44),
           at: 'Done',
@@ -114,7 +123,7 @@ export const PLAN: Goal = {
           title: 'Write the call down as a transcript',
           priority: 'urgent',
           size: 'L',
-          owner: 'Alice',
+          owners: [ALICE],
           due: '2026-12-14',
           link: issue(18),
           at: 'Doing',
@@ -124,7 +133,7 @@ export const PLAN: Goal = {
           title: 'Find records in what was said',
           priority: 'medium',
           size: 'M',
-          owner: 'Carol',
+          owners: [CAROL],
           due: '2026-12-17',
           at: 'Ready',
         },
@@ -143,7 +152,7 @@ export const PLAN: Goal = {
               title: 'Draw goals as a tree on the canvas',
               priority: 'high',
               size: 'M',
-              owner: 'Alice',
+              owners: [ALICE],
               due: '2026-12-16',
               link: issue(52),
               at: 'Doing',
@@ -153,7 +162,7 @@ export const PLAN: Goal = {
               title: 'Roll progress up to each goal',
               priority: 'medium',
               size: 'S',
-              owner: 'Bob',
+              owners: [BOB],
               due: '2026-12-16',
               at: 'Ready',
             },
@@ -169,7 +178,7 @@ export const PLAN: Goal = {
               title: 'Show a work item’s link on its card',
               priority: 'medium',
               size: 'S',
-              owner: 'Carol',
+              owners: [CAROL],
               due: '2026-12-17',
               link: pull(55),
               at: 'Review',
@@ -195,7 +204,7 @@ export const PLAN: Goal = {
           title: 'Write the release notes',
           priority: 'medium',
           size: 'S',
-          owner: 'Bob',
+          owners: [BOB],
           due: '2026-12-17',
           link: issue(63),
           at: 'Backlog',
@@ -205,7 +214,7 @@ export const PLAN: Goal = {
           title: 'Check the invite link on a fresh phone',
           priority: 'urgent',
           size: 'S',
-          owner: 'Alice',
+          owners: [ALICE],
           due: '2026-12-17',
           link: issue(64),
           at: 'Backlog',
@@ -228,7 +237,7 @@ export interface ItemRow {
   description: string;
   priority: string;
   size: string;
-  owner: string;
+  owners: string[];
   due: string;
   link: string;
   rank: number;
@@ -252,7 +261,7 @@ export function flatten(plan: Goal = PLAN): { goals: GoalRow[]; items: ItemRow[]
           description: child.description ?? '',
           priority: child.priority,
           size: child.size ?? '',
-          owner: child.owner ?? '',
+          owners: child.owners ?? [],
           due: child.due ?? '',
           link: child.link ?? '',
           rank: items.length + 1,
@@ -285,10 +294,11 @@ export function records(plan: Goal = PLAN): FixtureRecord[] {
       author: agents[0].did,
       createdAt: '2026-12-01T10:00',
     })),
-    ...items.map(({ id, title, description, priority, size, owner, due, link, rank }) => ({
+    ...items.map(({ id, title, description, priority, size, owners, due, link, rank }) => ({
       entity: 'WorkItem',
       id,
-      fields: { title, description, priority, size, owner, due, link, rank },
+      fields: { title, description, priority, size, due, link, rank },
+      relations: { owners },
       author: agents[0].did,
       createdAt: '2026-12-02T10:00',
     })),

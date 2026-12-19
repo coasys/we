@@ -34,6 +34,8 @@ export type EntityManifestProperty = {
    * Relations only: each member is read as the class it actually is — see
    * `RelationSchema.polymorphic`. Already resolved through `resolvesPolymorphically`, so a consumer
    * of an entry reads the answer rather than re-deriving the default from an empty `relatedEntity`.
+   * `false` only on an untyped relation declared `polymorphic: false` (one that holds agents' DIDs);
+   * an entry read back from a stored shape never carries it.
    */
   polymorphic?: boolean;
   /**
@@ -156,7 +158,8 @@ export function manifestEntries(
             // replaces that requirement — each member is classified and read as what it is.
             ...(spec.target ? { relatedEntity: spec.target } : {}),
             ...(spec.ordered ? { ordered: true } : {}),
-            ...(resolvesPolymorphically(spec) ? { polymorphic: true } : {}),
+            // An untyped relation that opted out says so: a shape read back from storage cannot.
+            ...(resolvesPolymorphically(spec) ? { polymorphic: true } : spec.target ? {} : { polymorphic: false }),
             ...(spec.reverseOf ? { reverse: true, reverseOf: spec.reverseOf } : {}),
             ...(spec.interpretationHint ? { interpretationHint: spec.interpretationHint } : {}),
           })),
