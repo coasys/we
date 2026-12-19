@@ -339,21 +339,6 @@ export function seedRegistryFile(generated, name) {
   return file;
 }
 
-/** The same redirect for esbuild (tsup), so the shell's own `dist` agrees with the apps. */
-export function weSeedEsbuild() {
-  const generated = seedFile.generatedDir(SHELL_DIR);
-  return {
-    name: 'we-seed',
-    setup(build) {
-      if (!generated) return;
-      build.onResolve({ filter: /\.generated(\.ts)?$/ }, (args) => {
-        const name = generatedRegistry(args.path, args.importer);
-        return name ? { path: seedRegistryFile(generated, name) } : undefined;
-      });
-    },
-  };
-}
-
 export function escapeHtml(text) {
   return String(text).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 }
