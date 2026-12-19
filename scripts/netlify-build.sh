@@ -43,6 +43,15 @@ case "${CONTEXT:-}" in
 esac
 echo "── developer features: $WE_DEV_FEATURES (context: ${CONTEXT:-unset})"
 
+# The network the build belongs to (`WE_NETWORK`, docs/contributing/ad4m-and-deploys.md): `staging`
+# for the branch that pairs with the staging server, so it uses the staging hosting index and identity
+# store. Every other branch is a development build. `main` stays one until production's services run.
+case "$WE_BRANCH" in
+  staging) export WE_NETWORK=staging ;;
+  *) export WE_NETWORK=development ;;
+esac
+echo "── network: $WE_NETWORK"
+
 NODE_OPTIONS='--max-old-space-size=8192' pnpm build
 
 # --- Say what this build is -------------------------------------------------
@@ -69,6 +78,7 @@ node -e "
     ad4mVersion: process.env.AD4M_PIN_VERSION || null,
     ad4mSha: process.env.AD4M_SHA || null,
     weBranch: process.env.WE_BRANCH || null,
+    network: process.env.WE_NETWORK,
     weCommit: process.env.COMMIT_REF || null,
     builtAt: new Date().toISOString(),
   };

@@ -88,9 +88,11 @@ const reachHelp = disclosure('No certificate? Use a tunnel', 'hostingHelpReach',
 ]);
 
 const serverValue = (field: string): ExpressionToken => value(`hostingServer.fields.${field}`);
+/** The fields that name a file on this machine carry their check's word under them. */
+const FILE_CHECKED_FIELDS = new Set(['tlsCertPath', 'tlsKeyPath', 'smtpPasswordFile']);
 const serverField = (label: string, field: string, type = 'text', placeholder = ''): SchemaNode => ({
   type: 'we-form-field',
-  props: { label },
+  props: { label, ...(FILE_CHECKED_FIELDS.has(field) ? { error: value(`hostingServer.fileErrors.${field}`) } : {}) },
   children: [
     {
       type: 'we-input',
@@ -276,6 +278,12 @@ export const hostingReachabilityStep: SchemaNode = stack([
       },
     ],
   },
+  // An HTTPS address without a port means 443; say so while a node on another port is being named.
+  when('weApp.runtime.hostingServer.urlHint', {
+    type: 'we-text',
+    props: { variant: 'footnote', color: 'warning-text' },
+    children: [value('hostingServer.urlHint')],
+  }),
   serverSettings,
   {
     type: 'Row',
