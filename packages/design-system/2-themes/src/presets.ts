@@ -235,7 +235,9 @@ export const THEME_PRESETS = {
       controlRadius: '9px',
       inputRadius: '9px',
       surfaceRadius: '14px',
-      controlHeightOffset: '-6px',
+      // The designs' control heights, as the theme's own steps rather than an offset from WE's, so
+      // a person's density preference still moves them.
+      scales: { componentHeight: { xs: '18px', sm: '26px', md: '34px', lg: '42px', xl: '50px' } },
       typeStyles: {
         body: { size: '200' },
         control: { size: '200' },
