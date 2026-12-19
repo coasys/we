@@ -143,10 +143,15 @@ describe('reading the shapes a real Unyt cell answers', () => {
     const wallet = toHostingBalance('{"0":"7"}')!;
     expect(mergeHostingBalance(wallet, ledger)).toMatchObject({
       amount: '7',
-      unit: 'HF',
+      // The unit belongs to the reading the amount came from: '7' is the wallet's number, so
+      // the ledger's 'HF' must not label it.
+      unit: null,
       proposed: '5',
       feesOwed: '0.1',
     });
+    // And when the wallet read held no amount, the ledger's amount keeps the ledger's unit.
+    const bare = toHostingBalance({ proposed_balance: { '0': '1' } })!;
+    expect(mergeHostingBalance(bare, ledger)).toMatchObject({ amount: '1020', unit: 'HF' });
     // Nothing to fold: a missing read hands back the other as it is.
     expect(mergeHostingBalance(null, ledger)).toBe(ledger);
     expect(mergeHostingBalance(wallet, null)).toBe(wallet);

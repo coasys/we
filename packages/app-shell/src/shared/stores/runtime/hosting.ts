@@ -11,7 +11,7 @@ import type {
   HostingWallet,
 } from '@we/backend-shared';
 import type { ReactivityPort } from '@we/reactivity';
-import { type ActionOutcome, done, fromError, refused } from '@we/schema-shared';
+import { type ActionOutcome, done, fromError, pending, refused } from '@we/schema-shared';
 
 import type { Credential } from '../../credential';
 import {
@@ -291,6 +291,17 @@ function storedPublicUrl(deps: HostingDeps): string {
   return '';
 }
 
+/**
+ * Whether the setup-done marker answers for the address it was bound to: it holds the URL verified
+ * when the setup finished, so a stored draft that was never verified does not reopen the
+ * dashboard. A legacy `'true'` marker (written before the marker was bound) still counts — its
+ * stored URL at least passed the node's endpoint check.
+ */
+function setupDoneFor(deps: HostingDeps, storedUrl: string): boolean {
+  const marker = deps.storage?.getItem(HOSTING_SETUP_DONE_KEY);
+  return marker === 'true' || (marker != null && marker === storedUrl);
+}
+
 export function createHosting(deps: HostingDeps): HostingMembers {
   const { reactivity: r, credential } = deps;
   /** Minutes to add to UTC for local time, at an instant or at the platform's now; UTC without a clock. */
@@ -299,14 +310,15 @@ export function createHosting(deps: HostingDeps): HostingMembers {
     return t === undefined ? 0 : -new Date(t).getTimezoneOffset();
   };
   const index = deps.index ?? new HostingIndexClient();
+  const storedUrl = storedPublicUrl(deps);
   const [blockReason, setBlockReason] = r.signal('');
   const [blockDetails, setBlockDetails] = r.signal('');
   const [blockRemedy, setBlockRemedy] = r.signal('');
-  const [publicUrl, setPublicUrl] = r.signal(storedPublicUrl(deps));
+  const [publicUrl, setPublicUrl] = r.signal(storedUrl);
   // The address an earlier run stored: a candidate, not a verified one. It fills the field and is
   // re-checked in the background once per connection; the setup holds on it until that check
   // answers. Cleared when the field is cleared.
-  const [restoredUrl, setRestoredUrl] = r.signal(r.untrack(publicUrl));
+  const [restoredUrl, setRestoredUrl] = r.signal(storedUrl);
   const [verifiedUrl, setVerifiedUrl] = r.signal('');
   const [verifiedReach, setVerifiedReach] = r.signal<'' | 'private' | 'public'>('');
   const [reachabilityStatus, setReachabilityStatus] = r.signal('Not verified.');
@@ -342,10 +354,6 @@ export function createHosting(deps: HostingDeps): HostingMembers {
   const [models, setModels] = r.signal<HostingModel[]>([]);
   const [rawHistory, setRawHistory] = r.signal<HostingHistory | null>(null);
   const [rawWallet, setRawWallet] = r.signal<HostingWallet | null>(null);
-  /** The platform's clock read now, for when users were read; the dashboard's ticking `clock` is below. */
-  const readClock = deps.now ?? (() => Number.NaN);
-  /** When users were last read: "last seen" is measured against it, so it moves with each read. */
-  const [readAt, setReadAt] = r.signal(readClock());
   const [payout, setPayout] = r.signal(deps.storage?.getItem(HOSTING_PAYOUT_ADDRESS_KEY) ?? '');
   const [transfer, setTransfer] = r.signal<TransferReview | null>(null);
   /** Where the last hosted-users read stands: a failed one is not "nobody signed up". */
@@ -373,6 +381,12 @@ export function createHosting(deps: HostingDeps): HostingMembers {
   let historyAppliedSeq = 0;
   /** Free-access writes in flight (or committed but not yet re-read), keyed by DID. */
   const [pendingFree, setPendingFree] = r.signal<ReadonlyMap<string, boolean>>(new Map());
+  /**
+   * The users-read sequence each pending write committed after, by DID: a read issued before its
+   * write committed may carry pre-write rows, so it cannot settle the flag — only a read issued
+   * since may.
+   */
+  const pendingFreeSeq = new Map<string, number>();
   /** The ledger's names, or null on a node with none. */
   const ledgerNames = r.memo((): HostingLedgerNames | null => {
     const ledger = deps.port()?.ledger;
@@ -406,7 +420,7 @@ export function createHosting(deps: HostingDeps): HostingMembers {
   const [loadErrors, setLoadErrors] = r.signal<Partial<Record<HostingWizardStep, string>>>({});
   const [errorStep, setErrorStep] = r.signal<HostingWizardStep | null>(null);
   const ratesUnsaved = r.memo(() => rateRows().some((row) => row.saved === null));
-  const [setupDone, setSetupDone] = r.signal(deps.storage?.getItem(HOSTING_SETUP_DONE_KEY) === 'true');
+  const [setupDone, setSetupDone] = r.signal(setupDoneFor(deps, storedUrl));
   const wizardStep = r.memo(() =>
     deriveWizardStep({
       setupDone: setupDone(),
@@ -461,12 +475,13 @@ export function createHosting(deps: HostingDeps): HostingMembers {
     setRawHistory(null);
     setRawWallet(null);
     setTransfer(null);
-    setUsersRead('idle');
     usersStale = false;
     setPendingFree(new Map());
+    pendingFreeSeq.clear();
     delete readErrors.users;
     delete readErrors.wallet;
-    setEnabled(null);
+    commitEnabled(null);
+    setEnabledFromSettings(false);
     setBlockReason('');
     setBlockDetails('');
     setBlockRemedy('');
@@ -492,6 +507,14 @@ export function createHosting(deps: HostingDeps): HostingMembers {
     session = null;
     credential?.clear();
   });
+
+  /**
+   * How a callback that outlived its port ends: `cancelled` where its write was never sent —
+   * nothing happened, which `done` must not say — and `unconfirmed` where the write was already
+   * acknowledged on the port that left; what it did is that port's, unverified from here.
+   */
+  const cancelled = () => refused('cancelled', 'The connection changed before the action ran.');
+  const unconfirmed = () => pending('unconfirmed');
 
   /**
    * One hosting action: busy gating, the current() epoch check, the error surface. Answers the
@@ -573,6 +596,9 @@ export function createHosting(deps: HostingDeps): HostingMembers {
     if (message) next.dashboard = message;
     else delete next.dashboard;
     setLoadErrors(next);
+    // `hostingError` is the load's failures joined — when a read recovered, it keeps only what
+    // still failed. An action's own error (a named step) is not the dashboard's to clear.
+    if (r.untrack(errorStep) === null) setError(Object.values(next).join('\n'));
   }
 
   /**
@@ -638,7 +664,6 @@ export function createHosting(deps: HostingDeps): HostingMembers {
       if (!background) setProgress('');
       return false;
     }
-    if (storablePublicUrl(input, port)) deps.storage?.setItem(HOSTING_PUBLIC_URL_KEY, input);
     setReachabilityStatus(background ? 'Checking…' : 'Checking HTTPS and WSS…');
     setReachabilityOutcome('checking');
     // A file the form names but the node could not read is the real failure to report:
@@ -659,9 +684,15 @@ export function createHosting(deps: HostingDeps): HostingMembers {
     try {
       const result = await port.checkReachable(input, { timers: deps.timers });
       if (!current() || attempt !== probeGeneration || publicUrl() !== input) return false;
+      // Verified, so the address is kept — until now it stayed a draft, so a candidate that failed
+      // HTTPS or WSS never reaches storage over the last verified one.
+      if (storablePublicUrl(input, port)) deps.storage?.setItem(HOSTING_PUBLIC_URL_KEY, input);
       setVerifiedUrl(input);
       setVerifiedReach(result.reach);
       setRestoredUrl(input);
+      // Once the setup is done the done-marker follows the verified address, so a re-verified one
+      // still reopens the dashboard.
+      if (r.untrack(setupDone)) deps.storage?.setItem(HOSTING_SETUP_DONE_KEY, input);
       // This run just checked the address: it is this connection's re-check too.
       autoChecked = true;
       setReachabilityOutcome('success');
@@ -698,10 +729,11 @@ export function createHosting(deps: HostingDeps): HostingMembers {
     void probeReachability(port, input, current, true).catch(() => undefined);
   }
   // The first time the setup reaches the dashboard, mark it done on this device: later starts open
-  // on the dashboard while the node still holds the setup.
+  // on the dashboard while the node still holds the setup. The marker is bound to the address on
+  // screen, so a stored draft never verified does not reopen the dashboard for it.
   r.effect(() => {
     if (wizardStep() !== 'dashboard' || r.untrack(setupDone)) return;
-    deps.storage?.setItem(HOSTING_SETUP_DONE_KEY, 'true');
+    deps.storage?.setItem(HOSTING_SETUP_DONE_KEY, r.untrack(publicUrl));
     setSetupDone(true);
   });
   // After a restart: hosting on and a stored address → check it again, once per connection, in the
@@ -753,7 +785,11 @@ export function createHosting(deps: HostingDeps): HostingMembers {
         const reason: unknown = answers[5].reason;
         modelsError = reason instanceof Error ? reason.message : String(reason);
       }
-      if (answers[6].status === 'fulfilled') commitEnabled(answers[6].value);
+      if (answers[6].status === 'fulfilled') {
+        // A read's commit publishes its source too: an off→on it learned opens the dashboard.
+        setEnabledFromSettings(false);
+        commitEnabled(answers[6].value);
+      }
       const failures: Partial<Record<HostingWizardStep, string>> = {};
       // The users read's failure is its own (`readErrors.users`); it joins the dashboard's below.
       const steps: HostingWizardStep[] = ['join', 'mode', 'prices', 'dashboard', 'account', 'prices', 'off', 'verify'];
@@ -797,7 +833,8 @@ export function createHosting(deps: HostingDeps): HostingMembers {
       credential.clear();
       const s =
         kind === 'signup' ? await index.signup(address, password, shownTerms!) : await index.login(address, password);
-      if (!current()) return;
+      // The index recorded the account either way — it is just not this port's session to keep.
+      if (!current()) return unconfirmed();
       session = s;
       setEmail(s.email);
       setStage('verify');
@@ -818,9 +855,19 @@ export function createHosting(deps: HostingDeps): HostingMembers {
     if (seq <= usersAppliedSeq) return;
     usersAppliedSeq = seq;
     setUsers(next);
-    setReadAt(clock());
     setUsersRead('ok');
-    if (r.untrack(pendingFree).size > 0) setPendingFree(new Map());
+    // A read issued at or before a pending write's commit may answer pre-write rows: it settles
+    // nothing. Only a read issued since the write landed drops its flag.
+    const pending = r.untrack(pendingFree);
+    if (pending.size > 0) {
+      const settled = new Map(pending);
+      for (const did of pending.keys())
+        if (seq > (pendingFreeSeq.get(did) ?? -1)) {
+          settled.delete(did);
+          pendingFreeSeq.delete(did);
+        }
+      if (settled.size !== pending.size) setPendingFree(settled);
+    }
     // Only the newest read's answer clears the recorded failure — never an older one landing late.
     if (seq === usersIssuedSeq && readErrors.users !== undefined) {
       delete readErrors.users;
@@ -892,8 +939,10 @@ export function createHosting(deps: HostingDeps): HostingMembers {
   /** The switch's shown value for `did`: `on` while the write is in flight, `null` to release it. */
   function pendingFlag(did: string, on: boolean | null): void {
     const next = new Map(r.untrack(pendingFree));
-    if (on === null) next.delete(did);
-    else next.set(did, on);
+    if (on === null) {
+      next.delete(did);
+      pendingFreeSeq.delete(did);
+    } else next.set(did, on);
     setPendingFree(next);
   }
   // The open page's quiet refresh: users and wallet only, outside `run`, so forms are not disabled
@@ -933,7 +982,9 @@ export function createHosting(deps: HostingDeps): HostingMembers {
     return page ? summarizeEarnings(page, users(), unit(), localOffset) : null;
   });
   const userRows = r.memo(() =>
-    hostingUserRows(users(), earnings(), readAt(), { hostFree: free(), pending: pendingFree() }),
+    // The online window runs on the ticking clock, so a user's "last seen" ages between reads —
+    // a failed poll does not freeze the timestamp's age at the last successful read.
+    hostingUserRows(users(), earnings(), clock(), { hostFree: free(), pending: pendingFree() }),
   );
   const stepErrors = r.memo(() => {
     const step = errorStep();
@@ -991,10 +1042,10 @@ export function createHosting(deps: HostingDeps): HostingMembers {
                 location,
               };
         await index.updateUrl(account(), port.publicEndpoint(publicUrl()), profile);
-        if (current())
-          setProgress(
-            'Public index profile saved. Verify the directory entry before inviting users. This does not certify routing.',
-          );
+        if (!current()) return unconfirmed();
+        setProgress(
+          'Public index profile saved. Verify the directory entry before inviting users. This does not certify routing.',
+        );
       }),
     hostingError: error,
     hostingSnapshot: snapshot,
@@ -1010,7 +1061,12 @@ export function createHosting(deps: HostingDeps): HostingMembers {
       try {
         const on = await port.hostingEnabled();
         // An answer issued before a newer write committed is older knowledge: the write stands.
-        if (deps.port() === port && stamp === enabledStamp) commitEnabled(on);
+        if (deps.port() === port && stamp === enabledStamp) {
+          // A read's commit publishes its source too: the host view's first page is the dashboard,
+          // not the node page a Settings enable opens for.
+          setEnabledFromSettings(false);
+          commitEnabled(on);
+        }
       } catch {
         // Settings reads it again, with the error where it belongs.
       }
@@ -1037,7 +1093,7 @@ export function createHosting(deps: HostingDeps): HostingMembers {
         } catch (e) {
           failure ??= e;
         }
-        if (!current()) return;
+        if (!current()) return unconfirmed();
         // Where this off→on came from: the action, not the start-up read. `keepHostView` opens the
         // host view's node page for it — the setup continues there — and the dashboard otherwise.
         setEnabledFromSettings(actual === true && previous !== true);
@@ -1098,29 +1154,29 @@ export function createHosting(deps: HostingDeps): HostingMembers {
         const s = account();
         if (!code.trim()) throw new Error('Enter the verification code.');
         await index.verify(s, code);
-        if (!current()) return;
+        if (!current()) return unconfirmed();
         await refreshAccount(s, current);
-        if (current() && stage() === 'ready') setEditing(null);
-        if (current())
-          setProgress(
-            stage() === 'ready'
-              ? `Email verified. You can now join ${currency()}.`
-              : 'The index has not confirmed verification yet. Check the code or send a new one.',
-          );
+        if (!current()) return unconfirmed();
+        if (stage() === 'ready') setEditing(null);
+        setProgress(
+          stage() === 'ready'
+            ? `Email verified. You can now join ${currency()}.`
+            : 'The index has not confirmed verification yet. Check the code or send a new one.',
+        );
       }),
     hostingResend: () =>
       run('Sending a new code…', async (_, current) => {
         await index.resend(account());
-        if (current()) setProgress('Verification email sent.');
+        if (!current()) return unconfirmed();
+        setProgress('Verification email sent.');
       }),
     hostingDelete: (confirmation) =>
       run('Deleting index account…', async (_, current) => {
         if (confirmation !== 'DELETE') throw new Error('Type DELETE to remove your hosting-index account.');
         await index.delete(account());
-        if (current()) {
-          signOut();
-          setProgress('Index account deleted. Local wallet and history were not changed.');
-        }
+        if (!current()) return unconfirmed();
+        signOut();
+        setProgress('Index account deleted. Local wallet and history were not changed.');
       }),
     hostingJoin: (confirmation = '') =>
       run('Asking the index for an invitation…', async (port, current) => {
@@ -1130,13 +1186,13 @@ export function createHosting(deps: HostingDeps): HostingMembers {
         const s = account();
         const ledger = ledgerOf(port);
         const key = await ledger.agentKey();
-        if (!current()) return;
+        if (!current()) return cancelled();
         if (!key) throw new Error('This node did not return its key on the ledger.');
         const provision = await index.requestProof(s, key);
-        if (!current()) return;
+        if (!current()) return cancelled();
         setProgress(`Installing ${currency()}…`);
         await ledger.join(provision, confirmation === 'REPLACE');
-        if (!current()) return;
+        if (!current()) return unconfirmed();
         const next = await ledger.snapshot();
         if (current()) {
           setSnapshot(next);
@@ -1150,33 +1206,40 @@ export function createHosting(deps: HostingDeps): HostingMembers {
             // The wallet card answers on the next load.
           }
         }
-        if (current())
-          setProgress('Join accepted. Installation continues on the node. Reopen Settings to check its status.');
+        if (!current()) return unconfirmed();
+        setProgress('Join accepted. Installation continues on the node. Reopen Settings to check its status.');
       }),
     hostingSetFreeAccess: (enabled) =>
       run('Saving free access…', async (port, current) => {
-        await port.setFreeAccess(enabled);
-        if (current()) {
-          setFree(enabled);
-          modeKnown = true;
-          setModeConfirmed(true);
-          setEditing(null);
-          // Progress must name the mode just chosen; the other mode's text never survives a switch.
-          setProgress(enabled ? 'Free access saved.' : 'Paid mode saved.');
+        const previous = r.untrack(free);
+        // we-switch changes its own checked property before dispatching. Mirror the optimistic
+        // value so the refusal's rollback is a real DOM write back to the stored mode.
+        setFree(enabled);
+        try {
+          await port.setFreeAccess(enabled);
+        } catch (e) {
+          if (current()) setFree(previous);
+          throw e;
         }
+        if (!current()) return unconfirmed();
+        setFree(enabled);
+        modeKnown = true;
+        setModeConfirmed(true);
+        setEditing(null);
+        // Progress must name the mode just chosen; the other mode's text never survives a switch.
+        setProgress(enabled ? 'Free access saved.' : 'Paid mode saved.');
       }),
     hostingSaveSuggestedRates: () =>
       run('Saving suggested rates…', async (port, current) => {
         // setRates replaces the whole table: build it only from a fresh, successful read.
         const persisted = await port.rates();
-        if (!current()) return;
+        if (!current()) return cancelled();
         setRates(persisted);
         await port.setRates(ratesWithDefaults(persisted, rateRows()));
         const saved = await port.rates();
-        if (current()) {
-          setRates(saved);
-          setProgress('Suggested rates saved.');
-        }
+        if (!current()) return unconfirmed();
+        setRates(saved);
+        setProgress('Suggested rates saved.');
       }),
     hostingSetRate: (key, price) =>
       run('Saving rate…', async (port, current) => {
@@ -1184,14 +1247,13 @@ export function createHosting(deps: HostingDeps): HostingMembers {
         const amount = parseRatePrice(price);
         if (typeof amount === 'string') throw new Error(amount);
         const persisted = await port.rates();
-        if (!current()) return;
+        if (!current()) return cancelled();
         setRates(persisted);
         await port.setRates(ratesWith(persisted, rateRows(), key, amount));
         const saved = await port.rates();
-        if (current()) {
-          setRates(saved);
-          setProgress('Rate saved.');
-        }
+        if (!current()) return unconfirmed();
+        setRates(saved);
+        setProgress('Rate saved.');
       }),
     hostingLoadWallet: () =>
       run('Reading wallet…', async (port, current) => {
@@ -1237,7 +1299,7 @@ export function createHosting(deps: HostingDeps): HostingMembers {
       run(on ? 'Giving free access…' : 'Ending free access…', async (port, current) => {
         if (!did) throw new Error('Choose a hosted user.');
         await requireFreshUsers(port, current);
-        if (!current()) return;
+        if (!current()) return cancelled();
         // we-switch flips its own checked property before dispatching: the pending flag is the
         // optimistic value, dropped again on refusal or settled by the re-read on success.
         pendingFlag(did, on);
@@ -1247,7 +1309,10 @@ export function createHosting(deps: HostingDeps): HostingMembers {
           pendingFlag(did, null);
           throw e;
         }
-        if (!current()) return;
+        // The write committed: reads issued before now may carry pre-write rows and must not
+        // settle the acknowledged flag — the post-write read below, or the next poll, can.
+        pendingFreeSeq.set(did, usersIssuedSeq);
+        if (!current()) return unconfirmed();
         try {
           await rereadUsers(port, current);
         } catch (e) {
@@ -1259,14 +1324,14 @@ export function createHosting(deps: HostingDeps): HostingMembers {
             `The node saved the change, but the user list could not be re-read: ${e instanceof Error ? e.message : String(e)}`,
           );
         }
-        if (current())
-          setProgress(
-            on
-              ? 'Free access given.'
-              : free()
-                ? 'Free access ended for this account. This host is in free mode — the user stays hosted for free.'
-                : 'Free access ended. Usage is metered.',
-          );
+        if (!current()) return unconfirmed();
+        setProgress(
+          on
+            ? 'Free access given.'
+            : free()
+              ? 'Free access ended for this account. This host is in free mode — the user stays hosted for free.'
+              : 'Free access ended. Usage is metered.',
+        );
       }),
     hostingSetUserCredits: (did, amountText) =>
       run('Saving credits…', async (port, current) => {
@@ -1274,9 +1339,9 @@ export function createHosting(deps: HostingDeps): HostingMembers {
         const amount = parseCredits(amountText);
         if (typeof amount === 'string') throw new Error(amount);
         await requireFreshUsers(port, current);
-        if (!current()) return;
+        if (!current()) return cancelled();
         await port.setUserCredits(did, amount);
-        if (!current()) return;
+        if (!current()) return unconfirmed();
         try {
           await rereadUsers(port, current);
         } catch (e) {
@@ -1288,7 +1353,8 @@ export function createHosting(deps: HostingDeps): HostingMembers {
             `The node saved the change, but the user list could not be re-read: ${e instanceof Error ? e.message : String(e)}`,
           );
         }
-        if (current()) setProgress('Credits saved.');
+        if (!current()) return unconfirmed();
+        setProgress('Credits saved.');
       }),
     hostingPayoutAddress: payout,
     hostingSetPayoutAddress: (text) =>
@@ -1296,10 +1362,11 @@ export function createHosting(deps: HostingDeps): HostingMembers {
         const address = text.trim();
         if (address && !ledgerOf(port).isAddress(address))
           throw new Error(`That is not an address on ${currency()}. Expected ${ledgerOf(port).addressHint}.`);
-        if (!current()) return Promise.resolve();
+        if (!current()) return Promise.resolve(cancelled());
         setPayout(address);
         // Where the storage port can say, a write kept only in page memory is kept for the page —
-        // the message must not claim a durable save. A port that cannot say gets the plain write.
+        // the message must not claim a durable save. A port that cannot say gets wording that
+        // claims neither.
         const durable =
           deps.storage === undefined
             ? false
@@ -1309,10 +1376,12 @@ export function createHosting(deps: HostingDeps): HostingMembers {
           address
             ? durable === false
               ? 'Payout address kept for this page only — a restart loses it.'
-              : 'Payout address saved on this device.'
+              : durable === true
+                ? 'Payout address saved on this device.'
+                : 'Payout address set.'
             : durable === false
               ? 'Payout address cleared for this page only — a stored one may return after a restart.'
-              : 'Payout address removed.',
+              : 'Payout address cleared.',
         );
         return Promise.resolve();
       }),
@@ -1327,10 +1396,9 @@ export function createHosting(deps: HostingDeps): HostingMembers {
         // Local check only; a throw here lands in run's catch like any other refusal.
         const review = reviewTransfer(recipient, amount, users(), ledgerOf(port));
         if (typeof review === 'string') throw new Error(review);
-        if (current()) {
-          setTransfer(review);
-          setProgress(`Type ${TRANSFER_CONFIRMATION} to confirm the transfer.`);
-        }
+        if (!current()) return Promise.resolve(cancelled());
+        setTransfer(review);
+        setProgress(`Type ${TRANSFER_CONFIRMATION} to confirm the transfer.`);
         return Promise.resolve();
       }),
     hostingCancelTransfer: () => {
@@ -1355,10 +1423,10 @@ export function createHosting(deps: HostingDeps): HostingMembers {
             // The wallet card answers on the next load.
           }
         }
-        if (current())
-          setProgress(
-            `Transfer proposed (${proposal}). It completes when the recipient's node accepts it. Reopen Settings after that to see your new balance.`,
-          );
+        if (!current()) return unconfirmed();
+        setProgress(
+          `Transfer proposed (${proposal}). It completes when the recipient's node accepts it. Reopen Settings after that to see your new balance.`,
+        );
       }),
   };
 }

@@ -9,7 +9,7 @@
 import type { HostingHistory, HostingLedgerEntry, HostingUser, HostingWallet } from '@we/backend-shared';
 
 import { historyScope, readEntries, type ReadEntry, shortKey } from './hostingEarnings';
-import { formatAmount, formatLocalDate, formatUnknown, parseJson } from './hostingLedgerFormat';
+import { formatAmount, formatLocalDate } from './hostingLedgerFormat';
 
 export interface HostingWalletEntry {
   /** Stable within the page, for opening one row's details. */
@@ -82,7 +82,9 @@ function unclassifiedEntry(
       e.kind ? `Ledger type: ${e.kind}` : '',
       e.id ? `Id: ${e.id}` : '',
       e.counterparty ? `Other side: ${e.counterparty}` : '',
-      formatUnknown(parseJson(e.readable)),
+      // The record as the adapter wrote it — this is the row where the raw values matter, since
+      // the app could not read the transfer itself.
+      e.readable,
     ].filter(Boolean),
     unclassified: true,
   };
@@ -101,8 +103,15 @@ export function hostingWalletView(
   let outSum = 0;
   let inCount = 0;
   let outCount = 0;
-  const entries: HostingWalletEntry[] = (history?.entries ?? []).map((e, i) => {
-    const key = e.id ?? `entry-${i}`;
+  // The disclosure key's fallback for entries with no id of their own, scoped to the loaded page:
+  // a refresh whose page differs closes the old row's disclosure rather than handing it to
+  // whichever entry lands in its place. Identical rows keep the same page fingerprint.
+  const pageList = history?.entries ?? [];
+  const pageScope = pageList.length
+    ? `${pageList.length}:${pageList[0].id ?? pageList[0].date ?? ''}:${pageList[pageList.length - 1].id ?? ''}`
+    : 'none';
+  const entries: HostingWalletEntry[] = pageList.map((e, i) => {
+    const key = e.id ?? `${pageScope}-entry-${i}`;
     const user = e.counterparty ? byWallet.get(e.counterparty) : undefined;
     const counterparty = user ? (user.email ?? user.id) : e.counterparty ? shortKey(e.counterparty) : 'Unknown';
     const date = formatLocalDate(e.date) ?? '';
@@ -140,8 +149,10 @@ export function hostingWalletView(
   const balanceUnit = balance?.unit ?? unit;
   return {
     balance: balance?.amount != null ? formatAmount(balance.amount, balanceUnit) : '',
-    proposed: balance?.proposed != null ? `Proposed balance: ${formatAmount(balance.proposed, balanceUnit)}` : '',
-    feesOwed: balance?.feesOwed != null ? `Fees owed: ${formatAmount(balance.feesOwed, balanceUnit)}` : '',
+    // `proposed` and `feesOwed` are read in the ledger's own unit (the adapter keeps only HF
+    // amounts for them) — the balance's unit may be a different index and must not label them.
+    proposed: balance?.proposed != null ? `Proposed balance: ${formatAmount(balance.proposed, unit)}` : '',
+    feesOwed: balance?.feesOwed != null ? `Fees owed: ${formatAmount(balance.feesOwed, unit)}` : '',
     address: wallet?.agentKey ?? '',
     incoming: { total: formatAmount(inSum, unit), count: inCount },
     outgoing: { total: formatAmount(outSum, unit), count: outCount },

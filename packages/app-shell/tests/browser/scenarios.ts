@@ -149,6 +149,8 @@ export interface Scenario {
    * data arrives through a store rather than a query (`profile('act', [name, ...args])`).
    */
   actions?: Record<string, (...args: unknown[]) => void>;
+  /** Run when the scenario is unmounted — for a fixture store that started timers. */
+  dispose?: () => void;
 }
 
 /**
@@ -5020,6 +5022,8 @@ const hostingSettings = (
   const fixtureUsers = HOSTING_FIXTURE_USERS;
   const [payoutAddress, setPayoutAddress] = createSignal('');
   const [transferReview, setTransferReview] = createSignal('');
+  // The review action's failure, reported where the fixture reports action failures.
+  const [transferError, setTransferError] = createSignal('');
   const userRows = hostingUserRows(
     fixtureUsers,
     summarizeEarnings(HOSTING_FIXTURE_HISTORY, fixtureUsers, LEDGER_UNIT),
@@ -5053,11 +5057,12 @@ const hostingSettings = (
   const saved = new Map<string, string>(
     initial === 'dashboard' ? [[HOSTING_PUBLIC_URL_KEY, 'https://host.example:12001']] : [],
   );
+  // No `now`: the clock it would start has no owner here — the scenario is built before the render
+  // tree exists — and nothing this fixture exposes reads it.
   const connectivity = createHosting({
     reactivity: solidReactivity,
     desktop: true,
     timers: globalThis,
-    now: () => Date.now(),
     port: () => connectivityPort,
     storage: {
       getItem: (key) => saved.get(key) ?? null,
@@ -5094,14 +5099,22 @@ const hostingSettings = (
     hostingVerifyReachability: connectivity.hostingVerifyReachability,
     hostingUpdateListingUrl: record('listing'),
     canManageHosting: allowed,
-    hostingError: failed ? 'Could not reach the hosting index. Check your connection and try again.' : '',
-    hostingErrorStep: failed ? initial : '',
+    get hostingError() {
+      return (
+        transferError() || (failed ? 'Could not reach the hosting index. Check your connection and try again.' : '')
+      );
+    },
+    get hostingErrorStep() {
+      return transferError() ? 'dashboard' : failed ? initial : '';
+    },
     get hostingWizard() {
       return {
         step: step(),
-        stepErrors: failed
-          ? { [initial]: 'Could not reach the hosting index. Check your connection and try again.' }
-          : {},
+        stepErrors: transferError()
+          ? { dashboard: transferError() }
+          : failed
+            ? { [initial]: 'Could not reach the hosting index. Check your connection and try again.' }
+            : {},
         busy: connectivity.hostingWizard().busy,
         progress: '',
         blockReason: '',
@@ -5206,11 +5219,19 @@ const hostingSettings = (
     hostingReviewTransfer: (to: string, amount: string) => {
       record('review')(to, amount);
       const review = reviewTransfer(to, amount, fixtureUsers, { ...HOSTING_FIXTURE_LEDGER, isAddress: isAgentKey });
-      setTransferReview(typeof review === 'string' ? review : describeTransfer(review, LEDGER_UNIT));
+      // A validation failure is an error where the action reports it — not a review to confirm.
+      if (typeof review === 'string') {
+        setTransferReview('');
+        setTransferError(review);
+      } else {
+        setTransferError('');
+        setTransferReview(describeTransfer(review, LEDGER_UNIT));
+      }
     },
     hostingConfirmTransfer: record('confirm'),
     hostingCancelTransfer: () => {
       record('cancel')();
+      setTransferError('');
       setTransferReview('');
     },
   };
@@ -5320,6 +5341,8 @@ const hostMode = (
     hostingPayout: derivePayoutView({
       supported: payout,
       probeFailed: false,
+      probeAnswered: true,
+      revision: 0,
       configFresh: true,
       logRead: payout,
       config: payout
@@ -5509,12 +5532,17 @@ const hostingBlocked = (legacyRefusal = true): Scenario => {
       send: unexpected,
     },
   };
-  const flow = createHosting({
-    reactivity: solidReactivity,
-    desktop: true,
-    timers: globalThis,
-    now: () => Date.now(),
-    port: () => port,
+  // Under a root the mount disposes: the clock `now` starts an interval, and a fixture built
+  // outside the render tree would keep it running past the case that made it.
+  let flow!: ReturnType<typeof createHosting>;
+  const disposeFlow = solidReactivity.root(() => {
+    flow = createHosting({
+      reactivity: solidReactivity,
+      desktop: true,
+      timers: globalThis,
+      now: () => Date.now(),
+      port: () => port,
+    });
   });
   const runtimeStore: Record<string, unknown> = { ...flow };
   // The host normally unwraps accessors for the schema. Keep actions callable, state reactive.
@@ -5534,7 +5562,7 @@ const hostingBlocked = (legacyRefusal = true): Scenario => {
       get: () => (flow[key as keyof typeof flow] as () => unknown)(),
     });
   }
-  return { ...scenario, stores: { ...scenario.stores, runtimeStore } };
+  return { ...scenario, stores: { ...scenario.stores, runtimeStore }, dispose: disposeFlow };
 };
 
 /** The Coasys cartridge's actual app rail beside the host Settings surface. */

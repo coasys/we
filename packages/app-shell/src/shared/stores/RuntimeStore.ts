@@ -138,12 +138,13 @@ export interface RuntimeStore {
   /** Saves a new payout address once its last four characters are typed back; pauses payouts until one by hand succeeds. Answers whether it was saved. */
   hostingPayoutSetAddress: (address: string, lastFour: string) => Promise<boolean>;
   hostingPayoutSetEnabled: (enabled: boolean) => Promise<boolean>;
-  /** Saves the daily times (local `HH:MM`, comma-separated) and the amounts; a null argument keeps the stored value — pass it for a field not edited since the editor opened. Answers whether it was saved. */
+  /** Saves the daily times (local `HH:MM`, comma-separated) and the amounts; a null argument keeps the stored value — pass it for a field not edited since the editor opened. `expectedRev` is the revision the editor opened at: a settings change since refuses the save. Answers whether it was saved. */
   hostingPayoutSetSchedule: (
     timesLocal: string | null,
     keepBalance: string | null,
     minAmount: string | null,
     maxAmount: string | null,
+    expectedRev?: number,
   ) => Promise<boolean>;
   /** Pays out now, past the threshold and the cap; confirms a new address when it succeeds. */
   hostingPayoutNow: () => Promise<boolean>;

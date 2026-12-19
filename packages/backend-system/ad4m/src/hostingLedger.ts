@@ -318,7 +318,9 @@ export function mergeHostingBalance(
   const feesOwed = wallet.feesOwed ?? ledger.feesOwed;
   return {
     amount: wallet.amount ?? ledger.amount,
-    unit: wallet.unit ?? ledger.unit,
+    // The unit comes from the reading the amount came from — a unit falling back independently
+    // would label one read's number with the other's scale.
+    unit: wallet.amount != null ? wallet.unit : ledger.unit,
     ...(proposed != null ? { proposed } : {}),
     ...(feesOwed != null ? { feesOwed } : {}),
     readable: ledger.readable,

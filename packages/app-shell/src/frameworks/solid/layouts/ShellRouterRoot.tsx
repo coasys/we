@@ -54,7 +54,13 @@ export function ShellRouterRoot(
   */
   askBeforeLeaving(
     untrack(() => props.leaveGuards),
-    (message) => shell.requestLeave(message),
+    async (message, to) => {
+      const leave = await shell.requestLeave(message);
+      // Stay answers the open that asked for the refused destination: it stays open no longer
+      // pending, so a remount does not replay a move the person just declined.
+      if (!leave && typeof to === 'string') shell.acknowledgeOpenPath?.(to);
+      return leave;
+    },
   );
   createEffect(() => {
     store.setCurrentPath(location.pathname);

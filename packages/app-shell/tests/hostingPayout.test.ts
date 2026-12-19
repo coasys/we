@@ -45,6 +45,8 @@ describe('payout times', () => {
     const view = derivePayoutView({
       supported: true,
       probeFailed: false,
+      probeAnswered: true,
+      revision: 0,
       config,
       configFresh: true,
       status: { ...status, nextRunAt: winter },
@@ -264,10 +266,108 @@ describe.each(reactivityPorts)('payout under %s', (_, makePort) => {
     expect(members.hostingPayout().error).toBe('admin credential required');
   });
 
+  it('rolls back only the flag on a refusal — a fresher read behind the write stands whole', async () => {
+    const port = fakePort();
+    const { members } = mount(port);
+    await members.hostingPayoutLoad();
+    let refuse!: (e: Error) => void;
+    vi.mocked(port.setConfig).mockImplementationOnce(() => new Promise((_res, rej) => (refuse = rej)));
+    const write = members.hostingPayoutSetEnabled(false);
+    await vi.waitFor(() => expect(port.setConfig).toHaveBeenCalled());
+    // The optimistic flag draws while the write is out, over the settings last read.
+    expect(members.hostingPayout().enabled).toBe(false);
+    // A read lands a moved config behind the write: another session changed the address.
+    vi.mocked(port.config).mockResolvedValueOnce({ ...config, address: 'uhCAkMovedAddress' });
+    await members.hostingPayoutLoad();
+    refuse(new Error('denied'));
+    expect(await write).toBe(false);
+    // The flag falls back to what the node confirmed — and the moved address is not rolled back.
+    expect(members.hostingPayout().enabled).toBe(true);
+    expect(members.hostingPayout().address).toBe('uhCAkMovedAddress');
+  });
+
+  it('a read finishing under an action does not release the action’s hold, nor let a second action start', async () => {
+    const port = fakePort();
+    const { members } = mount(port);
+    let ack!: () => void;
+    vi.mocked(port.payNow).mockImplementationOnce(() => new Promise((res) => (ack = () => res(run))));
+    const paying = members.hostingPayoutNow();
+    await vi.waitFor(() => expect(port.payNow).toHaveBeenCalled());
+    expect(members.hostingPayout().busy).toBe(true);
+    // A load that lands mid-payout must not clear busy — Pay out now stays held until its own end.
+    expect(await members.hostingPayoutLoad()).toBe(true);
+    expect(members.hostingPayout().busy).toBe(true);
+    // And a second action while one is in flight is refused outright.
+    expect(await members.hostingPayoutSetEnabled(false)).toBe(false);
+    expect(port.setConfig).not.toHaveBeenCalled();
+    ack();
+    expect(await paying).toBe(true);
+    expect(members.hostingPayout().busy).toBe(false);
+  });
+
+  it('applies what arrives — a slow log read does not hold the settings and the status back', async () => {
+    const port = fakePort();
+    const { members } = mount(port);
+    let sendLog!: (rows: HostingPayoutRun[]) => void;
+    vi.mocked(port.log).mockImplementationOnce(() => new Promise((res) => (sendLog = res)));
+    const loading = members.hostingPayoutLoad();
+    // The settings and the status landed while the log is still out: they show at once.
+    await vi.waitFor(() => expect(members.hostingPayout().phase).toBe('armed'));
+    await vi.waitFor(() => expect(members.hostingPayout().configFresh).toBe(true));
+    sendLog([run]);
+    expect(await loading).toBe(true);
+    expect(members.hostingPayout().logRead).toBe(true);
+    expect(members.hostingPayout().log[0].id).toBe('r1');
+  });
+
+  it('advances the settings revision only when an answer moves them', async () => {
+    const port = fakePort();
+    const { members } = mount(port);
+    await members.hostingPayoutLoad();
+    const rev = members.hostingPayout().revision;
+    // The same settings coming back move nothing — what the operator was confirming stays valid.
+    await members.hostingPayoutLoad();
+    expect(members.hostingPayout().revision).toBe(rev);
+    // A changed answer advances it — an opened editor's baseline no longer matches.
+    vi.mocked(port.config).mockResolvedValueOnce({ ...config, keepBalance: '3' });
+    await members.hostingPayoutLoad();
+    expect(members.hostingPayout().revision).toBe(rev + 1);
+  });
+
+  it('refuses to save over settings that moved since the editor opened', async () => {
+    const port = fakePort();
+    const { members } = mount(port);
+    await members.hostingPayoutLoad();
+    const openedAt = members.hostingPayout().revision;
+    // The node answers a moved config meanwhile — a poll, or another session's save.
+    vi.mocked(port.config).mockResolvedValueOnce({ ...config, minAmount: '9' });
+    await members.hostingPayoutLoad();
+    expect(await members.hostingPayoutSetSchedule(null, '1', null, null, openedAt)).toBe(false);
+    expect(port.setConfig).not.toHaveBeenCalled();
+    expect(members.hostingPayout().error).toMatch(/settings changed while this editor was open/);
+    // Saving at the current revision goes through.
+    expect(await members.hostingPayoutSetSchedule(null, '1', null, null, members.hostingPayout().revision)).toBe(true);
+    expect(port.setConfig).toHaveBeenCalledWith({ keepBalance: '1' });
+  });
+
+  it('refuses an amount edited to blank rather than reporting a save that changed nothing', async () => {
+    const port = fakePort();
+    const { members } = mount(port);
+    await members.hostingPayoutLoad();
+    // The patch contract has no clear-an-amount operation, so a blank edit cannot mean "keep" —
+    // null says that. Blank is a refusal: the editor stays open on it.
+    expect(await members.hostingPayoutSetSchedule(null, '', null, null)).toBe(false);
+    expect(port.setConfig).not.toHaveBeenCalled();
+    expect(members.hostingPayout().error).toMatch(/"Keep on the node" was left blank/);
+    expect(await members.hostingPayoutSetSchedule(null, null, ' ', null)).toBe(false);
+    expect(members.hostingPayout().error).toMatch(/"Only pay out above" was left blank/);
+    expect(port.setConfig).not.toHaveBeenCalled();
+  });
+
   it('leaves the stored times out of a save that only changes an amount', async () => {
     const port = fakePort();
     const { members } = mount(port);
-    expect(await members.hostingPayoutSetSchedule(null, '1', '', '')).toBe(true);
+    expect(await members.hostingPayoutSetSchedule(null, '1', null, null)).toBe(true);
     expect(port.setConfig).toHaveBeenCalledWith({ keepBalance: '1' });
   });
 
@@ -348,7 +448,8 @@ describe.each(reactivityPorts)('payout under %s', (_, makePort) => {
     expect(await newer).toBe(false);
     expect(members.hostingPayout().configFresh).toBe(false);
     answer(config);
-    expect(await older).toBe(true);
+    // A superseded read reports itself as such — false like a failed one, distinct from a landed one.
+    expect(await older).toBe(false);
     expect(members.hostingPayout().configFresh).toBe(false);
   });
 
@@ -481,9 +582,9 @@ describe.each(reactivityPorts)('payout under %s', (_, makePort) => {
   it('sends the schedule in UTC and keeps an amount left empty', async () => {
     const port = fakePort();
     const { members } = mount(port);
-    await members.hostingPayoutSetSchedule('04:00', '1', '', ' ');
+    await members.hostingPayoutSetSchedule('04:00', '1', null, null);
     expect(port.setConfig).toHaveBeenCalledWith({ timesUtc: ['03:00'], keepBalance: '1' });
-    await members.hostingPayoutSetSchedule('04:00', 'lots', '', '');
+    await members.hostingPayoutSetSchedule('04:00', 'lots', null, null);
     expect(members.hostingPayout().error).toMatch(/not an amount/);
   });
 

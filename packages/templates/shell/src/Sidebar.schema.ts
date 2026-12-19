@@ -83,12 +83,27 @@ const brandSquare: SchemaNode = {
         flex: '0 0 auto',
         ax: 'center',
         ay: 'center',
-        cursor: { $: "weApp.runtime.hostMode ? 'default' : 'pointer'" },
-        onClick: {
-          $if: { condition: { $: '!weApp.runtime.hostMode' }, then: [{ $invoke: 'shell.openView', args: ['about'] }] },
-        },
       },
-      children: [brandMark({ width: '38px', height: '38px', gradient: 'var(--we-gradient-accent)' })],
+      children: [
+        {
+          // In host mode the mark is static — About does not exist then; in personal mode it is a
+          // labeled button so keyboard focus and activation reach it.
+          type: '$if',
+          props: {
+            condition: { $: 'weApp.runtime.hostMode' },
+            then: brandMark({ width: '38px', height: '38px', gradient: 'var(--we-gradient-accent)' }),
+            else: {
+              type: 'we-button',
+              props: {
+                variant: 'bare',
+                label: 'About',
+                onClick: [{ $invoke: 'shell.openView', args: ['about'] }],
+              },
+              children: [brandMark({ width: '38px', height: '38px', gradient: 'var(--we-gradient-accent)' })],
+            },
+          },
+        },
+      ],
     },
   ],
 };
