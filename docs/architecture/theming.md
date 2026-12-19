@@ -225,13 +225,33 @@ surface, its surface image. Read colour from the accent roles so `tone` works; r
 `withDisplay` (`display.ts`), and a control in the shell's display settings. Prefer an axis the
 operating system has a signal for.
 
+## Templates carry layout; the theme carries the look
+
+The aim is that any design converts to a template that matches it to the pixel, and that the same
+template then looks right under every other theme. Both follow from one split: every size, space,
+corner and type value is the theme's, and the template says only what goes where. For any visual
+value a template takes the first of these that fits:
+
+1. **A component** that draws the thing, sized by its `size` prop (`we-icon-tile`, a read-only
+   `we-input`, `we-badge`). A theme sizes each component per size: `components.<name>.sizes`.
+2. **A name** for what the value is for: `gap: 'tight' | 'inline' | 'stack' | 'region'`,
+   `p: 'surface'`, `r: 'control'`, a `we-text` variant (`title`, `caption`, `label`, `code`).
+3. **A scale step**, `gap: '250'`. The theme gives each step its value (`scales`), and the half steps
+   (50, 150, 250, 350, 450) leave room for the values between.
+4. **A literal**, for layout only: a pane's width, a percentage, `fr`, an aspect ratio.
+
+`pnpm audit:literals` reports lengths on padding, gap, corners and type, and fixed sizes on sized
+components. It is a ratchet: each file's count is in `literal-baseline.json`, and may only fall.
+
+Matching a particular design is then theme work, not template work: its spacing and type values
+become the theme's `scales`, its control sizes `components.<name>.sizes`, its text styles type roles.
+The steps are in [`THEME_AUTHORING.md`](../../packages/design-system/2-themes/THEME_AUTHORING.md),
+"Matching a design".
+
 ## What is not possible, and why
 
 Each of these is a decision, not a gap. Do not build a workaround for one.
 
-- **Exact sizes per control.** Sizes stay on the shared scale so a theme cannot break a layout written
-  against it. `controlHeightOffset`, `spacingScale` and `fontScale` move the scale; a component
-  override can change a radius, a padding or a border, not a height.
 - **Rich text inside a heading.** A heading is one string in one type role. Two weights in one line is
   content, and belongs in the template as two text nodes.
 - **`url()` in a theme**, for fonts or pictures. See Trust. Carry the bytes instead.
