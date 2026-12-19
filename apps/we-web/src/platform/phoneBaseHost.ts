@@ -49,7 +49,7 @@ export interface PhoneHostDeps {
   keyConnector?: (deps: DeviceKeyConnectorDeps) => BackendConnector;
   /** What reads the hosting index: the page's `fetch` and timers by default. */
   directory?: DirectoryDeps;
-  /** The hosting index's address; the build network's by default. */
+  /** The hosting index's address; the build universe's by default. */
   index?: string;
 }
 

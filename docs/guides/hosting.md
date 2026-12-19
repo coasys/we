@@ -50,7 +50,7 @@ Operators starting a standalone node without the desktop app can supply TLS conf
 
 ## Credentials and compatibility
 
-The index is the one the app's seed names for the build's network (`hostingIndex`; `WE_NETWORK`, development when unset). The Coasys app names `https://hosting.coasys.app` for production, `https://hosting-staging.coasys.app` for staging and `https://hosting-dev.coasys.app` for development. An app whose seed names no index can host for free but cannot list this computer. The password is held by the
+The index is the one the app's seed names for the build's universe (`hostingIndex`; `WE_UNIVERSE`, development when unset). The Coasys app names `https://hosting.coasys.app` for production, `https://hosting-staging.coasys.app` for staging and `https://hosting-dev.coasys.app` for development. An app whose seed names no index can host for free but cannot list this computer. The password is held by the
 protected host credential field, never template state. Its bearer token stays in a private closure.
 Sign-out, changing connections, or closing the app discards it. No index session is saved on disk.
 Index requests time out after 30 seconds; the index must allow the desktop webview origin,
