@@ -192,6 +192,7 @@ export default [
       '**/dist-electron/**',
       // The identity site's end-to-end build (`test:e2e`).
       'apps/identity-site/dist-e2e/**',
+      'apps/identity-site/dist-e2e-live/**',
       // The phone app's copies of WE's built web app: www/, and the assets Capacitor syncs into
       // its native projects.
       'apps/we-mobile/www/**',

@@ -28,10 +28,12 @@ are not end to end, and each keeps its own runner.
 | -------------------- | ------------------------------------------------------- | ------------------------------------------------------------------------------------------- | --------------------------- |
 | `browser-layout`     | `packages/app-shell/tests/browser/` (cases in `cases/`) | its own `run.mjs`: bundles, serves under the production CSP, sweeps each case across widths | `build.yaml`, `layout` jobs |
 | `primitives-browser` | `packages/design-system/3-primitives/src/`              | vitest (`vitest.browser.config.ts`) · `*.browser.test.ts`                                   | `build.yaml`, `browser` job |
+| `connect-fakes`      | `apps/identity-site/e2e/`                               | Playwright · `*.spec.ts`, in Chromium, Firefox and WebKit, against fake servers             | `build.yaml`, `browser` job |
 
 Run them with `pnpm e2e browser-layout` and `pnpm e2e primitives-browser`, or with the packages'
 `test:browser` scripts. `run.mjs` lists its own diagnostics (`WE_BROWSER_ONLY`, `WE_BROWSER_SHOTS`
-and others) in its header.
+and others) in its header. `connect-fakes` is `pnpm --filter @we/identity-site test:e2e`: it builds
+the Connect site and drives it against a fake store, registry and executor.
 
 ### Live contract tests
 
@@ -62,6 +64,9 @@ its bundle.
 | `calls`      | `apps/we-web/e2e/calls.e2e.mjs`  | `node --test` · `*.e2e.mjs` | `ad4m-live.yaml`, `calls` job                                                |
 | `spaces`     | `apps/we-web/e2e/coasys-spaces/` | `node --test` · `*.e2e.mjs` | stub tier: `ad4m-live.yaml`, `spaces` job. Real tier: ad4m's nightly (below) |
 | `feed-scale` | `apps/we-web/e2e/feed-scale/`    | `node --test` · `*.e2e.mjs` | ad4m's nightly, `scripts/feed-scale.sh` there (below)                        |
+| `connect`    | `apps/identity-site/e2e-live/`   | Playwright · `*.spec.ts`    | `ad4m-live.yaml`, `connect` job                                              |
+
+`connect` is the Connect flow end to end in Chromium: a real `identity-store`, a real multi-user host, the person's executor with its custody channel, a holder acting as their desktop, the built Connect site and the built web app (`COASYS_ENV=e2e`). Run it with `pnpm --filter @we/identity-site test:e2e:live`; the programs it starts are found as `e2e-live/stack.ts` says. The registry is its one stand-in, a static answer in the real format. It shares local ports with the fake-server suite in `apps/identity-site/e2e/`, so the two never run together.
 
 Steps more than one journey takes, such as making a space or reading the call bar, live in
 `apps/we-web/e2e/steps/`. A step belongs there once a second journey needs it. The package scripts

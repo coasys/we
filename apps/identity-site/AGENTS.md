@@ -5,7 +5,7 @@ Read `README.md` first. Rules for changes here:
 ## Commands
 
 - `unset NODE_ENV` before `pnpm install` (the install skips dev dependencies otherwise).
-- From the WE root: `pnpm --filter @we/identity-site typecheck | test | test:e2e`. `build` needs `COASYS_STORE_KEY=did:key:...` (any `did:key:` value works for a local build).
+- From the WE root: `pnpm --filter @we/identity-site typecheck | test | test:e2e | test:e2e:live`. `build` needs `COASYS_STORE_KEY=did:key:...` (any `did:key:` value works for a local build).
 - Run `pnpm test` without `COASYS_STORE_KEY` set: one test checks that a missing key is refused.
 
 ## Layout
@@ -19,6 +19,7 @@ This is `apps/identity-site` in the WE workspace. Its deploy is `.github/workflo
 - Cloudflare Pages adds the headers of every `_headers` rule that matches a path and cannot remove one. Keep one rule per route, with its whole header set, and no overlap.
 - `/connect` is the only route that may be framed (`frame-ancestors` from `frameOrigins`). Every other route sends `X-Frame-Options: DENY`.
 - Nothing test-only goes in `src/`. Fakes live in `tests/` and `e2e/`, at the network edge (HTTP and WebSocket servers), not inside the code.
+- `e2e-live/` is the one suite with no fakes of the store, the executors or the holder: it runs the real `identity-store`, a real multi-user host, the person's executor and a holder acting as their desktop, and drives the built site and the built web app in Chromium (`pnpm --filter @we/identity-site test:e2e:live`; the programs it needs are named in `e2e-live/stack.ts`). Its only stand-in is the registry, a static answer in the real format. It uses the same local ports as `e2e/`, so never run the two together. Add a Connect scenario that needs a real host there, and one that needs a hostile or broken server in `e2e/`.
 - No crypto and no wire format is written here. Every one comes from `@coasys/identity-wasm`; the browser's WebCrypto only signs the bytes a `*Bytes` export returns. A failed check throws a plain `{code, reason, detail}`.
 - The signing key is non-extractable. The X25519 secret is only ever AES-GCM ciphertext at rest, and an `EncKey` is `free()`d after use (`withEnc`). Do not add a fallback or an exportable key.
 - The picker lists only the person's own devices from their private record, never a host or a platform list.

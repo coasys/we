@@ -248,6 +248,23 @@ jobs:
       - name: Browser tests
         run: pnpm --filter @we/primitives test:browser
 
+      # The Connect site (`apps/identity-site/e2e`) in Chromium, Firefox and WebKit, against fake
+      # servers: the link flow, the frame's answer to the exact origin, renewal and the headers. The
+      # same flow against real services is the `connect` job of `ad4m-live.yaml`.
+      - name: Connect against fakes
+        working-directory: apps/identity-site
+        run: |
+          pnpm exec playwright install --with-deps chromium firefox webkit
+          pnpm test:e2e
+
+      - name: Keep what the failing Connect test saw
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: connect-fakes-artifacts
+          path: apps/identity-site/test-results
+          if-no-files-found: ignore
+
       # `vectors/tokens/*.json` are the browser-computed theme tables `pnpm test` compares style
       # vectors against — committed precisely so the suite stays Chrome-free. Nothing else notices
       # when a theme or the pipeline drifts from the committed tables, so regenerate them here and

@@ -19,7 +19,7 @@ The WE web launcher:
 - **Platform Adapter** (`src/platform/webPlatform.ts`): what a browser can do
 - **Hosts** (`src/platform/`): the browser's and the phone's `BaseHost`
 - **Backend Connectors** (`src/platform/`): `ad4mConnector.ts` connects through Coasys Connect, `hostedConnector.ts` carries a session on a host reached by its address (over `@coasys/ad4m`), `guestConnector.ts` a guest from an invite link (an account the link makes on that host), `bootSession.ts` a session the embedding host hands over, and `deviceKeyConnector.ts` the phone app
-- **Endpoints** (`config/<COASYS_ENV>.json`, read by `config/endpoints.mjs`): the identity origin, the platform API origin and the store origin of this build. `COASYS_ENV` picks the file (`production` is the default).
+- **Endpoints** (`config/<COASYS_ENV>.json`, read by `config/endpoints.mjs`): the identity origin, the platform API origin and the store origin of this build. `COASYS_ENV` picks the file (`production` is the default). `e2e` points at local origins (`localhost:4410` for the app, `127.0.0.1:4400`–`4402` for the Connect site, the registry and the identity store); it is the only environment that may name `http:` origins, and only on `localhost` or `127.0.0.1`. The live Connect suite (`apps/identity-site/e2e-live`) serves this build with `COASYS_ENV=e2e pnpm build:web`.
 - **Build Tool**: Vite with SolidJS plugin
 
 ## Before a session

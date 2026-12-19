@@ -11,7 +11,7 @@ the Netlify previews, `dev` and production sites, the desktop release on a `v*` 
 (`electron-package.yaml`), the phone app's CI (`phone-app.yaml`), the `@we/agent-tools` release
 (`agent-tools-release.yaml`), the ad4m pin bot (`bump-ad4m.yaml`) and the live tests
 (`ad4m-live.yaml`). Two of these build the Coasys seed instead: the phone app's CI runs `pnpm build:coasys`
-(`seeds/coasys.seed.json`), and the live tests' spaces job uses it too. Everything below that does
+(`seeds/coasys.seed.json`), and the live tests' spaces job uses it too. The live tests' `connect` job builds ad4m's `identity-store` and a holder from the same commit (`.github/actions/ad4m-identity-tools`) and runs the Connect flow in Chromium. Everything below that does
 not say "ad4m builds" describes this pipeline.
 
 **ad4m also builds the Coasys app, and only that.** ad4m pins one WE commit in its `we.ref` file,
