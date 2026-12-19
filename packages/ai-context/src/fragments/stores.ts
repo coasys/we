@@ -1518,7 +1518,7 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
         '(key: string, price: string): sets the rate, in the ledger unit, of one metered key from hostingRates.rows; other keys are refused',
       hostingSaveSuggestedRates: '(): saves suggested defaults for every metered key without a saved rate',
       hostingReviewTransfer:
-        '(recipient: string, amount: string): checks a transfer (agent key or hosted user email; positive decimal) and holds it for confirmation',
+        '(recipient: string, amount: string): checks a transfer (Unyt wallet address uhCAk… or hosted user email; positive decimal) and holds it for confirmation',
       hostingCancelTransfer: '(): drops the held transfer',
       hostingSetUserFreeAccess:
         "(did: string, enabled: boolean): gives or ends free access for one hosted user (hostingUserRows[].id), then re-reads the users. Ends done or refused — a committed write whose re-read failed refuses with why 'stale', and so does a retry while the read has not recovered: handle result.why in onRefused rather than repeating the old value",

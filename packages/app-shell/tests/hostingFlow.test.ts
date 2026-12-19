@@ -605,7 +605,7 @@ describe.each(reactivityPorts)('hosting under %s', (_, makePort) => {
     await flow.hostingReviewTransfer(key, '0');
     expect(flow.hostingTransferReview()).toBe('');
     await flow.hostingReviewTransfer('not-a-key', '1');
-    expect(flow.hostingError()).toMatch('agent key');
+    expect(flow.hostingError()).toMatch('Unyt wallet address');
     await flow.hostingReviewTransfer(key, '1.5');
     expect(flow.hostingTransferReview()).toContain('Send 1.5 HF');
     await flow.hostingConfirmTransfer('send');

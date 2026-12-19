@@ -177,7 +177,11 @@ describe('which RPC each member calls', () => {
 
   it('names the ledger, its unit and its addresses, and what the executor bills, for the shell to show', () => {
     const port = createAd4mHostingAdmin({ runtime: stubRuntime() });
-    expect(port.ledger).toMatchObject({ currency: 'HoloFuel', unit: 'HF', addressHint: 'an agent key (uhCAk…)' });
+    expect(port.ledger).toMatchObject({
+      currency: 'HoloFuel',
+      unit: 'HF',
+      addressHint: 'a Unyt wallet address (uhCAk…, shown under Receive in the Unyt app)',
+    });
     expect(port.ledger!.isAddress(`uhCAk${'x'.repeat(48)}`)).toBe(true);
     expect(port.ledger!.isAddress('someone@example.com')).toBe(false);
     expect(port.meteredOperations([{ name: 'Qwen', kind: 'LLM' }]).map((o) => o.key)).toEqual(['link write', 'Qwen']);

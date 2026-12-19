@@ -482,7 +482,7 @@ weApp.runtime (WE's own we://app/runtime contract, 0.1.0; needs WE):
   - hostingDelete(confirmation: string): requires DELETE; removes index account, not local wallet
   - hostingJoin(replaceConfirmation?: string): requests proof for this node key and joins locally; REPLACE explicitly destroys a foreign network source chain
   - hostingSaveSuggestedRates(): saves suggested defaults for every metered key without a saved rate
-  - hostingReviewTransfer(recipient: string, amount: string): checks a transfer (agent key or hosted user email; positive decimal) and holds it for confirmation
+  - hostingReviewTransfer(recipient: string, amount: string): checks a transfer (Unyt wallet address uhCAk… or hosted user email; positive decimal) and holds it for confirmation
   - hostingCancelTransfer(): drops the held transfer
   - hostingConfirmTransfer(confirmation: string): sends the held transfer when confirmation is 'SEND'; one send per review
   - hostingSetUserFreeAccess(did: string, enabled: boolean): gives or ends free access for one hosted user (hostingUserRows[].id), then re-reads the users. Ends done or refused — a committed write whose re-read failed refuses with why 'stale', and so does a retry while the read has not recovered: handle result.why in onRefused rather than repeating the old value

@@ -20,7 +20,7 @@ import { toReadableJson } from './readableJson';
 export const LEDGER_CURRENCY = 'HoloFuel';
 // The executor pays in the HF unit and forwards the amount unchanged, so amounts need no conversion.
 export const LEDGER_UNIT = 'HF';
-export const LEDGER_ADDRESS_HINT = 'an agent key (uhCAk…)';
+export const LEDGER_ADDRESS_HINT = 'a Unyt wallet address (uhCAk…, shown under Receive in the Unyt app)';
 
 /** A Holochain agent public key in its `uhCAk…` text form (53 characters). */
 export function isAgentKey(text: string): boolean {
