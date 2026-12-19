@@ -35,7 +35,7 @@ import {
   THEME_DERIVED_VARIABLES,
 } from '@we/tokens';
 
-import { writeComponentOverrides, writeTypeStyles } from './componentStyles';
+import { writeComponentOverrides, writeScales, writeTypeStyles } from './componentStyles';
 import { currentDisplay, onDisplayChange, withDisplay } from './display';
 import { applyFontFaces } from './fontFaces';
 import type { ThemeOverrides, ThemeRole } from './overrides';
@@ -443,6 +443,7 @@ export function themeParametersToStyle(overrides: ThemeOverrides): Record<string
 
   // Type roles and component overrides: plain variables, read by chains where components draw.
   Object.assign(style, BODY_TYPE);
+  writeScales(theme, style);
   writeTypeStyles(theme, style);
   Object.assign(style, clearedComponentVars());
   writeComponentOverrides(theme, style);

@@ -506,7 +506,7 @@ export function rangeForPolarity(
 // from which, and parsing that out of the table is what keeps the answer from drifting away from it.
 export { role } from '@we/tokens';
 export type { ComponentOverride, ThemeOverrides, ThemeRole, ThemeSide, TypeStyle } from './overrides';
-export { COMPONENT_TYPE_PROPERTIES, writeComponentOverrides, writeTypeStyles } from './componentStyles';
+export { COMPONENT_TYPE_PROPERTIES, writeComponentOverrides, writeScales, writeTypeStyles } from './componentStyles';
 export { migrateOverrides, parseOverrides, THEME_SCHEMA_VERSION } from './migrate';
 export { type ThemeSideName, themeSides, withThemeSide } from './sides';
 export { fontFaceFamilies, fontFaceProblem, type FontFaceSetting, MAX_FONT_FACE_BYTES } from './fontFaces';

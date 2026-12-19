@@ -6,7 +6,22 @@
 // Literal union types for font tokens
 export type FontFamilyToken = 'base' | 'mozilla' | 'boldonse' | 'mono';
 export type FontFamilyValue = FontFamilyToken | (string & {});
-export type FontSizeToken = 'base' | '100' | '200' | '300' | '400' | '500' | '600' | '700' | '800' | '900' | '1000';
+export type FontSizeToken =
+  | 'base'
+  | '50'
+  | '100'
+  | '150'
+  | '200'
+  | '250'
+  | '300'
+  | '350'
+  | '400'
+  | '500'
+  | '600'
+  | '700'
+  | '800'
+  | '900'
+  | '1000';
 export type FontSizeValue = FontSizeToken | (string & {});
 export type FontWeightToken =
   '100' | '200' | '300' | '400' | '500' | '600' | '700' | '800' | '900' | 'regular' | 'medium' | 'semibold' | 'bold';
@@ -35,15 +50,21 @@ export const fontFamily = {
 } satisfies Record<FontFamilyToken, string>;
 
 /**
- * Font size scale.
- * Defines the range of text sizes available in the system.
- * The scale follows a typographic modular scale with appropriate values for various contexts.
+ * Font size scale: the defaults, which a theme restates step by step (`scales.fontSize`).
+ *
+ * The half-steps (50, 150, 250, 350) are for the small sizes interface type crowds into: a design
+ * whose meta lines are 11px, its secondary text 12.5px and its body 13px has three sizes under the
+ * whole steps' 14, and only literals to say them with otherwise. None of the whole steps moved.
  */
 export const fontSize = {
   base: '16px', // Base size reference
+  '50': '0.6875rem', // 11px — meta
   '100': '0.75rem', // 12px — caption / footnote
+  '150': '0.8125rem', // 13px
   '200': '0.875rem', // 14px — label / secondary
+  '250': '0.9375rem', // 15px
   '300': '1rem', // 16px — body (browser default)
+  '350': '1.0625rem', // 17px
   '400': '1.125rem', // 18px — lead / subheading
   '500': '1.25rem', // 20px — heading-sm
   '600': '1.5rem', // 24px — heading-md

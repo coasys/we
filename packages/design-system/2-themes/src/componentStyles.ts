@@ -19,6 +19,10 @@ import {
   roleTakes,
   shadow,
   space,
+  THEME_SCALES,
+  type ThemeScaleName,
+  themeScaleSteps,
+  themeScaleVar,
   TYPE_ROLE_KEYS,
   TYPE_ROLES,
   type TypeRoleKey,
@@ -83,6 +87,39 @@ export function writeTypeStyles(theme: ThemeOverrides, into: Record<string, stri
       if (!roleTakes(role, key)) continue;
       const value = style?.[key];
       into[typeRoleVar(role, key)] = value === undefined || value === '' ? 'initial' : TYPE_VALUE[key](String(value));
+    }
+  }
+}
+
+/** A length a scale step may be: a number with `px`, `rem` or `em`. Anything else is dropped. */
+const SCALE_LENGTH = /^(\d*\.?\d+)(px|rem|em)$/;
+
+/**
+ * One step's length as written: `px` as `rem`, so a person's text size and the theme's font scale
+ * move a theme's own steps exactly as they move the defaults (which are all `rem`). Sixteen, because
+ * `rem` is the root's size before any font scale, and the defaults were written against it.
+ */
+function scaleLength(value: string): string | undefined {
+  const match = SCALE_LENGTH.exec(value.trim());
+  if (!match) return undefined;
+  const [, n, unit] = match;
+  return unit === 'px' ? `${Math.round((parseFloat(n) / 16) * 1e6) / 1e6}rem` : `${n}${unit}`;
+}
+
+/**
+ * Write every step of every scale: the theme's length where it gives one, `initial` where not.
+ *
+ * All of them, as with the type roles: a theme applied inside another (a space's, inside the app's)
+ * must not keep the outer theme's steps where it says nothing, or a space in the default theme inside
+ * Slate would draw its gaps at Slate's spacing. `initial` lets each step fall back to its default.
+ */
+export function writeScales(theme: ThemeOverrides, into: Record<string, string>): void {
+  for (const scale of Object.keys(THEME_SCALES) as ThemeScaleName[]) {
+    const given = theme.scales?.[scale];
+    for (const step of themeScaleSteps(scale)) {
+      const raw = given?.[step];
+      const value = raw === undefined || raw === '' ? undefined : scaleLength(String(raw));
+      into[themeScaleVar(scale, step)] = value ?? 'initial';
     }
   }
 }

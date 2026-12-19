@@ -71,6 +71,7 @@ const SAMPLE: Required<Omit<ThemeOverrides, 'schemaVersion' | 'light' | 'dark' |
   surfaceBlur: 6,
   animationSpeed: 'slow',
   typeStyles: { heading: { weight: 300 } },
+  scales: { space: { '250': '10px' } },
   components: { button: { radius: 'pill' } },
 };
 

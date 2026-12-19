@@ -7,7 +7,14 @@
  * mapping (`themeParametersToStyle`) that turns it into CSS; schema-shared re-exports it unchanged.
  */
 
-import type { ComponentThemeStateKey, PaletteHue, RoleToken, SurfaceImageRole, TypeRole } from '@we/tokens';
+import type {
+  ComponentThemeStateKey,
+  PaletteHue,
+  RoleToken,
+  SurfaceImageRole,
+  ThemeScaleName,
+  TypeRole,
+} from '@we/tokens';
 
 import type { FontFaceSetting } from './fontFaces';
 import type { TextureSetting } from './texture';
@@ -233,6 +240,19 @@ export type ThemeOverrides = {
    */
   typeStyles?: Partial<Record<TypeRole, TypeStyle>>;
   /**
+   * The theme's own scales, step by step: what `gap: '250'`, `fontSize: '150'` or `r: '450'` are
+   * in this theme. `{ space: { '250': '10px' }, fontSize: { '50': '11px' } }`.
+   *
+   * This is how a theme matches a design to the pixel while the templates it dresses name only steps:
+   * the design's own values go here, and a template written against the steps wears any theme's
+   * exactly. Scales: `space`, `fontSize`, `radius`, `size` (glyphs and fixed boxes),
+   * `componentHeight` (a control's height at each size, `xs` to `xl`) and `avatarSize`.
+   *
+   * Lengths in `px`, `rem` or `em`. A `px` value is written as `rem`, so text size and font
+   * scale still move it as they move every default step. A step left out keeps the default.
+   */
+  scales?: ThemeScales;
+  /**
    * Components set apart from their family, by name as the component registers it (`button`,
    * `card`, `menu-item`). See `ComponentOverride`.
    */
@@ -358,3 +378,6 @@ export type ThemeOverrides = {
 
 /** One side of a two-sided theme: any parameter of the base, except the sides and the bookkeeping. */
 export type ThemeSide = Omit<ThemeOverrides, 'light' | 'dark' | 'contrast' | 'schemaVersion' | 'themeName'>;
+
+/** A theme's own lengths for the steps of each scale it restates. See `ThemeOverrides.scales`. */
+export type ThemeScales = Partial<Record<ThemeScaleName, Record<string, string>>>;

@@ -80,7 +80,14 @@ export type { GapValue, PaddingValue, SpaceToken, SpaceValue } from './space.js'
 export type { ZIndexLayer, ZIndexValue } from './z-index.js';
 export type { LayoutToken } from './layout.js';
 export { CHROMA_CEILING, CHROMA_PER_SATURATION, chromaTaper, RAMP, RAMP_FAMILIES, STATE_STEPS } from './color.js';
-export { SCOPED_FONT_SCALE_VAR, THEME_DERIVED_VARIABLES } from './themeInputs.js';
+export {
+  SCOPED_FONT_SCALE_VAR,
+  THEME_DERIVED_VARIABLES,
+  THEME_SCALES,
+  type ThemeScaleName,
+  themeScaleSteps,
+  themeScaleVar,
+} from './themeInputs.js';
 export {
   capitalise,
   CHROMATIC_FAMILIES,

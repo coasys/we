@@ -8,6 +8,8 @@
 import { GLOW_SHADOW } from '@we/tokens';
 import { describe, expect, it } from 'vitest';
 
+import { writeScales } from './componentStyles';
+import type { ThemeOverrides } from './overrides';
 import { themeParametersToStyle } from './themeStyles';
 
 describe('typeStyles', () => {
@@ -123,5 +125,34 @@ describe('surfaceImages', () => {
     expect(style['--we-surface-image-page']).toBe('linear-gradient(red, blue)');
     for (const role of ['chrome', 'surface', 'surface-raised', 'surface-sunken'])
       expect(style[`--we-surface-image-${role}`]).toBe('none');
+  });
+});
+
+describe('writeScales', () => {
+  const write = (scales: ThemeOverrides['scales']) => {
+    const into: Record<string, string> = {};
+    writeScales({ scales }, into);
+    return into;
+  };
+
+  it("writes a theme's own step, in rem so text size still moves it", () => {
+    const vars = write({ space: { '250': '10px' }, fontSize: { '50': '11px' }, radius: { '450': '0.6rem' } });
+    expect(vars['--we-theme-space-250']).toBe('0.625rem');
+    expect(vars['--we-theme-font-size-50']).toBe('0.6875rem');
+    expect(vars['--we-theme-radius-450']).toBe('0.6rem');
+  });
+
+  it('clears every step it does not set, so a theme inside another keeps none of the outer steps', () => {
+    const vars = write({ space: { '250': '10px' } });
+    expect(vars['--we-theme-space-300']).toBe('initial');
+    expect(vars['--we-theme-component-height-md']).toBe('initial');
+  });
+
+  it('drops anything that is not a length, and never writes the shapes or zero', () => {
+    const vars = write({ space: { '250': 'url(x)', '0': '4px' }, radius: { pill: '3px', '300': 'calc(1px + 2px)' } });
+    expect(vars['--we-theme-space-250']).toBe('initial');
+    expect(vars['--we-theme-radius-300']).toBe('initial');
+    expect(vars).not.toHaveProperty('--we-theme-space-0');
+    expect(vars).not.toHaveProperty('--we-theme-radius-pill');
   });
 });
