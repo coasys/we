@@ -494,6 +494,9 @@
     "runtimeStore.hostingReadEnabled": {
       "wiring": true
     },
+    "runtimeStore.hostingEnabledFromSettings": {
+      "wiring": true
+    },
     "runtimeStore.hostingPayoutSupported": {
       "group": "runtime-admin",
       "kind": "state"
@@ -2536,6 +2539,9 @@
       "group": "navigation",
       "kind": "state"
     },
+    "shellStore.viewRoute": {
+      "wiring": true
+    },
     "shellStore.createSpaceOpen": {
       "group": "space-admin",
       "kind": "state"
@@ -2660,6 +2666,9 @@
       "wiring": true
     },
     "shellStore.peekPendingPath": {
+      "wiring": true
+    },
+    "shellStore.acknowledgeOpenPath": {
       "wiring": true
     },
     "layoutStore.provideModuleGate": {
