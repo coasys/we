@@ -24,6 +24,7 @@ import {
   scrollAnchor,
   scrollerFor,
   scrollPlan,
+  surfacePath,
 } from '@shared/liveView';
 import { RECORD_ATTR } from '@we/design-utils';
 import type { LiveAnchor } from '@we/module-shared';
@@ -395,5 +396,41 @@ describe('collecting marks', () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {});
 
     expect(allMarks(state).map((mark) => mark.id)).toEqual(['a', 'b']);
+  });
+});
+
+/*
+  A cursor is drawn only on the page its sender is on, and the page is the surface key. Keyed by the
+  pathname alone, the goals, the backlog and the board of a space — one path, told apart by the view the
+  address picks — were one page, so a cursor over the board drew over the goals.
+*/
+describe('the page a cursor belongs to', () => {
+  const on = (path: string, query: Record<string, string> = {}) => surfacePath(path, new URLSearchParams(query));
+
+  it('tells two views of one path apart by the parameter that picks the view', () => {
+    expect(on('/space/a/plan', { 'view-plan': 'goals' })).not.toBe(on('/space/a/plan', { 'view-plan': 'backlog' }));
+    expect(on('/space/a/plan', { 'view-plan': 'goals' })).not.toBe(on('/space/a/plan'));
+  });
+
+  it('tells the subject of a page apart: which canvas, which call, which record', () => {
+    expect(on('/space/a/canvas', { canvas: 'x' })).not.toBe(on('/space/a/canvas', { canvas: 'y' }));
+    expect(on('/space/a/calls', { call: 'x' })).not.toBe(on('/space/a/calls', { call: 'y' }));
+    expect(on('/space/a/record', { id: 'x' })).not.toBe(on('/space/a/record', { id: 'y' }));
+  });
+
+  it('keeps one page one page when only what is on top of it differs', () => {
+    // An open card, a filter, a pane toggle: the same geometry, two people on the same page.
+    const plain = on('/space/a/plan', { 'view-plan': 'goals' });
+    expect(on('/space/a/plan', { 'view-plan': 'goals', card: 'c1', cardType: 'TaskBlock' })).toBe(plain);
+    expect(on('/space/a/plan', { 'view-plan': 'goals', hideShapes: 'Question', panes: 'transcript' })).toBe(plain);
+  });
+
+  it('does not depend on the order the parameters are written in', () => {
+    expect(on('/p', { canvas: 'x', call: 'y' })).toBe(on('/p', { call: 'y', canvas: 'x' }));
+  });
+
+  it('is the bare pathname where nothing picks a view, so a frame keeps the key it always had', () => {
+    expect(on('/space/a/kanban')).toBe('/space/a/kanban');
+    expect(on('/space/a/kanban', { card: 'c1' })).toBe('/space/a/kanban');
   });
 });

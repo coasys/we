@@ -883,7 +883,7 @@ export function canvasSeed(): SeedSource {
        * Filled as the cards are made rather than from the placements, so it holds exactly what is
        * drawn: the tray as well as the board, and less anything hidden or no longer there. The tray
        * counts because it is on the canvas — a row of cards somebody can see and drag — and it is
-       * where everything a call interprets lands. Counting only placed cards meant a connection the
+       * where everything a call interprets lands on the call's own canvas. Counting only placed cards meant a connection the
        * extraction drew between two of them was never drawn at all, in either reading of the canvas.
        */
       const onCanvas = new Set<string>();
@@ -943,8 +943,11 @@ export function canvasSeed(): SeedSource {
         at?: Placed,
       ): Record<string, GraphValue> => {
         const typeColor = typeColors.get(entity);
+        // The two marks below are the canvas's alone: a record's own fields of those names are dropped,
+        // so a mark is only ever what the relation or a placement said.
+        const { canvasExtracted: _extracted, canvasPlaced: _placed, ...own } = node.data ?? {};
         return {
-          ...node.data,
+          ...own,
           // Before the canvas's own fields: a count is the record's, and nothing a placement
           // carries is named like one, so the order is only a statement of which layer owns what.
           ...countsOf(row),
@@ -960,9 +963,11 @@ export function canvasSeed(): SeedSource {
           // a value a rule could accidentally match on.
           ...(typeof row.id === 'string' && pending.has(row.id) ? { pending: true } : {}),
           ...(typeof row.id === 'string' && changed.has(row.id) ? { changed: true } : {}),
-          ...(originOf(row) ? { origin: originOf(row)! } : {}),
+          ...(originOf(row) ? { origin: originOf(row)!, canvasExtracted: true } : {}),
           ...(idAt(row, options.madeBy) ? { madeBy: idAt(row, options.madeBy)! } : {}),
-          ...(at ? { ...at.style, x: at.x, y: at.y } : {}),
+          // `canvasPlaced` is what says a person placed the card: a record may own an `x` field, and
+          // `x` alone cannot tell the two apart. Only when true, as `pending` is.
+          ...(at ? { ...at.style, x: at.x, y: at.y, canvasPlaced: true } : {}),
         };
       };
 

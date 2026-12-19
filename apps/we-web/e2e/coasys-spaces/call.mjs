@@ -130,6 +130,13 @@ export async function stopTranscribing(page) {
   await page.getByRole('button', { name: 'Transcribe this call', exact: true }).first().waitFor({ timeout: 30_000 });
 }
 
+/** The id of the space's root collection, where its records are filed. */
+export async function spaceRoot(perspective) {
+  const Space = getEntityForDataset('Space', perspective);
+  const space = (await Space.findAll(perspective, { include: { root: true } }))[0];
+  return typeof space?.root === 'string' ? space.root : space?.root?.id;
+}
+
 /**
  * Registers the call's interpretation watch, the one the app's `watchConversation` registers (app-shell
  * DatasetStore.tsx): the same id, the call's own targets, filed under the space's collection, with
@@ -152,9 +159,7 @@ export async function watchCall(who, perspective, callId, pacing) {
   );
   const stored = Literal.fromUrl(targets.data.target).get();
   const classes = Array.isArray(stored) ? stored : JSON.parse(String(stored));
-  const Space = getEntityForDataset('Space', perspective);
-  const space = (await Space.findAll(perspective, { include: { root: true } }))[0];
-  const root = typeof space?.root === 'string' ? space.root : space?.root?.id;
+  const root = await spaceRoot(perspective);
   await who.ports.interpretation.watch(perspective, {
     watchId: `we-call-${callId.replace(/[^a-zA-Z0-9]+/g, '-')}`,
     classes,

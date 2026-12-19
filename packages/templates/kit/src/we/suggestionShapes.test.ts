@@ -68,6 +68,20 @@ describe('hideSuggestedShapes', () => {
   it('keeps the suggestions of shapes that are not named', () => {
     expect(leftOff('Question,WorkItem')).toEqual(['question-suggested', 'work-suggested', 'call']);
   });
+
+  it('takes a clause with an operator, so a canvas can leave off what is unplaced', () => {
+    const unplacedFinds = { 'data.origin': { exists: true }, 'data.x': { exists: false } };
+    const finds = [
+      // Placed at the origin: a zero is a position.
+      card('placed-find', 'TaskBlock', { origin: 'call-1', x: 0, y: 0 }),
+      card('loose-find', 'TaskBlock', { origin: 'call-1' }),
+      card('note', 'TaskBlock'),
+    ];
+    const clauses = run(hideSuggestedShapes([unplacedFinds]), { navigation: { params: {} } }) as Parameters<
+      typeof matches
+    >[1][];
+    expect(finds.filter((c) => clauses.some((clause) => matches(c, clause!))).map((c) => c.id)).toEqual(['loose-find']);
+  });
 });
 
 describe('suggestionShapeFilter', () => {

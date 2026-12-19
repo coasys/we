@@ -1325,7 +1325,12 @@ describe('the Coasys cartridge', () => {
           (at(['canvas'], {})(props.seeds.options.hideWhere) as Props[]).map((h) => h['data.kind']);
         expect(hidden(view())).toEqual(['call', 'channel', 'board', 'canvas']);
         expect(hidden(madeCanvasGraph.props as Props)).toEqual(['call', 'channel', 'board', 'canvas']);
-        expect(hidden(feed)).toEqual(['call', 'channel', 'board']);
+        // The space's canvas also leaves off a call's finds nobody has placed there (no `data.kind` on that clause).
+        expect(hidden(feed)).toEqual(['call', 'channel', 'board', undefined]);
+        expect(at(['canvas'], {})(feed.seeds.options.hideWhere)).toContainEqual({
+          'data.canvasExtracted': { exists: true },
+          'data.canvasPlaced': { exists: false },
+        });
         // A canvas card on the space's canvas opens that canvas, on a fresh address.
         expect(JSON.stringify(feed.onNodeDoubleClick)).toContain("event.data.kind == 'canvas'");
         expect(JSON.stringify(feed.onNodeDoubleClick)).toContain('canvas: event.recordId');

@@ -22,7 +22,16 @@ export const HIDDEN_SHAPES = `split(navigation.params.${SHAPES_PARAM} ?? '', ','
 
 /** A match clause as expression source, so the places a canvas always leaves off can sit beside the shape rule. */
 function clauseSource(clause: Record<string, unknown>): string {
-  const entries = Object.entries(clause).map(([key, value]) => `'${key}': '${String(value).replace(/'/g, "\\'")}'`);
+  // A value is text, a flag, or an operator object (`{ exists: false }`), as a node match takes them.
+  const valueSource = (value: unknown): string =>
+    value !== null && typeof value === 'object'
+      ? `{ ${Object.entries(value)
+          .map(([key, inner]) => `'${key}': ${valueSource(inner)}`)
+          .join(', ')} }`
+      : typeof value === 'boolean'
+        ? String(value)
+        : `'${String(value).replace(/'/g, "\\'")}'`;
+  const entries = Object.entries(clause).map(([key, value]) => `'${key}': ${valueSource(value)}`);
   return `{ ${entries.join(', ')} }`;
 }
 

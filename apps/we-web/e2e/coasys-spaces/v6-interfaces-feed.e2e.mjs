@@ -8,7 +8,8 @@ import assert from 'node:assert/strict';
 import { getEntityForDataset } from '@we/backend-ad4m';
 
 import { createSpace } from '../steps/space.mjs';
-import { feedPositions, showCanvas, showFeed } from './canvas.mjs';
+import { spaceRoot } from './call.mjs';
+import { acceptInPane, feedPositions, linkAllToSpaceCanvas, showCallCanvas, showCanvas, showFeed } from './canvas.mjs';
 import { CALL_STEP, SLOW, STUB, until, vertical } from './context.mjs';
 import { DNA, installDnaThroughUi, spacePerspective } from './dna.mjs';
 import { callThatFinds, enableTargets, expectedRecords, FEED_BUG, openSpacePath, openSpaceSettings } from './steps.mjs';
@@ -66,14 +67,34 @@ vertical('V6 interfaces: the Feed, page and canvas, a theme', (v) => {
 
   v.step('the space reads as a canvas, and as the Feed again', async () => {
     const { page } = alice;
+    // A card made by hand in the space, with no call: the canvas draws it from the same read that would
+    // draw a find, so once it is there the read is done and a find that is not there is absent.
+    const note = 'Pinned by hand';
+    await getEntityForDataset('TaskBlock', perspective).create(
+      perspective,
+      { title: note },
+      { parent: { id: await spaceRoot(perspective), relation: 'children', entity: 'CollectionBlock' } },
+    );
     await openSpacePath(page, shared);
     await showCanvas(page);
     const canvas = page.locator('.we-graph').first();
     await canvas.waitFor({ timeout: SLOW });
-    // A call is a place, never a card: the space's canvas has no node for it.
+    await canvas.getByText(note, { exact: true }).first().waitFor({ timeout: SLOW });
+    // A call is a place, never a card: the space's canvas has no node for it, linked finds or not.
     assert.equal(await canvas.locator('.we-graph__node[data-type="origin"]').count(), 0, 'no node for the call');
-    // What the call found is on the space's canvas, in its "Not placed yet" tray: every kind the call
-    // can find, as on "This call".
+    // What the call found is not on the space's canvas: it lives on the call's own canvas until a person
+    // links it. The hand-made card above is drawn, so the canvas has read what the space holds: none is there.
+    for (const title of titles) {
+      assert.equal(await canvas.getByText(title, { exact: true }).count(), 0, `"${title}" is not on the space canvas`);
+    }
+    // Kept and linked from the call's canvas, each find is drawn here, as a person's own card is. A find
+    // nobody has kept is a suggestion, and a suggestion is never linked, so each is accepted first.
+    await showCallCanvas(page);
+    for (const title of titles) await acceptInPane(page, title);
+    const answer = await linkAllToSpaceCanvas(page);
+    assert.match(answer, /^Linked \d+ cards? to the space canvas\./, `Link all answered "${answer}"`);
+    await showCanvas(page);
+    await canvas.waitFor({ timeout: SLOW });
     for (const title of titles) await canvas.getByText(title, { exact: true }).first().waitFor({ timeout: SLOW });
     const loose = await feedPositions(page);
 
