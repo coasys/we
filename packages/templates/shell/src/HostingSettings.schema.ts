@@ -513,6 +513,33 @@ const reachabilityNotice: SchemaNode = stack(
       hint({ $: '`Checking that your node answers at ${weApp.runtime.hostingReachability.publicUrl}…`' }),
     ),
     when("weApp.runtime.hostingReachability.outcome == 'success'", hint(value('hostingReachability.status'))),
+    when(
+      "weApp.runtime.hostingReachability.publicUrl && !weApp.runtime.hostingReachability.settled && weApp.runtime.hostingReachability.outcome == 'idle'",
+      {
+        type: 'we-alert',
+        props: { tone: 'warning' },
+        children: [
+          stack([
+            body({
+              $: '`${weApp.runtime.hostingReachability.publicUrl} is not verified yet. People may not reach this node there.`',
+            }),
+            row([button('Verify now', 'hostingRecheckReachability')]),
+          ]),
+        ],
+      },
+    ),
+    when("!weApp.runtime.hostingReachability.publicUrl && weApp.runtime.hostingReachability.outcome != 'failure'", {
+      type: 'we-alert',
+      props: { tone: 'warning' },
+      children: [
+        stack([
+          body(
+            'No public address is saved on this device. People outside this network can’t sign up here until you add one.',
+          ),
+          row([button('Add public address', 'hostingWizardEdit', ['reachability'])]),
+        ]),
+      ],
+    }),
     when("weApp.runtime.hostingReachability.outcome == 'failure'", {
       type: 'we-alert',
       props: { tone: 'warning' },
