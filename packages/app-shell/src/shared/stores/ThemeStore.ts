@@ -79,7 +79,15 @@ export type ThemeManagementItem = {
   isBuiltIn: boolean;
   isInstalled: boolean;
   isDefault: boolean;
+  /** The theme pins some colours below the recommended contrast floors, and says so. */
+  belowContrastFloors: boolean;
 };
+
+/** Whether a theme lists colours it pins below the recommended contrast floors, on either side. */
+function listsBelowFloors(theme: ThemeData): boolean {
+  const overrides = parseOverrides(theme.overrides);
+  return [overrides, overrides?.light, overrides?.dark].some((part) => !!part?.belowContrastFloors?.length);
+}
 
 export interface ThemeStore {
   // State
@@ -953,6 +961,7 @@ export function createThemeStore(deps: ThemeStoreDeps): { store: ThemeStore; edi
       isBuiltIn: true,
       isInstalled: true,
       isDefault: t.id === defaultId,
+      belowContrastFloors: listsBelowFloors(t),
     }));
     const custom = installedThemes().map((t) => ({
       id: t.id,
@@ -961,6 +970,7 @@ export function createThemeStore(deps: ThemeStoreDeps): { store: ThemeStore; edi
       isBuiltIn: false,
       isInstalled: visible.has(t.id),
       isDefault: t.id === defaultId,
+      belowContrastFloors: listsBelowFloors(t),
     }));
     return [...builtIn, ...custom];
   };

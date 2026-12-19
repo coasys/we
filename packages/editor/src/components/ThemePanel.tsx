@@ -242,6 +242,9 @@ const TYPE_ROLE_LABELS: Record<TypeRole, string> = {
   control: 'Control',
   badge: 'Badge',
   overline: 'Overline',
+  caption: 'Caption',
+  title: 'Title',
+  code: 'Code',
 };
 
 /** The surfaces a theme can lay an image over — see SURFACE_IMAGE_ROLES in @we/tokens. */
@@ -2332,7 +2335,12 @@ export function ThemePanel() {
                     <Show when={role !== 'heading'}>
                       {choiceRow(
                         'Size',
-                        () => overrides().typeStyles?.[role]?.size ?? '',
+                        // A size per component size is the theme file's to say; here it reads as unset,
+                        // and choosing one size replaces it.
+                        () => {
+                          const size = overrides().typeStyles?.[role]?.size;
+                          return typeof size === 'string' ? size : '';
+                        },
                         SIZE_OPTIONS,
                         (v) => setTypeStyle(role, 'size', v),
                         () => setTypeStyle(role, 'size', undefined),

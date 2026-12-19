@@ -116,6 +116,7 @@ but which mode is worn is the person's, and it applies over every theme, a space
 | --- | --- | --- | --- |
 | `colorScheme` | light, dark, system | yes | Which side of a two-sided theme is worn. |
 | `contrast` | standard, more, system | yes | More separation between text, borders and their ground — the theme's own `contrast.more` where it has one. |
+| `recommendedContrast` | on or off, off by default | no | Every theme held to the recommended contrast floors: the pins a theme lists in `belowContrastFloors` are taken away. On under more contrast. |
 | `textSize` | a multiplier, 1 by default | no | On the theme's own text size. |
 | `density` | compact, normal, roomy | no | How much room things take. |
 | `motion` | full, reduced, system | yes | Reduced stops every transition and animation. |
@@ -173,6 +174,7 @@ but which mode is worn is the person's, and it applies over every theme, a space
 - `texture` — A texture over everything the theme reaches, photographs and type included: `grain` (0–1) drawn from noise, or `image`, a PNG/WebP/JPEG tile it carries as a data: URL; with `blend` (multiply by default), `opacity` and `size`. Never fetched; dropped under more contrast.
 - `fontFaces` — Typefaces the theme carries, as data: URLs, so a family it names can be one nobody has installed.
 - `typeStyles` — How each kind of text looks, by type role.
+- `belowContrastFloors` — The colour roles this theme pins below the recommended contrast floors, knowingly. Recommended contrast (a display preference) takes those pins away.
 - `scales` — The theme's own length for each step of a scale — `space`, `fontSize`, `radius`, `size`, `componentHeight`, `avatarSize` — so a template naming steps matches a design exactly.
 - `components` — One component apart from its family, by its registered name, with the family keys.
 - `light` — What differs on the light side of a two-sided theme.

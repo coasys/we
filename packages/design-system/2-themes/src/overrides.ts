@@ -249,6 +249,17 @@ export type ThemeOverrides = {
    */
   typeStyles?: Partial<Record<TypeRole, TypeStyle>>;
   /**
+   * The colour roles this theme pins below the recommended contrast floors, knowingly.
+   *
+   * A theme may break the floors for its look (a design's quiet text, a label that is the theme's
+   * character) but has to say so here: the contrast suite accepts a pair under the floor only when a
+   * role in it is listed, and fails a role listed that no longer needs to be. Anybody who switches on
+   * recommended contrast (a display preference, and implied by more contrast) gets this theme with
+   * these pins taken away, so the roles fall back to values that clear the floors. The theme picker
+   * shows that a theme carries the list.
+   */
+  belowContrastFloors?: ThemeRole[];
+  /**
    * The theme's own scales, step by step: what `gap: '250'`, `fontSize: '150'` or `r: '450'` are
    * in this theme. `{ space: { '250': '10px' }, fontSize: { '50': '11px' } }`.
    *

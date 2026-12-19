@@ -563,7 +563,7 @@ describe('space values', () => {
     for (const props of [
       { gap: '050' },
       { p: '050' },
-      { mdUpProps: { px: '250' } },
+      { mdUpProps: { px: '275' } },
       { gap: { $: "local.open ? '400' : '050'" } },
     ]) {
       const errors = messages(

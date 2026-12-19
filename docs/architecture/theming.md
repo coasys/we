@@ -151,19 +151,27 @@ A space's theme CSS is confined with `@scope` to the space's content. A node the
 
 ## Modes — the person wins
 
-Five axes, each independent of the others:
+Six axes, each independent of the others:
 
-| Axis          | Values                 | Follows the system       |
-| ------------- | ---------------------- | ------------------------ |
-| `colorScheme` | light, dark, system    | `prefers-color-scheme`   |
-| `contrast`    | standard, more, system | `prefers-contrast`       |
-| `textSize`    | a multiplier           | —                        |
-| `density`     | compact, normal, roomy | —                        |
-| `motion`      | full, reduced, system  | `prefers-reduced-motion` |
+| Axis                  | Values                 | Follows the system       |
+| --------------------- | ---------------------- | ------------------------ |
+| `colorScheme`         | light, dark, system    | `prefers-color-scheme`   |
+| `contrast`            | standard, more, system | `prefers-contrast`       |
+| `recommendedContrast` | on, off (default)      | on under more contrast   |
+| `textSize`            | a multiplier           | —                        |
+| `density`             | compact, normal, roomy | —                        |
+| `motion`              | full, reduced, system  | `prefers-reduced-motion` |
 
 A theme may say how it looks in a mode — its `light` and `dark` sides, its `contrast.more` block — but
 **which mode is worn is the person's**, and it applies over every theme, a space's included. Somebody
 who needs more contrast or larger text needs it in the space they are visiting as much as at home.
+
+**Contrast floors are recommended, not imposed on a theme's look.** A theme may pin a role below the
+floors the contrast suite holds every theme to (a design's quiet text, a label that is the theme's
+character) as long as it lists that role in `belowContrastFloors`. The suite then accepts the pairs
+with that role, fails a listed role that clears the floors anyway, and requires the theme with those
+pins taken away to clear every pair. That stripped theme is what somebody who turns on
+`recommendedContrast` sees, and the theme picker marks a theme that carries the list.
 
 The theme editor previews a theme in a mode — the side being edited, more contrast — through
 `previewDisplay`, which lays a display over the person's preferences without changing them, and is

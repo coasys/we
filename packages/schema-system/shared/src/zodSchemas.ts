@@ -1,4 +1,4 @@
-import { PALETTE_HUES, role, SURFACE_IMAGE_ROLES, TYPE_ROLES } from '@we/tokens';
+import { COMPONENT_SIZES, PALETTE_HUES, role, SURFACE_IMAGE_ROLES, THEME_SCALES, TYPE_ROLES } from '@we/tokens';
 import { z } from 'zod';
 
 import { isMessageKey } from './messages';
@@ -39,7 +39,8 @@ const zTypeRole = z.enum(TYPE_ROLES);
 const zTypeStyle = z
   .object({
     family: z.string().optional(),
-    size: z.string().optional(),
+    // One size, or one per size of the component drawing the role.
+    size: z.union([z.string(), z.partialRecord(z.enum(COMPONENT_SIZES), z.string())]).optional(),
     weight: z.union([z.string(), z.number()]).optional(),
     letterSpacing: z.string().optional(),
     lineHeight: z.string().optional(),
@@ -71,7 +72,17 @@ const zComponentOverride = z
   .object({
     ...componentOverrideShape,
     variants: z.record(z.string().regex(/^[a-z][a-z0-9-]*$/), z.object(componentOverrideShape).strict()).optional(),
+    sizes: z.partialRecord(z.enum(COMPONENT_SIZES), z.object(componentOverrideShape).strict()).optional(),
   })
+  .strict();
+
+// A theme's own scales: a length per step, by scale. The steps are the token tables' own keys.
+const zThemeScales = z
+  .object(
+    Object.fromEntries(
+      Object.keys(THEME_SCALES).map((scale) => [scale, z.record(z.string(), z.string()).optional()]),
+    ) as Record<keyof typeof THEME_SCALES, z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodString>>>,
+  )
   .strict();
 
 // Role names come from the token table the runtime resolves them against, not from a restated list.
@@ -148,6 +159,8 @@ const themeParameterShape = {
   lineHeight: z.string().optional(),
   fontScale: z.number().optional(),
   typeStyles: z.partialRecord(zTypeRole, zTypeStyle).optional(),
+  scales: zThemeScales.optional(),
+  belowContrastFloors: z.array(zThemeRole).optional(),
   components: z.record(z.string().regex(/^[a-z][a-z0-9-]*$/), zComponentOverride).optional(),
   controlRadius: z.string().optional(),
   surfaceRadius: z.string().optional(),
