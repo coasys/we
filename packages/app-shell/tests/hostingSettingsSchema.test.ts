@@ -37,9 +37,28 @@ describe('the hosted users section', () => {
     expect(onClick?.$invoke).toBe('weApp.runtime.hostingSetUserCredits');
     // Done closes the editor; a refusal closes it only for `why: 'stale'` — the values on the
     // rows are then current. Any other refusal keeps what was typed.
-    expect(onClick?.onSuccess).toEqual([{ $setLocal: 'hostingCreditsFor', value: '' }]);
+    expect(onClick?.onSuccess).toEqual([
+      { $setLocal: 'hostingCreditsFor', value: '' },
+      { $setLocal: 'hostingUserError', value: '' },
+    ]);
     expect(JSON.stringify(onClick?.onRefused)).toContain("result.why == 'stale'");
     expect(JSON.stringify(onClick?.onRefused)).toContain('hostingCreditsFor');
+  });
+
+  it('carries its own error line for a refused per-user change, fed from the refusal’s message', () => {
+    const schema = JSON.stringify(hostedUsersSection);
+    // Both per-user actions — the credits save and the free-access switch — record the refusal
+    // into the section's own state, drawn as an alert inside it.
+    expect(schema).toContain('hostingUserError');
+    expect(schema).toContain('result.message');
+    expect(schema).toContain('"type":"we-alert"');
+    expect(childrenOf(hostedUsersSection, 'hostingUserError')).not.toHaveLength(0);
+    for (const needle of ['weApp.runtime.hostingSetUserCredits', 'weApp.runtime.hostingSetUserFreeAccess']) {
+      const owners = childrenOf(hostedUsersSection, needle).filter((n) => JSON.stringify(n).includes('result.message'));
+      expect(owners.length, needle).toBeGreaterThan(0);
+    }
+    // The page's step error lines stay outside: the section does not duplicate them.
+    expect(schema).not.toContain('hostingWizard.stepErrors');
   });
 
   it('says "nobody signed up" only after a successful read, and names a failed one instead', () => {
@@ -92,5 +111,15 @@ describe('the wallet card', () => {
     expect(schema).toContain("entry.direction == 'in'");
     expect(schema).toContain("entry.direction == 'out'");
     expect(schema).toContain('"tag":"p"');
+  });
+});
+
+describe('what the send form asks for', () => {
+  it('asks for a Unyt wallet address or a hosted user’s email, never an agent key', () => {
+    const text = JSON.stringify(sendSection);
+    expect(text).toContain('Recipient (Unyt wallet address or hosted user’s email)');
+    // The payout field's hint is the ledger's own address hint (`Paste ${addressHint}.`).
+    expect(text).toContain('Paste ${weApp.runtime.hostingLedger.addressHint');
+    expect(text.toLowerCase()).not.toContain('agent key');
   });
 });

@@ -169,8 +169,14 @@ const creditsEditor: SchemaNode = when(
           args: [{ $: 'user.id' }, { $: 'local.hostingCreditsAmount' }],
           // Close only when the save landed — or when the store re-read the list and the values on
           // it are current ('stale'). Any other refusal keeps the editor open with what was typed.
-          onSuccess: [{ $setLocal: 'hostingCreditsFor', value: '' }],
+          onSuccess: [
+            { $setLocal: 'hostingCreditsFor', value: '' },
+            { $setLocal: 'hostingUserError', value: '' },
+          ],
+          // The refusal's own reason shows on the section's error line; a 'stale' refusal also
+          // closes the editor, since the values on the rows are current then.
           onRefused: [
+            { $setLocal: 'hostingUserError', value: { $: 'result.message' } },
             {
               $if: {
                 condition: { $: "result.why == 'stale'" },
@@ -191,6 +197,13 @@ const creditsEditor: SchemaNode = when(
 const usersBody: SchemaNode = stack(
   [
     { type: 'we-text', props: { variant: 'label' }, children: ['Hosted users'] },
+    // A refused per-user change's own reason, inside the section: the page's step error lines are
+    // outside it, and an embedded section (host mode's Users page) must show its own.
+    when('local.hostingUserError', {
+      type: 'we-alert',
+      props: { tone: 'danger' },
+      children: [pre({ $: 'local.hostingUserError' })],
+    }),
     when(
       'count(weApp.runtime.hostingUserRows)',
       hint({
@@ -241,6 +254,8 @@ const usersBody: SchemaNode = stack(
                     onChange: {
                       $invoke: 'weApp.runtime.hostingSetUserFreeAccess',
                       args: [{ $: 'user.id' }, { $: 'event.detail' }],
+                      onSuccess: [{ $setLocal: 'hostingUserError', value: '' }],
+                      onRefused: [{ $setLocal: 'hostingUserError', value: { $: 'result.message' } }],
                     },
                   },
                 },
@@ -283,6 +298,8 @@ export const hostedUsersSection: SchemaNode = {
   $localState: {
     hostingCreditsFor: { type: 'string' as const, initial: '' },
     hostingCreditsAmount: { type: 'string' as const, initial: '' },
+    /** The last refused per-user change's own reason, drawn on the section's alert line. */
+    hostingUserError: { type: 'string' as const, initial: '' },
   },
 };
 
@@ -799,6 +816,8 @@ const sendCard: SchemaNode = card(
     stack(
       [
         field(ledgerText('Payout address (saved on this device only)'), 'hostingPayout', 'text'),
+        // A plain Unyt wallet has no separate "agent key": its address is the key, shown under Receive.
+        hint(ledgerText('Paste {address}.')),
         row([
           button('Save payout address', 'hostingSetPayoutAddress', [{ $: 'local.hostingPayout' }]),
           when(
@@ -832,7 +851,7 @@ const sendCard: SchemaNode = card(
     ),
     {
       type: 'we-form-field',
-      props: { label: 'Recipient (agent key or hosted user email)' },
+      props: { label: 'Recipient (Unyt wallet address or hosted user’s email)' },
       children: [
         {
           type: 'we-input',
