@@ -1,0 +1,17 @@
+# The egui/Rust renderer for WE's template language — a second client, beside the
+# Solid one, that runs a WE bundle. Own workspace beside `crates/custody`, with its
+# own Cargo.lock; nothing here is published.
+#
+# Recorded test fixtures are not in the tree: `scripts/fetch-fixtures.sh` writes
+# them, and `we-fixtures` gives tests one checked way to read them.
+[workspace]
+resolver = "2"
+members = [
+    "we-fixtures",
+]
+
+[workspace.dependencies]
+sha2 = "0.10"
+serde_json = "1"
+
+we-fixtures = { path = "we-fixtures" }

@@ -1,0 +1,9 @@
+/target/
+target/
+# Recorded test fixtures live outside dev's history, on the tag
+# `renderer-fixtures-v1`. `scripts/fetch-fixtures.sh` writes them here and
+# checks them against `fixtures/MANIFEST.sha256`.
+/fixtures/coasys/*
+!/fixtures/coasys/README.md
+/we-data/tests/vectors/locale_compare.json
+/we-app/tests/coasys/
