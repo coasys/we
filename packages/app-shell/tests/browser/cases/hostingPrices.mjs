@@ -37,8 +37,8 @@ export async function check({ evaluate, measureText, screenshot, click, type }) 
   for (const t of ['Local LLM (LLM)', 'Continue to connectivity'])
     if (!(await measureText(t))) problems.push(`${t} missing`);
   await screenshot('harness-fixture-hosting-prices');
-  await click('we-button:text-is("Edit")');
-  if (!(await measureText('Rate for link write'))) problems.push('metered rate Edit does not open its editor');
+  await click('we-button:text-is("Edit") >> nth=0');
+  if (!(await measureText('Save rate'))) problems.push('metered rate Edit does not open its editor');
   await click('we-button:text-is("Continue to connectivity")');
   problems.push(...(await onlyStep(evaluate, 'reachability')).map((p) => `paid connectivity: ${p}`));
   return problems;

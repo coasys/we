@@ -14,15 +14,49 @@ import { confirmModal } from '@we/template-kit';
  * Why the last read or change of the identity failed, where it failed. A change resolves rather than
  * throwing (`identityStore.open`), so without this a refused one would leave the person with a
  * button that stopped spinning and nothing else.
+ *
+ * Two independent notices. The identity uses a newer version of Coasys than this one (in its status,
+ * or a change was refused for it): the warning says so. A newer-format refusal never reaches
+ * `weApp.keys.error` or `weApp.devices.error`, so an error left there is a different failure and shows
+ * too, beside the warning.
  */
 export const identityProblem: SchemaNode = {
   type: '$if',
   props: {
-    condition: { $: "weApp.keys.error != '' || weApp.devices.error != ''" },
+    // Nothing at all when there is no problem, so the page's own gaps stay as they are.
+    condition: {
+      $: "weApp.keys.newerFormat || weApp.devices.newerFormat || weApp.keys.error != '' || weApp.devices.error != ''",
+    },
     then: {
-      type: 'we-alert',
-      props: { tone: 'danger' },
-      children: [{ $: "weApp.keys.error != '' ? weApp.keys.error : weApp.devices.error" }],
+      type: 'Column',
+      props: { gap: '200' },
+      children: [
+        {
+          type: '$if',
+          props: {
+            condition: { $: 'weApp.keys.newerFormat || weApp.devices.newerFormat' },
+            then: {
+              type: 'we-alert',
+              props: { tone: 'warning' },
+              children: [
+                { type: 'we-text', props: { variant: 'label' }, children: ['Update Coasys on this device'] },
+                'This identity uses a newer version of Coasys. Install the latest Coasys on this device to use it.',
+              ],
+            },
+          },
+        },
+        {
+          type: '$if',
+          props: {
+            condition: { $: "weApp.keys.error != '' || weApp.devices.error != ''" },
+            then: {
+              type: 'we-alert',
+              props: { tone: 'danger' },
+              children: [{ $: "weApp.keys.error != '' ? weApp.keys.error : weApp.devices.error" }],
+            },
+          },
+        },
+      ],
     },
   },
 };
