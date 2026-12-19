@@ -1,5 +1,5 @@
 import type { DesignSystemProps } from '@we/design-types';
-import { AVATAR_TONES, type AvatarTone, avatarToneColor } from '@we/tokens';
+import { AVATAR_SIZE_ALIASES, AVATAR_TONES, type AvatarTone, avatarToneColor } from '@we/tokens';
 import { toSvg } from 'jdenticon';
 import { css, html } from 'lit';
 import { customElement, property } from 'lit/decorators.js';
@@ -8,6 +8,7 @@ import { unsafeSVG } from 'lit/directives/unsafe-svg.js';
 
 import { LayoutVisualElement } from '../shared/design-system-element';
 import { seededFill, seededVivid } from '../shared/seededColor';
+import { applySizeLength } from '../shared/sizeStep';
 import sharedStyles from '../shared/styles';
 import type { SizeValue } from '../types';
 
@@ -226,6 +227,7 @@ export default class Avatar extends LayoutVisualElement {
   @property({ type: String, reflect: true }) hash = '';
   @property({ type: String, reflect: true }) initials = '';
   @property({ type: String }) icon = '';
+  /** A name (`xxs`…`xxl`, `md` 40px), a step of the size scale (`850`, 34px: 100 is 4px) or a CSS length. */
   @property({ type: String, reflect: true }) size?: SizeValue;
   @property({ type: Boolean, reflect: true }) clickable = false;
   /**
@@ -266,10 +268,8 @@ export default class Avatar extends LayoutVisualElement {
   updated(props: Map<string, unknown>) {
     super.updated(props);
 
-    // Handle custom size values (e.g., "20px", "2rem")
-    if (props.has('size') && this.size && !['xxs', 'xs', 'sm', 'md', 'lg', 'xl', 'xxl'].includes(this.size)) {
-      this.style.setProperty('--we-avatar-size', this.size);
-    }
+    // A numeric step or a CSS length, inline; a name, the sheet's.
+    if (props.has('size')) applySizeLength(this, '--we-avatar-size', this.size, AVATAR_SIZE_ALIASES);
   }
 
   private get derivedInitials(): string {

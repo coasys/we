@@ -114,7 +114,11 @@ template names:
 
 `space`, `fontSize`, `radius`, `size`, `componentHeight` and `avatarSize` each take the steps the
 token scale has, half steps included (space 50, 150, 250, 350, 450; type 50, 150, 250, 350; radius
-150 to 650). A step left out keeps its default. Pixels are written as `rem`, so a person's text size
+150 to 650). `size` is the numeric scale icons and avatars name (100 is 4px: `450` is 18px, every
+pixel from `250` to `600`, every 2px to `1200`, then `1400` to `3000`), plus the icon names `xxs` to
+`xxl`; `avatarSize` takes the avatar names. A name stands for a step (an icon's `sm` is `600`, an
+avatar's `md` is `1000`) and reads the theme's length for itself first, then the step's: restate a
+step to move everything that names it, a name to move only that. A step left out keeps its default. Pixels are written as `rem`, so a person's text size
 still moves them.
 
 `shadowIntensity` sets how strong shadows are and which one a surface rests at; `glowIntensity` how

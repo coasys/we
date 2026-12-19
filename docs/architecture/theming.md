@@ -238,7 +238,9 @@ value a template takes the first of these that fits:
 2. **A name** for what the value is for: `gap: 'tight' | 'inline' | 'stack' | 'region'`,
    `p: 'surface'`, `r: 'control'`, a `we-text` variant (`title`, `caption`, `label`, `code`).
 3. **A scale step**, `gap: '250'`. The theme gives each step its value (`scales`), and the half steps
-   (50, 150, 250, 350, 450) leave room for the values between.
+   (50, 150, 250, 350, 450) leave room for the values between. An icon's or avatar's `size` names a
+   step of the size scale (100 is 4px: `450` is 18px) where its names (`xs`…`xxl`, each standing for
+   a step) are too coarse, and `we-icon size: 'text'` is the size of the words around it.
 4. **A literal**, for layout only: a pane's width, a percentage, `fr`, an aspect ratio.
 
 `pnpm audit:literals` reports lengths on padding, gap, corners and type, and fixed sizes on sized

@@ -20,7 +20,7 @@ import { borderWidth } from './border.js';
 import { CHROMATIC_FAMILIES, familySaturationDefault, familySaturationVar } from './families.js';
 import { fontSize } from './font.js';
 import { shadow } from './shadow.js';
-import { avatarSize, componentHeight, radius, size } from './size.js';
+import { AVATAR_SIZE_ALIASES, avatarSize, componentHeight, radius, size, SIZE_ALIASES } from './size.js';
 import { space } from './space.js';
 
 /**
@@ -57,6 +57,19 @@ export const themeScaleVar = (scale: ThemeScaleName, step: string): string =>
 /** A step's length: the theme's, else the default. */
 const stepValue = (scale: ThemeScaleName, step: string, value: string): string =>
   UNTHEMED_STEPS.has(step) ? value : `var(${themeScaleVar(scale, step)}, ${value})`;
+
+/*
+  An icon or avatar size name stands for a numeric size step (see SIZE_ALIASES): it reads the theme's
+  length for the name first, then the step's, so a theme can move one name or every use of a step.
+*/
+const ALIASES: Partial<Record<ThemeScaleName, Record<string, string>>> = {
+  size: SIZE_ALIASES,
+  avatarSize: AVATAR_SIZE_ALIASES,
+};
+const sizeAlias = (scale: ThemeScaleName, step: string): string | undefined => {
+  const target = ALIASES[scale]?.[step];
+  return target && `var(${themeScaleVar(scale, step)}, var(--we-size-${target}))`;
+};
 
 /**
  * How much a theme applied below the document scales its text, set only there.
@@ -105,7 +118,7 @@ export const THEME_DERIVED_VARIABLES: Readonly<Record<string, string>> = {
     (['radius', 'size', 'componentHeight', 'avatarSize'] as const).flatMap((scale) =>
       Object.entries(THEME_SCALES[scale].tokens).map(([step, value]) => [
         `--we-${THEME_SCALES[scale].prefix}-${step}`,
-        stepValue(scale, step, value),
+        sizeAlias(scale, step) ?? stepValue(scale, step, value),
       ]),
     ),
   ),

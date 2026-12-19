@@ -11,23 +11,129 @@
 export type ComponentSize = 'xs' | 'sm' | 'md' | 'lg' | 'xl';
 
 // Extended dimensional scale — includes extremes for raw CSS sizing
-export type SizeToken = 'xxs' | ComponentSize | 'xxl';
+export type SizeName = 'xxs' | ComponentSize | 'xxl';
+
+/**
+ * The numeric size steps: 100 is 4px, so `450` is 18px and `1050` is 42px. Every pixel from 10 to 24px
+ * (an icon's sizes are close together), every 2px from 24 to 48px, then 56, 64, 72, 80 and 120px.
+ * Icons and avatars name a step when a name is too coarse — between `xs` (`400`) and `sm` (`600`) are
+ * `425` to `575` — and a theme restates a step's length as it does a spacing step's (`scales.size`).
+ */
+const SIZE_STEPS = [
+  '250',
+  '275',
+  '300',
+  '325',
+  '350',
+  '375',
+  '400',
+  '425',
+  '450',
+  '475',
+  '500',
+  '525',
+  '550',
+  '575',
+  '600',
+  '650',
+  '700',
+  '750',
+  '800',
+  '850',
+  '900',
+  '950',
+  '1000',
+  '1050',
+  '1100',
+  '1150',
+  '1200',
+  '1400',
+  '1600',
+  '1800',
+  '2000',
+  '3000',
+] as const;
+export type SizeStep = (typeof SIZE_STEPS)[number];
+
+export type SizeToken = SizeName | SizeStep;
 
 // Branded type to allow both tokens and raw size values (px, rem, %, etc.) while preserving autocomplete
 export type SizeValue = SizeToken | (string & {});
 
 /**
- * General component size scale (e.g., width, height, icon size).
+ * What each icon size name stands for: a step of the numeric scale. A theme may restate the name
+ * itself (`scales.size.md`) or the step it stands for; the name reads its own first.
+ */
+export const SIZE_ALIASES = {
+  xxs: '300', // 12px
+  xs: '400', // 16px
+  sm: '600', // 24px
+  md: '800', // 32px
+  lg: '1000', // 40px
+  xl: '1200', // 48px
+  xxl: '1600', // 64px
+} as const satisfies Record<SizeName, SizeStep>;
+
+/** What each avatar size name stands for, on the same numeric scale as an icon's. */
+export const AVATAR_SIZE_ALIASES = {
+  xxs: '400', // 16px
+  xs: '600', // 24px
+  sm: '800', // 32px
+  md: '1000', // 40px
+  lg: '1200', // 48px
+  xl: '1600', // 64px
+  xxl: '2000', // 80px
+} as const satisfies Record<SizeName, SizeStep>;
+
+/**
+ * General component size scale (e.g., width, height, icon size): the names, then the numeric steps.
+ * Written out rather than computed, as the token tables are read from this source. Each name's
+ * length is its step's (see SIZE_ALIASES; a test holds the two together).
  */
 export const size = {
-  xxs: '0.75rem', // 12px
-  xs: '1rem', // 16px
-  sm: '1.5rem', // 24px
-  md: '2rem', // 32px
-  lg: '2.5rem', // 40px
-  xl: '3rem', // 48px
-  xxl: '4rem', // 64px
+  xxs: '0.75rem', // 12px, step 300
+  xs: '1rem', // 16px, step 400
+  sm: '1.5rem', // 24px, step 600
+  md: '2rem', // 32px, step 800
+  lg: '2.5rem', // 40px, step 1000
+  xl: '3rem', // 48px, step 1200
+  xxl: '4rem', // 64px, step 1600
+  '250': '0.625rem', // 10px
+  '275': '0.6875rem', // 11px
+  '300': '0.75rem', // 12px
+  '325': '0.8125rem', // 13px
+  '350': '0.875rem', // 14px
+  '375': '0.9375rem', // 15px
+  '400': '1rem', // 16px
+  '425': '1.0625rem', // 17px
+  '450': '1.125rem', // 18px
+  '475': '1.1875rem', // 19px
+  '500': '1.25rem', // 20px
+  '525': '1.3125rem', // 21px
+  '550': '1.375rem', // 22px
+  '575': '1.4375rem', // 23px
+  '600': '1.5rem', // 24px
+  '650': '1.625rem', // 26px
+  '700': '1.75rem', // 28px
+  '750': '1.875rem', // 30px
+  '800': '2rem', // 32px
+  '850': '2.125rem', // 34px
+  '900': '2.25rem', // 36px
+  '950': '2.375rem', // 38px
+  '1000': '2.5rem', // 40px
+  '1050': '2.625rem', // 42px
+  '1100': '2.75rem', // 44px
+  '1150': '2.875rem', // 46px
+  '1200': '3rem', // 48px
+  '1400': '3.5rem', // 56px
+  '1600': '4rem', // 64px
+  '1800': '4.5rem', // 72px
+  '2000': '5rem', // 80px
+  '3000': '7.5rem', // 120px
 } satisfies Record<SizeToken, string>;
+
+/** Whether a size is one of the numeric steps rather than a name or a CSS length. */
+export const isSizeStep = (value: string): value is SizeStep => (SIZE_STEPS as readonly string[]).includes(value);
 
 /**
  * Border radius size scale.
@@ -94,15 +200,16 @@ export const radius = {
   full: '50%',
 } satisfies Record<RadiusToken, string>;
 
+/** Avatar sizes by name. Each is its step's length (see AVATAR_SIZE_ALIASES). */
 export const avatarSize = {
-  xxs: '1rem', // 16px
-  xs: '1.5rem', // 24px
-  sm: '2rem', // 32px
-  md: '2.5rem', // 40px
-  lg: '3rem', // 48px
-  xl: '4rem', // 64px
-  xxl: '5rem', // 80px
-} satisfies Record<SizeToken, string>;
+  xxs: '1rem', // 16px, step 400
+  xs: '1.5rem', // 24px, step 600
+  sm: '2rem', // 32px, step 800
+  md: '2.5rem', // 40px, step 1000
+  lg: '3rem', // 48px, step 1200
+  xl: '4rem', // 64px, step 1600
+  xxl: '5rem', // 80px, step 2000
+} satisfies Record<SizeName, string>;
 
 /**
  * Component height scale.

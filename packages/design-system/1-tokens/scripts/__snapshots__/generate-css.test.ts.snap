@@ -637,13 +637,45 @@ exports[`token CSS generation > size.css — sizes, radii, avatar sizes, compone
 
 :root {
   /* Component Sizes */
-  --we-size-xxs: var(--we-theme-size-xxs, 0.75rem);
-  --we-size-xs: var(--we-theme-size-xs, 1rem);
-  --we-size-sm: var(--we-theme-size-sm, 1.5rem);
-  --we-size-md: var(--we-theme-size-md, 2rem);
-  --we-size-lg: var(--we-theme-size-lg, 2.5rem);
-  --we-size-xl: var(--we-theme-size-xl, 3rem);
-  --we-size-xxl: var(--we-theme-size-xxl, 4rem);
+  --we-size-250: var(--we-theme-size-250, 0.625rem);
+  --we-size-275: var(--we-theme-size-275, 0.6875rem);
+  --we-size-300: var(--we-theme-size-300, 0.75rem);
+  --we-size-325: var(--we-theme-size-325, 0.8125rem);
+  --we-size-350: var(--we-theme-size-350, 0.875rem);
+  --we-size-375: var(--we-theme-size-375, 0.9375rem);
+  --we-size-400: var(--we-theme-size-400, 1rem);
+  --we-size-425: var(--we-theme-size-425, 1.0625rem);
+  --we-size-450: var(--we-theme-size-450, 1.125rem);
+  --we-size-475: var(--we-theme-size-475, 1.1875rem);
+  --we-size-500: var(--we-theme-size-500, 1.25rem);
+  --we-size-525: var(--we-theme-size-525, 1.3125rem);
+  --we-size-550: var(--we-theme-size-550, 1.375rem);
+  --we-size-575: var(--we-theme-size-575, 1.4375rem);
+  --we-size-600: var(--we-theme-size-600, 1.5rem);
+  --we-size-650: var(--we-theme-size-650, 1.625rem);
+  --we-size-700: var(--we-theme-size-700, 1.75rem);
+  --we-size-750: var(--we-theme-size-750, 1.875rem);
+  --we-size-800: var(--we-theme-size-800, 2rem);
+  --we-size-850: var(--we-theme-size-850, 2.125rem);
+  --we-size-900: var(--we-theme-size-900, 2.25rem);
+  --we-size-950: var(--we-theme-size-950, 2.375rem);
+  --we-size-1000: var(--we-theme-size-1000, 2.5rem);
+  --we-size-1050: var(--we-theme-size-1050, 2.625rem);
+  --we-size-1100: var(--we-theme-size-1100, 2.75rem);
+  --we-size-1150: var(--we-theme-size-1150, 2.875rem);
+  --we-size-1200: var(--we-theme-size-1200, 3rem);
+  --we-size-1400: var(--we-theme-size-1400, 3.5rem);
+  --we-size-1600: var(--we-theme-size-1600, 4rem);
+  --we-size-1800: var(--we-theme-size-1800, 4.5rem);
+  --we-size-2000: var(--we-theme-size-2000, 5rem);
+  --we-size-3000: var(--we-theme-size-3000, 7.5rem);
+  --we-size-xxs: var(--we-theme-size-xxs, var(--we-size-300));
+  --we-size-xs: var(--we-theme-size-xs, var(--we-size-400));
+  --we-size-sm: var(--we-theme-size-sm, var(--we-size-600));
+  --we-size-md: var(--we-theme-size-md, var(--we-size-800));
+  --we-size-lg: var(--we-theme-size-lg, var(--we-size-1000));
+  --we-size-xl: var(--we-theme-size-xl, var(--we-size-1200));
+  --we-size-xxl: var(--we-theme-size-xxl, var(--we-size-1600));
 
   /* Border Radius Sizes */
   --we-radius-0: 0;
@@ -666,13 +698,13 @@ exports[`token CSS generation > size.css — sizes, radii, avatar sizes, compone
   --we-radius-full: 50%;
 
   /* Avatar Sizes */
-  --we-avatar-size-xxs: var(--we-theme-avatar-size-xxs, 1rem);
-  --we-avatar-size-xs: var(--we-theme-avatar-size-xs, 1.5rem);
-  --we-avatar-size-sm: var(--we-theme-avatar-size-sm, 2rem);
-  --we-avatar-size-md: var(--we-theme-avatar-size-md, 2.5rem);
-  --we-avatar-size-lg: var(--we-theme-avatar-size-lg, 3rem);
-  --we-avatar-size-xl: var(--we-theme-avatar-size-xl, 4rem);
-  --we-avatar-size-xxl: var(--we-theme-avatar-size-xxl, 5rem);
+  --we-avatar-size-xxs: var(--we-theme-avatar-size-xxs, var(--we-size-400));
+  --we-avatar-size-xs: var(--we-theme-avatar-size-xs, var(--we-size-600));
+  --we-avatar-size-sm: var(--we-theme-avatar-size-sm, var(--we-size-800));
+  --we-avatar-size-md: var(--we-theme-avatar-size-md, var(--we-size-1000));
+  --we-avatar-size-lg: var(--we-theme-avatar-size-lg, var(--we-size-1200));
+  --we-avatar-size-xl: var(--we-theme-avatar-size-xl, var(--we-size-1600));
+  --we-avatar-size-xxl: var(--we-theme-avatar-size-xxl, var(--we-size-2000));
 
   /* Component Heights */
   --we-component-height-xs: var(--we-theme-component-height-xs, 1.5rem);
