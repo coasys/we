@@ -1,6 +1,6 @@
 {
   "catalog": "core",
-  "version": "1.9.0",
+  "version": "1.10.0",
   "note": "The core catalog: every element a template may name and its props, the design-system props, token names, theme parameters and transitions. Generated from the design system’s declarations; the version is stepped by what changed. Do not edit.",
   "elements": {
     "AudioDisplay": {
@@ -1049,7 +1049,10 @@
             "heading-md",
             "heading-lg",
             "heading-xl",
-            "overline"
+            "overline",
+            "caption",
+            "title",
+            "code"
           ]
         }
       }

@@ -53,7 +53,10 @@ const CSS_STYLES = css`
   [part='base'] {
     padding: var(
       --we-tab-padding,
-      var(--we-space-200) var(--we-theme-tab-padding-x, var(--we-theme-control-padding-x, var(--we-space-300)))
+      var(
+        --we-tab-sized-padding,
+        var(--we-theme-tab-padding, var(--we-space-200) var(--we-theme-control-padding-x, var(--we-space-300)))
+      )
     );
   }
 `;

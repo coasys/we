@@ -156,3 +156,29 @@ describe('writeScales', () => {
     expect(vars).not.toHaveProperty('--we-theme-radius-pill');
   });
 });
+
+describe('per size', () => {
+  it("writes a role's size per component size, leaving its one size unset", () => {
+    const style = themeParametersToStyle({ typeStyles: { control: { size: { sm: '150', md: '13.5px' } } } });
+    expect(style['--we-type-control-size']).toBe('initial');
+    expect(style['--we-type-control-size-sm']).toBe('var(--we-font-size-150)');
+    expect(style['--we-type-control-size-md']).toBe('13.5px');
+    expect(style['--we-type-control-size-lg']).toBe('initial');
+  });
+
+  it('clears every size of a role a theme sizes once, so an outer theme keeps none', () => {
+    const style = themeParametersToStyle({ typeStyles: { control: { size: '200' } } });
+    expect(style['--we-type-control-size']).toBe('var(--we-font-size-200)');
+    expect(style['--we-type-control-size-sm']).toBe('initial');
+  });
+
+  it("writes a component's keys for one size", () => {
+    const style = themeParametersToStyle({
+      components: { button: { sizes: { sm: { padding: '0 250', radius: '8px', type: 'caption' } } } },
+    });
+    expect(style['--we-theme-button-size-sm-padding']).toBe('var(--we-space-0) var(--we-space-250)');
+    expect(style['--we-theme-button-size-sm-radius']).toBe('8px');
+    expect(style['--we-theme-button-size-sm-font-size']).toBe('var(--we-type-caption-size)');
+    expect(style).not.toHaveProperty('--we-theme-button-size-md-padding');
+  });
+});

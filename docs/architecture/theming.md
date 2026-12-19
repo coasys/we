@@ -234,17 +234,19 @@ Each of these is a decision, not a gap. Do not build a workaround for one.
 
 ## Vocabulary
 
-| Concept                         | Name                                                                                                                |
-| ------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| The main interactive colour     | `accent` — the family, its roles, its scale `accent-500`, `accentHue`                                               |
-| A colour family on an element   | `tone`                                                                                                              |
-| How a component is drawn        | `variant`: `solid`, `soft`, `outline`, `ghost`, `bare`; an alert's `edge`                                           |
-| A family's roles                | `<family>`, `on-<family>`, `<family>-soft`, `<family>-text`, `<family>-border`, `<family>-hover`, `<family>-active` |
-| Kinds of text                   | type roles: `heading`, `body`, `label`, `control`, `badge`, `overline`                                              |
-| One component's values          | `components.<name>`, keys as listed above                                                                           |
-| A gradient on a kind of surface | `surfaceImages`                                                                                                     |
-| Elevation                       | `shadow` (`sm`…`xl`, `glow`); `shadowIntensity`, `glowIntensity`                                                    |
-| A person's needs                | display preferences: `colorScheme`, `contrast`, `textSize`, `density`, `motion`                                     |
+| Concept                         | Name                                                                                                                                              |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The main interactive colour     | `accent` — the family, its roles, its scale `accent-500`, `accentHue`                                                                             |
+| A colour family on an element   | `tone`                                                                                                                                            |
+| How a component is drawn        | `variant`: `solid`, `soft`, `outline`, `ghost`, `bare`; an alert's `edge`                                                                         |
+| A family's roles                | `<family>`, `on-<family>`, `<family>-soft`, `<family>-text`, `<family>-border`, `<family>-hover`, `<family>-active`                               |
+| Kinds of text                   | type roles: `heading`, `body`, `label`, `control`, `badge`, `overline`, `caption`, `title`, `code`; a role's `size` may be one per component size |
+| What each step of a scale is    | `scales.<scale>.<step>`: `space`, `fontSize`, `radius`, `size`, `componentHeight`, `avatarSize`                                                   |
+| One size of one component       | `components.<name>.sizes.<xs…xl>`, the same keys                                                                                                  |
+| One component's values          | `components.<name>`, keys as listed above                                                                                                         |
+| A gradient on a kind of surface | `surfaceImages`                                                                                                                                   |
+| Elevation                       | `shadow` (`sm`…`xl`, `glow`); `shadowIntensity`, `glowIntensity`                                                                                  |
+| A person's needs                | display preferences: `colorScheme`, `contrast`, `textSize`, `density`, `motion`                                                                   |
 
 The decision behind the tiers, registries, modes and names is recorded in
 [`decisions/2026-10-23-theme-tiers-registries-and-modes.md`](decisions/2026-10-23-theme-tiers-registries-and-modes.md).

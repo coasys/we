@@ -113,18 +113,24 @@ export {
   REDUCED_MOTION_ROOT,
 } from './states.js';
 export {
+  COMPONENT_SIZES,
   COMPONENT_THEME_KEYS,
   COMPONENT_THEME_STATE_KEYS,
   COMPONENT_THEME_STATES,
   componentChain,
+  componentSizeAliases,
+  componentSizedVar,
+  componentSizeVar,
   componentThemeVar,
   roleTakes,
   TYPE_ROLE_KEYS,
   TYPE_ROLES,
   typeRoleDeclarations,
+  typeRoleSizeVar,
   typeRoleVar,
 } from './componentTheme.js';
 export type {
+  ComponentSizeName,
   ComponentThemeKey,
   ComponentThemeState,
   ComponentThemeStateKey,

@@ -40,6 +40,16 @@ const VARIANT_DEFAULTS: Record<TextVariant, Partial<DesignSystemProps>> = {
     No colour: it takes the colour of where it sits, which is usually a muted row.
   */
   overline: { fontSize: '100', letterSpacing: 'wide', textTransform: 'uppercase' },
+  /*
+    Three more kinds of text a design states once and uses everywhere, each on its own type role so
+    a theme sets all of them at once: the small line under or beside a thing (a count, a date, who
+    did it), the name of a card, tile or row, and text in the code face (a link, an identifier).
+    Without them a template restated the size and weight on every node, where no theme could reach.
+    A code run keeps the size around it unless a theme gives the role one.
+  */
+  caption: { fontSize: '100', color: 'text-muted' },
+  title: { fontSize: '300', fontWeight: 'medium' },
+  code: { fontFamily: 'mono' },
 };
 
 const styles = css`

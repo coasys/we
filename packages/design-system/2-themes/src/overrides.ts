@@ -8,6 +8,7 @@
  */
 
 import type {
+  ComponentSizeName,
   ComponentThemeStateKey,
   PaletteHue,
   RoleToken,
@@ -62,10 +63,12 @@ export interface TypeStyle {
   /** A font stack: `'Bricolage Grotesque', var(--we-font-family)`. */
   family?: string;
   /**
-   * A font-size token (`'200'`) or a length: `'13.5px'`. Not for `heading`, which is a scale of
-   * sizes rather than one — it is ignored there.
+   * A font-size token (`'200'`) or a length: `'13.5px'`. Or one per size of the component drawing
+   * the role, `{ sm: '150', md: '200' }`, where one size would make every button the same; a size
+   * left out keeps the component's own. Not for `heading`, which is a scale of sizes rather than one:
+   * it is ignored there.
    */
-  size?: string;
+  size?: string | Partial<Record<ComponentSizeName, string>>;
   /** `400`, `600`, or a token name: `'semibold'`. */
   weight?: string | number;
   /** `'-0.01em'`, or a token name: `'wide'`. */
@@ -115,7 +118,13 @@ export interface ComponentOverride {
    * The same keys for one variant — `button: { variants: { soft: { borderWidth: '1.5px' } } }` —
    * read ahead of the component's own.
    */
-  variants?: Record<string, Omit<ComponentOverride, 'variants'>>;
+  variants?: Record<string, Omit<ComponentOverride, 'variants' | 'sizes'>>;
+  /**
+   * The same keys for one size — `button: { sizes: { sm: { padding: '0 10px', radius: '8px' } } }` —
+   * read ahead of the component's own and behind a variant's. A design's small button is rarely the
+   * large one scaled down: its padding, corners and gap are each their own.
+   */
+  sizes?: Partial<Record<ComponentSizeName, Omit<ComponentOverride, 'variants' | 'sizes'>>>;
 }
 
 /** What a component override can say about one state: colour roles, as for the resting keys. */

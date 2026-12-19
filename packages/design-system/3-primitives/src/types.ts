@@ -52,7 +52,10 @@ export type TextVariant =
   | 'body'
   | 'label'
   | 'footnote'
-  | 'overline';
+  | 'overline'
+  | 'caption'
+  | 'title'
+  | 'code';
 export type TooltipStrategy = 'absolute' | 'fixed';
 export type ImageFit = '' | 'cover' | 'contain' | 'fill' | 'none' | 'scale-down';
 export type ImageLoading = 'eager' | 'lazy';

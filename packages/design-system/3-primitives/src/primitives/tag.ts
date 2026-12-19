@@ -39,11 +39,18 @@ export const TAG_VARIANT_DEFAULTS: Record<
 
 const styles = css`
   [part='base'] {
-    /* Padding cascade: explicit prop → component theme → group density (x only, y fixed) → token defaults */
+    /*
+      Explicit prop (full shorthand) → the theme's padding for this size → its padding for this
+      component (a shorthand, as components.<name>.padding is written) → group density (x only) →
+      size default. The per-component step read a --we-theme-tag-padding-x that nothing wrote,
+      while the theme wrote --we-theme-tag-padding, so components.tag.padding never arrived.
+    */
     padding: var(
       --we-tag-padding,
-      var(--we-theme-tag-padding-y, var(--we-space-100))
-        var(--we-theme-tag-padding-x, var(--we-theme-control-padding-x, var(--we-space-200)))
+      var(
+        --we-tag-sized-padding,
+        var(--we-theme-tag-padding, var(--we-space-100) var(--we-theme-control-padding-x, var(--we-space-200)))
+      )
     );
   }
 

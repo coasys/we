@@ -40,6 +40,8 @@ import {
   COMPONENT_THEME_STATE_KEYS,
   COMPONENT_THEME_STATES,
   componentChain,
+  componentSizeAliases,
+  componentSizedVar,
   roleTakes,
   type SurfaceImageRole,
   surfaceImageRoleOf,
@@ -360,8 +362,8 @@ const COMPONENT_CASCADE: Record<string, ComponentCascade> = {
     typeRole: (variant) =>
       variant?.startsWith('heading')
         ? 'heading'
-        : variant === 'label' || variant === 'overline'
-          ? (variant as 'label' | 'overline')
+        : variant && TEXT_VARIANT_ROLES.has(variant)
+          ? (variant as TypeRole)
           : undefined,
   },
 };
@@ -1017,18 +1019,39 @@ const THEMED_KEYS: ThemedKey[] = [
   },
 ];
 
+/** The `we-text` variants drawn in the type role of the same name. */
+const TEXT_VARIANT_ROLES = new Set<string>(['label', 'overline', 'caption', 'title', 'code']);
+
 const THEMED_SUFFIXES = new Map(THEMED_KEYS.map((k) => [k.suffix, k]));
+
+/** Every key a theme can set for one size of a component: the themed keys and the cascade's three. */
+const SIZED_KEYS = [
+  ...new Set([
+    ...THEMED_KEYS.map((k) => k.key),
+    'radius',
+    'padding',
+    'gap',
+    'iconSize',
+    ...COMPONENT_THEME_STATES.flatMap((state) => COMPONENT_THEME_STATE_KEYS.map((key) => `${state}-${key}`)),
+  ]),
+];
 
 function roleFor(componentName: string, variant: string | null): TypeRole | undefined {
   const role = COMPONENT_CASCADE[componentName]?.typeRole;
   return typeof role === 'function' ? role(variant) : role;
 }
 
-/** The type role's variable for one key, ahead of `fallback`, or `fallback` alone without a role. */
-const roleChain = (role: TypeRole | undefined, key: ThemedKey, fallback: string | undefined) =>
-  role && key.roleKey && roleTakes(role, key.roleKey)
-    ? `var(${typeRoleVar(role, key.roleKey)}${fallback ? `, ${fallback}` : ''})`
-    : fallback;
+/**
+ * The type role's variable for one key, ahead of `fallback`, or `fallback` alone without a role.
+ *
+ * A role's size can be stated per component size; the component's sheet aliases the one for the
+ * size it is drawn at (see `componentSizeAliases`), read ahead of the role's single size.
+ */
+const roleChain = (componentName: string, role: TypeRole | undefined, key: ThemedKey, fallback: string | undefined) => {
+  if (!(role && key.roleKey && roleTakes(role, key.roleKey))) return fallback;
+  const one = `var(${typeRoleVar(role, key.roleKey)}${fallback ? `, ${fallback}` : ''})`;
+  return key.roleKey === 'size' ? `var(--we-${componentName}-sized-role-size, ${one})` : one;
+};
 
 /**
  * The static sheet's fallback for one themable key: the component's theme value, then its type role.
@@ -1039,7 +1062,12 @@ const roleChain = (role: TypeRole | undefined, key: ThemedKey, fallback: string 
 function staticThemeChain(componentName: string, suffix: string): string | undefined {
   const key = THEMED_SUFFIXES.get(suffix);
   if (!key) return undefined;
-  return componentChain(componentName, key.key, null, roleChain(roleFor(componentName, null), key, undefined));
+  return componentChain(
+    componentName,
+    key.key,
+    null,
+    roleChain(componentName, roleFor(componentName, null), key, undefined),
+  );
 }
 
 /**
@@ -1071,7 +1099,7 @@ function applyComponentTheme(
     setProperty(
       el,
       `--we-${componentName}-${key.suffix}`,
-      componentChain(componentName, key.key, variant, roleChain(role, key, value)),
+      componentChain(componentName, key.key, variant, roleChain(componentName, role, key, value)),
     );
   }
 }
@@ -1285,7 +1313,8 @@ function cascadeRest(
   const group = capGroupVar
     ? `min(var(${groupVar}, ${tokenDefault}), var(${capGroupVar}, ${tokenDefault}))`
     : `var(${groupVar}, ${tokenDefault})`;
-  return `var(${compThemeVar}, ${group})`;
+  // The theme's value for the size it is drawn at, ahead of its value for every size.
+  return `var(${componentSizedVar(componentName, varSuffix)}, var(${compThemeVar}, ${group}))`;
 }
 
 /**
@@ -1400,6 +1429,10 @@ export function getStaticDSStyles(
   const styles: string[] = [DS_LAYER_ORDER];
   /** Everything that resolves the way it always did — by specificity, below every variant. */
   const base: string[] = [];
+
+  // The theme's values for the size this is drawn at, under one name each (see componentSizedVar).
+  // Every element gets them: they cost nothing where no `size` attribute matches.
+  base.push(componentSizeAliases(componentName, SIZED_KEYS, roleFor(componentName, null)));
 
   // ── Host (:host) ──
   // Transition lives on [part='base'], not :host. The host is the outer positioning shell
