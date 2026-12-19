@@ -145,4 +145,33 @@ describe('reading the shapes a real Unyt cell answers', () => {
     // The RPC may answer the page as JSON text.
     expect(toHostingHistory(JSON.stringify([accept])).entries).toHaveLength(1);
   });
+  it('lets each rejected spelling outrank a pending proposal of the same flow', () => {
+    for (const tx_type of ['Reject', 'Rejection', 'Declined', 'Cancelled']) {
+      const proposal = { ...accept, id: 'uhCkkP', tx_type: 'Proposal', history: [], timestamp: 1797590000000000 };
+      const refusedStep = { ...accept, id: 'uhCkkR', tx_type, history: [{ id: 'uhCkkP', tx_type: 'Proposal' }] };
+      const page = toHostingHistory([proposal, refusedStep]);
+      expect(page.entries).toHaveLength(1);
+      expect(page.entries[0]).toMatchObject({ id: 'uhCkkR', status: 'rejected' });
+    }
+  });
+  it('keeps a validated decimal string’s precision instead of rounding through a float', () => {
+    expect(toHostingBalance({ balance: { '0': '1.0000000000000001' } })!.amount).toBe('1.0000000000000001');
+    expect(toHostingBalance('2.5000000000000004')!.amount).toBe('2.5000000000000004');
+    expect(toHostingBalance({ balance: { '0': '0.30000000000000004' } })!.amount).toBe('0.30000000000000004');
+  });
+  it('names a non-HF unit-map index as its own unit, never HoloFuel’s', () => {
+    expect(toHostingBalance({ balance: { '3': 7 } })).toMatchObject({ amount: '7', unit: 'unit 3' });
+    const entry = toLedgerEntry({ ...accept, amount: { '3': '4' } });
+    expect(entry.unit).toBe('unit 3');
+    expect(toLedgerEntry({ ...accept, amount: { '0': '4' } }).unit).toBeNull();
+    expect(toLedgerEntry({ ...accept, amount: { '3': '4' }, fee: { '3': '0.01' } }).fee).toBe(0.01);
+  });
+  it('marks a tx_type it does not know as a named-but-unplaced standing, not settled', () => {
+    const odd = toLedgerEntry({ ...accept, tx_type: 'WeirdNewStep' });
+    expect(odd.status).toBeNull();
+    expect(odd.kind).toBe('WeirdNewStep');
+    // The names it does know still read as before.
+    expect(toLedgerEntry({ ...accept, tx_type: 'Proposal' }).status).toBe('pending');
+    expect(toLedgerEntry({ ...accept, tx_type: 'Reject' }).status).toBe('rejected');
+  });
 });

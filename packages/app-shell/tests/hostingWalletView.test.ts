@@ -57,17 +57,34 @@ describe('hostingWalletView', () => {
     ]);
   });
 
-  it('skips unreadable entries and foreign units', () => {
+  it('keeps unreadable entries and foreign units out of the totals, listed as Unclassified', () => {
     const view = hostingWalletView(
       null,
       page([entry({ amount: null }), entry({ direction: null }), entry({ unit: 'BTC' }), entry({ unit: 'hf' })]),
       [],
       'HF',
     );
-    expect(view.entries).toHaveLength(1);
     expect(view.incoming.count).toBe(1);
+    // The three the view could not place still get a row, marked and out of the totals.
+    expect(view.entries).toHaveLength(4);
+    for (const e of view.entries.slice(0, 3)) expect(e).toMatchObject({ label: 'Unclassified', unclassified: true });
+    expect(view.entries[1].direction).toBe('unknown');
+    expect(view.entries[2].amount).toBe('1.00 BTC');
+    expect(view.entries[3]).toMatchObject({ direction: 'in', label: 'Received', amount: '+1.00 HF' });
     expect(view.balance).toBe('');
     expect(view.address).toBe('');
+  });
+
+  it('labels a tx_type the backend could not place as Unclassified and never totals it', () => {
+    const view = hostingWalletView(
+      null,
+      page([entry({ amount: 9, direction: 'incoming', status: null, kind: 'WeirdStep' }), entry({ amount: 1 })]),
+      [],
+      'HF',
+    );
+    expect(view.entries[0]).toMatchObject({ label: 'Unclassified', amount: '+9.00 HF' });
+    expect(view.entries[0].unclassified).toBeFalsy();
+    expect(view.incoming).toEqual({ total: '1.00 HF', count: 1 });
   });
 
   it('is empty without history', () => {

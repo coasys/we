@@ -164,13 +164,21 @@ const creditsEditor: SchemaNode = when(
     row([
       button('Save credits', 'hostingSetUserCredits', [], {
         variant: 'solid',
-        onClick: [
-          {
-            $invoke: 'weApp.runtime.hostingSetUserCredits',
-            args: [{ $: 'user.id' }, { $: 'local.hostingCreditsAmount' }],
-          },
-          { $setLocal: 'hostingCreditsFor', value: '' },
-        ],
+        onClick: {
+          $invoke: 'weApp.runtime.hostingSetUserCredits',
+          args: [{ $: 'user.id' }, { $: 'local.hostingCreditsAmount' }],
+          // Close only when the save landed — or when the store re-read the list and the values on
+          // it are current ('stale'). Any other refusal keeps the editor open with what was typed.
+          onSuccess: [{ $setLocal: 'hostingCreditsFor', value: '' }],
+          onRefused: [
+            {
+              $if: {
+                condition: { $: "result.why == 'stale'" },
+                then: { $setLocal: 'hostingCreditsFor', value: '' },
+              },
+            },
+          ],
+        },
       }),
       button('Cancel', 'hostingSetUserCredits', [], {
         variant: 'ghost',
@@ -190,17 +198,22 @@ const usersBody: SchemaNode = stack(
       }),
     ),
     when(
-      '!count(weApp.runtime.hostingUserRows)',
+      "!count(weApp.runtime.hostingUserRows) && weApp.runtime.hostingUsersRead == 'ok'",
       stack(
         [
           hint('Nobody has signed up yet.'),
+          // Only a verified-on-this-connection address is recommended; a saved draft is not.
           when(
-            'weApp.runtime.hostingReachability.publicUrl',
+            'weApp.runtime.hostingReachability.verified',
             hint({ $: '`People sign up at ${weApp.runtime.hostingReachability.publicUrl}`' }),
           ),
         ],
         '100',
       ),
+    ),
+    when(
+      "!count(weApp.runtime.hostingUserRows) && weApp.runtime.hostingUsersRead == 'failed'",
+      hint('The hosted users could not be read. Reopen Settings to try again.'),
     ),
     {
       type: '$each',
@@ -251,6 +264,13 @@ const usersBody: SchemaNode = stack(
       hint({
         $: "`Paid to this host on the loaded wallet page: ${weApp.runtime.hostingEarnings.total} in ${weApp.runtime.hostingEarnings.count} ${weApp.runtime.hostingEarnings.count == 1 ? 'payment' : 'payments'}`",
       }),
+    ),
+    // Account flag vs policy in effect: under host-wide free the switch still edits the flag.
+    when(
+      'weApp.runtime.hostingFreeAccess && count(weApp.runtime.hostingUserRows)',
+      hint(
+        'This host is in free mode: the Free access switch sets each account’s own flag — nobody here is billed either way.',
+      ),
     ),
     hint('Online means seen in the last 10 minutes. Paid covers the loaded wallet history only.'),
   ],
@@ -785,7 +805,21 @@ const sendCard: SchemaNode = card(
             'weApp.runtime.hostingPayoutAddress',
             button('Send to payout address', 'hostingSetPayoutAddress', [], {
               variant: 'ghost',
-              onClick: { $setLocal: 'hostingTransferTo', value: value('hostingPayoutAddress') },
+              onClick: [
+                // A shortcut that changes the recipient voids the review taken on the old one.
+                {
+                  $if: {
+                    condition: {
+                      $: 'weApp.runtime.hostingTransferReview && local.hostingTransferTo != weApp.runtime.hostingPayoutAddress',
+                    },
+                    then: [
+                      { $invoke: 'weApp.runtime.hostingCancelTransfer' },
+                      { $setLocal: 'hostingTransferConfirm', value: '' },
+                    ],
+                  },
+                },
+                { $setLocal: 'hostingTransferTo', value: value('hostingPayoutAddress') },
+              ],
             }),
           ),
         ]),
@@ -796,7 +830,33 @@ const sendCard: SchemaNode = card(
       ],
       '100',
     ),
-    field('Recipient (agent key or hosted user email)', 'hostingTransferTo'),
+    {
+      type: 'we-form-field',
+      props: { label: 'Recipient (agent key or hosted user email)' },
+      children: [
+        {
+          type: 'we-input',
+          props: {
+            type: 'text',
+            value: { $: 'local.hostingTransferTo' },
+            disabled: value('hostingWizard.busy'),
+            onInput: [
+              { $setLocal: 'hostingTransferTo', value: { $: 'event.detail' } },
+              // Typing changes what was reviewed: a kept review would send somewhere else.
+              {
+                $if: {
+                  condition: { $: 'weApp.runtime.hostingTransferReview' },
+                  then: [
+                    { $invoke: 'weApp.runtime.hostingCancelTransfer' },
+                    { $setLocal: 'hostingTransferConfirm', value: '' },
+                  ],
+                },
+              },
+            ],
+          },
+        },
+      ],
+    },
     when(
       'count(weApp.runtime.hostingUsers)',
       stack(
@@ -811,7 +871,21 @@ const sendCard: SchemaNode = card(
                   'payee.email && payee.walletAddress',
                   button({ $: 'payee.email' }, 'hostingReviewTransfer', [], {
                     variant: 'ghost',
-                    onClick: { $setLocal: 'hostingTransferTo', value: { $: 'payee.email' } },
+                    onClick: [
+                      // A pick that changes the recipient voids the review taken on the old one.
+                      {
+                        $if: {
+                          condition: {
+                            $: 'weApp.runtime.hostingTransferReview && local.hostingTransferTo != payee.email',
+                          },
+                          then: [
+                            { $invoke: 'weApp.runtime.hostingCancelTransfer' },
+                            { $setLocal: 'hostingTransferConfirm', value: '' },
+                          ],
+                        },
+                      },
+                      { $setLocal: 'hostingTransferTo', value: { $: 'payee.email' } },
+                    ],
                   }),
                 ),
               ],
@@ -870,9 +944,9 @@ const historyRow: SchemaNode = stack(
     listRow([
       stack(
         [
-          { type: 'we-text', children: [{ $: '`${entry.label} · ${entry.amount}`' }] },
+          { type: 'we-text', children: [{ $: "`${entry.label}${entry.amount ? ' · ' + entry.amount : ''}`" }] },
           hint({
-            $: "`${entry.direction == 'in' ? 'from' : 'to'} ${entry.counterparty}${entry.date ? ' · ' + entry.date : ''}`",
+            $: "`${entry.direction == 'in' ? 'from ' : entry.direction == 'out' ? 'to ' : ''}${entry.counterparty}${entry.date ? ' · ' + entry.date : ''}`",
           }),
         ],
         '100',
@@ -905,7 +979,7 @@ const walletBody: SchemaNode = card(
   [
     {
       type: 'we-text',
-      props: { variant: 'heading-lg' },
+      props: { variant: 'heading-lg', tag: 'p' },
       children: [
         {
           $: "weApp.runtime.hostingWalletView.balance ? weApp.runtime.hostingWalletView.balance : 'No balance yet'",

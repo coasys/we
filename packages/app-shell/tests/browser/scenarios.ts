@@ -5013,13 +5013,15 @@ const hostingSettings = (
     unreachable?: boolean;
   } = {},
 ): Scenario => {
-  const fixtureUsers = HOSTING_FIXTURE_USERS.map((u) => ({ ...u, freeAccess: free || u.freeAccess }));
+  // The account flag stays the account's own; the host's free mode is the view's business.
+  const fixtureUsers = HOSTING_FIXTURE_USERS;
   const [payoutAddress, setPayoutAddress] = createSignal('');
   const [transferReview, setTransferReview] = createSignal('');
   const userRows = hostingUserRows(
     fixtureUsers,
     summarizeEarnings(HOSTING_FIXTURE_HISTORY, fixtureUsers, LEDGER_UNIT),
     HOSTING_FIXTURE_NOW,
+    { hostFree: free },
   );
   const reached = (target: HostingStep) =>
     initial !== 'off' && HOSTING_STEP_ORDER.indexOf(initial) >= HOSTING_STEP_ORDER.indexOf(target);
@@ -5070,7 +5072,7 @@ const hostingSettings = (
           verified: false,
           private: false,
           outcome: 'failure' as const,
-          settled: true,
+          settled: false,
         };
       return {
         publicUrl: connectivity.hostingReachability().publicUrl,
@@ -5143,6 +5145,9 @@ const hostingSettings = (
       return transferReview();
     },
     hostingUsers: joined || free ? fixtureUsers : [],
+    get hostingUsersRead() {
+      return failed ? 'failed' : joined || free ? 'ok' : 'idle';
+    },
     // The real views over the fixture's readings, as the store derives them.
     hostingUserRows: joined || free ? userRows : [],
     hostingUsersSummary: hostingUsersSummary(joined || free ? userRows : []),

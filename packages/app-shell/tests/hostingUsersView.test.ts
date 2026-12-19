@@ -81,4 +81,24 @@ describe('hostingUserRows', () => {
     );
     expect(hostingUsersSummary(rows)).toEqual({ total: 3, online: 1, metered: 2, free: 1 });
   });
+
+  it('counts the effective policy under host-wide free, keeping the switch on the account flag', () => {
+    const rows = hostingUserRows([user('a', iso(0)), user('b', null, { freeAccess: true })], null, NOW, {
+      hostFree: true,
+    });
+    expect(rows.map((r) => [r.id, r.freeAccess, r.metered, r.standing])).toEqual([
+      ['a', false, false, 'Free access'],
+      ['b', true, false, 'Free access'],
+    ]);
+    expect(hostingUsersSummary(rows)).toEqual({ total: 2, online: 1, metered: 0, free: 2 });
+  });
+
+  it('draws a pending free-access write on the row until a fresh read lands', () => {
+    const rows = hostingUserRows([user('a', null)], null, NOW, { pending: new Map([['a', true]]) });
+    expect(rows[0]).toMatchObject({ freeAccess: true, metered: false, standing: 'Free access' });
+    const rowsOff = hostingUserRows([user('b', null, { freeAccess: true })], null, NOW, {
+      pending: new Map([['b', false]]),
+    });
+    expect(rowsOff[0]).toMatchObject({ freeAccess: false, metered: true, standing: 'Metered · 5 credits' });
+  });
 });
