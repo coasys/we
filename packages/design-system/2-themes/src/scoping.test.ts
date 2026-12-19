@@ -67,6 +67,7 @@ const SAMPLE: Required<Omit<ThemeOverrides, 'schemaVersion' | 'light' | 'dark' |
   spacingScale: 1.3,
   disabledOpacity: 0.3,
   iconWeight: 'bold',
+  iconTextScale: 1.1,
   shadowIntensity: 'dramatic',
   glowIntensity: 'strong',
   surfaceImages: { page: 'radial-gradient(circle, red, transparent)' },

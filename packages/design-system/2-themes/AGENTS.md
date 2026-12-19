@@ -171,6 +171,7 @@ but which mode is worn is the person's, and it applies over every theme, a space
 - `regionGap` — The gap between a page's or panel's major blocks, `gap: 'region'`.
 - `inputPadding` — A field's padding, as a shorthand.
 - `iconWeight` — The weight every icon is drawn in unless it names its own: thin, light, regular, bold, fill, duotone.
+- `iconTextScale` — How large an icon sized to its words (`size: 'text'`) is, against the text: 1.2 by default, as a glyph does not fill its box.
 - `surfaceOpacity` — 0–1, how opaque surfaces are — below 1 for glass.
 - `surfaceBlur` — Pixels of backdrop blur behind a translucent surface.
 - `polarity` — `light` or `dark`: which end of the ramp the scale starts from.

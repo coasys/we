@@ -103,6 +103,7 @@ describe('a node-scoped theme', () => {
       lineHeight: '1.5',
       fontScale: 1.125,
       iconWeight: 'light',
+      iconTextScale: 1.2,
       glowIntensity: 'medium',
       surfaceImages: { surface: 'linear-gradient(red, blue)' },
       contrast: { more: { roles: { border: '#000' } } },

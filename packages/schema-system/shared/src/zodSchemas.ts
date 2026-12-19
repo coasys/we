@@ -183,6 +183,7 @@ const themeParameterShape = {
   spacingScale: z.number().optional(),
   disabledOpacity: z.number().optional(),
   iconWeight: z.enum(['thin', 'light', 'regular', 'bold', 'fill', 'duotone']).optional(),
+  iconTextScale: z.number().optional(),
   shadowIntensity: z.enum(['flat', 'subtle', 'elevated', 'dramatic']).optional(),
   glowIntensity: z.enum(['none', 'subtle', 'medium', 'strong']).optional(),
   surfaceOpacity: z.number().optional(),

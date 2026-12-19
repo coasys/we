@@ -162,7 +162,7 @@ export default class Icon extends LayoutElement {
   @property({ type: String, reflect: true }) color = '';
   /**
    * A name (`xs`…`xxl`), a step of the size scale (`450`, 18px: 100 is 4px), `text` for the size of the
-   * words around it, or a CSS length. Unset, the icon size its container publishes.
+   * words around it (1.2em, the theme's `iconTextScale`), or a CSS length. Unset, the icon size its container publishes.
    */
   @property({ type: String, reflect: true }) size: IconSize = '';
   /** The drawing's weight. Unset, it is the theme's icon weight, and `regular` where none is set. */

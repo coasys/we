@@ -253,6 +253,11 @@ export const THEME_SETTINGS: { [K in DirectSetting]: ThemeSetting<K> } = {
     doc: 'The weight every icon is drawn in unless it names its own: thin, light, regular, bold, fill, duotone.',
     variable: '--we-theme-icon-weight',
   },
+  iconTextScale: {
+    doc: "How large an icon sized to its words (`size: 'text'`) is, against the text: 1.2 by default, as a glyph does not fill its box.",
+    variable: '--we-theme-icon-text-scale',
+    read: asNumber,
+  },
 
   // Surfaces
   surfaceOpacity: {

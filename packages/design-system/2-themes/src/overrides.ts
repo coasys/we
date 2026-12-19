@@ -362,6 +362,12 @@ export type ThemeOverrides = {
    * theme's filled glyphs are a decision about the whole set, not about each icon.
    */
   iconWeight?: 'thin' | 'light' | 'regular' | 'bold' | 'fill' | 'duotone';
+  /**
+   * --we-theme-icon-text-scale — how large an icon sized to its words (`size: 'text'`) is, as a
+   * multiple of the text's size. 1.2 by default: a glyph is drawn inside its box, so at 1em it reads
+   * smaller than the letters beside it. An icon set that fills its box wants less.
+   */
+  iconTextScale?: number;
   /** How strong every shadow is, and which one a surface rests at — see SHADOW_INTENSITY_VALUES. */
   shadowIntensity?: 'flat' | 'subtle' | 'elevated' | 'dramatic';
   /** How bright and wide `shadow: 'glow'` is: the accent as light, for a theme that glows. */

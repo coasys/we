@@ -74,8 +74,15 @@ describe('size steps', () => {
   });
 
   it('sizes an icon to the words around it with text', async () => {
-    expect(await drawn('<span style="font-size:15px"><we-icon size="text"></we-icon></span>')).toBe(15);
-    expect(await drawn('<span style="font-size:22px"><we-icon size="text"></we-icon></span>')).toBe(22);
+    // 1.2 times the text by default: a glyph is drawn inside its box.
+    expect(await drawn('<span style="font-size:15px"><we-icon size="text"></we-icon></span>')).toBe(18);
+    expect(await drawn('<span style="font-size:20px"><we-icon size="text"></we-icon></span>')).toBe(24);
+    // The theme's ratio.
+    expect(
+      await drawn('<span style="font-size:15px"><we-icon size="text"></we-icon></span>', {
+        '--we-theme-icon-text-scale': '1',
+      }),
+    ).toBe(15);
   });
 
   it('sizes an avatar by name and by step', async () => {
