@@ -69,7 +69,7 @@ export const PUBLIC_PARTS: Record<string, readonly string[]> = {
   'we-tab': ['base'],
   'we-tabs': ['base'],
   'we-tag': ['base', 'dismiss'],
-  'we-text': ['base'],
+  'we-text': ['base', 'content'],
   'we-textarea': ['base', 'textarea'],
   'we-timestamp': ['base'],
   'we-tooltip': ['tooltip', 'arrow'],
