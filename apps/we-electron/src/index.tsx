@@ -20,6 +20,23 @@ import { render } from 'solid-js/web';
 import { ad4mConnector, readAgent } from './platform/ad4mConnector';
 import { electronPlatform } from './platform/electronPlatform';
 
+/*
+  Extra ICE servers for mesh calls (a TURN relay with its credential), from the build environment:
+  VITE_ICE_SERVERS='[{"urls":["turn:host:3478"],"username":"u","credential":"c"}]'. The call module
+  reads globalThis.__WE_ICE_SERVERS and keeps public STUN after them. Never committed.
+*/
+{
+  const raw = import.meta.env.VITE_ICE_SERVERS as string | undefined;
+  if (raw && raw.trim()) {
+    try {
+      const servers: unknown = JSON.parse(raw);
+      if (Array.isArray(servers)) (globalThis as { __WE_ICE_SERVERS?: unknown }).__WE_ICE_SERVERS = servers;
+    } catch {
+      console.warn('[call] VITE_ICE_SERVERS is not JSON; mesh calls use public STUN only');
+    }
+  }
+}
+
 const root = document.getElementById('root');
 
 if (import.meta.env.DEV && !(root instanceof HTMLElement)) {

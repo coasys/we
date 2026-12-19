@@ -198,7 +198,41 @@ export interface CallMesh {
  * point of failure for the call, and they cost nothing: ICE queries them in parallel and takes
  * whatever answers.
  */
-const ICE_SERVERS: RTCIceServer[] = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }];
+const DEFAULT_ICE_SERVERS: RTCIceServer[] = [
+  { urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] },
+];
+
+/**
+ * The ICE servers a mesh call uses: the app's own (`globalThis.__WE_ICE_SERVERS`, set at start from
+ * the build's `VITE_ICE_SERVERS`, e.g. a TURN relay with its credential) followed by the public STUN
+ * servers above. TURN credentials never live in the repository; a build passes them in the environment.
+ * Read on every call, so a value set after this module loaded still counts.
+ */
+export function meshIceServers(): RTCIceServer[] {
+  const extra = (globalThis as { __WE_ICE_SERVERS?: unknown }).__WE_ICE_SERVERS;
+  return Array.isArray(extra) && extra.length
+    ? [...(extra as RTCIceServer[]), ...DEFAULT_ICE_SERVERS]
+    : DEFAULT_ICE_SERVERS;
+}
+
+/** Parses `VITE_ICE_SERVERS` (a JSON array of RTCIceServer). Anything else is ignored with a warning. */
+export function parseIceServers(raw: string | undefined): RTCIceServer[] {
+  if (!raw || !raw.trim()) return [];
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    parsed = undefined;
+  }
+  const isServer = (s: unknown): s is RTCIceServer => {
+    if (!s || typeof s !== 'object') return false;
+    const urls = (s as { urls?: unknown }).urls;
+    return typeof urls === 'string' || (Array.isArray(urls) && urls.every((u) => typeof u === 'string'));
+  };
+  if (Array.isArray(parsed) && parsed.every(isServer)) return parsed;
+  console.warn('[call] VITE_ICE_SERVERS is not a JSON array of ICE servers; using public STUN only');
+  return [];
+}
 
 /**
  * How long a pair may sit unconnected before the impolite side intervenes.
@@ -374,7 +408,7 @@ export function createCallMesh(options: CallMeshOptions): CallMesh {
   const { callId, selfId, channel } = options;
   const now = options.now ?? (() => Date.now());
   const configuration: RTCConfiguration = {
-    iceServers: ICE_SERVERS,
+    iceServers: meshIceServers(),
     /*
       Gather one candidate set before anybody asks for it.
 
