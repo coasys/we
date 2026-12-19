@@ -818,7 +818,8 @@ describe.each(reactivityPorts)('hosting under %s', (_, makePort) => {
     vi.mocked(node.setHostingEnabled).mockRejectedValue(
       new Error('RPC 403: Refusing the custody channel with multi-user mode: keep the key safe'),
     );
-    await flow.hostingSetEnabled(true);
+    // A refusal the page explains: refused as 'blocked', so the template does not log it as a failure.
+    expect(await flow.hostingSetEnabled(true)).toMatchObject({ status: 'refused', why: 'blocked' });
     expect(node.hostingEnabled).toHaveBeenCalledOnce();
     expect(flow.hostingEnabled()).toBe(false);
     expect(flow.hostingWizard().step).toBe('off');

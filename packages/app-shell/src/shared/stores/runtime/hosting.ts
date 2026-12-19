@@ -485,6 +485,9 @@ export function createHosting(deps: HostingDeps): HostingMembers {
           setBlockDetails(e instanceof Error ? e.message : String(e));
           setError(refusal.reason);
           setErrorStep('off');
+          setProgress('');
+          // The node refused on principle and the page draws why: a refusal, not a failure to log.
+          return refused('blocked', refusal.reason);
         } else if (isEmailUnverifiedError(e)) {
           // The index is the authority: drop back to the verify step with a friendly message.
           setStage('verify');
