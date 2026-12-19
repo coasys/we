@@ -37,6 +37,17 @@ describe('in-memory hosting port', () => {
     });
   });
 
+  it('confirms no listing, and says why, when the index is on without an address', async () => {
+    const port = await enabledPort();
+    const listing = await port.publish(text);
+    await port.configure({ url: '', enabled: true });
+    const status = await port.status();
+    expect(status.listing).toBeNull();
+    expect(status.allowed).toBeNull();
+    expect(status.remembered).toEqual(listing);
+    expect(status.indexError).toBe('no hosting index URL is set');
+  });
+
   it('lists the device on publish, with the models and rates the host adds', async () => {
     const port = await enabledPort();
     const listing = await port.publish(text);

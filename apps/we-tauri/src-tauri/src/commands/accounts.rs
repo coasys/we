@@ -89,11 +89,20 @@ pub fn set_executor_settings(
 pub async fn choose_file(
     save: bool,
     default_name: Option<String>,
+    kind: Option<String>,
     app_handle: tauri::AppHandle,
 ) -> Result<Option<String>, String> {
     use tauri_plugin_dialog::DialogExt;
 
-    let mut builder = app_handle.dialog().file().add_filter("JSON", &["json"]);
+    // Account JSON by default; certificates/keys for TLS; any file (e.g. a password file).
+    let dialog = app_handle.dialog().file();
+    let mut builder = match kind.as_deref() {
+        Some("tls") => dialog
+            .add_filter("Certificates and keys", &["pem", "crt", "cer", "key"])
+            .add_filter("All files", &["*"]),
+        Some("any") => dialog,
+        _ => dialog.add_filter("JSON", &["json"]),
+    };
     if let Some(name) = default_name {
         builder = builder.set_file_name(name);
     }
@@ -126,6 +135,211 @@ pub fn restart_executor(app_handle: tauri::AppHandle) {
     app_handle.restart();
 }
 
+/// One path a settings form names, for `check_files`.
+#[derive(serde::Deserialize)]
+pub struct FileCheckRequest {
+    path: String,
+    /// A PEM marker the file must hold for its role: `certificate` or `private-key`.
+    expect: Option<String>,
+}
+
+/// What a check of one path on this machine answers.
+///
+/// Metadata only, plus `content_ok` as a boolean where a marker was asked for: the file's bytes
+/// never cross the bridge — a private key stays private even to the window that asked.
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FileCheck {
+    path: String,
+    exists: bool,
+    is_file: bool,
+    readable: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    content_ok: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    error: Option<String>,
+}
+
+/// The PEM marker is read out of at most this much of the file; a certificate or key file is
+/// kilobytes, and a bigger one is not one.
+const FILE_CHECK_SCAN_BYTES: u64 = 1024 * 1024;
+/// One call checks at most this many paths — the form names three.
+const FILE_CHECK_MAX: usize = 16;
+
+/// The PEM marker each `expect` kind looks for.
+fn pem_marker(expect: Option<&str>) -> Option<&'static str> {
+    match expect {
+        Some("certificate") => Some("-----BEGIN CERTIFICATE-----"),
+        Some("private-key") => Some("PRIVATE KEY-----"),
+        _ => None,
+    }
+}
+
+/// One path's answers. A missing file is an answer, not an error; `error` is for when looking
+/// failed — a permission problem is also the executor's answer, since it runs as this user.
+fn check_one(request: &FileCheckRequest) -> FileCheck {
+    use std::io::Read;
+
+    let mut check = FileCheck {
+        path: request.path.clone(),
+        exists: false,
+        is_file: false,
+        readable: false,
+        content_ok: None,
+        error: None,
+    };
+    let metadata = match std::fs::metadata(&request.path) {
+        Ok(metadata) => metadata,
+        Err(error) => {
+            if error.kind() != std::io::ErrorKind::NotFound {
+                check.error = Some(error.to_string());
+            }
+            return check;
+        }
+    };
+    check.exists = true;
+    check.is_file = metadata.is_file();
+    if !check.is_file {
+        return check;
+    }
+    // Readable is answered by opening it, not by metadata: what the check is for is whether the
+    // executor's read will succeed, and the open is the read.
+    let file = match std::fs::File::open(&request.path) {
+        Ok(file) => file,
+        Err(error) => {
+            check.error = Some(error.to_string());
+            return check;
+        }
+    };
+    check.readable = true;
+    if let Some(marker) = pem_marker(request.expect.as_deref()) {
+        let mut bytes = Vec::new();
+        match file.take(FILE_CHECK_SCAN_BYTES).read_to_end(&mut bytes) {
+            Ok(_) => {
+                check.content_ok = Some(String::from_utf8_lossy(&bytes).contains(marker));
+            }
+            // Opened but the read failed: the executor's read would fail too. Say so in both
+            // fields, so a caller that only looks at `content_ok` still sees a failure.
+            Err(error) => {
+                check.content_ok = Some(false);
+                check.error = Some(error.to_string());
+            }
+        }
+    }
+    check
+}
+
+/// Check each path in `files`, one answer per request, in the same order.
+///
+/// The hosting settings name their TLS and SMTP files here so an unusable one is named beside
+/// its field before a save writes it — where the executor would only report it by silently
+/// starting without the listener. Kept on the Rust side for the same reason `choose_file` is:
+/// a filesystem answer for a filesystem path.
+///
+/// Async, with the checks on the blocking pool: a sync command runs on the main thread, and a
+/// path on a stalled network mount would freeze the window until its metadata or read returns.
+#[tauri::command]
+pub async fn check_files(files: Vec<FileCheckRequest>) -> Result<Vec<FileCheck>, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        files.iter().take(FILE_CHECK_MAX).map(check_one).collect()
+    })
+    .await
+    .map_err(|e| e.to_string())
+}
+
 fn registry(state: &State<'_, AppState>) -> AccountRegistry {
     AccountRegistry::new(state.default_data_path.clone())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{check_one, FileCheckRequest};
+
+    struct TempDir(std::path::PathBuf);
+    impl TempDir {
+        fn new() -> Self {
+            let dir = std::env::temp_dir().join(format!(
+                "we-file-check-{}-{}",
+                std::process::id(),
+                std::time::SystemTime::now()
+                    .duration_since(std::time::UNIX_EPOCH)
+                    .unwrap()
+                    .as_nanos()
+            ));
+            std::fs::create_dir_all(&dir).unwrap();
+            TempDir(dir)
+        }
+        fn path(&self, name: &str) -> String {
+            self.0.join(name).to_string_lossy().to_string()
+        }
+    }
+    impl Drop for TempDir {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.0);
+        }
+    }
+
+    fn request(path: String, expect: Option<&str>) -> FileCheckRequest {
+        FileCheckRequest {
+            path,
+            expect: expect.map(str::to_string),
+        }
+    }
+
+    #[test]
+    fn a_missing_path_is_an_answer_not_an_error() {
+        let dir = TempDir::new();
+        let check = check_one(&request(dir.path("none.pem"), None));
+        assert!(!check.exists && !check.is_file && !check.readable);
+        assert!(check.error.is_none());
+    }
+
+    /// `/proc/self/mem` opens as a regular file but reading at offset 0 fails (EIO): the open
+    /// succeeds and the read does not, which a check must report as a failure, not as fine.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_read_failing_after_the_open_is_a_failure() {
+        let check = check_one(&request("/proc/self/mem".to_string(), Some("certificate")));
+        assert!(check.exists && check.is_file && check.readable);
+        assert_eq!(check.content_ok, Some(false));
+        assert!(check.error.is_some());
+    }
+
+    #[test]
+    fn a_directory_is_not_a_file() {
+        let dir = TempDir::new();
+        std::fs::create_dir(dir.0.join("folder")).unwrap();
+        let check = check_one(&request(dir.path("folder"), None));
+        assert!(check.exists && !check.is_file && !check.readable);
+    }
+
+    #[test]
+    fn the_pem_marker_is_a_boolean_never_the_bytes() {
+        let dir = TempDir::new();
+        std::fs::write(
+            dir.0.join("cert.pem"),
+            "-----BEGIN CERTIFICATE-----\nMIIB\n-----END CERTIFICATE-----\n",
+        )
+        .unwrap();
+        std::fs::write(
+            dir.0.join("key.pem"),
+            "-----BEGIN RSA PRIVATE KEY-----\nMIIE\n-----END RSA PRIVATE KEY-----\n",
+        )
+        .unwrap();
+        std::fs::write(dir.0.join("notes.txt"), "no pem here").unwrap();
+
+        let cert = check_one(&request(dir.path("cert.pem"), Some("certificate")));
+        let key = check_one(&request(dir.path("key.pem"), Some("private-key")));
+        let wrong = check_one(&request(dir.path("notes.txt"), Some("certificate")));
+        let unknown = check_one(&request(dir.path("cert.pem"), Some("something-else")));
+
+        assert_eq!(cert.content_ok, Some(true));
+        // Any "… PRIVATE KEY-----` flavour counts, not only the unencrypted one.
+        assert_eq!(key.content_ok, Some(true));
+        assert_eq!(wrong.content_ok, Some(false));
+        assert!(unknown.content_ok.is_none());
+        for check in [cert, key, wrong] {
+            assert!(check.exists && check.is_file && check.readable && check.error.is_none());
+        }
+    }
 }

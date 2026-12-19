@@ -46,6 +46,15 @@ echo "── ad4m: $AD4M_PIN_KIND ${AD4M_PIN_VERSION:-${AD4M_SHA:0:9}}"
 if [ "$COASYS_ENV" = staging ]; then export WE_DEV_FEATURES=true; else export WE_DEV_FEATURES=false; fi
 echo "── developer features: $WE_DEV_FEATURES (env: $COASYS_ENV)"
 
+# The network the build belongs to (`WE_NETWORK`, docs/contributing/ad4m-and-deploys.md): `staging`
+# for the staging build, so it uses the staging hosting index and identity store. Every other build is
+# a development build. Production stays one until production's services run.
+case "$COASYS_ENV" in
+  staging) export WE_NETWORK=staging ;;
+  *) export WE_NETWORK=development ;;
+esac
+echo "── network: $WE_NETWORK"
+
 NODE_OPTIONS='--max-old-space-size=8192' pnpm build
 
 # --- Say what this build is -------------------------------------------------
@@ -72,6 +81,7 @@ node -e "
     ad4mVersion: process.env.AD4M_PIN_VERSION || null,
     ad4mSha: process.env.AD4M_SHA || null,
     weBranch: process.env.WE_BRANCH || null,
+    network: process.env.WE_NETWORK,
     weCommit: process.env.WE_COMMIT || null,
     builtAt: new Date().toISOString(),
   };

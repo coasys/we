@@ -54,15 +54,17 @@ export function createInMemoryHostingPort(options: InMemoryHostingOptions = {}):
 
   return {
     status(): Promise<HostingStatusView> {
+      // The index is called only with an address and switched on; without both it answers nothing, as
+      // the executor's status does, and the device remembers what it last knew. A disabled index is
+      // quiet; one that is on without an address says why it cannot be asked.
+      const callable = config.enabled && !!config.url;
       return Promise.resolve({
         config: { ...config },
         hasOperator: true,
-        allowed: config.enabled ? true : null,
-        // The index shows the listing only when it is called; a disabled one answers nothing, and the
-        // device remembers what it last knew.
-        listing: config.enabled && listing ? structuredClone(listing) : null,
+        allowed: callable ? true : null,
+        listing: callable && listing ? structuredClone(listing) : null,
         remembered: listing ? structuredClone(listing) : null,
-        indexError: null,
+        indexError: config.enabled && !config.url ? refusal(config)!.message : null,
       });
     },
     configure(next) {
