@@ -23,11 +23,7 @@ const iso = (msAgo: number) => new Date(NOW - msAgo).toISOString();
 
 describe('hostingUserRows', () => {
   it('counts exactly the window as online and one ms more as not', () => {
-    const rows = hostingUserRows(
-      [user('a', iso(ONLINE_WINDOW_MS)), user('b', iso(ONLINE_WINDOW_MS + 1000))],
-      null,
-      NOW,
-    );
+    const rows = hostingUserRows([user('a', iso(ONLINE_WINDOW_MS)), user('b', iso(ONLINE_WINDOW_MS + 1))], null, NOW);
     expect(rows.map((r) => [r.id, r.online])).toEqual([
       ['a', true],
       ['b', false],
