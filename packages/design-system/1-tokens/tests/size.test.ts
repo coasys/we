@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { fontWeight, WEIGHT_ALIASES } from '../src/font';
 import { AVATAR_SIZE_ALIASES, avatarSize, isSizeStep, size, SIZE_ALIASES } from '../src/size';
 
 describe('size names and steps', () => {
@@ -14,5 +15,12 @@ describe('size names and steps', () => {
       if (!isSizeStep(step)) continue;
       expect(parseFloat(length) * 16).toBeCloseTo(Number(step) / 25);
     }
+  });
+});
+
+describe('weight names and steps', () => {
+  it('gives each weight name the weight of the step it stands for', () => {
+    for (const [name, step] of Object.entries(WEIGHT_ALIASES))
+      expect(fontWeight[name as keyof typeof fontWeight]).toBe(fontWeight[step]);
   });
 });

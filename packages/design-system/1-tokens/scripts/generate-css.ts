@@ -430,8 +430,9 @@ export function generateFontCSS(font: typeof fontTokens) {
     .map(([key]) => `  --we-font-size-${key}: ${THEME_DERIVED_VARIABLES[`--we-font-size-${key}`]};`)
     .join('\n');
 
-  const fontWeightVars = Object.entries(font.weight)
-    .map(([key, value]) => `  --we-font-weight-${key}: ${value};`)
+  // From the shared list: each step reads the theme's own weight first (see THEME_SCALES).
+  const fontWeightVars = Object.keys(font.weight)
+    .map((key) => `  --we-font-weight-${key}: ${THEME_DERIVED_VARIABLES[`--we-font-weight-${key}`]};`)
     .join('\n');
 
   const lineHeightVars = Object.entries(font.lineHeight)

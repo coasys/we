@@ -600,19 +600,19 @@ exports[`token CSS generation > font.css — families, sizes, weights, line heig
   --we-font-size-1000: calc(var(--we-theme-font-size-1000, 4.5rem) * var(--we-theme-scoped-font-scale, 1));
 
   /* Font Weights */
-  --we-font-weight-100: 100;
-  --we-font-weight-200: 200;
-  --we-font-weight-300: 300;
-  --we-font-weight-400: 400;
-  --we-font-weight-500: 500;
-  --we-font-weight-600: 600;
-  --we-font-weight-700: 700;
-  --we-font-weight-800: 800;
-  --we-font-weight-900: 900;
-  --we-font-weight-regular: 400;
-  --we-font-weight-medium: 500;
-  --we-font-weight-semibold: 600;
-  --we-font-weight-bold: 700;
+  --we-font-weight-100: var(--we-theme-font-weight-100, 100);
+  --we-font-weight-200: var(--we-theme-font-weight-200, 200);
+  --we-font-weight-300: var(--we-theme-font-weight-300, 300);
+  --we-font-weight-400: var(--we-theme-font-weight-400, 400);
+  --we-font-weight-500: var(--we-theme-font-weight-500, 500);
+  --we-font-weight-600: var(--we-theme-font-weight-600, 600);
+  --we-font-weight-700: var(--we-theme-font-weight-700, 700);
+  --we-font-weight-800: var(--we-theme-font-weight-800, 800);
+  --we-font-weight-900: var(--we-theme-font-weight-900, 900);
+  --we-font-weight-regular: var(--we-theme-font-weight-regular, var(--we-font-weight-400));
+  --we-font-weight-medium: var(--we-theme-font-weight-medium, var(--we-font-weight-500));
+  --we-font-weight-semibold: var(--we-theme-font-weight-semibold, var(--we-font-weight-600));
+  --we-font-weight-bold: var(--we-theme-font-weight-bold, var(--we-font-weight-700));
 
   /* Line Heights */
   --we-line-height-none: 1;

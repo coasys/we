@@ -5,7 +5,9 @@
 
 // Literal union types for font tokens
 export type FontFamilyToken = 'base' | 'mozilla' | 'boldonse' | 'mono';
-export type FontFamilyValue = FontFamilyToken | (string & {});
+/** The theme's faces, which a template names: body, display (headings) and code. */
+export type ThemeFace = 'base' | 'heading' | 'mono';
+export type FontFamilyValue = FontFamilyToken | ThemeFace | (string & {});
 export type FontSizeToken =
   | 'base'
   | '50'
@@ -75,8 +77,9 @@ export const fontSize = {
 } satisfies Record<FontSizeToken, string>;
 
 /**
- * Font weight scale.
- * Maps numeric weight tokens to CSS font-weight values.
+ * Font weight scale: numeric steps and the names that stand for them (WEIGHT_ALIASES). A theme
+ * restates a step (`scales.fontWeight: { '600': '560' }`, for a variable face whose 600 is too heavy)
+ * or one name alone.
  */
 export const fontWeight = {
   '100': '100',
@@ -93,6 +96,9 @@ export const fontWeight = {
   semibold: '600',
   bold: '700',
 } satisfies Record<FontWeightToken, string>;
+
+/** What each weight name stands for; a test holds the table above to it. */
+export const WEIGHT_ALIASES = { regular: '400', medium: '500', semibold: '600', bold: '700' } as const;
 
 /**
  * Line height scale.

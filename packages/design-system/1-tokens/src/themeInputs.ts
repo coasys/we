@@ -18,7 +18,7 @@
  */
 import { borderWidth } from './border.js';
 import { CHROMATIC_FAMILIES, familySaturationDefault, familySaturationVar } from './families.js';
-import { fontSize } from './font.js';
+import { fontSize, fontWeight, WEIGHT_ALIASES } from './font.js';
 import { shadow } from './shadow.js';
 import { AVATAR_SIZE_ALIASES, avatarSize, componentHeight, radius, size, SIZE_ALIASES } from './size.js';
 import { space } from './space.js';
@@ -41,6 +41,7 @@ export const THEME_SCALES = {
   size: { tokens: size, prefix: 'size' },
   componentHeight: { tokens: componentHeight, prefix: 'component-height' },
   avatarSize: { tokens: avatarSize, prefix: 'avatar-size' },
+  fontWeight: { tokens: fontWeight, prefix: 'font-weight' },
 } as const;
 export type ThemeScaleName = keyof typeof THEME_SCALES;
 
@@ -59,16 +60,19 @@ const stepValue = (scale: ThemeScaleName, step: string, value: string): string =
   UNTHEMED_STEPS.has(step) ? value : `var(${themeScaleVar(scale, step)}, ${value})`;
 
 /*
-  An icon or avatar size name stands for a numeric size step (see SIZE_ALIASES): it reads the theme's
-  length for the name first, then the step's, so a theme can move one name or every use of a step.
+  A name that stands for a numeric step — an icon or avatar size (SIZE_ALIASES), a weight
+  (`semibold` is 600, WEIGHT_ALIASES): it reads the theme's value for the name first, then the
+  step's, so a theme can move one name or every use of a step.
 */
-const ALIASES: Partial<Record<ThemeScaleName, Record<string, string>>> = {
-  size: SIZE_ALIASES,
-  avatarSize: AVATAR_SIZE_ALIASES,
+const ALIASES: Partial<Record<ThemeScaleName, { names: Record<string, string>; into: string }>> = {
+  size: { names: SIZE_ALIASES, into: 'size' },
+  avatarSize: { names: AVATAR_SIZE_ALIASES, into: 'size' },
+  fontWeight: { names: WEIGHT_ALIASES, into: 'font-weight' },
 };
-const sizeAlias = (scale: ThemeScaleName, step: string): string | undefined => {
-  const target = ALIASES[scale]?.[step];
-  return target && `var(${themeScaleVar(scale, step)}, var(--we-size-${target}))`;
+const stepAlias = (scale: ThemeScaleName, step: string): string | undefined => {
+  const alias = ALIASES[scale];
+  const target = alias?.names[step];
+  return target && `var(${themeScaleVar(scale, step)}, var(--we-${alias.into}-${target}))`;
 };
 
 /**
@@ -112,13 +116,13 @@ export const THEME_DERIVED_VARIABLES: Readonly<Record<string, string>> = {
       .filter(([step]) => step !== 'base')
       .map(([step, value]) => [`--we-font-size-${step}`, `calc(${stepValue('fontSize', step, value)} * ${scoped})`]),
   ),
-  // Corners and the fixed sizes, which a theme restates by step like the two above. Not scaled: a
-  // corner or a control's height is the theme's to say outright.
+  // Corners, the fixed sizes and the weights, which a theme restates by step like the two above. Not
+  // scaled: a corner, a control's height or a weight is the theme's to say outright.
   ...Object.fromEntries(
-    (['radius', 'size', 'componentHeight', 'avatarSize'] as const).flatMap((scale) =>
+    (['radius', 'size', 'componentHeight', 'avatarSize', 'fontWeight'] as const).flatMap((scale) =>
       Object.entries(THEME_SCALES[scale].tokens).map(([step, value]) => [
         `--we-${THEME_SCALES[scale].prefix}-${step}`,
-        sizeAlias(scale, step) ?? stepValue(scale, step, value),
+        stepAlias(scale, step) ?? stepValue(scale, step, value),
       ]),
     ),
   ),

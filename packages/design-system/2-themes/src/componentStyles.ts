@@ -122,6 +122,16 @@ function scaleLength(value: string): string | undefined {
   return unit === 'px' ? `${Math.round((parseFloat(n) / 16) * 1e6) / 1e6}rem` : `${n}${unit}`;
 }
 
+/** A weight, 1 to 1000, as CSS takes it; anything else is not a weight. */
+function weightValue(value: string): string | undefined {
+  const n = Number(value.trim());
+  return Number.isFinite(n) && n >= 1 && n <= 1000 ? String(n) : undefined;
+}
+
+/** One step's value: a weight for the weight scale, a length for the rest. */
+const scaleValue = (scale: ThemeScaleName, value: string): string | undefined =>
+  scale === 'fontWeight' ? weightValue(value) : scaleLength(value);
+
 /**
  * Write every step of every scale: the theme's length where it gives one, `initial` where not.
  *
@@ -134,7 +144,7 @@ export function writeScales(theme: ThemeOverrides, into: Record<string, string>)
     const given = theme.scales?.[scale];
     for (const step of themeScaleSteps(scale)) {
       const raw = given?.[step];
-      const value = raw === undefined || raw === '' ? undefined : scaleLength(String(raw));
+      const value = raw === undefined || raw === '' ? undefined : scaleValue(scale, String(raw));
       into[themeScaleVar(scale, step)] = value ?? 'initial';
     }
   }

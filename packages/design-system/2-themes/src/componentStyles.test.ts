@@ -142,6 +142,13 @@ describe('writeScales', () => {
     expect(vars['--we-theme-radius-450']).toBe('0.6rem');
   });
 
+  it('writes a weight step or a weight name as a weight, and refuses a length there', () => {
+    const vars = write({ fontWeight: { '600': '560', bold: '720', '300': '12px' } });
+    expect(vars['--we-theme-font-weight-600']).toBe('560');
+    expect(vars['--we-theme-font-weight-bold']).toBe('720');
+    expect(vars['--we-theme-font-weight-300']).toBe('initial');
+  });
+
   it('clears every step it does not set, so a theme inside another keeps none of the outer steps', () => {
     const vars = write({ space: { '250': '10px' } });
     expect(vars['--we-theme-space-300']).toBe('initial');

@@ -336,12 +336,17 @@ export const resolveLineHeight = makeTokenResolver(new Set(Object.keys(font.line
 export const resolveFontWeight = makeTokenResolver(new Set(Object.keys(font.weight)), 'font-weight');
 
 /**
- * The faces a theme chooses, by the variables it writes them to. `base` is the body face and `mono`
+ * The faces a theme chooses, by the variables it writes them to. `base` is the body face, `heading` the display face and `mono`
  * the code face: named in a template, they mean the theme's, not the scale's defaults beneath it.
  * Resolved to the scale's own variables, a theme setting `monoFontFamily` changed every `we-code`
  * and left a template's `fontFamily: 'mono'` in the system stack.
  */
-const THEMED_FACES: Record<string, string> = { base: 'var(--we-font-family)', mono: 'var(--we-font-mono)' };
+const THEMED_FACES: Record<string, string> = {
+  base: 'var(--we-font-family)',
+  // The display face: the heading type role's, else the theme's heading face, else the body face.
+  heading: 'var(--we-type-heading-family, var(--we-theme-heading-font-family, var(--we-font-family)))',
+  mono: 'var(--we-font-mono)',
+};
 const resolveFontToken = makeTokenResolver(new Set(Object.keys(font.family)), 'font-family');
 
 /** Resolves fontFamily: the theme's faces and token names → CSS var, raw CSS font stacks → passthrough. */

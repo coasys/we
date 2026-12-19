@@ -77,6 +77,8 @@ export type { SurfaceImageRole } from './surfaceImages.js';
 export { TEXTURE_ATTRIBUTE, TEXTURE_VARS } from './texture.js';
 export type { SizeName, SizeStep, SizeToken, SizeValue, RadiusToken, RadiusValue, ComponentSize } from './size.js';
 export { AVATAR_SIZE_ALIASES, isSizeStep, SIZE_ALIASES } from './size.js';
+export { WEIGHT_ALIASES } from './font.js';
+export type { ThemeFace } from './font.js';
 export type { GapValue, PaddingValue, SpaceToken, SpaceValue } from './space.js';
 export type { ZIndexLayer, ZIndexValue } from './z-index.js';
 export type { LayoutToken } from './layout.js';
