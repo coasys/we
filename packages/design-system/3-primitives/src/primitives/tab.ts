@@ -6,6 +6,7 @@ import { styleMap } from 'lit/directives/style-map.js';
 
 import { DesignSystemElement } from '../shared/design-system-element';
 import sharedStyles from '../shared/styles';
+import type { ComponentSize } from '../types';
 
 const DEFAULT_PROPS: Partial<DesignSystemProps> = {
   rt: '400',
@@ -37,6 +38,8 @@ const CSS_STYLES = css`
     all: unset;
     box-sizing: border-box;
     cursor: pointer;
+    /* A theme's tab height is the least it is; a label that wraps still fits. */
+    min-height: var(--we-tab-sized-height, var(--we-theme-tab-height, auto));
   }
 
   /*
@@ -71,6 +74,11 @@ export class Tab extends DesignSystemElement {
 
   @property({ type: String, reflect: true }) key = '';
   @property({ type: Boolean, reflect: true }) selected = false;
+  /**
+   * Which of the theme's sizes it is drawn at: `components.tab.sizes.<size>` (padding, height,
+   * type) applies. WE draws every size the same until a theme says otherwise.
+   */
+  @property({ type: String, reflect: true }) size: ComponentSize = 'md';
   /** Shown but not choosable — faded by the shared disabled rule. */
   @property({ type: Boolean, reflect: true }) disabled = false;
   @property({ type: String }) label?: string;

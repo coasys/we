@@ -7,6 +7,7 @@ import { styleMap } from 'lit/directives/style-map.js';
 
 import { DesignSystemElement } from '../shared/design-system-element';
 import sharedStyles from '../shared/styles';
+import type { ComponentSize } from '../types';
 
 const DEFAULT_PROPS: Partial<DesignSystemProps> = {
   cursor: 'pointer',
@@ -62,6 +63,8 @@ const styles = css`
     box-sizing: border-box;
     display: flex;
     text-decoration: none;
+    /* A theme's row height is the least a row is; one whose words wrap grows (see we-tree's rows). */
+    min-height: var(--we-menu-item-sized-height, var(--we-theme-menu-item-height, auto));
   }
 `;
 
@@ -74,6 +77,11 @@ export default class MenuItem extends DesignSystemElement {
   static styles = [sharedStyles, styles];
 
   @property({ type: Boolean, reflect: true }) selected = false;
+  /**
+   * Which of the theme's sizes it is drawn at: `components.menu-item.sizes.<size>` (padding, height,
+   * type) applies. WE draws every size the same until a theme says otherwise.
+   */
+  @property({ type: String, reflect: true }) size: ComponentSize = 'md';
   @property({ type: Boolean, reflect: true }) active = false;
   /** Shown but not choosable — faded by the shared disabled rule, skipped by the keyboard. */
   @property({ type: Boolean, reflect: true }) disabled = false;

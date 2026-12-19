@@ -452,8 +452,10 @@ export default class Button extends DesignSystemElement {
 
     if (this.square) {
       const h = `calc(var(--we-component-height-${this.size}) + var(--we-theme-control-height-offset, 0px))`;
-      props.width = h;
       props.height = h;
+      // Square through whatever height the theme gives this size: the width reads the button's own
+      // height variable, which carries the component tier's chain, rather than restating the default.
+      props.width = 'var(--we-button-height)';
       delete props.px;
       delete props.py;
     }

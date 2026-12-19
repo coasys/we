@@ -1,6 +1,6 @@
 {
   "catalog": "core",
-  "version": "1.16.0",
+  "version": "1.17.0",
   "note": "The core catalog: every element a template may name and its props, the design-system props, token names, theme parameters and transitions. Generated from the design system’s declarations; the version is stepped by what changed. Do not edit.",
   "elements": {
     "AudioDisplay": {
@@ -803,6 +803,7 @@
         "dismiss": { "type": "boolean" },
         "label": { "type": "unknown" },
         "selected": { "type": "boolean" },
+        "size": { "type": "string", "values": ["xs", "sm", "md", "lg", "xl"] },
         "value": { "type": "unknown" }
       }
     },
@@ -1019,7 +1020,8 @@
         "key": { "type": "string" },
         "label": { "type": "string" },
         "selected": { "type": "boolean" },
-        "selectedProps": { "type": "string" }
+        "selectedProps": { "type": "string" },
+        "size": { "type": "string", "values": ["xs", "sm", "md", "lg", "xl"] }
       }
     },
     "we-tabs": {
@@ -1030,7 +1032,11 @@
     "we-tag": {
       "kind": "primitive",
       "layers": ["layout", "visual", "flex", "typography", "state"],
-      "props": { "dismissible": { "type": "boolean" }, "variant": { "type": "string", "values": ["soft", "solid"] } }
+      "props": {
+        "dismissible": { "type": "boolean" },
+        "size": { "type": "string", "values": ["xs", "sm", "md", "lg", "xl"] },
+        "variant": { "type": "string", "values": ["soft", "solid"] }
+      }
     },
     "we-text": {
       "kind": "primitive",

@@ -4,7 +4,7 @@ import { css, html, nothing } from 'lit';
 import { customElement, property, state } from 'lit/decorators.js';
 
 import { DesignSystemElement } from '../shared/design-system-element';
-import { fieldSurface } from '../shared/field-surface';
+import { fieldHeight, fieldSurface } from '../shared/field-surface';
 import { openFloatingPanel } from '../shared/floating-panel';
 import { floatingPanel } from '../shared/panel-style';
 import sharedStyles from '../shared/styles';
@@ -90,14 +90,6 @@ const SIZE_DEFAULTS: Record<ComponentSize, Partial<DesignSystemProps>> = {
   md: { fontSize: '300' },
   lg: { fontSize: '400' },
   xl: { fontSize: '400' },
-};
-
-const CONTROL_HEIGHT: Record<ComponentSize, string> = {
-  xs: 'calc(var(--we-component-height-xs) + var(--we-theme-control-height-offset, 0px))',
-  sm: 'calc(var(--we-component-height-sm) + var(--we-theme-control-height-offset, 0px))',
-  md: 'calc(var(--we-component-height-md) + var(--we-theme-control-height-offset, 0px))',
-  lg: 'calc(var(--we-component-height-lg) + var(--we-theme-control-height-offset, 0px))',
-  xl: 'calc(var(--we-component-height-xl) + var(--we-theme-control-height-offset, 0px))',
 };
 
 const styles = css`
@@ -488,7 +480,7 @@ export default class IconPicker extends DesignSystemElement {
   }
 
   private _renderTrigger() {
-    const h = CONTROL_HEIGHT[this.size];
+    const h = fieldHeight('icon-picker', this.size);
     const hasValue = Boolean(this.value);
 
     return html`

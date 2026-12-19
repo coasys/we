@@ -59,7 +59,9 @@ export const BADGE_VARIANT_DEFAULTS: Record<
 */
 const sized = (size: ComponentSize, fontSize: string): Partial<DesignSystemProps> => {
   const height = `calc(var(--we-component-height-${size}) + var(--we-theme-control-height-offset, 0px))`;
-  return { fontSize, height, minWidth: height };
+  // The floor reads the badge's own height variable, which carries the theme's height chain: a theme
+  // that makes its badges shorter makes their floor narrower with them.
+  return { fontSize, height, minWidth: 'var(--we-badge-height)' };
 };
 
 const SIZE_DEFAULTS: Record<ComponentSize, Partial<DesignSystemProps>> = {

@@ -6,7 +6,7 @@ import { customElement, property, state } from 'lit/decorators.js';
 import { styleMap } from 'lit/directives/style-map.js';
 
 import { DesignSystemElement } from '../shared/design-system-element';
-import { fieldSurface } from '../shared/field-surface';
+import { fieldHeight, fieldSurface } from '../shared/field-surface';
 import { openFloatingPanel } from '../shared/floating-panel';
 import { floatingPanel, MENU_OPTION, menuPanelPadding } from '../shared/panel-style';
 import sharedStyles from '../shared/styles';
@@ -38,14 +38,6 @@ const SIZE_DEFAULTS: Record<ComponentSize, Partial<DesignSystemProps>> = {
   md: { fontSize: '300' },
   lg: { fontSize: '400' },
   xl: { fontSize: '400' },
-};
-
-const CONTROL_HEIGHT: Record<ComponentSize, string> = {
-  xs: 'calc(var(--we-component-height-xs) + var(--we-theme-control-height-offset, 0px))',
-  sm: 'calc(var(--we-component-height-sm) + var(--we-theme-control-height-offset, 0px))',
-  md: 'calc(var(--we-component-height-md) + var(--we-theme-control-height-offset, 0px))',
-  lg: 'calc(var(--we-component-height-lg) + var(--we-theme-control-height-offset, 0px))',
-  xl: 'calc(var(--we-component-height-xl) + var(--we-theme-control-height-offset, 0px))',
 };
 
 const styles = css`
@@ -599,7 +591,7 @@ export default class Select extends DesignSystemElement {
   }
 
   render() {
-    const h = CONTROL_HEIGHT[this.size];
+    const h = fieldHeight('select', this.size);
     const filtered = this._filtered;
     const displayVal = this._open ? this._filter : this._displayValue;
     const activeId = this._open && filtered[this._active] ? this._optionId(this._active) : nothing;

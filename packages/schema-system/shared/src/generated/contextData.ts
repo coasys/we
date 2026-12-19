@@ -427,6 +427,7 @@ export const contextData: ContextData = {
       superclass: 'DesignSystemElement',
       ownProps: [
         { name: 'selected', type: 'boolean', optional: false, default: 'false' },
+        { name: 'size', type: "'xs' | 'sm' | 'md' | 'lg' | 'xl'", optional: false, default: "'md'" },
         { name: 'active', type: 'boolean', optional: false, default: 'false' },
         { name: 'disabled', type: 'boolean', optional: false, default: 'false' },
         { name: 'dismiss', type: 'boolean', optional: false, default: 'false' },
@@ -667,6 +668,7 @@ export const contextData: ContextData = {
       ownProps: [
         { name: 'key', type: 'string', optional: false, default: "''" },
         { name: 'selected', type: 'boolean', optional: false, default: 'false' },
+        { name: 'size', type: "'xs' | 'sm' | 'md' | 'lg' | 'xl'", optional: false, default: "'md'" },
         { name: 'disabled', type: 'boolean', optional: false, default: 'false' },
         { name: 'label', type: 'string | undefined', optional: true },
         { name: 'selectedProps', type: 'Partial<DesignSystemProps> | undefined', optional: true },
@@ -684,6 +686,7 @@ export const contextData: ContextData = {
       superclass: 'DesignSystemElement',
       ownProps: [
         { name: 'variant', type: "'soft' | 'solid'", optional: false, default: "'soft'" },
+        { name: 'size', type: "'xs' | 'sm' | 'md' | 'lg' | 'xl'", optional: false, default: "'md'" },
         { name: 'dismissible', type: 'boolean', optional: false, default: 'false' },
       ],
     },

@@ -1,4 +1,4 @@
-import { FOCUS_RING_BEYOND_BORDER } from '@we/tokens';
+import { type ComponentSizeName, componentSizeVar, componentThemeVar, FOCUS_RING_BEYOND_BORDER } from '@we/tokens';
 import { css, type CSSResult, unsafeCSS } from 'lit';
 
 /**
@@ -53,6 +53,24 @@ import { css, type CSSResult, unsafeCSS } from 'lit';
  * we-input has). For a box that stands in a field's place without being one, such as an inline map
  * in a form, so it is reshaped with every other field.
  */
+/**
+ * The height of a field that is not a `we-input` — a select, a picker's trigger — at one size.
+ *
+ * Its own theme height for the size, then the input's, then each one's height for every size, then
+ * the control height the size has always had. These draw the box inline, which no stylesheet chain
+ * reaches, so the chain is written into the value: a theme that sets the input's heights resizes every
+ * field with them, and one that sets the select's moves only that.
+ */
+export function fieldHeight(component: string, size: ComponentSizeName): string {
+  const control = `calc(var(--we-component-height-${size}) + var(--we-theme-control-height-offset, 0px))`;
+  return [
+    componentSizeVar(component, size, 'height'),
+    componentSizeVar('input', size, 'height'),
+    componentThemeVar(component, 'height'),
+    componentThemeVar('input', 'height'),
+  ].reduceRight((fallback, name) => `var(${name}, ${fallback})`, control);
+}
+
 export const FIELD_RADIUS = unsafeCSS('var(--we-theme-input-radius, var(--we-radius-300))');
 
 export function fieldSurface(

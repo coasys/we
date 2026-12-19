@@ -6,7 +6,7 @@ import { styleMap } from 'lit/directives/style-map.js';
 
 import { DesignSystemElement } from '../shared/design-system-element';
 import sharedStyles from '../shared/styles';
-import type { TagVariant } from '../types';
+import type { ComponentSize, TagVariant } from '../types';
 
 const DEFAULT_PROPS: Partial<DesignSystemProps> = {
   display: 'inline-flex',
@@ -77,6 +77,11 @@ export default class Tag extends DesignSystemElement {
   static styles = [sharedStyles, styles];
 
   @property({ type: String, reflect: true }) variant: TagVariant = 'soft';
+  /**
+   * Which of the theme's sizes it is drawn at: `components.tag.sizes.<size>` (padding, height,
+   * type) applies. WE draws every size the same until a theme says otherwise.
+   */
+  @property({ type: String, reflect: true }) size: ComponentSize = 'md';
   @property({ type: Boolean }) dismissible = false;
   @property({ type: Object }) styles?: Record<string, string | number | undefined>;
 

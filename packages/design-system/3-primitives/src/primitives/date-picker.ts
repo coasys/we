@@ -5,7 +5,7 @@ import { customElement, property, state } from 'lit/decorators.js';
 import { styleMap } from 'lit/directives/style-map.js';
 
 import { DesignSystemElement } from '../shared/design-system-element';
-import { fieldSurface } from '../shared/field-surface';
+import { fieldHeight, fieldSurface } from '../shared/field-surface';
 import { openFloatingPanel } from '../shared/floating-panel';
 import { floatingPanel } from '../shared/panel-style';
 import sharedStyles from '../shared/styles';
@@ -22,14 +22,6 @@ const SIZE_DEFAULTS: Record<ComponentSize, Partial<DesignSystemProps>> = {
   md: { fontSize: '300' },
   lg: { fontSize: '400' },
   xl: { fontSize: '400' },
-};
-
-const CONTROL_HEIGHT: Record<ComponentSize, string> = {
-  xs: 'calc(var(--we-component-height-xs) + var(--we-theme-control-height-offset, 0px))',
-  sm: 'calc(var(--we-component-height-sm) + var(--we-theme-control-height-offset, 0px))',
-  md: 'calc(var(--we-component-height-md) + var(--we-theme-control-height-offset, 0px))',
-  lg: 'calc(var(--we-component-height-lg) + var(--we-theme-control-height-offset, 0px))',
-  xl: 'calc(var(--we-component-height-xl) + var(--we-theme-control-height-offset, 0px))',
 };
 
 const DAYS = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'];
@@ -556,7 +548,7 @@ export default class DatePicker extends DesignSystemElement {
   }
 
   render() {
-    const h = CONTROL_HEIGHT[this.size];
+    const h = fieldHeight('date-picker', this.size);
     const monthLabel = new Date(this._viewYear, this._viewMonth).toLocaleString(undefined, {
       month: 'long',
       year: 'numeric',
