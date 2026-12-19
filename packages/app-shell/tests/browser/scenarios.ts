@@ -103,7 +103,7 @@ import {
   standingGlyph,
 } from '../../../templates/cartridges/src/examples/arkhive/marks.ts';
 import { devicesPage } from '../../../templates/shell/src/AccountSettingsPages.ts';
-import { hostingSection } from '../../../templates/shell/src/HostingSettings.schema.ts';
+import { hostedUsersSection, hostingSection } from '../../../templates/shell/src/HostingSettings.schema.ts';
 import { channelList } from '../../../templates/views/src/views/FluxView/ChannelList.ts';
 import { smtpCredential } from '../../src/frameworks/solid/credential';
 import { custodyDevice, deviceRows, servingDevice, UNNAMED_DEVICE } from '../../src/shared/identityRows';
@@ -5714,6 +5714,16 @@ export const scenarios: Record<string, (scale?: number) => Scenario> = {
   'hosting:hidden': () => ({
     ...hostingSettings('account', { allowed: false }),
     node: { type: 'Column', children: [hostingSection] },
+  }),
+  // The users section on its own, as host mode's Users page embeds it: no page state around it.
+  'hosting:users-alone': () => ({
+    ...hostingSettings('dashboard'),
+    node: {
+      type: 'Column',
+      theme: BUNDLE_LAB_THEMES.find((theme) => theme.label === 'coasys-glow')!.theme,
+      props: { width: '100%', bg: 'surface', p: '400' },
+      children: [hostedUsersSection],
+    },
   }),
   'hosting:shell': hostingShell,
   'hosting:error': () => hostingSettings('verify', { failed: true }),
