@@ -26,6 +26,12 @@ export interface PlatformStorage {
   getItem(key: string): string | null;
   setItem(key: string, value: string): void;
   removeItem(key: string): void;
+  /**
+   * `setItem` that answers whether the write was kept durably: `false` where the store could hold
+   * it only in page memory (a browser storage refused or absent). A store that cannot say leaves
+   * it undeclared — a caller must not then claim a durable save either way.
+   */
+  setItemDurable?(key: string, value: string): boolean;
 }
 
 /** Where the app is, as the address bar says it. `search` and `hash` keep their `?` and `#`. */

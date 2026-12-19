@@ -88,8 +88,6 @@ export const storeEntries: StoreEntry[] = [
       hostingAccount: { type: 'object', properties: ['email', 'stage'] },
       hostingFreeAccess: { type: 'boolean' },
       hostingLedger: { type: 'object', properties: ['currency', 'unit', 'addressHint'] },
-      hostingWallet: { type: 'string' },
-      hostingHistory: { type: 'string' },
       hostingSnapshot: {
         type: 'object',
         properties: [
@@ -108,8 +106,29 @@ export const storeEntries: StoreEntry[] = [
       },
       hostingUsers: {
         type: 'array',
-        properties: ['id', 'email', 'credits', 'freeAccess', 'lastSeen', 'walletAddress'],
+        properties: ['id', 'email', 'credits', 'freeAccess', 'lastSeen', 'walletAddress', 'perspectiveCount'],
       },
+      hostingUserRows: {
+        type: 'array',
+        properties: [
+          'id',
+          'name',
+          'lastSeen',
+          'online',
+          'standing',
+          'credits',
+          'freeAccess',
+          'paid',
+          'perspectives',
+          'walletAddress',
+        ],
+      },
+      hostingUsersSummary: { type: 'object', properties: ['total', 'online', 'metered', 'free'] },
+      hostingWalletView: {
+        type: 'object',
+        properties: ['balance', 'proposed', 'feesOwed', 'address', 'incoming', 'outgoing', 'entries', 'scope'],
+      },
+      hostingPayoutAddress: { type: 'string' },
       hostingRates: {
         type: 'object',
         properties: ['rows', 'unmetered', 'unsaved'],
@@ -118,7 +137,7 @@ export const storeEntries: StoreEntry[] = [
       hostingTransferReview: { type: 'string' },
       hostingReachability: {
         type: 'object',
-        properties: ['publicUrl', 'status', 'verified', 'private', 'outcome'],
+        properties: ['publicUrl', 'status', 'verified', 'private', 'outcome', 'settled'],
       },
       hostingServer: {
         type: 'object',
@@ -174,6 +193,9 @@ export const storeEntries: StoreEntry[] = [
       'hostingReviewTransfer',
       'hostingCancelTransfer',
       'hostingConfirmTransfer',
+      'hostingSetUserFreeAccess',
+      'hostingSetUserCredits',
+      'hostingSetPayoutAddress',
       'hostingServerSet',
       'hostingChooseServerFile',
       'hostingSaveServerSettings',
@@ -781,6 +803,7 @@ export const storeEntries: StoreEntry[] = [
         properties: ['seq', 'position', 'icon', 'title', 'detail', 'hash', 'hashShort', 'thisComputer'],
       },
       forked: { type: 'boolean' },
+      newerFormat: { type: 'boolean' },
       needsFirstRun: { type: 'boolean' },
       pending: { type: 'boolean' },
       busy: { type: 'boolean' },
@@ -880,6 +903,7 @@ export const storeEntries: StoreEntry[] = [
       encMismatch: { type: 'boolean' },
       requests: { type: 'array', properties: ['id', 'kind', 'title', 'detail'] },
       error: { type: 'string' },
+      newerFormat: { type: 'boolean' },
       confirmingUnlink: { type: 'boolean' },
       unlinkLeavesNoMaster: { type: 'boolean' },
       unlinking: { type: 'boolean' },
@@ -1480,20 +1504,27 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       hostingFreeAccess: 'boolean — global free hosting; bypasses billing for every hosted user',
       hostingLedger:
         '{ currency, unit, addressHint } | null — what the node’s ledger is called, the unit amounts are in and how an address on it looks; name them from here, never by hand. Null on a node that cannot charge',
-      hostingWallet:
-        'string — readable operator balance (two decimals, in the ledger unit), with field-by-field fallback',
-      hostingHistory: 'string — readable transaction rows with signed amounts, directions and UTC dates',
       hostingSnapshot:
         'HostingSnapshot | null — installed and bundled DNA, key, joined provision, network, install errors and ledger',
       hostingUsers:
         'HostingUser[] — hosted accounts and their credits, not the index account; an account is keyed by its DID (id) and its email may be null',
+      hostingUserRows:
+        'HostingUserRow[] — hosted users for display, online first, then most recently seen: id (DID), name (email, else shortened DID), lastSeen ("3 min ago" | "Never"), online (seen within 10 minutes, the executor’s own window; there is no live presence signal), standing ("Free access" | "Metered · N credits" — the policy in effect, host-wide free included), credits, freeAccess (the account’s own flag, or a write still in flight — what the switch sets, not the policy in effect), metered (the policy in effect: usage is billed — false under host-wide free whatever the account flag), paid (what they paid on the loaded wallet page, empty when none is attributed), perspectives ("3 spaces", empty when unknown), walletAddress. No sign-up date: the node does not record one',
+      hostingUsersRead:
+        "'idle' | 'ok' | 'failed' — where the hosted-users read stands on this connection: 'idle' until it has answered, 'failed' when the last read failed (the error line has the reason). Gate \"Nobody has signed up yet\" on 'ok' — an unanswered or failed read is not an empty host",
+      hostingUsersSummary:
+        '{ total, online, metered, free } — counts over hostingUserRows, of the policy in effect: host-wide free meters nobody',
+      hostingWalletView:
+        '{ balance, proposed, feesOwed, address, incoming, outgoing, entries, scope } — the operator wallet: balance formatted with unit (`1,020.00 HF`; empty when unreadable); proposed and feesOwed are one plain line each, empty when the ledger names none; address is the node’s own ledger key to receive at; incoming/outgoing are { total, count } of settled transfers on the loaded history page only (offers still waiting and refused ones are listed but not counted); entries[{ key, direction "in"|"out"|"unknown", label ("Received", "Sent", "Sending", "Incoming proposal", "Rejected", "Unclassified"), amount (signed, with unit; unsigned on an unclassified row, empty when unreadable), counterparty (hosted user email when the address is theirs, else shortened address), date (device-local), details (label: value lines for an opened row), unclassified }], one per transfer — a reading the page could not place (another unit, no amount or direction, an unplaced tx_type) keeps a row marked unclassified with the raw record in details rather than being dropped; scope says what the totals cover',
+      hostingPayoutAddress:
+        'string — the operator’s payout address, saved on this device only (the node stores none); prefill the transfer recipient from it',
       hostingRates:
-        '{ rows, unmetered, unsaved } — the price table: rows is HostingRateRow[] — one row per operation the node bills, as the backend lists them: key, label, unit (what one price buys: per link, per token…), saved (null when unsaved), effective (saved, else what the node bills unsaved), suggested, summary; unmetered is HostingRate[] — saved rates no billing path reads (old free-text keys, deleted models); unsaved is some metered key having no saved rate',
+        '{ rows, unmetered, unsaved } — the price table: rows is HostingRateRow[] — one row per operation the node bills, as the backend lists them: key, label, unit (what one price buys: per link, per token…), saved (null when unsaved), effective (saved, else what the node bills unsaved), plain (effective as plain decimal text, for an edit field), suggested, summary; unmetered is HostingRate[] — saved rates no billing path reads (old free-text keys, deleted models); unsaved is some metered key having no saved rate',
       hostingEarnings:
         'HostingEarnings | null — incoming payments on the loaded history page (not lifetime revenue; may include gifts/refunds): total, count, recent[{amount, from, date}], perUser[{did, email (null when the account has none), total, count}] when payers match hosted users, scope note',
       hostingTransferReview: 'string — the transfer awaiting typed SEND confirmation; empty when none',
       hostingReachability:
-        "{ publicUrl, status, verified, private, outcome } — the public-address check: publicUrl is the current HTTPS/WSS address, restored after a desktop restart for automatic verification — only an address Verify’s endpoint check accepted is kept across starts, a typed draft stays in memory; status is the result of the last check (empty before any), shown in the reachability step; verified is the entered URL answering over HTTPS and WSS — it gates continuing past the reachability step; private is the verified URL being reachable on a private network only (loopback, RFC1918, tailnet/local names): it can be probed but must not be published to the index; outcome is 'idle' | 'checking' | 'success' | 'failure' — where the last check stands",
+        "{ publicUrl, status, verified, private, outcome, settled } — the public-address check: publicUrl is the current HTTPS/WSS address, restored after a desktop restart for automatic verification — only an address Verify’s endpoint check accepted is kept across starts, a typed draft stays in memory; status is the result of the last check (empty before any), shown in the reachability step; verified is the entered URL answering over HTTPS and WSS — it gates continuing past the reachability step and any 'sign up at this address' hint; private is the verified URL being reachable on a private network only (loopback, RFC1918, tailnet/local names): it can be probed but must not be published to the index; outcome is 'idle' | 'checking' | 'success' | 'failure' — where the last check stands; settled is the setup not waiting on a check for this URL — it verified on this connection. A saved address restored from an earlier run is only a candidate: it is re-checked in the background and counts as unsettled until that answers, so the dashboard draws a warning with a re-check button rather than recommending it as this node’s signup address",
 
       canManageTrust: 'boolean — gate the trusted-agents section on this',
       canManageNetwork: 'boolean — gate the peer-network section on this',
@@ -1566,12 +1597,20 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
         '(key: string, price: string): sets the rate, in the ledger unit, of one metered key from hostingRates.rows; other keys are refused',
       hostingSaveSuggestedRates: '(): saves suggested defaults for every metered key without a saved rate',
       hostingReviewTransfer:
-        '(recipient: string, amount: string): checks a transfer (agent key or hosted user email; positive decimal) and holds it for confirmation',
+        '(recipient: string, amount: string): checks a transfer (Unyt wallet address uhCAk… or hosted user email; positive decimal) and holds it for confirmation',
       hostingCancelTransfer: '(): drops the held transfer',
+      hostingSetUserFreeAccess:
+        "(did: string, enabled: boolean): gives or ends free access for one hosted user (hostingUserRows[].id), then re-reads the users. Ends done or refused — a committed write whose re-read failed refuses with why 'stale', and so does a retry while the read has not recovered: handle result.why in onRefused rather than repeating the old value",
+      hostingSetUserCredits:
+        "(did: string, amount: string): sets one hosted user’s credits from typed text (a number, zero or more), then re-reads the users. Same outcome contract as hostingSetUserFreeAccess — credits are an absolute assignment, so a 'stale' refusal means wait for a fresh read, not resend the old amount",
+      hostingSetPayoutAddress:
+        '(address: string): saves the payout address on this device; refuses text that is not an address on the ledger; empty removes it',
       hostingPublicUrlChanged:
         '(input: string): records an edited public URL (in memory only, never stored) and clears the previous verification',
       hostingVerifyReachability:
         '(input: string): checks that the public URL answers this node over HTTPS and WSS. Refuses an address the node’s endpoint check rejects (credentials, query) before storing or probing it, then checks the files the server settings name — a file the node could not read, or a file check that failed or could not settle, is reported instead of probing',
+      hostingRecheckReachability:
+        '(): checks the current public URL again in the background — no busy state, no step change; the dashboard stays and hostingReachability.status says Checking…, Verified at HH:MM or the failure',
       hostingUpdateListingUrl:
         '(name?: string, description?: string, location?: string): publishes the verified URL and optional profile to the hosting-index directory',
       hostingConfirmTransfer:
@@ -2394,11 +2433,13 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       changeBlocked:
         'string — why the identity cannot be made or changed on this computer although it could sign changes (the backend has nowhere to publish them, say), ready to show; empty when it can. Show it beside a disabled "Create new identity" rather than hiding the door',
       status:
-        '{ did, deviceKey, keyId, revoked, unlinked, head, fork, storeBehind } | null — what this device’s key speaks for, as the executor reports it. `revoked` and `unlinked` are the seq of the log event that did either to this device’s key (it then no longer speaks for the person), or null. `storeBehind` ({ since, seq }) is set while the shared store answers the log behind what the executor has checked, which then answers from its own copy',
+        '{ did, deviceKey, keyId, revoked, unlinked, head, fork, storeBehind, newerFormat } | null — what this device’s key speaks for, as the executor reports it. `revoked` and `unlinked` are the seq of the log event that did either to this device’s key (it then no longer speaks for the person), or null. `storeBehind` ({ since, seq }) is set while the shared store answers the log behind what the executor has checked, which then answers from its own copy. `newerFormat` ({ seq, format }) is set while the identity’s log uses a newer format than this build reads, or null',
       did: 'string — the person’s identifier, or empty while this device speaks for nobody',
       keyLog:
         '{ seq, op, keys, position, icon, title, detail, hash, hashShort, thisComputer }[] — the key log, newest first, with what each row says made from `op` and `keys` (reword from those where a template wants other words), already worded: `title` "Created identity", "Added d2", "Revoked d2"; `detail` the keys it names with this computer’s marked "This computer"; `hashShort` the event’s hash for a monospace column',
       forked: 'boolean — the backend found two different logs for this identity',
+      newerFormat:
+        'boolean — this identity uses a newer version of Coasys than this one: the status says so (`status.newerFormat`), or a change was refused for it. Show one notice, "Update Coasys on this device" — install the latest Coasys on this device to use it; `error` stays empty for that refusal, so the raw reason never shows',
       custody:
         "{ did, holdsMaster, unlock, blocked, devices, endedHolders, requests, masterWaiting, recordOwed, thisDevice, encMismatch } | null — whether this computer can sign changes, as public facts: whether it keeps a master key (`holdsMaster`, a boolean), how that key unlocks ('os' for the computer's own prompt, or 'passphrase'), why no change can run, if one cannot (`blocked`), the devices the private record names (`devices`: { keyId, name, kind, holdsMaster: 'yes' | 'no' | 'offered' }[]), the revoked or unlinked key ids the key log says may still hold a valid master key (`endedHolders`: the log let the device keep it and its first end came after the last rotation, so a device a rotation unlinked and the next event revoked is not listed; a revoke after a rotation that did not unlink the key is), what other devices asked (`requests`: { id, kind, by, keyIds, expires }[]), whether a master key waits here to be taken (`masterWaiting`), whether the device list still owes this device's mark (`recordOwed`, apart from `masterWaiting`: both can be true), whether an identity made here is not published yet (`pending`), whether a master key meant for another device has not been sent (`unsent`), whether this computer was unlinked and still keeps that master key (`masterLeft`), where the custody service is a device apart from the backend (a phone), that device (`thisDevice`: { keyId, kind }, else null), and whether this computer lost the key that opens what is sent to it, so no master key or device list reaches it until it is revoked and linked again (`encMismatch`; always false on a phone, which opens what is sent to it with its own key). deviceStore words all of these for a page. Null where the backend cannot change an identity from here",
       needsFirstRun:
@@ -2538,7 +2579,10 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
         'boolean — this computer lost the key that opens what is sent to it: no master key and no device names reach it (`devices` carries no names and nothing the record says of the master key then; the warning on a revoked row, read from the key log, stays). Show a warning that says to revoke this computer from a device that holds the master key, then link it again',
       requests:
         "{ id, kind, title, detail }[] — what the person's other devices asked and is waiting for an answer, while this computer keeps the master key; empty otherwise. `kind` is 'send-master' or 'confirm-revoke'; `title` names the device that asked ('Laptop asks for the master key')",
-      error: 'string — why the last read or the last unlink of this computer failed, in a plain sentence, or empty',
+      error:
+        'string — why the last read or the last unlink of this computer failed, in a plain sentence, or empty. Empty for a refusal that `newerFormat` says',
+      newerFormat:
+        'boolean — the last change was refused because the identity uses a newer version of Coasys than this one; draw the same notice as `weApp.keys.newerFormat`',
       confirmingUnlink:
         'boolean — the confirm for unlinking this computer is up: draw it as a confirm modal whose confirm is `weApp.devices.unlinkThisComputer` and whose close is `weApp.devices.cancelUnlink`',
       unlinkLeavesNoMaster:

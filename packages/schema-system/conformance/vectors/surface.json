@@ -400,6 +400,10 @@
       "group": "runtime-admin",
       "kind": "action"
     },
+    "runtimeStore.hostingRecheckReachability": {
+      "group": "runtime-admin",
+      "kind": "action"
+    },
     "runtimeStore.hostingUpdateListingUrl": {
       "group": "runtime-admin",
       "kind": "action"
@@ -438,14 +442,6 @@
       "wiring": true
     },
     "runtimeStore.hostingUsers": {
-      "group": "runtime-admin",
-      "kind": "state"
-    },
-    "runtimeStore.hostingWallet": {
-      "group": "runtime-admin",
-      "kind": "state"
-    },
-    "runtimeStore.hostingHistory": {
       "group": "runtime-admin",
       "kind": "state"
     },
@@ -517,6 +513,38 @@
       "group": "runtime-admin",
       "kind": "action",
       "destructive": true
+    },
+    "runtimeStore.hostingUserRows": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
+    "runtimeStore.hostingUsersRead": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
+    "runtimeStore.hostingUsersSummary": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
+    "runtimeStore.hostingWalletView": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
+    "runtimeStore.hostingPayoutAddress": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
+    "runtimeStore.hostingSetUserFreeAccess": {
+      "group": "runtime-admin",
+      "kind": "action"
+    },
+    "runtimeStore.hostingSetUserCredits": {
+      "group": "runtime-admin",
+      "kind": "action"
+    },
+    "runtimeStore.hostingSetPayoutAddress": {
+      "group": "runtime-admin",
+      "kind": "action"
     },
     "runtimeStore.canAdminister": {
       "wiring": true
@@ -3304,6 +3332,10 @@
       "group": "keys",
       "kind": "state"
     },
+    "identityStore.newerFormat": {
+      "group": "keys",
+      "kind": "state"
+    },
     "identityStore.fork": {
       "wiring": true
     },
@@ -3644,6 +3676,10 @@
       "kind": "state"
     },
     "deviceStore.error": {
+      "group": "devices",
+      "kind": "state"
+    },
+    "deviceStore.newerFormat": {
       "group": "devices",
       "kind": "state"
     },

@@ -119,9 +119,9 @@ function main() {
     } else {
       // The addresses themselves are checked below, by `seedSources` (`@we/csp`): the same rule
       // the app's index client applies.
-      for (const network of Object.keys(index)) {
-        if (!['development', 'staging', 'production'].includes(network)) {
-          error(`hostingIndex.${network}: the networks are development, staging and production`);
+      for (const universe of Object.keys(index)) {
+        if (!['development', 'staging', 'production'].includes(universe)) {
+          error(`hostingIndex.${universe}: the universes are development, staging and production`);
         }
       }
     }

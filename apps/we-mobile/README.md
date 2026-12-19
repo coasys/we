@@ -28,10 +28,10 @@ master key ("Rotate master key").
 ## The app's id and name
 
 Both come from the seed: `mobile.appId` and `mobile.productName` in `we-seed.json`, or in the seed
-`WE_SEED` names (see `docs/getting-started/seed-system.md`). A development build (`WE_NETWORK` unset or
-`development`) is another app: `productName` + " Dev" and `appId` + `.dev`; a staging build (`WE_NETWORK=staging`)
-has " Staging" and `.staging`. The id is the Android `applicationId`, so all three networks' apps install
-side by side; `WE_NETWORK=production` gives the plain names. Build WE for the web, `pnpm build:web`
+`WE_SEED` names (see `docs/getting-started/seed-system.md`). A development build (`WE_UNIVERSE` unset or
+`development`) is another app: `productName` + " Dev" and `appId` + `.dev`; a staging build (`WE_UNIVERSE=staging`)
+has " Staging" and `.staging`. The id is the Android `applicationId`, so all three universes' apps install
+side by side; `WE_UNIVERSE=production` gives the plain names. Build WE for the web, `pnpm build:web`
 here and `cap sync` with the same `WE_SEED`.
 
 - `capacitor.config.ts` reads them, and `cap sync` writes them into the Android project.
@@ -479,8 +479,8 @@ cd android && ./gradlew :app:testDebugUnitTest assembleDebug
 
 The APK is `android/app/build/outputs/apk/debug/app-debug.apk`. Every debug build is
 signed with the checked-in `android/app/debug.keystore`, so a new APK installs over an older one and
-keeps its data. A debug build is its own app, the network's id with `.debug` (`org.coasys.app.dev.debug`
-by default, `org.coasys.app.staging.debug` with `WE_NETWORK=staging`, `org.coasys.app.debug` with `WE_NETWORK=production`): it installs beside the release
+keeps its data. A debug build is its own app, the universe's id with `.debug` (`org.coasys.app.dev.debug`
+by default, `org.coasys.app.staging.debug` with `WE_UNIVERSE=staging`, `org.coasys.app.debug` with `WE_UNIVERSE=production`): it installs beside the release
 app and never over it.
 
 **A debug APK must never reach a real person.** Its key is in the repository, so anyone can sign an
@@ -569,8 +569,8 @@ node scripts/cdp-eval.mjs "location.href"
 node scripts/cdp-eval.mjs --page error.html "document.body.innerText"
 ```
 
-The script drives the debug build of the network's app (`org.coasys.app.dev.debug` by default,
-`org.coasys.app.staging.debug` with `WE_NETWORK=staging`, `org.coasys.app.debug` with `WE_NETWORK=production`); `--app org.coasys.app.staging` drives a
+The script drives the debug build of the universe's app (`org.coasys.app.dev.debug` by default,
+`org.coasys.app.staging.debug` with `WE_UNIVERSE=staging`, `org.coasys.app.debug` with `WE_UNIVERSE=production`); `--app org.coasys.app.staging` drives a
 staging release build.
 
 ## The WebView floor

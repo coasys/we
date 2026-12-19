@@ -62,7 +62,7 @@ Glossary (these terms pervade stores, models, and \`$query\`/\`perspective\` in 
 - **SDNA (Social DNA)** — SHACL schemas installed into a perspective that define its data model.
   WE's models are SDNA-typed; \`initializeAsWeSpace\` installs WE's Space SDNA into a foreign perspective.
 - **Expression / Language** — an AD4M content object addressed by a URL, stored/retrieved via a
-  Language plugin (e.g. images go through FILE_STORAGE_LANGUAGE → an expression URL).
+  Language plugin (e.g. images go through FILE_STORAGE_LANGUAGE, the alias \`file-storage\` that every AD4M universe resolves to its own file storage language → an expression URL).
 - **Model (Ad4mModel)** — WE's ORM over perspective links (\`Space.create\`, \`findAll\`, \`include\`, …);
   SDNA/SHACL-typed classes. See Record CRUD Patterns for conventions.
 

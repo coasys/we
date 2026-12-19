@@ -217,12 +217,14 @@ export async function startExecutor({
   const adminCredential = randomUUID();
   const output: string[] = [];
 
-  const init = spawnSync(binary, ['init', '--data-path', dataPath], { encoding: 'utf8' });
+  // The local universe, as every WE test executor (`packages/e2e/src/executor.mjs`): it reaches no
+  // dev service.
+  const init = spawnSync(binary, ['init', '--data-path', dataPath, '--universe', 'local'], { encoding: 'utf8' });
   if (init.status !== 0) throw new Error(`ad4m-executor init failed: ${init.stderr || init.error}`);
 
   // prettier-ignore
   const args = [
-    'run', '--app-data-path', dataPath, '--port', String(port),
+    'run', '--app-data-path', dataPath, '--universe', 'local', '--port', String(port),
     '--admin-credential', adminCredential, '--run-holochain', 'false', '--run-dapp-server', 'false',
     '--public-origin', url,
     ...(multiUser ? ['--enable-multi-user', 'true'] : []),

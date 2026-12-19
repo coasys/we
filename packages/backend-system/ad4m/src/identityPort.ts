@@ -21,14 +21,17 @@ import {
   type AddServerOutcome,
   type DeviceKeyView,
   type DeviceRequestView,
+  executorReason,
   type IdentityCapabilities,
   type IdentityChange,
   type IdentityChangeOutcome,
   type IdentityCustodyView,
   type IdentityPort,
   type IdentityStatusView,
+  isNewerFormatError,
   type KeyLogEvent,
   type KeyLogHead,
+  type KeyLogNewerFormat,
   type KeyLogStoreBehind,
   type KeyLogView,
   MasterKeptError,
@@ -211,6 +214,12 @@ function readStoreBehind(value: unknown): KeyLogStoreBehind | null {
   return { since: count(behind.since) ?? 0, seq: count(behind.seq) };
 }
 
+function readNewerFormat(value: unknown): KeyLogNewerFormat | null {
+  if (!value || typeof value !== 'object') return null;
+  const newer = value as Raw;
+  return { seq: count(newer.seq) ?? 0, format: text(newer.format) ?? '' };
+}
+
 /**
  * A key log event as the executor serves it (`did:scid:coasys:1`), read into {@link KeyLogEvent}.
  * Tolerant of fields it does not know, and of a malformed event, which becomes `op: 'unknown'`
@@ -295,6 +304,7 @@ export function readIdentityStatus(value: unknown): IdentityStatusView {
     head: readHead(status.head),
     fork: readFork(status.fork),
     storeBehind: readStoreBehind(status.storeBehind),
+    newerFormat: readNewerFormat(status.newerFormat),
   };
 }
 
@@ -348,6 +358,8 @@ export function readDevices(value: unknown): DeviceKeyView[] {
 export function unlinkSelfRefusal(error: unknown): Error {
   const message = error instanceof Error ? error.message : String(error);
   const status = rpcStatus(error);
+  // A log in a newer format is refused (its message can carry a number such as 403) before anything is written: nothing was unlinked.
+  if (isNewerFormatError(message)) return new Error(executorReason(message));
   if (status === 403 || /\b403\b/.test(message)) return new Error('This app is not allowed to unlink this computer.');
   if (message.includes('no-identity')) {
     return new Error('This computer is not linked to an identity, so there is nothing to unlink.');
