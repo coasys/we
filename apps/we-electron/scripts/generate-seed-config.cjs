@@ -139,16 +139,16 @@ function main() {
   // Write runtime settings. Separate from the port map because the main process needs these
   // before any window (or renderer, or seed loader) exists — it starts the executor first.
   const runtime = {
-    // The seed's, on this build's network: a staging app keeps its own executor data folder.
+    // The seed's, on this build's universe: a staging app keeps its own executor data folder.
     ad4mDataPath: require('../../../scripts/seed.cjs').ad4mDataPathOf(seed),
-    // The network this build belongs to: its custody sidecar's folder and secret-store names.
-    network: require('../../../scripts/seed.cjs').networkOf(),
+    // The universe this build belongs to: its custody sidecar's folder and secret-store names.
+    universe: require('../../../scripts/seed.cjs').universeOf(),
     // The port the packaged app serves its UI on, which is also its localStorage origin: one per
-    // network (production 9080, staging 9081, development 9082), so the copies on one machine do not
+    // universe (production 9080, staging 9081, development 9082), so the copies on one machine do not
     // fight over it. Read by `launcherPort` in electron/main.js.
     launcherPort: require('../../../scripts/seed.cjs').launcherPortOf(),
     // A development run keeps its config (the account registry) under the product's name, which
-    // is the packaged app's, so each network's app has its own.
+    // is the packaged app's, so each universe's app has its own.
     productName: require('../../../scripts/seed.cjs').desktopOf(seed).productName,
     // Development only: another seed's window icon, as `@we/brand` rendered it. A packaged build
     // copies the same file in beside the executor (electron-builder.config.js), so the two agree.

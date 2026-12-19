@@ -15,6 +15,8 @@ export interface HostingRateRow {
   saved: number | null;
   /** The rate in effect now: saved, else what the node bills unsaved. */
   effective: number;
+  /** `effective` as plain decimal text, for prefilling an edit field. */
+  plain: string;
   suggested: number;
   /** Shown price text, in the ledger's unit: `0.05 HF per token`, marked when unsaved. */
   summary: string;
@@ -50,6 +52,7 @@ export function meteredRateRows(
       unit: op.per,
       saved: rate,
       effective,
+      plain: plainRate(effective),
       suggested: op.suggested,
       summary: `${withUnit(plainRate(effective), unit)} ${op.per}${rate === null ? " (not saved, the node's default)" : ''}`,
     };

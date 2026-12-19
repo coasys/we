@@ -26,6 +26,8 @@ describe('hosting ledger formatting', () => {
     expect(formatAmount('12.5', 'CR')).toBe('12.50 CR');
     expect(formatAmount(1, 'CR')).toBe('1.00 CR');
     expect(formatAmount(1, '')).toBe('1.00');
+    expect(formatAmount(1020, 'HF')).toBe('1,020.00 HF');
+    expect(formatAmount('-1234567.5', 'HF')).toBe('-1,234,567.50 HF');
   });
 
   it('formats the wallet balance instead of raw JSON, in the unit the reading names if it names one', () => {

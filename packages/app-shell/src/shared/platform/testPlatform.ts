@@ -34,6 +34,10 @@ function testStorage(): TestStorage {
     entries,
     getItem: (key) => entries.get(key) ?? null,
     setItem: (key, value) => void entries.set(key, String(value)),
+    setItemDurable: (key, value) => {
+      entries.set(key, String(value));
+      return true;
+    },
     removeItem: (key) => void entries.delete(key),
   };
 }
