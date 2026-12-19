@@ -1,6 +1,6 @@
 /**
- * The Flows page in a narrow window: the open flow has the page's whole width, so its headings keep
- * their words and nothing runs past the page's edge.
+ * The Flows page in a narrow window: the open flow has the page's whole width, so its name (the
+ * scenario's "Review" flow) keeps its word and nothing runs past the page's edge.
  *
  * When the list of flows stood beside it, the list took its 240px and the open flow was left a few
  * pixels: its headings and its own name broke a letter to a line.
@@ -15,7 +15,7 @@ export async function check({ evaluate, screenshot }) {
     const find = () => {
       const walk = (root) => {
         for (const el of root.querySelectorAll('*')) {
-          if (el.localName === 'we-text' && (el.textContent ?? '').trim() === 'In use') return el;
+          if (el.localName === 'we-text' && (el.textContent ?? '').trim() === 'Review') return el;
           if (el.shadowRoot) {
             const inner = walk(el.shadowRoot);
             if (inner) return inner;
@@ -36,7 +36,7 @@ export async function check({ evaluate, screenshot }) {
     const c = document.createElement('canvas').getContext('2d');
     const cs = getComputedStyle(el);
     c.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
-    // Nothing runs past the page's right edge: not the detail pane, not the stuck record's sentence.
+    // Nothing runs past the page's right edge: not the detail pane, not a step's sentence.
     const edge = document.getElementById('mount').getBoundingClientRect().right;
     const past = [];
     const walk = (root) => {
@@ -49,14 +49,14 @@ export async function check({ evaluate, screenshot }) {
     walk(document.getElementById('mount'));
     return {
       width: el.getBoundingClientRect().width,
-      word: Math.max(...'In use'.split(' ').map((w) => c.measureText(w).width)),
+      word: Math.max(...'Review'.split(' ').map((w) => c.measureText(w).width)),
       past,
     };
   });
   await screenshot?.('narrow-flows-page');
-  if (!found) return ['no "In use" heading'];
+  if (!found) return ['no "Review" heading'];
   const problems = found.past.map((t) => `"${t}" runs past the page's right edge`);
   if (found.width + 1 < found.word)
-    problems.push(`"In use" is ${Math.round(found.width)}px wide, its longest word ${Math.round(found.word)}px`);
+    problems.push(`"Review" is ${Math.round(found.width)}px wide, its longest word ${Math.round(found.word)}px`);
   return problems;
 }

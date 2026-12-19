@@ -88,6 +88,7 @@ export {
   newFlowButton,
   NEW_FLOW_TITLE,
   startFlowButton,
+  workflowList,
   workflowModals,
   workflowPane,
   workflowsPage,

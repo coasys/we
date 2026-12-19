@@ -151,6 +151,12 @@ may take back their own ask. Who administers the space is only held to where the
 space's rules; on AD4M today every member may do all of this ([space-policy.md](./space-policy.md)).
 Archived workflows are listed on the space (`Space.archivedWorkflows`).
 
+In the flow's own view the header holds the view controls and, for whoever administers the space, a
+"More actions" menu: "Archive flow" (which asks first) or, on an archived flow, "Unarchive". The flows
+list keeps archived flows under "Show archived", each with an "Unarchive" button. The view shows the
+flow's definition only (steps, moves, requirements); the items going through it are in the space's
+views and the inspector, not here.
+
 The task-state workflow is listed and shown read-only: it is written from the space's task states. A
 record moves through any workflow by `workflows.move(workflow, record, to, note?)`, which answers what
 the ask came to (`moved`, `waiting`, `not-allowed` …), `workflows.reject` / `workflows.abstain` vote against or abstain, and `workflows.withdraw` takes back the viewer's
