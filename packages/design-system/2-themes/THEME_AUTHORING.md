@@ -259,7 +259,13 @@ removed, `@keyframes` are namespaced, and a space's theme is confined to the spa
 
 ## Matching a design
 
-To make WE look like a mockup, write a theme, not a template. In order:
+To make WE look like a mockup, write a theme, not a template. If the design has a `tokens.css`
+written with WE's variable names, start with `pnpm --filter @we/themes theme:from-tokens
+path/to/tokens.css`. It prints a theme holding the design's roles, its type families and every scale
+step that differs from WE's, and lists on stderr what it could not take. It reads the tokens only: a
+length the design's component CSS writes by hand is still yours to place, by the steps below.
+
+In order:
 
 1. **Colours.** The mockup's surfaces and text become role pins (`roles`), or a preset and a hue if
    they are close to one. Text it draws quieter than the floors goes in `belowContrastFloors`.

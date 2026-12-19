@@ -524,6 +524,7 @@ export {
   textureVars,
 } from './texture';
 export { themingReference } from './reference';
+export { themeFromTokensCss, type TokensCssTheme } from './fromTokensCss';
 export {
   currentDisplay,
   DISPLAY_AXES,
