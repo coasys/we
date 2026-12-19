@@ -1790,7 +1790,7 @@ export const CONTRACT_CASES: ContractCase[] = [
   c({
     id: 'shell.open-view-at-page',
     contract: 'shell',
-    note: 'A view opened at one of its pages says where inside it stands, as a rail lights that page.',
+    note: 'A view opened at one of its pages is up at once; where inside it stands is what its router reports, never the ask itself.',
     world: 'app',
     address: '/space/garden',
     observe: ['shell.activeView', 'shell.viewPath'],
