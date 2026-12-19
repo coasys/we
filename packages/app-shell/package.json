@@ -13,7 +13,7 @@
     "publish-templates": "tsx scripts/publishTemplates.mjs",
     "record:kernels": "tsx scripts/recordKernelVectors.ts",
     "generate-registries": "pnpm --filter @we/template-cartridges build && node scripts/generateRegistries.mjs",
-    "build:steps": "pnpm generate-registries && tsup",
+    "build:steps": "pnpm generate-registries",
     "build": "we-build",
     "pretest": "pnpm generate-registries",
     "test": "vitest run",
@@ -119,7 +119,6 @@
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "sass": "^1.107.1",
-    "tsup": "^9.0.0",
     "vite": "^8.3.5",
     "vite-plugin-solid": "^2.11.15",
     "vitest": "^5.0.5"

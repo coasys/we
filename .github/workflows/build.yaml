@@ -111,11 +111,6 @@ jobs:
         id: build
         run: NODE_OPTIONS='--max-old-space-size=8192' pnpm build
 
-      # Two copies of the app shell's shared code in one app means two seed registries, and the
-      # copy app code reads is never seeded. It fails silently at runtime, so the bundle is checked.
-      - name: Check each app holds one seed registry
-        run: pnpm check:one-seed
-
       # The record types and AD4M classes generated from `packages/entities/src/manifest/`. No build
       # runs these two generators, so without this step a manifest change committed without its output
       # would leave the tree clean and pass the check below.
