@@ -27,6 +27,7 @@ import {
   HOSTING_PUBLIC_URL_KEY,
   HOSTING_SETUP_DONE_KEY,
   NO_LEDGER,
+  type HostingDeps,
 } from '../src/shared/stores/runtime/hosting';
 import { reactivityPorts } from './support/engines';
 
@@ -122,7 +123,7 @@ describe.each(reactivityPorts)('hosting under %s', (_, makePort) => {
   function mount(
     desktop = true,
     checkServerFiles?: () => Promise<string | null>,
-    storage?: Map<string, string>,
+    storage?: Map<string, string> | NonNullable<HostingDeps['storage']>,
     withPort = true,
     now: () => number = () => Date.now(),
     live?: () => boolean,
@@ -145,11 +146,14 @@ describe.each(reactivityPorts)('hosting under %s', (_, makePort) => {
           index,
           checkServerFiles,
           live,
-          storage: storage && {
-            getItem: (k) => storage.get(k) ?? null,
-            setItem: (k, v) => void storage.set(k, v),
-            removeItem: (k) => void storage.delete(k),
-          },
+          storage:
+            storage instanceof Map
+              ? {
+                  getItem: (k) => storage.get(k) ?? null,
+                  setItem: (k, v) => void storage.set(k, v),
+                  removeItem: (k) => void storage.delete(k),
+                }
+              : storage,
         });
       }),
     );
@@ -1131,6 +1135,267 @@ describe.each(reactivityPorts)('hosting under %s', (_, makePort) => {
     } finally {
       vi.useRealTimers();
     }
+  });
+  it('orders the users polls by issue, and drops an older read’s late failure', async () => {
+    vi.useFakeTimers();
+    try {
+      const { flow, node } = mount(
+        true,
+        undefined,
+        undefined,
+        true,
+        () => Date.now(),
+        () => true,
+      );
+      const listed = (id: string, credits: string) => [
+        { email: `${id}@x.z`, id, lastSeen: null, credits, freeAccess: false, walletAddress: null },
+      ];
+      vi.mocked(node.users).mockResolvedValue(listed('did:a', '1'));
+      await flow.hostingSetEnabled(true);
+      await flow.hostingLoad();
+      // Two polls, both deferred: the earlier one lands first, the later fresher one overwrites it.
+      let releaseA!: (u: HostingUser[]) => void;
+      let releaseB!: (u: HostingUser[]) => void;
+      vi.mocked(node.users).mockImplementationOnce(() => new Promise((r) => (releaseA = r)));
+      vi.advanceTimersByTime(60_000);
+      vi.mocked(node.users).mockImplementationOnce(() => new Promise((r) => (releaseB = r)));
+      vi.advanceTimersByTime(60_000);
+      releaseA(listed('did:mid', '2'));
+      releaseB(listed('did:new', '3'));
+      await vi.waitFor(() => expect(flow.hostingUsers().map((u) => u.id)).toEqual(['did:new']));
+      // A failure older than the newest applied read marks nothing and reaches no error line.
+      let refuseC!: (e: unknown) => void;
+      vi.mocked(node.users).mockImplementationOnce(() => new Promise((_, j) => (refuseC = j)));
+      vi.advanceTimersByTime(60_000);
+      vi.mocked(node.users).mockResolvedValue(listed('did:final', '4'));
+      vi.advanceTimersByTime(60_000);
+      await vi.waitFor(() => expect(flow.hostingUsers().map((u) => u.id)).toEqual(['did:final']));
+      refuseC(new Error('users down'));
+      await vi.waitFor(() => expect(flow.hostingUsersRead()).toBe('ok'));
+      await Promise.resolve();
+      expect(flow.hostingWizard().stepErrors.dashboard).toBeUndefined();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+  it('reports a failed poll read on the dashboard and clears it on the next success', async () => {
+    vi.useFakeTimers();
+    try {
+      const { flow, node } = mount(
+        true,
+        undefined,
+        undefined,
+        true,
+        () => Date.now(),
+        () => true,
+      );
+      vi.mocked(node.snapshot).mockResolvedValue({ ...snapshot, joined: true });
+      vi.mocked(node.wallet).mockResolvedValue({
+        agentKey: 'uhCAkSelf',
+        balance: { amount: '4', unit: null, readable: '' },
+      });
+      vi.mocked(node.history).mockResolvedValue({ entries: [], readable: '' });
+      await flow.hostingSetEnabled(true);
+      await flow.hostingLoad();
+      expect(flow.hostingWizard().stepErrors.dashboard).toBeUndefined();
+      // The users read fails under the poll: the rows stay, and the dashboard names it.
+      vi.mocked(node.users).mockRejectedValueOnce(new Error('users down'));
+      vi.advanceTimersByTime(60_000);
+      await vi.waitFor(() => expect(flow.hostingWizard().stepErrors.dashboard).toContain('users down'));
+      expect(flow.hostingUsersRead()).toBe('failed');
+      // The wallet read reports the same way; its own next success clears its own error.
+      vi.mocked(node.wallet).mockRejectedValueOnce(new Error('wallet down'));
+      vi.advanceTimersByTime(60_000);
+      await vi.waitFor(() => expect(flow.hostingWizard().stepErrors.dashboard).toContain('wallet down'));
+      expect(flow.hostingWizard().stepErrors.dashboard).not.toContain('users down');
+      vi.advanceTimersByTime(60_000);
+      await vi.waitFor(() => expect(flow.hostingWizard().stepErrors.dashboard).toBeUndefined());
+      expect(flow.hostingUsersRead()).toBe('ok');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+  it('keeps polling the node after the index sign-out', async () => {
+    vi.useFakeTimers();
+    try {
+      const { flow, node } = mount(
+        true,
+        undefined,
+        undefined,
+        true,
+        () => Date.now(),
+        () => true,
+      );
+      await flow.hostingSetEnabled(true);
+      vi.mocked(node.users).mockClear();
+      // The poll belongs to the node and its port, not to the index session: signing out of the
+      // index ends the account session, not the page's own reads of the node.
+      flow.hostingSignOut();
+      vi.advanceTimersByTime(60_000);
+      await vi.waitFor(() => expect(node.users).toHaveBeenCalled());
+      vi.advanceTimersByTime(60_000);
+      await vi.waitFor(() => expect(node.users).toHaveBeenCalledTimes(2));
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+  it('a successful poll does not lift the stale guard after an unconfirmed write', async () => {
+    vi.useFakeTimers();
+    try {
+      const { flow, node } = mount(
+        true,
+        undefined,
+        undefined,
+        true,
+        () => Date.now(),
+        () => true,
+      );
+      vi.mocked(node.users).mockResolvedValue([
+        { email: 't@x.z', id: 'did:t', lastSeen: null, credits: '5', freeAccess: false, walletAddress: null },
+      ]);
+      await flow.hostingSetEnabled(true);
+      await flow.hostingLoad();
+      // The write committed but its re-read failed: the list may not show the change it holds.
+      vi.mocked(node.users).mockRejectedValueOnce(new Error('read down'));
+      const saved = await flow.hostingSetUserCredits('did:t', '50');
+      expect(saved).toMatchObject({ status: 'refused', why: 'failed' });
+      expect(node.setUserCredits).toHaveBeenCalledWith('did:t', 50);
+      // A quiet poll refreshes the rows — and must not wave the next write through anyway.
+      vi.mocked(node.users).mockResolvedValue([
+        { email: 't@x.z', id: 'did:t', lastSeen: null, credits: '7', freeAccess: false, walletAddress: null },
+      ]);
+      vi.advanceTimersByTime(60_000);
+      await vi.waitFor(() => expect(flow.hostingUserRows()[0].credits).toBe('7'));
+      const stale = await flow.hostingSetUserCredits('did:t', '50');
+      expect(stale).toMatchObject({ status: 'refused', why: 'stale' });
+      expect(node.setUserCredits).toHaveBeenCalledTimes(1);
+      // The write that reads first and refuses once keeps the guard; a retry writes against it.
+      const done = await flow.hostingSetUserCredits('did:t', '9');
+      expect(done).toMatchObject({ status: 'done' });
+      expect(node.setUserCredits).toHaveBeenLastCalledWith('did:t', 9);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+  it('keeps an older read’s history when a fresher one answered only the wallet', async () => {
+    vi.useFakeTimers();
+    try {
+      const { flow, node } = mount(
+        true,
+        undefined,
+        undefined,
+        true,
+        () => Date.now(),
+        () => true,
+      );
+      vi.mocked(node.snapshot).mockResolvedValue({ ...snapshot, joined: true });
+      vi.mocked(node.wallet).mockResolvedValue({
+        agentKey: 'uhCAkSelf',
+        balance: { amount: '1', unit: null, readable: '' },
+      });
+      vi.mocked(node.history).mockResolvedValue({ entries: [], readable: '' });
+      await flow.hostingSetEnabled(true);
+      await flow.hostingLoad();
+      // The poll's read answers the wallet now and the history late; a manual refresh lands in
+      // between — its wallet answer is the newest, its history a rejected read.
+      let releaseHistory!: (h: HostingHistory) => void;
+      vi.mocked(node.wallet)
+        .mockResolvedValueOnce({ agentKey: 'uhCAkOld', balance: { amount: '3', unit: null, readable: '' } })
+        .mockResolvedValue({ agentKey: 'uhCAkSelf', balance: { amount: '9', unit: null, readable: '' } });
+      vi.mocked(node.history)
+        .mockImplementationOnce(() => new Promise((r) => (releaseHistory = r)))
+        .mockRejectedValueOnce(new Error('history down'));
+      vi.advanceTimersByTime(60_000);
+      const refusedRead = await flow.hostingLoadWallet();
+      expect(refusedRead).toMatchObject({ status: 'refused' });
+      expect(flow.hostingWizard().stepErrors.dashboard).toContain('history down');
+      // The older read lands last: its history is newer than any history answer so far and still
+      // fills; its wallet answer is older than the applied one and is dropped.
+      releaseHistory({
+        entries: [toLedgerEntry({ amount: '2', direction: 'incoming', counterparty: 'uhCAkX' })],
+        readable: '',
+      });
+      await vi.waitFor(() => expect(flow.hostingWalletView().entries).toHaveLength(1));
+      expect(flow.hostingWalletView().entries[0].amount).toBe('+2.00 HF');
+      expect(flow.hostingWalletView().balance).toBe('9.00 HF');
+      expect(flow.hostingWalletView().address).toBe('uhCAkSelf');
+      expect(flow.hostingWizard().stepErrors.dashboard).toContain('history down');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+  it('answers Verify as a refusal when the address did not verify', async () => {
+    const { flow, node } = mount();
+    await flow.hostingSetEnabled(true);
+    // An address the node's own endpoint check refuses: no probe ran, and the call is not done.
+    const refusedAddress = await flow.hostingVerifyReachability('https://user:secret@host.example/?token=abc');
+    expect(refusedAddress).toMatchObject({ status: 'refused', why: 'unverified' });
+    expect(node.checkReachable).not.toHaveBeenCalled();
+    // A probe that fails is a refusal too — the status line stays the only error surface.
+    vi.mocked(node.checkReachable).mockRejectedValueOnce(new Error('TLS failed'));
+    const unverified = await flow.hostingVerifyReachability('https://host.example');
+    expect(unverified).toMatchObject({ status: 'refused', why: 'unverified' });
+    expect(flow.hostingError()).toBe('');
+    expect(flow.hostingReachability().status).toContain('TLS failed');
+    expect(flow.hostingReachability().outcome).toBe('failure');
+    // And one that verifies still answers done.
+    const verified = await flow.hostingVerifyReachability('https://host.example');
+    expect(verified).toMatchObject({ status: 'done' });
+    expect(flow.hostingReachability().verified).toBe(true);
+  });
+  it('a failed read-back for a replaced connection does not mark the new one stale', async () => {
+    const { flow, node, setActive } = mount();
+    let refuseUsers!: (e: unknown) => void;
+    vi.mocked(node.users).mockImplementationOnce(
+      () => new Promise<HostingUser[]>((_, reject) => (refuseUsers = reject)),
+    );
+    const pending = flow.hostingSetUserFreeAccess('did:x', true);
+    // The write committed on the old connection; only its read-back is in flight when the port moves.
+    await vi.waitFor(() => expect(node.users).toHaveBeenCalledTimes(1));
+    const fresh = port();
+    setActive(fresh);
+    refuseUsers(new Error('read down'));
+    await pending;
+    // The next per-user write on the new connection is not sent through the stale dance: the mark
+    // belonged to the connection whose read-back failed.
+    vi.mocked(fresh.users).mockResolvedValue([
+      { email: 'x@y.z', id: 'did:x', lastSeen: null, credits: '1', freeAccess: false, walletAddress: null },
+    ]);
+    const outcome = await flow.hostingSetUserFreeAccess('did:x', true);
+    expect(outcome).toMatchObject({ status: 'done' });
+    expect(fresh.setUserFreeAccess).toHaveBeenCalledWith('did:x', true);
+  });
+  it('says when the payout address is kept only for the page', async () => {
+    // The browser's storage falls back to page memory when localStorage refuses the write: the
+    // message must not claim a durable save then.
+    const kept = new Map<string, string>();
+    const { flow } = mount(true, undefined, {
+      getItem: (k) => kept.get(k) ?? null,
+      setItem: (k, v) => void kept.set(k, v),
+      removeItem: (k) => void kept.delete(k),
+      setItemDurable: (k, v) => (kept.set(k, v), false),
+    });
+    const address = `uhCAk${'e'.repeat(48)}`;
+    await flow.hostingSetPayoutAddress(address);
+    expect(flow.hostingPayoutAddress()).toBe(address);
+    expect(flow.hostingWizard().progress).toContain('this page only');
+    await flow.hostingSetPayoutAddress('');
+    expect(flow.hostingWizard().progress).toContain('this page only');
+    // No storage at all keeps it for the page the same way.
+    const bare = mount();
+    await bare.flow.hostingSetPayoutAddress(address);
+    expect(bare.flow.hostingPayoutAddress()).toBe(address);
+    expect(bare.flow.hostingWizard().progress).toContain('this page only');
+    // A write the storage port does report as durable claims the save.
+    const durable = new Map<string, string>();
+    const saved = mount(true, undefined, {
+      getItem: (k) => durable.get(k) ?? null,
+      setItem: (k, v) => void durable.set(k, v),
+      removeItem: (k) => void durable.delete(k),
+      setItemDurable: (k, v) => (durable.set(k, v), true),
+    });
+    await saved.flow.hostingSetPayoutAddress(address);
+    expect(saved.flow.hostingWizard().progress).toContain('saved on this device');
   });
   it('drops a per-user re-read that lands after the connection changed', async () => {
     const { flow, node, setActive } = mount();

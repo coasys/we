@@ -188,7 +188,7 @@ export interface HostingDeps {
    * Keeps the public URL across node restarts and app starts — only one the node's endpoint check
    * accepted, so a typed draft with credentials in it never reaches storage.
    */
-  storage?: Pick<PlatformStorage, 'getItem' | 'setItem' | 'removeItem'>;
+  storage?: Pick<PlatformStorage, 'getItem' | 'setItem' | 'removeItem' | 'setItemDurable'>;
   port: () => HostingAdminPort | undefined;
   /** Separate UI gate: a web connection never acquires the desktop's operator area. */
   desktop: boolean;
@@ -340,11 +340,17 @@ export function createHosting(deps: HostingDeps): HostingMembers {
    * first, then refuse once, so nothing is written against a value the node no longer holds.
    */
   let usersStale = false;
-  /** Counts successful users applications: a poll answer older than the newest one is dropped. */
+  /**
+   * Issue/apply ordering for the users reads: an answer or failure older than the newest applied
+   * read is dropped. Failures do not order — a fresher answer outranks an older read's miss, but
+   * an older read's late answer still fills what no newer one gave.
+   */
+  let usersIssuedSeq = 0;
   let usersAppliedSeq = 0;
-  /** Issue/apply ordering for the wallet+history read, against superseded answers. */
+  /** The same ordering for the wallet+history read, kept per resource: wallet and history each. */
   let walletIssuedSeq = 0;
   let walletAppliedSeq = 0;
+  let historyAppliedSeq = 0;
   /** Free-access writes in flight (or committed but not yet re-read), keyed by DID. */
   const [pendingFree, setPendingFree] = r.signal<ReadonlyMap<string, boolean>>(new Map());
   /** The ledger's names, or null on a node with none. */
@@ -452,7 +458,7 @@ export function createHosting(deps: HostingDeps): HostingMembers {
    */
   async function run(
     label: string,
-    fn: (port: HostingAdminPort, current: () => boolean) => Promise<void>,
+    fn: (port: HostingAdminPort, current: () => boolean) => Promise<ActionOutcome | void>,
   ): Promise<ActionOutcome> {
     if (r.untrack(busy) || !allowed()) return refused('busy');
     const port = deps.port();
@@ -465,7 +471,7 @@ export function createHosting(deps: HostingDeps): HostingMembers {
     setErrorStep(null);
     setProgress(label);
     try {
-      await fn(port, current);
+      const outcome = await fn(port, current);
       if (current() && label !== 'Reading this node…') {
         const next = { ...r.untrack(loadErrors) };
         delete next[step];
@@ -475,7 +481,7 @@ export function createHosting(deps: HostingDeps): HostingMembers {
         if (step === 'prices' && modelsError) next.prices = modelsError;
         setLoadErrors(next);
       }
-      return done();
+      return outcome ?? done();
     } catch (e) {
       if (current()) {
         const refusal = port.explainRefusal?.(e) ?? null;
@@ -529,24 +535,28 @@ export function createHosting(deps: HostingDeps): HostingMembers {
 
   /**
    * The dashboard's own reads: the wallet and its history, as the template's wallet card shows
-   * them. An answer issued before a newer one was applied is dropped, so a quiet poll cannot
-   * overwrite a fresher read.
+   * them. Each resource keeps its own applied order: an answer issued before a newer one was
+   * applied for that resource is dropped — a quiet poll cannot overwrite a fresher read — while
+   * an older read still fills the resource a newer one never answered. A rejection reports only
+   * while nothing fresher answered that resource since.
    */
   async function readWallet(ledger: NonNullable<HostingAdminPort['ledger']>, current: () => boolean): Promise<void> {
     const seq = ++walletIssuedSeq;
     const results = await Promise.allSettled([ledger.wallet(), ledger.history()]);
-    if (!current() || seq < walletAppliedSeq) return;
-    if (results[0].status === 'fulfilled') {
-      setRawWallet(results[0].value);
+    if (!current() || (seq <= walletAppliedSeq && seq <= historyAppliedSeq)) return;
+    const [walletResult, historyResult] = results;
+    if (walletResult.status === 'fulfilled' && seq > walletAppliedSeq) {
+      setRawWallet(walletResult.value);
+      walletAppliedSeq = seq;
     }
-    if (results[1].status === 'fulfilled') {
-      setRawHistory(results[1].value);
+    if (historyResult.status === 'fulfilled' && seq > historyAppliedSeq) {
+      setRawHistory(historyResult.value);
+      historyAppliedSeq = seq;
     }
-    // Only an answered read orders: a fully failed one must not block an older read still flying.
-    if (results.some((result) => result.status === 'fulfilled')) walletAppliedSeq = seq;
-    const failure = results.find((result) => result.status === 'rejected');
-    if (failure?.status === 'rejected') throw failure.reason;
-    if (readErrors.wallet !== undefined) {
+    if (walletResult.status === 'rejected' && seq > walletAppliedSeq) throw walletResult.reason;
+    if (historyResult.status === 'rejected' && seq > historyAppliedSeq) throw historyResult.reason;
+    // Only the newest read's clean answer clears the recorded failure — never an older one landing late.
+    if (seq === walletIssuedSeq && readErrors.wallet !== undefined) {
       delete readErrors.wallet;
       syncDashboardError();
     }
@@ -560,7 +570,8 @@ export function createHosting(deps: HostingDeps): HostingMembers {
   }
   /**
    * The reachability check: the node's endpoint check, then the files the server settings name,
-   * then the HTTPS/WSS probe with its time limits. `background` is the automatic re-check of a
+   * then the HTTPS/WSS probe with its time limits. Answers whether the address verified — every
+   * failure already said why on the status line. `background` is the automatic re-check of a
    * restored address: it says when it verified, and leaves the progress line alone.
    */
   async function probeReachability(
@@ -568,7 +579,7 @@ export function createHosting(deps: HostingDeps): HostingMembers {
     input: string,
     current: () => boolean,
     background: boolean,
-  ): Promise<void> {
+  ): Promise<boolean> {
     setPublicUrl(input);
     setVerifiedUrl('');
     setVerifiedReach('');
@@ -581,7 +592,7 @@ export function createHosting(deps: HostingDeps): HostingMembers {
       setReachabilityOutcome('failure');
       setReachabilityStatus(error instanceof Error ? error.message : String(error));
       if (!background) setProgress('');
-      return;
+      return false;
     }
     if (storablePublicUrl(input, port)) deps.storage?.setItem(HOSTING_PUBLIC_URL_KEY, input);
     setReachabilityStatus(background ? 'Checking…' : 'Checking HTTPS and WSS…');
@@ -594,16 +605,16 @@ export function createHosting(deps: HostingDeps): HostingMembers {
           .checkServerFiles()
           .catch((e: unknown) => `The files could not be checked: ${e instanceof Error ? e.message : String(e)}`)
       : null;
-    if (!current() || attempt !== probeGeneration) return;
+    if (!current() || attempt !== probeGeneration) return false;
     if (fileProblem) {
       setReachabilityStatus(fileProblem);
       setReachabilityOutcome('failure');
       if (!background) setProgress('');
-      return;
+      return false;
     }
     try {
       const result = await port.checkReachable(input, { timers: deps.timers });
-      if (!current() || attempt !== probeGeneration || publicUrl() !== input) return;
+      if (!current() || attempt !== probeGeneration || publicUrl() !== input) return false;
       setVerifiedUrl(input);
       setVerifiedReach(result.reach);
       setRestoredUrl(input);
@@ -617,6 +628,7 @@ export function createHosting(deps: HostingDeps): HostingMembers {
             : `Verified HTTPS and WSS from this browser: ${result.https}. Also test from another network.`,
       );
       if (!background) setProgress('Connectivity verified. Continue to your dashboard.');
+      return true;
     } catch (error) {
       // The status line is this step's error surface: reporting it through hostingError too
       // would draw the same failure twice, once under the button and once at the card's foot.
@@ -625,6 +637,7 @@ export function createHosting(deps: HostingDeps): HostingMembers {
         setReachabilityStatus(error instanceof Error ? error.message : String(error));
         if (!background) setProgress('');
       }
+      return false;
     }
   }
   /**
@@ -660,6 +673,7 @@ export function createHosting(deps: HostingDeps): HostingMembers {
       // Independent reads: an unjoined wallet must not hide host rates or the signup form.
       const account = session;
       const ledger = port.ledger ?? null;
+      const usersSeq = ++usersIssuedSeq;
       const answers = await Promise.allSettled([
         // A node with no ledger hosts for free only: nothing to read of a wallet.
         ledger ? ledger.snapshot() : Promise.resolve(null),
@@ -679,13 +693,8 @@ export function createHosting(deps: HostingDeps): HostingMembers {
         modeKnown = true;
       }
       if (answers[2].status === 'fulfilled') setRates(answers[2].value);
-      if (answers[3].status === 'fulfilled') {
-        acceptUsers(answers[3].value);
-      } else {
-        const reason: unknown = answers[3].reason;
-        readErrors.users = reason instanceof Error ? reason.message : String(reason);
-        setUsersRead('failed');
-      }
+      if (answers[3].status === 'fulfilled') applyUsersRead(usersSeq, answers[3].value);
+      else failUsersRead(usersSeq, answers[3].reason, true);
       if (answers[4].status === 'fulfilled') setTerms(answers[4].value);
       else setTerms(null); // Cannot accept stale terms after a failed reload.
       if (answers[5].status === 'fulfilled') {
@@ -749,19 +758,22 @@ export function createHosting(deps: HostingDeps): HostingMembers {
     });
   }
   /**
-   * One successful users read applied: rows and the read clock, the read's own error cleared, the
-   * stale mark lifted, the in-flight writes settled by it dropped — and the pending transfer
-   * review voided when it resolved a hosted user's email whose wallet moved or went. A
-   * literal-address review is untouched: no users read can invalidate an address.
+   * One users read's answer, applied while it is still the newest issued: a read issued before a
+   * fresher one was applied is dropped, not written over it. Applies rows and the read clock,
+   * drops the in-flight writes the answer settles, and voids the pending transfer review when it
+   * resolved a hosted user's email whose wallet moved or went. A literal-address review is
+   * untouched: no users read can invalidate an address. The stale mark survives: only the re-read
+   * `requireFreshUsers` asks for lifts it, so a poll's refresh cannot wave the next write through.
    */
-  function acceptUsers(next: HostingUser[]): void {
-    usersAppliedSeq++;
+  function applyUsersRead(seq: number, next: HostingUser[]): void {
+    if (seq <= usersAppliedSeq) return;
+    usersAppliedSeq = seq;
     setUsers(next);
     setReadAt(clock());
     setUsersRead('ok');
-    usersStale = false;
     if (r.untrack(pendingFree).size > 0) setPendingFree(new Map());
-    if (readErrors.users !== undefined) {
+    // Only the newest read's answer clears the recorded failure — never an older one landing late.
+    if (seq === usersIssuedSeq && readErrors.users !== undefined) {
       delete readErrors.users;
       syncDashboardError();
     }
@@ -775,17 +787,32 @@ export function createHosting(deps: HostingDeps): HostingMembers {
     }
   }
 
+  /**
+   * A users read's failure, ordered like an answer: one older than the newest applied read marks
+   * nothing. `report` also names the cause on the dashboard's read error; a re-read's cause after
+   * a write is the action's own refusal instead, so it is not recorded twice.
+   */
+  function failUsersRead(seq: number, error: unknown, report: boolean): void {
+    if (seq <= usersAppliedSeq) return;
+    setUsersRead('failed');
+    if (report) {
+      readErrors.users = error instanceof Error ? error.message : String(error);
+      syncDashboardError();
+    }
+  }
+
   /** Re-reads the users after a per-user change; the review's recipient may name one of them. */
   async function rereadUsers(port: HostingAdminPort, current: () => boolean): Promise<void> {
+    const seq = ++usersIssuedSeq;
     let next: HostingUser[];
     try {
       next = await port.users();
     } catch (e) {
-      if (current()) setUsersRead('failed');
+      if (current()) failUsersRead(seq, e, false);
       throw e;
     }
     if (!current()) return;
-    acceptUsers(next);
+    applyUsersRead(seq, next);
   }
 
   /**
@@ -800,10 +827,16 @@ export function createHosting(deps: HostingDeps): HostingMembers {
     return error;
   }
 
-  /** Before a per-user write after a saved change's re-read failed: read once, then refuse once. */
+  /**
+   * Before a per-user write after a saved change's re-read failed: read once, then refuse once.
+   * Only this requested read lifts the stale mark — a successful poll refreshes the rows but must
+   * not wave the next write through, since the committed write it guards against may not be the
+   * one the rows happen to show.
+   */
   async function requireFreshUsers(port: HostingAdminPort, current: () => boolean): Promise<void> {
     if (!usersStale) return;
     await rereadUsers(port, current);
+    usersStale = false;
     if (current()) throw staleUsersError();
   }
 
@@ -815,28 +848,33 @@ export function createHosting(deps: HostingDeps): HostingMembers {
     setPendingFree(next);
   }
   // The open page's quiet refresh: users and wallet only, outside `run`, so forms are not disabled
-  // every minute. A failed read keeps what was shown; the next full load reports it. An answer
-  // issued before a fresher users read was applied is dropped, not written over it.
+  // every minute. The poll belongs to the node, not the index session: signing out of the index
+  // does not stop it — a replaced port does. A failed read is added to the dashboard's read error,
+  // cleared by that resource's own next success, and an answer issued before a fresher read was
+  // applied is dropped, not written over it.
   r.effect(() => {
     if (!deps.live?.() || enabled() !== true || !allowed()) return;
     const port = deps.port();
     if (!port) return;
-    const epoch = generation;
     const id = deps.timers.setInterval(() => {
-      if (r.untrack(busy) || epoch !== generation || deps.port() !== port) return;
-      const current = () => epoch === generation && deps.port() === port && !r.untrack(busy);
-      const seq = usersAppliedSeq;
+      if (r.untrack(busy) || deps.port() !== port) return;
+      const current = () => deps.port() === port && !r.untrack(busy);
+      const seq = ++usersIssuedSeq;
       void port
         .users()
         .then((next) => {
-          if (!current() || seq !== usersAppliedSeq) return;
-          acceptUsers(next);
+          if (current()) applyUsersRead(seq, next);
         })
-        .catch(() => {
-          if (current()) setUsersRead('failed');
+        .catch((e: unknown) => {
+          if (current()) failUsersRead(seq, e, true);
         });
       const ledger = port.ledger;
-      if (ledger && r.untrack(snapshot)?.joined === true) void readWallet(ledger, current).catch(() => undefined);
+      if (ledger && r.untrack(snapshot)?.joined === true)
+        void readWallet(ledger, current).catch((e: unknown) => {
+          if (!current()) return;
+          readErrors.wallet = e instanceof Error ? e.message : String(e);
+          syncDashboardError();
+        });
     }, HOSTING_POLL_MS);
     r.onCleanup(() => deps.timers.clearInterval(id));
   });
@@ -881,7 +919,10 @@ export function createHosting(deps: HostingDeps): HostingMembers {
     hostingVerifyReachability: (input) =>
       run('Checking public HTTPS and WSS…', async (port, current) => {
         setEditing('reachability');
-        await probeReachability(port, input, current, false);
+        // A probe that did not verify is a refusal, not a done — the status line already says why.
+        return (await probeReachability(port, input, current, false))
+          ? done()
+          : refused('unverified', r.untrack(reachabilityStatus));
       }),
     hostingRecheckReachability: () => recheckInBackground(),
     hostingUpdateListingUrl: (name, description = '', location = '') =>
@@ -1116,8 +1157,9 @@ export function createHosting(deps: HostingDeps): HostingMembers {
           await rereadUsers(port, current);
         } catch (e) {
           // The write committed but the list could not be re-read: it may be stale now, and the
-          // pending flag keeps the acknowledged value on the row until a fresh read lands.
-          usersStale = true;
+          // pending flag keeps the acknowledged value on the row until a fresh read lands. A
+          // read-back that failed for a replaced connection marks nothing — the reset owns it.
+          if (current()) usersStale = true;
           throw new Error(
             `The node saved the change, but the user list could not be re-read: ${e instanceof Error ? e.message : String(e)}`,
           );
@@ -1144,8 +1186,9 @@ export function createHosting(deps: HostingDeps): HostingMembers {
           await rereadUsers(port, current);
         } catch (e) {
           // The write committed but the list could not be re-read: it may be stale now, and the
-          // next per-user write must read first rather than overwrite the intervening state.
-          usersStale = true;
+          // next per-user write must read first rather than overwrite the intervening state. A
+          // read-back that failed for a replaced connection marks nothing — the reset owns it.
+          if (current()) usersStale = true;
           throw new Error(
             `The node saved the change, but the user list could not be re-read: ${e instanceof Error ? e.message : String(e)}`,
           );
@@ -1160,8 +1203,22 @@ export function createHosting(deps: HostingDeps): HostingMembers {
           throw new Error(`That is not an address on ${currency()}. Expected ${ledgerOf(port).addressHint}.`);
         if (!current()) return Promise.resolve();
         setPayout(address);
-        deps.storage?.setItem(HOSTING_PAYOUT_ADDRESS_KEY, address);
-        setProgress(address ? 'Payout address saved on this device.' : 'Payout address removed.');
+        // Where the storage port can say, a write kept only in page memory is kept for the page —
+        // the message must not claim a durable save. A port that cannot say gets the plain write.
+        const durable =
+          deps.storage === undefined
+            ? false
+            : (deps.storage.setItemDurable?.(HOSTING_PAYOUT_ADDRESS_KEY, address) ??
+              (deps.storage.setItem(HOSTING_PAYOUT_ADDRESS_KEY, address), undefined));
+        setProgress(
+          address
+            ? durable === false
+              ? 'Payout address kept for this page only — a restart loses it.'
+              : 'Payout address saved on this device.'
+            : durable === false
+              ? 'Payout address cleared for this page only — a stored one may return after a restart.'
+              : 'Payout address removed.',
+        );
         return Promise.resolve();
       }),
     hostingTransferReview: r.memo(() => {
