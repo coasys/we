@@ -74,6 +74,7 @@ export type HostingMembers = Pick<
   | 'hostingSaveSuggestedRates'
   | 'hostingEarnings'
   | 'hostingTransferReview'
+  | 'hostingTransferRecipient'
   | 'hostingReviewTransfer'
   | 'hostingCancelTransfer'
   | 'hostingConfirmTransfer'
@@ -857,15 +858,19 @@ export function createHosting(deps: HostingDeps): HostingMembers {
     setUsers(next);
     setUsersRead('ok');
     // A read issued at or before a pending write's commit may answer pre-write rows: it settles
-    // nothing. Only a read issued since the write landed drops its flag.
+    // nothing. Only a read issued since the write landed drops its flag — a flag whose write has
+    // not committed yet (the preflight read is in flight) has no seq entry and is settled by
+    // nobody's answer but its own outcome.
     const pending = r.untrack(pendingFree);
     if (pending.size > 0) {
       const settled = new Map(pending);
-      for (const did of pending.keys())
-        if (seq > (pendingFreeSeq.get(did) ?? -1)) {
+      for (const did of pending.keys()) {
+        const issued = pendingFreeSeq.get(did);
+        if (issued !== undefined && seq > issued) {
           settled.delete(did);
           pendingFreeSeq.delete(did);
         }
+      }
       if (settled.size !== pending.size) setPendingFree(settled);
     }
     // Only the newest read's answer clears the recorded failure — never an older one landing late.
@@ -1298,12 +1303,19 @@ export function createHosting(deps: HostingDeps): HostingMembers {
     hostingSetUserFreeAccess: (did, on) =>
       run(on ? 'Giving free access…' : 'Ending free access…', async (port, current) => {
         if (!did) throw new Error('Choose a hosted user.');
-        await requireFreshUsers(port, current);
-        if (!current()) return cancelled();
         // we-switch flips its own checked property before dispatching: the pending flag is the
-        // optimistic value, dropped again on refusal or settled by the re-read on success.
+        // optimistic value. It goes on before the preflight read so that a refusal there — a
+        // failed re-read as much as a refused write — draws the stored value back onto the
+        // switch, not just a refusal of the write itself. A successful preflight's read settles
+        // it, and the stale refusal that follows lands on the fresh rows.
         pendingFlag(did, on);
         try {
+          await requireFreshUsers(port, current);
+          if (!current()) {
+            // A cancelled attempt keeps no flag: the port's own reset owns what it held.
+            pendingFlag(did, null);
+            return cancelled();
+          }
           await port.setUserFreeAccess(did, on);
         } catch (e) {
           pendingFlag(did, null);
@@ -1389,6 +1401,7 @@ export function createHosting(deps: HostingDeps): HostingMembers {
       const t = transfer();
       return t ? describeTransfer(t, unit()) : '';
     }),
+    hostingTransferRecipient: r.memo(() => transfer()?.recipient ?? ''),
     hostingReviewTransfer: (recipient, amount) =>
       run('Checking transfer…', (port, current) => {
         // A refused replacement must not leave the previous review confirmable.

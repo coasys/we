@@ -118,9 +118,11 @@ describe('the send card', () => {
     const cancels = JSON.stringify(sendSection).match(/hostingCancelTransfer/g) ?? [];
     expect(cancels.length).toBeGreaterThanOrEqual(3);
     const schema = JSON.stringify(sendSection);
+    // Each shortcut compares the review's own resolved recipient — the draft field was already
+    // overwritten by then, so comparing it would keep a stale review.
     for (const condition of [
-      'local.hostingTransferTo != weApp.runtime.hostingPayoutAddress',
-      'local.hostingTransferTo != payee.email',
+      'weApp.runtime.hostingTransferRecipient != weApp.runtime.hostingPayoutAddress',
+      'weApp.runtime.hostingTransferRecipient != payee.walletAddress',
     ]) {
       expect(schema).toContain(condition);
     }

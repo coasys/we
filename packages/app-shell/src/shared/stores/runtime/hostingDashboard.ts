@@ -46,7 +46,13 @@ export interface HostingDashboardView {
   earnedScope: string;
   /** The node's spendable balance, `2.10 HF`; empty when the ledger names no amount. */
   balance: string;
-  /** The same balance as a plain decimal, for a payout's amount; empty when unknown. */
+  /** The unit `balance` was read in — the ledger's own when the reading named none; empty without an amount. */
+  balanceUnit: string;
+  /**
+   * The same balance as a plain decimal, for a payout's amount — only while it was read in the
+   * ledger's unit (or named none, which the ledger's own stands in for): a balance in another
+   * unit is shown in `balance`, never prepared as an amount in that unit. Empty when unknown.
+   */
   balanceAmount: string;
   attention: HostingAttention[];
   /** The last few incoming payments, newest first. */
@@ -97,6 +103,10 @@ export function deriveHostingDashboard(s: {
 }): HostingDashboardView {
   const online = s.users.filter((u) => isOnline(u.lastSeen, s.now));
   const amount = s.balance?.amount ?? null;
+  // A reading that names no unit is in the ledger's own (the documented default); one that names
+  // another stays displayable but is never the payout shortcut's amount.
+  const readUnit = s.balance?.unit ?? s.unit;
+  const inLedgerUnit = readUnit.toUpperCase() === s.unit.toUpperCase();
   return {
     usersRead: s.usersRead,
     users: s.users.length,
@@ -108,8 +118,9 @@ export function deriveHostingDashboard(s: {
     })),
     earned: s.earnings ? s.earnings.total : '',
     earnedScope: s.earnings ? s.earnings.scope : '',
-    balance: amount === null ? '' : formatAmount(amount, s.balance?.unit ?? s.unit),
-    balanceAmount: amount ?? '',
+    balance: amount === null ? '' : formatAmount(amount, readUnit),
+    balanceUnit: amount === null ? '' : readUnit,
+    balanceAmount: amount !== null && inLedgerUnit ? amount : '',
     attention: needsAttention(s),
     recent: s.earnings?.recent ?? [],
   };

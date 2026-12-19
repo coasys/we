@@ -152,6 +152,8 @@ export interface RuntimeStore {
   hostingDashboard: Accessor<HostingDashboardView>;
   /** The pending transfer, described; empty when none awaits confirmation. */
   hostingTransferReview: Accessor<string>;
+  /** The pending transfer's resolved recipient (a hosted user's email already read as their wallet address); empty when none. */
+  hostingTransferRecipient: Accessor<string>;
   hostingReviewTransfer: (recipient: string, amount: string) => Promise<ActionOutcome>;
   hostingCancelTransfer: () => void;
   hostingConfirmTransfer: (confirmation: string) => Promise<ActionOutcome>;
@@ -361,6 +363,12 @@ export interface RuntimeShell {
   closeView?: () => void;
 }
 
+/** What it reads of the chat store: the narrow window's chat sheet, drawn over whichever view is up. */
+export interface RuntimeChat {
+  sheet: Accessor<unknown>;
+  closeSheet: () => void;
+}
+
 export interface RuntimeStoreDeps {
   reactivity: ReactivityPort;
   toasts: Pick<Toasts, 'success' | 'error'>;
@@ -372,6 +380,8 @@ export interface RuntimeStoreDeps {
   smtpCredential?: Credential;
   sessionStore: RuntimeSession;
   shellStore: RuntimeShell;
+  /** The narrow window's chat sheet: outside the view stack, so host mode closes it itself. */
+  chatStore?: RuntimeChat;
   /** The host's safety prompts, where the consent dialog's state is held. */
   prompts: Pick<HostPrompts, 'cell'>;
   /** Every dataset this agent holds, read when an upgrade of their records is asked for. */
@@ -511,6 +521,7 @@ export function createRuntimeStore(deps: RuntimeStoreDeps): RuntimeStore {
     hostMode: hosting.hostMode,
     enabledFromSettings: hosting.hostingEnabledFromSettings,
     shell,
+    chat: deps.chatStore,
   });
 
   // The node pushes nothing when a payout fails: while the host view is open, its status is read again.

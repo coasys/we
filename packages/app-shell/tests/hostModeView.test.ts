@@ -19,6 +19,7 @@ describe.each(reactivityPorts)('host mode view under %s', (_, makePort) => {
     const [hostMode, setHostMode] = r.signal(false);
     const [enabledFromSettings] = r.signal(fromSettings);
     const [view, setView] = r.signal<string | null>(initialView);
+    const [sheet, setSheet] = r.signal<unknown>(null);
     const opened: [string, string | undefined][] = [];
     const shell = {
       activeView: view,
@@ -28,8 +29,9 @@ describe.each(reactivityPorts)('host mode view under %s', (_, makePort) => {
       },
       closeView: () => setView(''),
     };
-    cleanups.push(r.root(() => keepHostView({ reactivity: r, hostMode, enabledFromSettings, shell })));
-    return { setHostMode, view, setView, opened, shell };
+    const chat = { sheet, closeSheet: () => setSheet(null) };
+    cleanups.push(r.root(() => keepHostView({ reactivity: r, hostMode, enabledFromSettings, shell, chat })));
+    return { setHostMode, view, setView, opened, shell, chat, setSheet };
   }
 
   it('opens the dashboard when hosting turns on, and the Node page when turned on from Settings', async () => {
@@ -78,6 +80,25 @@ describe.each(reactivityPorts)('host mode view under %s', (_, makePort) => {
     m.shell.closeView();
     await settle();
     expect(m.view()).toBe('host');
+  });
+
+  it('closes a chat sheet open when hosting turns on, and one a stale control opens while hosting', async () => {
+    // The sheet is personal-app chrome outside the view stack: left open while the enable write
+    // was pending, it must not stay above the host page once hosting settles.
+    const m = mount('');
+    m.setSheet({ scope: 'space', nonce: 1 });
+    m.setHostMode(true);
+    await settle();
+    expect(m.chat.sheet()).toBeNull();
+    m.setSheet({ scope: 'space', nonce: 2 });
+    await settle();
+    expect(m.chat.sheet()).toBeNull();
+    // Off host mode the sheet is left alone.
+    m.setHostMode(false);
+    await settle();
+    m.setSheet({ scope: 'space', nonce: 3 });
+    await settle();
+    expect(m.chat.sheet()).not.toBeNull();
   });
 
   it('closes the host view when hosting stops, and leaves other views alone while not hosting', async () => {

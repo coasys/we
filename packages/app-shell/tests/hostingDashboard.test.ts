@@ -108,8 +108,41 @@ describe('deriveHostingDashboard', () => {
       usersRead: false,
     });
     expect(view.balance).toBe('2.10 HF');
+    expect(view.balanceUnit).toBe('HF');
     expect(view.balanceAmount).toBe('2.1');
     expect(view.earned).toBe('3.00 HF');
     expect(view.earnedScope).toBe('Loaded wallet entries: 4.');
+  });
+
+  it('offers the whole balance as an amount only in the ledger’s unit, not a unit the read named', () => {
+    const inLedgerUnit = deriveHostingDashboard({
+      users: [],
+      free: true,
+      rates: [],
+      reachable: true,
+      earnings: null,
+      balance: { amount: '10', unit: 'hf', readable: '' },
+      unit: 'HF',
+      now: NOW,
+      usersRead: true,
+    });
+    expect(inLedgerUnit.balanceUnit).toBe('hf');
+    expect(inLedgerUnit.balanceAmount).toBe('10');
+    // A reading in another unit ({balance: {'3': '10'}} → 'unit 3') stays on display but is no
+    // payout amount: sending it as HF would prepare a wrong amount, so the field stays empty.
+    const otherUnit = deriveHostingDashboard({
+      users: [],
+      free: true,
+      rates: [],
+      reachable: true,
+      earnings: null,
+      balance: { amount: '10', unit: 'unit 3', readable: '' },
+      unit: 'HF',
+      now: NOW,
+      usersRead: true,
+    });
+    expect(otherUnit.balance).toBe('10.00 unit 3');
+    expect(otherUnit.balanceUnit).toBe('unit 3');
+    expect(otherUnit.balanceAmount).toBe('');
   });
 });

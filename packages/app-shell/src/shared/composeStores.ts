@@ -219,6 +219,7 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
     platform,
     sessionStore,
     shellStore,
+    chatStore,
     prompts,
     credential,
     smtpCredential: deps.smtpCredential,

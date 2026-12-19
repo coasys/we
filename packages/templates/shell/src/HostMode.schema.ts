@@ -209,8 +209,16 @@ const manualPayoutCard: SchemaNode = card(
       }),
     ]),
     when(
-      '!weApp.runtime.hostingDashboard.balanceAmount',
+      '!weApp.runtime.hostingDashboard.balance',
       hint('The wallet balance is not known yet, so there is nothing to send.'),
+    ),
+    // The shortcut fills the whole balance only in the ledger's unit: another unit's balance is
+    // shown (in `balance`) but is not the amount — an amount typed by hand is always the ledger's.
+    when(
+      'weApp.runtime.hostingDashboard.balance && !weApp.runtime.hostingDashboard.balanceAmount',
+      hint({
+        $: '`The wallet balance is in ${weApp.runtime.hostingDashboard.balanceUnit}, so Send now cannot fill it — type the amount to send yourself.`',
+      }),
     ),
     when(
       'weApp.runtime.hostingDashboard.balanceAmount && !(weApp.runtime.hostingDashboard.balanceAmount > 0)',

@@ -7,6 +7,9 @@
  *   left) or any other view opened from wherever (a deep link, the assistant, a stale control) puts
  *   the host view back where it was left, so no way leads into the personal app and none ends
  *   anywhere without the host's rail (`hostRailPages` in `@we/template-kit`).
+ * - The chat sheet is outside the view stack (`AgentChatSheet` draws it over whichever view is up,
+ *   so personal AI chat would sit above the host pages): while hosting it is closed — one open when
+ *   hosting turns on, or one a stale control opens during it.
  * - Hosting turns off: the host view closes, and the normal app is back.
  */
 import type { Accessor, ReactivityPort } from '@we/reactivity';
@@ -28,15 +31,25 @@ export function keepHostView(deps: {
     openView?: (id: string, path?: string) => void;
     closeView?: () => void;
   };
+  /**
+   * The chat store's narrow-window sheet: personal-app chrome the host view does not cover, so it
+   * is watched beside the view and closed while hosting.
+   */
+  chat?: {
+    sheet: Accessor<unknown>;
+    closeSheet: () => void;
+  };
 }): void {
   const { effect, untrack } = deps.reactivity;
-  const { shell } = deps;
+  const { shell, chat } = deps;
   let wasHost = false;
   // One effect for both rules, so which runs first is never a question an engine answers its own way.
   effect(() => {
     const host = deps.hostMode();
     const view = shell.activeView() ?? '';
+    const sheet = chat?.sheet() ?? null;
     untrack(() => {
+      if (host && sheet !== null) chat?.closeSheet();
       if (host !== wasHost) {
         wasHost = host;
         if (host) shell.openView?.('host', deps.enabledFromSettings() ? '/node' : '/');

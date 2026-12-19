@@ -850,11 +850,13 @@ const sendCard: SchemaNode = card(
             button('Send to payout address', 'hostingSetPayoutAddress', [], {
               variant: 'ghost',
               onClick: [
-                // A shortcut that changes the recipient voids the review taken on the old one.
+                // A shortcut whose target is not the reviewed recipient voids that review — the
+                // review's own address is compared, not the field, which another page's review
+                // (Send now) never wrote.
                 {
                   $if: {
                     condition: {
-                      $: 'weApp.runtime.hostingTransferReview && local.hostingTransferTo != weApp.runtime.hostingPayoutAddress',
+                      $: 'weApp.runtime.hostingTransferReview && weApp.runtime.hostingTransferRecipient != weApp.runtime.hostingPayoutAddress',
                     },
                     then: [
                       { $invoke: 'weApp.runtime.hostingCancelTransfer' },
@@ -916,11 +918,13 @@ const sendCard: SchemaNode = card(
                   button({ $: 'payee.email' }, 'hostingReviewTransfer', [], {
                     variant: 'ghost',
                     onClick: [
-                      // A pick that changes the recipient voids the review taken on the old one.
+                      // A pick whose wallet is not the reviewed recipient voids that review — the
+                      // review's own address is compared, not the field, which another page's
+                      // review (Send now) never wrote.
                       {
                         $if: {
                           condition: {
-                            $: 'weApp.runtime.hostingTransferReview && local.hostingTransferTo != payee.email',
+                            $: 'weApp.runtime.hostingTransferReview && weApp.runtime.hostingTransferRecipient != payee.walletAddress',
                           },
                           then: [
                             { $invoke: 'weApp.runtime.hostingCancelTransfer' },

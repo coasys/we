@@ -675,8 +675,12 @@ describe.each(reactivityPorts)('hosting under %s', (_, makePort) => {
     await flow.hostingLoad();
     await flow.hostingReviewTransfer('tenant@example.org', '2');
     expect(flow.hostingTransferReview()).toContain(wallet);
+    // The review's recipient is the wallet the email resolved to, so a shortcut comparing it
+    // compares targets, not drafts.
+    expect(flow.hostingTransferRecipient()).toBe(wallet);
     setActive(port());
     expect(flow.hostingTransferReview()).toBe('');
+    expect(flow.hostingTransferRecipient()).toBe('');
   });
   it('keeps a literal-address review across a refresh, drops an email review whose wallet moved', async () => {
     const { flow, node } = mount();
@@ -1246,6 +1250,27 @@ describe.each(reactivityPorts)('hosting under %s', (_, makePort) => {
     // Refused: the row falls back to the account flag and the error shows.
     expect(flow.hostingUserRows()[0].freeAccess).toBe(false);
     expect(flow.hostingError()).toBe('no');
+  });
+  it('holds the flipped value through a refused preflight read, then falls back to the stored one', async () => {
+    const { flow, node } = mount();
+    vi.mocked(node.users).mockResolvedValue([
+      { email: 't@x.z', id: 'did:t', lastSeen: null, credits: '5', freeAccess: false, walletAddress: null },
+    ]);
+    await flow.hostingLoad();
+    // A saved write whose re-read fails marks the users list stale; the next flip must read first.
+    vi.mocked(node.users).mockRejectedValueOnce(new Error('read down'));
+    await flow.hostingSetUserCredits('did:t', '50');
+    // While the preflight read is in flight the row already shows the flipped value — the switch's
+    // own `checked` — so a refused attempt drops back onto the stored value, not onto nothing.
+    let refuse!: (e: Error) => void;
+    vi.mocked(node.users).mockImplementationOnce(() => new Promise<HostingUser[]>((_, reject) => (refuse = reject)));
+    const pending = flow.hostingSetUserFreeAccess('did:t', true);
+    await vi.waitFor(() => expect(flow.hostingUserRows()[0].freeAccess).toBe(true));
+    refuse(new Error('users down'));
+    const outcome = await pending;
+    expect(outcome).toMatchObject({ status: 'refused', why: 'failed' });
+    expect(node.setUserFreeAccess).not.toHaveBeenCalled();
+    expect(flow.hostingUserRows()[0].freeAccess).toBe(false);
   });
   it('distinguishes a saved write from a failed re-read, then refuses once against the stale list', async () => {
     const { flow, node } = mount();
