@@ -143,7 +143,8 @@ const listedBelowFloor = (theme: ThemeOverrides, pair: { fg: ThemeRole; bg: Them
 /** Whether a pair clears both floors, under this theme. */
 function clearsFloors(theme: ThemeOverrides, pair: (typeof PAIRS)[number]): boolean {
   const fg = roleColor(pair.fg, theme);
-  const bg = roleColor(pair.bg, theme);
+  // On its ground, as the per-pair checks measure it: a tint is translucent, so alone it says nothing.
+  const bg = groundColor(pair.bg, theme);
   if (!fg || !bg) return false;
   return (
     Number(contrastRatio(fg, bg).toFixed(2)) >= CONTRAST_MINIMUM[pair.level] &&
