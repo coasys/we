@@ -24,10 +24,10 @@ export async function check({ evaluate }) {
       while (box && !box.querySelector('we-avatar')) box = box.parentElement;
       return box;
     };
-    // A member's roles are the role names among their row's words (the pills under or beside the name).
+    // A member's roles are the role names among their row's words and badges (the pills under or beside the name).
     const ROLE_NAMES = ['Admin', 'Moderator'];
     const badges = (label) =>
-      [...(rowOf(label)?.querySelectorAll('we-text') ?? [])]
+      [...(rowOf(label)?.querySelectorAll('we-text, we-badge') ?? [])]
         .map((t) => t.textContent?.trim() ?? '')
         .filter((t) => ROLE_NAMES.includes(t));
     return {
