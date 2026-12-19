@@ -39,6 +39,12 @@ body,
 // Selected text in the theme's colour rather than the operating system's (see textSelection).
 ::selection {
   background: var(--we-role-text-selection);
+  color: var(--we-role-text-selection-text);
+}
+
+// The text cursor in the theme's colour (see caret). Inherited, so this reaches every field.
+:root {
+  caret-color: var(--we-role-caret);
 }
 
 // Before the app has mounted anything, paint what the boot screen is about to paint.

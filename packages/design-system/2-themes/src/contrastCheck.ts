@@ -433,7 +433,10 @@ function themeColors(theme: ThemeOverrides): Map<ThemeRole, Rgba> {
     const label = pairing ? colors.get(pairing.label) : undefined;
     if (!from || !label) continue;
     const { l, c, h } = rgbToOklch(from);
-    const moved = Math.min(1, Math.max(0, l + stateDelta(from, label, stateKey as 'hover' | 'active')));
+    const moved = Math.min(
+      1,
+      Math.max(0, l + stateDelta(from, label, stateKey as 'hover' | 'active', theme.stateSteps)),
+    );
     colors.set(name, { ...oklchToRgb(moved, c, h), a: from.a });
   }
 

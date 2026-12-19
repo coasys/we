@@ -343,6 +343,14 @@ export const role = {
    * as it is, so selected text keeps its own colour and stays readable.
    */
   textSelection: 'color-mix(in srgb, var(--we-role-accent) 30%, transparent)',
+  /**
+   * The colour of selected text. Its own colour by default (`currentcolor` keeps whatever the text
+   * was), which is what most designs want over a tint; a design selecting in a solid colour —
+   * white on its brand, say — names the label here.
+   */
+  textSelectionText: 'currentcolor',
+  /** The text cursor in a field. The text's own colour by default, as browsers draw it. */
+  caret: 'currentcolor',
 
   /**
    * The lifted state of a *well* — an input, a textarea, a select trigger.

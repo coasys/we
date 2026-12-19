@@ -49,6 +49,12 @@ export default css`
   /* Selected text in the theme's colour — the document's own rule cannot reach a shadow root. */
   ::selection {
     background: var(--we-role-text-selection);
+    color: var(--we-role-text-selection-text);
+  }
+
+  /* The text cursor in a field, in the theme's colour; inherited, so a host sets it for its insides. */
+  :host {
+    caret-color: var(--we-role-caret);
   }
 
   [hidden] {

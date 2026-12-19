@@ -402,6 +402,12 @@ const COMPONENT_CASCADE: Record<string, ComponentCascade> = {
  * development should not accumulate, and there is no meaningful merge between two answers to "which
  * group does this follow".
  */
+/** A `gradient-<name>` fill as the image it is, or undefined for a colour. */
+const gradientFill = (bg: unknown): string | undefined =>
+  typeof bg === 'string' && bg.startsWith('gradient-')
+    ? `var(--we-gradient-${bg.slice('gradient-'.length)})`
+    : undefined;
+
 export function registerComponentCascade(componentName: string, cascade: ComponentCascade): void {
   COMPONENT_CASCADE[componentName] = cascade;
 }
@@ -762,7 +768,10 @@ function updateCustomVars(
   setProperty(el, `${prefix}align-self`, props.alignSelf);
 
   // Visual
-  setProperty(el, `${prefix}bg`, props.bg ? tokenVar('color', props.bg, '') : undefined);
+  // `bg: 'gradient-accent'` is an image, not a colour: drawn as the base's background image, as the
+  // Solid renderer draws it. As a colour it was `var(--we-color-gradient-accent)`, which is nothing.
+  const gradient = gradientFill(props.bg);
+  setProperty(el, `${prefix}bg`, props.bg && !gradient ? tokenVar('color', props.bg, '') : undefined);
   setProperty(el, `${prefix}color`, props.color ? tokenVar('color', props.color, '') : undefined);
   setProperty(el, `${prefix}opacity`, props.opacity?.toString());
   syncBorderVars(el, prefix, props);
@@ -792,9 +801,11 @@ function updateCustomVars(
       `${prefix}bg-image`,
       props.bgImage && !isFaded
         ? bgImageLayer(props.bgImage)
-        : surface
-          ? `var(${surfaceImageVar(surface)}, none)`
-          : undefined,
+        : gradient && !props.bgImage
+          ? gradient
+          : surface
+            ? `var(${surfaceImageVar(surface)}, none)`
+            : undefined,
     );
     setProperty(el, `${prefix}bg-image-fit`, props.bgImage ? (props.bgFit ?? 'cover') : undefined);
     setProperty(el, `${prefix}bg-image-position`, props.bgImage ? (props.bgPosition ?? 'center') : undefined);
@@ -957,7 +968,7 @@ const THEMED_KEYS: ThemedKey[] = [
     prop: 'bg',
     suffix: 'bg',
     key: 'fill',
-    value: (p) => (p.bg ? tokenVar('color', p.bg, '') : undefined),
+    value: (p) => (p.bg && !gradientFill(p.bg) ? tokenVar('color', p.bg, '') : undefined),
     explicit: (raw) => raw.bg !== undefined,
   },
   {

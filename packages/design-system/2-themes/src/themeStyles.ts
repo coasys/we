@@ -38,7 +38,7 @@ import {
 import { writeComponentOverrides, writeMotion, writeScales, writeShadows, writeTypeStyles } from './componentStyles';
 import { currentDisplay, onDisplayChange, withDisplay } from './display';
 import { applyFontFaces } from './fontFaces';
-import type { ThemeOverrides, ThemeRole } from './overrides';
+import type { ThemeOverrides, ThemeRole, ThemeStateSteps } from './overrides';
 import { isThemeName, THEME_PRESETS } from './presets';
 import { fetchesRemotely } from './sanitiseCss';
 import { TEXTURE_ATTRIBUTE, TEXTURE_VARS, textureVars } from './texture';
@@ -431,6 +431,9 @@ export function themeParametersToStyle(overrides: ThemeOverrides): Record<string
     style['--we-state-hover'] = String(STATE_STEPS[theme.polarity].hover);
     style['--we-state-active'] = String(STATE_STEPS[theme.polarity].active);
   }
+  // A design's own step strength, after polarity's, whichever direction that chose.
+  if (theme.stateSteps?.hover !== undefined) style['--we-state-hover'] = String(-Math.abs(theme.stateSteps.hover));
+  if (theme.stateSteps?.active !== undefined) style['--we-state-active'] = String(-Math.abs(theme.stateSteps.active));
 
   // shadowIntensity → --we-theme-shadow (used by Card and other surface components)
   if (theme.shadowIntensity) Object.assign(style, SHADOW_INTENSITY_VALUES[theme.shadowIntensity]);
@@ -573,6 +576,8 @@ export function themeParametersToStyle(overrides: ThemeOverrides): Record<string
       `oklch(var(--we-color-lightness-500) calc(min(var(--we-color-accent-saturation) * ${CHROMA_PER_SATURATION}, ${CHROMA_CEILING}) * ${TAPER_500}) calc(var(--we-color-accent-hue) - 30)) 0%, ` +
       `oklch(var(--we-color-lightness-500) calc(min(var(--we-color-accent-saturation) * ${CHROMA_PER_SATURATION}, ${CHROMA_CEILING}) * ${TAPER_500}) calc(var(--we-color-accent-hue) + 30)) 100%)`;
   }
+  // A design's own accent gradient wins over the one drawn from the hue.
+  if (theme.gradients?.accent) style['--we-gradient-accent'] = theme.gradients.accent;
 
   /*
     The font scale, two ways at once, and `applyThemeVars` keeps whichever the element needs.
@@ -983,10 +988,10 @@ const CHROMA_PEAK_LIGHTNESS = 0.6;
 export const FILL_STATE_DELTAS = [0, -0.05, -0.09];
 
 /** The same, for a given polarity — the derivation has to check the states this theme will render. */
-export const fillStateDeltas = (polarity: 'light' | 'dark' = 'light') => [
+export const fillStateDeltas = (polarity: 'light' | 'dark' = 'light', steps?: ThemeStateSteps) => [
   0,
-  STATE_STEPS[polarity].hover,
-  STATE_STEPS[polarity].active,
+  steps?.hover !== undefined ? -Math.abs(steps.hover) : STATE_STEPS[polarity].hover,
+  steps?.active !== undefined ? -Math.abs(steps.active) : STATE_STEPS[polarity].active,
 ];
 
 /** Every family's fill, from the family registry. */
@@ -1079,9 +1084,9 @@ export const FILL_LABELS: { fill: ThemeRole; label: ThemeRole }[] = [
  * lighter one means it deepens. Equal lightness cannot arise in practice — a label matching its
  * fill would be invisible at rest — and deepening is the safe default if it ever did.
  */
-export function stateDelta(fill: Rgba, label: Rgba, state: 'hover' | 'active'): number {
+export function stateDelta(fill: Rgba, label: Rgba, state: 'hover' | 'active', steps?: ThemeStateSteps): number {
   const sign = rgbToOklch(label).l < rgbToOklch(fill).l ? 1 : -1;
-  return sign * Math.abs(STATE_STEPS.light[state]);
+  return sign * Math.abs(steps?.[state] ?? STATE_STEPS.light[state]);
 }
 
 /**
@@ -1342,7 +1347,7 @@ export function deriveRoleVars(
     const labels = stated ? [stated] : free;
     if (!labels.length) continue;
 
-    const moved = deriveFill(fill, labels, APCA_MINIMUM.ui, fillStateDeltas(theme.polarity));
+    const moved = deriveFill(fill, labels, APCA_MINIMUM.ui, fillStateDeltas(theme.polarity, theme.stateSteps));
     if (!moved || moved === fill) continue;
 
     const { l, c, h } = rgbToOklch(moved);
@@ -1371,7 +1376,7 @@ export function deriveRoleVars(
     if (!fillColor || !labelColor) continue;
     // The four fill roles are single lowercase words, so the role name *is* the variable suffix.
     for (const state of ['hover', 'active'] as const) {
-      out[`--we-state-${state}-${fill}`] = String(stateDelta(fillColor, labelColor, state));
+      out[`--we-state-${state}-${fill}`] = String(stateDelta(fillColor, labelColor, state, theme.stateSteps));
     }
   }
 

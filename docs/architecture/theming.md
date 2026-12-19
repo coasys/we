@@ -54,7 +54,9 @@ component's words without swapping its whole role, and a heading level reads
 and `borderSides` shape the border a component draws itself; `borderSides` is written as the widths
 of the sides it leaves out (`--we-theme-input-border-top-width: 0px`), which `themeBorderSides` in
 `helpers.ts` reads into every side, at rest and in each state. `type` names a type role; `fill`,
-`text` and `border` name colour roles.
+`text` and `border` name a colour role, or carry a design's own colour (`#1d1d1f`, `rgb(…)`,
+`oklch(…)`, `color-mix(…)`, `transparent`), which passes through as written. A bare word is always
+a role, even where CSS has a colour by that name.
 
 The states `hover`, `active`, `focus`, `disabled` and `selected` each take `fill`, `text`, `border`,
 `borderWidth` and `shadow`, written as `--we-theme-<name>[--<variant>]-<state>-<key>`. `selected` is the

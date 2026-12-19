@@ -334,6 +334,19 @@ export type ThemeOverrides = {
    */
   motion?: ThemeMotion;
   /**
+   * How far a filled colour (accent, success, danger…) moves under the pointer and when pressed, as
+   * OKLCH lightness (0–0.3): `stateSteps: { hover: 0.03, active: 0.06 }` for a design whose hover is
+   * a whisper. Which way stays the theme's business: away from the fill's label. Unset, 0.05 and
+   * 0.09. A surface's hover is a role of its own (`surfaceHover`, `surfaceActive`); pin those.
+   */
+  stateSteps?: ThemeStateSteps;
+  /**
+   * The theme's own gradients, by the name a template's `bg: 'gradient-accent'` uses. `accent` is the
+   * only one: `gradients: { accent: 'linear-gradient(90deg, #7c3aed, #db2777)' }`. Unset, it is drawn
+   * from the accent hue.
+   */
+  gradients?: ThemeGradients;
+  /**
    * Components set apart from their family, by name as the component registers it (`button`,
    * `card`, `menu-item`). See `ComponentOverride`.
    */
@@ -470,6 +483,15 @@ export type ThemeOverrides = {
 
 /** One side of a two-sided theme: any parameter of the base, except the sides and the bookkeeping. */
 export type ThemeSide = Omit<ThemeOverrides, 'light' | 'dark' | 'contrast' | 'schemaVersion' | 'themeName'>;
+
+/** How far hover and press move a fill. See `ThemeOverrides.stateSteps`. */
+export interface ThemeStateSteps {
+  hover?: number;
+  active?: number;
+}
+
+/** A theme's own gradients. See `ThemeOverrides.gradients`. */
+export type ThemeGradients = Partial<Record<'accent', string>>;
 
 /** A theme's own durations and curves. See `ThemeOverrides.motion`. */
 export interface ThemeMotion {

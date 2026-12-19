@@ -127,6 +127,17 @@ still moves them.
 bright `shadow: 'glow'` is. Shadows are built from the `shadowColor` role, so a coloured shadow is one
 pin.
 
+`stateSteps` says how far a filled colour (accent, success, danger…) moves under the pointer and when
+pressed, as OKLCH lightness: `{ "hover": 0.03, "active": 0.06 }` for a quiet hover, `0` for none.
+Unset, 0.05 and 0.09. A surface's hover is a role (`surfaceHover`, `surfaceActive`); pin that.
+`gradients.accent` is the theme's own accent gradient, which `bg: 'gradient-accent'` and a solid
+button's `gradient` draw.
+
+A component's `fill`, `text` and `border` take a role or a design's own colour (`"#1d1d1f"`,
+`"rgb(0 0 0 / 0.4)"`) — a one-off colour does not need a role invented for it. Selected text and the
+text cursor are roles too: `textSelection` (the highlight), `textSelectionText` and `caret`, each the
+text's own colour until pinned.
+
 `surfaceImages` lays a gradient over every surface of a kind — `page`, `chrome`, `surface`,
 `surfaceRaised`, `surfaceSunken`. Gradients only. `page` and `chrome` stay put as content scrolls;
 `surfaceOpacity` and `surfaceBlur` make surfaces glass.

@@ -38,6 +38,8 @@ export const SPECIAL_SETTINGS = [
   'scales',
   'shadows',
   'motion',
+  'stateSteps',
+  'gradients',
   'components',
   'light',
   'dark',
@@ -67,6 +69,9 @@ export const SPECIAL_SETTING_DOCS: Record<Exclude<SpecialSetting, 'schemaVersion
     "The theme's own duration for each transition step (`'100'`…`'500'`) and its curves (`standard`, `out`, `in`), over `animationSpeed`.",
   shadows:
     "The theme's own shadow for each step (`sm`, `md`, `lg`, `xl`), layers included, and `surface`, the one a resting surface wears.",
+  stateSteps:
+    'How far a fill moves under the pointer (`hover`) and when pressed (`active`), as OKLCH lightness 0–0.3; 0.05 and 0.09 unset.',
+  gradients: "The theme's own gradients by name — `accent`, which `bg: 'gradient-accent'` draws.",
   components: 'One component apart from its family, by its registered name, with the family keys.',
   light: 'What differs on the light side of a two-sided theme.',
   dark: 'What differs on the dark side.',

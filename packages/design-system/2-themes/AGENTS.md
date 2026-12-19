@@ -221,6 +221,8 @@ but which mode is worn is the person's, and it applies over every theme, a space
 - `scales` — The theme's own length for each step of a scale — `space`, `fontSize`, `radius`, `size`, `componentHeight`, `avatarSize` — so a template naming steps matches a design exactly.
 - `motion` — The theme's own duration for each transition step (`'100'`…`'500'`) and its curves (`standard`, `out`, `in`), over `animationSpeed`.
 - `shadows` — The theme's own shadow for each step (`sm`, `md`, `lg`, `xl`), layers included, and `surface`, the one a resting surface wears.
+- `stateSteps` — How far a fill moves under the pointer (`hover`) and when pressed (`active`), as OKLCH lightness 0–0.3; 0.05 and 0.09 unset.
+- `gradients` — The theme's own gradients by name — `accent`, which `bg: 'gradient-accent'` draws.
 - `components` — One component apart from its family, by its registered name, with the family keys.
 - `light` — What differs on the light side of a two-sided theme.
 - `dark` — What differs on the dark side.

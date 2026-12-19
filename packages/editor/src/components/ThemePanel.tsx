@@ -329,6 +329,8 @@ const ROLE_GROUPS: { label: string; hint: string; roles: { role: ThemeRole; labe
       { role: 'selected', label: 'Selected', hint: 'The chosen item — a menu entry, a tab, a day, a page.' },
       { role: 'onSelected', label: 'On selected', hint: 'The words on the chosen item.' },
       { role: 'textSelection', label: 'Text selection', hint: 'Text somebody has selected with the pointer.' },
+      { role: 'textSelectionText', label: 'Selected text', hint: "Selected text's own colour, unless set." },
+      { role: 'caret', label: 'Text cursor', hint: 'The cursor in a field. The text colour unless set.' },
     ],
   },
   {
@@ -420,12 +422,19 @@ const ROLE_GROUPS: { label: string; hint: string; roles: { role: ThemeRole; labe
     label: 'Lines',
     hint: 'Borders and dividers.',
     roles: [
-      { role: 'border', label: 'Border', hint: 'Default borders, dividers and hairlines.' },
+      { role: 'border', label: 'Border', hint: 'Default borders and hairlines.' },
       {
         role: 'borderStrong',
         label: 'Strong border',
         hint: 'Emphasised separation, and the outline a control takes on hover.',
       },
+      {
+        role: 'divider',
+        label: 'Divider',
+        hint: 'A rule between things: a divider, a heading rule. The border unless set.',
+      },
+      { role: 'fieldBorder', label: 'Field edge', hint: "The outline of an input, a select, a picker's trigger." },
+      { role: 'fieldBorderHover', label: 'Field edge, hover', hint: 'The same, under the pointer.' },
     ],
   },
   {

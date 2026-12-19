@@ -10,7 +10,7 @@ import { describe, expect, it } from 'vitest';
 
 import { writeScales } from './componentStyles';
 import type { ThemeOverrides } from './overrides';
-import { themeParametersToStyle } from './themeStyles';
+import { fillStateDeltas, stateDelta, themeParametersToStyle } from './themeStyles';
 
 describe('typeStyles', () => {
   it('writes each key a role sets, resolving token names', () => {
@@ -166,6 +166,32 @@ describe('components', () => {
     expect(Object.keys(style).filter((k) => k.startsWith('--we-theme-badge__'))).toEqual([]);
   });
 
+  it("passes a design's own colour through, wherever a colour key is, and keeps a bare word a role", () => {
+    const style = themeParametersToStyle({
+      components: {
+        button: {
+          fill: '#1d1d1f',
+          text: 'rgb(255 255 255 / 0.9)',
+          border: 'transparent',
+          hover: { fill: 'oklch(0.3 0.02 260)', border: 'color-mix(in srgb, #000 20%, transparent)' },
+          selected: { text: 'var(--brand-ink)' },
+        },
+        switch: { parts: { thumb: { fill: 'hsl(0 0% 100%)' } } },
+        tag: { fill: 'surfaceRaised', text: 'green' },
+      },
+    });
+    expect(style['--we-theme-button-fill']).toBe('#1d1d1f');
+    expect(style['--we-theme-button-text']).toBe('rgb(255 255 255 / 0.9)');
+    expect(style['--we-theme-button-border']).toBe('transparent');
+    expect(style['--we-theme-button-hover-fill']).toBe('oklch(0.3 0.02 260)');
+    expect(style['--we-theme-button-hover-border']).toBe('color-mix(in srgb, #000 20%, transparent)');
+    expect(style['--we-theme-button-selected-text']).toBe('var(--brand-ink)');
+    expect(style['--we-theme-switch__thumb-fill']).toBe('hsl(0 0% 100%)');
+    // Roles share their words with CSS's named colours; a bare word is always the role.
+    expect(style['--we-theme-tag-fill']).toBe('var(--we-role-surface-raised)');
+    expect(style['--we-theme-tag-text']).toBe('var(--we-role-green)');
+  });
+
   it('points a component’s type keys at another role, colour included', () => {
     const style = themeParametersToStyle({ components: { tooltip: { type: 'overline' } } });
     expect(style['--we-theme-tooltip-font-weight']).toBe('var(--we-type-overline-weight)');
@@ -272,5 +298,33 @@ describe('per size', () => {
     expect(style['--we-theme-button-size-sm-radius']).toBe('8px');
     expect(style['--we-theme-button-size-sm-font-size']).toBe('var(--we-type-caption-size)');
     expect(style).not.toHaveProperty('--we-theme-button-size-md-padding');
+  });
+});
+
+describe('stateSteps and gradients', () => {
+  it("writes a theme's own hover and press step, as the negative lightness the ramp formula adds", () => {
+    const style = themeParametersToStyle({ polarity: 'dark', stateSteps: { hover: 0.02, active: 0.04 } });
+    expect(style['--we-state-hover']).toBe('-0.02');
+    expect(style['--we-state-active']).toBe('-0.04');
+  });
+
+  it("moves each family fill's own state by the theme's step, away from its label", () => {
+    const fill = { r: 230, g: 100, b: 25, a: 1 };
+    const darkLabel = { r: 0, g: 0, b: 0, a: 1 };
+    const steps = { hover: 0.02, active: 0.03 };
+    expect(stateDelta(fill, darkLabel, 'hover')).toBeCloseTo(0.05);
+    expect(stateDelta(fill, darkLabel, 'hover', steps)).toBeCloseTo(0.02);
+    expect(stateDelta(fill, { r: 255, g: 255, b: 255, a: 1 }, 'active', steps)).toBeCloseTo(-0.03);
+    // The legibility search checks the states this theme will render, not the default ones.
+    expect(fillStateDeltas('light', steps)).toEqual([0, -0.02, -0.03]);
+    expect(fillStateDeltas('light')).toEqual([0, -0.05, -0.09]);
+  });
+
+  it("writes a theme's own accent gradient over the one drawn from the hue", () => {
+    const gradient = 'linear-gradient(90deg, #7c3aed, #db2777)';
+    expect(themeParametersToStyle({ gradients: { accent: gradient } })['--we-gradient-accent']).toBe(gradient);
+    expect(themeParametersToStyle({ accentHue: 40, gradients: { accent: gradient } })['--we-gradient-accent']).toBe(
+      gradient,
+    );
   });
 });

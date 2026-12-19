@@ -55,8 +55,16 @@ const resolveShadow = (value: string): string =>
 const kebab = (name: string): string => name.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
 const has = (table: object, key: string) => Object.prototype.hasOwnProperty.call(table, key);
 
-/** A colour role by name, either spelling, as the variable it is. */
-const roleColor = (role: string): string => `var(--we-role-${kebab(role)})`;
+/**
+ * A colour as a theme names it: a role by name, either spelling (`'surfaceRaised'`), or a colour of
+ * the design's own (`'#1d1d1f'`, `'rgb(0 0 0 / .4)'`, `'oklch(…)'`, `'color-mix(…)'`, `'transparent'`).
+ * A converted design's one-off colour should not need a role invented for it; before this, a literal
+ * became `var(--we-role-#1d1d1f)`, which resolves to nothing and painted no colour at all.
+ */
+export const LITERAL_COLOR =
+  /^(#[0-9a-f]{3,8}$|(rgba?|hsla?|oklch|oklab|lab|lch|hwb|color|color-mix|var)\(|transparent$|currentcolor$)/i;
+const roleColor = (value: string): string =>
+  LITERAL_COLOR.test(value.trim()) ? value.trim() : `var(--we-role-${kebab(value)})`;
 
 /** The shape families a radius may name instead of a size, as the DS `r` prop accepts. */
 const RADIUS_FAMILIES = ['control', 'surface', 'input', 'avatar', 'media'];

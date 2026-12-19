@@ -72,6 +72,8 @@ const SAMPLE: Required<Omit<ThemeOverrides, 'schemaVersion' | 'light' | 'dark' |
   glowIntensity: 'strong',
   shadows: { md: '0 2px 4px rgb(0 0 0 / 0.2)', surface: 'none' },
   motion: { durations: { '200': '120ms' }, easings: { out: 'linear' } },
+  stateSteps: { hover: 0.02, active: 0.04 },
+  gradients: { accent: 'linear-gradient(90deg, red, blue)' },
   surfaceImages: { page: 'radial-gradient(circle, red, transparent)' },
   texture: { grain: 0.4 },
   surfaceOpacity: 0.8,
