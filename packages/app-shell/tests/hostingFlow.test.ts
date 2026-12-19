@@ -1302,14 +1302,7 @@ describe.each(reactivityPorts)('hosting under %s', (_, makePort) => {
   it('orders the users polls by issue, and drops an older read’s late failure', async () => {
     vi.useFakeTimers();
     try {
-      const { flow, node } = mount(
-        true,
-        undefined,
-        undefined,
-        true,
-        () => Date.now(),
-        () => true,
-      );
+      const { flow, node } = mount(true, undefined, undefined, true, () => Date.now(), { live: () => true });
       const listed = (id: string, credits: string) => [
         { email: `${id}@x.z`, id, lastSeen: null, credits, freeAccess: false, walletAddress: null },
       ];
@@ -1344,14 +1337,7 @@ describe.each(reactivityPorts)('hosting under %s', (_, makePort) => {
   it('reports a failed poll read on the dashboard and clears it on the next success', async () => {
     vi.useFakeTimers();
     try {
-      const { flow, node } = mount(
-        true,
-        undefined,
-        undefined,
-        true,
-        () => Date.now(),
-        () => true,
-      );
+      const { flow, node } = mount(true, undefined, undefined, true, () => Date.now(), { live: () => true });
       vi.mocked(node.snapshot).mockResolvedValue({ ...snapshot, joined: true });
       vi.mocked(node.wallet).mockResolvedValue({
         agentKey: 'uhCAkSelf',
@@ -1381,14 +1367,7 @@ describe.each(reactivityPorts)('hosting under %s', (_, makePort) => {
   it('keeps polling the node after the index sign-out', async () => {
     vi.useFakeTimers();
     try {
-      const { flow, node } = mount(
-        true,
-        undefined,
-        undefined,
-        true,
-        () => Date.now(),
-        () => true,
-      );
+      const { flow, node } = mount(true, undefined, undefined, true, () => Date.now(), { live: () => true });
       await flow.hostingSetEnabled(true);
       vi.mocked(node.users).mockClear();
       // The poll belongs to the node and its port, not to the index session: signing out of the
@@ -1405,14 +1384,7 @@ describe.each(reactivityPorts)('hosting under %s', (_, makePort) => {
   it('a successful poll does not lift the stale guard after an unconfirmed write', async () => {
     vi.useFakeTimers();
     try {
-      const { flow, node } = mount(
-        true,
-        undefined,
-        undefined,
-        true,
-        () => Date.now(),
-        () => true,
-      );
+      const { flow, node } = mount(true, undefined, undefined, true, () => Date.now(), { live: () => true });
       vi.mocked(node.users).mockResolvedValue([
         { email: 't@x.z', id: 'did:t', lastSeen: null, credits: '5', freeAccess: false, walletAddress: null },
       ]);
@@ -1443,14 +1415,7 @@ describe.each(reactivityPorts)('hosting under %s', (_, makePort) => {
   it('keeps an older read’s history when a fresher one answered only the wallet', async () => {
     vi.useFakeTimers();
     try {
-      const { flow, node } = mount(
-        true,
-        undefined,
-        undefined,
-        true,
-        () => Date.now(),
-        () => true,
-      );
+      const { flow, node } = mount(true, undefined, undefined, true, () => Date.now(), { live: () => true });
       vi.mocked(node.snapshot).mockResolvedValue({ ...snapshot, joined: true });
       vi.mocked(node.wallet).mockResolvedValue({
         agentKey: 'uhCAkSelf',
