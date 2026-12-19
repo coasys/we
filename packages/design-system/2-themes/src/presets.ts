@@ -657,6 +657,9 @@ export {
   textureVars,
 } from './texture';
 export { themingReference } from './reference';
+export { embedFontFiles } from './embedFontFiles';
+export { themeFromDtcg } from './fromDtcg';
+export { isShadcnCss, themeFromShadcnCss } from './fromShadcnCss';
 export { themeFromTokensCss, type TokensCssTheme } from './fromTokensCss';
 export {
   currentDisplay,

@@ -277,7 +277,8 @@ opacities, borders wider than a hairline, written-out shadows and durations, and
 Matching a particular design is then theme work, not template work: its spacing and type values
 become the theme's `scales`, its control sizes `components.<name>.sizes`, its text styles type roles.
 The steps are in [`THEME_AUTHORING.md`](../../packages/design-system/2-themes/THEME_AUTHORING.md),
-"Matching a design".
+"Matching a design", and the route from HTML, a token file or a screenshot is in
+[Converting a Design](../guides/converting-a-design.md).
 
 ## What is not possible, and why
 

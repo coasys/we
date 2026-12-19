@@ -296,11 +296,13 @@ removed, `@keyframes` are namespaced, and a space's theme is confined to the spa
 
 ## Matching a design
 
-To make WE look like a mockup, write a theme, not a template. If the design has a `tokens.css`
-written with WE's variable names, start with `pnpm --filter @we/themes theme:from-tokens
-path/to/tokens.css`. It prints a theme holding the design's roles, its type families and every scale
-step that differs from WE's, and lists on stderr what it could not take. It reads the tokens only: a
-length the design's component CSS writes by hand is still yours to place, by the steps below.
+To make WE look like a mockup, write a theme, not a template. Start from a draft:
+`pnpm --filter @we/themes theme:from-tokens path/to/tokens.css` reads a stylesheet in WE's variable
+names or shadcn's, and a `.json` path reads a DTCG token file. A design with no tokens is measured
+into a `tokens.css` first. [Converting a Design](../../../docs/guides/converting-a-design.md) has
+every route. The draft holds the design's roles, its type, its fonts and every scale step that
+differs from WE's, and stderr lists what it could not take. It reads the tokens only: a length the
+design's component CSS writes by hand is still yours to place, by the steps below.
 
 In order:
 

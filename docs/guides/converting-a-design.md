@@ -1,0 +1,128 @@
+# Converting a Design
+
+A design, whether it arrives as HTML and CSS, a token file, a Figma export or a screenshot, becomes
+two things in WE: a **theme**, which holds everything about how it looks, and a **template**, which
+holds only what goes where. This guide is the route from one to the other, and the checks that tell
+you when a value has landed on the wrong side.
+
+## The split
+
+| Goes in the theme                                     | Goes in the template                             |
+| ----------------------------------------------------- | ------------------------------------------------ |
+| Colours, as role pins                                 | Which components, in what order                  |
+| Spacing, type and radius scale steps                  | Rows, columns, grids and their tracks            |
+| The named gaps (`stackGap`, `surfacePadding`, …)      | Which named gap or step a layout uses            |
+| Type styles: `body`, `title`, `caption`, `label`, …   | Which type role a piece of text takes            |
+| Component heights, paddings, corners, fills, per size | Which component size a control takes             |
+| Fonts, embedded as `data:` URLs                       | Lengths that only describe layout (a rail width) |
+
+A template that writes a colour, a font size or a padding is drawing the look itself, so the next
+theme cannot change it. When a template has to write one because the theme has no word for it, that
+is a gap in the theme's vocabulary: log it rather than pinning the value.
+
+## 1. Get a draft theme
+
+Pick the path that matches what the design gives you. Each prints a theme as JSON on stdout and, on
+stderr, one line for each thing it could not take and why.
+
+**A `tokens.css` in WE's variable names**, such as one written for WE or exported from a WE theme:
+
+```sh
+pnpm --filter @we/themes theme:from-tokens path/to/tokens.css > theme.json
+```
+
+It reads light and dark blocks (`[data-mode]`, `[data-theme]`, `.dark`/`.light`, and
+`prefers-color-scheme`), every theme setting by its variable, the type roles
+(`--we-type-<role>-<key>`), and every scale step that differs from WE's.
+
+**A shadcn stylesheet** (`--background`, `--primary`, `--radius`, …). The same command tells it
+apart by the names it uses, and maps each shadcn colour to the WE role that plays its part:
+`--card` to `surface`, `--muted` to `surface-sunken`, `--ring` to `focus`, and so on. `--radius`
+becomes the control and surface corners.
+
+**A DTCG token file** (`.json`, the W3C Design Tokens format, as Figma's Tokens Studio and Style
+Dictionary write it). Aliases (`{color.primary}`) are resolved; a second file is the other mode:
+
+```sh
+pnpm --filter @we/themes theme:from-tokens light.json --dark dark.json > theme.json
+```
+
+**A page in HTML and CSS with no tokens at all.** Measure what it draws first, then read that:
+
+```sh
+node apps/we-preview/scripts/design-tokens.mjs path/to/design.html --width 1440 --shot design.png > tokens.css
+pnpm --filter @we/themes theme:from-tokens tokens.css > theme.json
+```
+
+It opens the page and counts what it sees: fills by area, text colours by characters, a button's
+fill, the faces, the corners. It names each as the WE variable it is used as, and prints what it
+counted on stderr, so a wrong guess is one line of `tokens.css` to correct. `--shot` photographs the
+page at the size and scale the preview renders at, for the comparison in step 4.
+
+**A screenshot.** Nothing reads one into a theme; measure it instead. `measure.mjs` gives its
+palette and its column widths, calibrated to CSS pixels by one width you know:
+
+```sh
+node apps/we-preview/scripts/measure.mjs ~/ref/design.png --row 0.5 --calibrate 72
+```
+
+**Fonts.** An `@font-face` whose file sits beside the stylesheet is embedded as a `data:` URL, so the
+theme carries the design's own type. A face fetched from elsewhere is reported, not fetched: download
+it beside the stylesheet and run again.
+
+## 2. Finish the theme by hand
+
+A reader takes the tokens, not the component CSS. Lengths the design's components write by hand are
+still yours to place. Work through them in the order
+[Matching a design](../../packages/design-system/2-themes/THEME_AUTHORING.md#matching-a-design)
+gives: colours, scales, names, type roles, then components and sizes.
+
+## 3. Write the template
+
+Lay the page out with design-system components and props, naming steps, named gaps, type roles and
+component sizes. Leave the look out of it; if the result looks wrong, the fix is almost always in the
+theme.
+
+## 4. Compare, and repeat
+
+A fixture names the template, carries the theme and fills the space with sample content (see
+[`packages/templates/fixtures/src/types.ts`](../../packages/templates/fixtures/src/types.ts)). Render
+it beside the design:
+
+```sh
+pnpm --filter @we/app-preview shoot -- --fixture <name> --target path/to/design.png
+```
+
+`--target` composites the design beside the render in one image and samples both palettes to hex.
+
+When the fixture carries the design's own content, the two should match pixel for pixel, so add
+`--diff`. It needs a target captured at the same width and scale (`design-tokens.mjs --shot` makes
+one), prints how many pixels differ and where, and writes the render with each differing pixel in
+magenta. Change the theme, shoot again, until the count stops falling; what remains is either
+content or something the theme cannot yet say, and the second is worth logging.
+
+A screen that is not a space, such as a landing page, an account page or a single dashboard, needs
+no fixture. Build the preview first (`pnpm --filter @we/app-preview build`), since `we-render` serves
+its build. Put the theme on the template's root node (`"theme": { … }`) and render the template
+alone, then diff the two pictures:
+
+```sh
+node packages/cli/dist/we-render.js path/to/template.json --bare -o render.png
+node apps/we-preview/scripts/diff-shots.mjs render.png design.png
+```
+
+`diff-shots.mjs` exits 1 while any pixel differs, so a script can stop on a regression.
+
+## The checks
+
+These fail when a value is on the wrong side, so a converted design stays convertible:
+
+- **The theme validator** (`themeProblems`, run on every saved theme) reports a value it would drop:
+  a colour that is not one, a length that is not a step, a `url()` that would fetch.
+- **`pnpm audit:literals`** counts colours, font sizes and paddings written in templates. It gates
+  CI, so a template that adds one fails until the value moves to the theme.
+- **`pnpm audit:roles`** reports a template colour that names a scale position where a role belongs,
+  since a scale position cannot follow a theme's pinned roles.
+- **`pnpm audit:surfaces`** reports a sunken surface placed on a ground it cannot be seen against.
+- **Contrast.** A theme may draw text quieter than the recommended floors. The theme list marks one
+  that does, and the Recommended contrast preference holds it to the floors for whoever needs that.

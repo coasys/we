@@ -21,6 +21,7 @@
 
 - [Writing a Module](guides/writing-a-module.md): adding a stateful capability, such as polls or notes, that a space can turn on
 - [Authoring a Theme](../packages/design-system/2-themes/THEME_AUTHORING.md): every setting a theme has, and how to write one
+- [Converting a Design](guides/converting-a-design.md): turning HTML, a token file or a screenshot into a theme and a template
 - [Embedding External Apps](guides/embedding-external-apps.md): running an existing web app inside WE, and connecting it safely
 
 ## Contributing
