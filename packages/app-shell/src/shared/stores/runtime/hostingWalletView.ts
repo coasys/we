@@ -4,7 +4,7 @@
  * readings as the earnings summary; entries without a readable amount, direction or with another
  * unit stay out of the totals but keep a line of their own marked `Unclassified`, with the raw
  * record in its details. Offers still waiting and refused ones are listed but not totalled: they
- * moved nothing. Neither is an entry whose `tx_type` the backend could not place.
+ * moved nothing. An entry whose `tx_type` the backend could not place is `Unclassified` too.
  */
 import type { HostingHistory, HostingLedgerEntry, HostingUser, HostingWallet } from '@we/backend-shared';
 
@@ -50,14 +50,14 @@ export interface HostingWalletView {
 }
 
 /**
- * As the Launcher's Wallet names them, from where the transfer stands and which way it went. A
- * `tx_type` the backend could not place (`status` explicitly `null`) is `Unclassified`, not `Sent`.
+ * As the Launcher's Wallet names them, from where the transfer stands and which way it went.
+ * Entries whose `tx_type` the backend could not place never reach here — `status` explicitly
+ * `null` is `Unclassified` already, not `Sent`.
  */
 function labelFor(e: HostingLedgerEntry & { direction: 'incoming' | 'outgoing' }): string {
   const incoming = e.direction === 'incoming';
   if (e.status === 'rejected') return 'Rejected';
   if (e.status === 'pending') return incoming ? 'Incoming proposal' : 'Sending';
-  if (e.status === null && e.kind) return 'Unclassified';
   return incoming ? 'Received' : 'Sent';
 }
 
@@ -104,12 +104,13 @@ export function hostingWalletView(
     const user = e.counterparty ? byWallet.get(e.counterparty) : undefined;
     const counterparty = user ? (user.email ?? user.id) : e.counterparty ? shortKey(e.counterparty) : 'Unknown';
     const date = formatLocalDate(e.date) ?? '';
-    if (!counted.has(e)) return unclassifiedEntry(e, key, unit, counterparty, date);
+    // `status` explicitly null — a `tx_type` the backend could not place — keeps a marked row with
+    // the raw record and never counts, like an entry the backend could not read.
+    if (!counted.has(e) || e.status === null) return unclassifiedEntry(e, key, unit, counterparty, date);
     // `counted` holds exactly the read entries: an amount and a direction in the ledger's unit.
     const read = e as ReadEntry;
     const incoming = read.direction === 'incoming';
-    // `status` explicitly null — a `tx_type` the backend could not place — never counts.
-    const settled = read.status !== 'pending' && read.status !== 'rejected' && read.status !== null;
+    const settled = read.status !== 'pending' && read.status !== 'rejected';
     if (settled && incoming) {
       inSum += read.amount;
       inCount++;
