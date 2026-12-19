@@ -100,6 +100,17 @@ describe('a theme, per size', () => {
     expect(h).toEqual([18, 24]);
   });
 
+  it("sizes a badge's and a button's glyph for one size, and leaves the others", async () => {
+    const glyphs = await draw(
+      { '--we-theme-badge-size-xs-icon-size': '11px', '--we-theme-button-icon-size': '15px' },
+      '<we-badge id="p" size="xs"><we-icon name="check"></we-icon>In use</we-badge>' +
+        '<we-badge id="q" size="sm"><we-icon name="check"></we-icon>In use</we-badge>' +
+        '<we-button id="b" size="sm"><we-icon name="plus"></we-icon>Add</we-button>',
+      '["#p", "#q", "#b"].map((id) => wrap.querySelector(id + " we-icon").getBoundingClientRect().height)',
+    );
+    expect(glyphs).toEqual([11, 16, 15]);
+  });
+
   it('rounds one size as the theme says', async () => {
     const r = await draw(
       { '--we-theme-button-size-sm-radius': '3px' },

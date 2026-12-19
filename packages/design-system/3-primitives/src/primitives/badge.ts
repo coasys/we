@@ -90,28 +90,32 @@ const styles = css`
     Every size sets a gap. Only xs and sm did, and the rest fell back to none, so an md badge put its
     icon or dot flush against its label.
   */
+  /*
+    The glyph beside the words: the theme's size for this size, then for every size, then the step
+    for the size. A design's 11px glyph in an 18px badge is a theme setting, not a template's.
+  */
   :host([size='xs']) {
-    --we-context-icon-size: var(--we-size-xxs);
+    --we-context-icon-size: var(--we-badge-sized-icon-size, var(--we-theme-badge-icon-size, var(--we-size-xxs)));
     --we-badge-size-padding-x: var(--we-space-200);
     --we-badge-size-gap: var(--we-space-100);
   }
   :host([size='sm']) {
-    --we-context-icon-size: var(--we-size-xs);
+    --we-context-icon-size: var(--we-badge-sized-icon-size, var(--we-theme-badge-icon-size, var(--we-size-xs)));
     --we-badge-size-padding-x: var(--we-space-300);
     --we-badge-size-gap: var(--we-space-200);
   }
   :host([size='md']) {
-    --we-context-icon-size: var(--we-size-sm);
+    --we-context-icon-size: var(--we-badge-sized-icon-size, var(--we-theme-badge-icon-size, var(--we-size-sm)));
     --we-badge-size-padding-x: var(--we-space-400);
     --we-badge-size-gap: var(--we-space-200);
   }
   :host([size='lg']) {
-    --we-context-icon-size: var(--we-size-md);
+    --we-context-icon-size: var(--we-badge-sized-icon-size, var(--we-theme-badge-icon-size, var(--we-size-md)));
     --we-badge-size-padding-x: var(--we-space-500);
     --we-badge-size-gap: var(--we-space-300);
   }
   :host([size='xl']) {
-    --we-context-icon-size: var(--we-size-lg);
+    --we-context-icon-size: var(--we-badge-sized-icon-size, var(--we-theme-badge-icon-size, var(--we-size-lg)));
     --we-badge-size-padding-x: var(--we-space-500);
     --we-badge-size-gap: var(--we-space-300);
   }
