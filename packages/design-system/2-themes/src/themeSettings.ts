@@ -229,6 +229,26 @@ export const THEME_SETTINGS: { [K in DirectSetting]: ThemeSetting<K> } = {
     read: asString,
   },
   surfaceGap: { doc: "The gap between a surface's children.", variable: '--we-theme-surface-gap', read: asString },
+  tightGap: {
+    doc: "The gap between things read as one, `gap: 'tight'`: an icon and its words.",
+    variable: '--we-theme-tight-gap',
+    read: asString,
+  },
+  inlineGap: {
+    doc: "The gap between things side by side in a row, `gap: 'inline'`.",
+    variable: '--we-theme-inline-gap',
+    read: asString,
+  },
+  stackGap: {
+    doc: "The gap between items stacked in a column, `gap: 'stack'`: a list's rows, a form's fields.",
+    variable: '--we-theme-stack-gap',
+    read: asString,
+  },
+  regionGap: {
+    doc: "The gap between a page's or panel's major blocks, `gap: 'region'`.",
+    variable: '--we-theme-region-gap',
+    read: asString,
+  },
   inputPadding: { doc: "A field's padding, as a shorthand.", variable: '--we-theme-input-padding', read: asString },
 
   // Icons. Not read back: unset is a meaning (each icon's own weight), not a value to show.

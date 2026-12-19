@@ -159,6 +159,10 @@ but which mode is worn is the person's, and it applies over every theme, a space
 - `controlHeightOffset` — Added to every fixed-height control: `4px` taller, `-4px` shorter.
 - `surfacePadding` — A card's, modal's or drawer's padding.
 - `surfaceGap` — The gap between a surface's children.
+- `tightGap` — The gap between things read as one, `gap: 'tight'`: an icon and its words.
+- `inlineGap` — The gap between things side by side in a row, `gap: 'inline'`.
+- `stackGap` — The gap between items stacked in a column, `gap: 'stack'`: a list's rows, a form's fields.
+- `regionGap` — The gap between a page's or panel's major blocks, `gap: 'region'`.
 - `inputPadding` — A field's padding, as a shorthand.
 - `iconWeight` — The weight every icon is drawn in unless it names its own: thin, light, regular, bold, fill, duotone.
 - `surfaceOpacity` — 0–1, how opaque surfaces are — below 1 for glass.

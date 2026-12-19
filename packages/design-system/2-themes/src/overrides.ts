@@ -332,6 +332,11 @@ export type ThemeOverrides = {
   controlHeightOffset?: string; // --we-theme-control-height-offset  (px offset added to all fixed-height controls, e.g. '4px', '-4px')
   surfacePadding?: string; // --we-theme-surface-padding  (card / modal / drawer padding)
   surfaceGap?: string; // --we-theme-surface-gap  (card / modal / drawer child gap)
+  // Named spacing: what a layout's `gap: 'tight' | 'inline' | 'stack' | 'region'` resolves to.
+  tightGap?: string; // --we-theme-tight-gap  (an icon and its words)
+  inlineGap?: string; // --we-theme-inline-gap  (things side by side in a row)
+  stackGap?: string; // --we-theme-stack-gap  (items stacked in a column)
+  regionGap?: string; // --we-theme-region-gap  (a page's or panel's major blocks)
 
   /**
    * --we-theme-input-padding (input, textarea, select, number/date/colour pickers).

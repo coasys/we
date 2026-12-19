@@ -106,6 +106,36 @@ export const themeFamily = {
   media: {
     radius: { var: '--we-theme-surface-radius', fallback: '0px' },
   },
+
+  /*
+    The spacing relationships a layout keeps restating, named for what they separate rather than how
+    far apart they are, so a theme can make a design roomier or tighter without every template's
+    `gap: '300'` having been written for one design. Gap only: each names the room *between* things,
+    and padding has its own family (`surface`).
+
+    Fallbacks are what the templates used for the same relationship before the names existed, so a
+    template moved onto them looks the same in a theme that sets none.
+  */
+
+  /** An icon and its words, a dot and its label: things read as one. */
+  tight: {
+    gap: { var: '--we-theme-tight-gap', fallback: 'var(--we-space-100)' },
+  },
+
+  /** Things side by side in a row: a row's avatar, title and meta; a toolbar's buttons. */
+  inline: {
+    gap: { var: '--we-theme-inline-gap', fallback: 'var(--we-space-200)' },
+  },
+
+  /** Items stacked in a column: a list's rows, a form's fields, a card's lines. */
+  stack: {
+    gap: { var: '--we-theme-stack-gap', fallback: 'var(--we-space-300)' },
+  },
+
+  /** A page's or panel's major blocks: the space between one card and the next, or a header and its body. */
+  region: {
+    gap: { var: '--we-theme-region-gap', fallback: 'var(--we-space-500)' },
+  },
 } as const satisfies Record<string, Partial<Record<'radius' | 'padding' | 'gap', ThemeFamilyAxis>>>;
 
 export type ThemeFamily = keyof typeof themeFamily;
