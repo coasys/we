@@ -83,9 +83,15 @@ each component keeps the value it had for any key the theme leaves unset.
 
 `components.<name>` and `components.<name>.variants.<variant>` take `height`, `radius`, `padding`, `gap`, `borderWidth`, `iconSize`, `shadow`, `type`, `fill`, `text`, `border`.
 `<name>` is what the component registers: a primitive's tag without `we-` (`button`, `menu-item`),
-a component's own name (`card`). `type` names a type role; `fill`, `text` and `border` name colour
+a component's own name (`card`, `icon-tile`); any such name is accepted, and one nothing reads does
+nothing. `type` names a type role; `fill`, `text` and `border` name colour
 roles. An explicit prop on an element still wins; then the variant, the component, the family, and
 the default.
+
+`components.<name>.sizes.<xs…xl>` takes the same keys for one size, between the variant and the
+component: `button: { sizes: { sm: { height: '28px', padding: '0 10px' } } }`. A design's control
+sizes are set here, and every step of every scale in `scales` (`space`, `fontSize`, `radius`, `size`,
+`componentHeight`, `avatarSize`): `scales: { space: { '250': '10px' } }`. A step left out keeps WE's.
 
 Either may also take `hover` and `active`, each with `fill`, `text` and `border`:
 the colours under the pointer and while pressed — `button: { variants: { outline: { hover: { fill: 'accent', text: 'on-accent' } } } }`.
@@ -192,8 +198,6 @@ but which mode is worn is the person's, and it applies over every theme, a space
 - **Reach the app's chrome from a space, unless the person lets it.** A space's theme is confined to
   the space's content, and the sidebar and the app's own screens wear the person's theme — until they
   choose to let a space theme the whole window.
-- **Set an exact size per control.** Sizes stay on the shared scale so a theme cannot break a layout;
-  `controlHeightOffset`, `spacingScale` and `fontScale` move the scale instead.
 - **Override a person's display needs.** Contrast, text size, density and motion are theirs.
 - **Invent a role or a component key.** The vocabulary is the registries; a new word is a code change.
 

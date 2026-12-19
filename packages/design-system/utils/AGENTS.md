@@ -45,6 +45,14 @@ is how a box follows a theme's `surfaceRadius` or `surfacePadding` instead of pi
 | `input` | ✓ | | | Fields, selects, pickers. |
 | `avatar` | ✓ | | | Anything square that reads as a profile picture. |
 | `media` | ✓ | | | A **full-bleed** banner, video or embed spanning an edge. |
+| `tight` | | | ✓ | Between things read as one: an icon and its words, a dot and its label. |
+| `inline` | | | ✓ | Between things side by side in a row. |
+| `stack` | | | ✓ | Between items stacked in a column: a list's rows, a form's fields. |
+| `region` | | | ✓ | Between a page's or panel's major blocks. |
+
+The first five name **what kind of box** this is (a card's gap is `surface`). The last four name
+**what the gap separates**, for any layout box: reach for them on a `Row` or `Column` that is not
+itself a card. Each is a theme setting (`tightGap`, `inlineGap`, `stackGap`, `regionGap`).
 
 `surface` and `media` read the same theme variable and differ only in what they fall back to when a
 theme sets nothing: `surface` is rounded like a card, `media` is **square**. Pick by whether the box
