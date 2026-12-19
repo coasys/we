@@ -17,6 +17,8 @@ const PAGES = [
   ['wallet-no-payout', ['Automatic payout is not supported by this node.'], ['Pay out automatically']],
   ['node', ['Hosting'], []],
   ['stop', ['Stop hosting on this computer?', 'Cancel'], []],
+  ['node-no-address', ['No public address is saved on this device.', 'Add public address'], ['Verify now']],
+  ['node-unverified', ['https://host.example:12001 is not verified yet.', 'Verify now'], ['Add public address']],
 ];
 
 const RAIL = ['Dashboard', 'Users', 'Prices', 'Wallet', 'Node', 'Settings', 'Stop hosting'];
@@ -58,6 +60,18 @@ export async function check({ call, evaluate, screenshot }, width) {
     }
     if (state.overflow) problems.push(`${page}: the host page overflows its frame`);
     await screenshot(`host-mode-${page}`);
+    // The public-address warnings, close up: on a phone they sit below the fold.
+    if (page.startsWith('node-')) {
+      const marked = await evaluate(() => {
+        const alerts = [...document.getElementById('mount').querySelectorAll('we-alert')];
+        const alert = alerts.find((a) => /public address is saved|is not verified yet/.test(a.textContent));
+        alert?.setAttribute('data-shot', 'warning');
+        alert?.scrollIntoView({ block: 'center' });
+        return !!alert;
+      });
+      if (!marked) problems.push(`${page}: the warning is missing`);
+      else await screenshot(`host-mode-${page}-warning`, '[data-shot="warning"]');
+    }
   }
   // On a phone the rail is a bar; opened, it lists the host pages and nothing personal.
   if (width < 640) {

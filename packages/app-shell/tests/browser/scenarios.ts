@@ -5260,9 +5260,23 @@ const HOST_MODE_USERS = [
  * users (two online, one out of credits), a balance, a rate with none saved, and automatic payout
  * either offered by the node or not.
  */
+/** The Node page's public-address warnings: none saved, or saved but not verified since the restart. */
+type HostReach = 'none' | 'unverified';
+const HOST_REACH: Record<HostReach, object> = {
+  none: { publicUrl: '', status: '', verified: false, private: false, outcome: 'idle', settled: false },
+  unverified: {
+    publicUrl: 'https://host.example:12001',
+    status: '',
+    verified: false,
+    private: false,
+    outcome: 'idle',
+    settled: false,
+  },
+};
+
 const hostMode = (
   path: '/' | '/users' | '/prices' | '/wallet' | '/node' | '/stop',
-  { payout = true }: { payout?: boolean } = {},
+  { payout = true, reach }: { payout?: boolean; reach?: HostReach } = {},
 ): Scenario => {
   const base = hostingSettings('dashboard');
   const source = base.stores!.runtimeStore as Record<string, unknown>;
@@ -5273,6 +5287,7 @@ const hostMode = (
     (...args: unknown[]) =>
       document.body.setAttribute(`data-hosting-${name}`, JSON.stringify(args));
   const runtimeStore = Object.create(Object.getPrototypeOf(source), Object.getOwnPropertyDescriptors(source));
+  if (reach) Object.defineProperty(runtimeStore, 'hostingReachability', { value: HOST_REACH[reach] });
   Object.assign(runtimeStore, {
     hostMode: true,
     hostingUsers: HOST_MODE_USERS,
@@ -5379,11 +5394,11 @@ const hostModeApp = (
   rail: 'coasys' | 'we',
   path: '/' | '/users' | '/prices' | '/wallet' | '/node' | '/stop',
   scale?: number,
-  { payout = true }: { payout?: boolean } = {},
+  { payout = true, reach }: { payout?: boolean; reach?: HostReach } = {},
 ): Scenario => {
   const windowWidth = scale ?? 1280;
   const narrow = windowWidth < 640;
-  const inner = hostMode(path, { payout });
+  const inner = hostMode(path, { payout, reach });
   const view = ((inner.node.children![0] as SchemaNode).children as SchemaNode[])[0];
   const railNode =
     rail === 'coasys' ? (coasysBundle.app.children[0].props.then.children[0] as unknown as SchemaNode) : sidebar;
@@ -5944,6 +5959,8 @@ export const scenarios: Record<string, (scale?: number) => Scenario> = {
   'host-mode-app:wallet-no-payout': (scale) => hostModeApp('coasys', '/wallet', scale, { payout: false }),
   'host-mode-app:node': (scale) => hostModeApp('coasys', '/node', scale),
   'host-mode-app:stop': (scale) => hostModeApp('coasys', '/stop', scale),
+  'host-mode-app:node-no-address': (scale) => hostModeApp('coasys', '/node', scale, { reach: 'none' }),
+  'host-mode-app:node-unverified': (scale) => hostModeApp('coasys', '/node', scale, { reach: 'unverified' }),
   'host-mode-app:we-dashboard': (scale) => hostModeApp('we', '/', scale),
   'hosting:error': () => hostingSettings('verify', { failed: true }),
   'overlay:scroll': overlayScroll,
