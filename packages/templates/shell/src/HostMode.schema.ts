@@ -178,7 +178,7 @@ const manualPayoutCard: SchemaNode = card(
     hint({
       $: "weApp.runtime.hostingPayout.probeFailed ? 'Automatic payout could not be checked on this node — it is checked again. Send earnings on by hand meanwhile.' : 'Automatic payout is not supported by this node. Send earnings on by hand.'",
     }),
-    field('Payout address (your own agent key)', 'hostPayoutAddress'),
+    field('Payout address (your Unyt wallet address, uhCAk…)', 'hostPayoutAddress'),
     row([
       button('Send now', 'hostingReviewTransfer', [], {
         variant: 'solid',
@@ -338,7 +338,7 @@ const autoPayoutCard: SchemaNode = card(
         when(
           'local.hostPayoutChanging',
           stack([
-            localField('New payout address (your own agent key)', 'hostPayoutNewAddress', 'uhCAk…'),
+            localField('New payout address (your Unyt wallet address)', 'hostPayoutNewAddress', 'uhCAk…'),
             localField('Type the last 4 characters of that address', 'hostPayoutLastFour'),
             hint('A new address pauses automatic payouts until one payout by hand to it succeeds.'),
             row([
