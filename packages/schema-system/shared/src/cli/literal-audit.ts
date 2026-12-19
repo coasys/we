@@ -18,10 +18,17 @@
  *
  * ## What is reported
  *
- * A length on a prop that is always look (spacing, corners, type), and a fixed height or width on a
- * component that takes a `size`, since its size is how a theme reaches it. Widths and heights on
- * layout boxes are layout and are not reported; nor are percentages, `fr`, viewport units, `0`,
- * `auto`, an expression (`{ $: … }`), or anything reading a variable.
+ * - A length on a prop that is always look: padding, margin, gap, corners, type size, line height,
+ *   tracking, an icon's size.
+ * - A fixed height or width on a component that takes a `size`, since its size is how a theme
+ *   reaches it.
+ * - A weight that is not a step of the weight scale (`fontWeight: 600` as a number, `650`), a face
+ *   that is not one of the theme's (`base`, `heading`, `mono`), an opacity other than 0 or 1, a
+ *   border wider than a hairline, a shadow that is not a token, a transition with its own duration.
+ * - The same values written in raw CSS, in `styles`.
+ *
+ * Widths and heights on layout boxes are layout and are not reported; nor are percentages, `fr`,
+ * viewport units, `0`, `auto`, an expression (`{ $: … }`), or anything reading a variable.
  *
  * ## Why it walks the composed tree
  *
@@ -51,6 +58,7 @@ import { pathToFileURL } from 'node:url';
 
 import { childrenOf } from '../treeUtils';
 import type { SchemaNode } from '../types';
+import { lookLiterals } from './literalRules';
 
 register('./assetHooks.mjs', import.meta.url);
 
@@ -63,71 +71,6 @@ interface Node {
 }
 
 const isNode = (v: unknown): v is Node => !!v && typeof v === 'object' && !Array.isArray(v);
-
-/** Props whose value is always look: room, corners, type. */
-const LOOK_PROPS = new Set([
-  'p',
-  'px',
-  'py',
-  'pt',
-  'pr',
-  'pb',
-  'pl',
-  'padding',
-  'gap',
-  'rowGap',
-  'columnGap',
-  'r',
-  'rt',
-  'rb',
-  'rl',
-  'rr',
-  'rtl',
-  'rtr',
-  'rbl',
-  'rbr',
-  'fontSize',
-  'lineHeight',
-  'letterSpacing',
-  'iconSize',
-]);
-
-/**
- * Components whose size is a prop. A theme sizes them per size (`components.<name>.sizes`), so a
- * fixed height or width on one is a length the theme cannot move.
- */
-const SIZED = new Set([
-  'we-button',
-  'we-badge',
-  'we-tag',
-  'we-input',
-  'we-select',
-  'we-avatar',
-  'we-icon-tile',
-  'we-icon',
-  'we-tab',
-  'we-switch',
-  'we-checkbox',
-  'we-radio',
-]);
-const SIZED_PROPS = new Set(['height', 'minHeight', 'maxHeight', 'width', 'minWidth', 'size']);
-
-/** Fields whose width is the layout's: how wide a search box or a picker runs is where it sits. */
-const WIDTH_IS_LAYOUT = new Set(['we-input', 'we-select']);
-const isSizedLook = (type: string, key: string) =>
-  SIZED.has(type) && SIZED_PROPS.has(key) && !(WIDTH_IS_LAYOUT.has(type) && /^(min|max)?[wW]idth$/.test(key));
-
-/**
- * A length a theme cannot reach: a number with an absolute or font-relative unit, outside any
- * variable. `1px` is allowed on its own, as a hairline is a stroke rather than a size.
- */
-function literalIn(value: unknown): string | null {
-  if (typeof value === 'number') return value === 0 ? null : String(value);
-  if (typeof value !== 'string') return null;
-  const outsideVars = value.replace(/var\([^()]*(\([^()]*\)[^()]*)*\)/g, '');
-  const hit = outsideVars.match(/-?\d*\.?\d+(px|rem|em|pt)\b/g)?.filter((m) => m !== '1px');
-  return hit && hit.length > 0 ? value : null;
-}
 
 interface Exception {
   /** Path from the repo root, as findings print it. */
@@ -178,33 +121,20 @@ for (const file of files) sources.set(file, await readFile(file, 'utf-8').catch(
 const found = new Map<Node, Map<string, { type: string; files: Set<string> }>>();
 const seen = new Set<Node>();
 
-/**
- * Props that hold more props, for a state or a width: `hoverProps`, `mdUpProps`, `selectedProps`.
- * A length in one is the same length, written for one condition.
- */
-const NESTED_PROPS = /^[a-z][A-Za-z]*Props$/;
+function scan(node: Node, props: Record<string, unknown>, file: string) {
+  for (const id of lookLiterals(node.type ?? '', props)) record(node, file, id);
+}
 
-function scan(node: Node, props: Record<string, unknown>, file: string, prefix: string) {
-  for (const [key, value] of Object.entries(props)) {
-    if (NESTED_PROPS.test(key) && isNode(value) && !('$' in value)) {
-      scan(node, value, file, `${prefix}${key}.`);
-      continue;
-    }
-    const look = LOOK_PROPS.has(key) || isSizedLook(node.type ?? '', key);
-    if (!look) continue;
-    const literal = literalIn(value);
-    if (!literal) continue;
-    const at = found.get(node) ?? new Map<string, { type: string; files: Set<string> }>();
-    const id = `${prefix}${key}=${literal}`;
-    const entry = at.get(id) ?? { type: node.type ?? '?', files: new Set<string>() };
-    entry.files.add(file);
-    at.set(id, entry);
-    found.set(node, at);
-  }
+function record(node: Node, file: string, id: string) {
+  const at = found.get(node) ?? new Map<string, { type: string; files: Set<string> }>();
+  const entry = at.get(id) ?? { type: node.type ?? '?', files: new Set<string>() };
+  entry.files.add(file);
+  at.set(id, entry);
+  found.set(node, at);
 }
 
 function walk(node: Node, file: string) {
-  scan(node, node.props ?? {}, file, '');
+  scan(node, node.props ?? {}, file);
   if (seen.has(node)) return;
   seen.add(node);
   for (const child of childrenOf(node as SchemaNode)) walk(child, file);
@@ -296,7 +226,7 @@ const stale = LITERAL_EXCEPTIONS.filter((e) => !excused.has(e));
 for (const e of stale) console.log(`\nexception matches nothing, remove it: ${e.file} ${e.literal}`);
 
 console.log(
-  `\n${total} literal lengths where a component, a name or a step belongs ` +
+  `\n${total} literal look values where a component, a name, a step or the theme belongs ` +
     `(${Object.values(baseline).reduce((a, b) => a + b, 0)} in the baseline). --all lists them.`,
 );
 if (failed || stale.length > 0) {

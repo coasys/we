@@ -244,8 +244,9 @@ value a template takes the first of these that fits:
    `iconTextScale` says otherwise).
 4. **A literal**, for layout only: a pane's width, a percentage, `fr`, an aspect ratio.
 
-`pnpm audit:literals` reports lengths on padding, gap, corners and type, and fixed sizes on sized
-components. It is a ratchet: each file's count is in `literal-baseline.json`, and may only fall.
+`pnpm audit:literals` reports lengths on padding, margin, gap, corners and type, fixed sizes on sized
+components, weights off the weight scale, faces other than the theme's (`base`, `heading`, `mono`),
+opacities, borders wider than a hairline, written-out shadows and durations, and the same in `styles`. It is a ratchet: each file's count is in `literal-baseline.json`, and may only fall.
 
 Matching a particular design is then theme work, not template work: its spacing and type values
 become the theme's `scales`, its control sizes `components.<name>.sizes`, its text styles type roles.
