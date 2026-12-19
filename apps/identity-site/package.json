@@ -7,7 +7,7 @@
     "build": "COASYS_STORE_KEY=${COASYS_STORE_KEY-did:key:z6MkLocalBuildOnlyNotAStore} vite build",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
-    "test:e2e": "COASYS_ENV=e2e vite build --outDir dist-e2e --emptyOutDir && playwright test",
+    "test:e2e": "COASYS_ENV=e2e COASYS_STORE_KEY= vite build --outDir dist-e2e --emptyOutDir && playwright test",
     "test:e2e:live": "playwright test -c playwright.live.config.ts"
   },
   "dependencies": {
