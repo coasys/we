@@ -77,7 +77,7 @@ const DEFAULT_SKETCH = [
 ];
 
 /** The box every card's picture sits in: the height and corners the cards share. */
-const PICTURE = { width: '100%', height: '70px', r: '8px', overflow: 'hidden', flexShrink: '0' };
+const PICTURE = { width: '100%', height: '70px', r: '400', overflow: 'hidden', flexShrink: '0' };
 
 /** A template's sketch, on its suggested theme's page. */
 function templatePicture(t: string): SchemaNode {
@@ -92,7 +92,7 @@ function templatePicture(t: string): SchemaNode {
       props: {
         width: '100%',
         height: '100%',
-        r: '8px',
+        r: '400',
         bg: 'page',
         // An empty sketch is a blank page, and shows its edge so it reads as one.
         border: { $: `${t}.meta.thumbnail && !count(${t}.meta.thumbnail) ? '1px dashed border' : '0'` },
@@ -125,11 +125,11 @@ function swatch(overrides: string, props: Record<string, SchemaProp> = {}): Sche
     {
       type: 'Row',
       theme: { $: overrides },
-      props: { width: '100%', height: '100%', bg: 'page', color: 'text', ay: 'end', gap: '0.375rem', p: '0.5rem' },
+      props: { width: '100%', height: '100%', bg: 'page', color: 'text', ay: 'end', gap: '150', p: '200' },
       children: [
         words(['Aa'], {
           variant: 'heading-sm',
-          fontSize: '1.25rem',
+          fontSize: '500',
           fontWeight: 'semibold',
           lineHeight: '1',
           color: 'text',
@@ -196,11 +196,11 @@ function choiceCard(opts: {
       variant: 'bare',
       direction: 'column',
       ax: 'stretch',
-      gap: '0.375rem',
+      gap: '150',
       // The ring is a border a pixel wider, and the padding a pixel less, so nothing moves.
       p: { $: `(${opts.chosen}) ? '5px' : '6px'` },
       pb: { $: `(${opts.chosen}) ? '7px' : '8px'` },
-      r: '12px',
+      r: '500',
       border: { $: `(${opts.chosen}) ? '2px solid accent' : '1px solid border'` },
       bg: 'page',
       position: 'relative',
@@ -213,7 +213,7 @@ function choiceCard(opts: {
     },
     children: [
       opts.picture,
-      words([{ $: opts.name }], { fontSize: '0.78125rem', fontWeight: 'medium', px: '2px', truncate: true }),
+      words([{ $: opts.name }], { fontSize: '0.78125rem', fontWeight: 'medium', px: '50', truncate: true }),
       { type: '$if', props: { condition: { $: opts.chosen }, then: inUse } },
     ],
   };
@@ -221,7 +221,7 @@ function choiceCard(opts: {
 
 const grid = (items: string, as: string, card: SchemaNode): SchemaNode => ({
   type: 'Grid',
-  props: { minChildWidth: '118px', gap: '0.625rem', width: '100%' },
+  props: { minChildWidth: '118px', gap: '250', width: '100%' },
   children: [{ type: '$each', props: { items: { $: items }, as }, children: [card] }],
 });
 
@@ -373,7 +373,7 @@ function personalRow(opts: {
     [
       {
         type: 'Column',
-        props: { gap: '2px', flex: '1', minWidth: '0' },
+        props: { gap: '50', flex: '1', minWidth: '0' },
         children: [
           words([opts.label], { fontSize: '200', fontWeight: 'semibold' }),
           words(

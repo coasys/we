@@ -54,7 +54,7 @@ const icon = (name: string, props: Record<string, SchemaProp> = {}): SchemaNode 
 /** A small heading over a group of rows: a few words in capitals, faint. */
 const sectionLabel = (label: SchemaNode['children'], props: Record<string, SchemaProp> = {}): SchemaNode =>
   text(label, {
-    fontSize: '11px',
+    fontSize: '50',
     fontWeight: 'medium',
     letterSpacing: 'wide',
     textTransform: 'uppercase',
@@ -76,7 +76,7 @@ const unreadPill = (count: string): SchemaNode => ({
   props: {
     minWidth: '20px',
     height: '20px',
-    px: '6px',
+    px: '150',
     r: 'pill',
     bg: 'accent',
     color: 'on-accent',
@@ -84,7 +84,7 @@ const unreadPill = (count: string): SchemaNode => ({
     ay: 'center',
     flexShrink: '0',
   },
-  children: [text([{ $: `${count} > 99 ? '99+' : '' + ${count}` }], { fontSize: '11px', fontWeight: 'semibold' })],
+  children: [text([{ $: `${count} > 99 ? '99+' : '' + ${count}` }], { fontSize: '50', fontWeight: 'semibold' })],
 });
 
 /** A group's face: two of the people in it, one over the other's corner. */
@@ -152,8 +152,8 @@ const conversationRow: SchemaNode = withPerson('c.others[0]', [
             props: {
               width: '100%',
               gap: '300',
-              px: '10px',
-              py: '10px',
+              px: '250',
+              py: '250',
               ay: 'center',
               textAlign: 'left',
               r: '500',
@@ -167,7 +167,7 @@ const conversationRow: SchemaNode = withPerson('c.others[0]', [
               },
               {
                 type: 'Column',
-                props: { flex: '1', minWidth: '0', gap: '2px' },
+                props: { flex: '1', minWidth: '0', gap: '50' },
                 children: [
                   {
                     type: 'Row',
@@ -181,7 +181,7 @@ const conversationRow: SchemaNode = withPerson('c.others[0]', [
                       }),
                       {
                         type: 'we-timestamp',
-                        props: { value: { $: 'c.lastSentAt' }, glance: true, fontSize: '11px', color: 'text-faint' },
+                        props: { value: { $: 'c.lastSentAt' }, glance: true, fontSize: '50', color: 'text-faint' },
                       },
                     ],
                   },
@@ -211,8 +211,8 @@ const requestRow: SchemaNode = withPerson('c.others[0]', [
         props: {
           width: '100%',
           gap: '300',
-          px: '10px',
-          py: '10px',
+          px: '250',
+          py: '250',
           ay: 'center',
           textAlign: 'left',
           r: '500',
@@ -223,7 +223,7 @@ const requestRow: SchemaNode = withPerson('c.others[0]', [
           face('c.others[0]', '38px'),
           {
             type: 'Column',
-            props: { flex: '1', minWidth: '0', gap: '2px' },
+            props: { flex: '1', minWidth: '0', gap: '50' },
             children: [
               {
                 type: 'Row',
@@ -232,7 +232,7 @@ const requestRow: SchemaNode = withPerson('c.others[0]', [
                   text([{ $: NAME_OF('c') }], { flex: '1', truncate: true, fontSize: '200', fontWeight: 'medium' }),
                   {
                     type: 'we-timestamp',
-                    props: { value: { $: 'c.lastSentAt' }, glance: true, fontSize: '11px', color: 'text-faint' },
+                    props: { value: { $: 'c.lastSentAt' }, glance: true, fontSize: '50', color: 'text-faint' },
                   },
                 ],
               },
@@ -287,7 +287,7 @@ const requestsRow: SchemaNode = {
           children: [
             {
               type: 'Row',
-              props: { width: '100%', gap: '300', px: '10px', py: '300', ay: 'center', textAlign: 'left' },
+              props: { width: '100%', gap: '300', px: '250', py: '300', ay: 'center', textAlign: 'left' },
               children: [
                 iconDisc({
                   icon: 'envelope-simple',
@@ -298,7 +298,7 @@ const requestsRow: SchemaNode = {
                 }),
                 {
                   type: 'Column',
-                  props: { flex: '1', minWidth: '0', gap: '2px' },
+                  props: { flex: '1', minWidth: '0', gap: '50' },
                   children: [
                     text(['Requests'], { fontSize: '200', fontWeight: 'medium' }),
                     withPerson(`${M}.requests[0].others[0]`, [
@@ -318,7 +318,7 @@ const requestsRow: SchemaNode = {
                   props: {
                     minWidth: '20px',
                     height: '20px',
-                    px: '6px',
+                    px: '150',
                     r: 'pill',
                     bg: 'warning-soft',
                     color: 'warning-text',
@@ -326,7 +326,7 @@ const requestsRow: SchemaNode = {
                     ay: 'center',
                     flexShrink: '0',
                   },
-                  children: [text([{ $: `'' + count(${M}.requests)` }], { fontSize: '11px', fontWeight: 'semibold' })],
+                  children: [text([{ $: `'' + count(${M}.requests)` }], { fontSize: '50', fontWeight: 'semibold' })],
                 },
               ],
             },
@@ -368,7 +368,7 @@ const conversationList: SchemaNode = {
     condition: { $: `count(${M}.conversations) > 0` },
     then: {
       type: 'Column',
-      props: { gap: '2px' },
+      props: { gap: '50' },
       children: [
         { type: '$each', props: { items: { $: `${M}.conversations` }, as: 'c' }, children: [conversationRow] },
       ],
@@ -517,7 +517,7 @@ const newMessage: SchemaNode = formModal({
             condition: { $: `count(${M}.people) > 0` },
             then: {
               type: 'Column',
-              props: { gap: '2px', maxHeight: '320px', overflowY: 'auto' },
+              props: { gap: '50', maxHeight: '320px', overflowY: 'auto' },
               children: [
                 { type: '$each', props: { items: { $: `${M}.people` }, as: 'did' }, children: [personChoice] },
               ],
@@ -575,7 +575,7 @@ const listPane = (props: Record<string, SchemaProp>): SchemaNode => ({
     search,
     {
       type: 'Column',
-      props: { gap: '2px' },
+      props: { gap: '50' },
       children: [
         conversationList,
         {
@@ -714,10 +714,8 @@ const dayHeading: SchemaNode = {
       children: [
         {
           type: 'Row',
-          props: { px: '300', py: '2px', r: 'pill', bg: 'surface-raised', color: 'text-muted' },
-          children: [
-            { type: 'we-timestamp', props: { value: { $: 'line.sentAt' }, dayLabel: true, fontSize: '11px' } },
-          ],
+          props: { px: '300', py: '50', r: 'pill', bg: 'surface-raised', color: 'text-muted' },
+          children: [{ type: 'we-timestamp', props: { value: { $: 'line.sentAt' }, dayLabel: true, fontSize: '50' } }],
         },
       ],
     },
@@ -734,9 +732,9 @@ const runHeading: SchemaNode = {
       [
         {
           type: 'Row',
-          props: { gap: '6px', ay: 'baseline', pl: '44px', pt: '200' },
+          props: { gap: '150', ay: 'baseline', pl: '44px', pt: '200' },
           children: [
-            text([{ $: 'sender.name' }], { fontSize: '11px', fontWeight: 'medium', color: 'text-muted' }),
+            text([{ $: 'sender.name' }], { fontSize: '50', fontWeight: 'medium', color: 'text-muted' }),
             {
               type: 'we-timestamp',
               props: {
@@ -744,7 +742,7 @@ const runHeading: SchemaNode = {
                 hour: '2-digit',
                 minute: '2-digit',
                 hourCycle: 'h23',
-                fontSize: '11px',
+                fontSize: '50',
                 color: 'text-faint',
               },
             },
@@ -811,9 +809,9 @@ const reactions: SchemaNode = {
                 label: { $: "'React ' + r.emoji" },
                 text: { $: "r.emoji + ' ' + r.count" },
                 height: '20px',
-                px: '6px',
+                px: '150',
                 r: 'pill',
-                fontSize: '11px',
+                fontSize: '50',
                 bg: { $: "r.mine ? 'selected' : 'surface'" },
                 color: { $: "r.mine ? 'on-selected' : 'text'" },
                 border: { $: "r.mine ? '1px solid accent-border' : '1px solid border'" },
@@ -832,7 +830,7 @@ const lineRow: SchemaNode = {
   type: 'Column',
   props: {
     width: '100%',
-    gap: '2px',
+    gap: '50',
     onMouseEnter: { $setLocal: 'hover', value: { $: 'line.key' } },
     onMouseLeave: {
       $if: { condition: { $: 'local.hover == line.key' }, then: { $setLocal: 'hover', value: '' } },
@@ -848,7 +846,7 @@ const lineRow: SchemaNode = {
         then: { type: 'Row', props: { width: '100%', ax: 'end' }, children: [editor] },
         else: {
           type: 'Row',
-          props: { width: '100%', gap: '6px', ay: 'center', ax: { $: "line.mine ? 'end' : 'start'" } },
+          props: { width: '100%', gap: '150', ay: 'center', ax: { $: "line.mine ? 'end' : 'start'" } },
           children: [
             // Their face beside the first of a run; room for it beside the rest, so a run lines up.
             {
@@ -879,7 +877,7 @@ const lineRow: SchemaNode = {
       props: {
         condition: { $: 'line.edited || line.failed' },
         then: text([{ $: "line.failed ? 'Not delivered' : 'Edited'" }], {
-          fontSize: '11px',
+          fontSize: '50',
           color: { $: "line.failed ? 'danger' : 'text-faint'" },
           textAlign: { $: "line.mine ? 'right' : 'left'" },
           pl: { $: "line.mine ? '0' : '44px'" },

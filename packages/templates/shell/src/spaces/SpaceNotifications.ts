@@ -25,7 +25,7 @@ const MUTES: { value: string; label: string }[] = [
 /** One level as a choice: a radio, what it is called, and what it means. */
 const level = ({ value, label, says }: (typeof LEVELS)[number], last: boolean): SchemaNode => ({
   type: 'Row',
-  props: { py: '0.625rem', width: '100%', ...(last ? {} : { borderBottom: '1px solid border' }) },
+  props: { py: '250', width: '100%', ...(last ? {} : { borderBottom: '1px solid border' }) },
   children: [
     {
       type: 'we-radio',
@@ -38,7 +38,7 @@ const level = ({ value, label, says }: (typeof LEVELS)[number], last: boolean): 
       children: [
         {
           type: 'Column',
-          props: { gap: '2px' },
+          props: { gap: '50' },
           children: [words([label], { fontSize: '200' }), words([says], { fontSize: '100', color: 'text-muted' })],
         },
       ],
@@ -100,7 +100,7 @@ export const spaceNotificationsCard: SchemaNode = {
         ...LEVELS.map((choice, i) => level(choice, i === LEVELS.length - 1)),
         {
           type: 'Row',
-          props: { gap: '200', ay: 'center', pt: '0.625rem', borderTop: '1px solid border', wrap: true },
+          props: { gap: '200', ay: 'center', pt: '250', borderTop: '1px solid border', wrap: true },
           children: [
             words(['Mute for a while'], { fontSize: '200', flex: '1' }),
             {
@@ -143,11 +143,11 @@ export const spaceNotificationsJustForYou: SchemaNode = {
           children: [
             {
               type: 'Row',
-              props: { gap: '300', ay: 'center', py: '0.375rem', width: '100%' },
+              props: { gap: '300', ay: 'center', py: '150', width: '100%' },
               children: [
                 {
                   type: 'Column',
-                  props: { gap: '2px', flex: '1', minWidth: '0' },
+                  props: { gap: '50', flex: '1', minWidth: '0' },
                   children: [
                     words(['Notifications'], { fontSize: '200', fontWeight: 'medium' }),
                     words([{ $: `${LEVEL}.muted ? 'Muted for now' : ${LEVEL_SAYS}` }], {
@@ -161,7 +161,7 @@ export const spaceNotificationsJustForYou: SchemaNode = {
                   props: {
                     variant: 'ghost',
                     size: 'sm',
-                    gap: '0.375rem',
+                    gap: '150',
                     'aria-expanded': { $: 'local.changingLevel' },
                     onClick: { $toggleLocal: 'changingLevel' },
                   },
@@ -183,7 +183,7 @@ export const spaceNotificationsJustForYou: SchemaNode = {
                     ...LEVELS.map((choice, i) => level(choice, i === LEVELS.length - 1)),
                     {
                       type: 'Row',
-                      props: { gap: '200', ay: 'center', pt: '0.625rem', borderTop: '1px solid border', wrap: true },
+                      props: { gap: '200', ay: 'center', pt: '250', borderTop: '1px solid border', wrap: true },
                       children: [
                         words(['Mute for a while'], { fontSize: '200', flex: '1' }),
                         {

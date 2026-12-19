@@ -41,7 +41,7 @@ const MOD_HIDDEN = 'mod.enabled && mod.installed && !mod.visible';
 function rowWords(name: Content, sub: Content, subColor: SchemaProp, hidden: string): SchemaNode {
   return {
     type: 'Column',
-    props: { gap: '2px', flex: '1', minWidth: '0' },
+    props: { gap: '50', flex: '1', minWidth: '0' },
     children: [
       words([name], {
         fontSize: '200',
@@ -146,7 +146,7 @@ function viewRow(draggable: boolean, divided: SchemaProp): SchemaNode {
         "view.name + ' for everyone'",
       ),
     ],
-    { gap: '0.625rem' },
+    { gap: '250' },
     divided,
   );
 }
@@ -164,14 +164,14 @@ const draggableView: SchemaNode = {
 /** What the eye and the switch each answer for, once above the rows. */
 const legend: SchemaNode = {
   type: 'Row',
-  props: { ax: 'end', gap: '0.875rem', px: '100', pb: '2px', color: 'text-faint' },
+  props: { ax: 'end', gap: '350', px: '100', pb: '50', color: 'text-faint' },
   children: [
     {
       type: 'Row',
       props: { gap: '0.3125rem', ay: 'center' },
       children: [
         { type: 'we-icon', props: { name: 'eye', size: '13px' } },
-        words(['just for you'], { fontSize: '0.6875rem', color: 'text-faint' }),
+        words(['just for you'], { fontSize: '50', color: 'text-faint' }),
       ],
     },
     {
@@ -179,7 +179,7 @@ const legend: SchemaNode = {
       props: { gap: '0.3125rem', ay: 'center' },
       children: [
         { type: 'Column', props: { width: '20px', height: '11px', r: 'pill', bg: 'accent', flexShrink: '0' } },
-        words(['for everyone'], { fontSize: '0.6875rem', color: 'text-faint' }),
+        words(['for everyone'], { fontSize: '50', color: 'text-faint' }),
       ],
     },
   ],
@@ -311,11 +311,11 @@ function settingRow(
 ): SchemaNode {
   return {
     type: 'Row',
-    props: { gap: '300', ay: 'center', py: '0.625rem', width: '100%', minWidth: '0', ...props },
+    props: { gap: '300', ay: 'center', py: '250', width: '100%', minWidth: '0', ...props },
     children: [
       {
         type: 'Column',
-        props: { gap: '2px', flex: '1', minWidth: '0' },
+        props: { gap: '50', flex: '1', minWidth: '0' },
         children: [
           words([name], { fontSize: '200', fontWeight: 'medium' }),
           words([sub], { fontSize: '100', color: 'text-muted', lineHeight: '1.4' }),
@@ -470,7 +470,7 @@ const slotSettingRow: SchemaNode = settingRow({ $: 'slot.label' }, 'Default view
 const settingsFold: SchemaNode = foldCard('moduleSettingsOpen', 'Module settings and default views', [
   {
     type: 'Column',
-    props: { gap: '0', width: '100%', px: '0.375rem' },
+    props: { gap: '0', width: '100%', px: '150' },
     children: [
       {
         // Where a setting is this person's to answer too, it has two controls: said once, above them.
@@ -478,7 +478,7 @@ const settingsFold: SchemaNode = foldCard('moduleSettingsOpen', 'Module settings
         props: {
           condition: { $: 'count(spaceSettings.myModuleSettings) > 0' },
           then: words(['Where there are two, the first is just for you and the second for everyone.'], {
-            fontSize: '0.6875rem',
+            fontSize: '50',
             color: 'text-faint',
           }),
         },

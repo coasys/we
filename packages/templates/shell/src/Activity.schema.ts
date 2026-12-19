@@ -106,7 +106,7 @@ export function activityRow(beside: boolean): SchemaNode {
               props: {
                 width: '100%',
                 gap: '300',
-                px: '10px',
+                px: '250',
                 py: '300',
                 ay: 'start',
                 textAlign: 'left',
@@ -267,7 +267,7 @@ export function needRow(beside: boolean): SchemaNode {
         props: {
           width: '100%',
           gap: '300',
-          px: '10px',
+          px: '250',
           py: '300',
           ay: 'start',
           r: '500',
@@ -412,16 +412,16 @@ export function needRow(beside: boolean): SchemaNode {
 /** A group's heading: small capitals, with how many where that is worth saying. */
 const groupHeading = (label: string, count?: string): SchemaNode => ({
   type: 'Row',
-  props: { gap: '200', ay: 'baseline', px: '10px', pt: '400', pb: '200' },
+  props: { gap: '200', ay: 'baseline', px: '250', pt: '400', pb: '200' },
   children: [
     text([label], {
       color: 'text-faint',
       textTransform: 'uppercase',
       letterSpacing: 'wide',
       fontWeight: 'medium',
-      fontSize: '11px',
+      fontSize: '50',
     }),
-    ...(count ? [text([{ $: count }], { color: 'orange-text', fontWeight: 'medium', fontSize: '11px' })] : []),
+    ...(count ? [text([{ $: count }], { color: 'orange-text', fontWeight: 'medium', fontSize: '50' })] : []),
   ],
 });
 
@@ -433,7 +433,7 @@ export function needsGroup(items: string, beside: boolean, heading = true): Sche
       condition: { $: `count(${items}) > 0` },
       then: {
         type: 'Column',
-        props: { gap: '2px' },
+        props: { gap: '50' },
         children: [
           ...(heading ? [groupHeading('Needs you', `count(${items})`)] : []),
           { type: '$each', props: { items: { $: items }, as: 'need' }, children: [needRow(beside)] },
@@ -540,7 +540,7 @@ const group = (label: string, which: string): SchemaNode => ({
     condition: { $: `count(${SHOWN}.filter(i, ${which})) > 0` },
     then: {
       type: 'Column',
-      props: { gap: '2px' },
+      props: { gap: '50' },
       children: [
         groupHeading(label),
         {
@@ -612,10 +612,10 @@ const replyLine: SchemaNode = {
           type: 'Row',
           props: { gap: '200', ay: 'baseline', pl: '44px' },
           children: [
-            text([{ $: 'person.name' }], { fontSize: '11px', fontWeight: 'medium', color: 'text-muted' }),
+            text([{ $: 'person.name' }], { fontSize: '50', fontWeight: 'medium', color: 'text-muted' }),
             {
               type: 'we-timestamp',
-              props: { value: { $: 'reply.at' }, glance: true, fontSize: '11px', color: 'text-faint' },
+              props: { value: { $: 'reply.at' }, glance: true, fontSize: '50', color: 'text-faint' },
             },
           ],
         },
@@ -630,7 +630,7 @@ const replyLine: SchemaNode = {
                 initials: { $: 'person.name' },
                 hash: { $: 'person.did' },
                 shape: 'circle',
-                size: '32px',
+                size: 'sm',
                 flexShrink: '0',
               },
             },
@@ -923,10 +923,10 @@ const preview: SchemaNode = {
                       type: 'Row',
                       props: { gap: '200', ay: 'baseline', pl: '44px' },
                       children: [
-                        text([{ $: 'person.name' }], { fontSize: '11px', fontWeight: 'medium', color: 'text-muted' }),
+                        text([{ $: 'person.name' }], { fontSize: '50', fontWeight: 'medium', color: 'text-muted' }),
                         {
                           type: 'we-timestamp',
-                          props: { value: { $: 'item.at' }, glance: true, fontSize: '11px', color: 'text-faint' },
+                          props: { value: { $: 'item.at' }, glance: true, fontSize: '50', color: 'text-faint' },
                         },
                       ],
                     },
@@ -941,7 +941,7 @@ const preview: SchemaNode = {
                             initials: { $: 'person.name' },
                             hash: { $: 'person.did' },
                             shape: 'circle',
-                            size: '32px',
+                            size: 'sm',
                             flexShrink: '0',
                           },
                         },
@@ -1146,7 +1146,7 @@ export function activityQuickLook(after: SchemaProp[] = []): SchemaNode {
       },
       {
         type: 'Column',
-        props: { flex: '1', minHeight: '0', overflowY: 'auto', px: '200', py: '200', gap: '2px' },
+        props: { flex: '1', minHeight: '0', overflowY: 'auto', px: '200', py: '200', gap: '50' },
         children: [
           needsGroup('weApp.activity.needs', false, false),
           {

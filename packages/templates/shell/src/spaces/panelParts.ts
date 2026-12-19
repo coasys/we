@@ -45,11 +45,11 @@ export interface CardHeadOptions {
 export function cardHead(opts: CardHeadOptions): SchemaNode {
   return {
     type: 'Row',
-    props: { gap: '0.625rem', ay: 'start', width: '100%', mb: '200' },
+    props: { gap: '250', ay: 'start', width: '100%', mb: '200' },
     children: [
       {
         type: 'Column',
-        props: { gap: '2px', flex: '1', minWidth: '0' },
+        props: { gap: '50', flex: '1', minWidth: '0' },
         children: [
           {
             type: 'Row',
@@ -82,7 +82,7 @@ export function panelCard(opts: PanelCardOptions): SchemaNode {
     props: {
       bg: 'surface',
       border: '1px solid border',
-      r: '14px',
+      r: '550',
       p: opts.tight ? '0.375rem' : '0.875rem',
       gap: opts.tight ? '0' : '100',
       width: '100%',
@@ -135,9 +135,9 @@ export function pill(label: Content, opts: { icon?: SchemaProp; tone?: SchemaPro
     props: {
       gap: '100',
       ay: 'center',
-      pl: '0.375rem',
+      pl: '150',
       pr: '200',
-      py: '2px',
+      py: '50',
       r: 'pill',
       bg: fill,
       color: text,
@@ -145,7 +145,7 @@ export function pill(label: Content, opts: { icon?: SchemaProp; tone?: SchemaPro
     },
     children: [
       ...(opts.icon ? [{ type: 'we-icon', props: { name: opts.icon, size: '0.6875rem' } } as SchemaNode] : []),
-      words([label], { fontSize: '0.6875rem', fontWeight: 'semibold', color: text, whiteSpace: 'nowrap' }),
+      words([label], { fontSize: '50', fontWeight: 'semibold', color: text, whiteSpace: 'nowrap' }),
     ],
   };
 }
@@ -166,8 +166,8 @@ export function fold(key: string, label: Content, body: SchemaNode[]): SchemaNod
           gap: '200',
           ax: 'start',
           ay: 'center',
-          px: '0.375rem',
-          py: '0.375rem',
+          px: '150',
+          py: '150',
           ml: '-0.375rem',
           color: 'text-muted',
           fontSize: '100',
@@ -193,7 +193,7 @@ export function fold(key: string, label: Content, body: SchemaNode[]): SchemaNod
 export function foldCard(key: string, label: Content, body: SchemaNode[]): SchemaNode {
   return {
     type: 'Column',
-    props: { border: '1px solid border', r: '12px', px: '300', py: '0.375rem', width: '100%' },
+    props: { border: '1px solid border', r: '500', px: '300', py: '150', width: '100%' },
     children: [fold(key, label, body)],
   };
 }
@@ -212,7 +212,7 @@ export function cardRow(
     props: {
       gap: '300',
       ay: 'center',
-      px: '0.375rem',
+      px: '150',
       py: '0.5625rem',
       width: '100%',
       minWidth: '0',
@@ -232,7 +232,7 @@ export function cardRow(
 export function headButton(label: string, icon: string, onClick: SchemaProp, variant = 'solid'): SchemaNode {
   return {
     type: 'we-button',
-    props: { variant, size: 'sm', onClick, gap: '0.375rem', flexShrink: '0' },
+    props: { variant, size: 'sm', onClick, gap: '150', flexShrink: '0' },
     children: [{ type: 'we-icon', props: { name: icon, size: 'xs' } }, label],
   };
 }

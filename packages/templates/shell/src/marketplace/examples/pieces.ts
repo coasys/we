@@ -79,13 +79,13 @@ export function phoneFrame(content: SchemaNode, props: Record<string, SchemaProp
     type: 'Column',
     props: {
       bg: '#16181d',
-      p: '4px',
-      r: '18px',
+      p: '100',
+      r: '650',
       shadow: 'xl',
       border: '1px solid #2c3038',
       ...props,
     },
-    children: [{ type: 'Column', props: { r: '14px', overflow: 'hidden', bg: 'black' }, children: [content] }],
+    children: [{ type: 'Column', props: { r: '550', overflow: 'hidden', bg: 'black' }, children: [content] }],
   };
 }
 

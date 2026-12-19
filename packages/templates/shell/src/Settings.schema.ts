@@ -131,7 +131,7 @@ const appSection: SchemaNode = {
                             label: 'Delete this app',
                             onClick: { $invoke: 'weApp.templates.deleteTemplate', args: [{ $: 'app.value' }] },
                           },
-                          children: [{ type: 'we-icon', props: { name: 'trash', size: '16px', color: 'danger-text' } }],
+                          children: [{ type: 'we-icon', props: { name: 'trash', size: 'xs', color: 'danger-text' } }],
                         },
                       ],
                     },
@@ -287,7 +287,7 @@ const appsSection: SchemaNode = {
                         disabled: { $: 'weApp.bundles.busy' },
                         onClick: { $invoke: 'weApp.bundles.removeBundle', args: [{ $: 'app.id' }] },
                       },
-                      children: [{ type: 'we-icon', props: { name: 'trash', size: '16px', color: 'danger-text' } }],
+                      children: [{ type: 'we-icon', props: { name: 'trash', size: 'xs', color: 'danger-text' } }],
                     },
                   ],
                 },
@@ -517,7 +517,7 @@ const templatesSection: SchemaNode = {
                       children: [
                         {
                           type: 'we-icon',
-                          props: { name: 'trash', size: '16px', color: 'danger-text' },
+                          props: { name: 'trash', size: 'xs', color: 'danger-text' },
                         },
                       ],
                     },
@@ -590,7 +590,7 @@ function refusedTemplatesGroup(): SchemaNode {
                       loading: { $: 'weApp.templates.operationLoading == `delete:${refused.id}`' },
                       onClick: { $invoke: 'weApp.templates.deleteRefusedTemplate', args: [{ $: 'refused.id' }] },
                     },
-                    children: [{ type: 'we-icon', props: { name: 'trash', size: '16px', color: 'danger-text' } }],
+                    children: [{ type: 'we-icon', props: { name: 'trash', size: 'xs', color: 'danger-text' } }],
                   },
                 ],
               },
@@ -1080,7 +1080,7 @@ const themesSection: SchemaNode = {
                           children: [
                             {
                               type: 'we-icon',
-                              props: { name: 'trash', size: '16px', color: 'danger-text' },
+                              props: { name: 'trash', size: 'xs', color: 'danger-text' },
                             },
                           ],
                         },

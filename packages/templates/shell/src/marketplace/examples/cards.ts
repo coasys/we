@@ -259,7 +259,7 @@ const partPicture = (p: string): SchemaNode => ({
         shadow: 'lg',
         pointerEvents: 'none',
         // A part draws to its own edge; the page it goes on has a margin, so the picture does too.
-        p: '12px',
+        p: '300',
         transition: 'transform 300',
       },
       children: [
@@ -517,7 +517,7 @@ export function packCard(k = 'pack'): SchemaNode {
             type: '$if',
             props: {
               condition: { $: `${k}.otherwise` },
-              then: text([{ $: `'Or: ' + ${k}.otherwise` }], { fontSize: '100', color: 'text-muted', pl: '32px' }),
+              then: text([{ $: `'Or: ' + ${k}.otherwise` }], { fontSize: '100', color: 'text-muted', pl: '600' }),
             },
           },
         ],

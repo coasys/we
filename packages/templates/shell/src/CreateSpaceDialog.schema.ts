@@ -85,9 +85,9 @@ function text(children: SchemaNode['children'], props: Record<string, SchemaProp
 function stepHeading(label: string, hint?: string): SchemaNode {
   return {
     type: 'Row',
-    props: { gap: '10px', ay: 'baseline', wrap: true },
+    props: { gap: '250', ay: 'baseline', wrap: true },
     children: [
-      text([label], { tag: 'h3', fontSize: '15px', fontWeight: 'medium' }),
+      text([label], { tag: 'h3', fontSize: '250', fontWeight: 'medium' }),
       ...(hint ? [text([hint], { fontSize: '100', color: 'text-muted' })] : []),
     ],
   };
@@ -99,7 +99,7 @@ function panelHeading(label: string, hint?: string): SchemaNode {
     type: 'Row',
     props: { gap: '200', ay: 'baseline', mb: '0.375rem', wrap: true },
     children: [
-      text([label], { tag: 'h4', fontSize: '13px', fontWeight: 'medium' }),
+      text([label], { tag: 'h4', fontSize: '150', fontWeight: 'medium' }),
       ...(hint ? [text([hint], { fontSize: '100', color: 'text-muted' })] : []),
     ],
   };
@@ -109,11 +109,11 @@ function panelHeading(label: string, hint?: string): SchemaNode {
 function settingRow(title: string, sub: string, control: SchemaNode): SchemaNode {
   return {
     type: 'Row',
-    props: { gap: '300', ay: 'center', py: '10px' },
+    props: { gap: '300', ay: 'center', py: '250' },
     children: [
       {
         type: 'Column',
-        props: { gap: '2px', flex: '1', minWidth: '0' },
+        props: { gap: '50', flex: '1', minWidth: '0' },
         children: [text([title], { fontWeight: 'medium' }), text([sub], { fontSize: '100', color: 'text-muted' })],
       },
       control,
@@ -140,11 +140,11 @@ function optionCard(opts: {
       'aria-checked': { $: opts.chosen },
       flex: '1',
       minWidth: '0',
-      gap: '10px',
+      gap: '250',
       ay: 'start',
-      px: '12px',
-      py: '10px',
-      r: '12px',
+      px: '300',
+      py: '250',
+      r: '500',
       cursor: 'pointer',
       border: { $: `(${opts.chosen}) ? '1px solid accent' : '1px solid border'` },
       bg: { $: `(${opts.chosen}) ? 'selected' : 'transparent'` },
@@ -152,10 +152,10 @@ function optionCard(opts: {
       onClick: opts.onClick,
     },
     children: [
-      { type: 'we-icon', props: { name: opts.icon, size: '16px', mt: '1px' } },
+      { type: 'we-icon', props: { name: opts.icon, size: 'xs', mt: '1px' } },
       {
         type: 'Column',
-        props: { gap: '2px', flex: '1', minWidth: '0' },
+        props: { gap: '50', flex: '1', minWidth: '0' },
         children: [
           text([opts.title], { fontWeight: 'medium' }),
           text([opts.sub], { fontSize: '100', color: 'text-muted' }),
@@ -198,7 +198,7 @@ const basics: SchemaNode = {
         fit: 'cover',
         width: { $: "surface.width >= 400 ? '76px' : '60px'" },
         height: { $: "surface.width >= 400 ? '76px' : '60px'" },
-        r: '20px',
+        r: '700',
         bg: 'transparent',
         border: { $: "local.avatar ? '0' : '1px dashed border-strong'" },
         placeholderIcon: 'image-square',
@@ -266,16 +266,16 @@ const MORE_SUMMARY = `(${SHARED} ? (count(weApp.spaces.sharingOptions) > 0 ? ${S
 /** The line that stands for More options while it is shut. */
 const moreSummary: SchemaNode = {
   type: 'Row',
-  props: { gap: '10px', ay: 'center', px: '12px', py: '10px', r: '12px', bg: 'surface', border: '1px solid border' },
+  props: { gap: '250', ay: 'center', px: '300', py: '250', r: '500', bg: 'surface', border: '1px solid border' },
   children: [
-    { type: 'we-icon', props: { name: 'sliders-horizontal', size: '16px', color: 'text-muted' } },
+    { type: 'we-icon', props: { name: 'sliders-horizontal', size: 'xs', color: 'text-muted' } },
     text([{ $: MORE_SUMMARY }], { fontSize: '100', color: 'text-muted', flex: '1', minWidth: '0', truncate: true }),
     {
       type: 'we-button',
       props: {
         variant: 'outline',
         size: 'sm',
-        gap: '0.375rem',
+        gap: '150',
         'aria-expanded': { $: 'local.moreOpen' },
         onClick: { $setLocal: 'moreOpen', value: true },
       },
@@ -301,7 +301,7 @@ const cover: SchemaNode = {
             fit: 'cover',
             width: '100%',
             aspect: 4 / 1,
-            r: '10px',
+            r: '450',
             uploadLabel: 'Cover image',
             editLabel: 'Change cover image',
             onImageChange: { $setLocal: 'coverImage', value: { $: 'event' } },
@@ -315,7 +315,7 @@ const cover: SchemaNode = {
             width: '100%',
             height: '70px',
             aspect: 4 / 1,
-            r: '10px',
+            r: '450',
             bg: 'transparent',
             border: '1px dashed border-strong',
             placeholderIcon: 'image-square',
@@ -495,7 +495,7 @@ const syncChoice: SchemaNode = {
         },
         {
           type: 'Row',
-          props: { gap: '0.375rem', ay: 'center', mt: '0.375rem', color: 'orange-text' },
+          props: { gap: '150', ay: 'center', mt: '0.375rem', color: 'orange-text' },
           children: [
             { type: 'we-icon', props: { name: 'info', size: 'xs' } },
             text(['Chosen once: how a space syncs can’t be changed after it’s made.'], {
@@ -512,7 +512,7 @@ const syncChoice: SchemaNode = {
 /** "More options", open: the settings behind the summary line, in one panel where the line was. */
 const morePanel: SchemaNode = {
   type: 'Column',
-  props: { gap: '0.875rem', p: '0.875rem', r: '14px', bg: 'surface', border: '1px solid border' },
+  props: { gap: '350', p: '350', r: '550', bg: 'surface', border: '1px solid border' },
   children: [cover, location, globe, syncChoice],
 };
 
@@ -540,7 +540,7 @@ function startCard(options: {
       'aria-checked': { $: chosen },
       position: 'relative',
       gap: '0',
-      r: '14px',
+      r: '550',
       minWidth: '0',
       overflow: 'hidden',
       cursor: 'pointer',
@@ -557,7 +557,7 @@ function startCard(options: {
       options.cover,
       {
         type: 'Column',
-        props: { gap: '2px', pt: '10px', px: '12px', pb: '12px' },
+        props: { gap: '50', pt: '250', px: '300', pb: '300' },
         children: [
           text([{ $: options.name }], { fontWeight: 'medium', truncate: true }),
           text([{ $: options.description }], { fontSize: '100', color: 'text-muted', lines: 2 }),
@@ -581,7 +581,7 @@ function startCard(options: {
 
 const startsAs: SchemaNode = {
   type: 'Column',
-  props: { gap: '10px' },
+  props: { gap: '250' },
   children: [
     stepHeading('Starts as', 'Pick one — you can change it later in the space panel.'),
     {
@@ -590,7 +590,7 @@ const startsAs: SchemaNode = {
         role: 'radiogroup',
         'aria-label': 'Starts as',
         columns: { $: 'surface.width >= 560 ? 3 : surface.width >= 360 ? 2 : 1' },
-        gap: '10px',
+        gap: '250',
       },
       children: [
         {
@@ -652,9 +652,9 @@ const alsoCard: SchemaNode = {
     'aria-label': { $: 'dna.name' },
     gap: '300',
     ay: 'center',
-    px: '12px',
-    py: '10px',
-    r: '12px',
+    px: '300',
+    py: '250',
+    r: '500',
     cursor: 'pointer',
     border: { $: `${IN_ALSO} ? '1px solid accent-border' : '1px solid border'` },
     bg: { $: `${IN_ALSO} ? 'selected' : 'transparent'` },
@@ -665,7 +665,7 @@ const alsoCard: SchemaNode = {
     tileIcon({ $: 'dna.icon' }, { $: 'dna.hue' }),
     {
       type: 'Column',
-      props: { gap: '2px', flex: '1', minWidth: '0' },
+      props: { gap: '50', flex: '1', minWidth: '0' },
       children: [
         text([{ $: 'dna.name' }], { fontWeight: 'medium' }),
         {
@@ -692,12 +692,12 @@ const alsoAdd: SchemaNode = {
     condition: { $: `count(${ALSO}) > 0` },
     then: {
       type: 'Column',
-      props: { gap: '10px' },
+      props: { gap: '250' },
       children: [
         stepHeading('Also add', 'Optional.'),
         {
           type: 'Column',
-          props: { gap: '0.375rem' },
+          props: { gap: '150' },
           children: [{ type: '$each', props: { items: { $: ALSO }, as: 'dna' }, children: [alsoCard] }],
         },
         {
@@ -708,18 +708,15 @@ const alsoAdd: SchemaNode = {
               type: 'we-button',
               props: {
                 variant: 'bare',
-                gap: '0.375rem',
+                gap: '150',
                 ax: 'start',
                 ay: 'center',
                 color: 'accent-text',
-                fontSize: '13px',
+                fontSize: '150',
                 alignSelf: 'start',
                 onClick: { $setLocal: 'browsing', value: true },
               },
-              children: [
-                { type: 'we-icon', props: { name: 'book-open', size: '16px' } },
-                'Browse the library for more',
-              ],
+              children: [{ type: 'we-icon', props: { name: 'book-open', size: 'xs' } }, 'Browse the library for more'],
             },
           },
         },
@@ -744,7 +741,7 @@ const libraryCard: SchemaNode = {
     gap: '300',
     ay: 'start',
     p: '300',
-    r: '12px',
+    r: '500',
     cursor: 'pointer',
     bg: { $: `${IN_ALSO} ? 'selected' : 'surface'` },
     border: { $: `${IN_ALSO} ? '1px solid accent' : '1px solid border'` },
@@ -754,7 +751,7 @@ const libraryCard: SchemaNode = {
     tileIcon({ $: 'dna.icon' }, { $: 'dna.hue' }),
     {
       type: 'Column',
-      props: { gap: '2px', flex: '1', minWidth: '0' },
+      props: { gap: '50', flex: '1', minWidth: '0' },
       children: [
         text([{ $: 'dna.name' }], { fontWeight: 'medium' }),
         text([{ $: ORIGIN('dna') }], { fontSize: '100', color: 'text-muted' }),
@@ -774,7 +771,7 @@ const libraryCard: SchemaNode = {
 /** One line of "This space will have": what it is, what it brings, and — for a kit — a way to take it off. */
 const willHaveRow: SchemaNode = {
   type: 'Row',
-  props: { gap: '10px', ay: 'center', px: '8px', py: '7px', r: '9px', bg: 'surface' },
+  props: { gap: '250', ay: 'center', px: '200', py: '7px', r: '9px', bg: 'surface' },
   children: [
     tileIcon({ $: 'dna.icon' }, { $: `dna.id == ${START} ? '' : dna.hue` }, '1.5rem'),
     {
@@ -835,9 +832,9 @@ const libraryPane: SchemaNode = {
     'aria-label': 'Library',
     width: '380px',
     flexShrink: '0',
-    gap: '10px',
+    gap: '250',
     px: '1.125rem',
-    py: '1rem',
+    py: '400',
     bg: 'chrome',
     overflowY: 'auto',
     borderLeft: '1px solid border',
@@ -856,7 +853,7 @@ const libraryPane: SchemaNode = {
         {
           type: 'we-icon',
           slot: 'start',
-          props: { name: 'magnifying-glass', size: '16px', color: 'text-faint', mr: '0.375rem' },
+          props: { name: 'magnifying-glass', size: 'xs', color: 'text-faint', mr: '0.375rem' },
         },
       ],
     },
@@ -908,7 +905,7 @@ const guard = discardGuard({
 const footer: SchemaNode = {
   type: 'Row',
   slot: 'footer',
-  props: { gap: '10px', ay: 'center', px: '22px', py: '14px', borderTop: '1px solid border', bg: 'chrome' },
+  props: { gap: '250', ay: 'center', px: '22px', py: '350', borderTop: '1px solid border', bg: 'chrome' },
   children: [
     {
       type: 'Row',
@@ -1002,7 +999,7 @@ export const createSpaceDialog: SchemaNode = {
     flush: true,
     p: '0',
     gap: '0',
-    r: '20px',
+    r: '700',
     bg: 'page',
     border: '1px solid border',
     shadow: 'xl',
@@ -1049,7 +1046,7 @@ export const createSpaceDialog: SchemaNode = {
     {
       type: 'Row',
       slot: 'header',
-      props: { gap: '300', ay: 'center', pt: '18px', px: '22px', pb: '14px' },
+      props: { gap: '300', ay: 'center', pt: '18px', px: '22px', pb: '350' },
       children: [
         text(['New space'], { variant: 'heading-md', fontSize: '22px', flex: '1' }),
         {

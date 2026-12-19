@@ -284,7 +284,7 @@ function subHeader(text: string, icon?: string) {
   if (icon) {
     return {
       type: 'Row',
-      props: { gap: '10px', ay: 'center', mb: '-10px' },
+      props: { gap: '250', ay: 'center', mb: '-10px' },
       children: [
         { type: 'we-icon', props: { name: icon, size: '36px', gradient: 'accent' } },
         { type: 'we-text', props: { variant: 'heading-sm', color: 'accent-text' }, children: [text] },
@@ -651,7 +651,7 @@ const weAboutPage: SchemaNode = {
             {
               type: 'we-text',
               props: {
-                fontSize: '18px',
+                fontSize: '400',
                 textAlign: 'center',
                 maxWidth: '800px',
                 color: 'text',
@@ -1302,7 +1302,7 @@ const weAboutPage: SchemaNode = {
                 children: [
                   {
                     type: 'we-icon',
-                    props: { name: block.icon, size: '48px', gradient: 'accent' },
+                    props: { name: block.icon, size: 'xl', gradient: 'accent' },
                   },
                   {
                     type: 'we-text',

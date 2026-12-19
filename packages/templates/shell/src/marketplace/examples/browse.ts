@@ -366,7 +366,7 @@ const heroPager: SchemaNode = {
                             tabindex: 0,
                             'aria-label': { $: "'Show ' + pager.name" },
                             'aria-current': { $: "pager.id == featured.id ? 'true' : 'false'" },
-                            p: '4px',
+                            p: '100',
                             cursor: 'pointer',
                             onClick: { $setLocal: 'hero', value: { $: 'index' } },
                           },

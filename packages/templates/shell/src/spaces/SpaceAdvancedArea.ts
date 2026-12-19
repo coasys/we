@@ -55,7 +55,7 @@ const syncCard: SchemaNode = panelCard({
         statusLight({ tone: { $: TONE }, size: 'lg' }),
         {
           type: 'Column',
-          props: { gap: '2px', flex: '1', minWidth: '0' },
+          props: { gap: '50', flex: '1', minWidth: '0' },
           children: [
             words([{ $: SYNC_STATE }], { fontSize: '200', fontWeight: 'medium' }),
             words([{ $: SYNC_LINE }], {
@@ -103,7 +103,7 @@ const callsCard: SchemaNode = {
           children: [
             {
               type: 'Column',
-              props: { gap: '2px', flex: '1', minWidth: '0' },
+              props: { gap: '50', flex: '1', minWidth: '0' },
               children: [
                 words(['Route calls through a server'], { fontSize: '200', fontWeight: 'medium' }),
                 words(
@@ -142,10 +142,10 @@ const engineFold: SchemaNode = {
         children: [
           {
             type: 'Column',
-            props: { gap: '0', width: '100%', px: '0.375rem', pb: '200' },
+            props: { gap: '0', width: '100%', px: '150', pb: '200' },
             children: [
               words([{ $: 'group.title' }], {
-                fontSize: '0.6875rem',
+                fontSize: '50',
                 fontWeight: 'semibold',
                 color: 'text-faint',
                 pb: '100',
@@ -171,7 +171,7 @@ const logFold: SchemaNode = {
     then: foldCard('logOpen', 'Log', [
       {
         type: 'Column',
-        props: { gap: '200', width: '100%', px: '0.375rem', pb: '200' },
+        props: { gap: '200', width: '100%', px: '150', pb: '200' },
         children: [logControls, ...logLines],
       },
     ]),

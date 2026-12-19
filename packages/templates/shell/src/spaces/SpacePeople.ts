@@ -264,7 +264,7 @@ const memberRow: SchemaNode = cardRow(
     memberFace,
     {
       type: 'Column',
-      props: { gap: '2px', flex: '1', minWidth: '0' },
+      props: { gap: '50', flex: '1', minWidth: '0' },
       children: [
         {
           type: 'Row',
@@ -337,7 +337,7 @@ const membersCard: SchemaNode = panelCard({
 /** One role as a card: its glyph, its name, what it means, and how many hold it. */
 const roleCard: SchemaNode = {
   type: 'Column',
-  props: { gap: '2px', p: '300', r: '12px', border: '1px solid border', bg: 'page', minWidth: '0' },
+  props: { gap: '50', p: '300', r: '500', border: '1px solid border', bg: 'page', minWidth: '0' },
   children: [
     {
       type: 'Column',
@@ -427,7 +427,7 @@ function presetCard(opts: {
       onClick: opts.press,
       position: 'relative',
       p: '300',
-      r: '12px',
+      r: '500',
       ax: 'start',
       ay: 'start',
       width: '100%',
@@ -439,14 +439,14 @@ function presetCard(opts: {
     children: [
       {
         type: 'Column',
-        props: { gap: '2px', width: '100%', ax: 'start' },
+        props: { gap: '50', width: '100%', ax: 'start' },
         children: [
           {
             type: 'Column',
             props: {
               width: '26px',
               height: '26px',
-              r: '8px',
+              r: '400',
               ax: 'center',
               ay: 'center',
               bg: 'item-hover',
@@ -581,7 +581,7 @@ const ruleGroup: SchemaNode = {
     template: { $: `${WIDE} ? '120px minmax(0, 1fr)' : 'minmax(0, 1fr)'` },
     gap: { $: `${WIDE} ? '300' : '0.375rem'` },
     ay: 'start',
-    py: '0.625rem',
+    py: '250',
     borderTop: '1px solid border',
   },
   $localState: { groupOpen: { type: 'boolean', initial: false } },
@@ -601,7 +601,7 @@ const ruleGroup: SchemaNode = {
                 variant: 'bare',
                 gap: '200',
                 ay: 'center',
-                px: '0.375rem',
+                px: '150',
                 py: '100',
                 ml: '-0.375rem',
                 ax: 'start',
@@ -660,7 +660,7 @@ const token = (key: string, options: SchemaProp, label: string): SchemaNode => (
  */
 const ruleBuilder: SchemaNode = {
   type: 'Column',
-  props: { gap: '0.625rem', mt: '0.625rem', p: '0.875rem', r: '12px', border: '1px dashed border-strong' },
+  props: { gap: '250', mt: '0.625rem', p: '350', r: '500', border: '1px dashed border-strong' },
   $localState: {
     ruleWho: { type: 'string', initial: 'member' },
     ruleVerb: { type: 'string', initial: 'delete' },
@@ -734,11 +734,11 @@ const rulesBody: SchemaNode = {
         then: {
           type: 'Row',
           props: {
-            gap: '0.625rem',
+            gap: '250',
             ay: 'start',
             px: '300',
-            py: '0.625rem',
-            r: '10px',
+            py: '250',
+            r: '450',
             bg: 'orange-soft',
             color: 'orange-text',
             mb: '0.625rem',
@@ -876,7 +876,7 @@ const slotRow: SchemaNode = cardRow(
   [
     {
       type: 'Column',
-      props: { gap: '2px', flex: '1', minWidth: '0' },
+      props: { gap: '50', flex: '1', minWidth: '0' },
       children: [
         words([{ $: 'slot.hint ? slot.hint : slot.slot' }], { fontSize: '200', fontWeight: 'medium' }),
         words([{ $: `${APP_NAME} + ' · ' + slot.slot` }], { fontSize: '100', color: 'text-muted' }),

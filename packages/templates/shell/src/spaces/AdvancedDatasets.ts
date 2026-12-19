@@ -40,7 +40,7 @@ const datasetCard: SchemaNode = {
           type: 'we-icon',
           props: {
             name: expr`${isSystem} ? 'hard-drives' : (dataset.sharedUri ? 'globe' : 'folder')`,
-            size: '16px',
+            size: 'xs',
           },
         },
         { type: 'we-text', props: { variant: 'label' }, children: [{ $: 'dataset.name' }] },

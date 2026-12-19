@@ -539,7 +539,7 @@ function reactorSummary(opts: Resolved, as: string): SchemaNode {
         : [
             {
               type: 'we-icon',
-              props: { name: { $: `${as}.id in local.${EXPANDED} ? 'caret-up' : 'caret-down'` }, size: '12px' },
+              props: { name: { $: `${as}.id in local.${EXPANDED} ? 'caret-up' : 'caret-down'` }, size: 'xxs' },
             } as SchemaNode,
           ]),
     ],
@@ -620,7 +620,7 @@ function reactorRow(as: string, who: string, { inverse = false }: { inverse?: bo
                 props: {
                   name: { $: `${who}.value < 0 && ${as}.iconSecondary ? ${as}.iconSecondary : ${as}.icon` },
                   weight: 'fill',
-                  size: '12px',
+                  size: 'xxs',
                 },
               },
               {

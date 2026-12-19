@@ -208,9 +208,9 @@ function tile(area: Area): SchemaNode {
     type: 'Column',
     props: {
       ...pressable(area.key),
-      gap: '0.625rem',
+      gap: '250',
       p: '300',
-      r: '14px',
+      r: '550',
       bg: 'surface',
       border: '1px solid border',
       hoverProps: { borderColor: 'border-hover' },
@@ -229,9 +229,9 @@ function entry(area: Area, on = `local.area == '${area.key}'`): SchemaNode {
     type: 'Row',
     props: {
       ...pressable(area.key),
-      gap: '0.625rem',
+      gap: '250',
       ay: 'center',
-      px: '0.625rem',
+      px: '250',
       py: '200',
       r: '300',
       bg: { $: `${on} ? 'selected' : 'transparent'` },
@@ -274,7 +274,7 @@ const spaceTile = (size: string, extra: Record<string, SchemaProp> = {}): Schema
 /** Who it is for and how many: "Shared · 6 members", with the sync light. */
 const standing: SchemaNode = {
   type: 'Row',
-  props: { gap: '0.375rem', ay: 'center', minWidth: '0' },
+  props: { gap: '150', ay: 'center', minWidth: '0' },
   children: [
     { type: '$if', props: { condition: { $: SYNC }, then: led(syncTone) } },
     text(
@@ -291,7 +291,7 @@ const standing: SchemaNode = {
 /** The space, named, at the top of the panel while the hub is showing. */
 const identity: SchemaNode = {
   type: 'Row',
-  props: { gap: '0.625rem', ay: 'center', minWidth: '0', flex: '1' },
+  props: { gap: '250', ay: 'center', minWidth: '0', flex: '1' },
   children: [
     spaceTile('2.25rem'),
     {
@@ -365,7 +365,7 @@ const panelTop: SchemaNode = {
     },
     {
       type: 'Row',
-      props: { gap: '2px', flexShrink: '0' },
+      props: { gap: '50', flexShrink: '0' },
       children: [
         // Not on a phone, where the panel is a sheet and has nothing wider to become.
         {
@@ -491,7 +491,7 @@ const hero: SchemaNode = {
     },
     {
       type: 'Column',
-      props: { gap: '0.625rem', px: '400', pb: '400', mt: '-30px', ax: 'start' },
+      props: { gap: '250', px: '400', pb: '400', mt: '-30px', ax: 'start' },
       children: [
         spaceTile('4rem', { ring: '0 0 0 4px var(--we-role-surface)' }),
         {
@@ -512,7 +512,7 @@ const hero: SchemaNode = {
                 condition: { $: SYNC },
                 then: {
                   type: 'Row',
-                  props: { gap: '0.375rem', ay: 'center', mt: '100' },
+                  props: { gap: '150', ay: 'center', mt: '100' },
                   children: [
                     led(syncTone),
                     text([{ $: `${SYNC}.label` }], { fontSize: '100', color: { $: `(${syncTone}) + '-text'` } }),
@@ -614,9 +614,9 @@ const wide: SchemaNode = {
       props: {
         width: '290px',
         flexShrink: '0',
-        gap: '2px',
-        px: '0.625rem',
-        py: '0.875rem',
+        gap: '50',
+        px: '250',
+        py: '350',
         overflowY: 'auto',
         bg: 'chrome',
         borderRight: '1px solid border',

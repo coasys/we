@@ -181,7 +181,7 @@ const toolbar: SchemaNode = {
 /** All, then a chip for each kind the space holds, by how many there are. */
 const chips: SchemaNode = {
   type: 'Row',
-  props: { gap: '0.375rem', wrap: true, width: '100%' },
+  props: { gap: '150', wrap: true, width: '100%' },
   children: [
     toggleChip({
       label: { $: `'All · ' + count(${ROOTS})` },
@@ -207,8 +207,8 @@ const listing: SchemaNode = {
   type: 'Column',
   props: {
     gap: '0',
-    p: '0.375rem',
-    r: '14px',
+    p: '150',
+    r: '550',
     bg: 'surface',
     border: '1px solid border',
     width: '100%',
@@ -294,7 +294,7 @@ const connected = (r: string, how: string): SchemaNode => ({
     width: '100%',
     gap: '200',
     ay: 'center',
-    py: '0.375rem',
+    py: '150',
     px: '100',
     borderTop: '1px solid border',
     onClick: { $setLocal: 'chosen', value: { $: `{ id: ${r}.id, entity: ${r}.__subjectClass }` } },
@@ -338,11 +338,11 @@ const inspector: SchemaNode = {
     condition: { $: CHOSEN },
     then: {
       type: 'Column',
-      props: { gap: '0.625rem', p: '400', r: '14px', bg: 'surface', border: '1px solid border', minWidth: '0' },
+      props: { gap: '250', p: '400', r: '550', bg: 'surface', border: '1px solid border', minWidth: '0' },
       children: [
         {
           type: 'Row',
-          props: { gap: '0.625rem', ay: 'center' },
+          props: { gap: '250', ay: 'center' },
           children: [
             {
               type: 'we-avatar',
@@ -459,7 +459,7 @@ const inspector: SchemaNode = {
     },
     else: {
       type: 'Column',
-      props: { p: '400', r: '14px', border: '1px dashed border', ax: 'center', ay: 'center', minHeight: '8rem' },
+      props: { p: '400', r: '550', border: '1px dashed border', ax: 'center', ay: 'center', minHeight: '8rem' },
       children: [
         {
           type: 'we-text',
@@ -474,7 +474,7 @@ const inspector: SchemaNode = {
 /** The Content area: the search, the kinds, and the tree — with the chosen record beside it, widened. */
 export const spaceContentSection: SchemaNode = {
   type: 'Column',
-  props: { gap: '0.625rem', width: '100%' },
+  props: { gap: '250', width: '100%' },
   $localState: {
     contentQuery: { type: 'string', initial: '' },
     contentView: { type: 'string', initial: 'tree' },

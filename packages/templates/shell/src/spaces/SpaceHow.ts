@@ -56,7 +56,7 @@ import { createModal as createTopicModal } from './vocabulary/TopicsSection.ts';
 function outlineAction(label: string, icon: string, onClick: SchemaProp): SchemaNode {
   return {
     type: 'we-button',
-    props: { variant: 'outline', size: 'sm', onClick, gap: '0.375rem', flexShrink: '0' },
+    props: { variant: 'outline', size: 'sm', onClick, gap: '150', flexShrink: '0' },
     children: [{ type: 'we-icon', props: { name: icon, size: 'xs' } }, label],
   };
 }
@@ -95,7 +95,7 @@ function chipContent(opts: ChipOptions): SchemaNode[] {
 const CHIP_BOX = {
   height: '1.875rem',
   px: '0.6875rem',
-  gap: '0.375rem',
+  gap: '150',
   r: 'pill',
   ay: 'center',
   flexShrink: '0',
@@ -142,7 +142,7 @@ function addChip(label: string, onClick: SchemaProp): SchemaNode {
 /** A wrapping row of chips. */
 const chipRow = (children: SchemaNode[]): SchemaNode => ({
   type: 'Row',
-  props: { gap: '0.375rem', wrap: true, width: '100%', ay: 'center' },
+  props: { gap: '150', wrap: true, width: '100%', ay: 'center' },
   children,
 });
 
@@ -161,7 +161,7 @@ function chipWithCard(trigger: ChipOptions, body: SchemaNode[]): SchemaNode {
             type: 'Column',
             props: {
               bg: 'surface-raised',
-              r: '12px',
+              r: '500',
               p: '300',
               gap: '200',
               width: '260px',
@@ -182,7 +182,7 @@ function settingRow(name: string, sub: Content, control: SchemaNode, divided: bo
     [
       {
         type: 'Column',
-        props: { gap: '2px', flex: '1', minWidth: '0' },
+        props: { gap: '50', flex: '1', minWidth: '0' },
         children: [
           words([name], { fontSize: '200', fontWeight: 'semibold' }),
           words([sub], { fontSize: '100', color: 'text-muted', lineHeight: '1.4' }),
@@ -190,14 +190,14 @@ function settingRow(name: string, sub: Content, control: SchemaNode, divided: bo
       },
       control,
     ],
-    { px: '0', py: '0.625rem' },
+    { px: '0', py: '250' },
     divided,
   );
 }
 
 /** A note where a card has nothing to list yet. */
 const nothingYet = (text: string): SchemaNode =>
-  words([text], { fontSize: '100', color: 'text-muted', py: '200', px: '0.375rem' });
+  words([text], { fontSize: '100', color: 'text-muted', py: '200', px: '150' });
 
 // ─── Record types ──────────────────────────────────────────────────────────────
 
@@ -215,7 +215,7 @@ const recordTypeRow: SchemaNode = cardRow(
       props: {
         width: '2.125rem',
         height: '2.125rem',
-        r: '10px',
+        r: '450',
         ax: 'center',
         ay: 'center',
         flexShrink: '0',
@@ -230,7 +230,7 @@ const recordTypeRow: SchemaNode = cardRow(
     },
     {
       type: 'Column',
-      props: { gap: '2px', flex: '1', minWidth: '0' },
+      props: { gap: '50', flex: '1', minWidth: '0' },
       children: [
         words([{ $: 'rt.name' }], { fontSize: '200', fontWeight: 'semibold', truncate: true }),
         {
@@ -264,7 +264,7 @@ const recordTypeRow: SchemaNode = cardRow(
         label: { $: "'Edit ' + rt.name" },
         onClick: { $invoke: 'shell.openRecordTypeEditor', args: [{ $: 'rt.id' }] },
       },
-      children: [{ type: 'we-icon', props: { name: 'pencil-simple', size: '1rem', color: 'text-muted' } }],
+      children: [{ type: 'we-icon', props: { name: 'pencil-simple', size: 'xs', color: 'text-muted' } }],
     }),
   ],
   {},
@@ -326,7 +326,7 @@ const STEP_TONE =
 function flowBox(children: SchemaNode[]): SchemaNode {
   return {
     type: 'Column',
-    props: { gap: '100', p: '300', r: '12px', bg: 'page', border: '1px solid border', width: '100%', minWidth: '0' },
+    props: { gap: '100', p: '300', r: '500', bg: 'page', border: '1px solid border', width: '100%', minWidth: '0' },
     children,
   };
 }
@@ -369,7 +369,7 @@ const flowCard: SchemaNode = flowBox([
   ),
   {
     type: 'Column',
-    props: { pt: '200', pb: '2px' },
+    props: { pt: '200', pb: '50' },
     children: [stepPath({ items: { $: STEPS }, label: { $: 'step.label' }, tone: { $: STEP_TONE } })],
   },
   {
@@ -405,7 +405,7 @@ const tasksCard: SchemaNode = {
       ),
       {
         type: 'Column',
-        props: { pt: '200', pb: '2px' },
+        props: { pt: '200', pb: '50' },
         children: [
           stepPath({ items: { $: TASK_STATES }, as: 'state', label: { $: 'state.name' }, tone: { $: STATE_TONE } }),
         ],
@@ -735,7 +735,7 @@ const intro: SchemaNode = {
             variant: 'solid',
             size: 'sm',
             alignSelf: 'start',
-            gap: '0.375rem',
+            gap: '150',
             onClick: { $setLocal: 'howPickerOpen', value: true },
           },
           children: [{ type: 'we-icon', props: { name: 'plus', size: 'xs' } }, 'Add from library'],

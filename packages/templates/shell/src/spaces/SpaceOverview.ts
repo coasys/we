@@ -60,7 +60,7 @@ const spaceTile: SchemaNode = {
     image: { $: 'space.avatar' },
     initials: { $: 'space.name' },
     hash: { $: 'space.id' },
-    size: '4rem',
+    size: 'xl',
     shape: 'tile',
     fill: 'vivid',
   },
@@ -123,7 +123,7 @@ const pictures: SchemaNode[] = [
               fit: 'cover',
               width: '4rem',
               height: '4rem',
-              r: '18px',
+              r: '650',
               bg: 'transparent',
               ring: '0 0 0 4px var(--we-role-surface)',
               editLabel: 'Change',
@@ -136,7 +136,7 @@ const pictures: SchemaNode[] = [
           },
           else: {
             type: 'Column',
-            props: { r: '18px', ring: '0 0 0 4px var(--we-role-surface)' },
+            props: { r: '650', ring: '0 0 0 4px var(--we-role-surface)' },
             children: [spaceTile],
           },
         },
@@ -239,7 +239,7 @@ const aboutEditor: SchemaNode = {
 /** The space itself: its pictures, its name, what it says, and the facts about it. */
 const hero: SchemaNode = {
   type: 'Column',
-  props: { bg: 'surface', border: '1px solid border', r: '16px', overflow: 'hidden', width: '100%' },
+  props: { bg: 'surface', border: '1px solid border', r: '600', overflow: 'hidden', width: '100%' },
   $localState: {
     editingAbout: { type: 'boolean', initial: false },
     editName: { type: 'string', initial: '' },
@@ -249,7 +249,7 @@ const hero: SchemaNode = {
     ...pictures,
     {
       type: 'Column',
-      props: { gap: '0', px: '400', pt: '0.625rem', pb: '400' },
+      props: { gap: '0', px: '400', pt: '250', pb: '400' },
       children: [
         {
           type: '$if',
@@ -279,7 +279,7 @@ const hero: SchemaNode = {
         },
         {
           type: 'Row',
-          props: { gap: '0.375rem', wrap: true, mt: '0.625rem' },
+          props: { gap: '150', wrap: true, mt: '0.625rem' },
           children: [
             fact({ $: `${SHARED} ? 'users-three' : 'lock-simple'` }, { $: `${SHARED} ? 'Shared' : 'Just you'` }),
             {
@@ -315,11 +315,11 @@ const statusLine = (goTo: OverviewOptions['goTo']): SchemaNode => ({
     role: 'button',
     tabindex: 0,
     cursor: 'pointer',
-    gap: '0.625rem',
+    gap: '250',
     ay: 'center',
-    px: '0.875rem',
-    py: '0.625rem',
-    r: '12px',
+    px: '350',
+    py: '250',
+    r: '500',
     bg: { $: `${SYNC} ? ${SYNC_TONE} + '-soft' : 'item-hover'` },
     color: { $: `${SYNC} ? ${SYNC_TONE} + '-text' : 'text-muted'` },
     onClick: goTo('advanced'),
@@ -384,7 +384,7 @@ const inviteCard: SchemaNode = {
               type: 'we-button',
               props: {
                 variant: 'solid',
-                gap: '0.375rem',
+                gap: '150',
                 onClick: { $invoke: 'weApp.spaces.copyShareLink', args: [{ $: 'space.id' }] },
               },
               children: [{ type: 'we-icon', props: { name: 'copy', size: 'xs' } }, 'Copy link'],
@@ -399,7 +399,7 @@ const inviteCard: SchemaNode = {
               type: 'we-button',
               props: {
                 variant: 'bare',
-                gap: '0.375rem',
+                gap: '150',
                 ax: 'start',
                 mt: '200',
                 color: 'accent-text',
@@ -456,7 +456,7 @@ function summaryRow(lead: SchemaNode, title: Content, line: Content, onClick: Sc
       lead,
       {
         type: 'Column',
-        props: { gap: '2px', flex: '1', minWidth: '0' },
+        props: { gap: '50', flex: '1', minWidth: '0' },
         children: [
           words([title], { fontSize: '200', fontWeight: 'medium', truncate: true }),
           words([line], { fontSize: '100', color: 'text-muted', lines: 2 }),
@@ -468,8 +468,8 @@ function summaryRow(lead: SchemaNode, title: Content, line: Content, onClick: Sc
       role: 'button',
       tabindex: 0,
       cursor: 'pointer',
-      p: '0.625rem',
-      r: '10px',
+      p: '250',
+      r: '450',
       hoverProps: { bg: 'item-hover' },
       onClick,
     },
@@ -544,7 +544,7 @@ const whereItShowsUp: SchemaNode = {
               [
                 {
                   type: 'Column',
-                  props: { gap: '2px', flex: '1', minWidth: '0' },
+                  props: { gap: '50', flex: '1', minWidth: '0' },
                   children: [
                     words(['Listed on the globe'], { fontSize: '200', fontWeight: 'medium' }),
                     words(['People can find this space on the discovery globe.'], {
@@ -562,14 +562,14 @@ const whereItShowsUp: SchemaNode = {
                   },
                 },
               ],
-              { px: '0', py: '0.625rem' },
+              { px: '0', py: '250' },
               false,
             ),
             cardRow(
               [
                 {
                   type: 'Column',
-                  props: { gap: '2px', flex: '1', minWidth: '0' },
+                  props: { gap: '50', flex: '1', minWidth: '0' },
                   children: [
                     words(['Location'], { fontSize: '200', fontWeight: 'medium' }),
                     words(
@@ -588,7 +588,7 @@ const whereItShowsUp: SchemaNode = {
                   children: [{ $: "local.editLocation ? 'Done' : 'Change'" }],
                 },
               ],
-              { px: '0', py: '0.625rem' },
+              { px: '0', py: '250' },
             ),
             locationEditor,
           ],
@@ -613,7 +613,7 @@ export function spaceOverview(opts: OverviewOptions): SchemaNode {
       whereItShowsUp,
       {
         type: 'Column',
-        props: { border: '1px solid border', r: '12px', px: '300', py: '0.375rem', width: '100%' },
+        props: { border: '1px solid border', r: '500', px: '300', py: '150', width: '100%' },
         children: [
           fold(
             'leaving',

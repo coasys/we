@@ -51,7 +51,7 @@ const glyph = (icon: string): SchemaNode => ({
 /** A row's words: what it is, and what it means. */
 const words = (label: string, says: SchemaNode['children']): SchemaNode => ({
   type: 'Column',
-  props: { flex: '1', minWidth: '0', gap: '2px' },
+  props: { flex: '1', minWidth: '0', gap: '50' },
   children: [text([label], { fontSize: '200' }), text(says, { fontSize: '100', color: 'text-muted' })],
 });
 
