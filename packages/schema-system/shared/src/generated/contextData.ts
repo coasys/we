@@ -3938,7 +3938,7 @@ export const contextData: ContextData = {
         hostingWizard: 'runtime-admin',
         hostingWizardContinue: 'runtime-admin',
         hostingWizardEdit: 'runtime-admin',
-        hostMode: 'runtime-admin',
+        hostMode: 'navigation',
         importDatabase: 'runtime-admin',
         installLanguage: 'runtime-admin',
         languages: 'runtime-admin',

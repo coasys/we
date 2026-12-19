@@ -488,7 +488,7 @@
       "kind": "state"
     },
     "runtimeStore.hostMode": {
-      "group": "runtime-admin",
+      "group": "navigation",
       "kind": "state"
     },
     "runtimeStore.hostingReadEnabled": {
