@@ -47,7 +47,7 @@ import { applyFontFaces } from './fontFaces';
 import type { ThemeOverrides, ThemeRole, ThemeStateSteps } from './overrides';
 import { isThemeName, THEME_PRESETS } from './presets';
 import { fetchesRemotely } from './sanitiseCss';
-import { MAX_TEXTURE_BYTES, TEXTURE_ATTRIBUTE, TEXTURE_VARS, textureVars } from './texture';
+import { isImageList, TEXTURE_ATTRIBUTE, TEXTURE_VARS, textureVars } from './texture';
 import { type DirectSetting, THEME_SETTING_VARIABLES, writeThemeSettings } from './themeSettings';
 
 /**
@@ -345,44 +345,6 @@ export const BODY_TYPE: Record<string, string> = {
 /** Drop absent keys so a spread cannot blank a preset value with an explicit `undefined`. */
 function stripUndefined(theme: ThemeOverrides): ThemeOverrides {
   return Object.fromEntries(Object.entries(theme).filter(([, value]) => value !== undefined));
-}
-
-/** An image a theme may carry: one it holds as a `data:` URL, so it is never fetched. */
-const CARRIED_IMAGE = /^url\(\s*["']?data:image\/(png|webp|jpeg|gif|avif|svg\+xml)[;,][^"')]*["']?\s*\)$/i;
-
-/**
- * A comma-separated list of layers, each a CSS gradient or an image the theme carries as a `data:`
- * URL — a photograph behind a design's page, a paper scan under its cards. Any other URL would
- * report who opened the theme, so a list holding one is refused whole.
- */
-export function isImageList(value: string): boolean {
-  const layers = splitTopLevel(value);
-  return (
-    layers.length > 0 &&
-    layers.every(
-      (layer) =>
-        /^(repeating-)?(linear|radial|conic)-gradient\(/i.test(layer) ||
-        (CARRIED_IMAGE.test(layer) && layer.length * 0.75 <= MAX_TEXTURE_BYTES),
-    )
-  );
-}
-
-/** Split on commas outside parentheses. */
-function splitTopLevel(value: string): string[] {
-  const parts: string[] = [];
-  let depth = 0;
-  let start = 0;
-  for (let i = 0; i < value.length; i++) {
-    const c = value[i];
-    if (c === '(') depth++;
-    else if (c === ')') depth--;
-    else if (c === ',' && depth === 0) {
-      parts.push(value.slice(start, i).trim());
-      start = i + 1;
-    }
-  }
-  parts.push(value.slice(start).trim());
-  return parts.filter(Boolean);
 }
 
 /**

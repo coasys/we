@@ -20,6 +20,10 @@
       "types": "./dist/presets.d.ts",
       "import": "./dist/presets.js"
     },
+    "./themeProblems": {
+      "types": "./dist/themeProblems.d.ts",
+      "import": "./dist/themeProblems.js"
+    },
     "./sanitiseCss": {
       "types": "./dist/sanitiseCss.d.ts",
       "import": "./dist/sanitiseCss.js"

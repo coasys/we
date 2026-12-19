@@ -15,7 +15,7 @@ import { animation, COMPONENT_THEME_STATES, radius, role, shadow, type ThemeScal
 import { LITERAL_COLOR, RADIUS_FAMILIES, scaleValue } from './componentStyles';
 import type { ComponentOverride, ThemeOverrides } from './overrides';
 import { fetchesRemotely } from './sanitiseCss';
-import { isImageList } from './themeStyles';
+import { isImageList } from './texture';
 
 export interface ThemeProblem {
   /** Where, as a path into the theme: `components.button.hover.fill`. */

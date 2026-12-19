@@ -9,7 +9,7 @@
 // The geometry is the same either way: 2px, outside the border box, following the tile's radius.
 .editable-image:focus-visible {
   outline: var(--we-focus-ring-width, 2px) solid var(--we-ring-color);
-  outline-offset: var(--we-focus-ring-offset, 0px);
+  outline-offset: var(--we-focus-ring-offset, 0);
 }
 
 .editable-image__overlay {

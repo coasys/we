@@ -102,6 +102,10 @@ body,
   background-clip: content-box;
 }
 
+::-webkit-scrollbar-thumb:hover {
+  background-color: var(--we-scrollbar-thumb-hover-background, var(--we-scrollbar-thumb-background));
+}
+
 ::-webkit-scrollbar-button {
   display: none;
 }

@@ -1,4 +1,4 @@
-import { themeProblems } from '@we/themes/presets';
+import { themeProblems } from '@we/themes/themeProblems';
 import {
   COMPONENT_PART_KEYS,
   COMPONENT_PARTS,
@@ -347,7 +347,7 @@ const zThemeOverrides = z
   .object(themeOverridesShape)
   .strict()
   .superRefine((theme, ctx) => {
-    for (const { path, problem } of themeProblems(theme as ThemeOverrides))
+    for (const { path, problem } of themeProblems(theme))
       ctx.addIssue({ code: 'custom', path: path.split('.'), message: `${path} ${problem}` });
   });
 
