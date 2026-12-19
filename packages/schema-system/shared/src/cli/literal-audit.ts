@@ -112,6 +112,11 @@ const SIZED = new Set([
 ]);
 const SIZED_PROPS = new Set(['height', 'minHeight', 'maxHeight', 'width', 'minWidth', 'size']);
 
+/** Fields whose width is the layout's: how wide a search box or a picker runs is where it sits. */
+const WIDTH_IS_LAYOUT = new Set(['we-input', 'we-select']);
+const isSizedLook = (type: string, key: string) =>
+  SIZED.has(type) && SIZED_PROPS.has(key) && !(WIDTH_IS_LAYOUT.has(type) && /^(min|max)?[wW]idth$/.test(key));
+
 /**
  * A length a theme cannot reach: a number with an absolute or font-relative unit, outside any
  * variable. `1px` is allowed on its own, as a hairline is a stroke rather than a size.
@@ -185,7 +190,7 @@ function scan(node: Node, props: Record<string, unknown>, file: string, prefix: 
       scan(node, value, file, `${prefix}${key}.`);
       continue;
     }
-    const look = LOOK_PROPS.has(key) || (SIZED.has(node.type ?? '') && SIZED_PROPS.has(key));
+    const look = LOOK_PROPS.has(key) || isSizedLook(node.type ?? '', key);
     if (!look) continue;
     const literal = literalIn(value);
     if (!literal) continue;
