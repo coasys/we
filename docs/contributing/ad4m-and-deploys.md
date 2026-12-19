@@ -75,9 +75,9 @@ re-resolves the snapshot can drop it: run `pnpm bump:ad4m <commit>` to put it ba
 Every web build writes `/build-info.json`: the WE version and branch, its network, and which ad4m it
 was built against — the kind of pin, and its commit. The page logs the same line to the console.
 
-`scripts/netlify-build.sh` sets the network (`WE_NETWORK`, below) from the branch: the `staging` build is a
-staging build, with the staging hosting index and identity store. Every other web build, `main` included,
-is a development build until production's services run.
+`scripts/web-build.sh` sets the network (`WE_NETWORK`, below) from `COASYS_ENV`: the `staging` build is a
+staging build, with the staging hosting index and identity store. Every other web build, production
+included, is a development build until production's services run.
 
 ## How a WE change reaches a release
 
