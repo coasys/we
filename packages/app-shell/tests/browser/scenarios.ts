@@ -9,7 +9,7 @@ import { bundlePieces } from '@shared/bundles/bundlePieces';
 import { defaultSocialDna, socialDnaEntry, socialDnaList } from '@shared/bundles/socialDna';
 import { resolveParts } from '@shared/registries/moduleParts';
 import { provenanceOf } from '@shared/stores/BundleStore';
-import { createHosting } from '@shared/stores/runtime/hosting';
+import { createHosting, HOSTING_PUBLIC_URL_KEY } from '@shared/stores/runtime/hosting';
 import { createHostingServer } from '@shared/stores/runtime/hostingServer';
 import type { ExecutorConfig, HostingAdminPort, RuntimeAdminPort } from '@we/backend-shared';
 import { ToastContainer, toastService } from '@we/components/solid';
@@ -5044,12 +5044,21 @@ const hostingSettings = (
     publicEndpoint: AD4M_HOSTING.publicEndpoint,
     checkReachable: AD4M_HOSTING.checkReachable,
   } as unknown as HostingAdminPort;
+  // A finished setup has a saved public address; earlier steps start without one.
+  const saved = new Map<string, string>(
+    initial === 'dashboard' ? [[HOSTING_PUBLIC_URL_KEY, 'https://host.example:12001']] : [],
+  );
   const connectivity = createHosting({
     reactivity: solidReactivity,
     desktop: true,
     timers: globalThis,
     now: () => Date.now(),
     port: () => connectivityPort,
+    storage: {
+      getItem: (key) => saved.get(key) ?? null,
+      setItem: (key, value) => void saved.set(key, value),
+      removeItem: (key) => void saved.delete(key),
+    },
   });
   const runtimeStore = {
     get hostingReachability() {
