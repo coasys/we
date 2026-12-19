@@ -179,6 +179,10 @@ export const THEME_SETTINGS: { [K in DirectSetting]: ThemeSetting<K> } = {
   // Strokes and states
   borderWidth: { doc: "Every border's width: hairline or heavy.", variable: '--we-theme-border-width' },
   focusRingWidth: { doc: "The focus ring's thickness.", variable: '--we-theme-focus-ring-width' },
+  focusRingOffset: {
+    doc: 'A gap between a focused thing and its ring, painted in the `focusGap` role. 0 unless set.',
+    variable: '--we-theme-focus-ring-offset',
+  },
   stateDuration: {
     doc: 'How long a hover, press or focus takes to arrive. Departures snap.',
     variable: '--we-theme-state-duration',

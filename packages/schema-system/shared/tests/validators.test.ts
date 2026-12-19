@@ -123,6 +123,7 @@ describe('a node-scoped theme', () => {
       borderWidth: '1px',
       stateDuration: '120ms',
       focusRingWidth: '2px',
+      focusRingOffset: '2px',
       controlPaddingX: '16px',
       controlGap: '8px',
       controlHeightOffset: '4px',

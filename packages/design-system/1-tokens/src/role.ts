@@ -449,6 +449,11 @@ export const role = {
    * can express rather than the default it was stuck with.
    */
   focus: 'var(--we-role-accent)',
+  /**
+   * The gap between a focused thing and its ring, where a theme sets `focusRingOffset`: the page by
+   * default, as shadcn's `ring-offset-background`. A ring drawn as a shadow has to paint its gap.
+   */
+  focusGap: 'var(--we-role-page)',
 
   /*
     The accent, the statuses and the palette — each family's fill, label, tint, text, border and

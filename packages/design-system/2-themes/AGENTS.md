@@ -181,6 +181,7 @@ but which mode is worn is the person's, and it applies over every theme, a space
 - `lightnessCeiling` — The lightest, as a percentage. With the floor, the theme's contrast.
 - `borderWidth` — Every border's width: hairline or heavy.
 - `focusRingWidth` — The focus ring's thickness.
+- `focusRingOffset` — A gap between a focused thing and its ring, painted in the `focusGap` role. 0 unless set.
 - `stateDuration` — How long a hover, press or focus takes to arrive. Departures snap.
 - `disabledOpacity` — 0–1, how far a disabled control fades.
 - `fontFamily` — The body face, as a font stack.

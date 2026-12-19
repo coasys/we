@@ -1,6 +1,6 @@
 import type { DesignSystemProps } from '@we/design-types';
 import { type DSLayer, filterProps, getKeysForLayers, mergeProps } from '@we/design-utils';
-import { FOCUS_OUTLINE_WIDTH, partChain } from '@we/tokens';
+import { FOCUS_OUTLINE_OFFSET, FOCUS_OUTLINE_WIDTH, partChain } from '@we/tokens';
 import { css, html, nothing, unsafeCSS } from 'lit';
 import { customElement, property } from 'lit/decorators.js';
 import { styleMap } from 'lit/directives/style-map.js';
@@ -171,7 +171,7 @@ const styles = css`
   */
   input[part='native']:focus-visible ~ [part='track'] {
     outline: ${unsafeCSS(FOCUS_OUTLINE_WIDTH)} solid var(--we-ring-color);
-    outline-offset: 2px;
+    outline-offset: ${unsafeCSS(FOCUS_OUTLINE_OFFSET)};
   }
 
   [part='off-label'],

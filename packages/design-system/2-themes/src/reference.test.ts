@@ -12,6 +12,7 @@ import { resolve } from 'node:path';
 import {
   COMPONENT_THEME_KEYS,
   PALETTE_HUES,
+  role,
   SEMANTIC_FAMILIES,
   SURFACE_IMAGE_ROLES,
   TYPE_ROLE_KEYS,
@@ -77,7 +78,8 @@ describe('docs/architecture/theming.md', () => {
       /`([a-z]+(?:Hue|Saturation|Lightness|Radius|Padding|PaddingX|Gap|Intensity|Width|Family|Scale|Opacity))`/g;
     const authoring = readFileSync(resolve(__dirname, '../THEME_AUTHORING.md'), 'utf8');
     const claimed = [...doc.matchAll(shaped), ...authoring.matchAll(shaped)].map((m) => m[1]);
-    const known = new Set<string>([...Object.keys(THEME_SETTINGS), ...SPECIAL_SETTINGS]);
+    // A role is vocabulary too, and some read like settings (`focusGap`).
+    const known = new Set<string>([...Object.keys(THEME_SETTINGS), ...SPECIAL_SETTINGS, ...Object.keys(role)]);
     expect(claimed.filter((key) => !known.has(key))).toEqual([]);
   });
 });

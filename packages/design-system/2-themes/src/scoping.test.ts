@@ -54,6 +54,7 @@ const SAMPLE: Required<Omit<ThemeOverrides, 'schemaVersion' | 'light' | 'dark' |
   borderWidth: '2px',
   stateDuration: '50ms',
   focusRingWidth: '3px',
+  focusRingOffset: '2px',
   controlPaddingX: '9px',
   controlGap: '7px',
   controlHeightOffset: '2px',

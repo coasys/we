@@ -75,8 +75,8 @@
     other way.
   */
   &:focus-visible:not(.we-graph__surface--pointer-focus) {
-    outline: 2px solid var(--we-ring-color);
-    outline-offset: -2px;
+    outline: var(--we-focus-ring-width, 2px) solid var(--we-ring-color);
+    outline-offset: calc(-1 * var(--we-focus-ring-width, 2px));
   }
 }
 

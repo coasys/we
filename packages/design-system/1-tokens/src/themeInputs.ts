@@ -92,6 +92,7 @@ const isZero = (value: string): boolean => parseFloat(value) === 0;
 export const THEME_DERIVED_VARIABLES: Readonly<Record<string, string>> = {
   '--we-border-width': `var(--we-theme-border-width, ${borderWidth})`,
   '--we-focus-ring-width': 'var(--we-theme-focus-ring-width, 2px)',
+  '--we-focus-ring-offset': 'var(--we-theme-focus-ring-offset, 0px)',
   // Elevation, built from the shadowColor role and the theme's strength — see shadow.ts.
   ...Object.fromEntries(Object.entries(shadow).map(([step, value]) => [`--we-shadow-${step}`, value])),
   // Each family's saturation, which falls back to the theme's (or the palette's) until a theme sets

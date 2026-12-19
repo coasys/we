@@ -397,6 +397,11 @@ export type ThemeOverrides = {
    * rings looks half-converted — which it was, until `borderWidth` made the asymmetry visible.
    */
   focusRingWidth?: string;
+  /**
+   * A gap between a focused thing and its ring (`'2px'`), painted in the `focusGap` role — the page
+   * unless pinned. None by default: the ring sits against the edge.
+   */
+  focusRingOffset?: string;
 
   // Density — padding/gap cascade: component p=/gap= prop → component theme → group theme → size default
   controlPaddingX?: string; // --we-theme-control-padding-x  (button / badge / tag horizontal padding)

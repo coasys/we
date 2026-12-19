@@ -31,8 +31,9 @@
   user-select: none;
 
   &:focus-within {
-    outline: 3px solid var(--we-role-focus, var(--we-role-accent));
-    outline-offset: 2px;
+    // A step heavier than the theme's ring: the bar is a floating control over a moving picture.
+    outline: calc(var(--we-focus-ring-width, 2px) + 1px) solid var(--we-ring-color);
+    outline-offset: calc(2px + var(--we-focus-ring-offset, 0px));
   }
 }
 

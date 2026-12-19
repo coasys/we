@@ -91,6 +91,9 @@ see `retro/vt323.ts`. A theme never fetches a font.
 Shape and density go by family of component: `controlRadius`, `surfaceRadius`, `inputRadius`,
 `avatarRadius`; `controlPaddingX`, `controlGap`, `surfacePadding`, `surfaceGap`, `inputPadding`;
 `borderWidth`, `focusRingWidth`. `spacingScale` and `controlHeightOffset` move the whole scale.
+`focusRingOffset` sets a gap between a focused thing and its ring (`"2px"`), painted in the
+`focusGap` role (the page unless pinned); the ring's colour is the `focus` role, which takes a
+translucent colour for a soft ring.
 
 Templates space things by what separates them, and each name is a setting: `tightGap` (an icon and its
 words), `inlineGap` (things side by side in a row), `stackGap` (items in a column) and `regionGap` (a

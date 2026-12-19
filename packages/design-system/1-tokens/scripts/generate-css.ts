@@ -315,6 +315,8 @@ ${aliasVars(['--we-color-focus'])}
   /* Themeable width, like --we-border-width: a focus ring is a stroke, and a theme that
      thickens its borders and cannot thicken its rings looks half-converted. */
   --we-focus-ring-width: ${THEME_DERIVED_VARIABLES['--we-focus-ring-width']};
+  /* The gap between a focused thing and its ring, painted in the focusGap role. */
+  --we-focus-ring-offset: ${THEME_DERIVED_VARIABLES['--we-focus-ring-offset']};
 ${aliasVars(['--we-focus-outline'])}
 
   /* Gradient */

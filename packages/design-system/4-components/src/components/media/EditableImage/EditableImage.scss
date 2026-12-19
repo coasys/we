@@ -8,8 +8,8 @@
 // resting style — and that arrives as an inline style, which a stylesheet box-shadow cannot beat.
 // The geometry is the same either way: 2px, outside the border box, following the tile's radius.
 .editable-image:focus-visible {
-  outline: 2px solid var(--we-ring-color);
-  outline-offset: 0;
+  outline: var(--we-focus-ring-width, 2px) solid var(--we-ring-color);
+  outline-offset: var(--we-focus-ring-offset, 0px);
 }
 
 .editable-image__overlay {

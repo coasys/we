@@ -283,6 +283,7 @@ const themeParameterShape = {
   borderWidth: z.string().optional(),
   stateDuration: z.string().optional(),
   focusRingWidth: z.string().optional(),
+  focusRingOffset: z.string().optional(),
   controlPaddingX: z.string().optional(),
   controlGap: z.string().optional(),
   controlHeightOffset: z.string().optional(),
