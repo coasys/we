@@ -16,6 +16,7 @@ export const PUBLIC_PARTS: Record<string, readonly string[]> = {
   'we-alert': ['base', 'content', 'dismiss'],
   'we-avatar': ['base', 'img', 'initials', 'icon'],
   'we-badge': ['base'],
+  'we-icon-tile': ['base', 'icon'],
   'we-blockquote': ['base'],
   'we-button': ['base', 'spinner'],
   'we-checkbox': ['base', 'control', 'check', 'label'],

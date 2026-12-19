@@ -39,15 +39,19 @@ radius in the `soft` variant:
 ```
 radius prop on the element
   → --we-theme-button--soft-radius     (components.button.variants.soft.radius)
+  → --we-button-sized-radius           (components.button.sizes.<the size it is drawn at>.radius)
   → --we-theme-button-radius           (components.button.radius)
   → --we-theme-control-radius          (controlRadius)
   → the button's own default
 ```
 
 The component keys are the family keys — `radius`, `padding`, `gap`, `borderWidth`, `shadow`,
-`type`, `fill`, `text`, `border` — so the vocabulary does not grow per component. `type` names a type
-role; `fill`, `text` and `border` name colour roles, and those three can also be set for the
-`hover` and `active` states. `componentChain` and `componentThemeVar` in
+`type`, `fill`, `text`, `border` — and `height` and `iconSize`, so the vocabulary does not grow per
+component. `type` names a type role; `fill`, `text` and `border` name colour roles, and those three
+can also be set for the `hover` and `active` states. Every key can be set for one size,
+`components.<name>.sizes.<xs…xl>`: each DS stylesheet aliases `--we-<name>-sized-<key>` to the
+theme's value for the size the element is drawn at, and every chain reads it behind a variant and
+ahead of the component's own. `componentChain` and `componentThemeVar` in
 `1-tokens/src/componentTheme.ts` build these; `applyComponentTheme` in
 `3-primitives/src/shared/helpers.ts` wires them into a primitive.
 

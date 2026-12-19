@@ -88,6 +88,8 @@ export interface TypeStyle {
  * it overrides is.
  */
 export interface ComponentOverride {
+  /** A fixed-height component's height, as a length: most useful per size (see `sizes`). */
+  height?: string;
   /** A radius: a length or a radius token (`'0'`, `'pill'`). */
   radius?: string;
   /** Padding: a length, a space token, or a shorthand of either. */

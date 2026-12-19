@@ -139,7 +139,7 @@ describe('a state’s ring', () => {
 describe('a size', () => {
   it("points each key at the theme's value for the size it is drawn at", () => {
     const css = getStaticDSStyles('button');
-    expect(css).toContain(":host([size='sm']) { --we-button-sized-fill: var(--we-theme-button-size-sm-fill);");
+    expect(css).toContain(":host([size='sm']) { --we-button-sized-height: var(--we-theme-button-size-sm-height);");
     expect(css).toContain('--we-button-sized-padding: var(--we-theme-button-size-sm-padding);');
     expect(css).toContain('--we-button-sized-role-size: var(--we-type-control-size-sm);');
   });

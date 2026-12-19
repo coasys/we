@@ -286,6 +286,15 @@ export const contextData: ContextData = {
       ],
     },
     {
+      tagName: 'we-icon-tile',
+      className: 'IconTile',
+      superclass: 'DesignSystemElement',
+      ownProps: [
+        { name: 'name', type: 'string', optional: false, default: "''" },
+        { name: 'size', type: "'xs' | 'sm' | 'md' | 'lg' | 'xl'", optional: false, default: "'md'" },
+      ],
+    },
+    {
       tagName: 'we-iframe',
       className: 'Iframe',
       superclass: 'LayoutVisualElement',

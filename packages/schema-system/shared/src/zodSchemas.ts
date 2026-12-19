@@ -56,6 +56,7 @@ const componentStateShape = {
   border: z.string().optional(),
 };
 const componentOverrideShape = {
+  height: z.string().optional(),
   radius: z.string().optional(),
   padding: z.string().optional(),
   gap: z.string().optional(),

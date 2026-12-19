@@ -160,6 +160,7 @@ function writeOverride(
   const set = (key: string, value: string | undefined) => {
     if (value !== undefined && value !== '') into[name(key)] = value;
   };
+  set('height', override.height);
   set('radius', override.radius && resolveRadius(override.radius));
   set('padding', override.padding && resolveSpace(override.padding));
   set('gap', override.gap && resolveSpace(override.gap));

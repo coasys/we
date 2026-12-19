@@ -222,6 +222,10 @@ const COMPONENT_CASCADE: Record<string, ComponentCascade> = {
   image: { radiusGroup: '--we-theme-surface-radius', radiusDefault: '0' },
   video: { radiusGroup: '--we-theme-surface-radius', radiusDefault: '0' },
   iframe: { radiusGroup: '--we-theme-surface-radius', radiusDefault: '0' },
+  // A glyph's tile: square, so a percentage radius is safe, as on an avatar. It joins no family (a
+  // theme that rounds its avatars into circles does not want circular tiles), so its group is its
+  // own component variable: the cascade then reads the theme's value per size, then for every size.
+  'icon-tile': { radiusGroup: '--we-theme-icon-tile-radius', radiusDefault: '30%' },
   // Controls
   button: {
     typeRole: 'control',
@@ -924,6 +928,17 @@ const borderPart = (props: Partial<DesignSystemProps>, part: 'width' | 'color'):
   props.border ? borderParts(props.border)?.[part] : undefined;
 
 const THEMED_KEYS: ThemedKey[] = [
+  /*
+    A fixed-height component's height: what a theme sets per size where one control-height scale for
+    every component is too coarse, a design's pill being shorter than its small button.
+  */
+  {
+    prop: 'height',
+    suffix: 'height',
+    key: 'height',
+    value: (p) => (typeof p.height === 'string' && p.height !== '' ? p.height : undefined),
+    explicit: (raw) => raw.height !== undefined,
+  },
   {
     prop: 'bg',
     suffix: 'bg',

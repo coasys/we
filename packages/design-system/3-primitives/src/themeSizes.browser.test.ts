@@ -91,6 +91,15 @@ describe('a theme, per size', () => {
     expect(pad).toBe('13px');
   });
 
+  it('sets one size of a component to its own height', async () => {
+    const h = await draw(
+      { '--we-theme-badge-size-xs-height': '18px' },
+      '<we-badge id="p" size="xs">Admin</we-badge><we-button id="b" size="xs">B</we-button>',
+      '[wrap.querySelector("#p").getBoundingClientRect().height, wrap.querySelector("#b").getBoundingClientRect().height]',
+    );
+    expect(h).toEqual([18, 24]);
+  });
+
   it('rounds one size as the theme says', async () => {
     const r = await draw(
       { '--we-theme-button-size-sm-radius': '3px' },
