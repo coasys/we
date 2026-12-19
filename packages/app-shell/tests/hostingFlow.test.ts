@@ -26,8 +26,8 @@ import {
   EMAIL_UNVERIFIED_MESSAGE,
   HOSTING_PUBLIC_URL_KEY,
   HOSTING_SETUP_DONE_KEY,
-  NO_LEDGER,
   type HostingDeps,
+  NO_LEDGER,
 } from '../src/shared/stores/runtime/hosting';
 import { reactivityPorts } from './support/engines';
 
