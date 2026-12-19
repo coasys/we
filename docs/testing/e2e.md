@@ -28,10 +28,12 @@ are not end to end, and each keeps its own runner.
 | -------------------- | ------------------------------------------------------- | ------------------------------------------------------------------------------------------- | --------------------------- |
 | `browser-layout`     | `packages/app-shell/tests/browser/` (cases in `cases/`) | its own `run.mjs`: bundles, serves under the production CSP, sweeps each case across widths | `build.yaml`, `layout` jobs |
 | `primitives-browser` | `packages/design-system/3-primitives/src/`              | vitest (`vitest.browser.config.ts`) · `*.browser.test.ts`                                   | `build.yaml`, `browser` job |
+| `connect-fakes`      | `apps/identity-site/e2e/`                               | Playwright · `*.spec.ts`, in Chromium, Firefox and WebKit, against fake servers             | `build.yaml`, `browser` job |
 
 Run them with `pnpm e2e browser-layout` and `pnpm e2e primitives-browser`, or with the packages'
 `test:browser` scripts. `run.mjs` lists its own diagnostics (`WE_BROWSER_ONLY`, `WE_BROWSER_SHOTS`
-and others) in its header.
+and others) in its header. `connect-fakes` is `pnpm --filter @we/identity-site test:e2e`: it builds
+the Connect site and drives it against a fake store, registry and executor.
 
 ### Live contract tests
 
