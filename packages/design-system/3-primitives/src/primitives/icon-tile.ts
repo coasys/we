@@ -8,8 +8,8 @@
  * no other. As a component it takes its size from `size`, its tint from `tone`, and everything about
  * how it looks from the theme: `components['icon-tile']`, per size if a design wants.
  *
- * The box is square at whatever height the size (or the theme) gives it. The glyph is a little over
- * half of it, as designs draw it, unless a theme sets `iconSize`.
+ * The box is square at whatever height the size (or the theme) gives it. The glyph has a step per
+ * size, a little over half the tile, unless a theme sets `iconSize`.
  */
 import type { DesignSystemProps } from '@we/design-types';
 import { type DSLayer, filterProps, getKeysForLayers, mergeProps } from '@we/design-utils';
@@ -33,12 +33,16 @@ const DEFAULT_PROPS: Partial<DesignSystemProps> = {
 /** A tone re-points the accent's roles at its family, so one pair serves every family. */
 const TONED: Partial<DesignSystemProps> = { bg: 'accent-soft', color: 'accent-text' };
 
+/*
+  The steps the designs draw: 24px inside a list, 28px in a row of cards, 34px leading a card. md is
+  the middle one, so a tile with no size sits in a card row.
+*/
 const SIZE_DEFAULTS: Record<ComponentSize, Partial<DesignSystemProps>> = {
   xs: { height: '1.25rem' },
   sm: { height: '1.5rem' },
-  md: { height: '2.125rem' },
-  lg: { height: '2.5rem' },
-  xl: { height: '3rem' },
+  md: { height: '1.75rem' },
+  lg: { height: '2.125rem' },
+  xl: { height: '2.5rem' },
 };
 
 const styles = css`
@@ -54,13 +58,29 @@ const styles = css`
   }
 
   /*
-    The glyph: the theme's size for this size, then for every size, then a little over half the box,
-    which is how designs draw it (18px on a 34px tile, 14px on a 24px one).
+    The glyph: the theme's size for this size, then for every size, then the design's step for the
+    size. A little over half the tile, and a little more on a small one, as designs draw it: 18px on
+    the 34px tile, 16px on 28px, 14px on 24px.
   */
+  :host {
+    --we-icon-tile-glyph: 1rem;
+  }
+  :host([size='xs']) {
+    --we-icon-tile-glyph: 0.75rem;
+  }
+  :host([size='sm']) {
+    --we-icon-tile-glyph: 0.875rem;
+  }
+  :host([size='lg']) {
+    --we-icon-tile-glyph: 1.125rem;
+  }
+  :host([size='xl']) {
+    --we-icon-tile-glyph: 1.25rem;
+  }
   [part='base'] {
     --we-context-icon-size: var(
       --we-icon-tile-sized-icon-size,
-      var(--we-theme-icon-tile-icon-size, calc(var(--we-icon-tile-height, 2.125rem) * 0.53))
+      var(--we-theme-icon-tile-icon-size, var(--we-icon-tile-glyph))
     );
   }
 `;

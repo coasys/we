@@ -64,8 +64,9 @@ async function tile(
 
 describe('we-icon-tile', () => {
   it('is square at its size, with its glyph a little over half of it', async () => {
-    const t = await tile({}, 'name="users" size="md"');
-    expect([t.w, t.h, t.glyph]).toEqual([34, 34, 18]);
+    expect(Object.values(await tile({}, 'name="users" size="sm"')).slice(0, 3)).toEqual([24, 24, 14]);
+    expect(Object.values(await tile({}, 'name="users" size="md"')).slice(0, 3)).toEqual([28, 28, 16]);
+    expect(Object.values(await tile({}, 'name="users" size="lg"')).slice(0, 3)).toEqual([34, 34, 18]);
   });
 
   it('takes its height, corners and glyph from the theme for one size', async () => {
