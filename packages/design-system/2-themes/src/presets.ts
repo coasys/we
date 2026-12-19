@@ -234,7 +234,8 @@ export const THEME_PRESETS = {
       inputRadius: '9px',
       surfaceRadius: '14px',
       controlHeightOffset: '-6px',
-      typeStyles: { body: { size: '200' }, heading: { weight: 500 } },
+      typeStyles: { body: { size: '200' }, control: { size: '200' }, heading: { weight: 500 } },
+      controlPaddingX: '0.75rem',
       roles: {
         chrome: 'oklch(0.205 0.017 258)',
         page: 'oklch(from var(--we-role-chrome) calc(l + 0.025) c h)',

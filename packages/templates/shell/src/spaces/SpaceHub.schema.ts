@@ -537,26 +537,24 @@ const inviteRow: SchemaNode = {
       type: 'Row',
       props: { gap: '200', ay: 'center' },
       children: [
-        text([{ $: `${INVITE}.shareLink` }], {
-          fontFamily: 'mono',
-          fontSize: '100',
-          flex: '1 1 auto',
-          minWidth: '0',
-          truncate: true,
-          px: '300',
-          height: '2.25rem',
-          ay: 'center',
-          r: '300',
-          bg: 'field',
-          color: 'text-muted',
-          border: '1px solid border',
-        }),
+        // A field that only shows the link: its size, corners and centring are the theme's.
+        {
+          type: 'we-input',
+          props: {
+            readonly: true,
+            label: 'Invite link',
+            value: { $: `${INVITE}.shareLink` },
+            fontFamily: 'mono',
+            fontSize: '100',
+            color: 'text-muted',
+            flex: '1 1 auto',
+            minWidth: '0',
+          },
+        },
         {
           type: 'we-button',
           props: {
             variant: 'solid',
-            size: 'sm',
-            height: '2.125rem',
             onClick: { $invoke: 'weApp.spaces.copyShareLink', args: [{ $: 'space.id' }] },
           },
           children: [{ type: 'we-icon', props: { name: 'copy', size: 'xs' } }, 'Invite'],
