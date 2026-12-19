@@ -184,7 +184,7 @@ export const rota: Block = {
                   press(
                     $('`Give back ${chore.title}, ${day.label} ${day.day}`'),
                     invoke('record.delete', 'Turn', $(`${turnOn}.id`)),
-                    { r: 'full', hoverProps: { opacity: 0.6 } },
+                    { r: 'full', hoverProps: { opacity: '600' } },
                     avatar(`${turnOn}.agent`, '32px'),
                   ),
                   avatar(`${turnOn}.agent`, '32px'),

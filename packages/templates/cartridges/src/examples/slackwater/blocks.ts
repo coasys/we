@@ -390,7 +390,7 @@ export const lineUp: Block = {
           'day',
           col(
             { gap: '18px', minWidth: '0' },
-            display('20px', { tag: 'h2', color: 'on-inverse', opacity: 0.75 }, dayName('day')),
+            display('20px', { tag: 'h2', color: 'on-inverse', opacity: '750' }, dayName('day')),
             each(
               'local.items.filter(i, i.date == day)',
               'act',
@@ -414,7 +414,7 @@ export const lineUp: Block = {
                   { gap: '200', ay: 'center' },
                   row({ width: '9px', height: '9px', flex: '0 0 auto', bg: $(stageTone('act.stage')) }),
                   t(
-                    { fontSize: '200', color: 'on-inverse', opacity: 0.8 },
+                    { fontSize: '200', color: 'on-inverse', opacity: '800' },
                     $("act.who ? act.stage + '. ' + act.who : act.stage"),
                   ),
                 ),
@@ -436,7 +436,7 @@ export const lineUp: Block = {
             bg: 'transparent',
             color: 'on-inverse',
             border: '1px solid currentColor',
-            hoverProps: { opacity: 0.8 },
+            hoverProps: { opacity: '800' },
           },
         }),
       ),

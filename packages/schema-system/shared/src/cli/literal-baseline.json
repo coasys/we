@@ -4,7 +4,7 @@
   "packages/module-system/notes/src/Panel.schema.ts": 2,
   "packages/module-system/pocket/src/Panel.schema.ts": 2,
   "packages/module-system/transcribe/src/Panel.schema.ts": 10,
-  "packages/templates/cartridges/src/coasys/about.ts": 111,
+  "packages/templates/cartridges/src/coasys/about.ts": 95,
   "packages/templates/cartridges/src/coasys/app.ts": 1,
   "packages/templates/cartridges/src/coasys/base.ts": 1,
   "packages/templates/cartridges/src/coasys/boot.ts": 1,
@@ -27,8 +27,8 @@
   "packages/templates/cartridges/src/examples/everyday/space.ts": 6,
   "packages/templates/cartridges/src/examples/field-notes/space.ts": 27,
   "packages/templates/cartridges/src/examples/field-notes/views/archive.ts": 40,
-  "packages/templates/cartridges/src/examples/field-notes/views/front.ts": 194,
-  "packages/templates/cartridges/src/examples/field-notes/views/read.ts": 49,
+  "packages/templates/cartridges/src/examples/field-notes/views/front.ts": 193,
+  "packages/templates/cartridges/src/examples/field-notes/views/read.ts": 48,
   "packages/templates/cartridges/src/examples/hollyhock/space.ts": 4,
   "packages/templates/cartridges/src/examples/hollyhock/views/chat.ts": 17,
   "packages/templates/cartridges/src/examples/hollyhock/views/events.ts": 7,
@@ -50,8 +50,8 @@
   "packages/templates/shell/src/Settings.schema.ts": 25,
   "packages/templates/shell/src/Sidebar.schema.ts": 46,
   "packages/templates/shell/src/about/index.ts": 69,
-  "packages/templates/shell/src/index.ts": 268,
+  "packages/templates/shell/src/index.ts": 142,
   "packages/templates/showcase/src/ScrapbookTemplate.schema.ts": 1,
-  "packages/templates/showcase/src/WorkshopTemplate.schema.ts": 73,
-  "packages/templates/views/src/Views.schema.ts": 63
+  "packages/templates/showcase/src/WorkshopTemplate.schema.ts": 33,
+  "packages/templates/views/src/Views.schema.ts": 18
 }

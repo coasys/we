@@ -141,7 +141,7 @@ const readingIndex: SchemaNode = {
             width: '100%',
             color: 'inherit',
             onClick: { $setLocal: 'at', value: $('index + 1') },
-            hoverProps: { opacity: '0.58' },
+            hoverProps: { opacity: '600' },
           },
           children: [
             {

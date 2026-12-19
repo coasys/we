@@ -56,7 +56,7 @@ const card: SchemaNode = {
           type: 'Column',
           props: { flex: '1', minWidth: '0', gap: '200' },
           children: [
-            label([$('`0${index + 1} / 0${count(local.stories)}`')], { fontSize: '9px', opacity: '0.8' }),
+            label([$('`0${index + 1} / 0${count(local.stories)}`')], { fontSize: '9px', opacity: '800' }),
             text([$('story.title')], {
               tag: 'h2',
               fontSize: 'clamp(23px, 4.4cqi, 68px)',

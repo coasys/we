@@ -214,7 +214,7 @@ const phoneRow: SchemaNode = {
                 flexShrink: 0,
                 width: { $: PHONE_WIDTH },
                 cursor: 'pointer',
-                hoverProps: { opacity: 0.85 },
+                hoverProps: { opacity: '850' },
                 onClick: { $setLocal: 'page', value: { $: 'phone.route' } },
               },
               children: [
@@ -415,7 +415,7 @@ const labelRow = (facet: (typeof FACETS)[number]): SchemaNode => ({
               props: {
                 cursor: 'pointer',
                 r: 'pill',
-                hoverProps: { opacity: 0.8 },
+                hoverProps: { opacity: '800' },
                 // Browse everything labelled the same way.
                 onClick: {
                   $invoke: 'navigation.navigate',

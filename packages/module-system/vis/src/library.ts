@@ -58,7 +58,7 @@ function swatch(item: KeyItem): SchemaNode {
     return { type: 'Column', props: { width: '8px', height: '8px', bg: item.color, rotate: '45deg' } };
   return {
     type: 'Column',
-    props: { width: '10px', height: '10px', r: '100', bg: item.color, ...(kind === 'band' ? { opacity: 0.35 } : {}) },
+    props: { width: '10px', height: '10px', r: '100', bg: item.color, ...(kind === 'band' ? { opacity: '350' } : {}) },
   };
 }
 

@@ -538,7 +538,7 @@ const callPill: SchemaNode = {
                     condition: { $: 'first(local.callRecord).description' },
                     then: {
                       type: 'we-text',
-                      props: { variant: 'footnote', color: 'on-inverse', opacity: 0.8 },
+                      props: { variant: 'footnote', color: 'on-inverse', opacity: '800' },
                       children: [{ $: 'first(local.callRecord).description' }],
                     },
                   },
@@ -1474,7 +1474,7 @@ const callsPanel: SchemaNode = {
                                     condition: { $: 'call.description' },
                                     then: {
                                       type: 'we-text',
-                                      props: { variant: 'footnote', color: 'on-inverse', opacity: 0.8 },
+                                      props: { variant: 'footnote', color: 'on-inverse', opacity: '800' },
                                       children: [{ $: 'call.description' }],
                                     },
                                   },

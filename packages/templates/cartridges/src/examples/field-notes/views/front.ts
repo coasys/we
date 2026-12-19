@@ -324,7 +324,7 @@ export const waveform = (seed: string, height: string): SchemaNode => ({
             flex: '1',
             minWidth: '1px',
             bg: '#333333',
-            opacity: 0.9,
+            opacity: '900',
             height: { $: `\`\${round(18 + hash(${seed} + bar.i, 100) * 0.82 * bar.m)}%\`` },
           },
         },

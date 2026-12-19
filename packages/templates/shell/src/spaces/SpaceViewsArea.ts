@@ -47,7 +47,7 @@ function rowWords(name: Content, sub: Content, subColor: SchemaProp, hidden: str
         fontSize: '200',
         fontWeight: 'medium',
         truncate: true,
-        opacity: { $: `(${hidden}) ? '0.55' : '1'` },
+        opacity: { $: `(${hidden}) ? '550' : '1'` },
       }),
       words([sub], { fontSize: '100', color: subColor, lineHeight: '1.4', truncate: true }),
     ],
@@ -58,7 +58,7 @@ function rowWords(name: Content, sub: Content, subColor: SchemaProp, hidden: str
 function rowTile(icon: string, hidden: string): SchemaNode {
   return {
     type: 'Column',
-    props: { flexShrink: '0', opacity: { $: `(${hidden}) ? '0.55' : '1'` } },
+    props: { flexShrink: '0', opacity: { $: `(${hidden}) ? '550' : '1'` } },
     children: [tileIcon({ $: icon })],
   };
 }

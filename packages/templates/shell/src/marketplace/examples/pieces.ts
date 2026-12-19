@@ -120,7 +120,7 @@ export function textureBox(themed: SchemaNode, props: Record<string, unknown> = 
 function themedPageBody(theme: string, name: string, aspect: string, compact: boolean): SchemaNode {
   const bar = (width: string, role = 'text-faint') => ({
     type: 'Column',
-    props: { height: compact ? '3px' : '5px', width, r: 'pill', bg: role, opacity: 0.5 },
+    props: { height: compact ? '3px' : '5px', width, r: 'pill', bg: role, opacity: '500' },
   });
   return {
     type: 'Column',

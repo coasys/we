@@ -49,7 +49,7 @@ export const hero: Block = {
       },
       col(
         { flex: '1.05', minWidth: '0', p: '550', gap: '600', ay: 'between', mdUpProps: { p: '800' } },
-        t({ variant: 'overline', color: 'on-accent', opacity: 0.85 }, $(`${SPACE}.name`)),
+        t({ variant: 'overline', color: 'on-accent', opacity: '850' }, $(`${SPACE}.name`)),
         col(
           { gap: '18px' },
           display(
@@ -69,7 +69,7 @@ export const hero: Block = {
                 bg: $("index == 0 ? 'on-accent' : 'transparent'"),
                 color: $("index == 0 ? 'accent' : 'on-accent'"),
                 border: $("index == 0 ? '1px solid transparent' : '1px solid currentColor'"),
-                hoverProps: { opacity: 0.9 },
+                hoverProps: { opacity: '900' },
               },
             }),
           ),
@@ -290,7 +290,7 @@ export const invitation: Block = {
             $(`\`Come to \${${NEXT_EVENT}.title}\``),
           ),
           row(
-            { gap: '150', opacity: 0.85, wrap: true },
+            { gap: '150', opacity: '850', wrap: true },
             date(`${NEXT_EVENT}.startDate`, {
               weekday: 'long',
               day: 'numeric',

@@ -284,7 +284,7 @@ function meaning(opts: Resolved, as: string, children: SchemaNode[]): SchemaNode
                     // rather than the glyph: `we-icon` is a layout-only primitive and takes no
                     // visual props, so an `opacity` on it validates as a warning and paints nothing.
                     type: 'Row',
-                    props: { opacity: 0.6, ay: 'center', flexShrink: '0' },
+                    props: { opacity: '600', ay: 'center', flexShrink: '0' },
                     children: [{ type: 'we-icon', props: { name: { $: `${as}.icon` }, size: 'xs', weight: 'fill' } }],
                   },
                   { type: 'we-text', props: { fontWeight: 'semibold' }, children: [{ $: `${as}.name` }] },
@@ -297,7 +297,7 @@ function meaning(opts: Resolved, as: string, children: SchemaNode[]): SchemaNode
                   then: {
                     type: 'we-text',
                     // A step behind the heading above it, for the reason the glyph is.
-                    props: { variant: 'footnote', opacity: 0.8 },
+                    props: { variant: 'footnote', opacity: '800' },
                     children: [{ $: `${as}.description` }],
                   },
                 },
@@ -917,7 +917,7 @@ function fullList(opts: Resolved, as: string, { roster = false }: { roster?: boo
                                     validates as a warning and paints nothing.
                                   */
                                   type: 'Row',
-                                  props: { opacity: 0.6, ay: 'center' },
+                                  props: { opacity: '600', ay: 'center' },
                                   children: [
                                     {
                                       type: 'we-icon',

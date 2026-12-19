@@ -94,7 +94,7 @@ const arrow = (name: string, size = '11px'): SchemaNode => ({
 /** A label that is a link: mono capitals and an arrow, dimming under the pointer. */
 export const labelLink = (words: string, icon: string, onClick: SchemaProp, props: Props = {}): SchemaNode => ({
   type: 'we-button',
-  props: { variant: 'bare', onClick, color: 'inherit', hoverProps: { opacity: '0.58' }, ...props },
+  props: { variant: 'bare', onClick, color: 'inherit', hoverProps: { opacity: '600' }, ...props },
   children: [
     {
       type: 'Row',
@@ -192,7 +192,7 @@ function indexRow(options: {
   const rule = $(`${options.read} ? '${INK_RULE}' : '${RULE}'`);
   const press = (onClick: SchemaProp, props: Props, children: SchemaNode[]): SchemaNode => ({
     type: 'we-button',
-    props: { variant: 'bare', onClick, color: 'inherit', hoverProps: { opacity: '0.58' }, ...props },
+    props: { variant: 'bare', onClick, color: 'inherit', hoverProps: { opacity: '600' }, ...props },
     children,
   });
   const row = (props: Props, children: SchemaNode[]): SchemaNode => ({

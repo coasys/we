@@ -508,7 +508,7 @@ function filmFrame(
               fit: 'cover',
               width: '100%',
               height: '100%',
-              opacity: 0.75,
+              opacity: '750',
               hoverProps: { opacity: 1 },
               // Fading back as well as up. Leaving a state snaps in the design system, which is right
               // for a run of small controls a pointer crosses; this is one large picture, and the
@@ -807,7 +807,13 @@ const partners: SchemaNode = {
           children: PARTNERS.map((partner) => ({
             type: 'we-link',
             // A little quieter than the words around them until the pointer is on one.
-            props: { href: partner.href, target: '_blank', display: 'flex', opacity: 0.85, hoverProps: { opacity: 1 } },
+            props: {
+              href: partner.href,
+              target: '_blank',
+              display: 'flex',
+              opacity: '850',
+              hoverProps: { opacity: 1 },
+            },
             children: [partnerLogo(partner)],
           })),
         },
@@ -908,7 +914,14 @@ const layerCard = (layer: (typeof LAYERS)[number]): SchemaNode => ({
       children: [
         {
           type: 'we-image',
-          props: { src: layer.still, alt: layer.alt, fit: 'cover', width: '100%', aspectRatio: '16 / 9', opacity: 0.8 },
+          props: {
+            src: layer.still,
+            alt: layer.alt,
+            fit: 'cover',
+            width: '100%',
+            aspectRatio: '16 / 9',
+            opacity: '800',
+          },
         },
         {
           type: 'we-text',

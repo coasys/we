@@ -74,7 +74,7 @@ export const projects: Block = {
             $('word'),
             t({ fontSize: '200', color: 'inherit' }, $('word')),
             t(
-              { fontSize: '200', fontWeight: 'regular', color: 'inherit', opacity: 0.7 },
+              { fontSize: '200', fontWeight: 'regular', color: 'inherit', opacity: '700' },
               $(`count(local.projects.filter(p, word == 'All' || ${standing('p')} == word))`),
             ),
           ),
