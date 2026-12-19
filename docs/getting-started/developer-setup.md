@@ -11,7 +11,7 @@ Every target needs **Node.js 24** (`.nvmrc` has the exact version), **pnpm**
 | Target       | Use it to                                              | Also needs                                                                                                                                           |
 | ------------ | ------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Preview**  | Work on the interface, with sample data and no node    | Nothing                                                                                                                                              |
-| **Web**      | Run WE in a browser, on real data                      | An AD4M node to connect to: one running on your machine, or a hosted one                                                                             |
+| **Web**      | Run WE in a browser, on real data                      | One of your own devices that holds your identity (a desktop or phone app), to link the browser; and an AD4M node it can reach                        |
 | **Electron** | Run the desktop app, which starts its own AD4M node    | Linux x64 with glibc 2.39 or newer (Ubuntu 24.04, Mint 22), or an executor you build yourself. Rust and Cargo, for the service that keeps identities |
 | **Tauri**    | Work on the Tauri app (see [Tauri](#tauri) for status) | Rust and Cargo, [Tauri's system libraries](https://v2.tauri.app/start/prerequisites/), and an `ad4m` checkout beside `we`                            |
 
@@ -46,8 +46,9 @@ pnpm dev:electron                   # Electron: opens a desktop window
   saved. It is the quickest way to see a change to a template, a component or the shell. What it
   cannot show is listed in [its README](../../apps/we-preview/README.md).
 - **Web** opens on the first-run screens of the Coasys app, which WE's seed builds in, and then asks
-  where your data lives. A browser runs no node, so you choose a host and sign in to it through AD4M
-  Connect: an executor on your own machine, or a hosted node. A server has to run a version of AD4M
+  where your data lives. A browser runs no node and holds no master key, so you link it with
+  Coasys Connect: **Link this browser** shows a link, you open it in a Coasys app on one of your own
+  devices, and the browser signs in to a device of yours that runs an executor. A server has to run a version of AD4M
   that matches this build; see
   [Which server each deploy can be used with](../contributing/ad4m-and-deploys.md#which-server-each-deploy-can-be-used-with).
 - **Electron** starts an executor of its own, then asks you to create an account or sign in. Use it

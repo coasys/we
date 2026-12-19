@@ -46,8 +46,8 @@ See VISION.md for the full rationale.
 WE's data layer is **AD4M** — an agent-centric, local-first, peer-to-peer meta-ontology.
 Data is yours, stored locally and synced P2P (via Holochain) with no central server. The Solid
 app (`@we/app-shell`, hosted by the web/electron/tauri targets) talks to an **AD4M executor**
-(the ad4m runtime, reached with `@coasys/ad4m`; the browser signs in to a remote one by its
-address, with an email and password) that holds perspectives and syncs
+(the ad4m runtime, reached with `@coasys/ad4m`; the browser signs in to a remote one through
+`@coasys/connect`, or by its address with an email and password) that holds perspectives and syncs
 neighbourhoods. Stores (`sessionStore`, `datasetStore`, `spaceStore`, …) hold the reactive state. A schema names none of them: it reads the
 **host contracts** (`navigation`, `spaceSettings`, …) that the stores are published through.
 

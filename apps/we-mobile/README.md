@@ -15,7 +15,8 @@ identity here, link to one, or use the 12 words), and the connection choice list
 in Settings → Devices (and a `we-phone/key-host` an older install kept; both are kept as `https://` origin and
 path, so one host is listed once). The join page asks for no host. The first run has no "Skip for now" on the phone: with no identity it
 could sign in to no host. A host address is `https://` only, as the release build allows no cleartext.
-The phone has no email sign-in: it signs in with its key. With no network it shows the offline screen
+Coasys Connect is not on the phone, and neither is an email sign-in: it signs in with its key. With no
+network it shows the offline screen
 rather than a connect screen that cannot answer. WE's app mounts in the same page once a connection
 is chosen.
 
@@ -54,13 +55,15 @@ nothing builds it.
 ## How the phone connects
 
 Through a host the person adds by address on the connection choice or in **Settings → Devices** (the
-person's own executor too), signed in to with the device key. The phone has no email sign-in.
+person's own executor too), signed in to with the device key. There is no Coasys Connect on the phone,
+and no email sign-in.
 The executor must be reachable over `https`/`wss` with a certificate the phone trusts. The release
 build allows no cleartext (`android/app/src/main/res/xml/network_security_config.xml`).
 
-The session is kept: a closed and reopened app is still signed in. The executor token lives in the
-WebView's storage, like the web app's: Android's app sandbox protects it, nothing seals it further,
-and the app opts out of backup and device transfer so it does not leave the phone.
+The token stays in the WebView's memory and is never stored, like the web app's: a closed and
+reopened app signs in again with the device key. The app opts out of backup and device transfer.
+The phone can also open a browser's device link (`https://coasys.id/link#coasys:device:1:…`) and
+show the match code: the browser is listed as a browser in Devices and never holds the master key.
 
 ## The device key and key login
 
@@ -206,7 +209,7 @@ record key is unwrapped in Rust with the phone's own enc seed, and never sent to
   another device goes again after a later take, answer or revoke, behind a prompt of its own: the
   phone has no unlock step, and opening its screens raises no prompt.
 - **The identity page.** `/mobile/identity.html` (`src/identity/`) is the shared identity window
-  (`@we/identity-window`, the same screens the desktop opens) over the `DeviceKey` plugin. It is a
+  (`@coasys/identity-portal`, the same screens the desktop opens) over the `DeviceKey` plugin. It is a
   page of its own, so no template, module or store code runs beside it. It wears the Coasys app's
   theme, name and mark, worked into static CSS when `www/` is built. WE opens it in two cases:
   - from the first run of a phone with no identity: to join one (`?join=`; "Not now" falls back to
@@ -336,7 +339,7 @@ record key is unwrapped in Rust with the phone's own enc seed, and never sent to
   a `failed` screen in the page's words.
 
   The DID is shown on `identity-ready` only, where it is made; no other new screen draws one
-  (`packages/identity-window/src/screens.test.ts` checks the window's source for it).
+  (`packages/identity-portal/src/screens.test.ts` checks the window's source for it).
 
   The window is secure from before the flow starts (so before the plugin makes a word) until the
   first screen that neither shows nor asks for the words, and is cleared when the page leaves

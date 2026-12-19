@@ -17,6 +17,7 @@ export default defineConfig({
     'solid-js/web',
     '@solidjs/router',
     '@coasys/ad4m',
+    '@coasys/connect',
     'three',
     'gsap',
     /^@we\//, // All @we/* packages

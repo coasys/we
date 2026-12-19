@@ -270,7 +270,7 @@ strings target/release/ad4m-executor | grep "your log string"
 
 **After modifying \`@coasys/ad4m\` TypeScript (e.g. \`core/src/model/Ad4mModel.ts\`):**
 
-The root \`package.json\`'s pnpm \`overrides\` pin \`@coasys/ad4m\` to one
+The root \`package.json\`'s pnpm \`overrides\` pin \`@coasys/ad4m\` and \`@coasys/connect\` to one
 **ad4m commit** — on \`dev\` and feature branches its pkg.pr.new snapshot
 (\`https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@<full sha>\`), on \`main\` a published npm version — and
 every WE build installs exactly that. Workspace packages declare \`"*"\`; never write a version into
@@ -726,9 +726,12 @@ What the SDK and executor do around a subscription, so a watch can rely on it:
 
 ### Reading and registering shapes from \`@we/backend-ad4m\`
 
-Every path opens its \`Ad4mClient\` from the one \`@coasys/ad4m\` this repo pins: the browser's sign-in to a
-host by address (\`apps/we-web/src/platform/hostedConnector.ts\`), the desktop's local executor and the
-phone's key login. No copy of the SDK is bundled inside another package.
+Where the browser signs in through Coasys Connect, the \`PerspectiveProxy\` the app holds comes from the SDK
+copy bundled inside \`@coasys/connect\`, not from the \`@coasys/ad4m\` this repo pins: an SDK fix
+reaches that path only when @coasys/connect republishes, so measure performance work there against that
+copy. The browser's sign-in to a host by address (\`apps/we-web/src/platform/hostedConnector.ts\`), the
+desktop's local executor and the phone's key login open an \`Ad4mClient\` from the pinned
+\`@coasys/ad4m\` themselves.
 
 The executor holds a shape registry per perspective. Read it with \`perspective.shapes(names?)\`: one
 call, one record per registered class (\`name\` is the local name of the target class, sorted by

@@ -3,8 +3,9 @@
  *
  * A guest arrives via a URL (`/join/<spaceId>?host=<hostUrl>`), gets an identity created on the
  * target host (an email and a secret of its own, made here and never typed), and lands directly in the
- * space. The account is kept as a guest session in WE's session store, so a reload signs the same
- * guest in again.
+ * space, without Coasys Connect's frame. The account is kept as a guest session in WE's session store,
+ * so a reload signs the same guest in again, and the host is marked for the tab (`storedSession`) so
+ * that reload, which no longer carries the link, comes back here and not to Connect.
  *
  * Paired with the normal `webPlatform` adapter: only the backend connector changes. The session it
  * carries is read like any other (`hostedConnector`); this module only has to have one.
@@ -25,9 +26,11 @@ import {
 
 import { createHostedConnector } from './hostedConnector';
 import { createHostedPort } from './hostedPort';
+import { forgetGuestHost, rememberGuestHost } from './storedSession';
 import { webPlatform } from './webPlatform';
 
 export type { GuestJoinTarget };
+export { storedGuestHost } from './storedSession';
 
 /**
  * Read guest parameters from the current URL.
@@ -40,7 +43,7 @@ export function parseGuestParams(): GuestJoinTarget | null {
 }
 
 /**
- * Whether this browser already holds somebody's own session.
+ * Whether this browser already holds somebody's own session on a host.
  *
  * A guest link is for somebody who has no account; following it with a session kept would swap that
  * identity for a throwaway one, from a link anybody can paste. A kept guest session does not count:
@@ -64,7 +67,7 @@ export interface GuestDeps {
  *
  * A kept guest session on this host is used while the host takes it; when the host ended it, the same
  * guest signs in again with its own secret. With none, an account is made. A guest never administers
- * the host (`hostedConnector` never says it does).
+ * the host (`hostedConnector` never says it does). Ending the session forgets the tab's guest mark.
  */
 export function createGuestConnector(hostUrl: string, deps: GuestDeps = {}): BackendConnector {
   const store = deps.store ?? createHostSessions(webPlatform.storage);
@@ -96,7 +99,16 @@ export function createGuestConnector(hostUrl: string, deps: GuestDeps = {}): Bac
   return {
     async initialize(ctx) {
       await ensureSession();
-      return carry.initialize(ctx);
+      const result = await carry.initialize(ctx);
+      rememberGuestHost(hostUrl);
+      const end = result.disconnect;
+      return {
+        ...result,
+        disconnect: async () => {
+          forgetGuestHost();
+          await end?.();
+        },
+      };
     },
   };
 }

@@ -196,7 +196,7 @@ ad4m repository, shared with the Tauri app, which links the same crate.
 ad4m-custody --locked`) and cached by commit in `~/.cache/we/ad4m-custody/<commit>/`, as the
   executor is. `AD4M_CHECKOUT=<path to an ad4m checkout>` builds it in that checkout instead.
 - **The identity window** (`electron/identityWindow.js`, opened by `main.js`) is the only page that
-  runs a flow. Its page is the shared window (`packages/identity-window`) built from `identity/` by
+  runs a flow. Its page is the shared window (`packages/identity-portal`) built from `identity/` by
   `vite.identity.config.ts` into `dist/identity/`, under the window's strict CSP. It wears the
   deployment's app as the app's screens before a session do — that app's theme, name and mark, read
   from the seed's bundles (`seedBase` in `scripts/seed-vite.mjs`) and worked into static CSS at build

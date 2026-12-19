@@ -8,9 +8,10 @@ import { describe, expect, it, vi } from 'vitest';
 import { chooseHost } from './chooseBaseHost';
 import type { DeviceKeyPlugin } from './deviceKey';
 import { HostedUnreachable, SessionEnded } from './hostedConnector';
-import { hostConnectionId, webBaseHost } from './webBaseHost';
+import { CONNECT, hostConnectionId, webBaseHost } from './webBaseHost';
 
 const connector = { initialize: async () => ({}) } as unknown as BackendConnector;
+const connectConnector = { initialize: async () => ({}) } as unknown as BackendConnector;
 
 function memory(): PlatformStorage {
   const data = new Map<string, string>();
@@ -35,6 +36,7 @@ function make(options: { online?: () => boolean; fetch?: typeof fetch } = {}) {
   const host = webBaseHost({
     store,
     port,
+    connect: connectConnector,
     connector,
     directory: { fetch: fetcher, timers: { setTimeout, clearTimeout } },
     index: 'https://index.test',
@@ -44,21 +46,33 @@ function make(options: { online?: () => boolean; fetch?: typeof fetch } = {}) {
 }
 
 describe('the browser host', () => {
-  it('keeps no identity and runs no executor, and has no hosts of its own at first', async () => {
+  it('keeps no identity and runs no executor, and offers Coasys Connect before any host', async () => {
     const { host } = make();
     expect(host.kind).toBe('browser');
     expect(host.identity).toBeUndefined();
     expect(host.executor).toBeUndefined();
-    expect(await host.connections()).toEqual([]);
+    expect(await host.connections()).toEqual([CONNECT]);
+    expect(CONNECT.label).toBe('Link this browser');
   });
 
-  it('lists a host added by its address once, with the sign-in it needs', async () => {
+  it('hands the Connect connector over as it is: there is no remembered executor to ask first', async () => {
+    const { host } = make();
+    expect(await host.connector(CONNECT)).toBe(connectConnector);
+    expect(await host.connector(CONNECT, { chosen: true })).toBe(connectConnector);
+  });
+
+  it('lists a host added by its address once, after Connect, with the sign-in it needs', async () => {
     const { host } = make();
     const row = await host.hosted!.addByAddress('Host.Example');
     expect(row).toMatchObject({ id: hostConnectionId('https://host.example'), kind: 'hosted', label: 'host.example' });
     await host.hosted!.addByAddress('host.example');
-    expect(await host.connections()).toHaveLength(1);
+    expect(await host.connections()).toEqual([CONNECT, row]);
     expect(host.hosted!.needsSignIn!(row)).toBe(true);
+  });
+
+  it('asks for no email and password on Connect, which signs in inside its own frame', () => {
+    const { host } = make();
+    expect(host.hosted!.needsSignIn!(CONNECT)).toBe(false);
   });
 
   it('turns down an address without TLS in words a person reads', async () => {
@@ -67,7 +81,7 @@ describe('the browser host', () => {
       'Use an address that starts with https://.',
     );
     await expect(host.hosted!.addByAddress('')).rejects.toThrow('Enter a host address.');
-    expect(await host.connections()).toEqual([]);
+    expect(await host.connections()).toEqual([CONNECT]);
   });
 
   it('takes a loopback address over plain http', async () => {
@@ -81,7 +95,7 @@ describe('the browser host', () => {
     expect(host.signedInTo?.()).toBeNull();
     store.save({ address: 'https://host.example', token: 't', email: 'a@b.co' });
     expect(host.signedInTo?.()).toBe(hostConnectionId('https://host.example'));
-    const [row] = await host.connections();
+    const row = (await host.connections()).find((c) => c.kind === 'hosted');
     expect(row?.detail).toBe('Signed in as a@b.co');
     expect(host.hosted!.needsSignIn!(row!)).toBe(false);
     store.clearSession();
@@ -92,7 +106,7 @@ describe('the browser host', () => {
     const { host, store } = make();
     store.save({ address: 'https://host.example', token: 't', email: 'g@flux.demo', guest: true });
     expect(host.signedInTo?.()).toBeNull();
-    expect(await host.connections()).toEqual([]);
+    expect(await host.connections()).toEqual([CONNECT]);
   });
 
   it('needs a sign-in for a host other than the one the session is on', async () => {
@@ -141,7 +155,15 @@ describe('the browser host', () => {
 });
 
 describe('chooseHost', () => {
-  it("is the phone's where the device key plugin answers", async () => {
-    expect((await chooseHost({ plugin: {} as DeviceKeyPlugin })).kind).toBe('phone');
+  it("is the phone's where the device key plugin answers, and the browser's everywhere else", async () => {
+    const webConnector = vi.fn(async () => connector);
+    expect((await chooseHost({ plugin: null, webConnector })).kind).toBe('browser');
+    expect(webConnector).toHaveBeenCalledTimes(1);
+  });
+
+  it('never asks for the browser connector on the phone, so Coasys Connect is not loaded', async () => {
+    const webConnector = vi.fn(async () => connector);
+    expect((await chooseHost({ plugin: {} as DeviceKeyPlugin, webConnector })).kind).toBe('phone');
+    expect(webConnector).not.toHaveBeenCalled();
   });
 });

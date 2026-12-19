@@ -9,7 +9,8 @@
  * page.
  *
  * Framework-neutral, and backend-neutral: a host implements it over whatever it has — the desktop's
- * custody service and executor, the phone's device key, the browser's email sign-in to a host — and the store
+ * custody service and executor, the phone's device key, the browser's Coasys Connect and its email
+ * sign-in to a host — and the store
  * above learns none of those names. Words, passphrases and keys never cross it: a step that needs one
  * opens the host's own identity window, and what comes back is how the step ended.
  */
@@ -61,10 +62,11 @@ export interface BaseConnection {
   id: string;
   /**
    * `this-device` — a backend this device runs itself. `server` — one the person added by its address.
-   * `key-host` — the executor this device's key logs in to. `hosted` — a host reached by its address
-   * that takes an email and a password.
+   * `key-host` — the executor this device's key logs in to. `connect` — Coasys Connect's frame, where
+   * the person picks one of their own devices. `hosted` — a host reached by its address that takes an
+   * email and a password.
    */
-  kind: 'this-device' | 'server' | 'key-host' | 'hosted';
+  kind: 'this-device' | 'server' | 'key-host' | 'connect' | 'hosted';
   label: string;
   detail: string;
   /** Where a host is reached, for a connection to one by its address (`hosted`, `server`, `key-host`). */

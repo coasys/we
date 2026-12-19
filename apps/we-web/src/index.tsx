@@ -6,8 +6,9 @@
 
   Which host it is decides what the app before a session can ask. Inside the phone app the `DeviceKey`
   plugin is there, so the identity is the phone's and a session is had with its device key from a host
-  the person added in Settings; anywhere else it is a browser, which keeps no identity and signs in
-  to a host by its address with an email and a password. Which app
+  the person added in Settings (never through Coasys Connect); anywhere else it is a browser, which keeps
+  no identity and either links itself through Coasys Connect or signs in to a host by its address with
+  an email and a password. Which app
   it draws, if any, is the seed's (`WE_SEED`): a deployment whose app brings no `base` goes straight
   to the session. See "Before a session" in docs/architecture/apps-as-data.md.
 */
@@ -23,9 +24,10 @@ import { App, BaseBoot, PlatformProvider } from '@we/app-shell/solid';
 import weSeed from '@we/seed-file';
 import { render } from 'solid-js/web';
 
+import { createSessionConnector, takeBootSession } from './platform/bootSession';
 import { chooseHost } from './platform/chooseBaseHost';
 import { deviceKeyPlugin } from './platform/deviceKey';
-import { createGuestConnector, hasStoredSession, parseGuestParams } from './platform/guestConnector';
+import { createGuestConnector, hasStoredSession, parseGuestParams, storedGuestHost } from './platform/guestConnector';
 import { webPlatform } from './platform/webPlatform';
 
 // Detect a guest invite URL before anything renders.
@@ -33,19 +35,28 @@ import { webPlatform } from './platform/webPlatform';
 const guestTarget = parseGuestParams();
 
 /*
-  A guest link is for somebody who has no account, and it is only allowed to act like one for them.
+  Three ways in, in this order.
 
-  `connectAsGuest` writes the same localStorage keys every boot reads, so following it with a
-  session already stored would swap that identity for a throwaway one — silently, from a link
-  anybody can paste, with the original unreachable from inside the app afterwards. So an agent who
-  already has a session keeps their own connector; the link then behaves as the ordinary share link
-  does, taking them to the space's join gate to decide for themselves.
+  1. A host that embeds WE hands it a session (`window.__WE_AD4M_SESSION`, see `bootSession.ts`), or
+     this browser holds the person's own session on a host: they are already signed in there, and a
+     guest link in the same page does not replace it — it takes them to the space's join gate, as an
+     ordinary share link does. (A throwaway guest would swap that identity for one made by a link
+     anybody can paste.)
+  2. A guest link, or a tab that came in by one and was reloaded: the guest connector, with an
+     account made for the link. A guest link is for somebody who has no account.
+  3. Otherwise the base app: the browser links itself through Coasys Connect (the frame on the auth
+     domain, where the person picks one of their own devices; the token stays in this page's memory)
+     or signs in to a host by its address.
+
+  The phone app's key login is the base app's (`phoneBaseHost`), not this entry's.
 */
-const storedSession = hasStoredSession();
+const bootSession = takeBootSession();
+const keepsSession = bootSession !== null || hasStoredSession();
+const guestHost = keepsSession ? null : (guestTarget?.hostUrl ?? storedGuestHost());
 
 // The boot controller reads this to reach the target space once auth completes. Stored on the
 // global rather than in a store because it must survive the entire provider tree mounting.
-if (guestTarget) writeGuestBootTarget({ spaceId: guestTarget.spaceId, autoJoin: !storedSession });
+if (guestTarget) writeGuestBootTarget({ spaceId: guestTarget.spaceId, autoJoin: !keepsSession });
 
 const root = document.getElementById('root');
 
@@ -68,12 +79,12 @@ if (import.meta.env.DEV && !(root instanceof HTMLElement)) {
   console.error('Root element not found. Did you forget to add it to your index.html?');
 }
 
-if (guestTarget && !storedSession) {
-  // A guest has nothing to be asked first: straight to the session.
-  const guest = createGuestConnector(guestTarget.hostUrl);
+if (bootSession || guestHost) {
+  // A host's session or a guest has nothing to be asked first: straight to the session.
+  const connector = bootSession ? createSessionConnector(bootSession) : createGuestConnector(guestHost!);
   render(
     () => (
-      <PlatformProvider seed={weSeed} platform={webPlatform} backend={guest}>
+      <PlatformProvider seed={weSeed} platform={webPlatform} backend={connector}>
         <App />
       </PlatformProvider>
     ),
@@ -81,7 +92,8 @@ if (guestTarget && !storedSession) {
   );
 } else {
   const plugin = deviceKeyPlugin();
-  chooseHost({ plugin }).then(
+  // Coasys Connect is loaded here, for a browser only: the phone's path never imports it.
+  chooseHost({ plugin, webConnector: () => import('./platform/ad4mConnector').then((m) => m.ad4mConnector) }).then(
     (host) => render(() => <BaseBoot host={host} platform={webPlatform} seed={weSeed} />, root!),
     // The host did not start: say so, and offer a reload.
     (error) => {

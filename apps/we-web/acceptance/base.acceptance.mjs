@@ -273,7 +273,7 @@ describe('the phone, with no identity and no executor', () => {
     });
   }
 
-  it('offers no "Skip for now", ignores a stored skip, and never loads AD4M Connect', async () => {
+  it('offers no "Skip for now", ignores a stored skip, and never loads Coasys Connect', async () => {
     const { context, page, fetched } = await open({ phone: true });
     await sees(page, 'Set up Coasys');
     assert.equal(await page.getByText('Skip for now').count(), 0);
@@ -287,7 +287,7 @@ describe('the phone, with no identity and no executor', () => {
     await sees(page, 'Set up Coasys');
     assert.equal(await page.getByText('This phone opens your spaces from a host').count(), 0);
     await shot(page, 'phone-first-run-skip-ignored');
-    // The phone's page never loads AD4M Connect: its connector is a chunk only the browser fetches.
+    // The phone's page never loads Coasys Connect: its connector is a chunk only the browser fetches.
     assert.deepEqual(
       fetched.filter((url) => /ad4mConnector/.test(url)),
       [],
@@ -354,6 +354,7 @@ describe('the phone, with no identity and no executor', () => {
     await sees(page, '127.0.0.1:9');
     await sees(page, 'Add a host by address');
     await sees(page, 'Find a host');
+    assert.equal(await control(page, 'Link this browser').count(), 0);
     assert.equal(await page.getByText(/\bnode\b|Remote Node|wHOT|Coming soon/i).count(), 0);
     await shot(page, 'phone-connection-choice');
     await context.setOffline(true);
@@ -363,7 +364,7 @@ describe('the phone, with no identity and no executor', () => {
     await control(page, 'Try again').click();
     await sees(page, 'Can’t connect');
     // The choice is remembered: a relaunch signs in to the same host. A phone with no identity is
-    // refused there, and is back at the choice with the reason, never at AD4M Connect.
+    // refused there, and is back at the choice with the reason, never at Coasys Connect.
     await context.setOffline(false);
     await page.reload();
     await sees(page, 'This phone isn’t linked to a host yet.');
@@ -417,8 +418,9 @@ async function signIn(page, { email, password }, create = false) {
 }
 
 describe('the browser, signing in to a host by its address', () => {
-  it('asks no first-run question, offers the three ways to a host, and no word of nodes', async () => {
+  it('asks no first-run question, offers Connect and the three ways to a host, and no word of nodes', async () => {
     const { context, page, fetched } = await openBrowser();
+    await sees(page, 'Link this browser');
     await sees(page, 'Add a host by address');
     await sees(page, 'Find a host');
     await sees(page, 'Fast Host');
@@ -427,9 +429,9 @@ describe('the browser, signing in to a host by its address', () => {
     assert.equal(await page.getByText('Create new identity').count(), 0);
     assert.equal(await page.getByText('This computer').count(), 0);
     assert.equal(await page.getByText(/\bnode\b|Remote Node|wHOT/i).count(), 0);
-    assert.deepEqual(
-      fetched.filter((url) => /ad4m-connect|ad4mConnector/.test(url)),
-      [],
+    assert.ok(
+      fetched.some((url) => /ad4mConnector/.test(url)),
+      'the browser loads Coasys Connect',
     );
     await shot(page, 'web-connection-choice');
     await context.close();
@@ -537,6 +539,20 @@ describe('the browser, signing in to a host by its address', () => {
     });
     await sees(page, 'Add a host by address');
     assert.equal((await kept(page)).session, null);
+    await context.close();
+  });
+
+  // Coasys Connect's frame is on another origin, so its sign-in is not run here: the row is offered,
+  // and choosing it asks nothing of a host's address or email.
+  it('offers to link this browser, and keeps no session of it in this page across a reload', async () => {
+    const { context, page } = await openBrowser();
+    await control(page, 'Link this browser').click();
+    await handedOff(page);
+    const stored = await page.evaluate(() => [...Object.keys(localStorage), ...Object.keys(sessionStorage)]);
+    assert.deepEqual(
+      stored.filter((key) => /token|ad4m-url/.test(key)),
+      [],
+    );
     await context.close();
   });
 });

@@ -199,7 +199,7 @@ strings target/release/ad4m-executor | grep "your log string"
 
 **After modifying `@coasys/ad4m` TypeScript (e.g. `core/src/model/Ad4mModel.ts`):**
 
-The root `package.json`'s pnpm `overrides` pin `@coasys/ad4m` to one
+The root `package.json`'s pnpm `overrides` pin `@coasys/ad4m` and `@coasys/connect` to one
 **ad4m commit** — on `dev` and feature branches its pkg.pr.new snapshot
 (`https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@<full sha>`), on `main` a published npm version — and
 every WE build installs exactly that. Workspace packages declare `"*"`; never write a version into

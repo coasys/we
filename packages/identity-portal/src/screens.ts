@@ -33,7 +33,16 @@ export type Screen =
   | { screen: 'make-stopped'; reason: string; pending: boolean }
   /** `bot`, here and on the two screens after it: the offer adds a bot. */
   | { screen: 'offer'; link: string; qrSvg: string; expires: number; bot: boolean }
-  | { screen: 'match'; code: string; hint: string | null; canKeep: boolean; ownName: boolean; bot: boolean }
+  | {
+      screen: 'match';
+      code: string;
+      hint: string | null;
+      canKeep: boolean;
+      /** A browser is being linked (a device of kind `browser`): it never holds the master key. */
+      browser?: boolean;
+      ownName: boolean;
+      bot: boolean;
+    }
   | { screen: 'linked'; seq: number; masterSent: boolean; note: string | null; bot: boolean }
   /** Adding a host as a device: it asks for an invite, and why the last one did not work. */
   | { screen: 'cloud-invite'; host: string; error: string | null }
@@ -351,8 +360,10 @@ export function heading(screen: Screen, noun: DeviceNoun = 'computer'): { title:
             lead: 'Check that the code matches the one your bot shows.',
           }
         : {
-            title: screen.hint ? `Link ${screen.hint}?` : 'Link this device?',
-            lead: 'Check that the code matches on both devices.',
+            title: screen.hint ? `Link ${screen.hint}?` : screen.browser ? 'Link this browser?' : 'Link this device?',
+            lead: screen.browser
+              ? 'Check that the code matches in the browser. It signs in as you, and it never holds your master key.'
+              : 'Check that the code matches on both devices.',
           };
     case 'linked':
       return {

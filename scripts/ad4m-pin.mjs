@@ -5,8 +5,9 @@
  *   node scripts/ad4m-pin.mjs [--commit] [--from <package.json | ->]
  *   node scripts/ad4m-pin.mjs --check-lockfile [<pnpm-lock.yaml>]
  *
- * The pin is the root `pnpm.overrides` entry for @coasys/ad4m, and it is
- * one of two kinds:
+ * The pin is the root `pnpm.overrides` entry for @coasys/ad4m, @coasys/connect and
+ * @coasys/identity-wasm (the identity core for the browser, which the identity site loads), and it
+ * is one of two kinds:
  *
  * - **A snapshot**: `https://pkg.pr.new/coasys/ad4m/<package>@<commit>`, which ad4m publishes for
  *   every commit on `dev` and every pull request head. `dev` and feature branches pin these.
@@ -19,7 +20,10 @@
  * — while a version's commit is the `gitHead` npm recorded when it was published.
  *
  * Refused, rather than guessed at: a short sha (the cache key, the concurrency group and GitHub's
- * compare API all take the full one) and a URL that is not exactly the snapshot form.
+ * compare API all take the full one), a URL that is not exactly the snapshot form, the two packages
+ * pinned to different commits or versions, and one package pinned by version and the other by
+ * snapshot. The app's client comes from the SDK bundled inside @coasys/connect, so core and connect
+ * from different ad4m commits is a combination nobody tested.
  *
  * Prints `kind=`, then `commit=` or `version=`, one per line, for a shell to read. With --commit,
  * prints only the commit, resolving a version's from npm. --from reads another package.json (`-`
@@ -34,7 +38,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
-export const PACKAGES = ['@coasys/ad4m'];
+export const PACKAGES = ['@coasys/ad4m', '@coasys/connect', '@coasys/identity-wasm'];
 export const AD4M_REPO = 'coasys/ad4m';
 export const SNAPSHOT_BASE = `https://pkg.pr.new/${AD4M_REPO}/`;
 const REGISTRY = 'https://registry.npmjs.org';
@@ -70,7 +74,26 @@ function parseOne(name, spec) {
 
 /** The pin the root `pnpm.overrides` hold: `{ kind: 'snapshot', commit }` or `{ kind: 'version', version }`. */
 export function parsePin(overrides) {
-  return parseOne(PACKAGES[0], overrides?.[PACKAGES[0]]);
+  const [first, ...rest] = PACKAGES.map((name) => parseOne(name, overrides?.[name]));
+  for (const [i, other] of rest.entries()) {
+    const name = PACKAGES[i + 1];
+    if (first.kind !== other.kind) {
+      throw new PinError(
+        `${PACKAGES[0]} is pinned by ${first.kind} and ${name} by ${other.kind}. Pin all of them the same way.`,
+      );
+    }
+    if (first.kind === 'snapshot' && first.commit !== other.commit) {
+      throw new PinError(
+        `${PACKAGES[0]} and ${name} are pinned to different ad4m commits (${first.commit.slice(0, 9)} and ${other.commit.slice(0, 9)}). Pin all of them to one.`,
+      );
+    }
+    if (first.kind === 'version' && first.version !== other.version) {
+      throw new PinError(
+        `${PACKAGES[0]} is pinned to ${first.version} and ${name} to ${other.version}. Pin all of them to one version.`,
+      );
+    }
+  }
+  return first;
 }
 
 /** The pin in a package.json's text, or in the repository's own. */

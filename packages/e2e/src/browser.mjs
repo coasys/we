@@ -25,26 +25,18 @@ export async function launchBrowser({ fakeAudio, headless = true } = {}) {
 }
 
 /**
- * WE keeps the session on a host under one key of its own (`we.hosted.session`, in
- * `@we/app-shell`'s `sessionStore`): the host's address and the token its sign-in gave.
- */
-const SESSION_KEY = 'we.hosted.session';
-
-/**
- * One device: a browser profile signed in as `account`, as WE leaves one after the sign-in to a host
- * by its address. Pages opened from it with `tab(label)` are that device's tabs, and what they
+ * One device: a browser profile signed in as `account`, through the boot session an embedding host
+ * hands WE (`window.__WE_AD4M_SESSION`, read once and never stored). Pages opened from it with `tab(label)` are that device's tabs, and what they
  * log to the console is kept in `logs`.
  */
 export async function device(browser, executor, account, { name, viewport = { width: 1280, height: 860 } } = {}) {
   const context = await browser.newContext({ viewport });
   await context.grantPermissions(['camera', 'microphone']);
-  const address = executor.url.replace(/\/+$/, '');
   await context.addInitScript(
-    ([key, address, email, token]) => {
-      if (localStorage.getItem(key)) return;
-      localStorage.setItem(key, JSON.stringify({ v: 1, session: { address, token, email }, hosts: [address] }));
+    ([url, token]) => {
+      window.__WE_AD4M_SESSION = { url, token };
     },
-    [SESSION_KEY, address, account.email, account.token],
+    [executor.url, account.token],
   );
   // Every peer connection a page makes, so a test can ask whether a tab still holds one.
   await context.addInitScript(() => {

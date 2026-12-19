@@ -291,6 +291,7 @@ const CONNECTION_ICONS: Record<BaseConnection['kind'], string> = {
   'this-device': 'laptop',
   server: 'hard-drives',
   'key-host': 'hard-drives',
+  connect: 'plugs-connected',
   hosted: 'globe',
 };
 
@@ -336,6 +337,8 @@ export function unreachableWords(connection: BaseConnection, error: unknown, app
     return `Can't reach ${host}.`;
   }
   if (connection.kind === 'this-device') return `${appName} isn't responding.`;
+  // Connect's row names a kind of place, not one: there is no host to name without a URL.
+  if (connection.kind === 'connect') return "Can't reach the host.";
   return `Can't reach ${connection.label}.`;
 }
 
