@@ -208,7 +208,7 @@ The app routes in the browser, so the host must answer every path that is not a 
 
 ### Environment Variables
 
-`WE_NETWORK` (`development`, `staging` or `production`; development when unset) names the network the build belongs to, and with it which of the seed's hosting indexes the app reads (`hostingIndex` in the seed; `packages/app-shell/src/shared/hosting/network.ts`). A production deploy sets `WE_NETWORK=production`. Nothing else is required.
+`WE_UNIVERSE` (`development`, `staging` or `production`; development when unset) names the universe the build belongs to, and with it which of the seed's hosting indexes the app reads (`hostingIndex` in the seed; `packages/app-shell/src/shared/hosting/universe.ts`). A production deploy sets `WE_UNIVERSE=production`. Nothing else is required.
 
 ### CORS Considerations
 

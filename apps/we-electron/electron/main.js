@@ -197,21 +197,21 @@ function seedExecutorPath() {
 }
 
 /*
-  A development run takes the product name of its seed and network (`seed-runtime.json`; a staging
+  A development run takes the product name of its seed and universe (`seed-runtime.json`; a staging
   build's name ends in " Staging"), so its config directory, and the account registry in it, is that
   app's own. A packaged build already has the name from electron-builder. Before `userData` is first read.
 */
-const seedNetwork = (() => {
+const seedUniverse = (() => {
   try {
-    return JSON.parse(readFileSync(join(__dirname, 'seed-runtime.json'), 'utf8')).network;
+    return JSON.parse(readFileSync(join(__dirname, 'seed-runtime.json'), 'utf8')).universe;
   } catch {
     return undefined;
   }
 })();
 /**
- * The port the packaged app serves its UI on, from `seed-runtime.json` (`launcherPort`, per network:
+ * The port the packaged app serves its UI on, from `seed-runtime.json` (`launcherPort`, per universe:
  * production 9080, staging 9081, development 9082). The address is also the renderer's localStorage
- * origin, so two networks' apps on one machine need two ports. Every build writes the file, so only
+ * origin, so two universes' apps on one machine need two ports. Every build writes the file, so only
  * a broken build lacks it; that build takes development's port, never production's.
  */
 const launcherPort = (() => {
@@ -609,7 +609,7 @@ function startCustodyFor(port, credential) {
   // start runs here: one that throws (a credential `custodySpawn` refuses) is logged by the
   // supervisor and leaves identity off, a missing sidecar rather than a failed app.
   custodySupervisor = superviseCustody({
-    start: ({ onExit }) => startCustody({ binary, executorPort: port, network: seedNetwork, credential, onExit }),
+    start: ({ onExit }) => startCustody({ binary, executorPort: port, universe: seedUniverse, credential, onExit }),
   });
 }
 
@@ -689,7 +689,7 @@ function startAppServer() {
   // Setup seed-based app servers (Flux, Playground, etc.)
   setupSeedServers();
 
-  // Setup launcher (WE app itself) on this network's port
+  // Setup launcher (WE app itself) on this universe's port
   const launcherDir = rendererDir();
 
   if (existsSync(launcherDir)) {
@@ -723,7 +723,7 @@ function startAppServer() {
     server.on('error', (error) => {
       console.error(
         `[we] the launcher could not listen on port ${launcherPort} (${error.code ?? error.message}): ` +
-          'another copy of this network’s app, or another program, holds it. The window will not load.',
+          'another copy of this universe’s app, or another program, holds it. The window will not load.',
       );
     });
   } else {
