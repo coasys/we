@@ -430,6 +430,13 @@ export default class Button extends DesignSystemElement {
     this.style.setProperty('--we-button-gradient-overlay', hasGradient ? "''" : 'none');
   }
 
+  /** The on fill of a toggle that is on, set by `getInstanceProps`, for the theme's `button.selected`. */
+  private selectedLook?: Partial<DesignSystemProps>;
+
+  getSelectedProps() {
+    return this.selectedLook;
+  }
+
   override getInstanceProps() {
     const ctor = this.constructor as typeof Button & { __dsLayers: readonly DSLayer[] };
     const activeKeys = getKeysForLayers([...ctor.__dsLayers]);
@@ -460,7 +467,8 @@ export default class Button extends DesignSystemElement {
       const on = variantDefaults.activeProps;
       props.bg = on.bg;
       props.hoverProps = { ...props.hoverProps, bg: on.bg };
-    }
+      this.selectedLook = { bg: on.bg };
+    } else this.selectedLook = undefined;
 
     return props;
   }

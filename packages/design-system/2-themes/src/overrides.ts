@@ -111,13 +111,25 @@ export interface ComponentOverride {
   /** A colour role for the component's border. */
   border?: string;
   /**
-   * The colours under the pointer — `button: { variants: { outline: { hover: { fill: 'accent' } } } }`.
-   * They replace the colours the component already changes there, and add no change of their own:
-   * a component that keeps its border on hover keeps it whatever this says.
+   * The look under the pointer — `button: { variants: { outline: { hover: { fill: 'accent' } } } }`.
+   * Read ahead of the change the component already makes there. `fill`, `text` and `shadow` set for
+   * the whole component (not a variant) also add a change where it makes none: a tag that lifts
+   * under the pointer is `tag: { hover: { shadow: 'sm' } }`. The border only replaces: a component
+   * that keeps its border on hover keeps it.
    */
   hover?: ComponentStateOverride;
-  /** The colours while pressed, the same way. */
+  /** The look while pressed, the same way. */
   active?: ComponentStateOverride;
+  /** The look with keyboard focus, the same way. The focus ring is the theme's `focusRing`. */
+  focus?: ComponentStateOverride;
+  /** The look when it cannot be used, the same way. */
+  disabled?: ComponentStateOverride;
+  /**
+   * The look of the one that is chosen: the selected tab, the current menu item, the tree row you
+   * are on, a toggle button that is on. The resting keys never reach it, so `tab: { fill: 'chrome',
+   * selected: { fill: 'surface' } }` is a strip of chrome tabs with the chosen one lifted.
+   */
+  selected?: ComponentStateOverride;
   /**
    * The same keys for one variant — `button: { variants: { soft: { borderWidth: '1.5px' } } }` —
    * read ahead of the component's own.
@@ -131,7 +143,10 @@ export interface ComponentOverride {
   sizes?: Partial<Record<ComponentSizeName, Omit<ComponentOverride, 'variants' | 'sizes'>>>;
 }
 
-/** What a component override can say about one state: colour roles, as for the resting keys. */
+/**
+ * What a component override can say about one state: colour roles for `fill`, `text` and `border`,
+ * a length for `borderWidth` and a shadow token for `shadow`, as for the resting keys.
+ */
 export type ComponentStateOverride = Partial<Record<ComponentThemeStateKey, string>>;
 
 export type ThemeOverrides = {

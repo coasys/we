@@ -101,6 +101,11 @@ export default class MenuItem extends DesignSystemElement {
     return mergeProps(usedProps, mergeProps(variantDefaults, DEFAULT_PROPS)) as Partial<DesignSystemProps>;
   }
 
+  /** The look being the current item gave this one: read from the theme's `menu-item.selected`. */
+  getSelectedProps() {
+    return this.selected ? SELECTED_DEFAULTS : undefined;
+  }
+
   @state()
   _value = '';
 

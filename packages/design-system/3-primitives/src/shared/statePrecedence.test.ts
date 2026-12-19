@@ -112,11 +112,13 @@ describe('a state never undoes what a component does on purpose', () => {
 
   it('never gives a state a value it was not asked for', () => {
     // Every declaration in a state layer ends in `revert-layer`; there is no fallback chain to the
-    // base value, which is what used to reset the component's own.
+    // base value, which is what used to reset the component's own. The one thing read before it is
+    // the theme's own change for the state (`--we-theme-<name>-<state>-<key>`), which is asked for.
     for (const line of stateLines) {
       const declarations = line.match(/[a-z-]+: var\([^;]*\);/g) ?? [];
       expect(declarations.length).toBeGreaterThan(0);
-      for (const declaration of declarations) expect(declaration).toMatch(/, revert-layer\);$/);
+      for (const declaration of declarations)
+        expect(declaration).toMatch(/, (?:var\(--we-theme-[a-z-]+-(?:fill|text|shadow), )?revert-layer\)+;$/);
     }
   });
 });

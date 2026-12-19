@@ -81,6 +81,22 @@ describe('components', () => {
     expect(style['--we-theme-button--outline-fill']).toBeUndefined();
   });
 
+  it('writes the selected, focus and disabled states, with a width and a shadow', () => {
+    const style = themeParametersToStyle({
+      components: {
+        tab: { fill: 'chrome', selected: { fill: 'surface', border: 'accent', borderWidth: '3px' } },
+        tag: { hover: { shadow: 'sm' }, focus: { fill: 'accent-soft' }, disabled: { text: 'text-faint' } },
+      },
+    });
+    expect(style['--we-theme-tab-fill']).toBe('var(--we-role-chrome)');
+    expect(style['--we-theme-tab-selected-fill']).toBe('var(--we-role-surface)');
+    expect(style['--we-theme-tab-selected-border']).toBe('var(--we-role-accent)');
+    expect(style['--we-theme-tab-selected-border-width']).toBe('3px');
+    expect(style['--we-theme-tag-hover-shadow']).toBe('var(--we-shadow-sm)');
+    expect(style['--we-theme-tag-focus-fill']).toBe('var(--we-role-accent-soft)');
+    expect(style['--we-theme-tag-disabled-text']).toBe('var(--we-role-text-faint)');
+  });
+
   it('points a component’s type keys at another role, colour included', () => {
     const style = themeParametersToStyle({ components: { tooltip: { type: 'overline' } } });
     expect(style['--we-theme-tooltip-font-weight']).toBe('var(--we-type-overline-weight)');

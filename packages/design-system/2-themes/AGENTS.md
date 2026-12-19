@@ -93,9 +93,12 @@ component: `button: { sizes: { sm: { height: '28px', padding: '0 10px' } } }`. A
 sizes are set here, and every step of every scale in `scales` (`space`, `fontSize`, `radius`, `size`,
 `componentHeight`, `avatarSize`): `scales: { space: { '250': '10px' } }`. A step left out keeps WE's.
 
-Either may also take `hover` and `active`, each with `fill`, `text` and `border`:
-the colours under the pointer and while pressed — `button: { variants: { outline: { hover: { fill: 'accent', text: 'on-accent' } } } }`.
-They replace the colours the component already changes in that state and add no change of their own.
+Either may also take the states `hover`, `active`, `focus`, `disabled` and `selected`, each with
+`fill`, `text`, `border`, `borderWidth` and `shadow`:
+`button: { variants: { outline: { hover: { fill: 'accent', text: 'on-accent' } } } }`. They are read ahead of the change
+the component already makes in that state. Set for the whole component, `fill`, `text` and `shadow` also add one where it
+makes none: `tag: { hover: { shadow: 'sm' } }`. `selected` is the chosen tab, the current menu item, the tree row you are
+on and a toggle button that is on. The resting keys never reach it: `tab: { fill: 'chrome', selected: { fill: 'surface' } }`.
 
 ### Surfaces and elevation
 

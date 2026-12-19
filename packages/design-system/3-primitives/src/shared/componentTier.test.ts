@@ -68,10 +68,11 @@ describe('a border', () => {
     );
   });
 
-  it('keeps a themed width under the pointer', async () => {
+  it('keeps a themed width under the pointer, unless the theme gives the state its own', async () => {
     const el = await mount('we-button', { variant: 'outline' });
     expect(el.style.getPropertyValue('--we-button-hover-border-width')).toBe(
-      'var(--we-theme-button--outline-border-width, var(--we-button-sized-border-width, var(--we-theme-button-border-width, var(--we-border-width, 1px))))',
+      'var(--we-theme-button--outline-hover-border-width, var(--we-button-sized-hover-border-width, var(--we-theme-button-hover-border-width, ' +
+        'var(--we-theme-button--outline-border-width, var(--we-button-sized-border-width, var(--we-theme-button-border-width, var(--we-border-width, 1px)))))))',
     );
   });
 });

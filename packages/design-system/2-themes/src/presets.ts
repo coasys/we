@@ -290,7 +290,7 @@ export const THEME_PRESETS = {
         ordinary text on its tint, since a whole label in the accent reads as a link.
       */
       components: {
-        tree: { variants: { selected: { text: 'text' } } },
+        tree: { selected: { text: 'text' } },
         // A light knob on the track, as in the designs, though the label on the accent is dark: the
         // page's own text, near-white here. The light side keeps the default (its label is white).
         switch: { text: 'text' },
@@ -301,7 +301,7 @@ export const THEME_PRESETS = {
       },
       light: {
         components: {
-          tree: { variants: { selected: { text: 'text' } } },
+          tree: { selected: { text: 'text' } },
           input: { iconSize: 'xs' },
           badge: { sizes: { xs: { padding: '0 0.5rem 0 0.375rem', iconSize: '0.6875rem' } } },
         },

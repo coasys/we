@@ -197,7 +197,11 @@ function writeOverride(
   for (const state of COMPONENT_THEME_STATES) {
     for (const key of COMPONENT_THEME_STATE_KEYS) {
       const value = override[state]?.[key];
-      set(`${state}-${key}`, value && roleColor(value));
+      if (!value) continue;
+      set(
+        `${state}-${key}`,
+        key === 'borderWidth' ? value : key === 'shadow' ? resolveShadow(value) : roleColor(value),
+      );
     }
   }
 }

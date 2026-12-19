@@ -89,12 +89,13 @@ function applyDSBehavior<T extends new (...args: any[]) => LitElement>(Base: T):
       const el = this as unknown as {
         getInstanceProps(): Partial<DesignSystemProps>;
         getRawProps(): Partial<DesignSystemProps>;
+        getSelectedProps?(): Partial<DesignSystemProps> | undefined;
       };
       const props = el.getInstanceProps();
       const snapshot = JSON.stringify(props);
       if (snapshot === this._prevDSSnapshot) return;
       this._prevDSSnapshot = snapshot;
-      updateAllCustomVars(this, this._componentName!, props, el.getRawProps());
+      updateAllCustomVars(this, this._componentName!, props, el.getRawProps(), el.getSelectedProps?.());
     }
   } as unknown as T;
 }

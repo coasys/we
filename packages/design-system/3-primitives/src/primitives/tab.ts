@@ -1,5 +1,5 @@
 import type { DesignSystemProps } from '@we/design-types';
-import { FOCUS_RING } from '@we/tokens';
+import { componentThemeVar, FOCUS_RING } from '@we/tokens';
 import { css, html } from 'lit';
 import { customElement, property } from 'lit/decorators.js';
 import { styleMap } from 'lit/directives/style-map.js';
@@ -18,10 +18,14 @@ const DEFAULT_PROPS: Partial<DesignSystemProps> = {
   focusProps: { ring: FOCUS_RING },
 };
 
+/*
+  The chosen tab. Its fill and words read the theme's `tab.selected` keys (see `getSelectedProps`);
+  the underline is a side rather than the border, so it names those keys itself.
+*/
 const DEFAULT_SELECTED_PROPS: Partial<DesignSystemProps> = {
   bg: 'selected',
   color: 'on-selected',
-  borderBottom: '2px solid accent',
+  borderBottom: `var(${componentThemeVar('tab', 'selected-borderWidth')}, 2px) solid var(${componentThemeVar('tab', 'selected-border')}, var(--we-color-accent))`,
 };
 
 const CSS_STYLES = css`
@@ -83,6 +87,11 @@ export class Tab extends DesignSystemElement {
       Object.assign(props, this.selectedProps ?? DEFAULT_SELECTED_PROPS);
     }
     return props;
+  }
+
+  /** The look selection gave this tab, when it is its own rather than the template's `selectedProps`. */
+  getSelectedProps() {
+    return this.selected && !this.selectedProps ? DEFAULT_SELECTED_PROPS : undefined;
   }
 
   private handleClick() {

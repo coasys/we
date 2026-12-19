@@ -321,22 +321,22 @@ export class Tree extends DesignSystemElement {
   A row's corners read its own override slot (--we-theme-tree-radius), so a theme can round rows
   without rounding every control.
 
-  The selected row reads the tree's `selected` variant, the component tier's usual vocabulary:
-  `components: { tree: { variants: { selected: { fill, text, border, borderWidth } } } }`. Fill and
-  text replace the selected role's. Border and its width draw a bar on the row's leading edge — the
-  mark a navigation tree draws on the row you are on, and what Coasys Glow asks for in mint. Unset,
-  the bar has no width, so every theme that says nothing renders as before.
+  The selected row reads the tree's `selected` state, as every component's selected look does:
+  `components: { tree: { selected: { fill, text, border, borderWidth } } }`. Fill and text replace
+  the selected role's. Border and its width draw a bar on the row's leading edge — the mark a
+  navigation tree draws on the row you are on. Unset, the bar has no width, so every theme that says
+  nothing renders as before.
 
-  Read from the variant only, not the tree's own keys: a `fill` set for every row would otherwise
-  paint the selected one too, and the selection would disappear into it.
+  Read from the state only, not the tree's own keys: a `fill` set for every row would otherwise paint
+  the selected one too, and the selection would disappear into it.
 */
 const SELECTED = (key: string, fallback: string) =>
-  unsafeCSS(`var(${componentThemeVar('tree', key, 'selected')}, ${fallback})`);
+  unsafeCSS(`var(${componentThemeVar('tree', `selected-${key}`)}, ${fallback})`);
 
 const ROW_RADIUS = unsafeCSS('var(--we-theme-tree-radius, var(--we-radius-300))');
 const GUIDE_WIDTH = unsafeCSS(`var(${componentThemeVar('tree', 'borderWidth')}, 1px)`);
 const GUIDE_COLOR = unsafeCSS(`var(${componentThemeVar('tree', 'border')}, var(--we-role-border))`);
-const SCOPE_COLOR = unsafeCSS(`var(${componentThemeVar('tree', 'border', 'selected')}, var(--we-role-border-strong))`);
+const SCOPE_COLOR = unsafeCSS(`var(${componentThemeVar('tree', 'selected-border')}, var(--we-role-border-strong))`);
 
 /*
   The geometry, in three values the rest is worked out from, so the indent, the guides and where a
@@ -356,7 +356,7 @@ const ITEM_STYLES = css`
     --_lead: var(--we-tree-lead, var(--_caret));
     --_step: var(--we-tree-indent, calc(var(--_caret) + var(--we-space-200)));
     --_guide: calc(var(--we-space-200) + var(--_caret) / 2);
-    --_bar: ${SELECTED('border-width', '0px')};
+    --_bar: ${SELECTED('borderWidth', '0px')};
   }
   :host([caret-at='end']) {
     --_step: var(--we-tree-indent, var(--_lead));

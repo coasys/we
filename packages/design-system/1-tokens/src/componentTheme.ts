@@ -110,15 +110,20 @@ export const COMPONENT_THEME_KEYS = [
 export type ComponentThemeKey = (typeof COMPONENT_THEME_KEYS)[number];
 
 /**
- * The states a component override can colour, and the keys it can set in them.
+ * The states a component override can restyle, and the keys it can set in them.
  *
- * Colours only: a state changes what a control looks like under the pointer and when pressed, and
- * its shape holds still. Written as `<state>-<key>` beside the resting keys, so the outline button's
- * hover fill is `--we-theme-button--outline-hover-fill`.
+ * `hover`, `active`, `focus` and `disabled` are the element's interaction states. `selected` is the
+ * one a component is put in: a tab that is chosen, a menu item that is current, a toggle button that
+ * is on, a tree row that is selected. A theme's resting `fill` is the component at rest and never
+ * reaches its selected look, which reads `selected` alone.
+ *
+ * Colours, the border's width and the shadow: a state changes what a control looks like, and its
+ * shape and size hold still. Written as `<state>-<key>` beside the resting keys, so the outline
+ * button's hover fill is `--we-theme-button--outline-hover-fill`.
  */
-export const COMPONENT_THEME_STATES = ['hover', 'active'] as const;
+export const COMPONENT_THEME_STATES = ['hover', 'active', 'focus', 'disabled', 'selected'] as const;
 export type ComponentThemeState = (typeof COMPONENT_THEME_STATES)[number];
-export const COMPONENT_THEME_STATE_KEYS = ['fill', 'text', 'border'] as const;
+export const COMPONENT_THEME_STATE_KEYS = ['fill', 'text', 'border', 'borderWidth', 'shadow'] as const;
 export type ComponentThemeStateKey = (typeof COMPONENT_THEME_STATE_KEYS)[number];
 
 /** The variable a component override writes, for every variant or for one. */

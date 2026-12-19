@@ -42,6 +42,7 @@ import {
   componentChain,
   componentSizeAliases,
   componentSizedVar,
+  componentThemeVar,
   roleTakes,
   type SurfaceImageRole,
   surfaceImageRoleOf,
@@ -1105,6 +1106,7 @@ function applyComponentTheme(
   componentName: string,
   props: Partial<DesignSystemProps>,
   raw: Partial<DesignSystemProps> | undefined,
+  selected: Partial<DesignSystemProps> | undefined,
 ): void {
   if (!raw) return; // Everything was passed as explicit.
   const own = (el as { variant?: unknown }).variant;
@@ -1114,6 +1116,20 @@ function applyComponentTheme(
   for (const key of THEMED_KEYS) {
     if (key.explicit(raw)) continue;
     const value = key.value(props);
+    /*
+      A value the component's selected look chose reads the theme's `selected` keys, and never the
+      resting ones. A theme's `tab.fill` is the tab at rest: read ahead of the selected fill, as it
+      once was, it painted the chosen tab the same as the others and the selection disappeared.
+    */
+    const chosen = selected && isSelectedKey(key) ? key.value(selected) : undefined;
+    if (chosen !== undefined && chosen === value) {
+      setProperty(
+        el,
+        `--we-${componentName}-${key.suffix}`,
+        componentChain(componentName, `selected-${key.key}`, variant, value),
+      );
+      continue;
+    }
     if (value === undefined && variant === null && role === staticRole) continue;
     setProperty(
       el,
@@ -1123,11 +1139,20 @@ function applyComponentTheme(
   }
 }
 
-/** The keys a theme can set per state: the colours that change under the pointer and when pressed. */
-const STATE_THEMED_KEYS = THEMED_KEYS.filter((key) =>
-  (COMPONENT_THEME_STATE_KEYS as readonly string[]).includes(key.key),
+/** The keys a theme can set per state, but the border's width, which `applyComponentStateTheme` chains on its own. */
+const STATE_THEMED_KEYS = THEMED_KEYS.filter(
+  (key) => key.key !== 'borderWidth' && (COMPONENT_THEME_STATE_KEYS as readonly string[]).includes(key.key),
 );
 const BORDER_WIDTH_KEY = THEMED_KEYS.find((key) => key.key === 'borderWidth')!;
+const isSelectedKey = (key: ThemedKey) => (COMPONENT_THEME_STATE_KEYS as readonly string[]).includes(key.key);
+
+/**
+ * A component's state keys a theme can add where the component makes no change of its own: the
+ * state rule reads `--we-theme-<name>-<state>-<key>` when the element wrote nothing for the state.
+ * Fill, words and shadow; not the border, whose sides are drawn from the element's own variables
+ * (see `syncStateBorderSides`) and would not take a colour that arrived here.
+ */
+const ADDED_STATE_KEYS: Record<string, string> = { bg: 'fill', color: 'text', 'box-shadow': 'shadow' };
 
 /**
  * Put the component tier in front of the colours a component's own state defaults chose.
@@ -1191,6 +1216,7 @@ function applyComponentStateTheme(
   state: ElementState,
   stateProps: Partial<DesignSystemProps>,
   raw: Partial<DesignSystemProps> | undefined,
+  selected: Partial<DesignSystemProps> | undefined,
 ): void {
   if (!raw) return; // Everything was passed as explicit.
   const authored = (raw[`${state}Props`] ?? {}) as Partial<DesignSystemProps>;
@@ -1200,30 +1226,44 @@ function applyComponentStateTheme(
     for (const key of STATE_THEMED_KEYS) {
       const value = key.value(stateProps);
       if (value === undefined || key.explicit(authored)) continue;
+      // A toggle that is on keeps its on fill under the pointer: there it is the selected look, and
+      // reads the theme's `selected` keys as it does at rest.
+      const kept = selected ? key.value(selected) === value : false;
       setProperty(
         el,
         `--we-${componentName}-${state}-${key.suffix}`,
-        componentChain(componentName, `${state}-${key.key}`, variant, value),
+        componentChain(componentName, `${kept ? 'selected' : state}-${key.key}`, variant, value),
       );
     }
   }
+  // The state's own width, then the resting one: a width is the component's shape, and follows it
+  // into a state that restates its border unless the theme gives the state a width of its own.
   const width = BORDER_WIDTH_KEY.value(stateProps);
-  if (width !== undefined && !BORDER_WIDTH_KEY.explicit(authored) && !BORDER_WIDTH_KEY.explicit(raw))
+  if (width !== undefined && !BORDER_WIDTH_KEY.explicit(authored) && !BORDER_WIDTH_KEY.explicit(raw)) {
+    const resting = componentChain(componentName, BORDER_WIDTH_KEY.key, variant, width);
     setProperty(
       el,
       `--we-${componentName}-${state}-${BORDER_WIDTH_KEY.suffix}`,
-      componentChain(componentName, BORDER_WIDTH_KEY.key, variant, width),
+      (COMPONENT_THEME_STATES as readonly string[]).includes(state)
+        ? componentChain(componentName, `${state}-${BORDER_WIDTH_KEY.key}`, variant, resting)
+        : resting,
     );
+  }
 }
 
+/**
+ * @param selected What the component's selected look put in `props` — its chosen tab's, its current
+ * item's, its toggle's on fill — for the component tier's `selected` keys (see `applyComponentTheme`).
+ */
 export function updateAllCustomVars(
   el: HTMLElement,
   componentName: string,
   props: Partial<DesignSystemProps>,
   rawExplicitProps?: Partial<DesignSystemProps>,
+  selected?: Partial<DesignSystemProps>,
 ) {
   updateCustomVars(el, componentName, props, rawExplicitProps);
-  applyComponentTheme(el, componentName, props, rawExplicitProps);
+  applyComponentTheme(el, componentName, props, rawExplicitProps, selected);
   applyTone(el, props.tone);
   applyInlineStyles(el, props.styles);
   let hasState = false;
@@ -1234,7 +1274,7 @@ export function updateAllCustomVars(
       hasState = true;
       updateCustomVars(el, componentName, withBoxSidesFilled(stateProps, [props]), undefined, state);
       syncStateBorderSides(el, componentName, state, stateProps, props);
-      applyComponentStateTheme(el, componentName, state, stateProps, rawExplicitProps);
+      applyComponentStateTheme(el, componentName, state, stateProps, rawExplicitProps, selected);
     }
   });
   /*
@@ -1589,7 +1629,24 @@ export function getStaticDSStyles(
             `:host [part='base']:where(${state_}) { transition: var(${sp}transition, var(${p}transition, ${STATE_TRANSITION})); }`,
           );
         }
-        rules.push(`:host([${STATES_ATTR}]) [part='base']:where(${state_}) { ${variantDecls(sp, baseSpecs)} }`);
+        /*
+          What a theme adds in this state where the element changes nothing itself: the component's
+          `<state>.fill`, `.text` and `.shadow`, behind the element's own state variable. Ungated, so
+          a component with no state props takes them too; the rule matches only an element in the
+          state, so the rest pay nothing for it. Restated in the gated rule, which outranks this one
+          and would otherwise roll the property back past it.
+        */
+        const added = (cssProp: string, varSuffix: string) =>
+          `${cssProp}: var(${sp}${varSuffix}, var(${componentThemeVar(componentName, `${state}-${ADDED_STATE_KEYS[varSuffix]}`)}, revert-layer));`;
+        const addedSpecs = l.has('visual') ? baseSpecs.filter(([, varSuffix]) => varSuffix in ADDED_STATE_KEYS) : [];
+        const stateDecls = baseSpecs
+          .map(([cssProp, varSuffix]) =>
+            varSuffix in ADDED_STATE_KEYS ? added(cssProp, varSuffix) : variantDecls(sp, [[cssProp, varSuffix]]),
+          )
+          .join(' ');
+        if (addedSpecs.length > 0)
+          rules.push(`:host [part='base']:where(${state_}) { ${addedSpecs.map(([c, v]) => added(c, v)).join(' ')} }`);
+        rules.push(`:host([${STATES_ATTR}]) [part='base']:where(${state_}) { ${stateDecls} }`);
       }
 
       if (rules.length > 0) states.push(`@layer we-state-${state} { ${rules.join(' ')} }`);

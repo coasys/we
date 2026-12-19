@@ -220,9 +220,10 @@ is **the person's choice and wins over the theme**. Design for every mode; do no
 
 When one component should differ from its family, set it under `components`, by the name it
 registers (`button`, `menu-item`, `card`), with the family's own keys: `radius`, `padding`, `gap`,
-`borderWidth`, `shadow`, `type`, `fill`, `text`, `border`, `height`. `hover` and `active` each take a `fill`, a
-`text` and a `border`, for how it looks under the pointer and while pressed. A variant goes one level
-down:
+`borderWidth`, `shadow`, `type`, `fill`, `text`, `border`, `height`. The states `hover`, `active`,
+`focus`, `disabled` and `selected` each take `fill`, `text`, `border`, `borderWidth` and `shadow`.
+`selected` is the chosen one: the selected tab, the current menu item, the tree row you are on, a
+toggle button that is on. A theme's resting `fill` never reaches it. A variant goes one level down:
 
 ```json
 {
