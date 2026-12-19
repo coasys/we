@@ -24,3 +24,15 @@ describe('weight names and steps', () => {
       expect(fontWeight[name as keyof typeof fontWeight]).toBe(fontWeight[step]);
   });
 });
+
+describe('opacity steps', () => {
+  it('names each opacity in thousandths, every 0.05, and reads a theme first', async () => {
+    const { opacity } = await import('../src/opacity');
+    const { THEME_DERIVED_VARIABLES } = await import('../src/themeInputs');
+    for (const [step, value] of Object.entries(opacity)) {
+      expect(Number(value)).toBeCloseTo(Number(step) / 1000);
+      expect(THEME_DERIVED_VARIABLES[`--we-opacity-${step}`]).toBe(`var(--we-theme-opacity-${step}, ${value})`);
+    }
+    expect(Object.keys(opacity)).toHaveLength(19);
+  });
+});

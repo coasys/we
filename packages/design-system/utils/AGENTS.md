@@ -253,7 +253,7 @@ the item is never asked to be narrower than its content in the first place.
 | bgImageOpacity | number | Fades bgImage only (0–1), independent of the element's own content/opacity — only meaningful with bgImage |
 | bgImageTint | ColorValue | Color bgImage fades toward as bgImageOpacity decreases (default: the element's own `bg`, or neutral-0) — only meaningful with bgImageOpacity |
 | color | ColorValue | Text/foreground color (token) |
-| opacity | number | Opacity (0–1) |
+| opacity | step \| number | A step of the opacity scale, in thousandths (`"500"` is half; every 50, `"50"`–`"950"`), which the theme restates. Write a step, not a number. |
 | border | string | Border shorthand (e.g. "1px solid border" — color tokens are resolved) |
 | borderColor | ColorValue | Border color (token, e.g. "border", "border-strong") |
 | borderTop | string | Top border shorthand (color tokens resolved) |

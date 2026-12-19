@@ -29,6 +29,7 @@ import {
   resolveFontFamily,
   resolveFontWeight,
   resolveLineHeight,
+  resolveOpacity,
   safeBackdropFilter,
   safeClip,
   safeFilter,
@@ -786,7 +787,7 @@ function updateCustomVars(
   const gradient = gradientFill(props.bg);
   setProperty(el, `${prefix}bg`, props.bg && !gradient ? tokenVar('color', props.bg, '') : undefined);
   setProperty(el, `${prefix}color`, props.color ? tokenVar('color', props.color, '') : undefined);
-  setProperty(el, `${prefix}opacity`, props.opacity?.toString());
+  setProperty(el, `${prefix}opacity`, resolveOpacity(props.opacity));
   syncBorderVars(el, prefix, props);
 
   // bg-image — faded images render via a ::before overlay (see getStaticDSStyles),

@@ -15050,6 +15050,534 @@
       }
     },
     {
+      "id": "token.opacity.600.light",
+      "note": "a bundle token value resolved under the light theme",
+      "props": {
+        "opacity": "600"
+      },
+      "theme": "light",
+      "direction": "row",
+      "style": {
+        "display": "flex",
+        "flex-direction": "row",
+        "flex-wrap": "nowrap",
+        "opacity": "var(--we-opacity-600)"
+      },
+      "resolved": {
+        "opacity": {
+          "token": "600",
+          "var": "--we-opacity-600",
+          "value": "0.6"
+        }
+      }
+    },
+    {
+      "id": "token.opacity.600.dark",
+      "note": "a bundle token value resolved under the dark theme",
+      "props": {
+        "opacity": "600"
+      },
+      "theme": "dark",
+      "direction": "row",
+      "style": {
+        "display": "flex",
+        "flex-direction": "row",
+        "flex-wrap": "nowrap",
+        "opacity": "var(--we-opacity-600)"
+      },
+      "resolved": {
+        "opacity": {
+          "token": "600",
+          "var": "--we-opacity-600",
+          "value": "0.6"
+        }
+      }
+    },
+    {
+      "id": "token.opacity.600.black",
+      "note": "a bundle token value resolved under the black theme",
+      "props": {
+        "opacity": "600"
+      },
+      "theme": "black",
+      "direction": "row",
+      "style": {
+        "display": "flex",
+        "flex-direction": "row",
+        "flex-wrap": "nowrap",
+        "opacity": "var(--we-opacity-600)"
+      },
+      "resolved": {
+        "opacity": {
+          "token": "600",
+          "var": "--we-opacity-600",
+          "value": "0.6"
+        }
+      }
+    },
+    {
+      "id": "token.opacity.600.retro",
+      "note": "a bundle token value resolved under the retro theme",
+      "props": {
+        "opacity": "600"
+      },
+      "theme": "retro",
+      "direction": "row",
+      "style": {
+        "display": "flex",
+        "flex-direction": "row",
+        "flex-wrap": "nowrap",
+        "opacity": "var(--we-opacity-600)"
+      },
+      "resolved": {
+        "opacity": {
+          "token": "600",
+          "var": "--we-opacity-600",
+          "value": "0.6"
+        }
+      }
+    },
+    {
+      "id": "token.opacity.600.cyberpunk",
+      "note": "a bundle token value resolved under the cyberpunk theme",
+      "props": {
+        "opacity": "600"
+      },
+      "theme": "cyberpunk",
+      "direction": "row",
+      "style": {
+        "display": "flex",
+        "flex-direction": "row",
+        "flex-wrap": "nowrap",
+        "opacity": "var(--we-opacity-600)"
+      },
+      "resolved": {
+        "opacity": {
+          "token": "600",
+          "var": "--we-opacity-600",
+          "value": "0.6"
+        }
+      }
+    },
+    {
+      "id": "token.opacity.600.glow",
+      "note": "a bundle token value resolved under the glow theme",
+      "props": {
+        "opacity": "600"
+      },
+      "theme": "glow",
+      "direction": "row",
+      "style": {
+        "display": "flex",
+        "flex-direction": "row",
+        "flex-wrap": "nowrap",
+        "opacity": "var(--we-opacity-600)"
+      },
+      "resolved": {
+        "opacity": {
+          "token": "600",
+          "var": "--we-opacity-600",
+          "value": "0.6"
+        }
+      }
+    },
+    {
+      "id": "token.opacity.750.light",
+      "note": "a bundle token value resolved under the light theme",
+      "props": {
+        "opacity": "750"
+      },
+      "theme": "light",
+      "direction": "row",
+      "style": {
+        "display": "flex",
+        "flex-direction": "row",
+        "flex-wrap": "nowrap",
+        "opacity": "var(--we-opacity-750)"
+      },
+      "resolved": {
+        "opacity": {
+          "token": "750",
+          "var": "--we-opacity-750",
+          "value": "0.75"
+        }
+      }
+    },
+    {
+      "id": "token.opacity.750.dark",
+      "note": "a bundle token value resolved under the dark theme",
+      "props": {
+        "opacity": "750"
+      },
+      "theme": "dark",
+      "direction": "row",
+      "style": {
+        "display": "flex",
+        "flex-direction": "row",
+        "flex-wrap": "nowrap",
+        "opacity": "var(--we-opacity-750)"
+      },
+      "resolved": {
+        "opacity": {
+          "token": "750",
+          "var": "--we-opacity-750",
+          "value": "0.75"
+        }
+      }
+    },
+    {
+      "id": "token.opacity.750.black",
+      "note": "a bundle token value resolved under the black theme",
+      "props": {
+        "opacity": "750"
+      },
+      "theme": "black",
+      "direction": "row",
+      "style": {
+        "display": "flex",
+        "flex-direction": "row",
+        "flex-wrap": "nowrap",
+        "opacity": "var(--we-opacity-750)"
+      },
+      "resolved": {
+        "opacity": {
+          "token": "750",
+          "var": "--we-opacity-750",
+          "value": "0.75"
+        }
+      }
+    },
+    {
+      "id": "token.opacity.750.retro",
+      "note": "a bundle token value resolved under the retro theme",
+      "props": {
+        "opacity": "750"
+      },
+      "theme": "retro",
+      "direction": "row",
+      "style": {
+        "display": "flex",
+        "flex-direction": "row",
+        "flex-wrap": "nowrap",
+        "opacity": "var(--we-opacity-750)"
+      },
+      "resolved": {
+        "opacity": {
+          "token": "750",
+          "var": "--we-opacity-750",
+          "value": "0.75"
+        }
+      }
+    },
+    {
+      "id": "token.opacity.750.cyberpunk",
+      "note": "a bundle token value resolved under the cyberpunk theme",
+      "props": {
+        "opacity": "750"
+      },
+      "theme": "cyberpunk",
+      "direction": "row",
+      "style": {
+        "display": "flex",
+        "flex-direction": "row",
+        "flex-wrap": "nowrap",
+        "opacity": "var(--we-opacity-750)"
+      },
+      "resolved": {
+        "opacity": {
+          "token": "750",
+          "var": "--we-opacity-750",
+          "value": "0.75"
+        }
+      }
+    },
+    {
+      "id": "token.opacity.750.glow",
+      "note": "a bundle token value resolved under the glow theme",
+      "props": {
+        "opacity": "750"
+      },
+      "theme": "glow",
+      "direction": "row",
+      "style": {
+        "display": "flex",
+        "flex-direction": "row",
+        "flex-wrap": "nowrap",
+        "opacity": "var(--we-opacity-750)"
+      },
+      "resolved": {
+        "opacity": {
+          "token": "750",
+          "var": "--we-opacity-750",
+          "value": "0.75"
+        }
+      }
+    },
+    {
+      "id": "token.opacity.800.light",
+      "note": "a bundle token value resolved under the light theme",
+      "props": {
+        "opacity": "800"
+      },
+      "theme": "light",
+      "direction": "row",
+      "style": {
+        "display": "flex",
+        "flex-direction": "row",
+        "flex-wrap": "nowrap",
+        "opacity": "var(--we-opacity-800)"
+      },
+      "resolved": {
+        "opacity": {
+          "token": "800",
+          "var": "--we-opacity-800",
+          "value": "0.8"
+        }
+      }
+    },
+    {
+      "id": "token.opacity.800.dark",
+      "note": "a bundle token value resolved under the dark theme",
+      "props": {
+        "opacity": "800"
+      },
+      "theme": "dark",
+      "direction": "row",
+      "style": {
+        "display": "flex",
+        "flex-direction": "row",
+        "flex-wrap": "nowrap",
+        "opacity": "var(--we-opacity-800)"
+      },
+      "resolved": {
+        "opacity": {
+          "token": "800",
+          "var": "--we-opacity-800",
+          "value": "0.8"
+        }
+      }
+    },
+    {
+      "id": "token.opacity.800.black",
+      "note": "a bundle token value resolved under the black theme",
+      "props": {
+        "opacity": "800"
+      },
+      "theme": "black",
+      "direction": "row",
+      "style": {
+        "display": "flex",
+        "flex-direction": "row",
+        "flex-wrap": "nowrap",
+        "opacity": "var(--we-opacity-800)"
+      },
+      "resolved": {
+        "opacity": {
+          "token": "800",
+          "var": "--we-opacity-800",
+          "value": "0.8"
+        }
+      }
+    },
+    {
+      "id": "token.opacity.800.retro",
+      "note": "a bundle token value resolved under the retro theme",
+      "props": {
+        "opacity": "800"
+      },
+      "theme": "retro",
+      "direction": "row",
+      "style": {
+        "display": "flex",
+        "flex-direction": "row",
+        "flex-wrap": "nowrap",
+        "opacity": "var(--we-opacity-800)"
+      },
+      "resolved": {
+        "opacity": {
+          "token": "800",
+          "var": "--we-opacity-800",
+          "value": "0.8"
+        }
+      }
+    },
+    {
+      "id": "token.opacity.800.cyberpunk",
+      "note": "a bundle token value resolved under the cyberpunk theme",
+      "props": {
+        "opacity": "800"
+      },
+      "theme": "cyberpunk",
+      "direction": "row",
+      "style": {
+        "display": "flex",
+        "flex-direction": "row",
+        "flex-wrap": "nowrap",
+        "opacity": "var(--we-opacity-800)"
+      },
+      "resolved": {
+        "opacity": {
+          "token": "800",
+          "var": "--we-opacity-800",
+          "value": "0.8"
+        }
+      }
+    },
+    {
+      "id": "token.opacity.800.glow",
+      "note": "a bundle token value resolved under the glow theme",
+      "props": {
+        "opacity": "800"
+      },
+      "theme": "glow",
+      "direction": "row",
+      "style": {
+        "display": "flex",
+        "flex-direction": "row",
+        "flex-wrap": "nowrap",
+        "opacity": "var(--we-opacity-800)"
+      },
+      "resolved": {
+        "opacity": {
+          "token": "800",
+          "var": "--we-opacity-800",
+          "value": "0.8"
+        }
+      }
+    },
+    {
+      "id": "token.opacity.850.light",
+      "note": "a bundle token value resolved under the light theme",
+      "props": {
+        "opacity": "850"
+      },
+      "theme": "light",
+      "direction": "row",
+      "style": {
+        "display": "flex",
+        "flex-direction": "row",
+        "flex-wrap": "nowrap",
+        "opacity": "var(--we-opacity-850)"
+      },
+      "resolved": {
+        "opacity": {
+          "token": "850",
+          "var": "--we-opacity-850",
+          "value": "0.85"
+        }
+      }
+    },
+    {
+      "id": "token.opacity.850.dark",
+      "note": "a bundle token value resolved under the dark theme",
+      "props": {
+        "opacity": "850"
+      },
+      "theme": "dark",
+      "direction": "row",
+      "style": {
+        "display": "flex",
+        "flex-direction": "row",
+        "flex-wrap": "nowrap",
+        "opacity": "var(--we-opacity-850)"
+      },
+      "resolved": {
+        "opacity": {
+          "token": "850",
+          "var": "--we-opacity-850",
+          "value": "0.85"
+        }
+      }
+    },
+    {
+      "id": "token.opacity.850.black",
+      "note": "a bundle token value resolved under the black theme",
+      "props": {
+        "opacity": "850"
+      },
+      "theme": "black",
+      "direction": "row",
+      "style": {
+        "display": "flex",
+        "flex-direction": "row",
+        "flex-wrap": "nowrap",
+        "opacity": "var(--we-opacity-850)"
+      },
+      "resolved": {
+        "opacity": {
+          "token": "850",
+          "var": "--we-opacity-850",
+          "value": "0.85"
+        }
+      }
+    },
+    {
+      "id": "token.opacity.850.retro",
+      "note": "a bundle token value resolved under the retro theme",
+      "props": {
+        "opacity": "850"
+      },
+      "theme": "retro",
+      "direction": "row",
+      "style": {
+        "display": "flex",
+        "flex-direction": "row",
+        "flex-wrap": "nowrap",
+        "opacity": "var(--we-opacity-850)"
+      },
+      "resolved": {
+        "opacity": {
+          "token": "850",
+          "var": "--we-opacity-850",
+          "value": "0.85"
+        }
+      }
+    },
+    {
+      "id": "token.opacity.850.cyberpunk",
+      "note": "a bundle token value resolved under the cyberpunk theme",
+      "props": {
+        "opacity": "850"
+      },
+      "theme": "cyberpunk",
+      "direction": "row",
+      "style": {
+        "display": "flex",
+        "flex-direction": "row",
+        "flex-wrap": "nowrap",
+        "opacity": "var(--we-opacity-850)"
+      },
+      "resolved": {
+        "opacity": {
+          "token": "850",
+          "var": "--we-opacity-850",
+          "value": "0.85"
+        }
+      }
+    },
+    {
+      "id": "token.opacity.850.glow",
+      "note": "a bundle token value resolved under the glow theme",
+      "props": {
+        "opacity": "850"
+      },
+      "theme": "glow",
+      "direction": "row",
+      "style": {
+        "display": "flex",
+        "flex-direction": "row",
+        "flex-wrap": "nowrap",
+        "opacity": "var(--we-opacity-850)"
+      },
+      "resolved": {
+        "opacity": {
+          "token": "850",
+          "var": "--we-opacity-850",
+          "value": "0.85"
+        }
+      }
+    },
+    {
       "id": "token.zIndex.chrome.light",
       "note": "a bundle token value resolved under the light theme",
       "props": {
@@ -18474,7 +19002,7 @@
         "display": "flex",
         "flex-direction": "row",
         "flex-wrap": "nowrap",
-        "opacity": 0.5
+        "opacity": "0.5"
       },
       "resolved": {
         "opacity": {
@@ -20611,7 +21139,7 @@
         "display": "flex",
         "flex-direction": "row",
         "flex-wrap": "nowrap",
-        "opacity": 0.5,
+        "opacity": "0.5",
         "transition": "opacity var(--we-transition-200) ease-in-out"
       },
       "resolved": {
@@ -20638,7 +21166,7 @@
         "display": "flex",
         "flex-direction": "row",
         "flex-wrap": "nowrap",
-        "opacity": 0.5,
+        "opacity": "0.5",
         "transition": "opacity var(--we-transition-200) ease-in-out"
       },
       "resolved": {
@@ -20665,7 +21193,7 @@
         "display": "flex",
         "flex-direction": "row",
         "flex-wrap": "nowrap",
-        "opacity": 0.5,
+        "opacity": "0.5",
         "transition": "opacity var(--we-transition-200) ease-in-out"
       },
       "resolved": {
@@ -20692,7 +21220,7 @@
         "display": "flex",
         "flex-direction": "row",
         "flex-wrap": "nowrap",
-        "opacity": 0.5,
+        "opacity": "0.5",
         "transition": "opacity var(--we-transition-200) ease-in-out"
       },
       "resolved": {
@@ -20719,7 +21247,7 @@
         "display": "flex",
         "flex-direction": "row",
         "flex-wrap": "nowrap",
-        "opacity": 0.5,
+        "opacity": "0.5",
         "transition": "opacity var(--we-transition-200) ease-in-out"
       },
       "resolved": {
@@ -20746,7 +21274,7 @@
         "display": "flex",
         "flex-direction": "row",
         "flex-wrap": "nowrap",
-        "opacity": 0.5,
+        "opacity": "0.5",
         "transition": "opacity var(--we-transition-200) ease-in-out"
       },
       "resolved": {

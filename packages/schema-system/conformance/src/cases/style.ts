@@ -68,6 +68,7 @@ const TOKEN_PROPS: Record<string, string[]> = {
   rbl: ['500'],
   rbr: ['500'],
   shadow: ['lg'],
+  opacity: ['600', '750', '800', '850'],
   zIndex: ['chrome', 'modal'],
   tone: ['danger', 'neutral', 'success'],
   top: ['100', '300'],

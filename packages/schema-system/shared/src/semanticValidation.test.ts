@@ -633,6 +633,43 @@ describe('radius values', () => {
   });
 });
 
+/** `opacity: '50'` for half, or `'0.5'` as a string, faded nothing: neither is a step. */
+describe('opacity values', () => {
+  it('rejects a string that is not a step and a number outside 0–1, wherever it is written', () => {
+    for (const props of [{ opacity: '50%' }, { opacity: '0.5' }, { hoverProps: { opacity: 'half' } }, { opacity: 2 }]) {
+      const errors = messages({ type: 'Column', props }, 'error');
+      expect(errors, JSON.stringify(props)).toHaveLength(1);
+    }
+  });
+
+  it('accepts the ends, hidden and whole, written as strings, as an expression may answer them', () => {
+    const node: SchemaNode = {
+      type: 'Column',
+      $localState: { on: { type: 'boolean', initial: false } },
+      props: { opacity: { $: "local.on ? '1' : '0'" }, focusProps: { opacity: '1' } },
+    };
+    expect(messages(node, 'error')).toEqual([]);
+  });
+
+  it('accepts steps, numbers from 0 to 1 and variables, without a type warning', () => {
+    const node: SchemaNode = {
+      type: 'Column',
+      props: { opacity: '500', hoverProps: { opacity: 0.8 }, mdUpProps: { opacity: 'var(--we-x)' } },
+    };
+    expect(messages(node, 'error')).toEqual([]);
+    expect(messages(node, 'warning')).toEqual([]);
+  });
+});
+
+describe('size steps', () => {
+  it('lets an icon and an avatar take a step of the size scale, but not a step that is not one', () => {
+    expect(messages({ type: 'we-icon', props: { size: '450' } }, 'warning')).toEqual([]);
+    expect(messages({ type: 'we-avatar', props: { size: '850' } }, 'warning')).toEqual([]);
+    expect(messages({ type: 'we-icon', props: { size: 'text' } }, 'warning')).toEqual([]);
+    expect(messages({ type: 'we-icon', props: { size: '455' } }, 'warning').length).toBeGreaterThan(0);
+  });
+});
+
 describe('a token worked out by an expression', () => {
   const errorsOf = (props: SchemaNode['props']) =>
     messages({ type: 'Column', props, $localState: { at: { type: 'string', initial: '13:30' } } }, 'error');

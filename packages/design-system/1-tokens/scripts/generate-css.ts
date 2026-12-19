@@ -11,6 +11,7 @@ import type { component as componentTokens } from '../src/component.js';
 import { CHROMATIC_FAMILIES, familySaturationVar } from '../src/families.js';
 import type { font as fontTokens } from '../src/font.js';
 import type { layout as layoutTokens } from '../src/layout.js';
+import { opacity as opacityTokens } from '../src/opacity.js';
 import { role as roleTokens, ROLE_ALIASES, ROLE_RELATIVE_FALLBACK } from '../src/role.js';
 import type { shadow as shadowTokens } from '../src/shadow.js';
 import type {
@@ -520,6 +521,7 @@ export function generateSizeCSS(
   const radiusVars = derived('radius', radius);
   const avatarVars = derived('avatar-size', avatarSize);
   const componentHeightVars = derived('component-height', componentHeight);
+  const opacityVars = derived('opacity', opacityTokens);
 
   const css = `/* SIZE TOKENS - Generated from JS tokens */
 
@@ -535,6 +537,9 @@ ${avatarVars}
 
   /* Component Heights */
 ${componentHeightVars}
+
+  /* Opacities */
+${opacityVars}
 }`;
 
   return css;

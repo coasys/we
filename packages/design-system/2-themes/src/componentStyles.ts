@@ -193,9 +193,15 @@ function weightValue(value: string): string | undefined {
   return Number.isFinite(n) && n >= 1 && n <= 1000 ? String(n) : undefined;
 }
 
-/** One step's value: a weight for the weight scale, a length for the rest. */
+/** An opacity, 0 to 1; anything else is not one. */
+function opacityValue(value: string): string | undefined {
+  const n = Number(value.trim());
+  return value.trim() !== '' && Number.isFinite(n) && n >= 0 && n <= 1 ? String(n) : undefined;
+}
+
+/** One step's value: a weight for the weight scale, an opacity for the opacities, a length for the rest. */
 export const scaleValue = (scale: ThemeScaleName, value: string): string | undefined =>
-  scale === 'fontWeight' ? weightValue(value) : scaleLength(value);
+  scale === 'fontWeight' ? weightValue(value) : scale === 'opacity' ? opacityValue(value) : scaleLength(value);
 
 /**
  * Write every step of every scale: the theme's length where it gives one, `initial` where not.

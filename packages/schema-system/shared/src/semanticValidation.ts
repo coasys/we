@@ -19,7 +19,7 @@ import {
   walkExpr,
 } from '@we/expressions';
 import { queryProblems } from '@we/query';
-import { radius, role, semanticValues, space, TONES } from '@we/tokens';
+import { isSizeStep, opacity as opacityScale, radius, role, semanticValues, space, TONES } from '@we/tokens';
 
 import { FUNCTION_CATALOG_OF, FUNCTION_CATALOGS } from './catalogs';
 import type { ContextData, OperationEntry, PropEntry, StateMemberMeta } from './contextTypes';
@@ -238,7 +238,8 @@ export const DS_PROP_TYPE_OVERRIDES: Record<string, string> = {
   wrap: 'boolean',
   // On or off. Listed as a string before it was listed at all, so a string is still taken.
   containerUnits: 'string|boolean',
-  opacity: 'number',
+  // A step of the opacity scale (`'500'`), or 0–1 as a number.
+  opacity: 'string|number',
   bgImageOpacity: 'number',
   zIndex: 'string|number',
   /*
@@ -2002,6 +2003,36 @@ function checkRadiusValue(propName: string, value: unknown, path: string, errors
 }
 
 /**
+ * An opacity that is neither a step of the scale, a number from 0 to 1 nor a variable.
+ *
+ * `opacity: '0.5'` as a string, or `'50'` for half, reads as a fade and draws none: neither is a
+ * step, so the element shows in full.
+ */
+const OPACITY_ENDS = new Set(['0', '1']);
+
+function checkOpacityValue(propName: string, value: unknown, path: string, errors: ValidationError[]): void {
+  if (propName !== 'opacity') return;
+  if (isExpressionToken(value)) {
+    for (const literal of new Set(literalAnswers(value.$))) checkOpacityValue(propName, literal, path, errors);
+    return;
+  }
+  if (typeof value === 'number') {
+    if (value < 0 || value > 1) errors.push({ path, message: `opacity ${value} is outside 0–1.`, severity: 'error' });
+    return;
+  }
+  // The ends, hidden and whole, are no step of the scale: a string of either is as good as the number.
+  if (typeof value !== 'string' || value in opacityScale || OPACITY_ENDS.has(value.trim())) return;
+  if (/^\s*var\(/.test(value) || CSS_KEYWORD_RE.test(value)) return;
+  errors.push({
+    path,
+    message:
+      `"${value}" is not an opacity step. Use a step of the scale (${Object.keys(opacityScale).join(', ')}): ` +
+      `thousandths, so '500' is half.`,
+    severity: 'error',
+  });
+}
+
+/**
  * A string that was a reference in the old spelling — `'$post.title'`, `'$event.detail'`, `'$me.did'`.
  *
  * A plain string is text now, so this would render as the characters themselves — a title reading
@@ -2287,10 +2318,12 @@ function checkProps(
     }
     checkSpaceValue(propName, propValue, propPath, errors);
     checkRadiusValue(propName, propValue, propPath, errors);
+    checkOpacityValue(propName, propValue, propPath, errors);
     if (PROP_BAGS.has(propName) && propValue && typeof propValue === 'object' && !isTokenObject(propValue)) {
       for (const [bagProp, bagValue] of Object.entries(propValue)) {
         checkSpaceValue(bagProp, bagValue, `${propPath}.${bagProp}`, errors);
         checkRadiusValue(bagProp, bagValue, `${propPath}.${bagProp}`, errors);
+        checkOpacityValue(bagProp, bagValue, `${propPath}.${bagProp}`, errors);
         const unread = unreadInBag(bagProp, propName, componentType, ctx);
         if (unread) errors.push({ path: `${propPath}.${bagProp}`, message: unread, severity: 'error' });
       }
@@ -2403,7 +2436,9 @@ function checkProps(
         // {css-length} is a placeholder meaning "any valid CSS length"
         const acceptsCssLength =
           allowed.includes('{css-length}') && (CSS_LENGTH_RE.test(propValue) || CSS_COMPUTED_LENGTH_RE.test(propValue));
-        if (!acceptsCssLength) {
+        // {size-step} is any step of the size scale, which the component reads as var(--we-size-<step>)
+        const acceptsSizeStep = allowed.includes('{size-step}') && isSizeStep(propValue);
+        if (!acceptsCssLength && !acceptsSizeStep) {
           errors.push({
             path: propPath,
             message: `Invalid value "${propValue}" for prop "${propName}" on "${componentType}". Allowed: ${allowed.map((v) => `'${v}'`).join(' | ')}${retiredVariantHint(propName, propValue)}`,
@@ -2414,7 +2449,8 @@ function checkProps(
 
       // Catch bare numbers on props that explicitly accept CSS lengths (e.g. "16" should be "16px")
       // Only flag props whose allowed values include {css-length} — all others may use bare numbers as content
-      if (/^\d+(\.\d+)?$/.test(propValue) && allowed?.includes('{css-length}')) {
+      const sizeStep = allowed?.includes('{size-step}') && isSizeStep(propValue);
+      if (/^\d+(\.\d+)?$/.test(propValue) && allowed?.includes('{css-length}') && !sizeStep) {
         errors.push({
           path: propPath,
           message: `Prop "${propName}" has bare number "${propValue}" — add a CSS unit (e.g. "${propValue}px") or use one of the component's declared token values.`,

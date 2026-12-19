@@ -3,6 +3,7 @@ import {
   color,
   font,
   GLOW_SHADOW,
+  opacity as opacityScale,
   radius,
   role,
   semanticValues,
@@ -360,6 +361,16 @@ function makeTokenResolver(tokens: Set<string>, cssVarPrefix: string) {
     if (!value) return undefined;
     return tokens.has(value) ? `var(--we-${cssVarPrefix}-${value})` : value;
   };
+}
+
+/**
+ * Resolves opacity: a step of the scale → its variable, which a theme restates; a number or anything
+ * else as written.
+ */
+export function resolveOpacity(value?: number | string): string | undefined {
+  if (value === undefined || value === '') return undefined;
+  const text = String(value);
+  return text in opacityScale ? `var(--we-opacity-${text})` : text;
 }
 
 /** Resolves lineHeight: named tokens → CSS var, bare ratios/px/etc. → passthrough. */
@@ -1544,7 +1555,7 @@ export function buildLayoutStyles(props: LayoutStyleProps, direction: 'row' | 'c
   if (props.color) style.color = tokenVar('color', props.color);
 
   // Visual Effects
-  if (props.opacity !== undefined) style.opacity = props.opacity;
+  if (props.opacity !== undefined) style.opacity = resolveOpacity(props.opacity);
   if (props.border) style.border = parseBorder(props.border);
   if (props.borderColor) style['border-color'] = tokenVar('color', props.borderColor);
   if (props.borderTop) style['border-top'] = parseBorder(props.borderTop);

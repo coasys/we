@@ -98,6 +98,27 @@ export type Cursor =
   | 'nwse-resize'
   | 'zoom-in'
   | 'zoom-out';
+/** A step of the opacity scale, in thousandths: `'500'` is half. See `opacity` in @we/tokens. */
+export type OpacityStep =
+  | '50'
+  | '100'
+  | '150'
+  | '200'
+  | '250'
+  | '300'
+  | '350'
+  | '400'
+  | '450'
+  | '500'
+  | '550'
+  | '600'
+  | '650'
+  | '700'
+  | '750'
+  | '800'
+  | '850'
+  | '900'
+  | '950';
 export type TextDecoration = 'underline' | 'line-through' | 'overline' | 'none';
 export type TextTransform = 'uppercase' | 'lowercase' | 'capitalize' | 'none';
 export type WhiteSpace = 'normal' | 'nowrap' | 'pre' | 'pre-wrap' | 'pre-line' | 'break-spaces';
@@ -162,10 +183,12 @@ export interface DesignSystemProps {
 
   // Visual Effects
   /**
-   * 0–1, or a `var()` so a theme can own the value — which is how the disabled fade is themeable
-   * without inventing a colour role that could not serve a ghost button and a danger one at once.
+   * A step of the opacity scale (`'500'` is half; thousandths, every 0.05), which a theme restates
+   * (`scales.opacity`); else 0–1, or a `var()` so a theme can own the value — which is how the
+   * disabled fade is themeable without inventing a colour role that could not serve a ghost button
+   * and a danger one at once. A template names a step: a number is a fade no theme can reach.
    */
-  opacity?: number | `var(${string})`;
+  opacity?: number | OpacityStep | `var(${string})`;
   border?: string;
   borderColor?: ColorValue;
   borderTop?: string;

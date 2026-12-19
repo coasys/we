@@ -19,6 +19,7 @@
 import { borderWidth } from './border.js';
 import { CHROMATIC_FAMILIES, familySaturationDefault, familySaturationVar } from './families.js';
 import { fontSize, fontWeight, WEIGHT_ALIASES } from './font.js';
+import { opacity } from './opacity.js';
 import { shadow } from './shadow.js';
 import { AVATAR_SIZE_ALIASES, avatarSize, componentHeight, radius, size, SIZE_ALIASES } from './size.js';
 import { space } from './space.js';
@@ -42,6 +43,7 @@ export const THEME_SCALES = {
   componentHeight: { tokens: componentHeight, prefix: 'component-height' },
   avatarSize: { tokens: avatarSize, prefix: 'avatar-size' },
   fontWeight: { tokens: fontWeight, prefix: 'font-weight' },
+  opacity: { tokens: opacity, prefix: 'opacity' },
 } as const;
 export type ThemeScaleName = keyof typeof THEME_SCALES;
 
@@ -128,10 +130,10 @@ export const THEME_DERIVED_VARIABLES: Readonly<Record<string, string>> = {
         : stepValue('radius', step, `calc(${value} * var(--we-theme-radius-scale, 1))`),
     ]),
   ),
-  // The fixed sizes and the weights, restated by step like the scales above. Not scaled: a
-  // control's height or a weight is the theme's to say outright.
+  // The fixed sizes, the weights and the opacities, restated by step like the scales above. Not
+  // scaled: a control's height, a weight or a fade is the theme's to say outright.
   ...Object.fromEntries(
-    (['size', 'componentHeight', 'avatarSize', 'fontWeight'] as const).flatMap((scale) =>
+    (['size', 'componentHeight', 'avatarSize', 'fontWeight', 'opacity'] as const).flatMap((scale) =>
       Object.entries(THEME_SCALES[scale].tokens).map(([step, value]) => [
         `--we-${THEME_SCALES[scale].prefix}-${step}`,
         stepAlias(scale, step) ?? stepValue(scale, step, value),

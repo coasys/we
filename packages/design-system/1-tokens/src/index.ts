@@ -11,6 +11,7 @@ import { color, FILL_LIGHTNESS } from './color.js';
 import { component, scrollbarRules } from './component.js';
 import { font } from './font.js';
 import { layout } from './layout.js';
+import { opacity } from './opacity.js';
 import { role, ROLE_ALIASES, ROLE_RELATIVE_FALLBACK } from './role.js';
 import { shadow } from './shadow.js';
 import { avatarSize, componentHeight, radius, size } from './size.js';
@@ -31,6 +32,7 @@ export {
   FILL_LIGHTNESS,
   font,
   layout,
+  opacity,
   radius,
   role,
   ROLE_ALIASES,
@@ -82,6 +84,7 @@ export type { ThemeFace } from './font.js';
 export type { GapValue, PaddingValue, SpaceToken, SpaceValue } from './space.js';
 export type { ZIndexLayer, ZIndexValue } from './z-index.js';
 export type { LayoutToken } from './layout.js';
+export type { OpacityStep } from './opacity.js';
 export { CHROMA_CEILING, CHROMA_PER_SATURATION, chromaTaper, RAMP, RAMP_FAMILIES, STATE_STEPS } from './color.js';
 export {
   SCOPED_FONT_SCALE_VAR,

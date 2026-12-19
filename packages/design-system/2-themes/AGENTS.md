@@ -91,7 +91,8 @@ the default.
 `components.<name>.sizes.<xs…xl>` takes the same keys for one size, between the variant and the
 component: `button: { sizes: { sm: { height: '28px', padding: '0 10px' } } }`. A design's control
 sizes are set here, and every step of every scale in `scales` (`space`, `fontSize`, `radius`, `size`,
-`componentHeight`, `avatarSize`): `scales: { space: { '250': '10px' } }`. A step left out keeps WE's.
+`componentHeight`, `avatarSize`, `fontWeight`, `opacity`): `scales: { space: { '250': '10px' } }`. A step left
+out keeps WE's. An opacity step is thousandths (`'500'` is half), and a theme restates it: `{ opacity: { '500': '0.6' } }`.
 
 Either may also take the states `hover`, `active`, `focus`, `disabled` and `selected`, each with
 `fill`, `text`, `border`, `borderWidth` and `shadow`:

@@ -29,6 +29,7 @@ import {
   mergeProps,
   parseBorder,
   resolveFontFamily,
+  resolveOpacity,
   safeClip,
   safeFilter,
   stateDeclCSS,
@@ -190,6 +191,14 @@ describe('mapFlexAxes', () => {
   // A name and the smaller time beside it line up on their words, not their boxes.
   it('aligns a row on its first baselines', () => {
     expect(mapFlexAxes({ ay: 'baseline' }, 'row').cross).toBe('baseline');
+  });
+
+  // A fade a template names is the theme's to restate; a number is as written.
+  it('reads an opacity step through its variable, and a number as written', () => {
+    expect(resolveOpacity('500')).toBe('var(--we-opacity-500)');
+    expect(resolveOpacity(0.5)).toBe('0.5');
+    expect(resolveOpacity('var(--we-x)')).toBe('var(--we-x)');
+    expect(resolveOpacity(undefined)).toBeUndefined();
   });
 });
 

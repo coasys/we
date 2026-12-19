@@ -257,6 +257,13 @@ describe('writeScales', () => {
   };
 
   // A page's rhythm (24, 28, 32px; 72 and 80px sections) needs the half steps above 500 as well.
+  it('takes opacity steps from 0 to 1 and drops anything else', () => {
+    const vars = write({ opacity: { '500': '0.6', '800': '1.5', '850': 'half' } });
+    expect(vars['--we-theme-opacity-500']).toBe('0.6');
+    expect(vars['--we-theme-opacity-800']).toBe('initial');
+    expect(vars['--we-theme-opacity-850']).toBe('initial');
+  });
+
   it('takes the upper space half steps, 550 to 950', () => {
     const vars = write({ space: { '550': '28px', '750': '44px', '950': '80px' } });
     expect(vars['--we-theme-space-550']).toBe('1.75rem');

@@ -1,6 +1,6 @@
 {
   "catalog": "core",
-  "version": "1.23.0",
+  "version": "1.24.0",
   "note": "The core catalog: every element a template may name and its props, the design-system props, token names, theme parameters and transitions. Generated from the design system’s declarations; the version is stepped by what changed. Do not edit.",
   "elements": {
     "AudioDisplay": {
@@ -520,7 +520,7 @@
       "props": {
         "color": { "type": "string" },
         "name": { "type": "string", "values": ["spinner", "live", "typing", "speaking"] },
-        "size": { "type": "string", "values": ["xs", "sm", "md", "lg", "xl", "{css-length}"] }
+        "size": { "type": "string", "values": ["xs", "sm", "md", "lg", "xl", "text", "{size-step}", "{css-length}"] }
       }
     },
     "we-audio": {
@@ -550,7 +550,10 @@
         "ringColor": { "type": "string" },
         "ringWidth": { "type": "string" },
         "shape": { "type": "string", "values": ["", "tile", "circle"] },
-        "size": { "type": "string", "values": ["xxs", "xs", "sm", "md", "lg", "xl", "xxl", "{css-length}"] }
+        "size": {
+          "type": "string",
+          "values": ["xxs", "xs", "sm", "md", "lg", "xl", "xxl", "{size-step}", "{css-length}"]
+        }
       }
     },
     "we-badge": {
@@ -720,7 +723,7 @@
         "color": { "type": "string" },
         "gradient": { "type": "string" },
         "name": { "type": "string" },
-        "size": { "type": "string", "values": ["xs", "sm", "md", "lg", "xl", "{css-length}"] },
+        "size": { "type": "string", "values": ["xs", "sm", "md", "lg", "xl", "text", "{size-step}", "{css-length}"] },
         "weight": { "type": "string", "values": ["thin", "light", "regular", "bold", "fill", "duotone", ""] }
       }
     },
@@ -1367,7 +1370,7 @@
       "color": "string",
       "cursor": "string",
       "filter": "string",
-      "opacity": "number",
+      "opacity": "string|number",
       "pointerEvents": "string",
       "r": "string",
       "rb": "string",

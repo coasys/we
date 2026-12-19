@@ -51,11 +51,11 @@ reappears after the window reloads picks up where the last left off.
 
 For somebody who asked for less motion, the dot and the bars stand still, the typing dots fade in
 turn rather than rise, and the spinner keeps turning, since a still spinner looks stuck.
-  Props: name: 'spinner' | 'live' | 'typing' | 'speaking' = 'spinner', size: 'xs' | 'sm' | 'md' | 'lg' | 'xl' | '{css-length}' = '', color: string = ''
+  Props: name: 'spinner' | 'live' | 'typing' | 'speaking' = 'spinner', size: 'xs' | 'sm' | 'md' | 'lg' | 'xl' | 'text' | '{size-step}' | '{css-length}' = '', color: string = ''
 - we-audio (LayoutVisualElement)
   Props: src: string = '', controls: boolean = false, preload: 'none' | 'metadata' | 'auto' = 'metadata', autoplay: boolean = false, loop: boolean = false, muted: boolean = false, stream?: MediaStream | null | undefined
 - we-avatar (LayoutVisualElement)
-  Props: image: string = '', hash: string = '', initials: string = '', icon: string = '', size?: 'xxs' | 'xs' | 'sm' | 'md' | 'lg' | 'xl' | 'xxl' | '{css-length}' | undefined, clickable: boolean = false, ringColor: string = '', ringWidth: string = '', edgeColor: string = '', shape: '' | 'tile' | 'circle' = '', fill: '' | 'vivid' = ''
+  Props: image: string = '', hash: string = '', initials: string = '', icon: string = '', size?: 'xxs' | 'xs' | 'sm' | 'md' | 'lg' | 'xl' | 'xxl' | '{size-step}' | '{css-length}' | undefined, clickable: boolean = false, ringColor: string = '', ringWidth: string = '', edgeColor: string = '', shape: '' | 'tile' | 'circle' = '', fill: '' | 'vivid' = ''
 - we-badge (DesignSystemElement)
   Props: variant: 'soft' | 'solid' = 'soft', size: 'xs' | 'sm' | 'md' | 'lg' | 'xl' = 'md'
 - we-blockquote (DesignSystemElement)
@@ -232,7 +232,7 @@ is the diagnostic. It says what was dropped and what to write instead, once per 
 development only.
   Props: content: string = ''
 - we-icon (LayoutElement)
-  Props: name: string = '', color: string = '', size: 'xs' | 'sm' | 'md' | 'lg' | 'xl' | '{css-length}' = '', weight: 'thin' | 'light' | 'regular' | 'bold' | 'fill' | 'duotone' | '' = '', gradient: string = ''
+  Props: name: string = '', color: string = '', size: 'xs' | 'sm' | 'md' | 'lg' | 'xl' | 'text' | '{size-step}' | '{css-length}' = '', weight: 'thin' | 'light' | 'regular' | 'bold' | 'fill' | 'duotone' | '' = '', gradient: string = ''
 - we-icon-picker (DesignSystemElement)
   Props: value: string = '', disabled: boolean = false, name: string = '', label: string = '', size: 'xs' | 'sm' | 'md' | 'lg' | 'xl' = 'md', placeholder: string = 'Pick icon'
 - we-icon-tile (DesignSystemElement)

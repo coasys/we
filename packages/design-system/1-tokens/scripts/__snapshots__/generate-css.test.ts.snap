@@ -720,6 +720,27 @@ exports[`token CSS generation > size.css — sizes, radii, avatar sizes, compone
   --we-component-height-md: var(--we-theme-component-height-md, 2.5rem);
   --we-component-height-lg: var(--we-theme-component-height-lg, 3rem);
   --we-component-height-xl: var(--we-theme-component-height-xl, 3.5rem);
+
+  /* Opacities */
+  --we-opacity-50: var(--we-theme-opacity-50, 0.05);
+  --we-opacity-100: var(--we-theme-opacity-100, 0.1);
+  --we-opacity-150: var(--we-theme-opacity-150, 0.15);
+  --we-opacity-200: var(--we-theme-opacity-200, 0.2);
+  --we-opacity-250: var(--we-theme-opacity-250, 0.25);
+  --we-opacity-300: var(--we-theme-opacity-300, 0.3);
+  --we-opacity-350: var(--we-theme-opacity-350, 0.35);
+  --we-opacity-400: var(--we-theme-opacity-400, 0.4);
+  --we-opacity-450: var(--we-theme-opacity-450, 0.45);
+  --we-opacity-500: var(--we-theme-opacity-500, 0.5);
+  --we-opacity-550: var(--we-theme-opacity-550, 0.55);
+  --we-opacity-600: var(--we-theme-opacity-600, 0.6);
+  --we-opacity-650: var(--we-theme-opacity-650, 0.65);
+  --we-opacity-700: var(--we-theme-opacity-700, 0.7);
+  --we-opacity-750: var(--we-theme-opacity-750, 0.75);
+  --we-opacity-800: var(--we-theme-opacity-800, 0.8);
+  --we-opacity-850: var(--we-theme-opacity-850, 0.85);
+  --we-opacity-900: var(--we-theme-opacity-900, 0.9);
+  --we-opacity-950: var(--we-theme-opacity-950, 0.95);
 }"
 `;
 

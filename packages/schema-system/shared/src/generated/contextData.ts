@@ -22,7 +22,12 @@ export const contextData: ContextData = {
       superclass: 'LayoutElement',
       ownProps: [
         { name: 'name', type: "'spinner' | 'live' | 'typing' | 'speaking'", optional: false, default: "'spinner'" },
-        { name: 'size', type: "'xs' | 'sm' | 'md' | 'lg' | 'xl' | '{css-length}'", optional: false, default: "''" },
+        {
+          name: 'size',
+          type: "'xs' | 'sm' | 'md' | 'lg' | 'xl' | 'text' | '{size-step}' | '{css-length}'",
+          optional: false,
+          default: "''",
+        },
         { name: 'color', type: 'string', optional: false, default: "''" },
       ],
     },
@@ -51,7 +56,7 @@ export const contextData: ContextData = {
         { name: 'icon', type: 'string', optional: false, default: "''" },
         {
           name: 'size',
-          type: "'xxs' | 'xs' | 'sm' | 'md' | 'lg' | 'xl' | 'xxl' | '{css-length}' | undefined",
+          type: "'xxs' | 'xs' | 'sm' | 'md' | 'lg' | 'xl' | 'xxl' | '{size-step}' | '{css-length}' | undefined",
           optional: true,
         },
         { name: 'clickable', type: 'boolean', optional: false, default: 'false' },
@@ -264,7 +269,12 @@ export const contextData: ContextData = {
       ownProps: [
         { name: 'name', type: 'string', optional: false, default: "''" },
         { name: 'color', type: 'string', optional: false, default: "''" },
-        { name: 'size', type: "'xs' | 'sm' | 'md' | 'lg' | 'xl' | '{css-length}'", optional: false, default: "''" },
+        {
+          name: 'size',
+          type: "'xs' | 'sm' | 'md' | 'lg' | 'xl' | 'text' | '{size-step}' | '{css-length}'",
+          optional: false,
+          default: "''",
+        },
         {
           name: 'weight',
           type: "'thin' | 'light' | 'regular' | 'bold' | 'fill' | 'duotone' | ''",

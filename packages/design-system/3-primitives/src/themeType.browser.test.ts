@@ -149,4 +149,12 @@ describe('type a theme sets', () => {
     const plainLink = await base('<we-link href="#">L</we-link>', {}, ['text-decoration-line']);
     expect(plainLink['text-decoration-line']).toBe('none');
   });
+  it('fades an element by an opacity step, which the theme restates', async () => {
+    const plain = await base('<we-text opacity="500">Faded</we-text>', {}, ['opacity'], false, 'base');
+    expect(plain.opacity).toBe('0.5');
+    const themed = await base('<we-text opacity="500">Faded</we-text>', { '--we-theme-opacity-500': '0.6' }, [
+      'opacity',
+    ]);
+    expect(themed.opacity).toBe('0.6');
+  });
 });
