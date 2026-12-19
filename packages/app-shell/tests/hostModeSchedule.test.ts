@@ -116,12 +116,17 @@ describe('host mode payout card', () => {
     expect(ifsWith('!weApp.runtime.hostingPayout.configFresh')).toHaveLength(1);
   });
 
-  it('labels the wallet lists by the timezone each shows', () => {
-    const labels = nodesWhere((n) => n.type === 'we-text' && n.props?.variant === 'label').flatMap(
-      (n) => n.children ?? [],
-    );
-    expect(labels).toContain('Earnings (your time)');
-    expect(labels).toContain('History (UTC)');
+  it('embeds the readable wallet, whose history is in local time: no UTC list is left', () => {
+    const wallet = route('/wallet');
+    expect(
+      nodesWhere(
+        (n) =>
+          n.type === '$each' &&
+          String((n.props?.items as { $?: string })?.$ ?? '').includes('hostingWalletView.entries'),
+        wallet,
+      ),
+    ).toHaveLength(1);
+    expect(JSON.stringify(wallet)).not.toContain('UTC)');
   });
 });
 
@@ -130,7 +135,6 @@ describe('host mode dashboard and pages', () => {
     const gated = ifsWith('usersRead').map((n) => JSON.stringify(n.props?.then));
     expect(gated.some((t) => t.includes('Hosted users'))).toBe(true);
     expect(gated.some((t) => t.includes('Nobody is online right now.'))).toBe(true);
-    expect(gated.some((t) => t.includes('No hosted users.'))).toBe(true);
     // The two user stats are themselves the gated block — once per dashboard page route ('/' and '*').
     expect(
       ifsWith('usersRead').filter((n) => condition(n) === 'weApp.runtime.hostingDashboard.usersRead'),

@@ -5267,6 +5267,8 @@ const hostMode = (
   Object.assign(runtimeStore, {
     hostMode: true,
     hostingUsers: HOST_MODE_USERS,
+    hostingUserRows: hostingUserRows(HOST_MODE_USERS, earnings, HOST_MODE_NOW),
+    hostingUsersSummary: hostingUsersSummary(hostingUserRows(HOST_MODE_USERS, earnings, HOST_MODE_NOW)),
     hostingRates: { rows: rates, unmetered: [], unsaved: false },
     hostingEarnings: earnings,
     hostingDashboard: deriveHostingDashboard({
