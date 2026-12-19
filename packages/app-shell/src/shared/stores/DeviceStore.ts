@@ -389,13 +389,14 @@ export function createDeviceStore({
     // from the row, which stays while the status still lists this computer.
     // A read that throws must not leave the flag set, or every device button stays disabled.
     try {
-      if (outcome !== 'failed') {
+      // A session that moved to another backend meanwhile has nothing here to read or to blame.
+      if (outcome !== 'failed' && port() === p) {
         await identity.refresh();
         await refresh();
       }
     } finally {
       // After the reads, which clear `error` when they succeed: why it failed outlives them.
-      if (reason) setError(reason);
+      if (reason && port() === p) setError(reason);
       setUnlinking(false);
       setConfirmingUnlink(false);
     }

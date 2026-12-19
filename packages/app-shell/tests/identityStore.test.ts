@@ -679,6 +679,29 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
         expect(identity.error()).not.toContain('newer-format');
       });
 
+      it('keeps a failed log read on screen beside a newer-format refusal', async () => {
+        const b = backend({ did: DID, events: [incept], devices });
+        setPorts({
+          identity: {
+            ...signing(b.port, {
+              custody: async () => NO_CUSTODY,
+              change: async () => {
+                throw new Error('newer-format: the log uses format v2 at seq 3');
+              },
+            }),
+            log: async () => {
+              throw new Error('log read failed');
+            },
+          },
+        });
+        const { identity } = mount();
+        await flush();
+        await flush();
+        expect(await identity.open({ kind: 'add-device' })).toBe('failed');
+        expect(identity.newerFormat()).toBe(true);
+        expect(identity.error()).toBe('log read failed');
+      });
+
       it('is not set by a plain conflict', async () => {
         const b = backend({ did: DID, events: [incept], devices });
         setPorts({
@@ -711,6 +734,27 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
         expect(await deviceStore.unlinkThisComputer()).toBe('failed');
         expect(deviceStore.newerFormat()).toBe(false);
         expect(deviceStore.error()).toBe('This computer is already unlinked.');
+      });
+
+      it('drops an unlink refusal that comes back after the session moved to another backend', async () => {
+        let refuse!: (e: Error) => void;
+        const b = backend({ did: DID, events: [incept], devices });
+        setPorts({
+          identity: { ...b.port, unlinkSelf: () => new Promise<void>((_, reject) => (refuse = reject)) },
+        });
+        const { devices: deviceStore } = mount();
+        await flush();
+        await flush();
+        const unlinked = deviceStore.unlinkThisComputer();
+        await flush();
+        setPorts({ identity: backend({ did: 'did:scid:coasys:1:QmOther', events: [incept], devices }).port });
+        await flush();
+        await flush();
+        refuse(new Error('newer-format: the log uses format v2 at seq 3'));
+        expect(await unlinked).toBe('failed');
+        await flush();
+        expect(deviceStore.newerFormat()).toBe(false);
+        expect(deviceStore.error()).toBe('');
       });
     });
 

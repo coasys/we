@@ -185,13 +185,18 @@ export function createIdentityStore({
   const [running, setRunning] = signal<IdentityChange | null>(null);
   const busy = () => running() !== null;
   const [lastOutcome, setLastOutcome] = signal<IdentityChangeOutcome | ''>('');
-  const [changeError, setError] = signal('');
+  // Why a change was refused or failed, apart from why the log could not be read: a change ends with a
+  // read of the log, and neither may hide the other.
+  const [refusal, setRefusal] = signal('');
+  const [readError, setReadError] = signal('');
   // This store's own failures, else the session's failure to read the status.
   // A newer-format refusal is said by `newerFormat`'s notice, not as the backend's raw reason; the
-  // session's failure to read the status is a different failure and still shows.
-  const error = memo(() => (isNewerFormatError(changeError()) ? '' : changeError()) || session.identityStatusError());
+  // log's and the session's failures to read are different failures and still show.
+  const error = memo(
+    () => (isNewerFormatError(refusal()) ? '' : refusal()) || readError() || session.identityStatusError(),
+  );
   // The log is in a format this build cannot read: the backend says so in the status, or refused a change for it.
-  const newerFormat = memo(() => status()?.newerFormat != null || isNewerFormatError(changeError()));
+  const newerFormat = memo(() => status()?.newerFormat != null || isNewerFormatError(refusal()));
   const [startNowChosen, setStartNowChosen] = signal(false);
 
   const deviceKey = memo(() => status()?.deviceKey ?? '');
@@ -221,7 +226,8 @@ export function createIdentityStore({
       setFork(null);
       setCustody(null);
       setLastOutcome('');
-      setError('');
+      setRefusal('');
+      setReadError('');
       setStartNowChosen(false);
     });
   }
@@ -254,11 +260,12 @@ export function createIdentityStore({
         // The backend's own answer, a fork it no longer reports included: a banner stays only while true.
         setFork(log?.fork ?? untrack(status)?.fork ?? null);
         setKeyLogLoaded(true);
-        setError('');
+        setRefusal('');
+        setReadError('');
       });
     } catch (e) {
       if (!current()) return;
-      setError(message(e));
+      setReadError(message(e));
     }
   }
 
@@ -332,11 +339,12 @@ export function createIdentityStore({
         changeBlocked();
     if (refused || !identity?.change) {
       setLastOutcome('failed');
-      setError(refused);
+      setRefusal(refused);
       return 'failed';
     }
     setRunning(change);
-    setError('');
+    setRefusal('');
+    setReadError('');
     let outcome: IdentityChangeOutcome;
     let reason = '';
     try {
@@ -355,7 +363,7 @@ export function createIdentityStore({
     await refresh();
     // After the read, which clears `error` when it succeeds: why the change failed outlives it,
     // unless the session moved to another backend during the read.
-    if (reason && port() === identity) setError(reason);
+    if (reason && port() === identity) setRefusal(reason);
     return outcome;
   }
 
