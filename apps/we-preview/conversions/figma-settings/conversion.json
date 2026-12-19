@@ -1,0 +1,10 @@
+{
+  "width": 1440,
+  "height": 900,
+  "accepted": 8110,
+  "acceptedBox": [1626, 260, 2079, 760],
+  "residuals": [
+    "The design's solid button has a 1px border in its own fill, so it is 2px wider; a theme cannot give a border to a button variant that draws none.",
+    "Input text sits 1px higher than in the design's native input: we-input's inner input is one line tall and centred, where Chrome centres a native input's text in its whole content box."
+  ]
+}

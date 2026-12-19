@@ -1,0 +1,9 @@
+{
+  "width": 1440,
+  "height": 900,
+  "accepted": 232203,
+  "residuals": [
+    "The design's table rows are 53px, WE's 46px: an inline-block badge on the design's text baseline grows each line box, and its cells are middle-aligned, which no DS prop can say yet (verticalAlign)."
+  ],
+  "acceptedBox": [528, 724, 2816, 1164]
+}

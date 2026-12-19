@@ -113,6 +113,25 @@ node apps/we-preview/scripts/diff-shots.mjs render.png design.png
 
 `diff-shots.mjs` exits 1 while any pixel differs, so a script can stop on a regression.
 
+## Worked conversions
+
+[`apps/we-preview/conversions/`](../../apps/we-preview/conversions/) holds designs converted this
+way, one folder each: `design.html` as it arrived, `theme.json` with its whole look, `template.json`
+with its layout alone, and `conversion.json` recording the viewport, how many pixels still differ,
+the region they fall in and why each one remains. A new kind of design is worth adding there; read
+one of them first for the shape of a finished conversion.
+
+```sh
+pnpm --filter @we/app-preview build
+pnpm --filter @we/app-preview check:conversions [name…]
+```
+
+The check photographs each design, renders its template under its theme and diffs the two. It fails
+when a conversion differs by more pixels than it was recorded at, or anywhere outside the recorded
+region, so a change to the design system that moves a converted design shows up. Run it after a
+change to a primitive, the theme engine or the tokens. Fonts rasterise differently between machines,
+so it is a local check, not a CI one.
+
 ## The checks
 
 These fail when a value is on the wrong side, so a converted design stays convertible:
