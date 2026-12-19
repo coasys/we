@@ -781,6 +781,7 @@ export const storeEntries: StoreEntry[] = [
         properties: ['seq', 'position', 'icon', 'title', 'detail', 'hash', 'hashShort', 'thisComputer'],
       },
       forked: { type: 'boolean' },
+      newerFormat: { type: 'boolean' },
       needsFirstRun: { type: 'boolean' },
       pending: { type: 'boolean' },
       busy: { type: 'boolean' },
@@ -879,6 +880,7 @@ export const storeEntries: StoreEntry[] = [
       encMismatch: { type: 'boolean' },
       requests: { type: 'array', properties: ['id', 'kind', 'title', 'detail'] },
       error: { type: 'string' },
+      newerFormat: { type: 'boolean' },
       confirmingUnlink: { type: 'boolean' },
       unlinkLeavesNoMaster: { type: 'boolean' },
       unlinking: { type: 'boolean' },
@@ -2317,11 +2319,13 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       changeBlocked:
         'string — why the identity cannot be made or changed on this computer although it could sign changes (the backend has nowhere to publish them, say), ready to show; empty when it can. Show it beside a disabled "Create new identity" rather than hiding the door',
       status:
-        '{ did, deviceKey, keyId, revoked, unlinked, head, fork, storeBehind } | null — what this device’s key speaks for, as the executor reports it. `revoked` and `unlinked` are the seq of the log event that did either to this device’s key (it then no longer speaks for the person), or null. `storeBehind` ({ since, seq }) is set while the shared store answers the log behind what the executor has checked, which then answers from its own copy',
+        '{ did, deviceKey, keyId, revoked, unlinked, head, fork, storeBehind, newerFormat } | null — what this device’s key speaks for, as the executor reports it. `revoked` and `unlinked` are the seq of the log event that did either to this device’s key (it then no longer speaks for the person), or null. `storeBehind` ({ since, seq }) is set while the shared store answers the log behind what the executor has checked, which then answers from its own copy. `newerFormat` ({ seq, format }) is set while the identity’s log uses a newer format than this build reads, or null',
       did: 'string — the person’s identifier, or empty while this device speaks for nobody',
       keyLog:
         '{ seq, op, keys, position, icon, title, detail, hash, hashShort, thisComputer }[] — the key log, newest first, with what each row says made from `op` and `keys` (reword from those where a template wants other words), already worded: `title` "Created identity", "Added d2", "Revoked d2"; `detail` the keys it names with this computer’s marked "This computer"; `hashShort` the event’s hash for a monospace column',
       forked: 'boolean — the backend found two different logs for this identity',
+      newerFormat:
+        'boolean — this identity uses a newer version of Coasys than this one: the status says so (`status.newerFormat`), or a change was refused for it. Show one notice, "Update Coasys on this device" — install the latest Coasys on this device to use it; `error` stays empty for that refusal, so the raw reason never shows',
       custody:
         "{ did, holdsMaster, unlock, blocked, devices, endedHolders, requests, masterWaiting, recordOwed, thisDevice, encMismatch } | null — whether this computer can sign changes, as public facts: whether it keeps a master key (`holdsMaster`, a boolean), how that key unlocks ('os' for the computer's own prompt, or 'passphrase'), why no change can run, if one cannot (`blocked`), the devices the private record names (`devices`: { keyId, name, kind, holdsMaster: 'yes' | 'no' | 'offered' }[]), the revoked or unlinked key ids the key log says may still hold a valid master key (`endedHolders`: the log let the device keep it and its first end came after the last rotation, so a device a rotation unlinked and the next event revoked is not listed; a revoke after a rotation that did not unlink the key is), what other devices asked (`requests`: { id, kind, by, keyIds, expires }[]), whether a master key waits here to be taken (`masterWaiting`), whether the device list still owes this device's mark (`recordOwed`, apart from `masterWaiting`: both can be true), whether an identity made here is not published yet (`pending`), whether a master key meant for another device has not been sent (`unsent`), whether this computer was unlinked and still keeps that master key (`masterLeft`), where the custody service is a device apart from the backend (a phone), that device (`thisDevice`: { keyId, kind }, else null), and whether this computer lost the key that opens what is sent to it, so no master key or device list reaches it until it is revoked and linked again (`encMismatch`; always false on a phone, which opens what is sent to it with its own key). deviceStore words all of these for a page. Null where the backend cannot change an identity from here",
       needsFirstRun:
@@ -2459,7 +2463,10 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
         'boolean — this computer lost the key that opens what is sent to it: no master key and no device names reach it (`devices` carries no names and nothing the record says of the master key then; the warning on a revoked row, read from the key log, stays). Show a warning that says to revoke this computer from a device that holds the master key, then link it again',
       requests:
         "{ id, kind, title, detail }[] — what the person's other devices asked and is waiting for an answer, while this computer keeps the master key; empty otherwise. `kind` is 'send-master' or 'confirm-revoke'; `title` names the device that asked ('Laptop asks for the master key')",
-      error: 'string — why the last read or the last unlink of this computer failed, in a plain sentence, or empty',
+      error:
+        'string — why the last read or the last unlink of this computer failed, in a plain sentence, or empty. Empty for a refusal that `newerFormat` says',
+      newerFormat:
+        'boolean — the last change was refused because the identity uses a newer version of Coasys than this one; draw the same notice as `weApp.keys.newerFormat`',
       confirmingUnlink:
         'boolean — the confirm for unlinking this computer is up: draw it as a confirm modal whose confirm is `weApp.devices.unlinkThisComputer` and whose close is `weApp.devices.cancelUnlink`',
       unlinkLeavesNoMaster:

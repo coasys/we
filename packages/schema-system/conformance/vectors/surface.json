@@ -3298,6 +3298,10 @@
       "group": "keys",
       "kind": "state"
     },
+    "identityStore.newerFormat": {
+      "group": "keys",
+      "kind": "state"
+    },
     "identityStore.fork": {
       "wiring": true
     },
@@ -3634,6 +3638,10 @@
       "kind": "state"
     },
     "deviceStore.error": {
+      "group": "devices",
+      "kind": "state"
+    },
+    "deviceStore.newerFormat": {
       "group": "devices",
       "kind": "state"
     },

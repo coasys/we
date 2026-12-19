@@ -1851,6 +1851,7 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     // Read as its members' status (`STATUS_OF`), never by name.
     keyLogLoaded: WIRING,
     forked: state('keys'),
+    newerFormat: state('keys'),
     fork: WIRING,
     // The device store reads the custody state; no schema names it since the first run stopped saying
     // what the master key rests behind.
@@ -1950,6 +1951,7 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     deletingMaster: state('devices'),
     requests: state('devices'),
     error: state('devices'),
+    newerFormat: state('devices'),
     refresh: WIRING,
     addDevice: action('devices'),
     addBot: action('devices'),
@@ -2515,6 +2517,7 @@ export const WE_APP_HOMES: Readonly<Record<string, Readonly<Record<string, reado
       'deletingMaster',
       'requests',
       'error',
+      'newerFormat',
       'addDevice',
       'addBot',
       'scanDevice',
@@ -2576,6 +2579,7 @@ export const WE_APP_HOMES: Readonly<Record<string, Readonly<Record<string, reado
       'did',
       'keyLog',
       'forked',
+      'newerFormat',
       'pending',
       'needsFirstRun',
       'busy',
