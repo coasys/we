@@ -35,6 +35,8 @@ export const SPECIAL_SETTINGS = [
   'fontFaces',
   'texture',
   'typeStyles',
+  'scales',
+  'belowContrastFloors',
   'components',
   'light',
   'dark',
@@ -58,6 +60,10 @@ export const SPECIAL_SETTING_DOCS: Record<Exclude<SpecialSetting, 'schemaVersion
     'A texture over everything the theme reaches, photographs and type included: `grain` (0–1) drawn from noise, or `image`, a PNG/WebP/JPEG tile it carries as a data: URL; with `blend` (multiply by default), `opacity` and `size`. Never fetched; dropped under more contrast.',
   fontFaces: 'Typefaces the theme carries, as data: URLs, so a family it names can be one nobody has installed.',
   typeStyles: 'How each kind of text looks, by type role.',
+  belowContrastFloors:
+    'The colour roles this theme pins below the recommended contrast floors, knowingly. Recommended contrast (a display preference) takes those pins away.',
+  scales:
+    "The theme's own length for each step of a scale — `space`, `fontSize`, `radius`, `size`, `componentHeight`, `avatarSize` — so a template naming steps matches a design exactly.",
   components: 'One component apart from its family, by its registered name, with the family keys.',
   light: 'What differs on the light side of a two-sided theme.',
   dark: 'What differs on the dark side.',
@@ -223,6 +229,26 @@ export const THEME_SETTINGS: { [K in DirectSetting]: ThemeSetting<K> } = {
     read: asString,
   },
   surfaceGap: { doc: "The gap between a surface's children.", variable: '--we-theme-surface-gap', read: asString },
+  tightGap: {
+    doc: "The gap between things read as one, `gap: 'tight'`: an icon and its words.",
+    variable: '--we-theme-tight-gap',
+    read: asString,
+  },
+  inlineGap: {
+    doc: "The gap between things side by side in a row, `gap: 'inline'`.",
+    variable: '--we-theme-inline-gap',
+    read: asString,
+  },
+  stackGap: {
+    doc: "The gap between items stacked in a column, `gap: 'stack'`: a list's rows, a form's fields.",
+    variable: '--we-theme-stack-gap',
+    read: asString,
+  },
+  regionGap: {
+    doc: "The gap between a page's or panel's major blocks, `gap: 'region'`.",
+    variable: '--we-theme-region-gap',
+    read: asString,
+  },
   inputPadding: { doc: "A field's padding, as a shorthand.", variable: '--we-theme-input-padding', read: asString },
 
   // Icons. Not read back: unset is a meaning (each icon's own weight), not a value to show.

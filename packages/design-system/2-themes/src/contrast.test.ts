@@ -32,6 +32,7 @@ import {
 import { capitalise, chromaTaper, color, FILL_LIGHTNESS, PALETTE_HUES, type PaletteHue, RAMP, role } from '@we/tokens';
 import { describe, expect, it } from 'vitest';
 
+import { withRecommendedContrast } from './display';
 import type { ThemeOverrides, ThemeRole } from './overrides';
 import { SHOWCASE_THEME_PRESETS, THEME_PRESETS } from './presets';
 import { themeSides, withThemeSide } from './sides';
@@ -125,32 +126,30 @@ const PAIRS: { fg: ThemeRole; bg: ThemeRole; level: ContrastLevel; what: string 
 const HUE_DEFAULTS: Record<string, number> = color.hues;
 
 /**
- * Pairs a theme states outright, below the floor, on purpose — recorded rather than exempted.
+ * Pairs a theme states below the floors on purpose, which the theme itself has to say.
  *
- * One entry, and the fact that it is only one is the point.
+ * A theme lists the roles it pins below the recommended floors in `belowContrastFloors`, and a pair
+ * with a listed role in it is not held to the floor: the look is the theme's to choose. What keeps
+ * that honest is everything around it. A listed role must really be below a floor (a list cannot
+ * outlive its reason), and the same theme with those pins taken away, which is what somebody who
+ * turns on recommended contrast is shown, must clear every pair.
  *
- * `dark` states a near-black label on its fills, which is its character. Left to choose, the
- * auto-contrast pass picks white on an accent that deep, because white measures Lc 80 against
- * near-black's 29. So the label is stated — and because a stated label now *constrains* the fill
- * derivation rather than switching it off, the three status fills move themselves until they carry
- * it. The destructive button used to sit here at Lc 37 with its fill pinned; derived against the
- * stated label it reaches Lc 60, and needs no exemption at all.
- *
- * What is left is the pair where the theme has stated *both* sides: `accent` is this theme's
- * identity colour and the label on it is near-black, so there is nothing for a derivation to move.
- * The cost is real and deliberate — the alternative is either a white label, which is not the
- * theme, or an accent lightened to about L 0.78, which is a pastel and also not the theme. Both
- * were measured before choosing.
- *
- * Keyed by theme and pair, and asserted as an **equality** rather than skipped. A skip would let
- * these drift to anything at all; the recorded number means the suite still fails if a change makes
- * them worse, and fails if a change makes them better without this note being updated — so the list
- * cannot rot into a set of forgotten exemptions. Nothing else in the suite is relaxed: every other
- * pair on `dark`, and every pair on every other theme, is held to the full threshold.
+ * It replaced a table of accepted numbers kept here, beside the suite: the theme now carries the
+ * statement, so the picker can show it and the display preference can act on it.
  */
-const ACCEPTED_BELOW_FLOOR: Record<string, number> = {
-  'dark:a primary button label': 29,
-};
+const listedBelowFloor = (theme: ThemeOverrides, pair: { fg: ThemeRole; bg: ThemeRole }): boolean =>
+  !!theme.belowContrastFloors?.some((role) => role === pair.fg || role === pair.bg);
+
+/** Whether a pair clears both floors, under this theme. */
+function clearsFloors(theme: ThemeOverrides, pair: (typeof PAIRS)[number]): boolean {
+  const fg = roleColor(pair.fg, theme);
+  const bg = roleColor(pair.bg, theme);
+  if (!fg || !bg) return false;
+  return (
+    Number(contrastRatio(fg, bg).toFixed(2)) >= CONTRAST_MINIMUM[pair.level] &&
+    Math.round(apcaContrast(fg, bg)) >= APCA_MINIMUM[pair.level]
+  );
+}
 
 /** The lightness the CSS would compute for one step, given a theme's multiplier and subtractor. */
 function lightness(step: string, theme: ThemeOverrides): number {
@@ -549,6 +548,7 @@ describe.each(Object.keys(PRESETS) as ThemeName[])('%s', (name) => {
   const theme = PRESETS[name].parameters as ThemeOverrides;
 
   it.each(PAIRS)('clears AA for $what', (pair) => {
+    if (listedBelowFloor(theme, pair)) return;
     const fg = roleColor(pair.fg, theme);
     const bg = groundColor(pair.bg, theme);
     // A pair this resolver cannot compute is a gap in the resolver, not a pass.
@@ -581,21 +581,28 @@ describe.each(Object.keys(PRESETS) as ThemeName[])('%s', (name) => {
     expect(bg, `could not resolve ${pair.bg}`).toBeTruthy();
 
     const lc = apcaContrast(fg!, bg!);
-    const accepted = ACCEPTED_BELOW_FLOOR[`${name}:${pair.what}`];
-    if (accepted !== undefined) {
-      // Held at the value that was signed off, not merely allowed to be low: a pin that drifts
-      // further down still fails, and one that improves fails too, so the number here cannot
-      // quietly stop describing the theme.
-      expect(
-        Math.round(lc),
-        `${name}: ${pair.what} is Lc ${lc.toFixed(0)}, recorded as Lc ${accepted} — see ACCEPTED_BELOW_FLOOR`,
-      ).toBe(accepted);
-      return;
-    }
+    if (listedBelowFloor(theme, pair)) return;
     expect(
       Math.round(lc),
       `${name}: ${pair.what} is Lc ${lc.toFixed(0)}, needs Lc ${APCA_MINIMUM[pair.level]}`,
     ).toBeGreaterThanOrEqual(APCA_MINIMUM[pair.level]);
+  });
+
+  it('lists below the floors only roles that are', () => {
+    for (const role of theme.belowContrastFloors ?? []) {
+      const pairs = PAIRS.filter((pair) => pair.fg === role || pair.bg === role);
+      expect(pairs.length, `${name}: ${role} is in no measured pair`).toBeGreaterThan(0);
+      expect(
+        pairs.some((pair) => !clearsFloors(theme, pair)),
+        `${name}: ${role} is listed below the floors and clears them`,
+      ).toBe(true);
+    }
+  });
+
+  it('clears every pair under recommended contrast', () => {
+    const held = withRecommendedContrast(theme);
+    const failing = PAIRS.filter((pair) => !clearsFloors(held, pair)).map((pair) => pair.what);
+    expect(failing, `${name} under recommended contrast`).toEqual([]);
   });
 });
 
@@ -629,6 +636,7 @@ const bundleThemeCases: { label: string; theme: ThemeOverrides }[] = readdirSync
 
 describe.each(bundleThemeCases)('$label', ({ label, theme }) => {
   it.each(PAIRS)('clears AA for $what', (pair) => {
+    if (listedBelowFloor(theme, pair)) return;
     const fg = roleColor(pair.fg, theme);
     const bg = groundColor(pair.bg, theme);
     expect(fg, `could not resolve ${pair.fg}`).toBeTruthy();
@@ -646,14 +654,7 @@ describe.each(bundleThemeCases)('$label', ({ label, theme }) => {
     expect(fg, `could not resolve ${pair.fg}`).toBeTruthy();
     expect(bg, `could not resolve ${pair.bg}`).toBeTruthy();
     const lc = apcaContrast(fg!, bg!);
-    const accepted = ACCEPTED_BELOW_FLOOR[`${label}:${pair.what}`];
-    if (accepted !== undefined) {
-      expect(
-        Math.round(lc),
-        `${label}: ${pair.what} is Lc ${lc.toFixed(0)}, recorded as Lc ${accepted} — see ACCEPTED_BELOW_FLOOR`,
-      ).toBe(accepted);
-      return;
-    }
+    if (listedBelowFloor(theme, pair)) return;
     expect(
       Math.round(lc),
       `${label}: ${pair.what} is Lc ${lc.toFixed(0)}, needs Lc ${APCA_MINIMUM[pair.level]}`,

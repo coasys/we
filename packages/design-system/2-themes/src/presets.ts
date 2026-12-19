@@ -146,6 +146,8 @@ export const THEME_PRESETS = {
       lightnessCeiling: '121%',
       saturation: 75,
       neutralSaturation: 26,
+      // The near-black label on the accent, below the floors on purpose — see the pin's note.
+      belowContrastFloors: ['onAccent'],
       /*
         Two statements. Everything else in this theme is derived from them and from the four
         numbers above, which is the whole of what a preset should be.
@@ -174,9 +176,9 @@ export const THEME_PRESETS = {
           A mid-tone fill carrying dark text is what makes this read as itself rather than as a
           generic dark theme.
 
-          Deliberate and measured: Lc 29 against a UI floor of 45. The editor shows that live per
-          pair and `contrast.test.ts` records it by name, so the suite still fails on any further
-          drift. It is the only recorded breach left in the whole suite.
+          Deliberate and measured: Lc 29 against a UI floor of 45, and listed below as such
+          (`belowContrastFloors`), so somebody who turns on recommended contrast gets the white
+          label the derivation picks. The editor shows the measure live per pair.
 
           Note this covers the *accent* only. The status labels are left to derive, and pick white on the
           status fills — which is what keeps the destructive button a true red. Stating dark there
@@ -623,7 +625,7 @@ export function rangeForPolarity(
 // from which, and parsing that out of the table is what keeps the answer from drifting away from it.
 export { role } from '@we/tokens';
 export type { ComponentOverride, ThemeOverrides, ThemeRole, ThemeSide, TypeStyle } from './overrides';
-export { COMPONENT_TYPE_PROPERTIES, writeComponentOverrides, writeTypeStyles } from './componentStyles';
+export { COMPONENT_TYPE_PROPERTIES, writeComponentOverrides, writeScales, writeTypeStyles } from './componentStyles';
 export { migrateOverrides, parseOverrides, THEME_SCHEMA_VERSION } from './migrate';
 export { type ThemeSideName, themeSides, withThemeSide } from './sides';
 export { fontFaceFamilies, fontFaceProblem, type FontFaceSetting, MAX_FONT_FACE_BYTES } from './fontFaces';

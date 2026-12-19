@@ -690,6 +690,11 @@
         "value": { "type": "string" }
       }
     },
+    "we-icon-tile": {
+      "kind": "primitive",
+      "layers": ["layout", "visual", "flex", "typography", "state"],
+      "props": { "name": { "type": "string" }, "size": { "type": "string", "values": ["xs", "sm", "md", "lg", "xl"] } }
+    },
     "we-iframe": {
       "kind": "primitive",
       "layers": ["layout", "visual"],
@@ -1058,7 +1063,10 @@
             "heading-md",
             "heading-lg",
             "heading-xl",
-            "overline"
+            "overline",
+            "caption",
+            "title",
+            "code"
           ]
         }
       }
@@ -1335,7 +1343,23 @@
     "font.family": ["base", "boldonse", "mono", "mozilla"],
     "font.letterSpacing": ["normal", "tight", "tighter", "wide", "wider", "widest"],
     "font.lineHeight": ["loose", "none", "normal", "relaxed", "snug", "tight"],
-    "font.size": ["100", "1000", "200", "300", "400", "500", "600", "700", "800", "900", "base"],
+    "font.size": [
+      "100",
+      "1000",
+      "150",
+      "200",
+      "250",
+      "300",
+      "350",
+      "400",
+      "50",
+      "500",
+      "600",
+      "700",
+      "800",
+      "900",
+      "base"
+    ],
     "font.weight": [
       "100",
       "200",
@@ -1352,11 +1376,47 @@
       "semibold"
     ],
     "layout": ["lg", "md", "sm", "xs"],
-    "radius": ["0", "100", "200", "300", "400", "500", "600", "700", "800", "900", "full", "pill"],
+    "radius": [
+      "0",
+      "100",
+      "150",
+      "200",
+      "250",
+      "300",
+      "350",
+      "400",
+      "450",
+      "500",
+      "550",
+      "600",
+      "650",
+      "700",
+      "800",
+      "900",
+      "full",
+      "pill"
+    ],
     "RAMP": ["dark", "light"],
     "shadow": ["lg", "md", "sm", "xl"],
     "size": ["lg", "md", "sm", "xl", "xs", "xxl", "xxs"],
-    "space": ["0", "100", "1000", "200", "300", "400", "500", "600", "700", "800", "900"],
+    "space": [
+      "0",
+      "100",
+      "1000",
+      "150",
+      "200",
+      "250",
+      "300",
+      "350",
+      "400",
+      "450",
+      "50",
+      "500",
+      "600",
+      "700",
+      "800",
+      "900"
+    ],
     "STATE_STEPS": ["dark", "light"],
     "zIndex": ["chrome", "dropdown", "modal", "popover", "sticky", "toast", "tooltip"]
   },
@@ -1500,6 +1560,7 @@
     "accentSaturation",
     "animationSpeed",
     "avatarRadius",
+    "belowContrastFloors",
     "borderWidth",
     "components",
     "contrast",
@@ -1519,6 +1580,7 @@
     "glowIntensity",
     "headingFontFamily",
     "iconWeight",
+    "inlineGap",
     "inputPadding",
     "inputRadius",
     "letterSpacing",
@@ -1531,11 +1593,14 @@
     "neutralSaturation",
     "palette",
     "polarity",
+    "regionGap",
     "roles",
     "saturation",
+    "scales",
     "schemaVersion",
     "shadowIntensity",
     "spacingScale",
+    "stackGap",
     "stateDuration",
     "successHue",
     "successLightness",
@@ -1548,6 +1613,7 @@
     "surfaceRadius",
     "texture",
     "themeName",
+    "tightGap",
     "typeStyles",
     "warningHue",
     "warningLightness",

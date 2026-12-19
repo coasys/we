@@ -137,3 +137,27 @@ describe('a two-sided theme under a preview', () => {
     root.remove();
   });
 });
+
+describe('recommended contrast', () => {
+  const theme: ThemeOverrides = {
+    belowContrastFloors: ['textMuted'],
+    roles: { textMuted: 'oklch(0.6 0 0)', accent: 'oklch(0.6 0.2 250)' },
+  };
+
+  it('shows a theme as designed by default', () => {
+    expect(withDisplay(theme, plain).roles).toEqual(theme.roles);
+  });
+
+  it('takes away only the pins the theme lists below the floors', () => {
+    const held = withDisplay(theme, resolveDisplay({ recommendedContrast: true }, NO_SIGNALS));
+    expect(held.roles).toEqual({ accent: 'oklch(0.6 0.2 250)' });
+  });
+
+  it('comes with more contrast, asked for or followed from the system', () => {
+    expect(resolveDisplay({ contrast: 'more' }, NO_SIGNALS).recommendedContrast).toBe(true);
+    expect(resolveDisplay({}, { ...NO_SIGNALS, moreContrast: true }).recommendedContrast).toBe(true);
+    expect(resolveDisplay({ contrast: 'standard' }, { ...NO_SIGNALS, moreContrast: true }).recommendedContrast).toBe(
+      false,
+    );
+  });
+});

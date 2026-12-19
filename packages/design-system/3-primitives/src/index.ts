@@ -4,6 +4,7 @@ import './primitives/animated-icon';
 import './primitives/audio';
 import './primitives/avatar';
 import './primitives/badge';
+import './primitives/icon-tile';
 import './primitives/blockquote';
 import './primitives/button';
 import './primitives/checkbox';

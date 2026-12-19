@@ -20,7 +20,43 @@ import { borderWidth } from './border.js';
 import { CHROMATIC_FAMILIES, familySaturationDefault, familySaturationVar } from './families.js';
 import { fontSize } from './font.js';
 import { shadow } from './shadow.js';
+import { avatarSize, componentHeight, radius, size } from './size.js';
 import { space } from './space.js';
+
+/**
+ * The scales a theme can restate step by step, and the variable each step reads first.
+ *
+ * A template names a step (`gap: '250'`) and the theme says what that step is: Slate's `250` can be
+ * 10px while another theme's is 12px. That is what lets one template wear any theme's look exactly,
+ * and match a design to the pixel, with nothing about the look written into the template. A step a
+ * theme leaves unset keeps the default from the token table.
+ *
+ * `pill` and `full` are not steps a theme restates: they mean a shape (a stadium, an ellipse), not a
+ * size. Zero stays zero.
+ */
+export const THEME_SCALES = {
+  space: { tokens: space, prefix: 'space' },
+  fontSize: { tokens: fontSize, prefix: 'font-size' },
+  radius: { tokens: radius, prefix: 'radius' },
+  size: { tokens: size, prefix: 'size' },
+  componentHeight: { tokens: componentHeight, prefix: 'component-height' },
+  avatarSize: { tokens: avatarSize, prefix: 'avatar-size' },
+} as const;
+export type ThemeScaleName = keyof typeof THEME_SCALES;
+
+const UNTHEMED_STEPS = new Set(['0', 'base', 'pill', 'full']);
+
+/** The steps of a scale a theme may restate. */
+export const themeScaleSteps = (scale: ThemeScaleName): string[] =>
+  Object.keys(THEME_SCALES[scale].tokens).filter((step) => !UNTHEMED_STEPS.has(step));
+
+/** The variable a theme writes for one step: `--we-theme-space-250`. */
+export const themeScaleVar = (scale: ThemeScaleName, step: string): string =>
+  `--we-theme-${THEME_SCALES[scale].prefix}-${step}`;
+
+/** A step's length: the theme's, else the default. */
+const stepValue = (scale: ThemeScaleName, step: string, value: string): string =>
+  UNTHEMED_STEPS.has(step) ? value : `var(${themeScaleVar(scale, step)}, ${value})`;
 
 /**
  * How much a theme applied below the document scales its text, set only there.
@@ -54,13 +90,23 @@ export const THEME_DERIVED_VARIABLES: Readonly<Record<string, string>> = {
   ...Object.fromEntries(
     Object.entries(space).map(([step, value]) => [
       `--we-space-${step}`,
-      isZero(value) ? value : `calc(${value} * var(--we-theme-spacing-scale, 1) * ${scoped})`,
+      isZero(value) ? value : `calc(${stepValue('space', step, value)} * var(--we-theme-spacing-scale, 1) * ${scoped})`,
     ]),
   ),
   // `base` is a reference value, not a step anything paints with.
   ...Object.fromEntries(
     Object.entries(fontSize)
       .filter(([step]) => step !== 'base')
-      .map(([step, value]) => [`--we-font-size-${step}`, `calc(${value} * ${scoped})`]),
+      .map(([step, value]) => [`--we-font-size-${step}`, `calc(${stepValue('fontSize', step, value)} * ${scoped})`]),
+  ),
+  // Corners and the fixed sizes, which a theme restates by step like the two above. Not scaled: a
+  // corner or a control's height is the theme's to say outright.
+  ...Object.fromEntries(
+    (['radius', 'size', 'componentHeight', 'avatarSize'] as const).flatMap((scale) =>
+      Object.entries(THEME_SCALES[scale].tokens).map(([step, value]) => [
+        `--we-${THEME_SCALES[scale].prefix}-${step}`,
+        stepValue(scale, step, value),
+      ]),
+    ),
   ),
 };

@@ -10,8 +10,10 @@
  * pass through as CSS, so `'600'` and `'0.02em'` work without a token.
  */
 import {
+  COMPONENT_SIZES,
   COMPONENT_THEME_STATE_KEYS,
   COMPONENT_THEME_STATES,
+  componentSizeVar,
   componentThemeVar,
   font,
   GLOW_SHADOW,
@@ -20,9 +22,14 @@ import {
   shadow,
   size,
   space,
+  THEME_SCALES,
+  type ThemeScaleName,
+  themeScaleSteps,
+  themeScaleVar,
   TYPE_ROLE_KEYS,
   TYPE_ROLES,
   type TypeRoleKey,
+  typeRoleSizeVar,
   typeRoleVar,
 } from '@we/tokens';
 
@@ -86,7 +93,49 @@ export function writeTypeStyles(theme: ThemeOverrides, into: Record<string, stri
     for (const key of Object.keys(TYPE_ROLE_KEYS) as TypeRoleKey[]) {
       if (!roleTakes(role, key)) continue;
       const value = style?.[key];
-      into[typeRoleVar(role, key)] = value === undefined || value === '' ? 'initial' : TYPE_VALUE[key](String(value));
+      // A size per component size is written to its own variables, and the role's one size is left
+      // unset: what a size the map leaves out falls back to is the component's own.
+      const perSize = key === 'size' && typeof value === 'object' && value !== null;
+      into[typeRoleVar(role, key)] =
+        value === undefined || value === '' || perSize ? 'initial' : TYPE_VALUE[key](String(value));
+      if (key !== 'size') continue;
+      for (const size of COMPONENT_SIZES) {
+        const one = perSize ? (value as Partial<Record<string, string>>)[size] : undefined;
+        into[typeRoleSizeVar(role, size)] = one === undefined || one === '' ? 'initial' : TYPE_VALUE.size(one);
+      }
+    }
+  }
+}
+
+/** A length a scale step may be: a number with `px`, `rem` or `em`. Anything else is dropped. */
+const SCALE_LENGTH = /^(\d*\.?\d+)(px|rem|em)$/;
+
+/**
+ * One step's length as written: `px` as `rem`, so a person's text size and the theme's font scale
+ * move a theme's own steps exactly as they move the defaults (which are all `rem`). Sixteen, because
+ * `rem` is the root's size before any font scale, and the defaults were written against it.
+ */
+function scaleLength(value: string): string | undefined {
+  const match = SCALE_LENGTH.exec(value.trim());
+  if (!match) return undefined;
+  const [, n, unit] = match;
+  return unit === 'px' ? `${Math.round((parseFloat(n) / 16) * 1e6) / 1e6}rem` : `${n}${unit}`;
+}
+
+/**
+ * Write every step of every scale: the theme's length where it gives one, `initial` where not.
+ *
+ * All of them, as with the type roles: a theme applied inside another (a space's, inside the app's)
+ * must not keep the outer theme's steps where it says nothing, or a space in the default theme inside
+ * Slate would draw its gaps at Slate's spacing. `initial` lets each step fall back to its default.
+ */
+export function writeScales(theme: ThemeOverrides, into: Record<string, string>): void {
+  for (const scale of Object.keys(THEME_SCALES) as ThemeScaleName[]) {
+    const given = theme.scales?.[scale];
+    for (const step of themeScaleSteps(scale)) {
+      const raw = given?.[step];
+      const value = raw === undefined || raw === '' ? undefined : scaleLength(String(raw));
+      into[themeScaleVar(scale, step)] = value ?? 'initial';
     }
   }
 }
@@ -107,13 +156,15 @@ export const COMPONENT_TYPE_PROPERTIES: Record<string, TypeRoleKey> = {
 
 function writeOverride(
   component: string,
-  override: Omit<ComponentOverride, 'variants'>,
+  override: Omit<ComponentOverride, 'variants' | 'sizes'>,
   variant: string | undefined,
   into: Record<string, string>,
+  name: (key: string) => string = (key) => componentThemeVar(component, key, variant),
 ): void {
   const set = (key: string, value: string | undefined) => {
-    if (value !== undefined && value !== '') into[componentThemeVar(component, key, variant)] = value;
+    if (value !== undefined && value !== '') into[name(key)] = value;
   };
+  set('height', override.height);
   set('radius', override.radius && resolveRadius(override.radius));
   set('padding', override.padding && resolveSpace(override.padding));
   set('gap', override.gap && resolveSpace(override.gap));
@@ -145,11 +196,18 @@ function writeOverride(
 export function writeComponentOverrides(theme: ThemeOverrides, into: Record<string, string>): void {
   for (const [component, override] of Object.entries(theme.components ?? {})) {
     if (!override || !/^[a-z][a-z0-9-]*$/.test(component)) continue;
-    const { variants, ...own } = override;
+    const { variants, sizes, ...own } = override;
     writeOverride(component, own, undefined, into);
     for (const [variant, variantOverride] of Object.entries(variants ?? {})) {
       if (variantOverride && /^[a-z][a-z0-9-]*$/.test(variant))
         writeOverride(component, variantOverride, variant, into);
+    }
+    // `sizes.sm` → `--we-theme-button-size-sm-padding`, which the component's sheet aliases to the
+    // size it is drawn at (see `componentSizeAliases` in @we/tokens).
+    for (const size of COMPONENT_SIZES) {
+      const sizeOverride = sizes?.[size];
+      if (sizeOverride)
+        writeOverride(component, sizeOverride, undefined, into, (key) => componentSizeVar(component, size, key));
     }
   }
 }

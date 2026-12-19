@@ -508,21 +508,15 @@ export function generateSizeCSS(
   avatarSize: typeof avatarSizeTokens,
   componentHeight: typeof componentHeightTokens,
 ) {
-  const sizeVars = Object.entries(size)
-    .map(([key, value]) => `  --we-size-${key}: ${value};`)
-    .join('\n');
-
-  const radiusVars = Object.entries(radius)
-    .map(([key, value]) => `  --we-radius-${key}: ${value};`)
-    .join('\n');
-
-  const avatarVars = Object.entries(avatarSize)
-    .map(([key, value]) => `  --we-avatar-size-${key}: ${value};`)
-    .join('\n');
-
-  const componentHeightVars = Object.entries(componentHeight)
-    .map(([key, value]) => `  --we-component-height-${key}: ${value};`)
-    .join('\n');
+  // From the shared list: each step reads the theme's own length first (see THEME_SCALES).
+  const derived = (prefix: string, table: object) =>
+    Object.keys(table)
+      .map((key) => `  --we-${prefix}-${key}: ${THEME_DERIVED_VARIABLES[`--we-${prefix}-${key}`]};`)
+      .join('\n');
+  const sizeVars = derived('size', size);
+  const radiusVars = derived('radius', radius);
+  const avatarVars = derived('avatar-size', avatarSize);
+  const componentHeightVars = derived('component-height', componentHeight);
 
   const css = `/* SIZE TOKENS - Generated from JS tokens */
 

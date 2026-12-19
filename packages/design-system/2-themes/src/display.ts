@@ -22,6 +22,12 @@ export interface DisplayPreferences {
   colorScheme?: 'light' | 'dark' | 'system';
   /** `more` raises the separation between text, borders and what is behind them. */
   contrast?: 'standard' | 'more' | 'system';
+  /**
+   * Hold every theme to the recommended contrast floors: a theme's pins below them (its
+   * `belowContrastFloors`) are taken away. Off by default, so a theme is seen as it was designed;
+   * implied by `contrast: 'more'`.
+   */
+  recommendedContrast?: boolean;
   /** A multiplier on the theme's own text size: 1 leaves it, 1.25 is a quarter larger. */
   textSize?: number;
   /** How much room things take: tighter or looser than the theme's own. */
@@ -41,6 +47,12 @@ export const DISPLAY_AXES: { key: keyof DisplayPreferences; values: string; syst
     values: 'standard, more, system',
     system: true,
     doc: "More separation between text, borders and their ground — the theme's own `contrast.more` where it has one.",
+  },
+  {
+    key: 'recommendedContrast',
+    values: 'on or off, off by default',
+    system: false,
+    doc: 'Every theme held to the recommended contrast floors: the pins a theme lists in `belowContrastFloors` are taken away. On under more contrast.',
   },
   { key: 'textSize', values: 'a multiplier, 1 by default', system: false, doc: "On the theme's own text size." },
   { key: 'density', values: 'compact, normal, roomy', system: false, doc: 'How much room things take.' },
@@ -63,6 +75,7 @@ export interface SystemDisplaySignals {
 export interface ResolvedDisplay {
   side: ThemeSideName;
   contrast: 'standard' | 'more';
+  recommendedContrast: boolean;
   textSize: number;
   density: 'compact' | 'normal' | 'roomy';
   motion: 'full' | 'reduced';
@@ -75,6 +88,8 @@ export function resolveDisplay(prefs: DisplayPreferences, signals: SystemDisplay
   return {
     side: scheme === 'system' ? (signals.dark ? 'dark' : 'light') : scheme,
     contrast: contrast === 'system' ? (signals.moreContrast ? 'more' : 'standard') : contrast,
+    recommendedContrast:
+      !!prefs.recommendedContrast || (contrast === 'system' ? signals.moreContrast : contrast === 'more'),
     textSize: prefs.textSize && prefs.textSize > 0 ? prefs.textSize : 1,
     density: prefs.density ?? 'normal',
     motion: motion === 'system' ? (signals.reducedMotion ? 'reduced' : 'full') : motion,
@@ -110,10 +125,25 @@ const mergeRoles = (base: ThemeOverrides, over: ThemeOverrides): ThemeOverrides 
   ...(base.roles || over.roles ? { roles: { ...base.roles, ...over.roles } } : {}),
 });
 
+/**
+ * A theme held to the recommended contrast floors: the role pins it lists as below them, taken away.
+ *
+ * Each listed role then falls back to what the theme would derive for it (its ramp, its own other
+ * settings), which the contrast suite holds to the floors. Only the listed pins go; the rest of the
+ * theme's look stays.
+ */
+export function withRecommendedContrast(theme: ThemeOverrides): ThemeOverrides {
+  const below = theme.belowContrastFloors;
+  if (!below?.length || !theme.roles) return theme;
+  const roles = { ...theme.roles };
+  for (const role of below) delete roles[role];
+  return { ...theme, roles };
+}
+
 /** A theme as a person with these needs sees it: the side, then contrast, then size, room and motion. */
 export function withDisplay(theme: ThemeOverrides, display: ResolvedDisplay): ThemeOverrides {
   const { contrast: modes, ...rest } = withThemeSide(theme, display.side);
-  let result: ThemeOverrides = rest;
+  let result: ThemeOverrides = display.recommendedContrast ? withRecommendedContrast(rest) : rest;
   if (display.contrast === 'more') {
     // A theme's own `more` block, which knows what more contrast means for its colours, over the
     // general rule rather than instead of it.

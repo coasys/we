@@ -7,7 +7,15 @@
  * mapping (`themeParametersToStyle`) that turns it into CSS; schema-shared re-exports it unchanged.
  */
 
-import type { ComponentThemeStateKey, PaletteHue, RoleToken, SurfaceImageRole, TypeRole } from '@we/tokens';
+import type {
+  ComponentSizeName,
+  ComponentThemeStateKey,
+  PaletteHue,
+  RoleToken,
+  SurfaceImageRole,
+  ThemeScaleName,
+  TypeRole,
+} from '@we/tokens';
 
 import type { FontFaceSetting } from './fontFaces';
 import type { TextureSetting } from './texture';
@@ -55,10 +63,12 @@ export interface TypeStyle {
   /** A font stack: `'Bricolage Grotesque', var(--we-font-family)`. */
   family?: string;
   /**
-   * A font-size token (`'200'`) or a length: `'13.5px'`. Not for `heading`, which is a scale of
-   * sizes rather than one — it is ignored there.
+   * A font-size token (`'200'`) or a length: `'13.5px'`. Or one per size of the component drawing
+   * the role, `{ sm: '150', md: '200' }`, where one size would make every button the same; a size
+   * left out keeps the component's own. Not for `heading`, which is a scale of sizes rather than one:
+   * it is ignored there.
    */
-  size?: string;
+  size?: string | Partial<Record<ComponentSizeName, string>>;
   /** `400`, `600`, or a token name: `'semibold'`. */
   weight?: string | number;
   /** `'-0.01em'`, or a token name: `'wide'`. */
@@ -78,6 +88,8 @@ export interface TypeStyle {
  * it overrides is.
  */
 export interface ComponentOverride {
+  /** A fixed-height component's height, as a length: most useful per size (see `sizes`). */
+  height?: string;
   /** A radius: a length or a radius token (`'0'`, `'pill'`). */
   radius?: string;
   /** Padding: a length, a space token, or a shorthand of either. */
@@ -110,7 +122,13 @@ export interface ComponentOverride {
    * The same keys for one variant — `button: { variants: { soft: { borderWidth: '1.5px' } } }` —
    * read ahead of the component's own.
    */
-  variants?: Record<string, Omit<ComponentOverride, 'variants'>>;
+  variants?: Record<string, Omit<ComponentOverride, 'variants' | 'sizes'>>;
+  /**
+   * The same keys for one size — `button: { sizes: { sm: { padding: '0 10px', radius: '8px' } } }` —
+   * read ahead of the component's own and behind a variant's. A design's small button is rarely the
+   * large one scaled down: its padding, corners and gap are each their own.
+   */
+  sizes?: Partial<Record<ComponentSizeName, Omit<ComponentOverride, 'variants' | 'sizes'>>>;
 }
 
 /** What a component override can say about one state: colour roles, as for the resting keys. */
@@ -235,6 +253,30 @@ export type ThemeOverrides = {
    */
   typeStyles?: Partial<Record<TypeRole, TypeStyle>>;
   /**
+   * The colour roles this theme pins below the recommended contrast floors, knowingly.
+   *
+   * A theme may break the floors for its look (a design's quiet text, a label that is the theme's
+   * character) but has to say so here: the contrast suite accepts a pair under the floor only when a
+   * role in it is listed, and fails a role listed that no longer needs to be. Anybody who switches on
+   * recommended contrast (a display preference, and implied by more contrast) gets this theme with
+   * these pins taken away, so the roles fall back to values that clear the floors. The theme picker
+   * shows that a theme carries the list.
+   */
+  belowContrastFloors?: ThemeRole[];
+  /**
+   * The theme's own scales, step by step: what `gap: '250'`, `fontSize: '150'` or `r: '450'` are
+   * in this theme. `{ space: { '250': '10px' }, fontSize: { '50': '11px' } }`.
+   *
+   * This is how a theme matches a design to the pixel while the templates it dresses name only steps:
+   * the design's own values go here, and a template written against the steps wears any theme's
+   * exactly. Scales: `space`, `fontSize`, `radius`, `size` (glyphs and fixed boxes),
+   * `componentHeight` (a control's height at each size, `xs` to `xl`) and `avatarSize`.
+   *
+   * Lengths in `px`, `rem` or `em`. A `px` value is written as `rem`, so text size and font
+   * scale still move it as they move every default step. A step left out keeps the default.
+   */
+  scales?: ThemeScales;
+  /**
    * Components set apart from their family, by name as the component registers it (`button`,
    * `card`, `menu-item`). See `ComponentOverride`.
    */
@@ -292,6 +334,11 @@ export type ThemeOverrides = {
   controlHeightOffset?: string; // --we-theme-control-height-offset  (px offset added to all fixed-height controls, e.g. '4px', '-4px')
   surfacePadding?: string; // --we-theme-surface-padding  (card / modal / drawer padding)
   surfaceGap?: string; // --we-theme-surface-gap  (card / modal / drawer child gap)
+  // Named spacing: what a layout's `gap: 'tight' | 'inline' | 'stack' | 'region'` resolves to.
+  tightGap?: string; // --we-theme-tight-gap  (an icon and its words)
+  inlineGap?: string; // --we-theme-inline-gap  (things side by side in a row)
+  stackGap?: string; // --we-theme-stack-gap  (items stacked in a column)
+  regionGap?: string; // --we-theme-region-gap  (a page's or panel's major blocks)
 
   /**
    * --we-theme-input-padding (input, textarea, select, number/date/colour pickers).
@@ -360,3 +407,6 @@ export type ThemeOverrides = {
 
 /** One side of a two-sided theme: any parameter of the base, except the sides and the bookkeeping. */
 export type ThemeSide = Omit<ThemeOverrides, 'light' | 'dark' | 'contrast' | 'schemaVersion' | 'themeName'>;
+
+/** A theme's own lengths for the steps of each scale it restates. See `ThemeOverrides.scales`. */
+export type ThemeScales = Partial<Record<ThemeScaleName, Record<string, string>>>;

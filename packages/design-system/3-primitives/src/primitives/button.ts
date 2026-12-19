@@ -209,14 +209,21 @@ const CSS_STYLES = css`
     box-sizing: border-box;
     position: relative;
     overflow: hidden;
-    /* Padding cascade: explicit prop (full shorthand) → component theme → group density → size default (x-only) */
+    /*
+      Explicit prop (full shorthand) → the theme's padding for this size → its padding for this
+      component (a shorthand, as components.<name>.padding is written) → group density (x only) →
+      size default. The per-component step read a --we-theme-button-padding-x that nothing wrote,
+      while the theme wrote --we-theme-button-padding, so components.button.padding never arrived.
+    */
     padding: var(
       --we-button-padding,
-      0
+      var(
+        --we-button-sized-padding,
         var(
-          --we-theme-button-padding-x,
-          var(--we-theme-control-padding-x, var(--we-button-size-padding-x, var(--we-space-400)))
+          --we-theme-button-padding,
+          0 var(--we-theme-control-padding-x, var(--we-button-size-padding-x, var(--we-space-400)))
         )
+      )
     );
   }
 

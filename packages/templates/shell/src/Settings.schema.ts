@@ -862,6 +862,40 @@ const displaySection: SchemaNode = {
       ],
       'system',
     ),
+    // A theme may choose quieter text than the recommended floors for its look, if it says so; this
+    // holds every theme to them. More contrast already does.
+    {
+      type: 'Row',
+      props: { gap: '300', ay: 'center', ax: 'between' },
+      children: [
+        {
+          type: 'Column',
+          props: { gap: '100', flex: '1 1 16rem', minWidth: '0' },
+          children: [
+            { type: 'we-text', props: { fontWeight: 'medium' }, children: ['Recommended contrast'] },
+            {
+              type: 'we-text',
+              props: { variant: 'footnote', color: 'text-muted' },
+              children: ['Hold every theme to the recommended contrast, even one designed with quieter text.'],
+            },
+          ],
+        },
+        {
+          type: 'we-switch',
+          props: {
+            label: 'Recommended contrast',
+            checked: {
+              $: "weApp.themes.displayPreferences.recommendedContrast == true || weApp.themes.displayPreferences.contrast == 'more'",
+            },
+            disabled: { $: "weApp.themes.displayPreferences.contrast == 'more'" },
+            onChange: {
+              $invoke: 'weApp.themes.setDisplayPreference',
+              args: ['recommendedContrast', { $: 'event.detail' }],
+            },
+          },
+        },
+      ],
+    },
     displayRow(
       'textSize',
       'Text size',
@@ -935,6 +969,23 @@ const themesSection: SchemaNode = {
                           children: [{ $: 'theme.name' }],
                         },
                       ],
+                    },
+
+                    // Says the theme chose some colours below the recommended contrast, as it has to;
+                    // Display → Recommended contrast holds it to them.
+                    {
+                      type: '$if',
+                      props: {
+                        condition: { $: 'theme.belowContrastFloors' },
+                        then: {
+                          type: 'we-tag',
+                          props: {
+                            title:
+                              'Some of its colours are quieter than the recommended contrast. Turn on Recommended contrast under Display to hold it to the recommended levels.',
+                          },
+                          children: ['Quieter contrast'],
+                        },
+                      },
                     },
 
                     // Built-in badge

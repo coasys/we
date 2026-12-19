@@ -80,7 +80,14 @@ export type { GapValue, PaddingValue, SpaceToken, SpaceValue } from './space.js'
 export type { ZIndexLayer, ZIndexValue } from './z-index.js';
 export type { LayoutToken } from './layout.js';
 export { CHROMA_CEILING, CHROMA_PER_SATURATION, chromaTaper, RAMP, RAMP_FAMILIES, STATE_STEPS } from './color.js';
-export { SCOPED_FONT_SCALE_VAR, THEME_DERIVED_VARIABLES } from './themeInputs.js';
+export {
+  SCOPED_FONT_SCALE_VAR,
+  THEME_DERIVED_VARIABLES,
+  THEME_SCALES,
+  type ThemeScaleName,
+  themeScaleSteps,
+  themeScaleVar,
+} from './themeInputs.js';
 export {
   capitalise,
   CHROMATIC_FAMILIES,
@@ -106,18 +113,24 @@ export {
   REDUCED_MOTION_ROOT,
 } from './states.js';
 export {
+  COMPONENT_SIZES,
   COMPONENT_THEME_KEYS,
   COMPONENT_THEME_STATE_KEYS,
   COMPONENT_THEME_STATES,
   componentChain,
+  componentSizeAliases,
+  componentSizedVar,
+  componentSizeVar,
   componentThemeVar,
   roleTakes,
   TYPE_ROLE_KEYS,
   TYPE_ROLES,
   typeRoleDeclarations,
+  typeRoleSizeVar,
   typeRoleVar,
 } from './componentTheme.js';
 export type {
+  ComponentSizeName,
   ComponentThemeKey,
   ComponentThemeState,
   ComponentThemeStateKey,

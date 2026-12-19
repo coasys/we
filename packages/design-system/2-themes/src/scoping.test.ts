@@ -19,7 +19,9 @@ import { SPECIAL_SETTINGS, THEME_SETTINGS } from './themeSettings';
 import { applyThemeVars, themeParametersToStyle } from './themeStyles';
 
 /** A value for every setting that differs from its default. */
-const SAMPLE: Required<Omit<ThemeOverrides, 'schemaVersion' | 'light' | 'dark' | 'contrast' | 'fontFaces'>> = {
+const SAMPLE: Required<
+  Omit<ThemeOverrides, 'schemaVersion' | 'light' | 'dark' | 'contrast' | 'fontFaces' | 'belowContrastFloors'>
+> = {
   themeName: 'cyberpunk',
   accentHue: 300,
   successHue: 150,
@@ -59,6 +61,10 @@ const SAMPLE: Required<Omit<ThemeOverrides, 'schemaVersion' | 'light' | 'dark' |
   controlHeightOffset: '2px',
   surfacePadding: '11px',
   surfaceGap: '13px',
+  tightGap: '3px',
+  inlineGap: '7px',
+  stackGap: '11px',
+  regionGap: '21px',
   inputPadding: '6px',
   spacingScale: 1.3,
   disabledOpacity: 0.3,
@@ -71,14 +77,16 @@ const SAMPLE: Required<Omit<ThemeOverrides, 'schemaVersion' | 'light' | 'dark' |
   surfaceBlur: 6,
   animationSpeed: 'slow',
   typeStyles: { heading: { weight: 300 } },
+  scales: { space: { '250': '10px' } },
   components: { button: { radius: 'pill' } },
 };
 
 describe('every setting changes something', () => {
   const baseline = themeParametersToStyle({});
   const settings = [...Object.keys(THEME_SETTINGS), ...SPECIAL_SETTINGS].filter(
-    // `fontFaces` registers faces with the document rather than writing a variable.
-    (key) => !['schemaVersion', 'light', 'dark', 'contrast', 'fontFaces'].includes(key),
+    // `fontFaces` registers faces with the document rather than writing a variable, and
+    // `belowContrastFloors` is read where display preferences are laid over a theme (display.ts).
+    (key) => !['schemaVersion', 'light', 'dark', 'contrast', 'fontFaces', 'belowContrastFloors'].includes(key),
   ) as (keyof typeof SAMPLE)[];
 
   it.each(settings)('%s', (key) => {

@@ -26,8 +26,30 @@
 /** `letterSpacing` → `letter-spacing`. */
 const kebab = (name: string): string => name.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
 
+/**
+ * The sizes a sized component comes in, as its `size` attribute names them. Here rather than imported
+ * from `size.ts`, whose `ComponentSize` is the same five, so this module stays free of the scales.
+ */
+export const COMPONENT_SIZES = ['xs', 'sm', 'md', 'lg', 'xl'] as const;
+export type ComponentSizeName = (typeof COMPONENT_SIZES)[number];
+
 /** The kinds of text a theme can style. */
-export const TYPE_ROLES = ['heading', 'body', 'label', 'control', 'badge', 'overline'] as const;
+/*
+  `caption` is the small line under or beside a thing (a count, a date, who did it), `title` names a
+  card, tile or row, and `code` is text set in the code face. A design states each as its own size
+  and weight, and without a role a template could only state them on every node.
+*/
+export const TYPE_ROLES = [
+  'heading',
+  'body',
+  'label',
+  'control',
+  'badge',
+  'overline',
+  'caption',
+  'title',
+  'code',
+] as const;
 export type TypeRole = (typeof TYPE_ROLES)[number];
 
 /**
@@ -54,6 +76,13 @@ export type TypeRoleKey = keyof typeof TYPE_ROLE_KEYS;
 /** Whether a role takes a key at all: every key but the heading role's size (see TYPE_ROLE_KEYS). */
 export const roleTakes = (role: TypeRole, key: TypeRoleKey): boolean => !(role === 'heading' && key === 'size');
 
+/**
+ * A role's size for one size of the component drawing it: `--we-type-control-size-sm`. A theme states
+ * a role's size per component size (`control: { size: { sm: '150', md: '200' } }`) where one size
+ * would make every button, small or large, the same.
+ */
+export const typeRoleSizeVar = (role: TypeRole, size: ComponentSizeName): string => `--we-type-${role}-size-${size}`;
+
 /** The variable one key of one role writes: `--we-type-heading-weight`. */
 export const typeRoleVar = (role: TypeRole, key: TypeRoleKey): string => `--we-type-${role}-${kebab(key)}`;
 
@@ -61,10 +90,12 @@ export const typeRoleVar = (role: TypeRole, key: TypeRoleKey): string => `--we-t
  * The keys a theme can set on one component, each the same word a family uses.
  *
  * `type` names a type role; `fill`, `text` and `border` name colour roles. The geometry keys take a
- * length or a token, as the family settings do. `iconSize` is the glyph a component draws beside its
- * words (a field's magnifier), as a length or a size token.
+ * length or a token, as the family settings do; `height` is a fixed-height component's (a button's,
+ * a badge's), most useful per size. `iconSize` is the glyph a component draws beside its words (a
+ * field's magnifier), as a length or a size token.
  */
 export const COMPONENT_THEME_KEYS = [
+  'height',
   'radius',
   'padding',
   'gap',
@@ -94,6 +125,21 @@ export type ComponentThemeStateKey = (typeof COMPONENT_THEME_STATE_KEYS)[number]
 export const componentThemeVar = (component: string, key: string, variant?: string): string =>
   `--we-theme-${component}${variant ? `--${variant}` : ''}-${kebab(key)}`;
 
+/** The variable a component override writes for one size: `--we-theme-button-size-sm-padding`. */
+export const componentSizeVar = (component: string, size: ComponentSizeName, key: string): string =>
+  `--we-theme-${component}-size-${size}-${kebab(key)}`;
+
+/**
+ * The name a component's stylesheet gives the size it is drawn at, for one key:
+ * `--we-button-sized-padding`.
+ *
+ * Its static sheet points this at the theme's variable for the size it is drawn at
+ * (`:host([size='sm']) { --we-button-sized-padding: var(--we-theme-button-size-sm-padding) }`), so a
+ * chain reads one name whatever the size. Where the theme says nothing for that size the alias is
+ * invalid, which a `var()` treats as unset: it falls through to the component's own value.
+ */
+export const componentSizedVar = (component: string, key: string): string => `--we-${component}-sized-${kebab(key)}`;
+
 /**
  * A component's own value for one key, read ahead of what it would otherwise be.
  *
@@ -103,7 +149,26 @@ export const componentThemeVar = (component: string, key: string, variant?: stri
  */
 export function componentChain(component: string, key: string, variant: string | null | undefined, fallback?: string) {
   const own = `var(${componentThemeVar(component, key)}${fallback ? `, ${fallback}` : ''})`;
-  return variant ? `var(${componentThemeVar(component, key, variant)}, ${own})` : own;
+  // The size it is drawn at, ahead of every size: the narrower statement. Behind a variant, which
+  // says what kind of thing this is rather than how big.
+  const sized = `var(${componentSizedVar(component, key)}, ${own})`;
+  return variant ? `var(${componentThemeVar(component, key, variant)}, ${sized})` : sized;
+}
+
+/**
+ * The aliases a sized component's stylesheet declares: for each size, each key pointed at the
+ * theme's variable for that size. See `componentSizedVar`. With `role`, the role's size for that size
+ * too, as `--we-<component>-sized-role-size`.
+ */
+export function componentSizeAliases(component: string, keys: readonly string[], role?: TypeRole): string {
+  return COMPONENT_SIZES.map((size) => {
+    const decls = keys.map(
+      (key) => `${componentSizedVar(component, key)}: var(${componentSizeVar(component, size, key)});`,
+    );
+    if (role && roleTakes(role, 'size'))
+      decls.push(`--we-${component}-sized-role-size: var(${typeRoleSizeVar(role, size)});`);
+    return `:host([size='${size}']) { ${decls.join(' ')} }`;
+  }).join('\n');
 }
 
 /**

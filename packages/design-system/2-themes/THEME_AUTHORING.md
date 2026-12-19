@@ -71,6 +71,13 @@ numbers, and held within 20° of the colour the hue is named for. Text on a pale
 `heading`: headings are a scale of sizes, not one. A role has no defaults: each component keeps what it had for any key left unset, so
 setting `heading.weight` changes heading weights and nothing else.
 
+`caption` is a meta line (a time, a count, a byline), `title` a card's or a row's title, and `code`
+anything set in the mono face; `we-text` takes each as a `variant`.
+
+`size` can also be one value per component size, for a role a design sizes with its controls:
+`"control": { "size": { "sm": "150", "md": "200", "lg": "300" } }`. A size left out keeps the
+component's own default for that size.
+
 `control` is a control's own words — a button's label, a tab, a menu item. What a field holds, and
 its placeholder, is `body`: it is what somebody wrote or chose, so a strong `control` weight makes
 buttons emphatic without setting every field in bold. A field's label is `label`.
@@ -84,6 +91,31 @@ see `retro/vt323.ts`. A theme never fetches a font.
 Shape and density go by family of component: `controlRadius`, `surfaceRadius`, `inputRadius`,
 `avatarRadius`; `controlPaddingX`, `controlGap`, `surfacePadding`, `surfaceGap`, `inputPadding`;
 `borderWidth`, `focusRingWidth`. `spacingScale` and `controlHeightOffset` move the whole scale.
+
+Templates space things by what separates them, and each name is a setting: `tightGap` (an icon and its
+words), `inlineGap` (things side by side in a row), `stackGap` (items in a column) and `regionGap` (a
+page's major blocks). A roomier design is mostly these four.
+
+### Scales
+
+Every step of every scale is the theme's to set, so a design's own values can be the steps a
+template names:
+
+```json
+{
+  "scales": {
+    "space": { "150": "6px", "250": "10px", "300": "12px" },
+    "fontSize": { "100": "12px", "200": "14px" },
+    "radius": { "250": "5px", "400": "8px" },
+    "componentHeight": { "sm": "28px", "md": "34px" }
+  }
+}
+```
+
+`space`, `fontSize`, `radius`, `size`, `componentHeight` and `avatarSize` each take the steps the
+token scale has, half steps included (space 50, 150, 250, 350, 450; type 50, 150, 250, 350; radius
+150 to 650). A step left out keeps its default. Pixels are written as `rem`, so a person's text size
+still moves them.
 
 `shadowIntensity` sets how strong shadows are and which one a surface rests at; `glowIntensity` how
 bright `shadow: 'glow'` is. Shadows are built from the `shadowColor` role, so a coloured shadow is one
@@ -168,6 +200,12 @@ chosen under it while the app previews that side.
 `contrast.more` is the same kind of block, laid over the general more-contrast rule when somebody asks
 for more contrast — for a theme whose colours need saying differently rather than merely firmer.
 
+A design may want quieter text than the recommended contrast floors allow. A theme may pin a role
+below its floor only by listing it: `"belowContrastFloors": ["textMuted", "textFaint"]`. The theme
+list marks such a theme, the contrast tests read the list rather than an exemption table, and a
+person who turns on **Recommended contrast** (or asks for more contrast) gets those pins dropped back
+to the ramp's values, which clear the floors.
+
 Which side is worn, and whether contrast is raised, text enlarged, density changed or motion reduced,
 is **the person's choice and wins over the theme**. Design for every mode; do not try to prevent one.
 
@@ -175,7 +213,7 @@ is **the person's choice and wins over the theme**. Design for every mode; do no
 
 When one component should differ from its family, set it under `components`, by the name it
 registers (`button`, `menu-item`, `card`), with the family's own keys: `radius`, `padding`, `gap`,
-`borderWidth`, `shadow`, `type`, `fill`, `text`, `border`. `hover` and `active` each take a `fill`, a
+`borderWidth`, `shadow`, `type`, `fill`, `text`, `border`, `height`. `hover` and `active` each take a `fill`, a
 `text` and a `border`, for how it looks under the pointer and while pressed. A variant goes one level
 down:
 
@@ -184,6 +222,19 @@ down:
   "components": {
     "badge": { "type": "overline", "radius": "pill" },
     "button": { "variants": { "outline": { "borderWidth": "1.5px" } } }
+  }
+}
+```
+
+`sizes` sets the same keys for one size, for a design that draws a small button differently from a
+large one rather than merely smaller. A size goes ahead of the component's settings for every size,
+and a variant ahead of both:
+
+```json
+{
+  "components": {
+    "button": { "sizes": { "sm": { "height": "28px", "padding": "0 10px" }, "md": { "height": "34px" } } },
+    "icon-tile": { "radius": "8px", "sizes": { "md": { "height": "34px", "iconSize": "18px" } } }
   }
 }
 ```
@@ -205,6 +256,24 @@ removed, `@keyframes` are namespaced, and a space's theme is confined to the spa
   theme's settings and a `tone`.
 - **Never `!important` on a custom property.** A node's `theme` and a person's display preferences
   are applied inline, and `!important` in a stylesheet defeats them.
+
+## Matching a design
+
+To make WE look like a mockup, write a theme, not a template. In order:
+
+1. **Colours.** The mockup's surfaces and text become role pins (`roles`), or a preset and a hue if
+   they are close to one. Text it draws quieter than the floors goes in `belowContrastFloors`.
+2. **Scales.** Its spacing, type sizes and radii become `scales` steps. Give each value the step a
+   template would name for it: the step nearest it, using a half step where two values sit between
+   whole ones.
+3. **Names.** Its recurring spacing relationships become `tightGap`, `inlineGap`, `stackGap`,
+   `regionGap` and `surfacePadding`.
+4. **Type roles.** Its text styles become `typeStyles`: `body`, `title`, `caption`, `label`, `control`,
+   per size where its controls differ.
+5. **Components.** Its control heights, paddings and corners become `components.<name>` and `sizes`.
+
+The template then names components, names and steps, and holds lengths only for layout. A value the
+template still has to write is a gap in the theme's vocabulary: log it rather than pinning it.
 
 ## Built-in themes
 
@@ -275,7 +344,7 @@ face carried in the theme:
 
 ## What a theme cannot do
 
-It cannot fetch anything, reach the app's chrome from a space unless the person lets it, set an exact
-size per control, override a person's display needs, or invent a role or a component key. Each is a
+It cannot fetch anything, reach the app's chrome from a space unless the person lets it, override a
+person's display needs, or invent a role or a component key. Each is a
 decision; the reasons and what to do instead are under "What is not possible" in
 [`docs/architecture/theming.md`](../../../docs/architecture/theming.md).

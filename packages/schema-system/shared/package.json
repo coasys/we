@@ -17,6 +17,7 @@
     "tooltip-audit": "tsx src/cli/tooltip-audit.ts ../../templates ../../app-shell/src/shared/schemas ../../module-system",
     "query-audit": "tsx src/cli/query-audit.ts ../../templates ../../app-shell/src/shared/schemas ../../module-system",
     "absent-audit": "tsx src/cli/absent-audit.ts ../../templates ../../app-shell/src/shared/schemas ../../module-system ../../../bundles",
+    "literal-audit": "tsx src/cli/literal-audit.ts ../../templates ../../app-shell/src/shared/schemas ../../module-system",
     "size-audit": "tsx src/cli/size-audit.ts ../../templates ../../app-shell/src/shared/schemas ../../module-system"
   },
   "bin": {

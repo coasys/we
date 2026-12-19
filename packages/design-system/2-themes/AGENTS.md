@@ -75,13 +75,13 @@ are corrected when the theme is applied — but only where they are left unset.
 
 ### Type roles
 
-`typeStyles` sets how each kind of text looks: `heading`, `body`, `label`, `control`, `badge`, `overline`. Each role takes
+`typeStyles` sets how each kind of text looks: `heading`, `body`, `label`, `control`, `badge`, `overline`, `caption`, `title`, `code`. Each role takes
 `family`, `size`, `weight`, `letterSpacing`, `lineHeight`, `textTransform`, `stretch`, `color` — `color` is a role name. A role holds no defaults:
 each component keeps the value it had for any key the theme leaves unset.
 
 ### Components
 
-`components.<name>` and `components.<name>.variants.<variant>` take `radius`, `padding`, `gap`, `borderWidth`, `iconSize`, `shadow`, `type`, `fill`, `text`, `border`.
+`components.<name>` and `components.<name>.variants.<variant>` take `height`, `radius`, `padding`, `gap`, `borderWidth`, `iconSize`, `shadow`, `type`, `fill`, `text`, `border`.
 `<name>` is what the component registers: a primitive's tag without `we-` (`button`, `menu-item`),
 a component's own name (`card`). `type` names a type role; `fill`, `text` and `border` name colour
 roles. An explicit prop on an element still wins; then the variant, the component, the family, and
@@ -116,6 +116,7 @@ but which mode is worn is the person's, and it applies over every theme, a space
 | --- | --- | --- | --- |
 | `colorScheme` | light, dark, system | yes | Which side of a two-sided theme is worn. |
 | `contrast` | standard, more, system | yes | More separation between text, borders and their ground — the theme's own `contrast.more` where it has one. |
+| `recommendedContrast` | on or off, off by default | no | Every theme held to the recommended contrast floors: the pins a theme lists in `belowContrastFloors` are taken away. On under more contrast. |
 | `textSize` | a multiplier, 1 by default | no | On the theme's own text size. |
 | `density` | compact, normal, roomy | no | How much room things take. |
 | `motion` | full, reduced, system | yes | Reduced stops every transition and animation. |
@@ -158,6 +159,10 @@ but which mode is worn is the person's, and it applies over every theme, a space
 - `controlHeightOffset` — Added to every fixed-height control: `4px` taller, `-4px` shorter.
 - `surfacePadding` — A card's, modal's or drawer's padding.
 - `surfaceGap` — The gap between a surface's children.
+- `tightGap` — The gap between things read as one, `gap: 'tight'`: an icon and its words.
+- `inlineGap` — The gap between things side by side in a row, `gap: 'inline'`.
+- `stackGap` — The gap between items stacked in a column, `gap: 'stack'`: a list's rows, a form's fields.
+- `regionGap` — The gap between a page's or panel's major blocks, `gap: 'region'`.
 - `inputPadding` — A field's padding, as a shorthand.
 - `iconWeight` — The weight every icon is drawn in unless it names its own: thin, light, regular, bold, fill, duotone.
 - `surfaceOpacity` — 0–1, how opaque surfaces are — below 1 for glass.
@@ -173,6 +178,8 @@ but which mode is worn is the person's, and it applies over every theme, a space
 - `texture` — A texture over everything the theme reaches, photographs and type included: `grain` (0–1) drawn from noise, or `image`, a PNG/WebP/JPEG tile it carries as a data: URL; with `blend` (multiply by default), `opacity` and `size`. Never fetched; dropped under more contrast.
 - `fontFaces` — Typefaces the theme carries, as data: URLs, so a family it names can be one nobody has installed.
 - `typeStyles` — How each kind of text looks, by type role.
+- `belowContrastFloors` — The colour roles this theme pins below the recommended contrast floors, knowingly. Recommended contrast (a display preference) takes those pins away.
+- `scales` — The theme's own length for each step of a scale — `space`, `fontSize`, `radius`, `size`, `componentHeight`, `avatarSize` — so a template naming steps matches a design exactly.
 - `components` — One component apart from its family, by its registered name, with the family keys.
 - `light` — What differs on the light side of a two-sided theme.
 - `dark` — What differs on the dark side.

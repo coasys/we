@@ -24,6 +24,7 @@ export const DESIGN_SYSTEM_ELEMENTS: readonly string[] = [
   'we-html',
   'we-icon',
   'we-icon-picker',
+  'we-icon-tile',
   'we-iframe',
   'we-image',
   'we-input',

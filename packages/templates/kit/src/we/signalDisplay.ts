@@ -875,7 +875,6 @@ function fullList(opts: Resolved, as: string, { roster = false }: { roster?: boo
                           // The height of the shortest control, so a name sits on the same line as
                           // the glyph beside it rather than a few pixels above it.
                           height: 'var(--we-component-height-xs)',
-                          display: 'flex',
                           ay: 'center',
                         },
                         children: [{ $: `${as}.name` }],
