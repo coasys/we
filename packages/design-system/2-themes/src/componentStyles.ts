@@ -96,8 +96,8 @@ export function writeTypeStyles(theme: ThemeOverrides, into: Record<string, stri
       // A size per component size is written to its own variables, and the role's one size is left
       // unset: what a size the map leaves out falls back to is the component's own.
       const perSize = key === 'size' && typeof value === 'object' && value !== null;
-      into[typeRoleVar(role, key)] =
-        value === undefined || value === '' || perSize ? 'initial' : TYPE_VALUE[key](String(value));
+      const flat = perSize ? undefined : (value as string | number | undefined);
+      into[typeRoleVar(role, key)] = flat === undefined || flat === '' ? 'initial' : TYPE_VALUE[key](String(flat));
       if (key !== 'size') continue;
       for (const size of COMPONENT_SIZES) {
         const one = perSize ? (value as Partial<Record<string, string>>)[size] : undefined;
