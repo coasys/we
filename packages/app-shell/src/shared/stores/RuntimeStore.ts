@@ -411,7 +411,6 @@ export function createRuntimeStore(deps: RuntimeStoreDeps): RuntimeStore {
     // The reachability step's Verify checks the same files the server-settings save checks.
     checkServerFiles: () => hostingServer.checkServerFiles(),
     live: () => shell.activeView() === 'settings',
-    now: platform.now,
   });
   const payout = createHostingPayout({
     reactivity,

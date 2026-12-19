@@ -320,9 +320,10 @@ export function createHosting(deps: HostingDeps): HostingMembers {
   const [models, setModels] = r.signal<HostingModel[]>([]);
   const [rawHistory, setRawHistory] = r.signal<HostingHistory | null>(null);
   const [rawWallet, setRawWallet] = r.signal<HostingWallet | null>(null);
-  const clock = deps.now ?? (() => Number.NaN);
+  /** The platform's clock read now, for when users were read; the dashboard's ticking `clock` is below. */
+  const readClock = deps.now ?? (() => Number.NaN);
   /** When users were last read: "last seen" is measured against it, so it moves with each read. */
-  const [readAt, setReadAt] = r.signal(clock());
+  const [readAt, setReadAt] = r.signal(readClock());
   const [payout, setPayout] = r.signal(deps.storage?.getItem(HOSTING_PAYOUT_ADDRESS_KEY) ?? '');
   const [transfer, setTransfer] = r.signal<TransferReview | null>(null);
   /** The ledger's names, or null on a node with none. */
@@ -635,7 +636,7 @@ export function createHosting(deps: HostingDeps): HostingMembers {
       if (answers[3].status === 'fulfilled') {
         setUsers(answers[3].value);
         setUsersRead(true);
-        setReadAt(clock());
+        setReadAt(readClock());
         // A hosted user's payout address may have changed since the review.
         setTransfer(null);
       }
@@ -706,7 +707,7 @@ export function createHosting(deps: HostingDeps): HostingMembers {
     const next = await port.users();
     if (!current()) return;
     setUsers(next);
-    setReadAt(clock());
+    setReadAt(readClock());
   }
   // The open page's quiet refresh: users and wallet only, outside `run`, so forms are not disabled
   // every minute. A failed read keeps what was shown; the next full load reports it.
@@ -723,7 +724,7 @@ export function createHosting(deps: HostingDeps): HostingMembers {
         .then((next) => {
           if (!current()) return;
           setUsers(next);
-          setReadAt(clock());
+          setReadAt(readClock());
         })
         .catch(() => undefined);
       const ledger = port.ledger;

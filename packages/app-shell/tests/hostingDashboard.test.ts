@@ -28,6 +28,7 @@ const rate = (key: string, saved: number | null): HostingRateRow => ({
   unit: 'per token',
   saved,
   effective: saved ?? 0,
+  plain: `${saved ?? 0}`,
   suggested: 0.05,
   summary: '',
 });

@@ -137,7 +137,6 @@ describe.each(reactivityPorts)('hosting under %s', (_, makePort) => {
           port: active,
           desktop,
           timers: globalThis,
-          now,
           credential,
           index,
           checkServerFiles,
