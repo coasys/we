@@ -200,7 +200,9 @@ export function createShellViews(deps: {
       // person expects of somewhere they were half-way through configuring.
       setPendingPath(path ?? lastShellPath[id] ?? null);
       setOpenRequests(untrackedCount() + 1);
-      setViewRoute(path ?? lastShellPath[id] ?? null);
+      // `viewRoute` is not committed here: it is where the view's router says it stands, published
+      // only by `rememberShellPath` once the router reports it — an ask is not an arrival, and a
+      // refused or never-landing move would otherwise read as somewhere nobody is.
       setActiveView(id);
     },
     closeView: () => setActiveView(''),

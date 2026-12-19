@@ -173,6 +173,9 @@ export function createAd4mDatasetLifecycle(
         const established = ownDid === null && did !== null;
         ownDid = did;
         if (established) for (const listener of ownDidListeners) listener();
+        // An answered read naming no DID yet — the agent is still being made — is not the
+        // answer either: the next caller asks again rather than unfiltering for good.
+        if (did === null) ownDidRead = undefined;
       })
       .catch(() => {
         // A failed read is not an answer: the next caller tries again rather than hiding nothing.
@@ -507,6 +510,8 @@ export function createAd4mDatasetLifecycle(
           if (!now.has(id)) {
             // A removal already announced is no longer one `reconcileDelivered` owes the caller.
             reconciled.add(id);
+            // A handler may unsubscribe inside its own call: nothing further is dispatched then.
+            if (released) return;
             handlers.onRemoved?.(id);
           }
         for (const [id, ref] of now) {
@@ -514,8 +519,10 @@ export function createAd4mDatasetLifecycle(
           if (!was) {
             // Back in view: being hidden again would be a removal this subscription is owed afresh.
             reconciled.delete(id);
+            if (released) return;
             handlers.onAdded?.(ref);
           } else if (was.name !== ref.name || was.sharedUri !== ref.sharedUri || was.syncState !== ref.syncState) {
+            if (released) return;
             handlers.onUpdated?.(ref);
           }
         }
@@ -530,6 +537,7 @@ export function createAd4mDatasetLifecycle(
         for (const ref of returned.values()) {
           if (!shown.has(ref.id) && !previous?.has(ref.id) && !reconciled.has(ref.id)) {
             reconciled.add(ref.id);
+            if (released) return;
             handlers.onRemoved?.(ref.id);
           }
         }
@@ -570,9 +578,12 @@ export function createAd4mDatasetLifecycle(
           settled = true;
           // A handler may unsubscribe while its own event is on the stack: stop the replay then.
           for (const seen of queued) {
-            if (released) return;
+            if (released) break;
             compare(seen);
           }
+          // Replayed, they are the live callback's to forget: the array it still closes over holds
+          // no more snapshots of a startup long past.
+          queued.length = 0;
         };
         void ownDidWithin(OWN_DID_WAIT_MS).then((outcome) => {
           if (outcome === 'settled') {

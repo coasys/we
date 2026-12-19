@@ -319,6 +319,8 @@ function mount(name: string, width: number, scale?: number): void {
   disposeMount = () => {
     stopCover();
     disposeRender();
+    // Fixture stores' own teardown — timers and the like the render tree does not own.
+    scenario.dispose?.();
   };
 }
 

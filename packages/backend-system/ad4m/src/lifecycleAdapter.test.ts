@@ -780,6 +780,26 @@ describe('datasets over the SDK’s perspective list', () => {
     expect(heard).toEqual([['removed', 'hosted']]);
   });
 
+  it('asks the agent DID again after an answer that held none yet', async () => {
+    // The agent is still being made on the first read: a DID-less answer, not an error — and not
+    // "no DID" either, so the read is retried rather than left unfiltered for good.
+    const me = vi.fn().mockResolvedValueOnce({ did: null }).mockResolvedValue({ did: DID });
+    const mine = queryable({ ...wirePerspective('mine', 'Mine'), owners: [DID] });
+    const hosted = queryable({ ...wirePerspective('hosted', 'Somebody else'), owners: ['did:key:zHostedUser'] });
+    const live = liveList([mine, hosted]);
+    const client = {
+      agent: { me },
+      perspective: { all: () => live },
+    };
+    const lifecycle = createAd4mDatasetLifecycle(client as unknown as Ad4mClient);
+
+    // An unanswered DID filters nothing rather than the wrong thing.
+    expect((await lifecycle.list()).map((d) => d.id)).toEqual(['mine', 'hosted']);
+    // A DID-less answer did not close the read: the next list asks again and now filters.
+    expect((await lifecycle.list()).map((d) => d.id)).toEqual(['mine']);
+    expect(me).toHaveBeenCalledTimes(2);
+  });
+
   it('announces a filtered returned ref to every open subscription, not only the first to reconcile', async () => {
     let reads = 0;
     const executor = connectToFakeExecutor(

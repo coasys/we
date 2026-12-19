@@ -313,7 +313,8 @@ describe.each(reactivityPorts)('hosting under %s', (_, makePort) => {
     await first.flow.hostingVerifyReachability('https://host.example');
     first.flow.hostingWizardContinue();
     expect(first.flow.hostingWizard().step).toBe('dashboard');
-    expect(storage.get(HOSTING_SETUP_DONE_KEY)).toBe('true');
+    // The marker is bound to the verified address — an unbound draft cannot reopen the dashboard.
+    expect(storage.get(HOSTING_SETUP_DONE_KEY)).toBe('https://host.example');
 
     // App restarted: a new store over the same node (hosting on, free mode) and the same device
     // storage. The address check fails this time; the setup must not come back for it.
@@ -1524,6 +1525,17 @@ describe.each(reactivityPorts)('hosting under %s', (_, makePort) => {
     });
     await saved.flow.hostingSetPayoutAddress(address);
     expect(saved.flow.hostingWizard().progress).toContain('saved on this device');
+    // A storage port that cannot say whether the write was durable claims neither direction.
+    const quiet = new Map<string, string>();
+    const neutral = mount(true, undefined, {
+      getItem: (k) => quiet.get(k) ?? null,
+      setItem: (k, v) => void quiet.set(k, v),
+      removeItem: (k) => void quiet.delete(k),
+    });
+    await neutral.flow.hostingSetPayoutAddress(address);
+    expect(neutral.flow.hostingWizard().progress).toBe('Payout address set.');
+    await neutral.flow.hostingSetPayoutAddress('');
+    expect(neutral.flow.hostingWizard().progress).toBe('Payout address cleared.');
   });
   it('drops a per-user re-read that lands after the connection changed', async () => {
     const { flow, node, setActive } = mount();
@@ -1540,6 +1552,183 @@ describe.each(reactivityPorts)('hosting under %s', (_, makePort) => {
     ]);
     await pending;
     expect(flow.hostingUserRows()).toEqual([]);
+  });
+  it('answers cancelled — not done — when the connection changes before the write is sent', async () => {
+    const { flow, node, setActive } = mount();
+    // A committed write whose re-read failed leaves the stale guard: the next per-user write must
+    // read the list first.
+    vi.mocked(node.users).mockResolvedValue([
+      { email: 't@x.z', id: 'did:t', lastSeen: null, credits: '1', freeAccess: false, walletAddress: null },
+    ]);
+    await flow.hostingLoad();
+    vi.mocked(node.users).mockRejectedValueOnce(new Error('read down'));
+    await flow.hostingSetUserCredits('did:t', '5');
+    // The required pre-write refresh is still out when the connection moves to another node…
+    let release!: (users: HostingUser[]) => void;
+    vi.mocked(node.users).mockImplementationOnce(() => new Promise((res) => (release = res)));
+    const pending = flow.hostingSetUserFreeAccess('did:t', true);
+    await vi.waitFor(() => expect(node.users).toHaveBeenCalledTimes(3));
+    setActive(port());
+    release([]);
+    // …the write was never sent, and the answer says so — a `done` would claim a change nothing ran.
+    expect(await pending).toMatchObject({ status: 'refused', why: 'cancelled' });
+    expect(node.setUserFreeAccess).not.toHaveBeenCalled();
+  });
+  it('refuses a write made on a list it could not re-read: `stale`, the values shown now current', async () => {
+    const { flow, node } = mount();
+    // A committed write whose re-read failed marks the list stale; the next per-user write must
+    // read first — and that read succeeding is what refuses it: the rows moved under the form.
+    vi.mocked(node.users).mockResolvedValue([
+      { email: 't@x.z', id: 'did:t', lastSeen: null, credits: '1', freeAccess: false, walletAddress: null },
+    ]);
+    await flow.hostingLoad();
+    vi.mocked(node.users).mockRejectedValueOnce(new Error('read down'));
+    await flow.hostingSetUserCredits('did:t', '5');
+    vi.mocked(node.users).mockResolvedValue([
+      { email: 't@x.z', id: 'did:t', lastSeen: null, credits: '5', freeAccess: false, walletAddress: null },
+    ]);
+    const outcome = await flow.hostingSetUserFreeAccess('did:t', true);
+    expect(outcome).toMatchObject({ status: 'refused', why: 'stale' });
+    expect(node.setUserFreeAccess).not.toHaveBeenCalled();
+    // The rows hold what the refusing read brought — a 'stale' refusal is why the template closes.
+    expect(flow.hostingUserRows()[0].credits).toBe('5');
+  });
+  it('answers pending — not done — when the write committed but the connection changed', async () => {
+    const { flow, node, setActive } = mount();
+    await flow.hostingLoad();
+    let release!: (users: HostingUser[]) => void;
+    vi.mocked(node.users).mockImplementationOnce(() => new Promise((res) => (release = res)));
+    const pending = flow.hostingSetUserCredits('did:t', '7');
+    await vi.waitFor(() => expect(node.setUserCredits).toHaveBeenCalledWith('did:t', 7));
+    setActive(port());
+    release([]);
+    // The write is the old port's, acknowledged or not — this connection cannot confirm it.
+    expect(await pending).toMatchObject({ status: 'pending', why: 'unconfirmed' });
+  });
+  it('holds an acknowledged switch until a post-commit read — a pre-commit one settles nothing', async () => {
+    const hosted = (id: string, freeAccess = false): HostingUser => ({
+      id,
+      email: null,
+      lastSeen: null,
+      credits: '0',
+      freeAccess,
+      walletAddress: null,
+    });
+    let tick!: () => void;
+    const timers = {
+      ...globalThis,
+      setInterval: vi.fn((cb: () => void, ms?: number) => {
+        if (ms === HOSTING_POLL_MS) tick = cb;
+        return 1 as never;
+      }),
+      clearInterval: vi.fn(),
+    };
+    const { flow, node } = mount(true, undefined, undefined, true, undefined, { live: () => true, timers });
+    await flow.hostingSetEnabled(true);
+    vi.mocked(node.users).mockResolvedValue([hosted('did:t')]);
+    await flow.hostingLoad();
+    // The poll's users read is issued before the write commits; it lands after it, carrying
+    // pre-write rows.
+    const releases: Array<(users: HostingUser[]) => void> = [];
+    vi.mocked(node.users).mockImplementation(() => new Promise((res) => releases.push(res)));
+    tick();
+    const pending = flow.hostingSetUserFreeAccess('did:t', true);
+    await vi.waitFor(() => expect(releases.length).toBe(2));
+    releases[0]([hosted('did:t')]); // issued pre-commit: its old flag cannot settle the pending one
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(flow.hostingUserRows()[0].freeAccess).toBe(true);
+    releases[1]([hosted('did:t', true)]); // the post-commit re-read settles it
+    expect(await pending).toMatchObject({ status: 'done' });
+    expect(flow.hostingUserRows()[0]).toMatchObject({ freeAccess: true, metered: false });
+  });
+  it('puts the free-access switch back when the node refuses the write', async () => {
+    const { flow, node } = mount();
+    // we-switch flips its own checked property before dispatching: the store mirrors the
+    // optimistic value so the refusal's rollback is a real write back to the confirmed mode.
+    vi.mocked(node.setFreeAccess).mockRejectedValueOnce(new Error('admin credential required'));
+    await flow.hostingSetFreeAccess(true);
+    expect(flow.hostingError()).toBe('admin credential required');
+    expect(flow.hostingFreeAccess()).toBe(false);
+    // And the other way: a confirmed on-mode holds through a refused off-write.
+    vi.mocked(node.freeAccess).mockResolvedValue(true);
+    await flow.hostingLoad();
+    expect(flow.hostingFreeAccess()).toBe(true);
+    vi.mocked(node.setFreeAccess).mockRejectedValueOnce(new Error('admin credential required'));
+    await flow.hostingSetFreeAccess(false);
+    expect(flow.hostingFreeAccess()).toBe(true);
+  });
+  it('names where an off→on came from: a read opens the dashboard, the Settings enable the node page', async () => {
+    const { flow, node } = mount();
+    // The enabled answer stands once; the port's own `on` takes over again so the writes below
+    // read back what they wrote.
+    vi.mocked(node.hostingEnabled).mockResolvedValueOnce(true);
+    await flow.hostingLoad();
+    // Learned from the node rather than enabled through the action: the host view's first page is
+    // the dashboard, so the transition source is "not the Settings switch".
+    expect(flow.hostingEnabledFromSettings()).toBe(false);
+    await flow.hostingSetEnabled(false);
+    await flow.hostingSetEnabled(true);
+    expect(flow.hostingEnabledFromSettings()).toBe(true);
+  });
+  it('leaves host mode the moment the connection moves, not when the new node answers', async () => {
+    const { flow, setActive } = mount();
+    await flow.hostingSetEnabled(true);
+    expect(flow.hostMode()).toBe(true);
+    // The new node has answered nothing yet: the old answer no longer holds it open.
+    setActive(port());
+    expect(flow.hostMode()).toBe(false);
+  });
+  it('reopens the setup when the stored address is not the one the done-marker was bound to', async () => {
+    const at = (url: string, marker: string) => {
+      const storage = new Map([
+        [HOSTING_PUBLIC_URL_KEY, url],
+        [HOSTING_SETUP_DONE_KEY, marker],
+      ]);
+      const { flow, node } = mount(true, undefined, storage);
+      vi.mocked(node.hostingEnabled).mockResolvedValue(true);
+      vi.mocked(node.freeAccess).mockResolvedValue(true);
+      // The stored address never verifies here, so the step answers the marker alone: an address
+      // that re-verifies lands on the dashboard through reachability either way.
+      vi.mocked(node.checkReachable!).mockRejectedValue(new Error('WSS did not answer within 10 s'));
+      return flow;
+    };
+    // A different stored URL than the marker's: the setup was never finished for this address, so
+    // it comes back rather than opening the dashboard on an unverified one.
+    const moved = at('https://host.example', 'https://other.example');
+    await moved.hostingLoad();
+    expect(moved.hostingWizard().step).not.toBe('dashboard');
+    // The marker's own address — and a legacy 'true' marker — do skip the setup: a finished setup
+    // opens on the dashboard, where the unverified address is a warning rather than a step.
+    const bound = at('https://host.example', 'https://host.example');
+    await bound.hostingLoad();
+    expect(bound.hostingWizard().step).toBe('dashboard');
+    const legacy = at('https://host.example', 'true');
+    await legacy.hostingLoad();
+    expect(legacy.hostingWizard().step).toBe('dashboard');
+  });
+  it('never stores an address the endpoint check refused — a draft reaches storage only verified', async () => {
+    const storage = new Map<string, string>();
+    const { flow, node } = mount(true, undefined, storage);
+    await flow.hostingSetEnabled(true);
+    vi.mocked(node.checkReachable!).mockRejectedValueOnce(new Error('WSS did not answer within 10 s'));
+    await flow.hostingVerifyReachability('https://host.example');
+    expect(storage.has(HOSTING_PUBLIC_URL_KEY)).toBe(false);
+    // And the verified one is what lands in storage, bound to the marker.
+    vi.mocked(node.checkReachable!).mockResolvedValueOnce({ https: 'https://host.example', reach: 'public' });
+    await flow.hostingVerifyReachability('https://host.example');
+    expect(storage.get(HOSTING_PUBLIC_URL_KEY)).toBe('https://host.example');
+  });
+  it('clears the dashboard’s error line when the read that failed recovers', async () => {
+    const { flow, node } = mount();
+    vi.mocked(node.users).mockRejectedValueOnce(new Error('users down'));
+    await flow.hostingLoad();
+    expect(flow.hostingError()).toContain('users down');
+    vi.mocked(node.users).mockResolvedValue([
+      { email: 'x@y.z', id: 'did:x', lastSeen: null, credits: '1', freeAccess: false, walletAddress: null },
+    ]);
+    await flow.hostingLoad();
+    // The joined error is rebuilt from the reads that still fail — here, none.
+    expect(flow.hostingError()).toBe('');
   });
   it('keeps a payout address on this device and refuses a non-address', async () => {
     const storage = new Map<string, string>();

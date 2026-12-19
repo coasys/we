@@ -361,8 +361,11 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       await expectPolling();
     });
 
-    /** The Settings page for the docked panel's own space, opened over the panel. */
-    const openPage = ({ shell }: BuiltShell) => shell.openView('settings', '/spaces/space?id=ds-a');
+    /** The Settings page for the docked panel's own space, opened over the panel — and landed there, as the overlay's router reports it. */
+    const openPage = ({ shell }: BuiltShell) => {
+      shell.openView('settings', '/spaces/space?id=ds-a');
+      shell.rememberShellPath('/spaces/space?id=ds-a');
+    };
 
     it('reads nothing while the Settings page for its space is on another tab', async () => {
       const { chrome, settle, expectStopped } = await openStatus();

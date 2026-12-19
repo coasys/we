@@ -50,11 +50,9 @@ export function countableEntries(history: HostingHistory, unit: string): ReadEnt
   );
 }
 
-/** Says what a total covers: the loaded history page only. */
+/** Says what a total covers: the loaded history page only — a loaded page with no entries is not "not loaded". */
 export function historyScope(history: HostingHistory): string {
-  return history.entries.length > 0
-    ? `Loaded wallet entries: ${history.entries.length}.`
-    : 'No wallet history loaded yet.';
+  return `Loaded wallet entries: ${history.entries.length}.`;
 }
 
 /** A ledger date as a local `2026-12-14 19:05`; empty when absent, unchanged when it is not a date. */

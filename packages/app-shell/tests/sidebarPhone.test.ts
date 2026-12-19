@@ -122,6 +122,39 @@ describe.each(apps)('$name at phone width', ({ tree, frame }) => {
   });
 });
 
+describe('the mark at the top of the rail', () => {
+  /*
+    In host mode there is no About view, so the mark is not a control — it sits still. In personal
+    mode it is a labeled button (a bare `we-button` named About), since a Column's onClick is not
+    reachable from a keyboard.
+  */
+  const mark = walk(sidebar).find(
+    (n) =>
+      n.type === '$if' &&
+      JSON.stringify(props(n).condition).includes('weApp.runtime.hostMode') &&
+      JSON.stringify(props(n).else).includes('"label":"About"'),
+  )!;
+
+  it('is a static mark while hosting, a named About button in personal mode', () => {
+    expect(mark).toBeDefined();
+    const then = JSON.stringify(props(mark).then);
+    expect(then).not.toContain('openView');
+    const button = walk(props(mark).else).find((n) => n.type === 'we-button')!;
+    expect(props(button).label).toBe('About');
+    expect(props(button).variant).toBe('bare');
+    expect(JSON.stringify(props(button).onClick)).toContain('"$invoke":"shell.openView","args":["about"]');
+  });
+
+  it('carries no click on the box around it — the control is the button', () => {
+    // The old shape was a Column with a cursor/onClick: the mark's gate is its only control now —
+    // nothing wrapping it answers a press.
+    const around = walk(sidebar).find((n) => Array.isArray(n.children) && n.children.includes(mark));
+    expect(around).toBeDefined();
+    expect(props(around!).onClick).toBeUndefined();
+    expect(props(around!).cursor).toBeUndefined();
+  });
+});
+
 describe('the Coasys app’s person menu at phone width', () => {
   const menu = walk(coasysApp).find((n) => n.type === 'DropdownMenu' && JSON.stringify(n).includes("'profile'"))!;
 

@@ -26,9 +26,10 @@ export const HOST_RAIL_PAGES: readonly { label: string; icon: string; path: stri
 
 const IN_HOST = "shell.activeView == 'host'";
 const PATH = "(shell.viewPath ?? '/')";
-// Exact page or a query suffix only: `/users/extra` is no host page (the `*` route draws the
-// dashboard), so a descendant path must not light the row — the selection would lie about the page.
-const at = (path: string) => `(${PATH} == '${path}' || startsWith(${PATH}, '${path}?'))`;
+// Exact page, one trailing slash (the router still renders the page), or a query suffix only:
+// `/users/extra` is no host page (the `*` route draws the dashboard), so a descendant path must
+// not light the row — the selection would lie about the page.
+const at = (path: string) => `(${PATH} == '${path}' || ${PATH} == '${path}/' || startsWith(${PATH}, '${path}?'))`;
 
 /** Whether the host view stands on `path`; the dashboard on any path no other host page claims. */
 function onPage(path: string): SchemaProp {

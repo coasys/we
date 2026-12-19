@@ -960,17 +960,51 @@ const sendCard: SchemaNode = card(
       'weApp.runtime.hostingTransferReview',
       stack([
         { type: 'we-alert', props: { tone: 'warning' }, children: [body(value('hostingTransferReview'))] },
-        field('Type SEND to confirm', 'hostingTransferConfirm'),
+        // The typed SEND is bound to the review it was typed under: a review that replaces it —
+        // Send now included — asks for its own.
+        {
+          type: 'we-form-field',
+          props: { label: 'Type SEND to confirm' },
+          children: [
+            {
+              type: 'we-input',
+              props: {
+                type: 'text',
+                value: { $: 'local.hostingTransferConfirm' },
+                disabled: value('hostingWizard.busy'),
+                onInput: [
+                  { $setLocal: 'hostingTransferConfirm', value: { $: 'event.detail' } },
+                  { $setLocal: 'hostingTransferConfirmFor', value: value('hostingTransferReview') },
+                ],
+              },
+            },
+          ],
+        },
         row([
           button(ledgerText('Send {unit}'), 'hostingConfirmTransfer', [{ $: 'local.hostingTransferConfirm' }], {
             variant: 'solid',
-            disabled: { $: "weApp.runtime.hostingWizard.busy || local.hostingTransferConfirm != 'SEND'" },
+            disabled: {
+              $: "weApp.runtime.hostingWizard.busy || local.hostingTransferConfirm != 'SEND' || local.hostingTransferConfirmFor != weApp.runtime.hostingTransferReview",
+            },
             onClick: [
               { $invoke: 'weApp.runtime.hostingConfirmTransfer', args: [{ $: 'local.hostingTransferConfirm' }] },
               { $setLocal: 'hostingTransferConfirm', value: '' },
+              { $setLocal: 'hostingTransferConfirmFor', value: '' },
             ],
           }),
-          button('Cancel', 'hostingCancelTransfer', [], { variant: 'ghost' }),
+          {
+            type: 'we-button',
+            props: {
+              variant: 'ghost',
+              size: 'sm',
+              onClick: [
+                { $invoke: 'weApp.runtime.hostingCancelTransfer' },
+                { $setLocal: 'hostingTransferConfirm', value: '' },
+                { $setLocal: 'hostingTransferConfirmFor', value: '' },
+              ],
+            },
+            children: ['Cancel'],
+          },
         ]),
       ]),
     ),
@@ -1032,9 +1066,13 @@ const walletBody: SchemaNode = card(
     },
     when('weApp.runtime.hostingWalletView.proposed', body(value('hostingWalletView.proposed'))),
     when('weApp.runtime.hostingWalletView.feesOwed', body(value('hostingWalletView.feesOwed'))),
-    body({
-      $: '`In: ${weApp.runtime.hostingWalletView.incoming.total} (${weApp.runtime.hostingWalletView.incoming.count}) · Out: ${weApp.runtime.hostingWalletView.outgoing.total} (${weApp.runtime.hostingWalletView.outgoing.count})`',
-    }),
+    // Totals over the loaded history page only — before a page is read they are not zero.
+    when(
+      'weApp.runtime.hostingWalletView.historyRead',
+      body({
+        $: '`In: ${weApp.runtime.hostingWalletView.incoming.total} (${weApp.runtime.hostingWalletView.incoming.count}) · Out: ${weApp.runtime.hostingWalletView.outgoing.total} (${weApp.runtime.hostingWalletView.outgoing.count})`',
+      }),
+    ),
     hint(value('hostingWalletView.scope')),
     hint('Incoming payments may include gifts or refunds. This is not a lifetime hosting-earnings statement.'),
     when(
@@ -1089,6 +1127,8 @@ export const sendSection: SchemaNode = {
     hostingTransferTo: { type: 'string' as const, initial: '' },
     hostingTransferAmount: { type: 'string' as const, initial: '' },
     hostingTransferConfirm: { type: 'string' as const, initial: '' },
+    // The review text the typed SEND belongs to — a replaced review is not confirmed by it.
+    hostingTransferConfirmFor: { type: 'string' as const, initial: '' },
   },
 };
 
