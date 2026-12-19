@@ -139,13 +139,13 @@ describe('the pinned V4 transcript', () => {
     });
   }
 
-  it('replaces the film for the next utterances and then resumes where the film was', async () => {
+  it('is said once in place of the film, and the next call hears the film from its first line', async () => {
     stub = await startStubLlm();
     expect(await utterance()).toBe(TRANSCRIPT[0]);
     stub.pinTranscript(V4_CALL.lines);
     expect(await utterance()).toBe(V4_CALL.lines[0]);
-    expect(await utterance()).toBe(V4_CALL.lines[0]);
-    stub.pinTranscript(null);
-    expect(await utterance()).toBe(TRANSCRIPT[1]);
+    expect(await utterance()).toBe('');
+    stub.pinTranscript(TRANSCRIPT);
+    expect(await utterance()).toBe(TRANSCRIPT[0]);
   });
 });
