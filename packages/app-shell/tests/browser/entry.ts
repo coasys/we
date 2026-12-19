@@ -25,6 +25,7 @@ import { registerShellDocks, SHELL_DOCK_STORE_ID, SPACE_SETTINGS_DOCK_ID } from 
 import { provideChromeBag, provideTemplateBag } from '@shared/registries/templateBag';
 import { setTemplatePanels } from '@shared/registries/templatePanels';
 import {
+  APP_TIER,
   buildTemplateBag,
   CHROME_TIER,
   CONTRACT_HOMES,
@@ -269,10 +270,13 @@ function mount(name: string, width: number, scale?: number): void {
     fetch: () => {},
   };
   // A scenario about the trust boundary renders against what a space template is actually handed.
+  // `app`: what a bundle the deployment builds in is drawn with (`APP_TIER`), the Coasys app among them.
   const bag =
     scenario.bag === 'space'
       ? buildTemplateBag(stores, { grants: SPACE_TIER, gesture: 'enforce' })
-      : underTemplateNames(stores);
+      : scenario.bag === 'app'
+        ? buildTemplateBag(stores, { grants: APP_TIER })
+        : underTemplateNames(stores);
   /*
     The block host, as the app gives one (`TemplateProvider`): who a mention names, from the same
     profiles the scenario seeds. Without it a mention's hover card has nobody to show.

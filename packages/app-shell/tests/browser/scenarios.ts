@@ -131,7 +131,7 @@ export interface Scenario {
    * `space` renders against the bag a space template is given — the tier's grants, and the gesture
    * gate enforcing — rather than the raw stores. For a scenario about the trust boundary.
    */
-  bag?: 'space';
+  bag?: 'space' | 'app';
   /**
    * `chrome` renders with the chrome registry, and lends the chrome bag over the scenario's stores as
    * the app does, for a tree that places one of WE's own parts (`HostPartBody`).
@@ -5468,6 +5468,16 @@ const hostModeApp = (
   };
 };
 
+/**
+ * The Coasys rail alone, drawn as the real app draws it: with the bag a built-in bundle's app gets
+ * (`APP_TIER`), not WE's chrome bag. What the rail reads must be in that tier, or it shows spaces in
+ * host mode — which is how the Coasys build looked while `hostMode` was a `runtime-admin` member.
+ */
+const hostModeCoasysRail = (scale?: number): Scenario => {
+  const app = hostModeApp('coasys', '/', scale);
+  return { ...app, registry: undefined, bag: 'app', node: { ...app.node, children: [app.node.children![0]] } };
+};
+
 /** Real hosting store plus an executor that refuses the custody/multi-user combination. */
 const hostingBlocked = (legacyRefusal = true): Scenario => {
   let hostingOn = false;
@@ -5978,6 +5988,7 @@ export const scenarios: Record<string, (scale?: number) => Scenario> = {
   'host-mode-app:stop': (scale) => hostModeApp('coasys', '/stop', scale),
   'host-mode-app:node-no-address': (scale) => hostModeApp('coasys', '/node', scale, { reach: 'none' }),
   'host-mode-app:node-unverified': (scale) => hostModeApp('coasys', '/node', scale, { reach: 'unverified' }),
+  'host-mode-app:coasys-rail': (scale) => hostModeCoasysRail(scale),
   'host-mode-app:we-dashboard': (scale) => hostModeApp('we', '/', scale),
   'hosting:error': () => hostingSettings('verify', { failed: true }),
   'overlay:scroll': overlayScroll,
