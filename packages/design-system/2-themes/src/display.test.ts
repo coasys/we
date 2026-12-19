@@ -140,8 +140,7 @@ describe('a two-sided theme under a preview', () => {
 
 describe('recommended contrast', () => {
   const theme: ThemeOverrides = {
-    belowContrastFloors: ['textMuted'],
-    roles: { textMuted: 'oklch(0.6 0 0)', accent: 'oklch(0.6 0.2 250)' },
+    roles: { textMuted: 'oklch(0.85 0 0)', accent: 'oklch(0.6 0.2 250)' },
   };
 
   it('shows a theme as designed by default', () => {

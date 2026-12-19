@@ -707,7 +707,18 @@ export function setThemeLive(live: boolean): void {
   liveRoots.clear();
 }
 
-onDisplayChange(() => {
+/*
+  Re-apply every themed root when the person's display needs change. Registered on the first apply,
+  not at load: display.ts measures contrast through this module, so the two load each other.
+*/
+let followingDisplay = false;
+function followDisplay(): void {
+  if (followingDisplay) return;
+  followingDisplay = true;
+  onDisplayChange(reapplyAll);
+}
+
+function reapplyAll(): void {
   for (const ref of appliedRoots) {
     const root = ref.deref();
     const applied = root && appliedThemes.get(root);
@@ -717,11 +728,12 @@ onDisplayChange(() => {
     }
     applyThemeVars(root, applied.theme, applied.options);
   }
-});
+}
 
 export function applyThemeVars(root: HTMLElement, asked: ThemeOverrides, options?: ApplyThemeOptions): void {
   // The person's display needs over whatever was asked for — here, so no caller can leave them out.
   // See display.ts.
+  followDisplay();
   if (!appliedThemes.has(root) && typeof WeakRef === 'function') appliedRoots.add(new WeakRef(root));
   appliedThemes.set(root, { theme: asked, options });
   const display = currentDisplay();

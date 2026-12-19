@@ -200,11 +200,12 @@ chosen under it while the app previews that side.
 `contrast.more` is the same kind of block, laid over the general more-contrast rule when somebody asks
 for more contrast — for a theme whose colours need saying differently rather than merely firmer.
 
-A design may want quieter text than the recommended contrast floors allow. A theme may pin a role
-below its floor only by listing it: `"belowContrastFloors": ["textMuted", "textFaint"]`. The theme
-list marks such a theme, the contrast tests read the list rather than an exemption table, and a
-person who turns on **Recommended contrast** (or asks for more contrast) gets those pins dropped back
-to the ramp's values, which clear the floors.
+A design may want quieter text than the recommended contrast floors allow, and a theme may pin a role
+below its floor: nothing has to be declared. WE measures each pinned role against the roles it is read
+on. The theme list marks a theme that goes below, and a person who turns on **Recommended contrast**
+(or asks for more contrast) gets the pins that fall short dropped back to the ramp's values, which
+clear the floors. Where a foreground and its background are both pinned, the foreground is the one
+dropped: the surface is the design, the words on it are what must be read.
 
 Which side is worn, and whether contrast is raised, text enlarged, density changed or motion reduced,
 is **the person's choice and wins over the theme**. Design for every mode; do not try to prevent one.
@@ -268,7 +269,8 @@ length the design's component CSS writes by hand is still yours to place, by the
 In order:
 
 1. **Colours.** The mockup's surfaces and text become role pins (`roles`), or a preset and a hue if
-   they are close to one. Text it draws quieter than the floors goes in `belowContrastFloors`.
+   they are close to one. Text it draws quieter than the floors can be pinned as drawn: the theme
+   list will mark it, and Recommended contrast will hold it to the floors for whoever needs that.
 2. **Scales.** Its spacing, type sizes and radii become `scales` steps. Give each value the step a
    template would name for it: the step nearest it, using a half step where two values sit between
    whole ones.

@@ -14,6 +14,7 @@
  * "Follow the system" is the default on the three axes the operating system has a signal for —
  * `prefers-color-scheme`, `prefers-contrast`, `prefers-reduced-motion` — and is resolved here, live.
  */
+import { rolesBelowFloors } from './contrastCheck';
 import type { ThemeOverrides } from './overrides';
 import { type ThemeSideName, withThemeSide } from './sides';
 
@@ -23,8 +24,8 @@ export interface DisplayPreferences {
   /** `more` raises the separation between text, borders and what is behind them. */
   contrast?: 'standard' | 'more' | 'system';
   /**
-   * Hold every theme to the recommended contrast floors: a theme's pins below them (its
-   * `belowContrastFloors`) are taken away. Off by default, so a theme is seen as it was designed;
+   * Hold every theme to the recommended contrast floors: the roles a theme pins below them, as
+   * measured, are taken away. Off by default, so a theme is seen as it was designed;
    * implied by `contrast: 'more'`.
    */
   recommendedContrast?: boolean;
@@ -52,7 +53,7 @@ export const DISPLAY_AXES: { key: keyof DisplayPreferences; values: string; syst
     key: 'recommendedContrast',
     values: 'on or off, off by default',
     system: false,
-    doc: 'Every theme held to the recommended contrast floors: the pins a theme lists in `belowContrastFloors` are taken away. On under more contrast.',
+    doc: 'Every theme held to the recommended contrast floors: the role pins that measure below them are taken away. On under more contrast.',
   },
   { key: 'textSize', values: 'a multiplier, 1 by default', system: false, doc: "On the theme's own text size." },
   { key: 'density', values: 'compact, normal, roomy', system: false, doc: 'How much room things take.' },
@@ -126,15 +127,16 @@ const mergeRoles = (base: ThemeOverrides, over: ThemeOverrides): ThemeOverrides 
 });
 
 /**
- * A theme held to the recommended contrast floors: the role pins it lists as below them, taken away.
+ * A theme held to the recommended contrast floors: the role pins that measure below them, taken away.
  *
- * Each listed role then falls back to what the theme would derive for it (its ramp, its own other
- * settings), which the contrast suite holds to the floors. Only the listed pins go; the rest of the
+ * Each such role then falls back to what the theme would derive for it (its ramp, its own other
+ * settings), which the contrast suite holds to the floors. Only those pins go; the rest of the
  * theme's look stays.
  */
 export function withRecommendedContrast(theme: ThemeOverrides): ThemeOverrides {
-  const below = theme.belowContrastFloors;
-  if (!below?.length || !theme.roles) return theme;
+  if (!theme.roles) return theme;
+  const below = rolesBelowFloors(theme);
+  if (!below.length) return theme;
   const roles = { ...theme.roles };
   for (const role of below) delete roles[role];
   return { ...theme, roles };

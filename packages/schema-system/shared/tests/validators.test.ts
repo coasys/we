@@ -110,7 +110,6 @@ describe('a node-scoped theme', () => {
       texture: { grain: 0.4, blend: 'multiply', opacity: 0.5 },
       typeStyles: { heading: { weight: 300, letterSpacing: '-0.01em', color: 'accent-text' } },
       scales: { space: { '250': '10px' }, fontSize: { '50': '11px' } },
-      belowContrastFloors: ['textMuted'],
       components: { button: { radius: '0', variants: { soft: { borderWidth: '1.5px' } } } },
       controlRadius: '999px',
       surfaceRadius: '20px',

@@ -162,7 +162,6 @@ const themeParameterShape = {
   fontScale: z.number().optional(),
   typeStyles: z.partialRecord(zTypeRole, zTypeStyle).optional(),
   scales: zThemeScales.optional(),
-  belowContrastFloors: z.array(zThemeRole).optional(),
   components: z.record(z.string().regex(/^[a-z][a-z0-9-]*$/), zComponentOverride).optional(),
   controlRadius: z.string().optional(),
   surfaceRadius: z.string().optional(),

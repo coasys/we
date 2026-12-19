@@ -19,8 +19,8 @@
  * Anything else it names in `unread`, so what the theme could not take is a list to look at rather
  * than a silent loss: a step WE's scale does not have is a gap in the theme's vocabulary.
  *
- * It does not decide contrast. A pinned role may fall below the floors; the theme's contrast check
- * says which, and those go in `belowContrastFloors` if the design means them.
+ * It does not decide contrast. A pinned role may fall below the floors: WE measures which, marks the
+ * theme, and Recommended contrast holds those roles to the floors for whoever turns it on.
  */
 import { role, THEME_SCALES, type ThemeScaleName, themeScaleSteps } from '@we/tokens';
 

@@ -172,10 +172,11 @@ who needs more contrast or larger text needs it in the space they are visiting a
 
 **Contrast floors are recommended, not imposed on a theme's look.** A theme may pin a role below the
 floors the contrast suite holds every theme to (a design's quiet text, a label that is the theme's
-character) as long as it lists that role in `belowContrastFloors`. The suite then accepts the pairs
-with that role, fails a listed role that clears the floors anyway, and requires the theme with those
-pins taken away to clear every pair. That stripped theme is what somebody who turns on
-`recommendedContrast` sees, and the theme picker marks a theme that carries the list.
+character). Nothing is declared: `rolesBelowFloors` measures which pinned roles fall short (the
+foreground, where both sides of a pair are pinned). The suite keeps a table of which built-in themes
+go below, so a change that moves one shows up, and requires every theme with those pins taken away
+to clear every pair. That stripped theme is what somebody who turns on `recommendedContrast` sees, and
+the theme picker marks a theme the measure finds below.
 
 The theme editor previews a theme in a mode — the side being edited, more contrast — through
 `previewDisplay`, which lays a display over the person's preferences without changing them, and is

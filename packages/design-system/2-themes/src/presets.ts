@@ -146,8 +146,6 @@ export const THEME_PRESETS = {
       lightnessCeiling: '121%',
       saturation: 75,
       neutralSaturation: 26,
-      // The near-black label on the accent, below the floors on purpose — see the pin's note.
-      belowContrastFloors: ['onAccent'],
       /*
         Two statements. Everything else in this theme is derived from them and from the four
         numbers above, which is the whole of what a preset should be.
@@ -176,9 +174,8 @@ export const THEME_PRESETS = {
           A mid-tone fill carrying dark text is what makes this read as itself rather than as a
           generic dark theme.
 
-          Deliberate and measured: Lc 29 against a UI floor of 45, and listed below as such
-          (`belowContrastFloors`), so somebody who turns on recommended contrast gets the white
-          label the derivation picks. The editor shows the measure live per pair.
+          Deliberate and measured: Lc 29 against a UI floor of 45, so the theme list marks the theme
+          and somebody who turns on recommended contrast gets the white label the derivation picks. The editor shows the measure live per pair.
 
           Note this covers the *accent* only. The status labels are left to derive, and pick white on the
           status fills — which is what keeps the destructive button a true red. Stating dark there
@@ -246,7 +243,6 @@ export const THEME_PRESETS = {
         badge: { size: { xs: '50' }, weight: 600 },
       },
       controlPaddingX: '0.75rem',
-      belowContrastFloors: ['textMuted', 'textFaint'],
       roles: {
         chrome: 'oklch(0.205 0.017 258)',
         page: 'oklch(from var(--we-role-chrome) calc(l + 0.025) c h)',
@@ -260,7 +256,7 @@ export const THEME_PRESETS = {
         text: 'oklch(0.95 0.008 258)',
         /*
           Muted and faint text as the designs draw them, at L 0.74 and 0.58: Lc 54 and Lc 29 on a card,
-          under the floors of 60 and 45. Listed in belowContrastFloors, so the theme list says so and
+          under the floors of 60 and 45. Measured below them, so the theme list says so and
           a person who turns on recommended contrast gets the ramp's values, the dimmest that clear.
         */
         textMuted: 'oklch(0.74 0.018 258)',
@@ -647,6 +643,7 @@ export type { ComponentOverride, ThemeOverrides, ThemeRole, ThemeSide, TypeStyle
 export { COMPONENT_TYPE_PROPERTIES, writeComponentOverrides, writeScales, writeTypeStyles } from './componentStyles';
 export { migrateOverrides, parseOverrides, THEME_SCHEMA_VERSION } from './migrate';
 export { type ThemeSideName, themeSides, withThemeSide } from './sides';
+export { goesBelowFloors, rolesBelowFloors } from './contrastCheck';
 export { fontFaceFamilies, fontFaceProblem, type FontFaceSetting, MAX_FONT_FACE_BYTES } from './fontFaces';
 export {
   grainTile,

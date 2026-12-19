@@ -36,7 +36,6 @@ export const SPECIAL_SETTINGS = [
   'texture',
   'typeStyles',
   'scales',
-  'belowContrastFloors',
   'components',
   'light',
   'dark',
@@ -60,8 +59,6 @@ export const SPECIAL_SETTING_DOCS: Record<Exclude<SpecialSetting, 'schemaVersion
     'A texture over everything the theme reaches, photographs and type included: `grain` (0–1) drawn from noise, or `image`, a PNG/WebP/JPEG tile it carries as a data: URL; with `blend` (multiply by default), `opacity` and `size`. Never fetched; dropped under more contrast.',
   fontFaces: 'Typefaces the theme carries, as data: URLs, so a family it names can be one nobody has installed.',
   typeStyles: 'How each kind of text looks, by type role.',
-  belowContrastFloors:
-    'The colour roles this theme pins below the recommended contrast floors, knowingly. Recommended contrast (a display preference) takes those pins away.',
   scales:
     "The theme's own length for each step of a scale — `space`, `fontSize`, `radius`, `size`, `componentHeight`, `avatarSize` — so a template naming steps matches a design exactly.",
   components: 'One component apart from its family, by its registered name, with the family keys.',

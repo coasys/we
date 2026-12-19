@@ -6,6 +6,7 @@ import { FOLLOW_SPACE, type Predictions, Theme } from '@we/entities';
 import type { Accessor, ReactivityPort } from '@we/reactivity';
 import type { BundleTheme, DisplayPreferences, ThemeOverrides } from '@we/schema-shared';
 import {
+  goesBelowFloors,
   parseOverrides,
   readThemeSettings,
   reconcileSurfaces,
@@ -79,15 +80,9 @@ export type ThemeManagementItem = {
   isBuiltIn: boolean;
   isInstalled: boolean;
   isDefault: boolean;
-  /** The theme pins some colours below the recommended contrast floors, and says so. */
+  /** The theme pins some colours below the recommended contrast floors, on either side — measured. */
   belowContrastFloors: boolean;
 };
-
-/** Whether a theme lists colours it pins below the recommended contrast floors, on either side. */
-function listsBelowFloors(theme: ThemeData): boolean {
-  const overrides = parseOverrides(theme.overrides);
-  return [overrides, overrides?.light, overrides?.dark].some((part) => !!part?.belowContrastFloors?.length);
-}
 
 export interface ThemeStore {
   // State
@@ -961,7 +956,7 @@ export function createThemeStore(deps: ThemeStoreDeps): { store: ThemeStore; edi
       isBuiltIn: true,
       isInstalled: true,
       isDefault: t.id === defaultId,
-      belowContrastFloors: listsBelowFloors(t),
+      belowContrastFloors: goesBelowFloors(parseOverrides(t.overrides) ?? {}),
     }));
     const custom = installedThemes().map((t) => ({
       id: t.id,
@@ -970,7 +965,7 @@ export function createThemeStore(deps: ThemeStoreDeps): { store: ThemeStore; edi
       isBuiltIn: false,
       isInstalled: visible.has(t.id),
       isDefault: t.id === defaultId,
-      belowContrastFloors: listsBelowFloors(t),
+      belowContrastFloors: goesBelowFloors(parseOverrides(t.overrides) ?? {}),
     }));
     return [...builtIn, ...custom];
   };
