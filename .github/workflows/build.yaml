@@ -433,3 +433,10 @@ jobs:
 
       - name: Audit surfaces
         run: pnpm audit:surfaces
+
+      # `audit:literals` reports a length a template wrote where the theme should decide it: room,
+      # corners and type, and a fixed size on a component that takes `size`. A template that writes
+      # one matches the design it came from and no other. A ratchet, not a zero gate: the baseline
+      # holds each file's count, a file may not exceed it, and a new file starts at none.
+      - name: Audit literals
+        run: pnpm audit:literals
