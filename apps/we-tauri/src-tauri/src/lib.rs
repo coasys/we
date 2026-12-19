@@ -153,6 +153,7 @@ pub fn run() {
             commands::accounts::set_executor_settings,
             commands::accounts::restart_executor,
             commands::accounts::choose_file,
+            commands::accounts::check_files,
             commands::identity::identity_open,
             commands::identity::identity_public_state,
             commands::identity::identity_forget_unlinked,
