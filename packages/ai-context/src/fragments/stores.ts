@@ -2218,7 +2218,7 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       activeView:
         "string — id of the view open above everything ('about' | 'settings' | 'profile' | 'marketplace' | 'schema-tests', or one of the app’s own pages), or '' while none is. A template reads it as shell.activeView",
       viewPath:
-        'string | null — the path inside the open view, as its router last reported it or as it was opened at, with the query stripped; null before then. A template reads it as shell.viewPath',
+        'string | null — the path inside the open view as its router last reported it, with the query stripped — an open only asks, so it is null until the router has said. A template reads it as shell.viewPath',
       joinSpaceLink:
         "string — the address the join-a-space dialog opens holding, from whoever opened it with openJoinSpace, or ''",
       spaceSettingsOpen:
