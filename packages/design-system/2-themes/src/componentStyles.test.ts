@@ -267,7 +267,10 @@ describe('writeScales', () => {
   });
 
   it('drops anything that is not a length, and never writes the shapes or zero', () => {
-    const vars = write({ space: { '250': 'url(x)', '0': '4px' }, radius: { pill: '3px', '300': 'calc(1px + 2px)' } });
+    const vars = write({
+      space: { '250': 'url(x)', '0': '4px' },
+      radius: { pill: '3px', '300': 'calc(var(--x) + 2px)' },
+    });
     expect(vars['--we-theme-space-250']).toBe('initial');
     expect(vars['--we-theme-radius-300']).toBe('initial');
     expect(vars).not.toHaveProperty('--we-theme-space-0');
@@ -326,5 +329,43 @@ describe('stateSteps and gradients', () => {
     expect(themeParametersToStyle({ accentHue: 40, gradients: { accent: gradient } })['--we-gradient-accent']).toBe(
       gradient,
     );
+  });
+});
+
+describe('scrollbar, fluid steps, a corner factor and carried images', () => {
+  it("writes a theme's scrollbar, and the defaults where it says nothing", () => {
+    const style = themeParametersToStyle({
+      scrollbar: { width: '8px', thumb: 'border-strong', thumbHover: '#888', radius: '200' },
+    });
+    expect(style['--we-scrollbar-width']).toBe('8px');
+    expect(style['--we-scrollbar-thumb-background']).toBe('var(--we-role-border-strong)');
+    expect(style['--we-scrollbar-thumb-hover-background']).toBe('#888');
+    expect(style['--we-scrollbar-thumb-border-radius']).toBe('var(--we-radius-200)');
+    const plain = themeParametersToStyle({});
+    expect(plain['--we-scrollbar-width']).toBe('10px');
+    expect(plain['--we-scrollbar-thumb-hover-background']).toBe('var(--we-scrollbar-thumb-background)');
+  });
+
+  it('writes a fluid step, its pixels in rem, and drops one with anything else inside', () => {
+    const into: Record<string, string> = {};
+    writeScales(
+      { scales: { fontSize: { '600': 'clamp(18px, 2vw + 1rem, 28px)', '700': 'clamp(1rem, var(--x), 2rem)' } } },
+      into,
+    );
+    expect(into['--we-theme-font-size-600']).toBe('clamp(1.125rem, 2vw + 1rem, 1.75rem)');
+    expect(into['--we-theme-font-size-700']).toBe('initial');
+  });
+
+  it('writes the corner factor', () => {
+    expect(themeParametersToStyle({ radiusScale: 0.5 })['--we-theme-radius-scale']).toBe('0.5');
+  });
+
+  it('writes a surface image the theme carries, and refuses one it would fetch', () => {
+    const photo = 'url(data:image/png;base64,iVBORw0KGgo=)';
+    const style = themeParametersToStyle({
+      surfaceImages: { page: `linear-gradient(red, blue), ${photo}`, surface: 'url(https://example.com/p.png)' },
+    });
+    expect(style['--we-surface-image-page']).toBe(`linear-gradient(red, blue), ${photo}`);
+    expect(style['--we-surface-image-surface']).toBe('none');
   });
 });

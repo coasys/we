@@ -145,7 +145,7 @@ export function themingReference(level = 2): string {
     h(1, 'Surfaces and elevation'),
     '',
     `${code('surfaceImages')} lays a gradient over every surface of a kind: ${list(SURFACE_IMAGE_ROLES)}.`,
-    'Gradients only — a picture would have to be fetched. `page` and `chrome` stay put while content',
+    'Gradients, or a picture the theme carries as a `data:` URL (at most 256 KB); a fetched one is dropped. `page` and `chrome` stay put while content',
     "scrolls. An element's own `bgImage` is its own picture and replaces the theme's on that element; use",
     '`surfaceImages` for the look of a whole kind of surface, `bgImage` for one thing.',
     '',

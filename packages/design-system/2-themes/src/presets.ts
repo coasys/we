@@ -643,6 +643,7 @@ export { COMPONENT_TYPE_PROPERTIES, writeComponentOverrides, writeScales, writeT
 export { migrateOverrides, parseOverrides, THEME_SCHEMA_VERSION } from './migrate';
 export { type ThemeSideName, themeSides, withThemeSide } from './sides';
 export { goesBelowFloors, rolesBelowFloors } from './contrastCheck';
+export { type ThemeProblem, themeProblems } from './themeProblems';
 export { fontFaceFamilies, fontFaceProblem, type FontFaceSetting, MAX_FONT_FACE_BYTES } from './fontFaces';
 export {
   grainTile,

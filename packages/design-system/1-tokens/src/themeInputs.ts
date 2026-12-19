@@ -117,10 +117,21 @@ export const THEME_DERIVED_VARIABLES: Readonly<Record<string, string>> = {
       .filter(([step]) => step !== 'base')
       .map(([step, value]) => [`--we-font-size-${step}`, `calc(${stepValue('fontSize', step, value)} * ${scoped})`]),
   ),
-  // Corners, the fixed sizes and the weights, which a theme restates by step like the two above. Not
-  // scaled: a corner, a control's height or a weight is the theme's to say outright.
+  // Corners, which a theme restates by step, or moves all at once with `radiusScale` — shadcn's one
+  // `--radius` that every corner follows. The factor reaches the defaults, never a step the theme
+  // states itself, and not the shapes (`pill`, `full`) or zero.
   ...Object.fromEntries(
-    (['radius', 'size', 'componentHeight', 'avatarSize', 'fontWeight'] as const).flatMap((scale) =>
+    Object.entries(THEME_SCALES.radius.tokens).map(([step, value]) => [
+      `--we-${THEME_SCALES.radius.prefix}-${step}`,
+      UNTHEMED_STEPS.has(step) || isZero(value)
+        ? stepValue('radius', step, value)
+        : stepValue('radius', step, `calc(${value} * var(--we-theme-radius-scale, 1))`),
+    ]),
+  ),
+  // The fixed sizes and the weights, restated by step like the scales above. Not scaled: a
+  // control's height or a weight is the theme's to say outright.
+  ...Object.fromEntries(
+    (['size', 'componentHeight', 'avatarSize', 'fontWeight'] as const).flatMap((scale) =>
       Object.entries(THEME_SCALES[scale].tokens).map(([step, value]) => [
         `--we-${THEME_SCALES[scale].prefix}-${step}`,
         stepAlias(scale, step) ?? stepValue(scale, step, value),

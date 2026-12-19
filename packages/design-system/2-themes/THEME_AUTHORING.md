@@ -123,7 +123,7 @@ pixel from `250` to `600`, every 2px to `1200`, then `1400` to `3000`), plus the
 `medium`, `semibold`, `bold`, each standing for a step): `{ "600": "560" }` for a variable face
 whose 600 is too heavy. A name stands for a step (an icon's `sm` is `600`, an
 avatar's `md` is `1000`) and reads the theme's length for itself first, then the step's: restate a
-step to move everything that names it, a name to move only that. A step left out keeps its default. Pixels are written as `rem`, so a person's text size
+step to move everything that names it, a name to move only that. A step left out keeps its default. A step may be fluid — `clamp(18px, 2vw + 1rem, 28px)`, or `min()`, `max()`, `calc()` over lengths. Pixels are written as `rem`, so a person's text size
 still moves them.
 
 `shadowIntensity` sets how strong shadows are and which one a surface rests at; `glowIntensity` how
@@ -142,8 +142,19 @@ text cursor are roles too: `textSelection` (the highlight), `textSelectionText` 
 text's own colour until pinned.
 
 `surfaceImages` lays a gradient over every surface of a kind — `page`, `chrome`, `surface`,
-`surfaceRaised`, `surfaceSunken`. Gradients only. `page` and `chrome` stay put as content scrolls;
-`surfaceOpacity` and `surfaceBlur` make surfaces glass.
+`surfaceRaised`, `surfaceSunken`. Gradients, or a picture the theme carries as a `data:` URL (a
+paper scan, a photograph; at most 256 KB) — never one it would fetch. `page` and `chrome` stay put
+as content scrolls; `surfaceOpacity` and `surfaceBlur` make surfaces glass.
+
+`scrollbar` draws every scroll region's bar: `{ "width": "8px", "thumb": "border-strong",
+"thumbHover": "text-faint", "track": "transparent", "radius": "pill", "inset": "2px" }`.
+
+`radiusScale` multiplies every corner step the theme doesn't state itself — the one `--radius` a
+shadcn theme derives its corners from. `0` is square; `pill` stays a pill.
+
+A theme that says something the writer would drop — a colour word that names no role
+(`"fill": "crimson"`), a step without a unit, a picture that would be fetched — is refused when it
+is validated, with the path and the reason (`themeProblems` in @we/themes).
 
 `texture` lays a grain over everything the theme reaches, photographs and type included:
 `{ "grain": 0.4 }`, or an `image` tile carried as a `data:` URL. It is dropped when somebody asks for

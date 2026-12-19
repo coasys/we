@@ -687,21 +687,21 @@ exports[`token CSS generation > size.css — sizes, radii, avatar sizes, compone
 
   /* Border Radius Sizes */
   --we-radius-0: 0;
-  --we-radius-100: var(--we-theme-radius-100, 0.125rem);
-  --we-radius-150: var(--we-theme-radius-150, 0.1875rem);
-  --we-radius-200: var(--we-theme-radius-200, 0.25rem);
-  --we-radius-250: var(--we-theme-radius-250, 0.3125rem);
-  --we-radius-300: var(--we-theme-radius-300, 0.375rem);
-  --we-radius-350: var(--we-theme-radius-350, 0.4375rem);
-  --we-radius-400: var(--we-theme-radius-400, 0.5rem);
-  --we-radius-450: var(--we-theme-radius-450, 0.625rem);
-  --we-radius-500: var(--we-theme-radius-500, 0.75rem);
-  --we-radius-550: var(--we-theme-radius-550, 0.875rem);
-  --we-radius-600: var(--we-theme-radius-600, 1rem);
-  --we-radius-650: var(--we-theme-radius-650, 1.125rem);
-  --we-radius-700: var(--we-theme-radius-700, 1.25rem);
-  --we-radius-800: var(--we-theme-radius-800, 1.5rem);
-  --we-radius-900: var(--we-theme-radius-900, 2rem);
+  --we-radius-100: var(--we-theme-radius-100, calc(0.125rem * var(--we-theme-radius-scale, 1)));
+  --we-radius-150: var(--we-theme-radius-150, calc(0.1875rem * var(--we-theme-radius-scale, 1)));
+  --we-radius-200: var(--we-theme-radius-200, calc(0.25rem * var(--we-theme-radius-scale, 1)));
+  --we-radius-250: var(--we-theme-radius-250, calc(0.3125rem * var(--we-theme-radius-scale, 1)));
+  --we-radius-300: var(--we-theme-radius-300, calc(0.375rem * var(--we-theme-radius-scale, 1)));
+  --we-radius-350: var(--we-theme-radius-350, calc(0.4375rem * var(--we-theme-radius-scale, 1)));
+  --we-radius-400: var(--we-theme-radius-400, calc(0.5rem * var(--we-theme-radius-scale, 1)));
+  --we-radius-450: var(--we-theme-radius-450, calc(0.625rem * var(--we-theme-radius-scale, 1)));
+  --we-radius-500: var(--we-theme-radius-500, calc(0.75rem * var(--we-theme-radius-scale, 1)));
+  --we-radius-550: var(--we-theme-radius-550, calc(0.875rem * var(--we-theme-radius-scale, 1)));
+  --we-radius-600: var(--we-theme-radius-600, calc(1rem * var(--we-theme-radius-scale, 1)));
+  --we-radius-650: var(--we-theme-radius-650, calc(1.125rem * var(--we-theme-radius-scale, 1)));
+  --we-radius-700: var(--we-theme-radius-700, calc(1.25rem * var(--we-theme-radius-scale, 1)));
+  --we-radius-800: var(--we-theme-radius-800, calc(1.5rem * var(--we-theme-radius-scale, 1)));
+  --we-radius-900: var(--we-theme-radius-900, calc(2rem * var(--we-theme-radius-scale, 1)));
   --we-radius-pill: 9999px;
   --we-radius-full: 50%;
 

@@ -13,6 +13,7 @@ import { resolveFontFamily } from '@we/design-utils';
 import {
   animation,
   BORDER_SIDE_WORDS,
+  component,
   COMPONENT_PARTS,
   COMPONENT_SIZES,
   COMPONENT_THEME_STATE_KEYS,
@@ -67,7 +68,7 @@ const roleColor = (value: string): string =>
   LITERAL_COLOR.test(value.trim()) ? value.trim() : `var(--we-role-${kebab(value)})`;
 
 /** The shape families a radius may name instead of a size, as the DS `r` prop accepts. */
-const RADIUS_FAMILIES = ['control', 'surface', 'input', 'avatar', 'media'];
+export const RADIUS_FAMILIES = ['control', 'surface', 'input', 'avatar', 'media'];
 
 const resolveRadius = (value: string): string => {
   if (has(radius, value)) return `var(--we-radius-${value})`;
@@ -138,12 +139,49 @@ export function writeTypeStyles(theme: ThemeOverrides, into: Record<string, stri
 const SCALE_LENGTH = /^(\d*\.?\d+)(px|rem|em)$/;
 
 /**
+ * A fluid length: `clamp()`, `min()`, `max()` or `calc()` over numbers in the units a layout uses —
+ * a design's `clamp(1.5rem, 2.5vw + 1rem, 3rem)` heading. Every word inside has to be one of those
+ * functions or units, so nothing else (a `var()`, a `url()`) rides in.
+ */
+const FLUID = /^(clamp|min|max|calc)\(.*\)$/i;
+const FLUID_WORDS = new Set([
+  'clamp',
+  'min',
+  'max',
+  'calc',
+  'px',
+  'rem',
+  'em',
+  'vw',
+  'vh',
+  'vi',
+  'vb',
+  'vmin',
+  'vmax',
+  'cqi',
+  'cqw',
+  'cqh',
+  'cqb',
+  'svh',
+  'dvh',
+  'lvh',
+]);
+const isFluid = (value: string): boolean =>
+  FLUID.test(value) &&
+  /^[\d.\s+\-*/,()a-z%]*$/i.test(value) &&
+  (value.match(/[a-z]+/gi) ?? []).every((word) => FLUID_WORDS.has(word.toLowerCase()));
+
+/**
  * One step's length as written: `px` as `rem`, so a person's text size and the theme's font scale
  * move a theme's own steps exactly as they move the defaults (which are all `rem`). Sixteen, because
  * `rem` is the root's size before any font scale, and the defaults were written against it.
  */
 function scaleLength(value: string): string | undefined {
-  const match = SCALE_LENGTH.exec(value.trim());
+  const trimmed = value.trim();
+  // A fluid step's pixels are written as `rem` too, for the same reason a plain step's are.
+  if (isFluid(trimmed))
+    return trimmed.replace(/(\d*\.?\d+)px/g, (_, n: string) => `${Math.round((parseFloat(n) / 16) * 1e6) / 1e6}rem`);
+  const match = SCALE_LENGTH.exec(trimmed);
   if (!match) return undefined;
   const [, n, unit] = match;
   return unit === 'px' ? `${Math.round((parseFloat(n) / 16) * 1e6) / 1e6}rem` : `${n}${unit}`;
@@ -156,7 +194,7 @@ function weightValue(value: string): string | undefined {
 }
 
 /** One step's value: a weight for the weight scale, a length for the rest. */
-const scaleValue = (scale: ThemeScaleName, value: string): string | undefined =>
+export const scaleValue = (scale: ThemeScaleName, value: string): string | undefined =>
   scale === 'fontWeight' ? weightValue(value) : scaleLength(value);
 
 /**
@@ -262,6 +300,28 @@ export function writeShadows(theme: ThemeOverrides, into: Record<string, string>
     if (value) into[`--we-shadow-${step}`] = value;
   }
   if (shadows.surface) into['--we-theme-shadow'] = resolveShadow(shadows.surface);
+}
+
+/**
+ * A theme's own scrollbar: `scrollbar: { width: '8px', thumb: 'border-strong', thumbHover: '#888',
+ * track: 'transparent', radius: 'pill', inset: '2px' }`. Each restates the variable the one
+ * scrollbar ruleset reads (`scrollbarRules` in @we/tokens), so every scroll region, in the document
+ * and in every shadow root, draws it.
+ *
+ * Every one is written, the default where the theme says nothing, so a theme applied inside another
+ * draws its own bar rather than the outer theme's.
+ */
+export function writeScrollbar(theme: ThemeOverrides, into: Record<string, string>): void {
+  const bar = theme.scrollbar ?? {};
+  const defaults = component.scrollbar;
+  into['--we-scrollbar-width'] = bar.width || defaults.width;
+  into['--we-scrollbar-thumb-background'] = bar.thumb ? roleColor(bar.thumb) : defaults.thumbBackground;
+  into['--we-scrollbar-thumb-hover-background'] = bar.thumbHover
+    ? roleColor(bar.thumbHover)
+    : 'var(--we-scrollbar-thumb-background)';
+  into['--we-scrollbar-background'] = bar.track ? roleColor(bar.track) : defaults.background;
+  into['--we-scrollbar-thumb-border-radius'] = bar.radius ? resolveRadius(bar.radius) : defaults.thumbBorderRadius;
+  into['--we-scrollbar-thumb-inset'] = bar.inset || defaults.thumbInset;
 }
 
 /**

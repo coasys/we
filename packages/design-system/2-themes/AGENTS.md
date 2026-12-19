@@ -133,7 +133,7 @@ listbox's options read `components.menu-item` (padding, corner, words, and the `
 ### Surfaces and elevation
 
 `surfaceImages` lays a gradient over every surface of a kind: `chrome`, `page`, `surface`, `surfaceRaised`, `surfaceSunken`.
-Gradients only — a picture would have to be fetched. `page` and `chrome` stay put while content
+Gradients, or a picture the theme carries as a `data:` URL (at most 256 KB); a fetched one is dropped. `page` and `chrome` stay put while content
 scrolls. An element's own `bgImage` is its own picture and replaces the theme's on that element; use
 `surfaceImages` for the look of a whole kind of surface, `bgImage` for one thing.
 
@@ -194,6 +194,7 @@ but which mode is worn is the person's, and it applies over every theme, a space
 - `inputRadius` — Fields, selects, pickers.
 - `avatarRadius` — Avatars. `50%` (a circle) unless set.
 - `spacingScale` — Multiplies the spacing tokens, apart from type.
+- `radiusScale` — Multiplies every corner step a theme doesn't state itself: 0 is square, 2 is twice as round.
 - `controlPaddingX` — A control's horizontal padding.
 - `controlGap` — The gap between a control's icon and its words.
 - `controlHeightOffset` — Added to every fixed-height control: `4px` taller, `-4px` shorter.
@@ -215,7 +216,7 @@ but which mode is worn is the person's, and it applies over every theme, a space
 - `fontScale` — Multiplies the root font size, and with it every rem-based token.
 - `roles` — Pin one colour role to a value — see "Pinning a role". `''` unpins a role the base preset pins.
 - `palette` — The ten palette hues as a set: `saturation`, `lightness` (points lighter or deeper), and `hues.<hue>` to set one hue's own angle, lightness or saturation.
-- `surfaceImages` — A gradient laid over every surface of a kind, by surface role. Gradients only.
+- `surfaceImages` — Layers over every surface of a kind, by surface role: gradients, or pictures carried as data: URLs.
 - `texture` — A texture over everything the theme reaches, photographs and type included: `grain` (0–1) drawn from noise, or `image`, a PNG/WebP/JPEG tile it carries as a data: URL; with `blend` (multiply by default), `opacity` and `size`. Never fetched; dropped under more contrast.
 - `fontFaces` — Typefaces the theme carries, as data: URLs, so a family it names can be one nobody has installed.
 - `typeStyles` — How each kind of text looks, by type role.
@@ -223,6 +224,7 @@ but which mode is worn is the person's, and it applies over every theme, a space
 - `motion` — The theme's own duration for each transition step (`'100'`…`'500'`) and its curves (`standard`, `out`, `in`), over `animationSpeed`.
 - `shadows` — The theme's own shadow for each step (`sm`, `md`, `lg`, `xl`), layers included, and `surface`, the one a resting surface wears.
 - `stateSteps` — How far a fill moves under the pointer (`hover`) and when pressed (`active`), as OKLCH lightness 0–0.3; 0.05 and 0.09 unset.
+- `scrollbar` — The scrollbar every scroll region draws: `width`, `thumb`, `thumbHover`, `track` (roles or colours), `radius`, `inset`.
 - `gradients` — The theme's own gradients by name — `accent`, which `bg: 'gradient-accent'` draws.
 - `components` — One component apart from its family, by its registered name, with the family keys.
 - `light` — What differs on the light side of a two-sided theme.

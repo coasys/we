@@ -1,6 +1,6 @@
 {
   "catalog": "core",
-  "version": "1.20.0",
+  "version": "1.21.0",
   "note": "The core catalog: every element a template may name and its props, the design-system props, token names, theme parameters and transitions. Generated from the design system’s declarations; the version is stepped by what changed. Do not edit.",
   "elements": {
     "AudioDisplay": {
@@ -1648,11 +1648,13 @@
     "neutralSaturation",
     "palette",
     "polarity",
+    "radiusScale",
     "regionGap",
     "roles",
     "saturation",
     "scales",
     "schemaVersion",
+    "scrollbar",
     "shadowIntensity",
     "shadows",
     "spacingScale",

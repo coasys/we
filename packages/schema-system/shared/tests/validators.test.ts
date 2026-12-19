@@ -108,6 +108,7 @@ describe('a node-scoped theme', () => {
       motion: { durations: { '200': '120ms' }, easings: { out: 'linear' } },
       stateSteps: { hover: 0.03, active: 0.06 },
       gradients: { accent: 'linear-gradient(90deg, red, blue)' },
+      scrollbar: { width: '8px', thumb: 'border-strong', thumbHover: '#888', radius: 'pill', inset: '2px' },
       glowIntensity: 'medium',
       surfaceImages: { surface: 'linear-gradient(red, blue)' },
       contrast: { more: { roles: { border: '#000' } } },
@@ -135,6 +136,7 @@ describe('a node-scoped theme', () => {
       regionGap: '24px',
       inputPadding: '12px',
       spacingScale: 1.1,
+      radiusScale: 1,
       disabledOpacity: 0.5,
       shadowIntensity: 'subtle',
       surfaceOpacity: 0.9,
@@ -155,10 +157,26 @@ describe('a node-scoped theme', () => {
       textTransform: 'uppercase',
       fontFamily: 'heading',
       fontWeight: '600',
+      fill: 'accent',
+      text: '#fff',
+      border: 'border',
+      shadow: 'sm',
     };
     const one = Object.fromEntries(COMPONENT_THEME_KEYS.map((key) => [key, SAMPLE[key] ?? '1px'] as const));
     const theme = { components: { button: { ...one, sizes: { sm: one }, variants: { soft: one } } } };
     expect(validateStructure(themed(theme)).errors).toEqual([]);
+  });
+
+  it('refuses a value the theme writer would drop, saying where and why', () => {
+    const { valid, errors } = validateStructure(
+      themed({ components: { button: { fill: 'crimson' } }, scales: { space: { '400': '15' } } }),
+    );
+    expect(valid).toBe(false);
+    const messages = errors.map((e) => JSON.stringify(e));
+    expect(messages.some((m) => m.includes('components.button.fill') && m.includes('not a role or a colour'))).toBe(
+      true,
+    );
+    expect(messages.some((m) => m.includes('scales.space.400'))).toBe(true);
   });
 
   it('refuses a side that names bookkeeping or another side', () => {

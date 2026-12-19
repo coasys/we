@@ -40,6 +40,7 @@ export const SPECIAL_SETTINGS = [
   'motion',
   'stateSteps',
   'gradients',
+  'scrollbar',
   'components',
   'light',
   'dark',
@@ -58,7 +59,7 @@ export const SPECIAL_SETTING_DOCS: Record<Exclude<SpecialSetting, 'schemaVersion
   roles: 'Pin one colour role to a value — see "Pinning a role". `\'\'` unpins a role the base preset pins.',
   palette:
     "The ten palette hues as a set: `saturation`, `lightness` (points lighter or deeper), and `hues.<hue>` to set one hue's own angle, lightness or saturation.",
-  surfaceImages: 'A gradient laid over every surface of a kind, by surface role. Gradients only.',
+  surfaceImages: 'Layers over every surface of a kind, by surface role: gradients, or pictures carried as data: URLs.',
   texture:
     'A texture over everything the theme reaches, photographs and type included: `grain` (0–1) drawn from noise, or `image`, a PNG/WebP/JPEG tile it carries as a data: URL; with `blend` (multiply by default), `opacity` and `size`. Never fetched; dropped under more contrast.',
   fontFaces: 'Typefaces the theme carries, as data: URLs, so a family it names can be one nobody has installed.',
@@ -71,6 +72,8 @@ export const SPECIAL_SETTING_DOCS: Record<Exclude<SpecialSetting, 'schemaVersion
     "The theme's own shadow for each step (`sm`, `md`, `lg`, `xl`), layers included, and `surface`, the one a resting surface wears.",
   stateSteps:
     'How far a fill moves under the pointer (`hover`) and when pressed (`active`), as OKLCH lightness 0–0.3; 0.05 and 0.09 unset.',
+  scrollbar:
+    'The scrollbar every scroll region draws: `width`, `thumb`, `thumbHover`, `track` (roles or colours), `radius`, `inset`.',
   gradients: "The theme's own gradients by name — `accent`, which `bg: 'gradient-accent'` draws.",
   components: 'One component apart from its family, by its registered name, with the family keys.',
   light: 'What differs on the light side of a two-sided theme.',
@@ -224,6 +227,10 @@ export const THEME_SETTINGS: { [K in DirectSetting]: ThemeSetting<K> } = {
 
   // Density
   spacingScale: { doc: 'Multiplies the spacing tokens, apart from type.', variable: '--we-theme-spacing-scale' },
+  radiusScale: {
+    doc: "Multiplies every corner step a theme doesn't state itself: 0 is square, 2 is twice as round.",
+    variable: '--we-theme-radius-scale',
+  },
   controlPaddingX: { doc: "A control's horizontal padding.", variable: '--we-theme-control-padding-x', read: asString },
   controlGap: {
     doc: "The gap between a control's icon and its words.",

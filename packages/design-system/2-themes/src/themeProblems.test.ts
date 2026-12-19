@@ -1,0 +1,77 @@
+import { describe, expect, it } from 'vitest';
+
+import type { ThemeOverrides } from './overrides';
+import { THEME_PRESETS } from './presets';
+import { themeProblems } from './themeProblems';
+
+const paths = (theme: ThemeOverrides) => themeProblems(theme).map((p) => p.path);
+
+describe('themeProblems', () => {
+  it('finds nothing in a theme that is all roles, colours, steps and gradients', () => {
+    expect(
+      themeProblems({
+        components: {
+          button: { fill: 'accent', text: '#fff', radius: 'control', shadow: 'sm', hover: { fill: 'accent-hover' } },
+          switch: { parts: { thumb: { fill: 'rgb(255 255 255)' }, track: { selected: { fill: 'success' } } } },
+        },
+        typeStyles: { label: { color: 'text-muted' } },
+        scales: { space: { '400': '15px' }, fontSize: { '600': 'clamp(18px, 2vw + 1rem, 28px)' } },
+        surfaceImages: { page: 'radial-gradient(circle, red, transparent)' },
+        scrollbar: { thumb: 'border-strong', radius: 'pill' },
+      }),
+    ).toEqual([]);
+  });
+
+  // `red` and `lime` would be fine: the palette's hues are roles.
+  it('finds a colour word that names no role, wherever a colour goes', () => {
+    expect(
+      paths({
+        components: {
+          button: { fill: 'crimson', hover: { text: 'blue-ish' }, variants: { soft: { border: 'grey' } } },
+          switch: { parts: { thumb: { fill: 'white' }, track: { selected: { fill: 'chartreuse' } } } },
+        },
+        typeStyles: { label: { color: 'muted' } },
+        scrollbar: { thumb: 'smoke' },
+      }),
+    ).toEqual([
+      'components.button.fill',
+      'components.button.hover.text',
+      'components.button.variants.soft.border',
+      'components.switch.parts.thumb.fill',
+      'components.switch.parts.track.selected.fill',
+      'typeStyles.label.color',
+      'scrollbar.thumb',
+    ]);
+  });
+
+  it('finds a step the writer would drop, an image that would fetch, and a radius or shadow that is nothing', () => {
+    expect(
+      paths({
+        scales: { space: { '400': '15' }, fontWeight: { '600': 'heavy' } },
+        surfaceImages: { page: 'url(https://example.com/p.png)' },
+        components: { card: { radius: 'roundish', shadow: 'soft' } },
+        // Not a step the type allows, as a theme written in JSON might say anyway.
+        motion: { durations: { '250': '200ms' } as Record<string, string> },
+      }),
+    ).toEqual(
+      expect.arrayContaining([
+        'scales.space.400',
+        'scales.fontWeight.600',
+        'surfaceImages.page',
+        'components.card.radius',
+        'components.card.shadow',
+        'motion.durations.250',
+      ]),
+    );
+  });
+
+  it('finds nothing in any built-in theme', () => {
+    for (const [name, preset] of Object.entries(THEME_PRESETS)) {
+      expect(themeProblems(preset as ThemeOverrides), name).toEqual([]);
+      for (const side of ['light', 'dark'] as const) {
+        const sideTheme = (preset as ThemeOverrides)[side];
+        if (sideTheme) expect(themeProblems(sideTheme), `${name}.${side}`).toEqual([]);
+      }
+    }
+  });
+});

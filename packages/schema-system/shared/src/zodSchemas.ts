@@ -1,3 +1,4 @@
+import { themeProblems } from '@we/themes/presets';
 import {
   COMPONENT_PART_KEYS,
   COMPONENT_PARTS,
@@ -224,6 +225,17 @@ const themeParameterShape = {
     .strict()
     .optional(),
   gradients: z.object({ accent: z.string().optional() }).strict().optional(),
+  scrollbar: z
+    .object({
+      width: z.string().optional(),
+      thumb: z.string().optional(),
+      thumbHover: z.string().optional(),
+      track: z.string().optional(),
+      radius: z.string().optional(),
+      inset: z.string().optional(),
+    })
+    .strict()
+    .optional(),
   shadows: z
     .object({
       sm: z.string().optional(),
@@ -295,6 +307,7 @@ const themeParameterShape = {
   regionGap: z.string().optional(),
   inputPadding: z.string().optional(),
   spacingScale: z.number().optional(),
+  radiusScale: z.number().min(0).optional(),
   disabledOpacity: z.number().optional(),
   iconWeight: z.enum(['thin', 'light', 'regular', 'bold', 'fill', 'duotone']).optional(),
   iconTextScale: z.number().optional(),
@@ -325,7 +338,18 @@ const themeOverridesShape = {
   [K in keyof ThemeOverrides | LegacyThemeKey]-?: z.ZodType<(ThemeOverrides & Record<LegacyThemeKey, unknown>)[K]>;
 };
 
-const zThemeOverrides = z.object(themeOverridesShape).strict();
+/*
+  The schema says what a theme may hold; `themeProblems` says what in it would do nothing once it is
+  written: a colour word that names no role, a step without a unit, an image that would fetch. The
+  writer drops those quietly, so a theme with one converts and looks wrong with nothing saying why.
+*/
+const zThemeOverrides = z
+  .object(themeOverridesShape)
+  .strict()
+  .superRefine((theme, ctx) => {
+    for (const { path, problem } of themeProblems(theme as ThemeOverrides))
+      ctx.addIssue({ code: 'custom', path: path.split('.'), message: `${path} ${problem}` });
+  });
 
 /** What a node's `theme` and a theme may set, by name: the core catalog's theme parameters. */
 export const THEME_PARAMETER_NAMES: readonly string[] = Object.keys(themeOverridesShape)

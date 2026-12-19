@@ -347,6 +347,12 @@ export type ThemeOverrides = {
    */
   gradients?: ThemeGradients;
   /**
+   * The scrollbar every scroll region draws: `width` (the room it takes, thumb and clearance),
+   * `thumb` and `thumbHover` (a role or a colour), `track`, `radius` (a step or a family), and
+   * `inset` (how far the thumb sits off the track's edges).
+   */
+  scrollbar?: ThemeScrollbar;
+  /**
    * Components set apart from their family, by name as the component registers it (`button`,
    * `card`, `menu-item`). See `ComponentOverride`.
    */
@@ -432,6 +438,8 @@ export type ThemeOverrides = {
    * Two scales, two decisions.
    */
   spacingScale?: number;
+  /** Multiplies every corner step the theme doesn't state: 0 is square, 2 twice as round. */
+  radiusScale?: number;
 
   // Effects
   /**
@@ -461,8 +469,9 @@ export type ThemeOverrides = {
   surfaceOpacity?: number; // --we-theme-surface-opacity  (0–1, background alpha for surfaces)
   surfaceBlur?: number; // --we-theme-surface-blur  (px, backdrop-filter blur for frosted glass)
   /**
-   * A gradient laid over every surface of a kind, by surface role: `{ page: 'radial-gradient(…)' }`.
-   * Gradients only — anything else is dropped. See `SURFACE_IMAGE_ROLES` in @we/tokens.
+   * Layers laid over every surface of a kind, by surface role: `{ page: 'radial-gradient(…)' }`.
+   * Gradients, and images the theme carries as `data:` URLs (at most 256 KB each); anything that
+   * would fetch is dropped. See `SURFACE_IMAGE_ROLES` in @we/tokens.
    */
   surfaceImages?: Partial<Record<SurfaceImageRole, string>>;
 
@@ -493,6 +502,16 @@ export type ThemeSide = Omit<ThemeOverrides, 'light' | 'dark' | 'contrast' | 'sc
 export interface ThemeStateSteps {
   hover?: number;
   active?: number;
+}
+
+/** A theme's own scrollbar. See `ThemeOverrides.scrollbar`. */
+export interface ThemeScrollbar {
+  width?: string;
+  thumb?: string;
+  thumbHover?: string;
+  track?: string;
+  radius?: string;
+  inset?: string;
 }
 
 /** A theme's own gradients. See `ThemeOverrides.gradients`. */
