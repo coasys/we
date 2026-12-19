@@ -261,7 +261,7 @@ None are required. All of these are read at build time: `COASYS_ENV` (`productio
 picks `config/<COASYS_ENV>.json`, the endpoints of the build; `WE_SEED` chooses the seed; and
 `WE_DEV_FEATURES=true` includes the developer features, which a production build leaves out.
 
-`WE_NETWORK` (`development`, `staging` or `production`; development when unset) names the network the build belongs to, and with it which of the seed's hosting indexes the app reads (`hostingIndex` in the seed; `packages/app-shell/src/shared/hosting/network.ts`). A production deploy sets `WE_NETWORK=production`.
+`WE_UNIVERSE` (`development`, `staging` or `production`; development when unset) names the universe the build belongs to, and with it which of the seed's hosting indexes the app reads (`hostingIndex` in the seed; `packages/app-shell/src/shared/hosting/universe.ts`). A production deploy sets `WE_UNIVERSE=production`.
 
 ### CORS Considerations
 

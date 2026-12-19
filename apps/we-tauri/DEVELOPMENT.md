@@ -104,7 +104,7 @@ the new folder exists already, the app changes neither folder. Nothing else move
 identifier names nothing else: the executor's data is at `ad4m.dataPath`, and the custody service
 keeps the master key in `<data dir>/coasys/custody` and in keychain items with constant names (a production
 build: `<data dir>/coasys-production/custody` and items named `production:…`; a development build:
-`<data dir>/coasys-dev/custody` and items named `development:…`; the network is `seed_runtime::NETWORK`,
+`<data dir>/coasys-dev/custody` and items named `development:…`; the universe is `seed_runtime::UNIVERSE`,
 parsed by the `ad4m-custody` crate the app is pinned to, which knows `development` from the ad4m revision that adds it).
 
 ## The identity: custody and the identity window
@@ -129,7 +129,7 @@ revoking a device, rotating the master key and restoring the identity with the 1
 the master key from this computer on log out — are the custody service's (`ad4m-custody/README.md` in ad4m,
 "Devices and the master key").
 
-The network names the identity store, not WE: the executor's bootstrap seed carries it, and the
+The universe names the identity store, not WE: the executor's bootstrap seed carries it, and the
 mainnet seed's store serves an ordinary build with no configuration. A build on another store passes
 `AD4M_IDENTITY_STORE_URL` and `AD4M_IDENTITY_STORE_KEYS` to the executor, from this app's run-time
 environment or else from the value the build was compiled with (`option_env!` in

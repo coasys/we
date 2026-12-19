@@ -137,7 +137,7 @@ export function seedSources(seed = {}) {
     }
   }
 
-  // The hosts' pictures in the host choice come from the index that lists them, for every network
+  // The hosts' pictures in the host choice come from the index that lists them, for every universe
   // the seed names one for.
   for (const url of Object.values(seed.hostingIndex ?? {})) {
     const problem = hostingIndexProblem(url);

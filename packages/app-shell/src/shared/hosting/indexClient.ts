@@ -7,11 +7,11 @@
 import type { HostingEndpoint } from '@we/backend-shared';
 import { hostingIndexProblem } from '@we/csp/hosting-index';
 
-import { BUILD_NETWORK, hostingIndexOf } from './network';
+import { BUILD_UNIVERSE, hostingIndexOf } from './universe';
 
-/** The hosting index the seed names for this build's network, or null when it names none (`hosting/network.ts`). */
+/** The hosting index the seed names for this build's universe, or null when it names none (`hosting/universe.ts`). */
 export function defaultHostingIndex(): string | null {
-  return hostingIndexOf(BUILD_NETWORK);
+  return hostingIndexOf(BUILD_UNIVERSE);
 }
 
 /** What a call says when the app names no hosting index. */

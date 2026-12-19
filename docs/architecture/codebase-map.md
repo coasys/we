@@ -107,7 +107,7 @@ WE's data layer is [AD4M](https://ad4m.dev): agent-centric, local-first, peer-to
   models are SDNA-typed. `weApp.spaces.initializeAsWeSpace` installs WE's Space SDNA into a
   foreign/joined perspective (e.g. one synced in from Flux) so WE can read/write it.
 - **Expression / Language** — content addressed by a URL, stored/retrieved via a Language plugin
-  (e.g. image uploads → FILE_STORAGE_LANGUAGE → an expression URL published to a perspective).
+  (e.g. image uploads → FILE_STORAGE_LANGUAGE, the alias `file-storage` that every AD4M universe resolves to its own file storage language → an expression URL published to a perspective).
 - **Model (Ad4mModel)** — WE's ORM over perspective links (`Space.create`, `findAll`, `findOne`,
   `include`, relation accessors). CRUD conventions are in the generated **Developer Patterns**
   section; model authoring rules are in `packages/entities/CONVENTIONS.md`.

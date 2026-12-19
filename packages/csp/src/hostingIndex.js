@@ -1,7 +1,7 @@
 /**
  * What a hosting index address may be, in one place.
  *
- * The seed names a hosting index per network (`hostingIndex`). The seed check, the
+ * The seed names a hosting index per universe (`hostingIndex`). The seed check, the
  * Content-Security-Policy and the app's index client all read that address, so all three apply this
  * one rule: an `https://` address at the root of its host, with no credentials, query or fragment.
  * A trailing slash is fine.

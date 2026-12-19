@@ -50,6 +50,7 @@ const status = (did: string | null) => ({
   head: null,
   fork: null,
   storeBehind: null,
+  newerFormat: null as { seq: number; format: string } | null,
 });
 
 const incept: KeyLogView['events'][number] = {
@@ -550,6 +551,216 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       forked = false;
       await identity.refresh();
       expect(identity.forked()).toBe(false);
+    });
+
+    describe('newer format', () => {
+      const newerStatus = { ...status(DID), newerFormat: { seq: 3, format: 'v2' } };
+
+      it('is set while the status says the log is in a newer format, and not otherwise', async () => {
+        let newer = true;
+        const b = backend({ did: DID, events: [incept], devices });
+        setPorts({
+          identity: {
+            ...b.port,
+            async status() {
+              return newer ? newerStatus : status(DID);
+            },
+          },
+        });
+        const { identity } = mount();
+        await flush();
+        await flush();
+        expect(identity.newerFormat()).toBe(true);
+        newer = false;
+        await identity.refresh();
+        expect(identity.newerFormat()).toBe(false);
+      });
+
+      it('is set by a change refused with a newer-format reason, which `error` does not repeat', async () => {
+        const b = backend({ did: DID, events: [incept], devices });
+        setPorts({
+          identity: signing(b.port, {
+            custody: async () => NO_CUSTODY,
+            change: async () => {
+              throw new Error('newer-format: the log uses format v2 at seq 3');
+            },
+          }),
+        });
+        const { identity } = mount();
+        await flush();
+        await flush();
+        expect(identity.newerFormat()).toBe(false);
+        expect(await identity.open({ kind: 'add-device' })).toBe('failed');
+        expect(identity.newerFormat()).toBe(true);
+        expect(identity.error()).toBe('');
+      });
+
+      it('drops a refusal that comes back after the session moved to another backend', async () => {
+        let refuse!: (e: Error) => void;
+        const b = backend({ did: DID, events: [incept], devices });
+        setPorts({
+          identity: signing(b.port, {
+            custody: async () => NO_CUSTODY,
+            change: () => new Promise((_, reject) => (refuse = reject)),
+          }),
+        });
+        const { identity } = mount();
+        await flush();
+        await flush();
+        const opened = identity.open({ kind: 'add-device' });
+        await flush();
+        setPorts({ identity: backend({ did: 'did:scid:coasys:1:QmOther', events: [incept], devices }).port });
+        await flush();
+        await flush();
+        refuse(new Error('newer-format: the log uses format v2 at seq 3'));
+        expect(await opened).toBe('failed');
+        await flush();
+        expect(identity.newerFormat()).toBe(false);
+        expect(identity.lastOutcome()).toBe('');
+        expect(identity.error()).toBe('');
+      });
+
+      it('drops a refusal whose read-after comes back after the session moved to another backend', async () => {
+        let release!: () => void;
+        let hold = false;
+        const b = backend({ did: DID, events: [incept], devices });
+        const refusing = signing(b.port, {
+          custody: async () => NO_CUSTODY,
+          change: async () => {
+            throw new Error('newer-format: the log uses format v2 at seq 3');
+          },
+        });
+        setPorts({
+          identity: {
+            ...refusing,
+            async custody() {
+              if (hold) await new Promise<void>((resolve) => (release = resolve));
+              return NO_CUSTODY;
+            },
+          },
+        });
+        const { identity } = mount();
+        await flush();
+        await flush();
+        hold = true;
+        const opened = identity.open({ kind: 'add-device' });
+        await flush();
+        setPorts({ identity: backend({ did: 'did:scid:coasys:1:QmOther', events: [incept], devices }).port });
+        await flush();
+        await flush();
+        release();
+        expect(await opened).toBe('failed');
+        await flush();
+        expect(identity.newerFormat()).toBe(false);
+        expect(identity.error()).toBe('');
+      });
+
+      it('still shows the session’s status-read error beside a newer-format refusal, never the refusal’s text', async () => {
+        const b = backend({ did: DID, events: [incept], devices });
+        let statusFails = false;
+        setPorts({
+          identity: {
+            ...signing(b.port, {
+              custody: async () => NO_CUSTODY,
+              change: async () => {
+                throw new Error('newer-format: the log uses format v2 at seq 3');
+              },
+            }),
+            status: async () => {
+              if (statusFails) throw new Error('status read failed');
+              return b.port.status!();
+            },
+          },
+        });
+        const { identity } = mount();
+        await flush();
+        await flush();
+        expect(await identity.open({ kind: 'add-device' })).toBe('failed');
+        expect(identity.newerFormat()).toBe(true);
+        statusFails = true;
+        await refreshMe();
+        await flush();
+        expect(identity.error()).toBe('status read failed');
+        expect(identity.error()).not.toContain('newer-format');
+      });
+
+      it('keeps a failed log read on screen beside a newer-format refusal', async () => {
+        const b = backend({ did: DID, events: [incept], devices });
+        setPorts({
+          identity: {
+            ...signing(b.port, {
+              custody: async () => NO_CUSTODY,
+              change: async () => {
+                throw new Error('newer-format: the log uses format v2 at seq 3');
+              },
+            }),
+            log: async () => {
+              throw new Error('log read failed');
+            },
+          },
+        });
+        const { identity } = mount();
+        await flush();
+        await flush();
+        expect(await identity.open({ kind: 'add-device' })).toBe('failed');
+        expect(identity.newerFormat()).toBe(true);
+        expect(identity.error()).toBe('log read failed');
+      });
+
+      it('is not set by a plain conflict', async () => {
+        const b = backend({ did: DID, events: [incept], devices });
+        setPorts({
+          identity: signing(b.port, {
+            custody: async () => NO_CUSTODY,
+            change: async () => {
+              throw new Error('409 Conflict: the log moved on');
+            },
+          }),
+        });
+        const { identity } = mount();
+        await flush();
+        await flush();
+        expect(await identity.open({ kind: 'add-device' })).toBe('failed');
+        expect(identity.newerFormat()).toBe(false);
+        expect(identity.error()).toBe('409 Conflict: the log moved on');
+      });
+
+      it('is set on the device store by a refused unlink, and not by a plain refusal', async () => {
+        const b = backend({ did: DID, events: [incept], devices });
+        setPorts({ identity: b.port });
+        const { devices: deviceStore } = mount();
+        await flush();
+        await flush();
+        b.state.refuse = new Error('newer-format: the log uses format v2 at seq 3');
+        expect(await deviceStore.unlinkThisComputer()).toBe('failed');
+        expect(deviceStore.newerFormat()).toBe(true);
+        expect(deviceStore.error()).toBe('');
+        b.state.refuse = new Error('This computer is already unlinked.');
+        expect(await deviceStore.unlinkThisComputer()).toBe('failed');
+        expect(deviceStore.newerFormat()).toBe(false);
+        expect(deviceStore.error()).toBe('This computer is already unlinked.');
+      });
+
+      it('drops an unlink refusal that comes back after the session moved to another backend', async () => {
+        let refuse!: (e: Error) => void;
+        const b = backend({ did: DID, events: [incept], devices });
+        setPorts({
+          identity: { ...b.port, unlinkSelf: () => new Promise<void>((_, reject) => (refuse = reject)) },
+        });
+        const { devices: deviceStore } = mount();
+        await flush();
+        await flush();
+        const unlinked = deviceStore.unlinkThisComputer();
+        await flush();
+        setPorts({ identity: backend({ did: 'did:scid:coasys:1:QmOther', events: [incept], devices }).port });
+        await flush();
+        await flush();
+        refuse(new Error('newer-format: the log uses format v2 at seq 3'));
+        expect(await unlinked).toBe('failed');
+        await flush();
+        expect(deviceStore.newerFormat()).toBe(false);
+        expect(deviceStore.error()).toBe('');
+      });
     });
 
     it('"Start now" puts the question away on this computer', async () => {
