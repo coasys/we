@@ -236,7 +236,13 @@ export const THEME_PRESETS = {
       inputRadius: '9px',
       surfaceRadius: '14px',
       controlHeightOffset: '-6px',
-      typeStyles: { body: { size: '200' }, control: { size: '200' }, heading: { weight: 500 } },
+      typeStyles: {
+        body: { size: '200' },
+        control: { size: '200' },
+        heading: { weight: 500 },
+        title: { weight: 600 },
+        badge: { size: { xs: '50' }, weight: 600 },
+      },
       controlPaddingX: '0.75rem',
       roles: {
         chrome: 'oklch(0.205 0.017 258)',
@@ -290,9 +296,15 @@ export const THEME_PRESETS = {
         switch: { text: 'text' },
         // A field's magnifier at the size of its words, as the designs draw it, not a step larger.
         input: { iconSize: 'xs' },
+        // The designs' pill: a role, a state. 18px tall, a little more room after the words than before.
+        badge: { sizes: { xs: { padding: '0 0.5rem 0 0.375rem', iconSize: '0.6875rem' } } },
       },
       light: {
-        components: { tree: { variants: { selected: { text: 'text' } } }, input: { iconSize: 'xs' } },
+        components: {
+          tree: { variants: { selected: { text: 'text' } } },
+          input: { iconSize: 'xs' },
+          badge: { sizes: { xs: { padding: '0 0.5rem 0 0.375rem', iconSize: '0.6875rem' } } },
+        },
         polarity: 'light',
         lightnessFloor: '0%',
         lightnessCeiling: '100%',

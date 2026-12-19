@@ -773,7 +773,7 @@ const willHaveRow: SchemaNode = {
   type: 'Row',
   props: { gap: '250', ay: 'center', px: '200', py: '7px', r: '9px', bg: 'surface' },
   children: [
-    tileIcon({ $: 'dna.icon' }, { $: `dna.id == ${START} ? '' : dna.hue` }, '1.5rem'),
+    tileIcon({ $: 'dna.icon' }, { $: `dna.id == ${START} ? '' : dna.hue` }, 'sm'),
     {
       type: 'Column',
       props: { gap: '0', flex: '1', minWidth: '0' },

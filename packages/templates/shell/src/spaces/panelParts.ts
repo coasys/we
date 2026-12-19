@@ -54,12 +54,9 @@ export function cardHead(opts: CardHeadOptions): SchemaNode {
           {
             type: 'Row',
             props: { gap: '200', ay: 'center', wrap: true },
-            children: [
-              words([opts.title], { fontSize: '300', fontWeight: 'semibold', tag: 'h3' }),
-              ...(opts.tag ? [opts.tag] : []),
-            ],
+            children: [words([opts.title], { variant: 'title', tag: 'h3' }), ...(opts.tag ? [opts.tag] : [])],
           },
-          ...(opts.sub ? [words([opts.sub], { fontSize: '100', color: 'text-muted', lineHeight: '1.45' })] : []),
+          ...(opts.sub ? [words([opts.sub], { variant: 'caption', lineHeight: '1.45' })] : []),
         ],
       },
       ...(opts.action ? [opts.action] : []),
@@ -82,8 +79,8 @@ export function panelCard(opts: PanelCardOptions): SchemaNode {
     props: {
       bg: 'surface',
       border: '1px solid border',
-      r: '550',
-      p: opts.tight ? '0.375rem' : '0.875rem',
+      r: 'surface',
+      p: opts.tight ? '150' : '350',
       gap: opts.tight ? '0' : '100',
       width: '100%',
       minWidth: '0',
@@ -98,55 +95,27 @@ export function panelCard(opts: PanelCardOptions): SchemaNode {
   };
 }
 
-/** The glyph on each size of tile `tileIcon` draws. */
-const GLYPH: Record<string, string> = { '2.125rem': '1.125rem', '1.75rem': '1rem', '1.5rem': '0.875rem' };
-
 /**
  * A glyph on a rounded tile in a tone: what leads a role, a record type, a module. `size` is the
- * tile's: 34px by default, 28px in a row of cards, 24px inside a list.
+ * tile's step: `lg` leading a card, `md` in a row of cards, `sm` inside a list. The theme sizes each
+ * (`components['icon-tile']`).
  */
-export function tileIcon(icon: SchemaProp, tone: SchemaProp = '', size = '2.125rem'): SchemaNode {
-  const toneExpr = (fn: (t: string) => string, of: (t: string) => SchemaProp): SchemaProp =>
-    typeof tone === 'string' ? fn(tone) : of(String((tone as { $: string }).$));
+export function tileIcon(icon: SchemaProp, tone: SchemaProp = '', size = 'lg'): SchemaNode {
   return {
-    type: 'Column',
-    props: {
-      width: size,
-      height: size,
-      r: '30%',
-      ax: 'center',
-      ay: 'center',
-      flexShrink: '0',
-      bg: toneExpr(toneFill, toneFillOf),
-      color: toneExpr(toneText, toneTextOf),
-    },
-    // About half the tile, as the designs draw it: 18px on the 34px tile, 14px on the 24px one.
-    children: [{ type: 'we-icon', props: { name: icon, size: GLYPH[size] ?? `calc(${size} * 0.53)` } }],
+    type: 'we-icon-tile',
+    props: { name: icon, size, ...(tone ? { tone } : {}) },
   };
 }
 
-/** A small rounded pill: a role a person holds, a state. A glyph before the words, in the pill's tone. */
+/**
+ * A small badge: a role a person holds, a state. A glyph before the words, in the badge's tone. The
+ * theme draws it (`components.badge.sizes.xs`).
+ */
 export function pill(label: Content, opts: { icon?: SchemaProp; tone?: SchemaProp } = {}): SchemaNode {
-  const tone = opts.tone ?? '';
-  const fill = typeof tone === 'string' ? toneFill(tone) : toneFillOf(String((tone as { $: string }).$));
-  const text = typeof tone === 'string' ? toneText(tone) : toneTextOf(String((tone as { $: string }).$));
   return {
-    type: 'Row',
-    props: {
-      gap: '100',
-      ay: 'center',
-      pl: '150',
-      pr: '200',
-      py: '50',
-      r: 'pill',
-      bg: fill,
-      color: text,
-      flexShrink: '0',
-    },
-    children: [
-      ...(opts.icon ? [{ type: 'we-icon', props: { name: opts.icon, size: '0.6875rem' } } as SchemaNode] : []),
-      words([label], { fontSize: '50', fontWeight: 'semibold', color: text, whiteSpace: 'nowrap' }),
-    ],
+    type: 'we-badge',
+    props: { size: 'xs', ...(opts.tone ? { tone: opts.tone } : {}) },
+    children: [...(opts.icon ? [{ type: 'we-icon', props: { name: opts.icon } } as SchemaNode] : []), label],
   };
 }
 

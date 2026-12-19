@@ -342,7 +342,7 @@ const roleCard: SchemaNode = {
     {
       type: 'Column',
       props: { mb: '200' },
-      children: [tileIcon({ $: roleIcon('role') }, { $: roleTone('role') }, '1.75rem')],
+      children: [tileIcon({ $: roleIcon('role') }, { $: roleTone('role') }, 'md')],
     },
     words([{ $: roleName('role') }], { fontSize: '200', fontWeight: 'semibold' }),
     {
