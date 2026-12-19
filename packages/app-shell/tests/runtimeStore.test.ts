@@ -79,6 +79,7 @@ import { createTestPlatform, type TestPlatform } from '../src/shared/platform/te
 import { createModelAdminStore, type ModelAdminStore } from '../src/shared/stores/ModelAdminStore';
 import { createHostPrompts } from '../src/shared/stores/prompts';
 import { executorConfigRows } from '../src/shared/stores/runtime/executor';
+import { HOSTING_DETECT_BACKOFF_MS } from '../src/shared/stores/runtime/hosting';
 import { parsePeerInfos } from '../src/shared/stores/runtime/network';
 import { createRuntimeStore, type RuntimeStore } from '../src/shared/stores/RuntimeStore';
 import { reactivityPorts } from './support/engines';
@@ -197,6 +198,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     [activeView, setActiveView] = reactivity.signal<string | null>(null);
     shellStub.openView.mockReset();
     shellStub.closeView.mockReset();
+    sessionStub.backendPorts = () => ports;
   });
 
   afterEach(() => {
@@ -2444,6 +2446,93 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       expect(store.hostingEnabled()).toBe(true);
       expect(store.hostMode()).toBe(true);
       expect(store.hostingError()).toBe('not allowed');
+    });
+
+    it('retries a failed startup read on the timers, and opens host mode once one answers', async () => {
+      vi.useFakeTimers();
+      try {
+        const hosting = hostingPort();
+        vi.mocked(hosting.port.hostingEnabled)
+          .mockRejectedValueOnce(new Error('executor still starting'))
+          .mockResolvedValue(true);
+        platform = { ...platform, platform: 'electron' } as TestPlatform;
+        ports = { runtime: { hosting: hosting.port } };
+        const store = mount();
+        // The failed first read is not the one shot spent: a retry is owed on the backoff.
+        await vi.waitFor(() => expect(hosting.port.hostingEnabled).toHaveBeenCalledTimes(1));
+        expect(store.hostMode()).toBe(false);
+        await vi.advanceTimersByTimeAsync(HOSTING_DETECT_BACKOFF_MS[0]);
+        await vi.waitFor(() => expect(hosting.port.hostingEnabled).toHaveBeenCalledTimes(2));
+        await vi.waitFor(() => expect(store.hostMode()).toBe(true));
+        expect(shellStub.openView).toHaveBeenCalledWith('host', '/');
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('gives up after a few retries and leaves the read to Settings', async () => {
+      vi.useFakeTimers();
+      try {
+        const hosting = hostingPort();
+        vi.mocked(hosting.port.hostingEnabled).mockRejectedValue(new Error('executor down'));
+        platform = { ...platform, platform: 'electron' } as TestPlatform;
+        ports = { runtime: { hosting: hosting.port } };
+        const store = mount();
+        await vi.waitFor(() => expect(hosting.port.hostingEnabled).toHaveBeenCalledTimes(1));
+        // Past the schedule nothing more is asked: the app is as it was, hosting still unknown.
+        await vi.advanceTimersByTimeAsync(HOSTING_DETECT_BACKOFF_MS.at(-1)! * 4);
+        expect(hosting.port.hostingEnabled).toHaveBeenCalledTimes(1 + HOSTING_DETECT_BACKOFF_MS.length);
+        expect(store.hostingEnabled()).toBeNull();
+        expect(store.hostMode()).toBe(false);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('detects hosting again on a backend that replaces the first', async () => {
+      const first = hostingPort();
+      const second = hostingPort();
+      vi.mocked(second.port.hostingEnabled).mockResolvedValue(true);
+      platform = { ...platform, platform: 'electron' } as TestPlatform;
+      const [livePorts, setLivePorts] = reactivity.signal<Partial<BackendPorts> | null>({
+        runtime: { hosting: first.port },
+      });
+      sessionStub.backendPorts = livePorts;
+      const store = mount();
+      // The first node does not host: the app stays personal, and its read settled.
+      await vi.waitFor(() => expect(store.hostingEnabled()).toBe(false));
+      expect(store.hostMode()).toBe(false);
+
+      setLivePorts({ runtime: { hosting: second.port } });
+      await vi.waitFor(() => expect(store.hostMode()).toBe(true));
+      expect(second.port.hostingEnabled).toHaveBeenCalled();
+      expect(shellStub.openView).toHaveBeenCalledWith('host', '/');
+    });
+
+    it('drops an enabled answer arriving from the port that was replaced', async () => {
+      const first = hostingPort();
+      const second = hostingPort();
+      let staleAnswer!: (on: boolean) => void;
+      vi.mocked(first.port.hostingEnabled).mockImplementation(
+        () => new Promise<boolean>((resolve) => (staleAnswer = resolve)),
+      );
+      vi.mocked(second.port.hostingEnabled).mockResolvedValue(false);
+      platform = { ...platform, platform: 'electron' } as TestPlatform;
+      const [livePorts, setLivePorts] = reactivity.signal<Partial<BackendPorts> | null>({
+        runtime: { hosting: first.port },
+      });
+      sessionStub.backendPorts = livePorts;
+      const store = mount();
+      await vi.waitFor(() => expect(first.port.hostingEnabled).toHaveBeenCalled());
+
+      // The replacement is detected for itself and answers "off" before the old port says "on".
+      setLivePorts({ runtime: { hosting: second.port } });
+      await vi.waitFor(() => expect(store.hostingEnabled()).toBe(false));
+      staleAnswer(true);
+      await new Promise((resolve) => setTimeout(resolve, 10));
+      expect(store.hostingEnabled()).toBe(false);
+      expect(store.hostMode()).toBe(false);
+      expect(shellStub.openView).not.toHaveBeenCalledWith('host', '/');
     });
   });
 

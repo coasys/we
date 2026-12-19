@@ -230,6 +230,12 @@ export const NO_LEDGER = 'This node cannot charge for hosting: it has no ledger 
 /** How often the dashboard's online-window clock advances — much finer than the 10-minute window. */
 export const DASHBOARD_CLOCK_MS = 30_000;
 
+/**
+ * The waits before each retry of a failed start-up `hostingEnabled` read: a node still starting is
+ * asked a few times on the timers, then left for the load Settings runs on open.
+ */
+export const HOSTING_DETECT_BACKOFF_MS: readonly number[] = [1_000, 2_000, 4_000];
+
 /** The node's ledger, or the reason a paid step cannot run without one. */
 function ledgerOf(port: HostingAdminPort): HostingLedgerPort {
   if (!port.ledger) throw new Error(NO_LEDGER);
@@ -441,6 +447,12 @@ export function createHosting(deps: HostingDeps): HostingMembers {
   /** Bumped when an operation commits a new `enabled`; reads issued before it are dropped. */
   let enabledStamp = 0;
   let heldPort: HostingAdminPort | undefined;
+  /**
+   * The port the start-up detection claimed: its read runs once, retried on the backoff until it
+   * answers or the waits run out. The claim is the port's own — a replacement backend is detected
+   * again, and a second call for the same port asks nothing more.
+   */
+  let detectionPort: HostingAdminPort | undefined;
   const allowed = r.memo(() => deps.desktop && !!deps.port());
 
   function signOut(): void {
@@ -1058,22 +1070,40 @@ export function createHosting(deps: HostingDeps): HostingMembers {
     hostingAccount: r.memo((): HostingAccountView => ({ email: email(), stage: stage() })),
     hostingEnabled: enabled,
     // Only whether the node hosts: what the app needs at start to open as a host. The rest is read
-    // when Settings or the host view opens. A failed read leaves the app as it was.
+    // when Settings or the host view opens. The claim is the port's — a replacement backend is
+    // detected again — and a failed read is retried on the backoff rather than spent: a node still
+    // starting answers a later ask.
     hostingReadEnabled: async () => {
       const port = deps.port();
-      if (!allowed() || !port) return;
-      const stamp = enabledStamp;
-      try {
-        const on = await port.hostingEnabled();
-        // An answer issued before a newer write committed is older knowledge: the write stands.
-        if (deps.port() === port && stamp === enabledStamp) {
-          // A read's commit publishes its source too: the host view's first page is the dashboard,
-          // not the node page a Settings enable opens for.
-          setEnabledFromSettings(false);
-          commitEnabled(on);
+      if (!port) {
+        // Nothing to ask: the claim dies with the port, so the backend that follows is detected
+        // again — even one the connector hands back as this same object.
+        detectionPort = undefined;
+        return;
+      }
+      if (!allowed() || port === detectionPort) return;
+      detectionPort = port;
+      for (let attempt = 0; ; attempt += 1) {
+        // A port that left mid-read ends the chain — the one that replaced it asks for itself.
+        if (deps.port() !== port) return;
+        const stamp = enabledStamp;
+        try {
+          const on = await port.hostingEnabled();
+          // An answer issued before a newer write committed is older knowledge: the write stands.
+          if (deps.port() === port && stamp === enabledStamp) {
+            // A read's commit publishes its source too: the host view's first page is the
+            // dashboard, not the node page a Settings enable opens for.
+            setEnabledFromSettings(false);
+            commitEnabled(on);
+          }
+          return;
+        } catch {
+          // Past the schedule the failure is Settings' to surface, from its own load.
+          if (attempt >= HOSTING_DETECT_BACKOFF_MS.length) return;
+          await new Promise<void>((resolve) =>
+            deps.timers.setTimeout(() => resolve(), HOSTING_DETECT_BACKOFF_MS[attempt]),
+          );
         }
-      } catch {
-        // Settings reads it again, with the error where it belongs.
       }
     },
     hostingSetEnabled: (on) =>

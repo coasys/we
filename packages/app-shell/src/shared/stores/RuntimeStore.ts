@@ -125,7 +125,10 @@ export interface RuntimeStore {
   hostingEarnings: Accessor<HostingEarnings | null>;
   /** Hosting is on for this node: the app shows the host dashboard (`host` view) instead of the person's own UI. */
   hostMode: Accessor<boolean>;
-  /** Reads only whether the node hosts; at start, so a host opens on its dashboard. */
+  /**
+   * Whether the node hosts, read once per backend port at start so a host opens on its dashboard;
+   * a failed read is retried on the timers' backoff before Settings' own load answers.
+   */
   hostingReadEnabled: () => Promise<void>;
   /** Hosting was turned on by `hostingSetEnabled` (Settings), not found already on at start; `keepHostView` picks the host view's first page on it. */
   hostingEnabledFromSettings: Accessor<boolean>;
@@ -508,12 +511,11 @@ export function createRuntimeStore(deps: RuntimeStoreDeps): RuntimeStore {
 
   // ── Host mode ────────────────────────────────────────────────────────────────
   // Whether the node hosts is read at start (that one read, not the whole hosting state), so a host
-  // opens on its dashboard rather than on the person's spaces. Once: a failed read leaves the app as
-  // it was, and Settings reads it again.
-  let hostingRead = false;
+  // opens on its dashboard rather than on the person's spaces. What is followed is the port itself:
+  // a backend that replaces it is detected again, and a failed read is retried on the timers'
+  // backoff before it is left to the load Settings runs on open.
   effect(() => {
-    if (!hosting.canManageHosting() || hostingRead) return;
-    hostingRead = true;
+    void runtime()?.hosting;
     untrack(() => void hosting.hostingReadEnabled());
   });
   keepHostView({

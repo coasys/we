@@ -8,7 +8,7 @@
 
 <details><summary>How it works</summary>
 
-1. Whether the node hosts is read once at start (`hostingReadEnabled`) and again by Settings and the host pages; `hostMode` is the settled answer for the port that answered, cleared when the port changes.
+1. Whether the node hosts is read once per backend port at start (`hostingReadEnabled` — a failed read is retried a few times on the timers' backoff) and again by Settings and the host pages; `hostMode` is the settled answer for the port that answered, cleared when the port changes.
 2. On the transition to hosting, `keepHostView` opens the host view on the dashboard, or on its Node page when the operator enabled hosting in Settings (`enabledFromSettings`) — setup continues there.
 3. While hosting, the allowed views are `host` and `settings` (`HOST_MODE_VIEWS`). A closed view or any other view id puts `host` back, reopened where it was left — the open carries the path the view last reported ([Routing](routing.md)).
 4. `AgentChatSheet` draws over whichever view is up and is not a view, so the same effect closes `chat.sheet` while hosting — one open on entry, or one opened during it.
@@ -21,7 +21,7 @@
 
 - [hostModeView.ts](../../../packages/app-shell/src/shared/stores/runtime/hostModeView.ts): `keepHostView`, `HOST_MODE_VIEWS`.
 - [hosting.ts](../../../packages/app-shell/src/shared/stores/runtime/hosting.ts): `hostMode`, `hostingReadEnabled`, `hostingSetEnabled`, `settledEnabled`, `enabledFromSettings`.
-- [RuntimeStore.ts](../../../packages/app-shell/src/shared/stores/RuntimeStore.ts): the start read, and the composition that hands `keepHostView` the shell and the chat store.
+- [RuntimeStore.ts](../../../packages/app-shell/src/shared/stores/RuntimeStore.ts): the start read's per-port trigger, and the composition that hands `keepHostView` the shell and the chat store.
 - [HostMode.schema.ts](../../../packages/templates/shell/src/HostMode.schema.ts): the host pages; `hostRailPages` in `@we/template-kit` is the rail's page list.
 - [hostingPayout.ts](../../../packages/app-shell/src/shared/stores/runtime/hostingPayout.ts): the payout status poll while the host view is open.
 - [docs/architecture/protected-pieces.md](../../../docs/architecture/protected-pieces.md): the host confirmations.
