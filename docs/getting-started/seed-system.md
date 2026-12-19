@@ -93,8 +93,8 @@ The launch screen is Android's own, which draws that icon.
 The registries generated from a seed (`*.generated.ts` in the shell) are build output,
 ignored by git. The desktop icons are checked in for WE's own seed. For another seed both are
 written under a `.seed-build/<name>/` directory beside the package that makes
-them, ignored by git, and the apps' Vite plugin (`scripts/seed-vite.mjs`) and
-the shell's tsup build read them from there. Building a second deployment never
+them, ignored by git, and the apps' Vite plugin (`scripts/seed-vite.mjs`) reads
+them from there. Building a second deployment never
 changes a tracked file, and nothing from it can be committed as WE's.
 
 ## Developer features are the build's, not the seed's
