@@ -41,6 +41,7 @@ import {
   withoutCustodyCredential,
 } from './executorProcess.js';
 import { LOG_WORDS, startFailureWords, stoppedWords } from './executorWords.js';
+import { checkFiles } from './fileCheck.js';
 import { createIdentity, IDENTITY_PAGE, IDENTITY_SCHEME, identityFile, isIdentityPage } from './identityWindow.js';
 import { executorSpawnEnv, handleFromWindow, isFromWindow } from './ipcSender.js';
 import {
@@ -1197,9 +1198,20 @@ handle('save-file', async (_event, { name, bytes } = {}) => {
   return true;
 });
 
-handle('executor-choose-file', async (_event, { save, defaultName } = {}) => {
+// What the chooser offers: account JSON by default; certificates/keys for TLS; any file for e.g. a password file.
+const CHOOSE_FILE_FILTERS = {
+  json: [{ name: 'JSON', extensions: ['json'] }],
+  tls: [
+    { name: 'Certificates and keys', extensions: ['pem', 'crt', 'cer', 'key'] },
+    { name: 'All files', extensions: ['*'] },
+  ],
+  any: [{ name: 'All files', extensions: ['*'] }],
+};
+
+handle('executor-choose-file', async (_event, { save, defaultName, kind } = {}) => {
   const parent = mainWindow && !mainWindow.isDestroyed() ? mainWindow : undefined;
-  const options = { defaultPath: defaultName, filters: [{ name: 'JSON', extensions: ['json'] }] };
+  const filters = CHOOSE_FILE_FILTERS[kind] ?? CHOOSE_FILE_FILTERS.json;
+  const options = { defaultPath: defaultName, filters };
   const result = save
     ? await dialog.showSaveDialog(parent, options)
     : await dialog.showOpenDialog(parent, { ...options, properties: ['openFile'] });
@@ -1214,6 +1226,13 @@ handle('executor-choose-file', async (_event, { save, defaultName } = {}) => {
   window/origin guard as every `handle`. The password is never logged.
 */
 handle('executor-save-smtp-password', (_event, password) => saveSmtpPassword(resolveAd4mDataPath(), password));
+
+/*
+  Whether paths the settings form names exist, are files and can be read by this user — the
+  executor's user too, so the answer before a save is the executor's answer at its next start.
+  Metadata only, plus a boolean for a required PEM marker; contents never cross (`fileCheck.js`).
+*/
+handle('executor-check-files', (_event, files) => checkFiles(files));
 
 /*
   Restarts run one after another. Two at once — a crash restart and a settings restart or an
