@@ -1,6 +1,6 @@
 import { designSystemKeys, filterProps, mergeProps, tierKeys } from '@we/design-utils';
 import { buildLayoutStyles, getBgImageAttrs, type LayoutProps, useStateProps } from '@we/design-utils/solid';
-import { componentChain, type ThemeFamily, themeFamily } from '@we/tokens';
+import { COMPONENT_THEME_STATE_KEYS, componentChain, type ThemeFamily, themeFamily } from '@we/tokens';
 import { createMemo, type JSX, splitProps } from 'solid-js';
 
 /**
@@ -121,10 +121,36 @@ const THEMED_STYLE: [props: string[], css: string, key: string][] = [
   [['r', 'rt', 'rb', 'rl', 'rr', 'rtl', 'rtr', 'rbr', 'rbl'], 'border-radius', 'radius'],
   [['p', 'px', 'py', 'pt', 'pr', 'pb', 'pl'], 'padding', 'padding'],
   [['gap'], 'gap', 'gap'],
+  [['height'], 'height', 'height'],
   [['bg'], 'background-color', 'fill'],
   [['color'], 'color', 'text'],
   [['shadow', 'ring'], 'box-shadow', 'shadow'],
+  // One component's words. Unset, each ends invalid, which is `inherit` for all of them.
+  [['fontFamily'], 'font-family', 'fontFamily'],
+  [['fontSize'], 'font-size', 'fontSize'],
+  [['fontWeight'], 'font-weight', 'fontWeight'],
+  [['lineHeight'], 'line-height', 'lineHeight'],
+  [['letterSpacing'], 'letter-spacing', 'letterSpacing'],
+  [['textTransform'], 'text-transform', 'textTransform'],
 ];
+
+const BORDER_PROPS = ['border', 'borderColor', 'borderWidth', 'borderTop', 'borderRight', 'borderBottom', 'borderLeft'];
+const SIDES = ['Top', 'Right', 'Bottom', 'Left'] as const;
+
+/*
+  What a theme's state entry (`hover: { fill }`) changes, read through a variable of the element's
+  own: the stylesheet below sets it in the state, and the inline style reads it ahead of the resting
+  value. Unset, the variable is invalid and the resting value shows.
+*/
+const STATE_STYLE: Record<(typeof COMPONENT_THEME_STATE_KEYS)[number], string> = {
+  fill: 'background-color',
+  text: 'color',
+  border: 'border-color',
+  borderWidth: 'border-width',
+  shadow: 'box-shadow',
+};
+const stateVar = (name: string, key: string) =>
+  `--we-${name}-state-${key.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)}`;
 
 function themeComponent(name: string, style: JSX.CSSProperties, used: Record<string, unknown>): void {
   const record = style as Record<string, string | undefined>;
@@ -132,6 +158,66 @@ function themeComponent(name: string, style: JSX.CSSProperties, used: Record<str
     if (props.some((prop) => used[prop] !== undefined)) continue;
     record[css] = componentChain(name, key, null, record[css]);
   }
+  /*
+    The border a theme gives the component — colour, width, style and the sides it draws
+    (`borderSides`) — as a primitive's own border is drawn. A border the author wrote is theirs. With
+    no theme border the width is 0, so nothing is drawn, as before.
+  */
+  if (!BORDER_PROPS.some((prop) => used[prop] !== undefined)) {
+    const width = componentChain(name, 'borderWidth', null, '0px');
+    for (const side of SIDES) {
+      record[`border-${side.toLowerCase()}-width`] = componentChain(name, `border${side}Width`, null, width);
+    }
+    record['border-style'] = componentChain(name, 'borderStyle', null, 'solid');
+    record['border-color'] = componentChain(name, 'border', null, 'currentcolor');
+  }
+  for (const [key, css] of Object.entries(STATE_STYLE)) {
+    // A width is drawn per side, so a state's width reaches each side the theme left drawn.
+    const targets = key === 'borderWidth' ? SIDES.map((side) => `border-${side.toLowerCase()}-width`) : [css];
+    for (const target of targets) {
+      const resting = record[target];
+      if (resting !== undefined) record[target] = `var(${stateVar(name, key)}, ${resting})`;
+    }
+  }
+  ensureStateSheet(name);
+}
+
+/*
+  Where each theme state applies to a layout component: the same five a primitive has. Later rules
+  win, so being pressed outranks being hovered, and a disabled component outranks everything.
+*/
+const STATE_SELECTORS: [state: string, selector: string][] = [
+  ['selected', "[aria-selected='true'], [aria-current]:not([aria-current='false'])"],
+  ['hover', ':hover'],
+  ['focus', ':focus-visible'],
+  ['active', ':active'],
+  ['disabled', "[aria-disabled='true']"],
+];
+
+const stateSheets = new Set<string>();
+
+/**
+ * One stylesheet per component name, written the first time one is drawn: for each state, the
+ * element's state variables set to the theme's values for it. The variables do not inherit, so a
+ * hovered card does not light the cards inside it.
+ */
+function ensureStateSheet(name: string): void {
+  if (stateSheets.has(name) || typeof document === 'undefined') return;
+  stateSheets.add(name);
+  const keys = Object.keys(STATE_STYLE);
+  const at = keys.map((key) => `@property ${stateVar(name, key)} { syntax: '*'; inherits: false; }`);
+  const rules = STATE_SELECTORS.map(([state, selector]) => {
+    const scoped = selector
+      .split(', ')
+      .map((part) => `[data-we-component='${name}']${part}`)
+      .join(', ');
+    const declarations = keys.map((key) => `${stateVar(name, key)}: ${componentChain(name, `${state}-${key}`, null)};`);
+    return `${scoped} { ${declarations.join(' ')} }`;
+  });
+  const sheet = document.createElement('style');
+  sheet.dataset.weComponentStates = name;
+  sheet.textContent = [...at, ...rules].join('\n');
+  document.head.append(sheet);
 }
 
 export function createLayoutComponent<P extends LayoutProps, H = unknown>(
@@ -184,6 +270,7 @@ export function createLayoutComponent<P extends LayoutProps, H = unknown>(
         {...getBgImageAttrs(designSystemProps)}
         {...rest}
         {...(hasVariantProps() ? attrs : {})}
+        data-we-component={config.name}
         ref={composedRef}
       >
         {config.wrapChildren

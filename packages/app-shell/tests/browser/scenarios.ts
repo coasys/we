@@ -3573,6 +3573,44 @@ const borderWithHover = (): Scenario => ({
 });
 
 /**
+ * Cards drawn in a theme that styles `components.card`: its border, its words and its hover, with a
+ * card inside a card to show a lit card does not light the one it holds, beside an unthemed card.
+ */
+const cardTheme = (): Scenario => ({
+  node: {
+    type: 'Column',
+    props: { width: '400px', p: '400', gap: '400', bg: 'page' },
+    children: [
+      { type: 'Card', props: { 'data-probe': 'plain', bg: 'surface' }, children: ['Unthemed'] },
+      {
+        type: 'Column',
+        theme: {
+          components: {
+            card: {
+              border: 'danger',
+              borderWidth: '3px',
+              borderStyle: 'dashed',
+              borderSides: 'bottom',
+              fontSize: '13px',
+              textTransform: 'uppercase',
+              hover: { fill: '#102030', border: 'accent' },
+            },
+          },
+        },
+        children: [
+          {
+            type: 'Card',
+            props: { 'data-probe': 'outer', bg: 'surface' },
+            children: [{ type: 'Card', props: { 'data-probe': 'inner', bg: 'surface' }, children: ['Inner'] }],
+          },
+        ],
+      },
+    ],
+  },
+  tables: {},
+});
+
+/**
  * A Coasys view's bar in Glow, with a trail three steps long, the first two ways back up.
  */
 const coasysBar = (): Scenario => {
@@ -5287,6 +5325,7 @@ export const scenarios: Record<string, (scale?: number) => Scenario> = {
   'viewSlot:community': () => viewSlotScenario('community'),
   'viewSlot:unfit': () => viewSlotScenario('unfit'),
   'border:with-hover': borderWithHover,
+  'card:theme': cardTheme,
   'grid:align': gridAlign,
   'library:part-previews': partPreviews,
   'hover:keeps-tier': hoverKeepsTier,

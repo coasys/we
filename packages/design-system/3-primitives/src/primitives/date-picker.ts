@@ -1,13 +1,13 @@
 import type { DesignSystemProps } from '@we/design-types';
-import { type DSLayer, familyVar, filterProps, getKeysForLayers, mergeProps } from '@we/design-utils';
-import { css, html, nothing, type PropertyValues, unsafeCSS } from 'lit';
+import { type DSLayer, filterProps, getKeysForLayers, mergeProps } from '@we/design-utils';
+import { css, html, nothing, type PropertyValues } from 'lit';
 import { customElement, property, state } from 'lit/decorators.js';
 import { styleMap } from 'lit/directives/style-map.js';
 
 import { DesignSystemElement } from '../shared/design-system-element';
 import { fieldHeight, fieldSurface } from '../shared/field-surface';
 import { openFloatingPanel } from '../shared/floating-panel';
-import { floatingPanel } from '../shared/panel-style';
+import { floatingPanel, MENU_OPTION, menuPanelPadding } from '../shared/panel-style';
 import sharedStyles from '../shared/styles';
 import type { ComponentSize } from '../types';
 
@@ -191,7 +191,11 @@ const styles = css`
     display: none;
   }
 
-  /* The time list, dressed exactly as we-select's listbox — it is the same kind of thing. */
+  /*
+    The time list, drawn as we-select's listbox — it is the same kind of thing: the floating panel
+    and the menu's rows, from the same tables, so a theme's menu reaches it. It said so while drawing
+    its own panel and an accent hover, which a theme's menu never reached.
+  */
   [part='time-list'] {
     position: fixed;
     width: max-content;
@@ -199,13 +203,8 @@ const styles = css`
     z-index: var(--we-z-dropdown);
     max-height: 200px;
     overflow-y: auto;
-    background: var(--we-role-surface-raised);
-    border: var(--we-border-width, 1px) solid var(--we-role-border);
-    /* A surface, though the control that opens it is an input — the panel is its own kind of thing.
-       Through the table rather than by hand, so it cannot drift from every other surface. */
-    border-radius: ${unsafeCSS(familyVar('surface', 'radius'))};
-    box-shadow: 0 4px 12px color-mix(in srgb, var(--we-role-shadow-color) 10%, transparent);
-    padding: var(--we-space-100) 0;
+    ${floatingPanel()}
+    padding: ${menuPanelPadding('var(--we-space-100) 0')};
   }
 
   [part='time-option'] {
@@ -213,16 +212,23 @@ const styles = css`
     display: block;
     box-sizing: border-box;
     width: 100%;
-    padding: var(--we-space-200) var(--we-space-300);
+    padding: ${MENU_OPTION.padding};
+    border-radius: ${MENU_OPTION.radius};
+    background: ${MENU_OPTION.fill};
+    color: ${MENU_OPTION.text};
     cursor: pointer;
     white-space: nowrap;
     transition: background var(--we-transition-200, 150ms) var(--we-ease-standard);
   }
 
   [part='time-option']:hover,
-  [part='time-option']:focus-visible,
+  [part='time-option']:focus-visible {
+    background: ${MENU_OPTION.hoverFill};
+  }
+
   [part='time-option'][aria-selected='true'] {
-    background: var(--we-role-accent-soft);
+    background: ${MENU_OPTION.selectedFill};
+    color: ${MENU_OPTION.selectedText};
   }
 
   [part='time-toggle'] {

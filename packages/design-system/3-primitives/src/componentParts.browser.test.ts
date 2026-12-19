@@ -178,6 +178,36 @@ describe('every floating list is drawn as a menu', () => {
   });
 });
 
+describe("a date picker's time list is a menu", () => {
+  it("takes the menu's fill and the menu item's padding, hover and selected fill", async () => {
+    const read = async (selector: string, property: string) =>
+      (await page.evaluate(`(async () => {
+        const root = document.documentElement;
+        root.removeAttribute('style');
+        const vars = {
+          '--we-theme-menu-fill': 'rgb(11, 22, 33)',
+          '--we-theme-menu-item-padding': '9px',
+          '--we-theme-menu-item-selected-fill': 'rgb(44, 55, 66)',
+        };
+        for (const [k, v] of Object.entries(vars)) root.style.setProperty(k, v);
+        document.body.innerHTML = '<we-date-picker show-time></we-date-picker>';
+        const el = document.body.firstElementChild;
+        el.showTime = true;
+        el.value = '2026-12-19T09:00';
+        el._open = true;
+        await el.updateComplete;
+        el._timeOpen = true;
+        await el.updateComplete;
+        await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r())));
+        const target = el.shadowRoot.querySelector(${JSON.stringify(selector)});
+        return target ? getComputedStyle(target).getPropertyValue(${JSON.stringify(property)}) : 'missing';
+      })()`)) as string;
+    expect(await read('[part=time-list]', 'background-color')).toBe('rgb(11, 22, 33)');
+    expect(await read('[part=time-option]', 'padding-top')).toBe('9px');
+    expect(await read("[part=time-option][aria-selected='true']", 'background-color')).toBe('rgb(44, 55, 66)');
+  });
+});
+
 describe("a tooltip's bubble is the component", () => {
   it("reads the theme's tooltip fill, words, border and padding", async () => {
     const vars = {

@@ -39,6 +39,22 @@ const DEFAULT_PROPS: Partial<DesignSystemProps> = {
   },
 };
 
+/*
+  What each named size means for an item: the type, and the room around it and its glyph. An item
+  given no size draws as it always has, inheriting its type from where it sits, so a list somebody
+  builds by hand keeps its context's size. A theme restates any of these with
+  `components.menu-item.sizes.<size>`, which reads ahead of them.
+*/
+// The type here; the room (padding and gap) in the :host([size]) rules below, which the cascade
+// reads after the theme's own values for the item.
+const SIZE_DEFAULTS: Record<ComponentSize, Partial<DesignSystemProps>> = {
+  xs: { fontSize: '100' },
+  sm: { fontSize: '200' },
+  md: { fontSize: '300' },
+  lg: { fontSize: '400' },
+  xl: { fontSize: '500' },
+};
+
 /** The chosen item, in the state contract's selected pair — see `selected` in @we/tokens. */
 const SELECTED_DEFAULTS: Partial<DesignSystemProps> = { bg: 'selected', color: 'on-selected' };
 
@@ -66,6 +82,37 @@ const styles = css`
     /* A theme's row height is the least a row is; one whose words wrap grows (see we-tree's rows). */
     min-height: var(--we-menu-item-sized-height, var(--we-theme-menu-item-height, auto));
   }
+
+  /*
+    The glyph beside the words at each named size: the theme's size for this size, then for every
+    size, then the step. A size larger than md keeps a md glyph until xl, as a menu's words grow
+    faster than its icons should.
+  */
+  :host([size='xs']) {
+    --we-menu-item-size-padding-y: var(--we-space-100);
+    --we-menu-item-size-padding-x: var(--we-space-200);
+    --we-menu-item-size-gap: var(--we-space-200);
+    --we-context-icon-size: var(--we-menu-item-sized-icon-size, var(--we-theme-menu-item-icon-size, var(--we-size-xs)));
+  }
+  :host([size='sm']) {
+    --we-menu-item-size-padding-y: var(--we-space-100);
+    --we-menu-item-size-gap: var(--we-space-200);
+    --we-context-icon-size: var(--we-menu-item-sized-icon-size, var(--we-theme-menu-item-icon-size, var(--we-size-sm)));
+  }
+  :host([size='md']) {
+    --we-context-icon-size: var(--we-menu-item-sized-icon-size, var(--we-theme-menu-item-icon-size, var(--we-size-md)));
+  }
+  :host([size='lg']) {
+    --we-menu-item-size-padding-y: var(--we-space-300);
+    --we-menu-item-size-padding-x: var(--we-space-400);
+    --we-context-icon-size: var(--we-menu-item-sized-icon-size, var(--we-theme-menu-item-icon-size, var(--we-size-md)));
+  }
+  :host([size='xl']) {
+    --we-menu-item-size-padding-y: var(--we-space-300);
+    --we-menu-item-size-padding-x: var(--we-space-400);
+    --we-menu-item-size-gap: var(--we-space-400);
+    --we-context-icon-size: var(--we-menu-item-sized-icon-size, var(--we-theme-menu-item-icon-size, var(--we-size-lg)));
+  }
 `;
 
 /**
@@ -78,10 +125,10 @@ export default class MenuItem extends DesignSystemElement {
 
   @property({ type: Boolean, reflect: true }) selected = false;
   /**
-   * Which of the theme's sizes it is drawn at: `components.menu-item.sizes.<size>` (padding, height,
-   * type) applies. WE draws every size the same until a theme says otherwise.
+   * Which size it is drawn at: the type, padding, gap and glyph of that size, which a theme restates
+   * with `components.menu-item.sizes.<size>`. Unset, it takes its type from where it sits.
    */
-  @property({ type: String, reflect: true }) size: ComponentSize = 'md';
+  @property({ type: String, reflect: true }) size?: ComponentSize;
   @property({ type: Boolean, reflect: true }) active = false;
   /** Shown but not choosable — faded by the shared disabled rule, skipped by the keyboard. */
   @property({ type: Boolean, reflect: true }) disabled = false;
@@ -106,7 +153,11 @@ export default class MenuItem extends DesignSystemElement {
       ...(this.selected ? SELECTED_DEFAULTS : {}),
       ...(this.tone && this.tone !== 'neutral' ? TONED_DEFAULTS : {}),
     };
-    return mergeProps(usedProps, mergeProps(variantDefaults, DEFAULT_PROPS)) as Partial<DesignSystemProps>;
+    const sizeDefaults = (this.size && SIZE_DEFAULTS[this.size]) || {};
+    return mergeProps(
+      usedProps,
+      mergeProps(variantDefaults, mergeProps(sizeDefaults, DEFAULT_PROPS)),
+    ) as Partial<DesignSystemProps>;
   }
 
   /** The look being the current item gave this one: read from the theme's `menu-item.selected`. */

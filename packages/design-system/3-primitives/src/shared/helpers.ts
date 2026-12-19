@@ -270,9 +270,12 @@ const COMPONENT_CASCADE: Record<string, ComponentCascade> = {
     // the group's value it padded all four sides (controlPaddingX 16px gave a 16px top and bottom).
     // So the family reaches the sides alone, through the default, and the item's own key (and its
     // size) the whole of it.
-    paddingDefault: 'var(--we-space-200) var(--we-theme-control-padding-x, var(--we-space-300))',
+    // A named size's own room comes last, so a theme's values for the item outrank it: see the
+    // :host([size]) rules in menu-item.ts.
+    paddingDefault:
+      'var(--we-menu-item-size-padding-y, var(--we-space-200)) var(--we-theme-control-padding-x, var(--we-menu-item-size-padding-x, var(--we-space-300)))',
     gapGroup: '--we-theme-control-gap',
-    gapDefault: 'var(--we-space-300)',
+    gapDefault: 'var(--we-menu-item-size-gap, var(--we-space-300))',
   },
   'progress-bar': { radiusGroup: '--we-theme-control-radius' },
   // A strip of page controls: the space between them is the control group's, like a button's.
@@ -370,7 +373,11 @@ const COMPONENT_CASCADE: Record<string, ComponentCascade> = {
     gapGroup: '--we-theme-surface-gap',
   },
   blockquote: { radiusGroup: '--we-theme-surface-radius', paddingGroup: '--we-theme-surface-padding' },
-  code: { radiusGroup: '--we-theme-surface-radius' },
+  code: {
+    radiusGroup: '--we-theme-surface-radius',
+    // Inline: a little room either side of the words. A block's own is set by its :host rule.
+    paddingDefault: 'var(--we-code-mode-padding, 0 var(--we-space-100))',
+  },
   /*
     Text takes its role from its variant: the four heading sizes are headings, `label` is a label,
     `body` is body text and a footnote is set as a caption. No variant takes nothing — plain text
@@ -1481,8 +1488,16 @@ function cascadeSpec(
     // No theme group — the component's own theme value, then a direct token fallback so
     // DEFAULT_PROPS values still take effect even though the runtime no longer sets the custom var
     // for non-explicit props.
+    // The theme's value for the size it is drawn at ahead of its value for every size, as in
+    // `cascadeRest`: without it a theme's `sizes.sm.padding` reached only the components with a
+    // group, and a menu item's or a tab's size kept the padding of every size.
     const own = `--we-theme-${componentName}-${varSuffix}`;
-    return [cssProp, varSuffix, tokenDefault ? `var(${own}, ${tokenDefault})` : `var(${own})`];
+    const sized = componentSizedVar(componentName, varSuffix);
+    return [
+      cssProp,
+      varSuffix,
+      tokenDefault ? `var(${sized}, var(${own}, ${tokenDefault}))` : `var(${sized}, var(${own}))`,
+    ];
   }
   if (!tokenDefault) {
     if (process.env.NODE_ENV !== 'production') {

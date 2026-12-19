@@ -427,7 +427,7 @@ export const contextData: ContextData = {
       superclass: 'DesignSystemElement',
       ownProps: [
         { name: 'selected', type: 'boolean', optional: false, default: 'false' },
-        { name: 'size', type: "'xs' | 'sm' | 'md' | 'lg' | 'xl'", optional: false, default: "'md'" },
+        { name: 'size', type: "'xs' | 'sm' | 'md' | 'lg' | 'xl' | undefined", optional: true },
         { name: 'active', type: 'boolean', optional: false, default: 'false' },
         { name: 'disabled', type: 'boolean', optional: false, default: 'false' },
         { name: 'dismiss', type: 'boolean', optional: false, default: 'false' },
