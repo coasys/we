@@ -60,6 +60,12 @@ export interface HostingPayoutView {
   busy: boolean;
   /** The last failure, in the node's words; empty when none. */
   error: string;
+  /**
+   * What the last re-read of the node could not get back, in the node's words; empty when the last
+   * reads all landed. Apart from `error`: a read that fails is not an action that was refused — the
+   * values on screen are the last answers, and the next read that lands clears it.
+   */
+  readError: string;
   /** What the last action did, in a sentence; empty when nothing to say. */
   progress: string;
   enabled: boolean;
@@ -85,13 +91,13 @@ export interface HostingPayoutView {
   logRead: boolean;
 }
 
-/** Minutes to add to UTC for local time: the negative of `Date.getTimezoneOffset()`. */
-export type LocalOffset = () => number;
+/** Minutes to add to UTC for local time, at the instant `at` gives — the negative of `Date.getTimezoneOffset()`. */
+export type LocalOffset = (at?: number) => number;
 /** This system's offset at the instant `now` gives, so it follows daylight saving. */
 const systemOffset =
   (now: () => number): LocalOffset =>
-  () =>
-    -new Date(now()).getTimezoneOffset();
+  (at?: number) =>
+    -new Date(at ?? now()).getTimezoneOffset();
 
 const pad = (n: number) => String(n).padStart(2, '0');
 const TIME = /^([01]?\d|2[0-3]):([0-5]\d)$/;
@@ -166,8 +172,15 @@ export function derivePayoutView(s: {
   logRead: boolean;
   busy: boolean;
   error: string;
+  readError: string;
   progress: string;
-  offset: number;
+  /**
+   * Minutes to add to UTC for local time. The recurring `HH:MM` times convert with today's offset
+   * (`s.offset()`) — the node runs them by the clock that will be in force — while a moment like a
+   * log row or the next run converts with the offset that instant has (`s.offset(at)`), so a winter
+   * payout read in summer is not shown an hour off.
+   */
+  offset: LocalOffset;
 }): HostingPayoutView {
   const c = s.config;
   const st = s.status;
@@ -177,21 +190,22 @@ export function derivePayoutView(s: {
     loaded: !!c && !!st,
     busy: s.busy,
     error: s.error,
+    readError: s.readError,
     progress: s.progress,
     enabled: c?.enabled ?? false,
     address: c?.address ?? '',
     addressConfirmed: c?.addressConfirmed ?? false,
     configFresh: s.configFresh,
-    timesLocal: (c?.timesUtc ?? []).map((t) => utcToLocalTime(t, s.offset)).join(', '),
+    timesLocal: (c?.timesUtc ?? []).map((t) => utcToLocalTime(t, s.offset())).join(', '),
     keepBalance: c?.keepBalance ?? '',
     minAmount: c?.minAmount ?? '',
     maxAmount: c?.maxAmount ?? '',
     phase: st?.phase ?? '',
     statusText: st ? [PHASE_TEXT[st.phase], st.pausedReason ?? ''].filter(Boolean).join(' ') : '',
-    nextRun: st?.nextRunAt ? formatLocalDateTime(st.nextRunAt, s.offset) : '',
+    nextRun: st?.nextRunAt ? formatLocalDateTime(st.nextRunAt, s.offset(st.nextRunAt * 1000)) : '',
     consecutiveFailures: st?.consecutiveFailures ?? 0,
     pausedReason: st?.pausedReason ?? '',
-    log: s.log.map((r) => payoutLogRow(r, s.offset)),
+    log: s.log.map((r) => payoutLogRow(r, s.offset(r.at * 1000))),
     logRead: s.logRead,
   };
 }
@@ -206,12 +220,12 @@ export interface HostingPayoutMembers {
   hostingPayoutLoad: () => Promise<boolean>;
   hostingPayoutSetAddress: (address: string, lastFour: string) => Promise<boolean>;
   hostingPayoutSetEnabled: (enabled: boolean) => Promise<boolean>;
-  /** `timesLocal` null keeps the stored times — pass it when the field was not edited. */
+  /** A null argument keeps that stored value — pass it for a field not edited since the editor opened. */
   hostingPayoutSetSchedule: (
     timesLocal: string | null,
-    keepBalance: string,
-    minAmount: string,
-    maxAmount: string,
+    keepBalance: string | null,
+    minAmount: string | null,
+    maxAmount: string | null,
   ) => Promise<boolean>;
   hostingPayoutNow: () => Promise<boolean>;
 }
@@ -237,10 +251,15 @@ export function createHostingPayout(deps: {
   const [logRead, setLogRead] = r.signal(false);
   const [busy, setBusy] = r.signal(false);
   const [error, setError] = r.signal('');
+  const [readError, setReadError] = r.signal('');
   const [progress, setProgress] = r.signal('');
 
-  /** The port a definitive support answer was read for; a failed probe is not kept and is asked again. */
-  let checked: HostingPayoutPort | undefined;
+  /**
+   * The port a definitive support answer was read for, and that answer — kept together so a port
+   * that leaves and comes back is held to its answer rather than to `supported` in the meantime.
+   * A failed probe is not kept and is asked again.
+   */
+  let checked: { port: HostingPayoutPort; ok: boolean } | undefined;
   /** The port the view's answers are about; anything still shown from another is dropped. */
   let seenPort: HostingPayoutPort | undefined;
   /** Issued-read ordering: only the newest read writes back; an older one landing later is dropped. */
@@ -260,13 +279,18 @@ export function createHostingPayout(deps: {
       setProbeFailed(false);
       setBusy(false);
       setError('');
+      setReadError('');
       setProgress('');
     }
     if (!port) {
       setSupported(false);
       return undefined;
     }
-    if (checked !== port) {
+    if (checked?.port === port) {
+      // The answer this port already gave stands through a gap where it was unreachable — the gap
+      // set `supported` false, and that silence is not the node saying it has none.
+      setSupported(checked.ok);
+    } else {
       // Until this port answers, it is not said to offer payout.
       setSupported(false);
       let ok: boolean;
@@ -279,7 +303,7 @@ export function createHostingPayout(deps: {
       }
       if (deps.port() !== port) return undefined;
       // Either definitive answer is kept for this port and not asked again.
-      checked = port;
+      checked = { port, ok };
       setSupported(ok);
       setProbeFailed(false);
     }
@@ -287,34 +311,31 @@ export function createHostingPayout(deps: {
   }
 
   /**
-   * Config, status and log read fresh for `port`, applied only while this is still the newest read.
-   * `keep.log` is written rather than read — a run just returned is already in it.
+   * Config, status and log read fresh for `port`, each applied under the sequence guard as it
+   * lands — a failed read drops nothing the others answered (entries written optimistically stay
+   * shown, still unconfirmed), and `readError` says which reads did not land ('' once everything
+   * did). Answers the failures' message, '' for none.
    */
-  async function refresh(port: HostingPayoutPort, seq: number, keep?: { log?: HostingPayoutRun[] }): Promise<void> {
+  async function refresh(port: HostingPayoutPort, seq: number): Promise<string> {
     // The shown settings stop being a current answer while their read is out; only its own
     // successful landing makes them fresh again.
     if (newest(port, seq)) setConfigFresh(false);
-    await port.config().then(
-      (c) => {
-        if (newest(port, seq)) {
-          setConfig(c);
-          setConfigFresh(true);
-        }
-      },
-      (e) => {
-        if (newest(port, seq)) setConfigFresh(false);
-        throw e;
-      },
-    );
-    if (!newest(port, seq)) return;
-    const [st, entries] = await Promise.all([
-      port.status(),
-      keep?.log !== undefined ? Promise.resolve(keep.log) : port.log(0, PAYOUT_LOG_PAGE),
-    ]);
-    if (!newest(port, seq)) return;
-    setStatus(st);
-    setLog(entries);
-    if (keep?.log === undefined) setLogRead(true);
+    const [c, st, entries] = await Promise.allSettled([port.config(), port.status(), port.log(0, PAYOUT_LOG_PAGE)]);
+    if (!newest(port, seq)) return '';
+    const why = (e: unknown) => (e instanceof Error ? e.message : String(e));
+    const failed: string[] = [];
+    if (c.status === 'fulfilled') {
+      setConfig(c.value);
+      setConfigFresh(true);
+    } else failed.push(`the settings: ${why(c.reason)}`);
+    if (st.status === 'fulfilled') setStatus(st.value);
+    else failed.push(`the status: ${why(st.reason)}`);
+    if (entries.status === 'fulfilled') {
+      setLog(entries.value);
+      setLogRead(true);
+    } else failed.push(`the log: ${why(entries.reason)}`);
+    setReadError(failed.join('\n'));
+    return failed.join('\n');
   }
 
   /** Answers whether the action ran to its end — the save result an `onSuccess` branch gates on. */
@@ -348,18 +369,28 @@ export function createHostingPayout(deps: {
     setConfig(next);
     setConfigFresh(true);
     const seq = ++readSeq;
-    // The acknowledged write stands; a failed refresh after it is a failed refresh, not a failed save.
-    await refresh(port, seq).catch((e) => {
-      if (newest(port, seq)) {
-        setError(`Saved, but the node could not be read back: ${e instanceof Error ? e.message : String(e)}`);
-      }
-    });
+    // The acknowledged write stands; a read-back that fails is `readError`, not this save's failure.
+    await refresh(port, seq);
   }
 
-  const load = () =>
-    act('Reading payout settings…', async (port) => {
-      await refresh(port, ++readSeq);
-    });
+  /**
+   * Reads everything now — `act` does not take it, since a failed read is `readError`, not an
+   * action's refusal. Answers whether every read landed.
+   */
+  async function load(): Promise<boolean> {
+    const port = await usable();
+    if (!port) return false;
+    setBusy(true);
+    setError('');
+    setProgress('Reading payout settings…');
+    try {
+      const failed = await refresh(port, ++readSeq);
+      if (deps.port() === port) setProgress('');
+      return !failed;
+    } finally {
+      if (deps.port() === port) setBusy(false);
+    }
+  }
 
   const view = r.memo(() =>
     derivePayoutView({
@@ -372,8 +403,9 @@ export function createHostingPayout(deps: {
       logRead: logRead(),
       busy: busy(),
       error: error(),
+      readError: readError(),
       progress: progress(),
-      offset: offset(),
+      offset,
     }),
   );
 
@@ -404,14 +436,16 @@ export function createHostingPayout(deps: {
       hostingPayoutSetSchedule: (timesLocal, keepBalance, minAmount, maxAmount) =>
         act('Saving payout schedule…', async (port) => {
           const patch: HostingPayoutConfigPatch = {};
-          // Only an edited times field rewrites the stored times.
+          // Only an edited field rewrites what the node holds: null means the field was not
+          // touched since the editor opened, so a value the node read in between is kept —
+          // the rest are validated as before.
           if (timesLocal !== null) patch.timesUtc = parseLocalTimes(timesLocal, offset());
           for (const [key, value] of [
             ['keepBalance', keepBalance],
             ['minAmount', minAmount],
             ['maxAmount', maxAmount],
           ] as const) {
-            const text = value.trim();
+            const text = value?.trim() ?? '';
             if (!text) continue;
             if (!/^\d+(\.\d+)?$/.test(text)) throw new Error(`"${text}" is not an amount. Use a number such as 0.5.`);
             patch[key] = text;
@@ -423,22 +457,11 @@ export function createHostingPayout(deps: {
         act('Paying out…', async (port) => {
           const run = await port.payNow();
           if (deps.port() === port) {
-            // The acknowledged run goes in the log at once; a failed refresh after it is a failed
-            // refresh, not a failed payout.
-            const entries = [run, ...r.untrack(log)];
-            setLog(entries);
+            // The acknowledged run goes in the log at once; the read-back still runs to confirm
+            // the rest of it — a failure there is `readError`, not a failed payout.
+            setLog([run, ...r.untrack(log)]);
             const seq = ++readSeq;
-            await refresh(port, seq, { log: entries }).catch((e) => {
-              if (newest(port, seq)) {
-                const why = e instanceof Error ? e.message : String(e);
-                // Only a sent run was paid out; a failed, skipped or interrupted one was not.
-                setError(
-                  run.outcome === 'sent'
-                    ? `Paid out, but the node could not be read back: ${why}`
-                    : `Payout ${run.outcome}, and the node could not be read back: ${why}`,
-                );
-              }
-            });
+            await refresh(port, seq);
           }
           return run.outcome === 'sent'
             ? `Paid out ${run.amount ?? ''} to ${run.address ?? 'your address'}.`.replace('  ', ' ')
@@ -449,10 +472,15 @@ export function createHostingPayout(deps: {
     startPolling() {
       void load();
       const id = deps.timers.setInterval(
+        // The tick's promise is returned for a caller that awaits it (tests drive the interval);
+        // the platform's interval ignores it, and `refresh` already records any failure.
+        // eslint-disable-next-line @typescript-eslint/no-misused-promises
         () =>
-          void usable().then((port) => {
+          usable().then((port) => {
             if (!port) return undefined;
-            return refresh(port, ++readSeq).catch(() => undefined);
+            // Returned rather than swallowed: `refresh` already noted what failed in `readError`,
+            // and a caller awaiting the tick waits for the reads to land.
+            return refresh(port, ++readSeq);
           }),
         PAYOUT_POLL_MS,
       );

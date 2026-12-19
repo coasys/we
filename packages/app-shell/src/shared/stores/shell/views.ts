@@ -116,10 +116,20 @@ export function createShellViews(deps: {
    */
   const lastShellPath: Record<string, string> = {};
   /*
-    Where the view up is standing, as its router last reported it (or as it was asked to open): what
-    the host reads to know which space's settings page is open. Nothing a template reads.
+    Where the view up is standing, as its router last reported it (or as it was asked to open), query
+    included: what the host reads to know which space's settings page is open. Nothing a template
+    reads — `viewPath`, which is what they see, is the same answer with the query stripped off.
   */
-  const [viewPath, setViewPath] = distinctSignal<string | null>(reactivity, null);
+  const [viewRoute, setViewRoute] = distinctSignal<string | null>(reactivity, null);
+  /*
+    The page without its query. A settings page answers the space's id as a parameter
+    (`/spaces/space?id=…`), and whose spaces the person is in is the host's to know — a template on
+    screen gets the page and not the id.
+  */
+  const viewPath = reactivity.memo(() => {
+    const route = viewRoute();
+    return route === null ? null : route.split('?')[0];
+  });
   // Each open, counted, so an overlay already up follows a second ask for the same view.
   const [openRequests, setOpenRequests] = reactivity.signal(0);
   const untrackedCount = () => reactivity.untrack(openRequests);
@@ -176,7 +186,9 @@ export function createShellViews(deps: {
     | 'takePendingPath'
     | 'openRequests'
     | 'peekPendingPath'
+    | 'acknowledgeOpenPath'
     | 'rememberShellPath'
+    | 'viewRoute'
     | 'viewPath'
     | 'scrollToId'
   > = {
@@ -188,7 +200,7 @@ export function createShellViews(deps: {
       // person expects of somewhere they were half-way through configuring.
       setPendingPath(path ?? lastShellPath[id] ?? null);
       setOpenRequests(untrackedCount() + 1);
-      setViewPath(path ?? lastShellPath[id] ?? null);
+      setViewRoute(path ?? lastShellPath[id] ?? null);
       setActiveView(id);
     },
     closeView: () => setActiveView(''),
@@ -249,8 +261,17 @@ export function createShellViews(deps: {
       // Arrived where an open asked for: nothing is pending any more, and a remount goes back to
       // wherever the person moves on to rather than to this.
       if (reactivity.untrack(pendingPath) === path) setPendingPath(null);
-      setViewPath(path);
+      setViewRoute(path);
     },
+    /*
+      The router was already standing where an open asked it to go: that ask is answered, so it is
+      cleared rather than left pending for the next remount to replay over wherever the person has
+      moved on to. An ask for somewhere the router is not stays pending until it gets there.
+    */
+    acknowledgeOpenPath: (path: string) => {
+      if (reactivity.untrack(pendingPath) === path) setPendingPath(null);
+    },
+    viewRoute,
     viewPath,
     scrollToId: (id: string) => {
       // Only text is an id. A button wired without `args` hands an action the click.

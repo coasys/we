@@ -1290,7 +1290,7 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       activeView:
         "string — the view open above everything: 'settings', 'profile', 'about', one of the app's own pages by its id, or another of the host's own; '' while none is. Light a rail item with shell.activeView == 'settings'",
       viewPath:
-        "string | null — where inside the open view it stands, as a path with its query ('/users', '/spaces/space?id=…'); null before the view has said. Light a rail item for one page of a view with shell.activeView == 'host' && shell.viewPath == '/users'",
+        "string | null — where inside the open view it stands, as a path without its query ('/users', '/spaces/space'); null before the view has said. What the page answers as parameters stays the host's. Light a rail item for one page of a view with shell.activeView == 'host' && shell.viewPath == '/users'",
       spaceSettingsOpen:
         "boolean — the panel of the space's settings is open. It is about the space on screen, so it needs no id; bind a gear's active state to it",
       assistantOpen:
@@ -2213,7 +2213,7 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       activeView:
         "string — id of the view open above everything ('about' | 'settings' | 'profile' | 'marketplace' | 'schema-tests', or one of the app’s own pages), or '' while none is. A template reads it as shell.activeView",
       viewPath:
-        'string | null — the path inside the open view, as its router last reported it or as it was opened at; null before then. A template reads it as shell.viewPath',
+        'string | null — the path inside the open view, as its router last reported it or as it was opened at, with the query stripped; null before then. A template reads it as shell.viewPath',
       joinSpaceLink:
         "string — the address the join-a-space dialog opens holding, from whoever opened it with openJoinSpace, or ''",
       spaceSettingsOpen:

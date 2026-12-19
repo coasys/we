@@ -3496,7 +3496,7 @@ export const workshopTemplate: TemplateSchema = {
         'we://app/spaces': '^0.1',
       },
       // The key's button for editing the states opens the host's space settings, where it has them.
-      optionalContracts: { shell: '^0.7' },
+      optionalContracts: { shell: '^0.8' },
       functions: {
         calendar: '^0.3',
         reactions: '^0.1',

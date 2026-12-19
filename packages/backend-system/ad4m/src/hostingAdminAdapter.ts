@@ -41,6 +41,7 @@ import {
   LEDGER_ADDRESS_HINT,
   LEDGER_CURRENCY,
   LEDGER_UNIT,
+  mergeHostingBalance,
   meteredOperations,
   toHostingBalance,
   toHostingHistory,
@@ -251,7 +252,9 @@ export function createAd4mHostingAdmin(backendClient: unknown): HostingAdminPort
       let balance = ledgerBalance;
       if (s.joined && typeof runtime.unytWalletBalance === 'function') {
         const wallet = await rpc.unytWalletBalance().then(toHostingBalance, () => null);
-        if (wallet?.amount != null || !ledgerBalance?.amount) balance = wallet ?? ledgerBalance;
+        // The wallet names what is spendable now; its bare amount map drops nothing the ledger's
+        // fuller answer carried — a proposed balance, fees owed, the unit.
+        if (wallet?.amount != null || !ledgerBalance?.amount) balance = mergeHostingBalance(wallet, ledgerBalance);
       }
       return {
         joined: s.joined,
@@ -272,8 +275,20 @@ export function createAd4mHostingAdmin(backendClient: unknown): HostingAdminPort
       return { agentKey: r.agentKey, networkSeed: r.networkSeed, networkHash: r.dnaHash, reinstalling: r.reinstalling };
     },
     async wallet() {
-      const [agentKey, balance] = await Promise.all([rpc.unytAgentKey(), rpc.unytWalletBalance()]);
-      return { agentKey: agentKey || null, balance: toHostingBalance(balance) };
+      const [agentKey, balance, ledger] = await Promise.all([
+        rpc.unytAgentKey(),
+        rpc.unytWalletBalance(),
+        // The wallet answer is the spendable amount alone; the status's ledger is where a proposed
+        // balance and fees owed live. Its absence (or an executor without it) is no failure here.
+        rpc.unytStatus().then(
+          (s) => (s.ledgerError ? null : toHostingBalance(s.ledger)),
+          () => null,
+        ),
+      ]);
+      return {
+        agentKey: agentKey || null,
+        balance: mergeHostingBalance(toHostingBalance(balance), ledger),
+      };
     },
     async history(page, perPage) {
       return toHostingHistory(await rpc.unytWalletHistory(page, perPage));

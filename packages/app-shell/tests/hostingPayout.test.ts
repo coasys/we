@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   checkNewAddress,
   createHostingPayout,
+  derivePayoutView,
   formatLocalDateTime,
   localToUtcTime,
   parseLocalTimes,
@@ -34,6 +35,30 @@ describe('payout times', () => {
 
   it('shows unix seconds in local time', () => {
     expect(formatLocalDateTime(Date.parse('2026-12-18T01:00:00Z') / 1000, CET)).toBe('2026-12-18 02:00');
+  });
+
+  it('converts a moment with the offset that instant has, the schedule with today’s', () => {
+    // A winter payout read in summer: the recurring HH:MM follow today's +120, the run's own
+    // instant +60 — shown an hour early by a single offset otherwise.
+    const winter = Date.parse('2026-01-15T01:00:00Z') / 1000;
+    const dstBoundary = Date.parse('2026-03-29T00:00:00Z');
+    const view = derivePayoutView({
+      supported: true,
+      probeFailed: false,
+      config,
+      configFresh: true,
+      status: { ...status, nextRunAt: winter },
+      log: [{ ...run, at: winter }],
+      logRead: true,
+      busy: false,
+      error: '',
+      readError: '',
+      progress: '',
+      offset: (at) => (at !== undefined && at < dstBoundary ? 60 : 120),
+    });
+    expect(view.timesLocal).toBe('04:00, 16:00'); // '02:00'/'14:00' UTC under the current +120
+    expect(view.log[0].when).toBe('2026-01-15 02:00'); // the run's own +60
+    expect(view.nextRun).toBe('2026-01-15 02:00');
   });
 });
 
@@ -172,6 +197,63 @@ describe.each(reactivityPorts)('payout under %s', (_, makePort) => {
     expect(members.hostingPayout().logRead).toBe(true);
   });
 
+  it('applies the status and the log each as it lands — one read failing drops neither', async () => {
+    const port = fakePort();
+    const { members } = mount(port);
+    vi.mocked(port.log).mockRejectedValueOnce(new Error('busy'));
+    expect(await members.hostingPayoutLoad()).toBe(false);
+    let view = members.hostingPayout();
+    // A failed log read keeps neither the settings nor the status from showing.
+    expect(view.phase).toBe('armed');
+    expect(view.configFresh).toBe(true);
+    expect(view.logRead).toBe(false);
+    expect(view.readError).toBe('the log: busy');
+    // And a failed status read keeps the log that did land — and nothing else of it.
+    vi.mocked(port.status).mockRejectedValueOnce(new Error('busy'));
+    expect(await members.hostingPayoutLoad()).toBe(false);
+    view = members.hostingPayout();
+    expect(view.phase).toBe('armed');
+    expect(view.logRead).toBe(true);
+    expect(view.readError).toBe('the status: busy');
+    // A read that lands clears it.
+    expect(await members.hostingPayoutLoad()).toBe(true);
+    expect(members.hostingPayout().readError).toBe('');
+  });
+
+  it('says a failed poll in readError — an action’s error stays empty — and clears it on recovery', async () => {
+    const port = fakePort();
+    const { members, startPolling, timers } = mount(port);
+    await members.hostingPayoutLoad();
+    startPolling();
+    await new Promise((res) => setTimeout(res, 0)); // the read startPolling issued lands
+    const tick = vi.mocked(timers.setInterval).mock.calls[0][0] as () => Promise<unknown>;
+    vi.mocked(port.config).mockRejectedValueOnce(new Error('down'));
+    await tick();
+    expect(members.hostingPayout().readError).toBe('the settings: down');
+    expect(members.hostingPayout().error).toBe('');
+    expect(members.hostingPayout().configFresh).toBe(false);
+    await tick();
+    expect(members.hostingPayout().readError).toBe('');
+    expect(members.hostingPayout().configFresh).toBe(true);
+  });
+
+  it('holds a port to its support answer through a gap where it was unreachable', async () => {
+    const port = fakePort();
+    const shown = { current: port as HostingPayoutPort | undefined };
+    const { members } = mountDynamic(() => shown.current);
+    expect(await members.hostingPayoutLoad()).toBe(true);
+    expect(members.hostingPayoutSupported()).toBe(true);
+    // The connection drops the port, then brings the same one back: its answer stands —
+    // the gap's silence is not the node saying it has no payout support.
+    shown.current = undefined;
+    await members.hostingPayoutLoad();
+    expect(members.hostingPayoutSupported()).toBe(false);
+    shown.current = port;
+    expect(await members.hostingPayoutLoad()).toBe(true);
+    expect(members.hostingPayoutSupported()).toBe(true);
+    expect(port.supported).toHaveBeenCalledTimes(1);
+  });
+
   it('rolls the switch back to the stored value when the node refuses the change', async () => {
     const port = fakePort();
     const { members } = mount(port);
@@ -187,6 +269,21 @@ describe.each(reactivityPorts)('payout under %s', (_, makePort) => {
     const { members } = mount(port);
     expect(await members.hostingPayoutSetSchedule(null, '1', '', '')).toBe(true);
     expect(port.setConfig).toHaveBeenCalledWith({ keepBalance: '1' });
+  });
+
+  it('leaves amounts not edited since the editor opened out of the save patch', async () => {
+    const port = fakePort();
+    const { members } = mount(port);
+    await members.hostingPayoutLoad();
+    // null marks the fields untouched since opening: only the keep balance is sent, so values the
+    // node read in between are not overwritten by what the editor happened to show.
+    expect(await members.hostingPayoutSetSchedule(null, '0.75', null, null)).toBe(true);
+    expect(port.setConfig).toHaveBeenCalledWith({ keepBalance: '0.75' });
+    // An edited one is still sent — and validated as before.
+    expect(await members.hostingPayoutSetSchedule(null, null, 'lots', null)).toBe(false);
+    expect(members.hostingPayout().error).toMatch(/not an amount/);
+    expect(await members.hostingPayoutSetSchedule(null, null, '2', null)).toBe(true);
+    expect(port.setConfig).toHaveBeenCalledWith({ minAmount: '2' });
   });
 
   it('reads the config again after a payout, so a confirmed address shows', async () => {
@@ -205,13 +302,16 @@ describe.each(reactivityPorts)('payout under %s', (_, makePort) => {
     vi.mocked(port.log).mockRejectedValueOnce(new Error('busy'));
     expect(await members.hostingPayoutSetEnabled(false)).toBe(true);
     expect(members.hostingPayout().progress).toBe('Automatic payout is off.');
-    expect(members.hostingPayout().error).toMatch(/^Saved, but the node could not be read back/);
+    // The read-back's failure is not the save's: `readError` says what did not come back.
+    expect(members.hostingPayout().error).toBe('');
+    expect(members.hostingPayout().readError).toBe('the status: busy\nthe log: busy');
     vi.mocked(port.status).mockRejectedValueOnce(new Error('busy'));
     vi.mocked(port.log).mockRejectedValueOnce(new Error('busy'));
     expect(await members.hostingPayoutNow()).toBe(true);
     const view = members.hostingPayout();
     expect(view.progress).toBe('Paid out 1.6 to uhCAkOwner9f2a.');
-    expect(view.error).toMatch(/^Paid out, but the node could not be read back/);
+    expect(view.error).toBe('');
+    expect(view.readError).toBe('the status: busy\nthe log: busy');
     expect(view.log[0].id).toBe('r1'); // the acknowledged run is in the log at once
     expect(view.logRead).toBe(false); // and a read still has to confirm the rest of it
   });
@@ -268,8 +368,8 @@ describe.each(reactivityPorts)('payout under %s', (_, makePort) => {
     expect(await members.hostingPayoutNow()).toBe(true);
     const view = members.hostingPayout();
     expect(view.progress).toBe('Payout failed: ledger offline');
-    expect(view.error).toMatch(/^Payout failed, and the node could not be read back: busy/);
-    expect(view.error).not.toContain('Paid out');
+    expect(view.error).toBe('');
+    expect(view.readError).toBe('the status: busy');
   });
 
   it('scopes an action’s outcome to its own port — a late ack is not the new port’s progress', async () => {

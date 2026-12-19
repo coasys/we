@@ -159,10 +159,21 @@ export function createAd4mDatasetLifecycle(
    */
   let ownDid: string | null = null;
   let ownDidRead: Promise<void> | undefined;
+  /**
+   * Each open subscription's "the DID landed" callback. An answer arriving where there was none —
+   * whichever caller's read produced it — re-filters what unfiltered mode showed, so every
+   * subscription hears the removal then rather than on the next perspective snapshot.
+   */
+  const ownDidListeners = new Set<() => void>();
   const readOwnDid = (): Promise<void> =>
     (ownDidRead ??= Promise.resolve()
       .then(() => client.agent.me())
-      .then((agent) => void (ownDid = agent?.did ?? null))
+      .then((agent) => {
+        const did = agent?.did ?? null;
+        const established = ownDid === null && did !== null;
+        ownDid = did;
+        if (established) for (const listener of ownDidListeners) listener();
+      })
       .catch(() => {
         // A failed read is not an answer: the next caller tries again rather than hiding nothing.
         ownDidRead = undefined;
@@ -476,6 +487,14 @@ export function createAd4mDatasetLifecycle(
       let lastSeen: Seen[] | undefined;
       let release: (() => void) | undefined;
       let released = false;
+      /**
+       * `returned` ids this subscription already announced removed. `returned` is every caller's
+       * to hold, so announcing cannot spend it — one subscription's removal is still owed to each
+       * other subscription that never announced it.
+       */
+      const reconciled = new Set<string>();
+      /** The re-filter a landing DID owes this subscription — registered once a baseline is followed. */
+      let didLanded: (() => void) | undefined;
 
       function compare(seen: Seen[] | undefined): void {
         if (!seen) return;
@@ -487,13 +506,16 @@ export function createAd4mDatasetLifecycle(
         for (const id of before.keys())
           if (!now.has(id)) {
             // A removal already announced is no longer one `reconcileDelivered` owes the caller.
-            returned.delete(id);
+            reconciled.add(id);
             handlers.onRemoved?.(id);
           }
         for (const [id, ref] of now) {
           const was = before.get(id);
-          if (!was) handlers.onAdded?.(ref);
-          else if (was.name !== ref.name || was.sharedUri !== ref.sharedUri || was.syncState !== ref.syncState) {
+          if (!was) {
+            // Back in view: being hidden again would be a removal this subscription is owed afresh.
+            reconciled.delete(id);
+            handlers.onAdded?.(ref);
+          } else if (was.name !== ref.name || was.sharedUri !== ref.sharedUri || was.syncState !== ref.syncState) {
             handlers.onUpdated?.(ref);
           }
         }
@@ -501,12 +523,13 @@ export function createAd4mDatasetLifecycle(
 
       /**
        * Refs `list` already handed out that `previous` does not hold: a caller keeps them, so each
-       * is announced removed — apart from ids `shown` names, which a compare just announced.
+       * is announced removed — apart from ids `shown` names, which a compare just announced, and
+       * ids `reconciled` names, which were announced before.
        */
       function reconcileDelivered(shown: ReadonlySet<string>): void {
         for (const ref of returned.values()) {
-          if (!shown.has(ref.id) && !previous?.has(ref.id)) {
-            returned.delete(ref.id);
+          if (!shown.has(ref.id) && !previous?.has(ref.id) && !reconciled.has(ref.id)) {
+            reconciled.add(ref.id);
             handlers.onRemoved?.(ref.id);
           }
         }
@@ -527,6 +550,16 @@ export function createAd4mDatasetLifecycle(
           if (settled) compare(seen);
           else queued.push(seen);
         });
+        didLanded = () => {
+          // The DID landed after this subscription began unfiltered: re-run the filter over what
+          // was last seen and reconcile what a `list` caller holds — without it the newly-excluded
+          // refs stay visible until the next perspective snapshot happens along.
+          if (released || !settled) return;
+          const shown = new Set(previous?.keys() ?? []);
+          compare(lastSeen);
+          reconcileDelivered(shown);
+        };
+        ownDidListeners.add(didLanded);
         const begin = () => {
           if (released) return;
           const shown = new Set(previous?.keys() ?? []);
@@ -546,15 +579,11 @@ export function createAd4mDatasetLifecycle(
             begin();
             return;
           }
-          // The identity answer is too slow to wait on: run unfiltered until it lands, then filter
-          // what was shown — a late failure reconciles nothing, since nothing was hidden.
+          // The identity answer is too slow to wait on: run unfiltered until it lands. The read
+          // under way — or a later retry a `list` makes — tells `ownDidListeners` when it answers,
+          // and `didLanded` above reconciles; a late failure reconciles nothing, hiding nothing.
           begin();
-          void readOwnDid().then(() => {
-            if (released || ownDid === null) return;
-            const shown = new Set(previous?.keys() ?? []);
-            compare(lastSeen);
-            reconcileDelivered(shown);
-          });
+          void readOwnDid();
         });
       }
 
@@ -569,6 +598,7 @@ export function createAd4mDatasetLifecycle(
 
       return () => {
         released = true;
+        if (didLanded) ownDidListeners.delete(didLanded);
         release?.();
       };
     },

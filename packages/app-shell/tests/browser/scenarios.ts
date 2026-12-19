@@ -5016,13 +5016,14 @@ const hostingSettings = (
     unreachable?: boolean;
   } = {},
 ): Scenario => {
-  const fixtureUsers = HOSTING_FIXTURE_USERS.map((u) => ({ ...u, freeAccess: free || u.freeAccess }));
+  const fixtureUsers = HOSTING_FIXTURE_USERS;
   const [payoutAddress, setPayoutAddress] = createSignal('');
   const [transferReview, setTransferReview] = createSignal('');
   const userRows = hostingUserRows(
     fixtureUsers,
     summarizeEarnings(HOSTING_FIXTURE_HISTORY, fixtureUsers, LEDGER_UNIT),
     HOSTING_FIXTURE_NOW,
+    free,
   );
   const reached = (target: HostingStep) =>
     initial !== 'off' && HOSTING_STEP_ORDER.indexOf(initial) >= HOSTING_STEP_ORDER.indexOf(target);
@@ -5148,7 +5149,7 @@ const hostingSettings = (
     hostingUsers: joined || free ? fixtureUsers : [],
     // The real views over the fixture's readings, as the store derives them.
     hostingUserRows: joined || free ? userRows : [],
-    hostingUsersSummary: hostingUsersSummary(joined || free ? userRows : []),
+    hostingUsersSummary: hostingUsersSummary(joined || free ? userRows : [], free),
     hostingWalletView: hostingWalletView(
       joined
         ? {
@@ -5348,8 +5349,9 @@ const hostMode = (
         : [],
       busy: false,
       error: '',
+      readError: '',
       progress: '',
-      offset: 60,
+      offset: () => 60,
     }),
     hostingPayoutSetAddress: record('payout-address'),
     hostingPayoutSetEnabled: record('payout-enabled'),
@@ -5429,7 +5431,13 @@ const hostModeApp = (
     stores: {
       ...inner.stores,
       sessionStore: { bootState: 'ready', devTools: false, devFeatures: false, isGuest: false },
-      shellStore: { activeView: 'host', viewPath: path, assistantOpen: false, assistantNotice: '' },
+      shellStore: {
+        activeView: 'host',
+        viewPath: path.split('?')[0],
+        viewRoute: path,
+        assistantOpen: false,
+        assistantNotice: '',
+      },
       layoutStore: { panelMaximised: false, narrowWindow: narrow, chromeCovered: false },
       templateStore: {
         brand: {

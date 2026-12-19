@@ -126,6 +126,8 @@ export interface RuntimeStore {
   hostMode: Accessor<boolean>;
   /** Reads only whether the node hosts; at start, so a host opens on its dashboard. */
   hostingReadEnabled: () => Promise<void>;
+  /** Hosting was turned on by `hostingSetEnabled` (Settings), not found already on at start; `keepHostView` picks the host view's first page on it. */
+  hostingEnabledFromSettings: Accessor<boolean>;
   /** The node can pay earnings out automatically (`HostingAdminPort.payout`, ad4m#2274); false until it says so. */
   hostingPayoutSupported: Accessor<boolean>;
   /** Automatic payout: settings with times in local time, where it stands, the next run and the log. */
@@ -135,12 +137,12 @@ export interface RuntimeStore {
   /** Saves a new payout address once its last four characters are typed back; pauses payouts until one by hand succeeds. Answers whether it was saved. */
   hostingPayoutSetAddress: (address: string, lastFour: string) => Promise<boolean>;
   hostingPayoutSetEnabled: (enabled: boolean) => Promise<boolean>;
-  /** Saves the daily times (local `HH:MM`, comma-separated) and the amounts; an empty amount keeps its value; a null `timesLocal` keeps the stored times. Answers whether it was saved. */
+  /** Saves the daily times (local `HH:MM`, comma-separated) and the amounts; a null argument keeps the stored value — pass it for a field not edited since the editor opened. Answers whether it was saved. */
   hostingPayoutSetSchedule: (
     timesLocal: string | null,
-    keepBalance: string,
-    minAmount: string,
-    maxAmount: string,
+    keepBalance: string | null,
+    minAmount: string | null,
+    maxAmount: string | null,
   ) => Promise<boolean>;
   /** Pays out now, past the threshold and the cap; confirms a new address when it succeeds. */
   hostingPayoutNow: () => Promise<boolean>;
@@ -158,8 +160,8 @@ export interface RuntimeStore {
   hostingWalletView: Accessor<HostingWalletView>;
   /** Gives or ends free access for one hosted user (by DID), then re-reads the users. */
   hostingSetUserFreeAccess: (did: string, enabled: boolean) => Promise<void>;
-  /** Sets one hosted user's credits (by DID) from typed text, then re-reads the users. */
-  hostingSetUserCredits: (did: string, amount: string) => Promise<void>;
+  /** Sets one hosted user's credits (by DID) from typed text, then re-reads the users. Resolves whether they saved. */
+  hostingSetUserCredits: (did: string, amount: string) => Promise<boolean>;
   /** The operator's payout address, kept on this device only; empty when none. */
   hostingPayoutAddress: Accessor<string>;
   /** Saves (or, empty, removes) the payout address; refuses text that is not a ledger address. */
@@ -410,7 +412,8 @@ export function createRuntimeStore(deps: RuntimeStoreDeps): RuntimeStore {
     now: platform.now,
     // The reachability step's Verify checks the same files the server-settings save checks.
     checkServerFiles: () => hostingServer.checkServerFiles(),
-    live: () => shell.activeView() === 'settings',
+    // Hosting data polls while a page that shows it is open: Settings sections, and the host pages.
+    live: () => shell.activeView() === 'settings' || shell.activeView() === 'host',
   });
   const payout = createHostingPayout({
     reactivity,
@@ -488,7 +491,12 @@ export function createRuntimeStore(deps: RuntimeStoreDeps): RuntimeStore {
     hostingRead = true;
     untrack(() => void hosting.hostingReadEnabled());
   });
-  keepHostView({ reactivity, hostMode: hosting.hostMode, shell });
+  keepHostView({
+    reactivity,
+    hostMode: hosting.hostMode,
+    enabledFromSettings: hosting.hostingEnabledFromSettings,
+    shell,
+  });
 
   // The node pushes nothing when a payout fails: while the host view is open, its status is read again.
   effect(() => {

@@ -164,13 +164,19 @@ const creditsEditor: SchemaNode = when(
     row([
       button('Save credits', 'hostingSetUserCredits', [], {
         variant: 'solid',
-        onClick: [
-          {
-            $invoke: 'weApp.runtime.hostingSetUserCredits',
-            args: [{ $: 'user.id' }, { $: 'local.hostingCreditsAmount' }],
-          },
-          { $setLocal: 'hostingCreditsFor', value: '' },
-        ],
+        onClick: {
+          $invoke: 'weApp.runtime.hostingSetUserCredits',
+          args: [{ $: 'user.id' }, { $: 'local.hostingCreditsAmount' }],
+          // The editor closes on a committed save; on a refusal it stays with what was typed.
+          onSuccess: [
+            {
+              $if: {
+                condition: { $: 'result' },
+                then: [{ $setLocal: 'hostingCreditsFor', value: '' }],
+              },
+            },
+          ],
+        },
       }),
       button('Cancel', 'hostingSetUserCredits', [], {
         variant: 'ghost',
@@ -953,7 +959,10 @@ const walletBody: SchemaNode = card(
       ),
     ),
     disclosure('Show history', 'hostingHistoryOpen', [
-      when('!count(weApp.runtime.hostingWalletView.entries)', hint('No transactions on the loaded page.')),
+      when(
+        'weApp.runtime.hostingWalletView.historyRead && !count(weApp.runtime.hostingWalletView.entries)',
+        hint('No transactions on the loaded page.'),
+      ),
       {
         type: '$each',
         props: { items: value('hostingWalletView.entries'), as: 'entry' },

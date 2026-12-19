@@ -67,8 +67,13 @@ const andClose = (onClick: SchemaProp): SchemaProp[] => [
 const brandSquare: SchemaNode = {
   // No box of its own — `we-tooltip` is `display: contents`, so the Column below is the flex
   // child the rail sizes, exactly as it was before the tooltip was wrapped around it.
+  // While hosting, About does not exist — host mode replaces it with the host view — so the mark
+  // then says the name and nothing opens.
   type: 'we-tooltip',
-  props: { content: { $: '`About ${appearance.brand.name}`' }, placement: 'right' },
+  props: {
+    content: { $: 'weApp.runtime.hostMode ? appearance.brand.name : `About ${appearance.brand.name}`' },
+    placement: 'right',
+  },
   children: [
     {
       type: 'Column',
@@ -78,8 +83,10 @@ const brandSquare: SchemaNode = {
         flex: '0 0 auto',
         ax: 'center',
         ay: 'center',
-        cursor: 'pointer',
-        onClick: { $invoke: 'shell.openView', args: ['about'] },
+        cursor: { $: "weApp.runtime.hostMode ? 'default' : 'pointer'" },
+        onClick: {
+          $if: { condition: { $: '!weApp.runtime.hostMode' }, then: [{ $invoke: 'shell.openView', args: ['about'] }] },
+        },
       },
       children: [brandMark({ width: '38px', height: '38px', gradient: 'var(--we-gradient-accent)' })],
     },

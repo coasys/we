@@ -1673,7 +1673,7 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
   {
     id: 'shell',
     namespace: 'shell',
-    version: '0.7.0',
+    version: '0.8.0',
     title: 'Shell',
     description:
       'The app’s own chrome, for an app that draws it: the person’s spaces in their order, the host’s conversation with the assistant and its editor’s ways in, the views the host opens above everything (its settings, the person’s profile, its About, and the app’s own pages), the panel of the space’s settings, the host’s dialogs for making and joining a space and for editing a model, and the launchers of the modules available here. A host that draws no app chrome — one that only draws spaces — does not provide it, so a template drawing a button from here gates it on `{ $: "shell" }`, which reads true only where the host provides the contract. Opening anything needs somebody asking; closing does not, since it takes nothing away.',
@@ -1705,7 +1705,7 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
         group: 'navigation',
         shape: 'string | null',
         description:
-          'Where inside the open view it stands, as a path with its query (`/users`, `/spaces/space?id=…`); null before the view has said. A rail lights the entry for one page of a view with it.',
+          'Where inside the open view it stands, as a path without its query (`/users`, `/spaces/space`); null before the view has said. What the page answers as parameters stays the host’s. A rail lights the entry for one page of a view with it.',
         events: ['view'],
         freshness: { own: 'held', peers: 'on-visit' },
       },
@@ -1713,9 +1713,12 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
         path: 'shell.openView',
         kind: 'action',
         group: 'navigation',
-        args: [{ name: 'view', type: 'string' }],
+        args: [
+          { name: 'view', type: 'string' },
+          { name: 'path', type: 'string', optional: true },
+        ],
         description:
-          'Opens a view above everything: `settings`, `profile`, `about` (the app’s own About page where it has one), or one of the app’s own pages by its id. Any other id opens nothing.',
+          'Opens a view above everything: `settings`, `profile`, `about` (the app’s own About page where it has one), or one of the app’s own pages by its id. Any other id opens nothing. `path`, where given, opens it at that page inside the view (`/users`); without it the view opens where it last stood.',
         events: ['view'],
       },
       {

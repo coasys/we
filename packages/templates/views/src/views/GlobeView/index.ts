@@ -31,7 +31,7 @@ export const globeView: TemplateSchema = {
       },
       catalogs: { core: '^1' },
       contracts: { navigation: '^0.5', 'view-state': '^0.4', identity: '^0.5', 'space-settings': '^0.6' },
-      optionalContracts: { shell: '^0.7' },
+      optionalContracts: { shell: '^0.8' },
       optionalModules: { globe: '*' },
     },
   },

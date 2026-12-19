@@ -110,8 +110,15 @@ const rail: SchemaNode = railShell({
             name: { while: { $: 'local.expanded' } },
             props: {
               width: '100%',
-              cursor: 'pointer',
-              onClick: { $invoke: 'shell.openView', args: ['about'] },
+              // While hosting, About does not exist — host mode replaces it with the host view —
+              // so the mark is the name alone and nothing opens.
+              cursor: { $: "weApp.runtime.hostMode ? 'default' : 'pointer'" },
+              onClick: {
+                $if: {
+                  condition: { $: '!weApp.runtime.hostMode' },
+                  then: [{ $invoke: 'shell.openView', args: ['about'] }],
+                },
+              },
             },
           }),
         },

@@ -23,11 +23,7 @@ const iso = (msAgo: number) => new Date(NOW - msAgo).toISOString();
 
 describe('hostingUserRows', () => {
   it('counts exactly the window as online and one ms more as not', () => {
-    const rows = hostingUserRows(
-      [user('a', iso(ONLINE_WINDOW_MS)), user('b', iso(ONLINE_WINDOW_MS + 1000))],
-      null,
-      NOW,
-    );
+    const rows = hostingUserRows([user('a', iso(ONLINE_WINDOW_MS)), user('b', iso(ONLINE_WINDOW_MS + 1))], null, NOW);
     expect(rows.map((r) => [r.id, r.online])).toEqual([
       ['a', true],
       ['b', false],
@@ -80,5 +76,15 @@ describe('hostingUserRows', () => {
       NOW,
     );
     expect(hostingUsersSummary(rows)).toEqual({ total: 3, online: 1, metered: 2, free: 1 });
+  });
+
+  it('counts everyone free under the node-wide mode without touching the per-user override', () => {
+    const rows = hostingUserRows([user('a', iso(0)), user('b', null)], null, NOW, true);
+    // The standing is free for all — a row's `freeAccess` is still the user's own override.
+    expect(rows.map((r) => r.standing)).toEqual(['Free access', 'Free access']);
+    expect(rows.map((r) => r.freeAccess)).toEqual([false, false]);
+    expect(hostingUsersSummary(rows, true)).toEqual({ total: 2, online: 1, metered: 0, free: 2 });
+    // And without it, the same users stand metered again.
+    expect(hostingUsersSummary(rows, false)).toEqual({ total: 2, online: 1, metered: 2, free: 0 });
   });
 });
