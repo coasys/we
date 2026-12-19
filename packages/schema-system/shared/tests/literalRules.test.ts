@@ -111,4 +111,13 @@ describe('lookLiterals', () => {
       'mdUpProps.p=12px',
     ]);
   });
+  it('reports the focus colour worn outside a focus state, and not inside one', () => {
+    expect(
+      on({
+        ring: '0 0 0 2px var(--we-ring-color)',
+        border: '1px solid var(--we-role-focus)',
+        focusProps: { ring: '0 0 0 2px var(--we-ring-color)' },
+      }),
+    ).toEqual(['ring=0 0 0 2px var(--we-ring-color)', 'border=1px solid var(--we-role-focus)']);
+  });
 });

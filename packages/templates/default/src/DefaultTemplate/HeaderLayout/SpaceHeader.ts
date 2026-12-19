@@ -42,7 +42,9 @@ export const spaceHeader: SchemaNode = {
                     width: '120px',
                     height: '120px',
                     r: 'avatar',
-                    ring: '0 0 0 2px var(--we-ring-color)',
+                    // The space's own colour round its picture: the accent, which the focus ring also is by
+                    // default. It was the focus colour itself, so a theme's focus colour restyled it at rest.
+                    ring: '0 0 0 2px var(--we-role-accent)',
                     placeholderIcon: 'users-three',
                     onImageChange: spaceImageChange('avatar'),
                   },

@@ -95,6 +95,9 @@ const SHADOW_TOKEN = /^(none|sm|md|lg|xl|glow)$/;
 /** A duration written out: `200ms`, `0.3s`. A theme's motion settings cannot move it. */
 const DURATION = /(^|[\s,])-?\d*\.?\d+m?s\b/;
 
+/** The focus colour, by either of its names. */
+const FOCUS_COLOUR = /--we-(ring-color|role-focus)\b/;
+
 const readsVar = (value: string): boolean => /^\s*var\(/.test(value);
 
 /**
@@ -168,6 +171,15 @@ export function lookLiterals(type: string, props: Record<string, unknown>, prefi
         const literal = cssLookIn(property, css);
         if (literal) out.push(`${prefix}styles.${property}=${literal}`);
       }
+      continue;
+    }
+    /*
+      The focus colour, outside a focus state, is decoration wearing the meaning of focus: three space
+      avatars wore it as a permanent ring, which a theme's focus colour then restyled at rest and
+      which a reader could not tell apart from focus. In `focusProps` it is what it says.
+    */
+    if (typeof value === 'string' && FOCUS_COLOUR.test(value) && !prefix.startsWith('focus')) {
+      out.push(`${prefix}${key}=${value}`);
       continue;
     }
     const look = LOOK_PROPS.has(key) || isSizedLook(type, key);

@@ -40,7 +40,9 @@ export const spaceGateInitialize: SchemaNode = gatePrompt({
                 width: '150px',
                 height: '150px',
                 r: 'avatar',
-                ring: '0 0 0 2px var(--we-ring-color)',
+                // The space's own colour round its picture: the accent, which the focus ring also is by
+                // default. It was the focus colour itself, so a theme's focus colour restyled it at rest.
+                ring: '0 0 0 2px var(--we-role-accent)',
                 placeholderIcon: 'users-three',
                 uploadLabel: 'Add image',
                 editLabel: 'Change image',
