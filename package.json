@@ -65,7 +65,7 @@
   },
   "pnpm": {
     "overrides": {
-      "@coasys/ad4m": "https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@c748c2190da6cef779e20acf85307fb5c9b95826",
+      "@coasys/ad4m": "https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@c57593468ab7303bb5b65b5da0051f1fa3d44eb4",
       "@coasys/ad4m-connect": "https://pkg.pr.new/coasys/ad4m/@coasys/ad4m-connect@f23a85149ffb3db02c7e82e1d3e55fbb1f72b655",
       "prettier": "3.9.10",
       "@xmldom/xmldom": ">=0.9.12",
