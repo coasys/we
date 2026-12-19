@@ -58,4 +58,68 @@ describe('a draft theme measured from a design', () => {
     expect(describeColour('rgb(40, 42, 50)').hued).toBe(false);
     expect(describeColour('oklch(0.6 0.2 260)')).toEqual({ lightness: 0.6, hued: true });
   });
+
+  it('ranks text by how far it stands from the page, not by how much of it there is', () => {
+    const quietLead = {
+      ...reading,
+      words: [
+        // A long muted lead paragraph and a short bright headline: the headline is the text.
+        { colour: 'rgb(150, 152, 160)', chars: 600, family: 'Inter, sans-serif', size: '20px', weight: '400' },
+        { colour: 'rgb(235, 235, 240)', chars: 80, family: 'Inter, sans-serif', size: '64px', weight: '400' },
+        // Words on a fill of their own (a light sidebar) are some other role's, and only reported.
+        {
+          colour: 'rgb(20, 20, 20)',
+          ground: 'rgb(240, 240, 240)',
+          chars: 900,
+          family: 'Inter',
+          size: '14px',
+          weight: '400',
+        },
+      ],
+    };
+    const { tokens, report } = pickTokens(quietLead);
+    expect(tokens['--we-role-text']).toBe('rgb(235, 235, 240)');
+    expect(tokens['--we-role-text-muted']).toBe('rgb(150, 152, 160)');
+    expect(tokens['--we-role-text-faint']).toBeUndefined();
+    expect(report.join('\n')).toContain('rgb(20, 20, 20) on rgb(240, 240, 240)');
+  });
+
+  it("takes the border from rules and cards, not from a control's outline", () => {
+    const outlined = {
+      ...reading,
+      borders: [
+        { colour: 'rgb(159, 176, 166)', width: '1px', control: true },
+        { colour: 'rgb(159, 176, 166)', width: '1px', control: true },
+        { colour: 'rgb(38, 48, 44)', width: '1px', control: false },
+      ],
+    };
+    expect(pickTokens(outlined).tokens['--we-role-border']).toBe('rgb(38, 48, 44)');
+  });
+
+  it('finds the accent in a design with no coloured button, from its hued fills', () => {
+    const badgesOnly = {
+      ...reading,
+      controls: [{ fill: 'rgb(40, 42, 50)', text: 'rgb(235, 235, 240)', radius: '8px', height: 36 }],
+      fills: [
+        ...reading.fills.filter((f) => f.colour !== 'rgb(99, 102, 241)'),
+        // A pale tint is the accent's soft fill, not the accent.
+        { colour: 'rgb(251, 230, 220)', area: 9000, radius: '50%', bordered: false },
+        { colour: 'rgb(217, 101, 59)', area: 800, radius: '999px', bordered: false },
+      ],
+      words: [
+        ...reading.words,
+        {
+          colour: 'rgb(255, 255, 255)',
+          ground: 'rgb(217, 101, 59)',
+          chars: 2,
+          family: 'Inter',
+          size: '12px',
+          weight: '600',
+        },
+      ],
+    };
+    const { tokens } = pickTokens(badgesOnly);
+    expect(tokens['--we-role-accent']).toBe('rgb(217, 101, 59)');
+    expect(tokens['--we-role-on-accent']).toBe('rgb(255, 255, 255)');
+  });
 });

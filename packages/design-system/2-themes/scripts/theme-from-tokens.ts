@@ -46,4 +46,4 @@ if (path.endsWith('.json')) {
   read = isShadcnCss(css) ? themeFromShadcnCss(css) : themeFromTokensCss(css);
 }
 console.log(JSON.stringify(read.theme, null, 2));
-for (const line of read.unread) console.error(`not taken: ${line}`);
+for (const line of read.unread) console.error(`${line.includes(' guessed to be ') ? 'guessed' : 'not taken'}: ${line}`);

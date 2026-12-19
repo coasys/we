@@ -28,9 +28,19 @@ export function sample() {
       .filter((n) => n.nodeType === 3)
       .map((n) => n.textContent.trim())
       .join('');
+    // What the words are drawn on: the nearest box with a fill of its own, else the page.
+    let ground = null;
+    for (let at = el; at && at !== document.documentElement; at = at.parentElement) {
+      const fill = getComputedStyle(at).backgroundColor;
+      if (!clear(fill)) {
+        ground = fill;
+        break;
+      }
+    }
     if (own)
       out.words.push({
         colour: cs.color,
+        ground,
         chars: own.length,
         family: cs.fontFamily,
         size: cs.fontSize,
@@ -38,7 +48,11 @@ export function sample() {
       });
     if (bordered) {
       const side = ['Top', 'Right', 'Bottom', 'Left'].find((s) => parseFloat(cs[`border${s}Width`]) > 0);
-      out.borders.push({ colour: cs[`border${side}Color`], width: cs[`border${side}Width`] });
+      out.borders.push({
+        colour: cs[`border${side}Color`],
+        width: cs[`border${side}Width`],
+        control: el.matches('button, [role=button], input, textarea, select'),
+      });
     }
     if (el.matches('button, [role=button], input[type=submit], input[type=button]'))
       out.controls.push({
@@ -103,19 +117,58 @@ export function pickTokens(s) {
   )[0]?.[0];
   if (surface) tokens['--we-role-surface'] = surface;
 
-  const words = tally(s.words.map((w) => [w.colour, w.chars]));
-  const [text, muted, faint] = words.map(([c]) => c);
+  /*
+    Text roles are the neutral colours of words on the page or a surface, ranked by how far each
+    stands from the page: the strongest is `text`, then muted, then faint. Ranked by how much of each
+    there is, a page whose lead paragraph outweighs its headline came out with the two swapped. Words
+    on another fill (a dark sidebar, a solid button) are reported rather than taken, since they are
+    some other role's text.
+  */
+  const grounds = new Set([page, surface, undefined, null]);
+  const onPage = s.words.filter((w) => grounds.has(w.ground ?? undefined) || w.ground === s.body.fill);
+  const total = onPage.reduce((n, w) => n + w.chars, 0);
+  const pageLightness = describeColour(page ?? 'rgb(255, 255, 255)').lightness;
+  const neutrals = tally(onPage.filter((w) => !describeColour(w.colour).hued).map((w) => [w.colour, w.chars]))
+    .filter(([, n]) => n >= total * 0.02)
+    .map(([c]) => c)
+    .sort(
+      (a, b) =>
+        Math.abs(describeColour(b).lightness - pageLightness) - Math.abs(describeColour(a).lightness - pageLightness),
+    );
+  const [text, muted, faint] = neutrals;
   if (text) tokens['--we-role-text'] = text;
   if (muted) tokens['--we-role-text-muted'] = muted;
   if (faint) tokens['--we-role-text-faint'] = faint;
+  const elsewhere = tally(
+    s.words.filter((w) => !onPage.includes(w)).map((w) => [`${w.colour} on ${w.ground}`, w.chars]),
+  );
+  if (elsewhere.length)
+    report.push(
+      `text on other fills (not taken): ${elsewhere
+        .slice(0, 5)
+        .map(([k, n]) => `${k} (${n})`)
+        .join(', ')}`,
+    );
 
-  const accent = tally(s.controls.filter((c) => c.fill && describeColour(c.fill).hued).map((c) => [c.fill, 1]))[0]?.[0];
+  // A hued button's fill, else (a design with no coloured button) its most-used hued fill or text.
+  const accent =
+    tally(s.controls.filter((c) => c.fill && describeColour(c.fill).hued).map((c) => [c.fill, 1]))[0]?.[0] ??
+    tally(
+      s.fills
+        .filter((f) => describeColour(f.colour).hued && describeColour(f.colour).lightness < 0.75)
+        .map((f) => [f.colour, f.area]),
+    )[0]?.[0] ??
+    tally(s.words.filter((w) => describeColour(w.colour).hued).map((w) => [w.colour, w.chars]))[0]?.[0];
   if (accent) {
     tokens['--we-role-accent'] = accent;
-    const on = tally(s.controls.filter((c) => c.fill === accent).map((c) => [c.text, 1]))[0]?.[0];
+    const on =
+      tally(s.controls.filter((c) => c.fill === accent).map((c) => [c.text, 1]))[0]?.[0] ??
+      tally(s.words.filter((w) => w.ground === accent).map((w) => [w.colour, w.chars]))[0]?.[0];
     if (on) tokens['--we-role-on-accent'] = on;
   }
-  const border = tally(s.borders.map((b) => [b.colour, 1]))[0]?.[0];
+  // A control's outline is the control's own; the border role is what rules and cards draw.
+  const rules = s.borders.filter((b) => !b.control);
+  const border = tally((rules.length ? rules : s.borders).map((b) => [b.colour, 1]))[0]?.[0];
   if (border) tokens['--we-role-border'] = border;
   const borderWidth = tally(s.borders.map((b) => [b.width, 1]))[0]?.[0];
   if (borderWidth && borderWidth !== '1px') tokens['--we-theme-border-width'] = borderWidth;
@@ -144,7 +197,7 @@ export function pickTokens(s) {
       .map(([k, v]) => `${k} (${Math.round(v)})`)
       .join(', ');
   report.push(`fills by area: ${top(fills)}`);
-  report.push(`text colours by characters: ${top(words)}`);
+  report.push(`text colours by characters: ${top(tally(s.words.map((w) => [w.colour, w.chars])))}`);
   report.push(`type sizes by characters: ${top(tally(s.words.map((w) => [w.size, w.chars])), 8)}`);
   report.push(`weights by characters: ${top(tally(s.words.map((w) => [w.weight, w.chars])))}`);
   report.push(`control heights: ${top(tally(s.controls.map((c) => [`${Math.round(c.height)}px`, 1])))}`);
