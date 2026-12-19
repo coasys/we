@@ -34,6 +34,7 @@ import type {
   UnsupportedCapability,
 } from '@we/backend-shared';
 import type { Accessor, ReactivityPort } from '@we/reactivity';
+import type { ActionOutcome } from '@we/schema-shared';
 
 import type { Credential } from '../credential';
 import { distinctSignal } from '../distinctSignal';
@@ -55,6 +56,8 @@ import type {
 import { createHosting } from './runtime/hosting';
 import type { HostingEarnings } from './runtime/hostingEarnings';
 import { createHostingServer, type HostingServerFields, type HostingServerView } from './runtime/hostingServer';
+import type { HostingUserRow, HostingUsersSummary } from './runtime/hostingUsersView';
+import type { HostingWalletView } from './runtime/hostingWalletView';
 import { createNetworkDiagnostics } from './runtime/network';
 import { createRecordUpgrades, type RecordUpgradeRow, type UpgradableDataset } from './runtime/recordUpgrade';
 import type { SessionStore } from './SessionStore';
@@ -81,8 +84,9 @@ export interface RuntimeStore {
    */
   hostingReachability: Accessor<HostingReachabilityView>;
   hostingPublicUrlChanged: (input: string) => void;
-  hostingVerifyReachability: (input: string) => Promise<void>;
-  hostingUpdateListingUrl: (name?: string, description?: string, location?: string) => Promise<void>;
+  hostingVerifyReachability: (input: string) => Promise<ActionOutcome>;
+  hostingRecheckReachability: () => void;
+  hostingUpdateListingUrl: (name?: string, description?: string, location?: string) => Promise<ActionOutcome>;
   hostingError: Accessor<string>;
   /** Step where hostingError() belongs, for inline display; null when no error. */
   hostingErrorStep: Accessor<HostingWizardStep | null>;
@@ -92,7 +96,7 @@ export interface RuntimeStore {
   hostingAccount: Accessor<HostingAccountView>;
   /** Whether the node hosts other people; null until read (or when the node cannot tell). */
   hostingEnabled: Accessor<boolean | null>;
-  hostingSetEnabled: (enabled: boolean) => Promise<void>;
+  hostingSetEnabled: (enabled: boolean) => Promise<ActionOutcome>;
   hostingFreeAccess: Accessor<boolean>;
   /** What the node's ledger is called, its unit and how an address on it looks; null on a node with no ledger. */
   hostingLedger: Accessor<HostingLedgerNames | null>;
@@ -101,28 +105,52 @@ export interface RuntimeStore {
   /** The rate editor: the metered `rows`, the saved entries nothing meters, whether a row is `unsaved`. */
   hostingRates: Accessor<HostingRatesView>;
   hostingUsers: Accessor<HostingUser[]>;
-  hostingWallet: Accessor<string>;
-  hostingHistory: Accessor<string>;
   /** Re-read everything; the store loads on entry and after each action, a template never calls this. */
   hostingLoad: () => Promise<void>;
   hostingSignup: (email: string, accepted: boolean) => Promise<void>;
   hostingLogin: (email: string) => Promise<void>;
-  hostingVerify: (code: string) => Promise<void>;
-  hostingResend: () => Promise<void>;
+  hostingVerify: (code: string) => Promise<ActionOutcome>;
+  hostingResend: () => Promise<ActionOutcome>;
   hostingSignOut: () => void;
-  hostingDelete: (confirmation: string) => Promise<void>;
-  hostingJoin: (replaceConfirmation?: string) => Promise<void>;
-  hostingSetFreeAccess: (enabled: boolean) => Promise<void>;
-  hostingSetRate: (description: string, price: string) => Promise<void>;
+  hostingDelete: (confirmation: string) => Promise<ActionOutcome>;
+  hostingJoin: (replaceConfirmation?: string) => Promise<ActionOutcome>;
+  hostingSetFreeAccess: (enabled: boolean) => Promise<ActionOutcome>;
+  hostingSetRate: (description: string, price: string) => Promise<ActionOutcome>;
   /** Re-read the wallet and its history; for the host and tests, a template never calls this. */
-  hostingLoadWallet: () => Promise<void>;
-  hostingSaveSuggestedRates: () => Promise<void>;
+  hostingLoadWallet: () => Promise<ActionOutcome>;
+  hostingSaveSuggestedRates: () => Promise<ActionOutcome>;
   hostingEarnings: Accessor<HostingEarnings | null>;
   /** The pending transfer, described; empty when none awaits confirmation. */
   hostingTransferReview: Accessor<string>;
-  hostingReviewTransfer: (recipient: string, amount: string) => Promise<void>;
+  hostingReviewTransfer: (recipient: string, amount: string) => Promise<ActionOutcome>;
   hostingCancelTransfer: () => void;
-  hostingConfirmTransfer: (confirmation: string) => Promise<void>;
+  hostingConfirmTransfer: (confirmation: string) => Promise<ActionOutcome>;
+  /** Hosted users as the page lists them: online first, with last seen, standing and what they paid. */
+  hostingUserRows: Accessor<HostingUserRow[]>;
+  /**
+   * Where the last hosted-users read stands: `idle` before one, `ok` after a success, `failed`
+   * after a read error — a failed read is not "nobody signed up".
+   */
+  hostingUsersRead: Accessor<'idle' | 'ok' | 'failed'>;
+  hostingUsersSummary: Accessor<HostingUsersSummary>;
+  /** The node's wallet: balance, receive address, in/out totals and entries of the loaded page. */
+  hostingWalletView: Accessor<HostingWalletView>;
+  /**
+   * Gives or ends free access for one hosted user (by DID), then re-reads the users. Answers the
+   * action's outcome — `done` on a save; `refused` when it was refused (`why: 'stale'` when the
+   * list was just re-read and the values on it are current).
+   */
+  hostingSetUserFreeAccess: (did: string, enabled: boolean) => Promise<ActionOutcome>;
+  /**
+   * Sets one hosted user's credits (by DID) from typed text, then re-reads the users. Answers the
+   * action's outcome — `done` on a save; `refused` when it was refused (`why: 'stale'` when the
+   * list was just re-read and the values on it are current).
+   */
+  hostingSetUserCredits: (did: string, amount: string) => Promise<ActionOutcome>;
+  /** The operator's payout address, kept on this device only; empty when none. */
+  hostingPayoutAddress: Accessor<string>;
+  /** Saves (or, empty, removes) the payout address; refuses text that is not a ledger address. */
+  hostingSetPayoutAddress: (address: string) => Promise<ActionOutcome>;
 
   // Hosting server: the executor's HTTPS/WSS listener and SMTP account (`multi_user_config`), applied
   // by a restart. The SMTP password is read from the host credential, never an argument or a field.
@@ -365,6 +393,8 @@ export function createRuntimeStore(deps: RuntimeStoreDeps): RuntimeStore {
     credential: deps.credential,
     // The reachability step's Verify checks the same files the server-settings save checks.
     checkServerFiles: () => hostingServer.checkServerFiles(),
+    live: () => shell.activeView() === 'settings',
+    now: platform.now,
   });
   const hostingServer = createHostingServer({
     reactivity,

@@ -184,7 +184,7 @@ export interface HostingServerDeps {
   /** The host clock; without it no resume intent is kept (the re-check then needs no reload). */
   now?: () => number;
   /** hosting.ts's probe and its result; this module never claims reachability itself. */
-  verify: (publicUrl: string) => Promise<void>;
+  verify: (publicUrl: string) => Promise<unknown>;
   verified: Accessor<boolean>;
   reachabilityStatus: Accessor<string>;
   /** hosting.ts's busy flag: its runner silently skips a call while busy. */
