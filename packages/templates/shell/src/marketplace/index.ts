@@ -19,9 +19,9 @@ export const marketplaceTemplate: TemplateSchema = {
   children: [{ type: '$routes' }],
   routes: [
     { path: '/', ...sourceBrowseRoute },
-    ...SOURCE_SHELVES.map((spec) => ({ path: `/${spec.key}`, ...sourceBrowseRoute })),
+    ...SOURCE_SHELVES.map((spec) => ({ path: `/${spec.path}`, ...sourceBrowseRoute })),
     { path: '/examples', ...examplesBrowseRoute },
-    { path: '/examples/composition', ...exampleDetailRoute },
+    { path: '/examples/template', ...exampleDetailRoute },
     { path: '/examples/part', ...partDetailRoute },
   ],
 };

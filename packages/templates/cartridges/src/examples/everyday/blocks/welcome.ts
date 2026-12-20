@@ -48,8 +48,8 @@ export const hero: Block = {
         mdUpProps: { direction: 'row', minHeight: '480px' },
       },
       col(
-        { flex: '1.05', minWidth: '0', p: '28px', gap: '32px', ay: 'between', mdUpProps: { p: '48px' } },
-        t({ variant: 'overline', color: 'on-accent', opacity: 0.85 }, $(`${SPACE}.name`)),
+        { flex: '1.05', minWidth: '0', p: '550', gap: '600', ay: 'between', mdUpProps: { p: '800' } },
+        t({ variant: 'overline', color: 'on-accent', opacity: '850' }, $(`${SPACE}.name`)),
         col(
           { gap: '18px' },
           display(
@@ -59,7 +59,7 @@ export const hero: Block = {
           ),
         ),
         row(
-          { gap: '12px', wrap: true },
+          { gap: '300', wrap: true },
           // The space's own pages, so the buttons lead somewhere wherever the banner is put.
           each(
             "slice(navigation.viewNav.filter(p, p.segment != (navigation.templateSegments[0] ?? '')), 0, 2)",
@@ -69,7 +69,7 @@ export const hero: Block = {
                 bg: $("index == 0 ? 'on-accent' : 'transparent'"),
                 color: $("index == 0 ? 'accent' : 'on-accent'"),
                 border: $("index == 0 ? '1px solid transparent' : '1px solid currentColor'"),
-                hoverProps: { opacity: 0.9 },
+                hoverProps: { opacity: '900' },
               },
             }),
           ),
@@ -117,19 +117,19 @@ export const steps: Block = {
   body: [
     heading('How it works'),
     grid(
-      { width: '100%', columns: 1, gap: '32px', mdUpProps: { columns: 3 } },
+      { width: '100%', columns: 1, gap: '600', mdUpProps: { columns: 3 } },
       each(
         'local.steps',
         'step',
         col(
-          { borderTop: '1px solid border-strong', pt: '16px' },
+          { borderTop: '1px solid border-strong', pt: '400' },
           display(
             '40px',
-            { color: 'accent-text', lineHeight: '1', mb: '16px', mdUpProps: { mb: '28px' } },
+            { color: 'accent-text', lineHeight: '1', mb: '400', mdUpProps: { mb: '550' } },
             $('index + 1'),
           ),
-          display('19px', { tag: 'h3', lineHeight: '1.2', letterSpacing: '-0.015em', mb: '6px' }, $('step.title')),
-          t({ fontSize: '16px', color: 'text-muted' }, $('step.textContent')),
+          display('19px', { tag: 'h3', lineHeight: '1.2', letterSpacing: '-0.015em', mb: '150' }, $('step.title')),
+          t({ fontSize: '300', color: 'text-muted' }, $('step.textContent')),
         ),
       ),
     ),
@@ -152,12 +152,12 @@ export const made: Block = {
       button('Show something you made', set('adding', true), { size: 'sm', icon: 'plus' }),
     ),
     grid(
-      { width: '100%', columns: 2, gap: '16px', mdUpProps: { columns: 4 } },
+      { width: '100%', columns: 2, gap: '400', mdUpProps: { columns: 4 } },
       each(
         'local.made',
         'piece',
         col(
-          { gap: '10px', minWidth: '0' },
+          { gap: '250', minWidth: '0' },
           col(
             { width: '100%', aspectRatio: '1 / 1', r: 'surface', overflow: 'hidden' },
             when(
@@ -212,8 +212,8 @@ export const questions: Block = {
             set('open', $("(local.open ?? first(local.questions).id) == question.id ? '' : question.id")),
             { width: '100%' },
             row(
-              { width: '100%', ax: 'between', ay: 'center', gap: '16px', py: '18px' },
-              t({ fontSize: '18px', fontWeight: 'semibold', textAlign: 'left' }, $('question.title')),
+              { width: '100%', ax: 'between', ay: 'center', gap: '400', py: '18px' },
+              t({ fontSize: '400', fontWeight: 'semibold', textAlign: 'left' }, $('question.title')),
               icon($("(local.open ?? first(local.questions).id) == question.id ? 'minus' : 'plus'"), {
                 size: '18px',
                 color: 'text-muted',
@@ -223,7 +223,7 @@ export const questions: Block = {
           when(
             '(local.open ?? first(local.questions).id) == question.id',
             t(
-              { fontSize: '16px', color: 'text-muted', pb: '20px', pr: '48px', maxWidth: '60ch' },
+              { fontSize: '300', color: 'text-muted', pb: '450', pr: '800', maxWidth: '60ch' },
               $('question.textContent'),
             ),
           ),
@@ -242,12 +242,12 @@ export const people: Block = {
   body: [
     heading('Say hello to'),
     grid(
-      { width: '100%', columns: 1, gap: '16px', smUpProps: { columns: 2 }, mdUpProps: { columns: 2 } },
+      { width: '100%', columns: 1, gap: '400', smUpProps: { columns: 2 }, mdUpProps: { columns: 2 } },
       each(
         'slice(identity.memberDids, 0, 8)',
         'did',
         row(
-          { gap: '12px', ay: 'center', minWidth: '0' },
+          { gap: '300', ay: 'center', minWidth: '0' },
           avatar('did', '44px'),
           col(
             { minWidth: '0', flex: '1' },
@@ -278,37 +278,37 @@ export const invitation: Block = {
           width: '100%',
           bg: 'surface-inverse',
           r: 'surface',
-          p: '28px',
-          gap: '24px',
-          mdUpProps: { p: '40px', direction: 'row', ax: 'between', ay: 'center' },
+          p: '550',
+          gap: '500',
+          mdUpProps: { p: '700', direction: 'row', ax: 'between', ay: 'center' },
         },
         col(
-          { gap: '6px', minWidth: '0' },
+          { gap: '150', minWidth: '0' },
           display(
             '28px',
-            { tag: 'h2', color: 'on-inverse', mdUpProps: { fontSize: '32px' } },
+            { tag: 'h2', color: 'on-inverse', mdUpProps: { fontSize: '700' } },
             $(`\`Come to \${${NEXT_EVENT}.title}\``),
           ),
           row(
-            { gap: '6px', opacity: 0.85, wrap: true },
+            { gap: '150', opacity: '850', wrap: true },
             date(`${NEXT_EVENT}.startDate`, {
               weekday: 'long',
               day: 'numeric',
               month: 'long',
               locale: 'en-GB',
-              fontSize: '16px',
+              fontSize: '300',
               color: 'on-inverse',
             }),
-            t({ fontSize: '16px', color: 'on-inverse' }, 'at'),
-            date(`${NEXT_EVENT}.startDate`, { ...TIME, fontSize: '16px', color: 'on-inverse' }),
+            t({ fontSize: '300', color: 'on-inverse' }, 'at'),
+            date(`${NEXT_EVENT}.startDate`, { ...TIME, fontSize: '300', color: 'on-inverse' }),
           ),
         ),
         when(
           `local.going.exists(g, g.node == ${NEXT_EVENT}.id && g.agent in identity.ownDids)`,
           row(
-            { gap: '8px', ay: 'center' },
-            icon('check-circle', { size: '20px', weight: 'fill', color: 'on-inverse' }),
-            t({ fontSize: '16px', fontWeight: 'semibold', color: 'on-inverse' }, 'See you there'),
+            { gap: '200', ay: 'center' },
+            icon('check-circle', { size: '500', weight: 'fill', color: 'on-inverse' }),
+            t({ fontSize: '300', fontWeight: 'semibold', color: 'on-inverse' }, 'See you there'),
           ),
           primary(
             'I’m coming',
@@ -332,7 +332,7 @@ export const noticeBoard: Block = {
   body: [
     heading('Notice board'),
     row(
-      { gap: '8px', width: '100%', mb: '16px' },
+      { gap: '200', width: '100%', mb: '400' },
       {
         type: 'we-input',
         props: {
@@ -353,22 +353,22 @@ export const noticeBoard: Block = {
       },
     ),
     grid(
-      { width: '100%', columns: 1, gap: '16px', smUpProps: { columns: 2 }, mdUpProps: { columns: 3 } },
+      { width: '100%', columns: 1, gap: '400', smUpProps: { columns: 2 }, mdUpProps: { columns: 3 } },
       each(
         'local.notices',
         'notice',
         col(
-          { bg: 'surface', border: '1px solid border', r: 'surface', p: '20px', gap: '14px', ay: 'between' },
-          t({ fontSize: '17px', lineHeight: '1.4' }, $('notice.textContent')),
+          { bg: 'surface', border: '1px solid border', r: 'surface', p: '450', gap: '350', ay: 'between' },
+          t({ fontSize: '350', lineHeight: '1.4' }, $('notice.textContent')),
           row(
-            { gap: '8px', ay: 'center' },
+            { gap: '200', ay: 'center' },
             avatar('notice.author', '26px'),
-            small({ fontSize: '13px', lines: 1, flex: '1', minWidth: '0' }, $(nameOf('notice.author'))),
+            small({ fontSize: '150', lines: 1, flex: '1', minWidth: '0' }, $(nameOf('notice.author'))),
             date('notice.createdAt', {
               flex: '0 0 auto',
               relative: true,
               relativeStyle: 'narrow',
-              fontSize: '13px',
+              fontSize: '150',
               color: 'text-faint',
             }),
           ),
@@ -381,18 +381,18 @@ export const noticeBoard: Block = {
         {
           width: '100%',
           ax: 'center',
-          gap: '8px',
-          p: '40px',
+          gap: '200',
+          p: '700',
           r: 'surface',
-          border: '1.5px dashed border',
+          border: '150 dashed border',
           textAlign: 'center',
         },
         row(
-          { gap: '0', mb: '10px' },
+          { gap: '0', mb: '250' },
           each("['a', 'quilt 9', 'quilt 64']", 'n', patch('n', { width: '44px', height: '44px' })),
         ),
         display('19px', { tag: 'h3', lineHeight: '1.2' }, 'Nothing on the board yet'),
-        t({ fontSize: '16px', color: 'text-muted' }, 'Pin the first thing up and it will show here for everyone.'),
+        t({ fontSize: '300', color: 'text-muted' }, 'Pin the first thing up and it will show here for everyone.'),
       ),
     ),
   ],

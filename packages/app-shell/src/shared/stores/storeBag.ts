@@ -1,6 +1,7 @@
 import type { RecordInstance, RendererStores } from '@we/backend-shared';
 
 import type { AccountStore } from './AccountStore';
+import type { ActivityStore } from './ActivityStore';
 import type { AppStore } from './AppStore';
 import type { BundleStore } from './BundleStore';
 import type { ClockStore } from './ClockStore';
@@ -8,9 +9,9 @@ import type { DatasetStore } from './DatasetStore';
 import type { DeviceStore } from './DeviceStore';
 import type { EditorStore } from './EditorStore';
 import type { IdentityStore } from './IdentityStore';
-import type { InboxStore } from './InboxStore';
 import type { InterpretationStore } from './InterpretationStore';
 import type { LayoutStore } from './LayoutStore';
+import type { MessagesStore } from './MessagesStore';
 import type { ModelAdminStore } from './ModelAdminStore';
 import type { PolicyStore } from './PolicyStore';
 import type { PresenceStore } from './PresenceStore';
@@ -81,7 +82,8 @@ export interface Stores extends RendererStores {
   presenceStore: PresenceStore;
   interpretationStore: InterpretationStore;
   bundleStore: BundleStore;
-  inboxStore: InboxStore;
+  activityStore: ActivityStore;
+  messagesStore: MessagesStore;
   clockStore: ClockStore;
   workflowStore: WorkflowStore;
   identityStore: IdentityStore;

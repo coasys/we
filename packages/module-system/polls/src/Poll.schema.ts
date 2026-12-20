@@ -25,11 +25,11 @@ const REVEAL = `modules.polls.revealBeforeVoting || ${MY_VOTE} || block.closed`;
 /** One choice: a button that votes, with the count and a bar once counts are shown. */
 const optionRow: SchemaNode = {
   type: 'Column',
-  props: { gap: '100' },
+  props: { gap: 'tight' },
   children: [
     {
       type: 'Row',
-      props: { gap: '300', ay: 'center' },
+      props: { gap: 'peers', ay: 'center' },
       children: [
         {
           type: 'we-button',
@@ -48,7 +48,7 @@ const optionRow: SchemaNode = {
             condition: { $: REVEAL },
             then: {
               type: 'Row',
-              props: { gap: '200', ay: 'center' },
+              props: { gap: 'related', ay: 'center' },
               children: [
                 { type: 'we-number', props: { value: { $: 'row.count' }, color: 'text-muted' } },
                 {
@@ -89,11 +89,11 @@ const optionRow: SchemaNode = {
 export const pollCard: SchemaNode = {
   type: 'Column',
   $queries: { votes: { entity: 'Vote', where: { pollId: { $: 'block.id' } } } },
-  props: { gap: '300', p: 'surface', bg: 'surface', r: 'surface', border: '1px solid border' },
+  props: { gap: 'peers', p: 'surface', bg: 'surface', r: 'surface', border: '1px solid border' },
   children: [
     {
       type: 'Row',
-      props: { gap: '200', ay: 'center', ax: 'between' },
+      props: { gap: 'related', ay: 'center', ax: 'between' },
       children: [
         { type: 'we-text', props: { variant: 'heading-sm' }, children: [{ $: 'block.question' }] },
         {
@@ -130,7 +130,7 @@ export const pollCard: SchemaNode = {
  */
 export const pollComposer: SchemaNode = {
   type: 'Column',
-  props: { gap: '300', p: 'surface', bg: 'surface-sunken', r: 'surface' },
+  props: { gap: 'peers', p: 'surface', bg: 'surface-sunken', r: 'surface' },
   $localState: {
     question: { type: 'string', initial: '' },
     options: { type: 'string', initial: '' },
@@ -208,7 +208,13 @@ export const pollsView: TemplateSchema = {
   children: [
     {
       type: 'Column',
-      props: { width: '100%', maxWidth: 'var(--we-layout-md)', gap: '400', px: '400', py: '500' },
+      props: {
+        width: '100%',
+        maxWidth: 'var(--we-layout-md)',
+        gap: 'group',
+        px: 'gutter',
+        /* pinned: no family: page body vertical inset */ py: '500',
+      },
       children: [
         pollComposer,
         {
@@ -217,7 +223,7 @@ export const pollsView: TemplateSchema = {
             condition: { $: 'answered(local.pollsStatus) && !count(local.polls)' },
             then: {
               type: 'Column',
-              props: { ax: 'center', gap: '200', p: '600' },
+              props: { ax: 'center', gap: 'related', p: '600' },
               children: [
                 { type: 'we-icon', props: { name: 'chart-bar', size: 'lg', color: 'text-faint' } },
                 { type: 'we-text', props: { color: 'text-faint' }, children: ['Nobody has asked anything yet.'] },

@@ -71,12 +71,12 @@ const heading: SchemaNode = {
     },
     {
       type: 'Column',
-      props: { ay: 'end', ax: 'start', gap: '8px' },
+      props: { ay: 'end', ax: 'start', gap: '200' },
       children: [
         copy([{ $: 'a.dek' }], fl(19, 1.65, 32), { lineHeight: '1.2', maxWidth: fl(437, 38, 736) }),
         {
           type: 'we-text',
-          props: { variant: 'label', fontSize: '16px', textTransform: 'none', mt: '6px' },
+          props: { variant: 'label', fontSize: '300', textTransform: 'none', mt: '150' },
           children: [date('a.date')],
         },
         small([{ $: 'a.author.name' }], {
@@ -98,11 +98,11 @@ const opening: SchemaNode = {
   children: [
     {
       type: 'Column',
-      props: { gap: '8px', minWidth: '0' },
+      props: { gap: '200', minWidth: '0' },
       children: [
         {
           type: 'Column',
-          props: { r: '3px', overflow: 'hidden', bg: 'surface-sunken', ax: 'center' },
+          props: { r: '150', overflow: 'hidden', bg: 'surface-sunken', ax: 'center' },
           children: [
             {
               type: 'we-image',
@@ -137,7 +137,7 @@ const opening: SchemaNode = {
         micro([{ $: "`${a.discipline.name} / ${a.kind == 'feature' ? 'Plate notes' : 'Field note'}`" }]),
         {
           type: 'Column',
-          props: { gap: '6px' },
+          props: { gap: '150' },
           children: [
             copy([{ $: 'a.excerpt' }], fl(18, 1.52, 27), { lineHeight: '1.46', maxWidth: fl(522, 44, 783) }),
             {
@@ -181,7 +181,7 @@ const playback: SchemaNode = {
     condition: { $: 'count(a.recordings) > 0' },
     then: {
       type: 'Column',
-      props: { id: 'fn-media', width: '100%', maxWidth: '930px', mx: 'auto', my: '28px', border: '1px solid text' },
+      props: { id: 'fn-media', width: '100%', maxWidth: '930px', mx: 'auto', my: '550', border: '1px solid text' },
       children: [
         blackbar(
           ['Playback'],
@@ -193,17 +193,17 @@ const playback: SchemaNode = {
           children: [
             {
               type: 'Column',
-              props: { p: '16px', borderTop: '1px solid border' },
+              props: { p: '400', borderTop: '1px solid border' },
               children: [
                 {
                   type: 'Row',
-                  props: { gap: '14px' },
+                  props: { gap: '350' },
                   children: [
                     small([{ $: "local.playing == index ? 'Playing' : 'Audio'" }], {
-                      fontSize: '14px',
+                      fontSize: '200',
                       fontWeight: '700',
                     }),
-                    small([{ $: 'm.title' }], { fontSize: '14px' }),
+                    small([{ $: 'm.title' }], { fontSize: '200' }),
                   ],
                 },
                 {
@@ -242,9 +242,9 @@ const playback: SchemaNode = {
 /** A chapter's plate and its caption. */
 const figure: SchemaNode = {
   type: 'Column',
-  props: { gap: '8px', minWidth: '0' },
+  props: { gap: '200', minWidth: '0' },
   children: [
-    photo('ch.figure.src', { aspectRatio: '1.3', r: '3px' }, tone('ch')),
+    photo('ch.figure.src', { aspectRatio: '1.3', r: '150' }, tone('ch')),
     small([{ $: 'ch.caption' }], { fontSize: fl(10, 0.82, 13), lineHeight: '1.45' }),
   ],
 };
@@ -283,7 +283,7 @@ const chapters: SchemaNode = {
           props: { gap: '0.85em', minWidth: '0' },
           children: [
             micro([{ $: "`${index < 9 ? '0' : ''}${index + 1} / ${a.discipline.name}`" }]),
-            headline([{ $: 'ch.heading' }], fl(26, 3.1, 60), { lineHeight: '0.95', mt: '8px', mb: '8px' }),
+            headline([{ $: 'ch.heading' }], fl(26, 3.1, 60), { lineHeight: '0.95', mt: '200', mb: '200' }),
             {
               type: '$each',
               props: { items: { $: 'ch.paragraphs' }, as: 'para' },
@@ -316,7 +316,7 @@ const alongside: SchemaNode = {
                 type: 'Column',
                 props: { gap: '3px' },
                 children: [
-                  photo('r.plate.src', { aspectRatio: '1.9', mb: '8px' }, tone('r')),
+                  photo('r.plate.src', { aspectRatio: '1.9', mb: '200' }, tone('r')),
                   {
                     type: 'Row',
                     props: { gap: '0.4em' },
@@ -342,7 +342,7 @@ const alongside: SchemaNode = {
 const tailLink = (label: string, onClick: SchemaProp): SchemaNode => ({
   type: 'we-button',
   props: { variant: 'bare', onClick },
-  children: [small([label], { fontSize: '12px', borderBottom: '1px solid text', hoverProps: { color: 'text-muted' } })],
+  children: [small([label], { fontSize: '100', borderBottom: '1px solid text', hoverProps: { color: 'text-muted' } })],
 });
 
 export const readView: TemplateSchema & { id: string } = {

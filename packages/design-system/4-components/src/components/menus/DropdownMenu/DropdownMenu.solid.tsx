@@ -199,21 +199,8 @@ export function DropdownMenu(props: SolidDropdownMenuProps) {
     return internalState !== undefined ? internalState : (group.collapsed ?? false);
   };
 
-  /**
-   * What each size means for an item: the type, the glyph beside it, and the room around both.
-   *
-   * `md` restates `we-menu-item`'s own defaults rather than leaving them unset, so every size is
-   * legible in one place — reading the table is how you tell what "one smaller" actually changes.
-   */
-  const ITEM_SIZES = {
-    xs: { fontSize: '100', icon: 'xs', px: '200', py: '100', gap: '200' },
-    sm: { fontSize: '200', icon: 'sm', px: '300', py: '100', gap: '200' },
-    md: { fontSize: '300', icon: 'md', px: '300', py: '200', gap: '300' },
-    lg: { fontSize: '400', icon: 'md', px: '400', py: '300', gap: '300' },
-    xl: { fontSize: '500', icon: 'lg', px: '400', py: '300', gap: '400' },
-  } as const;
-
-  const metrics = () => ITEM_SIZES[props.itemSize ?? props.size ?? 'md'];
+  /** The size each entry is drawn at: `we-menu-item`'s table, which a theme restates. */
+  const itemSize = () => props.itemSize ?? props.size ?? 'md';
 
   /** What leads an entry: its face if it is a person, otherwise its glyph. */
   const leading = (getItem: () => { icon?: string; avatar?: DropdownMenuAction['avatar'] }) => (
@@ -221,7 +208,7 @@ export function DropdownMenu(props: SolidDropdownMenuProps) {
       when={getItem().avatar}
       fallback={
         <Show when={getItem().icon}>
-          <we-icon name={getItem().icon} size={metrics().icon} />
+          <we-icon name={getItem().icon} />
         </Show>
       }
     >
@@ -252,15 +239,11 @@ export function DropdownMenu(props: SolidDropdownMenuProps) {
         on:select={() => handleAction(getItem())}
         selected={Boolean(getItem().selected)}
         tone={getItem().tone}
-        opacity={getItem().disabled ? 0.5 : 1}
-        cursor={getItem().disabled ? 'not-allowed' : 'pointer'}
-        px={metrics().px}
-        py={metrics().py}
-        gap={metrics().gap}
-        prop:fontSize={metrics().fontSize}
+        disabled={Boolean(getItem().disabled)}
+        size={itemSize()}
       >
         {leading(getItem)}
-        <we-text prop:fontSize={metrics().fontSize}>{getItem().label}</we-text>
+        <we-text>{getItem().label}</we-text>
         <Show when={getItem().selected}>
           <we-icon name="check" size="xs" weight="bold" color="accent" ml="auto" />
         </Show>
@@ -275,15 +258,11 @@ export function DropdownMenu(props: SolidDropdownMenuProps) {
       <we-menu-item
         on:select={() => handleToggle(getItem())}
         selected={checked()}
-        opacity={getItem().disabled ? 0.5 : 1}
-        cursor={getItem().disabled ? 'not-allowed' : 'pointer'}
-        px={metrics().px}
-        py={metrics().py}
-        gap={metrics().gap}
-        prop:fontSize={metrics().fontSize}
+        disabled={Boolean(getItem().disabled)}
+        size={itemSize()}
       >
         {leading(getItem)}
-        <we-text prop:fontSize={metrics().fontSize}>{getItem().label}</we-text>
+        <we-text>{getItem().label}</we-text>
         <Show when={checked()}>
           <we-icon name="check" size="xs" weight="bold" color="accent" ml="auto" />
         </Show>
@@ -517,7 +496,7 @@ export function DropdownMenu(props: SolidDropdownMenuProps) {
             }}
           >
             <we-input
-              size={props.itemSize ?? props.size ?? 'md'}
+              size={itemSize()}
               width="100%"
               placeholder={props.searchPlaceholder ?? 'Search'}
               value={query()}

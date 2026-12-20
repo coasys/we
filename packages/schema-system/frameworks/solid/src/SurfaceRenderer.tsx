@@ -1,4 +1,4 @@
-import { surfaceStyles } from '@we/schema-shared';
+import { buildLayoutStyles, surfaceStyles } from '@we/schema-shared';
 import { For, untrack } from 'solid-js';
 
 import { createSurface } from './createSurface';
@@ -7,8 +7,9 @@ import type { RendererOutput, SchemaNode } from './types';
 /**
  * How a surface fills what it was given.
  *
- * Three of the four host sites replace a `Column`, so this reproduces one. A template dropping a
- * surface somewhere else overrides the lot through `styles`, which is merged over this.
+ * Three of the four host sites replace a `Column`, so this reproduces one. A template places and
+ * sizes it with the design-system props a `Column` takes (`flex`, `width`, `gap`, `p`…), and `styles`
+ * is merged over the lot.
  */
 const FILL: Record<string, string> = {
   display: 'flex',
@@ -46,8 +47,17 @@ export function SurfaceRenderer(props: {
   const { surface, outerRef, tierRef, outerAttrs, tierAttrs } = createSurface();
 
   const childContext = { ...untrack(() => props.context), [asKey]: surface };
+  // Its design-system props as a Column draws them: literal values only, as the rest of its props are
+  // read once (a surface is not re-laid-out by data).
+  const own = untrack(() => props.node.props ?? {}) as Record<string, unknown>;
+  const dsProps = Object.fromEntries(
+    Object.entries(own).filter(
+      ([key, value]) => key !== 'as' && key !== 'styles' && (typeof value !== 'object' || value === null),
+    ),
+  );
   const style = {
     ...FILL,
+    ...(Object.keys(dsProps).length ? buildLayoutStyles(dsProps, 'column') : {}),
     ...surfaceStyles(),
     ...((untrack(() => props.node.props?.styles) as Record<string, string>) ?? {}),
   };

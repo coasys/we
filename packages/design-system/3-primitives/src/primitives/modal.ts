@@ -1,6 +1,7 @@
 import type { DesignSystemProps } from '@we/design-types';
 import { type DSLayer, filterProps, getKeysForLayers, mergeProps } from '@we/design-utils';
-import { css, html } from 'lit';
+import { partChain } from '@we/tokens';
+import { css, html, unsafeCSS } from 'lit';
 import { customElement, property } from 'lit/decorators.js';
 
 import { OverlayElement } from '../shared/overlay-element';
@@ -134,7 +135,7 @@ const CSS_STYLES = css`
     position: absolute;
     width: 100%;
     height: 100%;
-    background: var(--we-role-overlay);
+    background: ${unsafeCSS(partChain('modal', 'backdrop', 'fill', 'var(--we-role-overlay)'))};
   }
 
   [part='base'] {
@@ -190,6 +191,19 @@ const CSS_STYLES = css`
     margin: calc(-1 * var(--we-space-100));
   }
 
+  /*
+    Flush: the content fills the sheet edge to edge and scrolls its own parts — a form beside a pane,
+    each scrolling on its own, with a footer drawn across the whole width. The scroller above would
+    put its gutter and its ring room around them, a strip down the side that belongs to neither, so
+    here it is a plain box and whatever is slotted keeps its own padding and its own overflow.
+  */
+  :host([flush]) [part='content'] {
+    overflow: hidden;
+    scrollbar-gutter: auto;
+    padding: 0;
+    margin: 0;
+  }
+
   [part='close-button-wrapper'] {
     position: absolute;
     top: 10px;
@@ -214,6 +228,11 @@ export default class Modal extends OverlayElement {
 
   @property({ type: String, reflect: true }) size: ModalSize = 'md';
   @property({ type: Boolean }) hideclosebutton = false;
+  /**
+   * The content fills the sheet edge to edge and scrolls its own parts: no scroller around it, so no
+   * gutter or ring room. For a sheet laid out as panes, each with its own padding and overflow.
+   */
+  @property({ type: Boolean, reflect: true }) flush = false;
   @property({ type: Object }) styles?: Record<string, string | number | undefined>;
   @property({ attribute: false }) close: () => void = () => {};
 

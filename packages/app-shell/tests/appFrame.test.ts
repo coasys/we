@@ -23,7 +23,7 @@ afterEach(() => declareAppFrame(undefined));
 describe('the app frame', () => {
   it('is today’s furniture until an app declares otherwise', () => {
     expect(appFrame()).toEqual(DEFAULT_APP_FRAME);
-    expect(DEFAULT_APP_FRAME).toEqual({ left: 80, right: 56, top: 0, bottom: 0 });
+    expect(DEFAULT_APP_FRAME).toEqual({ left: 72, right: 56, top: 0, bottom: 0 });
   });
 
   it('moves a panel’s room with the bands the app declares', () => {

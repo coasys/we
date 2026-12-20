@@ -99,9 +99,13 @@ describe('token CSS generation', () => {
         since what it steps from is itself computed from the hue, saturation, floor, ceiling and
         polarity. What it does *not* follow is a theme's pin on another role, which is the right way
         round for an anchor: there is nothing above it whose decision it should be hearing.
+
+        The seventh, `currentcolor` alone, is a role whose default is "whatever the text is" —
+        selected text and the text cursor, which browsers draw in the text's own colour. It follows
+        every theme by following the text, and pinning it is how a design says otherwise.
       */
       expect(declaration![1], `role '${name}' hardcodes a colour`).toMatch(
-        /^(var\(--we-(color|role)-|oklch\([\d.]+% (calc\(var\(--we-color-|[\d.]+ var\(--we-color-)|oklch\(calc\(var\(--we-|oklch\(from var\(--we-(role|color)-|color-mix\(in [a-z]+, var\(--we-(color|role)-)/,
+        /^(var\(--we-(color|role)-|oklch\([\d.]+% (calc\(var\(--we-color-|[\d.]+ var\(--we-color-)|oklch\(calc\(var\(--we-|oklch\(from var\(--we-(role|color)-|color-mix\(in [a-z]+, var\(--we-(color|role)-|currentcolor$)/,
       );
     }
   });
