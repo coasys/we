@@ -46,11 +46,14 @@ export function avatarInnerRings(opts: { ringColor?: string; ringWidth?: string;
  * Two capitals with nothing else are already initials and are drawn as written: `initials: 'AB'`
  * draws AB, where reading it as a one-word name drew only A. Two letters in any other case are
  * still a name ("Jo" is J), and so is a longer capitalised word ("NASA" is N), which a disc
- * could not hold anyway.
+ * could not hold anyway. Text with no letters in it is a count, not a name, and is drawn as written:
+ * an overflow chip's `initials: '+3'` draws +3. No text at all (an avatar given no name, or a
+ * framework passing `undefined`) draws no letters, and the avatar falls through to its pattern or glyph.
  */
-export function initialsOf(text: string): string {
-  const words = text.trim().split(/\s+/).filter(Boolean);
+export function initialsOf(text: string | null | undefined): string {
+  const words = (text ?? '').trim().split(/\s+/).filter(Boolean);
   if (words.length === 0) return '';
+  if (!/\p{L}/u.test(words.join(''))) return words.join('');
   if (words.length === 1) {
     const [word] = words;
     if (/^\p{Lu}{2}$/u.test(word)) return word;

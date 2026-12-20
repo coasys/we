@@ -114,6 +114,39 @@ describe('the letters it draws', () => {
     expect(avatar.shadowRoot?.querySelector('[part=initials]')?.textContent?.trim()).toBe('AB');
     avatar.remove();
   });
+
+  it('draws a count as written: an overflow chip is +3, not +', () => {
+    expect(initialsOf('+3')).toBe('+3');
+    expect(initialsOf(' 12 ')).toBe('12');
+  });
+
+  it('draws no letters for an avatar given no name, and does not throw', async () => {
+    expect(initialsOf(undefined)).toBe('');
+    expect(initialsOf(null)).toBe('');
+    // A framework that passes an unset prop through sets the property to undefined.
+    const avatar = document.createElement('we-avatar') as HTMLElement & {
+      initials: string | undefined;
+      updateComplete: Promise<unknown>;
+    };
+    avatar.initials = undefined;
+    document.body.append(avatar);
+    await avatar.updateComplete;
+    expect(avatar.shadowRoot?.querySelector('[part=initials]')).toBeNull();
+    expect(avatar.shadowRoot?.querySelector('[part=icon]')).not.toBeNull();
+    avatar.remove();
+  });
+
+  it('renders an overflow count in full', async () => {
+    const avatar = document.createElement('we-avatar') as HTMLElement & {
+      initials: string;
+      updateComplete: Promise<unknown>;
+    };
+    avatar.initials = '+3';
+    document.body.append(avatar);
+    await avatar.updateComplete;
+    expect(avatar.shadowRoot?.querySelector('[part=initials]')?.textContent?.trim()).toBe('+3');
+    avatar.remove();
+  });
 });
 
 describe('a ring on a face', () => {
