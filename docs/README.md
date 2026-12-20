@@ -24,6 +24,9 @@
 - [Converting a Design](guides/converting-a-design.md): turning HTML, a token file or a screenshot into a theme and a template
 - [Embedding External Apps](guides/embedding-external-apps.md): running an existing web app inside WE, and connecting it safely
 
+- [Desktop hosting](guides/hosting.md): Run this computer as a HoloFuel host from Settings
+- [Hosting connectivity](guides/hosting-connectivity.md): TLS, tunnels and checking a host
+
 ## Contributing
 
 - [Contribution Surfaces](contributing/surfaces.md): every kind of thing you can add, where it goes, how it is registered and how to check it

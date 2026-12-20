@@ -34,6 +34,7 @@ import {
   chromeRail,
   consentPrompt,
   consentSecret,
+  creditsGate,
   destructivePrompt,
   installPrompt,
   joinPrompt,
@@ -225,6 +226,7 @@ export const PROTECTED_SLOTS: ReadonlySet<string> = new Set([
   'core:destructivePrompt',
   'core:joinPrompt',
   'core:leavePrompt',
+  'core:creditsGate',
 ]);
 
 export const isProtectedSlot = (id: string): boolean => PROTECTED_SLOTS.has(id);
@@ -474,6 +476,14 @@ export function registerCoreSlots(): void {
   // What safe mode is, and the way out of it. Not a safety prompt — it asks nothing — so a seed may
   // restyle it like any other chrome. See `safeMode.ts`.
   slotRegistry.register({ id: 'core:safeModeBanner', anchor: 'overlay', node: safeModeBanner, order: 10 });
+  /*
+    "Add credits to start": the one screen a person on a paid host sees with nothing to spend.
+
+    Last of the overlays, so it is in front of every dialog, and a safety prompt, so the prompt layer
+    holds the top layer for it. The name prompt does not open while its gate is up
+    (`profileStore.needsName`). See CreditsGate.schema.ts.
+  */
+  slotRegistry.register({ id: 'core:creditsGate', anchor: 'overlay', node: creditsGate, order: 11 });
   /*
     The space's assistant over the whole of a new space: its name, its people, the call, and the
     question and the field to answer it in, over a moving field. Over the template's area rather than

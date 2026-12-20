@@ -3932,17 +3932,20 @@ describe('the Coasys base: Settings before a session', () => {
     expect(JSON.stringify(devices)).toContain('weApp.start.devices');
   });
 
-  it('sends a phone with no host to Devices, in one button, and never offers AD4M Connect', () => {
+  it('offers a host by its address and the hosting index on the choice, and never AD4M Connect', () => {
     const json = JSON.stringify(coasysBase);
-    expect(json).toContain('weApp.start.canAddHosts && weApp.start.connections.length == 0');
-    const add = findNode(
-      coasysBase,
-      (n) => JSON.stringify((n as { children?: unknown }).children) === '["Add a host"]',
-    ) as {
-      props: { onClick: { args: unknown[] } };
-    };
-    expect(add.props.onClick.args).toEqual(['devices']);
-    expect(json).not.toMatch(/ad4m-connect|AD4M Connect/i);
+    for (const title of ['This computer', 'My hosts', 'Add a host by address', 'Find a host']) {
+      expect(json).toContain(`"${title}"`);
+    }
+    for (const name of ['useAddress', 'setByAddress', 'findHosts', 'pickListed']) {
+      expect(json).toContain(`weApp.start.${name}`);
+    }
+    expect(json).toContain('Try again');
+    expect(json).not.toMatch(/ad4m-connect|AD4M Connect|wHOT|Remote Node|Coming soon/i);
+  });
+
+  it('shows a host the index lists by its address when it has no place named', () => {
+    expect(JSON.stringify(coasysBase)).toContain("listed.detail != '' ? listed.detail : listed.address");
   });
 
   it('titles the phone connect screen by what it needs: a host to add, or one to choose', () => {

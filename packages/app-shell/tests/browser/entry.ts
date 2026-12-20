@@ -53,6 +53,7 @@ import { buildRoutes } from '@solid/utils/buildRoutes';
 import { chromeCovered, COVER_ATTR, installWindowCover } from '@solid/windowCover';
 import { Router, useNavigate } from '@solidjs/router';
 import { createInMemoryBackend } from '@we/backend-inmemory';
+import type { CreditAccountReading } from '@we/backend-shared';
 import { BlockHostProvider } from '@we/block-solid';
 import { ClockRegistry } from '@we/clock';
 import type { ToastLook } from '@we/components/solid';
@@ -92,7 +93,7 @@ import {
 } from '@we/schema-shared';
 import { RenderSchema } from '@we/schema-solid';
 import { VisualEditorProvider } from '@we/schema-solid';
-import { leavePrompt } from '@we/template-shell';
+import { changeHostAction, creditsGate, hostCredits, leavePrompt } from '@we/template-shell';
 import { THEME_PRESETS } from '@we/themes/presets';
 import { VisChart } from '@we/vis-solid';
 import { createComponent, createEffect, createSignal, type JSX, onCleanup } from 'solid-js';
@@ -100,6 +101,7 @@ import { createStore } from 'solid-js/store';
 import { insert, render } from 'solid-js/web';
 
 import { CHAT_COVERS } from '../../../templates/cartridges/src/coasys/space/paths.ts';
+import { createHostedAccount } from '../../src/shared/connect/hostedAccount';
 import { createBrowserPlatform } from '../../src/shared/platform/browser';
 import { createHostPrompts } from '../../src/shared/stores/prompts';
 import { installLayoutCounter, profile } from './instrument';
@@ -2109,6 +2111,123 @@ function leaveGuardProbe(): void {
   probeDisposers.unshift(dispose);
 }
 
+/** The fake host behind the credits-gate probe: what the host says about the account, and what it was asked. */
+const creditsHost = {
+  balance: '0',
+  wallet: '',
+  listeners: [] as ((reading: CreditAccountReading) => void)[],
+  requests: [] as string[],
+  wallets: [] as string[],
+  refuse: '' as string,
+  signedOut: 0,
+  changedHost: 0,
+};
+
+/**
+ * The "Add credits to start" screen over a real hosted account, drawn by the real prompt schema in
+ * the chrome bag: a paid host whose account holds nothing. The probe's host answers `requestPayment`
+ * as a test sets it up (`creditsProbeRefuse`), and `creditsProbeCredit` moves the balance the way the
+ * executor's `hosting-user-info-changed` does.
+ */
+function creditsGateProbe(settings = false, guest = false): void {
+  const host = document.getElementById('mount') as HTMLElement;
+  host.innerHTML = '';
+  // From Settings, a person with credits in hand: the host does not ask, the person does.
+  creditsHost.balance = settings ? '12' : '0';
+  creditsHost.wallet = 'uhCAkwallet';
+  creditsHost.listeners = [];
+  creditsHost.requests = [];
+  creditsHost.wallets = [];
+  creditsHost.refuse = '';
+  creditsHost.signedOut = 0;
+  creditsHost.changedHost = 0;
+  const account = createHostedAccount({ reactivity: solidReactivity, timers: createBrowserPlatform().timers });
+  account.attach(
+    {
+      unit: 'HF',
+      currency: 'HoloFuel',
+      watchAccount(listener) {
+        creditsHost.listeners.push(listener);
+        listener(creditsReading(creditsHost.balance));
+        return () => {};
+      },
+      onRefused: () => () => {},
+      isRefusal: () => false,
+      async setWalletAddress(address) {
+        creditsHost.wallets.push(address);
+        creditsHost.wallet = address;
+        return true;
+      },
+      async requestCredits(amount) {
+        creditsHost.requests.push(amount);
+        if (creditsHost.refuse) throw new Error(creditsHost.refuse);
+        return { success: true, amount };
+      },
+    },
+    true,
+  );
+  const shellStore = createShellStore({
+    reactivity: solidReactivity,
+    platform: createBrowserPlatform(),
+    prompts: createHostPrompts(solidReactivity),
+  });
+  const sessionStore = {
+    creditGate: account.view,
+    topUp: account.topUp,
+    hosted: () => true,
+    isGuest: guest,
+    billing: account.billing,
+    addCredits: account.open,
+    dismissCreditGate: account.dismiss,
+    changeHost: async () => {
+      creditsHost.changedHost += 1;
+    },
+    logout: async () => {
+      creditsHost.signedOut += 1;
+    },
+  };
+  const prompt = buildTemplateBag({ shellStore, sessionStore } as never, { grants: CHROME_TIER });
+  // The two Settings pieces beside the screen: the balance row (Plan & usage) and the Change host button.
+  const node = settings
+    ? { type: 'Column', props: { gap: '300' }, children: [hostCredits, changeHostAction, creditsGate] }
+    : creditsGate;
+  const dispose = render(
+    () => RenderSchema({ node: node as never, stores: prompt as never, registry: chromeComponentRegistry }),
+    host,
+  );
+  probeDisposers.unshift(() => account.detach());
+  probeDisposers.unshift(dispose);
+}
+
+/** The probe's account at this balance, as the credits port reads it. */
+function creditsReading(balance: string): CreditAccountReading {
+  return {
+    account: { id: 'did:key:probe', email: null, balance, walletAddress: creditsHost.wallet, freeAccess: false },
+    settled: true,
+  };
+}
+
+/** The host reports a new balance. */
+function creditsProbeCredit(balance: string): void {
+  creditsHost.balance = balance;
+  for (const listener of creditsHost.listeners) listener(creditsReading(balance));
+}
+
+/** Make the host refuse the next payment request with these words. */
+function creditsProbeRefuse(message: string): void {
+  creditsHost.refuse = message;
+}
+
+/** What the host was asked, for a case to compare with what was clicked. */
+function creditsProbeAsked(): { requests: string[]; wallets: string[]; signedOut: number; changedHost: number } {
+  return {
+    requests: [...creditsHost.requests],
+    wallets: [...creditsHost.wallets],
+    signedOut: creditsHost.signedOut,
+    changedHost: creditsHost.changedHost,
+  };
+}
+
 /** Navigate the leave-guard probe's router, as a link or a store's `navigate` does. */
 function leaveGuardNavigate(to: string): void {
   leaveGuardGo?.(to);
@@ -2140,6 +2259,10 @@ async function pageLookProbe(html: string) {
 }
 
 (window as unknown as Record<string, unknown>).__harness = {
+  creditsGateProbe,
+  creditsProbeCredit,
+  creditsProbeRefuse,
+  creditsProbeAsked,
   pageLookProbe,
   leaveGuardProbe,
   leaveGuardNavigate,

@@ -29,6 +29,9 @@ export { sleep };
 /** The prefix of every data directory this starts. See the header. */
 export const DATA_PREFIX = 'we-live-web-';
 
+/** The ad4m universe every test executor runs in (`init --universe`, `run --universe`). */
+const UNIVERSE = 'local';
+
 /** A TCP port free on 127.0.0.1 a moment ago. */
 export function freePort() {
   return new Promise((done, fail) => {
@@ -76,9 +79,13 @@ export async function startExecutor({
   // Kept, not printed: it is only worth reading when something went wrong, and then all of it is.
   const output = [];
 
+  // The `local` universe: its seed needs no bootstrap store gateway (its language-language carries the
+  // other system languages) and names the link server on 127.0.0.1:3456. Without it the executor takes
+  // the build's own universe, whose languages come from a deployed gateway a test must not reach. A
+  // `seed` given on top replaces the universe's, for languages not published yet.
   const init = spawnSync(
     binary,
-    ['init', '--data-path', dataPath, ...(seed ? ['--network-bootstrap-seed', seed] : [])],
+    ['init', '--data-path', dataPath, '--universe', UNIVERSE, ...(seed ? ['--network-bootstrap-seed', seed] : [])],
     { encoding: 'utf8' },
   );
   if (init.status !== 0) {
@@ -95,7 +102,7 @@ export async function startExecutor({
 
   // prettier-ignore
   const child = spawn(binary, [
-    'run', '--app-data-path', dataPath, '--port', String(port),
+    'run', '--app-data-path', dataPath, '--universe', UNIVERSE, '--port', String(port),
     '--admin-credential', adminCredential,
     ...(multiUser ? ['--enable-multi-user', 'true'] : []),
     '--hc-admin-port', String(hcAdminPort), '--hc-app-port', String(hcAppPort),
@@ -170,15 +177,16 @@ export async function startExecutor({
 }
 
 /**
- * An account on a multi-user executor, signed in: what ad4m-connect's email and password screen ends
- * with. No email is sent, and none is needed: the admin client grants the account free access.
+ * An account on a multi-user executor, signed in: what the email and password sign-in ends
+ * with. No email is sent, and none is needed: the admin client grants the account free access,
+ * keyed by the DID the account signs in as.
  */
 export async function signUp(executor, email, password = 'test123') {
   await within(executor.admin.agent.createUser(email, password), 120_000, 'agent.createUser');
-  await executor.admin.runtime.setUserFreeAccess?.(email, true);
   const token = await within(executor.admin.agent.loginUser(email, password), 60_000, 'agent.loginUser');
   const client = new Ad4mClient(executor.url, token);
   const { did } = await within(client.agent.me(), 60_000, 'agent.me');
+  await within(executor.admin.runtime.setUserFreeAccess(did, true), 60_000, 'runtime.setUserFreeAccess');
   return { email, password, token, did, client };
 }
 

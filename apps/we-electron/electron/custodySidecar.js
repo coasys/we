@@ -26,12 +26,12 @@ const EXIT_GRACE_MS = 3_000;
  * The command, arguments and environment of one sidecar start, and `stdin`: the line to write to it
  * before anything else, the credential.
  */
-export function custodySpawn({ binary, executorPort, network, credential, baseEnv }) {
-  // The network picks the custody folder and the names in the secret store: no default, a sidecar
+export function custodySpawn({ binary, executorPort, universe, credential, baseEnv }) {
+  // The universe picks the custody folder and the names in the secret store: no default, a sidecar
   // of the wrong one would keep a staging app's keys beside production's.
-  if (network !== 'development' && network !== 'staging' && network !== 'production') {
+  if (universe !== 'development' && universe !== 'staging' && universe !== 'production') {
     throw new Error(
-      `[we] the custody sidecar needs the network, development, staging or production, not ${JSON.stringify(network)}`,
+      `[we] the custody sidecar needs the universe, development, staging or production, not ${JSON.stringify(universe)}`,
     );
   }
   if (typeof credential !== 'string' || !credential.trim() || /[\r\n]/.test(credential)) {
@@ -43,7 +43,7 @@ export function custodySpawn({ binary, executorPort, network, credential, baseEn
   delete env.WE_EXTERNAL_AD4M_TOKEN;
   return {
     command: binary,
-    args: ['--executor-port', String(executorPort), '--network', network],
+    args: ['--executor-port', String(executorPort), '--universe', universe],
     env,
     stdin: `${credential}\n`,
   };
@@ -101,7 +101,7 @@ export function custodyClient(child) {
 export function startCustody({
   binary,
   executorPort,
-  network,
+  universe,
   credential,
   baseEnv = process.env,
   log = console.log,
@@ -110,7 +110,7 @@ export function startCustody({
   const { command, args, env, stdin } = custodySpawn({
     binary,
     executorPort,
-    network,
+    universe,
     credential,
     baseEnv,
   });

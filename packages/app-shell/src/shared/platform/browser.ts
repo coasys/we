@@ -49,6 +49,19 @@ function browserStorage(pick: () => Storage): PlatformStorage {
       }
       fallback.set(key, value);
     },
+    setItemDurable: (key, value) => {
+      try {
+        const s = storage();
+        if (s) {
+          s.setItem(key, value);
+          return true;
+        }
+      } catch {
+        // Full or refused: kept for this page instead.
+      }
+      fallback.set(key, value);
+      return false;
+    },
     removeItem: (key) => {
       fallback.delete(key);
       try {
