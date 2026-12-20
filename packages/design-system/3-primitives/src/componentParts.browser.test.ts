@@ -141,6 +141,29 @@ describe('every themeable part reads every key it lists', () => {
     expect(without).not.toBe(probe.expected);
   });
 
+  /*
+    A theme may give a part's fill as a gradient (`progress-bar: { parts: { fill: { fill:
+    'gradient-accent' } } }`), and the writer puts it in the part's fill variable as written. Each
+    part paints that variable as its background, so the gradient is drawn — at rest and on. The
+    slider is left out: its track and range are colour stops, and the validator refuses a gradient
+    there.
+  */
+  const gradientCases = cases.filter(({ key }) => key === 'fill');
+  it.each(gradientCases)('$component $part draws a gradient fill (on: $on)', async ({ component, part, on }) => {
+    const gradient = 'linear-gradient(90deg, rgb(11, 22, 33), rgb(44, 55, 66))';
+    const variable = `--we-theme-${component}__${part}-${on ? 'selected-' : ''}fill`;
+    const extra = on ? (ON_TARGET[component] ?? '') : '';
+    const image = await readPart(
+      MOUNTS[component](on),
+      { [variable]: gradient },
+      part,
+      'background-image',
+      extra,
+      OPEN[component] ?? '',
+    );
+    expect(image).toBe(gradient);
+  });
+
   it("a part's selected key reaches it only when the component is on", async () => {
     const vars = { '--we-theme-switch__track-selected-fill': 'rgb(11, 22, 33)' };
     expect(await readPart(MOUNTS.switch(false), vars, 'track', 'background-color')).not.toBe('rgb(11, 22, 33)');

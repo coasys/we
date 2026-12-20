@@ -45,7 +45,7 @@ const styles = css`
     Focus-within, since the focusable thing is the display input inside this wrapper — the same shape
     we-select has, and for the same reason: the ring follows the caret rather than waiting for Tab.
   */
-  ${fieldSurface("[part='input-wrapper']", ':focus-within')}
+  ${fieldSurface("[part='input-wrapper']", ':focus-within', 'date-picker')}
 
   [part='clear'] {
     all: unset;
@@ -78,6 +78,11 @@ const styles = css`
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+
+  /* Every field's placeholder is the one role, where the browser's own grey stood here. */
+  input[part='display']::placeholder {
+    color: var(--we-role-placeholder);
   }
 
   /* Neither icon is what should give way when the field runs out of room. */
@@ -139,7 +144,7 @@ const styles = css`
     width: ${day('width', '32px')};
     height: ${day('height', '32px')};
     border-radius: ${day('radius', 'var(--we-radius-400)')};
-    background-color: ${day('fill', 'transparent')};
+    background: ${day('fill', 'transparent')};
     color: ${day('text', 'inherit')};
     transition: background var(--we-transition-200, 150ms) var(--we-ease-standard);
   }

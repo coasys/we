@@ -2,8 +2,10 @@ import { CORE_RECORD_NAMESPACE, moduleNamespace, operationIri } from '@we/backen
 import {
   BASE_CLASS_LAYERS,
   CSS_PROP_TO_VAR_SUFFIX,
+  DIVIDER_STYLES,
   DS_PROP_VALUES,
   getKeysForLayers,
+  isNamedColourShape,
   layerKeyMap,
   radiusKeys,
   stateKeys,
@@ -21,6 +23,7 @@ import {
   walkExpr,
 } from '@we/expressions';
 import { queryProblems } from '@we/query';
+import { type ThemeNames, themeNames } from '@we/themes/themeProblems';
 import {
   borderWidths,
   isSizeStep,
@@ -216,6 +219,14 @@ export type ValidationContext = {
    * needs of a host — see {@link asBuiltIn}.
    */
   builtIn?: boolean;
+  /**
+   * The names the theme the template is worn in gives its own things — its colours, type roles and
+   * variants (`themeNames` in @we/themes) — when the caller knows that theme. A template is usually
+   * judged without one, since any theme may dress it: then a name that could be a theme's is a warning,
+   * and with one a name the theme does not give is an error, since it draws nothing. Names a `theme`
+   * on the node or an ancestor gives count either way.
+   */
+  themeNames?: ThemeNames;
 };
 
 // ── Constants ──────────────────────────────────────────────────────
@@ -258,6 +269,8 @@ export const DS_PROP_TYPE_OVERRIDES: Record<string, string> = {
   current: 'boolean',
   // On or off. Listed as a string before it was listed at all, so a string is still taken.
   containerUnits: 'string|boolean',
+  // `dividers: true`, or the line's style.
+  dividers: 'string|boolean',
   // A step of the opacity scale (`'500'`), or 0–1 as a number.
   opacity: 'string|number',
   bgImageOpacity: 'number',
@@ -308,6 +321,8 @@ export function classifyPropType(typeText: string): string {
     return t.split('|').some((p) => p.trim() === 'number') ? 'string|number' : 'string';
   // Named types that accept both strings and numbers (e.g. ZIndexValue)
   if (t === 'ZIndexValue') return 'string|number';
+  // `dividers: true`, or the line's style (`'dashed'`): on, or how.
+  if (t === 'Dividers') return 'string|boolean';
   // Named types (e.g. ButtonVariant, SpaceValue) — all current enums are string-based
   if (/^[A-Z]/.test(t)) return 'string';
   return 'unknown';
@@ -756,6 +771,8 @@ export function buildValidationContext(data: ContextData): ValidationContext {
 
 interface WalkState {
   localScope: Set<string> | null; // null = no $localState in scope
+  /** What the `theme` on this node and its ancestors name for itself: colours, type roles, variants. */
+  themeNames?: ThemeNames;
   /**
    * Of those, the names contributed by `$queries` — which are read-only.
    *
@@ -939,14 +956,16 @@ function walkNode(
    * create-space dialog's note, a task's waiting line wrapped across two lines as one capsule. Every
    * box that rightly takes the shape — a segmented switch, a toolbar, a removable chip — holds a
    * control, and none of the wrong ones did, which is the whole test. A box inside a sheet is
-   * `r: 'surface'`; a note is a `we-alert`.
+   * `r: 'surface'`; a row in a list or a nav is `r: 'item'`, the item family's own corners; a note
+   * is a `we-alert`.
    */
   if (CONTROL_SHAPED_BOXES.has(type) && (n.props as { r?: unknown } | undefined)?.r === 'control' && !holdsControl(n)) {
     errors.push({
       path: `${path}.props.r`,
       message:
         `This ${type} takes the control family's corners (r: 'control') but holds nothing to press, so a theme with ` +
-        `pill-shaped buttons makes it a pill. A box inside a sheet is r: 'surface'; a note is a we-alert.`,
+        `pill-shaped buttons makes it a pill. A row in a list or a nav is r: 'item'; a box inside a sheet is ` +
+        `r: 'surface'; a note is a we-alert.`,
       severity: 'warning',
     });
   }
@@ -1690,7 +1709,28 @@ function checkBranchSlot(
   walkNode(value, path, ctx, state, errors);
 }
 
-function updateLocalScope(n: Record<string, unknown>, state: WalkState): WalkState {
+/** Two sets of theme names as one: what either theme names. */
+function mergeThemeNames(a: ThemeNames | undefined, b: ThemeNames): ThemeNames {
+  if (!a) return b;
+  const variants = new Map(a.variants);
+  for (const [component, names] of b.variants)
+    variants.set(component, new Set([...(variants.get(component) ?? []), ...names]));
+  return {
+    colors: new Set([...a.colors, ...b.colors]),
+    typeRoles: new Set([...a.typeRoles, ...b.typeRoles]),
+    variants,
+  };
+}
+
+/** The names a `theme` written on the node gives, added to those of the themes around it. */
+function withNodeTheme(n: Record<string, unknown>, state: WalkState): WalkState {
+  const theme = n.theme;
+  if (!theme || typeof theme !== 'object' || Array.isArray(theme) || '$' in theme) return state;
+  return { ...state, themeNames: mergeThemeNames(state.themeNames, themeNames(theme)) };
+}
+
+function updateLocalScope(n: Record<string, unknown>, given: WalkState): WalkState {
+  const state = withNodeTheme(n, given);
   // Both live on the node itself (siblings of type/props/children), not inside props.
   const localState = n.$localState as Record<string, unknown> | undefined;
   /**
@@ -1857,11 +1897,22 @@ const ROLE_SPELLINGS = new Map(
 const COLOUR_PROPS = new Set(['bg', 'color', 'borderColor', 'fadeColor', 'bgImageTint', 'ring']);
 const BORDER_PROPS = new Set(['border', 'borderTop', 'borderRight', 'borderBottom', 'borderLeft']);
 
-/** Flag a role named in camelCase, wherever a colour can appear — including behind `$if`. */
-function checkColourValue(propName: string, value: unknown, path: string, errors: ValidationError[]): void {
+/**
+ * Flag a role named in camelCase, wherever a colour can appear — including behind `$if` — and a name
+ * that is no role and that no theme in reach gives as one of its own colours.
+ */
+function checkColourValue(
+  propName: string,
+  value: unknown,
+  path: string,
+  errors: ValidationError[],
+  ctx?: ValidationContext,
+  state?: WalkState,
+): void {
   // A colour computed by an expression is one of its string literals — `open ? 'accentSoft' : 'surface'`.
   if (isExpressionToken(value)) {
-    for (const literal of new Set(literalAnswers(value.$))) checkColourValue(propName, literal, path, errors);
+    for (const literal of new Set(literalAnswers(value.$)))
+      checkColourValue(propName, literal, path, errors, ctx, state);
     return;
   }
   if (typeof value === 'string') {
@@ -1876,9 +1927,80 @@ function checkColourValue(propName: string, value: unknown, path: string, errors
           `Use "${kebab}". As written it resolves to a CSS variable that does not exist, so nothing is painted.`,
         severity: 'error',
       });
+      return;
     }
-    return;
+    checkNamedColour(candidate.trim(), path, errors, ctx, state);
   }
+}
+
+/** The built-in roles, kebab-cased, for a nearest-name hint. */
+const ROLE_NAME_LIST = [...ROLE_SPELLINGS.values()];
+
+/**
+ * A colour named that is no built-in role: one a theme gives (`roles: { gutter: '#4d576a' }`), or a
+ * typo. A theme on the node or an ancestor, or the one the caller judges against, says which.
+ * Without one it may be either, and draws nothing under a theme that does not name it, so it is a
+ * warning; against a known theme that does not name it, it draws nothing, so it is an error.
+ */
+function checkNamedColour(
+  word: string,
+  path: string,
+  errors: ValidationError[],
+  ctx?: ValidationContext,
+  state?: WalkState,
+): void {
+  if (!isNamedColourShape(word)) return;
+  if (state?.themeNames?.colors.has(word) || ctx?.themeNames?.colors.has(word)) return;
+  const near = suggest(word, ROLE_NAME_LIST);
+  const hint = near ? ` Did you mean the role "${near}"?` : '';
+  if (ctx?.themeNames)
+    errors.push({
+      path,
+      message:
+        `"${word}" is no role, and the theme this is judged against names no colour "${word}", so it draws ` +
+        `nothing. Name it in the theme's roles, or write a role.${hint}`,
+      severity: 'error',
+    });
+  else
+    errors.push({
+      path,
+      message:
+        `"${word}" is no built-in role, so it draws only under a theme that names it in its roles ` +
+        `(roles: { "${word}": "#…" }); under any other theme it draws nothing.${hint}`,
+      severity: 'warning',
+    });
+}
+
+/**
+ * Whether a variant a component does not list is one a theme around it names, and if not, how a
+ * theme would. A theme adds a variant to any component as `components.<name>.variants.<variant>`,
+ * and `we-text` also draws a type role the theme names (`typeStyles.kicker`) as its variant. Under a
+ * theme that names neither, the component draws its default look, so an unknown name stays a
+ * warning unless a theme the node sits in names it.
+ */
+function themeVariantOf(
+  componentType: string,
+  variant: string,
+  ctx: ValidationContext,
+  state: WalkState,
+): { known: boolean; hint: string; where: string } | undefined {
+  if (!componentType.startsWith('we-')) return undefined;
+  const component = componentType.slice('we-'.length);
+  const dashed = (name: string) => name.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
+  const names = [state.themeNames, ctx.themeNames];
+  const known = names.some(
+    (n) =>
+      n?.variants.get(component)?.has(variant) ||
+      (component === 'text' && [...(n?.typeRoles ?? [])].some((role) => dashed(role) === dashed(variant))),
+  );
+  const where =
+    component === 'text'
+      ? `typeStyles.${variant} (a type role of its own) or components.text.variants.${variant}`
+      : `components.${component}.variants.${variant}`;
+  const hint = ctx.themeNames
+    ? ` — and the theme this is judged against does not name it either; a theme adds it as ${where}.`
+    : ` — or a variant a theme names for itself, as ${where}; under a theme that does not, "${componentType}" draws its default look.`;
+  return { known, hint, where };
 }
 
 /**
@@ -2419,7 +2541,7 @@ function checkProps(
     checkValuePositionIf(propName, propValue, propPath, propTypes, errors);
 
     if (COLOUR_PROPS.has(propName) || BORDER_PROPS.has(propName)) {
-      checkColourValue(propName, propValue, propPath, errors);
+      checkColourValue(propName, propValue, propPath, errors, ctx, state);
     }
     checkSpaceValue(propName, propValue, propPath, errors);
     checkRadiusValue(propName, propValue, propPath, errors);
@@ -2468,6 +2590,20 @@ function checkProps(
       to say so, whatever the row was meant to look like.
     */
     if (propName.startsWith('aria-') || propName === 'role') continue;
+    /*
+      `slot` is the node's, on every element: which of its parent's slots it fills, written beside
+      `props` (`{ type, slot, props }`), where the renderer reads it and puts it on whatever element
+      the node is drawn as. Told so here rather than offered the nearest prop name, which was some
+      unrelated prop of the element (`fit` on a shape, `color` on an icon).
+    */
+    if (propName === 'slot' && !knownProps?.has('slot')) {
+      errors.push({
+        path: propPath,
+        message: `"slot" is the node's, not a prop: write it beside "props", as { "type": "${componentType}", "slot": ${JSON.stringify(typeof propValue === 'string' ? propValue : '…')}, "props": { … } }`,
+        severity: 'warning',
+      });
+      continue;
+    }
 
     // Check if prop is known
     if (knownProps && !knownProps.has(propName)) {
@@ -2538,11 +2674,33 @@ function checkProps(
       continue;
     }
 
+    /*
+      `dividers` takes a line style or a divider variant a theme names (`'strong'`, drawn with
+      `components.divider.variants.strong`). A name no theme in reach declares draws the plain rule.
+    */
+    if (
+      propName === 'dividers' &&
+      typeof propValue === 'string' &&
+      propValue !== '' &&
+      !propValue.includes('{') &&
+      !(DIVIDER_STYLES as readonly string[]).includes(propValue)
+    ) {
+      const variant = themeVariantOf('we-divider', propValue, ctx, state);
+      if (variant && !variant.known)
+        errors.push({
+          path: propPath,
+          message: `"dividers: '${propValue}'" is neither a line style (${DIVIDER_STYLES.join(', ')}) nor a divider variant a theme in reach names. A theme adds it as ${variant.where}; under one that does not, the rule is the plain divider.`,
+          severity: 'warning',
+        });
+      continue;
+    }
+
     // Check allowed values for string enums
     if (typeof propValue === 'string') {
       const allowedMap = ctx.componentPropAllowedValues.get(componentType);
       const allowed = allowedMap?.get(propName);
-      if (allowed && !allowed.includes(propValue)) {
+      const themeVariant = propName === 'variant' ? themeVariantOf(componentType, propValue, ctx, state) : undefined;
+      if (allowed && !allowed.includes(propValue) && themeVariant?.known !== true) {
         // {css-length} is a placeholder meaning "any valid CSS length"
         const acceptsCssLength =
           allowed.includes('{css-length}') && (CSS_LENGTH_RE.test(propValue) || CSS_COMPUTED_LENGTH_RE.test(propValue));
@@ -2551,11 +2709,26 @@ function checkProps(
         if (!acceptsCssLength && !acceptsSizeStep) {
           errors.push({
             path: propPath,
-            message: `Invalid value "${propValue}" for prop "${propName}" on "${componentType}". Allowed: ${allowed.map((v) => `'${v}'`).join(' | ')}${retiredVariantHint(propName, propValue)}`,
+            message: `Invalid value "${propValue}" for prop "${propName}" on "${componentType}". Allowed: ${allowed.map((v) => `'${v}'`).join(' | ')}${retiredVariantHint(propName, propValue)}${themeVariant?.hint ?? ''}`,
             severity: 'warning',
           });
         }
       }
+
+      // A component with no variants of its own (`we-link`) takes only those a theme names.
+      if (
+        !allowed &&
+        knownProps?.has(propName) &&
+        themeVariant &&
+        !themeVariant.known &&
+        propValue !== '' &&
+        !propValue.includes('{')
+      )
+        errors.push({
+          path: propPath,
+          message: `"${componentType}" has no variants of its own, so "${propValue}" draws only under a theme that names it, as ${themeVariant.where}; under any other it draws the plain ${componentType.slice('we-'.length)}.`,
+          severity: 'warning',
+        });
 
       // Catch bare numbers on props that explicitly accept CSS lengths (e.g. "16" should be "16px")
       // Only flag props whose allowed values include {css-length} — all others may use bare numbers as content

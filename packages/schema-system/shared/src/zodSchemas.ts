@@ -6,10 +6,8 @@ import {
   HEADING_LEVEL_KEYS,
   HEADING_LEVELS,
   PALETTE_HUES,
-  role,
   SURFACE_IMAGE_ROLES,
   THEME_SCALES,
-  TYPE_ROLES,
 } from '@we/tokens';
 import { z } from 'zod';
 
@@ -47,7 +45,12 @@ const lazyRouteSchema = z.lazy(() => zRouteSchema);
 type LegacyThemeKey = 'multiplier' | 'subtractor' | 'primaryHue';
 const LEGACY_THEME_KEYS: ReadonlySet<string> = new Set<LegacyThemeKey>(['multiplier', 'subtractor', 'primaryHue']);
 
-const zTypeRole = z.enum(TYPE_ROLES);
+/*
+  A type role by name: a built-in one, or one the theme names in its typeStyles. Whether the name is
+  one a template could write, and whether a component's type names a role the theme has, is
+  themeProblems' to say, with where and why.
+*/
+const zTypeRoleName = z.string().regex(/^[a-zA-Z][a-zA-Z0-9-]*$/, 'a type role by name');
 const zTypeStyle = z
   .object({
     family: z.string().optional(),
@@ -58,6 +61,8 @@ const zTypeStyle = z
     lineHeight: z.string().optional(),
     textTransform: z.enum(['none', 'uppercase', 'lowercase', 'capitalize']).optional(),
     stretch: z.string().optional(),
+    fontStyle: z.enum(['normal', 'italic', 'oblique']).optional(),
+    textDecoration: z.enum(['none', 'underline', 'line-through', 'overline']).optional(),
     color: z.string().optional(),
     levels: z
       .partialRecord(
@@ -84,6 +89,7 @@ const componentStateShape = {
 const zComponentState = z.object(componentStateShape).strict().optional();
 const componentOverrideShape = {
   height: z.string().optional(),
+  minWidth: z.string().optional(),
   radius: z.string().optional(),
   padding: z.string().optional(),
   gap: z.string().optional(),
@@ -95,6 +101,7 @@ const componentOverrideShape = {
   letterSpacing: z.string().optional(),
   lineHeight: z.string().optional(),
   textTransform: z.enum(['none', 'uppercase', 'lowercase', 'capitalize']).optional(),
+  fontStyle: z.enum(['normal', 'italic', 'oblique']).optional(),
   textDecoration: z.enum(['none', 'underline', 'line-through', 'overline']).optional(),
   borderSides: z
     .string()
@@ -107,7 +114,7 @@ const componentOverrideShape = {
   shadow: z.string().optional(),
   // Frosted glass: a blur length or backdrop filter functions.
   glass: z.string().optional(),
-  type: zTypeRole.optional(),
+  type: zTypeRoleName.optional(),
   fill: z.string().optional(),
   text: z.string().optional(),
   border: z.string().optional(),
@@ -116,6 +123,8 @@ const componentOverrideShape = {
   focus: zComponentState,
   disabled: zComponentState,
   selected: zComponentState,
+  checked: zComponentState,
+  invalid: zComponentState,
 };
 // One part's keys (COMPONENT_PART_KEYS), and the same keys when the component is on.
 const partKeysShape = Object.fromEntries(COMPONENT_PART_KEYS.map((key) => [key, z.string().optional()])) as Record<
@@ -123,12 +132,18 @@ const partKeysShape = Object.fromEntries(COMPONENT_PART_KEYS.map((key) => [key, 
   z.ZodOptional<z.ZodString>
 >;
 const zComponentPart = z.object({ ...partKeysShape, selected: z.object(partKeysShape).strict().optional() }).strict();
+const zComponentSizes = z.partialRecord(z.enum(COMPONENT_SIZES), z.object(componentOverrideShape).strict()).optional();
+const zComponentParts = z.record(z.string(), zComponentPart).optional();
+// A variant's keys, and its own sizes and parts, each ahead of the component's.
+const zComponentVariant = z
+  .object({ ...componentOverrideShape, sizes: zComponentSizes, parts: zComponentParts })
+  .strict();
 const zComponentOverride = z
   .object({
     ...componentOverrideShape,
-    parts: z.record(z.string(), zComponentPart).optional(),
-    variants: z.record(z.string().regex(/^[a-z][a-z0-9-]*$/), z.object(componentOverrideShape).strict()).optional(),
-    sizes: z.partialRecord(z.enum(COMPONENT_SIZES), z.object(componentOverrideShape).strict()).optional(),
+    parts: zComponentParts,
+    variants: z.record(z.string().regex(/^[a-z][a-z0-9-]*$/), zComponentVariant).optional(),
+    sizes: zComponentSizes,
   })
   .strict();
 
@@ -141,8 +156,12 @@ const zThemeScales = z
   )
   .strict();
 
-// Role names come from the token table the runtime resolves them against, not from a restated list.
-const zThemeRole = z.enum(Object.keys(role) as [keyof typeof role, ...(keyof typeof role)[]]);
+/*
+  The built-in roles, and any other name a template could write: a colour the theme names for itself.
+  `themeProblems` refuses a name a template could not write (a CSS colour, a ramp position) and a pin
+  that is no colour, with the reason.
+*/
+const zThemeRoles = z.record(z.string().regex(/^[a-zA-Z][a-zA-Z0-9-]*$/), z.string().optional());
 
 /** Every parameter a theme has, without its sides — what a side may hold, and the base of the whole. */
 const themeParameterShape = {
@@ -182,7 +201,7 @@ const themeParameterShape = {
   polarity: z.enum(['light', 'dark']).optional(),
   lightnessFloor: z.string().optional(),
   lightnessCeiling: z.string().optional(),
-  roles: z.partialRecord(zThemeRole, z.string()).optional(),
+  roles: zThemeRoles.optional(),
   fontFamily: z.string().optional(),
   headingFontFamily: z.string().optional(),
   monoFontFamily: z.string().optional(),
@@ -214,7 +233,7 @@ const themeParameterShape = {
   letterSpacing: z.string().optional(),
   lineHeight: z.string().optional(),
   fontScale: z.number().optional(),
-  typeStyles: z.partialRecord(zTypeRole, zTypeStyle).optional(),
+  typeStyles: z.record(zTypeRoleName, zTypeStyle.optional()).optional(),
   scales: zThemeScales.optional(),
   motion: z
     .object({
@@ -227,7 +246,8 @@ const themeParameterShape = {
     .object({ hover: z.number().min(0).max(0.3).optional(), active: z.number().min(0).max(0.3).optional() })
     .strict()
     .optional(),
-  gradients: z.object({ accent: z.string().optional() }).strict().optional(),
+  // The theme's gradients by name; the name is the word after `gradient-` in `bg: 'gradient-<name>'`.
+  gradients: z.record(z.string(), z.string()).optional(),
   scrollbar: z
     .object({
       width: z.string().optional(),
@@ -241,10 +261,16 @@ const themeParameterShape = {
     .optional(),
   shadows: z
     .object({
+      xs: z.string().optional(),
       sm: z.string().optional(),
       md: z.string().optional(),
       lg: z.string().optional(),
       xl: z.string().optional(),
+      xxl: z.string().optional(),
+      left: z.string().optional(),
+      right: z.string().optional(),
+      top: z.string().optional(),
+      bottom: z.string().optional(),
       surface: z.string().optional(),
     })
     .strict()
@@ -315,6 +341,7 @@ const themeParameterShape = {
   peersGap: z.string().optional(),
   groupGap: z.string().optional(),
   regionGap: z.string().optional(),
+  itemRadius: z.string().optional(),
   itemPaddingX: z.string().optional(),
   itemPaddingY: z.string().optional(),
   barPaddingX: z.string().optional(),

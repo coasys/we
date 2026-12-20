@@ -331,6 +331,7 @@ exports[`token CSS generation > color.css — hues, lightness ramp, palettes, ro
   --we-role-text-muted: var(--we-color-neutral-600);
   --we-role-text-faint: var(--we-color-neutral-400);
   --we-role-on-inverse: oklch(98.5% calc(var(--we-color-neutral-saturation) / 100 * var(--we-color-neutral-chroma-max, 0.18) * 0.0300) var(--we-color-neutral-hue));
+  --we-role-on-inverse-muted: oklch(from var(--we-role-on-inverse) l c h / 0.75);
   --we-role-surface-inverse: oklch(from var(--we-role-page) clamp(0.04, calc(l - 0.09), 0.25) c h);
   --we-role-border: var(--we-color-neutral-200);
   --we-role-border-strong: var(--we-color-neutral-500);
@@ -342,14 +343,21 @@ exports[`token CSS generation > color.css — hues, lightness ramp, palettes, ro
   --we-role-item-hover: var(--we-role-surface-hover);
   --we-role-selected: var(--we-role-accent-soft);
   --we-role-on-selected: var(--we-role-text);
+  --we-role-checked: var(--we-role-selected);
+  --we-role-on-checked: var(--we-role-on-selected);
   --we-role-text-selection: color-mix(in srgb, var(--we-role-accent) 30%, transparent);
   --we-role-text-selection-text: currentcolor;
   --we-role-caret: currentcolor;
+  --we-role-placeholder: var(--we-role-text-faint);
   --we-role-surface-sunken-hover: color-mix(in oklab, var(--we-role-surface-sunken) 65%, var(--we-role-surface));
   --we-role-field: var(--we-role-surface-sunken);
   --we-role-field-hover: var(--we-role-surface-sunken-hover);
   --we-role-field-border: var(--we-role-border);
   --we-role-field-border-hover: var(--we-role-border-hover);
+  --we-role-field-inverse: var(--we-role-field);
+  --we-role-field-inverse-hover: var(--we-role-field-hover);
+  --we-role-field-inverse-border: var(--we-role-field-border);
+  --we-role-field-inverse-border-hover: var(--we-role-field-border-hover);
   --we-role-control-surface: var(--we-color-neutral-200);
   --we-role-overlay: oklch(14.6% calc(var(--we-color-neutral-saturation) / 100 * var(--we-color-neutral-chroma-max, 0.18) * 0.2920) var(--we-color-neutral-hue) / 60%);
   --we-role-shadow-color: oklch(14.6% calc(var(--we-color-neutral-saturation) / 100 * var(--we-color-neutral-chroma-max, 0.18) * 0.2920) var(--we-color-neutral-hue));
@@ -481,6 +489,7 @@ exports[`token CSS generation > color.css — hues, lightness ramp, palettes, ro
     --we-role-surface-sunken: var(--we-color-neutral-100);
     --we-role-surface-inverse: oklch(24.8% calc(var(--we-color-neutral-saturation) / 100 * var(--we-color-neutral-chroma-max, 0.18) * 0.4960) var(--we-color-neutral-hue));
     --we-role-on-accent-muted: var(--we-role-on-accent);
+    --we-role-on-inverse-muted: var(--we-role-on-inverse);
     --we-role-accent-hover: var(--we-role-accent);
     --we-role-accent-active: var(--we-role-accent);
     --we-role-success-hover: var(--we-role-success);
@@ -600,11 +609,17 @@ exports[`token CSS generation > font.css — families, sizes, weights, line heig
   --we-font-size-300: calc(var(--we-theme-font-size-300, 1rem) * var(--we-theme-scoped-font-scale, 1));
   --we-font-size-350: calc(var(--we-theme-font-size-350, 1.0625rem) * var(--we-theme-scoped-font-scale, 1));
   --we-font-size-400: calc(var(--we-theme-font-size-400, 1.125rem) * var(--we-theme-scoped-font-scale, 1));
+  --we-font-size-450: calc(var(--we-theme-font-size-450, 1.1875rem) * var(--we-theme-scoped-font-scale, 1));
   --we-font-size-500: calc(var(--we-theme-font-size-500, 1.25rem) * var(--we-theme-scoped-font-scale, 1));
+  --we-font-size-550: calc(var(--we-theme-font-size-550, 1.375rem) * var(--we-theme-scoped-font-scale, 1));
   --we-font-size-600: calc(var(--we-theme-font-size-600, 1.5rem) * var(--we-theme-scoped-font-scale, 1));
+  --we-font-size-650: calc(var(--we-theme-font-size-650, 1.75rem) * var(--we-theme-scoped-font-scale, 1));
   --we-font-size-700: calc(var(--we-theme-font-size-700, 2rem) * var(--we-theme-scoped-font-scale, 1));
+  --we-font-size-750: calc(var(--we-theme-font-size-750, 2.25rem) * var(--we-theme-scoped-font-scale, 1));
   --we-font-size-800: calc(var(--we-theme-font-size-800, 2.5rem) * var(--we-theme-scoped-font-scale, 1));
+  --we-font-size-850: calc(var(--we-theme-font-size-850, 3rem) * var(--we-theme-scoped-font-scale, 1));
   --we-font-size-900: calc(var(--we-theme-font-size-900, 3.5rem) * var(--we-theme-scoped-font-scale, 1));
+  --we-font-size-950: calc(var(--we-theme-font-size-950, 4rem) * var(--we-theme-scoped-font-scale, 1));
   --we-font-size-1000: calc(var(--we-theme-font-size-1000, 4.5rem) * var(--we-theme-scoped-font-scale, 1));
 
   /* Font Weights */
@@ -645,6 +660,11 @@ exports[`token CSS generation > size.css — sizes, radii, avatar sizes, compone
 
 :root {
   /* Component Sizes */
+  --we-size-100: var(--we-theme-size-100, 0.25rem);
+  --we-size-150: var(--we-theme-size-150, 0.375rem);
+  --we-size-175: var(--we-theme-size-175, 0.4375rem);
+  --we-size-200: var(--we-theme-size-200, 0.5rem);
+  --we-size-225: var(--we-theme-size-225, 0.5625rem);
   --we-size-250: var(--we-theme-size-250, 0.625rem);
   --we-size-275: var(--we-theme-size-275, 0.6875rem);
   --we-size-300: var(--we-theme-size-300, 0.75rem);
@@ -687,6 +707,7 @@ exports[`token CSS generation > size.css — sizes, radii, avatar sizes, compone
 
   /* Border Radius Sizes */
   --we-radius-0: 0;
+  --we-radius-50: var(--we-theme-radius-50, calc(0.0625rem * var(--we-theme-radius-scale, 1)));
   --we-radius-100: var(--we-theme-radius-100, calc(0.125rem * var(--we-theme-radius-scale, 1)));
   --we-radius-150: var(--we-theme-radius-150, calc(0.1875rem * var(--we-theme-radius-scale, 1)));
   --we-radius-200: var(--we-theme-radius-200, calc(0.25rem * var(--we-theme-radius-scale, 1)));
@@ -700,8 +721,12 @@ exports[`token CSS generation > size.css — sizes, radii, avatar sizes, compone
   --we-radius-600: var(--we-theme-radius-600, calc(1rem * var(--we-theme-radius-scale, 1)));
   --we-radius-650: var(--we-theme-radius-650, calc(1.125rem * var(--we-theme-radius-scale, 1)));
   --we-radius-700: var(--we-theme-radius-700, calc(1.25rem * var(--we-theme-radius-scale, 1)));
+  --we-radius-750: var(--we-theme-radius-750, calc(1.375rem * var(--we-theme-radius-scale, 1)));
   --we-radius-800: var(--we-theme-radius-800, calc(1.5rem * var(--we-theme-radius-scale, 1)));
+  --we-radius-850: var(--we-theme-radius-850, calc(1.75rem * var(--we-theme-radius-scale, 1)));
   --we-radius-900: var(--we-theme-radius-900, calc(2rem * var(--we-theme-radius-scale, 1)));
+  --we-radius-950: var(--we-theme-radius-950, calc(2.25rem * var(--we-theme-radius-scale, 1)));
+  --we-radius-1000: var(--we-theme-radius-1000, calc(2.5rem * var(--we-theme-radius-scale, 1)));
   --we-radius-pill: 9999px;
   --we-radius-full: 50%;
 

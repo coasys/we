@@ -18,6 +18,7 @@ import type {
   SurfaceImageRole,
   ThemeScaleName,
   TypeRole,
+  TypeRoleName,
 } from '@we/tokens';
 
 import type { FontFaceSetting } from './fontFaces';
@@ -34,6 +35,18 @@ import type { TextureSetting } from './texture';
  * uniform lightness inversion cannot express.
  */
 export type ThemeRole = RoleToken;
+
+/**
+ * A theme's role pins and its own colours, by name. The built-in roles are typed; any other name a
+ * template could write (lower-case words, dashed or camelCase, not a CSS colour, a ramp position or
+ * `gradient-…`) is a colour the theme adds, written as `--we-role-<name>` like the built-in ones, so
+ * it is re-pointed by a `tone` and scoped with the theme as they are. A name no theme around an
+ * element declares draws nothing there.
+ */
+export type ThemeRoles = Partial<Record<ThemeRole, string>> & { [name: string]: string | undefined };
+
+/** A theme's type roles: the built-in ones restyled, and any it names for itself (see `typeStyles`). */
+export type ThemeTypeStyles = Partial<Record<TypeRole, TypeStyle>> & { [name: string]: TypeStyle | undefined };
 
 /**
  * The palette's settings: how vivid and how light its ten hues are as a set, and any one hue moved.
@@ -81,11 +94,15 @@ export interface TypeStyle {
   textTransform?: 'none' | 'uppercase' | 'lowercase' | 'capitalize';
   /** A width-axis face's width, as `font-stretch` takes it: `'118%'`, `'condensed'`. */
   stretch?: string;
+  /** The slant: a standfirst or a masthead set in `'italic'`. `'normal'` sets a role upright. */
+  fontStyle?: 'normal' | 'italic' | 'oblique';
+  /** A line on the words: a struck former price (`'line-through'`), or `'none'` to take one off. */
+  textDecoration?: 'none' | 'underline' | 'line-through' | 'overline';
   /** A colour role, kebab-case: `'accent-text'`. */
   color?: string;
   /**
    * Headings only: each level its own — `levels: { xl: { size: '48px', weight: 800, letterSpacing:
-   * '-0.02em' }, sm: { size: '18px' } }`. Read ahead of the role's own keys by `we-text`'s
+   * '-0.02em' }, lg: { fontStyle: 'italic' }, sm: { size: '18px' } }`. Read ahead of the role's own keys by `we-text`'s
    * `heading-sm` … `heading-xl` and `display` (level `display`), and by markdown drawn as a document (`headings="document"`): its h1
    * at `xl`, h2 `lg`, h3 `md`, h4 `sm`.
    */
@@ -100,6 +117,11 @@ export interface TypeStyle {
 export interface ComponentOverride {
   /** A fixed-height component's height, as a length: most useful per size (see `sizes`). */
   height?: string;
+  /**
+   * The least a component is wide, as a length or a size step: a badge's floor, which is its height
+   * (square at its narrowest) unless set.
+   */
+  minWidth?: string;
   /** A radius: a length or a radius token (`'0'`, `'pill'`). */
   radius?: string;
   /** Padding: a length, a space token, or a shorthand of either. */
@@ -117,6 +139,7 @@ export interface ComponentOverride {
   /**
    * Which sides of its border the component draws: `'all'`, `'none'`, a side (`'bottom'`), `'x'`,
    * `'y'`, or several (`'top bottom'`). A field drawn as an underline is `input: { borderSides: 'bottom' }`.
+   * On a component that rules only some sides it moves the rule: `blockquote: { borderSides: 'top' }`.
    * A variant's sides narrow the component's; they cannot restore a side it removed.
    */
   borderSides?: string;
@@ -141,10 +164,12 @@ export interface ComponentOverride {
   /** Its leading: `'1.3'`, or a name (`'snug'`). */
   lineHeight?: string;
   textTransform?: 'none' | 'uppercase' | 'lowercase' | 'capitalize';
+  /** Its slant: `'italic'`, `'oblique'`, or `'normal'` for upright. */
+  fontStyle?: 'normal' | 'italic' | 'oblique';
   /** A line on its words: `'underline'` draws every link underlined; `'none'` takes it off. */
   textDecoration?: 'none' | 'underline' | 'line-through' | 'overline';
-  /** The type role the component's words are set in, in place of its own. */
-  type?: TypeRole;
+  /** The type role the component's words are set in, in place of its own: a built-in one or the theme's own. */
+  type?: TypeRoleName;
   /**
    * The component's fill: a colour role, a colour of the design's own, or a gradient, either one of
    * the theme's (`'gradient-accent'`) or written out (`'linear-gradient(135deg, #f0f, #0ff)'`). An
@@ -176,10 +201,26 @@ export interface ComponentOverride {
    */
   selected?: ComponentStateOverride;
   /**
-   * The same keys for one variant — `button: { variants: { soft: { borderWidth: '1.5px' } } }` —
-   * read ahead of the component's own.
+   * The look of one that has been checked rather than chosen: a table row ticked for a bulk action,
+   * beside the one row that is `selected`. Unset, a checked row reads the `checked` and `onChecked`
+   * roles, which are the selected pair until a theme sets them.
    */
-  variants?: Record<string, Omit<ComponentOverride, 'variants' | 'sizes' | 'parts'>>;
+  checked?: ComponentStateOverride;
+  /**
+   * A field whose value is wrong — `invalid`, or `aria-invalid="true"` — on input, textarea, number
+   * input and select: `input: { invalid: { border: 'danger', fill: 'danger-soft', text: 'danger-text',
+   * shadow: '0 0 0 3px danger-soft' } }`. Each key wins over the field's resting one and its hover;
+   * focus keeps its ring. Unset, an invalid field draws as it always did, its focus ring in the danger
+   * role inside a `we-form-field` with an error.
+   */
+  invalid?: ComponentStateOverride;
+  /**
+   * The same keys for one variant — `button: { variants: { soft: { borderWidth: '1.5px' } } }` —
+   * read ahead of the component's own. A variant may carry its own `sizes` (read by `card`) and its
+   * own `parts` (read by a component with parts: a compact switch's thumb), each ahead of the
+   * component's.
+   */
+  variants?: Record<string, ComponentVariantOverride>;
   /**
    * The same keys for one size — `button: { sizes: { sm: { padding: '0 10px', radius: '8px' } } }` —
    * read ahead of the component's own and behind a variant's. A design's small button is rarely the
@@ -189,12 +230,28 @@ export interface ComponentOverride {
   /**
    * The component's parts that are not its base — `switch: { parts: { thumb: { fill: 'text', width: '14px' },
    * track: { selected: { fill: 'green' } } } }`. Which parts and keys each component reads is
-   * `COMPONENT_PARTS` in @we/tokens; `selected` is the part when the component is on.
+   * `COMPONENT_PARTS` in @we/tokens; `selected` is the part when the component is on. A part's
+   * `fill` may be a gradient, as a component's may (`'gradient-accent'`), except a slider's track and
+   * range, whose fills are colour stops.
    */
   parts?: Record<string, ComponentPartOverride>;
 }
 
 /** What a theme can say about one part: the part keys, and the colours it takes when the component is on. */
+/**
+ * One variant's keys: the component's own, and for that variant its sizes and its parts.
+ *
+ * `card: { variants: { today: { sizes: { sm: { padding: '6px' } } } } }` is the small today card's
+ * room, ahead of the today card's and the small card's. Only `card` reads a variant's sizes: a
+ * primitive's sheet aliases one size per element, and a variant's would double them for every theme.
+ * `switch: { variants: { compact: { parts: { thumb: { width: '10px' } } } } }` is the compact switch's
+ * thumb, ahead of every switch's.
+ */
+export type ComponentVariantOverride = Omit<ComponentOverride, 'variants' | 'sizes' | 'parts'> & {
+  sizes?: Partial<Record<ComponentSizeName, Omit<ComponentOverride, 'variants' | 'sizes' | 'parts'>>>;
+  parts?: Record<string, ComponentPartOverride>;
+};
+
 export type ComponentPartOverride = Partial<Record<ComponentPartKey, string>> & {
   selected?: Partial<Record<ComponentPartKey, string>>;
 };
@@ -279,9 +336,17 @@ export type ThemeOverrides = {
   lightnessFloor?: string;
   lightnessCeiling?: string;
 
-  // Semantic roles — pin individual role variables (--we-role-*) to any CSS color or var().
-  // Roles not listed keep their parametric default over the scale.
-  roles?: Partial<Record<ThemeRole, string>>;
+  /**
+   * Semantic roles: pin a role variable (`--we-role-*`) to a colour, and name the theme's own colours.
+   * Roles not listed keep their parametric default over the scale.
+   *
+   * A value is a colour as CSS writes it (`'#2e2848'`, `'oklch(…)'`, `'var(--we-role-page)'`), a ramp
+   * position (`'accent-50'`) or another role by name (`'text-muted'`, either spelling). A name that is
+   * not a built-in role is the theme's own colour — `{ textStrong: '#2e2848', gutter: '#4d576a', wash:
+   * 'accent-50' }` — and a template writes it, dashed, wherever it writes a role: `color: 'text-strong'`,
+   * `bg: 'wash'`, a border's colour, a gradient's stop, a ring. See `ThemeRoles`.
+   */
+  roles?: ThemeRoles;
 
   // Typography
   fontFamily?: string; // --we-font-family
@@ -322,7 +387,14 @@ export type ThemeOverrides = {
    * `TypeStyle`. `headingFontFamily`, `letterSpacing` and `lineHeight` above stay as the broad
    * settings a role falls back to.
    */
-  typeStyles?: Partial<Record<TypeRole, TypeStyle>>;
+  /*
+    Any other name a template could write is a type role the theme adds — `{ kicker: { family:
+    'Fraunces', weight: 700, color: 'gutter' } }` — with the same keys. A template draws it as
+    `we-text variant: 'kicker'`, and a component's `type: 'kicker'` sets the component's words in it.
+    A name may not be a built-in role, one of we-text's own variants, or a built-in role and a dash
+    (see `typeRoleNameProblem` in @we/tokens). `levels` is the heading role's alone.
+  */
+  typeStyles?: ThemeTypeStyles;
   /**
    * The theme's own scales, step by step: what `gap: '250'`, `fontSize: '150'` or `r: '450'` are
    * in this theme. `{ space: { '250': '10px' }, fontSize: { '50': '11px' } }`.
@@ -343,7 +415,9 @@ export type ThemeOverrides = {
    * The theme's own shadows, step by step — layered values welcome:
    * `shadows: { md: '0 1px 3px rgb(0 0 0 / .1), 0 1px 2px -1px rgb(0 0 0 / .1)' }`. Every `shadow: 'md'`
    * draws it. Name the `shadowColor` role (`var(--we-role-shadow-color)`) to keep the theme's shadow
-   * colour. `surface` is what a resting surface wears: a step (`'sm'`), `'none'`, or a shadow.
+   * colour. The steps run `xs` to `xxl`; `left`, `right`, `top` and `bottom` are cast off one side
+   * only, for a docked panel (`left: '-6px 0 14px rgb(0 0 0 / .08)'`). `surface` is what a resting
+   * surface wears: a step (`'sm'`), `'none'`, or a shadow.
    */
   shadows?: ThemeShadows;
   /**
@@ -360,9 +434,12 @@ export type ThemeOverrides = {
    */
   stateSteps?: ThemeStateSteps;
   /**
-   * The theme's own gradients, by the name a template's `bg: 'gradient-accent'` uses. `accent` is the
-   * only one: `gradients: { accent: 'linear-gradient(90deg, #7c3aed, #db2777)' }`. Unset, it is drawn
-   * from the accent hue.
+   * The theme's own gradients, by the name a template's `bg: 'gradient-<name>'` uses:
+   * `gradients: { accent: 'linear-gradient(90deg, #7c3aed, #db2777)', headline: 'linear-gradient(100deg,
+   * teal-400 45%, purple-600 90%)' }`. A component's `fill`, a `we-text`'s or `we-icon`'s `gradient` and
+   * a solid button's `gradient` (the accent) draw them too. Roles (`accent-soft`) and ramp positions
+   * (`teal-400`) inside are the theme's colours; a palette hue's bare name (`teal`) is CSS's. `accent`
+   * is drawn from the accent hue unless the theme gives its own; any other name is the theme's to add.
    */
   gradients?: ThemeGradients;
   /**
@@ -381,6 +458,7 @@ export type ThemeOverrides = {
   controlRadius?: string; // --we-theme-control-radius  (buttons, badges, tags)
   surfaceRadius?: string; // --we-theme-surface-radius  (modals, drawers, alerts, images, video, embeds)
   inputRadius?: string; // --we-theme-input-radius  (inputs, selects, textareas)
+  itemRadius?: string; // --we-theme-item-radius  (a list row's or menu entry's corners, `r: 'item'`)
 
   /**
    * --we-theme-avatar-radius (avatars, and anything else square by construction).
@@ -555,8 +633,8 @@ export interface ThemeScrollbar {
   inset?: string;
 }
 
-/** A theme's own gradients. See `ThemeOverrides.gradients`. */
-export type ThemeGradients = Partial<Record<'accent', string>>;
+/** A theme's own gradients, by name. See `ThemeOverrides.gradients`. */
+export type ThemeGradients = Record<string, string>;
 
 /** A theme's own durations and curves. See `ThemeOverrides.motion`. */
 export interface ThemeMotion {
@@ -565,7 +643,9 @@ export interface ThemeMotion {
 }
 
 /** A theme's own shadow for each step, and the one a resting surface wears. See `ThemeOverrides.shadows`. */
-export type ThemeShadows = Partial<Record<'sm' | 'md' | 'lg' | 'xl' | 'surface', string>>;
+export type ThemeShadows = Partial<
+  Record<'xs' | 'sm' | 'md' | 'lg' | 'xl' | 'xxl' | 'left' | 'right' | 'top' | 'bottom' | 'surface', string>
+>;
 
 /** A theme's own lengths for the steps of each scale it restates. See `ThemeOverrides.scales`. */
 export type ThemeScales = Partial<Record<ThemeScaleName, Record<string, string>>>;

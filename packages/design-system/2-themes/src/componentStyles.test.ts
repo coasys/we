@@ -28,6 +28,15 @@ describe('typeStyles', () => {
     expect(style['--we-type-overline-line-height']).toBe('var(--we-line-height-snug)');
   });
 
+  // The token `normal` is WE's 1.5; a design's CSS `normal` is the face's own leading, `'font'`.
+  it("writes 'font' as the face's own leading, and 'normal' as the token", () => {
+    const style = themeParametersToStyle({
+      typeStyles: { body: { lineHeight: 'font' }, title: { lineHeight: 'normal' } },
+    });
+    expect(style['--we-type-body-line-height']).toBe('normal');
+    expect(style['--we-type-title-line-height']).toBe('var(--we-line-height-normal)');
+  });
+
   // A theme may be applied inside another, whose headings would otherwise show through it.
   it('clears what it does not set', () => {
     const style = themeParametersToStyle({ typeStyles: { heading: { weight: 'semibold' } } });
@@ -138,6 +147,41 @@ describe('components', () => {
     expect(style['--we-theme-tag-border-left-width']).toBeUndefined();
   });
 
+  it('writes a border colour or width without a style as a solid border to add, for a component or a variant', () => {
+    const style = themeParametersToStyle({
+      components: {
+        badge: { border: 'accent' },
+        button: { variants: { solid: { borderWidth: '2px' } }, sizes: { sm: { borderWidth: '3px' } } },
+        tag: { border: 'accent', borderStyle: 'dashed' },
+      },
+    });
+    expect(style['--we-theme-badge-added-border-style']).toBe('solid');
+    expect(style['--we-theme-button--solid-added-border-style']).toBe('solid');
+    // A size says how thick, not whether; a style said is the style.
+    expect(Object.keys(style).filter((k) => k.includes('button-size-sm-added'))).toEqual([]);
+    expect(style['--we-theme-button-added-border-style']).toBeUndefined();
+    expect(style['--we-theme-tag-added-border-style']).toBeUndefined();
+  });
+
+  it("writes the input's own padding and corner apart from the field family's", () => {
+    const style = themeParametersToStyle({
+      inputPadding: '0 14px',
+      inputRadius: '3px',
+      components: { input: { padding: '0 20px', radius: '2px' }, select: { padding: '0 16px' } },
+    });
+    expect(style['--we-theme-input-padding']).toBe('0 14px');
+    expect(style['--we-theme-input-radius']).toBe('3px');
+    expect(style['--we-theme-input-own-padding']).toBe('var(--we-space-0) 20px');
+    expect(style['--we-theme-input-own-radius']).toBe('2px');
+    expect(style['--we-theme-select-padding']).toBe('var(--we-space-0) 16px');
+  });
+
+  it("writes the input's own padding and corner apart from the family's even with no family set", () => {
+    const style = themeParametersToStyle({ components: { input: { padding: '0 20px' } } });
+    expect(style['--we-theme-input-own-padding']).toBe('var(--we-space-0) 20px');
+    expect(style['--we-theme-input-padding']).not.toBe('var(--we-space-0) 20px');
+  });
+
   it("writes a theme's own shadows over the steps, and the one a surface rests at", () => {
     const layered = '0 1px 3px rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1)';
     const style = themeParametersToStyle({ shadowIntensity: 'dramatic', shadows: { md: layered, surface: 'sm' } });
@@ -181,6 +225,32 @@ describe('components', () => {
     expect(style['--we-type-heading-md-size']).toBe('initial');
   });
 
+  it("keeps a component's own type keys over the role its type names", () => {
+    const style = themeParametersToStyle({ components: { tag: { type: 'caption', fontWeight: '600' } } });
+    expect(style['--we-theme-tag-font-weight']).toBe('var(--we-font-weight-600)');
+    // The keys it does not state are the role's.
+    expect(style['--we-theme-tag-font-size']).toBe('var(--we-type-caption-size)');
+  });
+
+  it('writes a corner shorthand, each corner resolved', () => {
+    const style = themeParametersToStyle({ components: { blockquote: { radius: '0 300 8px surface' } } });
+    expect(style['--we-theme-blockquote-radius']).toBe(
+      'var(--we-radius-0) var(--we-radius-300) 8px var(--we-theme-surface-radius)',
+    );
+  });
+
+  it('writes every role key a heading level states, its face and colour included', () => {
+    const style = themeParametersToStyle({
+      typeStyles: {
+        heading: { levels: { display: { family: 'Georgia, serif', textTransform: 'uppercase', color: 'accent' } } },
+      },
+    });
+    expect(style['--we-type-heading-display-family']).toBe('Georgia, serif');
+    expect(style['--we-type-heading-display-text-transform']).toBe('uppercase');
+    expect(style['--we-type-heading-display-color']).toBe('var(--we-role-accent)');
+    expect(style['--we-type-heading-xl-family']).toBe('initial');
+  });
+
   it('writes the parts a component reads, and nothing else', () => {
     const style = themeParametersToStyle({
       components: {
@@ -196,6 +266,20 @@ describe('components', () => {
     expect(style['--we-theme-switch__thumb-radius']).toBe('var(--we-radius-pill)');
     expect(style['--we-theme-switch__track-selected-fill']).toBe('var(--we-role-green)');
     expect(Object.keys(style).filter((k) => k.startsWith('--we-theme-badge__'))).toEqual([]);
+  });
+
+  it("writes a part's gradient fill as the image it draws, and a colour stop's as a colour", () => {
+    const style = themeParametersToStyle({
+      components: {
+        'progress-bar': { parts: { fill: { fill: 'gradient-accent' } } },
+        switch: { parts: { track: { selected: { fill: 'linear-gradient(90deg, red, blue)' } } } },
+        slider: { parts: { range: { fill: 'gradient-accent' } } },
+      },
+    });
+    expect(style['--we-theme-progress-bar__fill-fill']).toBe('var(--we-gradient-accent)');
+    expect(style['--we-theme-switch__track-selected-fill']).toBe('linear-gradient(90deg, red, blue)');
+    // Refused by the validator; written as the role it names, as any bare word is.
+    expect(style['--we-theme-slider__range-fill']).toBe('var(--we-role-gradient-accent)');
   });
 
   it("passes a design's own colour through, wherever a colour key is, and keeps a bare word a role", () => {

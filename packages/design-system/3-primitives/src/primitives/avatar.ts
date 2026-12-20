@@ -1,5 +1,12 @@
 import type { DesignSystemProps } from '@we/design-types';
-import { type DSLayer, filterProps, getKeysForLayers, mergeProps } from '@we/design-utils';
+import {
+  colorValueCss,
+  type DSLayer,
+  filterProps,
+  getKeysForLayers,
+  mergeProps,
+  resolveBorderWidth,
+} from '@we/design-utils';
 import { AVATAR_SIZE_ALIASES, AVATAR_TONES, type AvatarTone, avatarToneColor } from '@we/tokens';
 import { toSvg } from 'jdenticon';
 import { css, html } from 'lit';
@@ -17,26 +24,67 @@ const DEFAULT_PROPS: Partial<DesignSystemProps> = {
   flex: '0 0 auto',
 };
 
-/** A tone name reads as that tone's colour; anything else is taken as a CSS colour. */
+/**
+ * A tone name reads as that tone's colour; anything else as a colour does everywhere else: a role
+ * (`page`, the colour behind a stack of faces), a palette colour, or a CSS colour as written.
+ */
 const ringColorOf = (value: string): string =>
-  (AVATAR_TONES as readonly string[]).includes(value) ? avatarToneColor(value as AvatarTone) : value;
+  (AVATAR_TONES as readonly string[]).includes(value) ? avatarToneColor(value as AvatarTone) : colorValueCss(value, '');
 
 /**
- * The rings an avatar paints inside its own edge, as one `box-shadow` list — or nothing.
+ * The ring an avatar paints inside its own edge, as a `box-shadow` — or nothing.
  *
- * The edge is outermost and listed first, since the first shadow in a list paints on top: it is a
- * thin band in the colour behind the avatar, which is how overlapping faces in a stack stay apart.
- * The ring sits inside it. Both are inset, and both are drawn on a layer *above* the picture — see
- * the `::after` rule — because an inset shadow on the box itself paints beneath its content, and
- * the `<img>` would cover it.
+ * Inset, and drawn on a layer *above* the picture — see the `::after` rule — because an inset
+ * shadow on the box itself paints beneath its content, and the `<img>` would cover it. The layer is
+ * the box inside the edge (see `avatarEdge`), so a ring sits just inside an edge without adding the
+ * edge's width to its own.
+ *
+ * A width is a length or a step of the border widths (`'200'`, 2px; see `scales.borderWidth`).
  */
-export function avatarInnerRings(opts: { ringColor?: string; ringWidth?: string; edgeColor?: string }): string {
-  const edge = opts.edgeColor ? `inset 0 0 0 var(--we-avatar-edge-width) ${ringColorOf(opts.edgeColor)}` : '';
-  const width = opts.ringWidth || 'var(--we-avatar-ring-width)';
-  const ring = opts.ringColor
-    ? `inset 0 0 0 ${opts.edgeColor ? `calc(var(--we-avatar-edge-width) + ${width})` : width} ${ringColorOf(opts.ringColor)}`
-    : '';
-  return [edge, ring].filter(Boolean).join(', ');
+export function avatarInnerRings(opts: { ringColor?: string; ringWidth?: string }): string {
+  const width = resolveBorderWidth(opts.ringWidth) || 'var(--we-avatar-ring-width)';
+  return opts.ringColor ? `inset 0 0 0 ${width} ${ringColorOf(opts.ringColor)}` : '';
+}
+
+/**
+ * The edge an avatar draws, as the declarations its face takes — or none.
+ *
+ * A thin band in the colour behind the avatar, which is how overlapping faces in a stack stay apart.
+ * Drawn as a border, with the fill clipped inside it, as a design's `border: 2px solid white` on a
+ * face is. It was an inset shadow over a fill that ran to the outer edge, and where the curve is
+ * smoothed the fill showed through as a hairline around the band. The picture sits inside the
+ * border too, so the band is never painted over it.
+ */
+export function avatarEdge(opts: { edgeColor?: string; edgeWidth?: string }): Record<string, string> {
+  if (!opts.edgeColor) return {};
+  return {
+    ...(opts.edgeWidth ? { '--we-avatar-edge-width': resolveBorderWidth(opts.edgeWidth)! } : {}),
+    border: `var(--we-avatar-edge-width) solid ${ringColorOf(opts.edgeColor)}`,
+    'background-clip': 'padding-box',
+  };
+}
+
+/**
+ * The letters an avatar draws for `initials`: initials as written, or a name to take them from.
+ *
+ * A name gives its first letter, or the first of its first and last words ("Ada Lovelace" is AL).
+ * Two capitals with nothing else are already initials and are drawn as written: `initials: 'AB'`
+ * draws AB, where reading it as a one-word name drew only A. Two letters in any other case are
+ * still a name ("Jo" is J), and so is a longer capitalised word ("NASA" is N), which a disc
+ * could not hold anyway. Text with no letters in it is a count, not a name, and is drawn as written:
+ * an overflow chip's `initials: '+3'` draws +3. No text at all (an avatar given no name, or a
+ * framework passing `undefined`) draws no letters, and the avatar falls through to its pattern or glyph.
+ */
+export function initialsOf(text: string | null | undefined): string {
+  const words = (text ?? '').trim().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return '';
+  if (!/\p{L}/u.test(words.join(''))) return words.join('');
+  if (words.length === 1) {
+    const [word] = words;
+    if (/^\p{Lu}{2}$/u.test(word)) return word;
+    return word.charAt(0).toUpperCase();
+  }
+  return (words[0].charAt(0) + words[words.length - 1].charAt(0)).toUpperCase();
 }
 
 const styles = css`
@@ -130,7 +178,8 @@ const styles = css`
     24px face look 28px beside a 24px button, made ringed and unringed faces in one row look like two
     sizes, and reached into whatever sat next to it. Above the picture, because an inset shadow on
     [part=base] itself paints beneath its content and the image would cover it. radius: inherit, so
-    it follows the theme's avatar shape — a circle, a rounded square, a square.
+    it follows the theme's avatar shape — a circle, a rounded square, a square. Inside the edge, which
+    is the face's border: an absolute box fills its parent's padding box.
   */
   [part='base']::after {
     content: '';
@@ -182,14 +231,14 @@ const styles = css`
     line-height so the box is the letters and nothing more; the disc centres it.
   */
   [part='initials'] {
-    font-size: var(--we-theme-avatar-font-size, calc(var(--we-avatar-size) * 0.4));
+    font-size: var(--we-avatar-sized-font-size, var(--we-theme-avatar-font-size, calc(var(--we-avatar-size) * 0.4)));
     line-height: 1;
-    font-weight: var(--we-theme-avatar-font-weight, 600);
+    font-weight: var(--we-avatar-sized-font-weight, var(--we-theme-avatar-font-weight, 600));
     text-transform: uppercase;
   }
 
   [part='initials'][data-single] {
-    font-size: var(--we-theme-avatar-font-size, calc(var(--we-avatar-size) * 0.5));
+    font-size: var(--we-avatar-sized-font-size, var(--we-theme-avatar-font-size, calc(var(--we-avatar-size) * 0.5)));
   }
 
   /*
@@ -199,7 +248,7 @@ const styles = css`
   */
   :host([shape='tile']) [part='initials'],
   :host([shape='tile']) [part='initials'][data-single] {
-    font-size: var(--we-theme-avatar-font-size, calc(var(--we-avatar-size) * 0.29));
+    font-size: var(--we-avatar-sized-font-size, var(--we-theme-avatar-font-size, calc(var(--we-avatar-size) * 0.29)));
   }
 `;
 
@@ -225,6 +274,7 @@ export default class Avatar extends LayoutVisualElement {
    */
   @property({ type: String }) image = '';
   @property({ type: String, reflect: true }) hash = '';
+  /** Initials as written (`'AB'`), or a name to take them from (`'Ada Lovelace'` draws AL). */
   @property({ type: String, reflect: true }) initials = '';
   @property({ type: String }) icon = '';
   /** A name (`xxs`…`xxl`, `md` 40px), a step of the size scale (`850`, 34px: 100 is 4px) or a CSS length. */
@@ -239,13 +289,18 @@ export default class Avatar extends LayoutVisualElement {
    * the face stays the size it says.
    */
   @property({ type: String }) ringColor = '';
-  /** How thick that ring is — any CSS length. Empty for the size's own default. */
+  /** How thick that ring is — a CSS length or a border-width step (`'200'`). Empty for the size's own default. */
   @property({ type: String }) ringWidth = '';
   /**
    * A thin band just inside the edge, in the colour behind the avatar — how faces that overlap stay
    * apart. `AvatarStack` sets it; a face on its own has no use for one.
    */
   @property({ type: String }) edgeColor = '';
+  /**
+   * How thick that band is — a CSS length or a border-width step (`'300'`, 3px). Empty for the size's
+   * own default (2px, 1.5px small).
+   */
+  @property({ type: String }) edgeWidth = '';
   /**
    * `tile` (a rounded square in proportion to the face, for a space) or `circle` (for a person,
    * whatever shape the theme gives avatars). Empty for the theme's own avatar shape.
@@ -273,10 +328,7 @@ export default class Avatar extends LayoutVisualElement {
   }
 
   private get derivedInitials(): string {
-    if (!this.initials) return '';
-    const words = this.initials.trim().split(/\s+/);
-    if (words.length === 1) return words[0].charAt(0).toUpperCase();
-    return (words[0].charAt(0) + words[words.length - 1].charAt(0)).toUpperCase();
+    return initialsOf(this.initials);
   }
 
   /*
@@ -344,10 +396,11 @@ export default class Avatar extends LayoutVisualElement {
   render() {
     // The caller's own `styles` last, so a call site that names a background still wins over the
     // generated one.
-    const rings = avatarInnerRings({ ringColor: this.ringColor, ringWidth: this.ringWidth, edgeColor: this.edgeColor });
+    const rings = avatarInnerRings({ ringColor: this.ringColor, ringWidth: this.ringWidth });
     const inline = {
       ...this.initialsFill(),
       ...(rings ? { '--we-avatar-inner-rings': rings } : {}),
+      ...avatarEdge({ edgeColor: this.edgeColor, edgeWidth: this.edgeWidth }),
       ...(this.styles || {}),
     };
     return this.clickable

@@ -14,7 +14,7 @@ describe('familiesAt', () => {
     expect(familiesAt('gap', '100')).toEqual(['tight']);
     expect(familiesAt('gap', '300').sort()).toEqual(['control', 'peers']);
     expect(familiesAt('gap', '500')).toEqual(['region']);
-    expect(familiesAt('r', '300')).toEqual(['input']);
+    expect(familiesAt('r', '300').sort()).toEqual(['input', 'item']);
   });
 
   it('reads padding per axis, and asks both of p', () => {

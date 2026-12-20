@@ -438,6 +438,68 @@ describe('expressions sitting directly in a children array', () => {
   });
 });
 
+describe("a glyph's size", () => {
+  it('takes the same steps on a shape and an icon, down to a dot', () => {
+    for (const type of ['we-shape', 'we-icon'])
+      for (const size of ['100', '200', '225', '450', 'sm', 'text', '8px'])
+        expect(messages({ type, props: { size } }, 'warning'), `${type} ${size}`).toEqual([]);
+  });
+});
+
+describe("a box's dividers", () => {
+  const dividerWarnings = (node: SchemaNode) => messages(node, 'warning').filter((m) => m.includes('dividers'));
+
+  it('take a line style or a divider variant a theme in reach names', () => {
+    expect(dividerWarnings({ type: 'Column', props: { dividers: true } })).toEqual([]);
+    expect(dividerWarnings({ type: 'Column', props: { dividers: 'dashed' } })).toEqual([]);
+    expect(
+      dividerWarnings({
+        type: 'Column',
+        theme: { components: { divider: { variants: { strong: { border: 'border-strong' } } } } },
+        props: { dividers: 'strong' },
+      } as SchemaNode),
+    ).toEqual([]);
+  });
+
+  it('warn at a name no theme in reach declares, saying where a theme names it', () => {
+    const [warning] = dividerWarnings({ type: 'Column', props: { dividers: 'strong' } });
+    expect(warning).toContain('components.divider.variants.strong');
+  });
+});
+
+describe('a toggle of a variant', () => {
+  it('takes a variant a theme in reach names, and warns at one none does', () => {
+    for (const type of ['we-checkbox', 'we-radio', 'we-switch']) {
+      const component = type.slice('we-'.length);
+      const named = {
+        type: 'Column',
+        theme: { components: { [component]: { variants: { task: { gap: '4px' } } } } },
+        children: [{ type, props: { variant: 'task' } }],
+      } as unknown as SchemaNode;
+      expect(messages(named, 'warning'), type).toEqual([]);
+      const [warning] = messages({ type, props: { variant: 'task' } }, 'warning');
+      expect(warning, type).toContain(`components.${component}.variants.task`);
+    }
+  });
+});
+
+describe('a node in a slot', () => {
+  it('takes slot beside its props, on any element', () => {
+    for (const type of ['we-shape', 'we-icon', 'Row']) {
+      expect(messages({ type: 'we-button', children: [{ type, slot: 'start', props: {} }] }, 'warning')).toEqual([]);
+    }
+  });
+
+  it('says where slot goes when it is written in props, on any element', () => {
+    for (const type of ['we-shape', 'we-icon', 'Row']) {
+      const warnings = messages({ type: 'we-button', children: [{ type, props: { slot: 'start' } }] }, 'warning');
+      expect(warnings).toEqual([
+        `"slot" is the node's, not a prop: write it beside "props", as { "type": "${type}", "slot": "start", "props": { … } }`,
+      ]);
+    }
+  });
+});
+
 describe('breakpoint tiers', () => {
   it('accepts the tier bags on any component, layout-only ones included', () => {
     // They are not a DS *layer* — a layer answers "which kinds of property does this element
@@ -1186,6 +1248,14 @@ describe('a box shaped as a control', () => {
 
   it('says nothing about a box in the surface family', () => {
     expect(warnings(box([{ type: 'we-text', children: ['Note'] }], 'surface'))).toEqual([]);
+  });
+
+  it('points a row at the item family, which takes it without a word', () => {
+    const row = box([{ type: 'we-text', children: ['Inbox'] }]);
+    expect(warnings(row)[0]).toContain("r: 'item'");
+    const item = box([{ type: 'we-text', children: ['Inbox'] }], 'item');
+    expect(messages(item, 'warning')).toEqual([]);
+    expect(messages(item, 'error')).toEqual([]);
   });
 });
 

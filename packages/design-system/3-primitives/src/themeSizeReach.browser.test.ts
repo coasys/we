@@ -78,6 +78,11 @@ describe('sizes a theme sets reach every component', () => {
     expect((await base('<we-select></we-select>', own, ['height'], false, 'input-wrapper')).height).toBe('40px');
   });
 
+  it("a select's height for every size goes ahead of the input's for one size", async () => {
+    const vars = { '--we-theme-input-size-md-height': '36px', '--we-theme-select-height': '38px' };
+    expect((await base('<we-select></we-select>', vars, ['height'], false, 'input-wrapper')).height).toBe('38px');
+  });
+
   it('a square button stays square at a themed height', async () => {
     const box = await base(
       '<we-button square icon="x" aria-label="Close"></we-button>',

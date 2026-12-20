@@ -7,12 +7,22 @@ import { themeProblems } from './themeProblems';
 const paths = (theme: ThemeOverrides) => themeProblems(theme).map((p) => p.path);
 
 describe('themeProblems', () => {
+  it('takes a gradient by any name, and refuses a name it cannot draw or a value that is no gradient', () => {
+    expect(themeProblems({ gradients: { headline: 'linear-gradient(90deg, teal-400, accent)' } })).toEqual([]);
+    expect(themeProblems({ gradients: { Headline: 'linear-gradient(red, blue)' } }).map((p) => p.path)).toEqual([
+      'gradients.Headline',
+    ]);
+    expect(themeProblems({ gradients: { brand: '#f00' } }).map((p) => p.path)).toEqual(['gradients.brand']);
+  });
+
   it('finds nothing in a theme that is all roles, colours, steps and gradients', () => {
     expect(
       themeProblems({
         components: {
           button: { fill: 'accent', text: '#fff', radius: 'control', shadow: 'sm', hover: { fill: 'accent-hover' } },
           card: { glass: '12px' },
+          // Rounded on the side away from its rule: one to four corners, as CSS writes them.
+          blockquote: { radius: '0 8px 8px 0' },
           badge: { fill: 'gradient-accent', variants: { soft: { fill: 'radial-gradient(circle, red, blue)' } } },
           switch: { parts: { thumb: { fill: 'rgb(255 255 255)' }, track: { selected: { fill: 'success' } } } },
         },
@@ -22,6 +32,31 @@ describe('themeProblems', () => {
         scrollbar: { thumb: 'border-strong', radius: 'pill' },
       }),
     ).toEqual([]);
+  });
+
+  it("takes a gradient for a part's fill, which the part paints as its background", () => {
+    expect(
+      themeProblems({
+        components: {
+          'progress-bar': { parts: { fill: { fill: 'gradient-accent' } } },
+          switch: { parts: { track: { selected: { fill: 'linear-gradient(90deg, red, blue)' } } } },
+        },
+      }),
+    ).toEqual([]);
+  });
+
+  it("refuses a gradient for a part's text, and for a fill that is a colour stop", () => {
+    const problems = themeProblems({
+      components: {
+        checkbox: { parts: { check: { text: 'gradient-accent' } } },
+        slider: { parts: { track: { fill: 'gradient-accent' } } },
+      },
+    });
+    expect(problems.map((p) => p.path)).toEqual([
+      'components.checkbox.parts.check.text',
+      'components.slider.parts.track.fill',
+    ]);
+    expect(problems[1].problem).toContain('colour stop');
   });
 
   // `red` and `lime` would be fine: the palette's hues are roles.
@@ -64,6 +99,25 @@ describe('themeProblems', () => {
         'components.card.shadow',
         'motion.durations.250',
       ]),
+    );
+  });
+
+  it("checks a variant's sizes and parts, and finds them where nothing reads them", () => {
+    const theme: ThemeOverrides = {
+      components: {
+        card: { variants: { today: { sizes: { sm: { padding: '6px', fill: 'nowhere' } } } } },
+        switch: { variants: { compact: { parts: { thumb: { width: '10px', fill: 'nowhere' } } } } },
+        button: { variants: { soft: { sizes: { sm: { padding: '4px' } } } } },
+        slider: { variants: { thin: { parts: { track: { fill: 'accent' } } } } },
+      },
+    };
+    expect(paths(theme).sort()).toEqual(
+      [
+        'components.button.variants.soft.sizes',
+        'components.card.variants.today.sizes.sm.fill',
+        'components.slider.variants.thin.parts',
+        'components.switch.variants.compact.parts.thumb.fill',
+      ].sort(),
     );
   });
 

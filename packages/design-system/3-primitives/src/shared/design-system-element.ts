@@ -1,6 +1,6 @@
 import type { DesignSystemProps } from '@we/design-types';
 import type { DSLayer } from '@we/design-utils';
-import type { ToneName } from '@we/tokens';
+import type { ComponentChosenState, ToneName } from '@we/tokens';
 import { type CSSResultGroup, type CSSResultOrNative, LitElement, unsafeCSS } from 'lit';
 
 import { DesignSystemMixin } from './design-system-mixin';
@@ -90,12 +90,17 @@ function applyDSBehavior<T extends new (...args: any[]) => LitElement>(Base: T):
         getInstanceProps(): Partial<DesignSystemProps>;
         getRawProps(): Partial<DesignSystemProps>;
         getSelectedProps?(): Partial<DesignSystemProps> | undefined;
+        getChosenState?(): ComponentChosenState;
       };
       const props = el.getInstanceProps();
-      const snapshot = JSON.stringify(props);
+      const selected = el.getSelectedProps?.();
+      const chosenState = el.getChosenState?.();
+      // The state it is put in, as well as its props: an invalid field's props are its resting ones,
+      // and only which theme keys it reads changes.
+      const snapshot = JSON.stringify([props, selected && chosenState]);
       if (snapshot === this._prevDSSnapshot) return;
       this._prevDSSnapshot = snapshot;
-      updateAllCustomVars(this, this._componentName!, props, el.getRawProps(), el.getSelectedProps?.());
+      updateAllCustomVars(this, this._componentName!, props, el.getRawProps(), selected, chosenState);
     }
   } as unknown as T;
 }

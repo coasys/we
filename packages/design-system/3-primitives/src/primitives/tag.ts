@@ -40,16 +40,20 @@ export const TAG_VARIANT_DEFAULTS: Record<
 const styles = css`
   [part='base'] {
     /*
-      Explicit prop (full shorthand) → the theme's padding for this size → its padding for this
-      component (a shorthand, as components.<name>.padding is written) → group density (x only) →
-      size default. The per-component step read a --we-theme-tag-padding-x that nothing wrote,
-      while the theme wrote --we-theme-tag-padding, so components.tag.padding never arrived.
+      Explicit prop (full shorthand) → the theme's padding for this variant, then for this size →
+      its padding for this component (a shorthand, as components.<name>.padding is written) → group
+      density (x only) → size default. The per-component step read a --we-theme-tag-padding-x that
+      nothing wrote, while the theme wrote --we-theme-tag-padding, so components.tag.padding never
+      arrived.
     */
     padding: var(
       --we-tag-padding,
       var(
-        --we-tag-sized-padding,
-        var(--we-theme-tag-padding, var(--we-space-100) var(--we-theme-control-padding-x, var(--we-space-200)))
+        --we-tag-variant-padding,
+        var(
+          --we-tag-sized-padding,
+          var(--we-theme-tag-padding, var(--we-space-100) var(--we-theme-control-padding-x, var(--we-space-200)))
+        )
       )
     );
   }

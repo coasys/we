@@ -139,6 +139,12 @@ export default class Checkbox extends DesignSystemElement {
 
   @property({ type: String, reflect: true }) value = '';
   @property({ type: String, reflect: true }) size: ComponentSize = 'md';
+  /**
+   * A kind of checkbox the theme names: `components.checkbox.variants.<name>` (`'task'`, a to-do
+   * list's round box), its keys and its `parts` ahead of every checkbox's. A checkbox has no
+   * built-in variants; a name the theme does not give draws the plain checkbox.
+   */
+  @property({ type: String, reflect: true }) variant = '';
   @property({ type: Object }) styles?: Record<string, string | number | undefined>;
 
   static getDefaultProps() {

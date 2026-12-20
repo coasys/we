@@ -55,14 +55,14 @@ turn rather than rise, and the spinner keeps turning, since a still spinner look
 - we-audio (LayoutVisualElement)
   Props: src: string = '', controls: boolean = false, preload: 'none' | 'metadata' | 'auto' = 'metadata', autoplay: boolean = false, loop: boolean = false, muted: boolean = false, stream?: MediaStream | null | undefined
 - we-avatar (LayoutVisualElement)
-  Props: image: string = '', hash: string = '', initials: string = '', icon: string = '', size?: 'xxs' | 'xs' | 'sm' | 'md' | 'lg' | 'xl' | 'xxl' | '{size-step}' | '{css-length}' | undefined, clickable: boolean = false, ringColor: string = '', ringWidth: string = '', edgeColor: string = '', shape: '' | 'tile' | 'circle' = '', fill: '' | 'vivid' = ''
+  Props: image: string = '', hash: string = '', initials: string = '', icon: string = '', size?: 'xxs' | 'xs' | 'sm' | 'md' | 'lg' | 'xl' | 'xxl' | '{size-step}' | '{css-length}' | undefined, clickable: boolean = false, ringColor: string = '', ringWidth: string = '', edgeColor: string = '', edgeWidth: string = '', shape: '' | 'tile' | 'circle' = '', fill: '' | 'vivid' = ''
 - we-badge (DesignSystemElement)
   Props: variant: 'soft' | 'solid' = 'soft', size: 'xs' | 'sm' | 'md' | 'lg' | 'xl' = 'md'
 - we-blockquote (DesignSystemElement)
 - we-button (DesignSystemElement)
   Props: variant: 'solid' | 'soft' | 'outline' | 'ghost' | 'bare' = 'solid', size: 'xs' | 'sm' | 'md' | 'lg' | 'xl' = 'md', text?: string | undefined, label: string = '', expanded?: boolean | undefined, pressed?: boolean | undefined, href?: string | undefined, disabled: boolean = false, loading: boolean = false, gradient: boolean = false, square: boolean = false, autofocus: boolean = false
 - we-checkbox (DesignSystemElement)
-  Props: checked: boolean = false, disabled: boolean = false, name: string = '', label: string = '', value: string = '', size: 'xs' | 'sm' | 'md' | 'lg' | 'xl' = 'md'
+  Props: checked: boolean = false, disabled: boolean = false, name: string = '', label: string = '', value: string = '', size: 'xs' | 'sm' | 'md' | 'lg' | 'xl' = 'md', variant: string = ''
 - we-code (DesignSystemElement)
   Props: block: boolean = false
 - we-color-picker (DesignSystemElement) — A colour, chosen from the theme's tokens or picked by hand.
@@ -70,7 +70,9 @@ turn rather than rise, and the spinner keeps turning, since a still spinner look
 - we-date-picker (DesignSystemElement)
   Props: value: string = '', showTime: boolean = false, placeholder: string = 'Select date', disabled: boolean = false, name: string = '', label: string = '', size: 'xs' | 'sm' | 'md' | 'lg' | 'xl' = 'md'
 - we-divider (LayoutElement)
-  Props: orientation: 'horizontal' | 'vertical' = 'horizontal', variant: 'solid' | 'dashed' | 'dotted' = 'solid', color?: string | undefined, thickness?: string | undefined
+  Props: orientation: 'horizontal' | 'vertical' = 'horizontal', variant: 'solid' | 'dashed' | 'dotted' | 'double' = 'solid', color?: string | undefined, thickness?: string | undefined
+- we-docked-drawer (DesignSystemElement)
+  Props: open: boolean = false, side: 'left' | 'right' | 'top' | 'bottom' = 'right', mode: 'overlay' | 'push' = 'overlay', label: string = ''
 - we-draggable (LayoutElement) — Makes whatever is inside it something that can be picked up and carried somewhere else.
 
 #### Why this exists as a primitive
@@ -244,7 +246,7 @@ development only.
 - we-input (DesignSystemElement)
   Props: value: string = '', max: string = '', min: string = '', maxlength: unknown = Infinity, minlength: number = 0, pattern: string = '', name: string = '', label: string = '', invalid: boolean = false, hint: string = '', step: string = '', placeholder: string = '', autocomplete: string = '', autofocus: boolean = false, disabled: boolean = false, required: boolean = false, readonly: boolean = false, type: string = 'text', revealable: boolean = false, size: 'xs' | 'sm' | 'md' | 'lg' | 'xl' = 'md'
 - we-link (DesignSystemElement)
-  Props: href: string = '', target: string = '', rel: string = '', download: string = '', label: string = '', disabled: boolean = false
+  Props: href: string = '', target: string = '', rel: string = '', download: string = '', label: string = '', disabled: boolean = false, variant: string = '', size: 'xs' | 'sm' | 'md' | 'lg' | 'xl' | '' = ''
 - we-live-cursor (DesignSystemElement)
   Props: name: string = '', hash: string = '', image: string = '', color: string = '', badge: boolean = false, speaking: boolean = false
 - we-location-picker (DesignSystemElement)
@@ -267,7 +269,7 @@ Supports selected and active states; `tone: 'danger'` marks a destructive item.
 - we-number (DesignSystemElement) — Displays a number, optionally abbreviated (1 200 → 1.2K, 1 500 000 → 1.5M).
   Props: value: number = 0, shorten: boolean = false, precision: number = 1, locale: string = 'en', formattedValue: string
 - we-number-input (DesignSystemElement)
-  Props: value: number | '' = 0, min: number = -Infinity, max: unknown = Infinity, step: number = 1, disabled: boolean = false, name: string = '', label: string = '', placeholder: string = '', size: 'xs' | 'sm' | 'md' | 'lg' | 'xl' = 'md'
+  Props: value: number | '' = 0, min: number = -Infinity, max: unknown = Infinity, step: number = 1, disabled: boolean = false, invalid: boolean = false, name: string = '', label: string = '', placeholder: string = '', size: 'xs' | 'sm' | 'md' | 'lg' | 'xl' = 'md'
 - we-pagination (DesignSystemElement)
   Props: page: number = 1, total: number = 1, siblings: number = 1, size: 'xs' | 'sm' | 'md' | 'lg' | 'xl' = 'md'
 - we-popover (LayoutElement) — Low-level floating panel anchored to a trigger element.
@@ -276,7 +278,7 @@ Use DropdownMenu component for dropdown menus.
 - we-progress-bar (DesignSystemElement)
   Props: value: number = 0, max: number = 100, size: 'xs' | 'sm' | 'md' | 'lg' | 'xl' = 'md', label: string = ''
 - we-radio (DesignSystemElement)
-  Props: checked: boolean = false, disabled: boolean = false, name: string = '', label: string = '', value: string = '', size: 'xs' | 'sm' | 'md' | 'lg' | 'xl' = 'md'
+  Props: checked: boolean = false, disabled: boolean = false, name: string = '', label: string = '', value: string = '', size: 'xs' | 'sm' | 'md' | 'lg' | 'xl' = 'md', variant: string = ''
 - we-resize-handle (LayoutElement) — A drag target that reports how far it has moved, and nothing else.
 
 #### Why it reports a delta rather than owning a size
@@ -304,7 +306,7 @@ div — not focusable, so there is no way to resize a panel from the keyboard. P
   Props: maxHeight: string = '', maxWidth: string = '', pin: '' | 'end' = '', jump: '' | 'start' | 'end' | 'both' = '', nearStart: number = 0, nearEnd: number = 0
 - we-select (DesignSystemElement) — Pick a single value from a list of options. Custom-rendered dropdown.
 Use for form fields, settings, filters. Set searchable=true for type-to-filter.
-  Props: options: SelectOption[] = [], value: string = '', placeholder: string = '', disabled: boolean = false, searchable: boolean = false, fit: boolean = false, variant: '' | 'token' = '', name: string = '', label: string = '', size: 'xs' | 'sm' | 'md' | 'lg' | 'xl' = 'md'
+  Props: options: SelectOption[] = [], value: string = '', placeholder: string = '', disabled: boolean = false, invalid: boolean = false, searchable: boolean = false, fit: boolean = false, variant: '' | 'token' = '', name: string = '', label: string = '', size: 'xs' | 'sm' | 'md' | 'lg' | 'xl' = 'md'
 - we-shape (DesignSystemElement) — A drawing made of paths, circles and rectangles: a mark, a wordmark, a badge, a divider's
 ornament — drawn rather than imported as a picture, so it takes the theme's colours and scales
 with its box.
@@ -312,7 +314,9 @@ with its box.
 #### Coordinates
 
 `viewBox` sets the drawing's own coordinates (default `0 0 100 100`), and the drawing scales to
-whatever box the element is given — `width`, `height` or `aspectRatio` as on any element. `fit`
+whatever box the element is given — `width`, `height` or `aspectRatio` as on any element. Given
+neither a width nor a height it is a glyph, sized as `we-icon` is: `size` (a name, a step, `text`
+for the size of the words around it, or a length), else the icon size its container publishes. `fit`
 says what happens when the box is a different shape: `contain` (default) keeps the drawing whole
 and centred, `cover` fills the box and crops, `stretch` distorts it to fit.
 
@@ -320,7 +324,8 @@ and centred, `cover` fills the box and crops, `stretch` distorts it to fit.
 
 Each mark's `fill` and `stroke` take a role, a scale position or CSS. A mark with neither is
 filled with the element's `color` (default `text`), so `color` and `tone` recolour a one-colour
-mark the way they recolour text.
+mark the way they recolour text. A mark written `currentColor` takes the shape's `color` where it
+has one, and otherwise the colour of the words around it.
 
 #### Marks from data
 
@@ -333,7 +338,7 @@ carrying anything but commands and numbers is refused.
 
 With a `label` the drawing is an image with that name; without one it is decoration and hidden
 from assistive technology.
-  Props: viewBox: string = '0 0 100 100', marks: ShapeMark[] = [], fit: 'contain' | 'cover' | 'stretch' = 'contain', label: string = ''
+  Props: viewBox: string = '0 0 100 100', marks: ShapeMark[] = [], fit: 'contain' | 'cover' | 'stretch' = 'contain', label: string = '', size: 'xs' | 'sm' | 'md' | 'lg' | 'xl' | 'text' | '{size-step}' | '{css-length}' = ''
 - we-skeleton (DesignSystemElement)
   Props: width: string = '100%', height: string = '20px', animation: 'pulse' | 'wave' = 'pulse'
 - we-slider (DesignSystemElement)
@@ -420,17 +425,23 @@ gesture. A sortable *inside* an overlay is unaffected — only the path between 
 item is considered.
   Props: direction: 'vertical' | 'horizontal' = 'vertical', gap: string = '', zone: string = '', group: string = '', locked: boolean = false
 - we-switch (DesignSystemElement)
-  Props: checked: boolean = false, disabled: boolean = false, name: string = '', label: string = '', value: string = '', size: 'xs' | 'sm' | 'md' | 'lg' | 'xl' = 'md', labelOff: string = '', labelOn: string = ''
+  Props: checked: boolean = false, disabled: boolean = false, name: string = '', label: string = '', value: string = '', size: 'xs' | 'sm' | 'md' | 'lg' | 'xl' = 'md', variant: string = '', labelOff: string = '', labelOn: string = ''
 - we-tab (DesignSystemElement)
   Props: key: string = '', selected: boolean = false, size: 'xs' | 'sm' | 'md' | 'lg' | 'xl' = 'md', disabled: boolean = false, label?: string | undefined, selectedProps?: Partial<DesignSystemProps> | undefined
+- we-table (DesignSystemElement)
+  Props: label: string = '', columns: string[] | string = [], fixed: boolean = false
+- we-table-cell (DesignSystemElement)
+  Props: numeric: boolean = false
+- we-table-row (DesignSystemElement)
+  Props: variant: '' | 'header', selected: boolean = false, checked: boolean = false
 - we-tabs (DesignSystemElement)
   Props: selectedKey: string = ''
 - we-tag (DesignSystemElement)
   Props: variant: 'soft' | 'solid' = 'soft', size: 'xs' | 'sm' | 'md' | 'lg' | 'xl' = 'md', dismissible: boolean = false
 - we-text (DesignSystemElement)
-  Props: text?: string | undefined, variant: '' | 'body' | 'label' | 'footnote' | 'subheading' | 'ingress' | 'heading-sm' | 'heading-md' | 'heading-lg' | 'heading-xl' | 'display' | 'overline' | 'caption' | 'title' | 'code' = '', tag: 'p' | 'span' | 'h1' | 'h2' | 'h3' | 'h4' | 'h5' | 'h6' | 'small' | 'b' | 'i' | 'label' | 'div' = 'span', inline: boolean = false, uppercase: boolean = false, italic: boolean = false, truncate: boolean = false, lines?: number | undefined, gradient: string = '', shine: boolean = false, loading: boolean = false, loadingWidth: string = '100%'
+  Props: text?: string | undefined, variant: '' | 'body' | 'label' | 'footnote' | 'subheading' | 'ingress' | 'heading-sm' | 'heading-md' | 'heading-lg' | 'heading-xl' | 'display' | 'overline' | 'eyebrow' | 'caption' | 'title' | 'code' = '', tag: 'p' | 'span' | 'h1' | 'h2' | 'h3' | 'h4' | 'h5' | 'h6' | 'small' | 'b' | 'i' | 'label' | 'div' = 'span', inline: boolean = false, uppercase: boolean = false, italic: boolean = false, truncate: boolean = false, lines?: number | undefined, gradient: string = '', shine: boolean = false, loading: boolean = false, loadingWidth: string = '100%'
 - we-textarea (DesignSystemElement)
-  Props: value: string = '', name: string = '', label: string = '', placeholder: string = '', rows: number = 3, maxlength: unknown = Infinity, minlength: number = 0, disabled: boolean = false, required: boolean = false, readonly: boolean = false, resize: 'none' | 'vertical' | 'horizontal' | 'both' = 'vertical', autoGrow: boolean = false, maxRows: number = 6, submitOnEnter: boolean = false, size: 'xs' | 'sm' | 'md' | 'lg' | 'xl' = 'md'
+  Props: value: string = '', name: string = '', label: string = '', placeholder: string = '', rows: number = 3, maxlength: unknown = Infinity, minlength: number = 0, disabled: boolean = false, invalid: boolean = false, required: boolean = false, readonly: boolean = false, resize: 'none' | 'vertical' | 'horizontal' | 'both' = 'vertical', autoGrow: boolean = false, maxRows: number = 6, submitOnEnter: boolean = false, size: 'xs' | 'sm' | 'md' | 'lg' | 'xl' = 'md'
 - we-timestamp (DesignSystemElement) — Displays a formatted or relative timestamp that self-updates each minute
 when `relative` is enabled.
   Props: value: string = '', relative: boolean = false, relativeStyle: 'long' | 'short' | 'narrow' = 'long', locale: string = 'en', glance: boolean = false, dayLabel: boolean = false, dateStyle: 'full' | 'long' | 'medium' | 'short' | null = null, timeStyle: 'full' | 'long' | 'medium' | 'short' | null = null, weekday: 'long' | 'short' | 'narrow' | null = null, year: 'numeric' | '2-digit' | null = null, month: 'numeric' | '2-digit' | 'long' | 'short' | 'narrow' | null = null, day: 'numeric' | '2-digit' | null = null, hour: 'numeric' | '2-digit' | null = null, minute: 'numeric' | '2-digit' | null = null, second: 'numeric' | '2-digit' | null = null, timeZone: string | null = null, hourCycle: 'h11' | 'h12' | 'h23' | 'h24' | null = null, formattedTime: string
@@ -509,25 +520,27 @@ The first phrase is drawn in full before anything types, so the line reads right
 
 @we/components:
 - AvatarStack
-  Props: avatars: AvatarInfo[], max?: number, size?: "xs" | "sm" | "md" | "lg" | "xl" | "xxs" | "xxl", overlap?: number, edge?: string, ringWidth?: string, styles?: Record<string, string | number>
-  AvatarInfo: { image?: string, hash?: string, initials?: string, icon?: string, tone?: "" | AvatarTone }
+  Props: avatars: AvatarInfo[], max?: number, size?: "xs" | "sm" | "md" | "lg" | "xl" | "xxl" | "xxs", overlap?: number, edge?: string, edgeWidth?: string, ringWidth?: string, styles?: Record<string, string | number>
+  AvatarInfo: { image?: string, hash?: string, initials?: string, icon?: string, tone?: (string & {}) | AvatarTone, bg?: string, color?: string }
 - Calendar
   Props: value?: string, events?: CalendarEvent[], onSelect?: ((date: string) => void), styles?: Record<string, string | number>
   CalendarEvent: { id?: string, date: string, label: string, color?: string }
 - Canvas (DesignSystemElement)
-  Props: artboard: { width: number; height: number; }, fit?: "none" | "scale" | "contain" | "stretch", onMeasure?: ((box: { width: number; height: number; scale: number; }) => void)
+  Props: dividers?: Dividers, artboard: { width: number; height: number; }, fit?: "none" | "scale" | "contain" | "stretch", onMeasure?: ((box: { width: number; height: number; scale: number; }) => void)
 - CaptureBar
   Props: children?: JSX.Element, kinds?: CaptureBarKind[], placeholder?: string, label?: string, recording?: boolean, locked?: boolean, elapsedMs?: number, levels?: number[], maxMs?: number, momentMs?: number, notice?: string, followKeyboard?: boolean, holdMs?: number, disabled?: boolean, onWords?: ((words: CaptureBarWords) => void), onVoiceStart?: (() => void), onVoiceLock?: (() => void), onVoiceSend?: (() => void), onVoiceCancel?: (() => void), onFiles?: ((files: CaptureBarFiles) => void), class?: string, styles?: Record<string, string | number>
 - CapturePad
   Props: children?: JSX.Element, kinds?: CapturePadKind[], label?: string, recording?: boolean, holdMs?: number, disabled?: boolean, onVoiceStart?: (() => void), onVoiceLock?: (() => void), onVoiceSend?: (() => void), onVoiceCancel?: (() => void), onFiles?: ((files: CapturePadFiles) => void), class?: string, styles?: Record<string, string | number>
 - Card (DesignSystemElement)
+  Props: dividers?: Dividers, variant?: string, size?: "xs" | "sm" | "md" | "lg" | "xl"
 - CodeEditor
   Props: code: string, language?: CodeEditorLanguage, readOnly?: boolean, onChange?: ((code: string) => void), onSave?: ((code: string) => void), maxHeight?: string, onReady?: ((api: { find: () => void; goTo: (offset: number) => void; }) => void), onSearchMatches?: ((result: { query: string; matches: number; capped: boolean; }) => void), styles?: Record<string, string | number>, flex?: string | number, flexShrink?: string | number, alignSelf?: string, width?: string, height?: string, minWidth?: string, minHeight?: string, maxWidth?: string, aspectRatio?: string, containerUnits?: boolean, position?: Position, top?: string, right?: string, bottom?: string, left?: string, zIndex?: ZIndexValue, display?: Display, overflow?: Overflow, overflowX?: Overflow, overflowY?: Overflow, scrollbarWidth?: ScrollbarWidth, scrollbarGutter?: ScrollbarGutter, zoom?: string | number, gridColumn?: string, gridRow?: string, gridArea?: string, scrollSnap?: string, scrollSnapAlign?: "none" | "start" | "center" | "end", verticalAlign?: "top" | "bottom" | "baseline" | "middle" | "text-top" | "text-bottom", userSelect?: "none" | "auto" | "text" | "all", m?: SpaceValue, mx?: SpaceValue, my?: SpaceValue, mt?: SpaceValue, mr?: SpaceValue, mb?: SpaceValue, ml?: SpaceValue
 - CollapsedContent
   Props: collapsed: boolean, onExpandClick?: (() => void), showToggle?: boolean, icon?: string, maxHeight?: string, fadeColor?: string, children?: JSX.Element, class?: string, styles?: Record<string, string | number>
 - Column (DesignSystemElement)
+  Props: dividers?: Dividers
 - Combobox (DesignSystemElement)
-  Props: options: string[] | ComboboxOption[], value?: string, placeholder?: string, size?: "xs" | "sm" | "md" | "lg" | "xl", onChange?: ((value: string) => void)
+  Props: options: string[] | ComboboxOption[], value?: string, placeholder?: string, size?: "xs" | "sm" | "md" | "lg" | "xl", onChange?: ((value: string) => void), dividers?: Dividers
   ComboboxOption: { label: string, value: string }
 - CountMark
   Props: icon: string, count?: number, mine?: boolean, size?: "xs" | "sm" | "md", countTone?: "text" | "glyph", countFirst?: boolean, emphasis?: "quiet" | "present", onPress?: (() => void), label?: string, disabled?: boolean, class?: string, styles?: Record<string, string | number>
@@ -543,17 +556,18 @@ The first phrase is drawn in full before anything types, so the line reads right
 - FlipCard
   Props: front?: JSX.Element, back?: JSX.Element, width?: string, height?: string, flipOnHover?: boolean, flipDuration?: string, wobbleOnHover?: boolean, wobbleDegree?: number, class?: string, styles?: Record<string, string | number>
 - Grid (DesignSystemElement)
-  Props: template?: string, columns?: number, minChildWidth?: string, rows?: string, childAspect?: string | number, onMeasure?: ((box: { width: number; height: number; }) => void), onArrange?: ((tiling: Tiling) => void)
+  Props: dividers?: Dividers, template?: string, columns?: number, minChildWidth?: string, rows?: string, childAspect?: string | number, onMeasure?: ((box: { width: number; height: number; }) => void), onArrange?: ((tiling: Tiling) => void)
 - ImageLightbox
   Props: srcs: string[], initialIndex: number, onClose: () => void
 - RecordForm
   Props: entity?: string, record?: string, fields?: string[], values?: { [field: string]: unknown; }, title?: string, saveLabel?: string, canvas?: string, at?: { x: number; y: number; }, link?: RecordFormLink, home?: string, nested?: boolean, modal?: boolean, onSaved?: ((id: string) => void), onCancel?: (() => void)
   RecordFormLink: { source: string, sourceType: string, target: string, targetType: string, sourceTitle: string, targetTitle: string }
 - Row (DesignSystemElement)
+  Props: dividers?: Dividers
 - Search (DesignSystemElement)
-  Props: placeholder?: string, value?: string, onSearch?: ((value: string) => void), debounce?: number
+  Props: dividers?: Dividers, placeholder?: string, value?: string, onSearch?: ((value: string) => void), debounce?: number
 - Select (DesignSystemElement)
-  Props: options: SelectOption[], value?: string, placeholder?: string, searchable?: boolean, label?: string, size?: "xs" | "sm" | "md" | "lg" | "xl", onChange?: ((value: string) => void)
+  Props: options: SelectOption[], value?: string, placeholder?: string, searchable?: boolean, label?: string, size?: "xs" | "sm" | "md" | "lg" | "xl", onChange?: ((value: string) => void), dividers?: Dividers
   SelectOption: { label: string, value: string, icon?: string, group?: string }
 - SignalControl
   Props: signalType: SignalTypeData, size?: "xs" | "sm" | "md", signals?: SignalData[], myDids?: readonly string[], onSignal?: ((value: number | null) => void), disabled?: boolean, preview?: boolean, class?: string, styles?: Record<string, string | number>

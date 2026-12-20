@@ -32,22 +32,11 @@
  *
  * Reads source text, not the composed tree: the finding is about a line an author edits.
  */
-import { readdir, readFile, stat, writeFile } from 'node:fs/promises';
+import { readFile, writeFile } from 'node:fs/promises';
 import { join, relative, resolve } from 'node:path';
 
+import { templateSources } from './auditSources';
 import { type FamilyStep, familySteps } from './familyRules';
-
-async function walkDir(dir: string): Promise<string[]> {
-  const out: string[] = [];
-  for (const entry of await readdir(dir, { withFileTypes: true })) {
-    if (entry.name === 'node_modules' || entry.name === 'dist' || entry.name.startsWith('.')) continue;
-    const full = join(dir, entry.name);
-    if (entry.isDirectory()) out.push(...(await walkDir(full)));
-    else if (entry.name.endsWith('.ts') && !entry.name.endsWith('.test.ts') && !entry.name.endsWith('.d.ts'))
-      out.push(full);
-  }
-  return out;
-}
 
 /** Fixtures that write every value on purpose, as in `audit:literals`. */
 const FIXTURES = [/\/schemas\/shell\/tests\//, /SchemaTests\.schema\.ts$/, /\/generated\//];
@@ -62,11 +51,7 @@ const roots = process.argv
   .map((a) => resolve(a));
 
 const files: string[] = [];
-for (const root of roots) {
-  const s = await stat(root).catch(() => null);
-  if (!s) continue;
-  files.push(...(s.isDirectory() ? await walkDir(root) : [root]));
-}
+files.push(...(await templateSources(roots)));
 
 const counts: Record<string, number> = {};
 const open = new Map<string, FamilyStep[]>();
@@ -127,7 +112,7 @@ console.log(
 );
 if (failed) {
   console.log(
-    '\nName the job (`gap: stack`, `p: item`, `r: control`) so a theme can reach it, or pin a step ' +
+    '\nName the job (`gap: peers`, `p: item`, `r: control`) so a theme can reach it, or pin a step ' +
       'that must stay one: `/* pinned: reason */` just before the prop. See docs/architecture/theming.md.',
   );
   process.exitCode = 1;

@@ -544,6 +544,8 @@ describe('tone on a layout component', () => {
     expect(resolveLineHeight('22px')).toBe(scaled('1.375rem'));
     expect(tokenVar('font-size', '1.2em')).toBe('1.2em');
     expect(resolveLineHeight('1.4')).toBe('1.4');
+    expect(resolveLineHeight('font')).toBe('normal');
+    expect(resolveLineHeight('normal')).toBe('var(--we-line-height-normal)');
     expect(tokenVar('space', '15px')).toBe('15px');
     expect(buildLayoutStyles({ fontSize: '12px' }, 'column')['font-size']).toBe(scaled('0.75rem'));
   });
@@ -557,5 +559,18 @@ describe('tone on a layout component', () => {
       'var(--we-space-200) var(--we-theme-gutter, var(--we-space-400)) var(--we-space-200) var(--we-theme-gutter, var(--we-space-400))',
     );
     expect(buildLayoutStyles({ p: 'surface' }, 'column').padding).toContain('--we-theme-surface-padding');
+  });
+});
+
+describe('an inverse surface', () => {
+  it('re-points the field roles inside a layout box whose bg is surface-inverse, and nowhere else', async () => {
+    const { buildLayoutStyles } = await import('./index');
+    const inverse = buildLayoutStyles({ bg: 'surface-inverse' }, 'column');
+    expect(inverse['--we-role-field']).toBe('var(--we-role-field-inverse)');
+    expect(inverse['--we-role-field-border']).toBe('var(--we-role-field-inverse-border)');
+    expect(inverse['--we-role-field-hover']).toBe('var(--we-role-field-inverse-hover)');
+    expect(inverse['--we-role-field-border-hover']).toBe('var(--we-role-field-inverse-border-hover)');
+    const card = buildLayoutStyles({ bg: 'surface' }, 'column');
+    expect(Object.keys(card).filter((key) => key.startsWith('--we-role-field'))).toEqual([]);
   });
 });

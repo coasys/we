@@ -1,4 +1,4 @@
-import { COMPONENT_THEME_KEYS } from '@we/tokens';
+import { COMPONENT_THEME_KEYS, COMPONENT_THEME_STATES } from '@we/tokens';
 import { describe, expect, it } from 'vitest';
 
 import type { ThemeOverrides } from '../src/types';
@@ -120,6 +120,7 @@ describe('a node-scoped theme', () => {
       controlRadius: '999px',
       surfaceRadius: '20px',
       inputRadius: '14px',
+      itemRadius: '6px',
       avatarRadius: '999px',
       borderWidth: '1px',
       stateDuration: '120ms',
@@ -167,6 +168,7 @@ describe('a node-scoped theme', () => {
       borderStyle: 'dashed',
       borderSides: 'bottom',
       textTransform: 'uppercase',
+      fontStyle: 'italic',
       fontFamily: 'heading',
       fontWeight: '600',
       fill: 'accent',
@@ -177,6 +179,43 @@ describe('a node-scoped theme', () => {
     const one = Object.fromEntries(COMPONENT_THEME_KEYS.map((key) => [key, SAMPLE[key] ?? '1px'] as const));
     const theme = { components: { button: { ...one, sizes: { sm: one }, variants: { soft: one } } } };
     expect(validateStructure(themed(theme)).errors).toEqual([]);
+  });
+
+  it('accepts every state a component can be themed in, checked beside selected', () => {
+    const look = { fill: 'accent-soft', text: 'text', border: 'border', borderWidth: '1px', shadow: 'sm' };
+    const states = Object.fromEntries(COMPONENT_THEME_STATES.map((state) => [state, look] as const));
+    expect(states).toHaveProperty('checked');
+    const theme = { components: { 'table-row': { ...states, variants: { header: states } } } };
+    expect(validateStructure(themed(theme)).errors).toEqual([]);
+  });
+
+  it("accepts a field's invalid state, and a type role or variant the theme names", () => {
+    const theme = {
+      roles: { alarm: '#be1e2d' },
+      typeStyles: { kicker: { weight: 700, color: 'alarm' } },
+      components: {
+        input: { invalid: { border: 'alarm', fill: 'danger-soft', text: 'danger-text', shadow: '0 0 0 3px alarm' } },
+        select: { variants: { quiet: { invalid: { border: 'danger' } } } },
+        button: { type: 'kicker', variants: { pill: { radius: 'pill' } } },
+      },
+    };
+    expect(validateStructure(themed(theme)).errors).toEqual([]);
+    expect(validateStructure(themed({ components: { button: { type: 'kicker' } } })).valid).toBe(false);
+  });
+
+  it("accepts a variant's own sizes and parts where a component reads them, and refuses them elsewhere", () => {
+    const theme = {
+      components: {
+        card: { variants: { today: { sizes: { sm: { padding: '6px' } } } } },
+        switch: { variants: { compact: { parts: { thumb: { width: '10px' } } } } },
+      },
+    };
+    expect(validateStructure(themed(theme)).errors).toEqual([]);
+    const elsewhere = validateStructure(
+      themed({ components: { button: { variants: { soft: { sizes: { sm: { padding: '4px' } } } } } } }),
+    );
+    expect(elsewhere.valid).toBe(false);
+    expect(JSON.stringify(elsewhere.errors)).toContain('components.button.variants.soft.sizes');
   });
 
   it('refuses a value the theme writer would drop, saying where and why', () => {
@@ -222,8 +261,14 @@ describe('a node-scoped theme', () => {
     expect(errors.map((e) => e.message).join(' ')).toContain('glow');
   });
 
-  it('refuses a role name the token table does not define', () => {
-    expect(validateStructure(themed({ roles: { sparkle: '#fff' } })).valid).toBe(false);
+  it('takes a name the token table does not define as a colour of its own', () => {
+    expect(validateStructure(themed({ roles: { sparkle: '#fff', wash: 'accent-50' } })).valid).toBe(true);
+  });
+
+  it('refuses a colour name a template could not write, and a pin that is no colour', () => {
+    expect(validateStructure(themed({ roles: { navy: '#fff' } })).valid).toBe(false);
+    expect(validateStructure(themed({ roles: { 'teal-400': '#fff' } })).valid).toBe(false);
+    expect(validateStructure(themed({ roles: { sparkle: 'glittery' } })).valid).toBe(false);
   });
 
   it('refuses a value of the wrong type', () => {

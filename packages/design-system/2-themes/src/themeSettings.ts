@@ -69,12 +69,13 @@ export const SPECIAL_SETTING_DOCS: Record<Exclude<SpecialSetting, 'schemaVersion
   motion:
     "The theme's own duration for each transition step (`'100'`…`'500'`) and its curves (`standard`, `out`, `in`), over `animationSpeed`.",
   shadows:
-    "The theme's own shadow for each step (`sm`, `md`, `lg`, `xl`), layers included, and `surface`, the one a resting surface wears.",
+    "The theme's own shadow for each step (`xs` to `xxl`) and each side (`left`, `right`, `top`, `bottom`, cast off that side only), layers included, and `surface`, the one a resting surface wears.",
   stateSteps:
     'How far a fill moves under the pointer (`hover`) and when pressed (`active`), as OKLCH lightness 0–0.3; 0.05 and 0.09 unset.',
   scrollbar:
     'The scrollbar every scroll region draws: `width`, `thumb`, `thumbHover`, `track` (roles or colours), `radius`, `inset`.',
-  gradients: "The theme's own gradients by name — `accent`, which `bg: 'gradient-accent'` draws.",
+  gradients:
+    "The theme's own gradients by name, which `bg: 'gradient-<name>'` and a component's `fill` draw: `accent` (drawn from the accent hue unless given) and any others; roles and ramp positions (`teal-400`) inside are the theme's colours.",
   components: 'One component apart from its family, by its registered name, with the family keys.',
   light: 'What differs on the light side of a two-sided theme.',
   dark: 'What differs on the dark side.',
@@ -251,6 +252,11 @@ export const THEME_SETTINGS: { [K in DirectSetting]: ThemeSetting<K> } = {
   },
   inputRadius: { doc: 'Fields, selects, pickers.', variable: '--we-theme-input-radius', read: asString },
   avatarRadius: { doc: 'Avatars. `50%` (a circle) unless set.', variable: '--we-theme-avatar-radius', read: asString },
+  itemRadius: {
+    doc: "A list row's or menu entry's corners, `r: 'item'`. Step 300 unless set.",
+    variable: '--we-theme-item-radius',
+    read: asString,
+  },
 
   // Density
   spacingScale: { doc: 'Multiplies the spacing tokens, apart from type.', variable: '--we-theme-spacing-scale' },

@@ -22,6 +22,7 @@ import {
   previewDisplay,
   roleVar,
   setThemeLive,
+  themeNames,
   themeParametersToStyle,
   withThemeSide,
 } from '@we/schema-shared';
@@ -191,6 +192,12 @@ const CASE_OPTIONS = [
   { value: 'uppercase', label: 'Capitals' },
 ];
 
+const SLANT_OPTIONS = [
+  { value: '', label: 'Default' },
+  { value: 'normal', label: 'Upright' },
+  { value: 'italic', label: 'Italic' },
+];
+
 /** The foregrounds a type role or a component's words can take — roles, so contrast is measured. */
 const TEXT_ROLE_OPTIONS = [
   { value: '', label: 'Default' },
@@ -221,9 +228,16 @@ const BORDER_ROLE_OPTIONS = [
 const SHADOW_OPTIONS = [
   { value: '', label: 'Default' },
   { value: 'none', label: 'None' },
+  { value: 'xs', label: 'Hairline' },
   { value: 'sm', label: 'Small' },
   { value: 'md', label: 'Medium' },
   { value: 'lg', label: 'Large' },
+  { value: 'xl', label: 'Extra large' },
+  { value: 'xxl', label: 'Deepest' },
+  { value: 'left', label: 'Cast left' },
+  { value: 'right', label: 'Cast right' },
+  { value: 'top', label: 'Cast up' },
+  { value: 'bottom', label: 'Cast down' },
   { value: 'glow', label: 'Glow' },
 ];
 
@@ -242,7 +256,9 @@ const TYPE_ROLE_LABELS: Record<TypeRole, string> = {
   control: 'Control',
   badge: 'Badge',
   overline: 'Overline',
+  eyebrow: 'Eyebrow',
   caption: 'Caption',
+  footnote: 'Footnote',
   title: 'Title',
   code: 'Code',
 };
@@ -328,9 +344,20 @@ const ROLE_GROUPS: { label: string; hint: string; roles: { role: ThemeRole; labe
       { role: 'itemHover', label: 'Hover', hint: 'A row or a cell under the pointer.' },
       { role: 'selected', label: 'Selected', hint: 'The chosen item — a menu entry, a tab, a day, a page.' },
       { role: 'onSelected', label: 'On selected', hint: 'The words on the chosen item.' },
+      {
+        role: 'checked',
+        label: 'Checked',
+        hint: 'A row ticked for a bulk action, beside the one chosen. The selected colour unless set.',
+      },
+      { role: 'onChecked', label: 'On checked', hint: 'The words on a checked row.' },
       { role: 'textSelection', label: 'Text selection', hint: 'Text somebody has selected with the pointer.' },
       { role: 'textSelectionText', label: 'Selected text', hint: "Selected text's own colour, unless set." },
       { role: 'caret', label: 'Text cursor', hint: 'The cursor in a field. The text colour unless set.' },
+      {
+        role: 'placeholder',
+        label: 'Placeholder',
+        hint: 'The words in an empty field that say what goes there. The faint text unless set.',
+      },
     ],
   },
   {
@@ -396,6 +423,11 @@ const ROLE_GROUPS: { label: string; hint: string; roles: { role: ThemeRole; labe
         label: 'On inverse',
         hint: 'Text on the inverse surface — a tooltip. Holds its lightness in both light and dark.',
       },
+      {
+        role: 'onInverseMuted',
+        label: 'Muted on inverse',
+        hint: 'Secondary text on the inverse surface — a note in a dark band. On inverse, a step quieter.',
+      },
     ],
   },
   {
@@ -435,6 +467,11 @@ const ROLE_GROUPS: { label: string; hint: string; roles: { role: ThemeRole; labe
       },
       { role: 'fieldBorder', label: 'Field edge', hint: "The outline of an input, a select, a picker's trigger." },
       { role: 'fieldBorderHover', label: 'Field edge, hover', hint: 'The same, under the pointer.' },
+      {
+        role: 'fieldInverseBorder',
+        label: 'Field edge on inverse',
+        hint: 'The outline of a field inside an inverse surface. The field edge unless set.',
+      },
     ],
   },
   {
@@ -457,6 +494,11 @@ const ROLE_GROUPS: { label: string; hint: string; roles: { role: ThemeRole; labe
         role: 'surfaceInverse',
         label: 'Inverse surface',
         hint: 'A surface deliberately opposite to the page — a tooltip. Measured from the page, so it stays clear of it in a dark theme too.',
+      },
+      {
+        role: 'fieldInverse',
+        label: 'Field on inverse',
+        hint: "A field inside an inverse surface — a dark band's email box. The field unless set.",
       },
       { role: 'overlay', label: 'Scrim', hint: 'The dimming behind a modal or drawer. Carries its own transparency.' },
       {
@@ -507,6 +549,8 @@ const CONTRAST_PAIRS: { fg: ThemeRole; bg: ThemeRole; level: ContrastLevel; what
   { fg: 'accentText', bg: 'surface', level: 'body', what: 'Accent text on a card' },
   { fg: 'accentText', bg: 'accentSoft', level: 'body', what: 'Accent text on its own tint' },
   { fg: 'onInverse', bg: 'surfaceInverse', level: 'body', what: 'Tooltip text' },
+  { fg: 'onInverseMuted', bg: 'surfaceInverse', level: 'ui', what: 'Muted text on an inverse surface' },
+  { fg: 'onChecked', bg: 'checked', level: 'body', what: 'Words on a checked row' },
   { fg: 'dangerText', bg: 'dangerSoft', level: 'body', what: 'Danger text on its tint' },
   { fg: 'dangerText', bg: 'surface', level: 'body', what: 'Danger text on a card' },
   { fg: 'successText', bg: 'successSoft', level: 'body', what: 'Success text on its tint' },
@@ -1079,7 +1123,20 @@ export function ThemePanel() {
     setOverride('palette', pruned({ ...overrides().palette, ...change }));
   }
 
-  function setTypeStyle(role: TypeRole, key: keyof TypeStyle, value: string | undefined) {
+  /*
+    What the theme names for itself, offered beside the built-in names: its type roles in the text
+    styles (each styled like a built-in one, and offered as a component's text style), and its colours
+    in every colour list.
+  */
+  const ownNames = createMemo(() => themeNames(overrides()));
+  const typeRoles = () => [...TYPE_ROLES, ...ownNames().typeRoles];
+  const typeRoleLabel = (role: string) => TYPE_ROLE_LABELS[role as TypeRole] ?? role;
+  const withOwnColours = (options: { value: string; label: string }[]) => [
+    ...options,
+    ...[...ownNames().colors].map((name) => ({ value: name, label: name })),
+  ];
+
+  function setTypeStyle(role: string, key: keyof TypeStyle, value: string | undefined) {
     const current = overrides().typeStyles ?? {};
     const next = pruned({ ...current, [role]: pruned({ ...current[role], [key]: value }) });
     setOverride('typeStyles', next);
@@ -2337,10 +2394,10 @@ export function ThemePanel() {
                 The kinds of text, each set once and reached wherever it is drawn — a heading in a
                 template, in markdown and in a post alike. Unset keeps each component's own.
               */}
-              <For each={[...TYPE_ROLES]}>
+              <For each={typeRoles()}>
                 {(role) => (
                   <Column gap="200">
-                    <Subheading>{TYPE_ROLE_LABELS[role]}</Subheading>
+                    <Subheading>{typeRoleLabel(role)}</Subheading>
                     <Show when={role !== 'heading'}>
                       {choiceRow(
                         'Size',
@@ -2377,9 +2434,16 @@ export function ThemePanel() {
                       () => setTypeStyle(role, 'textTransform', undefined),
                     )}
                     {choiceRow(
+                      'Slant',
+                      () => overrides().typeStyles?.[role]?.fontStyle ?? '',
+                      SLANT_OPTIONS,
+                      (v) => setTypeStyle(role, 'fontStyle', v),
+                      () => setTypeStyle(role, 'fontStyle', undefined),
+                    )}
+                    {choiceRow(
                       'Colour',
                       () => overrides().typeStyles?.[role]?.color ?? '',
-                      TEXT_ROLE_OPTIONS,
+                      withOwnColours(TEXT_ROLE_OPTIONS),
                       (v) => setTypeStyle(role, 'color', v),
                       () => setTypeStyle(role, 'color', undefined),
                     )}
@@ -2569,7 +2633,7 @@ export function ThemePanel() {
                   () => overrides().components?.[component()]?.type ?? '',
                   [
                     { value: '', label: 'Default' },
-                    ...TYPE_ROLES.map((role) => ({ value: role, label: TYPE_ROLE_LABELS[role] })),
+                    ...typeRoles().map((role) => ({ value: role, label: typeRoleLabel(role) })),
                   ],
                   (v) => setComponentKey('type', v),
                   () => setComponentKey('type', undefined),
@@ -2577,21 +2641,21 @@ export function ThemePanel() {
                 {choiceRow(
                   'Fill colour',
                   () => overrides().components?.[component()]?.fill ?? '',
-                  FILL_ROLE_OPTIONS,
+                  withOwnColours(FILL_ROLE_OPTIONS),
                   (v) => setComponentKey('fill', v),
                   () => setComponentKey('fill', undefined),
                 )}
                 {choiceRow(
                   'Text colour',
                   () => overrides().components?.[component()]?.text ?? '',
-                  TEXT_ROLE_OPTIONS,
+                  withOwnColours(TEXT_ROLE_OPTIONS),
                   (v) => setComponentKey('text', v),
                   () => setComponentKey('text', undefined),
                 )}
                 {choiceRow(
                   'Border colour',
                   () => overrides().components?.[component()]?.border ?? '',
-                  BORDER_ROLE_OPTIONS,
+                  withOwnColours(BORDER_ROLE_OPTIONS),
                   (v) => setComponentKey('border', v),
                   () => setComponentKey('border', undefined),
                 )}

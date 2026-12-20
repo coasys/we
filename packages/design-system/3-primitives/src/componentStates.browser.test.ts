@@ -124,6 +124,18 @@ describe('the selected state', () => {
     expect(off['background-color']).toBe(RESTING);
   });
 
+  it("a theme's selected shadow reaches the current menu item, though its selected look sets none", async () => {
+    const edge = 'rgb(45, 212, 191) 2px 0px 0px 0px inset';
+    const [on, off] = await render(
+      '<we-menu-item id="on" selected>One</we-menu-item><we-menu-item id="off">Two</we-menu-item>',
+      { '--we-theme-menu-item-selected-shadow': 'inset 2px 0 0 rgb(45, 212, 191)' },
+      reads,
+      ['box-shadow'],
+    );
+    expect(on['box-shadow']).toBe(edge);
+    expect(off['box-shadow']).toBe('none');
+  });
+
   it("a theme's selected fill reaches a toggle that is on, at rest and under the pointer", async () => {
     const theme = { '--we-theme-button--ghost-fill': RESTING, '--we-theme-button-selected-fill': CHOSEN };
     const [on, off] = await render(

@@ -1,12 +1,13 @@
 import type { DesignSystemProps } from '@we/design-types';
 import { safeHref } from '@we/design-utils';
-import { FOCUS_OUTLINE } from '@we/tokens';
+import { componentChain, FOCUS_OUTLINE } from '@we/tokens';
 import { css, html, nothing, unsafeCSS } from 'lit';
 import { customElement, property } from 'lit/decorators.js';
 import { styleMap } from 'lit/directives/style-map.js';
 
 import { DesignSystemElement } from '../shared/design-system-element';
 import sharedStyles from '../shared/styles';
+import type { ComponentSize } from '../types';
 
 const DEFAULT_PROPS: Partial<DesignSystemProps> = {
   display: 'inline',
@@ -21,6 +22,13 @@ const DEFAULT_PROPS: Partial<DesignSystemProps> = {
   textDecoration: 'var(--we-prose-link-decoration, none)' as DesignSystemProps['textDecoration'],
 };
 
+/** The theme's chain for each key the host carries: its value for the link's size, then for every link. */
+const HOST_TYPE = {
+  fontSize: unsafeCSS(componentChain('link', 'fontSize', null)),
+  lineHeight: unsafeCSS(componentChain('link', 'lineHeight', null)),
+  fontFamily: unsafeCSS(componentChain('link', 'fontFamily', null)),
+};
+
 const styles = css`
   /*
     Inline on the outside as well as the inside. A link sits in a sentence; the host's shared default
@@ -30,6 +38,30 @@ const styles = css`
   */
   :host {
     --we-link-host-display: inline;
+  }
+
+  /*
+    The link's size, leading and face are the host's, and the anchor inherits them.
+
+    In a flex or grid row the host is a block, and a block's line is at least its own strut: the
+    font and line height the host has. With the theme's link type on the anchor alone, the host kept
+    the body's, so a link set at 12px on 16px leading still stood a body line tall and made its row
+    too tall. Copying the keys onto the host as well would have compounded them: an em size applied
+    twice, once to the host and again to the anchor inside it. So the chain the design system writes
+    for the anchor (the node's own value, the theme's for its size, the theme's for every link) is
+    read here instead, and the anchor takes the result as it is. With nothing set, each ends unset
+    and is inherited, as before.
+  */
+  :host {
+    font-size: var(--we-link-font-size, ${HOST_TYPE.fontSize});
+    line-height: var(--we-link-line-height, ${HOST_TYPE.lineHeight});
+    font-family: var(--we-link-font-family, ${HOST_TYPE.fontFamily});
+  }
+
+  :host [part='base'] {
+    font-size: inherit;
+    line-height: inherit;
+    font-family: inherit;
   }
 
   /*
@@ -83,6 +115,17 @@ export default class Link extends DesignSystemElement {
    */
   @property({ type: String }) label = '';
   @property({ type: Boolean, reflect: true }) disabled = false;
+  /**
+   * A kind of link the theme names: `components.link.variants.<name>` (`'quiet'`, `'nav'`), its
+   * colour, type and line ahead of the link's own. A link has no built-in variants; a name the theme
+   * does not give draws the plain link.
+   */
+  @property({ type: String, reflect: true }) variant = '';
+  /**
+   * A size of link: `components.link.sizes.<xs…xl>`, its type ahead of the link's own and behind a
+   * variant's. Unset, a link takes the size of the words around it.
+   */
+  @property({ type: String, reflect: true }) size: ComponentSize | '' = '';
   @property({ type: Object }) styles?: Record<string, string | number | undefined>;
 
   static getDefaultProps() {

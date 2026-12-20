@@ -1,6 +1,6 @@
 {
   "catalog": "core",
-  "version": "1.30.0",
+  "version": "1.38.0",
   "note": "The core catalog: every element a template may name and its props, the design-system props, token names, theme parameters and transitions. Generated from the design system’s declarations; the version is stepped by what changed. Do not edit.",
   "elements": {
     "AudioDisplay": {
@@ -20,10 +20,11 @@
       "props": {
         "avatars": { "type": "string" },
         "edge": { "type": "string" },
+        "edgeWidth": { "type": "string" },
         "max": { "type": "number" },
         "overlap": { "type": "number" },
         "ringWidth": { "type": "string" },
-        "size": { "type": "string", "values": ["xs", "sm", "md", "lg", "xl", "xxs", "xxl"] },
+        "size": { "type": "string", "values": ["xs", "sm", "md", "lg", "xl", "xxl", "xxs"] },
         "styles": { "type": "string" }
       }
     },
@@ -82,6 +83,7 @@
       "layers": ["layout", "visual", "flex", "typography", "state"],
       "props": {
         "artboard": { "type": "unknown" },
+        "dividers": { "type": "string|boolean" },
         "fit": { "type": "string", "values": ["none", "scale", "contain", "stretch"] },
         "onMeasure": { "type": "function" }
       }
@@ -133,7 +135,15 @@
         "styles": { "type": "string" }
       }
     },
-    "Card": { "kind": "component", "layers": ["layout", "visual", "flex", "typography", "state"], "props": {} },
+    "Card": {
+      "kind": "component",
+      "layers": ["layout", "visual", "flex", "typography", "state"],
+      "props": {
+        "dividers": { "type": "string|boolean" },
+        "size": { "type": "string", "values": ["xs", "sm", "md", "lg", "xl"] },
+        "variant": { "type": "string" }
+      }
+    },
     "CodeDisplay": {
       "kind": "component",
       "layers": [],
@@ -209,11 +219,16 @@
         "styles": { "type": "string" }
       }
     },
-    "Column": { "kind": "component", "layers": ["layout", "visual", "flex", "typography", "state"], "props": {} },
+    "Column": {
+      "kind": "component",
+      "layers": ["layout", "visual", "flex", "typography", "state"],
+      "props": { "dividers": { "type": "string|boolean" } }
+    },
     "Combobox": {
       "kind": "component",
       "layers": ["layout", "visual", "flex", "typography", "state"],
       "props": {
+        "dividers": { "type": "string|boolean" },
         "onChange": { "type": "function" },
         "options": { "type": "unknown" },
         "placeholder": { "type": "string" },
@@ -365,6 +380,7 @@
       "props": {
         "childAspect": { "type": "string|number" },
         "columns": { "type": "number" },
+        "dividers": { "type": "string|boolean" },
         "minChildWidth": { "type": "string" },
         "onArrange": { "type": "function" },
         "onMeasure": { "type": "function" },
@@ -431,12 +447,17 @@
         "values": { "type": "unknown" }
       }
     },
-    "Row": { "kind": "component", "layers": ["layout", "visual", "flex", "typography", "state"], "props": {} },
+    "Row": {
+      "kind": "component",
+      "layers": ["layout", "visual", "flex", "typography", "state"],
+      "props": { "dividers": { "type": "string|boolean" } }
+    },
     "Search": {
       "kind": "component",
       "layers": ["layout", "visual", "flex", "typography", "state"],
       "props": {
         "debounce": { "type": "number" },
+        "dividers": { "type": "string|boolean" },
         "onSearch": { "type": "function" },
         "placeholder": { "type": "string" },
         "value": { "type": "string" }
@@ -446,6 +467,7 @@
       "kind": "component",
       "layers": ["layout", "visual", "flex", "typography", "state"],
       "props": {
+        "dividers": { "type": "string|boolean" },
         "label": { "type": "string" },
         "onChange": { "type": "function" },
         "options": { "type": "string" },
@@ -546,6 +568,7 @@
       "props": {
         "clickable": { "type": "boolean" },
         "edgeColor": { "type": "string" },
+        "edgeWidth": { "type": "string" },
         "fill": { "type": "string", "values": ["", "vivid"] },
         "hash": { "type": "string" },
         "icon": { "type": "string" },
@@ -600,7 +623,8 @@
         "label": { "type": "string" },
         "name": { "type": "string" },
         "size": { "type": "string", "values": ["xs", "sm", "md", "lg", "xl"] },
-        "value": { "type": "string" }
+        "value": { "type": "string" },
+        "variant": { "type": "string" }
       }
     },
     "we-code": {
@@ -642,7 +666,17 @@
         "color": { "type": "string" },
         "orientation": { "type": "string", "values": ["horizontal", "vertical"] },
         "thickness": { "type": "string" },
-        "variant": { "type": "string", "values": ["solid", "dashed", "dotted"] }
+        "variant": { "type": "string", "values": ["solid", "dashed", "dotted", "double"] }
+      }
+    },
+    "we-docked-drawer": {
+      "kind": "primitive",
+      "layers": ["layout", "visual", "flex", "typography", "state"],
+      "props": {
+        "label": { "type": "string" },
+        "mode": { "type": "string", "values": ["overlay", "push"] },
+        "open": { "type": "boolean" },
+        "side": { "type": "string", "values": ["left", "right", "top", "bottom"] }
       }
     },
     "we-draggable": {
@@ -805,7 +839,9 @@
         "href": { "type": "string" },
         "label": { "type": "string" },
         "rel": { "type": "string" },
-        "target": { "type": "string" }
+        "size": { "type": "string", "values": ["xs", "sm", "md", "lg", "xl", ""] },
+        "target": { "type": "string" },
+        "variant": { "type": "string" }
       }
     },
     "we-live-cursor": {
@@ -896,6 +932,7 @@
       "layers": ["layout", "visual", "flex", "typography", "state"],
       "props": {
         "disabled": { "type": "boolean" },
+        "invalid": { "type": "boolean" },
         "label": { "type": "string" },
         "max": { "type": "unknown" },
         "min": { "type": "number" },
@@ -961,7 +998,8 @@
         "label": { "type": "string" },
         "name": { "type": "string" },
         "size": { "type": "string", "values": ["xs", "sm", "md", "lg", "xl"] },
-        "value": { "type": "string" }
+        "value": { "type": "string" },
+        "variant": { "type": "string" }
       }
     },
     "we-resize-handle": {
@@ -993,6 +1031,7 @@
       "props": {
         "disabled": { "type": "boolean" },
         "fit": { "type": "boolean" },
+        "invalid": { "type": "boolean" },
         "label": { "type": "string" },
         "name": { "type": "string" },
         "options": { "type": "string" },
@@ -1010,6 +1049,7 @@
         "fit": { "type": "string", "values": ["contain", "cover", "stretch"] },
         "label": { "type": "string" },
         "marks": { "type": "string" },
+        "size": { "type": "string", "values": ["xs", "sm", "md", "lg", "xl", "text", "{size-step}", "{css-length}"] },
         "viewBox": { "type": "string" }
       }
     },
@@ -1062,7 +1102,8 @@
         "labelOn": { "type": "string" },
         "name": { "type": "string" },
         "size": { "type": "string", "values": ["xs", "sm", "md", "lg", "xl"] },
-        "value": { "type": "string" }
+        "value": { "type": "string" },
+        "variant": { "type": "string" }
       }
     },
     "we-tab": {
@@ -1075,6 +1116,25 @@
         "selected": { "type": "boolean" },
         "selectedProps": { "type": "string" },
         "size": { "type": "string", "values": ["xs", "sm", "md", "lg", "xl"] }
+      }
+    },
+    "we-table": {
+      "kind": "primitive",
+      "layers": ["layout", "visual", "flex", "typography", "state"],
+      "props": { "columns": { "type": "string" }, "fixed": { "type": "boolean" }, "label": { "type": "string" } }
+    },
+    "we-table-cell": {
+      "kind": "primitive",
+      "layers": ["layout", "visual", "flex", "typography", "state"],
+      "props": { "numeric": { "type": "boolean" } }
+    },
+    "we-table-row": {
+      "kind": "primitive",
+      "layers": ["layout", "visual", "flex", "typography", "state"],
+      "props": {
+        "checked": { "type": "boolean" },
+        "selected": { "type": "boolean" },
+        "variant": { "type": "string", "values": ["", "header"] }
       }
     },
     "we-tabs": {
@@ -1124,6 +1184,7 @@
             "heading-xl",
             "display",
             "overline",
+            "eyebrow",
             "caption",
             "title",
             "code"
@@ -1137,6 +1198,7 @@
       "props": {
         "autoGrow": { "type": "boolean" },
         "disabled": { "type": "boolean" },
+        "invalid": { "type": "boolean" },
         "label": { "type": "string" },
         "maxlength": { "type": "unknown" },
         "maxRows": { "type": "number" },
@@ -1438,12 +1500,18 @@
       "300",
       "350",
       "400",
+      "450",
       "50",
       "500",
+      "550",
       "600",
+      "650",
       "700",
+      "750",
       "800",
+      "850",
       "900",
+      "950",
       "base"
     ],
     "font.weight": [
@@ -1465,6 +1533,7 @@
     "radius": [
       "0",
       "100",
+      "1000",
       "150",
       "200",
       "250",
@@ -1472,28 +1541,37 @@
       "350",
       "400",
       "450",
+      "50",
       "500",
       "550",
       "600",
       "650",
       "700",
+      "750",
       "800",
+      "850",
       "900",
+      "950",
       "full",
       "pill"
     ],
     "RAMP": ["dark", "light"],
-    "shadow": ["lg", "md", "sm", "xl"],
+    "shadow": ["bottom", "left", "lg", "md", "right", "sm", "top", "xl", "xs", "xxl"],
     "size": [
+      "100",
       "1000",
       "1050",
       "1100",
       "1150",
       "1200",
       "1400",
+      "150",
       "1600",
+      "175",
       "1800",
+      "200",
       "2000",
+      "225",
       "250",
       "275",
       "300",
@@ -1568,6 +1646,7 @@
     "borderHover",
     "borderStrong",
     "caret",
+    "checked",
     "chrome",
     "controlSurface",
     "cyan",
@@ -1587,6 +1666,10 @@
     "fieldBorder",
     "fieldBorderHover",
     "fieldHover",
+    "fieldInverse",
+    "fieldInverseBorder",
+    "fieldInverseBorderHover",
+    "fieldInverseHover",
     "focus",
     "focusGap",
     "green",
@@ -1611,10 +1694,12 @@
     "onAccent",
     "onAccentMuted",
     "onBlue",
+    "onChecked",
     "onCyan",
     "onDanger",
     "onGreen",
     "onInverse",
+    "onInverseMuted",
     "onLime",
     "onNeutral",
     "onOrange",
@@ -1640,6 +1725,7 @@
     "pinkHover",
     "pinkSoft",
     "pinkText",
+    "placeholder",
     "purple",
     "purpleActive",
     "purpleBorder",
@@ -1727,6 +1813,7 @@
     "inputRadius",
     "itemPaddingX",
     "itemPaddingY",
+    "itemRadius",
     "letterSpacing",
     "light",
     "lightnessCeiling",

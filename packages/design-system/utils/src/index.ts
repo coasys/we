@@ -3,6 +3,7 @@ import {
   borderWidths,
   color,
   font,
+  FONT_OWN_LEADING,
   GLOW_SHADOW,
   opacity as opacityScale,
   radius,
@@ -12,23 +13,28 @@ import {
   space,
   surfaceImageRoleOf,
   surfaceImageVar,
+  surfaceRoleVariables,
   textLength,
   type Tier,
   TIERS,
   toneVariables,
 } from '@we/tokens';
 
+import { colourWords, isNamedColourShape } from './namedColours';
 import { dataUriToBlob } from './saveFile';
 import { tierQuery } from './surface';
 
 export * from './color';
 export * from './colorValue';
+export * from './dividers';
 export * from './fileHold';
 export * from './hoverGroups';
+export * from './namedColours';
 export * from './propValues';
 export * from './record';
 export * from './safeHref';
 export * from './saveFile';
+export * from './scaleSteps';
 export * from './surface';
 export * from './tiling';
 
@@ -406,6 +412,7 @@ export function resolveOpacity(value?: number | string): string | undefined {
 const lineHeightToken = makeTokenResolver(new Set(Object.keys(font.lineHeight)), 'line-height');
 /** Resolves lineHeight: a token → its variable; a pixel leading follows the text size with the text it spaces. */
 export const resolveLineHeight = (value?: string): string | undefined => {
+  if (value === FONT_OWN_LEADING) return 'normal';
   const resolved = lineHeightToken(value);
   return resolved === undefined ? undefined : textLength(resolved);
 };
@@ -557,6 +564,9 @@ export function tokenVar(prefix: string, token?: string, fallback = '0', axis?: 
     if (scaled !== token) return scaled;
   }
 
+  // A shadow written out names its colour as a role or a theme's own colour may (see `colourWords`).
+  if (prefix === 'shadow' && isRawCSSValue(token)) return colourWords(token);
+
   // Allow raw CSS values (hex colors, px, rem, %, rgba, etc.)
   if (isRawCSSValue(token)) return token;
 
@@ -571,6 +581,10 @@ export function tokenVar(prefix: string, token?: string, fallback = '0', axis?: 
   // `<hue>-<step>`, whose digit keeps it clear of the typo check below; these two are not, and were
   // reported as variables nothing declares while `--we-color-black` is declared and paints.
   if (prefix === 'color' && Object.prototype.hasOwnProperty.call(color.base, token)) return `var(--we-color-${token})`;
+
+  // A colour a theme names for itself (`roles: { gutter: '#4d576a' }`), written as a role is. A name
+  // no theme around the element declares draws nothing, as an unknown token always has.
+  if (prefix === 'color' && isNamedColourShape(token)) return `var(--we-role-${token})`;
 
   // A radius, padding or gap prop may name a theme family instead of a scale position, on the same
   // principle. `prefix` answers it for radius; for spacing the caller names the axis, since margin
@@ -710,8 +724,18 @@ export function safeFilter(value: string | undefined): string | undefined {
   return fetchesNothing(value) && FILTER_FUNCTION.test(value) ? value.trim() : undefined;
 }
 
-/** `backdropFilter` as it may be written: filter functions, as `filter` takes them, or `none`. */
-export const safeBackdropFilter = safeFilter;
+/** One of WE's own variables, with `none` as its fallback, as a whole filter value (SURFACE_BACKDROP). */
+const WE_FILTER_VAR = /^var\(--we-[\w-]+(?:,\s*none)?\)$/;
+
+/**
+ * `backdropFilter` as it may be written: filter functions, as `filter` takes them, or `none`, or one of
+ * WE's own variables holding a whole filter (the theme's surface backdrop, which is `none` where the
+ * theme has no blur, since `blur(0px)` still makes a layer).
+ */
+export function safeBackdropFilter(value: string | undefined): string | undefined {
+  if (value && WE_FILTER_VAR.test(value.trim())) return value.trim();
+  return safeFilter(value);
+}
 
 /** `gridColumns` as CSS: a count is that many equal columns that may shrink below their content. */
 export function gridColumnsValue(value: string | number | undefined): string | undefined {
@@ -1424,33 +1448,33 @@ export function isGradientValue(raw: string): boolean {
 export function bgImageLayer(raw: string): string {
   // No image at all — not even the one the theme lays on the element's surface role.
   if (raw.trim() === 'none') return 'none';
-  if (isGradientValue(raw)) return gradientRoles(raw.trim().replace(/\s+/g, ' '));
+  if (isGradientValue(raw)) return gradientColours(raw.trim().replace(/\s+/g, ' '));
   return `url("${resolveBgImageUrl(raw)}")`;
 }
 
 /**
- * Words CSS already reads as colours. Several are also palette families here (`red` is the theme's
- * red in a `bg`), but inside a gradient they keep CSS's meaning: gradients were written with them
- * before roles reached in, and a wash in the theme's red is `red-soft` or `red-text` anyway.
+ * A role, a colour a theme names, or a step of a ramp named inside a gradient, as the theme's colour:
+ * `radial-gradient(circle at 70% 0%, accent-soft, transparent 70%)`, a share of one with
+ * `color-mix(in oklch, accent 14%, transparent)`, a step, `linear-gradient(90deg, teal-400,
+ * purple-600)`, or a theme's own colour, `linear-gradient(wash, transparent)`. A wash or a glow is drawn
+ * from the theme the way a fill is, and follows it — in a scoped `theme` too — rather than pinning a
+ * colour or spelling the variable behind the role. A theme's own named gradients are read the same way
+ * (`gradients` in @we/themes).
+ *
+ * Whole words only, and never a keyword (`circle`, `at`, `to`), a length or a word CSS reads as a
+ * colour: a palette hue's bare name (`teal`) keeps CSS's meaning, as gradients were written with them
+ * before roles reached in; its step does not. See `colourWords`.
  */
-const CSS_COLOUR_WORDS = new Set([
-  ...['red', 'orange', 'yellow', 'lime', 'green', 'teal', 'cyan', 'blue', 'purple', 'pink'],
-  ...['white', 'black', 'transparent', 'currentcolor'],
-]);
+export function gradientColours(gradient: string): string {
+  return colourWords(gradient);
+}
 
 /**
- * A role named inside a gradient, as the theme's colour: `radial-gradient(circle at 70% 0%,
- * accent-soft, transparent 70%)`, or a share of one with `color-mix(in oklch, accent 14%,
- * transparent)`. A wash or a glow is drawn from the theme the way a fill is, and follows it — in a
- * scoped `theme` too — rather than pinning a colour or spelling the variable behind the role.
- *
- * Whole words only, and only role names, so a keyword (`circle`, `at`, `to`) and a length are left
- * alone.
+ * A ring as the box shadow it draws, its colour a role, a theme's own colour or a ramp step by name:
+ * `ring: '0 0 0 2px accent'`, `'0 3px 0 wash'`. A ring written in plain CSS is drawn as written.
  */
-function gradientRoles(gradient: string): string {
-  return gradient.replace(/(?<![\w-])[a-z][a-z-]*[a-z](?![\w-]|\s*\()/g, (word) =>
-    ROLE_NAMES.has(word) && !CSS_COLOUR_WORDS.has(word) ? `var(--we-role-${word})` : word,
-  );
+export function resolveRing(ring: string): string {
+  return colourWords(ring);
 }
 
 /**
@@ -1549,6 +1573,8 @@ export function buildLayoutStyles(props: LayoutStyleProps, direction: 'row' | 'c
 
   // The tone first: it re-points the accent roles that `bg`, `color` and borders may name below.
   if (props.tone) Object.assign(style, toneVariables(props.tone));
+  // An inverted surface re-points the field roles inside it (`surfaceRoleVariables` in @we/tokens).
+  Object.assign(style, surfaceRoleVariables(props.bg));
 
   // Colors & backgrounds
   if (props.bg) {
@@ -1622,7 +1648,9 @@ export function buildLayoutStyles(props: LayoutStyleProps, direction: 'row' | 'c
   if (props.shadow || props.ring) {
     // Resolved as a token: it was passed through as written, so `shadow: 'md'` on a Column became
     // `box-shadow: md`, which is invalid, and the elevation every template asked for was never drawn.
-    const parts = [props.ring, props.shadow ? tokenVar('shadow', props.shadow) : undefined].filter(Boolean).join(', ');
+    const parts = [props.ring && resolveRing(props.ring), props.shadow ? tokenVar('shadow', props.shadow) : undefined]
+      .filter(Boolean)
+      .join(', ');
     style['box-shadow'] = parts;
   }
   // `x`/`y`/`rotate` compose into this, in front of whatever the caller wrote — see composeTransform.

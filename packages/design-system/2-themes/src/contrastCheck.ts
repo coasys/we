@@ -18,9 +18,11 @@ import {
   parseColor,
   type Rgba,
   rgbToOklch,
+  roleValueCss,
 } from '@we/design-utils';
 import { capitalise, chromaTaper, color, FILL_LIGHTNESS, PALETTE_HUES, type PaletteHue, RAMP, role } from '@we/tokens';
 
+import { namedColours } from './componentStyles';
 import type { ThemeOverrides, ThemeRole } from './overrides';
 import { themeSides, withThemeSide } from './sides';
 import { deriveRoleVars, FILL_LABELS, stateDelta } from './themeStyles';
@@ -47,6 +49,9 @@ export const PAIRS: { fg: ThemeRole; bg: ThemeRole; level: ContrastLevel; what: 
   */
   { fg: 'onAccent', bg: 'accent', level: 'ui', what: 'a primary button label' },
   { fg: 'onInverse', bg: 'surfaceInverse', level: 'body', what: 'tooltip text' },
+  // `ui`, as `textFaint` is: a footnote or a hint on a dark band, never its paragraphs.
+  { fg: 'onInverseMuted', bg: 'surfaceInverse', level: 'ui', what: 'secondary text on an inverse surface' },
+  { fg: 'onChecked', bg: 'checked', level: 'body', what: 'the words on a checked row' },
   // The pair nothing named, which is how a dark theme shipped a near-white label on a light red.
   { fg: 'onDanger', bg: 'danger', level: 'ui', what: 'a destructive button label' },
   { fg: 'onSuccess', bg: 'success', level: 'ui', what: 'a success fill label' },
@@ -276,6 +281,13 @@ const RELATIVE =
 const RELATIVE_CLAMPED =
   /^oklch\(from\s+var\((--we-role-[a-z0-9-]+)\)\s+clamp\(([\d.]+),\s*calc\(l\s*([+-])\s*([\d.]+)\),\s*([\d.]+)\)\s+c\s+h\)$/;
 
+/**
+ * `oklch(from var(--we-role-x) l c h / 0.75)`: a role at a share of its opacity, composited over
+ * whatever it sits on — `onAccentMuted`, `onInverseMuted`. Followed after the labels are chosen, since
+ * what it thins is a label.
+ */
+const THINNED = /^oklch\(from\s+var\((--we-role-[a-z0-9-]+)\)\s+l\s+c\s+h\s*\/\s*([\d.]+)\)$/;
+
 /** `color-mix(in oklab, var(--we-role-a) 16%, var(--we-role-b))`: `a` at that share, the rest `b`. */
 const MIX = /^color-mix\(in oklab,\s*var\((--we-role-[a-z0-9-]+)\)\s+([\d.]+)%,\s*var\((--we-role-[a-z0-9-]+)\)\)$/;
 
@@ -331,8 +343,12 @@ function themeColors(theme: ThemeOverrides): Map<ThemeRole, Rgba> {
   const cached = themeColorCache.get(theme);
   if (cached) return cached;
 
-  const declared = (name: ThemeRole): string | undefined =>
-    theme.roles?.[name] ?? (role as Record<string, string>)[name];
+  // A pin as the writer writes it: a role or a ramp position by name becomes its variable.
+  const named = namedColours(theme);
+  const declared = (name: ThemeRole): string | undefined => {
+    const pin = theme.roles?.[name];
+    return pin !== undefined ? roleValueCss(pin, named) : (role as Record<string, string>)[name];
+  };
 
   /*
     A declared value to a colour, following `oklch(from var(--we-role-x) calc(l ± n) c h)` through
@@ -419,7 +435,15 @@ function themeColors(theme: ThemeOverrides): Map<ThemeRole, Rgba> {
     if (parsed) colors.set(name, parsed);
   }
 
-  // ── 3. Interaction states, which depend on the labels chosen above ────────────────────────────
+  // ── 3. A label thinned, which depends on the label chosen above ────────────────────────────────
+  for (const name of Object.keys(role) as ThemeRole[]) {
+    if (colors.has(name)) continue;
+    const thinned = THINNED.exec(declared(name)?.trim() ?? '');
+    const from = thinned && colors.get(roleOf(thinned[1]));
+    if (from) colors.set(name, { ...from, a: from.a * parseFloat(thinned[2]) });
+  }
+
+  // ── 4. Interaction states, which depend on the labels chosen above ────────────────────────────
   for (const name of Object.keys(role) as ThemeRole[]) {
     if (colors.has(name)) continue;
     const value = declared(name);
@@ -440,8 +464,55 @@ function themeColors(theme: ThemeOverrides): Map<ThemeRole, Rgba> {
     colors.set(name, { ...oklchToRgb(moved, c, h), a: from.a });
   }
 
+  /*
+    ── 5. The theme's own colours ──────────────────────────────────────────────────────────────────
+    Measured after the built-in roles, which they may name. Each is its pin, followed through the
+    role or colour it names (dashed, as the writer writes it), to whatever that resolved to.
+  */
+  const byName = new Map<string, string>(
+    Object.entries(theme.roles ?? {}).flatMap(([name, value]) =>
+      value !== undefined && named.has(dashed(name)) ? [[dashed(name), roleValueCss(value, named)]] : [],
+    ),
+  );
+  const ownColour = (name: string, seen: Set<string>): Rgba | null => {
+    const value = byName.get(name);
+    if (value === undefined || seen.has(name)) return null;
+    const alias = /^var\(--we-role-([a-z0-9-]+)\)$/.exec(value);
+    if (alias) {
+      const to = alias[1];
+      return byName.has(to) ? ownColour(to, new Set([...seen, name])) : (colors.get(roleOf(`--we-role-${to}`)) ?? null);
+    }
+    return resolve(value, theme);
+  };
+  for (const name of byName.keys()) {
+    const c = ownColour(name, new Set());
+    if (c) colors.set(camelOf(name) as ThemeRole, c);
+  }
+
   themeColorCache.set(theme, colors);
   return colors;
+}
+
+const dashed = (name: string) => name.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
+const camelOf = (name: string) => name.replace(/-([a-z0-9])/g, (_, c: string) => c.toUpperCase());
+
+/**
+ * The theme's own colours it sets words in: a type role's `color` or a component's `text` that names
+ * one. Each is measured as body text on a card, the floor every other foreground is held to there.
+ */
+function namedColoursAsText(theme: ThemeOverrides): string[] {
+  const named = namedColours(theme);
+  const used = new Set<string>();
+  const take = (value: string | undefined) => {
+    const name = value && dashed(value.trim());
+    if (name && named.has(name)) used.add(name);
+  };
+  for (const style of Object.values(theme.typeStyles ?? {})) take(style?.color);
+  for (const override of Object.values(theme.components ?? {})) {
+    take(override?.text);
+    for (const variant of Object.values(override?.variants ?? {})) take(variant?.text);
+  }
+  return [...used];
 }
 
 export function roleColor(name: ThemeRole, theme: ThemeOverrides): Rgba | null {
@@ -478,6 +549,13 @@ export function rolesBelowFloors(theme: ThemeOverrides): ThemeRole[] {
     // The words, when the theme chose both: taking the label away lets the derivation pick one that
     // reads on the fill, while taking the fill away would change the theme's character for it.
     below.add(pinned.has(pair.fg) ? pair.fg : pair.bg);
+  }
+  // A colour the theme names and sets words in, held to the floor body text is on a card. Returned
+  // by the name the theme wrote it under, so recommended contrast can find it.
+  const written = new Map(Object.keys(theme.roles ?? {}).map((name) => [dashed(name), name]));
+  for (const name of namedColoursAsText(theme)) {
+    const pair = { fg: camelOf(name) as ThemeRole, bg: 'surface' as ThemeRole, level: 'body' as const, what: '' };
+    if (!clearsFloors(theme, pair)) below.add((written.get(name) ?? name) as ThemeRole);
   }
   return [...below].sort();
 }

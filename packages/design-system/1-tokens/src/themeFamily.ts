@@ -162,8 +162,15 @@ export const themeFamily = {
     declaration (see the note on padding above).
   */
 
-  /** A row in a list, an entry in a menu or a feed: the inset around its contents. */
+  /**
+   * A row in a list, an entry in a menu or a feed: the inset around its contents, and its corners.
+   *
+   * The corners are the item's own rather than `control`'s because a row is not pressed the way a
+   * button is: a theme with pill-shaped buttons would otherwise make every nav row a capsule. A
+   * design whose rows match its buttons sets `itemRadius` to the same length.
+   */
   item: {
+    radius: { var: '--we-theme-item-radius', fallback: 'var(--we-radius-300)' },
     paddingX: { var: '--we-theme-item-padding-x', fallback: 'var(--we-space-300)' },
     paddingY: { var: '--we-theme-item-padding-y', fallback: 'var(--we-space-200)' },
   },

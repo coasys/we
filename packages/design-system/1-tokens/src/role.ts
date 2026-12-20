@@ -202,6 +202,13 @@ export const role = {
    */
   onInverse:
     'oklch(98.5% calc(var(--we-color-neutral-saturation) / 100 * var(--we-color-neutral-chroma-max, 0.18) * 0.0300) var(--we-color-neutral-hue))',
+  /**
+   * Secondary text on an inverted surface: a footnote in a dark newsletter band, a shortcut hint in a
+   * tooltip. `onInverse` at 75%, composited over whatever inverse surface it sits on, as
+   * `onAccentMuted` is over the accent; the tier `textMuted` is on the page. Paired with
+   * `surfaceInverse` in the contrast checks.
+   */
+  onInverseMuted: 'oklch(from var(--we-role-on-inverse) l c h / 0.75)',
 
   /**
    * A surface deliberately opposite to the page — the tooltip, and anything else that must read as
@@ -336,6 +343,15 @@ export const role = {
   itemHover: 'var(--we-role-surface-hover)',
   selected: 'var(--we-role-accent-soft)',
   onSelected: 'var(--we-role-text)',
+  /**
+   * What has been checked, as distinct from what is chosen: the rows ticked for a bulk action in a
+   * table or a list, where the one row open beside it is `selected`. A design that draws the two
+   * apart (a tinted band for the ticked rows, a stronger one for the open row) sets these; unset they
+   * are the selected pair, so a checked row looks chosen until a theme says otherwise.
+   */
+  checked: 'var(--we-role-selected)',
+  /** The words on a checked row. */
+  onChecked: 'var(--we-role-on-selected)',
 
   /**
    * Text somebody has selected with the pointer — the browser's ::selection, which no role reached,
@@ -351,6 +367,12 @@ export const role = {
   textSelectionText: 'currentcolor',
   /** The text cursor in a field. The text's own colour by default, as browsers draw it. */
   caret: 'currentcolor',
+  /**
+   * A field's placeholder: the words in an empty input, textarea, select or picker that say what
+   * goes there. The faint text by default, as every field drew it; a design whose placeholders are
+   * its muted grey, or a browser's own, pins it here once for every field.
+   */
+  placeholder: 'var(--we-role-text-faint)',
 
   /**
    * The lifted state of a *well* — an input, a textarea, a select trigger.
@@ -400,6 +422,20 @@ export const role = {
   fieldBorder: 'var(--we-role-border)',
   /** A field's edge under the pointer: the border's hover by default. */
   fieldBorderHover: 'var(--we-role-border-hover)',
+  /**
+   * A field on an inverted surface: a newsletter band's email box, a search field in a dark header.
+   * Inside an element whose `bg` is `surface-inverse` these four stand in for `field`, `fieldHover`,
+   * `fieldBorder` and `fieldBorderHover` (see `surfaceRoleVariables`), so the fields there are drawn
+   * from them without a prop. Each is its page counterpart until a theme sets it, so nothing moves:
+   * `roles: { fieldInverse: 'oklch(100% 0 0 / 0.08)', fieldInverseBorder: 'oklch(100% 0 0 / 0.2)' }`.
+   */
+  fieldInverse: 'var(--we-role-field)',
+  /** A field on an inverted surface under the pointer. */
+  fieldInverseHover: 'var(--we-role-field-hover)',
+  /** A field's edge on an inverted surface. */
+  fieldInverseBorder: 'var(--we-role-field-border)',
+  /** A field's edge on an inverted surface under the pointer. */
+  fieldInverseBorderHover: 'var(--we-role-field-border-hover)',
 
   /**
    * The filled neutral of a *control* — a slider track, a switch track, a progress trough, a
@@ -513,7 +549,7 @@ export const ROLE_ALIASES: Record<string, string> = {
  * - The **interaction states** fall back to their own base role. A button that does not lighten
  *   under the pointer has lost its feedback; one whose hover declaration was dropped has lost its
  *   *fill*, and flashes transparent mid-click.
- * - **`onAccentMuted`** falls back to `onAccent`. The tier is gone and the hierarchy flattens, but
+ * - **`onAccentMuted`** and **`onInverseMuted`** fall back to `onAccent` and `onInverse`. The tier is gone and the hierarchy flattens, but
  *   every word is still legible, which is the property worth keeping when only one can be.
  * - **`surfaceInverse`** falls back to the absolute pin it used to be. That is right in light and
  *   indistinguishable from the chrome in dark — which is the defect the relative form fixes, so the
@@ -531,5 +567,23 @@ export const ROLE_RELATIVE_FALLBACK = {
   surfaceInverse:
     'oklch(24.8% calc(var(--we-color-neutral-saturation) / 100 * var(--we-color-neutral-chroma-max, 0.18) * 0.4960) var(--we-color-neutral-hue))',
   onAccentMuted: 'var(--we-role-on-accent)',
+  onInverseMuted: 'var(--we-role-on-inverse)',
   ...FAMILY_STATE_FALLBACKS,
 } as const;
+
+/**
+ * The roles an inverted surface re-points inside itself: on an element whose `bg` is
+ * `surface-inverse`, a field reads the inverse field roles. Set on the element as variables, as a
+ * tone's are, so they reach its light-DOM children and stop at the next surface that sets its own.
+ */
+const INVERSE_SURFACE_ROLES: Record<string, string> = {
+  '--we-role-field': 'var(--we-role-field-inverse)',
+  '--we-role-field-hover': 'var(--we-role-field-inverse-hover)',
+  '--we-role-field-border': 'var(--we-role-field-inverse-border)',
+  '--we-role-field-border-hover': 'var(--we-role-field-inverse-border-hover)',
+};
+
+/** The role variables an element with this `bg` sets inside itself: none, unless it is an inverted surface. */
+export function surfaceRoleVariables(bg: string | undefined): Record<string, string> {
+  return bg === 'surface-inverse' ? INVERSE_SURFACE_ROLES : {};
+}

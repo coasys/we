@@ -24,7 +24,10 @@
  *   reaches it.
  * - A weight that is not a step of the weight scale (`fontWeight: 600` as a number, `650`), a face
  *   that is not one of the theme's (`base`, `heading`, `mono`), an opacity other than 0 or 1, a
- *   border wider than a hairline, a shadow that is not a token, a transition with its own duration.
+ *   border wider than a hairline, a shadow that is not a step of the theme's shadow scale, a
+ *   transition with its own duration.
+ * - A colour written out (hex, `rgb()`, `oklch()` and the rest) in `bg`, `color`, `ring`, a border,
+ *   or a shape's marks, where a role, a palette position or a colour the theme names belongs.
  * - The same values written in raw CSS, in `styles`.
  *
  * Widths and heights on layout boxes are layout and are not reported; nor are percentages, `fr`,
@@ -51,13 +54,13 @@
  * `--update` rewrites it. Only lower a count by hand, never raise one: a literal that has to stay is
  * an exception, with its reason.
  */
-import { readdir, readFile, stat, writeFile } from 'node:fs/promises';
+import { readFile, writeFile } from 'node:fs/promises';
 import { register } from 'node:module';
 import { join, relative, resolve } from 'node:path';
-import { pathToFileURL } from 'node:url';
 
 import { childrenOf } from '../treeUtils';
 import type { SchemaNode } from '../types';
+import { templateExports, templateSources } from './auditSources';
 import { lookLiterals } from './literalRules';
 
 register('./assetHooks.mjs', import.meta.url);
@@ -85,18 +88,6 @@ interface Exception {
  */
 const LITERAL_EXCEPTIONS: Exception[] = [];
 
-async function walkDir(dir: string): Promise<string[]> {
-  const out: string[] = [];
-  for (const entry of await readdir(dir, { withFileTypes: true })) {
-    if (entry.name === 'node_modules' || entry.name === 'dist' || entry.name.startsWith('.')) continue;
-    const full = join(dir, entry.name);
-    if (entry.isDirectory()) out.push(...(await walkDir(full)));
-    else if (entry.name.endsWith('.ts') && !entry.name.endsWith('.test.ts') && !entry.name.endsWith('.d.ts'))
-      out.push(full);
-  }
-  return out;
-}
-
 /** Fixtures that write every value on purpose, as in `surface-audit`. */
 const FIXTURES = [/\/schemas\/shell\/tests\//, /SchemaTests\.schema\.ts$/];
 
@@ -109,11 +100,7 @@ const roots = process.argv
   .filter((a) => !a.startsWith('--'))
   .map((a) => resolve(a));
 const files: string[] = [];
-for (const root of roots) {
-  const s = await stat(root).catch(() => null);
-  if (!s) continue;
-  files.push(...(s.isDirectory() ? await walkDir(root) : [root]));
-}
+files.push(...(await templateSources(roots)));
 const sources = new Map<string, string>();
 for (const file of files) sources.set(file, await readFile(file, 'utf-8').catch(() => ''));
 
@@ -149,11 +136,9 @@ function walk(node: Node, file: string) {
 for (const file of files) {
   if (FIXTURES.some((re) => re.test(file))) continue;
   let mod: Record<string, unknown>;
-  try {
-    mod = (await import(pathToFileURL(file).href)) as Record<string, unknown>;
-  } catch {
-    continue; // Not every file in a template package is a schema.
-  }
+  const loaded = await templateExports(file);
+  if (!loaded) continue; // Not every file in a template package is a schema.
+  mod = loaded;
   for (const value of Object.values(mod)) if (isNode(value)) walk(value, file);
 }
 
@@ -237,7 +222,7 @@ console.log(
 );
 if (failed || stale.length > 0) {
   console.log(
-    '\nA template sizes things by component (`size`), by name (`gap: stack`, `p: surface`, ' +
+    '\nA template sizes things by component (`size`), by name (`gap: peers`, `p: surface`, ' +
       "`variant: 'caption'`) or by scale step (`gap: '250'`), so the theme decides the length. " +
       'See docs/architecture/theming.md.',
   );

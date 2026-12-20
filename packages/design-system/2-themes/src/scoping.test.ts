@@ -68,6 +68,7 @@ const SAMPLE: Required<Omit<ThemeOverrides, 'schemaVersion' | 'light' | 'dark' |
   linesGap: '1px',
   tightGap: '3px',
   groupGap: '15px',
+  itemRadius: '5px',
   itemPaddingX: '11px',
   itemPaddingY: '7px',
   barPaddingX: '17px',

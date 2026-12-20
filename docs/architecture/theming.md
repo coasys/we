@@ -27,11 +27,11 @@ Three things follow from that, and the rest of this page is about keeping them t
 
 ## Three tiers, broad to narrow
 
-| Tier           | What it says                                                                                                                                                         | Where it lives                                     |
-| -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------- |
-| **System**     | colour families and their roles, the palette, type roles, shape and density per family (`control`, `surface`, `input`, `avatar`, `media`), elevation, surface images | top-level settings                                 |
-| **Components** | one component, or one variant of it, apart from its family, with the same keys a family takes                                                                        | `components.<name>[.variants.<variant>]`           |
-| **CSS**        | effects no setting should express: clip-paths, keyframes, scanlines                                                                                                  | the theme's `css`, against public `::part()` names |
+| Tier           | What it says                                                                                                                                                                 | Where it lives                                     |
+| -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------- |
+| **System**     | colour families and their roles, the palette, type roles, shape and density per family (`control`, `surface`, `input`, `avatar`, `media`, `item`), elevation, surface images | top-level settings                                 |
+| **Components** | one component, or one variant of it, apart from its family, with the same keys a family takes                                                                                | `components.<name>[.variants.<variant>]`           |
+| **CSS**        | effects no setting should express: clip-paths, keyframes, scanlines                                                                                                          | the theme's `css`, against public `::part()` names |
 
 A component reads its own value, then its family's, then its default. The chain, for a button's
 radius in the `soft` variant:
@@ -46,28 +46,38 @@ radius prop on the element
 ```
 
 The component keys are the family keys — `radius`, `padding`, `gap`, `borderWidth`, `shadow`,
-`type`, `fill`, `text`, `border` — and `height` and `iconSize` (the glyph a component draws beside its
-words, as a length or a size token), so the vocabulary does not grow per component. The type keys
-`fontFamily`, `fontSize`, `fontWeight`, `letterSpacing`, `lineHeight` and `textTransform` set one
-component's words without swapping its whole role, and a heading level reads
-`typeStyles.heading.levels.<sm…xl, display>` ahead of the heading role. `borderStyle`
+`type`, `fill`, `text`, `border` — and `height`, `minWidth` (a count badge's least width, its height
+unless set) and `iconSize` (the glyph a component draws beside its words, as a length or a size token),
+so the vocabulary does not grow per component. A variant's `iconSize` is read ahead of its size's. The
+type keys `fontFamily`, `fontSize`, `fontWeight`, `letterSpacing`, `lineHeight`, `textTransform`,
+`fontStyle` and `textDecoration` set one component's words without swapping its whole role (a type role
+takes `textDecoration` too: a done task's title struck through), and a heading level reads
+`typeStyles.heading.levels.<sm…xl, display>` (its size, weight, tracking, leading and slant) ahead of
+the heading role. `borderStyle`
 and `borderSides` shape the border a component draws itself; `borderSides` is written as the widths
 of the sides it leaves out (`--we-theme-input-border-top-width: 0px`), which `themeBorderSides` in
-`helpers.ts` reads into every side, at rest and in each state. `type` names a type role; `fill`,
+`helpers.ts` reads into every side, at rest and in each state. Each side it names is marked
+`--we-theme-<name>-border-<side>-drawn: 1`, so a component that draws only some sides (a
+blockquote's left rule, a table row's divider) draws a named side it never drew, in the look of the
+side it does draw, at `calc(<drawn> * <width>)`. `type` names a type role; `fill`,
 `text` and `border` name a colour role, or carry a design's own colour (`#1d1d1f`, `rgb(…)`,
 `oklch(…)`, `color-mix(…)`, `transparent`), which passes through as written. A resting `fill` may
-also be a gradient (`gradient-accent`, or `linear-gradient(…)` written out), written to
+also be a gradient (one of the theme's `gradients` by name, `gradient-accent` or `gradient-<name>`, or
+`linear-gradient(…)` written out), written to
 `--we-theme-<name>[--<variant>]-fill-image` and drawn as the background image behind any the element
 sets. `glass` frosts what shows through the component: a blur length or backdrop filter functions,
 read as the component's `backdrop-filter` unless the element sets its own. A bare word is always
 a role, even where CSS has a colour by that name.
 
-The states `hover`, `active`, `focus`, `disabled` and `selected` each take `fill`, `text`, `border`,
+The states `hover`, `active`, `focus`, `disabled`, `selected` and `checked` each take `fill`, `text`, `border`,
 `borderWidth` and `shadow`, written as `--we-theme-<name>[--<variant>]-<state>-<key>`. `selected` is the
 look a component puts on when it is chosen — a tab, the current menu item, a toggle that is on, the
 tree row you are on. Those components report what selection gave them (`getSelectedProps`), and
 `applyComponentTheme` reads the `selected` keys for exactly those values, so a theme's resting keys
-never reach the selected look. A component-wide state `fill`, `text` or `shadow` is also read by the
+never reach the selected look. `checked` is the same for a component ticked rather than chosen (a
+table row checked for a bulk action): it reports `getChosenState()` as `checked`, and its look reads
+the `checked` keys and the `checked`/`onChecked` roles, which are the selected pair unless set. A
+component both chosen and checked is drawn chosen. A component-wide state `fill`, `text` or `shadow` is also read by the
 static state rule behind the element's own state variable, so it adds a change where a component
 makes none.
 
@@ -76,12 +86,18 @@ in `componentTheme.ts` lists each part and its keys; each part's CSS reads `part
 refuses parts and keys the table doesn't list, and `componentParts.browser.test.ts` walks the whole
 table. Parts are variables rather than `::part()` CSS because `::part()` only reaches components in the
 document, not ones drawn inside another component. Every floating list reads `menu` and its options
-`menu-item` (`panel-style.ts`).
+`menu-item` (`panel-style.ts`). A variant may carry its own parts on a component whose element names
+its variant (`VARIANT_PART_COMPONENTS`: switch, checkbox and radio): the element points
+`--we-<name>-variant__<part>-<key>` at `--we-theme-<name>--<variant>__<part>-<key>`, and `partChain`
+reads it ahead of the part's own.
 
 Every key can be set for one size,
 `components.<name>.sizes.<xs…xl>`: each DS stylesheet aliases `--we-<name>-sized-<key>` to the
 theme's value for the size the element is drawn at, and every chain reads it behind a variant and
-ahead of the component's own. `componentChain` and `componentThemeVar` in
+ahead of the component's own. A card's variant may carry its own sizes
+(`components.card.variants.<v>.sizes`, written `--we-theme-card--<v>-size-<sz>-<key>`), read ahead of
+the variant; only a layout component names a variant's size in its chain (`VARIANT_SIZE_COMPONENTS`).
+`componentChain` and `componentThemeVar` in
 `1-tokens/src/componentTheme.ts` build these; `applyComponentTheme` in
 `3-primitives/src/shared/helpers.ts` wires them into a primitive.
 
@@ -127,6 +143,15 @@ tone. Every theme root declares `--we-held-accent-*: var(--we-role-accent-*)`
 (`HELD_ACCENT_VARS`); a custom property is computed where it is declared, so those hold that root's
 accent, and no tone ever re-points them. Writing the vocabulary's default definitions instead, as it
 once did, lost any accent a theme had pinned.
+
+A theme's own colours stated as roles follow a tone as well: `button: { fill: 'accent' }` is written
+on the theme root as `--we-theme-button-fill: var(--we-role-accent)`, which resolves there, so a tone
+further down could not reach it. Every themed root carries `data-we-themed-root`, and one rule per
+root (`roleScope.ts` in `2-themes`) re-declares its role-valued `--we-theme-*` and `--we-type-*`
+variables on each element that re-points roles (`ROLE_SCOPE_ATTR`, set by a `tone` and by
+`bg: 'surface-inverse'`), scoped with `@scope (root) to ([data-we-themed-root])` so it stops at a
+theme inside. There they resolve against the roles as re-pointed: a toned card's themed buttons take
+its tone, and a dark band's themed fields its inverse field roles.
 
 ## How a theme becomes CSS
 
@@ -273,9 +298,11 @@ value a template takes the first of these that fits:
 1. **A component** that draws the thing, sized by its `size` prop (`we-icon-tile`, a read-only
    `we-input`, `we-badge`). A theme sizes each component per size: `components.<name>.sizes`.
 2. **A name** for what the value is for: `gap: 'lines' | 'tight' | 'related' | 'peers' | 'group' |
-'region'`, `p: 'surface' | 'item' | 'bar'`, `px: 'gutter'`, `r: 'control'`, a `we-text` variant
-   (`title`, `caption`, `label`, `code`). `item` and `bar` are insets with their own across and down
-   values (`itemPaddingX`, `itemPaddingY`), so `p` sets both and `px`/`py` take the matching half.
+'region'`, `p: 'surface' | 'item' | 'bar'`, `px: 'gutter'`, `r: 'control' | 'item'`, a `we-text`
+   variant (`title`, `caption`, `label`, `code`). `item` and `bar` are insets with their own across and
+   down values (`itemPaddingX`, `itemPaddingY`), so `p` sets both and `px`/`py` take the matching half.
+   `item` is also a corner, `itemRadius` (step 300 unless set): a row in a list or a nav takes it
+   rather than `control`, so a theme with pill buttons leaves the rows alone.
 3. **A scale step**, `gap: '250'`. The theme gives each step its value (`scales`), and the half steps
    (50, 150, 250, 350, 450) leave room for the values between. An icon's or avatar's `size` names a
    step of the size scale (100 is 4px: `450` is 18px) where its names (`xs`…`xxl`, each standing for
@@ -288,7 +315,7 @@ components, weights off the weight scale, faces other than the theme's (`base`, 
 opacities, borders wider than a hairline, written-out shadows and durations, and the same in `styles`. It is a ratchet: each file's count is in `literal-baseline.json`, and may only fall.
 
 `pnpm audit:families` reports the next rung down: a step where a name fits. `gap: '300'` is what
-`stack` resolves to with no theme, so writing `stack` changes nothing today and lets a theme make a
+`peers` resolves to with no theme, so writing `peers` changes nothing today and lets a theme make a
 list roomier without moving every other 300. The finding lists each family with that value; which
 one is the job, and only the author knows it. A step that must stay a step (an optical nudge, a
 shape's geometry, a place that must not grow with the theme) carries its reason just before the prop,
@@ -302,7 +329,7 @@ three times in four thousand steps. So a new one:
 
 1. **Has evidence from two or more designs** that the same relationship recurs and wants one value.
    One design's habit is a step.
-2. **Is named for its job**, what it separates or insets (`stack`, `item`, `gutter`), never for a size
+2. **Is named for its job**, what it separates or insets (`peers`, `item`, `gutter`), never for a size
    (`medium`) or a place (`sidebar`).
 3. **Defaults to the step templates already use** for that job, so moving them onto it moves no
    pixel, and is a theme setting (`themeSettings.ts`) with its type in `overrides.ts`.
@@ -325,27 +352,37 @@ Each of these is a decision, not a gap. Do not build a workaround for one.
 - **A space's theme on the app's chrome**, unless the person lets it. The chrome is the person's; a
   space choosing for it would let a community restyle somebody's way out of that community.
 - **A theme over a person's display needs.** See Modes.
-- **A new role or component key from a theme.** The vocabulary is the registries. A word a theme
-  needs that they lack is a code change, which is how it reaches every other theme too.
+- **A new component key from a theme.** The keys a component reads are the registries. A key a
+  theme needs that they lack is a code change, which is how it reaches every other theme too. What a
+  theme can add is names: its own colours (`roles`), type roles (`typeStyles`) and variants
+  (`components.<name>.variants`). These are words a design has and WE does not. A template writes
+  them like the built-in names, and they draw nothing under a theme that does not declare them.
 - **Redistributing the ramp.** The fourteen steps sit at fixed lightnesses; a theme moves the ends,
   the hue and the saturation, not the spacing between steps. This one is a real limit rather than a
   principle, and could be lifted.
 
 ## Vocabulary
 
-| Concept                         | Name                                                                                                                                              |
-| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| The main interactive colour     | `accent` — the family, its roles, its scale `accent-500`, `accentHue`                                                                             |
-| A colour family on an element   | `tone`                                                                                                                                            |
-| How a component is drawn        | `variant`: `solid`, `soft`, `outline`, `ghost`, `bare`; an alert's `edge`                                                                         |
-| A family's roles                | `<family>`, `on-<family>`, `<family>-soft`, `<family>-text`, `<family>-border`, `<family>-hover`, `<family>-active`                               |
-| Kinds of text                   | type roles: `heading`, `body`, `label`, `control`, `badge`, `overline`, `caption`, `title`, `code`; a role's `size` may be one per component size |
-| What each step of a scale is    | `scales.<scale>.<step>`: `space`, `fontSize`, `radius`, `size`, `componentHeight`, `avatarSize`                                                   |
-| One size of one component       | `components.<name>.sizes.<xs…xl>`, the same keys                                                                                                  |
-| One component's values          | `components.<name>`, keys as listed above                                                                                                         |
-| A gradient on a kind of surface | `surfaceImages`                                                                                                                                   |
-| Elevation                       | `shadow` (`sm`…`xl`, `glow`); `shadowIntensity`, `glowIntensity`                                                                                  |
-| A person's needs                | display preferences: `colorScheme`, `contrast`, `textSize`, `density`, `motion`                                                                   |
+| Concept                                | Name                                                                                                                                                                                                                                                    |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The main interactive colour            | `accent` — the family, its roles, its scale `accent-500`, `accentHue`                                                                                                                                                                                   |
+| A colour family on an element          | `tone`                                                                                                                                                                                                                                                  |
+| How a component is drawn               | `variant`: `solid`, `soft`, `outline`, `ghost`, `bare`; an alert's `edge`                                                                                                                                                                               |
+| A family's roles                       | `<family>`, `on-<family>`, `<family>-soft`, `<family>-text`, `<family>-border`, `<family>-hover`, `<family>-active`                                                                                                                                     |
+| Words and fields on an inverse surface | `onInverse`, `onInverseMuted`; `fieldInverse` (`Hover`, `Border`, `BorderHover`), which a box with `bg: 'surface-inverse'` re-points `field` to inside itself (`surfaceRoleVariables` in `@we/tokens`)                                                  |
+| Kinds of text                          | type roles: `heading`, `body`, `label`, `control`, `badge`, `overline`, `eyebrow`, `caption`, `footnote`, `title`, `code`; a role's `size` may be one per component size; `eyebrow` and `footnote` read the overline's and the caption's keys until set |
+| What each step of a scale is           | `scales.<scale>.<step>`: `space`, `fontSize`, `radius`, `size`, `componentHeight`, `avatarSize`                                                                                                                                                         |
+| One size of one component              | `components.<name>.sizes.<xs…xl>`, the same keys                                                                                                                                                                                                        |
+| A kind of card a design draws          | `components.card.variants.<name>`, drawn by a `Card` with `variant: '<name>'`; `sizes` by its `size`                                                                                                                                                    |
+| A design's own colour                  | a name in `roles` that is no built-in role (`gutter`, `textStrong`), written `--we-role-<name>`; a template writes it, dashed, wherever it writes a role                                                                                                |
+| A design's own kind of text            | a name in `typeStyles` that is no built-in role (`kicker`), drawn by `we-text variant: '<name>'` and a component's `type`                                                                                                                               |
+| A design's own kind of component       | `components.<name>.variants.<variant>` on any component that takes a variant, drawn from its default look                                                                                                                                               |
+| A field whose value is wrong           | `invalid` or `aria-invalid="true"` on input, textarea, number input, select; the theme's `components.<field>.invalid`                                                                                                                                   |
+| One component's values                 | `components.<name>`, keys as listed above                                                                                                                                                                                                               |
+| A gradient on a kind of surface        | `surfaceImages`                                                                                                                                                                                                                                         |
+| Elevation                              | `shadow` (`xs`…`xxl`; `left`, `right`, `top`, `bottom` cast off one side; `glow`); `shadowIntensity`, `glowIntensity`                                                                                                                                   |
+| Lines between things                   | `components.divider` (`border`, `borderWidth`, `borderStyle`, variants `dashed`/`dotted`/`double`), drawn by `we-divider` and a box's `dividers`                                                                                                        |
+| A person's needs                       | display preferences: `colorScheme`, `contrast`, `textSize`, `density`, `motion`                                                                                                                                                                         |
 
 The decision behind the tiers, registries, modes and names is recorded in
 [`decisions/2026-10-23-theme-tiers-registries-and-modes.md`](decisions/2026-10-23-theme-tiers-registries-and-modes.md).

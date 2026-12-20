@@ -42,6 +42,8 @@ const VARIANT_DEFAULTS: Record<TextVariant, Partial<DesignSystemProps>> = {
     No colour: it takes the colour of where it sits, which is usually a muted row.
   */
   overline: { fontSize: '100', letterSpacing: 'wide', textTransform: 'uppercase' },
+  // A second label in the overline's manner, for a design that draws two; the overline's until a theme says.
+  eyebrow: { fontSize: '100', letterSpacing: 'wide', textTransform: 'uppercase' },
   /*
     Three more kinds of text a design states once and uses everywhere, each on its own type role so
     a theme sets all of them at once: the small line under or beside a thing (a count, a date, who

@@ -73,18 +73,32 @@ leave it unset; another role (`var(--we-role-page)`); a relative colour from one
 move. Foregrounds, fills on which no label reads, hover and pressed states and the elevation stack
 are corrected when the theme is applied — but only where they are left unset.
 
+**Naming a colour of the theme's own.** Any other name in `roles` is a colour the theme adds:
+`roles: { textStrong: '#2e2848', gutter: '#4d576a', wash: 'accent-50' }`, each a colour, a ramp position
+or another role by name. A template writes it, dashed, wherever it writes a role (`color: 'text-strong'`,
+`bg: 'wash'`, a border, a gradient stop, a ring, a shadow), and so do the theme's own component and type
+keys. It follows a `tone` where stated as a role; a name no theme around an element declares draws
+nothing there. Not a CSS colour word, a ramp position, or `gradient-…`.
+
 ### Type roles
 
-`typeStyles` sets how each kind of text looks: `heading`, `body`, `label`, `control`, `badge`, `overline`, `caption`, `title`, `code`. Each role takes
-`family`, `size`, `weight`, `letterSpacing`, `lineHeight`, `textTransform`, `stretch`, `color` — `color` is a role name. A role holds no defaults:
+`typeStyles` sets how each kind of text looks: `heading`, `body`, `label`, `control`, `badge`, `overline`, `eyebrow`, `caption`, `footnote`, `title`, `code`. Each role takes
+`family`, `size`, `weight`, `letterSpacing`, `lineHeight`, `textTransform`, `stretch`, `fontStyle`, `textDecoration`, `color` — `color` is a role name. A role holds no defaults:
 each component keeps the value it had for any key the theme leaves unset.
+
+Any other name is a type role of the theme's own, with the same keys:
+`typeStyles: { kicker: { weight: 700, textTransform: 'uppercase', color: 'gutter' } }`, drawn by
+`we-text` with `variant: 'kicker'` and by a component's `type: 'kicker'`. Not a built-in role, one of
+`we-text`'s own variants, or a built-in role and a dash (`body-lg`).
 
 ### Components
 
-`components.<name>` and `components.<name>.variants.<variant>` take `height`, `radius`, `padding`, `gap`, `borderWidth`, `borderStyle`, `borderSides`, `iconSize`, `shadow`, `glass`, `type`, `fontFamily`, `fontSize`, `fontWeight`, `letterSpacing`, `lineHeight`, `textTransform`, `fill`, `text`, `border`.
+`components.<name>` and `components.<name>.variants.<variant>` take `height`, `minWidth`, `radius`, `padding`, `gap`, `borderWidth`, `borderStyle`, `borderSides`, `iconSize`, `shadow`, `glass`, `type`, `fontFamily`, `fontSize`, `fontWeight`, `letterSpacing`, `lineHeight`, `textTransform`, `fontStyle`, `fill`, `text`, `border`.
 `<name>` is what the component registers: a primitive's tag without `we-` (`button`, `menu-item`),
 a component's own name (`card`, `icon-tile`); any such name is accepted, and one nothing reads does
-nothing. `type` names a type role; `fill`, `text` and `border` name colour
+nothing. A variant may be any name, on every component that takes one (`we-link` included): one of the
+theme's own starts from the component's default look and overrides only the keys it sets, and a
+template draws it as `variant: '<name>'`. `type` names a type role; `fill`, `text` and `border` name colour
 roles. `fill` may also be a gradient, one of the theme's (`'gradient-accent'`) or written out
 (`'linear-gradient(…)'`), drawn as the component's background image; a state's fill is a colour only.
 An explicit prop on an element still wins; then the variant, the component, the family, and
@@ -98,17 +112,20 @@ left out keeps WE's. An opacity step is thousandths (`'500'` is half), and a the
 A border-width step is hundredths of a pixel (`'200'` is 2px; `'100'` is the hairline, `borderWidth`), kept in `px`:
 `{ borderWidth: { '200': '1.75px' } }`.
 
-Either may also take the states `hover`, `active`, `focus`, `disabled` and `selected`, each with
+Either may also take the states `hover`, `active`, `focus`, `disabled`, `selected`, `checked` and `invalid`, each with
 `fill`, `text`, `border`, `borderWidth` and `shadow`:
 `button: { variants: { outline: { hover: { fill: 'accent', text: 'on-accent' } } } }`. They are read ahead of the change
 the component already makes in that state. Set for the whole component, `fill`, `text` and `shadow` also add one where it
 makes none: `tag: { hover: { shadow: 'sm' } }`. `selected` is the chosen tab, the current menu item, the tree row you are
 on and a toggle button that is on. The resting keys never reach it: `tab: { fill: 'chrome', selected: { fill: 'surface' } }`.
+`invalid` is a field whose value is wrong (`invalid` or `aria-invalid="true"` on an input, textarea, number input or
+select): its keys win at rest and under the pointer, focus keeps its ring: `input: { invalid: { border: 'danger' } }`.
 
 The type keys `fontFamily`, `fontSize`, `fontWeight`, `letterSpacing`, `lineHeight` and
-`textTransform` set one component's words without swapping its `type`: `text: { variants: { ingress: { fontSize: '21px' } } }`.
+`textTransform` set one component's words without swapping its `type`, and win over it: `text: { variants: { ingress: { fontSize: '21px' } } }`.
 Headings take a level each in `typeStyles.heading.levels`: `{ xl: { size: '48px', weight: 800, letterSpacing: '-0.02em' } }`,
-read ahead of the heading role by `we-text`'s `heading-sm` … `heading-xl` and `display`.
+with every key a role takes, `family` and `color` included, read ahead of the heading role by `we-text`'s `heading-sm` …
+`heading-xl` and `display` and by a markdown document's headings.
 `textDecoration` puts a line on a component's words: `link: { textDecoration: 'underline' }` underlines every link.
 
 A row's `height` (a menu item's, a tab's, a tree's) is the least it is, so a row whose words wrap still fits. A select's
@@ -116,7 +133,8 @@ and a picker's height for each size follow the input's (`input: { sizes: { md: {
 for them; a square button stays square and a badge keeps its floor at a themed height.
 
 `borderStyle` and `borderSides` shape the border a component draws itself (never one a template wrote):
-`input: { borderSides: 'bottom' }` draws every field as an underline, in its states too. On a component or variant
+`input: { borderSides: 'bottom' }` draws every field as an underline, in its states too, and `blockquote: { borderSides: 'top' }` moves a
+blockquote's rule to the top, in its own colour and width. On a component or variant
 that draws none, `borderStyle` adds one, a hairline in the border colour until `borderWidth` and `border` say otherwise:
 `button: { variants: { solid: { borderStyle: 'solid', border: 'accent' } } }`. Fields' edges are the
 `fieldBorder` role and dividers the `divider` role, both the border until a theme says otherwise.
@@ -210,6 +228,7 @@ but which mode is worn is the person's, and it applies over every theme, a space
 - `surfaceRadius` — Cards, modals, drawers, alerts, inset media.
 - `inputRadius` — Fields, selects, pickers.
 - `avatarRadius` — Avatars. `50%` (a circle) unless set.
+- `itemRadius` — A list row's or menu entry's corners, `r: 'item'`. Step 300 unless set.
 - `spacingScale` — Multiplies the spacing tokens, apart from type.
 - `radiusScale` — Multiplies every corner step a theme doesn't state itself: 0 is square, 2 is twice as round.
 - `controlPaddingX` — A control's horizontal padding.
@@ -246,10 +265,10 @@ but which mode is worn is the person's, and it applies over every theme, a space
 - `typeStyles` — How each kind of text looks, by type role.
 - `scales` — The theme's own length for each step of a scale — `space`, `fontSize`, `radius`, `size`, `componentHeight`, `avatarSize` — so a template naming steps matches a design exactly.
 - `motion` — The theme's own duration for each transition step (`'100'`…`'500'`) and its curves (`standard`, `out`, `in`), over `animationSpeed`.
-- `shadows` — The theme's own shadow for each step (`sm`, `md`, `lg`, `xl`), layers included, and `surface`, the one a resting surface wears.
+- `shadows` — The theme's own shadow for each step (`xs` to `xxl`) and each side (`left`, `right`, `top`, `bottom`, cast off that side only), layers included, and `surface`, the one a resting surface wears.
 - `stateSteps` — How far a fill moves under the pointer (`hover`) and when pressed (`active`), as OKLCH lightness 0–0.3; 0.05 and 0.09 unset.
 - `scrollbar` — The scrollbar every scroll region draws: `width`, `thumb`, `thumbHover`, `track` (roles or colours), `radius`, `inset`.
-- `gradients` — The theme's own gradients by name — `accent`, which `bg: 'gradient-accent'` draws.
+- `gradients` — The theme's own gradients by name, which `bg: 'gradient-<name>'` and a component's `fill` draw: `accent` (drawn from the accent hue unless given) and any others; roles and ramp positions (`teal-400`) inside are the theme's colours.
 - `components` — One component apart from its family, by its registered name, with the family keys.
 - `light` — What differs on the light side of a two-sided theme.
 - `dark` — What differs on the dark side.
@@ -263,7 +282,8 @@ but which mode is worn is the person's, and it applies over every theme, a space
   the space's content, and the sidebar and the app's own screens wear the person's theme — until they
   choose to let a space theme the whole window.
 - **Override a person's display needs.** Contrast, text size, density and motion are theirs.
-- **Invent a role or a component key.** The vocabulary is the registries; a new word is a code change.
+- **Invent a component key.** The keys are the registries; a new one is a code change. A theme names its own
+  colours, type roles and variants, which templates write by name.
 
 The long form — how a theme becomes CSS, where it reaches, how to extend the system — is
 `docs/architecture/theming.md`; writing one is `packages/design-system/2-themes/THEME_AUTHORING.md`.

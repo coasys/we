@@ -5,11 +5,15 @@ import {
   type ContrastLevel,
   contrastRatio,
   type Gamut,
+  isBuiltInRole,
   maxChromaFor,
+  namedColourProblem,
   oklchToRgb,
   parseColor,
   type Rgba,
   rgbToOklch,
+  roleValueCss,
+  themeColourWords,
 } from '@we/design-utils';
 import type { ChromaticFamily, ColorHueToken, ColorLightnessToken, PaletteHue } from '@we/tokens';
 import {
@@ -35,6 +39,8 @@ import {
 } from '@we/tokens';
 
 import {
+  GRADIENT_NAME,
+  namedColours,
   writeComponentOverrides,
   writeMotion,
   writeScales,
@@ -46,6 +52,7 @@ import { currentDisplay, onDisplayChange, withDisplay } from './display';
 import { applyFontFaces } from './fontFaces';
 import type { ThemeOverrides, ThemeRole, ThemeStateSteps } from './overrides';
 import { isThemeName, THEME_PRESETS } from './presets';
+import { clearRoleScope, writeRoleScope } from './roleScope';
 import { fetchesRemotely } from './sanitiseCss';
 import { isImageList, TEXTURE_ATTRIBUTE, TEXTURE_VARS, textureVars } from './texture';
 import { type DirectSetting, THEME_SETTING_VARIABLES, writeThemeSettings } from './themeSettings';
@@ -477,11 +484,18 @@ export function themeParametersToStyle(overrides: ThemeOverrides): Record<string
   // a problem writes none, so a root carries a layer only when there is something to draw in it.
   Object.assign(style, textureVars(theme.texture));
 
-  // Semantic roles → pin individual --we-role-* variables. Roles not listed keep
-  // their parametric defaults over the scale (declared in the tokens CSS).
+  /*
+    Semantic roles → pin individual --we-role-* variables. Roles not listed keep their parametric
+    defaults over the scale (declared in the tokens CSS). A name that is no built-in role is a colour
+    the theme adds, written the same way, so a template's `bg: 'wash'` reads it. A value may name a
+    role, one of the theme's own colours or a ramp position (`roleValueCss`).
+  */
   if (theme.roles) {
+    const named = namedColours(theme);
     for (const [role, value] of Object.entries(theme.roles)) {
-      if (value !== undefined) style[roleVar(role as ThemeRole)] = String(value);
+      if (value === undefined) continue;
+      if (!isBuiltInRole(role) && namedColourProblem(role)) continue;
+      style[roleVar(role as ThemeRole)] = roleValueCss(String(value), named);
     }
   }
 
@@ -583,8 +597,16 @@ export function themeParametersToStyle(overrides: ThemeOverrides): Record<string
       `oklch(var(--we-color-lightness-500) calc(min(var(--we-color-accent-saturation) * ${CHROMA_PER_SATURATION}, ${CHROMA_CEILING}) * ${TAPER_500}) calc(var(--we-color-accent-hue) - 30)) 0%, ` +
       `oklch(var(--we-color-lightness-500) calc(min(var(--we-color-accent-saturation) * ${CHROMA_PER_SATURATION}, ${CHROMA_CEILING}) * ${TAPER_500}) calc(var(--we-color-accent-hue) + 30)) 100%)`;
   }
-  // A design's own accent gradient wins over the one drawn from the hue.
-  if (theme.gradients?.accent) style['--we-gradient-accent'] = theme.gradients.accent;
+  /*
+    The theme's own gradients by name, `--we-gradient-<name>`, which `bg: 'gradient-<name>'`, a
+    component's `fill` and a `we-text`'s `gradient` draw. A design's own accent gradient wins over the
+    one drawn from the hue. Roles, the theme's own colours (in either spelling) and ramp positions
+    named inside are the theme's colours (`themeColourWords`); one that would fetch is dropped.
+  */
+  for (const [name, value] of Object.entries(theme.gradients ?? {})) {
+    if (!value || !GRADIENT_NAME.test(name) || fetchesRemotely(value)) continue;
+    style[`--we-gradient-${name}`] = themeColourWords(value);
+  }
 
   /*
     The font scale, two ways at once, and `applyThemeVars` keeps whichever the element needs.
@@ -663,6 +685,7 @@ export function clearThemeVars(root: HTMLElement): void {
   appliedThemes.delete(root);
   applyFontFaces(root, {});
   root.removeAttribute?.(TEXTURE_ATTRIBUTE);
+  clearRoleScope(root);
 }
 
 /**
@@ -834,6 +857,8 @@ export function applyThemeVars(root: HTMLElement, asked: ThemeOverrides, options
   }
   // Inline, so a theme beats any stylesheet — including a component's own defaults.
   for (const [prop, value] of Object.entries(styles)) root.style.setProperty(prop, value);
+  // Its colours stated as roles, re-declared where a tone or an inverted surface re-points them.
+  writeRoleScope(root, styles);
   /*
     The kept corrections, written back over the defaults just written — or the text dims for the
     length of a drag: muted and faint text are corrected for contrast when measured, and their

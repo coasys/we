@@ -98,3 +98,16 @@ describe('component props that share a name with a design-system prop', () => {
     expect(clashes.filter((clash) => !known.includes(clash.split(':')[0]))).toEqual([]);
   });
 });
+
+describe('dividers', () => {
+  /*
+    `dividers: true` is how a template asks for rules between a box's children, and a named type
+    classified as a string warned on it ("expects string, got boolean"), on every Row, Column and
+    Card that used it.
+  */
+  it('takes true or a line style', async () => {
+    const { classifyPropType } = await import('../src/semanticValidation');
+    expect(classifyPropType('Dividers').split('|').sort()).toEqual(['boolean', 'string']);
+    expect(DS_PROP_TYPE_OVERRIDES.dividers.split('|').sort()).toEqual(['boolean', 'string']);
+  });
+});

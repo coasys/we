@@ -174,35 +174,50 @@ const CSS_STYLES = css`
 
   /* Provide icon sizing context and size-specific padding/gap/radius for nested we-icon children */
   /*
-    The glyph beside the words: the theme's size for this size, then for every size, then the step
-    for the size. A design's 11px glyph in an 18px badge is a theme setting, not a template's.
+    The glyph beside the words: the theme's size for the variant, then for this size, then for every
+    size, then the step for the size. A design's 11px glyph in an 18px badge is a theme setting, not a template's.
   */
   :host([size='xs']) {
-    --we-context-icon-size: var(--we-button-sized-icon-size, var(--we-theme-button-icon-size, var(--we-size-xxs)));
+    --we-context-icon-size: var(
+      --we-button-variant-icon-size,
+      var(--we-button-sized-icon-size, var(--we-theme-button-icon-size, var(--we-size-xxs)))
+    );
     --we-button-size-radius: var(--we-radius-200);
     --we-button-size-padding-x: var(--we-space-200);
     --we-button-size-gap: var(--we-space-100);
   }
   :host([size='sm']) {
-    --we-context-icon-size: var(--we-button-sized-icon-size, var(--we-theme-button-icon-size, var(--we-size-xs)));
+    --we-context-icon-size: var(
+      --we-button-variant-icon-size,
+      var(--we-button-sized-icon-size, var(--we-theme-button-icon-size, var(--we-size-xs)))
+    );
     --we-button-size-radius: var(--we-radius-300);
     --we-button-size-padding-x: var(--we-space-300);
     --we-button-size-gap: var(--we-space-200);
   }
   :host([size='md']) {
-    --we-context-icon-size: var(--we-button-sized-icon-size, var(--we-theme-button-icon-size, var(--we-size-sm)));
+    --we-context-icon-size: var(
+      --we-button-variant-icon-size,
+      var(--we-button-sized-icon-size, var(--we-theme-button-icon-size, var(--we-size-sm)))
+    );
     --we-button-size-radius: var(--we-radius-400);
     --we-button-size-padding-x: var(--we-space-400);
     --we-button-size-gap: var(--we-space-300);
   }
   :host([size='lg']) {
-    --we-context-icon-size: var(--we-button-sized-icon-size, var(--we-theme-button-icon-size, var(--we-size-md)));
+    --we-context-icon-size: var(
+      --we-button-variant-icon-size,
+      var(--we-button-sized-icon-size, var(--we-theme-button-icon-size, var(--we-size-md)))
+    );
     --we-button-size-radius: var(--we-radius-400);
     --we-button-size-padding-x: var(--we-space-500);
     --we-button-size-gap: var(--we-space-300);
   }
   :host([size='xl']) {
-    --we-context-icon-size: var(--we-button-sized-icon-size, var(--we-theme-button-icon-size, var(--we-size-lg)));
+    --we-context-icon-size: var(
+      --we-button-variant-icon-size,
+      var(--we-button-sized-icon-size, var(--we-theme-button-icon-size, var(--we-size-lg)))
+    );
     --we-button-size-radius: var(--we-radius-400);
     --we-button-size-padding-x: var(--we-space-500);
     --we-button-size-gap: var(--we-space-300);
@@ -214,18 +229,22 @@ const CSS_STYLES = css`
     position: relative;
     overflow: hidden;
     /*
-      Explicit prop (full shorthand) → the theme's padding for this size → its padding for this
-      component (a shorthand, as components.<name>.padding is written) → group density (x only) →
-      size default. The per-component step read a --we-theme-button-padding-x that nothing wrote,
-      while the theme wrote --we-theme-button-padding, so components.button.padding never arrived.
+      Explicit prop (full shorthand) → the theme's padding for this variant, then for this size →
+      its padding for this component (a shorthand, as components.<name>.padding is written) → group
+      density (x only) → size default. The per-component step read a --we-theme-button-padding-x
+      that nothing wrote, while the theme wrote --we-theme-button-padding, so
+      components.button.padding never arrived.
     */
     padding: var(
       --we-button-padding,
       var(
-        --we-button-sized-padding,
+        --we-button-variant-padding,
         var(
-          --we-theme-button-padding,
-          0 var(--we-theme-control-padding-x, var(--we-button-size-padding-x, var(--we-space-400)))
+          --we-button-sized-padding,
+          var(
+            --we-theme-button-padding,
+            0 var(--we-theme-control-padding-x, var(--we-button-size-padding-x, var(--we-space-400)))
+          )
         )
       )
     );
@@ -345,6 +364,14 @@ export default class Button extends DesignSystemElement {
   static styles = [sharedStyles, CSS_STYLES];
 
   @property({ type: String, reflect: true }) variant: ButtonVariant = 'solid';
+
+  /**
+   * The built-in look the button is drawn from: its variant, or `solid`, the default, for a variant the
+   * theme names for itself (`components.button.variants.pill`), whose keys then override it.
+   */
+  private get look(): ButtonVariant {
+    return Object.prototype.hasOwnProperty.call(VARIANT_DEFAULTS, this.variant) ? this.variant : 'solid';
+  }
   @property({ type: String, reflect: true }) size: ComponentSize = 'md';
   @property({ type: String }) text?: string;
   /**
@@ -423,7 +450,7 @@ export default class Button extends DesignSystemElement {
       this.renderRoot.querySelector<HTMLElement>('[part="base"]')?.focus();
     }
     // Gradients are a solid-variant affordance; anywhere else the flag is meaningless.
-    const hasGradient = this.gradient && this.variant === 'solid';
+    const hasGradient = this.gradient && this.look === 'solid';
     this.style.setProperty('--we-button-gradient', hasGradient ? 'var(--we-gradient-accent)' : 'none');
     // Generates the overlay pseudo-element only when it has something to draw — see the note beside
     // `[part='base']::before`. `none` suppresses the box entirely rather than drawing an invisible one.
@@ -441,7 +468,7 @@ export default class Button extends DesignSystemElement {
     const ctor = this.constructor as typeof Button & { __dsLayers: readonly DSLayer[] };
     const activeKeys = getKeysForLayers([...ctor.__dsLayers]);
     const usedProps = filterProps(this as unknown as Record<string, unknown>, activeKeys);
-    const table = VARIANT_DEFAULTS[this.variant] ?? VARIANT_DEFAULTS.solid;
+    const table = VARIANT_DEFAULTS[this.look];
     const variantDefaults = this.tone && this.tone !== 'neutral' ? table.toned : table.neutral;
     const sizeDefaults = SIZE_DEFAULTS[this.size] ?? {};
     // Merge chain: explicit user props > variant > size > component defaults
@@ -509,7 +536,7 @@ export default class Button extends DesignSystemElement {
    * accent fill is an invisible spinner, which is worse than a flat one.
    */
   private _spinner() {
-    const onOwnFill = FILLED_VARIANTS.has(this.variant);
+    const onOwnFill = FILLED_VARIANTS.has(this.look);
     return html`<we-animated-icon
       name="spinner"
       part="spinner"

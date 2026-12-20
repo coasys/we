@@ -2,6 +2,7 @@
  * What `audit:literals` reports on one node: the look values a template wrote out where a component,
  * a name, a step or the theme belongs. See literal-audit.ts for the rule and the ratchet.
  */
+import { shadow } from '@we/tokens';
 
 /** Margins: spacing, the same scale as padding and gap. */
 const MARGIN_PROPS = ['m', 'mt', 'mr', 'mb', 'ml', 'mx', 'my'];
@@ -47,6 +48,8 @@ const SIZED = new Set([
   'we-select',
   'we-avatar',
   'we-icon-tile',
+  // A table row's height is the theme's (components.table-row.height), as a button's is.
+  'we-table-row',
   'we-icon',
   'we-tab',
   'we-switch',
@@ -90,8 +93,8 @@ const WEIGHT_STEPS = new Set([
 ]);
 /** The faces a template may name: the theme's body, display and code faces. */
 const THEME_FACES = new Set(['base', 'heading', 'mono', 'inherit']);
-/** A shadow named from the theme's elevation scale. */
-const SHADOW_TOKEN = /^(none|sm|md|lg|xl|glow)$/;
+/** A shadow named from the theme's scale (its steps and its sides, `top` a shadow cast upward), or `glow` or `none`. */
+const SHADOW_STEPS: ReadonlySet<string> = new Set([...Object.keys(shadow), 'glow', 'none']);
 /** A duration written out: `200ms`, `0.3s`. A theme's motion settings cannot move it. */
 const DURATION = /(^|[\s,])-?\d*\.?\d+m?s\b/;
 
@@ -99,6 +102,31 @@ const DURATION = /(^|[\s,])-?\d*\.?\d+m?s\b/;
 const FOCUS_COLOUR = /--we-(ring-color|role-focus)\b/;
 
 const readsVar = (value: string): boolean => /^\s*var\(/.test(value);
+
+/**
+ * Props that hold a colour, alone or in a shorthand (`border: '1px solid #ddd'`, `ring: '0 0 0 2px #fff'`).
+ * A colour is a role, a palette position or a colour the theme names: written out, no theme reaches it.
+ */
+const COLOUR_PROPS = new Set([
+  'bg',
+  'color',
+  'ring',
+  'border',
+  'borderTop',
+  'borderRight',
+  'borderBottom',
+  'borderLeft',
+  'borderColor',
+]);
+/** A colour written out: hex, or one of CSS's colour functions. */
+const LITERAL_COLOUR = /#[0-9a-f]{3,8}\b|\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)\(/i;
+
+/** The value, where it writes a colour out (outside any variable), or null. */
+function colourIn(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  const outsideVars = value.replace(/var\([^()]*(\([^()]*\)[^()]*)*\)/g, '');
+  return LITERAL_COLOUR.test(outsideVars) ? value : null;
+}
 
 /**
  * A look value written out, by prop, beyond lengths: a weight, a face, an opacity, a border's width,
@@ -123,7 +151,7 @@ function otherLookIn(key: string, value: unknown): string | null {
     case 'borderWidth':
       return literalIn(value);
     case 'shadow':
-      return typeof value === 'string' && !SHADOW_TOKEN.test(value) && value.trim() !== '' ? value : null;
+      return typeof value === 'string' && !SHADOW_STEPS.has(value.trim()) && value.trim() !== '' ? value : null;
     case 'transition':
       return typeof value === 'string' && DURATION.test(value.replace(/var\([^)]*\)/g, '')) ? value : null;
     default:
@@ -182,8 +210,23 @@ export function lookLiterals(type: string, props: Record<string, unknown>, prefi
       out.push(`${prefix}${key}=${value}`);
       continue;
     }
+    /*
+      A shape's marks: each mark's fill and stroke are colours, as a node's are. A list built by an
+      expression is the expression's business.
+    */
+    if (type === 'we-shape' && key === 'marks' && Array.isArray(value)) {
+      value.forEach((mark, i) => {
+        if (!isRecord(mark)) return;
+        for (const paint of ['fill', 'stroke']) {
+          const colour = colourIn(mark[paint]);
+          if (colour) out.push(`${prefix}marks.${i}.${paint}=${colour}`);
+        }
+      });
+      continue;
+    }
     const look = LOOK_PROPS.has(key) || isSizedLook(type, key);
-    const literal = look ? literalIn(value) : otherLookIn(key, value);
+    const literal =
+      (look ? literalIn(value) : otherLookIn(key, value)) ?? (COLOUR_PROPS.has(key) ? colourIn(value) : null);
     if (literal) out.push(`${prefix}${key}=${literal}`);
   }
   return out;

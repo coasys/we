@@ -441,7 +441,7 @@ jobs:
       - name: Audit literals
         run: pnpm audit:literals
 
-      # `audit:families` reports a step where a family names the job (`gap: '300'` where `stack`
+      # `audit:families` reports a step where a family names the job (`gap: '300'` where `peers`
       # fits), so a theme can move the job and not every 300 on the page. A ratchet like the one
       # above; a step kept on purpose carries a `/* pinned: reason */` and is counted apart.
       - name: Audit families

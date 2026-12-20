@@ -12,7 +12,7 @@ import { component, scrollbarRules } from './component.js';
 import { font } from './font.js';
 import { layout } from './layout.js';
 import { opacity } from './opacity.js';
-import { role, ROLE_ALIASES, ROLE_RELATIVE_FALLBACK } from './role.js';
+import { role, ROLE_ALIASES, ROLE_RELATIVE_FALLBACK, surfaceRoleVariables } from './role.js';
 import { shadow } from './shadow.js';
 import { avatarSize, componentHeight, radius, size } from './size.js';
 import { space } from './space.js';
@@ -37,6 +37,7 @@ export {
   role,
   ROLE_ALIASES,
   ROLE_RELATIVE_FALLBACK,
+  surfaceRoleVariables,
   shadow,
   size,
   semanticValues,
@@ -81,12 +82,18 @@ export type {
 } from './font.js';
 export type { ShadowToken, ShadowValue } from './shadow.js';
 export { GLOW_SHADOW } from './shadow.js';
+export {
+  SURFACE_BACKDROP,
+  SURFACE_BACKDROP_DECLARATION,
+  SURFACE_BACKDROP_VALUE,
+  SURFACE_BACKDROP_VAR,
+} from './surfaceBackdrop.js';
 export { SURFACE_IMAGE_ROLES, surfaceImageRoleOf, surfaceImageVar } from './surfaceImages.js';
 export type { SurfaceImageRole } from './surfaceImages.js';
 export { TEXTURE_ATTRIBUTE, TEXTURE_VARS } from './texture.js';
 export type { SizeName, SizeStep, SizeToken, SizeValue, RadiusToken, RadiusValue, ComponentSize } from './size.js';
 export { AVATAR_SIZE_ALIASES, isSizeStep, SIZE_ALIASES } from './size.js';
-export { WEIGHT_ALIASES } from './font.js';
+export { FONT_OWN_LEADING, WEIGHT_ALIASES } from './font.js';
 export type { ThemeFace } from './font.js';
 export type { GapValue, PaddingValue, SpaceToken, SpaceValue } from './space.js';
 export type { ZIndexLayer, ZIndexValue } from './z-index.js';
@@ -116,7 +123,7 @@ export {
   TONES,
 } from './families.js';
 export type { ChromaticFamily, ColorFamily, PaletteHue, SemanticFamily, ToneName } from './families.js';
-export { FAMILY_ROLES, HELD_ACCENT_VARS, toneVariables } from './familyRoles.js';
+export { FAMILY_ROLES, HELD_ACCENT_VARS, ROLE_SCOPE_ATTR, toneVariables } from './familyRoles.js';
 export {
   DISABLED_OPACITY,
   FOCUS_OUTLINE,
@@ -140,6 +147,9 @@ export {
   COMPONENT_PARTS,
   componentPartVar,
   partChain,
+  variantPartVar,
+  VARIANT_PART_COMPONENTS,
+  VARIANT_SIZE_COMPONENTS,
   type ComponentPartKey,
   type ThemedPart,
   themedPart,
@@ -156,18 +166,23 @@ export {
   headingLevelVar,
   roleTakes,
   TYPE_ROLE_KEYS,
+  TYPE_ROLE_PARENTS,
   TYPE_ROLES,
   typeRoleDeclarations,
+  typeRoleNameProblem,
+  typeRoleRead,
   typeRoleSizeVar,
   typeRoleVar,
 } from './componentTheme.js';
 export type {
   ComponentSizeName,
   ComponentThemeKey,
+  ComponentChosenState,
   ComponentThemeState,
   ComponentThemeStateKey,
   TypeRole,
   TypeRoleKey,
+  TypeRoleName,
 } from './componentTheme.js';
 export type { FamilyRole } from './familyRoles.js';
 export type { Polarity } from './color.js';

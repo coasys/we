@@ -38,6 +38,12 @@ export type ComponentSizeName = (typeof COMPONENT_SIZES)[number];
   `caption` is the small line under or beside a thing (a count, a date, who did it), `title` names a
   card, tile or row, and `code` is text set in the code face. A design states each as its own size
   and weight, and without a role a template could only state them on every node.
+
+  `eyebrow` and `footnote` are the second of a kind, for a design that draws two: an eyebrow is a
+  short label in the overline's manner that the design sets apart from it (a sidebar's section names
+  beside a table's column heads), a footnote a meta line quieter than the caption (a summary under a
+  title, a byline set apart from the dates). Each reads its parent's keys where the theme leaves its
+  own unset (`TYPE_ROLE_PARENTS`), so it looks like its parent until a theme says otherwise.
 */
 export const TYPE_ROLES = [
   'heading',
@@ -46,11 +52,51 @@ export const TYPE_ROLES = [
   'control',
   'badge',
   'overline',
+  'eyebrow',
   'caption',
+  'footnote',
   'title',
   'code',
 ] as const;
 export type TypeRole = (typeof TYPE_ROLES)[number];
+
+/**
+ * A type role by name: a built-in one, or one a theme names for itself in its `typeStyles`
+ * (`kicker`, `pullQuote`). A theme's own role is written as the built-in ones are, dashed
+ * (`--we-type-pull-quote-size`), and a template draws it as `we-text variant: 'pull-quote'` or names
+ * it as a component's `type`.
+ */
+export type TypeRoleName = TypeRole | (string & {});
+
+/**
+ * `we-text`'s variants that are not type roles of their own name: its heading scale, `display`, and
+ * the two it styles itself. A theme's own type role may not take one, or `we-text` could not tell the
+ * two apart.
+ */
+const TEXT_OWN_VARIANTS = ['display', 'subheading', 'ingress'];
+
+/**
+ * Why a theme could not name a type role `name`, or nothing. A name is lower-case words, camelCase or
+ * dashed (`kicker`, `pullQuote`, `pull-quote`); not a built-in role, which it would restyle rather
+ * than add; not one of `we-text`'s own variants; and not a built-in role and a dash
+ * (`heading-xl`, `control-size`), whose variables would be the built-in role's.
+ */
+export function typeRoleNameProblem(name: string): string | undefined {
+  if (!/^[a-z][a-z0-9]*([A-Z][a-z0-9]*|-[a-z][a-z0-9]*)*$/.test(name))
+    return 'is no type role name a template could write: lower-case words, camelCase or dashed';
+  const dashed = kebab(name);
+  if ((TYPE_ROLES as readonly string[]).includes(dashed)) return 'is a built-in type role';
+  if (TEXT_OWN_VARIANTS.includes(dashed) || dashed.startsWith('heading')) return "is one of we-text's own variants";
+  if (TYPE_ROLES.some((role) => dashed.startsWith(`${role}-`)))
+    return 'starts with a built-in type role and a dash, whose variables it would share';
+  return undefined;
+}
+
+/**
+ * The role a role falls back to, key by key, where a theme leaves its own unset: an eyebrow is an
+ * overline and a footnote a caption until the theme sets them apart.
+ */
+export const TYPE_ROLE_PARENTS: Partial<Record<TypeRole, TypeRole>> = { eyebrow: 'overline', footnote: 'caption' };
 
 /**
  * What a type role can set, and the CSS property each becomes.
@@ -69,28 +115,47 @@ export const TYPE_ROLE_KEYS = {
   textTransform: 'text-transform',
   /** A width-axis face's width: `'118%'`. */
   stretch: 'font-stretch',
+  /** The slant: `'italic'`, `'oblique'`, or `'normal'` to set a role upright that sits in italic text. */
+  fontStyle: 'font-style',
+  /** A line on the words: `'line-through'` for a struck former price set as a role of its own. */
+  textDecoration: 'text-decoration',
   color: 'color',
 } as const;
 export type TypeRoleKey = keyof typeof TYPE_ROLE_KEYS;
 
 /** Whether a role takes a key at all: every key but the heading role's size (see TYPE_ROLE_KEYS). */
-export const roleTakes = (role: TypeRole, key: TypeRoleKey): boolean => !(role === 'heading' && key === 'size');
+export const roleTakes = (role: TypeRoleName, key: TypeRoleKey): boolean => !(role === 'heading' && key === 'size');
 
 /**
  * A role's size for one size of the component drawing it: `--we-type-control-size-sm`. A theme states
  * a role's size per component size (`control: { size: { sm: '150', md: '200' } }`) where one size
  * would make every button, small or large, the same.
  */
-export const typeRoleSizeVar = (role: TypeRole, size: ComponentSizeName): string => `--we-type-${role}-size-${size}`;
+export const typeRoleSizeVar = (role: TypeRoleName, size: ComponentSizeName): string =>
+  `--we-type-${kebab(role)}-size-${size}`;
 
 /**
  * The heading levels a theme can set one by one — `we-text`'s `heading-sm` … `heading-xl`, and
  * `display`, the hero line above them — and the keys it can set per level. A design's headings are a
  * scale, each step its own size, weight, tracking and leading; one value for the role flattened them.
+ *
+ * Every key a role takes, and `size`, which the heading role does not: a display line set in another
+ * face, or in capitals, or in the accent, is a level's as much as its size is.
  */
 export const HEADING_LEVELS = ['sm', 'md', 'lg', 'xl', 'display'] as const;
 export type HeadingLevel = (typeof HEADING_LEVELS)[number];
-export const HEADING_LEVEL_KEYS = ['size', 'weight', 'letterSpacing', 'lineHeight'] as const;
+export const HEADING_LEVEL_KEYS = [
+  'family',
+  'size',
+  'weight',
+  'letterSpacing',
+  'lineHeight',
+  'textTransform',
+  'stretch',
+  'fontStyle',
+  'textDecoration',
+  'color',
+] as const satisfies readonly TypeRoleKey[];
 export type HeadingLevelKey = (typeof HEADING_LEVEL_KEYS)[number];
 
 /** One key of one heading level: `--we-type-heading-xl-size`. */
@@ -98,22 +163,37 @@ export const headingLevelVar = (level: HeadingLevel, key: HeadingLevelKey): stri
   `--we-type-heading-${level}-${kebab(key)}`;
 
 /** The variable one key of one role writes: `--we-type-heading-weight`. */
-export const typeRoleVar = (role: TypeRole, key: TypeRoleKey): string => `--we-type-${role}-${kebab(key)}`;
+export const typeRoleVar = (role: TypeRoleName, key: TypeRoleKey): string => `--we-type-${kebab(role)}-${kebab(key)}`;
+
+/**
+ * One key of a role as a component reads it, ahead of `fallback`: `var(--we-type-label-size, 12px)`,
+ * and for a role with a parent the parent's key between the two
+ * (`var(--we-type-footnote-size, var(--we-type-caption-size, 12px))`), so an eyebrow is the overline
+ * wherever its own key is unset, whether or not the theme writer stated the link.
+ */
+export function typeRoleRead(role: TypeRoleName, key: TypeRoleKey, fallback?: string): string {
+  const parent = TYPE_ROLE_PARENTS[role as TypeRole];
+  const behind = parent ? `var(${typeRoleVar(parent, key)}${fallback ? `, ${fallback}` : ''})` : fallback;
+  return `var(${typeRoleVar(role, key)}${behind ? `, ${behind}` : ''})`;
+}
 
 /**
  * The keys a theme can set on one component, each the same word a family uses.
  *
  * `type` names a type role; `fill`, `text` and `border` name colour roles. The geometry keys take a
  * length or a token, as the family settings do; `height` is a fixed-height component's (a button's,
- * a badge's), most useful per size. `iconSize` is the glyph a component draws beside its words (a
+ * a badge's), most useful per size, and `minWidth` the least it is wide (a badge's floor, its height
+ * unless set). `iconSize` is the glyph a component draws beside its words (a
  * field's magnifier), as a length or a size token. `borderStyle` and `borderSides` shape the border
  * the component draws itself: `'dashed'`, and which sides it is on (`'bottom'`, `'x'`, `'top bottom'`).
  * The type keys (`fontSize`, `fontWeight`, `letterSpacing`, `lineHeight`, `textTransform`,
- * `fontFamily`) set one component's words where swapping its whole `type` role would say too much.
+ * `fontStyle`, `fontFamily`) set one component's words where swapping its whole `type` role would say
+ * too much.
  * `glass` frosts what shows through the component: a blur length, or backdrop filter functions.
  */
 export const COMPONENT_THEME_KEYS = [
   'height',
+  'minWidth',
   'radius',
   'padding',
   'gap',
@@ -130,6 +210,7 @@ export const COMPONENT_THEME_KEYS = [
   'letterSpacing',
   'lineHeight',
   'textTransform',
+  'fontStyle',
   'fill',
   'text',
   'border',
@@ -142,13 +223,32 @@ export type ComponentThemeKey = (typeof COMPONENT_THEME_KEYS)[number];
  * `hover`, `active`, `focus` and `disabled` are the element's interaction states. `selected` is the
  * one a component is put in: a tab that is chosen, a menu item that is current, a toggle button that
  * is on, a tree row that is selected. A theme's resting `fill` is the component at rest and never
- * reaches its selected look, which reads `selected` alone.
+ * reaches its selected look, which reads `selected` alone. `checked` is the same for a component that
+ * has been ticked rather than chosen: a table row checked for a bulk action, beside the one row that
+ * is selected. A component both selected and checked is drawn selected. `invalid` is a field's whose
+ * value is wrong (`invalid`, or `aria-invalid="true"`): input, textarea, number input and select. Its
+ * keys win at rest and under the pointer; focus keeps its ring, the one indicator that has to stay
+ * unambiguous. A theme that sets none draws an invalid field as it always did.
  *
  * Colours, the border's width and the shadow: a state changes what a control looks like, and its
  * shape and size hold still. Written as `<state>-<key>` beside the resting keys, so the outline
  * button's hover fill is `--we-theme-button--outline-hover-fill`.
  */
-export const COMPONENT_THEME_STATES = ['hover', 'active', 'focus', 'disabled', 'selected'] as const;
+export const COMPONENT_THEME_STATES = [
+  'hover',
+  'active',
+  'focus',
+  'disabled',
+  'selected',
+  'checked',
+  'invalid',
+] as const;
+
+/**
+ * The states a component is put in rather than passes through: chosen, ticked, or (a field) holding a
+ * wrong value. See COMPONENT_THEME_STATES.
+ */
+export type ComponentChosenState = 'selected' | 'checked' | 'invalid';
 export type ComponentThemeState = (typeof COMPONENT_THEME_STATES)[number];
 export const COMPONENT_THEME_STATE_KEYS = ['fill', 'text', 'border', 'borderWidth', 'shadow'] as const;
 export type ComponentThemeStateKey = (typeof COMPONENT_THEME_STATE_KEYS)[number];
@@ -220,6 +320,20 @@ export const COMPONENT_PARTS = {
 >;
 export type ThemedPartComponent = keyof typeof COMPONENT_PARTS;
 
+/**
+ * The components whose element takes a variant a theme names and reads that variant's `parts`
+ * (`components.switch.variants.compact.parts.thumb`). A component with parts and no variant of its
+ * own (a slider, a modal's backdrop) has no element to say which variant it is.
+ */
+export const VARIANT_PART_COMPONENTS: readonly ThemedPartComponent[] = ['switch', 'checkbox', 'radio'];
+
+/**
+ * The components that read a variant's `sizes` (`components.card.variants.today.sizes.sm`). A layout
+ * component names its variant's size in its own chain; a primitive's sheet aliases one size per
+ * element, and aliasing every variant's too would multiply that sheet for every theme.
+ */
+export const VARIANT_SIZE_COMPONENTS: readonly string[] = ['card'];
+
 /** One themeable part, as `COMPONENT_PARTS` lists it. */
 export interface ThemedPart {
   component: string;
@@ -241,13 +355,41 @@ export const themedParts = (): ThemedPart[] =>
 export const themedPart = (component: string, part: string): ThemedPart | undefined =>
   themedParts().find((p) => p.component === component && p.part === part);
 
-/** The variable a part's key reads: `--we-theme-switch__thumb-fill`, `--we-theme-switch__track-selected-fill`. */
-export const componentPartVar = (component: string, part: string, key: string, selected = false): string =>
-  `--we-theme-${component}__${part}-${selected ? 'selected-' : ''}${kebab(key)}`;
+/**
+ * The variable a part's key reads: `--we-theme-switch__thumb-fill`, `--we-theme-switch__track-selected-fill`,
+ * and for one variant `--we-theme-switch--compact__thumb-width`.
+ */
+export const componentPartVar = (
+  component: string,
+  part: string,
+  key: string,
+  selected = false,
+  variant?: string,
+): string =>
+  `--we-theme-${component}${variant ? `--${variant}` : ''}__${part}-${selected ? 'selected-' : ''}${kebab(key)}`;
 
-/** A part's key ahead of `fallback`: `var(--we-theme-switch__thumb-fill, <fallback>)`. */
-export const partChain = (component: string, part: string, key: string, fallback: string, selected = false): string =>
-  `var(${componentPartVar(component, part, key, selected)}, ${fallback})`;
+/**
+ * The name an element gives its own variant's value for a part's key: `--we-switch-variant__thumb-width`.
+ *
+ * A component's sheet cannot know the variant names a theme gives, so the element points this at
+ * its variant's variable inline (`applyComponentTheme` in @we/primitives), and its sheet reads it
+ * ahead of the part's own. Its `:host` rule resets it, so a component of the same kind inside never
+ * inherits it.
+ */
+export const variantPartVar = (component: string, part: string, key: string, selected = false): string =>
+  `--we-${component}-variant__${part}-${selected ? 'selected-' : ''}${kebab(key)}`;
+
+/**
+ * A part's key ahead of `fallback`: `var(--we-theme-slider__thumb-fill, <fallback>)`, and on a
+ * component that reads its variant's parts (`VARIANT_PART_COMPONENTS`) the variant's first:
+ * `var(--we-switch-variant__thumb-fill, var(--we-theme-switch__thumb-fill, <fallback>))`.
+ */
+export const partChain = (component: string, part: string, key: string, fallback: string, selected = false): string => {
+  const own = `var(${componentPartVar(component, part, key, selected)}, ${fallback})`;
+  return (VARIANT_PART_COMPONENTS as readonly string[]).includes(component)
+    ? `var(${variantPartVar(component, part, key, selected)}, ${own})`
+    : own;
+};
 
 /** The sides `borderSides` may name, and the sides each word means. */
 export const BORDER_SIDE_WORDS: Record<string, readonly ('Top' | 'Right' | 'Bottom' | 'Left')[]> = {
@@ -261,13 +403,34 @@ export const BORDER_SIDE_WORDS: Record<string, readonly ('Top' | 'Right' | 'Bott
   y: ['Top', 'Bottom'],
 };
 
-/** The variable a component override writes, for every variant or for one. */
-export const componentThemeVar = (component: string, key: string, variant?: string): string =>
-  `--we-theme-${component}${variant ? `--${variant}` : ''}-${kebab(key)}`;
+/**
+ * Family settings whose variable a component's own key would otherwise be named: `inputRadius` and
+ * `inputPadding` are every field's corner and padding, `avatarRadius` every square face's.
+ *
+ * By the naming rule `components.input.padding` is `--we-theme-input-padding`, which is the whole
+ * field family's — so a theme padding its inputs padded every select and picker with them. A
+ * component whose name is a family's writes these keys under `-own-` instead
+ * (`--we-theme-input-own-padding`): the component reads its own ahead of the family's, and the
+ * family's other members never see it.
+ */
+const FAMILY_VARIABLES: ReadonlySet<string> = new Set([
+  '--we-theme-input-radius',
+  '--we-theme-input-padding',
+  '--we-theme-avatar-radius',
+]);
 
-/** The variable a component override writes for one size: `--we-theme-button-size-sm-padding`. */
-export const componentSizeVar = (component: string, size: ComponentSizeName, key: string): string =>
-  `--we-theme-${component}-size-${size}-${kebab(key)}`;
+/** The variable a component override writes, for every variant or for one. */
+export const componentThemeVar = (component: string, key: string, variant?: string): string => {
+  const name = `--we-theme-${component}${variant ? `--${variant}` : ''}-${kebab(key)}`;
+  return FAMILY_VARIABLES.has(name) ? `--we-theme-${component}-own-${kebab(key)}` : name;
+};
+
+/**
+ * The variable a component override writes for one size: `--we-theme-button-size-sm-padding`, and
+ * for one size of one variant `--we-theme-card--today-size-sm-padding`.
+ */
+export const componentSizeVar = (component: string, size: ComponentSizeName, key: string, variant?: string): string =>
+  `--we-theme-${component}${variant ? `--${variant}` : ''}-size-${size}-${kebab(key)}`;
 
 /**
  * The name a component's stylesheet gives the size it is drawn at, for one key:
@@ -300,7 +463,7 @@ export function componentChain(component: string, key: string, variant: string |
  * theme's variable for that size. See `componentSizedVar`. With `role`, the role's size for that size
  * too, as `--we-<component>-sized-role-size`.
  */
-export function componentSizeAliases(component: string, keys: readonly string[], role?: TypeRole): string {
+export function componentSizeAliases(component: string, keys: readonly string[], role?: TypeRoleName): string {
   return COMPONENT_SIZES.map((size) => {
     const decls = keys.map(
       (key) => `${componentSizedVar(component, key)}: var(${componentSizeVar(component, size, key)});`,
@@ -327,8 +490,7 @@ export function typeRoleDeclarations(
   return (Object.entries(TYPE_ROLE_KEYS) as [TypeRoleKey, string][])
     .filter(([key]) => !omit.includes(key) && roleTakes(role, key))
     .map(([key, property]) => {
-      const fallback = fallbacks[key];
-      return `${property}: var(${typeRoleVar(role, key)}${fallback ? `, ${fallback}` : ''});`;
+      return `${property}: ${typeRoleRead(role, key, fallbacks[key])};`;
     })
     .join(' ');
 }

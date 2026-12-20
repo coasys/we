@@ -9,7 +9,14 @@
  * one (`'semibold'`, `'300'`, `'pill'`), a role name for a colour, otherwise raw CSS. Unknown words
  * pass through as CSS, so `'600'` and `'0.02em'` work without a token.
  */
-import { resolveBorderWidth, resolveFontFamily, safeBackdropFilter } from '@we/design-utils';
+import {
+  isBuiltInRole,
+  namedColourProblem,
+  resolveBorderWidth,
+  resolveFontFamily,
+  safeBackdropFilter,
+  themeColourWords,
+} from '@we/design-utils';
 import {
   animation,
   BORDER_SIDE_WORDS,
@@ -23,6 +30,7 @@ import {
   componentSizeVar,
   componentThemeVar,
   font,
+  FONT_OWN_LEADING,
   GLOW_SHADOW,
   HEADING_LEVEL_KEYS,
   HEADING_LEVELS,
@@ -34,12 +42,16 @@ import {
   space,
   textLength,
   THEME_SCALES,
+  themeFamily,
   type ThemeScaleName,
   themeScaleSteps,
   themeScaleVar,
   TYPE_ROLE_KEYS,
+  TYPE_ROLE_PARENTS,
   TYPE_ROLES,
+  type TypeRole,
   type TypeRoleKey,
+  typeRoleNameProblem,
   typeRoleSizeVar,
   typeRoleVar,
 } from '@we/tokens';
@@ -49,10 +61,12 @@ import type { ComponentOverride, ThemeOverrides } from './overrides';
 /**
  * A shadow token as the value a component reads. `glow` has no variable of its own — it is written
  * out where it is drawn, so `tone` can colour it (see `GLOW_SHADOW`) — and passed through as the
- * bare word it was a `box-shadow` of nothing.
+ * bare word it was a `box-shadow` of nothing. A shadow written out may colour itself with a role or
+ * one of the theme's own colours by name, in either spelling: `'0 0 0 3px danger-soft'`,
+ * `'0 0 12px markGlow'` (see `themeColourWords`).
  */
 const resolveShadow = (value: string): string =>
-  value === 'glow' ? GLOW_SHADOW : has(shadow, value) ? `var(--we-shadow-${value})` : value;
+  value === 'glow' ? GLOW_SHADOW : has(shadow, value) ? `var(--we-shadow-${value})` : themeColourWords(value);
 
 const kebab = (name: string): string => name.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
 const has = (table: object, key: string) => Object.prototype.hasOwnProperty.call(table, key);
@@ -77,6 +91,9 @@ export const glassValue = (value: string): string | undefined => {
   return safeBackdropFilter(v);
 };
 
+/** What a theme's gradient may be called: the word after `gradient-` in `bg: 'gradient-<name>'`. */
+export const GRADIENT_NAME = /^[a-z][a-z0-9-]*$/;
+
 /**
  * A fill that is a gradient, as the image CSS draws: one of the theme's named gradients
  * (`'gradient-accent'`) or a gradient written out (`'linear-gradient(…)'`). Undefined for a colour.
@@ -89,13 +106,39 @@ export const gradientValue = (value: string): string | undefined => {
 const roleColor = (value: string): string =>
   LITERAL_COLOR.test(value.trim()) ? value.trim() : `var(--we-role-${kebab(value)})`;
 
-/** The shape families a radius may name instead of a size, as the DS `r` prop accepts. */
-export const RADIUS_FAMILIES = ['control', 'surface', 'input', 'avatar', 'media'];
+/**
+ * The colours a theme names for itself, dashed: every name in its `roles`, on either side and in its
+ * more-contrast block, that is not a built-in role and that a template could write.
+ */
+export function namedColours(theme: ThemeOverrides): Set<string> {
+  const names = new Set<string>();
+  for (const block of [theme, theme.light, theme.dark, theme.contrast?.more])
+    for (const name of Object.keys(block?.roles ?? {}))
+      if (!isBuiltInRole(name) && !namedColourProblem(name)) names.add(kebab(name));
+  return names;
+}
 
-const resolveRadius = (value: string): string => {
+/** The shape families a radius may name instead of a size, as the DS `r` prop accepts. */
+export const RADIUS_FAMILIES: string[] = Object.entries(themeFamily).flatMap(([name, axes]) =>
+  'radius' in axes ? [name] : [],
+);
+
+const resolveCorner = (value: string): string => {
   if (has(radius, value)) return `var(--we-radius-${value})`;
-  if (RADIUS_FAMILIES.includes(value)) return `var(--we-theme-${value === 'media' ? 'surface' : value}-radius)`;
+  const family = (themeFamily as Record<string, { radius?: { var: string } }>)[value]?.radius;
+  if (family) return `var(${family.var})`;
   return value;
+};
+
+/**
+ * A corner, or one to four as CSS writes them (`'0 8px 8px 0'`: a blockquote rounded on the side away
+ * from its rule), each a step, a family or a length.
+ */
+const resolveRadius = (value: string): string => {
+  const corners = value.trim().split(/\s+/);
+  return corners.length > 1 && corners.length <= 4 && !/[(]/.test(value)
+    ? corners.map(resolveCorner).join(' ')
+    : resolveCorner(value.trim());
 };
 
 /** A glyph's size: a size token where it names one (`'xs'`), else the length given. */
@@ -114,9 +157,13 @@ const TYPE_VALUE: Record<TypeRoleKey, (value: string) => string> = {
   size: (v) => (has(font.size, v) ? `var(--we-font-size-${v})` : textLength(v)),
   weight: (v) => (has(font.weight, v) ? `var(--we-font-weight-${v})` : v),
   letterSpacing: (v) => (has(font.letterSpacing, v) ? `var(--we-letter-spacing-${v})` : v),
-  lineHeight: (v) => (has(font.lineHeight, v) ? `var(--we-line-height-${v})` : textLength(v)),
+  // `'font'` is the face's own leading, CSS `normal` (the token `normal` is WE's 1.5).
+  lineHeight: (v) =>
+    v === FONT_OWN_LEADING ? 'normal' : has(font.lineHeight, v) ? `var(--we-line-height-${v})` : textLength(v),
   textTransform: (v) => v,
   stretch: (v) => v,
+  fontStyle: (v) => v,
+  textDecoration: (v) => v,
   color: roleColor,
 };
 
@@ -129,7 +176,12 @@ const TYPE_VALUE: Record<TypeRoleKey, (value: string) => string> = {
  * `initial` is a custom property with no value, which each reader answers with its own fallback.
  */
 export function writeTypeStyles(theme: ThemeOverrides, into: Record<string, string>): void {
-  for (const role of TYPE_ROLES) {
+  // The built-in roles, every one, and the roles the theme names for itself (`kicker`), each written
+  // the same way: `--we-type-kicker-weight`. A name a template could not write is left out.
+  const own = Object.keys(theme.typeStyles ?? {}).filter(
+    (name) => !(TYPE_ROLES as readonly string[]).includes(name) && !typeRoleNameProblem(name),
+  );
+  for (const role of [...TYPE_ROLES, ...own]) {
     const style = theme.typeStyles?.[role];
     for (const key of Object.keys(TYPE_ROLE_KEYS) as TypeRoleKey[]) {
       if (!roleTakes(role, key)) continue;
@@ -138,11 +190,16 @@ export function writeTypeStyles(theme: ThemeOverrides, into: Record<string, stri
       // unset: what a size the map leaves out falls back to is the component's own.
       const perSize = key === 'size' && typeof value === 'object' && value !== null;
       const flat = perSize ? undefined : (value as string | number | undefined);
-      into[typeRoleVar(role, key)] = flat === undefined || flat === '' ? 'initial' : TYPE_VALUE[key](String(flat));
+      // A role with a parent (an eyebrow's overline) reads the parent's key where it has none of its own.
+      const parent = TYPE_ROLE_PARENTS[role as TypeRole];
+      const unset = (name: string) => (parent ? `var(${name})` : 'initial');
+      into[typeRoleVar(role, key)] =
+        flat === undefined || flat === '' ? unset(typeRoleVar(parent ?? role, key)) : TYPE_VALUE[key](String(flat));
       if (key !== 'size') continue;
       for (const size of COMPONENT_SIZES) {
         const one = perSize ? (value as Partial<Record<string, string>>)[size] : undefined;
-        into[typeRoleSizeVar(role, size)] = one === undefined || one === '' ? 'initial' : TYPE_VALUE.size(one);
+        into[typeRoleSizeVar(role, size)] =
+          one === undefined || one === '' ? unset(typeRoleSizeVar(parent ?? role, size)) : TYPE_VALUE.size(one);
       }
     }
   }
@@ -274,6 +331,8 @@ export const COMPONENT_TYPE_PROPERTIES: Record<string, TypeRoleKey> = {
   lineHeight: 'lineHeight',
   textTransform: 'textTransform',
   fontStretch: 'stretch',
+  fontStyle: 'fontStyle',
+  textDecoration: 'textDecoration',
 };
 
 function writeOverride(
@@ -287,6 +346,7 @@ function writeOverride(
     if (value !== undefined && value !== '') into[name(key)] = value;
   };
   set('height', override.height);
+  set('minWidth', override.minWidth && resolveSize(override.minWidth));
   set('radius', override.radius && resolveRadius(override.radius));
   set('padding', override.padding && resolveSpace(override.padding));
   set('gap', override.gap && resolveSpace(override.gap));
@@ -298,12 +358,18 @@ function writeOverride(
   set('letterSpacing', override.letterSpacing && TYPE_VALUE.letterSpacing(override.letterSpacing));
   set('lineHeight', override.lineHeight && TYPE_VALUE.lineHeight(override.lineHeight));
   set('textTransform', override.textTransform);
+  set('fontStyle', override.fontStyle);
   set('textDecoration', override.textDecoration);
   set('borderStyle', override.borderStyle);
-  // `borderSides: 'bottom'` → the other three sides at no width. A side named keeps its own.
+  /*
+    `borderSides: 'bottom'` → the other three sides at no width. A side named keeps its own, and is
+    marked drawn (`--we-theme-<c>-border-bottom-drawn: 1`), so a component that rules only some sides
+    (a blockquote's left) draws a side it never drew, `blockquote: { borderSides: 'top' }`.
+  */
   if (override.borderSides) {
     const named = new Set(override.borderSides.split(/\s+/).flatMap((word) => BORDER_SIDE_WORDS[word] ?? []));
-    for (const side of BORDER_SIDE_WORDS.all) if (!named.has(side)) set(`border${side}Width`, '0px');
+    for (const side of BORDER_SIDE_WORDS.all)
+      set(`border${side}${named.has(side) ? 'Drawn' : 'Width'}`, named.has(side) ? '1' : '0px');
   }
   set('iconSize', override.iconSize && resolveSize(override.iconSize));
   set('shadow', override.shadow && resolveShadow(override.shadow));
@@ -313,9 +379,12 @@ function writeOverride(
   if (fillImage) set('fillImage', fillImage);
   else set('fill', override.fill && roleColor(override.fill));
   set('border', override.border && roleColor(override.border));
+  // The role a component's words are set in, under the component's own type keys: `type: 'caption'`
+  // with `fontWeight: 600` is the caption at 600.
   if (override.type) {
     for (const [property, key] of Object.entries(COMPONENT_TYPE_PROPERTIES)) {
-      set(property, `var(${typeRoleVar(override.type, key)})`);
+      const own = (override as Record<string, unknown>)[property];
+      if (own === undefined || own === '') set(property, `var(${typeRoleVar(override.type, key)})`);
     }
   }
   // An explicit `text` wins over the colour the type role brings with it.
@@ -349,7 +418,9 @@ export function writeShadows(theme: ThemeOverrides, into: Record<string, string>
   if (!shadows) return;
   for (const step of Object.keys(shadow) as (keyof typeof shadow)[]) {
     const value = shadows[step];
-    if (value) into[`--we-shadow-${step}`] = value;
+    // Its colour may be a role or one of the theme's own colours by name, in either spelling:
+    // `'0 1px 3px gutter'`, `'0 0 12px markGlow'`.
+    if (value) into[`--we-shadow-${step}`] = themeColourWords(value);
   }
   if (shadows.surface) into['--we-theme-shadow'] = resolveShadow(shadows.surface);
 }
@@ -388,10 +459,22 @@ export function writeMotion(theme: ThemeOverrides, into: Record<string, string>)
     if (value && has(animation.easing, name)) into[`--we-ease-${name}`] = value;
 }
 
+/**
+ * The parts whose fill is a colour stop inside a gradient the part draws itself (a slider's track
+ * and the range it has filled), so a gradient there would draw nothing. Every other part paints its
+ * fill as a background, which takes a gradient as readily as a colour.
+ */
+export const COLOUR_ONLY_PART_FILLS: ReadonlySet<string> = new Set(['slider.track', 'slider.range']);
+
+/** Whether `component.part`'s fill may be a gradient (see `gradientValue`). */
+export const partFillTakesGradient = (component: string, part: string): boolean =>
+  !COLOUR_ONLY_PART_FILLS.has(`${component}.${part}`);
+
 /** One part key as the value its part reads: a role for a colour, a token where the key takes one. */
-const partValue = (key: ComponentPartKey, value: string): string => {
+const partValue = (key: ComponentPartKey, value: string, gradient = false): string => {
   switch (key) {
     case 'fill':
+      return (gradient && gradientValue(value)) || roleColor(value);
     case 'text':
     case 'border':
       return roleColor(value);
@@ -414,7 +497,12 @@ const partValue = (key: ComponentPartKey, value: string): string => {
  * `--we-theme-switch__thumb-fill`. Only the parts and keys `COMPONENT_PARTS` lists, which are the ones
  * a part reads; the validator reports the rest.
  */
-function writeParts(component: string, parts: ComponentOverride['parts'], into: Record<string, string>): void {
+function writeParts(
+  component: string,
+  parts: ComponentOverride['parts'],
+  into: Record<string, string>,
+  variant?: string,
+): void {
   const table = (
     COMPONENT_PARTS as Record<string, Record<string, { keys: readonly string[]; selected: readonly string[] }>>
   )[component];
@@ -422,15 +510,45 @@ function writeParts(component: string, parts: ComponentOverride['parts'], into: 
   for (const [part, override] of Object.entries(parts)) {
     const known = table[part];
     if (!override || !known) continue;
+    // A part's fill is its background, so a gradient is drawn as written, at rest and on.
+    const gradient = partFillTakesGradient(component, part);
     for (const key of known.keys) {
       const value = override[key as ComponentPartKey];
-      if (value) into[componentPartVar(component, part, key)] = partValue(key as ComponentPartKey, value);
+      if (value)
+        into[componentPartVar(component, part, key, false, variant)] = partValue(
+          key as ComponentPartKey,
+          value,
+          gradient,
+        );
     }
     for (const key of known.selected) {
       const value = override.selected?.[key as ComponentPartKey];
-      if (value) into[componentPartVar(component, part, key, true)] = partValue(key as ComponentPartKey, value);
+      if (value)
+        into[componentPartVar(component, part, key, true, variant)] = partValue(
+          key as ComponentPartKey,
+          value,
+          gradient,
+        );
     }
   }
+}
+
+/**
+ * A border's colour or width given to a component that draws no border of its own is a border the
+ * theme wants drawn: `badge: { border: 'accent' }` edges every badge, solid, without `borderStyle`
+ * having to say so. It is written as the style of such an added border (`addedBorderStyle`), which
+ * only a component with no border reads (see `themeAddedBorderSide` in @we/primitives), so a field's
+ * own dashed edge stays dashed when a theme recolours it. `borderStyle` still says what style, and
+ * wins. A size's keys imply nothing: a size says how thick a border is, not whether there is one.
+ */
+function writeAddedBorderStyle(
+  component: string,
+  override: Omit<ComponentOverride, 'variants' | 'sizes'>,
+  variant: string | undefined,
+  into: Record<string, string>,
+): void {
+  if (override.borderStyle || !(override.border || override.borderWidth)) return;
+  into[componentThemeVar(component, 'addedBorderStyle', variant)] = 'solid';
 }
 
 /** Write each component override: `--we-theme-button-radius`, `--we-theme-button--soft-border-width`. */
@@ -439,17 +557,36 @@ export function writeComponentOverrides(theme: ThemeOverrides, into: Record<stri
     if (!override || !/^[a-z][a-z0-9-]*$/.test(component)) continue;
     const { variants, sizes, parts, ...own } = override;
     writeOverride(component, own, undefined, into);
+    writeAddedBorderStyle(component, own, undefined, into);
     writeParts(component, parts, into);
     for (const [variant, variantOverride] of Object.entries(variants ?? {})) {
-      if (variantOverride && /^[a-z][a-z0-9-]*$/.test(variant))
-        writeOverride(component, variantOverride, variant, into);
+      if (variantOverride && /^[a-z][a-z0-9-]*$/.test(variant)) {
+        const { sizes: variantSizes, parts: variantParts, ...variantOwn } = variantOverride;
+        writeOverride(component, variantOwn, variant, into);
+        writeAddedBorderStyle(component, variantOwn, variant, into);
+        writeParts(component, variantParts, into, variant);
+        writeSizes(component, variantSizes, into, variant);
+      }
     }
-    // `sizes.sm` → `--we-theme-button-size-sm-padding`, which the component's sheet aliases to the
-    // size it is drawn at (see `componentSizeAliases` in @we/tokens).
-    for (const size of COMPONENT_SIZES) {
-      const sizeOverride = sizes?.[size];
-      if (sizeOverride)
-        writeOverride(component, sizeOverride, undefined, into, (key) => componentSizeVar(component, size, key));
-    }
+    writeSizes(component, sizes, into);
+  }
+}
+
+/**
+ * `sizes.sm` → `--we-theme-button-size-sm-padding`, which the component's sheet aliases to the size
+ * it is drawn at (see `componentSizeAliases` in @we/tokens); a variant's
+ * `--we-theme-card--today-size-sm-padding`, which a card names in its chain (see `themedChain` in
+ * @we/components).
+ */
+function writeSizes(
+  component: string,
+  sizes: ComponentOverride['sizes'],
+  into: Record<string, string>,
+  variant?: string,
+): void {
+  for (const size of COMPONENT_SIZES) {
+    const sizeOverride = sizes?.[size];
+    if (sizeOverride)
+      writeOverride(component, sizeOverride, undefined, into, (key) => componentSizeVar(component, size, key, variant));
   }
 }

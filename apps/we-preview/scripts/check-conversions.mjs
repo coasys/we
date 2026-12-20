@@ -50,6 +50,12 @@ try {
     const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: 2 });
     await page.goto(pathToFileURL(join(dir, 'design.html')).href, { waitUntil: 'networkidle' });
     await page.evaluate(() => document.fonts.ready);
+    // The design at rest: its animations off, as the render is photographed once its motion has
+    // settled. Otherwise the design is caught part way through every animation and the two pictures
+    // are of different moments, which hides a real regression in an animated design's count.
+    await page.addStyleTag({
+      content: '*, *::before, *::after { animation: none !important; transition: none !important; }',
+    });
     await page.screenshot({ path: designShot });
 
     // The theme on the template's root, as a space's theme is applied: the template file stays layout.

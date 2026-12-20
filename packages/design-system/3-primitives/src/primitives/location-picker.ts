@@ -40,7 +40,7 @@ const styles = css`
   }
 
   /* After the reset above, never before it: all:unset clears border, radius and background. */
-  ${fieldSurface("[part='trigger']")}
+  ${fieldSurface("[part='trigger']", ':focus-visible', 'location-picker')}
 
   [part='pin-icon'] {
     color: var(--we-role-accent);
@@ -61,7 +61,7 @@ const styles = css`
   [part='placeholder'] {
     flex: 1;
     font-size: var(--we-font-size-300);
-    color: var(--we-role-text-faint);
+    color: var(--we-role-placeholder);
   }
 
   [part='popover'] {

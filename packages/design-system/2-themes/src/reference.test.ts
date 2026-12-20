@@ -78,8 +78,13 @@ describe('docs/architecture/theming.md', () => {
       /`([a-z]+(?:Hue|Saturation|Lightness|Radius|Padding|PaddingX|Gap|Intensity|Width|Family|Scale|Opacity))`/g;
     const authoring = readFileSync(resolve(__dirname, '../THEME_AUTHORING.md'), 'utf8');
     const claimed = [...doc.matchAll(shaped), ...authoring.matchAll(shaped)].map((m) => m[1]);
-    // A role is vocabulary too, and some read like settings (`focusGap`).
-    const known = new Set<string>([...Object.keys(THEME_SETTINGS), ...SPECIAL_SETTINGS, ...Object.keys(role)]);
+    // A role is vocabulary too, and some read like settings (`focusGap`), as is a component key (`minWidth`).
+    const known = new Set<string>([
+      ...Object.keys(THEME_SETTINGS),
+      ...SPECIAL_SETTINGS,
+      ...Object.keys(role),
+      ...COMPONENT_THEME_KEYS,
+    ]);
     expect(claimed.filter((key) => !known.has(key))).toEqual([]);
   });
 });
