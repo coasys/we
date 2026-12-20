@@ -20,6 +20,7 @@ export {
   reconcileSurfaces,
   registerNamedThemes,
   role,
+  accessibilityShortfalls,
   goesBelowFloors,
   roleVar,
   rolesBelowFloors,

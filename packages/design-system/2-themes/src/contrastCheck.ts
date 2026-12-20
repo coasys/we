@@ -490,3 +490,49 @@ export function goesBelowFloors(theme: ThemeOverrides): boolean {
   const sides = themeSides(theme);
   return (sides.length ? sides : [undefined]).some((side) => rolesBelowFloors(withThemeSide(theme, side)).length > 0);
 }
+
+/**
+ * How far a link in running text has to stand from the words around it when colour is all that
+ * marks it: 3:1, WCAG 1.4.1 by technique G183, with a line under the pointer and on focus as the
+ * cue that is not colour (we-link and markdown draw one unless a theme turns it off).
+ */
+export const LINK_TEXT_MINIMUM = 3;
+
+const camel = (name: string) => name.replace(/-([a-z])/g, (_, c: string) => c.toUpperCase());
+
+/** The colour a theme draws links in: its own `components.link.text`, else `accentText`. */
+function linkColour(theme: ThemeOverrides): Rgba | null {
+  const own = theme.components?.link?.text?.trim();
+  if (!own) return roleColor('accentText', theme);
+  const named = camel(own) as ThemeRole;
+  if (named in role) return roleColor(named, theme);
+  return resolve(own, theme) ?? parseColor(own);
+}
+
+/**
+ * Whether a theme's links in running text are told from their words by colour alone, and too
+ * faintly: below 3:1 against the text role, with no line at rest. A theme that underlines links at
+ * rest (`components.link.textDecoration`) or in running text (`proseLinkUnderline`) has its cue.
+ */
+export function proseLinksTooFaint(theme: ThemeOverrides): boolean {
+  if (theme.proseLinkUnderline) return false;
+  if (/underline/.test(theme.components?.link?.textDecoration ?? '')) return false;
+  const link = linkColour(theme);
+  const text = roleColor('text', theme);
+  if (!link || !text) return false;
+  return Number(contrastRatio(link, text).toFixed(2)) < LINK_TEXT_MINIMUM;
+}
+
+/**
+ * What the theme list marks: a theme short of the recommended accessibility on any side it can be
+ * worn on, by its colours (below the contrast floors) or its links (told apart by colour alone,
+ * too faintly). Recommended accessibility, the person's preference, mends both.
+ */
+export function accessibilityShortfalls(theme: ThemeOverrides): { contrast: boolean; links: boolean } {
+  const sides = themeSides(theme);
+  const worn = (sides.length ? sides : [undefined]).map((side) => withThemeSide(theme, side));
+  return {
+    contrast: worn.some((t) => rolesBelowFloors(t).length > 0),
+    links: worn.some((t) => proseLinksTooFaint(t)),
+  };
+}

@@ -101,6 +101,8 @@ export const THEME_PRESETS = {
     icon: 'sun',
     parameters: {
       schemaVersion: THEME_SCHEMA_VERSION,
+      // Links in running text are underlined: their colour alone is under 3:1 against the words.
+      proseLinkUnderline: true,
       polarity: 'light',
       lightnessFloor: '0%',
       lightnessCeiling: '100%',
@@ -140,6 +142,8 @@ export const THEME_PRESETS = {
     */
     parameters: {
       schemaVersion: THEME_SCHEMA_VERSION,
+      // Links in running text are underlined: their colour alone is under 3:1 against the words.
+      proseLinkUnderline: true,
       polarity: 'dark',
       lightnessFloor: '20%',
       lightnessCeiling: '121%',
@@ -222,6 +226,8 @@ export const THEME_PRESETS = {
     icon: 'drop',
     parameters: {
       schemaVersion: THEME_SCHEMA_VERSION,
+      // Links in running text are underlined: their colour alone is under 3:1 against the words.
+      proseLinkUnderline: true,
       polarity: 'dark',
       lightnessFloor: '20%',
       lightnessCeiling: '121%',
@@ -363,6 +369,8 @@ export const THEME_PRESETS = {
     */
     parameters: {
       schemaVersion: THEME_SCHEMA_VERSION,
+      // Links in running text are underlined: their colour alone is under 3:1 against the words.
+      proseLinkUnderline: true,
       polarity: 'dark',
       lightnessFloor: '10.5%',
       lightnessCeiling: '116%',
@@ -375,6 +383,8 @@ export const THEME_PRESETS = {
     icon: 'floppy-disk',
     parameters: {
       schemaVersion: THEME_SCHEMA_VERSION,
+      // Links in running text are underlined: their colour alone is under 3:1 against the words.
+      proseLinkUnderline: true,
       accentHue: 271,
       polarity: 'light',
       lightnessFloor: '0%',
@@ -406,6 +416,8 @@ export const THEME_PRESETS = {
     */
     parameters: {
       schemaVersion: THEME_SCHEMA_VERSION,
+      // Links in running text are underlined: their colour alone is under 3:1 against the words.
+      proseLinkUnderline: true,
       polarity: 'dark',
       lightnessFloor: '23.5%',
       lightnessCeiling: '120%',
@@ -478,6 +490,8 @@ export const SHOWCASE_THEME_PRESETS = {
       saturation: 100,
       neutralSaturation: 10,
       schemaVersion: THEME_SCHEMA_VERSION,
+      // Links in running text are underlined: their colour alone is under 3:1 against the words.
+      proseLinkUnderline: true,
       polarity: 'dark',
       lightnessFloor: '19%',
       lightnessCeiling: '121.5%',
@@ -547,6 +561,8 @@ export const SHOWCASE_THEME_PRESETS = {
       saturation: 100,
       neutralSaturation: 15,
       schemaVersion: THEME_SCHEMA_VERSION,
+      // Links in running text are underlined: their colour alone is under 3:1 against the words.
+      proseLinkUnderline: true,
       polarity: 'light',
       lightnessFloor: '0%',
       lightnessCeiling: '100%',
@@ -642,7 +658,13 @@ export type { ComponentOverride, ThemeOverrides, ThemeRole, ThemeSide, TypeStyle
 export { COMPONENT_TYPE_PROPERTIES, writeComponentOverrides, writeScales, writeTypeStyles } from './componentStyles';
 export { migrateOverrides, parseOverrides, THEME_SCHEMA_VERSION } from './migrate';
 export { type ThemeSideName, themeSides, withThemeSide } from './sides';
-export { goesBelowFloors, rolesBelowFloors } from './contrastCheck';
+export {
+  accessibilityShortfalls,
+  goesBelowFloors,
+  LINK_TEXT_MINIMUM,
+  proseLinksTooFaint,
+  rolesBelowFloors,
+} from './contrastCheck';
 export { type ThemeProblem, themeProblems } from './themeProblems';
 export { fontFaceFamilies, fontFaceProblem, type FontFaceSetting, MAX_FONT_FACE_BYTES } from './fontFaces';
 export {

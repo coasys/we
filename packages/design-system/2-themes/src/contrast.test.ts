@@ -28,10 +28,12 @@ import {
 import { describe, expect, it } from 'vitest';
 
 import {
+  accessibilityShortfalls,
   clearsFloors,
   goesBelowFloors,
   groundColor,
   PAIRS,
+  proseLinksTooFaint,
   resolve,
   roleColor,
   rolesBelowFloors,
@@ -300,6 +302,33 @@ const MEASURED: Record<string, Record<string, [number, number, number]>> = {
   cyberpunk: { 'neutral-200': [67, 66, 81], 'neutral-700': [187, 187, 197], 'accent-500': [132, 114, 225] },
   discord: { 'neutral-200': [54, 58, 66], 'neutral-700': [182, 185, 191], 'accent-500': [79, 120, 230] },
 };
+
+describe('links in running text, told apart by colour', () => {
+  const near: ThemeOverrides = { roles: { text: '#222222' }, components: { link: { text: '#333333' } } };
+
+  it('falls short when the link colour is under 3:1 against the words and nothing else marks it', () => {
+    expect(proseLinksTooFaint(near)).toBe(true);
+    // A colour far enough from the words is its own cue.
+    expect(proseLinksTooFaint({ ...near, components: { link: { text: '#2a7fff' } } })).toBe(false);
+  });
+
+  it('is met by a line: the theme underlining links at rest, or links in running text', () => {
+    expect(
+      proseLinksTooFaint({ ...near, components: { link: { ...near.components!.link, textDecoration: 'underline' } } }),
+    ).toBe(false);
+    expect(proseLinksTooFaint({ ...near, proseLinkUnderline: true })).toBe(false);
+  });
+
+  it('reads a link colour named as a role', () => {
+    expect(proseLinksTooFaint({ roles: { text: '#222222' }, components: { link: { text: 'text-muted' } } })).toBe(true);
+  });
+
+  it('holds every built-in theme to it, on every side', () => {
+    for (const [name, preset] of Object.entries({ ...THEME_PRESETS, ...SHOWCASE_THEME_PRESETS })) {
+      expect(accessibilityShortfalls(preset.parameters as ThemeOverrides).links, name).toBe(false);
+    }
+  });
+});
 
 describe('the resolver agrees with the browser', () => {
   for (const [themeName, steps] of Object.entries(MEASURED)) {

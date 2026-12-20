@@ -6,7 +6,7 @@ import { FOLLOW_SPACE, type Predictions, Theme } from '@we/entities';
 import type { Accessor, ReactivityPort } from '@we/reactivity';
 import type { BundleTheme, DisplayPreferences, ThemeOverrides } from '@we/schema-shared';
 import {
-  goesBelowFloors,
+  accessibilityShortfalls,
   parseOverrides,
   readThemeSettings,
   reconcileSurfaces,
@@ -80,8 +80,12 @@ export type ThemeManagementItem = {
   isBuiltIn: boolean;
   isInstalled: boolean;
   isDefault: boolean;
-  /** The theme pins some colours below the recommended contrast floors, on either side — measured. */
-  belowContrastFloors: boolean;
+  /**
+   * Where the theme falls short of the recommended accessibility, on either side, measured: colours
+   * below the contrast floors, and links in running text told apart by colour alone, too faintly.
+   * Display → Recommended accessibility mends both.
+   */
+  accessibility: { contrast: boolean; links: boolean };
 };
 
 export interface ThemeStore {
@@ -956,7 +960,7 @@ export function createThemeStore(deps: ThemeStoreDeps): { store: ThemeStore; edi
       isBuiltIn: true,
       isInstalled: true,
       isDefault: t.id === defaultId,
-      belowContrastFloors: goesBelowFloors(parseOverrides(t.overrides) ?? {}),
+      accessibility: accessibilityShortfalls(parseOverrides(t.overrides) ?? {}),
     }));
     const custom = installedThemes().map((t) => ({
       id: t.id,
@@ -965,7 +969,7 @@ export function createThemeStore(deps: ThemeStoreDeps): { store: ThemeStore; edi
       isBuiltIn: false,
       isInstalled: visible.has(t.id),
       isDefault: t.id === defaultId,
-      belowContrastFloors: goesBelowFloors(parseOverrides(t.overrides) ?? {}),
+      accessibility: accessibilityShortfalls(parseOverrides(t.overrides) ?? {}),
     }));
     return [...builtIn, ...custom];
   };

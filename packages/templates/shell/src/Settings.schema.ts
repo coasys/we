@@ -870,8 +870,9 @@ const displaySection: SchemaNode = {
       ],
       'system',
     ),
-    // A theme may choose quieter text than the recommended floors for its look, if it says so; this
-    // holds every theme to them. More contrast already does.
+    // A theme may choose quieter text than the recommended floors, or links marked by colour alone,
+    // for its look, if it says so; this holds every theme to the recommended levels. More contrast
+    // already does.
     {
       type: 'Row',
       props: { gap: 'peers', ay: 'center', ax: 'between' },
@@ -880,25 +881,27 @@ const displaySection: SchemaNode = {
           type: 'Column',
           props: { gap: 'tight', flex: '1 1 16rem', minWidth: '0' },
           children: [
-            { type: 'we-text', props: { fontWeight: 'medium' }, children: ['Recommended contrast'] },
+            { type: 'we-text', props: { fontWeight: 'medium' }, children: ['Recommended accessibility'] },
             {
               type: 'we-text',
               props: { variant: 'footnote', color: 'text-muted' },
-              children: ['Hold every theme to the recommended contrast, even one designed with quieter text.'],
+              children: [
+                'Hold every theme to the recommended contrast, and underline links in running text, even in a theme designed otherwise.',
+              ],
             },
           ],
         },
         {
           type: 'we-switch',
           props: {
-            label: 'Recommended contrast',
+            label: 'Recommended accessibility',
             checked: {
-              $: "weApp.themes.displayPreferences.recommendedContrast == true || weApp.themes.displayPreferences.contrast == 'more'",
+              $: "weApp.themes.displayPreferences.recommendedAccessibility == true || weApp.themes.displayPreferences.contrast == 'more'",
             },
             disabled: { $: "weApp.themes.displayPreferences.contrast == 'more'" },
             onChange: {
               $invoke: 'weApp.themes.setDisplayPreference',
-              args: ['recommendedContrast', { $: 'event.detail' }],
+              args: ['recommendedAccessibility', { $: 'event.detail' }],
             },
           },
         },
@@ -979,19 +982,20 @@ const themesSection: SchemaNode = {
                       ],
                     },
 
-                    // Says the theme chose some colours below the recommended contrast, as it has to;
-                    // Display → Recommended contrast holds it to them.
+                    // Says where the theme falls short of the recommended accessibility, as it has to;
+                    // Display → Recommended accessibility holds it to the recommended levels.
                     {
                       type: '$if',
                       props: {
-                        condition: { $: 'theme.belowContrastFloors' },
+                        condition: { $: 'theme.accessibility.contrast || theme.accessibility.links' },
                         then: {
                           type: 'we-tag',
                           props: {
-                            title:
-                              'Some of its colours are quieter than the recommended contrast. Turn on Recommended contrast under Display to hold it to the recommended levels.',
+                            title: {
+                              $: "(theme.accessibility.contrast ? 'Some of its colours are quieter than the recommended contrast. ' : '') + (theme.accessibility.links ? 'Its links in running text are told apart by colour alone, and faintly. ' : '') + 'Turn on Recommended accessibility under Display to hold it to the recommended levels.'",
+                            },
                           },
-                          children: ['Quieter contrast'],
+                          children: ['Below recommended'],
                         },
                       },
                     },

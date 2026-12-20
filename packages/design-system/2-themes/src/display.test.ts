@@ -155,15 +155,29 @@ describe('recommended contrast', () => {
   });
 
   it('takes away only the pins the theme lists below the floors', () => {
-    const held = withDisplay(theme, resolveDisplay({ recommendedContrast: true }, NO_SIGNALS));
+    const held = withDisplay(theme, resolveDisplay({ recommendedAccessibility: true }, NO_SIGNALS));
     expect(held.roles).toEqual({ accent: 'oklch(0.6 0.2 250)' });
   });
 
-  it('comes with more contrast, asked for or followed from the system', () => {
-    expect(resolveDisplay({ contrast: 'more' }, NO_SIGNALS).recommendedContrast).toBe(true);
-    expect(resolveDisplay({}, { ...NO_SIGNALS, moreContrast: true }).recommendedContrast).toBe(true);
-    expect(resolveDisplay({ contrast: 'standard' }, { ...NO_SIGNALS, moreContrast: true }).recommendedContrast).toBe(
-      false,
+  it('underlines links in running text, over a theme that took the line away', () => {
+    const plain = withDisplay(theme, resolveDisplay({}, NO_SIGNALS));
+    expect(plain.proseLinkUnderline).toBeUndefined();
+    const bare = { ...theme, components: { link: { textDecoration: 'none' as const, text: 'accent' } } };
+    const held = withDisplay(bare, resolveDisplay({ recommendedAccessibility: true }, NO_SIGNALS));
+    expect(held.proseLinkUnderline).toBe(true);
+    expect(held.components?.link).toEqual({ textDecoration: undefined, text: 'accent' });
+    // A theme that already underlines keeps its own line.
+    const lined = { ...theme, components: { link: { textDecoration: 'underline' as const } } };
+    expect(withDisplay(lined, resolveDisplay({ recommendedAccessibility: true }, NO_SIGNALS)).components?.link).toEqual(
+      { textDecoration: 'underline' },
     );
+  });
+
+  it('comes with more contrast, asked for or followed from the system', () => {
+    expect(resolveDisplay({ contrast: 'more' }, NO_SIGNALS).recommendedAccessibility).toBe(true);
+    expect(resolveDisplay({}, { ...NO_SIGNALS, moreContrast: true }).recommendedAccessibility).toBe(true);
+    expect(
+      resolveDisplay({ contrast: 'standard' }, { ...NO_SIGNALS, moreContrast: true }).recommendedAccessibility,
+    ).toBe(false);
   });
 });

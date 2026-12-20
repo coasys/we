@@ -187,14 +187,14 @@ A space's theme CSS is confined with `@scope` to the space's content. A node the
 
 Six axes, each independent of the others:
 
-| Axis                  | Values                 | Follows the system       |
-| --------------------- | ---------------------- | ------------------------ |
-| `colorScheme`         | light, dark, system    | `prefers-color-scheme`   |
-| `contrast`            | standard, more, system | `prefers-contrast`       |
-| `recommendedContrast` | on, off (default)      | on under more contrast   |
-| `textSize`            | a multiplier           | —                        |
-| `density`             | compact, normal, roomy | —                        |
-| `motion`              | full, reduced, system  | `prefers-reduced-motion` |
+| Axis                       | Values                 | Follows the system       |
+| -------------------------- | ---------------------- | ------------------------ |
+| `colorScheme`              | light, dark, system    | `prefers-color-scheme`   |
+| `contrast`                 | standard, more, system | `prefers-contrast`       |
+| `recommendedAccessibility` | on, off (default)      | on under more contrast   |
+| `textSize`                 | a multiplier           | —                        |
+| `density`                  | compact, normal, roomy | —                        |
+| `motion`                   | full, reduced, system  | `prefers-reduced-motion` |
 
 A theme may say how it looks in a mode — its `light` and `dark` sides, its `contrast.more` block — but
 **which mode is worn is the person's**, and it applies over every theme, a space's included. Somebody
@@ -205,8 +205,15 @@ floors the contrast suite holds every theme to (a design's quiet text, a label t
 character). Nothing is declared: `rolesBelowFloors` measures which pinned roles fall short (the
 foreground, where both sides of a pair are pinned). The suite keeps a table of which built-in themes
 go below, so a change that moves one shows up, and requires every theme with those pins taken away
-to clear every pair. That stripped theme is what somebody who turns on `recommendedContrast` sees, and
-the theme picker marks a theme the measure finds below.
+to clear every pair. That stripped theme is what somebody who turns on `recommendedAccessibility` sees,
+and the theme picker marks a theme the measure finds below.
+
+**So are underlines.** A link is coloured and bare at rest and underlined under the pointer and on
+focus, the cue that is not colour. In running text colour alone needs 3:1 against the words (WCAG
+1.4.1, G183): `proseLinksTooFaint` measures it, the picker marks a theme that falls short and does not
+underline links there (`proseLinkUnderline`), and `recommendedAccessibility` turns that on. Running
+text is a `we-text` and markdown: `we-text` defines `--we-prose-link-decoration` for what it holds,
+so a link in a toolbar or a row is never underlined by it.
 
 The theme editor previews a theme in a mode — the side being edited, more contrast — through
 `previewDisplay`, which lays a display over the person's preferences without changing them, and is

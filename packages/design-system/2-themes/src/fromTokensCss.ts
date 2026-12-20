@@ -28,7 +28,7 @@
  * than a silent loss: a step WE's scale does not have is a gap in the theme's vocabulary.
  *
  * It does not decide contrast. A pinned role may fall below the floors: WE measures which, marks the
- * theme, and Recommended contrast holds those roles to the floors for whoever turns it on.
+ * theme, and Recommended accessibility holds those roles to the floors for whoever turns it on.
  */
 import {
   role,

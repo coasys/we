@@ -149,5 +149,6 @@ These fail when a value is on the wrong side, so a converted design stays conver
 - **`pnpm audit:roles`** reports a template colour that names a scale position where a role belongs,
   since a scale position cannot follow a theme's pinned roles.
 - **`pnpm audit:surfaces`** reports a sunken surface placed on a ground it cannot be seen against.
-- **Contrast.** A theme may draw text quieter than the recommended floors. The theme list marks one
-  that does, and the Recommended contrast preference holds it to the floors for whoever needs that.
+- **Accessibility.** A theme may draw text quieter than the recommended floors, or mark links by a
+  colour under 3:1 against their words. The theme list marks one that does, and the Recommended
+  accessibility preference holds it to the floors and underlines links in running text.

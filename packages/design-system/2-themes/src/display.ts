@@ -24,11 +24,11 @@ export interface DisplayPreferences {
   /** `more` raises the separation between text, borders and what is behind them. */
   contrast?: 'standard' | 'more' | 'system';
   /**
-   * Hold every theme to the recommended contrast floors: the roles a theme pins below them, as
-   * measured, are taken away. Off by default, so a theme is seen as it was designed;
-   * implied by `contrast: 'more'`.
+   * Hold every theme to the recommended accessibility: the colour roles a theme pins below the
+   * contrast floors, as measured, are taken away, and links in running text are underlined. Off by
+   * default, so a theme is seen as it was designed; implied by `contrast: 'more'`.
    */
-  recommendedContrast?: boolean;
+  recommendedAccessibility?: boolean;
   /** A multiplier on the theme's own text size: 1 leaves it, 1.25 is a quarter larger. */
   textSize?: number;
   /** How much room things take: tighter or looser than the theme's own. */
@@ -50,10 +50,10 @@ export const DISPLAY_AXES: { key: keyof DisplayPreferences; values: string; syst
     doc: "More separation between text, borders and their ground — the theme's own `contrast.more` where it has one.",
   },
   {
-    key: 'recommendedContrast',
+    key: 'recommendedAccessibility',
     values: 'on or off, off by default',
     system: false,
-    doc: 'Every theme held to the recommended contrast floors: the role pins that measure below them are taken away. On under more contrast.',
+    doc: 'Every theme held to the recommended accessibility: the colour pins below the contrast floors are taken away, and links in running text are underlined. On under more contrast.',
   },
   { key: 'textSize', values: 'a multiplier, 1 by default', system: false, doc: "On the theme's own text size." },
   { key: 'density', values: 'compact, normal, roomy', system: false, doc: 'How much room things take.' },
@@ -76,7 +76,7 @@ export interface SystemDisplaySignals {
 export interface ResolvedDisplay {
   side: ThemeSideName;
   contrast: 'standard' | 'more';
-  recommendedContrast: boolean;
+  recommendedAccessibility: boolean;
   textSize: number;
   density: 'compact' | 'normal' | 'roomy';
   motion: 'full' | 'reduced';
@@ -89,8 +89,8 @@ export function resolveDisplay(prefs: DisplayPreferences, signals: SystemDisplay
   return {
     side: scheme === 'system' ? (signals.dark ? 'dark' : 'light') : scheme,
     contrast: contrast === 'system' ? (signals.moreContrast ? 'more' : 'standard') : contrast,
-    recommendedContrast:
-      !!prefs.recommendedContrast || (contrast === 'system' ? signals.moreContrast : contrast === 'more'),
+    recommendedAccessibility:
+      !!prefs.recommendedAccessibility || (contrast === 'system' ? signals.moreContrast : contrast === 'more'),
     textSize: prefs.textSize && prefs.textSize > 0 ? prefs.textSize : 1,
     density: prefs.density ?? 'normal',
     motion: motion === 'system' ? (signals.reducedMotion ? 'reduced' : 'full') : motion,
@@ -142,10 +142,26 @@ export function withRecommendedContrast(theme: ThemeOverrides): ThemeOverrides {
   return { ...theme, roles };
 }
 
+/**
+ * A theme held to the recommended accessibility: its colours to the contrast floors (see
+ * `withRecommendedContrast`), and its links in running text underlined at rest, so colour is not
+ * the only thing that tells them from their words (WCAG 1.4.1). A theme's own `link.textDecoration:
+ * 'none'` gives way to that; one that already underlines keeps its line.
+ */
+export function withRecommendedAccessibility(theme: ThemeOverrides): ThemeOverrides {
+  const held = withRecommendedContrast(theme);
+  const link = held.components?.link;
+  const components =
+    link?.textDecoration && link.textDecoration !== 'underline'
+      ? { ...held.components, link: { ...link, textDecoration: undefined } }
+      : held.components;
+  return { ...held, proseLinkUnderline: true, ...(components ? { components } : {}) };
+}
+
 /** A theme as a person with these needs sees it: the side, then contrast, then size, room and motion. */
 export function withDisplay(theme: ThemeOverrides, display: ResolvedDisplay): ThemeOverrides {
   const { contrast: modes, ...rest } = withThemeSide(theme, display.side);
-  let result: ThemeOverrides = display.recommendedContrast ? withRecommendedContrast(rest) : rest;
+  let result: ThemeOverrides = display.recommendedAccessibility ? withRecommendedAccessibility(rest) : rest;
   if (display.contrast === 'more') {
     // A theme's own `more` block, which knows what more contrast means for its colours, over the
     // general rule rather than instead of it.
