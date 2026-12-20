@@ -295,11 +295,15 @@ registers (`button`, `menu-item`, `card`), with the family's own keys: `radius`,
 `borderWidth`, `shadow`, `type`, `fill`, `text`, `border`, `height`, and the type keys `fontFamily`,
 `fontSize`, `fontWeight`, `letterSpacing`, `lineHeight`, `textTransform`, `fontStyle` and `textDecoration`
 (`"link": { "textDecoration": "underline" }` underlines every link). The states `hover`, `active`,
-`focus`, `disabled` and `selected` each take `fill`, `text`, `border`, `borderWidth` and `shadow`.
+`focus`, `disabled`, `selected` and `checked` each take `fill`, `text`, `border`, `borderWidth` and
+`shadow`.
 `selected` is the chosen one: the selected tab, the current menu item, the tree row you are on, a
 toggle button that is on. A theme's resting `fill` never reaches it. A template's own rows and
 cards that are chosen (`current: true`) are drawn in the `selected` and `onSelected` roles, so
-setting those roles decides what chosen looks like in every list, not only in the components. `parts` styles a part that is
+setting those roles decides what chosen looks like in every list, not only in the components.
+`checked` is one ticked rather than chosen, a table row checked for a bulk action beside the one
+row open: it is drawn in the `checked` and `onChecked` roles, which are the selected pair until you
+set them, and reads a component's `checked` keys. One both chosen and checked is drawn chosen. `parts` styles a part that is
 not the component's base, such as a switch's `track` and `thumb` or a checkbox's `control`; the
 parts and their keys are listed in `AGENTS.md` beside this file. A part's `fill` takes a gradient
 as a component's does (`"progress-bar": { "parts": { "fill": { "fill": "gradient-accent" } } }`),
@@ -364,7 +368,7 @@ a link in a row is as tall as its own leading, not the text's around it.
 A table is three components. `table` is the sheet: its `fill`, its outer `border` and `radius`.
 `table-row` is a row: `height` is the least a row is, `border` and `borderWidth` its divider (under
 every row, in the divider role, unless `borderSides` moves it), `hover.fill` makes rows answer the
-pointer, and `selected` is the chosen row. Its `variants.header` is the header row, whose `fill`,
+pointer, `selected` is the chosen row and `checked` a row ticked for a bulk action. Its `variants.header` is the header row, whose `fill`,
 `border`, `height` and `type` (the label role unless you swap it, `overline` for capitals) its cells
 inherit, and `variants.stripe.fill` is every other body row: zebra rows are a theme's to turn on,
 and a theme that sets no stripe fill draws none. `table-cell` is a cell: `padding` (a list row's

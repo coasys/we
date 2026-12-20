@@ -343,6 +343,15 @@ export const role = {
   itemHover: 'var(--we-role-surface-hover)',
   selected: 'var(--we-role-accent-soft)',
   onSelected: 'var(--we-role-text)',
+  /**
+   * What has been checked, as distinct from what is chosen: the rows ticked for a bulk action in a
+   * table or a list, where the one row open beside it is `selected`. A design that draws the two
+   * apart (a tinted band for the ticked rows, a stronger one for the open row) sets these; unset they
+   * are the selected pair, so a checked row looks chosen until a theme says otherwise.
+   */
+  checked: 'var(--we-role-selected)',
+  /** The words on a checked row. */
+  onChecked: 'var(--we-role-on-selected)',
 
   /**
    * Text somebody has selected with the pointer — the browser's ::selection, which no role reached,

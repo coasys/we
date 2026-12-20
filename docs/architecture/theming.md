@@ -67,12 +67,15 @@ sets. `glass` frosts what shows through the component: a blur length or backdrop
 read as the component's `backdrop-filter` unless the element sets its own. A bare word is always
 a role, even where CSS has a colour by that name.
 
-The states `hover`, `active`, `focus`, `disabled` and `selected` each take `fill`, `text`, `border`,
+The states `hover`, `active`, `focus`, `disabled`, `selected` and `checked` each take `fill`, `text`, `border`,
 `borderWidth` and `shadow`, written as `--we-theme-<name>[--<variant>]-<state>-<key>`. `selected` is the
 look a component puts on when it is chosen — a tab, the current menu item, a toggle that is on, the
 tree row you are on. Those components report what selection gave them (`getSelectedProps`), and
 `applyComponentTheme` reads the `selected` keys for exactly those values, so a theme's resting keys
-never reach the selected look. A component-wide state `fill`, `text` or `shadow` is also read by the
+never reach the selected look. `checked` is the same for a component ticked rather than chosen (a
+table row checked for a bulk action): it reports `getChosenState()` as `checked`, and its look reads
+the `checked` keys and the `checked`/`onChecked` roles, which are the selected pair unless set. A
+component both chosen and checked is drawn chosen. A component-wide state `fill`, `text` or `shadow` is also read by the
 static state rule behind the element's own state variable, so it adds a change where a component
 makes none.
 

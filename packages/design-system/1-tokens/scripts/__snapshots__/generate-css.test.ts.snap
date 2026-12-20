@@ -343,6 +343,8 @@ exports[`token CSS generation > color.css — hues, lightness ramp, palettes, ro
   --we-role-item-hover: var(--we-role-surface-hover);
   --we-role-selected: var(--we-role-accent-soft);
   --we-role-on-selected: var(--we-role-text);
+  --we-role-checked: var(--we-role-selected);
+  --we-role-on-checked: var(--we-role-on-selected);
   --we-role-text-selection: color-mix(in srgb, var(--we-role-accent) 30%, transparent);
   --we-role-text-selection-text: currentcolor;
   --we-role-caret: currentcolor;

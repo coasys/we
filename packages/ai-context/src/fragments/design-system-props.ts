@@ -118,6 +118,7 @@ a user-chosen swatch.
 | \`on-accent-muted\` | Secondary text on an accent fill — a caption under a heading on an accent panel, or on \`gradient-accent\`. The \`text-muted\` of fills, and the **only** correct choice there: \`text-muted\` and \`text-faint\` are measured against the *page*, so on a fill they are measured against the wrong thing and can vanish entirely. |
 | \`accent-text\` | The accent used **as text** — an accented heading or icon on an ordinary surface, where \`accent\` is often too light to read. |
 | \`accent-soft\` | An accent-tinted fill — a selected row, a subtle highlight. |
+| \`checked\` / \`on-checked\` | Rows ticked for a bulk action, as distinct from the one chosen (\`selected\`). A \`we-table-row\` with \`checked\` is drawn in them; the selected pair unless the theme sets them. |
 | \`focus\` | The focus ring. Rarely set directly; \`--we-ring-color\` already resolves to it. |
 | \`danger-text\` / \`success-text\` / \`warning-text\` | Status as a **foreground** — an error message, a warning icon, a "connected" tick. |
 | \`danger-soft\` / \`success-soft\` / \`warning-soft\` | The tinted **panel** behind status content. |

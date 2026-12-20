@@ -181,6 +181,12 @@ export interface ComponentOverride {
    */
   selected?: ComponentStateOverride;
   /**
+   * The look of one that has been checked rather than chosen: a table row ticked for a bulk action,
+   * beside the one row that is `selected`. Unset, a checked row reads the `checked` and `onChecked`
+   * roles, which are the selected pair until a theme sets them.
+   */
+  checked?: ComponentStateOverride;
+  /**
    * The same keys for one variant — `button: { variants: { soft: { borderWidth: '1.5px' } } }` —
    * read ahead of the component's own.
    */

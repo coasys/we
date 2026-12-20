@@ -1,4 +1,4 @@
-import { COMPONENT_THEME_KEYS } from '@we/tokens';
+import { COMPONENT_THEME_KEYS, COMPONENT_THEME_STATES } from '@we/tokens';
 import { describe, expect, it } from 'vitest';
 
 import type { ThemeOverrides } from '../src/types';
@@ -177,6 +177,14 @@ describe('a node-scoped theme', () => {
     };
     const one = Object.fromEntries(COMPONENT_THEME_KEYS.map((key) => [key, SAMPLE[key] ?? '1px'] as const));
     const theme = { components: { button: { ...one, sizes: { sm: one }, variants: { soft: one } } } };
+    expect(validateStructure(themed(theme)).errors).toEqual([]);
+  });
+
+  it('accepts every state a component can be themed in, checked beside selected', () => {
+    const look = { fill: 'accent-soft', text: 'text', border: 'border', borderWidth: '1px', shadow: 'sm' };
+    const states = Object.fromEntries(COMPONENT_THEME_STATES.map((state) => [state, look] as const));
+    expect(states).toHaveProperty('checked');
+    const theme = { components: { 'table-row': { ...states, variants: { header: states } } } };
     expect(validateStructure(themed(theme)).errors).toEqual([]);
   });
 

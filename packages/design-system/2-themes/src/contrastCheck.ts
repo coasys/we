@@ -49,6 +49,7 @@ export const PAIRS: { fg: ThemeRole; bg: ThemeRole; level: ContrastLevel; what: 
   { fg: 'onInverse', bg: 'surfaceInverse', level: 'body', what: 'tooltip text' },
   // `ui`, as `textFaint` is: a footnote or a hint on a dark band, never its paragraphs.
   { fg: 'onInverseMuted', bg: 'surfaceInverse', level: 'ui', what: 'secondary text on an inverse surface' },
+  { fg: 'onChecked', bg: 'checked', level: 'body', what: 'the words on a checked row' },
   // The pair nothing named, which is how a dark theme shipped a near-white label on a light red.
   { fg: 'onDanger', bg: 'danger', level: 'ui', what: 'a destructive button label' },
   { fg: 'onSuccess', bg: 'success', level: 'ui', what: 'a success fill label' },

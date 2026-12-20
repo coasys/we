@@ -52,6 +52,7 @@ import {
   COMPONENT_THEME_STATE_KEYS,
   COMPONENT_THEME_STATES,
   componentChain,
+  type ComponentChosenState,
   componentSizeAliases,
   componentSizedVar,
   componentThemeVar,
@@ -1349,6 +1350,7 @@ function applyComponentTheme(
   props: Partial<DesignSystemProps>,
   raw: Partial<DesignSystemProps> | undefined,
   selected: Partial<DesignSystemProps> | undefined,
+  chosenState: ComponentChosenState = 'selected',
 ): void {
   if (!raw) return; // Everything was passed as explicit.
   const own = (el as { variant?: unknown }).variant;
@@ -1368,7 +1370,7 @@ function applyComponentTheme(
       setProperty(
         el,
         `--we-${componentName}-${key.suffix}`,
-        componentChain(componentName, `selected-${key.key}`, variant, value),
+        componentChain(componentName, `${chosenState}-${key.key}`, variant, value),
       );
       continue;
     }
@@ -1393,7 +1395,7 @@ function applyComponentTheme(
         `--we-${componentName}-${key.suffix}`,
         componentChain(
           componentName,
-          `selected-${key.key}`,
+          `${chosenState}-${key.key}`,
           variant,
           resting ?? staticThemeChain(componentName, key.suffix),
         ),
@@ -1543,6 +1545,7 @@ function applyComponentStateTheme(
   raw: Partial<DesignSystemProps> | undefined,
   selected: Partial<DesignSystemProps> | undefined,
   props: Partial<DesignSystemProps>,
+  chosenState: ComponentChosenState = 'selected',
 ): void {
   if (!raw) return; // Everything was passed as explicit.
   const authored = (raw[`${state}Props`] ?? {}) as Partial<DesignSystemProps>;
@@ -1590,13 +1593,13 @@ function applyComponentStateTheme(
     for (const key of STATE_THEMED_KEYS) {
       const value = key.value(stateProps);
       if (value === undefined || key.explicit(authored)) continue;
-      // A toggle that is on keeps its on fill under the pointer: there it is the selected look, and
-      // reads the theme's `selected` keys as it does at rest.
+      // A toggle that is on keeps its on fill under the pointer: there it is the selected look (or
+      // the checked one), and reads the theme's `selected` (or `checked`) keys as it does at rest.
       const kept = selected ? key.value(selected) === value : false;
       setProperty(
         el,
         `--we-${componentName}-${state}-${key.suffix}`,
-        componentChain(componentName, `${kept ? 'selected' : state}-${key.key}`, variant, value),
+        componentChain(componentName, `${kept ? chosenState : state}-${key.key}`, variant, value),
       );
     }
   }
@@ -1618,6 +1621,8 @@ function applyComponentStateTheme(
 /**
  * @param selected What the component's selected look put in `props` — its chosen tab's, its current
  * item's, its toggle's on fill — for the component tier's `selected` keys (see `applyComponentTheme`).
+ * @param chosenState Which keys that look reads: `selected`, or `checked` for a row that is ticked rather
+ * than chosen.
  */
 export function updateAllCustomVars(
   el: HTMLElement,
@@ -1625,9 +1630,10 @@ export function updateAllCustomVars(
   props: Partial<DesignSystemProps>,
   rawExplicitProps?: Partial<DesignSystemProps>,
   selected?: Partial<DesignSystemProps>,
+  chosenState: ComponentChosenState = 'selected',
 ) {
   updateCustomVars(el, componentName, props, rawExplicitProps);
-  applyComponentTheme(el, componentName, props, rawExplicitProps, selected);
+  applyComponentTheme(el, componentName, props, rawExplicitProps, selected, chosenState);
   applyTone(el, props.tone);
   applySurfaceRoles(el, props.bg);
   applyInlineStyles(el, props.styles);
@@ -1639,7 +1645,7 @@ export function updateAllCustomVars(
       hasState = true;
       updateCustomVars(el, componentName, withBoxSidesFilled(stateProps, [props]), undefined, state);
       syncStateBorderSides(el, componentName, state, stateProps, props);
-      applyComponentStateTheme(el, componentName, state, stateProps, rawExplicitProps, selected, props);
+      applyComponentStateTheme(el, componentName, state, stateProps, rawExplicitProps, selected, props, chosenState);
     }
   });
   /*

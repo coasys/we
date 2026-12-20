@@ -173,6 +173,7 @@ export {
 export type {
   ComponentSizeName,
   ComponentThemeKey,
+  ComponentChosenState,
   ComponentThemeState,
   ComponentThemeStateKey,
   TypeRole,

@@ -44,19 +44,21 @@
  * - `components.table`: the table's fill, outer border (`borderStyle` turns it on), corners, shadow.
  * - `components.table-row`: `height` (the least a row is), `fill`, the divider (`border`,
  *   `borderWidth`, `borderStyle`, `borderSides`), `hover.fill` (rows that answer the pointer),
- *   `selected.fill` and `.text` (the chosen row). `variants.header` is the header row: its `fill`,
+ *   `selected.fill` and `.text` (the chosen row), `checked.fill` and `.text` (a row ticked for a bulk
+ *   action). `variants.header` is the header row: its `fill`,
  *   `border`, `height` and `type` (`label` unless the theme says, `overline` for capitals), which
  *   its cells inherit. `variants.stripe.fill` is every other body row, so zebra rows are the
  *   theme's to turn on: unset, a striped row looks like any other.
  * - `components.table-cell`: `padding` (the `item` inset family unless the theme says), `text`, and
  *   the type keys; `borderStyle` and `borderSides: 'x'` draw column rules.
  *
- * A row that is checked (as distinct from the one chosen) is not a state the theme can name yet; a
- * `checked` property on the row would read it beside `selected` once it can.
+ * A row that is checked (ticked for a bulk action) is distinct from the one chosen: it is drawn in the
+ * `checked` and `onChecked` roles and reads `components.table-row.checked`. A row both chosen and
+ * checked is drawn chosen.
  */
 import type { DesignSystemProps } from '@we/design-types';
 import { type DSLayer, filterProps, getKeysForLayers, mergeProps } from '@we/design-utils';
-import { componentChain } from '@we/tokens';
+import { componentChain, type ComponentChosenState } from '@we/tokens';
 import { css, html, nothing, unsafeCSS } from 'lit';
 import { customElement, property } from 'lit/decorators.js';
 import { styleMap } from 'lit/directives/style-map.js';
@@ -229,6 +231,9 @@ const STRIPE_DEFAULTS: Partial<DesignSystemProps> = { bg: 'transparent' };
 /** The chosen row, in the state contract's selected pair, as a chosen menu item is. */
 const SELECTED_DEFAULTS: Partial<DesignSystemProps> = { bg: 'selected', color: 'on-selected' };
 
+/** A checked row, in the checked pair: the selected pair until a theme draws them apart. */
+const CHECKED_DEFAULTS: Partial<DesignSystemProps> = { bg: 'checked', color: 'on-checked' };
+
 /*
   A row's host has no box: its base is the table row, so the table's layout sees it through the
   shadow root. The generated base rule's `width: 100%` and `height: 100%` are restated above it,
@@ -279,6 +284,12 @@ export class TableRow extends DesignSystemElement {
   /** The chosen row: the one open beside the table, the current record. Drawn in the selected pair. */
   @property({ type: Boolean, reflect: true }) selected = false;
   /**
+   * A row ticked for a bulk action, as distinct from the one chosen: drawn in the checked pair, and
+   * the theme's `table-row.checked`. Its checkbox, if it has one, is what a screen reader announces:
+   * a `row` in a table takes no checked state of its own in ARIA.
+   */
+  @property({ type: Boolean, reflect: true }) checked = false;
+  /**
    * Set by the table on every other body row, for the theme's zebra stripes.
    * @internal
    */
@@ -291,13 +302,22 @@ export class TableRow extends DesignSystemElement {
 
   override getInstanceProps() {
     const look = this.isHeader ? HEADER_DEFAULTS : this.stripe ? STRIPE_DEFAULTS : {};
-    const chosen = this.selected && !this.isHeader ? SELECTED_DEFAULTS : {};
+    const chosen = this.getSelectedProps() ?? {};
     return mergeProps(ownProps(this), mergeProps(chosen, mergeProps(look, ROW_DEFAULTS))) as Partial<DesignSystemProps>;
   }
 
-  /** The look being chosen gave this row: read from the theme's `table-row.selected`. */
+  /**
+   * The look being chosen or checked gave this row: read from the theme's `table-row.selected`, or
+   * `table-row.checked` (see getChosenState).
+   */
   getSelectedProps() {
-    return this.selected && !this.isHeader ? SELECTED_DEFAULTS : undefined;
+    if (this.isHeader) return undefined;
+    return this.selected ? SELECTED_DEFAULTS : this.checked ? CHECKED_DEFAULTS : undefined;
+  }
+
+  /** Which of the theme's keys that look reads: chosen wins over checked. */
+  getChosenState(): ComponentChosenState {
+    return this.selected ? 'selected' : 'checked';
   }
 
   private mutations?: MutationObserver;

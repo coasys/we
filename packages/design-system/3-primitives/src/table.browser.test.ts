@@ -254,6 +254,59 @@ describe('we-table: the theme', () => {
     expect((await style('we-table-row', 2, ['background-color']))['background-color']).toBe('rgba(0, 0, 0, 0)');
   });
 
+  it('draws a checked row in the checked pair and the theme’s checked keys, apart from the chosen one', async () => {
+    const rows =
+      HEADER + row(cell('Amara'), 'checked') + row(cell('Jonas'), 'selected') + row(cell('Lucía'), 'selected checked');
+    const fill = async (i: number) => (await style('we-table-row', i, ['background-color']))['background-color'];
+    const words = async (i: number) => (await style('we-table-row', i, ['color']))['color'];
+    // Unset, the checked pair is the selected pair.
+    await draw({ '--we-role-selected': 'rgb(70, 80, 90)' }, '', rows);
+    expect(await fill(1)).toBe('rgb(70, 80, 90)');
+    await draw(
+      {
+        '--we-role-selected': 'rgb(70, 80, 90)',
+        '--we-role-checked': 'rgb(1, 100, 1)',
+        '--we-role-on-checked': 'rgb(2, 3, 4)',
+      },
+      '',
+      rows,
+    );
+    expect([await fill(1), await words(1)]).toEqual(['rgb(1, 100, 1)', 'rgb(2, 3, 4)']);
+    expect(await fill(2)).toBe('rgb(70, 80, 90)');
+    // Chosen and checked is drawn chosen.
+    expect(await fill(3)).toBe('rgb(70, 80, 90)');
+    await draw(
+      {
+        '--we-theme-table-row-checked-fill': 'rgb(11, 12, 13)',
+        '--we-theme-table-row-checked-text': 'rgb(14, 15, 16)',
+        '--we-theme-table-row-selected-fill': 'rgb(91, 92, 93)',
+      },
+      '',
+      rows,
+    );
+    expect([await fill(1), await words(1)]).toEqual(['rgb(11, 12, 13)', 'rgb(14, 15, 16)']);
+    expect(await fill(2)).toBe('rgb(91, 92, 93)');
+    expect(await fill(3)).toBe('rgb(91, 92, 93)');
+    // A resting fill the theme gives every row does not reach a checked one.
+    await draw({ '--we-theme-table-row-fill': 'rgb(200, 0, 0)', '--we-role-checked': 'rgb(1, 100, 1)' }, '', rows);
+    expect(await fill(1)).toBe('rgb(1, 100, 1)');
+  });
+
+  it('leaves a checked row’s state to its checkbox: a table row takes no checked state in ARIA', async () => {
+    await draw({}, '', HEADER + row(cell('Amara'), 'checked') + row(cell('Jonas')));
+    const attrs = await page.evaluate(() =>
+      [...document.querySelectorAll('we-table-row')].map((r) => {
+        const base = r.shadowRoot!.querySelector('[part=base]')!;
+        return [base.getAttribute('aria-checked'), base.getAttribute('aria-selected')];
+      }),
+    );
+    expect(attrs).toEqual([
+      [null, null],
+      [null, null],
+      [null, null],
+    ]);
+  });
+
   it('gives the table a sheet and an outer edge', async () => {
     await draw({
       '--we-theme-table-fill': 'rgb(100, 110, 120)',
