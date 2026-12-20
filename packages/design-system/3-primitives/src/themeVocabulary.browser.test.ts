@@ -367,7 +367,8 @@ describe('muted words and fields on an inverse surface', () => {
       ['color'],
       '#m',
     );
-    expect(words.color).toMatch(/^oklch\(0\.99\d* [\d.e-]+ [\d.]+ \/ 0\.75\)$/);
+    // A white has no hue: some Chrome builds write it `none`, others a number.
+    expect(words.color).toMatch(/^oklch\(0\.99\d* [\d.e-]+ (?:[\d.]+|none) \/ 0\.75\)$/);
   });
 });
 
