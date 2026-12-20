@@ -65,7 +65,7 @@
   },
   "pnpm": {
     "overrides": {
-      "@coasys/ad4m": "https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@863a5ffecea8f1168ec67ef580aa32a345a3b82d",
+      "@coasys/ad4m": "https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@14f8638d5e08fa3eb718ba7d4c81ca95b97dc7ab",
       "prettier": "3.9.10",
       "@xmldom/xmldom": ">=0.9.12",
       "plist": "^3.1.1",
