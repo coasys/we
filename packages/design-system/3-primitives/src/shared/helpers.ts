@@ -1316,17 +1316,36 @@ function applyComponentTheme(
       );
       continue;
     }
-    if (value === undefined && variant === null && role === staticRole) continue;
-    setProperty(
-      el,
-      `--we-${componentName}-${key.suffix}`,
-      componentChain(
-        componentName,
-        key.key,
-        variant,
-        roleChain(componentName, role, key, value, headingLevelOf(variant)),
-      ),
-    );
+    const resting =
+      value === undefined && variant === null && role === staticRole
+        ? undefined
+        : componentChain(
+            componentName,
+            key.key,
+            variant,
+            roleChain(componentName, role, key, value, headingLevelOf(variant)),
+          );
+    /*
+      A state key the selected look leaves alone (a menu item's selected look sets fill and text, not
+      shadow or border) is still the theme's to say for the chosen item: `menu-item.selected.shadow`
+      was documented and never read, as only the keys the selected look set read their selected
+      variable. Ahead of the resting value, which it falls back to.
+    */
+    if (selected && isSelectedKey(key)) {
+      setProperty(
+        el,
+        `--we-${componentName}-${key.suffix}`,
+        componentChain(
+          componentName,
+          `selected-${key.key}`,
+          variant,
+          resting ?? staticThemeChain(componentName, key.suffix),
+        ),
+      );
+      continue;
+    }
+    if (resting === undefined) continue;
+    setProperty(el, `--we-${componentName}-${key.suffix}`, resting);
   }
   themeFillImage(el, componentName, variant, raw);
   const border =
