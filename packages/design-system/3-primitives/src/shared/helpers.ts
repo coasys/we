@@ -1157,6 +1157,8 @@ const headingLevelOf = (variant: string | null): HeadingLevel | null => {
  * of them — so most elements read the component tier without writing a variable for it.
  */
 function staticThemeChain(componentName: string, suffix: string): string | undefined {
+  const side = BORDER_SIDE_SUFFIXES.get(suffix);
+  if (side) return themeAddedBorderSide(componentName, null, side);
   const key = THEMED_SUFFIXES.get(suffix);
   if (!key) return undefined;
   return componentChain(
@@ -1168,6 +1170,30 @@ function staticThemeChain(componentName: string, suffix: string): string | undef
 }
 
 const BORDER_SIDES = ['Top', 'Right', 'Bottom', 'Left'] as const;
+const BORDER_SIDE_SUFFIXES = new Map(BORDER_SIDES.map((side) => [`border-${side.toLowerCase()}`, side]));
+
+/**
+ * A side of a border the theme gives a component that draws none of its own.
+ *
+ * It draws only when the theme says how: `components.<name>.borderStyle` (or its variant's) is the
+ * switch, and the style ends at `none` without one, so nothing appears that no one asked for. The
+ * width ends at the theme's hairline and the colour at the border role, and both take the theme's
+ * own `borderWidth`, per-side widths and `border` first, and the element's `borderColor` and
+ * `borderWidth` ahead of those. A theme could not give a filled button the 1px edge in its own fill
+ * that a design drew round it: a component with no border of its own was beyond `borderStyle`.
+ */
+function themeAddedBorderSide(componentName: string, variant: string | null, side: (typeof BORDER_SIDES)[number]) {
+  const prefix = `--we-${componentName}-`;
+  const width = componentChain(
+    componentName,
+    `border${side}Width`,
+    variant,
+    componentChain(componentName, 'borderWidth', variant, `var(${prefix}border-width, var(--we-border-width, 1px))`),
+  );
+  const style = componentChain(componentName, 'borderStyle', variant, 'none');
+  const color = `var(${prefix}border-color, ${componentChain(componentName, 'border', variant, 'var(--we-role-border)')})`;
+  return `${width} ${style} ${color}`;
+}
 
 /**
  * A component's own border, drawn through the theme's `borderStyle` and `borderSides`.
@@ -1270,9 +1296,18 @@ function applyComponentTheme(
   */
   if (raw.border !== undefined || hasOwnSide(raw) || props.border) return;
   const prefix = `--we-${componentName}-`;
+  const drawsNone = !hasOwnSide(props);
   for (const side of BORDER_SIDES) {
     const value = props[`border${side}`];
     const parts = typeof value === 'string' ? borderParts(value) : undefined;
+    /*
+      No border at all: the theme may add one (see themeAddedBorderSide). The static sheet answers for
+      an element with no variant; a variant's own keys are written here, which the static sheet can't.
+    */
+    if (drawsNone && variant !== null) {
+      setProperty(el, `${prefix}border-${side.toLowerCase()}`, themeAddedBorderSide(componentName, variant, side));
+      continue;
+    }
     if (!parts) continue;
     const width = componentChain(
       componentName,

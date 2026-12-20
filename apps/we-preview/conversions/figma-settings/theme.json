@@ -68,6 +68,7 @@
           "text": "text"
         },
         "solid": {
+          "borderStyle": "solid",
           "borderWidth": "1px",
           "border": "accent"
         }

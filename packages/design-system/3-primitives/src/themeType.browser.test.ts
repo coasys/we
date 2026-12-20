@@ -149,6 +149,34 @@ describe('type a theme sets', () => {
     const plainLink = await base('<we-link href="#">L</we-link>', {}, ['text-decoration-line']);
     expect(plainLink['text-decoration-line']).toBe('none');
   });
+  it('draws a border the theme gives a component, or a variant, that draws none, and none without one', async () => {
+    const props = ['border-top-width', 'border-top-style', 'border-left-color', 'border-bottom-width'];
+    const plain = await base('<we-button variant="solid">Go</we-button>', {}, props);
+    expect(plain['border-top-width']).toBe('0px');
+    const solid = await base(
+      '<we-button variant="solid">Go</we-button>',
+      { '--we-theme-button--solid-border-style': 'solid', '--we-theme-button--solid-border': 'rgb(162, 70, 46)' },
+      props,
+    );
+    expect(solid['border-top-width']).toBe('1px');
+    expect(solid['border-top-style']).toBe('solid');
+    expect(solid['border-left-color']).toBe('rgb(162, 70, 46)');
+    // The resting button's key does not reach another variant's.
+    const ghost = await base(
+      '<we-button variant="ghost">Go</we-button>',
+      { '--we-theme-button--solid-border-style': 'solid' },
+      props,
+    );
+    expect(ghost['border-top-style']).not.toBe('solid');
+    const text = await base(
+      '<we-text>Ruled</we-text>',
+      { '--we-theme-text-border-style': 'dashed', '--we-theme-text-border-top-width': '0px' },
+      props,
+    );
+    expect(text['border-bottom-width']).toBe('1px');
+    expect(text['border-top-width']).toBe('0px');
+    expect((await base('<we-text>Plain</we-text>', {}, props))['border-bottom-width']).toBe('0px');
+  });
   it('fades an element by an opacity step, which the theme restates', async () => {
     const plain = await base('<we-text opacity="500">Faded</we-text>', {}, ['opacity'], false, 'base');
     expect(plain.opacity).toBe('0.5');

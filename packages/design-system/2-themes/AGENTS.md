@@ -112,7 +112,9 @@ and a picker's height for each size follow the input's (`input: { sizes: { md: {
 for them; a square button stays square and a badge keeps its floor at a themed height.
 
 `borderStyle` and `borderSides` shape the border a component draws itself (never one a template wrote):
-`input: { borderSides: 'bottom' }` draws every field as an underline, in its states too. Fields' edges are the
+`input: { borderSides: 'bottom' }` draws every field as an underline, in its states too. On a component or variant
+that draws none, `borderStyle` adds one, a hairline in the border colour until `borderWidth` and `border` say otherwise:
+`button: { variants: { solid: { borderStyle: 'solid', border: 'accent' } } }`. Fields' edges are the
 `fieldBorder` role and dividers the `divider` role, both the border until a theme says otherwise.
 
 `components.<name>.parts.<part>` styles a part that is not the component's base, with `selected` for the part

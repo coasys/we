@@ -107,7 +107,11 @@ export interface ComponentOverride {
   gap?: string;
   /** The width of the component's border: `'1.5px'`. */
   borderWidth?: string;
-  /** The style of the border the component draws: `'solid'`, `'dashed'`, `'dotted'` or `'double'`. */
+  /**
+   * The style of the border the component draws: `'solid'`, `'dashed'`, `'dotted'` or `'double'`. On a
+   * component or variant that draws no border, it adds one, a hairline in the border colour unless
+   * `borderWidth` and `border` say otherwise: `button: { variants: { solid: { borderStyle: 'solid', border: 'accent' } } }`.
+   */
   borderStyle?: 'solid' | 'dashed' | 'dotted' | 'double';
   /**
    * Which sides of its border the component draws: `'all'`, `'none'`, a side (`'bottom'`), `'x'`,
