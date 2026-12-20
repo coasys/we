@@ -65,6 +65,15 @@ const has = (table: object, key: string) => Object.prototype.hasOwnProperty.call
  */
 export const LITERAL_COLOR =
   /^(#[0-9a-f]{3,8}$|(rgba?|hsla?|oklch|oklab|lab|lch|hwb|color|color-mix|var)\(|transparent$|currentcolor$)/i;
+/**
+ * A fill that is a gradient, as the image CSS draws: one of the theme's named gradients
+ * (`'gradient-accent'`) or a gradient written out (`'linear-gradient(…)'`). Undefined for a colour.
+ */
+export const gradientValue = (value: string): string | undefined => {
+  const v = value.trim();
+  if (/^gradient-[a-z0-9-]+$/.test(v)) return `var(--we-${v})`;
+  return /^(repeating-)?(linear|radial|conic)-gradient\(/i.test(v) ? v : undefined;
+};
 const roleColor = (value: string): string =>
   LITERAL_COLOR.test(value.trim()) ? value.trim() : `var(--we-role-${kebab(value)})`;
 
@@ -286,7 +295,10 @@ function writeOverride(
   }
   set('iconSize', override.iconSize && resolveSize(override.iconSize));
   set('shadow', override.shadow && resolveShadow(override.shadow));
-  set('fill', override.fill && roleColor(override.fill));
+  // A gradient fill is an image, written to its own variable (see `themeFillImage` in @we/primitives).
+  const fillImage = override.fill ? gradientValue(override.fill) : undefined;
+  if (fillImage) set('fillImage', fillImage);
+  else set('fill', override.fill && roleColor(override.fill));
   set('border', override.border && roleColor(override.border));
   if (override.type) {
     for (const [property, key] of Object.entries(COMPONENT_TYPE_PROPERTIES)) {

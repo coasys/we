@@ -1257,6 +1257,27 @@ const hasOwnSide = (bag: Partial<DesignSystemProps>) => BORDER_SIDES.some((side)
  * Where the element has no default for a key and no variant, nothing is written and the static
  * sheet's chain answers instead (see `staticThemeChain`).
  */
+/**
+ * A gradient the theme fills a component or variant with: `button: { variants: { solid: { fill:
+ * 'gradient-accent' } } }`. A gradient is an image, so it cannot ride the fill colour; the static
+ * sheet reads the component's own (`--we-theme-<c>-fill-image`) behind the element's background
+ * image, and a variant's is written here, which the static sheet can't. An element given its own
+ * `bg` or `bgImage` keeps it: the theme's gradient is the component's default look, not an overlay.
+ */
+function themeFillImage(
+  el: HTMLElement,
+  componentName: string,
+  variant: string | null,
+  raw: Partial<DesignSystemProps>,
+): void {
+  const own = raw.bg !== undefined || raw.bgImage !== undefined;
+  setProperty(
+    el,
+    `--we-${componentName}-fill-image`,
+    own ? 'none' : variant ? componentChain(componentName, 'fillImage', variant, 'none') : undefined,
+  );
+}
+
 function applyComponentTheme(
   el: HTMLElement,
   componentName: string,
@@ -1298,6 +1319,7 @@ function applyComponentTheme(
       ),
     );
   }
+  themeFillImage(el, componentName, variant, raw);
   const border =
     props.border && raw.border === undefined && !hasOwnSide(raw) && !hasOwnSide(props) && borderParts(props.border);
   if (border) {
@@ -1805,7 +1827,8 @@ export function getStaticDSStyles(
   // that with no other visual side effects.
   if (l.has('visual')) {
     base.push(
-      `[part='base'] { background-image: var(${p}bg-image, none); background-size: var(${p}bg-image-fit, cover); ` +
+      // Behind the element's own image, the theme's gradient fill (see `themeFillImage`), else none.
+      `[part='base'] { background-image: var(${p}bg-image, var(${p}fill-image, ${componentChain(componentName, 'fillImage', null, 'none')})); background-size: var(${p}bg-image-fit, cover); ` +
         `background-position: var(${p}bg-image-position, center); background-repeat: no-repeat; }\n` +
         `:host([bgimage]) [part='base'] { position: relative; isolation: isolate; }\n` +
         `:host([bgimage]) [part='base']::before { content: ''; position: absolute; inset: 0; z-index: -1; ` +

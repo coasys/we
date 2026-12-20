@@ -52,6 +52,18 @@ describe('components', () => {
     expect(themeParametersToStyle({ polarity: 'light' })[name]).toBe('initial');
   });
 
+  // A gradient is an image: it rides its own variable, and the colour fill is left alone.
+  it('writes a gradient fill as the component’s fill image', () => {
+    const style = themeParametersToStyle({
+      components: {
+        button: { fill: 'gradient-accent', variants: { solid: { fill: 'linear-gradient(90deg, #f0f, #0ff)' } } },
+      },
+    });
+    expect(style['--we-theme-button-fill-image']).toBe('var(--we-gradient-accent)');
+    expect(style['--we-theme-button--solid-fill-image']).toBe('linear-gradient(90deg, #f0f, #0ff)');
+    expect(style['--we-theme-button-fill']).toBeUndefined();
+  });
+
   it('writes the family keys under the component’s name', () => {
     const style = themeParametersToStyle({
       components: { button: { radius: 'pill', padding: '200 400', fill: 'surfaceRaised', borderWidth: '1.5px' } },

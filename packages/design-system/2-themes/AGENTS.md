@@ -85,7 +85,9 @@ each component keeps the value it had for any key the theme leaves unset.
 `<name>` is what the component registers: a primitive's tag without `we-` (`button`, `menu-item`),
 a component's own name (`card`, `icon-tile`); any such name is accepted, and one nothing reads does
 nothing. `type` names a type role; `fill`, `text` and `border` name colour
-roles. An explicit prop on an element still wins; then the variant, the component, the family, and
+roles. `fill` may also be a gradient, one of the theme's (`'gradient-accent'`) or written out
+(`'linear-gradient(…)'`), drawn as the component's background image; a state's fill is a colour only.
+An explicit prop on an element still wins; then the variant, the component, the family, and
 the default.
 
 `components.<name>.sizes.<xs…xl>` takes the same keys for one size, between the variant and the

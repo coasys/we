@@ -77,6 +77,20 @@ async function base(
 }
 
 describe('the smaller theme keys', () => {
+  // A gradient is an image: a theme fills a component or one variant with it, and an element's own
+  // bg keeps its colour.
+  it('fills a component or a variant with the theme’s gradient', async () => {
+    const image = async (markup: string, vars: Record<string, string>) =>
+      (await base(markup, vars, ['background-image']))['background-image'];
+    const grad = 'linear-gradient(rgb(255, 0, 0), rgb(0, 0, 255))';
+    expect(await image('<we-badge>New</we-badge>', { '--we-theme-badge-fill-image': grad })).toBe(grad);
+    expect(await image('<we-badge>New</we-badge>', {})).toBe('none');
+    const solid = { '--we-theme-button--solid-fill-image': grad };
+    expect(await image('<we-button variant="solid">Go</we-button>', solid)).toBe(grad);
+    expect(await image('<we-button variant="ghost">Go</we-button>', solid)).toBe('none');
+    expect(await image('<we-badge bg="danger">New</we-badge>', { '--we-theme-badge-fill-image': grad })).toBe('none');
+  });
+
   it('moves every default corner by radiusScale, and leaves a pill a pill', async () => {
     const card = async (vars: Record<string, string>) =>
       (await base('<we-menu>x</we-menu>', vars, ['border-top-left-radius']))['border-top-left-radius'];

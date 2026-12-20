@@ -12,7 +12,7 @@
  */
 import { animation, COMPONENT_THEME_STATES, radius, role, shadow, type ThemeScaleName } from '@we/tokens';
 
-import { LITERAL_COLOR, RADIUS_FAMILIES, scaleValue } from './componentStyles';
+import { gradientValue, LITERAL_COLOR, RADIUS_FAMILIES, scaleValue } from './componentStyles';
 import type { ComponentOverride, ThemeOverrides } from './overrides';
 import { fetchesRemotely } from './sanitiseCss';
 import { isImageList } from './texture';
@@ -47,6 +47,8 @@ function checkComponent(
 ): void {
   for (const key of ['fill', 'text', 'border'] as const) {
     const value = override[key];
+    // A resting fill may be a gradient (see `gradientValue`); a state's fill is a colour only.
+    if (key === 'fill' && value && gradientValue(value)) continue;
     if (value && !isColour(value)) out.push({ path: `${path}.${key}`, problem: `"${value}" ${COLOUR}` });
   }
   if (override.radius && !isRadius(override.radius))

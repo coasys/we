@@ -139,7 +139,11 @@ export interface ComponentOverride {
   textDecoration?: 'none' | 'underline' | 'line-through' | 'overline';
   /** The type role the component's words are set in, in place of its own. */
   type?: TypeRole;
-  /** A colour role for the component's fill. */
+  /**
+   * The component's fill: a colour role, a colour of the design's own, or a gradient, either one of
+   * the theme's (`'gradient-accent'`) or written out (`'linear-gradient(135deg, #f0f, #0ff)'`). An
+   * element that sets its own `bg` keeps it.
+   */
   fill?: string;
   /** A colour role for the component's words. */
   text?: string;
