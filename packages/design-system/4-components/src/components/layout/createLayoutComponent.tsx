@@ -20,7 +20,7 @@ import {
   type ThemeFamily,
   themeFamily,
 } from '@we/tokens';
-import { createMemo, type JSX, splitProps } from 'solid-js';
+import { createMemo, type JSX, mergeProps as solidMergeProps, splitProps } from 'solid-js';
 
 /**
  * The one implementation behind Column, Row, Grid and Card.
@@ -220,16 +220,19 @@ function themeComponent(
   }
   /*
     The border a theme gives the component — colour, width, style and the sides it draws
-    (`borderSides`) — as a primitive's own border is drawn. A border the author wrote is theirs. With
-    no theme border the width is 0, so nothing is drawn, as before.
+    (`borderSides`) — drawn as a primitive draws a border the theme adds to a component that has none
+    (`themeAddedBorderSide` in @we/primitives): a colour or a width alone draws it, solid, at the
+    theme's hairline in the border role unless the theme says otherwise; `borderStyle` says which
+    style. With none of those the style is none, so nothing is drawn. A border the author wrote is
+    theirs. A card's `border` alone used to draw nothing, as its width ended at 0.
   */
   if (!BORDER_PROPS.some((prop) => used[prop] !== undefined)) {
-    const width = chain('borderWidth', '0px');
+    const width = chain('borderWidth', 'var(--we-border-width, 1px)');
     for (const side of SIDES) {
       record[`border-${side.toLowerCase()}-width`] = chain(`border${side}Width`, width);
     }
-    record['border-style'] = chain('borderStyle', 'solid');
-    record['border-color'] = chain('border', 'currentcolor');
+    record['border-style'] = chain('borderStyle', chain('addedBorderStyle', 'none'));
+    record['border-color'] = chain('border', 'var(--we-role-border)');
   }
   for (const [key, css] of Object.entries(STATE_STYLE)) {
     // A width is drawn per side, so a state's width reaches each side the theme left drawn.
@@ -256,6 +259,15 @@ const STATE_SELECTORS: [state: string, selector: string][] = [
 ];
 
 const stateSheets = new Set<string>();
+
+/**
+ * What being current looks like on a component a theme names: its own selected fill and words, the
+ * state variables its sheet sets for `aria-current` (see `ensureStateSheet`), then the selected roles.
+ */
+const currentLook = (name: string): Partial<LayoutProps> => ({
+  bg: `var(${stateVar(name, 'fill')}, var(--we-role-selected))`,
+  color: `var(${stateVar(name, 'text')}, var(--we-role-on-selected))`,
+});
 
 /**
  * One stylesheet per component name, written the first time one is drawn: for each state, the
@@ -291,8 +303,8 @@ function ensureStateSheet(name: string, variant?: string): void {
  * stated as roles are re-declared on it (`ROLE_SCOPE_ATTR` in @we/tokens; the attribute is written as
  * a literal above, as JSX needs).
  */
-const rePointsRoles = (props: LayoutProps) =>
-  !!props.tone || Object.keys(surfaceRoleVariables(typeof props.bg === 'string' ? props.bg : undefined)).length > 0;
+const rePointsRoles = (box: LayoutProps) =>
+  !!box.tone || Object.keys(surfaceRoleVariables(typeof box.bg === 'string' ? box.bg : undefined)).length > 0;
 
 export function createLayoutComponent<P extends LayoutProps, H = unknown>(
   config: LayoutComponentConfig<P, H>,
@@ -330,7 +342,20 @@ export function createLayoutComponent<P extends LayoutProps, H = unknown>(
     const hasVariantProps = () =>
       [...stateKeys, ...stateFlagKeys, ...tierKeys].some((key) => (designSystemProps as Record<string, unknown>)[key]);
 
-    const { style, attrs, checkSurface } = useStateProps(baseStyle, designSystemProps, direction(), (bag) =>
+    /*
+      Being current with no look of its own is the chosen one, drawn as the theme draws this
+      component (and its variant) when selected, then in the selected roles every list's chosen item
+      reads. The state sheet sets the component's state variables under `aria-current`.
+    */
+    const withCurrentLook = solidMergeProps(designSystemProps, {
+      get currentProps() {
+        const own = designSystemProps.currentProps;
+        if (own && Object.keys(own).length > 0) return own;
+        return designSystemProps.current && config.name ? currentLook(config.name) : undefined;
+      },
+    }) as typeof designSystemProps;
+    const stateProps = config.name ? withCurrentLook : designSystemProps;
+    const { style, attrs, checkSurface } = useStateProps(baseStyle, stateProps, direction(), (bag) =>
       config.tierStyle ? config.tierStyle(bag as Partial<P>) : {},
     );
     const extras = config.hook?.(designSystemProps);

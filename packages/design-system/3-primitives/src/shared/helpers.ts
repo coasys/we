@@ -1266,6 +1266,10 @@ function staticThemeChain(componentName: string, suffix: string): string | undef
   );
 }
 
+/** The keys a variant states that the static sheet reads through the element (see `withVariant`). */
+const VARIANT_AXES = ['radius', 'padding', 'gap'] as const;
+type VariantAxis = (typeof VARIANT_AXES)[number];
+
 const BORDER_SIDES = ['Top', 'Right', 'Bottom', 'Left'] as const;
 const BORDER_SIDE_SUFFIXES = new Map(BORDER_SIDES.map((side) => [`border-${side.toLowerCase()}`, side]));
 
@@ -1385,6 +1389,13 @@ function applyComponentTheme(
   const variant = typeof own === 'string' && own !== '' ? own : null;
   const role = roleFor(componentName, variant);
   const staticRole = roleFor(componentName, null);
+  // The variant's corner, room and gap, which the static sheet reads ahead of the component's.
+  for (const axis of VARIANT_AXES)
+    setProperty(
+      el,
+      `--we-${componentName}-variant-${axis}`,
+      variant ? `var(${componentThemeVar(componentName, axis, variant)})` : undefined,
+    );
   // A field drawn by an inner part takes its fill, shadow and border there (see `fieldPart`).
   const fieldPart = COMPONENT_CASCADE[componentName]?.fieldPart === true;
   for (const key of THEMED_KEYS) {
@@ -1621,7 +1632,9 @@ function applyComponentStateTheme(
         stateProps.borderColor ? `var(${prefix}border-color)` : `var(${base}border-color)`,
       );
   }
-  if ((COMPONENT_THEME_STATES as readonly string[]).includes(state)) {
+  // Being current is being the chosen one, and reads the theme's (and its variant's) `selected` keys.
+  const themed = state === 'current' ? 'selected' : state;
+  if ((COMPONENT_THEME_STATES as readonly string[]).includes(themed)) {
     for (const key of STATE_THEMED_KEYS) {
       const value = key.value(stateProps);
       if (value === undefined || key.explicit(authored)) continue;
@@ -1631,7 +1644,7 @@ function applyComponentStateTheme(
       setProperty(
         el,
         `--we-${componentName}-${state}-${key.suffix}`,
-        componentChain(componentName, `${kept ? chosenState : state}-${key.key}`, variant, value),
+        componentChain(componentName, `${kept ? chosenState : themed}-${key.key}`, variant, value),
       );
     }
   }
@@ -1910,31 +1923,45 @@ export function getStaticDSStyles(
     const chain = spec.length === 2 ? staticThemeChain(componentName, spec[1]) : undefined;
     return chain ? [spec[0], spec[1], chain] : spec;
   };
+  /*
+    A variant's corner, room and gap (`components.code.variants.inline.padding`), ahead of the
+    component's and its size's, as every other key reads a variant first. The static sheet cannot know
+    the variant, so the element names its variant's variable (`--we-<c>-variant-<axis>`, written by
+    `applyComponentTheme`); a `:host` rule below resets it, so an element never inherits one from an
+    element of its kind around it.
+  */
+  const withVariant = (spec: PropSpec, axis: VariantAxis): PropSpec =>
+    spec[2] ? [spec[0], spec[1], `var({p}variant-${axis}, ${spec[2]})`] : spec;
   const baseVisual: PropSpec[] = BASE_VISUAL.map((spec) =>
     spec[1] === 'radius'
-      ? cascadeSpec(
-          componentName,
-          'border-radius',
+      ? withVariant(
+          cascadeSpec(
+            componentName,
+            'border-radius',
+            'radius',
+            cascade?.radiusGroup,
+            radiusDefault,
+            cascade?.radiusCapGroup,
+          ),
           'radius',
-          cascade?.radiusGroup,
-          radiusDefault,
-          cascade?.radiusCapGroup,
         )
       : themed(spec),
   );
   const baseTypography: PropSpec[] = BASE_TYPOGRAPHY.map(themed);
   const baseFlex: PropSpec[] = BASE_FLEX.flatMap((spec) => {
     if (spec[1] === 'gap') {
-      return [cascadeSpec(componentName, 'gap', 'gap', cascade?.gapGroup, gapDefault)];
+      return [withVariant(cascadeSpec(componentName, 'gap', 'gap', cascade?.gapGroup, gapDefault), 'gap')];
     }
     // An axis of the gap falls back to the gap itself, its whole chain — see the spec's note.
     if (spec[1] === 'row-gap' || spec[1] === 'column-gap') {
-      const gap = cascadeSpec(componentName, 'gap', 'gap', cascade?.gapGroup, gapDefault);
+      const gap = withVariant(cascadeSpec(componentName, 'gap', 'gap', cascade?.gapGroup, gapDefault), 'gap');
       return [[spec[0], spec[1], gap[2] ? `var({p}gap, ${gap[2]})` : 'var({p}gap)'] as PropSpec];
     }
     if (spec[1] === 'padding') {
       if (cascade?.nativePadding) return []; // padding owned by CSS_STYLES, not [part='base']
-      return [cascadeSpec(componentName, 'padding', 'padding', cascade?.paddingGroup, paddingDefault)];
+      return [
+        withVariant(cascadeSpec(componentName, 'padding', 'padding', cascade?.paddingGroup, paddingDefault), 'padding'),
+      ];
     }
     return [spec];
   });
@@ -1952,7 +1979,10 @@ export function getStaticDSStyles(
   // Transition lives on [part='base'], not :host. The host is the outer positioning shell
   // (width, height, margin) — these properties rarely animate and hosting a transition
   // here would add a redundant animation layer for every nested content primitive.
-  const hostLines: string[] = [`display: var(${p}host-display, flex);`];
+  const hostLines: string[] = [
+    `display: var(${p}host-display, flex);`,
+    ...VARIANT_AXES.map((axis) => `${p}variant-${axis}: initial;`),
+  ];
   if (l.has('layout')) hostLines.push(joinDecls(p, HOST_LAYOUT));
   base.push(`:host { ${hostLines.join('\n    ')} }`);
 

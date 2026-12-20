@@ -300,7 +300,9 @@ registers (`button`, `menu-item`, `card`), with the family's own keys: `radius`,
 `selected` is the chosen one: the selected tab, the current menu item, the tree row you are on, a
 toggle button that is on. A theme's resting `fill` never reaches it. A template's own rows and
 cards that are chosen (`current: true`) are drawn in the `selected` and `onSelected` roles, so
-setting those roles decides what chosen looks like in every list, not only in the components.
+setting those roles decides what chosen looks like in every list, not only in the components. A
+component with `selected` keys of its own (a card's variant, a badge's) is drawn with those when it
+is `current`, ahead of the roles.
 `checked` is one ticked rather than chosen, a table row checked for a bulk action beside the one
 row open: it is drawn in the `checked` and `onChecked` roles, which are the selected pair until you
 set them, and reads a component's `checked` keys. One both chosen and checked is drawn chosen. `parts` styles a part that is
@@ -350,7 +352,8 @@ a field of the usual height. A field's `disabled` keys reach it whenever it is d
 `border` included, and a disabled field takes no hover look.
 
 A `border` colour or a `borderWidth` on a component that draws no border of its own (a badge, a
-solid button) draws one, solid unless `borderStyle` says otherwise. In `sizes` they only restate a
+solid button, a `Card`) draws one, solid unless `borderStyle` says otherwise, at the theme's hairline
+unless `borderWidth` says otherwise. In `sizes` they only restate a
 border that is already drawn. `borderSides` picks the sides a component's border is drawn on:
 `input: { borderSides: 'bottom' }` draws fields as underlines, and on a component that rules only
 some sides it moves the rule, in the rule's colour, width and style: a blockquote's rule down the

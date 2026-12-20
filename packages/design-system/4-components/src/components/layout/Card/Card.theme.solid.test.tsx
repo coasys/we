@@ -86,3 +86,35 @@ describe('a kind and a size of card the theme names', () => {
     expect(host?.firstElementChild?.hasAttribute('data-we-variant')).toBe(false);
   });
 });
+
+describe('a card that is current', () => {
+  const currentFill = (style: CSSStyleDeclaration) =>
+    [...style].filter((name) => name.startsWith('--we-ds-current')).map((name) => style.getPropertyValue(name));
+
+  it('is drawn as the theme draws a chosen card of its kind, then in the selected roles', () => {
+    const values = currentFill(styleOf({ variant: 'day', current: true }));
+    expect(values).toContain('var(--we-card-state-fill, var(--we-role-selected))');
+    expect(values).toContain('var(--we-card-state-text, var(--we-role-on-selected))');
+  });
+
+  it('keeps a current look of its own', () => {
+    const values = currentFill(styleOf({ current: true, currentProps: { bg: 'accent' } }));
+    expect(values).toContain('var(--we-role-accent)');
+    expect(values.join(' ')).not.toContain('--we-card-state-fill');
+  });
+});
+
+describe("a card's border from the theme", () => {
+  it('is drawn at the hairline from a colour alone, as a primitive draws one', () => {
+    const style = styleOf({});
+    expect(style.getPropertyValue('border-top-width')).toContain('var(--we-border-width, 1px)');
+    expect(style.getPropertyValue('border-top-width')).not.toContain('0px');
+    // Nothing is drawn unless the theme asks: the style ends at none, and solid where it gave a colour or width.
+    expect(style.getPropertyValue('border-style')).toContain('--we-theme-card-added-border-style, none');
+    expect(style.getPropertyValue('border-color')).toContain('var(--we-role-border)');
+  });
+
+  it("keeps the node's own border", () => {
+    expect(styleOf({ border: '2px solid accent' }).getPropertyValue('border-style')).not.toContain('added');
+  });
+});

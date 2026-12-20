@@ -188,3 +188,129 @@ describe("a select's border width", () => {
     });
   });
 });
+
+describe("a variant's corner and room", () => {
+  const box = "return style(part('base'), 'padding-left', 'border-top-left-radius');";
+
+  it('reach inline and block code, ahead of the code keys every mode shares', async () => {
+    const theme = {
+      components: {
+        code: {
+          padding: '0 2px',
+          radius: '1px',
+          variants: { inline: { padding: '0 9px', radius: '7px' }, block: { padding: '11px', radius: '5px' } },
+        },
+      },
+    };
+    expect(await measure('<we-code>x</we-code>', theme, 'we-code', box)).toEqual({
+      'padding-left': '9px',
+      'border-top-left-radius': '7px',
+    });
+    expect(await measure('<we-code block>x</we-code>', theme, 'we-code', box)).toEqual({
+      'padding-left': '11px',
+      'border-top-left-radius': '5px',
+    });
+  });
+
+  it('does not reach an element of the same kind inside one that has the variant', async () => {
+    const theme = { components: { text: { variants: { caption: { padding: '0 13px' } } } } };
+    const inner = await measure<string>(
+      '<we-text variant="caption">a <we-text id="in">b</we-text></we-text>',
+      theme,
+      '#in',
+      "return style(part('base'), 'padding-left')['padding-left'];",
+    );
+    expect(inner).toBe('0px');
+  });
+
+  it("goes ahead of the size's on a button, a badge and a tag", async () => {
+    for (const [name, variant] of [
+      ['button', 'ghost'],
+      ['badge', 'soft'],
+      ['tag', 'soft'],
+    ]) {
+      const theme = {
+        components: {
+          [name]: { sizes: { md: { padding: '0 3px' } }, variants: { [variant]: { padding: '0 15px' } } },
+        },
+      };
+      const got = await measure<string>(
+        `<we-${name} variant="${variant}" size="md">Go</we-${name}>`,
+        theme,
+        `we-${name}`,
+        "return style(part('base'), 'padding-left')['padding-left'];",
+      );
+      expect(got, name).toBe('15px');
+    }
+  });
+});
+
+describe('block code', () => {
+  it('keeps its filled box inside its own, with no paragraph margin', async () => {
+    const read = await measure<Record<string, string>>(
+      '<div style="padding:1px"><we-code block>x</we-code></div>',
+      {},
+      'we-code',
+      `const host = el.getBoundingClientRect();
+       const box = part('base').getBoundingClientRect();
+       return { margin: style(part('base'), 'margin-top')['margin-top'], inset: String(Math.round(box.top - host.top)) };`,
+    );
+    expect(read).toEqual({ margin: '0px', inset: '0' });
+  });
+});
+
+describe("a button's type size", () => {
+  const PAIR = '<we-button size="sm">Go</we-button><we-text>Go</we-text>';
+  const sizes = `
+    const text = document.querySelector('we-text');
+    return {
+      button: style(part('base'), 'font-size')['font-size'],
+      text: getComputedStyle(text.shadowRoot.querySelector('[part=base]')).fontSize,
+    };
+  `;
+
+  it("takes the button's own size over the size's step", async () => {
+    const got = await measure<{ button: string }>(
+      PAIR,
+      { components: { button: { fontSize: '12px' } } },
+      'we-button',
+      sizes,
+    );
+    expect(got.button).toBe('12px');
+  });
+
+  it("takes a size's own, at the same size as text of that size", async () => {
+    const theme = {
+      components: { button: { sizes: { sm: { fontSize: '12px' } } }, text: { fontSize: '12px' } },
+    };
+    const got = await measure<{ button: string; text: string }>(PAIR, theme, 'we-button', sizes);
+    expect(got.button).toBe(got.text);
+  });
+});
+
+describe('being current', () => {
+  it("draws a variant's selected keys, ahead of the selected role", async () => {
+    const theme = {
+      components: { badge: { variants: { soft: { selected: { fill: 'rgb(12, 34, 56)', text: 'rgb(200, 1, 1)' } } } } },
+    };
+    const got = await measure(
+      '<we-badge variant="soft">New</we-badge>',
+      theme,
+      'we-badge',
+      `el.current = true; await el.updateComplete; await settle();
+       return style(part('base'), 'background-color', 'color');`,
+    );
+    expect(got).toEqual({ 'background-color': 'rgb(12, 34, 56)', color: 'rgb(200, 1, 1)' });
+  });
+
+  it('is drawn in the selected roles where the theme says nothing', async () => {
+    const got = await measure<Record<string, string>>(
+      '<we-badge variant="soft">New</we-badge>',
+      { roles: { selected: 'rgb(1, 99, 1)' } },
+      'we-badge',
+      `el.current = true; await el.updateComplete; await settle();
+       return style(part('base'), 'background-color');`,
+    );
+    expect(got['background-color']).toBe('rgb(1, 99, 1)');
+  });
+});

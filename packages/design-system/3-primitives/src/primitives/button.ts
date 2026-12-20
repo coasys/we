@@ -214,18 +214,22 @@ const CSS_STYLES = css`
     position: relative;
     overflow: hidden;
     /*
-      Explicit prop (full shorthand) → the theme's padding for this size → its padding for this
-      component (a shorthand, as components.<name>.padding is written) → group density (x only) →
-      size default. The per-component step read a --we-theme-button-padding-x that nothing wrote,
-      while the theme wrote --we-theme-button-padding, so components.button.padding never arrived.
+      Explicit prop (full shorthand) → the theme's padding for this variant, then for this size →
+      its padding for this component (a shorthand, as components.<name>.padding is written) → group
+      density (x only) → size default. The per-component step read a --we-theme-button-padding-x
+      that nothing wrote, while the theme wrote --we-theme-button-padding, so
+      components.button.padding never arrived.
     */
     padding: var(
       --we-button-padding,
       var(
-        --we-button-sized-padding,
+        --we-button-variant-padding,
         var(
-          --we-theme-button-padding,
-          0 var(--we-theme-control-padding-x, var(--we-button-size-padding-x, var(--we-space-400)))
+          --we-button-sized-padding,
+          var(
+            --we-theme-button-padding,
+            0 var(--we-theme-control-padding-x, var(--we-button-size-padding-x, var(--we-space-400)))
+          )
         )
       )
     );

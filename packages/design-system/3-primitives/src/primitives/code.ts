@@ -49,7 +49,12 @@ const styles = css`
     font-family: inherit;
   }
 
+  /*
+    A pre's own margin, the browser's, is dropped: it sat inside the host and collapsed out through
+    it, so the filled block hung below its box and any gap a template gave it grew by 1em.
+  */
   :host([block]) [part='base'] {
+    margin: 0;
     overflow-x: auto;
     white-space: pre;
   }

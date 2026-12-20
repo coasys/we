@@ -124,18 +124,22 @@ const styles = css`
 
   [part='base'] {
     /*
-      Explicit prop (full shorthand) → the theme's padding for this size → its padding for this
-      component (a shorthand, as components.<name>.padding is written) → group density (x only) →
-      size default. The per-component step read a --we-theme-badge-padding-x that nothing wrote,
-      while the theme wrote --we-theme-badge-padding, so components.badge.padding never arrived.
+      Explicit prop (full shorthand) → the theme's padding for this variant, then for this size →
+      its padding for this component (a shorthand, as components.<name>.padding is written) → group
+      density (x only) → size default. The per-component step read a --we-theme-badge-padding-x that
+      nothing wrote, while the theme wrote --we-theme-badge-padding, so components.badge.padding
+      never arrived.
     */
     padding: var(
       --we-badge-padding,
       var(
-        --we-badge-sized-padding,
+        --we-badge-variant-padding,
         var(
-          --we-theme-badge-padding,
-          0 var(--we-theme-control-padding-x, var(--we-badge-size-padding-x, var(--we-space-400)))
+          --we-badge-sized-padding,
+          var(
+            --we-theme-badge-padding,
+            0 var(--we-theme-control-padding-x, var(--we-badge-size-padding-x, var(--we-space-400)))
+          )
         )
       )
     );
