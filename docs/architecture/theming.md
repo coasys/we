@@ -265,8 +265,10 @@ value a template takes the first of these that fits:
 
 1. **A component** that draws the thing, sized by its `size` prop (`we-icon-tile`, a read-only
    `we-input`, `we-badge`). A theme sizes each component per size: `components.<name>.sizes`.
-2. **A name** for what the value is for: `gap: 'tight' | 'inline' | 'stack' | 'region'`,
-   `p: 'surface'`, `r: 'control'`, a `we-text` variant (`title`, `caption`, `label`, `code`).
+2. **A name** for what the value is for: `gap: 'lines' | 'tight' | 'inline' | 'stack' | 'group' |
+'region'`, `p: 'surface' | 'item' | 'bar'`, `px: 'gutter'`, `r: 'control'`, a `we-text` variant
+   (`title`, `caption`, `label`, `code`). `item` and `bar` are insets with their own across and down
+   values (`itemPaddingX`, `itemPaddingY`), so `p` sets both and `px`/`py` take the matching half.
 3. **A scale step**, `gap: '250'`. The theme gives each step its value (`scales`), and the half steps
    (50, 150, 250, 350, 450) leave room for the values between. An icon's or avatar's `size` names a
    step of the size scale (100 is 4px: `450` is 18px) where its names (`xs`…`xxl`, each standing for

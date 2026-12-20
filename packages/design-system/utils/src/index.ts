@@ -478,6 +478,9 @@ export const ROLE_NAMES = new Set(
 const SEMANTIC: Record<string, Record<string, string>> = {
   radius: semanticValues('radius'),
   padding: semanticValues('padding'),
+  // A side reads its axis: `item` is one length across and another down.
+  'padding-x': semanticValues('paddingX'),
+  'padding-y': semanticValues('paddingY'),
   gap: semanticValues('gap'),
 };
 
@@ -514,7 +517,7 @@ const SCALE_NAMES: Record<string, Set<string>> = {
  * by padding, gap, margin and the four offsets, so the caller says which of those it is building
  * and the three that read no family pass nothing.
  */
-export type SemanticAxis = 'padding' | 'gap';
+export type SemanticAxis = 'padding' | 'padding-x' | 'padding-y' | 'gap';
 
 /**
  * A family's chain, for CSS that cannot go through a prop.
@@ -924,10 +927,10 @@ export function getPaddingValues(props: DesignSystemProps, rest = '0') {
     families qualify and why the two that do not are excluded.
   */
   return [
-    tokenVar('space', props['pt'] || props['py'] || props['p'], rest, 'padding'),
-    tokenVar('space', props['pr'] || props['px'] || props['p'], rest, 'padding'),
-    tokenVar('space', props['pb'] || props['py'] || props['p'], rest, 'padding'),
-    tokenVar('space', props['pl'] || props['px'] || props['p'], rest, 'padding'),
+    tokenVar('space', props['pt'] || props['py'] || props['p'], rest, 'padding-y'),
+    tokenVar('space', props['pr'] || props['px'] || props['p'], rest, 'padding-x'),
+    tokenVar('space', props['pb'] || props['py'] || props['p'], rest, 'padding-y'),
+    tokenVar('space', props['pl'] || props['px'] || props['p'], rest, 'padding-x'),
   ].join(' ');
 }
 

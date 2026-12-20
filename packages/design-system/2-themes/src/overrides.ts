@@ -440,11 +440,19 @@ export type ThemeOverrides = {
   controlHeightOffset?: string; // --we-theme-control-height-offset  (px offset added to all fixed-height controls, e.g. '4px', '-4px')
   surfacePadding?: string; // --we-theme-surface-padding  (card / modal / drawer padding)
   surfaceGap?: string; // --we-theme-surface-gap  (card / modal / drawer child gap)
-  // Named spacing: what a layout's `gap: 'tight' | 'inline' | 'stack' | 'region'` resolves to.
+  // Named spacing: what a layout's `gap: 'lines' | 'tight' | 'inline' | 'stack' | 'group' | 'region'` resolves to.
+  linesGap?: string; // --we-theme-lines-gap  (the lines of one block of text)
   tightGap?: string; // --we-theme-tight-gap  (an icon and its words)
   inlineGap?: string; // --we-theme-inline-gap  (things side by side in a row)
   stackGap?: string; // --we-theme-stack-gap  (items stacked in a column)
+  groupGap?: string; // --we-theme-group-gap  (sections in a card, cards in a grid)
   regionGap?: string; // --we-theme-region-gap  (a page's or panel's major blocks)
+  // Named insets, across and down: what `p: 'item' | 'bar'` and `px: 'gutter'` resolve to.
+  itemPaddingX?: string; // --we-theme-item-padding-x  (a list row's or menu entry's inset across)
+  itemPaddingY?: string; // --we-theme-item-padding-y  (… and down)
+  barPaddingX?: string; // --we-theme-bar-padding-x  (a header's, footer's or toolbar's inset across)
+  barPaddingY?: string; // --we-theme-bar-padding-y  (… and down)
+  gutter?: string; // --we-theme-gutter  (a page's inset from the window's sides)
 
   /**
    * --we-theme-input-padding (input, textarea, select, number/date/colour pickers).

@@ -547,4 +547,15 @@ describe('tone on a layout component', () => {
     expect(tokenVar('space', '15px')).toBe('15px');
     expect(buildLayoutStyles({ fontSize: '12px' }, 'column')['font-size']).toBe(scaled('0.75rem'));
   });
+
+  // An inset family is one length across and another down; each side reads its own.
+  it('reads an inset family per axis on each side', () => {
+    const x = 'var(--we-theme-item-padding-x, var(--we-space-300))';
+    const y = 'var(--we-theme-item-padding-y, var(--we-space-200))';
+    expect(buildLayoutStyles({ p: 'item' }, 'column').padding).toBe(`${y} ${x} ${y} ${x}`);
+    expect(buildLayoutStyles({ px: 'gutter', py: '200' }, 'column').padding).toBe(
+      'var(--we-space-200) var(--we-theme-gutter, var(--we-space-400)) var(--we-space-200) var(--we-theme-gutter, var(--we-space-400))',
+    );
+    expect(buildLayoutStyles({ p: 'surface' }, 'column').padding).toContain('--we-theme-surface-padding');
+  });
 });

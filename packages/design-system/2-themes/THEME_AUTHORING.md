@@ -96,9 +96,13 @@ Shape and density go by family of component: `controlRadius`, `surfaceRadius`, `
 translucent colour for a soft ring. `paragraphSpacing` is the space under a paragraph of prose
 (`"24px"`): a `we-text` set as a `p`, and markdown's paragraphs.
 
-Templates space things by what separates them, and each name is a setting: `tightGap` (an icon and its
-words), `inlineGap` (things side by side in a row), `stackGap` (items in a column) and `regionGap` (a
-page's major blocks). A roomier design is mostly these four.
+Templates space things by what separates them, and each name is a setting: `linesGap` (lines of text
+read as one block, a name over its caption), `tightGap` (an icon and its words), `inlineGap` (things
+side by side in a row), `stackGap` (items in a column), `groupGap` (groups of items, a form's
+sections) and `regionGap` (a page's major blocks). Insets are named the same way: `surfacePadding`
+(inside a card or panel), `itemPaddingX`/`itemPaddingY` (a list row or menu item), `barPaddingX`/
+`barPaddingY` (a toolbar or header strip) and `gutter` (a page's side margins). A roomier design is
+mostly these.
 
 ### Scales
 
@@ -320,8 +324,9 @@ In order:
 2. **Scales.** Its spacing, type sizes and radii become `scales` steps. Give each value the step a
    template would name for it: the step nearest it, using a half step where two values sit between
    whole ones.
-3. **Names.** Its recurring spacing relationships become `tightGap`, `inlineGap`, `stackGap`,
-   `regionGap` and `surfacePadding`.
+3. **Names.** Its recurring spacing relationships become `linesGap`, `tightGap`, `inlineGap`,
+   `stackGap`, `groupGap`, `regionGap`, and its insets `surfacePadding`, `itemPaddingX`/`Y`,
+   `barPaddingX`/`Y` and `gutter`.
 4. **Type roles.** Its text styles become `typeStyles`: `body`, `title`, `caption`, `label`, `control`,
    per size where its controls differ.
 5. **Components.** Its control heights, paddings and corners become `components.<name>` and `sizes`.

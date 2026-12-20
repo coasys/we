@@ -1303,6 +1303,21 @@ describe('$page', () => {
   });
 });
 
+describe('inset families', () => {
+  it('takes a family on each axis it has a length for', () => {
+    for (const props of [
+      { p: 'item' },
+      { px: 'gutter' },
+      { py: 'bar', px: 'item' },
+      { gap: 'group' },
+      { gap: 'lines' },
+    ])
+      expect(messages({ type: 'Column', props }, 'error'), JSON.stringify(props)).toEqual([]);
+    for (const props of [{ py: 'gutter' }, { p: 'gutter' }, { gap: 'item' }])
+      expect(messages({ type: 'Column', props }, 'error').length, JSON.stringify(props)).toBeGreaterThan(0);
+  });
+});
+
 describe('keyword props', () => {
   it('takes the words a keyword prop knows, a CSS-wide keyword and a variable', () => {
     for (const node of [

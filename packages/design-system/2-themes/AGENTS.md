@@ -213,6 +213,13 @@ but which mode is worn is the person's, and it applies over every theme, a space
 - `controlHeightOffset` — Added to every fixed-height control: `4px` taller, `-4px` shorter.
 - `surfacePadding` — A card's, modal's or drawer's padding.
 - `surfaceGap` — The gap between a surface's children.
+- `linesGap` — The gap between the lines of one block of text, `gap: 'lines'`: a title and the line under it.
+- `groupGap` — The gap between groups, `gap: 'group'`: the sections inside a card, cards in a grid.
+- `itemPaddingX` — A list row's or menu entry's inset across, `p: 'item'` or `px: 'item'`.
+- `itemPaddingY` — A list row's or menu entry's inset down, `p: 'item'` or `py: 'item'`.
+- `barPaddingX` — A header's, footer's or toolbar's inset across, `p: 'bar'` or `px: 'bar'`.
+- `barPaddingY` — A header's, footer's or toolbar's inset down, `p: 'bar'` or `py: 'bar'`.
+- `gutter` — A page's inset from the sides of the window, `px: 'gutter'`.
 - `tightGap` — The gap between things read as one, `gap: 'tight'`: an icon and its words.
 - `inlineGap` — The gap between things side by side in a row, `gap: 'inline'`.
 - `stackGap` — The gap between items stacked in a column, `gap: 'stack'`: a list's rows, a form's fields.

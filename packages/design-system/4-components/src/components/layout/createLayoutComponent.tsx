@@ -102,7 +102,7 @@ export interface LayoutComponentConfig<P extends LayoutProps, H = unknown> {
  * so a family that has no padding (see `themeFamily.ts` for why `control` and `input` do not) cannot
  * accidentally be given one.
  */
-const AXIS_PROP = { radius: 'r', padding: 'p', gap: 'gap' } as const;
+const AXIS_PROP = { radius: 'r', padding: 'p', paddingX: 'px', paddingY: 'py', gap: 'gap' } as const;
 
 function familyDefaults(family: ThemeFamily | undefined): Record<string, string> {
   if (!family) return {};

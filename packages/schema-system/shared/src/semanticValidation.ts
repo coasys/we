@@ -1896,9 +1896,20 @@ const SPACE_SCALE = new Set(Object.keys(space));
 const PADDING_PROPS = new Set(['p', 'px', 'py', 'pt', 'pr', 'pb', 'pl']);
 const MARGIN_AND_OFFSET_PROPS = new Set(['m', 'mx', 'my', 'mt', 'mr', 'mb', 'ml', 'top', 'right', 'bottom', 'left']);
 const SPACE_FAMILIES = {
-  padding: new Set(Object.keys(semanticValues('padding'))),
+  // Across or down: `px: 'gutter'` resolves, `py: 'gutter'` does not. `p` needs both.
+  paddingX: new Set(Object.keys(semanticValues('paddingX'))),
+  paddingY: new Set(Object.keys(semanticValues('paddingY'))),
   gap: new Set(Object.keys(semanticValues('gap'))),
 };
+const ACROSS_PROPS = new Set(['px', 'pl', 'pr']);
+const DOWN_PROPS = new Set(['py', 'pt', 'pb']);
+/** The padding families a padding prop takes: those with a length on each axis it sets. */
+const paddingFamiliesFor = (prop: string): Set<string> =>
+  ACROSS_PROPS.has(prop)
+    ? SPACE_FAMILIES.paddingX
+    : DOWN_PROPS.has(prop)
+      ? SPACE_FAMILIES.paddingY
+      : new Set([...SPACE_FAMILIES.paddingX].filter((name) => SPACE_FAMILIES.paddingY.has(name)));
 /** The bags whose keys are DS props in their own right, so a `mdUpProps: { gap: '050' }` is caught too. */
 const PROP_BAGS = new Set<string>([...stateKeys, ...tierKeys]);
 
@@ -1968,7 +1979,7 @@ function checkSpaceValue(propName: string, value: unknown, path: string, errors:
     return;
   }
   if (typeof value !== 'string') return;
-  const families = isPadding ? SPACE_FAMILIES.padding : propName === 'gap' ? SPACE_FAMILIES.gap : undefined;
+  const families = isPadding ? paddingFamiliesFor(propName) : propName === 'gap' ? SPACE_FAMILIES.gap : undefined;
   // A negative step is a margin's or an offset's: a pull. A padding or a gap has no negative.
   if (value.startsWith('-') && SPACE_SCALE.has(value.slice(1))) {
     if (MARGIN_AND_OFFSET_PROPS.has(propName)) return;

@@ -252,6 +252,41 @@ export const THEME_SETTINGS: { [K in DirectSetting]: ThemeSetting<K> } = {
     read: asString,
   },
   surfaceGap: { doc: "The gap between a surface's children.", variable: '--we-theme-surface-gap', read: asString },
+  linesGap: {
+    doc: "The gap between the lines of one block of text, `gap: 'lines'`: a title and the line under it.",
+    variable: '--we-theme-lines-gap',
+    read: asString,
+  },
+  groupGap: {
+    doc: "The gap between groups, `gap: 'group'`: the sections inside a card, cards in a grid.",
+    variable: '--we-theme-group-gap',
+    read: asString,
+  },
+  itemPaddingX: {
+    doc: "A list row's or menu entry's inset across, `p: 'item'` or `px: 'item'`.",
+    variable: '--we-theme-item-padding-x',
+    read: asString,
+  },
+  itemPaddingY: {
+    doc: "A list row's or menu entry's inset down, `p: 'item'` or `py: 'item'`.",
+    variable: '--we-theme-item-padding-y',
+    read: asString,
+  },
+  barPaddingX: {
+    doc: "A header's, footer's or toolbar's inset across, `p: 'bar'` or `px: 'bar'`.",
+    variable: '--we-theme-bar-padding-x',
+    read: asString,
+  },
+  barPaddingY: {
+    doc: "A header's, footer's or toolbar's inset down, `p: 'bar'` or `py: 'bar'`.",
+    variable: '--we-theme-bar-padding-y',
+    read: asString,
+  },
+  gutter: {
+    doc: "A page's inset from the sides of the window, `px: 'gutter'`.",
+    variable: '--we-theme-gutter',
+    read: asString,
+  },
   tightGap: {
     doc: "The gap between things read as one, `gap: 'tight'`: an icon and its words.",
     variable: '--we-theme-tight-gap',
