@@ -383,7 +383,7 @@ min-content — so under it the long string still pushes its container wider tha
 
 \`we-text\` variants (set via the \`variant\` prop) bundle typography presets. Always pair with a semantic \`tag\` prop for correct HTML structure:
 body (300, tag: p/span), label (200 + medium, tag: span), footnote (100, tag: span), subheading (400 + medium, tag: h5/p), ingress (400 + lineHeight 1.6, tag: p), heading-sm (500 + bold, tag: h4), heading-md (600 + bold, tag: h3), heading-lg (700 + bold, tag: h2), heading-xl (800 + bold, tag: h1), display (900 + bold, tight leading — the hero line above every heading: a landing page's headline, a cover's title; tag: h1), overline (100, wide tracking, capitals — the name of a group or an eyebrow above a heading, tag: span).
-Variants set size and weight only — color is always inherited or set explicitly. For muted footnote text add \`color="text-muted"\` explicitly.
+A variant is a type role, and the theme says how each role looks: its face, size, weight, leading, tracking, case and, when the theme gives one, its colour (\`typeStyles.<role>.color\`). So leave \`color\` off text that should take its role's colour, and set it only where this text means something its role does not (\`color: 'text-muted'\` on a footnote the theme leaves at the body colour).
 
 ### State
 
