@@ -156,9 +156,20 @@ export const contextData: ContextData = {
       superclass: 'LayoutElement',
       ownProps: [
         { name: 'orientation', type: "'horizontal' | 'vertical'", optional: false, default: "'horizontal'" },
-        { name: 'variant', type: "'solid' | 'dashed' | 'dotted'", optional: false, default: "'solid'" },
+        { name: 'variant', type: "'solid' | 'dashed' | 'dotted' | 'double'", optional: false, default: "'solid'" },
         { name: 'color', type: 'string | undefined', optional: true },
         { name: 'thickness', type: 'string | undefined', optional: true },
+      ],
+    },
+    {
+      tagName: 'we-docked-drawer',
+      className: 'DockedDrawer',
+      superclass: 'DesignSystemElement',
+      ownProps: [
+        { name: 'open', type: 'boolean', optional: false, default: 'false' },
+        { name: 'side', type: "'left' | 'right' | 'top' | 'bottom'", optional: false, default: "'right'" },
+        { name: 'mode', type: "'overlay' | 'push'", optional: false, default: "'overlay'" },
+        { name: 'label', type: 'string', optional: false, default: "''" },
       ],
     },
     {
@@ -685,6 +696,32 @@ export const contextData: ContextData = {
       ],
     },
     {
+      tagName: 'we-table',
+      className: 'Table',
+      superclass: 'DesignSystemElement',
+      ownProps: [
+        { name: 'label', type: 'string', optional: false, default: "''" },
+        { name: 'columns', type: 'string[] | string', optional: false, default: '[]' },
+        { name: 'fixed', type: 'boolean', optional: false, default: 'false' },
+      ],
+    },
+    {
+      tagName: 'we-table-cell',
+      className: 'TableCell',
+      superclass: 'DesignSystemElement',
+      ownProps: [{ name: 'numeric', type: 'boolean', optional: false, default: 'false' }],
+    },
+    {
+      tagName: 'we-table-row',
+      className: 'TableRow',
+      superclass: 'DesignSystemElement',
+      ownProps: [
+        { name: 'variant', type: "'' | 'header'", optional: false },
+        { name: 'selected', type: 'boolean', optional: false, default: 'false' },
+        { name: 'checked', type: 'boolean', optional: false, default: 'false' },
+      ],
+    },
+    {
       tagName: 'we-tabs',
       className: 'Tabs',
       superclass: 'DesignSystemElement',
@@ -708,7 +745,7 @@ export const contextData: ContextData = {
         { name: 'text', type: 'string | undefined', optional: true },
         {
           name: 'variant',
-          type: "'' | 'body' | 'label' | 'footnote' | 'subheading' | 'ingress' | 'heading-sm' | 'heading-md' | 'heading-lg' | 'heading-xl' | 'display' | 'overline' | 'caption' | 'title' | 'code'",
+          type: "'' | 'body' | 'label' | 'footnote' | 'subheading' | 'ingress' | 'heading-sm' | 'heading-md' | 'heading-lg' | 'heading-xl' | 'display' | 'overline' | 'eyebrow' | 'caption' | 'title' | 'code'",
           optional: false,
           default: "''",
         },
@@ -1049,7 +1086,7 @@ export const contextData: ContextData = {
       props: [
         { name: 'avatars', type: 'AvatarInfo[]', optional: false },
         { name: 'max', type: 'number', optional: true },
-        { name: 'size', type: '"xs" | "sm" | "md" | "lg" | "xl" | "xxs" | "xxl"', optional: true },
+        { name: 'size', type: '"xs" | "sm" | "md" | "lg" | "xl" | "xxl" | "xxs"', optional: true },
         { name: 'overlap', type: 'number', optional: true },
         { name: 'edge', type: 'string', optional: true },
         { name: 'ringWidth', type: 'string', optional: true },
@@ -1071,6 +1108,7 @@ export const contextData: ContextData = {
       name: 'Canvas',
       superclass: 'DesignSystemElement',
       props: [
+        { name: 'dividers', type: 'Dividers', optional: true },
         { name: 'artboard', type: '{ width: number; height: number; }', optional: false },
         { name: 'fit', type: '"none" | "scale" | "contain" | "stretch"', optional: true },
         {
@@ -1128,7 +1166,16 @@ export const contextData: ContextData = {
       ],
       source: 'components',
     },
-    { name: 'Card', superclass: 'DesignSystemElement', props: [], source: 'components' },
+    {
+      name: 'Card',
+      superclass: 'DesignSystemElement',
+      props: [
+        { name: 'dividers', type: 'Dividers', optional: true },
+        { name: 'variant', type: 'string', optional: true },
+        { name: 'size', type: '"xs" | "sm" | "md" | "lg" | "xl"', optional: true },
+      ],
+      source: 'components',
+    },
     {
       name: 'CodeEditor',
       props: [
@@ -1208,7 +1255,12 @@ export const contextData: ContextData = {
       ],
       source: 'components',
     },
-    { name: 'Column', superclass: 'DesignSystemElement', props: [], source: 'components' },
+    {
+      name: 'Column',
+      superclass: 'DesignSystemElement',
+      props: [{ name: 'dividers', type: 'Dividers', optional: true }],
+      source: 'components',
+    },
     {
       name: 'Combobox',
       superclass: 'DesignSystemElement',
@@ -1218,6 +1270,7 @@ export const contextData: ContextData = {
         { name: 'placeholder', type: 'string', optional: true },
         { name: 'size', type: '"xs" | "sm" | "md" | "lg" | "xl"', optional: true },
         { name: 'onChange', type: '((value: string) => void)', optional: true },
+        { name: 'dividers', type: 'Dividers', optional: true },
       ],
       source: 'components',
     },
@@ -1327,6 +1380,7 @@ export const contextData: ContextData = {
       name: 'Grid',
       superclass: 'DesignSystemElement',
       props: [
+        { name: 'dividers', type: 'Dividers', optional: true },
         { name: 'template', type: 'string', optional: true },
         { name: 'columns', type: 'number', optional: true },
         { name: 'minChildWidth', type: 'string', optional: true },
@@ -1366,11 +1420,17 @@ export const contextData: ContextData = {
       ],
       source: 'components',
     },
-    { name: 'Row', superclass: 'DesignSystemElement', props: [], source: 'components' },
+    {
+      name: 'Row',
+      superclass: 'DesignSystemElement',
+      props: [{ name: 'dividers', type: 'Dividers', optional: true }],
+      source: 'components',
+    },
     {
       name: 'Search',
       superclass: 'DesignSystemElement',
       props: [
+        { name: 'dividers', type: 'Dividers', optional: true },
         { name: 'placeholder', type: 'string', optional: true },
         { name: 'value', type: 'string', optional: true },
         { name: 'onSearch', type: '((value: string) => void)', optional: true },
@@ -1389,6 +1449,7 @@ export const contextData: ContextData = {
         { name: 'label', type: 'string', optional: true },
         { name: 'size', type: '"xs" | "sm" | "md" | "lg" | "xl"', optional: true },
         { name: 'onChange', type: '((value: string) => void)', optional: true },
+        { name: 'dividers', type: 'Dividers', optional: true },
       ],
       source: 'components',
     },
@@ -2474,11 +2535,17 @@ export const contextData: ContextData = {
         '300': '1rem',
         '350': '1.0625rem',
         '400': '1.125rem',
+        '450': '1.1875rem',
         '500': '1.25rem',
+        '550': '1.375rem',
         '600': '1.5rem',
+        '650': '1.75rem',
         '700': '2rem',
+        '750': '2.25rem',
         '800': '2.5rem',
+        '850': '3rem',
         '900': '3.5rem',
+        '950': '4rem',
         '1000': '4.5rem',
         base: '16px',
       },
@@ -2512,6 +2579,7 @@ export const contextData: ContextData = {
       type: 'Record<RadiusToken, string>',
       values: {
         '0': '0',
+        '50': '0.0625rem',
         '100': '0.125rem',
         '150': '0.1875rem',
         '200': '0.25rem',
@@ -2525,8 +2593,12 @@ export const contextData: ContextData = {
         '600': '1rem',
         '650': '1.125rem',
         '700': '1.25rem',
+        '750': '1.375rem',
         '800': '1.5rem',
+        '850': '1.75rem',
         '900': '2rem',
+        '950': '2.25rem',
+        '1000': '2.5rem',
         pill: '9999px',
         full: '50%',
       },
@@ -2540,10 +2612,16 @@ export const contextData: ContextData = {
       name: 'shadow',
       type: "Record<Exclude<ShadowToken, 'glow'>, string>",
       values: {
+        xs: '`0 1px ${tint(0.05)}`',
         sm: '`0 1px 2px ${tint(0.05)}`',
         md: '`0 4px 6px ${tint(0.1)}`',
         lg: '`0 10px 15px ${tint(0.1)}`',
         xl: '`0 20px 25px ${tint(0.15)}`',
+        xxl: '`0 25px 50px -12px ${tint(0.25)}`',
+        left: '`-10px 0 15px -3px ${tint(0.1)}`',
+        right: '`10px 0 15px -3px ${tint(0.1)}`',
+        top: '`0 -10px 15px -3px ${tint(0.1)}`',
+        bottom: '`0 10px 15px -3px ${tint(0.1)}`',
       },
     },
     {

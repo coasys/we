@@ -22,11 +22,11 @@ Most @we/primitives inherit **all** layers below. Props use design token values 
 
 | Token Type | Valid Values |
 |---|---|
-| SpaceValue | "0", "50", "100", "150", "200", "250", "300", "350", "400", "450", "500", "600", "700", "800", "900", "1000". The theme says what each step is. (A CSS length is accepted, but only layout belongs in one.) |
+| SpaceValue | "0", "50", "100", "150", "200", "250", "300", "350", "400", "450", "500", "550", "600", "650", "700", "750", "800", "850", "900", "950", "1000". The theme says what each step is. (A CSS length is accepted, but only layout belongs in one.) |
 | ColorValue | A **role** — see the table below — or a scale position "{hue}-{shade}" where hue = neutral, accent, success, warning, danger or a palette hue (red, orange, yellow, lime, green, teal, cyan, blue, purple, pink) and shade = 0, 25, 50, 75, 100, 200–900, 1000. Also "white", "black". (or CSS color). **Prefer a role.** |
-| RadiusValue | "0", "100", "150", "200", "250", "300", "350", "400", "450", "500", "550", "600", "650", "700", "800", "900", "pill", "full". Also five *theme-family* names that follow the theme instead of naming a size — see "Theme families" below. Prefer them on an `EditableImage`, a `Card`, or a raw element standing in for one: a pinned "full" or "pill" cannot follow a theme's shape settings. Note "full" is 50%, so it is an ellipse on any box that is not square; reach for "pill" on wide boxes. |
-| ShadowValue | "sm", "md", "lg", "xl" |
-| FontSizeValue | "50", "100", "150", "200", "250", "300", "350", "400", "500", "600", "700", "800", "900", "1000". The theme says what each step is. |
+| RadiusValue | "0", "50", "100", "150", "200", "250", "300", "350", "400", "450", "500", "550", "600", "650", "700", "750", "800", "850", "900", "950", "1000", "pill", "full". Also five *theme-family* names that follow the theme instead of naming a size — see "Theme families" below. Prefer them on an `EditableImage`, a `Card`, or a raw element standing in for one: a pinned "full" or "pill" cannot follow a theme's shape settings. Note "full" is 50%, so it is an ellipse on any box that is not square; reach for "pill" on wide boxes. |
+| ShadowValue | "xs", "sm", "md", "lg", "xl", "xxl", "left", "right", "top", "bottom" |
+| FontSizeValue | "50", "100", "150", "200", "250", "300", "350", "400", "450", "500", "550", "600", "650", "700", "750", "800", "850", "900", "950", "1000". The theme says what each step is. |
 | FontFamilyValue | "base" (or CSS font-family) |
 | LineHeightValue | "none", "tight", "snug", "normal", "relaxed", "loose" (or CSS value) |
 | LetterSpacingValue | "tighter", "tight", "normal", "wide", "wider", "widest" (or CSS value) |
@@ -116,6 +116,8 @@ a user-chosen swatch.
 | `text-faint` | Tertiary text — placeholders, disabled labels, decorative icons. |
 | `surface-inverse` | A surface deliberately opposite to the page — a tooltip. Holds a fixed lightness, so it does *not* flip with the theme. |
 | `on-inverse` | Text or an icon **on top of** `surface-inverse` — a tooltip's own text. **Not** for text on the accent, which is `on-accent`. |
+| `on-inverse-muted` | Secondary text on `surface-inverse` — a note under a dark band's heading, a tooltip's shortcut hint. The `text-muted` of the inverse surface; `text-muted` itself is measured against the page and fails there. |
+| `field-inverse` (`-hover`, `-border`, `-border-hover`) | A field on `surface-inverse`. Never written in a template: inside a box with `bg: "surface-inverse"`, fields read these in place of the field roles by themselves. |
 | `border` | Default borders and dividers. |
 | `border-strong` | Emphasised separation — two regions that are genuinely apart. Not a hover state. |
 | `border-hover` | The edge of an interactive box under the pointer. Sits between `border` and `border-strong`, which are three ramp steps apart; borrowing the latter for hover makes an outline jump rather than acknowledge. |
@@ -125,6 +127,7 @@ a user-chosen swatch.
 | `on-accent-muted` | Secondary text on an accent fill — a caption under a heading on an accent panel, or on `gradient-accent`. The `text-muted` of fills, and the **only** correct choice there: `text-muted` and `text-faint` are measured against the *page*, so on a fill they are measured against the wrong thing and can vanish entirely. |
 | `accent-text` | The accent used **as text** — an accented heading or icon on an ordinary surface, where `accent` is often too light to read. |
 | `accent-soft` | An accent-tinted fill — a selected row, a subtle highlight. |
+| `checked` / `on-checked` | Rows ticked for a bulk action, as distinct from the one chosen (`selected`). A `we-table-row` with `checked` is drawn in them; the selected pair unless the theme sets them. |
 | `focus` | The focus ring. Rarely set directly; `--we-ring-color` already resolves to it. |
 | `danger-text` / `success-text` / `warning-text` | Status as a **foreground** — an error message, a warning icon, a "connected" tick. |
 | `danger-soft` / `success-soft` / `warning-soft` | The tinted **panel** behind status content. |
@@ -141,6 +144,17 @@ a user-chosen swatch.
 Roles work anywhere a colour token does, including inside a border shorthand
 (`"1px solid border"`) and behind a ternary
 (`{ "$": "row.selected ? 'accent-soft' : 'surface-sunken'" }`).
+
+**A kind of card the design repeats** (a stat tile, a feature card) is a `Card` with `variant`, a name
+the theme gives under `components.card.variants`, and `size` reads `components.card.sizes`:
+`{ "type": "Card", "props": { "variant": "stat" } }`. The look lives in the theme; the template only
+names the kind.
+
+**A line between every two children** is `dividers` on the `Row`, `Column` or `Card` that holds
+them, never a `we-divider` between each pair or a `borderBottom` on each child, which an `$each`
+cannot leave off the last: `{ "type": "Column", "props": { "dividers": true }, "children": [...] }`.
+The line is the theme's divider (`components.divider`); `"dashed"`, `"dotted"` or `"double"` in
+place of `true` draws it that way, and space either side of it is the children's own padding.
 
 **Not `$if` in a prop.** `$if` is a *node* type and, in a value position, resolves to a handler —
 so the colour resolver is handed a function, paints nothing, and warns about nothing at runtime. A
@@ -273,7 +287,7 @@ the item is never asked to be narrower than its content in the first place.
 | borderBottom | string | Bottom border shorthand (color tokens resolved) |
 | borderLeft | string | Left border shorthand (color tokens resolved) |
 | borderWidth | string | Border width: a step of the border-width scale (`"200"` is 2px, `"100"` the hairline), or CSS (`"2px 0"`) |
-| shadow | "sm" \| "md" \| "lg" \| "xl" \| "glow" | Elevation, built from the theme's shadow colour and strength. "glow" is the accent as light — a thin ring and a soft halo — and follows the element's `tone` |
+| shadow | "xs" \| "sm" \| "md" \| "lg" \| "xl" \| "xxl" \| "left" \| "right" \| "top" \| "bottom" \| "glow" | Elevation, built from the theme's shadow colour and strength, `xs` the faintest and `xxl` the deepest. "left", "right", "top" and "bottom" cast it off that side only, for a panel docked to the opposite edge (a right-hand drawer is `shadow: 'left'`). "glow" is the accent as light — a thin ring and a soft halo — and follows the element's `tone` |
 | cursor | "pointer" \| "default" \| "text" \| "not-allowed" | Cursor style |
 | pointerEvents | "none" \| "auto" | Pointer events |
 | transform | string | CSS transform |

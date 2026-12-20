@@ -75,13 +75,13 @@ are corrected when the theme is applied — but only where they are left unset.
 
 ### Type roles
 
-`typeStyles` sets how each kind of text looks: `heading`, `body`, `label`, `control`, `badge`, `overline`, `caption`, `title`, `code`. Each role takes
-`family`, `size`, `weight`, `letterSpacing`, `lineHeight`, `textTransform`, `stretch`, `color` — `color` is a role name. A role holds no defaults:
+`typeStyles` sets how each kind of text looks: `heading`, `body`, `label`, `control`, `badge`, `overline`, `eyebrow`, `caption`, `footnote`, `title`, `code`. Each role takes
+`family`, `size`, `weight`, `letterSpacing`, `lineHeight`, `textTransform`, `stretch`, `fontStyle`, `color` — `color` is a role name. A role holds no defaults:
 each component keeps the value it had for any key the theme leaves unset.
 
 ### Components
 
-`components.<name>` and `components.<name>.variants.<variant>` take `height`, `radius`, `padding`, `gap`, `borderWidth`, `borderStyle`, `borderSides`, `iconSize`, `shadow`, `glass`, `type`, `fontFamily`, `fontSize`, `fontWeight`, `letterSpacing`, `lineHeight`, `textTransform`, `fill`, `text`, `border`.
+`components.<name>` and `components.<name>.variants.<variant>` take `height`, `radius`, `padding`, `gap`, `borderWidth`, `borderStyle`, `borderSides`, `iconSize`, `shadow`, `glass`, `type`, `fontFamily`, `fontSize`, `fontWeight`, `letterSpacing`, `lineHeight`, `textTransform`, `fontStyle`, `fill`, `text`, `border`.
 `<name>` is what the component registers: a primitive's tag without `we-` (`button`, `menu-item`),
 a component's own name (`card`, `icon-tile`); any such name is accepted, and one nothing reads does
 nothing. `type` names a type role; `fill`, `text` and `border` name colour
@@ -116,7 +116,8 @@ and a picker's height for each size follow the input's (`input: { sizes: { md: {
 for them; a square button stays square and a badge keeps its floor at a themed height.
 
 `borderStyle` and `borderSides` shape the border a component draws itself (never one a template wrote):
-`input: { borderSides: 'bottom' }` draws every field as an underline, in its states too. On a component or variant
+`input: { borderSides: 'bottom' }` draws every field as an underline, in its states too, and `blockquote: { borderSides: 'top' }` moves a
+blockquote's rule to the top, in its own colour and width. On a component or variant
 that draws none, `borderStyle` adds one, a hairline in the border colour until `borderWidth` and `border` say otherwise:
 `button: { variants: { solid: { borderStyle: 'solid', border: 'accent' } } }`. Fields' edges are the
 `fieldBorder` role and dividers the `divider` role, both the border until a theme says otherwise.
@@ -246,10 +247,10 @@ but which mode is worn is the person's, and it applies over every theme, a space
 - `typeStyles` — How each kind of text looks, by type role.
 - `scales` — The theme's own length for each step of a scale — `space`, `fontSize`, `radius`, `size`, `componentHeight`, `avatarSize` — so a template naming steps matches a design exactly.
 - `motion` — The theme's own duration for each transition step (`'100'`…`'500'`) and its curves (`standard`, `out`, `in`), over `animationSpeed`.
-- `shadows` — The theme's own shadow for each step (`sm`, `md`, `lg`, `xl`), layers included, and `surface`, the one a resting surface wears.
+- `shadows` — The theme's own shadow for each step (`xs` to `xxl`) and each side (`left`, `right`, `top`, `bottom`, cast off that side only), layers included, and `surface`, the one a resting surface wears.
 - `stateSteps` — How far a fill moves under the pointer (`hover`) and when pressed (`active`), as OKLCH lightness 0–0.3; 0.05 and 0.09 unset.
 - `scrollbar` — The scrollbar every scroll region draws: `width`, `thumb`, `thumbHover`, `track` (roles or colours), `radius`, `inset`.
-- `gradients` — The theme's own gradients by name — `accent`, which `bg: 'gradient-accent'` draws.
+- `gradients` — The theme's own gradients by name, which `bg: 'gradient-<name>'` and a component's `fill` draw: `accent` (drawn from the accent hue unless given) and any others; roles and ramp positions (`teal-400`) inside are the theme's colours.
 - `components` — One component apart from its family, by its registered name, with the family keys.
 - `light` — What differs on the light side of a two-sided theme.
 - `dark` — What differs on the dark side.
