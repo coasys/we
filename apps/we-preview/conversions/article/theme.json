@@ -69,5 +69,6 @@
       "textDecoration": "underline"
     }
   },
-  "paragraphSpacing": "24px"
+  "paragraphSpacing": "24px",
+  "linkUnderlineOffset": "auto"
 }

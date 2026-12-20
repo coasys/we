@@ -1,9 +1,6 @@
 {
   "width": 1440,
   "height": 900,
-  "accepted": 484,
-  "acceptedBox": [1520, 916, 1660, 932],
-  "residuals": [
-    "The link's underline sits 2px lower than the design's: we-link sets its own underline offset, and a theme cannot change it."
-  ]
+  "accepted": 0,
+  "residuals": []
 }
