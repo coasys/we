@@ -48,6 +48,7 @@ import './primitives/skeleton';
 import './primitives/slider';
 import './primitives/sortable';
 import './primitives/switch';
+import './primitives/table';
 import './primitives/tag';
 import './primitives/text';
 import './primitives/textarea';

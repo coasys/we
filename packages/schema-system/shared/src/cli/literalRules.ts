@@ -47,6 +47,8 @@ const SIZED = new Set([
   'we-select',
   'we-avatar',
   'we-icon-tile',
+  // A table row's height is the theme's (components.table-row.height), as a button's is.
+  'we-table-row',
   'we-icon',
   'we-tab',
   'we-switch',
