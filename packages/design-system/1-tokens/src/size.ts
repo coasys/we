@@ -143,6 +143,7 @@ export const isSizeStep = (value: string): value is SizeStep => (SIZE_STEPS as r
  */
 export type RadiusToken =
   | '0'
+  | '50'
   | '100'
   | '150'
   | '200'
@@ -156,8 +157,12 @@ export type RadiusToken =
   | '600'
   | '650'
   | '700'
+  | '750'
   | '800'
+  | '850'
   | '900'
+  | '950'
+  | '1000'
   | 'pill'
   | 'full';
 
@@ -176,11 +181,13 @@ import type { SemanticRadius } from './themeFamily.js';
 export type RadiusValue = RadiusToken | SemanticRadius | (string & {});
 
 /**
- * The defaults, which a theme restates step by step (`scales.radius`). The half-steps fill the gaps a
- * design's corners fall into (3, 5, 7, 10, 14 and 18px), as the spacing scale's do.
+ * The defaults, which a theme restates step by step (`scales.radius`). Every step from 0 to 1000 is
+ * here, half steps included, as on the spacing and type scales, so a step a template names on one
+ * scale exists on the others (tests/steps.test.ts holds them to that).
  */
 export const radius = {
   '0': '0', // 0px
+  '50': '0.0625rem', // 1px
   '100': '0.125rem', // 2px
   '150': '0.1875rem', // 3px
   '200': '0.25rem', // 4px
@@ -194,8 +201,12 @@ export const radius = {
   '600': '1rem', // 16px
   '650': '1.125rem', // 18px
   '700': '1.25rem', // 20px
+  '750': '1.375rem', // 22px
   '800': '1.5rem', // 24px
+  '850': '1.75rem', // 28px
   '900': '2rem', // 32px
+  '950': '2.25rem', // 36px
+  '1000': '2.5rem', // 40px
   pill: '9999px',
   full: '50%',
 } satisfies Record<RadiusToken, string>;

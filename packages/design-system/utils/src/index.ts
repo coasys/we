@@ -33,6 +33,7 @@ export * from './propValues';
 export * from './record';
 export * from './safeHref';
 export * from './saveFile';
+export * from './scaleSteps';
 export * from './surface';
 export * from './tiling';
 
