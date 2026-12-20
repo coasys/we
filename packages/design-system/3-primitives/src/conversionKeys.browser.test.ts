@@ -501,6 +501,23 @@ describe('a shape', () => {
       ),
     ).toEqual([40, 10]);
   });
+
+  it('fills the edges it is stretched between, and the proportion it is given', async () => {
+    const layer =
+      '<div style="position: relative; width: 120px; height: 80px"><we-shape position="absolute" top="0" right="0" bottom="0" left="0" fit="stretch"></we-shape></div>';
+    expect(await measure(layer, {}, 'we-shape', box)).toEqual([120, 80]);
+    const proportioned = '<div style="width: 120px"><we-shape aspectRatio="2 / 1"></we-shape></div>';
+    expect(await measure(proportioned, {}, 'we-shape', box)).toEqual([120, 60]);
+    // A glyph kept from shrinking is still a glyph.
+    expect(
+      await measure(
+        '<div style="--we-context-icon-size: 22px"><we-shape flex="none"></we-shape></div>',
+        {},
+        'we-shape',
+        box,
+      ),
+    ).toEqual([22, 22]);
+  });
 });
 
 describe("a table's header row", () => {

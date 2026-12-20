@@ -86,6 +86,24 @@ const DEFAULT_PROPS: Partial<DesignSystemProps> = { display: 'block' };
 /** An unfilled mark's colour: the shape's `color`, its size's or its theme's, else `text`. */
 const UNFILLED = 'var(--we-shape-color, var(--we-shape-sized-text, var(--we-theme-shape-text, var(--we-role-text))))';
 
+/**
+ * Whether the shape is given a box, so is a drawing and not a glyph: a width or a height, a
+ * proportion, a share of a row that grows, or edges it is stretched between (a layer laid over its parent).
+ */
+function hasBox(p: Partial<DesignSystemProps>): boolean {
+  const set = (v: unknown) => v !== undefined && v !== null && v !== '';
+  // `flex: 'none'` (or `0`) only keeps a glyph from shrinking; a share that grows is a box.
+  const grows = (v: unknown) => set(v) && !/^(none|0)(\s|$)/.test(String(v).trim());
+  return (
+    set(p.width) ||
+    set(p.height) ||
+    set(p.aspectRatio) ||
+    grows(p.flex) ||
+    (set(p.left) && set(p.right)) ||
+    (set(p.top) && set(p.bottom))
+  );
+}
+
 const styles = css`
   :host {
     line-height: 0;
@@ -176,8 +194,7 @@ export default class Shape extends DesignSystemElement {
 
   protected willUpdate(changed: PropertyValues<this>): void {
     super.willUpdate(changed);
-    const box = this as unknown as { width?: string; height?: string };
-    this.toggleAttribute('data-unsized', !box.width && !box.height);
+    this.toggleAttribute('data-unsized', !hasBox(this as unknown as Partial<DesignSystemProps>));
     if (changed.has('size')) {
       const named = this.size && this.size in SIZE_ALIASES ? `var(--we-size-${this.size})` : null;
       const length = named ?? sizeLength(this.size, SIZE_ALIASES);
