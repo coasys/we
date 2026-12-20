@@ -5,6 +5,8 @@
 import { describe, expect, it } from 'vitest';
 
 import { familiesAt, familySteps } from '../src/cli/familyRules';
+import { familyHint } from '../src/familyFit';
+import type { SchemaNode } from '../src/types';
 
 describe('familiesAt', () => {
   it('offers every family whose default is the step', () => {
@@ -67,5 +69,31 @@ describe('familySteps', () => {
 
   it('keeps an empty reason as empty, for the audit to refuse', () => {
     expect(familySteps("{ /* pinned: */ gap: '100' }")[0].pinned).toBe('');
+  });
+});
+
+describe('familyHint', () => {
+  const tree = (gap: string, p?: string): SchemaNode => ({
+    type: 'Column',
+    id: 'root',
+    props: { gap },
+    children: [{ type: 'Row', id: 'row', props: p ? { p } : {} }],
+  });
+
+  it('names each step a family fits, with its node and families', () => {
+    expect(familyHint(tree('300', '500'))).toBe(
+      "2 steps you wrote have a name that says the job, which lets a theme tune it: gap: '300' on root is " +
+        "'control' or 'stack'; p: '500' on row is 'surface'. Use the name that fits what the space is for; " +
+        'keep the step only where it must not move with the theme.',
+    );
+  });
+
+  it('holds an edit only to the steps it added', () => {
+    expect(familyHint(tree('300', '500'), tree('300'))).toMatch(/^A step you wrote has a name .*p: '500' on row/);
+    expect(familyHint(tree('300'), tree('300'))).toBeUndefined();
+  });
+
+  it('says nothing of names, steps no family matches, or layout', () => {
+    expect(familyHint(tree('stack', '250'))).toBeUndefined();
   });
 });

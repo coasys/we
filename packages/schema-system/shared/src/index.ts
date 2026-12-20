@@ -502,3 +502,4 @@ export {
   type ViewSlotInfo,
   type ViewSlotProps,
 } from './viewSlots';
+export { familiesAt, type FamilyFit, familyFits, familyHint } from './familyFit';

@@ -9,53 +9,9 @@
  * and not reported. Which family is right is the job, which only the author knows: the finding
  * lists every family with that value, and the author picks one, or pins the step.
  */
-import { type FamilyAxis, semanticValues } from '@we/tokens';
+import { familiesAt } from '../familyFit';
 
-/** The props a family can stand on, and the family axes each one sets. */
-const PROP_AXES: Record<string, FamilyAxis[]> = {
-  gap: ['gap'],
-  p: ['paddingX', 'paddingY'],
-  px: ['paddingX'],
-  pl: ['paddingX'],
-  pr: ['paddingX'],
-  py: ['paddingY'],
-  pt: ['paddingY'],
-  pb: ['paddingY'],
-  ...Object.fromEntries(
-    ['r', 'rt', 'rb', 'rl', 'rr', 'rtl', 'rtr', 'rbl', 'rbr'].map((prop): [string, FamilyAxis[]] => [prop, ['radius']]),
-  ),
-};
-
-/** `var(--theme-var, var(--we-space-300))` → `300`: the step a family resolves to with no theme. */
-function defaultStep(chain: string): number | null {
-  const step = /var\(--we-(?:space|radius)-(\d+)\)\)$/.exec(chain);
-  return step ? Number(step[1]) : null;
-}
-
-/** `{ axis: { step: [families] } }`, from the family table, so a new family is audited the day it lands. */
-const BY_STEP = Object.fromEntries(
-  (['gap', 'paddingX', 'paddingY', 'radius'] as FamilyAxis[]).map((axis) => {
-    const at: Record<number, string[]> = {};
-    for (const [name, chain] of Object.entries(semanticValues(axis))) {
-      const step = defaultStep(chain);
-      if (step !== null) (at[step] ??= []).push(name);
-    }
-    return [axis, at];
-  }),
-) as Record<FamilyAxis, Record<number, string[]>>;
-
-/**
- * The families a prop could name in place of a step: those offering every axis the prop sets, at
- * that step on each. `p: '500'` is `surface`; `p: '300'` is nothing, since `item` is 300 across and
- * 200 down.
- */
-export function familiesAt(prop: string, step: string): string[] {
-  const axes = PROP_AXES[prop];
-  if (!axes || !/^\d+$/.test(step)) return [];
-  const n = Number(step);
-  const [first, ...rest] = axes.map((axis) => BY_STEP[axis][n] ?? []);
-  return first.filter((name) => rest.every((names) => names.includes(name)));
-}
+export { familiesAt };
 
 export interface FamilyStep {
   /** 1-based. */
