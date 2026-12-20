@@ -90,6 +90,7 @@ export type { BorderWidthStep } from './border.js';
 export { CHROMA_CEILING, CHROMA_PER_SATURATION, chromaTaper, RAMP, RAMP_FAMILIES, STATE_STEPS } from './color.js';
 export {
   SCOPED_FONT_SCALE_VAR,
+  textLength,
   THEME_DERIVED_VARIABLES,
   THEME_SCALES,
   type ThemeScaleName,

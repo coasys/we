@@ -30,6 +30,7 @@ import {
   parseBorder,
   resolveBorderWidth,
   resolveFontFamily,
+  resolveLineHeight,
   resolveOpacity,
   safeClip,
   safeFilter,
@@ -534,5 +535,16 @@ describe('tone on a layout component', () => {
   it('writes nothing for an untoned one', () => {
     const style = buildLayoutStyles({}, 'column');
     expect(Object.keys(style).some((k) => k.startsWith('--we-role-'))).toBe(false);
+  });
+
+  // Type a design states in pixels follows the reader's text size, as the steps do.
+  it('writes a pixel font size or leading to follow the text size, and leaves other lengths alone', () => {
+    const scaled = (rem: string) => `calc(${rem} * var(--we-theme-scoped-font-scale, 1))`;
+    expect(tokenVar('font-size', '15px')).toBe(scaled('0.9375rem'));
+    expect(resolveLineHeight('22px')).toBe(scaled('1.375rem'));
+    expect(tokenVar('font-size', '1.2em')).toBe('1.2em');
+    expect(resolveLineHeight('1.4')).toBe('1.4');
+    expect(tokenVar('space', '15px')).toBe('15px');
+    expect(buildLayoutStyles({ fontSize: '12px' }, 'column')['font-size']).toBe(scaled('0.75rem'));
   });
 });

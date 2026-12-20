@@ -17867,12 +17867,12 @@
         "display": "flex",
         "flex-direction": "row",
         "flex-wrap": "nowrap",
-        "font-size": "24px"
+        "font-size": "calc(1.5rem * var(--we-theme-scoped-font-scale, 1))"
       },
       "resolved": {
         "fontSize": {
-          "raw": "24px",
-          "computed": "24px"
+          "raw": "calc(1.5rem * var(--we-theme-scoped-font-scale, 1))",
+          "computed": "calc(1.5rem * 1)"
         }
       }
     },
@@ -17952,12 +17952,12 @@
         "display": "flex",
         "flex-direction": "row",
         "flex-wrap": "nowrap",
-        "line-height": "29px"
+        "line-height": "calc(1.8125rem * var(--we-theme-scoped-font-scale, 1))"
       },
       "resolved": {
         "lineHeight": {
-          "raw": "29px",
-          "computed": "29px"
+          "raw": "calc(1.8125rem * var(--we-theme-scoped-font-scale, 1))",
+          "computed": "calc(1.8125rem * 1)"
         }
       }
     },

@@ -12,6 +12,7 @@ import {
   space,
   surfaceImageRoleOf,
   surfaceImageVar,
+  textLength,
   type Tier,
   TIERS,
   toneVariables,
@@ -402,7 +403,12 @@ export function resolveOpacity(value?: number | string): string | undefined {
 }
 
 /** Resolves lineHeight: named tokens → CSS var, bare ratios/px/etc. → passthrough. */
-export const resolveLineHeight = makeTokenResolver(new Set(Object.keys(font.lineHeight)), 'line-height');
+const lineHeightToken = makeTokenResolver(new Set(Object.keys(font.lineHeight)), 'line-height');
+/** Resolves lineHeight: a token → its variable; a pixel leading follows the text size with the text it spaces. */
+export const resolveLineHeight = (value?: string): string | undefined => {
+  const resolved = lineHeightToken(value);
+  return resolved === undefined ? undefined : textLength(resolved);
+};
 
 /** Resolves fontWeight: numeric tokens ('100'–'900') → CSS var, CSS keywords → passthrough. */
 export const resolveFontWeight = makeTokenResolver(new Set(Object.keys(font.weight)), 'font-weight');
@@ -541,6 +547,12 @@ export function tokenVar(prefix: string, token?: string, fallback = '0', axis?: 
   */
   if (prefix === 'space' && axis === undefined && token.startsWith('-') && token.slice(1) in space)
     return `calc(-1 * var(--we-space-${token.slice(1)}))`;
+
+  // A text size in pixels follows the reader's text size, as the steps do (see `textLength`).
+  if (prefix === 'font-size') {
+    const scaled = textLength(token);
+    if (scaled !== token) return scaled;
+  }
 
   // Allow raw CSS values (hex colors, px, rem, %, rgba, etc.)
   if (isRawCSSValue(token)) return token;

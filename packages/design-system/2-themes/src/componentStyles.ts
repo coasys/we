@@ -32,6 +32,7 @@ import {
   shadow,
   size,
   space,
+  textLength,
   THEME_SCALES,
   type ThemeScaleName,
   themeScaleSteps,
@@ -88,10 +89,11 @@ const resolveSpace = (value: string): string =>
 
 const TYPE_VALUE: Record<TypeRoleKey, (value: string) => string> = {
   family: (v) => v,
-  size: (v) => (has(font.size, v) ? `var(--we-font-size-${v})` : v),
+  // A role's size or leading in pixels follows the reader's text size (see `textLength`).
+  size: (v) => (has(font.size, v) ? `var(--we-font-size-${v})` : textLength(v)),
   weight: (v) => (has(font.weight, v) ? `var(--we-font-weight-${v})` : v),
   letterSpacing: (v) => (has(font.letterSpacing, v) ? `var(--we-letter-spacing-${v})` : v),
-  lineHeight: (v) => (has(font.lineHeight, v) ? `var(--we-line-height-${v})` : v),
+  lineHeight: (v) => (has(font.lineHeight, v) ? `var(--we-line-height-${v})` : textLength(v)),
   textTransform: (v) => v,
   stretch: (v) => v,
   color: roleColor,

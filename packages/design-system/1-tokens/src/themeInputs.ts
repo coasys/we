@@ -89,6 +89,21 @@ export const SCOPED_FONT_SCALE_VAR = '--we-theme-scoped-font-scale';
 
 const scoped = `var(${SCOPED_FONT_SCALE_VAR}, 1)`;
 
+/**
+ * A text length in pixels, written so it follows the reader's text size: `'15px'` becomes
+ * `calc(0.9375rem * var(--we-theme-scoped-font-scale, 1))`, which is 15px until the text size moves.
+ *
+ * A design states its type in pixels, and a template or theme that kept them drew text the text-size
+ * preference could not reach: every step and every `rem` grew, and a `fontSize: '15px'` stayed put,
+ * beside text that had grown around it. Sixteen, because `rem` is the root's size before any scale.
+ * Anything that is not a plain pixel length is returned as it is.
+ */
+export function textLength(value: string): string {
+  const match = /^(\d*\.?\d+)px$/.exec(value.trim());
+  if (!match || parseFloat(match[1]) === 0) return value;
+  return `calc(${Math.round((parseFloat(match[1]) / 16) * 1e6) / 1e6}rem * ${scoped})`;
+}
+
 /** A step that is zero stays a plain zero: scaling nothing is still nothing. */
 const isZero = (value: string): boolean => parseFloat(value) === 0;
 

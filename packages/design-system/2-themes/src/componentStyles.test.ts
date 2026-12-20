@@ -152,7 +152,8 @@ describe('components', () => {
     expect(style['--we-theme-badge-letter-spacing']).toBe('var(--we-letter-spacing-wide)');
     expect(style['--we-theme-badge-text-transform']).toBe('uppercase');
     expect(style['--we-theme-link-text-decoration']).toBe('underline');
-    expect(style['--we-type-heading-xl-size']).toBe('48px');
+    // In pixels, written to follow the reader's text size.
+    expect(style['--we-type-heading-xl-size']).toBe('calc(3rem * var(--we-theme-scoped-font-scale, 1))');
     expect(style['--we-type-heading-xl-weight']).toBe('var(--we-font-weight-800)');
     expect(style['--we-type-heading-sm-line-height']).toBe('1.3');
     // Every level is written, so a theme below another does not inherit its levels.
@@ -315,7 +316,7 @@ describe('per size', () => {
     const style = themeParametersToStyle({ typeStyles: { control: { size: { sm: '150', md: '13.5px' } } } });
     expect(style['--we-type-control-size']).toBe('initial');
     expect(style['--we-type-control-size-sm']).toBe('var(--we-font-size-150)');
-    expect(style['--we-type-control-size-md']).toBe('13.5px');
+    expect(style['--we-type-control-size-md']).toBe('calc(0.84375rem * var(--we-theme-scoped-font-scale, 1))');
     expect(style['--we-type-control-size-lg']).toBe('initial');
   });
 

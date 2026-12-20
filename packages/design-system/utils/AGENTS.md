@@ -358,8 +358,8 @@ pointer.
 | textAlign | "start" \| "end" \| "left" \| "center" \| "right" \| "justify" | Text alignment. `start` / `end` follow the writing direction |
 | fontFamily | "base" \| {css-font-family} | Font family token |
 | fontWeight | "regular" \| "medium" \| "semibold" \| "bold" (named tokens) or "100"–"900" (numeric; any weight from "1" to "1000" for a variable font) or "light" \| "normal" \| "bolder" (CSS pass-through) | Font weight |
-| fontSize | "base" \| "100"–"1000" \| {css-length} | Font size token |
-| lineHeight | "none" \| "tight" \| "snug" \| "normal" \| "relaxed" \| "loose" | Line height token |
+| fontSize | "base" \| "100"–"1000" \| {css-length} | Font size token. A pixel size (a design's `15px`) follows the reader's text size, as the steps do |
+| lineHeight | "none" \| "tight" \| "snug" \| "normal" \| "relaxed" \| "loose" \| number \| {css-length} | Line height token, a ratio (`1.4`), or a length; a pixel leading follows the text size with the text |
 | letterSpacing | "tighter" \| "tight" \| "normal" \| "wide" \| "wider" \| "widest" | Letter spacing token |
 | textDecoration | "underline" \| "line-through" \| "overline" \| "none" | Text decoration |
 | textTransform | "uppercase" \| "lowercase" \| "capitalize" \| "none" | Text transform |

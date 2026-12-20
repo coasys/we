@@ -152,4 +152,18 @@ describe('layout and text props on a primitive', () => {
     expect(plain).toBeGreaterThan(5);
     expect(top).toBeLessThan(2);
   });
+
+  // A design's pixel type grows with the reader's text size, as the steps do.
+  it('grows a pixel font size and leading with the text size', async () => {
+    const read = `[parseFloat(getComputedStyle(base).fontSize), parseFloat(getComputedStyle(base).lineHeight)]`;
+    const markup = `<we-text ${p({ fontSize: '16px', lineHeight: '24px' })}>a</we-text>`;
+    const atDefault = await draw<number[]>(markup, read);
+    await page.evaluate(`document.documentElement.style.fontSize = '20px'`);
+    try {
+      expect(await draw<number[]>(markup, read)).toEqual([20, 30]);
+    } finally {
+      await page.evaluate(`document.documentElement.style.fontSize = ''`);
+    }
+    expect(atDefault).toEqual([16, 24]);
+  });
 });
