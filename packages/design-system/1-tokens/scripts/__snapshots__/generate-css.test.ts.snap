@@ -608,11 +608,17 @@ exports[`token CSS generation > font.css — families, sizes, weights, line heig
   --we-font-size-300: calc(var(--we-theme-font-size-300, 1rem) * var(--we-theme-scoped-font-scale, 1));
   --we-font-size-350: calc(var(--we-theme-font-size-350, 1.0625rem) * var(--we-theme-scoped-font-scale, 1));
   --we-font-size-400: calc(var(--we-theme-font-size-400, 1.125rem) * var(--we-theme-scoped-font-scale, 1));
+  --we-font-size-450: calc(var(--we-theme-font-size-450, 1.1875rem) * var(--we-theme-scoped-font-scale, 1));
   --we-font-size-500: calc(var(--we-theme-font-size-500, 1.25rem) * var(--we-theme-scoped-font-scale, 1));
+  --we-font-size-550: calc(var(--we-theme-font-size-550, 1.375rem) * var(--we-theme-scoped-font-scale, 1));
   --we-font-size-600: calc(var(--we-theme-font-size-600, 1.5rem) * var(--we-theme-scoped-font-scale, 1));
+  --we-font-size-650: calc(var(--we-theme-font-size-650, 1.75rem) * var(--we-theme-scoped-font-scale, 1));
   --we-font-size-700: calc(var(--we-theme-font-size-700, 2rem) * var(--we-theme-scoped-font-scale, 1));
+  --we-font-size-750: calc(var(--we-theme-font-size-750, 2.25rem) * var(--we-theme-scoped-font-scale, 1));
   --we-font-size-800: calc(var(--we-theme-font-size-800, 2.5rem) * var(--we-theme-scoped-font-scale, 1));
+  --we-font-size-850: calc(var(--we-theme-font-size-850, 3rem) * var(--we-theme-scoped-font-scale, 1));
   --we-font-size-900: calc(var(--we-theme-font-size-900, 3.5rem) * var(--we-theme-scoped-font-scale, 1));
+  --we-font-size-950: calc(var(--we-theme-font-size-950, 4rem) * var(--we-theme-scoped-font-scale, 1));
   --we-font-size-1000: calc(var(--we-theme-font-size-1000, 4.5rem) * var(--we-theme-scoped-font-scale, 1));
 
   /* Font Weights */
@@ -695,6 +701,7 @@ exports[`token CSS generation > size.css — sizes, radii, avatar sizes, compone
 
   /* Border Radius Sizes */
   --we-radius-0: 0;
+  --we-radius-50: var(--we-theme-radius-50, calc(0.0625rem * var(--we-theme-radius-scale, 1)));
   --we-radius-100: var(--we-theme-radius-100, calc(0.125rem * var(--we-theme-radius-scale, 1)));
   --we-radius-150: var(--we-theme-radius-150, calc(0.1875rem * var(--we-theme-radius-scale, 1)));
   --we-radius-200: var(--we-theme-radius-200, calc(0.25rem * var(--we-theme-radius-scale, 1)));
@@ -708,8 +715,12 @@ exports[`token CSS generation > size.css — sizes, radii, avatar sizes, compone
   --we-radius-600: var(--we-theme-radius-600, calc(1rem * var(--we-theme-radius-scale, 1)));
   --we-radius-650: var(--we-theme-radius-650, calc(1.125rem * var(--we-theme-radius-scale, 1)));
   --we-radius-700: var(--we-theme-radius-700, calc(1.25rem * var(--we-theme-radius-scale, 1)));
+  --we-radius-750: var(--we-theme-radius-750, calc(1.375rem * var(--we-theme-radius-scale, 1)));
   --we-radius-800: var(--we-theme-radius-800, calc(1.5rem * var(--we-theme-radius-scale, 1)));
+  --we-radius-850: var(--we-theme-radius-850, calc(1.75rem * var(--we-theme-radius-scale, 1)));
   --we-radius-900: var(--we-theme-radius-900, calc(2rem * var(--we-theme-radius-scale, 1)));
+  --we-radius-950: var(--we-theme-radius-950, calc(2.25rem * var(--we-theme-radius-scale, 1)));
+  --we-radius-1000: var(--we-theme-radius-1000, calc(2.5rem * var(--we-theme-radius-scale, 1)));
   --we-radius-pill: 9999px;
   --we-radius-full: 50%;
 
