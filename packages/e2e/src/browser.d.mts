@@ -9,6 +9,8 @@ export interface Device {
   /** A new tab on this device; its console is kept in `logs` under `<name>/<label>`. */
   tab(label: string): Promise<Page>;
   logs: string[];
+  /** Writes the RPC trace of every open page now; how many files it wrote. 0 when `AD4M_DEVTOOLS_INJECT` is not set. */
+  saveRpc(): Promise<number>;
   close(): Promise<void>;
 }
 
@@ -17,7 +19,7 @@ export function device(
   browser: Browser,
   executor: { url: string },
   account: { email: string; token: string },
-  options?: { name?: string; viewport?: { width: number; height: number } },
+  options?: { name?: string; viewport?: { width: number; height: number }; artifacts?: string },
 ): Promise<Device>;
 
 /** How many of a page's peer connections are not closed. */

@@ -28,6 +28,7 @@
  * | `FEED_SCALE_MESSAGES` | 1000000 | messages seeded (at least 200) |
  * | `FEED_SCALE_RUNS` | 5 | loads of the space; the first is cold |
  * | `FEED_SCALE_ARTIFACTS` | a new dir under `$TMPDIR` | `results.json`, `metrics.json`, the executor log, screenshots |
+ * | `AD4M_DEVTOOLS_INJECT` | (none) | the AD4M DevTools `page-inject.js`; each tab's AD4M RPC calls go to `rpc/` in the artifacts |
  * | `PERF_RESULTS_DIR` | (none) | also write `feed-scale.json` (the metrics alone) here, for ad4m's `scripts/perf/record` |
  * | `FEED_SCALE_WORKERS` | `os.availableParallelism()` | worker threads the links file is generated on |
  * | `FEED_SCALE_PAGE_TIMEOUT` | 600000 | how long one page may take to appear, and the suite's own Feed query from outside the page, ms |
@@ -407,7 +408,7 @@ test(`feed-scale: the Feed of a space with ${MESSAGES} messages`, { timeout: 6 *
     account = await h.signUp(executor, 'reader@feed-scale.test');
 
     // 2. The space, and the one line every seeded message is a copy of.
-    const writer = await h.device(browser, executor, account, { name: 'writer' });
+    const writer = await h.device(browser, executor, account, { name: 'writer', artifacts: ARTIFACTS });
     try {
       const page = await writer.tab('main');
       pages.set('writer', page);
@@ -578,7 +579,7 @@ test(`feed-scale: the Feed of a space with ${MESSAGES} messages`, { timeout: 6 *
     // replaced, and the replacement is watched the same way.
     let page = null;
     let queries = null;
-    const reader = await h.device(browser, executor, account, { name: 'reader' });
+    const reader = await h.device(browser, executor, account, { name: 'reader', artifacts: ARTIFACTS });
     const openReaderPage = async () => {
       page = await reader.tab('main');
       pages.set('reader', page);

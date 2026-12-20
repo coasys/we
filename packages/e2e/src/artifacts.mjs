@@ -91,3 +91,35 @@ export function capturing(capture, fn) {
     }
   };
 }
+
+/**
+ * `value` without the secrets a saved trace must never hold, however deep: the query string of every
+ * URL in every string (an executor URL can carry a token there), and the value of every key that names
+ * a secret (a sign-in's password, the token its answer gives). A `:line:column` that follows a URL in a
+ * stack frame stays. `value` is not changed: the result is a copy.
+ */
+export function withoutSecrets(value) {
+  if (typeof value === 'string') return value.replace(URL_QUERY, '$1');
+  if (Array.isArray(value)) return value.map(withoutSecrets);
+  if (value && typeof value === 'object') {
+    return Object.fromEntries(
+      Object.entries(value).map(([key, entry]) => [key, SECRET_KEY.test(key) ? '[removed]' : withoutSecrets(entry)]),
+    );
+  }
+  return value;
+}
+
+/** A key whose value is a secret. */
+const SECRET_KEY = /token|password|secret|jwt|authorization|credential/i;
+
+/** A scheme, `://` and the URL up to its `?`; then the query, which ends before a `:line:column`, a space, a quote or a bracket. */
+const URL_QUERY = /(\b[a-z][a-z0-9+.-]*:\/\/[^\s"'<>?#]*)\?[^\s"'<>#)]*?(?=(?::\d+){0,2}(?:[\s"'<>#)]|$))/gi;
+
+/**
+ * The name of one tab's RPC trace: `<device>-<tab>.json`. A tab that loads more than one document has
+ * one trace for each, so the second is `<device>-<tab>-2.json`, and so on (`seq` counts from 1).
+ */
+export function rpcFileName(deviceName, tabLabel, seq = 1) {
+  const base = `${slug(deviceName) || 'device'}-${slug(tabLabel) || 'tab'}`;
+  return seq > 1 ? `${base}-${seq}.json` : `${base}.json`;
+}

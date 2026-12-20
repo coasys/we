@@ -3,8 +3,12 @@
  * it is one of that device's tabs. Two pages in one context share its `localStorage` (where the
  * device id lives) and its `BroadcastChannel`s; two contexts share nothing.
  */
+import { mkdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
 import { chromium } from 'playwright-core';
 
+import { artifactsDir, rpcFileName, saveArtifact, withoutSecrets } from './artifacts.mjs';
 import { chromePath } from './env.mjs';
 
 /**
@@ -34,8 +38,17 @@ const SESSION_KEY = 'we.hosted.session';
  * One device: a browser profile signed in as `account`, as WE leaves one after the sign-in to a host
  * by its address. Pages opened from it with `tab(label)` are that device's tabs, and what they
  * log to the console is kept in `logs`.
+ *
+ * When `AD4M_DEVTOOLS_INJECT` names the AD4M DevTools page script (`page-inject.js`), every page of
+ * the device records its AD4M RPC calls, and the record is written to `<artifacts>/rpc/` (see
+ * `rpcTrace`). `artifacts` is the suite's artifacts directory; else `artifactsDir()` chooses one.
  */
-export async function device(browser, executor, account, { name, viewport = { width: 1280, height: 860 } } = {}) {
+export async function device(
+  browser,
+  executor,
+  account,
+  { name, viewport = { width: 1280, height: 860 }, artifacts } = {},
+) {
   const context = await browser.newContext({ viewport });
   await context.grantPermissions(['camera', 'microphone']);
   const address = executor.url.replace(/\/+$/, '');
@@ -59,15 +72,120 @@ export async function device(browser, executor, account, { name, viewport = { wi
       }
     };
   });
+  const deviceName = name ?? account.email;
+  const inject = process.env.AD4M_DEVTOOLS_INJECT;
+  const trace = inject ? await rpcTrace(context, deviceName, inject, artifacts) : null;
   const logs = [];
   const tab = async (label) => {
     const page = await context.newPage();
-    const tag = `${name ?? account.email}/${label}`;
+    const tag = `${deviceName}/${label}`;
     page.on('console', (msg) => logs.push(`[${tag}] ${msg.type()}: ${msg.text()}`));
     page.on('pageerror', (err) => logs.push(`[${tag}] pageerror: ${err.message}`));
+    trace?.watch(page, label);
     return page;
   };
-  return { name: name ?? account.email, context, tab, logs, close: () => context.close() };
+  return {
+    name: deviceName,
+    context,
+    tab,
+    logs,
+    saveRpc: async () => (trace ? trace.save() : 0),
+    close: () => context.close(),
+  };
+}
+
+/** The default artifacts directory of a process that is given none: one, so every device writes to it. */
+let defaultArtifacts;
+
+/**
+ * Records the AD4M RPC calls of every page of `context`. The DevTools script is a context init script,
+ * so it runs before the app's scripts in every page and document. It wraps `WebSocket` and keeps the
+ * calls in `window.__AD4M_DEVTOOLS__`, and that state goes with the document. So a trace is saved:
+ *
+ * - when a document goes away (`beforeunload`: a navigation or a reload) — one file for each document;
+ * - when the page or the context is closed with `page.close()` or `context.close()`, before it goes;
+ * - when `saveRpc()` is called.
+ *
+ * A file is `<artifacts>/rpc/<device>-<tab>.json` (`rpcFileName`) in the export format of the
+ * DevTools extension, with every URL's query and every secret-named value removed (`withoutSecrets`). A document that made no AD4M
+ * call writes no file. Closing the browser without closing the device first can lose the last document.
+ */
+async function rpcTrace(context, deviceName, injectPath, artifacts) {
+  const script = readFileSync(injectPath, 'utf8');
+  const root = artifacts ?? (defaultArtifacts ??= artifactsDir());
+  const dir = join(root, 'rpc');
+  mkdirSync(dir, { recursive: true });
+  /** page → { label, seq }; `seq` is the number of the page's current document. */
+  const tabs = new Map();
+  let unlabelled = 0;
+
+  const write = (entry, json) => {
+    let state;
+    try {
+      state = JSON.parse(json);
+    } catch {
+      return false;
+    }
+    if (!state?.operations?.length) return false;
+    const exported = {
+      operations: state.operations,
+      subscriptions: state.subscriptions,
+      subscriptionUpdates: state.subscriptionUpdates,
+      notifications: state.notifications,
+      performance: state.performance,
+      getterTraces: state.getterTraces,
+      languages: state.languages,
+      timestamp: Date.now(),
+    };
+    return saveArtifact(
+      join(dir, rpcFileName(deviceName, entry.label, entry.seq)),
+      `${JSON.stringify(withoutSecrets(exported), null, 2)}\n`,
+    );
+  };
+
+  // A document tells the harness its state as it goes away; Playwright delivers the call in order.
+  await context.exposeBinding('__weSaveRpc', ({ page }, json) => {
+    const entry = tabs.get(page);
+    if (!entry) return;
+    // A document that made no call writes nothing and takes no number: the blank page a tab opens with.
+    if (write(entry, json)) entry.seq += 1;
+  });
+  await context.addInitScript(script);
+  await context.addInitScript(() => {
+    // `beforeunload`, not `pagehide`: Chrome drops a binding call made from `pagehide` of a document that is leaving.
+    window.addEventListener('beforeunload', () => {
+      const devtools = window.__AD4M_DEVTOOLS__;
+      if (devtools) window.__weSaveRpc(JSON.stringify(devtools.getState()));
+    });
+  });
+
+  const savePage = async (page) => {
+    const entry = tabs.get(page);
+    if (!entry || page.isClosed()) return false;
+    const json = await page
+      .evaluate(() => (window.__AD4M_DEVTOOLS__ ? JSON.stringify(window.__AD4M_DEVTOOLS__.getState()) : null))
+      .catch(() => null);
+    return json ? write(entry, json) : false;
+  };
+  const save = async () => (await Promise.all([...tabs.keys()].map(savePage))).filter(Boolean).length;
+
+  const closeContext = context.close.bind(context);
+  context.close = async (options) => {
+    await save();
+    return closeContext(options);
+  };
+
+  return {
+    save,
+    watch(page, label) {
+      tabs.set(page, { label: label || String((unlabelled += 1)), seq: 1 });
+      const closePage = page.close.bind(page);
+      page.close = async (options) => {
+        await savePage(page);
+        return closePage(options);
+      };
+    },
+  };
 }
 
 /** How many of a page's peer connections are not closed. */

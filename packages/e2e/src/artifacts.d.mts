@@ -26,3 +26,9 @@ export function capturing<C extends { name?: string } | undefined, R>(
   capture: (title: string) => unknown,
   fn: (t: C) => R | Promise<R>,
 ): (t: C) => Promise<R>;
+
+/** A copy of `value` without every URL's query string and without the values of keys that name a secret. */
+export function withoutSecrets<T>(value: T): T;
+
+/** `<device>-<tab>.json`; the trace of a tab's `seq`th document (from 1) adds `-<seq>` from the second on. */
+export function rpcFileName(deviceName: string, tabLabel: string, seq?: number): string;

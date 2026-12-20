@@ -11,7 +11,7 @@ import { join } from 'node:path';
 import { describe, it } from 'node:test';
 
 import { productionCsp, serveDist } from './app.mjs';
-import { artifactsDir, capturing, captureFailure, slug } from './artifacts.mjs';
+import { artifactsDir, capturing, captureFailure, rpcFileName, slug, withoutSecrets } from './artifacts.mjs';
 import { chromePath } from './env.mjs';
 import { DATA_PREFIX, registerLlm, registerTranscriber } from './executor.mjs';
 import { fakeAiAdmin } from './fake-ai.mjs';
@@ -77,6 +77,48 @@ describe('artifacts', () => {
     assert.equal(artifactsDir({ dir: join(a, 'given'), env: { WE_E2E_ARTIFACTS: b } }), join(a, 'given'));
     assert.equal(artifactsDir({ env: { WE_E2E_ARTIFACTS: b } }), b);
     assert.match(artifactsDir({ env: {}, prefix: 'we-e2e-test-' }), /we-e2e-test-/);
+  });
+
+  it('strips the query from every URL in a trace, however deep, and keeps the rest', () => {
+    const trace = {
+      operations: [
+        {
+          path: 'ws://127.0.0.1:12000/api/v1/ws?token=SECRET',
+          stack:
+            'Error\n    at call (http://localhost:5173/assets/app.js?v=abc&token=SECRET:12:34)\n    at x (http://h/b.js:5:6)',
+          note: 'see https://example.org/a?t=SECRET#frag and (ws://h/?token=SECRET)',
+          n: 3,
+          nested: [{ url: 'wss://h/ws?token=SECRET' }],
+          nothing: null,
+          requestBody: { params: { email: 'dev@test.com', password: 'SECRET' } },
+          response: { result: { token: 'SECRET', jwtExpiry: 1 } },
+        },
+      ],
+    };
+    const copy = JSON.stringify(trace);
+    const out = withoutSecrets(trace);
+    assert.equal(JSON.stringify(trace), copy, 'the input is not changed');
+    assert.equal(JSON.stringify(out).includes('SECRET'), false);
+    const [op] = out.operations;
+    assert.equal(op.path, 'ws://127.0.0.1:12000/api/v1/ws');
+    assert.equal(
+      op.stack,
+      'Error\n    at call (http://localhost:5173/assets/app.js:12:34)\n    at x (http://h/b.js:5:6)',
+    );
+    assert.equal(op.note, 'see https://example.org/a#frag and (ws://h/)');
+    assert.equal(op.n, 3);
+    assert.equal(op.nested[0].url, 'wss://h/ws');
+    assert.equal(op.nothing, null);
+    assert.deepEqual(op.requestBody.params, { email: 'dev@test.com', password: '[removed]' });
+    assert.equal(op.response.result.token, '[removed]');
+    assert.equal(withoutSecrets('what? no URL here'), 'what? no URL here');
+  });
+
+  it('names a tab’s RPC trace by device and tab, and a later document with its number', () => {
+    assert.equal(rpcFileName('Alice/v1', 'main'), 'alice-v1-main.json');
+    assert.equal(rpcFileName('reader', 'main', 1), 'reader-main.json');
+    assert.equal(rpcFileName('reader', 'main', 3), 'reader-main-3.json');
+    assert.equal(rpcFileName('', ''), 'device-tab.json');
   });
 
   it('slugs a title into a file name', () => {
