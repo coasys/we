@@ -56,8 +56,8 @@ const CSS_STYLES = css`
     pointer-events: none;
     opacity: 0;
     transition:
-      opacity var(--we-animation-transition-200, 150ms) ease,
-      background-color var(--we-animation-transition-200, 150ms) ease;
+      opacity var(--we-transition-200, 150ms) var(--we-ease-standard),
+      background-color var(--we-transition-200, 150ms) var(--we-ease-standard);
   }
 
   /*
@@ -130,9 +130,9 @@ const CSS_STYLES = css`
     font-size: var(--we-font-size-200, 14px);
     font-weight: var(--we-font-weight-medium, 500);
     white-space: nowrap;
-    box-shadow: var(--we-shadow-300, 0 4px 12px rgb(0 0 0 / 20%));
+    box-shadow: var(--we-shadow-md, 0 4px 12px rgb(0 0 0 / 20%));
     opacity: 0;
-    transition: opacity var(--we-animation-transition-200, 150ms) ease;
+    transition: opacity var(--we-transition-200, 150ms) var(--we-ease-standard);
   }
 
   :host([data-we-drop-armed]) [part='hint'],

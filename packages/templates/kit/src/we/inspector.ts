@@ -358,7 +358,7 @@ const relationshipKind: SchemaNode = {
               children: [
                 {
                   type: 'Row',
-                  props: { gap: '200', ay: 'center', width: '100%' },
+                  props: { gap: 'related', ay: 'center', width: '100%' },
                   children: [
                     {
                       type: 'we-select',
@@ -444,7 +444,7 @@ const relationshipKind: SchemaNode = {
                 { type: 'we-text', props: { variant: 'footnote', color: 'text-faint' }, children: ['Kind'] },
                 {
                   type: 'Row',
-                  props: { gap: '200', ay: 'center' },
+                  props: { gap: 'related', ay: 'center' },
                   children: [
                     {
                       type: '$if',
@@ -505,7 +505,7 @@ const composedContent: SchemaNode = {
     condition: { $: COMPOSED },
     then: {
       type: 'Column',
-      props: { gap: '200', width: '100%' },
+      props: { gap: 'related', width: '100%' },
       children: [
         {
           type: 'Column',
@@ -555,7 +555,7 @@ const emptyFields: SchemaNode = {
     condition: { $: EMPTY_COUNT },
     then: {
       type: 'Column',
-      props: { gap: '200' },
+      props: { gap: 'related' },
       children: [
         foldingSectionLabel({ label: 'Empty fields', count: EMPTY_COUNT, open: { field: 'showEmpty' } }),
         foldingBody({
@@ -564,7 +564,7 @@ const emptyFields: SchemaNode = {
           children: [
             {
               type: 'Column',
-              props: { gap: '300', pb: '100' },
+              props: { gap: 'peers', pb: '100' },
               children: [fieldEditor({ $: CARD_TYPE }, { $: 'navigation.params.card' }, EMPTY_FIELDS)],
             },
           ],
@@ -690,7 +690,7 @@ function endButton(opts: { id: string; type: string; icon: string; name: string;
       flex: '1',
       minWidth: '0',
       ax: 'start',
-      gap: '200',
+      gap: 'related',
       disabled: { $: `!${opts.id}` },
       label: { $: `'Open ' + ${opts.name}` },
       onClick: openRecord(opts.id, { $: opts.type }),
@@ -727,7 +727,7 @@ function endButton(opts: { id: string; type: string; icon: string; name: string;
  */
 const cardConnections: SchemaNode = {
   type: 'Column',
-  props: { gap: '100' },
+  props: { gap: 'tight' },
   children: [
     foldingSectionLabel({
       label: 'Connections',
@@ -749,10 +749,10 @@ const cardConnections: SchemaNode = {
             condition: { $: 'answered(local.connectionsStatus)' },
             else: {
               type: 'Column',
-              props: { gap: '200', py: '100' },
+              props: { gap: 'related', py: '100' },
               children: [1, 2].map(() => ({
                 type: 'Row',
-                props: { gap: '200', ay: 'center' },
+                props: { gap: 'related', ay: 'center' },
                 children: [
                   { type: 'we-skeleton', props: { width: '16px', height: '16px', bg: 'control-surface' } },
                   { type: 'we-skeleton', props: { width: '60%', height: '12px', bg: 'control-surface' } },
@@ -769,7 +769,7 @@ const cardConnections: SchemaNode = {
                   children: [
                     {
                       type: 'Row',
-                      props: { gap: '100', ay: 'center', width: '100%' },
+                      props: { gap: 'tight', ay: 'center', width: '100%' },
                       children: [
                         endButton({
                           id: 'conn.otherId',
@@ -853,7 +853,7 @@ const cardConnections: SchemaNode = {
  */
 const linkEnds: SchemaNode = {
   type: 'Column',
-  props: { gap: '100' },
+  props: { gap: 'tight' },
   children: [
     foldingSectionLabel({ label: 'Connects', open: { field: 'connectsOpen' } }),
     foldingBody({
@@ -909,7 +909,7 @@ const peopleSection: SchemaNode = {
     then: {
       type: 'Column',
       // The same gap under the caption as Connections has; the parts below keep a wider one.
-      props: { gap: '100' },
+      props: { gap: 'tight' },
       children: [
         foldingSectionLabel({
           label: 'People',
@@ -959,7 +959,7 @@ const peopleSection: SchemaNode = {
           children: [
             {
               type: 'Column',
-              props: { gap: '200' },
+              props: { gap: 'related' },
               children: [
                 {
                   type: '$each',
@@ -970,7 +970,7 @@ const peopleSection: SchemaNode = {
                   children: [
                     {
                       type: 'Column',
-                      props: { gap: '100' },
+                      props: { gap: 'tight' },
                       children: [
                         {
                           type: 'we-text',
@@ -982,7 +982,7 @@ const peopleSection: SchemaNode = {
                           children: [
                             {
                               type: 'Row',
-                              props: { gap: '200', ay: 'center', width: '100%' },
+                              props: { gap: 'related', ay: 'center', width: '100%' },
                               children: [
                                 {
                                   type: 'AvatarStack',
@@ -1121,7 +1121,7 @@ const originLine: SchemaNode = {
             */
             {
               type: 'Row',
-              props: { gap: '100', ay: 'start', width: '100%' },
+              props: { gap: 'tight', ay: 'start', width: '100%' },
               children: [
                 {
                   type: 'Row',
@@ -1204,7 +1204,7 @@ const reactionsSection: SchemaNode = {
     block. This one starts with a CONTROL, and a control sitting a hundred under a heading reads as
     belonging to it — as though the heading were its label rather than the section's name.
   */
-  props: { gap: '300', width: '100%' },
+  props: { gap: 'peers', width: '100%' },
   children: [
     foldingSectionLabel({
       label: 'Signals',
@@ -1267,7 +1267,7 @@ const REPLY_TOTAL = 'first(local.card).$replies ?? count(row.responses)';
 /** The thread, and the way into it. */
 const discussion: SchemaNode = {
   type: 'Column',
-  props: { gap: '200', width: '100%' },
+  props: { gap: 'related', width: '100%' },
   children: [
     foldingSectionLabel({ label: 'Discussion', count: REPLY_TOTAL, open: { field: 'discussionOpen' } }),
     foldingBody({
@@ -1376,7 +1376,7 @@ export function inspectorPanel(opts: InspectorPanelOptions = {}): SchemaNode {
   } = opts;
   return {
     type: 'Column',
-    props: { width: '100%', height: '100%', p: '300', gap: '300', overflow: 'hidden' },
+    props: { width: '100%', height: '100%', p: '300', gap: 'peers', overflow: 'hidden' },
     /*
     Whether the fields are controls or values — the pencil in the header. Ephemeral and per panel:
     it is a mode of looking, not a fact about the record, and it drops when the panel is rebuilt.
@@ -1550,7 +1550,7 @@ export function inspectorPanel(opts: InspectorPanelOptions = {}): SchemaNode {
       */
         aside: {
           type: 'Row',
-          props: { gap: '100', ay: 'center' },
+          props: { gap: 'tight', ay: 'center' },
           children: [
             {
               type: '$if',
@@ -1731,7 +1731,7 @@ export function inspectorPanel(opts: InspectorPanelOptions = {}): SchemaNode {
                     panel 320px wide is a lot of horizontal ink for a job the space between them
                     does.
                   */
-                    props: { gap: '400' },
+                    props: { gap: 'group' },
                     /*
                     The model's own declaration, held for the subtree rather than read at each use.
 
@@ -1760,7 +1760,7 @@ export function inspectorPanel(opts: InspectorPanelOptions = {}): SchemaNode {
                     */
                       {
                         type: 'Row',
-                        props: { gap: '200', ay: 'center' },
+                        props: { gap: 'related', ay: 'center' },
                         children: [
                           {
                             type: '$if',
@@ -1797,7 +1797,7 @@ export function inspectorPanel(opts: InspectorPanelOptions = {}): SchemaNode {
                           then: {
                             type: 'Row',
                             props: {
-                              gap: '200',
+                              gap: 'related',
                               ay: 'center',
                               width: '100%',
                               p: '200',
@@ -1841,7 +1841,7 @@ export function inspectorPanel(opts: InspectorPanelOptions = {}): SchemaNode {
                           then: fieldEditor({ $: CARD_TYPE }, { $: 'navigation.params.card' }, SET_FIELDS),
                           else: {
                             type: 'Column',
-                            props: { gap: '300' },
+                            props: { gap: 'peers' },
                             children: [
                               {
                                 type: '$if',
@@ -1942,7 +1942,7 @@ export function inspectorPanel(opts: InspectorPanelOptions = {}): SchemaNode {
                                 children: [
                                   {
                                     type: 'Column',
-                                    props: { gap: '100', py: '100', borderTop: '1px solid border', width: '100%' },
+                                    props: { gap: 'tight', py: '100', borderTop: '1px solid border', width: '100%' },
                                     children: [
                                       {
                                         type: 'we-text',

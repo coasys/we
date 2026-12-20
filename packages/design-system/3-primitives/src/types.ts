@@ -2,7 +2,7 @@ export type { SizeValue, ComponentSize, ToneName } from '@we/tokens';
 
 export type { DesignSystemProps } from '@we/design-types';
 
-import type { ComponentSize } from '@we/tokens';
+import type { SizeToken } from '@we/tokens';
 
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
 const allowedTextTags = ['h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'p', 'small', 'b', 'i', 'span', 'label', 'div'] as const;
@@ -26,7 +26,11 @@ export type ButtonVariant = 'solid' | 'soft' | 'outline' | 'ghost' | 'bare';
 export type BadgeVariant = 'soft' | 'solid';
 export type TagVariant = 'soft' | 'solid';
 export type AlertVariant = 'soft' | 'edge';
-export type IconSize = '' | ComponentSize | (string & {}); // '' = inherit from parent context, semantic sizes, or raw CSS values
+/**
+ * '' takes the size the container publishes; a name or a numeric step (`450`, 18px) is a size from the
+ * scale; `text` is the size of the words around it (1em); anything else is a CSS length.
+ */
+export type IconSize = '' | SizeToken | 'text' | (string & {});
 export type IconWeight = 'thin' | 'light' | 'regular' | 'bold' | 'fill' | 'duotone';
 /** The drawings `we-animated-icon` knows — see that element for what each one is for. */
 export type AnimatedIconName = 'spinner' | 'live' | 'typing' | 'speaking';
@@ -47,13 +51,22 @@ export type TextVariant =
   | 'heading-md'
   | 'heading-lg'
   | 'heading-xl'
+  | 'display'
   | 'subheading'
   | 'ingress'
   | 'body'
   | 'label'
   | 'footnote'
-  | 'overline';
+  | 'overline'
+  | 'eyebrow'
+  | 'caption'
+  | 'title'
+  | 'code';
 export type TooltipStrategy = 'absolute' | 'fixed';
 export type ImageFit = '' | 'cover' | 'contain' | 'fill' | 'none' | 'scale-down';
 export type ImageLoading = 'eager' | 'lazy';
 export type DrawerPosition = 'left' | 'right' | 'top' | 'bottom';
+/** How a docked drawer makes room: over the content beside it, or by taking room from it. */
+export type DockedDrawerMode = 'overlay' | 'push';
+/** A table row's kind: the header that names the columns, or (empty) a row of the body. */
+export type TableRowVariant = '' | 'header';

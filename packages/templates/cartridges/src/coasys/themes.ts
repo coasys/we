@@ -190,7 +190,7 @@ export const glowTheme: BundleTheme = {
       tree: {
         radius: '10px',
         padding: '200 10px',
-        variants: { selected: { fill: 'surfaceRaised', text: 'text', border: 'accent', borderWidth: '3px' } },
+        selected: { fill: 'surfaceRaised', text: 'text', border: 'accent', borderWidth: '3px' },
       },
     },
     roles: {

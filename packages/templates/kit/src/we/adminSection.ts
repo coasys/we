@@ -28,7 +28,7 @@ export function adminSection(opts: AdminSectionOptions): SchemaNode {
   const { title, icon, refresh, children } = opts;
   const heading: SchemaNode = {
     type: 'Row',
-    props: { gap: '200', ay: 'center' },
+    props: { gap: 'related', ay: 'center' },
     children: [
       { type: 'we-icon', props: { name: icon, color: 'text-muted' } },
       { type: 'we-text', props: { fontWeight: 'semibold' }, children: [title] },
@@ -36,11 +36,11 @@ export function adminSection(opts: AdminSectionOptions): SchemaNode {
   };
   return {
     type: 'Column',
-    props: { gap: '300' },
+    props: { gap: 'peers' },
     children: [
       {
         type: 'Row',
-        props: { gap: '300', ay: 'center', ax: 'between' },
+        props: { gap: 'peers', ay: 'center', ax: 'between' },
         children: refresh
           ? [
               heading,

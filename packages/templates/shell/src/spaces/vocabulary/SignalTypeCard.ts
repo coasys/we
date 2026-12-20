@@ -1,5 +1,7 @@
 import type { SchemaNode } from '@we/schema-shared';
 
+import { adminOnly } from './adminOnly.ts';
+
 export const signalTypeCard: SchemaNode = {
   type: 'Card',
   props: { bg: 'surface', border: '1px solid border' },
@@ -7,12 +9,12 @@ export const signalTypeCard: SchemaNode = {
     // Header: icon + name/description
     {
       type: 'Row',
-      props: { gap: '300', ay: 'center' },
+      props: { gap: 'peers', ay: 'center' },
       children: [
         { type: 'we-icon', props: { name: { $: 'signalType.icon' } } },
         {
           type: 'Column',
-          props: { gap: '100' },
+          props: { gap: 'tight' },
           children: [
             { type: 'we-text', props: { fontWeight: 'semibold' }, children: [{ $: 'signalType.name' }] },
             {
@@ -27,11 +29,11 @@ export const signalTypeCard: SchemaNode = {
     // Footer: mode/aggregate badges + live preview
     {
       type: 'Row',
-      props: { gap: '200', ay: 'center', ax: 'between' },
+      props: { gap: 'related', ay: 'center', ax: 'between' },
       children: [
         {
           type: 'Row',
-          props: { gap: '100' },
+          props: { gap: 'tight' },
           children: [
             {
               // Retired is the one thing about a type that changes what it *does*, so it leads.
@@ -60,7 +62,7 @@ export const signalTypeCard: SchemaNode = {
               record, so this button and the one beside it are the same decision in both directions.
               See `core.setSignalTypeRetired`.
             */
-            {
+            adminOnly({
               type: '$if',
               props: {
                 condition: { $: 'signalType.retired' },
@@ -91,7 +93,7 @@ export const signalTypeCard: SchemaNode = {
                   children: [{ type: 'we-icon', props: { name: 'archive' } }],
                 },
               },
-            },
+            }),
           ],
         },
         {

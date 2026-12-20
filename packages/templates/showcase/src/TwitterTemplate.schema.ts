@@ -381,6 +381,12 @@ export const twitterTemplate: TemplateSchema = {
     name: 'Twitter',
     description: 'A reverse-chronological feed of the space’s posts, with replies and community signals.',
     icon: 'newspaper',
+    // The menu, the feed down the middle, and what is happening beside it.
+    thumbnail: [
+      { x: 8, y: 9, width: 26, height: 82, rx: 4 },
+      { x: 38, y: 9, width: 70, height: 82, rx: 4 },
+      { x: 112, y: 9, width: 30, height: 40, rx: 4 },
+    ],
     // Shared with Photos and Videos deliberately: those three exist to show one space rendered three
     // ways, so the theme must not be a second variable moving at the same time.
     themeId: 'twitter',

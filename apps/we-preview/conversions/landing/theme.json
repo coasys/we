@@ -1,0 +1,102 @@
+{
+  "polarity": "dark",
+  "fontFamily": "system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif",
+  "headingFontFamily": "Georgia, \"Times New Roman\", serif",
+  "surfaceRadius": "16px",
+  "controlRadius": "999px",
+  "roles": {
+    "page": "#0f1412",
+    "surface": "#18201d",
+    "text": "#e8efe9",
+    "textMuted": "#9fb0a6",
+    "accent": "#7fd18b",
+    "accentText": "#7fd18b",
+    "onAccent": "#0f1412",
+    "border": "#26302c"
+  },
+  "scales": {
+    "fontSize": {
+      "900": "64px"
+    },
+    "space": {
+      "900": "72px"
+    }
+  },
+  "typeStyles": {
+    "body": {
+      "size": "300",
+      "lineHeight": "26px"
+    },
+    "caption": {
+      "size": "250",
+      "lineHeight": "24px"
+    },
+    "title": {
+      "family": "Georgia, \"Times New Roman\", serif",
+      "size": "500",
+      "weight": 700,
+      "lineHeight": "28px",
+      "letterSpacing": "-0.01em"
+    },
+    "overline": {
+      "size": "150",
+      "lineHeight": "20px",
+      "weight": 600,
+      "letterSpacing": "0.12em",
+      "textTransform": "uppercase",
+      "color": "accent-text"
+    },
+    "heading": {
+      "levels": {
+        "md": {
+          "size": "600",
+          "weight": 400,
+          "lineHeight": "32px",
+          "letterSpacing": "0"
+        },
+        "xl": {
+          "size": "900",
+          "weight": 400,
+          "lineHeight": "72px",
+          "letterSpacing": "-0.02em"
+        }
+      }
+    }
+  },
+  "components": {
+    "text": {
+      "variants": {
+        "ingress": {
+          "fontSize": "500",
+          "lineHeight": "32px"
+        }
+      }
+    },
+    "button": {
+      "fontWeight": 500,
+      "variants": {
+        "solid": {
+          "fontWeight": 600
+        },
+        "outline": {
+          "border": "text-muted",
+          "text": "text"
+        }
+      },
+      "sizes": {
+        "md": {
+          "height": "40px",
+          "padding": "0 20px",
+          "fontSize": "250",
+          "lineHeight": "24px"
+        },
+        "lg": {
+          "height": "48px",
+          "padding": "0 28px",
+          "fontSize": "300",
+          "lineHeight": "24px"
+        }
+      }
+    }
+  }
+}

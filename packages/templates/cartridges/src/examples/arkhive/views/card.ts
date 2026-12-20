@@ -21,7 +21,7 @@ const FEEDS = `local.feeds.filter(f, f.card == ${C}.id || f.card == ${MASTER}.id
 
 const t = (children: unknown[], props: Record<string, unknown> = {}): SchemaNode => ({
   type: 'we-text',
-  props: { fontSize: '17px', ...props },
+  props: { fontSize: '350', ...props },
   children: children as SchemaNode['children'],
 });
 
@@ -29,7 +29,7 @@ const t = (children: unknown[], props: Record<string, unknown> = {}): SchemaNode
 const fact = (label: string, value: SchemaNode | string): SchemaNode => ({
   type: 'Grid',
   props: { template: '6rem minmax(0, 1fr)', gap: '300', ay: 'baseline' },
-  children: [pencil([label], { fontSize: '17px' }), typeof value === 'string' ? t([{ $: value }]) : value],
+  children: [pencil([label], { fontSize: '350' }), typeof value === 'string' ? t([{ $: value }]) : value],
 });
 
 /** When it was made, as precisely as it is known: a day, a month, or a year. */
@@ -50,7 +50,7 @@ const particulars: SchemaNode = {
   children: [
     {
       type: 'we-text',
-      props: { fontSize: '17px', color: 'text-muted' },
+      props: { fontSize: '350', color: 'text-muted' },
       children: [
         'Made ',
         {
@@ -95,7 +95,7 @@ const madeHere: SchemaNode = {
         sectionHead(['Made here']),
         {
           type: 'Column',
-          props: { width: '100%', height: '210px', r: '8px', overflow: 'hidden', border: '1px solid border' },
+          props: { width: '100%', height: '210px', r: '400', overflow: 'hidden', border: '1px solid border' },
           children: [
             {
               type: 'CesiumGlobe',
@@ -136,7 +136,7 @@ const madeHere: SchemaNode = {
               $: "(made.placePrecision ?? 0) > 0 ? 'The area, to about ' + made.placePrecision + ' m' + (made.placeName ? ', ' + made.placeName : '') + '.' : 'The spot' + (made.placeName ? ', ' + made.placeName : '') + '.'",
             },
           ],
-          { fontSize: '17px' },
+          { fontSize: '350' },
         ),
       ],
     }),
@@ -149,7 +149,7 @@ const face = (src: string, alt: string): SchemaNode => ({
     width: '100%',
     height: '100%',
     bg: 'surface',
-    border: '2px solid text',
+    border: '200 solid text',
     overflow: 'hidden',
     shadow: '0 2px 12px rgb(0 0 0 / 0.12)',
   },
@@ -181,7 +181,7 @@ const theCard: SchemaNode = {
             width: '260px',
             height: '368px',
             bg: 'surface',
-            border: '2px dashed border-strong',
+            border: '200 dashed border-strong',
             ax: 'center',
             ay: 'center',
             gap: '200',
@@ -193,7 +193,7 @@ const theCard: SchemaNode = {
         },
       },
     },
-    pencil(['Press it to turn it over'], { fontSize: '13px' }),
+    pencil(['Press it to turn it over'], { fontSize: '150' }),
   ],
 };
 
@@ -209,7 +209,7 @@ const opens: SchemaNode = {
       type: 'Row',
       props: { gap: '300', ay: 'baseline', wrap: true },
       children: [
-        t([{ $: `${C}.serial` }], { fontWeight: '900', fontStretch: '125%', fontSize: '20px' }),
+        t([{ $: `${C}.serial` }], { fontWeight: '900', fontStretch: '125%', fontSize: '500' }),
         pencil([{ $: `${C}.chapter.title ?? ''` }]),
       ],
     },
@@ -220,7 +220,7 @@ const opens: SchemaNode = {
       children: [
         {
           type: 'Column',
-          props: { gap: '4px', py: '300', borderTop: '1px solid border' },
+          props: { gap: '100', py: '300', borderTop: '1px solid border' },
           children: [
             t([{ $: `feed.kind == 'person' ? 'Everything by ' + ${firstName('feed.person')} : 'Everything from '` }], {
               fontWeight: '700',
@@ -231,7 +231,7 @@ const opens: SchemaNode = {
                 condition: { $: "feed.kind == 'span'" },
                 then: {
                   type: 'we-text',
-                  props: { fontSize: '15px', fontWeight: '700' },
+                  props: { fontSize: '250', fontWeight: '700' },
                   children: [
                     {
                       type: 'we-timestamp',
@@ -264,7 +264,7 @@ const opens: SchemaNode = {
                   $: `count(${FEED_ZOMES('feed')}) + plural(count(${FEED_ZOMES('feed')}), ' zome', ' zomes') + ' so far, and any added later'`,
                 },
               ],
-              { fontSize: '13px' },
+              { fontSize: '150' },
             ),
           ],
         },
@@ -285,7 +285,7 @@ const opens: SchemaNode = {
       ],
     },
     endLine({ $: `count(${FEEDS}) == 0 ? 'It opens nothing yet.' : 'That’s everything it opens.'` }),
-    pencil(['Yours to keep for as long as you hold it.'], { fontSize: '15px' }),
+    pencil(['Yours to keep for as long as you hold it.'], { fontSize: '250' }),
   ],
 };
 
@@ -299,7 +299,7 @@ const cardPage: SchemaNode = page(
     {
       type: 'Column',
       props: { gap: '100' },
-      children: [pencil([{ $: `'Card ' + ${C}.serial` }], { fontSize: '15px' }), pageTitle([{ $: `${C}.name` }])],
+      children: [pencil([{ $: `'Card ' + ${C}.serial` }], { fontSize: '250' }), pageTitle([{ $: `${C}.name` }])],
     },
     particulars,
     madeHere,
@@ -321,7 +321,7 @@ const makePage: SchemaNode = page(
       [
         'A card is DIN-shaped, with a face on each side. Give it a name and a picture for its face; a teller can number it into an edition later.',
       ],
-      { fontSize: '17px' },
+      { fontSize: '350' },
     ),
     textField('Its name', 'name'),
     textField('What it invites (optional)', 'invites'),
@@ -337,7 +337,7 @@ const makePage: SchemaNode = page(
             ax: 'between',
             width: '100%',
             p: '300',
-            border: '2px solid text',
+            border: '200 solid text',
             bg: 'surface',
           },
           children: [
@@ -436,7 +436,7 @@ export const cardView: TemplateSchema & { id: string } = {
                 then: page(
                   [
                     pageTitle(['Not here']),
-                    pencil(['This card is not in the tale.'], { fontSize: '17px' }),
+                    pencil(['This card is not in the tale.'], { fontSize: '350' }),
                     pill('Back to Mine', goTo('~/mine')),
                   ],
                   MEASURE,

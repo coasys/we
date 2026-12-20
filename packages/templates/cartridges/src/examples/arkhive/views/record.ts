@@ -39,7 +39,7 @@ const askRow = (label: string, key: string, options: Array<{ value: string | num
   children: [
     {
       type: 'we-text',
-      props: { fontSize: '15px', fontWeight: '700', color: 'text-muted', width: '4.75rem' },
+      props: { fontSize: '250', fontWeight: '700', color: 'text-muted', width: '4.75rem' },
       children: [label],
     },
     ...options.map((o) => ({
@@ -47,8 +47,8 @@ const askRow = (label: string, key: string, options: Array<{ value: string | num
       props: {
         variant: 'bare',
         onClick: { $setLocal: key, value: o.value },
-        px: '16px',
-        py: '8px',
+        px: '400',
+        py: '200',
         r: 'pill',
         border: '1.5px solid',
         borderColor: { $: `local.${key} == ${JSON.stringify(o.value)} ? 'text' : 'border-strong'` },
@@ -60,7 +60,7 @@ const askRow = (label: string, key: string, options: Array<{ value: string | num
           type: 'we-text',
           props: {
             tag: 'span',
-            fontSize: '15px',
+            fontSize: '250',
             fontWeight: '400',
             color: { $: `local.${key} == ${JSON.stringify(o.value)} ? 'surface' : 'text'` },
           },
@@ -109,15 +109,15 @@ const askSwitch: SchemaNode = {
     label: 'Ask for answers',
     'aria-pressed': { $: 'local.ask' },
     onClick: { $setLocal: 'ask', value: { $: '!local.ask' } },
-    px: '16px',
-    py: '10px',
+    px: '400',
+    py: '250',
     r: 'pill',
     bg: { $: "local.ask ? 'blue' : 'transparent'" },
   },
   children: [
     {
       type: 'we-text',
-      props: { tag: 'span', fontSize: '18px', fontWeight: '800', color: { $: "local.ask ? 'white' : 'text-muted'" } },
+      props: { tag: 'span', fontSize: '400', fontWeight: '800', color: { $: "local.ask ? 'white' : 'text-muted'" } },
       children: ['Ask'],
     },
   ],
@@ -178,7 +178,7 @@ const status: SchemaNode = {
           props: { disabled: true, checked: false, 'aria-label': 'Keep where I am (needs the device’s location)' },
         },
         icon('map-pin', { size: 'sm' }),
-        { type: 'we-text', props: { fontSize: '17px' }, children: ['Keep where I am'] },
+        { type: 'we-text', props: { fontSize: '350' }, children: ['Keep where I am'] },
       ],
     },
     pencil(['When it’s kept, you give it a name.', { type: 'br' }, 'Nothing goes into the tale until you offer it.'], {
@@ -291,7 +291,7 @@ export const recordView: TemplateSchema & { id: string } = {
         {
           type: 'we-button',
           props: { variant: 'bare', alignSelf: 'start', onClick: goTo('~/today') },
-          children: [pencil(['‹ Today'], { fontWeight: '700', fontSize: '17px' })],
+          children: [pencil(['‹ Today'], { fontWeight: '700', fontSize: '350' })],
         },
         pageTitle(['New zome'], { fontSize: { $: `${WIDE_SURFACE} ? '56px' : '44px'` } }),
         sign,

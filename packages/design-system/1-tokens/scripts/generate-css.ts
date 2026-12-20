@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 
 import type { animation as animationTokens } from '../src/animation.js';
 import type { border as borderTokens } from '../src/border.js';
+import { borderWidths as borderWidthSteps } from '../src/border.js';
 import type { breakpoint as breakpointTokens } from '../src/breakpoint.js';
 import type { color as colorTokens } from '../src/color.js';
 import { CHROMA_CEILING, RAMP, STATE_STEPS } from '../src/color.js';
@@ -11,6 +12,7 @@ import type { component as componentTokens } from '../src/component.js';
 import { CHROMATIC_FAMILIES, familySaturationVar } from '../src/families.js';
 import type { font as fontTokens } from '../src/font.js';
 import type { layout as layoutTokens } from '../src/layout.js';
+import { opacity as opacityTokens } from '../src/opacity.js';
 import { role as roleTokens, ROLE_ALIASES, ROLE_RELATIVE_FALLBACK } from '../src/role.js';
 import type { shadow as shadowTokens } from '../src/shadow.js';
 import type {
@@ -145,8 +147,8 @@ ${reducedVars}
 /*
   The same argument for transparency, which nothing was consulting.
 
-  Every floating panel defaults to glass — a 30% surface behind a 12px backdrop blur — and both are
-  expressed as theme variables, so a single override reaches all of them without any panel knowing
+  A theme can make every floating panel glass — a translucent surface behind a backdrop blur, both
+  opaque and unblurred by default — and both are expressed as theme variables, so a single override reaches all of them without any panel knowing
   about the preference. Somebody who asks their operating system to reduce transparency is usually
   asking because text over a blurred background is hard for them to read, which is exactly what a
   docked panel over content is.
@@ -156,7 +158,7 @@ ${reducedVars}
 @media (prefers-reduced-transparency: reduce) {
   :root {
     --we-theme-surface-opacity: 1 !important;
-    --we-theme-surface-blur: 0px !important;
+    --we-theme-surface-blur: initial !important;
   }
 }`;
 
@@ -171,6 +173,11 @@ export function generateBorderCSS(_border: typeof borderTokens) {
   /* Border Width */
   /* Themeable: a theme sets --we-theme-border-width to move every stroke at once. */
   --we-border-width: ${THEME_DERIVED_VARIABLES['--we-border-width']};
+
+  /* Border width steps: hundredths of a pixel, 100 the hairline above; a theme restates each. */
+${Object.keys(borderWidthSteps)
+  .map((step) => `  --we-border-width-${step}: ${THEME_DERIVED_VARIABLES[`--we-border-width-${step}`]};`)
+  .join('\n')}
 
   /* Focus ring color — resolves to the focus role, so a theme pinning that role moves the ring
      with it. There is deliberately no separate theme key: two ways to say one thing is how they
@@ -315,6 +322,8 @@ ${aliasVars(['--we-color-focus'])}
   /* Themeable width, like --we-border-width: a focus ring is a stroke, and a theme that
      thickens its borders and cannot thicken its rings looks half-converted. */
   --we-focus-ring-width: ${THEME_DERIVED_VARIABLES['--we-focus-ring-width']};
+  /* The gap between a focused thing and its ring, painted in the focusGap role. */
+  --we-focus-ring-offset: ${THEME_DERIVED_VARIABLES['--we-focus-ring-offset']};
 ${aliasVars(['--we-focus-outline'])}
 
   /* Gradient */
@@ -430,8 +439,9 @@ export function generateFontCSS(font: typeof fontTokens) {
     .map(([key]) => `  --we-font-size-${key}: ${THEME_DERIVED_VARIABLES[`--we-font-size-${key}`]};`)
     .join('\n');
 
-  const fontWeightVars = Object.entries(font.weight)
-    .map(([key, value]) => `  --we-font-weight-${key}: ${value};`)
+  // From the shared list: each step reads the theme's own weight first (see THEME_SCALES).
+  const fontWeightVars = Object.keys(font.weight)
+    .map((key) => `  --we-font-weight-${key}: ${THEME_DERIVED_VARIABLES[`--we-font-weight-${key}`]};`)
     .join('\n');
 
   const lineHeightVars = Object.entries(font.lineHeight)
@@ -508,21 +518,16 @@ export function generateSizeCSS(
   avatarSize: typeof avatarSizeTokens,
   componentHeight: typeof componentHeightTokens,
 ) {
-  const sizeVars = Object.entries(size)
-    .map(([key, value]) => `  --we-size-${key}: ${value};`)
-    .join('\n');
-
-  const radiusVars = Object.entries(radius)
-    .map(([key, value]) => `  --we-radius-${key}: ${value};`)
-    .join('\n');
-
-  const avatarVars = Object.entries(avatarSize)
-    .map(([key, value]) => `  --we-avatar-size-${key}: ${value};`)
-    .join('\n');
-
-  const componentHeightVars = Object.entries(componentHeight)
-    .map(([key, value]) => `  --we-component-height-${key}: ${value};`)
-    .join('\n');
+  // From the shared list: each step reads the theme's own length first (see THEME_SCALES).
+  const derived = (prefix: string, table: object) =>
+    Object.keys(table)
+      .map((key) => `  --we-${prefix}-${key}: ${THEME_DERIVED_VARIABLES[`--we-${prefix}-${key}`]};`)
+      .join('\n');
+  const sizeVars = derived('size', size);
+  const radiusVars = derived('radius', radius);
+  const avatarVars = derived('avatar-size', avatarSize);
+  const componentHeightVars = derived('component-height', componentHeight);
+  const opacityVars = derived('opacity', opacityTokens);
 
   const css = `/* SIZE TOKENS - Generated from JS tokens */
 
@@ -538,6 +543,9 @@ ${avatarVars}
 
   /* Component Heights */
 ${componentHeightVars}
+
+  /* Opacities */
+${opacityVars}
 }`;
 
   return css;

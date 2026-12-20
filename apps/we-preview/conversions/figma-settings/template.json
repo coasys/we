@@ -1,0 +1,180 @@
+{
+  "id": "conversion-figma-settings",
+  "type": "Column",
+  "props": {
+    "minHeight": "100vh",
+    "bg": "page"
+  },
+  "children": [
+    {
+      "type": "Column",
+      "props": {
+        "width": "640px",
+        "mx": "auto",
+        "my": "800",
+        "gap": "500"
+      },
+      "children": [
+        {
+          "type": "we-text",
+          "props": {
+            "variant": "heading-md"
+          },
+          "children": ["Workspace settings"]
+        },
+        {
+          "type": "Column",
+          "props": {
+            "bg": "surface",
+            "border": "1px solid border",
+            "r": "surface"
+          },
+          "children": [
+            {
+              "type": "Row",
+              "props": {
+                "ax": "between",
+                "ay": "center",
+                "gap": "400",
+                "px": "450",
+                "py": "400",
+                "borderBottom": "1px solid border"
+              },
+              "children": [
+                {
+                  "type": "Column",
+                  "children": [
+                    {
+                      "type": "we-text",
+                      "props": {
+                        "variant": "label"
+                      },
+                      "children": ["Workspace name"]
+                    },
+                    {
+                      "type": "we-text",
+                      "props": {
+                        "variant": "caption",
+                        "mt": "50"
+                      },
+                      "children": ["Shown to everyone you invite."]
+                    }
+                  ]
+                },
+                {
+                  "type": "we-input",
+                  "props": {
+                    "value": "Northside Makers",
+                    "width": "220px"
+                  }
+                }
+              ]
+            },
+            {
+              "type": "Row",
+              "props": {
+                "ax": "between",
+                "ay": "center",
+                "gap": "400",
+                "px": "450",
+                "py": "400",
+                "borderBottom": "1px solid border"
+              },
+              "children": [
+                {
+                  "type": "Column",
+                  "children": [
+                    {
+                      "type": "we-text",
+                      "props": {
+                        "variant": "label"
+                      },
+                      "children": ["Plan"]
+                    },
+                    {
+                      "type": "we-text",
+                      "props": {
+                        "variant": "caption",
+                        "mt": "50"
+                      },
+                      "children": ["Billed yearly, renews 3 March."]
+                    }
+                  ]
+                },
+                {
+                  "type": "we-badge",
+                  "props": {
+                    "tone": "accent"
+                  },
+                  "children": ["Team"]
+                }
+              ]
+            },
+            {
+              "type": "Row",
+              "props": {
+                "ax": "between",
+                "ay": "center",
+                "gap": "400",
+                "px": "450",
+                "py": "400"
+              },
+              "children": [
+                {
+                  "type": "Column",
+                  "children": [
+                    {
+                      "type": "we-text",
+                      "props": {
+                        "variant": "label"
+                      },
+                      "children": ["Default language"]
+                    },
+                    {
+                      "type": "we-text",
+                      "props": {
+                        "variant": "caption",
+                        "mt": "50"
+                      },
+                      "children": ["For new members and emails."]
+                    }
+                  ]
+                },
+                {
+                  "type": "we-input",
+                  "props": {
+                    "value": "English (UK)",
+                    "width": "220px"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "Row",
+          "props": {
+            "ax": "end",
+            "gap": "200"
+          },
+          "children": [
+            {
+              "type": "we-button",
+              "props": {
+                "variant": "outline"
+              },
+              "children": ["Cancel"]
+            },
+            {
+              "type": "we-button",
+              "props": {
+                "variant": "solid"
+              },
+              "children": ["Save changes"]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -194,8 +194,18 @@ export interface CatalogChange {
   undeprecatedRemovals: string[];
 }
 
-/** Whether a prop's type takes everything it took before: `string` to `string|boolean` does. */
+/*
+  Whether a prop's type takes everything it took before: `string` to `string|boolean` does.
+
+  So does `unknown` to anything. `unknown` is not a type that takes everything; it is the absence of
+  a description, written where the extractor could not read the declaration (a literal union it
+  printed in double quotes, say). The prop took what its declaration says all along, and a template
+  that wrote anything else drew nothing for it. Reading the declaration at last describes the promise
+  rather than changing it, so it steps minor, as the values it brings with it do. The other way, a
+  described type lost to `unknown`, still steps major.
+*/
 function widens(was: string, now: string): boolean {
+  if (was === 'unknown') return now !== 'unknown';
   const takes = new Set(now.split('|'));
   return was !== now && was.split('|').every((kind) => takes.has(kind));
 }

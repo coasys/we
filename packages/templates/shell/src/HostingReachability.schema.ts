@@ -52,7 +52,11 @@ export const disclosure = (label: string, key: string, children: SchemaNode[]): 
       },
       when(`local.${key}`, {
         type: 'Column',
-        props: { gap: '300', pl: '300', borderLeft: '2px solid border' },
+        props: {
+          gap: 'peers',
+          /* pinned: no family: indent beside the rule */ pl: '300',
+          borderLeft: '200 solid border',
+        },
         children,
       }),
     ],
@@ -287,7 +291,7 @@ export const hostingReachabilityStep: SchemaNode = stack([
   serverSettings,
   {
     type: 'Row',
-    props: { gap: '200', wrap: true },
+    props: { gap: 'related', wrap: true },
     children: [
       {
         type: 'we-button',
@@ -320,7 +324,7 @@ export const hostingReachabilityStep: SchemaNode = stack([
   when('weApp.runtime.hostingReachability.private', hint('A private address can’t be published to the index.')),
   {
     type: 'Row',
-    props: { gap: '200', wrap: true, ay: 'center' },
+    props: { gap: 'related', wrap: true, ay: 'center' },
     children: [
       reachHelp,
       {

@@ -65,7 +65,7 @@ const cover: SchemaNode = withValue(
     props: {
       position: 'relative',
       aspectRatio: '2.24',
-      r: '6px',
+      r: '300',
       overflow: 'hidden',
       mdUpProps: { height: TOP, aspectRatio: 'auto' },
     },
@@ -88,8 +88,8 @@ const cover: SchemaNode = withValue(
           px: cq(0.58),
           pt: cq(0.38),
           pb: cq(0.45),
-          border: '1.5px solid border-strong',
-          r: '7px',
+          border: '150 solid border-strong',
+          r: '350',
           bg: 'rgba(208, 208, 208, 0.79)',
         },
         children: [
@@ -133,7 +133,7 @@ const cover: SchemaNode = withValue(
           pointerEvents: 'none',
         },
         children: [
-          micro([date('c.date')], { pl: '5px', borderLeft: '2px solid white' }),
+          micro([date('c.date')], { pl: '5px', borderLeft: '200 solid white' }),
           micro([{ $: '`${c.discipline.name} / Cover plate`' }]),
         ],
       },
@@ -179,14 +179,14 @@ const featureSpread: SchemaNode = withValue(slot('portrait'), 'p', {
       openDispatch('p'),
       photo(
         'p.plate.src',
-        { aspectRatio: '0.687', r: '6px' },
+        { aspectRatio: '0.687', r: '300' },
         MONO_TONE,
         photoStamp([{ $: 'p.discipline.name' }], true),
       ),
     ),
     {
       type: 'Column',
-      props: { position: 'relative', minWidth: '0', pt: '4px', pb: '6px' },
+      props: { position: 'relative', minWidth: '0', pt: '100', pb: '150' },
       children: [
         densityWedge,
         {
@@ -222,10 +222,7 @@ const featureSpread: SchemaNode = withValue(slot('portrait'), 'p', {
         {
           type: 'Row',
           props: { ax: 'between', ay: 'center', width: '100%', mt: fl(15, 3.3, 60) },
-          children: [
-            stamp(0),
-            { type: 'we-text', props: { fontFamily: MONO_FACE, fontSize: '14px' }, children: ['⌖'] },
-          ],
+          children: [stamp(0), { type: 'we-text', props: { fontFamily: MONO_FACE, fontSize: '200' }, children: ['⌖'] }],
         },
       ],
     },
@@ -264,7 +261,7 @@ const essayPair: SchemaNode = {
         },
         pressable(
           openDispatch('e'),
-          photo('e.plate.src', { aspectRatio: '1.13', r: '6px' }, tone('e'), photoStamp([{ $: 'e.discipline.name' }])),
+          photo('e.plate.src', { aspectRatio: '1.13', r: '300' }, tone('e'), photoStamp([{ $: 'e.discipline.name' }])),
         ),
       ],
     }),
@@ -273,7 +270,7 @@ const essayPair: SchemaNode = {
 
 const registerStrip: SchemaNode = {
   type: 'Row',
-  props: { ax: 'between', ay: 'center', mt: G, p: cq(1.1), r: '5px', bg: 'surface-sunken', gap: '300' },
+  props: { ax: 'between', ay: 'center', mt: G, p: cq(1.1), r: '250', bg: 'surface-sunken', gap: '300' },
   children: [
     {
       type: 'we-text',
@@ -312,7 +309,7 @@ export const waveform = (seed: string, height: string): SchemaNode => ({
     ay: 'center',
     gap: '1.5px',
     height,
-    my: '8px',
+    my: '200',
     overflow: 'hidden',
     bgImage: 'linear-gradient(transparent 49%, #888888 50%, transparent 51%)',
   },
@@ -327,7 +324,7 @@ export const waveform = (seed: string, height: string): SchemaNode => ({
             flex: '1',
             minWidth: '1px',
             bg: '#333333',
-            opacity: 0.9,
+            opacity: '900',
             height: { $: `\`\${round(18 + hash(${seed} + bar.i, 100) * 0.82 * bar.m)}%\`` },
           },
         },
@@ -339,7 +336,7 @@ export const waveform = (seed: string, height: string): SchemaNode => ({
 /** The cover story's kicker and headline. */
 const leadTitle: SchemaNode = {
   type: 'Column',
-  props: { position: 'relative', gap: '6px', pr: '14px' },
+  props: { position: 'relative', gap: '150', pr: '350' },
   children: [
     micro([{ $: '`Cover story / ${c.discipline.name}`' }]),
     pressable(
@@ -359,7 +356,7 @@ const leadTitle: SchemaNode = {
         right: '0',
         fontFamily: 'Arial, sans-serif',
         fontWeight: '700',
-        fontSize: '13px',
+        fontSize: '150',
       },
       children: ['®'],
     },
@@ -371,7 +368,7 @@ const leadMeta: SchemaNode[] = [
   micro([date('c.date')], { mt: fl(10, 1.25, 22) }),
   {
     type: 'we-button',
-    props: { variant: 'bare', onClick: openDispatch('c'), alignSelf: 'start', mt: '8px' },
+    props: { variant: 'bare', onClick: openDispatch('c'), alignSelf: 'start', mt: '200' },
     children: [
       {
         type: 'we-text',
@@ -396,8 +393,8 @@ const leadMeta: SchemaNode[] = [
         type: 'Column',
         props: {
           gap: '5px',
-          p: '10px',
-          r: '4px',
+          p: '250',
+          r: '200',
           bg: 'surface-inverse',
           color: 'on-inverse',
           hoverProps: { bg: '#303030' },
@@ -427,7 +424,7 @@ const leadStory: SchemaNode = withValue(slot('cover'), 'c', {
 const leadPhone: SchemaNode = withValue(slot('cover'), 'c', {
   type: 'Grid',
   props: { template: 'minmax(0, 1.1fr) minmax(0, 1fr)', gap: G, ay: 'start' },
-  children: [leadTitle, { type: 'Column', props: { gap: '6px' }, children: leadMeta }],
+  children: [leadTitle, { type: 'Column', props: { gap: '150' }, children: leadMeta }],
 });
 
 const signalSheet: SchemaNode = withValue(
@@ -445,7 +442,7 @@ const signalSheet: SchemaNode = withValue(
           lineHeight: '0.98',
           hoverProps: { textDecoration: 'underline' },
         }),
-        micro([date('s.date')], { mt: '8px' }),
+        micro([date('s.date')], { mt: '200' }),
       ],
     },
     { mt: G },
@@ -487,7 +484,7 @@ const spatialStudies: SchemaNode = withValue(slot('spatial'), 'sp', {
 
 const sideEditorial: SchemaNode = {
   type: 'Column',
-  props: { mt: cq(3.1), gap: '10px' },
+  props: { mt: cq(3.1), gap: '250' },
   children: [
     stamp(1),
     headline(['Week\nin review'], fl(28, 2.55, 50), { lineHeight: '0.95', whiteSpace: 'pre-line' }),
@@ -513,7 +510,7 @@ const mapTable: SchemaNode = pressable(
       children: [
         {
           type: 'Column',
-          props: { ay: 'between', ax: 'start', px: '3px', py: '6px' },
+          props: { ay: 'between', ax: 'start', px: '3px', py: '150' },
           children: [
             withValue(ISSUE, 'issue', micro([{ $: '`MT–${issue.number}`' }])),
             {
@@ -521,7 +518,7 @@ const mapTable: SchemaNode = pressable(
               props: { variant: 'label', fontSize: fl(12, 1.25, 24), lineHeight: '0.96', whiteSpace: 'pre-line' },
               children: ['Visual\narchive'],
             },
-            micro(['Open board ↗'], { width: '91%', pt: '6px', borderTop: '1px solid text' }),
+            micro(['Open board ↗'], { width: '91%', pt: '150', borderTop: '1px solid text' }),
           ],
         },
         withValue(`${ISSUE}.boardPlate`, 'board', {
@@ -556,7 +553,7 @@ export const recentPanel = (items: string): SchemaNode =>
           children: [
             pressable(openDispatch('r'), {
               type: 'Column',
-              props: { gap: '3px', pt: '7px', pb: '8px', borderBottom: '1px solid border' },
+              props: { gap: '3px', pt: '7px', pb: '200', borderBottom: '1px solid border' },
               children: [
                 {
                   type: 'Row',
@@ -589,7 +586,7 @@ export const recentPanel = (items: string): SchemaNode =>
             // The radar is the last band of the front page; from a part drawn elsewhere, it goes there.
             onClick: goTo('~/issue', undefined, 'fn-radar'),
           },
-          children: [micro(['Open the radar ↗'], { textDecoration: 'underline', pt: '10px', pb: '3px' })],
+          children: [micro(['Open the radar ↗'], { textDecoration: 'underline', pt: '250', pb: '3px' })],
         },
       ],
     },
@@ -605,7 +602,7 @@ const chromaLink: SchemaNode = withValue(
       photo('ch.plate.src', { aspectRatio: '1.36' }, COLOUR_TONE),
       {
         type: 'Column',
-        props: { ay: 'between', minWidth: '0', pt: '2px', pb: cq(0.4) },
+        props: { ay: 'between', minWidth: '0', pt: '50', pb: cq(0.4) },
         children: [
           micro([{ $: 'ch.discipline.name' }]),
           headline(
@@ -625,7 +622,7 @@ const surveyFile: SchemaNode = withValue(
   'st',
   pressable(openDispatch('st'), {
     type: 'Column',
-    props: { p: cq(0.8), r: '6px', bg: 'surface' },
+    props: { p: cq(0.8), r: '300', bg: 'surface' },
     children: [
       headline(['Survey file'], fl(18, 1.55, 29), { lineHeight: '1' }),
       {
@@ -658,10 +655,10 @@ const field = (label: string, key: string, flex = '1'): SchemaNode => ({
     onInput: { $setLocal: key, value: { $: 'event.detail' } },
     ...(key === 'email' ? { type: 'email' } : {}),
     fontFamily: MONO_FACE,
-    fontSize: '13px',
+    fontSize: '150',
     bg: 'transparent',
     border: '1px solid text',
-    r: '2px',
+    r: '100',
   },
 });
 
@@ -682,12 +679,12 @@ const submissionMini: SchemaNode = {
     panel([
       blackbar(
         ['Submission form'],
-        [{ type: 'we-text', props: { variant: 'heading-sm', fontSize: '24px' }, children: ['+'] }],
+        [{ type: 'we-text', props: { variant: 'heading-sm', fontSize: '600' }, children: ['+'] }],
         {},
       ),
       {
         type: 'Column',
-        props: { gap: '5px', px: '8px', pt: '8px', pb: '6px' },
+        props: { gap: '5px', px: '200', pt: '200', pb: '150' },
         children: [
           { type: 'Row', props: { gap: '5px' }, children: [field('Name', 'name'), field('Email', 'email')] },
           field('Place / field note', 'note', 'none'),
@@ -695,7 +692,7 @@ const submissionMini: SchemaNode = {
       },
       {
         type: 'Row',
-        props: { ax: 'between', ay: 'center', gap: '8px', px: '8px', pb: '7px' },
+        props: { ax: 'between', ay: 'center', gap: '200', px: '200', pb: '7px' },
         children: [
           micro(
             [
@@ -774,13 +771,13 @@ const phone: SchemaNode = {
 
 const deskHeading = (title: string, end: SchemaNode): SchemaNode => ({
   type: 'Row',
-  props: { ax: 'between', ay: 'end', px: cq(0.5), pb: '10px', borderBottom: '1px solid text', gap: '300' },
+  props: { ax: 'between', ay: 'end', px: cq(0.5), pb: '250', borderBottom: '1px solid text', gap: '300' },
   children: [headline([title], fl(36, 4.3, 78), { lineHeight: '0.94', letterSpacing: '-0.055em' }), end],
 });
 
 const bandLink = (children: unknown[], onClick: SchemaProp): SchemaNode => ({
   type: 'we-button',
-  props: { variant: 'bare', onClick, mb: '4px' },
+  props: { variant: 'bare', onClick, mb: '100' },
   children: [
     {
       type: 'Row',
@@ -792,13 +789,13 @@ const bandLink = (children: unknown[], onClick: SchemaProp): SchemaNode => ({
 
 const weekBand: SchemaNode = {
   type: 'Column',
-  props: { id: 'fn-week', borderTop: '2px solid text', pt: '12px' },
+  props: { id: 'fn-week', borderTop: '200 solid text', pt: '300' },
   children: [
     deskHeading(
       'Week in review',
       withValue(ISSUE, 'issue', {
         type: 'Row',
-        props: { gap: '0.4em', mb: '4px' },
+        props: { gap: '0.4em', mb: '100' },
         children: [
           micro([
             {
@@ -840,11 +837,11 @@ const weekBand: SchemaNode = {
           children: [
             pressable(openDispatch('r'), {
               type: 'Column',
-              props: { gap: '4px' },
+              props: { gap: '100' },
               children: [
                 photo(
                   'r.plate.src',
-                  { aspectRatio: '1.65', mb: '4px' },
+                  { aspectRatio: '1.65', mb: '100' },
                   {
                     filter: { $: "index % 3 == 1 ? 'grayscale(1) contrast(1.035)' : 'none'" },
                     hoverProps: { filter: 'none' },
@@ -868,7 +865,7 @@ const weekBand: SchemaNode = {
 
 const articlesDesk: SchemaNode = {
   type: 'Column',
-  props: { borderTop: '2px solid text', pt: '10px' },
+  props: { borderTop: '200 solid text', pt: '250' },
   children: [
     deskHeading('Articles', bandLink(['Browse records ↗'], goTo('~/archive'))),
     {
@@ -884,12 +881,12 @@ const articlesDesk: SchemaNode = {
             children: [
               photo(
                 'lead.plate.src',
-                { height: '100%', minHeight: '220px', r: '4px' },
+                { height: '100%', minHeight: '220px', r: '200' },
                 { filter: 'grayscale(1) contrast(1.035)', hoverProps: { filter: 'none' } },
               ),
               {
                 type: 'Column',
-                props: { gap: '8px' },
+                props: { gap: '200' },
                 children: [
                   {
                     type: 'Row',
@@ -920,15 +917,15 @@ const articlesDesk: SchemaNode = {
                   props: {
                     template: 'clamp(54px, 5cqi, 80px) 1fr auto',
                     ay: 'center',
-                    gap: '12px',
-                    py: '6px',
+                    gap: '300',
+                    py: '150',
                     borderBottom: '1px solid border',
                   },
                   children: [
-                    photo('r.plate.src', { aspectRatio: '1.7', r: '2px' }, tone('r')),
+                    photo('r.plate.src', { aspectRatio: '1.7', r: '100' }, tone('r')),
                     {
                       type: 'Column',
-                      props: { gap: '4px', minWidth: '0' },
+                      props: { gap: '100', minWidth: '0' },
                       children: [
                         micro([{ $: 'r.discipline.name' }]),
                         headline(
@@ -968,7 +965,7 @@ export const featureIndex = (items: string): SchemaNode =>
                 props: {
                   template: '4.9em 1fr auto',
                   ay: 'center',
-                  gap: '8px',
+                  gap: '200',
                   py: cq(0.63),
                   px: cq(0.15),
                   borderBottom: '1px solid border',
@@ -1009,7 +1006,7 @@ const cabin: SchemaNode = withValue(
               children: [
                 micro([{ $: '`${cab.discipline.name} / Field file`' }]),
                 headline([{ $: 'cab.title' }], fl(28, 2.55, 50), { lineHeight: '0.95', mt: 'auto' }),
-                micro([date('cab.date')], { width: '100%', pt: '8px', borderTop: '1px solid text' }),
+                micro([date('cab.date')], { width: '100%', pt: '200', borderTop: '1px solid text' }),
               ],
             },
             photo('cab.plate.src', { height: '100%', minHeight: '220px' }, tone('cab')),
@@ -1040,7 +1037,7 @@ export const radarSix = (items: string): SchemaNode => ({
           openDispatch('r'),
           {
             type: 'Column',
-            props: { gap: '8px', height: '100%', px: '5px', pt: '15px', pb: '17px', borderBottom: '1px solid border' },
+            props: { gap: '200', height: '100%', px: '5px', pt: '15px', pb: '17px', borderBottom: '1px solid border' },
             children: [
               {
                 type: 'Row',
@@ -1069,7 +1066,7 @@ export const radarSix = (items: string): SchemaNode => ({
 
 const radarBand: SchemaNode = {
   type: 'Column',
-  props: { id: 'fn-radar', borderTop: '2px solid text', pt: '13px', pb: '1px' },
+  props: { id: 'fn-radar', borderTop: '200 solid text', pt: '13px', pb: '1px' },
   children: [deskHeading('On the radar', bandLink(['All dispatches ↗'], goTo('~/archive'))), radarSix(RADAR)],
 };
 

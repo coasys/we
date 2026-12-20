@@ -24,16 +24,16 @@
  * findings, on the file they live in, because the judgement is "is this a meaning or a palette" and
  * only a person can make it.
  */
-import { readdir, readFile, stat } from 'node:fs/promises';
+import { readFile } from 'node:fs/promises';
 import { register } from 'node:module';
-import { join, relative, resolve } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { relative, resolve } from 'node:path';
 
 import { ROLE_NAMES } from '@we/design-utils';
 import { RAMP_FAMILIES } from '@we/tokens';
 
 import { childrenOf } from '../treeUtils';
 import type { SchemaNode } from '../types';
+import { templateExports, templateSources } from './auditSources';
 
 register('./assetHooks.mjs', import.meta.url);
 
@@ -243,41 +243,18 @@ function walk(node: Node, file: string, path: string[]) {
   for (const child of descend(node)) walk(child, file, here);
 }
 
-async function walkDir(dir: string, match: RegExp): Promise<string[]> {
-  const out: string[] = [];
-  for (const entry of await readdir(dir, { withFileTypes: true })) {
-    if (entry.name === 'node_modules' || entry.name === 'dist' || entry.name.startsWith('.')) continue;
-    const full = join(dir, entry.name);
-    if (entry.isDirectory()) out.push(...(await walkDir(full, match)));
-    else if (match.test(entry.name) && !entry.name.includes('.test.') && !entry.name.endsWith('.d.ts')) out.push(full);
-  }
-  return out;
-}
-
-async function filesUnder(paths: string[], match: RegExp): Promise<string[]> {
-  const out: string[] = [];
-  for (const root of paths) {
-    const s = await stat(root).catch(() => null);
-    if (!s) continue;
-    out.push(...(s.isDirectory() ? await walkDir(root, match) : [root]));
-  }
-  return out.sort();
-}
-
 const argv = process.argv.slice(2);
 const split = argv.indexOf('--code');
 const schemaRoots = (split === -1 ? argv : argv.slice(0, split)).map((a) => resolve(a));
 const codeRoots = (split === -1 ? [] : argv.slice(split + 1)).map((a) => resolve(a));
 
-const files = await filesUnder(schemaRoots, /\.ts$/);
+const files = (await templateSources(schemaRoots)).sort();
 
 for (const file of files) {
   let mod: Record<string, unknown>;
-  try {
-    mod = (await import(pathToFileURL(file).href)) as Record<string, unknown>;
-  } catch {
-    continue; // Not every file in a template package is a schema.
-  }
+  const loaded = await templateExports(file);
+  if (!loaded) continue; // Not every file in a template package is a schema.
+  mod = loaded;
   for (const value of Object.values(mod)) if (isNode(value)) walk(value, file, []);
 }
 
@@ -300,7 +277,8 @@ const codeFindings: { file: string; line: number; kind: 'scale' | 'literal' | 'u
 
 let lineExemptions = 0;
 
-for (const file of await filesUnder(codeRoots, CODE_FILE)) {
+const codeFile = (name: string) => CODE_FILE.test(name) && !name.includes('.test.') && !name.endsWith('.d.ts');
+for (const file of (await templateSources(codeRoots, codeFile)).sort()) {
   const raw = (await readFile(file, 'utf-8')).split('\n');
   // The marker lives in a comment, which `declarations` strips — so it is read from the raw text and
   // the findings from the stripped text, by line number.

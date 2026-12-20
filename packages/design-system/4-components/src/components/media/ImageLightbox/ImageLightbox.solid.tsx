@@ -88,7 +88,7 @@ export function ImageLightbox(props: ImageLightboxProps) {
                       'border-radius': '50%',
                       background: i() === index() ? 'var(--we-role-text)' : 'var(--we-role-border)',
                       cursor: 'pointer',
-                      transition: 'all 150ms ease',
+                      transition: 'all 150ms var(--we-ease-standard)',
                       'flex-shrink': '0',
                     }}
                   />
