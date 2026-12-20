@@ -252,6 +252,11 @@ export const THEME_SETTINGS: { [K in DirectSetting]: ThemeSetting<K> } = {
   },
   inputRadius: { doc: 'Fields, selects, pickers.', variable: '--we-theme-input-radius', read: asString },
   avatarRadius: { doc: 'Avatars. `50%` (a circle) unless set.', variable: '--we-theme-avatar-radius', read: asString },
+  itemRadius: {
+    doc: "A list row's or menu entry's corners, `r: 'item'`. Step 300 unless set.",
+    variable: '--we-theme-item-radius',
+    read: asString,
+  },
 
   // Density
   spacingScale: { doc: 'Multiplies the spacing tokens, apart from type.', variable: '--we-theme-spacing-scale' },

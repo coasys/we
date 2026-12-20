@@ -195,6 +195,7 @@ export interface ThemedAs {
  * primitive reads them in (see `componentChain`). A primitive's sheet aliases its size's variables per
  * `[size]`; a layout component has no sheet of its own to declare them in, and an alias written on
  * the element would reach every card inside it, so the size's variable is named in the chain itself.
+ * A variant's own size (`card.variants.today.sizes.sm`) comes first of all: the narrowest statement.
  */
 function themedChain(name: string, as: ThemedAs) {
   const variant = as.variant || null;
@@ -203,7 +204,9 @@ function themedChain(name: string, as: ThemedAs) {
     if (!size) return componentChain(name, key, variant, fallback);
     const own = `var(${componentThemeVar(name, key)}${fallback ? `, ${fallback}` : ''})`;
     const sized = `var(${componentSizeVar(name, size, key)}, ${own})`;
-    return variant ? `var(${componentThemeVar(name, key, variant)}, ${sized})` : sized;
+    return variant
+      ? `var(${componentSizeVar(name, size, key, variant)}, var(${componentThemeVar(name, key, variant)}, ${sized}))`
+      : sized;
   };
 }
 

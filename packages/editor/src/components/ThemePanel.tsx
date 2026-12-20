@@ -353,6 +353,11 @@ const ROLE_GROUPS: { label: string; hint: string; roles: { role: ThemeRole; labe
       { role: 'textSelection', label: 'Text selection', hint: 'Text somebody has selected with the pointer.' },
       { role: 'textSelectionText', label: 'Selected text', hint: "Selected text's own colour, unless set." },
       { role: 'caret', label: 'Text cursor', hint: 'The cursor in a field. The text colour unless set.' },
+      {
+        role: 'placeholder',
+        label: 'Placeholder',
+        hint: 'The words in an empty field that say what goes there. The faint text unless set.',
+      },
     ],
   },
   {

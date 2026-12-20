@@ -117,6 +117,8 @@ export const TYPE_ROLE_KEYS = {
   stretch: 'font-stretch',
   /** The slant: `'italic'`, `'oblique'`, or `'normal'` to set a role upright that sits in italic text. */
   fontStyle: 'font-style',
+  /** A line on the words: `'line-through'` for a struck former price set as a role of its own. */
+  textDecoration: 'text-decoration',
   color: 'color',
 } as const;
 export type TypeRoleKey = keyof typeof TYPE_ROLE_KEYS;
@@ -151,6 +153,7 @@ export const HEADING_LEVEL_KEYS = [
   'textTransform',
   'stretch',
   'fontStyle',
+  'textDecoration',
   'color',
 ] as const satisfies readonly TypeRoleKey[];
 export type HeadingLevelKey = (typeof HEADING_LEVEL_KEYS)[number];
@@ -179,7 +182,8 @@ export function typeRoleRead(role: TypeRoleName, key: TypeRoleKey, fallback?: st
  *
  * `type` names a type role; `fill`, `text` and `border` name colour roles. The geometry keys take a
  * length or a token, as the family settings do; `height` is a fixed-height component's (a button's,
- * a badge's), most useful per size. `iconSize` is the glyph a component draws beside its words (a
+ * a badge's), most useful per size, and `minWidth` the least it is wide (a badge's floor, its height
+ * unless set). `iconSize` is the glyph a component draws beside its words (a
  * field's magnifier), as a length or a size token. `borderStyle` and `borderSides` shape the border
  * the component draws itself: `'dashed'`, and which sides it is on (`'bottom'`, `'x'`, `'top bottom'`).
  * The type keys (`fontSize`, `fontWeight`, `letterSpacing`, `lineHeight`, `textTransform`,
@@ -189,6 +193,7 @@ export function typeRoleRead(role: TypeRoleName, key: TypeRoleKey, fallback?: st
  */
 export const COMPONENT_THEME_KEYS = [
   'height',
+  'minWidth',
   'radius',
   'padding',
   'gap',
@@ -315,6 +320,20 @@ export const COMPONENT_PARTS = {
 >;
 export type ThemedPartComponent = keyof typeof COMPONENT_PARTS;
 
+/**
+ * The components whose element takes a variant a theme names and reads that variant's `parts`
+ * (`components.switch.variants.compact.parts.thumb`). A component with parts and no variant of its
+ * own (a slider, a modal's backdrop) has no element to say which variant it is.
+ */
+export const VARIANT_PART_COMPONENTS: readonly ThemedPartComponent[] = ['switch', 'checkbox', 'radio'];
+
+/**
+ * The components that read a variant's `sizes` (`components.card.variants.today.sizes.sm`). A layout
+ * component names its variant's size in its own chain; a primitive's sheet aliases one size per
+ * element, and aliasing every variant's too would multiply that sheet for every theme.
+ */
+export const VARIANT_SIZE_COMPONENTS: readonly string[] = ['card'];
+
 /** One themeable part, as `COMPONENT_PARTS` lists it. */
 export interface ThemedPart {
   component: string;
@@ -336,13 +355,41 @@ export const themedParts = (): ThemedPart[] =>
 export const themedPart = (component: string, part: string): ThemedPart | undefined =>
   themedParts().find((p) => p.component === component && p.part === part);
 
-/** The variable a part's key reads: `--we-theme-switch__thumb-fill`, `--we-theme-switch__track-selected-fill`. */
-export const componentPartVar = (component: string, part: string, key: string, selected = false): string =>
-  `--we-theme-${component}__${part}-${selected ? 'selected-' : ''}${kebab(key)}`;
+/**
+ * The variable a part's key reads: `--we-theme-switch__thumb-fill`, `--we-theme-switch__track-selected-fill`,
+ * and for one variant `--we-theme-switch--compact__thumb-width`.
+ */
+export const componentPartVar = (
+  component: string,
+  part: string,
+  key: string,
+  selected = false,
+  variant?: string,
+): string =>
+  `--we-theme-${component}${variant ? `--${variant}` : ''}__${part}-${selected ? 'selected-' : ''}${kebab(key)}`;
 
-/** A part's key ahead of `fallback`: `var(--we-theme-switch__thumb-fill, <fallback>)`. */
-export const partChain = (component: string, part: string, key: string, fallback: string, selected = false): string =>
-  `var(${componentPartVar(component, part, key, selected)}, ${fallback})`;
+/**
+ * The name an element gives its own variant's value for a part's key: `--we-switch-variant__thumb-width`.
+ *
+ * A component's sheet cannot know the variant names a theme gives, so the element points this at
+ * its variant's variable inline (`applyComponentTheme` in @we/primitives), and its sheet reads it
+ * ahead of the part's own. Its `:host` rule resets it, so a component of the same kind inside never
+ * inherits it.
+ */
+export const variantPartVar = (component: string, part: string, key: string, selected = false): string =>
+  `--we-${component}-variant__${part}-${selected ? 'selected-' : ''}${kebab(key)}`;
+
+/**
+ * A part's key ahead of `fallback`: `var(--we-theme-slider__thumb-fill, <fallback>)`, and on a
+ * component that reads its variant's parts (`VARIANT_PART_COMPONENTS`) the variant's first:
+ * `var(--we-switch-variant__thumb-fill, var(--we-theme-switch__thumb-fill, <fallback>))`.
+ */
+export const partChain = (component: string, part: string, key: string, fallback: string, selected = false): string => {
+  const own = `var(${componentPartVar(component, part, key, selected)}, ${fallback})`;
+  return (VARIANT_PART_COMPONENTS as readonly string[]).includes(component)
+    ? `var(${variantPartVar(component, part, key, selected)}, ${own})`
+    : own;
+};
 
 /** The sides `borderSides` may name, and the sides each word means. */
 export const BORDER_SIDE_WORDS: Record<string, readonly ('Top' | 'Right' | 'Bottom' | 'Left')[]> = {
@@ -378,9 +425,12 @@ export const componentThemeVar = (component: string, key: string, variant?: stri
   return FAMILY_VARIABLES.has(name) ? `--we-theme-${component}-own-${kebab(key)}` : name;
 };
 
-/** The variable a component override writes for one size: `--we-theme-button-size-sm-padding`. */
-export const componentSizeVar = (component: string, size: ComponentSizeName, key: string): string =>
-  `--we-theme-${component}-size-${size}-${kebab(key)}`;
+/**
+ * The variable a component override writes for one size: `--we-theme-button-size-sm-padding`, and
+ * for one size of one variant `--we-theme-card--today-size-sm-padding`.
+ */
+export const componentSizeVar = (component: string, size: ComponentSizeName, key: string, variant?: string): string =>
+  `--we-theme-${component}${variant ? `--${variant}` : ''}-size-${size}-${kebab(key)}`;
 
 /**
  * The name a component's stylesheet gives the size it is drawn at, for one key:

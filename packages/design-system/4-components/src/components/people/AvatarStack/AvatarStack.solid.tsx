@@ -1,6 +1,7 @@
 export type * from './AvatarStack.types';
 
-import { colorValueCss, tokenVar } from '@we/design-utils';
+import { colorValueCss, resolveBorderWidth, tokenVar } from '@we/design-utils';
+import { componentThemeVar } from '@we/tokens';
 import { createMemo, Index, Show } from 'solid-js';
 
 import type { AvatarInfo, AvatarStackProps } from './AvatarStack.types';
@@ -40,7 +41,12 @@ export function AvatarStack(props: AvatarStackProps) {
   const visible = createMemo(() => everyone().slice(0, props.max ?? 5));
   /** How many people the cap is hiding — the number the chip exists to stop swallowing. */
   const hidden = createMemo(() => everyone().length - visible().length);
-  const overlapPx = () => `${-(props.overlap ?? 8)}px`;
+  /*
+    The step back each face after the first takes: the caller's overlap, else the theme's gap for the
+    stack (a negative length overlaps), else 8px under the face before.
+  */
+  const overlapPx = () =>
+    props.overlap !== undefined ? `${-props.overlap}px` : `var(${componentThemeVar('avatar-stack', 'gap')}, -8px)`;
   const sizeVar = () => `var(--we-avatar-size-${props.size ?? 'xs'})`;
 
   return (
@@ -78,6 +84,8 @@ export function AvatarStack(props: AvatarStackProps) {
               icon={avatar().icon ?? ''}
               size={props.size ?? 'xs'}
               prop:ringColor={avatar().tone || ''}
+              bg={avatar().bg || undefined}
+              color={avatar().color || undefined}
               prop:ringWidth={props.ringWidth ?? ''}
               prop:edgeColor={props.edge ?? ''}
               prop:edgeWidth={props.edgeWidth ?? ''}
@@ -115,11 +123,13 @@ export function AvatarStack(props: AvatarStackProps) {
             color: 'var(--we-role-text)',
             'font-size': 'var(--we-font-size-100)',
             'font-weight': '600',
-            // The same band the faces carry, drawn the same way — inside — so the chip is their size.
-            // A role (`page`) as anywhere else, at the faces' width.
-            'box-shadow': props.edge
-              ? `inset 0 0 0 ${props.edgeWidth || '1.5px'} ${colorValueCss(props.edge, '')}`
-              : '',
+            // The same band the faces carry, drawn the same way — a border with the fill clipped inside
+            // it, so the chip is their size. A role (`page`) as anywhere else, at the faces' width.
+            'box-sizing': 'border-box',
+            border: props.edge
+              ? `${resolveBorderWidth(props.edgeWidth) || '1.5px'} solid ${colorValueCss(props.edge, '')}`
+              : undefined,
+            'background-clip': props.edge ? 'padding-box' : undefined,
           }}
         >
           +{hidden()}

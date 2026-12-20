@@ -179,7 +179,7 @@ const styles = css`
   }
 
   [part='input']::placeholder {
-    color: var(--we-role-text-faint);
+    color: var(--we-role-placeholder);
   }
 
   /* Visually hidden, still read: the description the inner control points at. */

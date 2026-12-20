@@ -96,6 +96,8 @@ export interface TypeStyle {
   stretch?: string;
   /** The slant: a standfirst or a masthead set in `'italic'`. `'normal'` sets a role upright. */
   fontStyle?: 'normal' | 'italic' | 'oblique';
+  /** A line on the words: a struck former price (`'line-through'`), or `'none'` to take one off. */
+  textDecoration?: 'none' | 'underline' | 'line-through' | 'overline';
   /** A colour role, kebab-case: `'accent-text'`. */
   color?: string;
   /**
@@ -115,6 +117,11 @@ export interface TypeStyle {
 export interface ComponentOverride {
   /** A fixed-height component's height, as a length: most useful per size (see `sizes`). */
   height?: string;
+  /**
+   * The least a component is wide, as a length or a size step: a badge's floor, which is its height
+   * (square at its narrowest) unless set.
+   */
+  minWidth?: string;
   /** A radius: a length or a radius token (`'0'`, `'pill'`). */
   radius?: string;
   /** Padding: a length, a space token, or a shorthand of either. */
@@ -209,9 +216,11 @@ export interface ComponentOverride {
   invalid?: ComponentStateOverride;
   /**
    * The same keys for one variant — `button: { variants: { soft: { borderWidth: '1.5px' } } }` —
-   * read ahead of the component's own.
+   * read ahead of the component's own. A variant may carry its own `sizes` (read by `card`) and its
+   * own `parts` (read by a component with parts: a compact switch's thumb), each ahead of the
+   * component's.
    */
-  variants?: Record<string, Omit<ComponentOverride, 'variants' | 'sizes' | 'parts'>>;
+  variants?: Record<string, ComponentVariantOverride>;
   /**
    * The same keys for one size — `button: { sizes: { sm: { padding: '0 10px', radius: '8px' } } }` —
    * read ahead of the component's own and behind a variant's. A design's small button is rarely the
@@ -229,6 +238,20 @@ export interface ComponentOverride {
 }
 
 /** What a theme can say about one part: the part keys, and the colours it takes when the component is on. */
+/**
+ * One variant's keys: the component's own, and for that variant its sizes and its parts.
+ *
+ * `card: { variants: { today: { sizes: { sm: { padding: '6px' } } } } }` is the small today card's
+ * room, ahead of the today card's and the small card's. Only `card` reads a variant's sizes: a
+ * primitive's sheet aliases one size per element, and a variant's would double them for every theme.
+ * `switch: { variants: { compact: { parts: { thumb: { width: '10px' } } } } }` is the compact switch's
+ * thumb, ahead of every switch's.
+ */
+export type ComponentVariantOverride = Omit<ComponentOverride, 'variants' | 'sizes' | 'parts'> & {
+  sizes?: Partial<Record<ComponentSizeName, Omit<ComponentOverride, 'variants' | 'sizes' | 'parts'>>>;
+  parts?: Record<string, ComponentPartOverride>;
+};
+
 export type ComponentPartOverride = Partial<Record<ComponentPartKey, string>> & {
   selected?: Partial<Record<ComponentPartKey, string>>;
 };
@@ -435,6 +458,7 @@ export type ThemeOverrides = {
   controlRadius?: string; // --we-theme-control-radius  (buttons, badges, tags)
   surfaceRadius?: string; // --we-theme-surface-radius  (modals, drawers, alerts, images, video, embeds)
   inputRadius?: string; // --we-theme-input-radius  (inputs, selects, textareas)
+  itemRadius?: string; // --we-theme-item-radius  (a list row's or menu entry's corners, `r: 'item'`)
 
   /**
    * --we-theme-avatar-radius (avatars, and anything else square by construction).

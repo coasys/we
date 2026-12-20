@@ -223,7 +223,7 @@ const styles = css`
   ${fieldSurface("[part='search']", ':focus-within')}
 
   [part='search']::placeholder {
-    color: var(--we-role-text-faint);
+    color: var(--we-role-placeholder);
   }
 
   /* Icon grid */

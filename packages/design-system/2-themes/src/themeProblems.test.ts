@@ -102,6 +102,25 @@ describe('themeProblems', () => {
     );
   });
 
+  it("checks a variant's sizes and parts, and finds them where nothing reads them", () => {
+    const theme: ThemeOverrides = {
+      components: {
+        card: { variants: { today: { sizes: { sm: { padding: '6px', fill: 'nowhere' } } } } },
+        switch: { variants: { compact: { parts: { thumb: { width: '10px', fill: 'nowhere' } } } } },
+        button: { variants: { soft: { sizes: { sm: { padding: '4px' } } } } },
+        slider: { variants: { thin: { parts: { track: { fill: 'accent' } } } } },
+      },
+    };
+    expect(paths(theme).sort()).toEqual(
+      [
+        'components.button.variants.soft.sizes',
+        'components.card.variants.today.sizes.sm.fill',
+        'components.slider.variants.thin.parts',
+        'components.switch.variants.compact.parts.thumb.fill',
+      ].sort(),
+    );
+  });
+
   it('finds nothing in any built-in theme', () => {
     for (const [name, preset] of Object.entries(THEME_PRESETS)) {
       expect(themeProblems(preset as ThemeOverrides), name).toEqual([]);

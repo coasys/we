@@ -61,7 +61,7 @@ const styles = css`
   [part='placeholder'] {
     flex: 1;
     font-size: var(--we-font-size-300);
-    color: var(--we-role-text-faint);
+    color: var(--we-role-placeholder);
   }
 
   [part='popover'] {

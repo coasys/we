@@ -467,6 +467,22 @@ describe("a box's dividers", () => {
   });
 });
 
+describe('a toggle of a variant', () => {
+  it('takes a variant a theme in reach names, and warns at one none does', () => {
+    for (const type of ['we-checkbox', 'we-radio', 'we-switch']) {
+      const component = type.slice('we-'.length);
+      const named = {
+        type: 'Column',
+        theme: { components: { [component]: { variants: { task: { gap: '4px' } } } } },
+        children: [{ type, props: { variant: 'task' } }],
+      } as unknown as SchemaNode;
+      expect(messages(named, 'warning'), type).toEqual([]);
+      const [warning] = messages({ type, props: { variant: 'task' } }, 'warning');
+      expect(warning, type).toContain(`components.${component}.variants.task`);
+    }
+  });
+});
+
 describe('a node in a slot', () => {
   it('takes slot beside its props, on any element', () => {
     for (const type of ['we-shape', 'we-icon', 'Row']) {
@@ -1232,6 +1248,14 @@ describe('a box shaped as a control', () => {
 
   it('says nothing about a box in the surface family', () => {
     expect(warnings(box([{ type: 'we-text', children: ['Note'] }], 'surface'))).toEqual([]);
+  });
+
+  it('points a row at the item family, which takes it without a word', () => {
+    const row = box([{ type: 'we-text', children: ['Inbox'] }]);
+    expect(warnings(row)[0]).toContain("r: 'item'");
+    const item = box([{ type: 'we-text', children: ['Inbox'] }], 'item');
+    expect(messages(item, 'warning')).toEqual([]);
+    expect(messages(item, 'error')).toEqual([]);
   });
 });
 

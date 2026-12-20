@@ -202,7 +202,7 @@ const styles = css`
   }
 
   [part='textarea']::placeholder {
-    color: var(--we-role-text-faint);
+    color: var(--we-role-placeholder);
   }
 `;
 

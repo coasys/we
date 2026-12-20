@@ -80,6 +80,11 @@ const styles = css`
     white-space: nowrap;
   }
 
+  /* Every field's placeholder is the one role, where the browser's own grey stood here. */
+  input[part='display']::placeholder {
+    color: var(--we-role-placeholder);
+  }
+
   /* Neither icon is what should give way when the field runs out of room. */
   [part='clear'],
   [part='input-wrapper'] > we-icon {

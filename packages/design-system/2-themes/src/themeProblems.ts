@@ -20,6 +20,8 @@ import {
   type ThemeScaleName,
   TYPE_ROLES,
   typeRoleNameProblem,
+  VARIANT_PART_COMPONENTS,
+  VARIANT_SIZE_COMPONENTS,
 } from '@we/tokens';
 
 import {
@@ -154,6 +156,35 @@ export function themeNames(theme: ThemeOverrides): ThemeNames {
   return { colors: namedColours(theme), typeRoles, variants };
 }
 
+/** Each size's keys, as a component's own are checked. */
+function checkSizes(at: string, sizes: ComponentOverride['sizes'], out: ThemeProblem[]): void {
+  for (const [size, keys] of Object.entries(sizes ?? {})) if (keys) checkComponent(`${at}.sizes.${size}`, keys, out);
+}
+
+/** Each part's colours, at rest and on. */
+function checkParts(component: string, at: string, parts: ComponentOverride['parts'], out: ThemeProblem[]): void {
+  for (const [part, keys] of Object.entries(parts ?? {})) {
+    // A part paints its fill as a background, so it may be a gradient, at rest and on — except
+    // where the fill is a stop in a gradient the part draws itself.
+    const takesGradient = partFillTakesGradient(component, part);
+    const isPartColour = (key: string, value: string) =>
+      isColour(value) || (key === 'fill' && takesGradient && gradientValue(value) !== undefined);
+    const problem = (key: string, value: string) =>
+      key === 'fill' && !takesGradient && gradientValue(value)
+        ? `"${value}" is a gradient, and this part's fill is a colour stop in a gradient of its own: give it a colour`
+        : `"${value}" ${COLOUR}`;
+    for (const [key, value] of Object.entries(keys ?? {})) {
+      if (key === 'selected') {
+        for (const [k, v] of Object.entries((value as Record<string, string>) ?? {}))
+          if (['fill', 'text', 'border'].includes(k) && v && !isPartColour(k, v))
+            out.push({ path: `${at}.parts.${part}.selected.${k}`, problem: problem(k, v) });
+      } else if (['fill', 'text', 'border'].includes(key) && typeof value === 'string' && !isPartColour(key, value)) {
+        out.push({ path: `${at}.parts.${part}.${key}`, problem: problem(key, value) });
+      }
+    }
+  }
+}
+
 /** Every value in `theme` that would be dropped or would draw nothing, with where it is. */
 export function themeProblems(theme: ThemeOverrides): ThemeProblem[] {
   const out: ThemeProblem[] = [];
@@ -183,30 +214,29 @@ export function themeProblems(theme: ThemeOverrides): ThemeProblem[] {
     if (!override) continue;
     const at = `components.${name}`;
     checkComponent(at, override, out);
-    for (const [variant, keys] of Object.entries(override.variants ?? {}))
-      if (keys) checkComponent(`${at}.variants.${variant}`, keys, out);
-    for (const [size, keys] of Object.entries(override.sizes ?? {}))
-      if (keys) checkComponent(`${at}.sizes.${size}`, keys, out);
-    for (const [part, keys] of Object.entries(override.parts ?? {})) {
-      // A part paints its fill as a background, so it may be a gradient, at rest and on — except
-      // where the fill is a stop in a gradient the part draws itself.
-      const takesGradient = partFillTakesGradient(name, part);
-      const isPartColour = (key: string, value: string) =>
-        isColour(value) || (key === 'fill' && takesGradient && gradientValue(value) !== undefined);
-      const problem = (key: string, value: string) =>
-        key === 'fill' && !takesGradient && gradientValue(value)
-          ? `"${value}" is a gradient, and this part's fill is a colour stop in a gradient of its own: give it a colour`
-          : `"${value}" ${COLOUR}`;
-      for (const [key, value] of Object.entries(keys ?? {})) {
-        if (key === 'selected') {
-          for (const [k, v] of Object.entries((value as Record<string, string>) ?? {}))
-            if (['fill', 'text', 'border'].includes(k) && v && !isPartColour(k, v))
-              out.push({ path: `${at}.parts.${part}.selected.${k}`, problem: problem(k, v) });
-        } else if (['fill', 'text', 'border'].includes(key) && typeof value === 'string' && !isPartColour(key, value)) {
-          out.push({ path: `${at}.parts.${part}.${key}`, problem: problem(key, value) });
-        }
-      }
+    for (const [variant, keys] of Object.entries(override.variants ?? {})) {
+      if (!keys) continue;
+      const here = `${at}.variants.${variant}`;
+      checkComponent(here, keys, out);
+      checkSizes(here, keys.sizes, out);
+      checkParts(name, here, keys.parts, out);
+      if (keys.sizes && Object.keys(keys.sizes).length > 0 && !VARIANT_SIZE_COMPONENTS.includes(name))
+        out.push({
+          path: `${here}.sizes`,
+          problem: `is not read: only ${VARIANT_SIZE_COMPONENTS.join(', ')} reads a variant's sizes. Give the keys in ${at}.sizes, for every ${name} of that size`,
+        });
+      if (
+        keys.parts &&
+        Object.keys(keys.parts).length > 0 &&
+        !(VARIANT_PART_COMPONENTS as readonly string[]).includes(name)
+      )
+        out.push({
+          path: `${here}.parts`,
+          problem: `is not read: a variant's parts reach ${VARIANT_PART_COMPONENTS.join(', ')}, whose element names its variant. Give them in ${at}.parts, for every ${name}`,
+        });
     }
+    checkSizes(at, override.sizes, out);
+    checkParts(name, at, override.parts, out);
   }
 
   // Its type roles, the built-in ones and those it names for itself, on either side too.

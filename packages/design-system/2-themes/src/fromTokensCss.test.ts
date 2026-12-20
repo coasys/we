@@ -179,6 +179,7 @@ const SAMPLES: Record<keyof typeof THEME_SETTINGS, unknown> = {
   peersGap: '12px',
   groupGap: '16px',
   regionGap: '24px',
+  itemRadius: '5px',
   itemPaddingX: '12px',
   itemPaddingY: '6px',
   barPaddingX: '16px',

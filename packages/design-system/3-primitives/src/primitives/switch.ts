@@ -223,6 +223,12 @@ export default class Switch extends DesignSystemElement {
 
   @property({ type: String }) value = '';
   @property({ type: String, reflect: true }) size: ComponentSize = 'md';
+  /**
+   * A kind of switch the theme names: `components.switch.variants.<name>` (`'compact'`, a settings
+   * row's small switch), its keys and its `parts` ahead of every switch's. A switch has no built-in
+   * variants; a name the theme does not give draws the plain switch.
+   */
+  @property({ type: String, reflect: true }) variant = '';
   @property({ type: String }) labelOff = '';
   @property({ type: String }) labelOn = '';
   @property({ type: Object }) styles?: Record<string, string | number | undefined>;

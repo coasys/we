@@ -367,6 +367,12 @@ export const role = {
   textSelectionText: 'currentcolor',
   /** The text cursor in a field. The text's own colour by default, as browsers draw it. */
   caret: 'currentcolor',
+  /**
+   * A field's placeholder: the words in an empty input, textarea, select or picker that say what
+   * goes there. The faint text by default, as every field drew it; a design whose placeholders are
+   * its muted grey, or a browser's own, pins it here once for every field.
+   */
+  placeholder: 'var(--we-role-text-faint)',
 
   /**
    * The lifted state of a *well* — an input, a textarea, a select trigger.

@@ -42,6 +42,7 @@ import {
   space,
   textLength,
   THEME_SCALES,
+  themeFamily,
   type ThemeScaleName,
   themeScaleSteps,
   themeScaleVar,
@@ -118,11 +119,14 @@ export function namedColours(theme: ThemeOverrides): Set<string> {
 }
 
 /** The shape families a radius may name instead of a size, as the DS `r` prop accepts. */
-export const RADIUS_FAMILIES = ['control', 'surface', 'input', 'avatar', 'media'];
+export const RADIUS_FAMILIES: string[] = Object.entries(themeFamily).flatMap(([name, axes]) =>
+  'radius' in axes ? [name] : [],
+);
 
 const resolveCorner = (value: string): string => {
   if (has(radius, value)) return `var(--we-radius-${value})`;
-  if (RADIUS_FAMILIES.includes(value)) return `var(--we-theme-${value === 'media' ? 'surface' : value}-radius)`;
+  const family = (themeFamily as Record<string, { radius?: { var: string } }>)[value]?.radius;
+  if (family) return `var(${family.var})`;
   return value;
 };
 
@@ -159,6 +163,7 @@ const TYPE_VALUE: Record<TypeRoleKey, (value: string) => string> = {
   textTransform: (v) => v,
   stretch: (v) => v,
   fontStyle: (v) => v,
+  textDecoration: (v) => v,
   color: roleColor,
 };
 
@@ -327,6 +332,7 @@ export const COMPONENT_TYPE_PROPERTIES: Record<string, TypeRoleKey> = {
   textTransform: 'textTransform',
   fontStretch: 'stretch',
   fontStyle: 'fontStyle',
+  textDecoration: 'textDecoration',
 };
 
 function writeOverride(
@@ -340,6 +346,7 @@ function writeOverride(
     if (value !== undefined && value !== '') into[name(key)] = value;
   };
   set('height', override.height);
+  set('minWidth', override.minWidth && resolveSize(override.minWidth));
   set('radius', override.radius && resolveRadius(override.radius));
   set('padding', override.padding && resolveSpace(override.padding));
   set('gap', override.gap && resolveSpace(override.gap));
@@ -490,7 +497,12 @@ const partValue = (key: ComponentPartKey, value: string, gradient = false): stri
  * `--we-theme-switch__thumb-fill`. Only the parts and keys `COMPONENT_PARTS` lists, which are the ones
  * a part reads; the validator reports the rest.
  */
-function writeParts(component: string, parts: ComponentOverride['parts'], into: Record<string, string>): void {
+function writeParts(
+  component: string,
+  parts: ComponentOverride['parts'],
+  into: Record<string, string>,
+  variant?: string,
+): void {
   const table = (
     COMPONENT_PARTS as Record<string, Record<string, { keys: readonly string[]; selected: readonly string[] }>>
   )[component];
@@ -502,12 +514,21 @@ function writeParts(component: string, parts: ComponentOverride['parts'], into: 
     const gradient = partFillTakesGradient(component, part);
     for (const key of known.keys) {
       const value = override[key as ComponentPartKey];
-      if (value) into[componentPartVar(component, part, key)] = partValue(key as ComponentPartKey, value, gradient);
+      if (value)
+        into[componentPartVar(component, part, key, false, variant)] = partValue(
+          key as ComponentPartKey,
+          value,
+          gradient,
+        );
     }
     for (const key of known.selected) {
       const value = override.selected?.[key as ComponentPartKey];
       if (value)
-        into[componentPartVar(component, part, key, true)] = partValue(key as ComponentPartKey, value, gradient);
+        into[componentPartVar(component, part, key, true, variant)] = partValue(
+          key as ComponentPartKey,
+          value,
+          gradient,
+        );
     }
   }
 }
@@ -540,16 +561,32 @@ export function writeComponentOverrides(theme: ThemeOverrides, into: Record<stri
     writeParts(component, parts, into);
     for (const [variant, variantOverride] of Object.entries(variants ?? {})) {
       if (variantOverride && /^[a-z][a-z0-9-]*$/.test(variant)) {
-        writeOverride(component, variantOverride, variant, into);
-        writeAddedBorderStyle(component, variantOverride, variant, into);
+        const { sizes: variantSizes, parts: variantParts, ...variantOwn } = variantOverride;
+        writeOverride(component, variantOwn, variant, into);
+        writeAddedBorderStyle(component, variantOwn, variant, into);
+        writeParts(component, variantParts, into, variant);
+        writeSizes(component, variantSizes, into, variant);
       }
     }
-    // `sizes.sm` → `--we-theme-button-size-sm-padding`, which the component's sheet aliases to the
-    // size it is drawn at (see `componentSizeAliases` in @we/tokens).
-    for (const size of COMPONENT_SIZES) {
-      const sizeOverride = sizes?.[size];
-      if (sizeOverride)
-        writeOverride(component, sizeOverride, undefined, into, (key) => componentSizeVar(component, size, key));
-    }
+    writeSizes(component, sizes, into);
+  }
+}
+
+/**
+ * `sizes.sm` → `--we-theme-button-size-sm-padding`, which the component's sheet aliases to the size
+ * it is drawn at (see `componentSizeAliases` in @we/tokens); a variant's
+ * `--we-theme-card--today-size-sm-padding`, which a card names in its chain (see `themedChain` in
+ * @we/components).
+ */
+function writeSizes(
+  component: string,
+  sizes: ComponentOverride['sizes'],
+  into: Record<string, string>,
+  variant?: string,
+): void {
+  for (const size of COMPONENT_SIZES) {
+    const sizeOverride = sizes?.[size];
+    if (sizeOverride)
+      writeOverride(component, sizeOverride, undefined, into, (key) => componentSizeVar(component, size, key, variant));
   }
 }

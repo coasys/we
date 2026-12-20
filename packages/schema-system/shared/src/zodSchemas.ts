@@ -62,6 +62,7 @@ const zTypeStyle = z
     textTransform: z.enum(['none', 'uppercase', 'lowercase', 'capitalize']).optional(),
     stretch: z.string().optional(),
     fontStyle: z.enum(['normal', 'italic', 'oblique']).optional(),
+    textDecoration: z.enum(['none', 'underline', 'line-through', 'overline']).optional(),
     color: z.string().optional(),
     levels: z
       .partialRecord(
@@ -88,6 +89,7 @@ const componentStateShape = {
 const zComponentState = z.object(componentStateShape).strict().optional();
 const componentOverrideShape = {
   height: z.string().optional(),
+  minWidth: z.string().optional(),
   radius: z.string().optional(),
   padding: z.string().optional(),
   gap: z.string().optional(),
@@ -130,12 +132,18 @@ const partKeysShape = Object.fromEntries(COMPONENT_PART_KEYS.map((key) => [key, 
   z.ZodOptional<z.ZodString>
 >;
 const zComponentPart = z.object({ ...partKeysShape, selected: z.object(partKeysShape).strict().optional() }).strict();
+const zComponentSizes = z.partialRecord(z.enum(COMPONENT_SIZES), z.object(componentOverrideShape).strict()).optional();
+const zComponentParts = z.record(z.string(), zComponentPart).optional();
+// A variant's keys, and its own sizes and parts, each ahead of the component's.
+const zComponentVariant = z
+  .object({ ...componentOverrideShape, sizes: zComponentSizes, parts: zComponentParts })
+  .strict();
 const zComponentOverride = z
   .object({
     ...componentOverrideShape,
-    parts: z.record(z.string(), zComponentPart).optional(),
-    variants: z.record(z.string().regex(/^[a-z][a-z0-9-]*$/), z.object(componentOverrideShape).strict()).optional(),
-    sizes: z.partialRecord(z.enum(COMPONENT_SIZES), z.object(componentOverrideShape).strict()).optional(),
+    parts: zComponentParts,
+    variants: z.record(z.string().regex(/^[a-z][a-z0-9-]*$/), zComponentVariant).optional(),
+    sizes: zComponentSizes,
   })
   .strict();
 
@@ -333,6 +341,7 @@ const themeParameterShape = {
   peersGap: z.string().optional(),
   groupGap: z.string().optional(),
   regionGap: z.string().optional(),
+  itemRadius: z.string().optional(),
   itemPaddingX: z.string().optional(),
   itemPaddingY: z.string().optional(),
   barPaddingX: z.string().optional(),

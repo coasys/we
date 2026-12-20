@@ -120,6 +120,7 @@ describe('a node-scoped theme', () => {
       controlRadius: '999px',
       surfaceRadius: '20px',
       inputRadius: '14px',
+      itemRadius: '6px',
       avatarRadius: '999px',
       borderWidth: '1px',
       stateDuration: '120ms',
@@ -200,6 +201,21 @@ describe('a node-scoped theme', () => {
     };
     expect(validateStructure(themed(theme)).errors).toEqual([]);
     expect(validateStructure(themed({ components: { button: { type: 'kicker' } } })).valid).toBe(false);
+  });
+
+  it("accepts a variant's own sizes and parts where a component reads them, and refuses them elsewhere", () => {
+    const theme = {
+      components: {
+        card: { variants: { today: { sizes: { sm: { padding: '6px' } } } } },
+        switch: { variants: { compact: { parts: { thumb: { width: '10px' } } } } },
+      },
+    };
+    expect(validateStructure(themed(theme)).errors).toEqual([]);
+    const elsewhere = validateStructure(
+      themed({ components: { button: { variants: { soft: { sizes: { sm: { padding: '4px' } } } } } } }),
+    );
+    expect(elsewhere.valid).toBe(false);
+    expect(JSON.stringify(elsewhere.errors)).toContain('components.button.variants.soft.sizes');
   });
 
   it('refuses a value the theme writer would drop, saying where and why', () => {

@@ -139,6 +139,11 @@ const styles = css`
     color: inherit;
   }
 
+  /* A searchable select's placeholder, as the closed one's (see data-placeholder below). */
+  input[part='native']::placeholder {
+    color: var(--we-role-placeholder);
+  }
+
   [part='toggle'] {
     all: unset;
     display: flex;
@@ -198,7 +203,7 @@ const styles = css`
 
   /* A placeholder reads as absent text, not as a value. */
   [part='value'][data-placeholder] {
-    color: var(--we-role-text-faint);
+    color: var(--we-role-placeholder);
   }
 
   /*

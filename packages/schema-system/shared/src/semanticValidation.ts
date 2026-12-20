@@ -956,14 +956,16 @@ function walkNode(
    * create-space dialog's note, a task's waiting line wrapped across two lines as one capsule. Every
    * box that rightly takes the shape — a segmented switch, a toolbar, a removable chip — holds a
    * control, and none of the wrong ones did, which is the whole test. A box inside a sheet is
-   * `r: 'surface'`; a note is a `we-alert`.
+   * `r: 'surface'`; a row in a list or a nav is `r: 'item'`, the item family's own corners; a note
+   * is a `we-alert`.
    */
   if (CONTROL_SHAPED_BOXES.has(type) && (n.props as { r?: unknown } | undefined)?.r === 'control' && !holdsControl(n)) {
     errors.push({
       path: `${path}.props.r`,
       message:
         `This ${type} takes the control family's corners (r: 'control') but holds nothing to press, so a theme with ` +
-        `pill-shaped buttons makes it a pill. A box inside a sheet is r: 'surface'; a note is a we-alert.`,
+        `pill-shaped buttons makes it a pill. A row in a list or a nav is r: 'item'; a box inside a sheet is ` +
+        `r: 'surface'; a note is a we-alert.`,
       severity: 'warning',
     });
   }

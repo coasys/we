@@ -132,7 +132,51 @@ describe('a ring is a claim, so it is only made when somebody asks', () => {
     const chip = [...host!.querySelectorAll('div')].find(
       (d) => d.children.length === 0 && d.textContent?.trim() === '+1',
     )!;
-    expect(chip.getAttribute('style')).toContain('box-shadow: inset 0 0 0 3px var(--we-role-page)');
+    expect(chip.style.border).toBe('3px solid var(--we-role-page)');
+    expect(chip.style.backgroundClip).toBe('padding-box');
+  });
+
+  it("takes a border-width step as the band's width on the count", () => {
+    mount({ avatars: [{ hash: 'a' }, { hash: 'b' }], max: 1, edge: 'page', edgeWidth: '200' });
+    const chip = [...host!.querySelectorAll('div')].find((d) => d.textContent?.trim() === '+1' && !d.children.length)!;
+    expect(chip.style.border).toBe('var(--we-border-width-200) solid var(--we-role-page)');
+  });
+});
+
+describe("each person's colour", () => {
+  const face = (i: number) =>
+    host!.querySelectorAll('we-avatar')[i] as HTMLElement & { ringColor?: string; bg?: string; color?: string };
+
+  it('takes a ring in any colour a template can write, not only a status tone', () => {
+    mount({
+      avatars: [
+        { hash: 'a', tone: 'teal' },
+        { hash: 'b', tone: 'person-rose' },
+      ],
+    });
+    expect(face(0).ringColor).toBe('teal');
+    expect(face(1).ringColor).toBe('person-rose');
+  });
+
+  it("hands each face its own disc and letters, and leaves the rest to the avatar's own", () => {
+    mount({ avatars: [{ hash: 'a', bg: 'person-rose', color: 'text' }, { hash: 'b' }] });
+    expect(face(0).bg).toBe('person-rose');
+    expect(face(0).color).toBe('text');
+    expect(face(1).bg).toBeFalsy();
+  });
+});
+
+describe('how far the faces overlap', () => {
+  const steps = () =>
+    Array.from((host!.firstElementChild as HTMLElement).children).map((c) => (c as HTMLElement).style.marginLeft);
+
+  it("is the theme's gap for the stack, else 8px, unless the caller says", () => {
+    mount({ avatars: [{ hash: 'a' }, { hash: 'b' }] });
+    expect(steps()).toEqual(['0px', 'var(--we-theme-avatar-stack-gap, -8px)']);
+    dispose?.();
+    host?.remove();
+    mount({ avatars: [{ hash: 'a' }, { hash: 'b' }], overlap: 12 });
+    expect(steps()).toEqual(['0px', '-12px']);
   });
 });
 

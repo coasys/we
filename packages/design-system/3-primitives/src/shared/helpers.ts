@@ -54,6 +54,7 @@ import {
   COMPONENT_THEME_STATES,
   componentChain,
   type ComponentChosenState,
+  componentPartVar,
   componentSizeAliases,
   componentSizedVar,
   componentThemeVar,
@@ -68,12 +69,15 @@ import {
   surfaceImageRoleOf,
   surfaceImageVar,
   surfaceRoleVariables,
+  themedParts,
   type Tier,
   TIERS,
   toneVariables,
   type TypeRoleKey,
   type TypeRoleName,
   typeRoleRead,
+  VARIANT_PART_COMPONENTS,
+  variantPartVar,
 } from '@we/tokens';
 
 /**
@@ -1065,6 +1069,14 @@ const THEMED_KEYS: ThemedKey[] = [
     value: (p) => (typeof p.height === 'string' && p.height !== '' ? p.height : undefined),
     explicit: (raw) => raw.height !== undefined,
   },
+  // The least it is wide: a badge's floor, square at its narrowest, which a design draws wider.
+  {
+    prop: 'minWidth',
+    suffix: 'min-width',
+    key: 'minWidth',
+    value: (p) => (typeof p.minWidth === 'string' && p.minWidth !== '' ? p.minWidth : undefined),
+    explicit: (raw) => raw.minWidth !== undefined,
+  },
   {
     prop: 'bg',
     suffix: 'bg',
@@ -1167,11 +1179,13 @@ const THEMED_KEYS: ThemedKey[] = [
     value: (p) => p.fontStyle,
     explicit: (raw) => raw.fontStyle !== undefined,
   },
-  // A line on the words: a design's links drawn underlined, which the theme says once for all of them.
+  // A line on the words: a design's links drawn underlined, which the theme says once for all of them,
+  // or a type role's (a struck former price, `typeStyles.wasPrice.textDecoration`).
   {
     prop: 'textDecoration',
     suffix: 'text-decoration',
     key: 'textDecoration',
+    roleKey: 'textDecoration',
     value: (p) => p.textDecoration,
     explicit: (raw) => raw.textDecoration !== undefined,
   },
@@ -1397,6 +1411,17 @@ function themeFillImage(
   );
 }
 
+/** Each part key a component's variant may give, as `[part, key, selected]` (see `VARIANT_PART_COMPONENTS`). */
+function variantPartKeys(componentName: string): [string, string, boolean][] {
+  if (!(VARIANT_PART_COMPONENTS as readonly string[]).includes(componentName)) return [];
+  return themedParts()
+    .filter((p) => p.component === componentName)
+    .flatMap(({ part, keys, selected }) => [
+      ...keys.map((key): [string, string, boolean] => [part, key, false]),
+      ...selected.map((key): [string, string, boolean] => [part, key, true]),
+    ]);
+}
+
 function applyComponentTheme(
   el: HTMLElement,
   componentName: string,
@@ -1424,6 +1449,13 @@ function applyComponentTheme(
     `--we-${componentName}-variant-icon-size`,
     variant ? `var(${componentThemeVar(componentName, 'iconSize', variant)})` : undefined,
   );
+  // The variant's parts (a compact switch's thumb), which the sheet reads ahead of the part's own.
+  for (const [part, key, selected] of variantPartKeys(componentName))
+    setProperty(
+      el,
+      variantPartVar(componentName, part, key, selected),
+      variant ? `var(${componentPartVar(componentName, part, key, selected, variant)})` : undefined,
+    );
   // A field drawn by an inner part takes its fill, shadow and border there (see `fieldPart`).
   const fieldPart = COMPONENT_CASCADE[componentName]?.fieldPart === true;
   if (fieldPart) {
@@ -2031,6 +2063,9 @@ export function getStaticDSStyles(
     `display: var(${p}host-display, flex);`,
     ...VARIANT_AXES.map((axis) => `${p}variant-${axis}: initial;`),
     `${p}variant-icon-size: initial;`,
+    ...variantPartKeys(componentName).map(
+      ([part, key, selected]) => `${variantPartVar(componentName, part, key, selected)}: initial;`,
+    ),
     ...(COMPONENT_CASCADE[componentName]?.fieldPart
       ? [
           ...FIELD_VARIANT_KEYS.map((key) => `${p}variant-${key}: initial;`),

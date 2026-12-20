@@ -96,6 +96,11 @@ const styles = css`
     margin: 0;
   }
 
+  /* Every field's placeholder is the one role, where the browser's own grey stood here. */
+  input[part='native']::placeholder {
+    color: var(--we-role-placeholder);
+  }
+
   [part='stepper'] {
     all: unset;
     display: inline-flex;

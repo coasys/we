@@ -132,6 +132,12 @@ export default class Radio extends DesignSystemElement {
 
   @property({ type: String, reflect: true }) value = '';
   @property({ type: String, reflect: true }) size: ComponentSize = 'md';
+  /**
+   * A kind of radio the theme names: `components.radio.variants.<name>` (`'card'`, a choice drawn
+   * as a tile's mark), its keys and its `parts` ahead of every radio's. A radio has no built-in
+   * variants; a name the theme does not give draws the plain radio.
+   */
+  @property({ type: String, reflect: true }) variant = '';
   @property({ type: Object }) styles?: Record<string, string | number | undefined>;
 
   static getDefaultProps() {

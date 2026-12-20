@@ -23,7 +23,7 @@ beforeAll(async () => {
         "export * from './src/index.ts';",
         "export { applyThemeVars, clearThemeVars } from '../2-themes/src/themeStyles.ts';",
         "export { dividersSheet, dividersStyle, dividersValue } from '../utils/src/dividers.ts';",
-        "export { Card, AvatarStack } from '../4-components/dist/solid/index.js';",
+        "export { Card, AvatarStack, Row } from '../4-components/dist/solid/index.js';",
         "export { render } from 'solid-js/web';",
         "export { createComponent } from 'solid-js';",
         // The sheet the app puts in the document for a layout component's states and tiers.
@@ -310,5 +310,194 @@ describe("a dismissible tag's gap", () => {
       const theme = { components: { tag: { ...shopTag, gap } } };
       expect(await measure('<we-tag dismissible>Daypacks</we-tag>', theme, 'we-tag', room), gap).toBe(px);
     }
+  });
+});
+
+describe("a type role's line on the words", () => {
+  it('strikes a former price set as a role of its own, in we-text and in a component that names it', async () => {
+    const theme = {
+      typeStyles: { wasPrice: { textDecoration: 'line-through', color: 'text-muted' } },
+      components: { badge: { type: 'was-price' } },
+    };
+    const line = "return getComputedStyle(part('base')).textDecorationLine;";
+    expect(await measure('<we-text variant="was-price">$120</we-text>', theme, 'we-text', line)).toBe('line-through');
+    expect(await measure('<we-badge>$120</we-badge>', theme, 'we-badge', line)).toBe('line-through');
+    // A role that says nothing of it draws none.
+    expect(await measure('<we-text variant="caption">$120</we-text>', theme, 'we-text', line)).toBe('none');
+  });
+});
+
+describe("a field's placeholder", () => {
+  const read = `return {
+    input: getComputedStyle(part('input'), '::placeholder').color,
+    faint: colour('var(--we-role-text-faint)'),
+  };`;
+
+  it('is the faint text where the theme says nothing', async () => {
+    const got = await measure<{ input: string; faint: string }>(
+      '<we-input placeholder="Search"></we-input>',
+      {},
+      'we-input',
+      read,
+    );
+    expect(got.input).toBe(got.faint);
+  });
+
+  it("is the theme's placeholder role in every field", async () => {
+    const theme = { roles: { placeholder: 'rgb(1, 99, 2)' } };
+    const pseudo = (name: string, partName: string) =>
+      `return getComputedStyle(el.shadowRoot.querySelector('[part=${partName}]'), '::placeholder').color;`;
+    expect(await measure('<we-input placeholder="a"></we-input>', theme, 'we-input', pseudo('input', 'input'))).toBe(
+      'rgb(1, 99, 2)',
+    );
+    expect(
+      await measure(
+        '<we-textarea placeholder="a"></we-textarea>',
+        theme,
+        'we-textarea',
+        pseudo('textarea', 'textarea'),
+      ),
+    ).toBe('rgb(1, 99, 2)');
+    expect(
+      await measure(
+        '<we-number-input placeholder="a"></we-number-input>',
+        theme,
+        'we-number-input',
+        pseudo('n', 'native'),
+      ),
+    ).toBe('rgb(1, 99, 2)');
+    expect(await measure('<we-date-picker></we-date-picker>', theme, 'we-date-picker', pseudo('d', 'display'))).toBe(
+      'rgb(1, 99, 2)',
+    );
+    expect(
+      await measure(
+        '<we-select placeholder="Pick one"></we-select>',
+        theme,
+        'we-select',
+        "return getComputedStyle(part('value')).color;",
+      ),
+    ).toBe('rgb(1, 99, 2)');
+  });
+});
+
+describe('an avatar stack', () => {
+  it("overlaps its faces by the theme's gap for it, and colours each person's disc", async () => {
+    const theme = { roles: { personRose: 'rgb(250, 200, 200)' }, components: { 'avatar-stack': { gap: '-9px' } } };
+    const got = await drawSolid<{ overlap: number; disc: string }>(
+      'AvatarStack',
+      { avatars: [{ initials: 'AK', bg: 'person-rose' }, { initials: 'LM' }], size: 'md' },
+      theme,
+      `const [a, b] = el.querySelectorAll('we-avatar');
+       return {
+         overlap: Math.round(a.getBoundingClientRect().right - b.getBoundingClientRect().left),
+         disc: getComputedStyle(a.shadowRoot.querySelector('[part=base]')).backgroundColor,
+       };`,
+    );
+    expect(got).toEqual({ overlap: 9, disc: 'rgb(250, 200, 200)' });
+  });
+});
+
+describe("a badge's least width", () => {
+  const minWidth = 'return getComputedStyle(el).minWidth;';
+
+  it('is its height unless the theme sets one, for every badge, a variant or a size', async () => {
+    const height = await measure<string>(
+      '<we-badge>3</we-badge>',
+      {},
+      'we-badge',
+      'return getComputedStyle(el).height;',
+    );
+    expect(await measure('<we-badge>3</we-badge>', {}, 'we-badge', minWidth)).toBe(height);
+    expect(
+      await measure('<we-badge>3</we-badge>', { components: { badge: { minWidth: '30px' } } }, 'we-badge', minWidth),
+    ).toBe('30px');
+    const theme = {
+      components: {
+        badge: { minWidth: '30px', sizes: { sm: { minWidth: '24px' } }, variants: { count: { minWidth: '40px' } } },
+      },
+    };
+    expect(await measure('<we-badge size="sm">3</we-badge>', theme, 'we-badge', minWidth)).toBe('24px');
+    expect(await measure('<we-badge variant="count" size="sm">3</we-badge>', theme, 'we-badge', minWidth)).toBe('40px');
+  });
+});
+
+describe("a row's corners", () => {
+  const corner = 'return getComputedStyle(el).borderTopLeftRadius;';
+
+  it("are the item family's, step 300 unless the theme sets them", async () => {
+    const step = await measure<string>(
+      '<div id="probe" style="border-radius: var(--we-radius-300)"></div>',
+      {},
+      '#probe',
+      corner,
+    );
+    expect(await drawSolid('Row', { r: 'item' }, {}, corner)).toBe(step);
+    expect(await drawSolid('Row', { r: 'item' }, { itemRadius: '7px' }, corner)).toBe('7px');
+    // Pill-shaped buttons leave a row alone.
+    expect(await drawSolid('Row', { r: 'item' }, { itemRadius: '7px', controlRadius: '999px' }, corner)).toBe('7px');
+  });
+
+  it("may be named as a component's corner in a theme", async () => {
+    const theme = { itemRadius: '5px', components: { card: { radius: 'item' } } };
+    expect(await drawSolid('Card', {}, theme, corner)).toBe('5px');
+  });
+});
+
+describe("a card variant's sizes", () => {
+  it("are read ahead of the variant's own and the size's", async () => {
+    const theme = {
+      components: {
+        card: {
+          sizes: { sm: { padding: '9px' } },
+          variants: { today: { padding: '7px', sizes: { sm: { padding: '5px' } } } },
+        },
+      },
+    };
+    const padding = 'return getComputedStyle(el).paddingTop;';
+    expect(await drawSolid('Card', { variant: 'today', size: 'sm' }, theme, padding)).toBe('5px');
+    expect(await drawSolid('Card', { variant: 'today', size: 'md' }, theme, padding)).toBe('7px');
+    expect(await drawSolid('Card', { size: 'sm' }, theme, padding)).toBe('9px');
+  });
+});
+
+describe('a toggle of a variant', () => {
+  const theme = {
+    components: {
+      switch: { parts: { thumb: { width: '14px' } }, variants: { compact: { parts: { thumb: { width: '10px' } } } } },
+      checkbox: {
+        variants: { task: { parts: { control: { radius: '50%' } }, gap: '20px' } },
+      },
+      radio: { variants: { tile: { parts: { dot: { fill: 'rgb(200, 0, 0)' } } } } },
+    },
+  };
+
+  it("draws the variant's parts ahead of every one's, and only on that variant", async () => {
+    const thumb = "return Math.round(part('thumb').getBoundingClientRect().width);";
+    expect(await measure('<we-switch variant="compact"></we-switch>', theme, 'we-switch', thumb)).toBe(10);
+    expect(await measure('<we-switch></we-switch>', theme, 'we-switch', thumb)).toBe(14);
+    const corner = "return getComputedStyle(part('control')).borderTopLeftRadius;";
+    expect(await measure('<we-checkbox variant="task">Do</we-checkbox>', theme, 'we-checkbox', corner)).toBe('50%');
+    expect(await measure('<we-checkbox>Do</we-checkbox>', theme, 'we-checkbox', corner)).not.toBe('50%');
+    const dot = "return getComputedStyle(part('dot')).backgroundColor;";
+    expect(await measure('<we-radio variant="tile" checked>A</we-radio>', theme, 'we-radio', dot)).toBe(
+      'rgb(200, 0, 0)',
+    );
+  });
+
+  it("takes the variant's own keys, as every themed component does", async () => {
+    const gap = "return getComputedStyle(part('base')).gap;";
+    expect(await measure('<we-checkbox variant="task">Do</we-checkbox>', theme, 'we-checkbox', gap)).toBe('20px');
+  });
+
+  it('keeps a variant to itself, past a toggle of the same kind around it', async () => {
+    const corner = "return getComputedStyle(el.shadowRoot.querySelector('[part=control]')).borderTopLeftRadius;";
+    expect(
+      await measure(
+        '<we-checkbox variant="task"><we-checkbox id="inner">Do</we-checkbox></we-checkbox>',
+        theme,
+        '#inner',
+        corner,
+      ),
+    ).not.toBe('50%');
   });
 });
