@@ -25,6 +25,7 @@ import { tierQuery } from './surface';
 
 export * from './color';
 export * from './colorValue';
+export * from './dividers';
 export * from './fileHold';
 export * from './hoverGroups';
 export * from './propValues';

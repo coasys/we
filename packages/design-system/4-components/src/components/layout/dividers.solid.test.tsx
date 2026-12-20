@@ -1,0 +1,67 @@
+/**
+ * `dividers` on a box: the attribute the dividers sheet draws from, on the side facing the previous
+ * child, and the sheet itself, put in the document once. The drawing is covered in a browser (see
+ * themeVocabulary.browser.test.ts in @we/primitives).
+ */
+import { render } from 'solid-js/web';
+import { afterEach, describe, expect, it } from 'vitest';
+
+import { Card } from './Card/Card.solid';
+import { Column } from './Column/Column.solid';
+import { Row } from './Row/Row.solid';
+
+let dispose: (() => void) | undefined;
+let host: HTMLElement | undefined;
+
+afterEach(() => {
+  dispose?.();
+  host?.remove();
+});
+
+function draw(box: () => unknown): HTMLElement {
+  host = document.createElement('div');
+  document.body.append(host);
+  dispose = render(box as () => never, host);
+  return host.firstElementChild as HTMLElement;
+}
+
+describe('rules between the children of a box', () => {
+  it("names the side of each later child the rule is on, and the line's style", () => {
+    expect(draw(() => <Column dividers>x</Column>).getAttribute('data-we-dividers')).toBe('top');
+    dispose?.();
+    expect(draw(() => <Row dividers="dashed">x</Row>).getAttribute('data-we-dividers')).toBe('left dashed');
+    dispose?.();
+    expect(
+      draw(() => (
+        <Row dividers reverse>
+          x
+        </Row>
+      )).getAttribute('data-we-dividers'),
+    ).toBe('right');
+    dispose?.();
+    expect(
+      draw(() => (
+        <Card direction="row" dividers="double">
+          x
+        </Card>
+      )).getAttribute('data-we-dividers'),
+    ).toBe('left double');
+  });
+
+  it('draws none, and writes no style for them, where the box has none', () => {
+    const el = draw(() => <Column>x</Column>);
+    expect(el.hasAttribute('data-we-dividers')).toBe(false);
+    expect(el.getAttribute('style') ?? '').not.toContain('divider');
+  });
+
+  it('puts the sheet in the document once', () => {
+    draw(() => (
+      <Column dividers>
+        <Column dividers>x</Column>
+      </Column>
+    ));
+    const sheets = document.head.querySelectorAll('style[data-we-dividers]');
+    expect(sheets).toHaveLength(1);
+    expect(sheets[0].textContent).toContain("[data-we-dividers~='top'] > * + *");
+  });
+});

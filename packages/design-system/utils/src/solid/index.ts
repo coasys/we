@@ -10,6 +10,7 @@ import {
   type CSSStyleObject,
   CURRENT_ATTR,
   CURRENT_LOOK,
+  type Dividers,
   getBgImageAttrs as getBgImageAttrsNeutral,
   GROUP_HOVER_ATTR,
   HOVER_GROUP_ATTR,
@@ -52,6 +53,11 @@ export function toValue<T>(v: MaybeAccessor<T>): T {
 
 export type LayoutProps = Omit<DesignSystemProps, 'direction'> & {
   reverse?: boolean;
+  /**
+   * A rule between every two children, in the theme's divider (`components.divider`): `true`, or the
+   * line's style, `'dashed'`, `'dotted'`, `'double'`. See `dividersSheet`.
+   */
+  dividers?: Dividers;
   styles?: JSX.CSSProperties;
 } & Omit<JSX.HTMLAttributes<HTMLDivElement>, 'style'>;
 

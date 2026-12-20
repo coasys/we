@@ -22,6 +22,7 @@ beforeAll(async () => {
       contents: [
         "export * from './src/index.ts';",
         "export { applyThemeVars, clearThemeVars } from '../2-themes/src/themeStyles.ts';",
+        "export { dividersSheet, dividersValue } from '../utils/src/dividers.ts';",
       ].join('\n'),
       resolveDir: ROOT,
       loader: 'ts',
@@ -253,5 +254,69 @@ describe('a rule on a side the component never drew', () => {
     expect(row).toEqual({ 'border-top-width': '1px', 'border-bottom-width': '0px' });
     const header = await read(markup, theme, ['border-top-width', 'border-bottom-width'], '#h', 'base');
     expect(header).toEqual({ 'border-top-width': '1px', 'border-bottom-width': '1px' });
+  });
+});
+
+describe("the theme's divider, a double line, and rules between a box's children", () => {
+  const line = ['border-top-width', 'border-top-style', 'border-top-color'];
+
+  it('draws a we-divider as it always did where the theme says nothing', async () => {
+    const plain = await read('<we-divider></we-divider>', {}, line, 'we-divider', 'base');
+    expect(plain['border-top-width']).toBe('1px');
+    expect(plain['border-top-style']).toBe('solid');
+    const role = await read('<span style="color: var(--we-role-divider)">x</span>', {}, ['color']);
+    expect(plain['border-top-color']).toBe(role.color);
+  });
+
+  it("draws a we-divider in the theme's divider keys, and a double one in two lines", async () => {
+    const theme = { components: { divider: { border: '#ff0000', borderWidth: '2px', borderStyle: 'dashed' } } };
+    const themed = await read('<we-divider></we-divider>', theme, line, 'we-divider', 'base');
+    expect(themed).toEqual({
+      'border-top-width': '2px',
+      'border-top-style': 'dashed',
+      'border-top-color': 'rgb(255, 0, 0)',
+    });
+    // The line only: the keys draw no box round the divider.
+    const box = ['border-bottom-width', 'border-left-width', 'border-right-width'];
+    expect(await read('<we-divider></we-divider>', theme, box, 'we-divider', 'base')).toEqual({
+      'border-bottom-width': '0px',
+      'border-left-width': '0px',
+      'border-right-width': '0px',
+    });
+    expect(await read('<we-divider></we-divider>', theme, box, 'we-divider')).toEqual({
+      'border-bottom-width': '0px',
+      'border-left-width': '0px',
+      'border-right-width': '0px',
+    });
+    const double = await read('<we-divider variant="double"></we-divider>', {}, line, 'we-divider', 'base');
+    expect(double['border-top-width']).toBe('3px');
+    expect(double['border-top-style']).toBe('double');
+    // A thickness the element gives itself goes ahead of the theme's.
+    const own = await read('<we-divider thickness="5px"></we-divider>', theme, line, 'we-divider', 'base');
+    expect(own['border-top-width']).toBe('5px');
+  });
+
+  it('rules between the children of a box, not before the first, in the theme divider', async () => {
+    await page.evaluate(`(() => {
+      const sheet = document.createElement('style');
+      sheet.textContent = WE.dividersSheet();
+      document.head.append(sheet);
+    })()`);
+    const box = (attr: string) => `<div ${attr}><div id="a">A</div><div id="b">B</div><div id="c">C</div></div>`;
+    const top = `data-we-dividers="${await page.evaluate(`WE.dividersValue(true, 'column')`)}"`;
+    const theme = { components: { divider: { border: '#00ff00' } } };
+    const first = await read(box(top), theme, ['border-top-width'], '#a');
+    const second = await read(box(top), theme, ['border-top-width', 'border-top-style', 'border-top-color'], '#b');
+    expect(first['border-top-width']).toBe('0px');
+    expect(second).toEqual({
+      'border-top-width': '1px',
+      'border-top-style': 'solid',
+      'border-top-color': 'rgb(0, 255, 0)',
+    });
+    const left = `data-we-dividers="${await page.evaluate(`WE.dividersValue('double', 'row')`)}"`;
+    const row = await read(box(left), {}, ['border-left-width', 'border-left-style', 'border-top-width'], '#c');
+    expect(row).toEqual({ 'border-left-width': '3px', 'border-left-style': 'double', 'border-top-width': '0px' });
+    const reversed = await page.evaluate(`WE.dividersValue('dashed', 'column', true)`);
+    expect(reversed).toBe('bottom dashed');
   });
 });

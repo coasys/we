@@ -133,6 +133,12 @@ Roles work anywhere a colour token does, including inside a border shorthand
 (\`"1px solid border"\`) and behind a ternary
 (\`{ "$": "row.selected ? 'accent-soft' : 'surface-sunken'" }\`).
 
+**A line between every two children** is \`dividers\` on the \`Row\`, \`Column\` or \`Card\` that holds
+them, never a \`we-divider\` between each pair or a \`borderBottom\` on each child, which an \`$each\`
+cannot leave off the last: \`{ "type": "Column", "props": { "dividers": true }, "children": [...] }\`.
+The line is the theme's divider (\`components.divider\`); \`"dashed"\`, \`"dotted"\` or \`"double"\` in
+place of \`true\` draws it that way, and space either side of it is the children's own padding.
+
 **Not \`$if\` in a prop.** \`$if\` is a *node* type and, in a value position, resolves to a handler —
 so the colour resolver is handed a function, paints nothing, and warns about nothing at runtime. A
 condition that chooses a value is a ternary, which is what the expression language has one for.

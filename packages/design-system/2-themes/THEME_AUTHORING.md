@@ -336,7 +336,16 @@ border that is already drawn. `borderSides` picks the sides a component's border
 some sides it moves the rule, in the rule's colour, width and style: a blockquote's rule down the
 left goes on top with `blockquote: { borderSides: 'top' }` or both sides with `'x'`, and a table
 row's divider goes above it with `'top'`. A variant's sides narrow its component's: it cannot bring
-back a side the component's own `borderSides` left out. A link's type keys set the line it stands on as well as its words, so
+back a side the component's own `borderSides` left out.
+
+`divider` is the line between things: a `we-divider`, and the rule a box's `dividers` draws between
+its children. `border` is its colour (the `divider` role unless set), `borderWidth` its thickness
+(1px) and `borderStyle` its style (`solid`, `dashed`, `dotted`, `double`); a variant entry (`dashed`,
+`dotted`, `double`) sets the line a template's `variant` or `dividers: 'double'` asks for, and a
+double line is 3px unless `variants.double.borderWidth` says otherwise:
+`"divider": { "border": "border-strong", "variants": { "double": { "borderWidth": "4px" } } }`.
+
+A link's type keys set the line it stands on as well as its words, so
 a link in a row is as tall as its own leading, not the text's around it.
 
 A table is three components. `table` is the sheet: its `fill`, its outer `border` and `radius`.

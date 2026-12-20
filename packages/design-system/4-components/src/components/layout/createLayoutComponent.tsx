@@ -1,4 +1,13 @@
-import { designSystemKeys, filterProps, mergeProps, stateFlagKeys, stateKeys, tierKeys } from '@we/design-utils';
+import {
+  designSystemKeys,
+  dividersValue,
+  ensureDividersSheet,
+  filterProps,
+  mergeProps,
+  stateFlagKeys,
+  stateKeys,
+  tierKeys,
+} from '@we/design-utils';
 import { buildLayoutStyles, getBgImageAttrs, type LayoutProps, useStateProps } from '@we/design-utils/solid';
 import { COMPONENT_THEME_STATE_KEYS, componentChain, type ThemeFamily, themeFamily } from '@we/tokens';
 import { createMemo, type JSX, splitProps } from 'solid-js';
@@ -229,8 +238,17 @@ export function createLayoutComponent<P extends LayoutProps, H = unknown>(
 ): (allProps: P) => JSX.Element {
   const ownKeys = config.ownKeys ?? [];
   const family = familyDefaults(config.family);
-  const keys = [...designSystemKeys.filter((key) => key !== 'direction'), 'reverse', 'children', ...ownKeys];
-  const styleKeys = keys.filter((key) => key !== 'children' && !ownKeys.includes(key as keyof P & string));
+  // `dividers` is drawn by a stylesheet (see `dividersSheet`), never as a style of the box.
+  const keys = [
+    ...designSystemKeys.filter((key) => key !== 'direction'),
+    'reverse',
+    'dividers',
+    'children',
+    ...ownKeys,
+  ];
+  const styleKeys = keys.filter(
+    (key) => key !== 'children' && key !== 'dividers' && !ownKeys.includes(key as keyof P & string),
+  );
 
   return function LayoutComponent(allProps: P) {
     const [designSystemProps, rest] = splitProps(allProps, keys as (keyof P)[]);
@@ -255,6 +273,11 @@ export function createLayoutComponent<P extends LayoutProps, H = unknown>(
       config.tierStyle ? config.tierStyle(bag as Partial<P>) : {},
     );
     const extras = config.hook?.(designSystemProps);
+    const dividers = () => {
+      const value = dividersValue(designSystemProps.dividers, direction(), designSystemProps.reverse);
+      if (value) ensureDividersSheet();
+      return value;
+    };
 
     const composedRef = (el: HTMLElement) => {
       checkSurface(el);
@@ -272,6 +295,7 @@ export function createLayoutComponent<P extends LayoutProps, H = unknown>(
         {...rest}
         {...(hasVariantProps() ? attrs : {})}
         data-we-component={config.name}
+        data-we-dividers={dividers()}
         ref={composedRef}
       >
         {config.wrapChildren
