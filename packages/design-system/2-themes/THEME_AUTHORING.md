@@ -277,7 +277,9 @@ toggle button that is on. A theme's resting `fill` never reaches it. A template'
 cards that are chosen (`current: true`) are drawn in the `selected` and `onSelected` roles, so
 setting those roles decides what chosen looks like in every list, not only in the components. `parts` styles a part that is
 not the component's base, such as a switch's `track` and `thumb` or a checkbox's `control`; the
-parts and their keys are listed in `AGENTS.md` beside this file. Every floating list (a select's
+parts and their keys are listed in `AGENTS.md` beside this file. A part's `fill` takes a gradient
+as a component's does (`"progress-bar": { "parts": { "fill": { "fill": "gradient-accent" } } }`),
+except a slider's `track` and `range`, whose fills are colour stops. Every floating list (a select's
 listbox, a picker's panel) is drawn from `menu`, and its options from `menu-item`. A variant goes
 one level down:
 

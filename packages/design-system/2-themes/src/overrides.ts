@@ -189,7 +189,9 @@ export interface ComponentOverride {
   /**
    * The component's parts that are not its base — `switch: { parts: { thumb: { fill: 'text', width: '14px' },
    * track: { selected: { fill: 'green' } } } }`. Which parts and keys each component reads is
-   * `COMPONENT_PARTS` in @we/tokens; `selected` is the part when the component is on.
+   * `COMPONENT_PARTS` in @we/tokens; `selected` is the part when the component is on. A part's
+   * `fill` may be a gradient, as a component's may (`'gradient-accent'`), except a slider's track and
+   * range, whose fills are colour stops.
    */
   parts?: Record<string, ComponentPartOverride>;
 }

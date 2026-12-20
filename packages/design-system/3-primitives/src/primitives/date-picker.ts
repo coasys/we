@@ -139,7 +139,7 @@ const styles = css`
     width: ${day('width', '32px')};
     height: ${day('height', '32px')};
     border-radius: ${day('radius', 'var(--we-radius-400)')};
-    background-color: ${day('fill', 'transparent')};
+    background: ${day('fill', 'transparent')};
     color: ${day('text', 'inherit')};
     transition: background var(--we-transition-200, 150ms) var(--we-ease-standard);
   }

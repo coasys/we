@@ -391,10 +391,22 @@ export function writeMotion(theme: ThemeOverrides, into: Record<string, string>)
     if (value && has(animation.easing, name)) into[`--we-ease-${name}`] = value;
 }
 
+/**
+ * The parts whose fill is a colour stop inside a gradient the part draws itself (a slider's track
+ * and the range it has filled), so a gradient there would draw nothing. Every other part paints its
+ * fill as a background, which takes a gradient as readily as a colour.
+ */
+export const COLOUR_ONLY_PART_FILLS: ReadonlySet<string> = new Set(['slider.track', 'slider.range']);
+
+/** Whether `component.part`'s fill may be a gradient (see `gradientValue`). */
+export const partFillTakesGradient = (component: string, part: string): boolean =>
+  !COLOUR_ONLY_PART_FILLS.has(`${component}.${part}`);
+
 /** One part key as the value its part reads: a role for a colour, a token where the key takes one. */
-const partValue = (key: ComponentPartKey, value: string): string => {
+const partValue = (key: ComponentPartKey, value: string, gradient = false): string => {
   switch (key) {
     case 'fill':
+      return (gradient && gradientValue(value)) || roleColor(value);
     case 'text':
     case 'border':
       return roleColor(value);
@@ -425,13 +437,16 @@ function writeParts(component: string, parts: ComponentOverride['parts'], into: 
   for (const [part, override] of Object.entries(parts)) {
     const known = table[part];
     if (!override || !known) continue;
+    // A part's fill is its background, so a gradient is drawn as written, at rest and on.
+    const gradient = partFillTakesGradient(component, part);
     for (const key of known.keys) {
       const value = override[key as ComponentPartKey];
-      if (value) into[componentPartVar(component, part, key)] = partValue(key as ComponentPartKey, value);
+      if (value) into[componentPartVar(component, part, key)] = partValue(key as ComponentPartKey, value, gradient);
     }
     for (const key of known.selected) {
       const value = override.selected?.[key as ComponentPartKey];
-      if (value) into[componentPartVar(component, part, key, true)] = partValue(key as ComponentPartKey, value);
+      if (value)
+        into[componentPartVar(component, part, key, true)] = partValue(key as ComponentPartKey, value, gradient);
     }
   }
 }

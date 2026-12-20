@@ -207,6 +207,20 @@ describe('components', () => {
     expect(Object.keys(style).filter((k) => k.startsWith('--we-theme-badge__'))).toEqual([]);
   });
 
+  it("writes a part's gradient fill as the image it draws, and a colour stop's as a colour", () => {
+    const style = themeParametersToStyle({
+      components: {
+        'progress-bar': { parts: { fill: { fill: 'gradient-accent' } } },
+        switch: { parts: { track: { selected: { fill: 'linear-gradient(90deg, red, blue)' } } } },
+        slider: { parts: { range: { fill: 'gradient-accent' } } },
+      },
+    });
+    expect(style['--we-theme-progress-bar__fill-fill']).toBe('var(--we-gradient-accent)');
+    expect(style['--we-theme-switch__track-selected-fill']).toBe('linear-gradient(90deg, red, blue)');
+    // Refused by the validator; written as the role it names, as any bare word is.
+    expect(style['--we-theme-slider__range-fill']).toBe('var(--we-role-gradient-accent)');
+  });
+
   it("passes a design's own colour through, wherever a colour key is, and keeps a bare word a role", () => {
     const style = themeParametersToStyle({
       components: {

@@ -12,7 +12,14 @@
  */
 import { animation, COMPONENT_THEME_STATES, radius, role, shadow, type ThemeScaleName } from '@we/tokens';
 
-import { glassValue, gradientValue, LITERAL_COLOR, RADIUS_FAMILIES, scaleValue } from './componentStyles';
+import {
+  glassValue,
+  gradientValue,
+  LITERAL_COLOR,
+  partFillTakesGradient,
+  RADIUS_FAMILIES,
+  scaleValue,
+} from './componentStyles';
 import type { ComponentOverride, ThemeOverrides } from './overrides';
 import { fetchesRemotely } from './sanitiseCss';
 import { isImageList } from './texture';
@@ -88,13 +95,22 @@ export function themeProblems(theme: ThemeOverrides): ThemeProblem[] {
     for (const [size, keys] of Object.entries(override.sizes ?? {}))
       if (keys) checkComponent(`${at}.sizes.${size}`, keys, out);
     for (const [part, keys] of Object.entries(override.parts ?? {})) {
+      // A part paints its fill as a background, so it may be a gradient, at rest and on — except
+      // where the fill is a stop in a gradient the part draws itself.
+      const takesGradient = partFillTakesGradient(name, part);
+      const isPartColour = (key: string, value: string) =>
+        isColour(value) || (key === 'fill' && takesGradient && gradientValue(value) !== undefined);
+      const problem = (key: string, value: string) =>
+        key === 'fill' && !takesGradient && gradientValue(value)
+          ? `"${value}" is a gradient, and this part's fill is a colour stop in a gradient of its own: give it a colour`
+          : `"${value}" ${COLOUR}`;
       for (const [key, value] of Object.entries(keys ?? {})) {
         if (key === 'selected') {
           for (const [k, v] of Object.entries((value as Record<string, string>) ?? {}))
-            if (['fill', 'text', 'border'].includes(k) && v && !isColour(v))
-              out.push({ path: `${at}.parts.${part}.selected.${k}`, problem: `"${v}" ${COLOUR}` });
-        } else if (['fill', 'text', 'border'].includes(key) && typeof value === 'string' && !isColour(value)) {
-          out.push({ path: `${at}.parts.${part}.${key}`, problem: `"${value}" ${COLOUR}` });
+            if (['fill', 'text', 'border'].includes(k) && v && !isPartColour(k, v))
+              out.push({ path: `${at}.parts.${part}.selected.${k}`, problem: problem(k, v) });
+        } else if (['fill', 'text', 'border'].includes(key) && typeof value === 'string' && !isPartColour(key, value)) {
+          out.push({ path: `${at}.parts.${part}.${key}`, problem: problem(key, value) });
         }
       }
     }

@@ -24,6 +24,31 @@ describe('themeProblems', () => {
     ).toEqual([]);
   });
 
+  it("takes a gradient for a part's fill, which the part paints as its background", () => {
+    expect(
+      themeProblems({
+        components: {
+          'progress-bar': { parts: { fill: { fill: 'gradient-accent' } } },
+          switch: { parts: { track: { selected: { fill: 'linear-gradient(90deg, red, blue)' } } } },
+        },
+      }),
+    ).toEqual([]);
+  });
+
+  it("refuses a gradient for a part's text, and for a fill that is a colour stop", () => {
+    const problems = themeProblems({
+      components: {
+        checkbox: { parts: { check: { text: 'gradient-accent' } } },
+        slider: { parts: { track: { fill: 'gradient-accent' } } },
+      },
+    });
+    expect(problems.map((p) => p.path)).toEqual([
+      'components.checkbox.parts.check.text',
+      'components.slider.parts.track.fill',
+    ]);
+    expect(problems[1].problem).toContain('colour stop');
+  });
+
   // `red` and `lime` would be fine: the palette's hues are roles.
   it('finds a colour word that names no role, wherever a colour goes', () => {
     expect(
