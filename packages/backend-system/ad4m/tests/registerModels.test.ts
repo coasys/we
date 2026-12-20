@@ -10,6 +10,8 @@ import { SHACLShape } from '@coasys/ad4m';
 import {
   classNameOf,
   compileManifest,
+  ensureEntityRegistered,
+  HINTS_CUSTOMIZED_PREDICATE,
   installModuleSdna,
   installSpaceSdna,
   isEntityRegistered,
@@ -308,7 +310,122 @@ describe('a class of the same name as one of WE’s', () => {
   });
 });
 
+describe('registrations asked for together on one perspective', () => {
+  it('go as one marker read and one registerShapes call', async () => {
+    const r = fakeShapeRegistry();
+    const models = [Space, TaskBlock, ...moduleOf('m', 'Alpha', 'Beta')];
+
+    await Promise.all(models.map((model) => ensureEntityRegistered(r.proxy, model as never)));
+
+    expect(r.calls.registerShapes).toHaveLength(1);
+    expect(r.calls.registerShapes[0].sort()).toEqual(['Alpha', 'Beta', 'Space', 'TaskBlock']);
+    expect(r.calls.get.filter((q) => q.predicate === HINTS_CUSTOMIZED_PREDICATE)).toHaveLength(1);
+    // The promise settles when the executor has the shapes.
+    expect(await isEntityRegistered(r.proxy, Space)).toBe(true);
+  });
+
+  it('write only the class that changed, whichever caller sent it', async () => {
+    const r = fakeShapeRegistry();
+    const [alpha, beta] = moduleOf('m', 'Alpha', 'Beta');
+    await Promise.all([alpha, beta].map((model) => ensureEntityRegistered(r.proxy, model as never)));
+    const stored = r.registry.get(targetOf(alpha))!;
+    stored.properties = [];
+    r.calls.registerShapes.length = 0;
+
+    await Promise.all([
+      ensureEntityRegistered(r.proxy, alpha as never),
+      ensureEntityRegistered(r.proxy, beta as never),
+    ]);
+
+    expect(r.calls.registerShapes).toHaveLength(1);
+    expect(r.calls.written[1]).toEqual([targetOf(alpha)]);
+  });
+
+  it('read the marker again in each round, so a peer tuning hints between two is heard', async () => {
+    const r = fakeShapeRegistry();
+    await ensureEntityRegistered(r.proxy, TaskBlock);
+    await ensureEntityRegistered(r.proxy, TaskBlock);
+
+    expect(r.calls.get.filter((q) => q.predicate === HINTS_CUSTOMIZED_PREDICATE)).toHaveLength(2);
+    expect(r.calls.registerShapes).toHaveLength(2);
+  });
+
+  it('wait for a running round, and go as the next one', async () => {
+    const r = fakeShapeRegistry();
+    let release!: () => void;
+    const gate = new Promise<void>((open) => (release = open));
+    const answer = r.perspective.registerShapes.bind(r.perspective);
+    r.perspective.registerShapes = async (shapes) => {
+      await gate;
+      return answer(shapes);
+    };
+
+    const first = ensureEntityRegistered(r.proxy, Space);
+    // The first round is under way, held at the executor.
+    while (r.calls.get.length === 0) await Promise.resolve();
+    const second = ensureEntityRegistered(r.proxy, TaskBlock);
+    const third = ensureEntityRegistered(r.proxy, Space);
+    release();
+    await Promise.all([first, second, third]);
+
+    // `Space` is sent again for the request that came while it was in flight: nothing is skipped.
+    expect(r.calls.registerShapes).toEqual([['Space'], ['TaskBlock', 'Space']]);
+  });
+
+  it('read the containment declaration once for the session, and write it once', async () => {
+    const r = fakeShapeRegistry();
+
+    await ensureEntityRegistered(r.proxy, Space);
+    await ensureEntityRegistered(r.proxy, TaskBlock);
+    await refreshSpaceSdna(r.proxy);
+
+    const reads = r.calls.get.filter((q) => q.source === 'ad4m://has_child');
+    expect(reads).toHaveLength(1);
+    expect(r.links.filter((l) => l.source === 'ad4m://has_child')).toHaveLength(1);
+  });
+
+  it('keep a tuned hint when other models register in the same round', async () => {
+    const r = fakeShapeRegistry();
+    await ensureEntityRegistered(r.proxy, TaskBlock);
+    const stored = r.registry.get(targetOf(TaskBlock))!;
+    stored.interpretationHint = 'tuned class hint';
+    r.links.push({ source: stored.nodeShapeUri, predicate: HINTS_CUSTOMIZED_PREDICATE, target: 'true' });
+
+    await Promise.all([ensureEntityRegistered(r.proxy, TaskBlock), ensureEntityRegistered(r.proxy, Space)]);
+
+    expect(r.registry.get(targetOf(TaskBlock))!.interpretationHint).toBe('tuned class hint');
+  });
+
+  it('resolve a model that has no shape of its own as a rejection of that caller only', async () => {
+    const r = fakeShapeRegistry();
+    class Bare {}
+
+    const results = await Promise.allSettled([
+      ensureEntityRegistered(r.proxy, Bare as never),
+      ensureEntityRegistered(r.proxy, Space),
+    ]);
+
+    expect(results.map((result) => result.status)).toEqual(['rejected', 'fulfilled']);
+  });
+});
+
 describe('a refused registration', () => {
+  it('in a batch of many callers names the one refused, and registers the others', async () => {
+    const r = fakeShapeRegistry();
+    const [clash] = moduleOf('clash', 'Clash');
+    r.registry.set('other-app://Clash', holding('Clash', shapeOf(clash).nodeShapeUri));
+    const [fine] = moduleOf('fine', 'Fine');
+
+    const results = await Promise.allSettled([
+      ensureEntityRegistered(r.proxy, fine as never),
+      ensureEntityRegistered(r.proxy, clash as never),
+    ]);
+
+    expect(results[0].status).toBe('fulfilled');
+    expect(results[1]).toMatchObject({ status: 'rejected' });
+    expect(r.registry.has(targetOf(fine))).toBe(true);
+  });
+
   it("of the space's models writes none of them, and says why", async () => {
     const r = fakeShapeRegistry();
     r.registry.set('other-app://Space', holding('Space', shapeOf(Space).nodeShapeUri));
@@ -332,8 +449,14 @@ describe('a refused registration', () => {
       { moduleId: 'clashing', reason: expect.stringContaining("already belongs to class 'other-app://Clash'") },
     ]);
     expect((refusal as ModuleSchemasRefused).message).toContain('clashing');
-    // One call per module; the refused module wrote nothing, not even its unclashing class.
-    expect(r.calls.registerShapes).toEqual([['Alpha'], ['Beta', 'Clash'], ['Gamma']]);
+    // The modules go as one call; the executor refuses it, and each module is tried on its own
+    // after. The refused module wrote nothing, not even its unclashing class.
+    expect(r.calls.registerShapes).toEqual([
+      ['Alpha', 'Beta', 'Clash', 'Gamma'],
+      ['Alpha'],
+      ['Beta', 'Clash'],
+      ['Gamma'],
+    ]);
     expect([...r.registry.keys()].sort()).toEqual(['other-app://Clash', targetOf(first[0]), targetOf(last[0])].sort());
   });
 

@@ -71,3 +71,9 @@ the call. Two classes may share a name (`we://Topic` beside `flux://Topic`): eac
 its target class IRI, and the bare name reads the least IRI. WE's own links on a shape
 node (annotations, the tuned-hints marker) are links, read and written as links; the executor keeps
 them when it rewrites a shape.
+
+Do not add a registration call of your own around a model: `ensureEntityRegistered`, `installModuleSdna`
+and the install functions queue their models, and the requests of one perspective that are asked for
+close together go as one round (one marker read, one `registerShapes`). Read a shape's annotation
+links by predicate for all shapes at once (`readAnnotations` in `nativeShapes.ts`), never one
+`get` per shape node.

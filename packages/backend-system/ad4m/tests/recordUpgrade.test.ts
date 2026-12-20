@@ -37,6 +37,16 @@ function setup() {
       links.filter(
         (l) => (!q.source || l.data.source === q.source) && (!q.predicate || l.data.predicate === q.predicate),
       ),
+    /** The shape store's `VALUES ?s { <a> <b> } ?s ?p ?o` read: the (node, predicate) pairs on those nodes. */
+    querySparql: async (query: string) => {
+      const nodes = new Set([...query.matchAll(/<([^>]+)>/g)].map((m) => m[1]));
+      const pairs = new Map(
+        links
+          .filter((l) => nodes.has(l.data.source))
+          .map((l) => [`${l.data.source}\u0000${l.data.predicate}`, { s: l.data.source, p: l.data.predicate }]),
+      );
+      return [...pairs.values()];
+    },
     addLinks: async (next: Data[], status = 'shared') => {
       writes.push({ size: next.length, status });
       for (const { source, predicate, target } of next)
