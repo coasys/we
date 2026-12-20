@@ -669,6 +669,7 @@
     "--we-surface-image-surface-raised": "none",
     "--we-surface-image-surface-sunken": "none",
     "--we-theme-menu-border": "oklch(0.4618 0.1973 288)",
+    "--we-theme-prose-link-decoration": "underline",
     "--we-theme-tooltip-radius": "0px",
     "--we-transition-0": "0ms",
     "--we-transition-100": "50ms",
