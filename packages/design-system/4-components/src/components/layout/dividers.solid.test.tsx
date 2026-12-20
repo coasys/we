@@ -62,7 +62,9 @@ describe('rules between the children of a box', () => {
     ));
     const sheets = document.head.querySelectorAll('style[data-we-dividers]');
     expect(sheets).toHaveLength(1);
-    expect(sheets[0].textContent).toContain("[data-we-dividers~='top'] > * + *");
+    expect(sheets[0].textContent).toContain(
+      "[data-we-dividers~='top'] > *:not([style*='display: contents']):not(:first-child)",
+    );
   });
 });
 
