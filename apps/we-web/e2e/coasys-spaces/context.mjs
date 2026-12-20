@@ -170,7 +170,10 @@ export function vertical(name, body) {
       // throws; `device`, `page` and `ports` are filled in as they are made.
       const who = { name: display, account, client: account.client, did: account.did, device: null, page: null };
       v.people.push(who);
-      const dev = (who.device = await device(w.browser, w.executor, account, { name: `${display}/${v.slug}` }));
+      const dev = (who.device = await device(w.browser, w.executor, account, {
+        name: `${display}/${v.slug}`,
+        artifacts: ARTIFACTS,
+      }));
       await dev.context.tracing.start({ screenshots: true, snapshots: true, title: `${name}: ${display}` });
       const page = (who.page = await dev.tab('main'));
       await page.goto(w.app.url);
