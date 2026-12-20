@@ -85,6 +85,10 @@ describe('type a theme sets', () => {
     const sm = await base('<we-text variant="heading-sm">Section</we-text>', vars, props);
     expect(sm['font-size']).toBe('19px');
     expect(sm['font-weight']).toBe('600');
+    // The hero line is a level of its own, on the heading role, at 56px until the theme says.
+    const hero = (v: Record<string, string>) => base('<we-text variant="display">Hello</we-text>', v, props);
+    expect((await hero({ ...vars, '--we-type-heading-display-size': '88px' }))['font-size']).toBe('88px');
+    expect(await hero(vars)).toEqual({ 'font-size': '56px', 'font-weight': '600', 'letter-spacing': 'normal' });
   });
 
   // A document's markdown headings are a page's headings: each level reads the theme's scale.

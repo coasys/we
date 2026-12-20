@@ -17,7 +17,7 @@ import type { TextTag, TextVariant } from '../types';
  * font and a space-scoped theme changing --we-font-family would move its body text and leave its
  * headings behind. Resolved here, both follow whatever is ambient at the element.
  *
- * Applied to the four heading variants only. A display face is chosen for the sizes that carry a
+ * Applied to the four heading variants and `display` only. A display face is chosen for the sizes that carry a
  * page, and `subheading` sits inline among body text at 18px, where a second face reads as a
  * mistake rather than a decision.
  */
@@ -29,6 +29,8 @@ const VARIANT_DEFAULTS: Record<TextVariant, Partial<DesignSystemProps>> = {
   'heading-md': { fontSize: '600', fontWeight: 'bold', fontFamily: HEADING_FONT },
   'heading-lg': { fontSize: '700', fontWeight: 'bold', fontFamily: HEADING_FONT },
   'heading-xl': { fontSize: '800', fontWeight: 'bold', fontFamily: HEADING_FONT },
+  // The hero line above every heading: a landing page's headline, a cover's title.
+  display: { fontSize: '900', fontWeight: 'bold', fontFamily: HEADING_FONT, lineHeight: 'tight' },
   subheading: { fontSize: '400', fontWeight: 'medium' },
   ingress: { fontSize: '400', lineHeight: '1.6' },
   body: { fontSize: '300' },

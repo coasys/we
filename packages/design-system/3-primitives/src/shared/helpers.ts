@@ -402,7 +402,7 @@ const COMPONENT_CASCADE: Record<string, ComponentCascade> = {
     paddingDefault: 'var(--we-code-mode-padding, 0 var(--we-space-100))',
   },
   /*
-    Text takes its role from its variant: the four heading sizes are headings, `label` is a label,
+    Text takes its role from its variant: the four heading sizes and `display` are headings, `label` is a label,
     `body` is body text and a footnote is set as a caption. No variant takes nothing — plain text
     inherits, so a `we-text` inside a button is set in the button's control type rather than reset to
     body text. `subheading` and `ingress` have no role of their own; a theme reaches them as
@@ -410,7 +410,7 @@ const COMPONENT_CASCADE: Record<string, ComponentCascade> = {
   */
   text: {
     typeRole: (variant) =>
-      variant?.startsWith('heading')
+      variant?.startsWith('heading') || variant === 'display'
         ? 'heading'
         : variant === 'footnote'
           ? 'caption'
@@ -1176,9 +1176,10 @@ const roleChain = (
   return `var(${headingLevelVar(level, key.roleKey as HeadingLevelKey)}${chain ? `, ${chain}` : ''})`;
 };
 
-/** The heading level a variant draws at — `we-text`'s `heading-xl` is `xl` — or none. */
+/** The heading level a variant draws at — `we-text`'s `heading-xl` is `xl`, `display` is `display` — or none. */
 const headingLevelOf = (variant: string | null): HeadingLevel | null => {
-  const level = variant?.startsWith('heading-') ? variant.slice('heading-'.length) : null;
+  const level =
+    variant === 'display' ? variant : variant?.startsWith('heading-') ? variant.slice('heading-'.length) : null;
   return level && (HEADING_LEVELS as readonly string[]).includes(level) ? (level as HeadingLevel) : null;
 };
 

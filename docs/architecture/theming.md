@@ -50,7 +50,7 @@ The component keys are the family keys — `radius`, `padding`, `gap`, `borderWi
 words, as a length or a size token), so the vocabulary does not grow per component. The type keys
 `fontFamily`, `fontSize`, `fontWeight`, `letterSpacing`, `lineHeight` and `textTransform` set one
 component's words without swapping its whole role, and a heading level reads
-`typeStyles.heading.levels.<sm…xl>` ahead of the heading role. `borderStyle`
+`typeStyles.heading.levels.<sm…xl, display>` ahead of the heading role. `borderStyle`
 and `borderSides` shape the border a component draws itself; `borderSides` is written as the widths
 of the sides it leaves out (`--we-theme-input-border-top-width: 0px`), which `themeBorderSides` in
 `helpers.ts` reads into every side, at rest and in each state. `type` names a type role; `fill`,

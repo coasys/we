@@ -51,6 +51,7 @@ export type TextVariant =
   | 'heading-md'
   | 'heading-lg'
   | 'heading-xl'
+  | 'display'
   | 'subheading'
   | 'ingress'
   | 'body'
