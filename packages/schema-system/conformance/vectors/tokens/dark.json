@@ -669,6 +669,7 @@
     "--we-surface-image-surface-raised": "none",
     "--we-surface-image-surface-sunken": "none",
     "--we-theme-modal-shadow": "0 0 40px 20px oklch(20% calc(min(75 * 0.0035, 0.18) * 0.4) 288 / 5%)",
+    "--we-theme-prose-link-decoration": "underline",
     "--we-theme-text--heading-md-text": "oklch(0.796 0.0746 288)",
     "--we-transition-0": "0ms",
     "--we-transition-100": "50ms",

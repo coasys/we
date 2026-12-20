@@ -679,6 +679,7 @@
     "--we-theme-control-radius": "9px",
     "--we-theme-input-icon-size": "16px",
     "--we-theme-input-radius": "9px",
+    "--we-theme-prose-link-decoration": "underline",
     "--we-theme-surface-radius": "14px",
     "--we-theme-tree-selected-text": "oklch(0.22 0.02 258)",
     "--we-transition-0": "0ms",
