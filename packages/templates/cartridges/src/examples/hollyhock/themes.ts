@@ -23,6 +23,12 @@ const typeStyles = (heading: { family?: string; weight: number; letterSpacing: s
   control: { weight: 600 },
 });
 
+/*
+  A field's words are set in the body role, whose 1.625 is for reading prose. The composer and the
+  post editor were matched to the design at the theme's own 1.5, so the textarea keeps it.
+*/
+const fields = { components: { textarea: { lineHeight: 'normal' } } };
+
 const shape = (surfaceRadius: string) => ({
   surfaceRadius,
   controlRadius: '9999px',
@@ -42,6 +48,7 @@ export const garden: FixtureTheme = {
     fontFamily: SANS,
     headingFontFamily: SANS,
     typeStyles: typeStyles({ weight: 650, letterSpacing: '-0.03em' }),
+    ...fields,
     ...shape('20px'),
     shadowIntensity: 'subtle',
     roles: {
@@ -121,6 +128,7 @@ export const paper: BundleTheme = {
     fontFamily: SANS,
     headingFontFamily: SERIF,
     typeStyles: typeStyles({ family: SERIF, weight: 600, letterSpacing: '-0.01em' }),
+    ...fields,
     ...shape('12px'),
     shadowIntensity: 'subtle',
     roles: {
@@ -200,6 +208,7 @@ export const dusk: BundleTheme = {
     fontFamily: SANS,
     headingFontFamily: SANS,
     typeStyles: typeStyles({ weight: 600, letterSpacing: '-0.025em' }),
+    ...fields,
     ...shape('22px'),
     shadowIntensity: 'elevated',
     roles: {

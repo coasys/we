@@ -56,7 +56,7 @@ import { spaceIdentity, spaceSettingsBody } from './SpaceSettings.ts';
  */
 const noSpaceOpen: SchemaNode = {
   type: 'Column',
-  props: { gap: '200', p: '400', bg: 'surface', r: '300', border: '1px solid border' },
+  props: { gap: 'related', p: '400', bg: 'surface', r: '300', border: '1px solid border' },
   children: [
     { type: 'we-text', props: { variant: 'label' }, children: ['No space open'] },
     {
@@ -83,7 +83,7 @@ export const spaceSettingsPanel: SchemaNode = {
     width: '100%',
     height: '100%',
     p: '300',
-    gap: '300',
+    gap: 'peers',
     overflow: 'hidden',
   },
   children: [

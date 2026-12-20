@@ -72,12 +72,12 @@ const backLink: SchemaNode = {
  */
 export const spaceIdentity: SchemaNode = {
   type: 'Row',
-  props: { gap: '300', ay: 'center' },
+  props: { gap: 'peers', ay: 'center' },
   children: [
     { type: 'we-avatar', props: { image: { $: 'space.avatar' }, initials: { $: 'space.name' }, size: 'md' } },
     {
       type: 'Column',
-      props: { gap: '100' },
+      props: { gap: 'tight' },
       children: [
         { type: 'we-text', props: { variant: 'heading-sm' }, children: [{ $: 'space.name' }] },
         {
@@ -96,7 +96,7 @@ export const spaceIdentity: SchemaNode = {
 
 const pageHeader: SchemaNode = {
   type: 'Row',
-  props: { gap: '300', ay: 'center', ax: 'between', wrap: true },
+  props: { gap: 'peers', ay: 'center', ax: 'between', wrap: true },
   children: [
     spaceIdentity,
     {
@@ -120,7 +120,7 @@ const pageHeader: SchemaNode = {
  */
 export const notAWeSpaceNotice: SchemaNode = {
   type: 'Column',
-  props: { gap: '200', p: '400', bg: 'surface', r: '300', border: '1px solid border' },
+  props: { gap: 'related', p: '400', bg: 'surface', r: '300', border: '1px solid border' },
   children: [
     { type: 'we-text', props: { variant: 'label' }, children: ['Nothing to configure yet'] },
     {
@@ -160,7 +160,7 @@ const saveMetaOnBlur = [
   },
 ];
 
-const isListed = { $: "space.discovery == 'listed'" };
+export const isListed = { $: "space.discovery == 'listed'" };
 
 /**
  * Whether the space appears on the global discovery globe.
@@ -214,7 +214,7 @@ const locationRow: SchemaNode = attributeRow({
   value: { $: "space.location ? `${space.location.city}, ${space.location.country}` : 'Not set'" },
   control: {
     type: 'Row',
-    props: { ay: 'center', gap: '300' },
+    props: { ay: 'center', gap: 'peers' },
     children: [
       {
         type: 'we-button',
@@ -247,13 +247,13 @@ const locationRow: SchemaNode = attributeRow({
 });
 
 /** The picker and the two name fields, opened by the row above. */
-const locationEditor: SchemaNode = {
+export const locationEditor: SchemaNode = {
   type: '$if',
   props: {
     condition: { $: 'local.editLocation' },
     then: {
       type: 'Column',
-      props: { gap: '300' },
+      props: { gap: 'peers' },
       children: [
         {
           type: 'we-form-field',
@@ -277,7 +277,7 @@ const locationEditor: SchemaNode = {
             condition: { $: 'local.location' },
             then: {
               type: 'Row',
-              props: { gap: '300' },
+              props: { gap: 'peers' },
               children: [
                 {
                   type: 'we-form-field',
@@ -334,7 +334,7 @@ export const communitySection: SchemaNode = {
     condition: { $: 'space.canAdminister' },
     then: {
       type: 'Column',
-      props: { gap: '300', p: '400', bg: 'surface', r: '300', border: '1px solid border' },
+      props: { gap: 'peers', p: '400', bg: 'surface', r: '300', border: '1px solid border' },
       $localState: {
         editName: { type: 'string', initial: { $: 'space.name' } },
         editDescription: { type: 'string', initial: { $: 'space.description' } },
@@ -349,11 +349,11 @@ export const communitySection: SchemaNode = {
       children: [
         {
           type: 'Row',
-          props: { ax: 'between', ay: 'center', gap: '300' },
+          props: { ax: 'between', ay: 'center', gap: 'peers' },
           children: [
             {
               type: 'Column',
-              props: { gap: '100' },
+              props: { gap: 'tight' },
               children: [
                 { type: 'we-text', props: { variant: 'label' }, children: ['Community'] },
                 {
@@ -466,11 +466,11 @@ export const shareSection: SchemaNode = {
     condition: { $: `${INVITE}.shareLink` },
     then: {
       type: 'Column',
-      props: { gap: '300', p: '400', bg: 'surface', r: '300', border: '1px solid border' },
+      props: { gap: 'peers', p: '400', bg: 'surface', r: '300', border: '1px solid border' },
       children: [
         {
           type: 'Column',
-          props: { gap: '100' },
+          props: { gap: 'tight' },
           children: [
             { type: 'we-text', props: { variant: 'label' }, children: ['Invite'] },
             {
@@ -482,7 +482,7 @@ export const shareSection: SchemaNode = {
         },
         {
           type: 'Row',
-          props: { gap: '200', ay: 'center', wrap: true },
+          props: { gap: 'related', ay: 'center', wrap: true },
           children: [
             {
               type: 'we-text',
@@ -523,7 +523,7 @@ export const shareSection: SchemaNode = {
             condition: { $: `${INVITE}.guestLink` },
             then: {
               type: 'Column',
-              props: { gap: '100', mt: '200' },
+              props: { gap: 'tight', mt: '200' },
               children: [
                 {
                   type: 'we-text',
@@ -532,7 +532,7 @@ export const shareSection: SchemaNode = {
                 },
                 {
                   type: 'Row',
-                  props: { gap: '200', ay: 'center', wrap: true },
+                  props: { gap: 'related', ay: 'center', wrap: true },
                   children: [
                     {
                       type: 'we-text',
@@ -578,7 +578,7 @@ export const shareSection: SchemaNode = {
         condition: { $: `${INVITE}.sharing` },
         then: {
           type: 'Column',
-          props: { gap: '300', p: '400', bg: 'surface', r: '300', border: '1px solid border' },
+          props: { gap: 'peers', p: '400', bg: 'surface', r: '300', border: '1px solid border' },
           children: [
             { type: 'we-text', props: { variant: 'label' }, children: ['Invite'] },
             {
@@ -628,11 +628,11 @@ export const shareSection: SchemaNode = {
  */
 export const personalAppearanceSection: SchemaNode = {
   type: 'Column',
-  props: { gap: '300', p: '400', bg: 'surface', r: '300', border: '1px solid border' },
+  props: { gap: 'peers', p: '400', bg: 'surface', r: '300', border: '1px solid border' },
   children: [
     {
       type: 'Column',
-      props: { gap: '100' },
+      props: { gap: 'tight' },
       children: [
         { type: 'we-text', props: { variant: 'label' }, children: ['Appearance, for you'] },
         {
@@ -681,16 +681,16 @@ export const personalAppearanceSection: SchemaNode = {
 
 const moduleRow: SchemaNode = {
   type: 'Row',
-  props: { ay: 'center', ax: 'between', gap: '300', py: '200' },
+  props: { ay: 'center', ax: 'between', gap: 'peers', py: 'item' },
   children: [
     {
       type: 'Row',
-      props: { gap: '300', ay: 'center' },
+      props: { gap: 'peers', ay: 'center' },
       children: [
-        { type: 'we-icon', props: { name: { $: 'mod.icon' }, size: '20px' } },
+        { type: 'we-icon', props: { name: { $: 'mod.icon' }, size: '500' } },
         {
           type: 'Column',
-          props: { gap: '100' },
+          props: { gap: 'tight' },
           children: [
             { type: 'we-text', props: { variant: 'label' }, children: [{ $: 'mod.name' }] },
             {
@@ -705,13 +705,13 @@ const moduleRow: SchemaNode = {
     },
     {
       type: 'Row',
-      props: { gap: '400', ay: 'center' },
+      props: { gap: 'group', ay: 'center' },
       children: [
         // Personal: mute it here without touching what anyone else sees. Phrased as "show for me"
         // rather than "mute" so both switches read the same way round — on means visible.
         {
           type: 'Column',
-          props: { gap: '100', ax: 'center' },
+          props: { gap: 'tight', ax: 'center' },
           children: [
             { type: 'we-text', props: { variant: 'footnote', color: 'text-faint' }, children: ['For me'] },
             {
@@ -735,7 +735,7 @@ const moduleRow: SchemaNode = {
         // Community: only offered to whoever may administer the space.
         {
           type: 'Column',
-          props: { gap: '100', ax: 'center' },
+          props: { gap: 'tight', ax: 'center' },
           children: [
             { type: 'we-text', props: { variant: 'footnote', color: 'text-faint' }, children: ['For everyone'] },
             {
@@ -756,11 +756,11 @@ const moduleRow: SchemaNode = {
 
 export const modulesSection: SchemaNode = {
   type: 'Column',
-  props: { gap: '200', p: '400', bg: 'surface', r: '300', border: '1px solid border' },
+  props: { gap: 'related', p: '400', bg: 'surface', r: '300', border: '1px solid border' },
   children: [
     {
       type: 'Column',
-      props: { gap: '100' },
+      props: { gap: 'tight' },
       children: [
         { type: 'we-text', props: { variant: 'label' }, children: ['Modules'] },
         {
@@ -790,7 +790,7 @@ export const modulesSection: SchemaNode = {
  * type was, which would have bound a select's string to a checkbox the moment anything but a boolean
  * was declared.
  */
-function settingControl(options: {
+export function settingControl(options: {
   value: SchemaProp;
   disabled: SchemaProp;
   /** The handler writing the value the control reports, given the expression for it. */
@@ -824,13 +824,13 @@ function settingControl(options: {
 function settingColumn(label: string, control: SchemaNode): SchemaNode {
   return {
     type: 'Column',
-    props: { gap: '100', ax: 'center' },
+    props: { gap: 'tight', ax: 'center' },
     children: [{ type: 'we-text', props: { variant: 'footnote', color: 'text-faint' }, children: [label] }, control],
   };
 }
 
 /** This agent's own answer to the setting the row is about, or nothing where they have no say. */
-const MINE = 'find(spaceSettings.myModuleSettings, { group: setting.group, key: setting.key })';
+export const MINE = 'find(spaceSettings.myModuleSettings, { group: setting.group, key: setting.key })';
 
 /**
  * What each capability lets this space decide — rendered from what the modules declare.
@@ -856,7 +856,7 @@ export const moduleSettingsSection: SchemaNode = {
     condition: { $: 'count(weApp.spaces.spaceModuleSettings)' },
     then: {
       type: 'Column',
-      props: { gap: '300', p: '400', bg: 'surface', r: '300', border: '1px solid border' },
+      props: { gap: 'peers', p: '400', bg: 'surface', r: '300', border: '1px solid border' },
       children: [
         {
           type: '$each',
@@ -864,15 +864,15 @@ export const moduleSettingsSection: SchemaNode = {
           children: [
             {
               type: 'Row',
-              props: { width: '100%', gap: '400', ay: 'center' },
+              props: { width: '100%', gap: 'group', ay: 'center' },
               children: [
                 {
                   type: 'Column',
-                  props: { gap: '100', flex: '1', minWidth: '0' },
+                  props: { gap: 'tight', flex: '1', minWidth: '0' },
                   children: [
                     {
                       type: 'Row',
-                      props: { gap: '200', ay: 'center', wrap: true },
+                      props: { gap: 'related', ay: 'center', wrap: true },
                       children: [
                         { type: 'we-text', props: { variant: 'label' }, children: [{ $: 'setting.label' }] },
                         { type: 'we-badge', props: { size: 'xs' }, children: [{ $: 'setting.groupLabel' }] },
@@ -920,7 +920,7 @@ export const moduleSettingsSection: SchemaNode = {
                 },
                 {
                   type: 'Row',
-                  props: { gap: '400', ay: 'center', flexShrink: '0' },
+                  props: { gap: 'group', ay: 'center', flexShrink: '0' },
                   children: [
                     {
                       /*
@@ -986,15 +986,15 @@ export const callSettingsSection: SchemaNode = {
     condition: { $: 'modules.call.callConfigSupported && space.canAdminister' },
     then: {
       type: 'Column',
-      props: { gap: '300', p: '400', bg: 'surface', r: '300', border: '1px solid border' },
+      props: { gap: 'peers', p: '400', bg: 'surface', r: '300', border: '1px solid border' },
       children: [
         {
           type: 'Row',
-          props: { ax: 'between', ay: 'center', gap: '300' },
+          props: { ax: 'between', ay: 'center', gap: 'peers' },
           children: [
             {
               type: 'Column',
-              props: { gap: '100' },
+              props: { gap: 'tight' },
               children: [
                 { type: 'we-text', props: { variant: 'label' }, children: ['Start calls on the SFU'] },
                 {
@@ -1041,7 +1041,11 @@ const openSpaceOnly = (node: SchemaNode): SchemaNode => ({
     then: node,
     else: {
       type: 'we-text',
-      props: { variant: 'footnote', color: 'text-faint', px: '400' },
+      props: {
+        variant: 'footnote',
+        color: 'text-faint',
+        /* pinned: no family: aligns a note with the section content */ px: '400',
+      },
       children: ['Open this space to see and change how it interprets calls and threads replies.'],
     },
   },
@@ -1063,15 +1067,15 @@ const openSpaceOnly = (node: SchemaNode): SchemaNode => ({
  */
 export const autoInterpretSection: SchemaNode = openSpaceOnly({
   type: 'Column',
-  props: { gap: '200', p: '400', bg: 'surface', r: '300', border: '1px solid border' },
+  props: { gap: 'related', p: '400', bg: 'surface', r: '300', border: '1px solid border' },
   children: [
     {
       type: 'Row',
-      props: { width: '100%', gap: '400', ay: 'center' },
+      props: { width: '100%', gap: 'group', ay: 'center' },
       children: [
         {
           type: 'Column',
-          props: { gap: '100', flex: '1' },
+          props: { gap: 'tight', flex: '1' },
           children: [
             { type: 'we-text', props: { variant: 'label' }, children: ['Interpret new calls automatically'] },
             {
@@ -1119,15 +1123,15 @@ export const autoInterpretSection: SchemaNode = openSpaceOnly({
  */
 export const threadModeSection: SchemaNode = openSpaceOnly({
   type: 'Column',
-  props: { gap: '200', p: '400', bg: 'surface', r: '300', border: '1px solid border' },
+  props: { gap: 'related', p: '400', bg: 'surface', r: '300', border: '1px solid border' },
   children: [
     {
       type: 'Row',
-      props: { width: '100%', gap: '400', ay: 'center' },
+      props: { width: '100%', gap: 'group', ay: 'center' },
       children: [
         {
           type: 'Column',
-          props: { gap: '100', flex: '1' },
+          props: { gap: 'tight', flex: '1' },
           children: [
             { type: 'we-text', props: { variant: 'label' }, children: ['Replies to replies'] },
             {
@@ -1183,11 +1187,11 @@ export const threadModeSection: SchemaNode = openSpaceOnly({
  */
 export const interpretationTargetsSection: SchemaNode = {
   type: 'Column',
-  props: { gap: '300', p: '400', bg: 'surface', r: '300', border: '1px solid border' },
+  props: { gap: 'peers', p: '400', bg: 'surface', r: '300', border: '1px solid border' },
   children: [
     {
       type: 'Column',
-      props: { gap: '100' },
+      props: { gap: 'tight' },
       children: [
         { type: 'we-text', props: { variant: 'label' }, children: ['What new calls look for'] },
         {
@@ -1215,7 +1219,7 @@ export const interpretationTargetsSection: SchemaNode = {
         condition: { $: 'count(recordTypes.interpretable)' },
         then: {
           type: 'Column',
-          props: { gap: '100' },
+          props: { gap: 'tight' },
           children: [
             {
               type: '$each',
@@ -1223,7 +1227,7 @@ export const interpretationTargetsSection: SchemaNode = {
               children: [
                 {
                   type: 'Row',
-                  props: { width: '100%', gap: '300', ay: 'center' },
+                  props: { width: '100%', gap: 'peers', ay: 'center' },
                   children: [
                     { type: 'we-text', props: { flex: '1' }, children: [{ $: 'candidate' }] },
                     {
@@ -1280,7 +1284,7 @@ export const interpretationTargetsSection: SchemaNode = {
  */
 export const groupHeading = (label: string, description: string, editableWhen?: SchemaProp): SchemaNode => ({
   type: 'Column',
-  props: { gap: '100', pt: '200', borderTop: '1px solid border' },
+  props: { gap: 'tight', /* pinned: no family: space under a divider */ pt: '200', borderTop: '1px solid border' },
   children: [
     { type: 'we-text', props: { variant: 'label', color: 'text' }, children: [label] },
     {
@@ -1377,7 +1381,7 @@ const phoneList: SchemaNode = {
     condition: { $: PANEL_PHONE },
     then: {
       type: 'Column',
-      props: { gap: '100', width: '100%', display: { $: `${PANEL_PHONE_LIST} ? 'flex' : 'none'` } },
+      props: { gap: 'tight', width: '100%', display: { $: `${PANEL_PHONE_LIST} ? 'flex' : 'none'` } },
       children: TABS.map((tab) => ({
         type: 'we-button',
         props: {
@@ -1411,7 +1415,7 @@ const phonePageHeader: SchemaNode = {
     then: {
       type: 'Column',
       // `ax: 'start'`: a stretched Back centres its words; app Settings' Back sits at the start.
-      props: { gap: '200', width: '100%', flex: '0 0 auto', ax: 'start' },
+      props: { gap: 'related', width: '100%', flex: '0 0 auto', ax: 'start' },
       children: [
         {
           type: 'we-button',
@@ -1483,7 +1487,7 @@ export const workflowsSection: SchemaNode = {
  * panel on a phone, no section is drawn while the list is (see `PANEL_PHONE`).
  */
 const tabPanel = (key: string, children: SchemaNode[], fill?: boolean): SchemaNode => {
-  const body: SchemaNode = { type: 'Column', props: { gap: '400', width: '100%' }, children };
+  const body: SchemaNode = { type: 'Column', props: { gap: 'group', width: '100%' }, children };
   return {
     type: '$if',
     props: {
@@ -1557,7 +1561,7 @@ export function spaceSettingsBody(id: SchemaProp, chrome: SchemaNode[], fill?: b
         children: [
           {
             type: 'Column',
-            props: { gap: '400', width: '100%', ...fills },
+            props: { gap: 'group', width: '100%', ...fills },
             children: [
               // On a phone's section the header names it instead, and Back is first.
               ...(fill
@@ -1587,7 +1591,7 @@ export function spaceSettingsBody(id: SchemaProp, chrome: SchemaNode[], fill?: b
                   condition: { $: "space.kind != 'foreign'" },
                   then: {
                     type: 'Column',
-                    props: { gap: '400', width: '100%', ...fills },
+                    props: { gap: 'group', width: '100%', ...fills },
                     children: [
                       ...(fill ? [phoneList, phonePageHeader] : []),
                       // In the panel on a phone, the list above stands in for the strip.
@@ -1595,7 +1599,7 @@ export function spaceSettingsBody(id: SchemaProp, chrome: SchemaNode[], fill?: b
                         type: 'we-tabs',
                         props: {
                           selectedKey: { $: 'local.tab' },
-                          gap: '100',
+                          gap: 'tight',
                           width: '100%',
                           // Never squeezed by the scroll region beside it: the strip is how you reach
                           // the other tabs, so it is the last thing that should give up height.

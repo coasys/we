@@ -133,7 +133,7 @@ export const spinView: TemplateSchema & { id: string } = {
                             },
                           },
                         ],
-                        { fontSize: '15px', fontWeight: '700' },
+                        { fontSize: '250', fontWeight: '700' },
                       ),
                       {
                         type: 'Grid',
@@ -160,7 +160,7 @@ export const spinView: TemplateSchema & { id: string } = {
                         type: '$if',
                         props: {
                           condition: { $: `count(${zomesIn(DAY)}) == 0` },
-                          then: pencil(['Nothing was put in on this day.'], { fontSize: '17px' }),
+                          then: pencil(['Nothing was put in on this day.'], { fontSize: '350' }),
                         },
                       },
                     ],

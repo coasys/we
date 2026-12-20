@@ -72,6 +72,8 @@ export type { CardListOptions, CardShellOptions } from './lists/cards.ts';
 
 export { loadMore } from './lists/loadMore.ts';
 export type { LoadMoreOptions } from './lists/loadMore.ts';
+export { stepPath } from './lists/stepPath.ts';
+export type { StepPathOptions } from './lists/stepPath.ts';
 export { defaultMark, pickerRow, rowActions } from './lists/pickerRow.ts';
 export type { PickerRowOptions, RowAction } from './lists/pickerRow.ts';
 
@@ -105,7 +107,15 @@ export { timeline, timelineMoreAt, timelineOrder } from './layout/timeline.ts';
 export type { TimelineOptions, TimelineOrientation } from './layout/timeline.ts';
 export { recordCard } from './layout/recordCard.ts';
 export type { RecordCardOptions } from './layout/recordCard.ts';
-export { closeWhenCompact, RAIL_REVEAL, railButton, railGroup, railItem, railShell } from './layout/rail.ts';
+export {
+  closeWhenCompact,
+  RAIL_REVEAL,
+  railButton,
+  railDivider,
+  railGroup,
+  railItem,
+  railShell,
+} from './layout/rail.ts';
 export type { RailButtonOptions, RailGroupOptions, RailItemOptions, RailShellOptions } from './layout/rail.ts';
 export { iconDisc } from './layout/iconDisc.ts';
 export type { IconDiscOptions } from './layout/iconDisc.ts';
@@ -113,8 +123,14 @@ export { sectionCard } from './layout/sectionCard.ts';
 export type { SectionCardOptions } from './layout/sectionCard.ts';
 export { statChip } from './layout/statChip.ts';
 export type { StatChipOptions } from './layout/statChip.ts';
+export { statusLight } from './layout/statusLight.ts';
+export type { StatusLightOptions } from './layout/statusLight.ts';
 
 // Input.
+export { segmented, toggleChip } from './input/choiceControls.ts';
+export type { SegmentedOptions, SegmentOption, ToggleChipOptions } from './input/choiceControls.ts';
+export { visibilityToggle } from './input/visibilityToggle.ts';
+export type { VisibilityToggleOptions } from './input/visibilityToggle.ts';
 export { field } from './input/field.ts';
 export type { FieldOptions } from './input/field.ts';
 

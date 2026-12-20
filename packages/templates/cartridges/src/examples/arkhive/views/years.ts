@@ -45,7 +45,7 @@ export const yearsView: TemplateSchema & { id: string } = {
         {
           type: 'we-button',
           props: { variant: 'bare', onClick: goTo('~/tale'), alignSelf: 'start' },
-          children: [pencil(['‹ Tale'], { tag: 'span', fontSize: '17px', fontWeight: '700' })],
+          children: [pencil(['‹ Tale'], { tag: 'span', fontSize: '350', fontWeight: '700' })],
         },
         pageTitle(['Years']),
         bind(SEEN_EXPR, SEEN, {

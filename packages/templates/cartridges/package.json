@@ -13,6 +13,10 @@
     ".": {
       "import": "./src/index.ts",
       "types": "./src/index.ts"
+    },
+    "./examples": {
+      "import": "./src/examples/index.ts",
+      "types": "./src/examples/index.ts"
     }
   },
   "dependencies": {

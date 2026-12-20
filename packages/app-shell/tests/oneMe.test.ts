@@ -124,6 +124,7 @@ async function bootSigning() {
     head: null,
     fork: null,
     storeBehind: null,
+    newerFormat: null,
   };
   ports.identity = {
     ...keyLog,

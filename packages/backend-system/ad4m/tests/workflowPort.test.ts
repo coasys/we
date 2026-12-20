@@ -300,8 +300,8 @@ describe('installing beside a flow of the same name written another way', () => 
 
 describe('moveRefusal', () => {
   /**
-   * A rejection as the app's client throws it: the `RpcError` of the SDK copy bundled in
-   * `@coasys/ad4m-connect`, a class other than the one `@coasys/ad4m` exports. Only its shape matches.
+   * A rejection as another copy of the SDK throws it: an `RpcError` of a class other than the one
+   * `@coasys/ad4m` exports. Only its shape matches.
    */
   class BundledRpcError extends Error {
     constructor(

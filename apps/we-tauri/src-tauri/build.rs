@@ -21,6 +21,7 @@ fn main() {
             "set_executor_settings",
             "restart_executor",
             "choose_file",
+            "check_files",
             // The main window may only open the identity window, read public custody state, and
             // have the master key of an identity this computer left deleted.
             "identity_open",

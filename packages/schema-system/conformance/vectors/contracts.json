@@ -5,7 +5,7 @@
     "view-state": "0.4.0",
     "session": "0.2.0",
     "layout": "0.2.0",
-    "presence": "0.1.0",
+    "presence": "0.2.0",
     "identity": "0.5.0",
     "space-settings": "0.6.0",
     "appearance": "0.4.0",
@@ -6781,7 +6781,15 @@
     },
     "Role": {
       "properties": {
+        "color": {
+          "type": "string",
+          "default": ""
+        },
         "description": {
+          "type": "string",
+          "default": ""
+        },
+        "icon": {
           "type": "string",
           "default": ""
         },
@@ -9601,9 +9609,16 @@
       "note": "Who is here: everyone present in the space on screen, the viewing person included, and who is on this page.",
       "world": "community",
       "address": "/space/garden/cards",
-      "observe": ["presence.available", "presence.peers", "presence.online", "presence.onlineHere"],
+      "observe": [
+        "presence.available",
+        "presence.availability",
+        "presence.peers",
+        "presence.online",
+        "presence.onlineHere"
+      ],
       "state": {
         "presence.available": true,
+        "presence.availability": "available",
         "presence.peers": [
           {
             "activities": [],
@@ -9708,9 +9723,16 @@
       "note": "A personal space has nobody to be present to.",
       "world": "community",
       "address": "/space/notebook",
-      "observe": ["presence.available", "presence.peers", "presence.online", "presence.onlineHere"],
+      "observe": [
+        "presence.available",
+        "presence.availability",
+        "presence.peers",
+        "presence.online",
+        "presence.onlineHere"
+      ],
       "state": {
         "presence.available": false,
+        "presence.availability": "available",
         "presence.peers": [],
         "presence.online": [],
         "presence.onlineHere": []
@@ -9722,11 +9744,18 @@
       "note": "The status said with this person’s presence.",
       "world": "community",
       "address": "/space/garden/cards",
-      "observe": ["presence.available", "presence.peers", "presence.online", "presence.onlineHere"],
+      "observe": [
+        "presence.available",
+        "presence.availability",
+        "presence.peers",
+        "presence.online",
+        "presence.onlineHere"
+      ],
       "action": "presence.setAvailability",
       "args": ["away"],
       "before": {
         "presence.available": true,
+        "presence.availability": "available",
         "presence.peers": [
           {
             "activities": [],
@@ -9826,6 +9855,7 @@
       },
       "after": {
         "presence.available": true,
+        "presence.availability": "away",
         "presence.peers": [
           {
             "activities": [],
@@ -9924,7 +9954,7 @@
         ]
       },
       "events": {
-        "presence": ["roster"]
+        "presence": ["roster", "self"]
       }
     },
     {
@@ -9933,11 +9963,18 @@
       "note": "Invisible stops saying anything.",
       "world": "community",
       "address": "/space/garden/cards",
-      "observe": ["presence.available", "presence.peers", "presence.online", "presence.onlineHere"],
+      "observe": [
+        "presence.available",
+        "presence.availability",
+        "presence.peers",
+        "presence.online",
+        "presence.onlineHere"
+      ],
       "action": "presence.setAvailability",
       "args": ["invisible"],
       "before": {
         "presence.available": true,
+        "presence.availability": "available",
         "presence.peers": [
           {
             "activities": [],
@@ -10037,6 +10074,7 @@
       },
       "after": {
         "presence.available": true,
+        "presence.availability": "invisible",
         "presence.peers": [
           {
             "activities": [],
@@ -10135,7 +10173,7 @@
         ]
       },
       "events": {
-        "presence": ["roster"]
+        "presence": ["roster", "self"]
       }
     },
     {
@@ -10144,7 +10182,13 @@
       "note": "Saying what this person is doing.",
       "world": "community",
       "address": "/space/garden/cards",
-      "observe": ["presence.available", "presence.peers", "presence.online", "presence.onlineHere"],
+      "observe": [
+        "presence.available",
+        "presence.availability",
+        "presence.peers",
+        "presence.online",
+        "presence.onlineHere"
+      ],
       "action": "presence.setActivity",
       "args": [
         {
@@ -10154,6 +10198,7 @@
       ],
       "before": {
         "presence.available": true,
+        "presence.availability": "available",
         "presence.peers": [
           {
             "activities": [],
@@ -10253,6 +10298,7 @@
       },
       "after": {
         "presence.available": true,
+        "presence.availability": "available",
         "presence.peers": [
           {
             "activities": [],
@@ -10387,7 +10433,13 @@
           ]
         }
       ],
-      "observe": ["presence.available", "presence.peers", "presence.online", "presence.onlineHere"],
+      "observe": [
+        "presence.available",
+        "presence.availability",
+        "presence.peers",
+        "presence.online",
+        "presence.onlineHere"
+      ],
       "action": "presence.setActivity",
       "args": [
         {
@@ -10398,6 +10450,7 @@
       ],
       "before": {
         "presence.available": true,
+        "presence.availability": "available",
         "presence.peers": [
           {
             "activities": [],
@@ -10515,6 +10568,7 @@
       },
       "after": {
         "presence.available": true,
+        "presence.availability": "available",
         "presence.peers": [
           {
             "activities": [],
@@ -10660,11 +10714,18 @@
           ]
         }
       ],
-      "observe": ["presence.available", "presence.peers", "presence.online", "presence.onlineHere"],
+      "observe": [
+        "presence.available",
+        "presence.availability",
+        "presence.peers",
+        "presence.online",
+        "presence.onlineHere"
+      ],
       "action": "presence.clearActivity",
       "args": ["editing", "urn:example:post"],
       "before": {
         "presence.available": true,
+        "presence.availability": "available",
         "presence.peers": [
           {
             "activities": [],
@@ -10791,6 +10852,7 @@
       },
       "after": {
         "presence.available": true,
+        "presence.availability": "available",
         "presence.peers": [
           {
             "activities": [],
@@ -10933,11 +10995,18 @@
           ]
         }
       ],
-      "observe": ["presence.available", "presence.peers", "presence.online", "presence.onlineHere"],
+      "observe": [
+        "presence.available",
+        "presence.availability",
+        "presence.peers",
+        "presence.online",
+        "presence.onlineHere"
+      ],
       "action": "presence.clearActivity",
       "args": ["editing"],
       "before": {
         "presence.available": true,
+        "presence.availability": "available",
         "presence.peers": [
           {
             "activities": [],
@@ -11064,6 +11133,7 @@
       },
       "after": {
         "presence.available": true,
+        "presence.availability": "available",
         "presence.peers": [
           {
             "activities": [],

@@ -1154,6 +1154,159 @@ describe('a role named in its TypeScript spelling', () => {
   });
 });
 
+describe('a colour a theme names for itself', () => {
+  // Only what is said about colours: the test catalog's Column lacks some layers a colour prop needs.
+  const issuesFor = (props: Record<string, unknown>, theme?: Record<string, unknown>, context = ctx()) =>
+    validateSemantic({ type: 'Column', ...(theme ? { theme } : {}), props }, context).errors.filter((e) =>
+      e.message.includes('role'),
+    );
+
+  it('is a warning with no theme in reach, since it draws only under a theme that names it', () => {
+    const issues = issuesFor({ bg: 'wash' });
+    expect(issues).toHaveLength(1);
+    expect(issues[0]).toMatchObject({ severity: 'warning', path: '.props.bg' });
+    expect(issues[0].message).toContain('"wash" is no built-in role');
+  });
+
+  it('is caught on a foreground, a border and inside an expression, and says the role it is near', () => {
+    expect(issuesFor({ color: 'text-mutd' })[0].message).toContain('Did you mean the role "text-muted"?');
+    expect(issuesFor({ border: '1px solid gutter' })).toHaveLength(1);
+    expect(issuesFor({ bg: { $: "local.open ? 'wash' : 'surface'" } })).toHaveLength(1);
+  });
+
+  it('is known where a theme on the node or around it names it', () => {
+    expect(
+      issuesFor({ bg: 'wash', color: 'text-strong' }, { roles: { wash: 'accent-50', textStrong: '#222' } }),
+    ).toEqual([]);
+    const nested = {
+      type: 'Column',
+      theme: { roles: { wash: 'accent-50' } },
+      children: [{ type: 'Column', props: { bg: 'wash' } }],
+    };
+    expect(validateSemantic(nested, ctx()).errors.filter((e) => e.message.includes('role'))).toEqual([]);
+  });
+
+  it('is an error against a known theme that does not name it, and fine where it does', () => {
+    const judged = {
+      ...ctx(),
+      themeNames: { colors: new Set(['wash']), typeRoles: new Set<string>(), variants: new Map() },
+    };
+    expect(issuesFor({ bg: 'wash' }, undefined, judged)).toEqual([]);
+    const issues = issuesFor({ bg: 'gutter' }, undefined, judged);
+    expect(issues).toHaveLength(1);
+    expect(issues[0].severity).toBe('error');
+  });
+
+  it('leaves built-in roles, ramp steps, CSS colours and gradients alone', () => {
+    for (const bg of ['surface', 'accent-soft', 'teal-400', 'white', 'transparent', 'gradient-accent', '#123']) {
+      expect(issuesFor({ bg })).toEqual([]);
+    }
+  });
+});
+
+describe('a variant or type role a theme names for itself', () => {
+  const variantCtx = (themeNames?: ValidationContext['themeNames']) => ({
+    ...ctx({
+      primitives: [
+        {
+          tagName: 'we-text',
+          className: 'Text',
+          superclass: 'DesignSystemElement',
+          ownProps: [{ name: 'variant', type: "'' | 'caption' | 'body'", optional: true }],
+        },
+        {
+          tagName: 'we-button',
+          className: 'Button',
+          superclass: 'DesignSystemElement',
+          ownProps: [{ name: 'variant', type: "'solid' | 'ghost'", optional: true }],
+        },
+      ],
+    }),
+    ...(themeNames ? { themeNames } : {}),
+  });
+  const variantIssues = (node: Record<string, unknown>, context = variantCtx()) =>
+    validateSemantic(node, context).errors.filter((e) => e.message.includes('Invalid value'));
+
+  it('is a warning with no theme in reach, saying how a theme would name it', () => {
+    const issues = variantIssues({ type: 'we-button', props: { variant: 'pill' } });
+    expect(issues).toHaveLength(1);
+    expect(issues[0].severity).toBe('warning');
+    expect(issues[0].message).toContain('components.button.variants.pill');
+    const text = variantIssues({ type: 'we-text', props: { variant: 'kicker' } });
+    expect(text[0].message).toContain('typeStyles.kicker');
+  });
+
+  it('is known where a theme on the node or around it names it', () => {
+    expect(
+      variantIssues({
+        type: 'we-button',
+        theme: { components: { button: { variants: { pill: { radius: 'pill' } } } } },
+        props: { variant: 'pill' },
+      }),
+    ).toEqual([]);
+    const nested = {
+      type: 'Column',
+      theme: { typeStyles: { pullQuote: { fontStyle: 'italic' } } },
+      children: [
+        { type: 'we-text', props: { variant: 'pull-quote' } },
+        { type: 'we-text', props: { variant: 'pullQuote' } },
+      ],
+    };
+    expect(variantIssues(nested)).toEqual([]);
+    // A button's variant is not a we-text one.
+    expect(
+      variantIssues({
+        type: 'Column',
+        theme: { components: { button: { variants: { pill: {} } } } },
+        children: [{ type: 'we-text', props: { variant: 'pill' } }],
+      }),
+    ).toHaveLength(1);
+  });
+
+  it('is known against a theme the template is judged against, and told apart where it is not', () => {
+    const judged = variantCtx({
+      colors: new Set(),
+      typeRoles: new Set(['kicker']),
+      variants: new Map([['button', new Set(['pill'])]]),
+    });
+    expect(variantIssues({ type: 'we-button', props: { variant: 'pill' } }, judged)).toEqual([]);
+    expect(variantIssues({ type: 'we-text', props: { variant: 'kicker' } }, judged)).toEqual([]);
+    const issues = variantIssues({ type: 'we-button', props: { variant: 'chunky' } }, judged);
+    expect(issues[0].message).toContain('does not name it either');
+  });
+
+  it("takes a link's variant only where a theme names it, a link having none of its own", () => {
+    const linkCtx = ctx({
+      primitives: [
+        {
+          tagName: 'we-link',
+          className: 'Link',
+          superclass: 'DesignSystemElement',
+          ownProps: [{ name: 'variant', type: 'string', optional: true }],
+        },
+      ],
+    });
+    const linkIssues = (node: Record<string, unknown>) =>
+      validateSemantic(node, linkCtx).errors.filter((e) => e.message.includes('no variants of its own'));
+    const issues = linkIssues({ type: 'we-link', props: { variant: 'quiet' } });
+    expect(issues).toHaveLength(1);
+    expect(issues[0]).toMatchObject({ severity: 'warning' });
+    expect(issues[0].message).toContain('components.link.variants.quiet');
+    expect(
+      linkIssues({
+        type: 'we-link',
+        theme: { components: { link: { variants: { quiet: { text: 'text-muted' } } } } },
+        props: { variant: 'quiet' },
+      }),
+    ).toEqual([]);
+  });
+
+  it('leaves the built-in variants alone', () => {
+    expect(variantIssues({ type: 'we-button', props: { variant: 'ghost' } })).toEqual([]);
+    expect(variantIssues({ type: 'we-text', props: { variant: 'caption' } })).toEqual([]);
+  });
+});
+
 /**
  * `$if` in a value position is refused; `$if` in a handler position is the statement layer's one
  * conditional and must be let through.

@@ -3,7 +3,7 @@ import { spaceImageChange } from '@we/template-kit';
 
 export const spaceSidebar: SchemaNode = {
   type: 'Column',
-  props: { flex: '0 0 400px', gap: '200', bg: 'surface-raised' },
+  props: { flex: '0 0 400px', gap: 'related', bg: 'surface-raised' },
   children: [
     // Cover image
     {
@@ -35,7 +35,9 @@ export const spaceSidebar: SchemaNode = {
             width: '120px',
             height: '120px',
             r: 'avatar',
-            ring: '0 0 0 2px var(--we-ring-color)',
+            // The space's own colour round its picture: the accent, which the focus ring also is by
+            // default. It was the focus colour itself, so a theme's focus colour restyled it at rest.
+            ring: '0 0 0 2px var(--we-role-accent)',
             placeholderIcon: 'users-three',
             uploadLabel: 'Add image',
             editLabel: 'Change image',
@@ -48,7 +50,7 @@ export const spaceSidebar: SchemaNode = {
     // Space Details
     {
       type: 'Column',
-      props: { p: '400', gap: '200', ax: 'center' },
+      props: { p: '400', gap: 'related', ax: 'center' },
       children: [
         {
           type: 'we-text',
@@ -73,7 +75,7 @@ export const spaceSidebar: SchemaNode = {
     // Navigation
     {
       type: 'Column',
-      props: { p: '400', gap: '200', ax: 'start' },
+      props: { p: '400', gap: 'related', ax: 'start' },
       children: [
         {
           // The same resolved list the header layout reads, and the same one the routes are built

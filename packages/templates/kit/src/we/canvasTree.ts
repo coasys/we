@@ -274,11 +274,11 @@ const voicesControl: SchemaNode = {
           children: [
             {
               type: 'Column',
-              props: { bg: 'surface-raised', r: 'surface', p: '400', gap: '300', width: '340px', shadow: 'lg' },
+              props: { bg: 'surface-raised', r: 'surface', p: '400', gap: 'peers', width: '340px', shadow: 'lg' },
               children: [
                 {
                   type: 'Row',
-                  props: { ay: 'center', gap: '200', width: '100%' },
+                  props: { ay: 'center', gap: 'related', width: '100%' },
                   children: [
                     {
                       type: 'we-text',
@@ -313,7 +313,13 @@ const voicesControl: SchemaNode = {
                         list's content ran a few pixels past its last box — and a scroller one pixel
                         over shows a bar, which is why the list always had one however few people it held.
                       */
-                      props: { gap: '300', width: '100%', maxHeight: '60vh', overflowY: 'auto', pb: '200' },
+                      props: {
+                        gap: 'peers',
+                        width: '100%',
+                        maxHeight: '60vh',
+                        overflowY: 'auto',
+                        /* pinned: room under the last row, see comment above */ pb: '200',
+                      },
                       children: [
                         {
                           type: '$each',
@@ -327,11 +333,11 @@ const voicesControl: SchemaNode = {
                           children: [
                             {
                               type: 'Column',
-                              props: { gap: '100', width: '100%' },
+                              props: { gap: 'tight', width: '100%' },
                               children: [
                                 {
                                   type: 'Row',
-                                  props: { ay: 'center', gap: '200', width: '100%' },
+                                  props: { ay: 'center', gap: 'related', width: '100%' },
                                   children: [
                                     {
                                       type: 'we-avatar',
@@ -637,7 +643,7 @@ export function treeStrip(opts: { below?: string; controls?: SchemaNode[] } = {}
       // a later sibling would paint over it anyway; stated because the reason it works is not visible.
       zIndex: 2,
       p: '200',
-      gap: '200',
+      gap: 'related',
       ay: 'center',
       wrap: true,
       bg: 'surface-raised',
@@ -697,7 +703,7 @@ export function treeStrip(opts: { below?: string; controls?: SchemaNode[] } = {}
           */
           then: {
             type: 'Row',
-            props: { gap: '200', ay: 'center', wrap: true },
+            props: { gap: 'related', ay: 'center', wrap: true },
             children: [
               { type: 'we-divider', props: { orientation: 'vertical', height: '24px' } },
               /*

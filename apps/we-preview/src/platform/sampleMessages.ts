@@ -109,11 +109,12 @@ export function seedSampleMessages(letters: LetterNetwork, me: string, people: s
     react(second, c, mine, '👍');
   }
 
+  // Begun yesterday, so the conversation has a day of its own above today's.
   if (first) {
     const c = direct(first);
-    line(first, c, 'Are you coming to the work day on Saturday?', 90);
-    line(first, c, 'We could use another pair of hands on the beds.', 88);
-    const yes = line(me, c, 'Yes! What time?', 85);
+    line(first, c, 'Are you coming to the work day on Saturday?', 60 * 26);
+    line(first, c, 'We could use another pair of hands on the beds.', 60 * 26 - 2);
+    const yes = line(me, c, 'Yes! What time?', 60 * 26 - 5);
     line(first, c, 'From 9, but come whenever.', 84);
     const wrong = line(first, c, 'Bring the big fork if you still have it', 83);
     edit(first, c, wrong, 'Bring the big fork and the wheelbarrow if you still have them', 82);

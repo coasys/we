@@ -1303,8 +1303,8 @@ describe('the interpretation panel', () => {
     expect(json).not.toContain('"name":"warning"');
     // The edge the alert drew, written out, in the role each list means: one still awaiting an
     // answer, one already settled.
-    expect(json).toContain('"borderLeft":"3px solid warning"');
-    expect(json).toContain('"borderLeft":"3px solid success"');
+    expect(json).toContain('"borderLeft":"300 solid warning"');
+    expect(json).toContain('"borderLeft":"300 solid success"');
   });
 
   it('edits a moment with a calendar rather than a raw ISO string', () => {

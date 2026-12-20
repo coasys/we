@@ -75,7 +75,8 @@ const apps: { name: string; tree: SchemaNode; frame: unknown }[] = [
 
 describe.each(apps)('$name at phone width', ({ tree, frame }) => {
   const nodes = walk(tree);
-  const rail = nodes.find((n) => props(n).onMouseEnter !== undefined)!;
+  // The rail is the node holding `expanded`: it opens under the pointer, or (a rail of tiles) never.
+  const rail = nodes.find((n) => (n as { $localState?: Record<string, unknown> }).$localState?.expanded !== undefined)!;
   // The top of the rail: the menu button on a phone, the mark on a desktop.
   const header = nodes.find(
     (n) => n.type === '$if' && JSON.stringify(props(n).condition) === JSON.stringify(narrow) && props(n).else,
@@ -110,9 +111,12 @@ describe.each(apps)('$name at phone width', ({ tree, frame }) => {
   });
 
   it('does not open the rail under the pointer', () => {
-    expect(props(rail).onMouseEnter).toEqual({
-      $if: { condition: { $: '!weApp.layout.narrowWindow' }, then: { $setLocal: 'expanded', value: true } },
-    });
+    // Either the pointer opens it only away from a phone, or nothing but its menu button does.
+    const enter = props(rail).onMouseEnter;
+    if (enter !== undefined)
+      expect(enter).toEqual({
+        $if: { condition: { $: '!weApp.layout.narrowWindow' }, then: { $setLocal: 'expanded', value: true } },
+      });
   });
 
   it('closes the rail behind every row that goes somewhere', () => {

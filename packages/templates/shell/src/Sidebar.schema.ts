@@ -9,6 +9,7 @@ import {
   railShell,
 } from '@we/template-kit';
 
+import { activityQuickLook } from './Activity.schema';
 import { brandMark } from './brandMark';
 
 /**
@@ -32,9 +33,20 @@ import { brandMark } from './brandMark';
 /**
  * The collapsed width, matching `SHELL_SIDEBAR_WIDTH` in TemplateLayout — which is what the page
  * beside it is inset by, and what the dock layout kernel's `SIDEBAR_PX` does arithmetic with. Three places
- * that have to agree; this is the one a reader of the sidebar will find.
+ * that have to agree; this is the one a reader of the sidebar will find. The app's frame (`WeApp`) reads
+ * it from here rather than restating it.
  */
-const COLLAPSED_WIDTH = '80px';
+export const RAIL_WIDTH_PX = 72;
+const COLLAPSED_WIDTH = `${RAIL_WIDTH_PX}px`;
+
+/**
+ * Between the rail's tiles: 10px, a little more air than rows want, since a tile has no label to
+ * separate it from the next.
+ */
+const TILE_GAP = '250';
+
+/** Every row of this rail is a tile, named by its tooltip — see `RailItemOptions.face`. */
+const tile = { face: 'tile' } as const;
 
 /** The rail's height on a phone while shut — the band `weApp`'s narrow frame declares on top. */
 const PHONE_BAR = '56px';
@@ -71,14 +83,15 @@ const brandSquare: SchemaNode = {
       type: 'Column',
       props: {
         width: COLLAPSED_WIDTH,
-        height: '80px',
+        height: '3.25rem',
         flex: '0 0 auto',
         ax: 'center',
-        ay: 'center',
+        ay: 'end',
         cursor: 'pointer',
         onClick: { $invoke: 'shell.openView', args: ['about'] },
       },
-      children: [brandMark({ width: '38px', height: '38px', gradient: 'var(--we-gradient-accent)' })],
+      // WE's mark, a little under a tile's width, so it heads the column of tiles without reading as one.
+      children: [brandMark({ width: '36px', height: '36px', gradient: 'var(--we-gradient-accent)' })],
     },
   ],
 };
@@ -86,7 +99,14 @@ const brandSquare: SchemaNode = {
 /** The phone's bar: the mark and a menu glyph as one button called "Menu", the app's name beside it. */
 const menuSquare: SchemaNode = {
   type: 'Row',
-  props: { width: '100%', height: PHONE_BAR, flex: '0 0 auto', ay: 'center', gap: '200', px: '300' },
+  props: {
+    width: '100%',
+    height: PHONE_BAR,
+    flex: '0 0 auto',
+    ay: 'center',
+    gap: 'related',
+    /* pinned: no family: phone bar inset, narrower than bar */ px: '300',
+  },
   children: [
     {
       type: 'we-button',
@@ -94,7 +114,7 @@ const menuSquare: SchemaNode = {
         variant: 'ghost',
         label: 'Menu',
         expanded: { $: 'local.expanded' },
-        gap: '200',
+        gap: 'related',
         px: '200',
         onClick: { $toggleLocal: 'expanded' },
       },
@@ -128,18 +148,23 @@ const rail: SchemaNode = railShell({
     always been meant to; it simply lost to a neighbour that outranked it.
   */
   zIndex: 'chrome',
+  /*
+    Never opened by the pointer: every row is a tile named by its tooltip, and a rail that widened
+    under the cursor to show the same names again covered the page beside it for nothing. On a phone
+    the menu button opens it as before, where each row is drawn labelled.
+  */
+  hoverExpand: false,
+  gap: TILE_GAP,
+  align: 'start',
   // The app's own furniture, not the plane a template renders on — see the `chrome` role.
   bg: 'chrome',
   /*
-    No border, because the colour is the seam now.
-
-    This said it blended into a page that shared its background, which was true while the rail and
-    the template both painted `page` — a line was the only thing that could have separated them, and
-    drawing one made a join out of two identical planes. `chrome` is a step off the page in either
-    polarity, so the edge is visible without being drawn, and a rule on top of it would be saying the
-    same thing twice.
+    A hairline as well as the colour. `chrome` is a step off the page in either polarity, which is
+    enough beside a plain page; beside a space's own template, which paints whatever it likes, the
+    step can vanish, and a rail of tiles with nothing marking its edge read as tiles floating on the
+    page. The `border` role, so the line is as quiet as every other in the theme.
   */
-  border: '0',
+  border: '1px solid border',
   /*
     Nothing is remembered about whether it is open, because nothing here decides that but the
     pointer.
@@ -169,7 +194,7 @@ const rail: SchemaNode = railShell({
   },
   footer: {
     type: 'Column',
-    props: { width: '100%', gap: '200' },
+    props: { width: '100%', gap: TILE_GAP },
     children: [
       /*
         A developer's page, so it is in the rail only where developer affordances are.
@@ -187,6 +212,8 @@ const rail: SchemaNode = railShell({
         props: {
           condition: { $: 'weApp.session.devTools' },
           then: railItem({
+            ...tile,
+            tooltip: 'Schema Tests',
             icon: 'flask',
             label: 'Schema Tests',
             active: { $: "shell.activeView == 'schema-tests'" },
@@ -199,6 +226,8 @@ const rail: SchemaNode = railShell({
       },
       {
         ...railItem({
+          ...tile,
+          tooltip: 'Settings',
           icon: 'gear',
           label: 'Settings',
           active: { $: "shell.activeView == 'settings'" },
@@ -216,6 +245,9 @@ const rail: SchemaNode = railShell({
         the mark at the top of the rail is the way to About.
       */
       ...railAccount({
+        ...tile,
+        // Their own availability: a green dot while they are available to others.
+        present: { $: "presence.availability == 'available'" },
         onChoose: closeOnPhone,
         // Above the person on a phone, where the rail is the window's width and there is no right of it.
         placement: { $: "weApp.layout.narrowWindow ? 'top-start' : 'right-end'" },
@@ -224,45 +256,9 @@ const rail: SchemaNode = railShell({
   },
   children: [
     /*
-      The assistant, first: one conversation panel for the whole app, opened from here wherever the
-      person is, as the Coasys rail opens it. A dot on it says a reply came back somewhere the person
-      was not looking — the warning colour when one waits on them — and the space it came back in
-      carries the same dot on its face below.
-    */
-    {
-      ...railItem({
-        icon: 'sparkle',
-        label: 'Assistant',
-        active: { $: 'shell.assistantOpen' },
-        onClick: andClose({ $invoke: 'shell.toggleAssistant' }),
-        notice: { when: { $: 'shell.assistantNotice' }, urgent: { $: "shell.assistantNotice == 'waiting'" } },
-      }),
-      // What the assistant points at it by (`point_at`'s `assistant_button`).
-      key: 'assistant',
-    },
-    // What happened to the person across their spaces, where the app in use has Activity.
-    {
-      type: '$if',
-      props: {
-        condition: { $: 'weApp.activity.available' },
-        then: {
-          ...railItem({
-            icon: 'bell',
-            label: 'Activity',
-            active: { $: "shell.activeView == 'activity'" },
-            // Opening it is what says it has been seen, so the dot goes.
-            onClick: andClose([
-              { $invoke: 'weApp.apps.deactivateApp' },
-              { $invoke: 'weApp.activity.markSeen' },
-              { $invoke: 'shell.openView', args: ['activity'] },
-            ]),
-            notice: { when: { $: 'weApp.activity.unread > 0' } },
-          }),
-          key: 'activity',
-        },
-      },
-    },
-    /*
+      Messages first, then Activity: the two places something waits on the person. Then the assistant
+      and the library, then the spaces below a rule.
+
       Conversations with people outside any space, where the app in use has Messages: offered even where
       the backend cannot carry them, so the person learns why rather than finding nothing.
     */
@@ -272,18 +268,107 @@ const rail: SchemaNode = railShell({
         condition: { $: 'weApp.messages.offered' },
         then: {
           ...railItem({
-            icon: 'chat-circle',
+            ...tile,
+            tooltip: 'Messages',
+            icon: 'chat-circle-dots',
             label: 'Messages',
             active: { $: "shell.activeView == 'messages'" },
             onClick: andClose([
               { $invoke: 'weApp.apps.deactivateApp' },
               { $invoke: 'shell.openView', args: ['messages'] },
             ]),
-            notice: { when: { $: 'weApp.messages.unread > 0 || count(weApp.messages.requests) > 0' } },
+            // How many conversations wait on the person, counting requests from people they don't know.
+            notice: {
+              // None where the person turned Messages off in their notifications.
+              when: {
+                $: 'weApp.activity.preferences.inWe.messages != false && (weApp.messages.unread > 0 || count(weApp.messages.requests) > 0)',
+              },
+              count: { $: 'weApp.messages.unread + count(weApp.messages.requests)' },
+            },
           }),
           key: 'messages',
         },
       },
+    },
+    /*
+      What happened to the person across their spaces, where the app in use has Activity. The bell is a
+      quick look beside the rail, leaving the space where it is; the whole page is a press from there.
+      In the open rail (a phone's menu) the row goes to the page, as every other row goes somewhere.
+    */
+    {
+      type: '$if',
+      props: {
+        condition: { $: 'weApp.activity.available' },
+        then: {
+          type: 'Column',
+          key: 'activity',
+          props: { width: '100%' },
+          children: [
+            {
+              type: 'Column',
+              props: { width: '100%', display: { $: "local.expanded ? 'flex' : 'none'" } },
+              children: [
+                railItem({
+                  tooltip: 'Activity',
+                  icon: 'bell',
+                  label: 'Activity',
+                  active: { $: "shell.activeView == 'activity'" },
+                  // Opening it is what says it has been seen, so the dot goes.
+                  onClick: andClose([
+                    { $invoke: 'weApp.apps.deactivateApp' },
+                    { $invoke: 'weApp.activity.markSeen' },
+                    { $invoke: 'shell.openView', args: ['activity'] },
+                  ]),
+                  notice: { when: { $: 'weApp.activity.unread > 0' } },
+                }),
+              ],
+            },
+            {
+              type: 'Row',
+              props: { width: '100%', ax: 'center', display: { $: "local.expanded ? 'none' : 'flex'" } },
+              children: [
+                {
+                  type: 'we-popover',
+                  props: { placement: 'right-start' },
+                  children: [
+                    {
+                      ...railItem({
+                        ...tile,
+                        tooltip: 'Activity',
+                        icon: 'bell',
+                        label: 'Activity',
+                        active: { $: "shell.activeView == 'activity'" },
+                        notice: { when: { $: 'weApp.activity.unread > 0' } },
+                      }),
+                      slot: 'trigger',
+                    },
+                    { type: 'div', slot: 'content', children: [activityQuickLook([closeOnPhone])] },
+                  ],
+                },
+              ],
+            },
+          ],
+        },
+      },
+    },
+    /*
+      The assistant: one conversation panel for the whole app, opened from here wherever the person
+      is, as the Coasys rail opens it. A dot on it says a reply came back somewhere the person
+      was not looking — the warning colour when one waits on them — and the space it came back in
+      carries the same dot on its face below.
+    */
+    {
+      ...railItem({
+        ...tile,
+        tooltip: 'Assistant',
+        icon: 'sparkle',
+        label: 'Assistant',
+        active: { $: 'shell.assistantOpen' },
+        onClick: andClose({ $invoke: 'shell.toggleAssistant' }),
+        notice: { when: { $: 'shell.assistantNotice' }, urgent: { $: "shell.assistantNotice == 'waiting'" } },
+      }),
+      // What the assistant points at it by (`point_at`'s `assistant_button`).
+      key: 'assistant',
     },
     /*
       The library: the marketplace where the seed names one, the person's own things, and the
@@ -296,6 +381,8 @@ const rail: SchemaNode = railShell({
         condition: { $: 'weApp.spaces.marketplaceConfigured || count(weApp.bundles.examples) > 0' },
         then: {
           ...railItem({
+            ...tile,
+            tooltip: 'Library',
             icon: 'book-open',
             label: 'Library',
             active: { $: "shell.activeView == 'marketplace'" },
@@ -316,6 +403,9 @@ const rail: SchemaNode = railShell({
       id: 'spaces',
       label: 'Spaces',
       reorderable: true,
+      // A rule above the spaces while the rail is shut, where the heading would only be empty room.
+      whileShut: 'divider',
+      gap: TILE_GAP,
       // `$arg.detail` is where we-sortable puts the reordered ids. The event is `reorder`, which
       // Solid reaches from `onReorder` by lowercasing — a listener named `we-reorder` never fires.
       onReorder: { $invoke: 'shell.reorderSpaces', args: [{ $: 'arg.detail' }] },
@@ -329,13 +419,15 @@ const rail: SchemaNode = railShell({
         Rows rather than a + on the heading, which is only there while the rail is open; see
         `railAddSpace`.
       */
-      after: railAddSpace({ onChoose: closeOnPhone }),
+      after: railAddSpace({ ...tile, onChoose: closeOnPhone }),
       children: [
         {
           type: '$each',
           props: { items: { $: 'shell.spaces' }, as: 'space' },
           children: [
             railItem({
+              ...tile,
+              tooltip: { $: 'space.name' },
               id: { $: 'space.id' },
               // Seeded by id, not name: the generated colour is this space's identity, so it
               // must not change when somebody renames it.
@@ -417,12 +509,16 @@ const rail: SchemaNode = railShell({
         then: railGroup({
           id: 'apps',
           label: 'Apps',
+          whileShut: 'divider',
+          gap: TILE_GAP,
           children: [
             {
               type: '$each',
               props: { items: { $: 'weApp.apps.appsWithWe' }, as: 'app' },
               children: [
                 railItem({
+                  ...tile,
+                  tooltip: { $: 'app.name' },
                   avatar: { src: { $: 'app.image' }, name: { $: 'app.name' }, hash: { $: 'app.id' } },
                   label: { $: 'app.name' },
                   active: { $: "app.id == 'we' ? !weApp.apps.activeAppId : app.id == weApp.apps.activeAppId" },
