@@ -105,6 +105,8 @@ const componentOverrideShape = {
     .optional(),
   iconSize: z.string().optional(),
   shadow: z.string().optional(),
+  // Frosted glass: a blur length or backdrop filter functions.
+  glass: z.string().optional(),
   type: zTypeRole.optional(),
   fill: z.string().optional(),
   text: z.string().optional(),
