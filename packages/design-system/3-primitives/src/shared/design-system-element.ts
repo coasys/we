@@ -93,17 +93,14 @@ function applyDSBehavior<T extends new (...args: any[]) => LitElement>(Base: T):
         getChosenState?(): ComponentChosenState;
       };
       const props = el.getInstanceProps();
-      const snapshot = JSON.stringify(props);
+      const selected = el.getSelectedProps?.();
+      const chosenState = el.getChosenState?.();
+      // The state it is put in, as well as its props: an invalid field's props are its resting ones,
+      // and only which theme keys it reads changes.
+      const snapshot = JSON.stringify([props, selected && chosenState]);
       if (snapshot === this._prevDSSnapshot) return;
       this._prevDSSnapshot = snapshot;
-      updateAllCustomVars(
-        this,
-        this._componentName!,
-        props,
-        el.getRawProps(),
-        el.getSelectedProps?.(),
-        el.getChosenState?.(),
-      );
+      updateAllCustomVars(this, this._componentName!, props, el.getRawProps(), selected, chosenState);
     }
   } as unknown as T;
 }

@@ -1,6 +1,12 @@
 import type { DesignSystemProps } from '@we/design-types';
 import { type DSLayer, filterProps, getKeysForLayers, mergeProps } from '@we/design-utils';
-import { componentChain, DISABLED_OPACITY, FOCUS_RING_INSET, typeRoleDeclarations } from '@we/tokens';
+import {
+  componentChain,
+  type ComponentChosenState,
+  DISABLED_OPACITY,
+  FOCUS_RING_INSET,
+  typeRoleDeclarations,
+} from '@we/tokens';
 import { css, html, nothing, type PropertyValues, unsafeCSS } from 'lit';
 import { customElement, property, state } from 'lit/decorators.js';
 import { styleMap } from 'lit/directives/style-map.js';
@@ -8,6 +14,7 @@ import { styleMap } from 'lit/directives/style-map.js';
 import { DesignSystemElement } from '../shared/design-system-element';
 import { fieldHeight, fieldSurface } from '../shared/field-surface';
 import { openFloatingPanel } from '../shared/floating-panel';
+import { INVALID_LOOK, isInvalid } from '../shared/invalid';
 import { floatingPanel, MENU_OPTION, menuPanelPadding } from '../shared/panel-style';
 import sharedStyles from '../shared/styles';
 import type { ComponentSize } from '../types';
@@ -344,6 +351,15 @@ export default class Select extends DesignSystemElement {
   @property({ type: String }) value = '';
   @property({ type: String }) placeholder = '';
   @property({ type: Boolean, reflect: true }) disabled = false;
+  /**
+   * Whether the value is wrong. Drawn in the theme's `select.invalid` keys, and rendered as
+   * `aria-invalid` on the inner control, for anybody who cannot see it: a group's `aria-invalid` (as
+   * `we-form-field` sets) says nothing about the control inside it. `we-form-field` sets this while it
+   * has an error. `aria-invalid="true"` written on the field does the same.
+   */
+  @property({ type: Boolean, reflect: true }) invalid = false;
+  /** `aria-invalid` as written on the field, which marks it invalid as `invalid` does. */
+  @property({ attribute: 'aria-invalid' }) _ariaInvalid: string | null = null;
   @property({ type: Boolean, reflect: true }) searchable = false;
   /**
    * Size the control to its widest option instead of filling its container.
@@ -399,6 +415,15 @@ export default class Select extends DesignSystemElement {
 
   static getDefaultProps() {
     return DEFAULT_PROPS;
+  }
+
+  /** An invalid field's look: the theme's `invalid` keys and nothing of its own (see `INVALID_LOOK`). */
+  getSelectedProps() {
+    return isInvalid(this) ? INVALID_LOOK : undefined;
+  }
+
+  getChosenState(): ComponentChosenState {
+    return 'invalid';
   }
 
   override getInstanceProps() {
@@ -640,6 +665,7 @@ export default class Select extends DesignSystemElement {
                     ?disabled=${this.disabled}
                     role="combobox"
                     aria-label=${this.label || nothing}
+                    aria-invalid=${isInvalid(this) ? 'true' : nothing}
                     aria-expanded=${this._open ? 'true' : 'false'}
                     aria-autocomplete="list"
                     aria-controls="listbox"
@@ -659,6 +685,7 @@ export default class Select extends DesignSystemElement {
                     ?disabled=${this.disabled}
                     role="combobox"
                     aria-label=${this.label || nothing}
+                    aria-invalid=${isInvalid(this) ? 'true' : nothing}
                     aria-expanded=${this._open ? 'true' : 'false'}
                     aria-controls="listbox"
                     aria-activedescendant=${activeId}

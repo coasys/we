@@ -200,6 +200,14 @@ export interface ComponentOverride {
    */
   checked?: ComponentStateOverride;
   /**
+   * A field whose value is wrong — `invalid`, or `aria-invalid="true"` — on input, textarea, number
+   * input and select: `input: { invalid: { border: 'danger', fill: 'danger-soft', text: 'danger-text',
+   * shadow: '0 0 0 3px danger-soft' } }`. Each key wins over the field's resting one and its hover;
+   * focus keeps its ring. Unset, an invalid field draws as it always did, its focus ring in the danger
+   * role inside a `we-form-field` with an error.
+   */
+  invalid?: ComponentStateOverride;
+  /**
    * The same keys for one variant — `button: { variants: { soft: { borderWidth: '1.5px' } } }` —
    * read ahead of the component's own.
    */

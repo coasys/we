@@ -130,7 +130,9 @@ describe('every field answers the pointer', () => {
   // had no hover rule at all, leaving it the only field in the family that did not respond. The
   // claim and the code now agree.
   it.each(PART_PAINTED)('%s changes fill on hover, not the edge alone', (_name, ctor) => {
-    // Behind the control's own hover key and its variant's, where its field reads them.
-    expect(cssTextOf(ctor)).toMatch(/background: (var\(--we-[a-z-]+-hover-fill, ){0,3}var\(--we-role-field-hover\)/);
+    // Behind the control's own hover key, its variant's and an invalid field's, where its field reads them.
+    expect(cssTextOf(ctor)).toMatch(
+      /background: (var\(--we-[a-z-]+-(hover|invalid)-fill, ){0,4}var\(--we-role-field-hover\)/,
+    );
   });
 });

@@ -106,23 +106,31 @@ export function fieldSurface(
         ? `var(--we-${component}-variant-${name}, ${componentChain(component, name, null, fallback)})`
         : fallback,
     );
+  /*
+    A key an invalid field's own goes ahead of, at rest and under the pointer: `invalid.border` over
+    `border` and `hover.border` (see `FIELD_INVALID_KEYS` in helpers). Unset, it is the key alone.
+  */
+  const held = (invalid: string, name: string, fallback: string) =>
+    component
+      ? unsafeCSS(`var(--we-${component}-invalid-${invalid}, ${String(key(name, fallback))})`)
+      : key(name, fallback);
   const fill = 'var(--we-role-field)';
   const border = 'var(--we-role-field-border)';
   const width = 'var(--we-border-width, 1px)';
 
   return css`
     ${box} {
-      border-width: ${key('borderWidth', width)};
+      border-width: ${held('borderWidth', 'borderWidth', width)};
       border-style: ${key('borderStyle', 'solid')};
-      border-color: ${key('border', border)};
+      border-color: ${held('border', 'border', border)};
       border-radius: ${component ? key('radius', String(FIELD_RADIUS)) : FIELD_RADIUS};
-      background: ${key('fill', fill)};
-      box-shadow: ${key('shadow', 'none')};
+      background: ${held('fill', 'fill', fill)};
+      box-shadow: ${held('shadow', 'shadow', 'none')};
     }
 
     ${box}:hover:not([disabled]) {
-      background: ${key('hover-fill', 'var(--we-role-field-hover)')};
-      border-color: ${key('hover-border', 'var(--we-role-field-border-hover)')};
+      background: ${held('fill', 'hover-fill', 'var(--we-role-field-hover)')};
+      border-color: ${held('border', 'hover-border', 'var(--we-role-field-border-hover)')};
       transition:
         background-color ${stateTransition},
         border-color ${stateTransition};

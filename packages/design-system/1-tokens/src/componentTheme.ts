@@ -220,16 +220,30 @@ export type ComponentThemeKey = (typeof COMPONENT_THEME_KEYS)[number];
  * is on, a tree row that is selected. A theme's resting `fill` is the component at rest and never
  * reaches its selected look, which reads `selected` alone. `checked` is the same for a component that
  * has been ticked rather than chosen: a table row checked for a bulk action, beside the one row that
- * is selected. A component both selected and checked is drawn selected.
+ * is selected. A component both selected and checked is drawn selected. `invalid` is a field's whose
+ * value is wrong (`invalid`, or `aria-invalid="true"`): input, textarea, number input and select. Its
+ * keys win at rest and under the pointer; focus keeps its ring, the one indicator that has to stay
+ * unambiguous. A theme that sets none draws an invalid field as it always did.
  *
  * Colours, the border's width and the shadow: a state changes what a control looks like, and its
  * shape and size hold still. Written as `<state>-<key>` beside the resting keys, so the outline
  * button's hover fill is `--we-theme-button--outline-hover-fill`.
  */
-export const COMPONENT_THEME_STATES = ['hover', 'active', 'focus', 'disabled', 'selected', 'checked'] as const;
+export const COMPONENT_THEME_STATES = [
+  'hover',
+  'active',
+  'focus',
+  'disabled',
+  'selected',
+  'checked',
+  'invalid',
+] as const;
 
-/** The states a component is put in rather than passes through: chosen, or ticked. See COMPONENT_THEME_STATES. */
-export type ComponentChosenState = 'selected' | 'checked';
+/**
+ * The states a component is put in rather than passes through: chosen, ticked, or (a field) holding a
+ * wrong value. See COMPONENT_THEME_STATES.
+ */
+export type ComponentChosenState = 'selected' | 'checked' | 'invalid';
 export type ComponentThemeState = (typeof COMPONENT_THEME_STATES)[number];
 export const COMPONENT_THEME_STATE_KEYS = ['fill', 'text', 'border', 'borderWidth', 'shadow'] as const;
 export type ComponentThemeStateKey = (typeof COMPONENT_THEME_STATE_KEYS)[number];

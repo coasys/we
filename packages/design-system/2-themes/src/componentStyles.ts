@@ -60,10 +60,11 @@ import type { ComponentOverride, ThemeOverrides } from './overrides';
 /**
  * A shadow token as the value a component reads. `glow` has no variable of its own — it is written
  * out where it is drawn, so `tone` can colour it (see `GLOW_SHADOW`) — and passed through as the
- * bare word it was a `box-shadow` of nothing.
+ * bare word it was a `box-shadow` of nothing. A shadow written out may colour itself with a role or
+ * one of the theme's own colours by name: `'0 0 0 3px danger-soft'`.
  */
 const resolveShadow = (value: string): string =>
-  value === 'glow' ? GLOW_SHADOW : has(shadow, value) ? `var(--we-shadow-${value})` : value;
+  value === 'glow' ? GLOW_SHADOW : has(shadow, value) ? `var(--we-shadow-${value})` : colourWords(value);
 
 const kebab = (name: string): string => name.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
 const has = (table: object, key: string) => Object.prototype.hasOwnProperty.call(table, key);
@@ -412,7 +413,7 @@ export function writeShadows(theme: ThemeOverrides, into: Record<string, string>
     // Its colour may be a role or one of the theme's own colours by name: `'0 1px 3px gutter'`.
     if (value) into[`--we-shadow-${step}`] = colourWords(value);
   }
-  if (shadows.surface) into['--we-theme-shadow'] = colourWords(resolveShadow(shadows.surface));
+  if (shadows.surface) into['--we-theme-shadow'] = resolveShadow(shadows.surface);
 }
 
 /**

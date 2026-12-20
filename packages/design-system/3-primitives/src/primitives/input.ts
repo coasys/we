@@ -1,11 +1,12 @@
 import type { DesignSystemProps } from '@we/design-types';
 import { type DSLayer, filterProps, getKeysForLayers, mergeProps } from '@we/design-utils';
-import { componentThemeVar, FOCUS_RING_BEYOND_BORDER } from '@we/tokens';
+import { type ComponentChosenState, componentThemeVar, FOCUS_RING_BEYOND_BORDER } from '@we/tokens';
 import { css, html, nothing, unsafeCSS } from 'lit';
 import { customElement, property, state } from 'lit/decorators.js';
 import { styleMap } from 'lit/directives/style-map.js';
 
 import { DesignSystemElement } from '../shared/design-system-element';
+import { INVALID_LOOK, isInvalid } from '../shared/invalid';
 import sharedStyles from '../shared/styles';
 import type { ComponentSize } from '../types';
 
@@ -245,11 +246,14 @@ export default class Input extends DesignSystemElement {
    */
   @property({ type: String }) label = '';
   /**
-   * Whether the value is wrong, for anybody who cannot see the red ring. Rendered as `aria-invalid`
-   * on the **inner control**: a group's `aria-invalid` (as `we-form-field` sets) says nothing about
-   * the input inside it. `we-form-field` sets this while it has an error.
+   * Whether the value is wrong. Drawn in the theme's `input.invalid` keys, and rendered as
+   * `aria-invalid` on the inner control, for anybody who cannot see it: a group's `aria-invalid` (as
+   * `we-form-field` sets) says nothing about the control inside it. `we-form-field` sets this while it
+   * has an error. `aria-invalid="true"` written on the field does the same.
    */
-  @property({ type: Boolean }) invalid = false;
+  @property({ type: Boolean, reflect: true }) invalid = false;
+  /** `aria-invalid` as written on the field, which marks it invalid as `invalid` does. */
+  @property({ attribute: 'aria-invalid' }) _ariaInvalid: string | null = null;
   /**
    * The text that explains this control — an error, instructions — read after its name.
    *
@@ -286,6 +290,15 @@ export default class Input extends DesignSystemElement {
 
   static getDefaultProps() {
     return DEFAULT_PROPS;
+  }
+
+  /** An invalid field's look: the theme's `invalid` keys and nothing of its own (see `INVALID_LOOK`). */
+  getSelectedProps() {
+    return isInvalid(this) ? INVALID_LOOK : undefined;
+  }
+
+  getChosenState(): ComponentChosenState {
+    return 'invalid';
   }
 
   override getInstanceProps() {
@@ -370,7 +383,7 @@ export default class Input extends DesignSystemElement {
         <input
           part="input"
           aria-label=${this.label || nothing}
-          aria-invalid=${this.invalid ? 'true' : nothing}
+          aria-invalid=${isInvalid(this) ? 'true' : nothing}
           aria-describedby=${this.hint ? 'hint' : nothing}
           .value=${
             // A missing value is an empty field, not the text "undefined" — see `we-textarea`.

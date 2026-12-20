@@ -1,12 +1,13 @@
 import type { DesignSystemProps } from '@we/design-types';
 import { type DSLayer, filterProps, getKeysForLayers, mergeProps } from '@we/design-utils';
-import { componentChain, FOCUS_RING_BEYOND_BORDER } from '@we/tokens';
+import { componentChain, type ComponentChosenState, FOCUS_RING_BEYOND_BORDER } from '@we/tokens';
 import { css, html, nothing, unsafeCSS } from 'lit';
 import { customElement, property } from 'lit/decorators.js';
 import { styleMap } from 'lit/directives/style-map.js';
 
 import { DesignSystemElement } from '../shared/design-system-element';
 import { fieldHeight } from '../shared/field-surface';
+import { INVALID_LOOK, isInvalid } from '../shared/invalid';
 import sharedStyles from '../shared/styles';
 import type { ComponentSize } from '../types';
 
@@ -231,6 +232,15 @@ export default class Textarea extends DesignSystemElement {
   @property({ type: Number, reflect: true }) maxlength = Infinity;
   @property({ type: Number, reflect: true }) minlength = 0;
   @property({ type: Boolean, reflect: true }) disabled = false;
+  /**
+   * Whether the value is wrong. Drawn in the theme's `textarea.invalid` keys, and rendered as
+   * `aria-invalid` on the inner control, for anybody who cannot see it: a group's `aria-invalid` (as
+   * `we-form-field` sets) says nothing about the control inside it. `we-form-field` sets this while it
+   * has an error. `aria-invalid="true"` written on the field does the same.
+   */
+  @property({ type: Boolean, reflect: true }) invalid = false;
+  /** `aria-invalid` as written on the field, which marks it invalid as `invalid` does. */
+  @property({ attribute: 'aria-invalid' }) _ariaInvalid: string | null = null;
   @property({ type: Boolean, reflect: true }) required = false;
   @property({ type: Boolean, reflect: true }) readonly = false;
   @property({ type: String, reflect: true }) resize: 'none' | 'vertical' | 'horizontal' | 'both' = 'vertical';
@@ -285,6 +295,15 @@ export default class Textarea extends DesignSystemElement {
 
   static getDefaultProps() {
     return DEFAULT_PROPS;
+  }
+
+  /** An invalid field's look: the theme's `invalid` keys and nothing of its own (see `INVALID_LOOK`). */
+  getSelectedProps() {
+    return isInvalid(this) ? INVALID_LOOK : undefined;
+  }
+
+  getChosenState(): ComponentChosenState {
+    return 'invalid';
   }
 
   override getInstanceProps() {
@@ -417,6 +436,7 @@ export default class Textarea extends DesignSystemElement {
         <textarea
           part="textarea"
           aria-label=${this.label || nothing}
+          aria-invalid=${isInvalid(this) ? 'true' : nothing}
           .value=${
             // A missing value is an empty box. Handed to the native textarea as is, it becomes the
             // text "undefined" — a field added to a model after a record was made has no value yet.

@@ -1288,6 +1288,9 @@ export const FIELD_VARIANT_KEYS = [
   'disabled-shadow',
 ] as const;
 
+/** The keys of a `fieldPart` component's `invalid` state its field reads (see `fieldSurface`). */
+export const FIELD_INVALID_KEYS = ['fill', 'border', 'borderWidth', 'shadow'] as const;
+
 const BORDER_SIDES = ['Top', 'Right', 'Bottom', 'Left'] as const;
 const BORDER_SIDE_SUFFIXES = new Map(BORDER_SIDES.map((side) => [`border-${side.toLowerCase()}`, side]));
 
@@ -1416,13 +1419,22 @@ function applyComponentTheme(
     );
   // A field drawn by an inner part takes its fill, shadow and border there (see `fieldPart`).
   const fieldPart = COMPONENT_CASCADE[componentName]?.fieldPart === true;
-  if (fieldPart)
+  if (fieldPart) {
     for (const key of FIELD_VARIANT_KEYS)
       setProperty(
         el,
         `--we-${componentName}-variant-${key}`,
         variant ? `var(${componentThemeVar(componentName, key, variant)})` : undefined,
       );
+    // An invalid field's keys, which `fieldSurface` reads ahead of the resting and hover ones.
+    const invalid = selected !== undefined && chosenState === 'invalid';
+    for (const key of FIELD_INVALID_KEYS)
+      setProperty(
+        el,
+        `--we-${componentName}-invalid-${key}`,
+        invalid ? componentChain(componentName, `invalid-${key}`, variant) : undefined,
+      );
+  }
   for (const key of THEMED_KEYS) {
     if (key.explicit(raw)) continue;
     if (fieldPart && FIELD_PART_SUFFIXES.has(key.suffix)) continue;
@@ -1666,10 +1678,14 @@ function applyComponentStateTheme(
       // A toggle that is on keeps its on fill under the pointer: there it is the selected look (or
       // the checked one), and reads the theme's `selected` (or `checked`) keys as it does at rest.
       const kept = selected ? key.value(selected) === value : false;
+      const chain = componentChain(componentName, `${kept ? chosenState : themed}-${key.key}`, variant, value);
+      // An invalid field stays invalid under the pointer: the theme's `invalid` keys ahead of its
+      // hover and press. Focus keeps its own, the ring that says where typing goes.
+      const held = selected && chosenState === 'invalid' && (themed === 'hover' || themed === 'active');
       setProperty(
         el,
         `--we-${componentName}-${state}-${key.suffix}`,
-        componentChain(componentName, `${kept ? chosenState : themed}-${key.key}`, variant, value),
+        held ? componentChain(componentName, `invalid-${key.key}`, variant, chain) : chain,
       );
     }
   }
@@ -2008,7 +2024,10 @@ export function getStaticDSStyles(
     `display: var(${p}host-display, flex);`,
     ...VARIANT_AXES.map((axis) => `${p}variant-${axis}: initial;`),
     ...(COMPONENT_CASCADE[componentName]?.fieldPart
-      ? FIELD_VARIANT_KEYS.map((key) => `${p}variant-${key}: initial;`)
+      ? [
+          ...FIELD_VARIANT_KEYS.map((key) => `${p}variant-${key}: initial;`),
+          ...FIELD_INVALID_KEYS.map((key) => `${p}invalid-${key}: initial;`),
+        ]
       : []),
   ];
   if (l.has('layout')) hostLines.push(joinDecls(p, HOST_LAYOUT));

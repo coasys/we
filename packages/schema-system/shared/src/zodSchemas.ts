@@ -122,6 +122,7 @@ const componentOverrideShape = {
   disabled: zComponentState,
   selected: zComponentState,
   checked: zComponentState,
+  invalid: zComponentState,
 };
 // One part's keys (COMPONENT_PART_KEYS), and the same keys when the component is on.
 const partKeysShape = Object.fromEntries(COMPONENT_PART_KEYS.map((key) => [key, z.string().optional()])) as Record<

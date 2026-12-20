@@ -188,6 +188,20 @@ describe('a node-scoped theme', () => {
     expect(validateStructure(themed(theme)).errors).toEqual([]);
   });
 
+  it("accepts a field's invalid state, and a type role or variant the theme names", () => {
+    const theme = {
+      roles: { alarm: '#be1e2d' },
+      typeStyles: { kicker: { weight: 700, color: 'alarm' } },
+      components: {
+        input: { invalid: { border: 'alarm', fill: 'danger-soft', text: 'danger-text', shadow: '0 0 0 3px alarm' } },
+        select: { variants: { quiet: { invalid: { border: 'danger' } } } },
+        button: { type: 'kicker', variants: { pill: { radius: 'pill' } } },
+      },
+    };
+    expect(validateStructure(themed(theme)).errors).toEqual([]);
+    expect(validateStructure(themed({ components: { button: { type: 'kicker' } } })).valid).toBe(false);
+  });
+
   it('refuses a value the theme writer would drop, saying where and why', () => {
     const { valid, errors } = validateStructure(
       themed({ components: { button: { fill: 'crimson' } }, scales: { space: { '400': '15' } } }),

@@ -291,3 +291,69 @@ describe("a theme's own variants", () => {
     expect(large['font-size']).toBe('22px');
   });
 });
+
+describe("a field's invalid state", () => {
+  const theme = {
+    roles: { alarm: 'rgb(190, 30, 45)', alarmWash: 'rgb(253, 236, 238)' },
+    components: Object.fromEntries(
+      ['input', 'textarea', 'number-input', 'select'].map((field) => [
+        field,
+        { invalid: { border: 'alarm', fill: 'alarm-wash', text: 'alarm' } },
+      ]),
+    ),
+  };
+  const KEYS = ['border-top-color', 'background-color', 'color'];
+  const DRAWN = { 'border-top-color': 'rgb(190, 30, 45)', 'background-color': 'rgb(253, 236, 238)' };
+
+  it("draws a field in the theme's invalid keys, by its property or aria-invalid", async () => {
+    for (const markup of ['<we-input invalid></we-input>', '<we-input aria-invalid="true"></we-input>']) {
+      expect(await read(markup, theme, KEYS, 'we-input', 'base'), markup).toEqual({
+        ...DRAWN,
+        color: 'rgb(190, 30, 45)',
+      });
+    }
+    for (const tag of ['we-textarea', 'we-number-input']) {
+      expect(await read(`<${tag} invalid></${tag}>`, theme, KEYS, tag, 'base'), tag).toMatchObject(DRAWN);
+    }
+    const select = await read('<we-select invalid></we-select>', theme, KEYS, 'we-select', 'input-wrapper');
+    expect(select).toMatchObject(DRAWN);
+  });
+
+  it('stays invalid under the pointer', async () => {
+    for (const [tag, part] of [
+      ['we-input', 'base'],
+      ['we-select', 'input-wrapper'],
+    ]) {
+      await read(`<${tag} invalid></${tag}>`, theme, [], tag);
+      await page.hover(tag);
+      const hovered = (await page.evaluate(`(() => {
+        const cs = getComputedStyle(document.querySelector('${tag}').shadowRoot.querySelector('[part=${part}]'));
+        return { border: cs.borderTopColor, fill: cs.backgroundColor };
+      })()`)) as { border: string; fill: string };
+      await page.mouse.move(799, 599);
+      expect(hovered, tag).toEqual({ border: DRAWN['border-top-color'], fill: DRAWN['background-color'] });
+    }
+  });
+
+  it('follows the property as it changes', async () => {
+    await read('<we-input></we-input>', theme, [], 'we-input');
+    const after = (await page.evaluate(`(async () => {
+      const el = document.querySelector('we-input');
+      el.invalid = true;
+      await el.updateComplete;
+      return getComputedStyle(el.shadowRoot.querySelector('[part=base]')).borderTopColor;
+    })()`)) as string;
+    expect(after).toBe(DRAWN['border-top-color']);
+  });
+
+  it('draws as a valid field where the theme sets no invalid keys', async () => {
+    for (const [tag, part] of [
+      ['we-input', 'base'],
+      ['we-textarea', 'base'],
+      ['we-select', 'input-wrapper'],
+    ]) {
+      const valid = await read(`<${tag}></${tag}>`, {}, KEYS, tag, part);
+      expect(await read(`<${tag} invalid></${tag}>`, {}, KEYS, tag, part), tag).toEqual(valid);
+    }
+  });
+});
