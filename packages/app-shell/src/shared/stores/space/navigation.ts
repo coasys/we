@@ -215,7 +215,7 @@ export function createSpaceNavigation(deps: SpaceNavigationDeps) {
 
       Clicking the space you are already in is ordinary: it is how you get back from the settings
       overlay, which leaves the route where it was. Re-switching to it costs a `hasCoreSchema`, an
-      `installModules` and a `refreshSpace` round trip for nothing, so it is skipped — which also
+      `installModules` and a `installSpace` round trip for nothing, so it is skipped — which also
       keeps the two navigation paths saying the same thing.
     */
     // Asked before the switch below, which makes every space the current one.

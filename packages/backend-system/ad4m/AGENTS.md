@@ -72,8 +72,10 @@ its target class IRI, and the bare name reads the least IRI. WE's own links on a
 node (annotations, the tuned-hints marker) are links, read and written as links; the executor keeps
 them when it rewrites a shape.
 
-Do not add a registration call of your own around a model: `ensureEntityRegistered`, `installModuleSdna`
-and the install functions queue their models, and the requests of one perspective that are asked for
-close together go as one round (one marker read, one `registerShapes`). Read a shape's annotation
+A space open registers once: `installSpace(dataset, moduleSchemas)` sends WE's `SPACE_MODELS` and the
+modules' models in one `registerShapes` call (after one marker read). Do not register a model of your
+own on the current dataset: every `SPACE_MODELS` model is in already, and each extra call costs a round
+trip. Use `schemas.ensure` only for a dataset the switch did not register, or a model that is not in
+`SPACE_MODELS`. Read a shape's annotation
 links by predicate for all shapes at once (`readAnnotations` in `nativeShapes.ts`), never one
 `get` per shape node.

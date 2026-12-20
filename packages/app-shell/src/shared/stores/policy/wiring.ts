@@ -50,16 +50,7 @@ export function createPolicyWiring(deps: PolicyContext) {
   const { reactivity, toasts, sessionStore: session, weSpaceOnScreen, datasetStore } = deps;
   const [rows, setRows] = reactivity.signal<WiringRow[]>([]);
 
-  /** A space made before wirings existed has no `Wiring` installed: the diff-first install the roles use. */
-  const installed = async (dataset: DatasetProxy) => {
-    await session
-      .backendPorts()
-      ?.schemas?.ensure(dataset, Wiring)
-      .catch(() => undefined);
-  };
-
   const read = async (dataset: DatasetProxy): Promise<WiringRow[]> => {
-    await installed(dataset);
     return rowsOf((await Wiring.findAll(dataset).catch(() => [])) as Wiring[]);
   };
 
@@ -93,7 +84,6 @@ export function createPolicyWiring(deps: PolicyContext) {
 
   /** A new version of an app's wiring in a space. Rejects with the policy's refusal when `Wiring.edit` is not this agent's. */
   async function writeWiring(dataset: DatasetProxy, bundle: string, entries: readonly WiringEntry[]) {
-    await installed(dataset);
     await Wiring.create(dataset, { bundle, slots: entries });
   }
 
@@ -108,6 +98,12 @@ export function createPolicyWiring(deps: PolicyContext) {
     if (!app.slots.length) return { entries: [], problems: [] };
     const dataset = datasetStore.datasets().find((d) => d.id === datasetId)?.handle;
     if (!dataset) return { entries: [], problems: ['there is no space to wire its slots in'] };
+    // `datasetId` is any space the bundle is set up in, not only the one on screen: one not opened this
+    // session was never switched to, so its `Wiring` shape is installed here.
+    await session
+      .backendPorts()
+      ?.schemas?.ensure(dataset, Wiring)
+      .catch(() => undefined);
     const previous = wiringsInForce(await read(dataset)).get(app.id)?.entries ?? [];
     const entries = wiringFor(app.slots, app.workflows, await fillersOf(dataset), previous);
     if (sameWiring(entries, previous)) return { entries, problems: [] };

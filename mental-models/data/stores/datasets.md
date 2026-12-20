@@ -8,16 +8,16 @@
 
 <details><summary>How it works</summary>
 
-| Dataset                                                      | Holds                                                                                               | Schema                                                                                                                      |
-| ------------------------------------------------------------ | --------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| `we-root` (`rootDataset`)                                    | `AgentSettings`, installed templates and themes, per-space preferences, read markers, the mute list | `installRoot` on every boot                                                                                                 |
-| `we-personal` (`personalDataset`)                            | notes, the Pocket, agent-scoped module records                                                      | `installSpace` with module and agent schemas when it is new or has no core schema; else `installModules` and `refreshSpace` |
-| `we-test` (`testDataset`)                                    | the development sandbox                                                                             |                                                                                                                             |
-| global (`globalDataset`), marketplace (`marketplaceDataset`) | shared datasets named by the seed                                                                   | recognised: the joined dataset whose `sharedUri` equals the seed's URL                                                      |
+| Dataset                                                      | Holds                                                                                               | Schema                                                                 |
+| ------------------------------------------------------------ | --------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| `we-root` (`rootDataset`)                                    | `AgentSettings`, installed templates and themes, per-space preferences, read markers, the mute list | `installRoot` on every boot                                            |
+| `we-personal` (`personalDataset`)                            | notes, the Pocket, agent-scoped module records                                                      | `installSpace` with module and agent schemas, on every start           |
+| `we-test` (`testDataset`)                                    | the development sandbox                                                                             |                                                                        |
+| global (`globalDataset`), marketplace (`marketplaceDataset`) | shared datasets named by the seed                                                                   | recognised: the joined dataset whose `sharedUri` equals the seed's URL |
 
 1. `initSystemDatasets` finds or creates the system datasets in parallel. The boot waits for the root and for the datasets a first run must make. It does not wait for the personal dataset.
 2. `switchDataset(uuid, { stillWanted })` gets the `DatasetRef` and checks the schema:
-   - With WE's core schema, it runs `installModules` and `refreshSpace` together. Both write only what changed, and a failure in either does not stop the switch.
+   - With WE's core schema, it runs `installSpace` with the module schemas: one call for WE's models and the modules. It writes only what changed, and a failure does not stop the switch. A store that reads the new space does not register a model again.
    - With no schema at all, it waits for `whenSynced`, checks again, and only then runs `installSpace`.
    - With another app's schema and no core schema, it installs nothing. The space then offers "initialize as a WE space" ([Joining](../spaces/join.md)).
 3. A later switch, or a `stillWanted()` that returns false, stops an earlier switch before it publishes `currentDataset`.

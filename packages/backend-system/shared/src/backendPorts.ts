@@ -70,31 +70,33 @@ export interface SchemaPort {
    */
   installRoot(dataset: DatasetHandle): Promise<void>;
   /**
-   * Install the host's space schemas plus the given module schemas. Idempotent. When only modules
-   * are refused, the host's schemas and every other module are in, and this rejects with
-   * {@link ModuleSchemasRefused}.
-   */
-  installSpace(dataset: DatasetHandle, moduleSchemas: readonly unknown[]): Promise<void>;
-  /**
-   * Install only the given module schemas (runs on every space switch — diffs before writing). Each
-   * module installs on its own; a refused one rejects with {@link ModuleSchemasRefused} once the
-   * others are in.
-   */
-  installModules(dataset: DatasetHandle, moduleSchemas: readonly unknown[]): Promise<void>;
-  /**
-   * Bring a dataset's space schemas up to date with the ones this build declares, for a dataset that
-   * `installSpace` deliberately skips because it is already a host space.
+   * Bring a dataset's space schemas up to date: the host's space schemas plus the given module
+   * schemas, in one backend call. Idempotent, and safe on every space switch, so it must diff before
+   * writing: a dataset whose schemas are current costs the call and writes nothing.
    *
    * Covers both ways a stored schema can be behind: one that changed since it was installed, and one
    * this build declares that the dataset never had at all. The second matters as much as the first —
    * a dataset predating a newly added entity can answer no query about it.
    *
-   * Runs on every space switch, so it must diff before writing. Returns the schemas it wrote, by
-   * entity name (a backend that addresses classes by another key maps each back), or an empty
-   * array — the common case — when everything stored was already current.
+   * Returns the schemas it wrote, by entity name (a backend that addresses classes by another key
+   * maps each back), or an empty array — the common case — when everything stored was already
+   * current. When only modules are refused, the host's schemas and every other module are in, and
+   * this rejects with {@link ModuleSchemasRefused}, naming the refused modules.
+   *
+   * Whether to call it on a dataset that has no core schema is the caller's decision (a foreign
+   * dataset must not become a WE space by accident); the port does not decide it.
    */
-  refreshSpace(dataset: DatasetHandle): Promise<string[]>;
-  /** Ensure one schema payload is installed. Idempotent. */
+  installSpace(dataset: DatasetHandle, moduleSchemas: readonly unknown[]): Promise<string[]>;
+  /**
+   * Install only the given module schemas, for a caller that holds modules and no space (a model a
+   * space made). A refused module rejects with {@link ModuleSchemasRefused} once the others are in.
+   */
+  installModules(dataset: DatasetHandle, moduleSchemas: readonly unknown[]): Promise<void>;
+  /**
+   * Ensure one schema payload is installed. Idempotent. For a dataset the space switch did not
+   * register, or a model that is not one of the host's space schemas. A store never calls it for a
+   * space schema on the current dataset: the switch registered it.
+   */
   ensure(dataset: DatasetHandle, schema: unknown): Promise<void>;
   /** Whether the host's core space schema is installed (the "is this a WE space" check). */
   hasCoreSchema(dataset: DatasetHandle): Promise<boolean>;

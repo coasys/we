@@ -123,114 +123,34 @@ export function withTunedHints(declared: SHACLShape, stored: SHACLShape): SHACLS
   return merged;
 }
 
-/** One caller's request waiting for a round: the shapes it declared, and how to answer it. */
-interface RegistrationRequest {
-  declared: Map<typeof Ad4mModel, SHACLShape>;
-  resolve: (written: string[]) => void;
-  reject: (error: unknown) => void;
-}
-
-/** The requests of one perspective that no round has taken yet, and whether a round is under way. */
-interface RegistrationQueue {
-  pending: RegistrationRequest[];
-  running: boolean;
-}
-
-/** Per perspective proxy (the SDK keeps one per perspective). Held weakly, so a closed perspective's queue goes with it. */
-const registrationQueues = new WeakMap<PerspectiveProxy, RegistrationQueue>();
-
 /**
- * Register these models' shapes, and answer the entities the executor wrote for them.
- *
- * **Requests close together on one perspective share a round.** A space open starts many callers
- * (the install of WE's models, each module as it starts, `ensureEntityRegistered` for one model
- * each), and one round per caller cost one marker read, one `registerShapes` and a containment read
- * each, nearly all of them answered `written: []`. A request waits for the end of the current tick,
- * and for any round already running on its perspective; everything waiting then goes as one round
- * ({@link registerRound}): one marker read, one `registerShapes`, at most one containment read.
- * A request never skips its registration for having been sent before: the executor decides what
- * changed. The promise settles only after the executor holds the shapes, as before, so a caller can
- * query straight after.
- *
- * **A refused round names who it refused.** The executor refuses a whole call when one shape in it
- * is refused (a 400), writing nothing from it, and cannot say whose shape it was. So a refused round
- * of several requests is tried again request by request, each as a round of its own: the request
- * that is refused rejects with the executor's error, and the others are in. `installModuleSdna`
- * sends one request per module, so this is how it learns which module the executor refused. A
- * failure that is not a 400 is not a refusal, and rejects every request of the round as it is.
- */
-async function registerModels(p: PerspectiveProxy, models: readonly (typeof Ad4mModel)[]): Promise<string[]> {
-  // A model with no shape rejects its own caller, before the round it would have joined.
-  const declared = new Map<typeof Ad4mModel, SHACLShape>();
-  for (const model of models) {
-    if (!Object.prototype.hasOwnProperty.call(model, 'builtinUri')) declared.set(model, declaredShapeOf(model));
-  }
-  if (declared.size === 0) return [];
-
-  let queue = registrationQueues.get(p);
-  if (!queue) registrationQueues.set(p, (queue = { pending: [], running: false }));
-  const waiting = queue;
-  return new Promise<string[]>((resolve, reject) => {
-    waiting.pending.push({ declared, resolve, reject });
-    if (!waiting.running) {
-      waiting.running = true;
-      // After this tick's other requests, so they go in the same round.
-      void Promise.resolve().then(() => drainRegistrations(p, waiting));
-    }
-  });
-}
-
-/** Run rounds on one perspective until no request is waiting. */
-async function drainRegistrations(p: PerspectiveProxy, queue: RegistrationQueue): Promise<void> {
-  try {
-    while (queue.pending.length > 0) {
-      const round = queue.pending.splice(0);
-      await settleRound(p, round);
-    }
-  } finally {
-    queue.running = false;
-  }
-}
-
-/** One round for these requests, falling back to a round per request when the executor refuses it. */
-async function settleRound(p: PerspectiveProxy, round: RegistrationRequest[]): Promise<void> {
-  try {
-    const written = await registerRound(p, round);
-    for (const request of round) request.resolve(namesWritten(p, written, request, round));
-  } catch (error) {
-    if (round.length > 1 && rpcStatus(error) === 400) {
-      for (const request of round) {
-        try {
-          request.resolve(namesWritten(p, await registerRound(p, [request]), request, [request]));
-        } catch (own) {
-          request.reject(own);
-        }
-      }
-      return;
-    }
-    for (const request of round) request.reject(error);
-  }
-}
-
-/**
- * Register the shapes of these requests in one `registerShapes` call, and answer the target class
- * IRIs (or, from an older executor, names) the executor wrote.
+ * Register these models' shapes in one `registerShapes` call, and answer the entities the executor
+ * wrote, by entity name.
  *
  * The executor compares each shape with the one it stores and writes only the differences, so this
  * is safe to call on every start and on every space switch, from any number of peers. It answers
- * once the executor reads the new shapes, so a query can run straight after.
+ * once the executor reads the new shapes, so a query can run straight after. The cost of a call is
+ * its round trips, not its size: a call whose classes all match answers `written: []`. So a caller
+ * sends every model it needs in one call.
  *
  * **Tuned hints.** The executor counts `ad4m://interpretation_hint` as part of a shape. A space that
  * tuned its hints (the `we://interpretation_customized` marker on the shape node) would lose them to
- * the declared shape's hints on the next switch. So the marker is read first, **in every round**:
- * a peer can tune hints at any time, and a marker set kept from an earlier round would revert the
+ * the declared shape's hints on the next switch. So the marker is read first, **in every call**:
+ * a peer can tune hints at any time, and a marker set kept from an earlier call would revert the
  * tuning. In the common case there is none, and the declared shapes go as they are. A marked shape
  * goes with its stored hints put in: see {@link withTunedHints}. The marker is a link of WE's own,
  * which the executor keeps when it rewrites a shape.
+ *
+ * The executor names each class it wrote by its target class IRI (two classes may share a name).
+ * This answers entity names: the name the class is registered under in WE, or, for a class not
+ * registered yet (the registry fills when the backend's ports are made), the name of the class it
+ * sent. An executor that answered names passes through as it is.
  */
-async function registerRound(p: PerspectiveProxy, round: readonly RegistrationRequest[]): Promise<string[]> {
-  // One shape per model, though several requests name it.
-  const declared = [...new Map(round.flatMap((request) => [...request.declared])).values()];
+async function registerModels(p: PerspectiveProxy, models: readonly (typeof Ad4mModel)[]): Promise<string[]> {
+  const declared = [...new Set(models)]
+    .filter((model) => !Object.prototype.hasOwnProperty.call(model, 'builtinUri'))
+    .map(declaredShapeOf);
+  if (declared.length === 0) return [];
 
   const marked = new Set(
     (await p.get(new LinkQuery({ predicate: HINTS_CUSTOMIZED_PREDICATE }))).map((link) => link.data.source),
@@ -253,33 +173,11 @@ async function registerRound(p: PerspectiveProxy, round: readonly RegistrationRe
 
   const { written } = await p.registerShapes(shapes);
   await declareContainment(p, shapes);
-  return written;
-}
-
-/**
- * The entities of `written` that are this request's, by entity name.
- *
- * The executor names each class it wrote by its target class IRI (two classes may share a name).
- * The port answers entity names: the name the class is registered under in WE, or, for a class not
- * registered yet (the registry fills when the backend's ports are made), the name of the class it
- * sent. An executor that answered names passes through as it is. In a round of several requests, a
- * class another request sent is that request's to report.
- */
-function namesWritten(
-  p: PerspectiveProxy,
-  written: readonly string[],
-  request: RegistrationRequest,
-  round: readonly RegistrationRequest[],
-): string[] {
-  const classesOf = (r: RegistrationRequest) => new Set([...r.declared.values()].map((shape) => shape.targetClass));
-  const sent = classesOf(request);
-  const others = new Set(round.filter((r) => r !== request).flatMap((r) => [...classesOf(r)]));
-  return written
-    .filter((key) => sent.has(key) || !others.has(key))
-    .map((key) => {
-      const name = entityNameOfClass(key, p);
-      return name === key && sent.has(key) ? classNameOf(key) : name;
-    });
+  const sent = new Set(shapes.map((shape) => shape.targetClass));
+  return written.map((key) => {
+    const name = entityNameOfClass(key, p);
+    return name === key && sent.has(key) ? classNameOf(key) : name;
+  });
 }
 
 /** `has_child rdfs:subPropertyOf rec:part`: what makes this backend's containment predicate readable as containment. */
@@ -458,87 +356,88 @@ export const SPACE_MODELS = [
 ] as const;
 
 /**
- * Registers all space SDNA models on the given perspective, then the modules' models. Safe to call
- * on every join, and from many peers on one shared perspective: an unchanged shape writes nothing.
+ * Bring a space's stored shapes up to date: registers all space SDNA models and the modules' models
+ * on the given perspective, in ONE `registerShapes` call. Safe to call on every join and every
+ * switch, and from many peers on one shared perspective. The executor decides what changed and
+ * writes only that, so a space whose shapes are current costs the call and writes nothing.
+ *
+ * Without this on every switch, a change to WE's own models would reach newly created spaces only:
+ * a *property* added to a model would drop its writes, and a *model* added outright would fail every
+ * query with "No SHACL shape stored for class X".
+ *
+ * Whether to call it on a perspective that has no WE SDNA is the caller's decision, not this
+ * function's: it converts whatever perspective it gets into a WE space.
+ *
+ * Returns the classes it wrote, for logging, by entity name (`registerModels` maps the target class
+ * IRIs the executor answers with). Rejects with {@link ModuleSchemasRefused} when the executor
+ * refused some modules (the others are in). See {@link registerWithModules}.
  */
-export async function installSpaceSdna(p: PerspectiveProxy, moduleEntities: readonly unknown[] = []): Promise<void> {
-  await registerModels(p, SPACE_MODELS);
-  await installModuleSdna(p, moduleEntities);
+export async function installSpaceSdna(
+  p: PerspectiveProxy,
+  moduleEntities: readonly unknown[] = [],
+): Promise<string[]> {
+  return registerWithModules(p, SPACE_MODELS, moduleEntities);
 }
 
 /**
- * Install the shapes of every registered feature module into a perspective.
+ * Install the shapes of the given modules into a perspective, without WE's own models. For a caller
+ * that holds modules only, such as a model a space made. See {@link registerWithModules}.
+ */
+export async function installModuleSdna(p: PerspectiveProxy, moduleEntities: readonly unknown[] = []): Promise<void> {
+  await registerWithModules(p, [], moduleEntities);
+}
+
+/**
+ * Register WE's own models and the models of modules in ONE `registerShapes` call, and answer what
+ * the executor wrote, by entity name.
  *
- * Separate from `installSpaceSdna` because the two have different lifetimes. WE's own models are
- * installed once, when a space is created or first joined — after which `switchPerspective` skips
- * reinstalling them (it only installs into a perspective with *no* SDNA at all, so a foreign
- * perspective is never silently converted into a WE space).
+ * A module can be enabled **after** a space exists, so a switch into a space sends the modules again.
+ * Without it, enabling a module leaves every existing space unable to query its entities: "No SHACL
+ * shape stored for class X", from a perspective that looks healthy.
  *
- * A module's shapes cannot follow that rule, because a module can be enabled **after** a space
- * already exists. So this runs on every switch into a WE space. Without it, enabling a module leaves
- * every existing space unable to query its entities: "No SHACL shape stored for class X", from a
- * perspective that looks healthy. The executor writes nothing for a shape it already holds.
- *
- * **One request per module, sent together, and none shared with WE's own models.** The modules go
- * to the executor as one round (see `registerModels`): one marker read and one `registerShapes`.
- * The executor refuses a whole call — writing nothing from it — when one shape in it is refused: two
- * shapes for one target class, or a shape URI another class already holds. (A class whose name
- * another app's class has is not refused: the executor addresses each by its target class.) A round
- * the executor refuses is tried again module by module, so a single module doing that leaves every
- * other module registered. Each module is tried,
- * and when some were refused this rejects afterwards with {@link ModuleSchemasRefused} naming them;
- * the others are in. A class not compiled from a module manifest (one written by hand) counts as a
- * module of its own, under its class name.
+ * **One bad module must not cost the others.** The executor refuses a whole call — writing nothing
+ * from it — when one shape in it is refused (a 400): two shapes for one target class, or a shape URI
+ * another class already holds. It cannot say whose shape it was. So on a 400 this registers `own`
+ * alone, then each module alone, and rejects at the end with {@link ModuleSchemasRefused} naming the
+ * modules the executor refused; the others are in. A class not compiled from a module manifest (one
+ * written by hand) counts as a module of its own, under its class name. If `own` is refused, that
+ * 400 rejects as it is.
  *
  * **Only a confirmed refusal counts as refused.** The executor answers a refused batch as a 400
  * (`WsRpcError::bad_request` wraps every error `register_shapes` returns). Anything else — the
  * marker read timing out, a lost registration response — is the install failing, not the schema
- * being refused: whether it wrote anything is unknown, and saying "refused, wrote nothing" would be
- * a claim nobody made. So a non-400 error propagates at once, and the handlers that log a
- * `ModuleSchemasRefused` and continue rethrow it instead.
+ * being refused: whether it wrote anything is unknown. So a non-400 error propagates at once.
  *
- * The models arrive as an argument rather than being read from the module registry. The registry is
- * the host's, and a backend adapter reaching up into it would be the one edge that inverts this
- * package's dependency direction — everything else here is imported *by* the shell, not from it.
- * The caller already holds the registry, so passing `moduleRegistry.models()` costs nothing.
+ * The modules arrive as an argument rather than being read from the module registry. The registry is
+ * the host's, and a backend adapter reaching up into it would invert this package's dependency
+ * direction. The caller already holds the registry, so passing `moduleRegistry.models()` costs nothing.
  */
-export async function installModuleSdna(p: PerspectiveProxy, moduleEntities: readonly unknown[] = []): Promise<void> {
+async function registerWithModules(
+  p: PerspectiveProxy,
+  own: readonly (typeof Ad4mModel)[],
+  moduleEntities: readonly unknown[],
+): Promise<string[]> {
+  const modules = moduleEntities as (typeof Ad4mModel)[];
+  try {
+    return await registerModels(p, [...own, ...modules]);
+  } catch (error) {
+    if (rpcStatus(error) !== 400) throw error;
+  }
   const byModule = new Map<string, (typeof Ad4mModel)[]>();
-  for (const model of moduleEntities as (typeof Ad4mModel)[]) {
+  for (const model of modules) {
     const id = moduleOfModel(model) ?? model.name;
     byModule.set(id, [...(byModule.get(id) ?? []), model]);
   }
+  const written = await registerModels(p, own);
   const refused: { moduleId: string; reason: string }[] = [];
-  // One request per module, all at once: they go to the executor as one round, and `registerModels`
-  // tries a refused round again request by request, so a rejection here is that module's own.
-  const settled = await Promise.allSettled([...byModule.values()].map((models) => registerModels(p, models)));
-  const moduleIds = [...byModule.keys()];
-  settled.forEach((result, i) => {
-    if (result.status === 'fulfilled') return;
-    // A 400 is the executor's answer to the batch itself — the only failure that is certainly a
-    // refusal. The reads before it fail 500-or-worse, and an unanswered call is 408 or 503.
-    const error: unknown = result.reason;
-    if (rpcStatus(error) !== 400) throw error;
-    refused.push({ moduleId: moduleIds[i], reason: error instanceof Error ? error.message : String(error) });
-  });
+  for (const [moduleId, models] of byModule) {
+    try {
+      written.push(...(await registerModels(p, models)));
+    } catch (error) {
+      if (rpcStatus(error) !== 400) throw error;
+      refused.push({ moduleId, reason: error instanceof Error ? error.message : String(error) });
+    }
+  }
   if (refused.length) throw new ModuleSchemasRefused(refused);
-}
-
-/**
- * Bring an existing WE space's stored core shapes up to date with the models this build declares.
- *
- * Needed because `installSpaceSdna` does not run on a space that already has WE's SDNA — that skip
- * is what stops a foreign dataset being silently converted into a WE space. Without this, a change
- * to WE's own models would reach newly created spaces only: a *property* added to a model would drop
- * its writes, and a *model* added outright would fail every query with "No SHACL shape stored for
- * class X".
- *
- * One `registerShapes` call. The executor decides what changed and writes only that; a space whose
- * shapes are current costs the call and writes nothing.
- *
- * Returns the classes it wrote, for logging, by entity name (`registerModels` maps the target class
- * IRIs the executor answers with).
- */
-export async function refreshSpaceSdna(p: PerspectiveProxy): Promise<string[]> {
-  return registerModels(p, SPACE_MODELS);
+  return written;
 }

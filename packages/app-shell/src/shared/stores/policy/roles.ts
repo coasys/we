@@ -191,16 +191,6 @@ export function createPolicyRoles(deps: PolicyRolesDeps) {
       setRevocationRecords([]);
       setRolesLoaded(false);
     });
-    const schemas = session.backendPorts()?.schemas;
-    // A space made before roles existed has neither entity installed; `ensure` is the diff-first
-    // install the kinds of involvement use.
-    const installed = (async () => {
-      if (schemas) {
-        for (const Model of [Role, RoleGrant, RoleRevocation]) {
-          await schemas.ensure(dataset, Model as never).catch(() => undefined);
-        }
-      }
-    })();
     // A part that is missing would change who administers the space: roles are not loaded without all three.
     const PARTS = 3;
     let parts = 0;
@@ -215,14 +205,13 @@ export function createPolicyRoles(deps: PolicyRolesDeps) {
       are. A part is in once its watch opened, or once it was read after its watch failed to open.
     */
     const followPart = <T>(query: () => LiveRows<T>, read: () => Promise<T[]>, apply: (rows: T[]) => void) =>
-      followLive(
-        reactivity,
-        async (current) => {
-          await installed;
-          return current() ? query() : undefined;
-        },
-        { store: 'PolicyStore', what: 'the space’s roles', apply, stored: { read }, settled },
-      );
+      followLive(reactivity, (current) => (current() ? query() : undefined), {
+        store: 'PolicyStore',
+        what: 'the space’s roles',
+        apply,
+        stored: { read },
+        settled,
+      });
     followPart(
       () => Role.query(dataset, {}) as LiveRows<Role>,
       () => Role.findAll(dataset),

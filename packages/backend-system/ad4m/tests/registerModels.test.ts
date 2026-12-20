@@ -15,7 +15,6 @@ import {
   installModuleSdna,
   installSpaceSdna,
   isEntityRegistered,
-  refreshSpaceSdna,
   SPACE_MODELS,
 } from '@we/backend-ad4m';
 import { ModuleSchemasRefused } from '@we/backend-shared';
@@ -44,27 +43,26 @@ describe('installing a space', () => {
     const r = fakeShapeRegistry();
 
     await installSpaceSdna(r.proxy);
-    await refreshSpaceSdna(r.proxy);
+    await installSpaceSdna(r.proxy);
 
     expect(r.calls.shapes).toEqual([]);
   });
 
-  it("registers module models in a call of their own, after WE's", async () => {
-    // `registerShapes` refuses a whole call that names one class twice. A module that declares a
-    // class WE has must not stop WE's own models from registering.
+  it("registers module models in the same call as WE's", async () => {
     const r = fakeShapeRegistry();
 
-    await installSpaceSdna(r.proxy, [TaskBlock]);
+    const [alpha] = moduleOf('m', 'Alpha');
 
-    expect(r.calls.registerShapes).toHaveLength(2);
-    expect(r.calls.registerShapes[1]).toEqual(['TaskBlock']);
+    await installSpaceSdna(r.proxy, [alpha]);
+
+    expect(r.calls.registerShapes).toEqual([[...spaceNames(), 'Alpha']]);
   });
 
   it('says once that has_child is containment, as the Records spec reads it', async () => {
     const r = fakeShapeRegistry();
 
     await installSpaceSdna(r.proxy);
-    await refreshSpaceSdna(r.proxy);
+    await installSpaceSdna(r.proxy);
 
     expect(r.links.filter((l) => l.source === 'ad4m://has_child')).toEqual([
       {
@@ -89,7 +87,7 @@ describe('refreshing a space', () => {
     const r = fakeShapeRegistry();
     await installSpaceSdna(r.proxy);
 
-    expect(await refreshSpaceSdna(r.proxy)).toEqual([]);
+    expect(await installSpaceSdna(r.proxy)).toEqual([]);
   });
 
   it('writes, and names, only the class this build changed', async () => {
@@ -99,10 +97,10 @@ describe('refreshing a space', () => {
     const older = r.registry.get(targetOf(Space))!;
     older.properties = older.properties.slice(1);
 
-    expect(await refreshSpaceSdna(r.proxy)).toEqual(['Space']);
+    expect(await installSpaceSdna(r.proxy)).toEqual(['Space']);
     // The executor answered by target class IRI; the port answers the entity name WE registered.
     expect(r.calls.written.at(-1)).toEqual([targetOf(Space)]);
-    expect(await refreshSpaceSdna(r.proxy)).toEqual([]);
+    expect(await installSpaceSdna(r.proxy)).toEqual([]);
   });
 
   it("names WE's class it wrote by entity, beside another app's class of the same name", async () => {
@@ -113,7 +111,7 @@ describe('refreshing a space', () => {
     const older = r.registry.get(targetOf(Space))!;
     older.properties = older.properties.slice(1);
 
-    expect(await refreshSpaceSdna(r.proxy)).toEqual(['Space']);
+    expect(await installSpaceSdna(r.proxy)).toEqual(['Space']);
     expect(r.registry.get('other-app://Space')!.targetClass).toBe('other-app://Space');
   });
 
@@ -128,7 +126,7 @@ describe('refreshing a space', () => {
     const older = r.registry.get(targetOf(Space))!;
     older.properties = older.properties.slice(1);
 
-    expect(await refreshSpaceSdna(r.proxy)).toEqual(['Space']);
+    expect(await installSpaceSdna(r.proxy)).toEqual(['Space']);
   });
 });
 
@@ -310,122 +308,62 @@ describe('a class of the same name as one of WE’s', () => {
   });
 });
 
-describe('registrations asked for together on one perspective', () => {
-  it('go as one marker read and one registerShapes call', async () => {
+describe('opening a space', () => {
+  it("sends WE's models and the modules in one registerShapes call, after one marker read", async () => {
     const r = fakeShapeRegistry();
-    const models = [Space, TaskBlock, ...moduleOf('m', 'Alpha', 'Beta')];
+    const modules = moduleOf('m', 'Alpha', 'Beta');
 
-    await Promise.all(models.map((model) => ensureEntityRegistered(r.proxy, model as never)));
+    await installSpaceSdna(r.proxy, modules);
 
     expect(r.calls.registerShapes).toHaveLength(1);
-    expect(r.calls.registerShapes[0].sort()).toEqual(['Alpha', 'Beta', 'Space', 'TaskBlock']);
+    expect(r.calls.registerShapes[0].sort()).toEqual([...spaceNames(), 'Alpha', 'Beta'].sort());
     expect(r.calls.get.filter((q) => q.predicate === HINTS_CUSTOMIZED_PREDICATE)).toHaveLength(1);
-    // The promise settles when the executor has the shapes.
     expect(await isEntityRegistered(r.proxy, Space)).toBe(true);
   });
 
-  it('write only the class that changed, whichever caller sent it', async () => {
+  it('names only the class that changed, whichever list it came from', async () => {
     const r = fakeShapeRegistry();
     const [alpha, beta] = moduleOf('m', 'Alpha', 'Beta');
-    await Promise.all([alpha, beta].map((model) => ensureEntityRegistered(r.proxy, model as never)));
-    const stored = r.registry.get(targetOf(alpha))!;
-    stored.properties = [];
-    r.calls.registerShapes.length = 0;
+    await installSpaceSdna(r.proxy, [alpha, beta]);
+    r.registry.get(targetOf(alpha))!.properties = [];
 
-    await Promise.all([
-      ensureEntityRegistered(r.proxy, alpha as never),
-      ensureEntityRegistered(r.proxy, beta as never),
-    ]);
-
-    expect(r.calls.registerShapes).toHaveLength(1);
-    expect(r.calls.written[1]).toEqual([targetOf(alpha)]);
+    expect(await installSpaceSdna(r.proxy, [alpha, beta])).toEqual(['Alpha']);
   });
 
-  it('read the marker again in each round, so a peer tuning hints between two is heard', async () => {
+  it('reads the marker again in each call, so a peer tuning hints between two is heard', async () => {
     const r = fakeShapeRegistry();
-    await ensureEntityRegistered(r.proxy, TaskBlock);
-    await ensureEntityRegistered(r.proxy, TaskBlock);
+    await installSpaceSdna(r.proxy);
+    await installSpaceSdna(r.proxy);
 
     expect(r.calls.get.filter((q) => q.predicate === HINTS_CUSTOMIZED_PREDICATE)).toHaveLength(2);
     expect(r.calls.registerShapes).toHaveLength(2);
   });
 
-  it('wait for a running round, and go as the next one', async () => {
+  it('keeps a tuned hint', async () => {
     const r = fakeShapeRegistry();
-    let release!: () => void;
-    const gate = new Promise<void>((open) => (release = open));
-    const answer = r.perspective.registerShapes.bind(r.perspective);
-    r.perspective.registerShapes = async (shapes) => {
-      await gate;
-      return answer(shapes);
-    };
-
-    const first = ensureEntityRegistered(r.proxy, Space);
-    // The first round is under way, held at the executor.
-    while (r.calls.get.length === 0) await Promise.resolve();
-    const second = ensureEntityRegistered(r.proxy, TaskBlock);
-    const third = ensureEntityRegistered(r.proxy, Space);
-    release();
-    await Promise.all([first, second, third]);
-
-    // `Space` is sent again for the request that came while it was in flight: nothing is skipped.
-    expect(r.calls.registerShapes).toEqual([['Space'], ['TaskBlock', 'Space']]);
-  });
-
-  it('read the containment declaration once for the session, and write it once', async () => {
-    const r = fakeShapeRegistry();
-
-    await ensureEntityRegistered(r.proxy, Space);
-    await ensureEntityRegistered(r.proxy, TaskBlock);
-    await refreshSpaceSdna(r.proxy);
-
-    const reads = r.calls.get.filter((q) => q.source === 'ad4m://has_child');
-    expect(reads).toHaveLength(1);
-    expect(r.links.filter((l) => l.source === 'ad4m://has_child')).toHaveLength(1);
-  });
-
-  it('keep a tuned hint when other models register in the same round', async () => {
-    const r = fakeShapeRegistry();
-    await ensureEntityRegistered(r.proxy, TaskBlock);
+    await installSpaceSdna(r.proxy, [TaskBlock]);
     const stored = r.registry.get(targetOf(TaskBlock))!;
     stored.interpretationHint = 'tuned class hint';
     r.links.push({ source: stored.nodeShapeUri, predicate: HINTS_CUSTOMIZED_PREDICATE, target: 'true' });
 
-    await Promise.all([ensureEntityRegistered(r.proxy, TaskBlock), ensureEntityRegistered(r.proxy, Space)]);
+    await installSpaceSdna(r.proxy, [TaskBlock]);
 
     expect(r.registry.get(targetOf(TaskBlock))!.interpretationHint).toBe('tuned class hint');
   });
 
-  it('resolve a model that has no shape of its own as a rejection of that caller only', async () => {
+  it('reads the containment declaration once per perspective, and writes it once', async () => {
     const r = fakeShapeRegistry();
-    class Bare {}
 
-    const results = await Promise.allSettled([
-      ensureEntityRegistered(r.proxy, Bare as never),
-      ensureEntityRegistered(r.proxy, Space),
-    ]);
+    await installSpaceSdna(r.proxy, [TaskBlock]);
+    await installSpaceSdna(r.proxy, [TaskBlock]);
+    await ensureEntityRegistered(r.proxy, Space);
 
-    expect(results.map((result) => result.status)).toEqual(['rejected', 'fulfilled']);
+    expect(r.calls.get.filter((q) => q.source === 'ad4m://has_child')).toHaveLength(1);
+    expect(r.links.filter((l) => l.source === 'ad4m://has_child')).toHaveLength(1);
   });
 });
 
 describe('a refused registration', () => {
-  it('in a batch of many callers names the one refused, and registers the others', async () => {
-    const r = fakeShapeRegistry();
-    const [clash] = moduleOf('clash', 'Clash');
-    r.registry.set('other-app://Clash', holding('Clash', shapeOf(clash).nodeShapeUri));
-    const [fine] = moduleOf('fine', 'Fine');
-
-    const results = await Promise.allSettled([
-      ensureEntityRegistered(r.proxy, fine as never),
-      ensureEntityRegistered(r.proxy, clash as never),
-    ]);
-
-    expect(results[0].status).toBe('fulfilled');
-    expect(results[1]).toMatchObject({ status: 'rejected' });
-    expect(r.registry.has(targetOf(fine))).toBe(true);
-  });
-
   it("of the space's models writes none of them, and says why", async () => {
     const r = fakeShapeRegistry();
     r.registry.set('other-app://Space', holding('Space', shapeOf(Space).nodeShapeUri));
@@ -457,6 +395,7 @@ describe('a refused registration', () => {
       ['Beta', 'Clash'],
       ['Gamma'],
     ]);
+    expect(r.calls.get.filter((q) => q.predicate === HINTS_CUSTOMIZED_PREDICATE)).toHaveLength(4);
     expect([...r.registry.keys()].sort()).toEqual(['other-app://Clash', targetOf(first[0]), targetOf(last[0])].sort());
   });
 
@@ -465,9 +404,14 @@ describe('a refused registration', () => {
     const bad = moduleOf('bad', 'Stolen');
     r.registry.set('other-app://Stolen', holding('Stolen', shapeOf(bad[0]).nodeShapeUri));
 
-    await expect(installSpaceSdna(r.proxy, bad)).rejects.toBeInstanceOf(ModuleSchemasRefused);
+    const good = moduleOf('good', 'Fine');
 
+    const refusal = await installSpaceSdna(r.proxy, [...bad, ...good]).catch((error: unknown) => error);
+
+    expect(refusal).toBeInstanceOf(ModuleSchemasRefused);
+    expect((refusal as ModuleSchemasRefused).refused.map((m) => m.moduleId)).toEqual(['bad']);
     expect(await isEntityRegistered(r.proxy, Space)).toBe(true);
+    expect(r.registry.has(targetOf(good[0]))).toBe(true);
     expect(r.registry.has(targetOf(bad[0]))).toBe(false);
   });
 });
