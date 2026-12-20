@@ -78,6 +78,14 @@ setting `heading.weight` changes heading weights and nothing else.
 `caption` is a meta line (a time, a count, a byline), `title` a card's or a row's title, and `code`
 anything set in the mono face; `we-text` takes each as a `variant`.
 
+`eyebrow` and `footnote` are the second of a kind, for a design that draws two. An eyebrow is a
+short label in the overline's manner that the design sets apart from it (a sidebar's section names
+beside a table's column heads); a footnote is a meta line quieter than the caption (a summary under
+a title, a byline set apart from the dates). Each reads its parent's keys — the overline's, the
+caption's — wherever the theme leaves its own unset, so it looks like its parent until the theme
+says otherwise: `"footnote": { "lineHeight": "font" }` changes the footnote's leading and nothing else.
+`we-text` takes both as a `variant`, and a component's `type` may name either.
+
 `size` can also be one value per component size, for a role a design sizes with its controls:
 `"control": { "size": { "sm": "150", "md": "200", "lg": "300" } }`. A size left out keeps the
 component's own default for that size.
@@ -305,6 +313,18 @@ and a variant ahead of both:
   }
 }
 ```
+
+A component's keys reach that component and not its family. `input`'s `padding` and `radius` change
+inputs only; `inputPadding` and `inputRadius` (step 5) change every field, a select's inset and
+corner included, and `select`'s own `padding` changes selects only. A field's `height` is shared on
+purpose: `input.height` sets every field's, and a select's or a textarea's own goes ahead of it. A
+textarea's `height` is one row's, the floor it starts from, and its `lineHeight` is the leading its
+text is set in.
+
+A `border` colour or a `borderWidth` on a component that draws no border of its own (a badge, a
+solid button) draws one, solid unless `borderStyle` says otherwise. In `sizes` they only restate a
+border that is already drawn. A link's type keys set the line it stands on as well as its words, so
+a link in a row is as tall as its own leading, not the text's around it.
 
 An explicit prop on an element still wins over all of this.
 

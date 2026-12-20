@@ -58,6 +58,7 @@ export type TextVariant =
   | 'label'
   | 'footnote'
   | 'overline'
+  | 'eyebrow'
   | 'caption'
   | 'title'
   | 'code';
@@ -65,3 +66,7 @@ export type TooltipStrategy = 'absolute' | 'fixed';
 export type ImageFit = '' | 'cover' | 'contain' | 'fill' | 'none' | 'scale-down';
 export type ImageLoading = 'eager' | 'lazy';
 export type DrawerPosition = 'left' | 'right' | 'top' | 'bottom';
+/** How a docked drawer makes room: over the content beside it, or by taking room from it. */
+export type DockedDrawerMode = 'overlay' | 'push';
+/** A table row's kind: the header that names the columns, or (empty) a row of the body. */
+export type TableRowVariant = '' | 'header';

@@ -162,6 +162,7 @@ export {
   headingLevelVar,
   roleTakes,
   TYPE_ROLE_KEYS,
+  TYPE_ROLE_PARENTS,
   TYPE_ROLES,
   typeRoleDeclarations,
   typeRoleSizeVar,

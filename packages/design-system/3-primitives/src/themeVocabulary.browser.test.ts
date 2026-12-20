@@ -114,3 +114,35 @@ describe('the slant of a type role or a component', () => {
     expect(badge['font-style']).toBe('italic');
   });
 });
+
+describe('a second eyebrow and a second meta line', () => {
+  const size = (variant: string, theme: Record<string, unknown>) =>
+    read(`<we-text variant="${variant}">Words</we-text>`, theme, ['font-size', 'letter-spacing'], 'we-text', 'base');
+
+  it('draws a footnote as the caption and an eyebrow as the overline until the theme sets them apart', async () => {
+    const theme = { typeStyles: { caption: { size: '13px' }, overline: { letterSpacing: '0.5px' } } };
+    expect((await size('footnote', theme))['font-size']).toBe('13px');
+    expect((await size('eyebrow', theme))['letter-spacing']).toBe('0.5px');
+  });
+
+  it('sets each apart from its parent where the theme gives it its own', async () => {
+    const theme = {
+      typeStyles: {
+        caption: { size: '13px' },
+        footnote: { size: '11px' },
+        overline: { letterSpacing: '0.5px' },
+        eyebrow: { letterSpacing: '1.5px' },
+      },
+    };
+    expect((await size('caption', theme))['font-size']).toBe('13px');
+    expect((await size('footnote', theme))['font-size']).toBe('11px');
+    expect((await size('overline', theme))['letter-spacing']).toBe('0.5px');
+    expect((await size('eyebrow', theme))['letter-spacing']).toBe('1.5px');
+  });
+
+  it("is a role a component's type can name", async () => {
+    const theme = { typeStyles: { overline: { size: '9px' } }, components: { badge: { type: 'eyebrow' } } };
+    const badge = await read('<we-badge>New</we-badge>', theme, ['font-size'], 'we-badge', 'base');
+    expect(badge['font-size']).toBe('9px');
+  });
+});

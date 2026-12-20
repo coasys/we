@@ -38,6 +38,12 @@ export type ComponentSizeName = (typeof COMPONENT_SIZES)[number];
   `caption` is the small line under or beside a thing (a count, a date, who did it), `title` names a
   card, tile or row, and `code` is text set in the code face. A design states each as its own size
   and weight, and without a role a template could only state them on every node.
+
+  `eyebrow` and `footnote` are the second of a kind, for a design that draws two: an eyebrow is a
+  short label in the overline's manner that the design sets apart from it (a sidebar's section names
+  beside a table's column heads), a footnote a meta line quieter than the caption (a summary under a
+  title, a byline set apart from the dates). Each reads its parent's keys where the theme leaves its
+  own unset (`TYPE_ROLE_PARENTS`), so it looks like its parent until a theme says otherwise.
 */
 export const TYPE_ROLES = [
   'heading',
@@ -46,11 +52,19 @@ export const TYPE_ROLES = [
   'control',
   'badge',
   'overline',
+  'eyebrow',
   'caption',
+  'footnote',
   'title',
   'code',
 ] as const;
 export type TypeRole = (typeof TYPE_ROLES)[number];
+
+/**
+ * The role a role falls back to, key by key, where a theme leaves its own unset: an eyebrow is an
+ * overline and a footnote a caption until the theme sets them apart.
+ */
+export const TYPE_ROLE_PARENTS: Partial<Record<TypeRole, TypeRole>> = { eyebrow: 'overline', footnote: 'caption' };
 
 /**
  * What a type role can set, and the CSS property each becomes.

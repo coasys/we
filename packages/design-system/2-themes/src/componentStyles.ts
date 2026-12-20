@@ -39,6 +39,7 @@ import {
   themeScaleSteps,
   themeScaleVar,
   TYPE_ROLE_KEYS,
+  TYPE_ROLE_PARENTS,
   TYPE_ROLES,
   type TypeRoleKey,
   typeRoleSizeVar,
@@ -142,11 +143,16 @@ export function writeTypeStyles(theme: ThemeOverrides, into: Record<string, stri
       // unset: what a size the map leaves out falls back to is the component's own.
       const perSize = key === 'size' && typeof value === 'object' && value !== null;
       const flat = perSize ? undefined : (value as string | number | undefined);
-      into[typeRoleVar(role, key)] = flat === undefined || flat === '' ? 'initial' : TYPE_VALUE[key](String(flat));
+      // A role with a parent (an eyebrow's overline) reads the parent's key where it has none of its own.
+      const parent = TYPE_ROLE_PARENTS[role];
+      const unset = (name: string) => (parent ? `var(${name})` : 'initial');
+      into[typeRoleVar(role, key)] =
+        flat === undefined || flat === '' ? unset(typeRoleVar(parent ?? role, key)) : TYPE_VALUE[key](String(flat));
       if (key !== 'size') continue;
       for (const size of COMPONENT_SIZES) {
         const one = perSize ? (value as Partial<Record<string, string>>)[size] : undefined;
-        into[typeRoleSizeVar(role, size)] = one === undefined || one === '' ? 'initial' : TYPE_VALUE.size(one);
+        into[typeRoleSizeVar(role, size)] =
+          one === undefined || one === '' ? unset(typeRoleSizeVar(parent ?? role, size)) : TYPE_VALUE.size(one);
       }
     }
   }

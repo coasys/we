@@ -191,6 +191,12 @@ const CASE_OPTIONS = [
   { value: 'uppercase', label: 'Capitals' },
 ];
 
+const SLANT_OPTIONS = [
+  { value: '', label: 'Default' },
+  { value: 'normal', label: 'Upright' },
+  { value: 'italic', label: 'Italic' },
+];
+
 /** The foregrounds a type role or a component's words can take — roles, so contrast is measured. */
 const TEXT_ROLE_OPTIONS = [
   { value: '', label: 'Default' },
@@ -242,7 +248,9 @@ const TYPE_ROLE_LABELS: Record<TypeRole, string> = {
   control: 'Control',
   badge: 'Badge',
   overline: 'Overline',
+  eyebrow: 'Eyebrow',
   caption: 'Caption',
+  footnote: 'Footnote',
   title: 'Title',
   code: 'Code',
 };
@@ -2375,6 +2383,13 @@ export function ThemePanel() {
                       CASE_OPTIONS,
                       (v) => setTypeStyle(role, 'textTransform', v),
                       () => setTypeStyle(role, 'textTransform', undefined),
+                    )}
+                    {choiceRow(
+                      'Slant',
+                      () => overrides().typeStyles?.[role]?.fontStyle ?? '',
+                      SLANT_OPTIONS,
+                      (v) => setTypeStyle(role, 'fontStyle', v),
+                      () => setTypeStyle(role, 'fontStyle', undefined),
                     )}
                     {choiceRow(
                       'Colour',

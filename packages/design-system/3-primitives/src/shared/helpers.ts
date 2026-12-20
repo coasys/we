@@ -393,6 +393,14 @@ const COMPONENT_CASCADE: Record<string, ComponentCascade> = {
     gapGroup: '--we-theme-surface-gap',
   },
   menu: { radiusGroup: '--we-theme-surface-radius', nativePadding: true, surfaceImage: 'surfaceRaised' },
+  // A panel docked in the page, not over it: the surface, mixed through the theme's surface opacity.
+  'docked-drawer': { surfaceImage: 'surface' },
+  /*
+    Tables. The header row's words are labels: a theme restates them with the label role, or swaps
+    the role (`components.table-row.variants.header.type: 'overline'`), and its cells inherit them.
+    A body row and its cells take no role, so they are set as the text around the table is.
+  */
+  'table-row': { typeRole: (variant) => (variant === 'header' ? 'label' : undefined) },
   alert: {
     radiusGroup: '--we-theme-surface-radius',
     paddingGroup: '--we-theme-surface-padding',
@@ -406,7 +414,8 @@ const COMPONENT_CASCADE: Record<string, ComponentCascade> = {
   },
   /*
     Text takes its role from its variant: the four heading sizes and `display` are headings, `label` is a label,
-    `body` is body text and a footnote is set as a caption. No variant takes nothing — plain text
+    `body` is body text, and the rest take the role of their name (a footnote's and an eyebrow's
+    read the caption's and the overline's until a theme sets them apart). No variant takes nothing — plain text
     inherits, so a `we-text` inside a button is set in the button's control type rather than reset to
     body text. `subheading` and `ingress` have no role of their own; a theme reaches them as
     `components.text.variants.<variant>` with the type keys.
@@ -415,11 +424,9 @@ const COMPONENT_CASCADE: Record<string, ComponentCascade> = {
     typeRole: (variant) =>
       variant?.startsWith('heading') || variant === 'display'
         ? 'heading'
-        : variant === 'footnote'
-          ? 'caption'
-          : variant && TEXT_VARIANT_ROLES.has(variant)
-            ? (variant as TypeRole)
-            : undefined,
+        : variant && TEXT_VARIANT_ROLES.has(variant)
+          ? (variant as TypeRole)
+          : undefined,
   },
 };
 
@@ -1142,8 +1149,20 @@ const THEMED_KEYS: ThemedKey[] = [
   },
 ];
 
-/** The `we-text` variants drawn in the type role of the same name (`footnote` is drawn as a caption). */
-const TEXT_VARIANT_ROLES = new Set<string>(['body', 'label', 'overline', 'caption', 'title', 'code']);
+/**
+ * The `we-text` variants drawn in the type role of the same name. A footnote is a caption, and an
+ * eyebrow an overline, until a theme sets them apart (see `TYPE_ROLE_PARENTS` in @we/tokens).
+ */
+const TEXT_VARIANT_ROLES = new Set<string>([
+  'body',
+  'label',
+  'overline',
+  'eyebrow',
+  'caption',
+  'footnote',
+  'title',
+  'code',
+]);
 
 const THEMED_SUFFIXES = new Map(THEMED_KEYS.map((k) => [k.suffix, k]));
 
