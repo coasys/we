@@ -123,6 +123,27 @@ Things that surprise a first conversion:
   `mode: 'overlay'` over the content's edge (in a `position: 'relative'` box) or `mode: 'push'`
   beside it (in a `Row`), its width the template's. Its fill, inner border and shadow are the
   theme's.
+- **A line between every row.** A list with a rule between its items is `dividers: true` on the
+  `Row`, `Column` or `Card` holding them, not a `we-divider` between each pair or a `borderBottom`
+  on each child, which a `$each` cannot leave off the last. The line is the theme's
+  `components.divider`; `dividers: 'dashed'`, `'dotted'` or `'double'` draws it that way, and a
+  design's double rule (`border-bottom: 3px double`) is `we-divider variant: 'double'` or a theme's
+  `borderStyle: 'double'`.
+- **Kinds of card.** A design with a stat tile, a feature card and a plain card has three looks for
+  one component: name them in the theme under `components.card.variants` and write
+  `{ "type": "Card", "props": { "variant": "stat" } }`; sizes go under `components.card.sizes`.
+- **Checked rows apart from the open one.** Rows ticked for a bulk action are `checked` on a
+  `we-table-row`, drawn in the `checked` and `onChecked` roles (and `components.table-row.checked`);
+  the one open beside the table is `selected`.
+- **Dark bands.** Secondary words on a `bg: 'surface-inverse'` box are `color: 'on-inverse-muted'`;
+  a field inside one is drawn from the theme's `fieldInverse` roles without a prop.
+- **Words the vocabulary now has.** Italic is `fontStyle: 'italic'` on a type role or a component;
+  a second kind of label or meta line is the `eyebrow` and `footnote` roles (`we-text variant:
+'eyebrow'`); a shadow cast off one side is `shadow: 'left'`, `'right'`, `'top'` or `'bottom'`, and
+  `xs` and `xxl` sit either end of the steps; a design's own gradient is named in the theme's
+  `gradients` (`"headline": "linear-gradient(100deg, teal-400, purple-600)"`) and drawn by
+  `bg: 'gradient-headline'`; a blockquote ruled on top is `blockquote: { borderSides: 'top' }`.
+  A theme colour given as a role (`"fill": "accent"`) follows a `tone` on the box around it.
 
 ## 4. Compare, and repeat
 
