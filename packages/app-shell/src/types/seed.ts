@@ -361,11 +361,11 @@ export interface WeSeedFile {
 
   /**
    * The hosting index this app lists hosts from, and that a host's operator lists their computer on,
-   * for each network a build can belong to (`WE_NETWORK`): a build reads its own network's, e.g.
+   * for each universe a build can belong to (`WE_UNIVERSE`): a build reads its own universe's, e.g.
    * `{ "production": "https://hosting.example.org", "staging": "https://hosting-staging.example.org" }`.
    * Each address is also allowed as an image source, for the hosts' pictures.
    *
-   * Absent, or absent for the build's network: the host choice lists no hosts (a person can still add
+   * Absent, or absent for the build's universe: the host choice lists no hosts (a person can still add
    * one by its address), and Settings → Hosting can host for free but cannot list this computer.
    */
   hostingIndex?: { development?: string; staging?: string; production?: string };

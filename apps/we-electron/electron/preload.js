@@ -54,6 +54,8 @@ contextBridge.exposeInMainWorld('electron', {
   chooseFile: (options) => ipcRenderer.invoke('executor-choose-file', options),
   // Writes the SMTP password to a fixed file in the account's data folder; resolves to its path.
   saveHostingSmtpPassword: (password) => ipcRenderer.invoke('executor-save-smtp-password', password),
+  // Whether named paths exist, are files and can be read; metadata only, never contents.
+  checkFiles: (files) => ipcRenderer.invoke('executor-check-files', files),
 
   /*
     The executor this app runs, as the app before a session reads it: starting, ready, or failed and

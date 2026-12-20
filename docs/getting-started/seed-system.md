@@ -39,16 +39,16 @@ id and icon (`desktop`) and its own data folder (`ad4m.dataPath`).
 Paths inside any seed (`ad4m.executorPath`, `desktop.icon`, …) are relative to
 the repository root, wherever the seed file sits.
 
-## One network per build
+## One universe per build
 
-This page owns the model of a build's network and the app identity and data it
-gives. Every build belongs to one network, fixed when it is built: `WE_NETWORK`
+This page owns the model of a build's universe and the app identity and data it
+gives. Every build belongs to one universe, fixed when it is built: `WE_UNIVERSE`
 is `development`, `staging` or `production`. Unset means `development`, so a
 build nobody labelled (`pnpm dev`, `electron:dev`, `tauri:dev`, a package built
-locally) is never taken for a release. `scripts/seed.cjs` (`networkOf`) refuses
-any other value, and holds the one per-network table of the suffixes below.
-The client gets the same value as `__WE_NETWORK__` (`buildNetwork` in
-`scripts/seed-vite.mjs`) and reads its network's entry of the seed's `hostingIndex`
+locally) is never taken for a release. `scripts/seed.cjs` (`universeOf`) refuses
+any other value, and holds the one per-universe table of the suffixes below.
+The client gets the same value as `__WE_UNIVERSE__` (`buildUniverse` in
+`scripts/seed-vite.mjs`) and reads its universe's entry of the seed's `hostingIndex`
 (`{ "production": …, "staging": …, "development": … }`): the index the host choice lists
 hosts from and Settings → Hosting lists this computer on. A seed that names none lists no
 hosts. There is no switch in the app.
@@ -64,18 +64,18 @@ hosts. There is no switch in the app.
 So a development copy, the installed staging app and the installed production
 app run on one machine at once and share no data: not the executor's folder,
 not the webview's, not the master key. The Electron app serves its own UI on
-its network's port, which is also its localStorage origin, so the ports differ
+its universe's port, which is also its localStorage origin, so the ports differ
 too (production keeps 9080, the origin its storage already has). Two exceptions: the iOS project still states one bundle id
-(`org.coasys.app`) for both networks, so only one iOS app installs per device;
+(`org.coasys.app`) for both universes, so only one iOS app installs per device;
 and `WE_AD4M_DATA_PATH`, when set, replaces the executor folder of every
-network, so give each network's app its own value. A desktop app's identity store comes from the
-ad4m executor the build bundles; ad4m's `scripts/build-we.sh` sets `WE_NETWORK` from that
+universe, so give each universe's app its own value. A desktop app's identity store comes from the
+ad4m executor the build bundles; ad4m's `scripts/build-we.sh` sets `WE_UNIVERSE` from that
 executor's seed (see [ad4m-and-deploys.md](../contributing/ad4m-and-deploys.md)). The phone app
 bundles no executor: its build takes the store from `AD4M_IDENTITY_STORE_URL` and
 `AD4M_IDENTITY_STORE_KEYS`, which Gradle writes into `BuildConfig`
 (`apps/we-mobile/android/app/build.gradle`).
-The Electron app gives the custody sidecar `--network` and reads its port from the generated
-`seed-runtime.json` (`network`, `launcherPort`); the Tauri app parses `seed_runtime::NETWORK`,
+The Electron app gives the custody sidecar `--universe` and reads its port from the generated
+`seed-runtime.json` (`universe`, `launcherPort`); the Tauri app parses `seed_runtime::UNIVERSE`,
 which the ad4m crate it is pinned to must know (`development` needs the ad4m revision that adds it).
 
 `desktop.icon` is an SVG of the whole desktop icon, drawn edge to edge: a tile,
@@ -93,8 +93,8 @@ The launch screen is Android's own, which draws that icon.
 The registries generated from a seed (`*.generated.ts` in the shell) are build output,
 ignored by git. The desktop icons are checked in for WE's own seed. For another seed both are
 written under a `.seed-build/<name>/` directory beside the package that makes
-them, ignored by git, and the apps' Vite plugin (`scripts/seed-vite.mjs`) and
-the shell's tsup build read them from there. Building a second deployment never
+them, ignored by git, and the apps' Vite plugin (`scripts/seed-vite.mjs`) reads
+them from there. Building a second deployment never
 changes a tracked file, and nothing from it can be committed as WE's.
 
 ## Developer features are the build's, not the seed's
@@ -412,14 +412,14 @@ list, the "listed" switch when creating a space, the marketplace icon and the
 
 ### `hostingIndex`
 
-The hosting index of each network, `{ "production": …, "staging": …, "development": … }`, each an
+The hosting index of each universe, `{ "production": …, "staging": …, "development": … }`, each an
 `https://` address with no path, credentials, query or fragment (one rule, `hostingIndexProblem` in
 `@we/csp`, for the seed check, the CSP and the app; a trailing slash is fine, and `http://` is not, not even on
 localhost). An address that breaks it fails `pnpm validate:seed` and the build; if one reaches the app anyway,
-the app lists no hosts and still opens. A build reads its own network's entry (see "One network per build"):
+the app lists no hosts and still opens. A build reads its own universe's entry (see "One universe per build"):
 the host choice lists the hosts that index lists, and Settings → Hosting lists this computer on it.
 Each address is also allowed as an image source, for the hosts' pictures. Optional: an app that names
-no index, or none for the build's network, lists no hosts (a host can still be added by its address),
+no index, or none for the build's universe, lists no hosts (a host can still be added by its address),
 and its operators can host for free but not list their computer.
 
 ### `hostingIndexUnit`

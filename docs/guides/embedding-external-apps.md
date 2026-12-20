@@ -73,7 +73,7 @@ List exact origins, for the hosts you support:
 | Tauri, in development    | `http://localhost:1420`                                                  |
 | Tauri, packaged          | `tauri://localhost` (Linux and macOS)                                    |
 
-The packaged Electron app's port is per network, so a machine can run the production and staging apps and a
+The packaged Electron app's port is per universe, so a machine can run the production and staging apps and a
 development copy at once; list each origin you embed in.
 
 Leave the development origins out of a production build of your app. `http://localhost:*` is accepted as
