@@ -158,7 +158,14 @@ describe('a ring on a face', () => {
 
   it('reads a tone as its colour, and anything else as a colour', () => {
     expect(avatarInnerRings({ ringColor: 'accent' })).toContain('var(--we-role-accent)');
-    expect(avatarInnerRings({ ringColor: 'rebeccapurple' })).toContain('rebeccapurple');
+    expect(avatarInnerRings({ ringColor: 'rgb(102 51 153)' })).toContain('rgb(102 51 153)');
+  });
+
+  it('reads a role by name, for the ring and the edge alike', () => {
+    // `page` as written once reached the shadow bare, and a shadow with no colour CSS knows paints nothing.
+    expect(avatarInnerRings({ edgeColor: 'page' })).toBe('inset 0 0 0 var(--we-avatar-edge-width) var(--we-role-page)');
+    expect(avatarInnerRings({ ringColor: 'text-muted' })).toContain('var(--we-role-text-muted)');
+    expect(avatarInnerRings({ ringColor: 'blue-500' })).toContain('var(--we-color-blue-500)');
   });
 
   it('takes a thickness of its own', () => {

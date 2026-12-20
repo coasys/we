@@ -39,6 +39,8 @@ export interface AvatarStackProps {
    * outside the faces, making them look bigger than their size.
    */
   edge?: string;
+  /** How thick that band is — any CSS length. Unset for the size's own default. */
+  edgeWidth?: string;
   /** How thick each face's tone ring is — any CSS length. Unset for the size's own default. */
   ringWidth?: string;
   styles?: Record<string, string | number>;

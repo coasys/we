@@ -125,6 +125,15 @@ describe('a ring is a claim, so it is only made when somebody asks', () => {
     expect(face(0).edgeColor).toBe('var(--we-role-surface)');
     expect(face(1).edgeColor).toBe('var(--we-role-surface)');
   });
+
+  it("hands each face the band's width, and draws the count's band in the same role and width", () => {
+    mount({ avatars: [{ hash: 'a' }, { hash: 'b' }, { hash: 'c' }], max: 2, edge: 'page', edgeWidth: '3px' });
+    expect((face(0) as HTMLElement & { edgeWidth?: string }).edgeWidth).toBe('3px');
+    const chip = [...host!.querySelectorAll('div')].find(
+      (d) => d.children.length === 0 && d.textContent?.trim() === '+1',
+    )!;
+    expect(chip.getAttribute('style')).toContain('box-shadow: inset 0 0 0 3px var(--we-role-page)');
+  });
 });
 
 describe('the first face is on top', () => {

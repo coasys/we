@@ -1,6 +1,6 @@
 export type * from './AvatarStack.types';
 
-import { tokenVar } from '@we/design-utils';
+import { colorValueCss, tokenVar } from '@we/design-utils';
 import { createMemo, Index, Show } from 'solid-js';
 
 import type { AvatarInfo, AvatarStackProps } from './AvatarStack.types';
@@ -80,6 +80,7 @@ export function AvatarStack(props: AvatarStackProps) {
               prop:ringColor={avatar().tone || ''}
               prop:ringWidth={props.ringWidth ?? ''}
               prop:edgeColor={props.edge ?? ''}
+              prop:edgeWidth={props.edgeWidth ?? ''}
             />
           </div>
         )}
@@ -115,7 +116,10 @@ export function AvatarStack(props: AvatarStackProps) {
             'font-size': 'var(--we-font-size-100)',
             'font-weight': '600',
             // The same band the faces carry, drawn the same way — inside — so the chip is their size.
-            'box-shadow': props.edge ? `inset 0 0 0 1.5px ${props.edge}` : '',
+            // A role (`page`) as anywhere else, at the faces' width.
+            'box-shadow': props.edge
+              ? `inset 0 0 0 ${props.edgeWidth || '1.5px'} ${colorValueCss(props.edge, '')}`
+              : '',
           }}
         >
           +{hidden()}

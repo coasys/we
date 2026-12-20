@@ -1,6 +1,6 @@
 {
   "catalog": "core",
-  "version": "1.32.0",
+  "version": "1.34.0",
   "note": "The core catalog: every element a template may name and its props, the design-system props, token names, theme parameters and transitions. Generated from the design system’s declarations; the version is stepped by what changed. Do not edit.",
   "elements": {
     "AudioDisplay": {
@@ -20,6 +20,7 @@
       "props": {
         "avatars": { "type": "string" },
         "edge": { "type": "string" },
+        "edgeWidth": { "type": "string" },
         "max": { "type": "number" },
         "overlap": { "type": "number" },
         "ringWidth": { "type": "string" },
@@ -82,7 +83,7 @@
       "layers": ["layout", "visual", "flex", "typography", "state"],
       "props": {
         "artboard": { "type": "unknown" },
-        "dividers": { "type": "string" },
+        "dividers": { "type": "string|boolean" },
         "fit": { "type": "string", "values": ["none", "scale", "contain", "stretch"] },
         "onMeasure": { "type": "function" }
       }
@@ -138,7 +139,7 @@
       "kind": "component",
       "layers": ["layout", "visual", "flex", "typography", "state"],
       "props": {
-        "dividers": { "type": "string" },
+        "dividers": { "type": "string|boolean" },
         "size": { "type": "string", "values": ["xs", "sm", "md", "lg", "xl"] },
         "variant": { "type": "string" }
       }
@@ -221,13 +222,13 @@
     "Column": {
       "kind": "component",
       "layers": ["layout", "visual", "flex", "typography", "state"],
-      "props": { "dividers": { "type": "string" } }
+      "props": { "dividers": { "type": "string|boolean" } }
     },
     "Combobox": {
       "kind": "component",
       "layers": ["layout", "visual", "flex", "typography", "state"],
       "props": {
-        "dividers": { "type": "string" },
+        "dividers": { "type": "string|boolean" },
         "onChange": { "type": "function" },
         "options": { "type": "unknown" },
         "placeholder": { "type": "string" },
@@ -379,7 +380,7 @@
       "props": {
         "childAspect": { "type": "string|number" },
         "columns": { "type": "number" },
-        "dividers": { "type": "string" },
+        "dividers": { "type": "string|boolean" },
         "minChildWidth": { "type": "string" },
         "onArrange": { "type": "function" },
         "onMeasure": { "type": "function" },
@@ -449,14 +450,14 @@
     "Row": {
       "kind": "component",
       "layers": ["layout", "visual", "flex", "typography", "state"],
-      "props": { "dividers": { "type": "string" } }
+      "props": { "dividers": { "type": "string|boolean" } }
     },
     "Search": {
       "kind": "component",
       "layers": ["layout", "visual", "flex", "typography", "state"],
       "props": {
         "debounce": { "type": "number" },
-        "dividers": { "type": "string" },
+        "dividers": { "type": "string|boolean" },
         "onSearch": { "type": "function" },
         "placeholder": { "type": "string" },
         "value": { "type": "string" }
@@ -466,7 +467,7 @@
       "kind": "component",
       "layers": ["layout", "visual", "flex", "typography", "state"],
       "props": {
-        "dividers": { "type": "string" },
+        "dividers": { "type": "string|boolean" },
         "label": { "type": "string" },
         "onChange": { "type": "function" },
         "options": { "type": "string" },
@@ -567,6 +568,7 @@
       "props": {
         "clickable": { "type": "boolean" },
         "edgeColor": { "type": "string" },
+        "edgeWidth": { "type": "string" },
         "fill": { "type": "string", "values": ["", "vivid"] },
         "hash": { "type": "string" },
         "icon": { "type": "string" },

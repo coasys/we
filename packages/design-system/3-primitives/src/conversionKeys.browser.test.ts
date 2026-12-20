@@ -376,3 +376,27 @@ describe('a heading level', () => {
     expect(got.h2).toBe(got.muted);
   });
 });
+
+describe('an avatar', () => {
+  it("sets its letters at a size's own type keys", async () => {
+    const theme = { components: { avatar: { sizes: { xs: { fontSize: '9px', fontWeight: '700' } } } } };
+    expect(
+      await measure(
+        '<we-avatar size="xs" initials="Ada Lovelace"></we-avatar>',
+        theme,
+        'we-avatar',
+        "return style(part('initials'), 'font-size', 'font-weight');",
+      ),
+    ).toEqual({ 'font-size': '9px', 'font-weight': '700' });
+  });
+
+  it('draws an edge in a role by name, at a width of its own', async () => {
+    const { shadow, page: pageColour } = await measure<{ shadow: string; page: string }>(
+      '<we-avatar initials="AB" edgeColor="page" edgeWidth="3px"></we-avatar>',
+      {},
+      'we-avatar',
+      "return { shadow: getComputedStyle(part('base'), '::after').boxShadow, page: colour('var(--we-role-page)') };",
+    );
+    expect(shadow).toBe(`${pageColour} 0px 0px 0px 3px inset`);
+  });
+});

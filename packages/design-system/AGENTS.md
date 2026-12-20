@@ -55,7 +55,7 @@ turn rather than rise, and the spinner keeps turning, since a still spinner look
 - we-audio (LayoutVisualElement)
   Props: src: string = '', controls: boolean = false, preload: 'none' | 'metadata' | 'auto' = 'metadata', autoplay: boolean = false, loop: boolean = false, muted: boolean = false, stream?: MediaStream | null | undefined
 - we-avatar (LayoutVisualElement)
-  Props: image: string = '', hash: string = '', initials: string = '', icon: string = '', size?: 'xxs' | 'xs' | 'sm' | 'md' | 'lg' | 'xl' | 'xxl' | '{size-step}' | '{css-length}' | undefined, clickable: boolean = false, ringColor: string = '', ringWidth: string = '', edgeColor: string = '', shape: '' | 'tile' | 'circle' = '', fill: '' | 'vivid' = ''
+  Props: image: string = '', hash: string = '', initials: string = '', icon: string = '', size?: 'xxs' | 'xs' | 'sm' | 'md' | 'lg' | 'xl' | 'xxl' | '{size-step}' | '{css-length}' | undefined, clickable: boolean = false, ringColor: string = '', ringWidth: string = '', edgeColor: string = '', edgeWidth: string = '', shape: '' | 'tile' | 'circle' = '', fill: '' | 'vivid' = ''
 - we-badge (DesignSystemElement)
   Props: variant: 'soft' | 'solid' = 'soft', size: 'xs' | 'sm' | 'md' | 'lg' | 'xl' = 'md'
 - we-blockquote (DesignSystemElement)
@@ -517,7 +517,7 @@ The first phrase is drawn in full before anything types, so the line reads right
 
 @we/components:
 - AvatarStack
-  Props: avatars: AvatarInfo[], max?: number, size?: "xs" | "sm" | "md" | "lg" | "xl" | "xxl" | "xxs", overlap?: number, edge?: string, ringWidth?: string, styles?: Record<string, string | number>
+  Props: avatars: AvatarInfo[], max?: number, size?: "xs" | "sm" | "md" | "lg" | "xl" | "xxl" | "xxs", overlap?: number, edge?: string, edgeWidth?: string, ringWidth?: string, styles?: Record<string, string | number>
   AvatarInfo: { image?: string, hash?: string, initials?: string, icon?: string, tone?: "" | AvatarTone }
 - Calendar
   Props: value?: string, events?: CalendarEvent[], onSelect?: ((date: string) => void), styles?: Record<string, string | number>

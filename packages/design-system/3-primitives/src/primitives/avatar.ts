@@ -1,5 +1,5 @@
 import type { DesignSystemProps } from '@we/design-types';
-import { type DSLayer, filterProps, getKeysForLayers, mergeProps } from '@we/design-utils';
+import { colorValueCss, type DSLayer, filterProps, getKeysForLayers, mergeProps } from '@we/design-utils';
 import { AVATAR_SIZE_ALIASES, AVATAR_TONES, type AvatarTone, avatarToneColor } from '@we/tokens';
 import { toSvg } from 'jdenticon';
 import { css, html } from 'lit';
@@ -17,9 +17,12 @@ const DEFAULT_PROPS: Partial<DesignSystemProps> = {
   flex: '0 0 auto',
 };
 
-/** A tone name reads as that tone's colour; anything else is taken as a CSS colour. */
+/**
+ * A tone name reads as that tone's colour; anything else as a colour does everywhere else: a role
+ * (`page`, the colour behind a stack of faces), a palette colour, or a CSS colour as written.
+ */
 const ringColorOf = (value: string): string =>
-  (AVATAR_TONES as readonly string[]).includes(value) ? avatarToneColor(value as AvatarTone) : value;
+  (AVATAR_TONES as readonly string[]).includes(value) ? avatarToneColor(value as AvatarTone) : colorValueCss(value, '');
 
 /**
  * The rings an avatar paints inside its own edge, as one `box-shadow` list — or nothing.
@@ -205,14 +208,14 @@ const styles = css`
     line-height so the box is the letters and nothing more; the disc centres it.
   */
   [part='initials'] {
-    font-size: var(--we-theme-avatar-font-size, calc(var(--we-avatar-size) * 0.4));
+    font-size: var(--we-avatar-sized-font-size, var(--we-theme-avatar-font-size, calc(var(--we-avatar-size) * 0.4)));
     line-height: 1;
-    font-weight: var(--we-theme-avatar-font-weight, 600);
+    font-weight: var(--we-avatar-sized-font-weight, var(--we-theme-avatar-font-weight, 600));
     text-transform: uppercase;
   }
 
   [part='initials'][data-single] {
-    font-size: var(--we-theme-avatar-font-size, calc(var(--we-avatar-size) * 0.5));
+    font-size: var(--we-avatar-sized-font-size, var(--we-theme-avatar-font-size, calc(var(--we-avatar-size) * 0.5)));
   }
 
   /*
@@ -222,7 +225,7 @@ const styles = css`
   */
   :host([shape='tile']) [part='initials'],
   :host([shape='tile']) [part='initials'][data-single] {
-    font-size: var(--we-theme-avatar-font-size, calc(var(--we-avatar-size) * 0.29));
+    font-size: var(--we-avatar-sized-font-size, var(--we-theme-avatar-font-size, calc(var(--we-avatar-size) * 0.29)));
   }
 `;
 
@@ -270,6 +273,8 @@ export default class Avatar extends LayoutVisualElement {
    * apart. `AvatarStack` sets it; a face on its own has no use for one.
    */
   @property({ type: String }) edgeColor = '';
+  /** How thick that band is — any CSS length. Empty for the size's own default (2px, 1.5px small). */
+  @property({ type: String }) edgeWidth = '';
   /**
    * `tile` (a rounded square in proportion to the face, for a space) or `circle` (for a person,
    * whatever shape the theme gives avatars). Empty for the theme's own avatar shape.
@@ -369,6 +374,7 @@ export default class Avatar extends LayoutVisualElement {
     const inline = {
       ...this.initialsFill(),
       ...(rings ? { '--we-avatar-inner-rings': rings } : {}),
+      ...(this.edgeWidth ? { '--we-avatar-edge-width': this.edgeWidth } : {}),
       ...(this.styles || {}),
     };
     return this.clickable
