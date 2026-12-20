@@ -123,8 +123,8 @@ export function noticeRow(n = 'notice', unseen = `time(${n}.at) > ${SEEN}`): Sch
     ),
     {
       width: '100%',
-      gap: '400',
-      px: '500',
+      gap: 'group',
+      /* pinned: notice row's own inset, wider than an item */ px: '500',
       py: '400',
       ay: 'start',
       bg: $(`${unseen} ? 'surface-raised' : 'transparent'`),
@@ -152,7 +152,7 @@ export function noticeRow(n = 'notice', unseen = `time(${n}.at) > ${SEEN}`): Sch
         ),
       ),
       col(
-        { flex: '1', minWidth: '0', gap: '100', ax: 'start' },
+        { flex: '1', minWidth: '0', gap: 'tight', ax: 'start' },
         t(
           { fontSize: '300', textAlign: 'left', lineHeight: 'snug' },
           t({ inline: true, fontWeight: 'semibold' }, $(`${profile(`${n}.author`)}.name`)),

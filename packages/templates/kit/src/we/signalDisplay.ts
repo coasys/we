@@ -270,13 +270,13 @@ function meaning(opts: Resolved, as: string, children: SchemaNode[]): SchemaNode
         children: [
           {
             type: 'Column',
-            props: { gap: '100', textAlign: 'left' },
+            props: { gap: 'tight', textAlign: 'left' },
             children: [
               {
                 // The glyph leads here too, for the reason it does in the full list: a bubble
                 // explaining what a mark MEANS should start with the mark.
                 type: 'Row',
-                props: { ay: 'center', gap: '200' },
+                props: { ay: 'center', gap: 'related' },
                 children: [
                   {
                     // A step behind the name, as in the list — see the tip in `fullList` for why
@@ -322,7 +322,7 @@ function meaning(opts: Resolved, as: string, children: SchemaNode[]): SchemaNode
                   condition: { $: `count(${reactorsOf(opts.record, as)}.people)` },
                   then: {
                     type: 'Column',
-                    props: { width: '100%', gap: '100', pt: '100' },
+                    props: { width: '100%', gap: 'tight', pt: '100' },
                     children: [
                       {
                         type: '$each',
@@ -426,7 +426,7 @@ function mark(opts: Resolved, as: string): SchemaNode {
             children: [
               {
                 type: 'Column',
-                props: { bg: 'surface-raised', r: 'surface', p: '400', gap: '200', shadow: 'lg' },
+                props: { bg: 'surface-raised', r: 'surface', p: '400', gap: 'related', shadow: 'lg' },
                 children: [
                   { type: 'we-text', props: { variant: 'label' }, children: [{ $: `${as}.name` }] },
                   control(opts, as),
@@ -517,7 +517,7 @@ function reactorSummary(opts: Resolved, as: string): SchemaNode {
   const roster = reactorsOf(opts.record, as);
   const faces: SchemaNode = {
     type: 'Row',
-    props: { width: '100%', ay: 'center', gap: '200' },
+    props: { width: '100%', ay: 'center', gap: 'related' },
     children: [
       {
         type: 'AvatarStack',
@@ -586,7 +586,7 @@ function reactorSummary(opts: Resolved, as: string): SchemaNode {
 function reactorRow(as: string, who: string, { inverse = false }: { inverse?: boolean } = {}): SchemaNode {
   return {
     type: 'Row',
-    props: { width: '100%', ay: 'center', gap: '300' },
+    props: { width: '100%', ay: 'center', gap: 'peers' },
     children: [
       { type: 'we-avatar', props: { size: 'xs', image: { $: `${who}.avatar` }, hash: { $: `${who}.did` } } },
       {
@@ -601,7 +601,7 @@ function reactorRow(as: string, who: string, { inverse = false }: { inverse?: bo
           condition: { $: `${as}.rangeMax - ${as}.rangeMin > 1` },
           then: {
             type: 'Row',
-            props: { flex: '0 0 auto', ay: 'center', gap: '100', ...(inverse ? {} : { color: 'text-muted' }) },
+            props: { flex: '0 0 auto', ay: 'center', gap: 'tight', ...(inverse ? {} : { color: 'text-muted' }) },
             children: [
               {
                 /*
@@ -679,7 +679,7 @@ function reactorList(opts: Resolved, as: string, { searchable = false }: { searc
       condition: { $: `count(${reactorsOf(opts.record, as)}.people)` },
       then: {
         type: 'Column',
-        props: { width: '100%', gap: '200', pt: '200' },
+        props: { width: '100%', gap: 'related', /* pinned: space below the block above */ pt: '200' },
         children: [
           {
             type: '$each',
@@ -746,7 +746,7 @@ function fullList(opts: Resolved, as: string, { roster = false }: { roster?: boo
     type: 'Column',
     // The floor is `fullRow`'s, for the same reason: the section must not appear a frame late and
     // shove everything under it down once the subscription answers.
-    props: { width: '100%', gap: '400', minHeight: '40px' },
+    props: { width: '100%', gap: 'group', minHeight: '40px' },
     children: [
       {
         type: '$each',
@@ -767,7 +767,7 @@ function fullList(opts: Resolved, as: string, { roster = false }: { roster?: boo
               written for, one surface along.
                         */
             type: 'Column',
-            props: { width: '100%', gap: '100' },
+            props: { width: '100%', gap: 'tight' },
             children: [
               {
                 /*
@@ -806,7 +806,7 @@ function fullList(opts: Resolved, as: string, { roster = false }: { roster?: boo
                   grows downwards into its own section rather than pushing its own heading about.
                 */
                 type: 'Row',
-                props: { width: '100%', ay: 'start', ax: 'between', gap: '300' },
+                props: { width: '100%', ay: 'start', ax: 'between', gap: 'peers' },
                 children: [
                   {
                     /*
@@ -831,7 +831,7 @@ function fullList(opts: Resolved, as: string, { roster = false }: { roster?: boo
                       here needs to stretch to achieve that.
                     */
                     type: 'Row',
-                    props: { flex: '0 1 auto', minWidth: '0', ay: 'center', gap: '200' },
+                    props: { flex: '0 1 auto', minWidth: '0', ay: 'center', gap: 'related' },
                     children: [
                       {
                         type: 'we-icon',
@@ -900,7 +900,7 @@ function fullList(opts: Resolved, as: string, { roster = false }: { roster?: boo
                             size: 'xs',
                             heading: {
                               type: 'Row',
-                              props: { ay: 'center', gap: '200' },
+                              props: { ay: 'center', gap: 'related' },
                               children: [
                                 {
                                   /*
@@ -1076,7 +1076,7 @@ function newType(opts: Resolved, { labelled, under }: { labelled: boolean; under
         condition: { $: 'spaceSettings.canAdministerCurrentSpace' },
         then: {
           type: labelled ? 'Column' : 'we-tooltip',
-          ...(labelled ? { props: { width: '100%', gap: '400' } } : { props: { content: 'New reaction type' } }),
+          ...(labelled ? { props: { width: '100%', gap: 'group' } } : { props: { content: 'New reaction type' } }),
           children: [
             /*
               A line above it, when there is a list for it to be below.

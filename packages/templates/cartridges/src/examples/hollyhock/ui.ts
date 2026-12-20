@@ -171,7 +171,7 @@ export const topicDot = (topic: string): SchemaNode =>
   when(
     topic,
     row(
-      { gap: '100', ay: 'center' },
+      { gap: 'tight', ay: 'center' },
       row({ width: '7px', height: '7px', r: 'full', bg: $(topicTone(topic)) }),
       t({ fontSize: '100', fontWeight: 'medium', color: $(`${topicTone(topic)} + '-text'`) }, $(`${topic}.name`)),
     ),
@@ -222,9 +222,9 @@ export const chip = (label: string | Expr, selected: string, onClick: unknown, e
   press(
     onClick,
     {
-      gap: '200',
+      gap: 'related',
       height: '34px',
-      px: '400',
+      /* pinned: pill button's inset */ px: '400',
       flex: '0 0 auto',
       r: 'pill',
       border: $(`${selected} ? '1px solid surface-inverse' : '1px solid border'`),
@@ -242,9 +242,9 @@ export const secondary = (label: string | Expr, onClick: unknown = null, iconNam
   press(
     onClick,
     {
-      gap: '200',
+      gap: 'related',
       height: '32px',
-      px: '300',
+      /* pinned: pill button's inset */ px: '300',
       flex: '0 0 auto',
       r: 'pill',
       bg: 'surface',
@@ -294,7 +294,7 @@ export const spaceMark = (fontSize: string): SchemaNode =>
 
 /** A label over the control it names. */
 export const labelled = (label: string, control: SchemaNode): SchemaNode =>
-  col({ gap: '100', width: '100%' }, t({ fontSize: '200', fontWeight: 'semibold' }, label), control);
+  col({ gap: 'tight', width: '100%' }, t({ fontSize: '200', fontWeight: 'semibold' }, label), control);
 
 /**
  * Whatever is pressed to add a channel, with the dialog it opens: a name and what it is for. The new
@@ -325,12 +325,12 @@ export function addChannel(trigger: (open: unknown) => SchemaNode): SchemaNode {
         props: { size: 'sm', close },
         children: [
           col(
-            { gap: '400', width: '100%' },
+            { gap: 'group', width: '100%' },
             t({ variant: 'heading-md' }, 'New channel'),
             labelled('Name', input('channelName', 'What it is called', { autofocus: true })),
             labelled('What it is for', input('channelAbout', 'Optional')),
             row(
-              { gap: '200', ax: 'end', width: '100%' },
+              { gap: 'related', ax: 'end', width: '100%' },
               { type: 'we-button', props: { variant: 'ghost', onClick: close }, children: ['Cancel'] },
               {
                 type: 'we-button',
@@ -372,7 +372,7 @@ const mine = (record: string, type: string) =>
 export function reactions(record: string, opts: { size?: 'sm' | 'xs'; add?: boolean } = {}): SchemaNode {
   const small = opts.size === 'xs';
   return row(
-    { gap: '200', ay: 'center', wrap: true, flex: '0 1 auto', minWidth: '0' },
+    { gap: 'related', ay: 'center', wrap: true, flex: '0 1 auto', minWidth: '0' },
     each(
       `signalTypesByUse({ types: local.signalTypes, signals: ${record}.signals }).filter(k, signalTally({ signals: filter(${record}.signals, { signalTypeId: k.id }), type: k }) > 0)`,
       'kind',
@@ -510,7 +510,7 @@ export function reactionPicker(record: string): SchemaNode {
     type: 'Grid',
     props: {
       columns: 6,
-      gap: '100',
+      gap: 'tight',
       p: '200',
       bg: 'surface-raised',
       r: 'surface',

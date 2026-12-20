@@ -67,8 +67,8 @@ const header: SchemaNode = row(
   {
     flex: '0 0 auto',
     height: '64px',
-    px: '500',
-    gap: '300',
+    /* pinned: channel header's inset, wider than a bar */ px: '500',
+    gap: 'peers',
     ay: 'center',
     borderBottom: '1px solid border',
     bg: 'page',
@@ -85,7 +85,7 @@ const header: SchemaNode = row(
     'room.description',
     row(
       {
-        pl: '300',
+        /* pinned: gap after the divider rule */ pl: '300',
         borderLeft: '1px solid border',
         minWidth: '0',
         flex: '1',
@@ -98,10 +98,10 @@ const header: SchemaNode = row(
   ),
   row(
     {
-      gap: '200',
+      gap: 'related',
       ay: 'center',
       pl: '100',
-      pr: '300',
+      /* pinned: pill chip's inset */ pr: '300',
       height: '32px',
       r: 'pill',
       border: '1px solid border',
@@ -184,7 +184,13 @@ const nameThem = (who: string) => [
 
 const composer = (placeholder: string): SchemaNode =>
   col(
-    { flex: '0 0 auto', px: '500', pb: '400', pt: '100', gap: '200' },
+    {
+      flex: '0 0 auto',
+      /* pinned: composer's inset, wider than a bar */ px: '500',
+      pb: '400',
+      pt: '100',
+      gap: 'related',
+    },
     when(
       `count(${NAMED}) > 0`,
       col(
@@ -204,10 +210,10 @@ const composer = (placeholder: string): SchemaNode =>
             nameThem('who'),
             {
               width: '100%',
-              gap: '200',
+              gap: 'related',
               ay: 'center',
               px: '200',
-              py: '200',
+              py: 'item',
               r: '300',
               hoverProps: { bg: 'item-hover' },
             },
@@ -219,7 +225,7 @@ const composer = (placeholder: string): SchemaNode =>
     when(
       'count(local.images ?? []) > 0',
       row(
-        { gap: '200', wrap: true, pl: '200' },
+        { gap: 'related', wrap: true, pl: '200' },
         each(
           'local.images',
           'img',
@@ -257,11 +263,11 @@ const composer = (placeholder: string): SchemaNode =>
     ),
     row(
       {
-        gap: '300',
+        gap: 'peers',
         ay: 'center',
         pl: '200',
         pr: '200',
-        py: '200',
+        /* pinned: pill field's inset */ py: '200',
         r: 'pill',
         bg: 'surface',
         border: '1px solid border',
@@ -354,7 +360,7 @@ const composer = (placeholder: string): SchemaNode =>
           type: 'Grid',
           props: {
             columns: 6,
-            gap: '100',
+            gap: 'tight',
             p: '200',
             bg: 'surface-raised',
             r: 'surface',
@@ -395,9 +401,9 @@ const composer = (placeholder: string): SchemaNode =>
 
 /** The messages, the newest at the bottom: the column is laid bottom up, so it opens scrolled there. */
 const timeline: SchemaNode = col(
-  { flex: '1', minHeight: '0', overflowY: 'auto', reverse: true, pb: '300' },
+  { flex: '1', minHeight: '0', overflowY: 'auto', reverse: true, /* pinned: room under the last message */ pb: '300' },
   col(
-    { width: '100%', pt: '500' },
+    { width: '100%', /* pinned: room above the channel start */ pt: '500' },
     // Where the channel starts, or a way back towards it.
     when(
       'count(local.messages) >= local.size',
@@ -410,7 +416,11 @@ const timeline: SchemaNode = col(
         },
       ),
       col(
-        { px: '500', pb: '500', gap: '200' },
+        {
+          /* pinned: channel intro's inset */ px: '500',
+          /* pinned: channel intro's inset */ pb: '500',
+          gap: 'related',
+        },
         row(
           { width: '56px', height: '56px', r: '600', bg: 'accent-soft', ax: 'center', ay: 'center' },
           t({ fontSize: '700', color: 'accent-text', fontWeight: 'bold' }, '#'),
@@ -442,7 +452,14 @@ const threadPanel: SchemaNode = col(
     lgUpProps: { display: 'flex' },
   },
   row(
-    { height: '64px', flex: '0 0 auto', px: '500', ay: 'center', ax: 'between', borderBottom: '1px solid border' },
+    {
+      height: '64px',
+      flex: '0 0 auto',
+      /* pinned: thread header's inset, wider than a bar */ px: '500',
+      ay: 'center',
+      ax: 'between',
+      borderBottom: '1px solid border',
+    },
     col(
       {},
       t({ fontSize: '400', fontWeight: 'bold' }, 'Thread'),
@@ -456,19 +473,19 @@ const threadPanel: SchemaNode = col(
     ),
   ),
   col(
-    { flex: '1', minHeight: '0', overflowY: 'auto', py: '300' },
+    { flex: '1', minHeight: '0', overflowY: 'auto', /* pinned: thread scroller's inset */ py: '300' },
     each(
       `local.messages.filter(m, m.id == ${THREAD})`,
       'root',
       col(
-        { gap: '200', pb: '300', borderBottom: '1px solid border' },
+        { gap: 'related', /* pinned: space under the thread root */ pb: '300', borderBottom: '1px solid border' },
         {
           type: '$each',
           props: { items: $('[root]'), as: 'message' },
           children: [messageGroup('message', 'prev', 'room.id')],
         },
         row(
-          { px: '500', gap: '300', ay: 'center' },
+          { /* pinned: thread reply count line's inset */ px: '500', gap: 'peers', ay: 'center' },
           t(
             { fontSize: '100', color: 'text-muted', fontWeight: 'semibold' },
             $("root.$threadCount + ' ' + plural(root.$threadCount, 'reply', 'replies')"),
@@ -481,12 +498,18 @@ const threadPanel: SchemaNode = col(
       'local.answers',
       'a',
       row(
-        { gap: '300', px: '500', py: '300', ay: 'start', hoverProps: { bg: 'surface-hover' } },
+        {
+          gap: 'peers',
+          /* pinned: answer line's inset */ px: '500',
+          /* pinned: answer line's inset */ py: '300',
+          ay: 'start',
+          hoverProps: { bg: 'surface-hover' },
+        },
         avatar('a.author', 'sm'),
         col(
-          { flex: '1', minWidth: '0', gap: '100' },
+          { flex: '1', minWidth: '0', gap: 'tight' },
           row(
-            { gap: '200', ay: 'baseline' },
+            { gap: 'related', ay: 'baseline' },
             t({ fontSize: '200', fontWeight: 'semibold' }, $(`${profile('a.author')}.name`)),
             {
               type: 'we-timestamp',
@@ -507,9 +530,9 @@ const threadPanel: SchemaNode = col(
     ),
   ),
   col(
-    { flex: '0 0 auto', px: '400', pb: '400' },
+    { flex: '0 0 auto', /* pinned: composer's inset */ px: '400', pb: '400' },
     row(
-      { gap: '200', ay: 'end' },
+      { gap: 'related', ay: 'end' },
       col(
         { flex: '1', minWidth: '0' },
         {
@@ -551,7 +574,7 @@ const threadPanel: SchemaNode = col(
 
 /** A phone with no channel chosen: every channel as a list. */
 const roomList: SchemaNode = col(
-  { width: '100%', p: '400', gap: '400' },
+  { width: '100%', p: '400', gap: 'group' },
   row(
     { ax: 'between', ay: 'center' },
     t({ variant: 'heading-lg', fontSize: '600', tag: 'h1', mdUpProps: { fontSize: '700' } }, 'Channels'),
@@ -566,9 +589,9 @@ const roomList: SchemaNode = col(
         go('~/chat', '{ id: r.id }'),
         {
           width: '100%',
-          gap: '300',
-          px: '400',
-          py: '300',
+          gap: 'peers',
+          /* pinned: channel row's inset, wider than an item */ px: '400',
+          /* pinned: channel row's inset, taller than an item */ py: '300',
           borderBottom: '1px solid border',
           hoverProps: { bg: 'surface-hover' },
         },
@@ -598,7 +621,7 @@ const roomList: SchemaNode = col(
 
 /** A space with no channel yet. */
 const noRooms: SchemaNode = col(
-  { width: '100%', height: '100%', ax: 'center', ay: 'center', gap: '300', p: '600' },
+  { width: '100%', height: '100%', ax: 'center', ay: 'center', gap: 'peers', p: '600' },
   icon('hash', { size: 'xl', color: 'accent-text' }),
   t({ fontSize: '400', fontWeight: 'semibold' }, 'No channels yet'),
   t(

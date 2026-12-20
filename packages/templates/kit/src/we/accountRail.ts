@@ -129,7 +129,7 @@ export function railAddSpace(opts: RailRowOptions = {}): SchemaNode[] {
     tile,
     {
       type: 'Column',
-      props: { width: '100%', gap: '200', display: { $: "local.expanded ? 'flex' : 'none'" } },
+      props: { width: '100%', gap: 'related', display: { $: "local.expanded ? 'flex' : 'none'" } },
       children: rows,
     },
   ];

@@ -63,9 +63,9 @@ const FEED = `concat(
 ).filter(post, ${KEEP.replace(/\n\s*/g, ' ')}).filter(post, local.onlyTopic == '' || ${topicOf('post')}.id == local.onlyTopic).filter(post, trim(navigation.params.q ?? '') == '' || contains(post.textContent, trim(navigation.params.q)) || contains(post.title ?? '', trim(navigation.params.q)))`;
 
 const head: SchemaNode = col(
-  { gap: '400', mb: '100' },
+  { gap: 'group', mb: '100' },
   col(
-    { gap: '100' },
+    { gap: 'tight' },
     {
       type: 'we-timestamp',
       props: {
@@ -84,14 +84,14 @@ const head: SchemaNode = col(
     when(
       "trim(navigation.params.q ?? '') != ''",
       row(
-        { gap: '200', ay: 'center' },
+        { gap: 'related', ay: 'center' },
         t(
           { fontSize: '200', color: 'text-muted' },
           $(`count(${FEED}) + ' ' + plural(count(${FEED}), 'post', 'posts') + ' mention it'`),
         ),
         press(
           go('~/home', "{ q: '' }"),
-          { gap: '100', px: '200', height: '28px', r: 'pill', hoverProps: { bg: 'item-hover' } },
+          { gap: 'tight', px: '200', height: '28px', r: 'pill', hoverProps: { bg: 'item-hover' } },
           [
             icon('x', { size: 'xs', color: 'text-muted' }),
             t({ fontSize: '200', fontWeight: 'semibold', color: 'text-muted' }, 'Clear search'),
@@ -101,9 +101,9 @@ const head: SchemaNode = col(
     ),
   ),
   row(
-    { ax: 'between', ay: 'center', gap: '300' },
+    { ax: 'between', ay: 'center', gap: 'peers' },
     row(
-      { gap: '200', overflowX: 'auto', scrollbarWidth: 'none', minWidth: '0', flex: '1 1 auto' },
+      { gap: 'related', overflowX: 'auto', scrollbarWidth: 'none', minWidth: '0', flex: '1 1 auto' },
       each(FILTERS, 'f', chip($('f.label'), 'local.filter == f.id', { $setLocal: 'filter', value: $('f.id') })),
     ),
     press(
@@ -128,7 +128,7 @@ const railTitle = (title: string, link?: SchemaNode): SchemaNode =>
 const aboutCard: SchemaNode = when(
   "trim(spaceSettings.currentSpace.description ?? '') != '' || count(local.topics) > 0",
   card(
-    { p: '400', gap: '300' },
+    { p: '400', gap: 'peers' },
     t({ fontSize: '300', fontWeight: 'semibold' }, 'About'),
     when(
       "trim(spaceSettings.currentSpace.description ?? '') != ''",
@@ -137,7 +137,7 @@ const aboutCard: SchemaNode = when(
     when(
       'count(local.topics) > 0',
       row(
-        { gap: '200', wrap: true },
+        { gap: 'related', wrap: true },
         each(
           'local.topics',
           'topic',
@@ -166,7 +166,7 @@ const aboutCard: SchemaNode = when(
 );
 
 const comingUp: SchemaNode = card(
-  { p: '400', pb: '300', gap: '100' },
+  { p: '400', /* pinned: card's tighter bottom edge */ pb: '300', gap: 'tight' },
   railTitle(
     'Coming up',
     press(go('~/events'), {}, [t({ fontSize: '100', fontWeight: 'semibold', color: 'accent-text' }, 'All events')]),
@@ -176,14 +176,14 @@ const comingUp: SchemaNode = card(
     'event',
     press(
       go('~/events', '{ id: event.id }'),
-      { width: '100%', gap: '300', py: '200', px: '200', mx: '-200', r: '400', hoverProps: { bg: 'item-hover' } },
+      { width: '100%', gap: 'peers', py: 'item', px: '200', mx: '-200', r: '400', hoverProps: { bg: 'item-hover' } },
       [
         dateTile(`${whenOf('event')}.startDate`),
         col(
-          { flex: '1', minWidth: '0', gap: '50', ax: 'start' },
+          { flex: '1', minWidth: '0', gap: 'lines', ax: 'start' },
           t({ fontSize: '200', fontWeight: 'semibold', truncate: true, maxWidth: '100%' }, $('event.title')),
           row(
-            { gap: '100', maxWidth: '100%' },
+            { gap: 'tight', maxWidth: '100%' },
             {
               type: 'we-timestamp',
               props: {
@@ -217,14 +217,14 @@ const comingUp: SchemaNode = card(
 );
 
 const hereNow: SchemaNode = card(
-  { p: '400', pb: '300', gap: '100' },
+  { p: '400', /* pinned: card's tighter bottom edge */ pb: '300', gap: 'tight' },
   railTitle('Here now', t({ fontSize: '100', color: 'text-faint' }, $(`count(${HERE_NOW})`))),
   each(
     `slice(${HERE_NOW}, 0, 5)`,
     'person',
     press(
       go('~/profile', '{ id: person }'),
-      { width: '100%', gap: '300', py: '150', px: '200', mx: '-200', r: '400', hoverProps: { bg: 'item-hover' } },
+      { width: '100%', gap: 'peers', py: '150', px: '200', mx: '-200', r: '400', hoverProps: { bg: 'item-hover' } },
       [
         presentAvatar('person', 'sm'),
         col(
@@ -246,13 +246,13 @@ const feed: SchemaNode = row(
     ax: 'center',
     ay: 'start',
     gap: '700',
-    px: '400',
-    pt: '500',
+    px: 'gutter',
+    /* pinned: page body's top inset */ pt: '500',
     pb: '800',
     mdUpProps: { px: '600', pt: '700' },
   },
   col(
-    { flex: '1 1 640px', maxWidth: '640px', minWidth: '0', gap: '400' },
+    { flex: '1 1 640px', maxWidth: '640px', minWidth: '0', gap: 'group' },
     head,
     composer(),
     when(
@@ -261,7 +261,7 @@ const feed: SchemaNode = row(
         `count(${FEED}) > 0`,
         each(`local.oldest ? reverse(${FEED}) : ${FEED}`, 'post', postCard('post')),
         card(
-          { p: '700', ax: 'center', gap: '200' },
+          { p: '700', ax: 'center', gap: 'related' },
           icon('chat-centered-text', { size: 'xl', color: 'accent-text' }),
           t({ fontSize: '400', fontWeight: 'semibold' }, 'Nothing here yet'),
           t(
@@ -270,14 +270,14 @@ const feed: SchemaNode = row(
           ),
         ),
       ),
-      col({ gap: '400' }, ...[0, 1].map(() => ({ type: 'we-skeleton', props: { height: '220px', r: 'surface' } }))),
+      col({ gap: 'group' }, ...[0, 1].map(() => ({ type: 'we-skeleton', props: { height: '220px', r: 'surface' } }))),
     ),
   ),
   col(
     {
       width: '300px',
       flex: '0 0 300px',
-      gap: '400',
+      gap: 'group',
       position: 'sticky',
       top: '32px',
       display: 'none',
@@ -301,10 +301,10 @@ const OPEN = '(navigation.params.post ?? navigation.params.id)';
  */
 function replyBox(target: string, author: string, nested: boolean): SchemaNode {
   return row(
-    { gap: '300', ay: 'start', width: '100%', mt: nested ? '200' : '0' },
+    { gap: 'peers', ay: 'start', width: '100%', mt: nested ? '200' : '0' },
     avatar(ME, 'sm'),
     col(
-      { flex: '1', minWidth: '0', gap: '200' },
+      { flex: '1', minWidth: '0', gap: 'related' },
       {
         type: 'we-textarea',
         props: {
@@ -318,7 +318,7 @@ function replyBox(target: string, author: string, nested: boolean): SchemaNode {
         },
       },
       row(
-        { gap: '200', ax: 'end' },
+        { gap: 'related', ax: 'end' },
         ...(nested
           ? [
               {
@@ -358,14 +358,14 @@ function replyBox(target: string, author: string, nested: boolean): SchemaNode {
 function answer(as: string, depth: number): SchemaNode {
   const children = `local.replies.filter(r, ${as}.responses.exists(x, x == r.id || x.id == r.id))`;
   return col(
-    { gap: '200', width: '100%' },
+    { gap: 'related', width: '100%' },
     row(
-      { gap: '300', ay: 'start' },
+      { gap: 'peers', ay: 'start' },
       avatar(`${as}.author`, depth ? 'sm' : 'md'),
       col(
         { flex: '1', minWidth: '0', gap: '150' },
         row(
-          { gap: '200', ay: 'baseline' },
+          { gap: 'related', ay: 'baseline' },
           t({ fontSize: '200', fontWeight: 'semibold' }, $(`${profile(`${as}.author`)}.name`)),
           {
             type: 'we-timestamp',
@@ -380,14 +380,14 @@ function answer(as: string, depth: number): SchemaNode {
         ),
         t({ fontSize: '300', lineHeight: 'normal', whiteSpace: 'pre-line' }, $(`${as}.textContent`)),
         row(
-          { gap: '300', ay: 'center' },
+          { gap: 'peers', ay: 'center' },
           reactions(as, { size: 'xs' }),
           press(
             [
               { $setLocal: 'reply', value: '' },
               { $setLocal: 'replyTo', value: $(`local.replyTo == ${as}.id ? '' : ${as}.id`) },
             ],
-            { gap: '100', px: '200', height: '26px', r: 'pill', hoverProps: { bg: 'item-hover' } },
+            { gap: 'tight', px: '200', height: '26px', r: 'pill', hoverProps: { bg: 'item-hover' } },
             [
               icon('arrow-bend-up-left', { size: 'xs', color: 'text-muted' }),
               t({ fontSize: '100', fontWeight: 'semibold', color: 'text-muted' }, 'Reply'),
@@ -400,7 +400,7 @@ function answer(as: string, depth: number): SchemaNode {
               when(
                 `count(${children}) > 0`,
                 col(
-                  { gap: '400', pl: '400', mt: '200', borderLeft: '200 solid border' },
+                  { gap: 'group', /* pinned: reply indent */ pl: '400', mt: '200', borderLeft: '200 solid border' },
                   each(children, `r${depth + 1}`, answer(`r${depth + 1}`, depth + 1)),
                 ),
               ),
@@ -416,10 +416,10 @@ const thread: SchemaNode = col(
     width: '100%',
     maxWidth: '720px',
     mx: 'auto',
-    px: '400',
-    pt: '500',
+    px: 'gutter',
+    /* pinned: page body's top inset */ pt: '500',
     pb: '800',
-    gap: '400',
+    gap: 'group',
     mdUpProps: { px: '600' },
   },
   press(go('~/home', '{}'), { gap: '150', px: '200', height: '32px', r: 'pill', hoverProps: { bg: 'item-hover' } }, [
@@ -431,7 +431,7 @@ const thread: SchemaNode = col(
     `local.posts.filter(p, p.id == ${OPEN})`,
     'post',
     card(
-      { p: '500', gap: '500' },
+      { p: 'surface', gap: 'region' },
       row(
         { ax: 'between', ay: 'center' },
         t(

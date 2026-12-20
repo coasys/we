@@ -47,9 +47,9 @@ import {
 
 const pageHead = (kicker: string, title: string, action?: SchemaNode): SchemaNode =>
   row(
-    { ax: 'between', ay: 'end', gap: '400' },
+    { ax: 'between', ay: 'end', gap: 'group' },
     col(
-      { gap: '100' },
+      { gap: 'tight' },
       t({ fontSize: '200', color: 'text-muted' }, $(kicker)),
       t({ variant: 'heading-lg', fontSize: '600', tag: 'h1', mdUpProps: { fontSize: '700' } }, title),
     ),
@@ -60,10 +60,10 @@ const PAGE = {
   width: '100%',
   maxWidth: '1064px',
   mx: 'auto',
-  px: '400',
-  pt: '500',
+  px: 'gutter',
+  /* pinned: page body's top inset */ pt: '500',
   pb: '800',
-  gap: '500',
+  gap: 'region',
   mdUpProps: { px: '700', pt: '700' },
 };
 
@@ -106,12 +106,12 @@ export const membersView: TemplateSchema & { id: string } = {
       secondary('Invite', { $invoke: 'shell.openSpaceSettings', args: ['people'] }, 'user-plus'),
     ),
     col(
-      { gap: '300' },
+      { gap: 'peers' },
       row(
         {
-          gap: '200',
+          gap: 'related',
           height: '44px',
-          px: '400',
+          /* pinned: pill search field's inset */ px: '400',
           r: 'pill',
           bg: 'surface',
           border: '1px solid border',
@@ -137,7 +137,7 @@ export const membersView: TemplateSchema & { id: string } = {
       when(
         `count(${ROLES}) > 1`,
         row(
-          { gap: '200', wrap: true },
+          { gap: 'related', wrap: true },
           each(ROLES, 'r', chip($('r.name'), 'local.role == r.slug', { $setLocal: 'role', value: $('r.slug') })),
         ),
       ),
@@ -145,10 +145,10 @@ export const membersView: TemplateSchema & { id: string } = {
     when(
       `count(${MEMBERS}) > 0`,
       col(
-        { gap: '400', width: '100%' },
+        { gap: 'group', width: '100%' },
         {
           type: 'Grid',
-          props: { minChildWidth: '220px', gap: '300' },
+          props: { minChildWidth: '220px', gap: 'peers' },
           children: [each(`slice(${MEMBERS}, 0, local.faces)`, 'person', memberCard('person'))],
         },
         when(
@@ -163,7 +163,7 @@ export const membersView: TemplateSchema & { id: string } = {
         ),
       ),
       card(
-        { p: '800', ax: 'center', gap: '200' },
+        { p: '800', ax: 'center', gap: 'related' },
         icon('magnifying-glass', { size: 'xl', color: 'text-faint' }),
         t({ fontSize: '400', fontWeight: 'semibold' }, 'Nobody matches'),
         t({ fontSize: '200', color: 'text-muted' }, 'Try a first name, or something they are into.'),
@@ -182,9 +182,9 @@ const stat = (value: string, label: string, last = false): SchemaNode =>
     {
       flex: '1 1 0',
       minWidth: '0',
-      px: '500',
+      /* pinned: stat tile's inset */ px: '500',
       py: '400',
-      gap: '100',
+      gap: 'tight',
       ...(last ? {} : { borderRight: '1px solid border' }),
     },
     t({ fontSize: '600', fontWeight: 'bold', letterSpacing: 'tight' }, $(value)),
@@ -205,7 +205,7 @@ const introduce: SchemaNode = when('local.introducing', {
   props: { size: 'sm', close: [{ $setLocal: 'introducing', value: false }] },
   children: [
     col(
-      { gap: '400', width: '100%' },
+      { gap: 'group', width: '100%' },
       t({ variant: 'heading-md' }, 'Introduce yourself'),
       t(
         { fontSize: '200', color: 'text-muted' },
@@ -218,7 +218,7 @@ const introduce: SchemaNode = when('local.introducing', {
         }),
       ),
       row(
-        { gap: '200', ax: 'end', width: '100%' },
+        { gap: 'related', ax: 'end', width: '100%' },
         {
           type: 'we-button',
           props: { variant: 'ghost', onClick: { $setLocal: 'introducing', value: false } },
@@ -265,9 +265,17 @@ const profileBody: SchemaNode = each(
     // The space's cover, full width.
     col({ width: '100%', height: '120px', overflow: 'hidden', mdUpProps: { height: '200px' } }, spaceCover()),
     col(
-      { width: '100%', maxWidth: '1064px', mx: 'auto', px: '400', pb: '800', gap: '500', mdUpProps: { px: '700' } },
+      {
+        width: '100%',
+        maxWidth: '1064px',
+        mx: 'auto',
+        px: 'gutter',
+        pb: '800',
+        gap: 'region',
+        mdUpProps: { px: '700' },
+      },
       row(
-        { gap: '400', ay: 'end', mt: '-850', wrap: true },
+        { gap: 'group', ay: 'end', mt: '-850', wrap: true },
         col(
           { r: 'full', border: '400 solid page', flex: '0 0 auto', bg: 'page' },
           {
@@ -283,9 +291,14 @@ const profileBody: SchemaNode = each(
         ),
         col(
           // Wide enough for a name before anything else on the line, so on a phone the button goes beneath it.
-          { flex: '1 1 180px', minWidth: '0', gap: '100', pb: '200' },
+          {
+            flex: '1 1 180px',
+            minWidth: '0',
+            gap: 'tight',
+            /* pinned: aligns the name block with the button row beside it */ pb: '200',
+          },
           row(
-            { gap: '300', ay: 'center', wrap: true },
+            { gap: 'peers', ay: 'center', wrap: true },
             t(
               { variant: 'heading-lg', fontSize: '600', tag: 'h1', mdUpProps: { fontSize: '700' } },
               $(`${profile('who')}.name`),
@@ -295,7 +308,7 @@ const profileBody: SchemaNode = each(
           t({ fontSize: '200', color: 'text-muted' }, $(handleLine('who'))),
         ),
         row(
-          { gap: '200', pb: '200' },
+          { gap: 'related', /* pinned: aligns the button row with the name block beside it */ pb: '200' },
           when(
             'who in identity.ownDids',
             secondary(
@@ -345,9 +358,9 @@ const profileBody: SchemaNode = each(
       row(
         { gap: '600', ay: 'start', wrap: true },
         col(
-          { flex: '1 1 520px', minWidth: '0', gap: '500' },
+          { flex: '1 1 520px', minWidth: '0', gap: 'region' },
           col(
-            { gap: '300' },
+            { gap: 'peers' },
             when(`${profile('who')}.bio`, t({ fontSize: '400', lineHeight: 'relaxed' }, $(`${profile('who')}.bio`))),
             when(
               `${INTRO}.status`,
@@ -365,14 +378,14 @@ const profileBody: SchemaNode = each(
             stat(`count(local.events.filter(e, who in ${hostsOf('e')}))`, 'Events hosted', true),
           ),
           row(
-            { gap: '500', borderBottom: '1px solid border' },
+            { gap: 'region', borderBottom: '1px solid border' },
             ...(['posts', 'replies', 'photos'] as const).map((tab) =>
               press(
                 { $setLocal: 'tab', value: tab },
                 {
                   gap: '150',
                   ay: 'center',
-                  py: '300',
+                  /* pinned: tab button's inset */ py: '300',
                   borderBottom: $(`local.tab == '${tab}' ? '2px solid accent' : '2px solid transparent'`),
                 },
                 [
@@ -391,12 +404,12 @@ const profileBody: SchemaNode = each(
           ),
           when(
             "local.tab == 'posts'",
-            col({ gap: '400' }, each('local.posts', 'post', postCard('post'))),
+            col({ gap: 'group' }, each('local.posts', 'post', postCard('post'))),
             when(
               "local.tab == 'photos'",
               {
                 type: 'Grid',
-                props: { minChildWidth: '160px', gap: '200' },
+                props: { minChildWidth: '160px', gap: 'related' },
                 children: [
                   each(
                     'local.posts.map(p, p.children.filter(c, c.src)).filter(l, count(l) > 0)',
@@ -422,12 +435,12 @@ const profileBody: SchemaNode = each(
                 ],
               },
               col(
-                { gap: '300' },
+                { gap: 'peers' },
                 each(
                   'local.replies',
                   'r',
                   card(
-                    { p: '400', gap: '100' },
+                    { p: '400', gap: 'tight' },
                     {
                       type: 'we-timestamp',
                       props: { value: $('r.createdAt'), relative: true, fontSize: '100', color: 'text-faint' },
@@ -440,11 +453,11 @@ const profileBody: SchemaNode = each(
           ),
         ),
         col(
-          { flex: '0 1 300px', minWidth: '260px', gap: '400' },
+          { flex: '0 1 300px', minWidth: '260px', gap: 'group' },
           when(
             `count(${interestsOf('who')}) > 0`,
             card(
-              { p: '400', gap: '300' },
+              { p: '400', gap: 'peers' },
               t({ fontSize: '200', fontWeight: 'semibold' }, 'Into'),
               row(
                 { gap: '150', wrap: true },
@@ -463,14 +476,14 @@ const profileBody: SchemaNode = each(
           when(
             `count(${BOTH_GOING}) > 0 && !(who in identity.ownDids)`,
             card(
-              { p: '400', gap: '200' },
+              { p: '400', gap: 'related' },
               t({ fontSize: '200', fontWeight: 'semibold' }, 'You’re both going'),
               each(
                 BOTH_GOING,
                 'event',
                 press(
                   go('~/events', '{ id: event.id }'),
-                  { width: '100%', gap: '300', py: '200', r: '400', hoverProps: { bg: 'item-hover' } },
+                  { width: '100%', gap: 'peers', py: 'item', r: '400', hoverProps: { bg: 'item-hover' } },
                   [
                     dateTile(`${whenOf('event')}.startDate`),
                     col(
@@ -548,7 +561,7 @@ const group = (label: string, filter: string): SchemaNode =>
   when(
     `count(${SHOWN}.filter(n, ${filter})) > 0`,
     col(
-      { gap: '200' },
+      { gap: 'related' },
       t({ variant: 'overline', fontSize: '100', color: 'text-muted', px: '100' }, label),
       col(
         { r: 'surface', bg: 'surface', border: '1px solid border', overflow: 'hidden', shadow: 'sm' },
@@ -579,7 +592,13 @@ export const notificationsView: TemplateSchema & { id: string } = {
         `count(${NOTICES}.filter(n, time(n.at) > ${SINCE})) > 0`,
         press(
           [{ $invoke: 'navigation.navigate', args: ['~/notifications', $('{ query: {} }')] }, markSeen],
-          { gap: '150', px: '300', height: '32px', r: 'pill', hoverProps: { bg: 'item-hover' } },
+          {
+            gap: '150',
+            /* pinned: pill button's inset */ px: '300',
+            height: '32px',
+            r: 'pill',
+            hoverProps: { bg: 'item-hover' },
+          },
           [
             icon('checks', { size: 'sm', color: 'text-muted' }),
             t({ fontSize: '200', fontWeight: 'semibold', color: 'text-muted' }, 'Mark all read'),
@@ -588,18 +607,18 @@ export const notificationsView: TemplateSchema & { id: string } = {
       ),
     ),
     row(
-      { gap: '200', wrap: true },
+      { gap: 'related', wrap: true },
       each(FILTERS, 'f', chip($('f.label'), 'local.kind == f.id', { $setLocal: 'kind', value: $('f.id') })),
     ),
     when(
       `count(${SHOWN}) > 0`,
       col(
-        { gap: '500' },
+        { gap: 'region' },
         group('Today', `time(n.at) >= time(${TODAY})`),
         group('Earlier', `time(n.at) < time(${TODAY})`),
       ),
       card(
-        { p: '800', ax: 'center', gap: '200' },
+        { p: '800', ax: 'center', gap: 'related' },
         icon('bell-simple', { size: 'xl', color: 'text-faint' }),
         t({ fontSize: '400', fontWeight: 'semibold' }, 'All caught up'),
         t({ fontSize: '200', color: 'text-muted' }, 'Replies, mentions and who is coming to your events show up here.'),
