@@ -12,11 +12,11 @@ import { gatePrompt } from '@we/template-kit';
 export const homeRoute: RouteSchema = {
   path: '/',
   type: 'Column',
-  props: { height: '100dvh', ax: 'center', ay: 'center', gap: '500', p: '600', bg: 'chrome' },
+  props: { height: '100dvh', ax: 'center', ay: 'center', gap: 'region', p: '600', bg: 'chrome' },
   children: [
     {
       type: 'Column',
-      props: { gap: '500', ax: 'center', maxWidth: '600px', width: '100%' },
+      props: { gap: 'region', ax: 'center', maxWidth: '600px', width: '100%' },
       children: [
         {
           type: 'we-text',
@@ -35,7 +35,7 @@ export const homeRoute: RouteSchema = {
         */
         {
           type: 'Row',
-          props: { gap: '400', wrap: true, ax: 'center', minHeight: '80px' },
+          props: { gap: 'group', wrap: true, ax: 'center', minHeight: '80px' },
           children: [
             {
               type: '$each',
@@ -109,7 +109,7 @@ export const homeRoute: RouteSchema = {
                   title: 'No spaces yet',
                   body: 'Create or join a space to get started.',
                   fill: false,
-                  gap: '300',
+                  gap: 'peers',
                 }),
               ],
             },

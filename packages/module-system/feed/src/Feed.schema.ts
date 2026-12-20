@@ -146,7 +146,7 @@ const rowsOf = (scope: FeedScope) =>
  */
 const origin: SchemaNode = {
   type: 'Row',
-  props: { gap: '100', ay: 'center' },
+  props: { gap: 'tight', ay: 'center' },
   children: [
     {
       type: '$if',
@@ -204,12 +204,12 @@ const line = (scope: FeedScope): SchemaNode =>
  */
 const activity: SchemaNode = {
   type: 'Column',
-  props: { gap: '100', width: '100%' },
+  props: { gap: 'tight', width: '100%' },
   $localState: { expanded: { type: 'boolean', initial: false } },
   children: [
     {
       type: 'Row',
-      props: { gap: '200', ay: 'center', width: '100%' },
+      props: { gap: 'related', ay: 'center', width: '100%' },
       children: [
         { type: 'we-icon', props: { name: { $: "row.origin ? 'sparkle' : 'plus-circle'" }, color: 'text-muted' } },
         {
@@ -244,7 +244,7 @@ const activity: SchemaNode = {
         condition: { $: 'local.expanded' },
         then: {
           type: 'Column',
-          props: { gap: '100', pl: '600' },
+          props: { gap: 'tight', pl: '600' },
           children: [
             {
               type: '$each',
@@ -252,7 +252,7 @@ const activity: SchemaNode = {
               children: [
                 {
                   type: 'Row',
-                  props: { gap: '200', ay: 'center', opacity: { $: 'item.pending ? 0.6 : 1' } },
+                  props: { gap: 'related', ay: 'center', opacity: { $: 'item.pending ? 0.6 : 1' } },
                   children: [
                     { type: 'we-badge', props: { size: 'sm' }, children: [{ $: 'item.entity' }] },
                     { type: 'we-text', props: { variant: 'body', truncate: true }, children: [{ $: 'item.title' }] },
@@ -270,7 +270,7 @@ const activity: SchemaNode = {
 /** The box at the foot: a message into the space or the call, or a reply to the line chosen in this list. */
 const composer = (scope: FeedScope): SchemaNode => ({
   type: 'Column',
-  props: { gap: '100', width: '100%', mt: '100' },
+  props: { gap: 'tight', width: '100%', mt: '100' },
   children: [
     {
       type: '$if',
@@ -278,7 +278,7 @@ const composer = (scope: FeedScope): SchemaNode => ({
         condition: { $: replyHere(scope) },
         then: {
           type: 'Row',
-          props: { gap: '200', ay: 'center' },
+          props: { gap: 'related', ay: 'center' },
           children: [
             {
               type: 'we-text',
@@ -334,7 +334,7 @@ const feedTimeline = (scope: FeedScope): SchemaNode => {
       {
         type: 'Column',
         props: {
-          gap: '400',
+          gap: 'group',
           /*
             The end with rows beyond it that are not loaded, for the scroller's jump button there to ask
             for them rather than scroll (see `data-we-more` on `we-scroll-area`). Only the edge away from
@@ -401,7 +401,7 @@ const showButton = (value: string, label: string): SchemaNode => ({
 const transcriptsSwitch: SchemaNode = {
   type: 'Row',
   // Whole or on a line of its own: the controls wrap, so this never gives its words up to a squeeze.
-  props: { gap: '100', ay: 'center', ml: 'auto', flexShrink: 0 },
+  props: { gap: 'tight', ay: 'center', ml: 'auto', flexShrink: 0 },
   children: [
     {
       type: 'we-text',
@@ -427,7 +427,7 @@ const transcriptsSwitch: SchemaNode = {
 const feedControls = (scope: FeedScope): SchemaNode => ({
   type: 'Row',
   // Wraps onto a second line at a narrow width rather than squeezing a control.
-  props: { gap: '100', ay: 'center', wrap: true },
+  props: { gap: 'tight', ay: 'center', wrap: true },
   children: [
     showButton('all', 'Everything'),
     showButton('messages', 'Messages'),
@@ -480,7 +480,7 @@ export const feedPanel: SchemaNode = {
  */
 export const feedView: SchemaNode = {
   type: 'Column',
-  props: { width: '100%', height: '100%', gap: '200' },
+  props: { width: '100%', height: '100%', gap: 'related' },
   $localState: feedLocals(SPACE),
   children: feedBody(SPACE),
 };
@@ -497,7 +497,7 @@ export const callFeedView: SchemaNode = {
     condition: { $: 'navigation.params.call' },
     then: {
       type: 'Column',
-      props: { width: '100%', height: '100%', gap: '200' },
+      props: { width: '100%', height: '100%', gap: 'related' },
       $localState: feedLocals(CALL),
       children: feedBody(CALL),
     },

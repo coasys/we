@@ -62,7 +62,7 @@ export function messageLine(opts: {
                       sunken rectangles cancels that out — the glass shows through the gaps and
                       nowhere else.
                     */
-          gap: '100',
+          gap: 'tight',
           // A line sent and not yet read back, dimmed as the Feed dims what is still a suggestion.
           opacity: { $: `${as}.sending ? 0.6 : 1` },
           /*
@@ -109,7 +109,7 @@ export function messageLine(opts: {
                         since without it the item is never asked to be narrower than its text.
                       */
             type: 'Row',
-            props: { gap: '200', ay: 'center' },
+            props: { gap: 'related', ay: 'center' },
             children: [
               {
                 type: 'we-avatar',
@@ -329,7 +329,7 @@ export function messageLine(opts: {
                                     `author` stays the original speaker, and anybody may mend a line.
                                   */
                         type: 'Row',
-                        props: { gap: '100', ay: 'center' },
+                        props: { gap: 'tight', ay: 'center' },
                         slot: 'content',
                         children: [
                           { type: 'we-text', props: { variant: 'footnote' }, children: ['Edited'] },
@@ -445,7 +445,7 @@ export function messageLine(opts: {
               condition: { $: 'local.mending' },
               then: {
                 type: 'Column',
-                props: { gap: '200' },
+                props: { gap: 'related' },
                 children: [
                   {
                     /*
@@ -482,7 +482,7 @@ export function messageLine(opts: {
                   },
                   {
                     type: 'Row',
-                    props: { gap: '200', ay: 'center' },
+                    props: { gap: 'related', ay: 'center' },
                     children: [
                       {
                         type: 'we-button',
@@ -550,7 +550,7 @@ export function messageLine(opts: {
               },
               else: {
                 type: 'Column',
-                props: { gap: '100' },
+                props: { gap: 'tight' },
                 children: [
                   /*
                               What this answers, first: its speaker's line, one line of it. A reply to a

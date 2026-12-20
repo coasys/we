@@ -3,7 +3,7 @@ import { spaceImageChange } from '@we/template-kit';
 
 export const spaceSidebar: SchemaNode = {
   type: 'Column',
-  props: { flex: '0 0 400px', gap: '200', bg: 'surface-raised' },
+  props: { flex: '0 0 400px', gap: 'related', bg: 'surface-raised' },
   children: [
     // Cover image
     {
@@ -50,7 +50,7 @@ export const spaceSidebar: SchemaNode = {
     // Space Details
     {
       type: 'Column',
-      props: { p: '400', gap: '200', ax: 'center' },
+      props: { p: '400', gap: 'related', ax: 'center' },
       children: [
         {
           type: 'we-text',
@@ -75,7 +75,7 @@ export const spaceSidebar: SchemaNode = {
     // Navigation
     {
       type: 'Column',
-      props: { p: '400', gap: '200', ax: 'start' },
+      props: { p: '400', gap: 'related', ax: 'start' },
       children: [
         {
           // The same resolved list the header layout reads, and the same one the routes are built

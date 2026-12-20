@@ -40,10 +40,10 @@ export interface KeyItem {
 export function chartKey(items: KeyItem[]): SchemaNode {
   return {
     type: 'Row',
-    props: { gap: '400', wrap: true, ay: 'center' },
+    props: { gap: 'group', wrap: true, ay: 'center' },
     children: items.map((item) => ({
       type: 'Row',
-      props: { gap: '200', ay: 'center' },
+      props: { gap: 'related', ay: 'center' },
       children: [swatch(item), text(item.label, { fontSize: '100', color: 'text-muted' })],
     })),
   };
@@ -113,11 +113,11 @@ function describedBy(body: SchemaNode | SchemaNode[], summary: ChartCardOptions[
 export function chartCard(o: ChartCardOptions): SchemaNode {
   const header: SchemaNode = {
     type: 'Row',
-    props: { ax: 'between', ay: 'start', gap: '300' },
+    props: { ax: 'between', ay: 'start', gap: 'peers' },
     children: [
       {
         type: 'Column',
-        props: { gap: '100' },
+        props: { gap: 'tight' },
         children: [
           text(o.title, { fontSize: '250', fontWeight: '600', color: 'text' }),
           ...(o.subtitle ? [text(o.subtitle, { fontSize: '12.5px', color: 'text-muted' })] : []),
@@ -133,8 +133,8 @@ export function chartCard(o: ChartCardOptions): SchemaNode {
       bg: 'surface',
       border: '1px solid border',
       r: '400',
-      p: '500',
-      gap: '300',
+      p: 'surface',
+      gap: 'peers',
     },
     children: [
       header,
@@ -144,7 +144,10 @@ export function chartCard(o: ChartCardOptions): SchemaNode {
         ? [
             {
               type: 'Column',
-              props: { borderTop: '1px solid border', pt: '300' },
+              props: {
+                borderTop: '1px solid border',
+                /* pinned: no family: space above a summary under a divider */ pt: '300',
+              },
               children: [
                 typeof o.summary === 'string'
                   ? emphasised(o.summary, { fontSize: '12.5px', color: 'text', lineHeight: '18px' })
@@ -161,10 +164,15 @@ export function chartCard(o: ChartCardOptions): SchemaNode {
 export function viewSwitch(options: string[], selected: string): SchemaNode {
   return {
     type: 'Row',
-    props: { gap: '100', p: '100', r: '300', border: '1px solid border', flex: '0 0 auto' },
+    props: { gap: 'tight', p: '100', r: '300', border: '1px solid border', flex: '0 0 auto' },
     children: options.map((o) => ({
       type: 'Column',
-      props: { px: '300', py: '100', r: '200', ...(o === selected ? { bg: 'surface-sunken' } : {}) },
+      props: {
+        /* pinned: no family: segmented control option inset */ px: '300',
+        py: '100',
+        r: '200',
+        ...(o === selected ? { bg: 'surface-sunken' } : {}),
+      },
       children: [text(o, { fontSize: '50', color: o === selected ? 'text' : 'text-muted' })],
     })),
   };
@@ -458,7 +466,7 @@ export function sparklineList(o: SparklineListOptions): SchemaNode {
   const cols = o.columns ?? ['Channel', 'Posts', 'vs prior', 'Last 30 days'];
   const head = (label: string, align: 'start' | 'end' = 'start') =>
     text(label, { fontSize: '50', color: 'text-muted', textAlign: align === 'end' ? 'right' : 'left' });
-  const grid = { template: '1fr 56px 64px 124px', gap: '300', ay: 'center' };
+  const grid = { template: '1fr 56px 64px 124px', gap: 'peers', ay: 'center' };
   return chartCard({
     title: o.title ?? 'Channel activity',
     subtitle: o.subtitle ?? 'Posts in the last 30 days, daily trend',
@@ -468,7 +476,7 @@ export function sparklineList(o: SparklineListOptions): SchemaNode {
       children: [
         {
           type: 'Grid',
-          props: { ...grid, pb: '200', borderBottom: '1px solid border' },
+          props: { ...grid, pb: 'item', borderBottom: '1px solid border' },
           children: [head(cols[0]), head(cols[1], 'end'), head(cols[2], 'end'), head(cols[3])],
         },
         {
@@ -595,7 +603,7 @@ export function donutChart(o: DonutOptions): SchemaNode {
   );
   const legend: SchemaNode = {
     type: 'Column',
-    props: { gap: '300', width: '150px' },
+    props: { gap: 'peers', width: '150px' },
     children: [
       {
         type: '$each',
@@ -603,7 +611,7 @@ export function donutChart(o: DonutOptions): SchemaNode {
         children: [
           {
             type: 'Row',
-            props: { gap: '200', ay: 'start' },
+            props: { gap: 'related', ay: 'start' },
             children: [
               {
                 type: 'Column',
@@ -634,7 +642,11 @@ export function donutChart(o: DonutOptions): SchemaNode {
     ? [
         {
           type: 'Column',
-          props: { gap: '300', pl: '400', borderLeft: '1px solid border' },
+          props: {
+            gap: 'peers',
+            /* pinned: no family: indent of a nested list */ pl: '400',
+            borderLeft: '1px solid border',
+          },
           children: [
             text('Onboarding', { fontSize: '50', color: 'text-muted' }),
             {
@@ -643,7 +655,7 @@ export function donutChart(o: DonutOptions): SchemaNode {
               children: [
                 {
                   type: 'Row',
-                  props: { gap: '300', ay: 'center' },
+                  props: { gap: 'peers', ay: 'center' },
                   children: [
                     {
                       type: 'Column',
@@ -668,7 +680,7 @@ export function donutChart(o: DonutOptions): SchemaNode {
   return chartCard({
     title: o.title ?? 'Members',
     subtitle: o.subtitle ?? 'How often members show up, and how far through onboarding they are',
-    body: { type: 'Row', props: { gap: '500', ay: 'center' }, children: [donut, legend, ...steps] },
+    body: { type: 'Row', props: { gap: 'region', ay: 'center' }, children: [donut, legend, ...steps] },
     summary: o.summary,
   });
 }
@@ -802,7 +814,7 @@ export function activityHeatmap(o: ActivityHeatmapOptions): SchemaNode {
           ),
           {
             type: 'Row',
-            props: { gap: '100', ay: 'center' },
+            props: { gap: 'tight', ay: 'center' },
             children: [
               text('Less', { fontSize: '10.5px', color: 'text-muted' }),
               ...ramp.map((c) => ({ type: 'Column', props: { width: '10px', height: '10px', r: '100', bg: c } })),
@@ -1357,14 +1369,14 @@ export function cycleWheel(o: CycleWheelOptions): SchemaNode {
         wheel,
         {
           type: 'Column',
-          props: { gap: '400', width: '170px' },
+          props: { gap: 'group', width: '170px' },
           children: groups.map((g, i) => ({
             type: 'Column',
-            props: { gap: '100' },
+            props: { gap: 'tight' },
             children: [
               {
                 type: 'Row',
-                props: { gap: '200', ay: 'center' },
+                props: { gap: 'related', ay: 'center' },
                 children: [
                   { type: 'Column', props: { width: '10px', height: '10px', r: '100', bg: colours[i] } },
                   text(g, { fontSize: '12.5px', flex: '1' }),
@@ -1627,7 +1639,7 @@ export function kpiTiles(o: KpiTilesOptions): SchemaNode {
     width: '680px',
     body: {
       type: 'Grid',
-      props: { columns: 2, gap: '300' },
+      props: { columns: 2, gap: 'peers' },
       children: [
         {
           type: '$each',
@@ -1635,12 +1647,12 @@ export function kpiTiles(o: KpiTilesOptions): SchemaNode {
           children: [
             {
               type: 'Column',
-              props: { gap: '200', p: '400', r: '300', border: '1px solid border' },
+              props: { gap: 'related', p: '400', r: '300', border: '1px solid border' },
               children: [
                 text({ $: `${as}.label` } as never, { fontSize: '100', color: 'text-muted' }),
                 {
                   type: 'Row',
-                  props: { gap: '200', ay: 'baseline' },
+                  props: { gap: 'related', ay: 'baseline' },
                   children: [
                     text({ $: `${as}.value` } as never, { fontSize: '28px', fontWeight: '600', lineHeight: '1' }),
                     text({ $: `${as}.unit ?? ''` } as never, { fontSize: '150', color: 'text-muted' }),
@@ -1738,7 +1750,7 @@ export function waffleChart(o: WaffleOptions): SchemaNode {
         grid,
         {
           type: 'Column',
-          props: { gap: '300', flex: '1' },
+          props: { gap: 'peers', flex: '1' },
           children: [
             {
               type: '$each',
@@ -1746,7 +1758,7 @@ export function waffleChart(o: WaffleOptions): SchemaNode {
               children: [
                 {
                   type: 'Row',
-                  props: { gap: '200', ay: 'start' },
+                  props: { gap: 'related', ay: 'start' },
                   children: [
                     {
                       type: 'Column',
