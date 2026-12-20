@@ -1204,6 +1204,83 @@ describe('a colour a theme names for itself', () => {
   });
 });
 
+describe('a variant or type role a theme names for itself', () => {
+  const variantCtx = (themeNames?: ValidationContext['themeNames']) => ({
+    ...ctx({
+      primitives: [
+        {
+          tagName: 'we-text',
+          className: 'Text',
+          superclass: 'DesignSystemElement',
+          ownProps: [{ name: 'variant', type: "'' | 'caption' | 'body'", optional: true }],
+        },
+        {
+          tagName: 'we-button',
+          className: 'Button',
+          superclass: 'DesignSystemElement',
+          ownProps: [{ name: 'variant', type: "'solid' | 'ghost'", optional: true }],
+        },
+      ],
+    }),
+    ...(themeNames ? { themeNames } : {}),
+  });
+  const variantIssues = (node: Record<string, unknown>, context = variantCtx()) =>
+    validateSemantic(node, context).errors.filter((e) => e.message.includes('Invalid value'));
+
+  it('is a warning with no theme in reach, saying how a theme would name it', () => {
+    const issues = variantIssues({ type: 'we-button', props: { variant: 'pill' } });
+    expect(issues).toHaveLength(1);
+    expect(issues[0].severity).toBe('warning');
+    expect(issues[0].message).toContain('components.button.variants.pill');
+    const text = variantIssues({ type: 'we-text', props: { variant: 'kicker' } });
+    expect(text[0].message).toContain('typeStyles.kicker');
+  });
+
+  it('is known where a theme on the node or around it names it', () => {
+    expect(
+      variantIssues({
+        type: 'we-button',
+        theme: { components: { button: { variants: { pill: { radius: 'pill' } } } } },
+        props: { variant: 'pill' },
+      }),
+    ).toEqual([]);
+    const nested = {
+      type: 'Column',
+      theme: { typeStyles: { pullQuote: { fontStyle: 'italic' } } },
+      children: [
+        { type: 'we-text', props: { variant: 'pull-quote' } },
+        { type: 'we-text', props: { variant: 'pullQuote' } },
+      ],
+    };
+    expect(variantIssues(nested)).toEqual([]);
+    // A button's variant is not a we-text one.
+    expect(
+      variantIssues({
+        type: 'Column',
+        theme: { components: { button: { variants: { pill: {} } } } },
+        children: [{ type: 'we-text', props: { variant: 'pill' } }],
+      }),
+    ).toHaveLength(1);
+  });
+
+  it('is known against a theme the template is judged against, and told apart where it is not', () => {
+    const judged = variantCtx({
+      colors: new Set(),
+      typeRoles: new Set(['kicker']),
+      variants: new Map([['button', new Set(['pill'])]]),
+    });
+    expect(variantIssues({ type: 'we-button', props: { variant: 'pill' } }, judged)).toEqual([]);
+    expect(variantIssues({ type: 'we-text', props: { variant: 'kicker' } }, judged)).toEqual([]);
+    const issues = variantIssues({ type: 'we-button', props: { variant: 'chunky' } }, judged);
+    expect(issues[0].message).toContain('does not name it either');
+  });
+
+  it('leaves the built-in variants alone', () => {
+    expect(variantIssues({ type: 'we-button', props: { variant: 'ghost' } })).toEqual([]);
+    expect(variantIssues({ type: 'we-text', props: { variant: 'caption' } })).toEqual([]);
+  });
+});
+
 /**
  * `$if` in a value position is refused; `$if` in a handler position is the statement layer's one
  * conditional and must be let through.

@@ -64,7 +64,7 @@ describe("a theme's own colours", () => {
     const names = themeNames({
       roles: { textStrong: '#000', page: '#fff' },
       dark: { roles: { gutter: '#111' } },
-      typeStyles: { kicker: { weight: 700 }, body: { size: '14px' } } as ThemeOverrides['typeStyles'],
+      typeStyles: { kicker: { weight: 700 }, body: { size: '14px' } },
       components: { button: { variants: { pill: { radius: 'pill' }, soft: {} } } },
     });
     expect([...names.colors].sort()).toEqual(['gutter', 'text-strong']);

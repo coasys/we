@@ -18,6 +18,7 @@ import type {
   SurfaceImageRole,
   ThemeScaleName,
   TypeRole,
+  TypeRoleName,
 } from '@we/tokens';
 
 import type { FontFaceSetting } from './fontFaces';
@@ -43,6 +44,9 @@ export type ThemeRole = RoleToken;
  * element declares draws nothing there.
  */
 export type ThemeRoles = Partial<Record<ThemeRole, string>> & { [name: string]: string | undefined };
+
+/** A theme's type roles: the built-in ones restyled, and any it names for itself (see `typeStyles`). */
+export type ThemeTypeStyles = Partial<Record<TypeRole, TypeStyle>> & { [name: string]: TypeStyle | undefined };
 
 /**
  * The palette's settings: how vivid and how light its ten hues are as a set, and any one hue moved.
@@ -157,8 +161,8 @@ export interface ComponentOverride {
   fontStyle?: 'normal' | 'italic' | 'oblique';
   /** A line on its words: `'underline'` draws every link underlined; `'none'` takes it off. */
   textDecoration?: 'none' | 'underline' | 'line-through' | 'overline';
-  /** The type role the component's words are set in, in place of its own. */
-  type?: TypeRole;
+  /** The type role the component's words are set in, in place of its own: a built-in one or the theme's own. */
+  type?: TypeRoleName;
   /**
    * The component's fill: a colour role, a colour of the design's own, or a gradient, either one of
    * the theme's (`'gradient-accent'`) or written out (`'linear-gradient(135deg, #f0f, #0ff)'`). An
@@ -352,7 +356,14 @@ export type ThemeOverrides = {
    * `TypeStyle`. `headingFontFamily`, `letterSpacing` and `lineHeight` above stay as the broad
    * settings a role falls back to.
    */
-  typeStyles?: Partial<Record<TypeRole, TypeStyle>>;
+  /*
+    Any other name a template could write is a type role the theme adds — `{ kicker: { family:
+    'Fraunces', weight: 700, color: 'gutter' } }` — with the same keys. A template draws it as
+    `we-text variant: 'kicker'`, and a component's `type: 'kicker'` sets the component's words in it.
+    A name may not be a built-in role, one of we-text's own variants, or a built-in role and a dash
+    (see `typeRoleNameProblem` in @we/tokens). `levels` is the heading role's alone.
+  */
+  typeStyles?: ThemeTypeStyles;
   /**
    * The theme's own scales, step by step: what `gap: '250'`, `fontSize: '150'` or `r: '450'` are
    * in this theme. `{ space: { '250': '10px' }, fontSize: { '50': '11px' } }`.

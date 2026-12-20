@@ -22,6 +22,7 @@ import {
   previewDisplay,
   roleVar,
   setThemeLive,
+  themeNames,
   themeParametersToStyle,
   withThemeSide,
 } from '@we/schema-shared';
@@ -1117,7 +1118,20 @@ export function ThemePanel() {
     setOverride('palette', pruned({ ...overrides().palette, ...change }));
   }
 
-  function setTypeStyle(role: TypeRole, key: keyof TypeStyle, value: string | undefined) {
+  /*
+    What the theme names for itself, offered beside the built-in names: its type roles in the text
+    styles (each styled like a built-in one, and offered as a component's text style), and its colours
+    in every colour list.
+  */
+  const ownNames = createMemo(() => themeNames(overrides()));
+  const typeRoles = () => [...TYPE_ROLES, ...ownNames().typeRoles];
+  const typeRoleLabel = (role: string) => TYPE_ROLE_LABELS[role as TypeRole] ?? role;
+  const withOwnColours = (options: { value: string; label: string }[]) => [
+    ...options,
+    ...[...ownNames().colors].map((name) => ({ value: name, label: name })),
+  ];
+
+  function setTypeStyle(role: string, key: keyof TypeStyle, value: string | undefined) {
     const current = overrides().typeStyles ?? {};
     const next = pruned({ ...current, [role]: pruned({ ...current[role], [key]: value }) });
     setOverride('typeStyles', next);
@@ -2375,10 +2389,10 @@ export function ThemePanel() {
                 The kinds of text, each set once and reached wherever it is drawn — a heading in a
                 template, in markdown and in a post alike. Unset keeps each component's own.
               */}
-              <For each={[...TYPE_ROLES]}>
+              <For each={typeRoles()}>
                 {(role) => (
                   <Column gap="200">
-                    <Subheading>{TYPE_ROLE_LABELS[role]}</Subheading>
+                    <Subheading>{typeRoleLabel(role)}</Subheading>
                     <Show when={role !== 'heading'}>
                       {choiceRow(
                         'Size',
@@ -2424,7 +2438,7 @@ export function ThemePanel() {
                     {choiceRow(
                       'Colour',
                       () => overrides().typeStyles?.[role]?.color ?? '',
-                      TEXT_ROLE_OPTIONS,
+                      withOwnColours(TEXT_ROLE_OPTIONS),
                       (v) => setTypeStyle(role, 'color', v),
                       () => setTypeStyle(role, 'color', undefined),
                     )}
@@ -2614,7 +2628,7 @@ export function ThemePanel() {
                   () => overrides().components?.[component()]?.type ?? '',
                   [
                     { value: '', label: 'Default' },
-                    ...TYPE_ROLES.map((role) => ({ value: role, label: TYPE_ROLE_LABELS[role] })),
+                    ...typeRoles().map((role) => ({ value: role, label: typeRoleLabel(role) })),
                   ],
                   (v) => setComponentKey('type', v),
                   () => setComponentKey('type', undefined),
@@ -2622,21 +2636,21 @@ export function ThemePanel() {
                 {choiceRow(
                   'Fill colour',
                   () => overrides().components?.[component()]?.fill ?? '',
-                  FILL_ROLE_OPTIONS,
+                  withOwnColours(FILL_ROLE_OPTIONS),
                   (v) => setComponentKey('fill', v),
                   () => setComponentKey('fill', undefined),
                 )}
                 {choiceRow(
                   'Text colour',
                   () => overrides().components?.[component()]?.text ?? '',
-                  TEXT_ROLE_OPTIONS,
+                  withOwnColours(TEXT_ROLE_OPTIONS),
                   (v) => setComponentKey('text', v),
                   () => setComponentKey('text', undefined),
                 )}
                 {choiceRow(
                   'Border colour',
                   () => overrides().components?.[component()]?.border ?? '',
-                  BORDER_ROLE_OPTIONS,
+                  withOwnColours(BORDER_ROLE_OPTIONS),
                   (v) => setComponentKey('border', v),
                   () => setComponentKey('border', undefined),
                 )}

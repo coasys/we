@@ -61,6 +61,38 @@ export const TYPE_ROLES = [
 export type TypeRole = (typeof TYPE_ROLES)[number];
 
 /**
+ * A type role by name: a built-in one, or one a theme names for itself in its `typeStyles`
+ * (`kicker`, `pullQuote`). A theme's own role is written as the built-in ones are, dashed
+ * (`--we-type-pull-quote-size`), and a template draws it as `we-text variant: 'pull-quote'` or names
+ * it as a component's `type`.
+ */
+export type TypeRoleName = TypeRole | (string & {});
+
+/**
+ * `we-text`'s variants that are not type roles of their own name: its heading scale, `display`, and
+ * the two it styles itself. A theme's own type role may not take one, or `we-text` could not tell the
+ * two apart.
+ */
+const TEXT_OWN_VARIANTS = ['display', 'subheading', 'ingress'];
+
+/**
+ * Why a theme could not name a type role `name`, or nothing. A name is lower-case words, camelCase or
+ * dashed (`kicker`, `pullQuote`, `pull-quote`); not a built-in role, which it would restyle rather
+ * than add; not one of `we-text`'s own variants; and not a built-in role and a dash
+ * (`heading-xl`, `control-size`), whose variables would be the built-in role's.
+ */
+export function typeRoleNameProblem(name: string): string | undefined {
+  if (!/^[a-z][a-z0-9]*([A-Z][a-z0-9]*|-[a-z][a-z0-9]*)*$/.test(name))
+    return 'is no type role name a template could write: lower-case words, camelCase or dashed';
+  const dashed = kebab(name);
+  if ((TYPE_ROLES as readonly string[]).includes(dashed)) return 'is a built-in type role';
+  if (TEXT_OWN_VARIANTS.includes(dashed) || dashed.startsWith('heading')) return "is one of we-text's own variants";
+  if (TYPE_ROLES.some((role) => dashed.startsWith(`${role}-`)))
+    return 'starts with a built-in type role and a dash, whose variables it would share';
+  return undefined;
+}
+
+/**
  * The role a role falls back to, key by key, where a theme leaves its own unset: an eyebrow is an
  * overline and a footnote a caption until the theme sets them apart.
  */
@@ -90,14 +122,15 @@ export const TYPE_ROLE_KEYS = {
 export type TypeRoleKey = keyof typeof TYPE_ROLE_KEYS;
 
 /** Whether a role takes a key at all: every key but the heading role's size (see TYPE_ROLE_KEYS). */
-export const roleTakes = (role: TypeRole, key: TypeRoleKey): boolean => !(role === 'heading' && key === 'size');
+export const roleTakes = (role: TypeRoleName, key: TypeRoleKey): boolean => !(role === 'heading' && key === 'size');
 
 /**
  * A role's size for one size of the component drawing it: `--we-type-control-size-sm`. A theme states
  * a role's size per component size (`control: { size: { sm: '150', md: '200' } }`) where one size
  * would make every button, small or large, the same.
  */
-export const typeRoleSizeVar = (role: TypeRole, size: ComponentSizeName): string => `--we-type-${role}-size-${size}`;
+export const typeRoleSizeVar = (role: TypeRoleName, size: ComponentSizeName): string =>
+  `--we-type-${kebab(role)}-size-${size}`;
 
 /**
  * The heading levels a theme can set one by one — `we-text`'s `heading-sm` … `heading-xl`, and
@@ -127,7 +160,7 @@ export const headingLevelVar = (level: HeadingLevel, key: HeadingLevelKey): stri
   `--we-type-heading-${level}-${kebab(key)}`;
 
 /** The variable one key of one role writes: `--we-type-heading-weight`. */
-export const typeRoleVar = (role: TypeRole, key: TypeRoleKey): string => `--we-type-${role}-${kebab(key)}`;
+export const typeRoleVar = (role: TypeRoleName, key: TypeRoleKey): string => `--we-type-${kebab(role)}-${kebab(key)}`;
 
 /**
  * One key of a role as a component reads it, ahead of `fallback`: `var(--we-type-label-size, 12px)`,
@@ -135,8 +168,8 @@ export const typeRoleVar = (role: TypeRole, key: TypeRoleKey): string => `--we-t
  * (`var(--we-type-footnote-size, var(--we-type-caption-size, 12px))`), so an eyebrow is the overline
  * wherever its own key is unset, whether or not the theme writer stated the link.
  */
-export function typeRoleRead(role: TypeRole, key: TypeRoleKey, fallback?: string): string {
-  const parent = TYPE_ROLE_PARENTS[role];
+export function typeRoleRead(role: TypeRoleName, key: TypeRoleKey, fallback?: string): string {
+  const parent = TYPE_ROLE_PARENTS[role as TypeRole];
   const behind = parent ? `var(${typeRoleVar(parent, key)}${fallback ? `, ${fallback}` : ''})` : fallback;
   return `var(${typeRoleVar(role, key)}${behind ? `, ${behind}` : ''})`;
 }
@@ -366,7 +399,7 @@ export function componentChain(component: string, key: string, variant: string |
  * theme's variable for that size. See `componentSizedVar`. With `role`, the role's size for that size
  * too, as `--we-<component>-sized-role-size`.
  */
-export function componentSizeAliases(component: string, keys: readonly string[], role?: TypeRole): string {
+export function componentSizeAliases(component: string, keys: readonly string[], role?: TypeRoleName): string {
   return COMPONENT_SIZES.map((size) => {
     const decls = keys.map(
       (key) => `${componentSizedVar(component, key)}: var(${componentSizeVar(component, size, key)});`,

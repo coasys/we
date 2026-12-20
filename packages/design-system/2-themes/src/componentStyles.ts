@@ -48,7 +48,9 @@ import {
   TYPE_ROLE_KEYS,
   TYPE_ROLE_PARENTS,
   TYPE_ROLES,
+  type TypeRole,
   type TypeRoleKey,
+  typeRoleNameProblem,
   typeRoleSizeVar,
   typeRoleVar,
 } from '@we/tokens';
@@ -167,7 +169,12 @@ const TYPE_VALUE: Record<TypeRoleKey, (value: string) => string> = {
  * `initial` is a custom property with no value, which each reader answers with its own fallback.
  */
 export function writeTypeStyles(theme: ThemeOverrides, into: Record<string, string>): void {
-  for (const role of TYPE_ROLES) {
+  // The built-in roles, every one, and the roles the theme names for itself (`kicker`), each written
+  // the same way: `--we-type-kicker-weight`. A name a template could not write is left out.
+  const own = Object.keys(theme.typeStyles ?? {}).filter(
+    (name) => !(TYPE_ROLES as readonly string[]).includes(name) && !typeRoleNameProblem(name),
+  );
+  for (const role of [...TYPE_ROLES, ...own]) {
     const style = theme.typeStyles?.[role];
     for (const key of Object.keys(TYPE_ROLE_KEYS) as TypeRoleKey[]) {
       if (!roleTakes(role, key)) continue;
@@ -177,7 +184,7 @@ export function writeTypeStyles(theme: ThemeOverrides, into: Record<string, stri
       const perSize = key === 'size' && typeof value === 'object' && value !== null;
       const flat = perSize ? undefined : (value as string | number | undefined);
       // A role with a parent (an eyebrow's overline) reads the parent's key where it has none of its own.
-      const parent = TYPE_ROLE_PARENTS[role];
+      const parent = TYPE_ROLE_PARENTS[role as TypeRole];
       const unset = (name: string) => (parent ? `var(${name})` : 'initial');
       into[typeRoleVar(role, key)] =
         flat === undefined || flat === '' ? unset(typeRoleVar(parent ?? role, key)) : TYPE_VALUE[key](String(flat));

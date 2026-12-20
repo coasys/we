@@ -482,7 +482,7 @@ export type {
 // Reduced motion, as the renderer's timers ask it — the system's preference or the person's.
 export { motionIsReduced } from '@we/tokens';
 // What in a theme would do nothing once written — the theme schema refuses a theme that has any.
-export { type ThemeProblem, themeProblems } from '@we/themes/themeProblems';
+export { type ThemeNames, themeNames, type ThemeProblem, themeProblems } from '@we/themes/themeProblems';
 export {
   collectViewSlots,
   describeDraws,

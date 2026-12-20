@@ -71,8 +71,8 @@ import {
   type Tier,
   TIERS,
   toneVariables,
-  type TypeRole,
   type TypeRoleKey,
+  type TypeRoleName,
   typeRoleRead,
 } from '@we/tokens';
 
@@ -221,7 +221,7 @@ export interface ComponentCascade {
    * otherwise have and behind anything its props say. A function when the role depends on the
    * variant: `we-text` is a heading in a heading variant and plain text otherwise.
    */
-  typeRole?: TypeRole | ((variant: string | null) => TypeRole | undefined);
+  typeRole?: TypeRoleName | ((variant: string | null) => TypeRoleName | undefined);
   /**
    * The surface role whose image the component wears when its fill is not a bare role name — a
    * menu's fill is the raised surface mixed through the theme's opacity, which no role names, and
@@ -433,14 +433,16 @@ const COMPONENT_CASCADE: Record<string, ComponentCascade> = {
     read the caption's and the overline's until a theme sets them apart). No variant takes nothing — plain text
     inherits, so a `we-text` inside a button is set in the button's control type rather than reset to
     body text. `subheading` and `ingress` have no role of their own; a theme reaches them as
-    `components.text.variants.<variant>` with the type keys.
+    `components.text.variants.<variant>` with the type keys. Any other variant is a type role the
+    theme names for itself (`typeStyles.kicker`, drawn as `variant: 'kicker'`): under a theme that
+    names none, it reads nothing and the text inherits, as with no variant.
   */
   text: {
     typeRole: (variant) =>
       variant?.startsWith('heading') || variant === 'display'
         ? 'heading'
-        : variant && TEXT_VARIANT_ROLES.has(variant)
-          ? (variant as TypeRole)
+        : variant && !TEXT_OWN_VARIANTS.has(variant)
+          ? variant
           : undefined,
   },
 };
@@ -1184,19 +1186,11 @@ const THEMED_KEYS: ThemedKey[] = [
 ];
 
 /**
- * The `we-text` variants drawn in the type role of the same name. A footnote is a caption, and an
- * eyebrow an overline, until a theme sets them apart (see `TYPE_ROLE_PARENTS` in @we/tokens).
+ * The `we-text` variants that are not a type role of the same name. Every other one is: a built-in
+ * role (`caption`, `body`; a footnote is a caption, and an eyebrow an overline, until a theme sets
+ * them apart, see `TYPE_ROLE_PARENTS` in @we/tokens), or one the theme names for itself.
  */
-const TEXT_VARIANT_ROLES = new Set<string>([
-  'body',
-  'label',
-  'overline',
-  'eyebrow',
-  'caption',
-  'footnote',
-  'title',
-  'code',
-]);
+const TEXT_OWN_VARIANTS = new Set<string>(['subheading', 'ingress']);
 
 const THEMED_SUFFIXES = new Map(THEMED_KEYS.map((k) => [k.suffix, k]));
 
@@ -1212,7 +1206,7 @@ const SIZED_KEYS = [
   ]),
 ];
 
-function roleFor(componentName: string, variant: string | null): TypeRole | undefined {
+function roleFor(componentName: string, variant: string | null): TypeRoleName | undefined {
   const role = COMPONENT_CASCADE[componentName]?.typeRole;
   return typeof role === 'function' ? role(variant) : role;
 }
@@ -1225,7 +1219,7 @@ function roleFor(componentName: string, variant: string | null): TypeRole | unde
  */
 const roleChain = (
   componentName: string,
-  role: TypeRole | undefined,
+  role: TypeRoleName | undefined,
   key: ThemedKey,
   fallback: string | undefined,
   level: HeadingLevel | null = null,

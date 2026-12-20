@@ -11,7 +11,16 @@
  * it is looked at.
  */
 import { CSS_NAMED_COLOURS, isBuiltInRole, isRampPosition, namedColourProblem } from '@we/design-utils';
-import { animation, COMPONENT_THEME_STATES, radius, role, shadow, type ThemeScaleName, TYPE_ROLES } from '@we/tokens';
+import {
+  animation,
+  COMPONENT_THEME_STATES,
+  radius,
+  role,
+  shadow,
+  type ThemeScaleName,
+  TYPE_ROLES,
+  typeRoleNameProblem,
+} from '@we/tokens';
 
 import {
   glassValue,
@@ -41,6 +50,8 @@ const isBuiltInTypeRole = (name: string) => (TYPE_ROLES as readonly string[]).in
 
 /** The colours the theme being checked names for itself; set by `themeProblems` for the checks below. */
 let named: ReadonlySet<string> = new Set();
+/** The type roles it names for itself, dashed; set alongside `named`. */
+let ownTypeRoles: ReadonlySet<string> = new Set();
 
 /** A role by either spelling, one of the theme's own colours, or a colour as written. */
 const isColour = (value: string): boolean =>
@@ -82,6 +93,11 @@ function checkComponent(
     if (key === 'fill' && value && gradientValue(value)) continue;
     if (value && !isColour(value)) out.push({ path: `${path}.${key}`, problem: `"${value}" ${COLOUR}` });
   }
+  if (override.type && !isBuiltInTypeRole(override.type) && !ownTypeRoles.has(kebab(override.type)))
+    out.push({
+      path: `${path}.type`,
+      problem: `"${override.type}" is no type role: a built-in one (${TYPE_ROLES.join(', ')}) or one the theme names in typeStyles`,
+    });
   if (override.radius && !isRadius(override.radius))
     out.push({
       path: `${path}.radius`,
@@ -125,7 +141,8 @@ export function themeNames(theme: ThemeOverrides): ThemeNames {
   const typeRoles = new Set<string>();
   const variants = new Map<string, Set<string>>();
   for (const block of [theme, theme.light, theme.dark, theme.contrast?.more]) {
-    for (const name of Object.keys(block?.typeStyles ?? {})) if (!isBuiltInTypeRole(name)) typeRoles.add(name);
+    for (const name of Object.keys(block?.typeStyles ?? {}))
+      if (!isBuiltInTypeRole(name) && !typeRoleNameProblem(name)) typeRoles.add(name);
     for (const [component, override] of Object.entries(block?.components ?? {})) {
       const names = Object.keys(override?.variants ?? {});
       if (!names.length) continue;
@@ -141,6 +158,7 @@ export function themeNames(theme: ThemeOverrides): ThemeNames {
 export function themeProblems(theme: ThemeOverrides): ThemeProblem[] {
   const out: ThemeProblem[] = [];
   named = namedColours(theme);
+  ownTypeRoles = new Set([...themeNames(theme).typeRoles].map(kebab));
 
   // Its colours by name, and what each role or colour is pinned to, on either side too.
   const blocks: [string, ThemeOverrides | undefined][] = [
@@ -191,9 +209,22 @@ export function themeProblems(theme: ThemeOverrides): ThemeProblem[] {
     }
   }
 
-  for (const [typeRole, style] of Object.entries(theme.typeStyles ?? {})) {
-    if (style?.color && !isColour(style.color))
-      out.push({ path: `typeStyles.${typeRole}.color`, problem: `"${style.color}" ${COLOUR}` });
+  // Its type roles, the built-in ones and those it names for itself, on either side too.
+  for (const [at, block] of blocks) {
+    for (const [typeRole, style] of Object.entries(block?.typeStyles ?? {})) {
+      const nameProblem = isBuiltInTypeRole(typeRole) ? undefined : typeRoleNameProblem(typeRole);
+      if (nameProblem) {
+        out.push({ path: `${at}typeStyles.${typeRole}`, problem: `"${typeRole}" ${nameProblem}` });
+        continue;
+      }
+      if (style?.color && !isColour(style.color))
+        out.push({ path: `${at}typeStyles.${typeRole}.color`, problem: `"${style.color}" ${COLOUR}` });
+      if (style?.levels && typeRole !== 'heading')
+        out.push({
+          path: `${at}typeStyles.${typeRole}.levels`,
+          problem: "is dropped: levels are the heading role's alone, a scale of sizes",
+        });
+    }
   }
 
   for (const [scale, steps] of Object.entries(theme.scales ?? {})) {

@@ -166,6 +166,7 @@ export {
   TYPE_ROLE_PARENTS,
   TYPE_ROLES,
   typeRoleDeclarations,
+  typeRoleNameProblem,
   typeRoleRead,
   typeRoleSizeVar,
   typeRoleVar,
@@ -178,6 +179,7 @@ export type {
   ComponentThemeStateKey,
   TypeRole,
   TypeRoleKey,
+  TypeRoleName,
 } from './componentTheme.js';
 export type { FamilyRole } from './familyRoles.js';
 export type { Polarity } from './color.js';

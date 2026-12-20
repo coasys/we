@@ -149,3 +149,49 @@ describe("a theme's own colours", () => {
     expect(none['background-color']).toBe('rgba(0, 0, 0, 0)');
   });
 });
+
+describe("a theme's own type roles", () => {
+  const theme = {
+    roles: { gutter: 'rgb(77, 87, 106)' },
+    typeStyles: {
+      kicker: { weight: 800, size: '19px', letterSpacing: '0.12em', textTransform: 'uppercase', color: 'gutter' },
+      pullQuote: { fontStyle: 'italic', size: '23px' },
+    },
+  };
+  const KEYS = ['font-weight', 'font-size', 'letter-spacing', 'text-transform', 'color', 'font-style'];
+
+  it("draw as we-text's variant, by either spelling", async () => {
+    const kicker = await read('<we-text variant="kicker">x</we-text>', theme, KEYS, 'we-text', 'base');
+    expect(kicker).toMatchObject({
+      'font-weight': '800',
+      'font-size': '19px',
+      'text-transform': 'uppercase',
+      color: 'rgb(77, 87, 106)',
+    });
+    const quote = await read('<we-text variant="pull-quote">x</we-text>', theme, KEYS, 'we-text', 'base');
+    expect(quote).toMatchObject({ 'font-style': 'italic', 'font-size': '23px' });
+  });
+
+  it("set a component's words where the theme names one as its type", async () => {
+    const button = await read(
+      '<we-button>Go</we-button>',
+      { ...theme, components: { button: { type: 'kicker' } } },
+      ['font-weight', 'text-transform'],
+      'we-button',
+      'base',
+    );
+    expect(button).toMatchObject({ 'font-weight': '800', 'text-transform': 'uppercase' });
+  });
+
+  it('leave the built-in roles as they were', async () => {
+    const styled = { ...theme, typeStyles: { ...theme.typeStyles, caption: { weight: 300 } } };
+    const caption = await read('<we-text variant="caption">x</we-text>', styled, ['font-weight'], 'we-text', 'base');
+    expect(caption['font-weight']).toBe('300');
+  });
+
+  it('draw plain text where no theme names them', async () => {
+    const plain = await read('<we-text>x</we-text>', {}, KEYS, 'we-text', 'base');
+    const kicker = await read('<we-text variant="kicker">x</we-text>', {}, KEYS, 'we-text', 'base');
+    expect(kicker).toEqual(plain);
+  });
+});

@@ -1969,6 +1969,38 @@ function checkNamedColour(
 }
 
 /**
+ * Whether a variant a component does not list is one a theme around it names, and if not, how a
+ * theme would. A theme adds a variant to any component as `components.<name>.variants.<variant>`,
+ * and `we-text` also draws a type role the theme names (`typeStyles.kicker`) as its variant. Under a
+ * theme that names neither, the component draws its default look, so an unknown name stays a
+ * warning unless a theme the node sits in names it.
+ */
+function themeVariantOf(
+  componentType: string,
+  variant: string,
+  ctx: ValidationContext,
+  state: WalkState,
+): { known: boolean; hint: string } | undefined {
+  if (!componentType.startsWith('we-')) return undefined;
+  const component = componentType.slice('we-'.length);
+  const dashed = (name: string) => name.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
+  const names = [state.themeNames, ctx.themeNames];
+  const known = names.some(
+    (n) =>
+      n?.variants.get(component)?.has(variant) ||
+      (component === 'text' && [...(n?.typeRoles ?? [])].some((role) => dashed(role) === dashed(variant))),
+  );
+  const where =
+    component === 'text'
+      ? `typeStyles.${variant} (a type role of its own) or components.text.variants.${variant}`
+      : `components.${component}.variants.${variant}`;
+  const hint = ctx.themeNames
+    ? ` The theme this is judged against does not name it either: a theme adds it as ${where}.`
+    : ` Or a variant a theme names for itself, as ${where}: under a theme that does not, "${componentType}" draws its default look.`;
+  return { known, hint };
+}
+
+/**
  * A spacing value that is neither a step of the scale, a theme family nor CSS.
  *
  * `gap: '050'` reads as "half of 100" and is not a token — the scale starts `0`, `100`, `200`. It
@@ -2629,7 +2661,8 @@ function checkProps(
     if (typeof propValue === 'string') {
       const allowedMap = ctx.componentPropAllowedValues.get(componentType);
       const allowed = allowedMap?.get(propName);
-      if (allowed && !allowed.includes(propValue)) {
+      const themeVariant = propName === 'variant' ? themeVariantOf(componentType, propValue, ctx, state) : undefined;
+      if (allowed && !allowed.includes(propValue) && themeVariant?.known !== true) {
         // {css-length} is a placeholder meaning "any valid CSS length"
         const acceptsCssLength =
           allowed.includes('{css-length}') && (CSS_LENGTH_RE.test(propValue) || CSS_COMPUTED_LENGTH_RE.test(propValue));
@@ -2638,7 +2671,7 @@ function checkProps(
         if (!acceptsCssLength && !acceptsSizeStep) {
           errors.push({
             path: propPath,
-            message: `Invalid value "${propValue}" for prop "${propName}" on "${componentType}". Allowed: ${allowed.map((v) => `'${v}'`).join(' | ')}${retiredVariantHint(propName, propValue)}`,
+            message: `Invalid value "${propValue}" for prop "${propName}" on "${componentType}". Allowed: ${allowed.map((v) => `'${v}'`).join(' | ')}${retiredVariantHint(propName, propValue)}${themeVariant?.hint ?? ''}`,
             severity: 'warning',
           });
         }

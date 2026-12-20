@@ -8,7 +8,6 @@ import {
   PALETTE_HUES,
   SURFACE_IMAGE_ROLES,
   THEME_SCALES,
-  TYPE_ROLES,
 } from '@we/tokens';
 import { z } from 'zod';
 
@@ -46,7 +45,12 @@ const lazyRouteSchema = z.lazy(() => zRouteSchema);
 type LegacyThemeKey = 'multiplier' | 'subtractor' | 'primaryHue';
 const LEGACY_THEME_KEYS: ReadonlySet<string> = new Set<LegacyThemeKey>(['multiplier', 'subtractor', 'primaryHue']);
 
-const zTypeRole = z.enum(TYPE_ROLES);
+/*
+  A type role by name: a built-in one, or one the theme names in its typeStyles. Whether the name is
+  one a template could write, and whether a component's type names a role the theme has, is
+  themeProblems' to say, with where and why.
+*/
+const zTypeRoleName = z.string().regex(/^[a-zA-Z][a-zA-Z0-9-]*$/, 'a type role by name');
 const zTypeStyle = z
   .object({
     family: z.string().optional(),
@@ -108,7 +112,7 @@ const componentOverrideShape = {
   shadow: z.string().optional(),
   // Frosted glass: a blur length or backdrop filter functions.
   glass: z.string().optional(),
-  type: zTypeRole.optional(),
+  type: zTypeRoleName.optional(),
   fill: z.string().optional(),
   text: z.string().optional(),
   border: z.string().optional(),
@@ -220,7 +224,7 @@ const themeParameterShape = {
   letterSpacing: z.string().optional(),
   lineHeight: z.string().optional(),
   fontScale: z.number().optional(),
-  typeStyles: z.partialRecord(zTypeRole, zTypeStyle).optional(),
+  typeStyles: z.record(zTypeRoleName, zTypeStyle.optional()).optional(),
   scales: zThemeScales.optional(),
   motion: z
     .object({
