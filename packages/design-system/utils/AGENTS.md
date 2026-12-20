@@ -51,7 +51,7 @@ is how a box follows a theme's `surfaceRadius` or `surfacePadding` instead of pi
 | `peers` | | | ✓ | Between the members of a set: a list's rows, a form's fields, a toolbar's buttons. |
 | `group` | | | ✓ | Between groups of things: a card's sections, cards in a grid. |
 | `region` | | | ✓ | Between a page's or panel's major blocks. |
-| `item` | | ✓ | | Inside a list row or menu entry (across and down differ). |
+| `item` | ✓ | ✓ | | A list row or nav entry: its inset (across and down differ) and its corners. |
 | `bar` | | ✓ | | Inside a header, footer or toolbar (across and down differ). |
 | `gutter` | | ✓ | | A page's sides, across only: `px: 'gutter'`. |
 
@@ -59,7 +59,8 @@ The first five name **what kind of box** this is (a card's gap is `surface`). Th
 **how closely the things belong**, in a `Row` or a `Column` alike, for any layout box that is not
 itself a card; the insets say **what is inset**. Each is a theme setting (`linesGap`, `tightGap`,
 `relatedGap`, `peersGap`, `groupGap`, `regionGap`, `itemPaddingX`/`Y`, `barPaddingX`/`Y`,
-`gutter`).
+`gutter`, and for corners `itemRadius`). A row in a list or a nav that holds words, not a button, is
+`r: 'item'`: `r: 'control'` turns it into a pill under a theme with pill buttons.
 
 `surface` and `media` read the same theme variable and differ only in what they fall back to when a
 theme sets nothing: `surface` is rounded like a card, `media` is **square**. Pick by whether the box
@@ -163,7 +164,8 @@ warns where no theme in reach declares it. Prefer a built-in role wherever one m
 them, never a `we-divider` between each pair or a `borderBottom` on each child, which an `$each`
 cannot leave off the last: `{ "type": "Column", "props": { "dividers": true }, "children": [...] }`.
 The line is the theme's divider (`components.divider`); `"dashed"`, `"dotted"` or `"double"` in
-place of `true` draws it that way, and space either side of it is the children's own padding.
+place of `true` draws it that way, a divider variant the theme names (`"hairline"`) draws that one,
+and space either side of it is the children's own padding.
 
 **Not `$if` in a prop.** `$if` is a *node* type and, in a value position, resolves to a handler —
 so the colour resolver is handed a function, paints nothing, and warns about nothing at runtime. A

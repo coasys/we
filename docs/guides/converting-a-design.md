@@ -148,12 +148,22 @@ Things that surprise a first conversion:
 - **A line between every row.** A list with a rule between its items is `dividers: true` on the
   `Row`, `Column` or `Card` holding them, not a `we-divider` between each pair or a `borderBottom`
   on each child, which a `$each` cannot leave off the last. The line is the theme's
-  `components.divider`; `dividers: 'dashed'`, `'dotted'` or `'double'` draws it that way, and a
-  design's double rule (`border-bottom: 3px double`) is `we-divider variant: 'double'` or a theme's
+  `components.divider`; `dividers: 'dashed'`, `'dotted'` or `'double'` draws it that way, a divider
+  variant the theme names (`dividers: 'hairline'`) draws that one, and a design's double rule
+  (`border-bottom: 3px double`) is `we-divider variant: 'double'` or a theme's
   `borderStyle: 'double'`.
+- **Rows in a list or a nav.** A row with rounded corners that holds words and an icon, not a
+  button, is `r: 'item'`, with the design's corner as the theme's `itemRadius`. `r: 'control'` is
+  for a box holding something to press, and the validator warns on a row that holds nothing.
+- **Kinds of toggle.** A round to-do checkbox or a compact switch is `variant: '<name>'` on the
+  `we-checkbox`, `we-radio` or `we-switch`, and the theme's `components.<name>.variants.<name>`
+  carries its keys and its `parts` (`"parts": { "control": { "radius": "50%" } }`).
+- **Faces in a row.** An `AvatarStack` overlaps its faces by the theme's `avatar-stack.gap` (a
+  negative length), and each person in `avatars` may carry their own `bg`, `color` and `tone`.
 - **Kinds of card, or of any component.** A design with a stat tile, a feature card and a plain card
   has three looks for one component. Name them in the theme under `components.card.variants` and
-  write `{ "type": "Card", "props": { "variant": "stat" } }`. Sizes go under `components.card.sizes`.
+  write `{ "type": "Card", "props": { "variant": "stat" } }`. Sizes go under `components.card.sizes`,
+  and a variant's own sizes under `components.card.variants.<name>.sizes`.
   A pill button, a quiet link and a ruled divider work the same way under their own component.
 - **An invalid field.** A field showing an error is `invalid` (or `aria-invalid="true"`), or sits in
   a `we-form-field` with an `error`. How it looks is the theme's to say, under
@@ -168,7 +178,10 @@ Things that surprise a first conversion:
 'eyebrow'`), and any further kind is a type role of the theme's own; a shadow cast off one side is `shadow: 'left'`, `'right'`, `'top'` or `'bottom'`, and
   `xs` and `xxl` sit either end of the steps; a design's own gradient is named in the theme's
   `gradients` (`"headline": "linear-gradient(100deg, teal-400, purple-600)"`) and drawn by
-  `bg: 'gradient-headline'`; a blockquote ruled on top is `blockquote: { borderSides: 'top' }`.
+  `bg: 'gradient-headline'`; a blockquote ruled on top is `blockquote: { borderSides: 'top' }`; a
+  struck-through title is a type role's `textDecoration: 'line-through'`; a field's placeholder is
+  the `placeholder` role; a count badge's least width is `components.badge.minWidth`; a dot under
+  10px is a `we-shape` or `we-icon` size step (`'200'` is 8px).
   A theme colour given as a role (`"fill": "accent"`) follows a `tone` on the box around it.
 
 ## 4. Compare, and repeat

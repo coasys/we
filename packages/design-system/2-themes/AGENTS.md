@@ -83,7 +83,7 @@ nothing there. Not a CSS colour word, a ramp position, or `gradient-…`.
 ### Type roles
 
 `typeStyles` sets how each kind of text looks: `heading`, `body`, `label`, `control`, `badge`, `overline`, `eyebrow`, `caption`, `footnote`, `title`, `code`. Each role takes
-`family`, `size`, `weight`, `letterSpacing`, `lineHeight`, `textTransform`, `stretch`, `fontStyle`, `color` — `color` is a role name. A role holds no defaults:
+`family`, `size`, `weight`, `letterSpacing`, `lineHeight`, `textTransform`, `stretch`, `fontStyle`, `textDecoration`, `color` — `color` is a role name. A role holds no defaults:
 each component keeps the value it had for any key the theme leaves unset.
 
 Any other name is a type role of the theme's own, with the same keys:
@@ -93,7 +93,7 @@ Any other name is a type role of the theme's own, with the same keys:
 
 ### Components
 
-`components.<name>` and `components.<name>.variants.<variant>` take `height`, `radius`, `padding`, `gap`, `borderWidth`, `borderStyle`, `borderSides`, `iconSize`, `shadow`, `glass`, `type`, `fontFamily`, `fontSize`, `fontWeight`, `letterSpacing`, `lineHeight`, `textTransform`, `fontStyle`, `fill`, `text`, `border`.
+`components.<name>` and `components.<name>.variants.<variant>` take `height`, `minWidth`, `radius`, `padding`, `gap`, `borderWidth`, `borderStyle`, `borderSides`, `iconSize`, `shadow`, `glass`, `type`, `fontFamily`, `fontSize`, `fontWeight`, `letterSpacing`, `lineHeight`, `textTransform`, `fontStyle`, `fill`, `text`, `border`.
 `<name>` is what the component registers: a primitive's tag without `we-` (`button`, `menu-item`),
 a component's own name (`card`, `icon-tile`); any such name is accepted, and one nothing reads does
 nothing. A variant may be any name, on every component that takes one (`we-link` included): one of the
@@ -228,6 +228,7 @@ but which mode is worn is the person's, and it applies over every theme, a space
 - `surfaceRadius` — Cards, modals, drawers, alerts, inset media.
 - `inputRadius` — Fields, selects, pickers.
 - `avatarRadius` — Avatars. `50%` (a circle) unless set.
+- `itemRadius` — A list row's or menu entry's corners, `r: 'item'`. Step 300 unless set.
 - `spacingScale` — Multiplies the spacing tokens, apart from type.
 - `radiusScale` — Multiplies every corner step a theme doesn't state itself: 0 is square, 2 is twice as round.
 - `controlPaddingX` — A control's horizontal padding.

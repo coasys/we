@@ -1,6 +1,6 @@
 {
   "catalog": "core",
-  "version": "1.37.0",
+  "version": "1.38.0",
   "note": "The core catalog: every element a template may name and its props, the design-system props, token names, theme parameters and transitions. Generated from the design system’s declarations; the version is stepped by what changed. Do not edit.",
   "elements": {
     "AudioDisplay": {
@@ -623,7 +623,8 @@
         "label": { "type": "string" },
         "name": { "type": "string" },
         "size": { "type": "string", "values": ["xs", "sm", "md", "lg", "xl"] },
-        "value": { "type": "string" }
+        "value": { "type": "string" },
+        "variant": { "type": "string" }
       }
     },
     "we-code": {
@@ -997,7 +998,8 @@
         "label": { "type": "string" },
         "name": { "type": "string" },
         "size": { "type": "string", "values": ["xs", "sm", "md", "lg", "xl"] },
-        "value": { "type": "string" }
+        "value": { "type": "string" },
+        "variant": { "type": "string" }
       }
     },
     "we-resize-handle": {
@@ -1100,7 +1102,8 @@
         "labelOn": { "type": "string" },
         "name": { "type": "string" },
         "size": { "type": "string", "values": ["xs", "sm", "md", "lg", "xl"] },
-        "value": { "type": "string" }
+        "value": { "type": "string" },
+        "variant": { "type": "string" }
       }
     },
     "we-tab": {
@@ -1555,15 +1558,20 @@
     "RAMP": ["dark", "light"],
     "shadow": ["bottom", "left", "lg", "md", "right", "sm", "top", "xl", "xs", "xxl"],
     "size": [
+      "100",
       "1000",
       "1050",
       "1100",
       "1150",
       "1200",
       "1400",
+      "150",
       "1600",
+      "175",
       "1800",
+      "200",
       "2000",
+      "225",
       "250",
       "275",
       "300",
@@ -1717,6 +1725,7 @@
     "pinkHover",
     "pinkSoft",
     "pinkText",
+    "placeholder",
     "purple",
     "purpleActive",
     "purpleBorder",
@@ -1804,6 +1813,7 @@
     "inputRadius",
     "itemPaddingX",
     "itemPaddingY",
+    "itemRadius",
     "letterSpacing",
     "light",
     "lightnessCeiling",

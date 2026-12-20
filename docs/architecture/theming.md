@@ -27,11 +27,11 @@ Three things follow from that, and the rest of this page is about keeping them t
 
 ## Three tiers, broad to narrow
 
-| Tier           | What it says                                                                                                                                                         | Where it lives                                     |
-| -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------- |
-| **System**     | colour families and their roles, the palette, type roles, shape and density per family (`control`, `surface`, `input`, `avatar`, `media`), elevation, surface images | top-level settings                                 |
-| **Components** | one component, or one variant of it, apart from its family, with the same keys a family takes                                                                        | `components.<name>[.variants.<variant>]`           |
-| **CSS**        | effects no setting should express: clip-paths, keyframes, scanlines                                                                                                  | the theme's `css`, against public `::part()` names |
+| Tier           | What it says                                                                                                                                                                 | Where it lives                                     |
+| -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------- |
+| **System**     | colour families and their roles, the palette, type roles, shape and density per family (`control`, `surface`, `input`, `avatar`, `media`, `item`), elevation, surface images | top-level settings                                 |
+| **Components** | one component, or one variant of it, apart from its family, with the same keys a family takes                                                                                | `components.<name>[.variants.<variant>]`           |
+| **CSS**        | effects no setting should express: clip-paths, keyframes, scanlines                                                                                                          | the theme's `css`, against public `::part()` names |
 
 A component reads its own value, then its family's, then its default. The chain, for a button's
 radius in the `soft` variant:
@@ -46,10 +46,12 @@ radius prop on the element
 ```
 
 The component keys are the family keys — `radius`, `padding`, `gap`, `borderWidth`, `shadow`,
-`type`, `fill`, `text`, `border` — and `height` and `iconSize` (the glyph a component draws beside its
-words, as a length or a size token), so the vocabulary does not grow per component. The type keys
-`fontFamily`, `fontSize`, `fontWeight`, `letterSpacing`, `lineHeight`, `textTransform` and `fontStyle`
-set one component's words without swapping its whole role, and a heading level reads
+`type`, `fill`, `text`, `border` — and `height`, `minWidth` (a count badge's least width, its height
+unless set) and `iconSize` (the glyph a component draws beside its words, as a length or a size token),
+so the vocabulary does not grow per component. A variant's `iconSize` is read ahead of its size's. The
+type keys `fontFamily`, `fontSize`, `fontWeight`, `letterSpacing`, `lineHeight`, `textTransform`,
+`fontStyle` and `textDecoration` set one component's words without swapping its whole role (a type role
+takes `textDecoration` too: a done task's title struck through), and a heading level reads
 `typeStyles.heading.levels.<sm…xl, display>` (its size, weight, tracking, leading and slant) ahead of
 the heading role. `borderStyle`
 and `borderSides` shape the border a component draws itself; `borderSides` is written as the widths
@@ -84,12 +86,18 @@ in `componentTheme.ts` lists each part and its keys; each part's CSS reads `part
 refuses parts and keys the table doesn't list, and `componentParts.browser.test.ts` walks the whole
 table. Parts are variables rather than `::part()` CSS because `::part()` only reaches components in the
 document, not ones drawn inside another component. Every floating list reads `menu` and its options
-`menu-item` (`panel-style.ts`).
+`menu-item` (`panel-style.ts`). A variant may carry its own parts on a component whose element names
+its variant (`VARIANT_PART_COMPONENTS`: switch, checkbox and radio): the element points
+`--we-<name>-variant__<part>-<key>` at `--we-theme-<name>--<variant>__<part>-<key>`, and `partChain`
+reads it ahead of the part's own.
 
 Every key can be set for one size,
 `components.<name>.sizes.<xs…xl>`: each DS stylesheet aliases `--we-<name>-sized-<key>` to the
 theme's value for the size the element is drawn at, and every chain reads it behind a variant and
-ahead of the component's own. `componentChain` and `componentThemeVar` in
+ahead of the component's own. A card's variant may carry its own sizes
+(`components.card.variants.<v>.sizes`, written `--we-theme-card--<v>-size-<sz>-<key>`), read ahead of
+the variant; only a layout component names a variant's size in its chain (`VARIANT_SIZE_COMPONENTS`).
+`componentChain` and `componentThemeVar` in
 `1-tokens/src/componentTheme.ts` build these; `applyComponentTheme` in
 `3-primitives/src/shared/helpers.ts` wires them into a primitive.
 
@@ -290,9 +298,11 @@ value a template takes the first of these that fits:
 1. **A component** that draws the thing, sized by its `size` prop (`we-icon-tile`, a read-only
    `we-input`, `we-badge`). A theme sizes each component per size: `components.<name>.sizes`.
 2. **A name** for what the value is for: `gap: 'lines' | 'tight' | 'related' | 'peers' | 'group' |
-'region'`, `p: 'surface' | 'item' | 'bar'`, `px: 'gutter'`, `r: 'control'`, a `we-text` variant
-   (`title`, `caption`, `label`, `code`). `item` and `bar` are insets with their own across and down
-   values (`itemPaddingX`, `itemPaddingY`), so `p` sets both and `px`/`py` take the matching half.
+'region'`, `p: 'surface' | 'item' | 'bar'`, `px: 'gutter'`, `r: 'control' | 'item'`, a `we-text`
+   variant (`title`, `caption`, `label`, `code`). `item` and `bar` are insets with their own across and
+   down values (`itemPaddingX`, `itemPaddingY`), so `p` sets both and `px`/`py` take the matching half.
+   `item` is also a corner, `itemRadius` (step 300 unless set): a row in a list or a nav takes it
+   rather than `control`, so a theme with pill buttons leaves the rows alone.
 3. **A scale step**, `gap: '250'`. The theme gives each step its value (`scales`), and the half steps
    (50, 150, 250, 350, 450) leave room for the values between. An icon's or avatar's `size` names a
    step of the size scale (100 is 4px: `450` is 18px) where its names (`xs`…`xxl`, each standing for

@@ -68,7 +68,8 @@ numbers, and held within 20° of the colour the hue is named for. Text on a pale
 `typeStyles` sets how each kind of text looks — `heading`, `body`, `label`, `control`, `badge`,
 `overline` — with `family`, `size`, `weight`, `letterSpacing`, `lineHeight`, `textTransform`, `stretch`
 (the width of a face that has a width axis, such as `'118%'`), `fontStyle` (`'italic'` for a standfirst
-set in italic, `'normal'` to set a role upright) and `color` (a role name). `size` is a font-size token (`'200'`) or a length, and is not taken by
+set in italic, `'normal'` to set a role upright), `textDecoration` (`'line-through'` for a done
+task's title, `'underline'`, `'none'`) and `color` (a role name). `size` is a font-size token (`'200'`) or a length, and is not taken by
 `heading`: headings are a scale of sizes, not one. A role has no defaults: each component keeps what it had for any key left unset, so
 setting `heading.weight` changes heading weights and nothing else. A kind of text the design has and
 none of these is gets a name of its own (see [Naming your own](#naming-your-own)).
@@ -107,7 +108,8 @@ see `retro/vt323.ts`. A theme never fetches a font.
 ## 5. Shape, density, elevation and surfaces
 
 Shape and density go by family of component: `controlRadius`, `surfaceRadius`, `inputRadius`,
-`avatarRadius`; `controlPaddingX`, `controlGap`, `surfacePadding`, `surfaceGap`, `inputPadding`;
+`avatarRadius`, `itemRadius` (a list row's or nav entry's corners, `r: 'item'`; step 300 unless set,
+and apart from `controlRadius` so pill buttons leave the rows alone); `controlPaddingX`, `controlGap`, `surfacePadding`, `surfaceGap`, `inputPadding`;
 `borderWidth`, `focusRingWidth`. `spacingScale` and `controlHeightOffset` move the whole scale.
 `focusRingOffset` sets a gap between a focused thing and its ring (`"2px"`), painted in the
 `focusGap` role (the page unless pinned); the ring's colour is the `focus` role, which takes a
@@ -142,8 +144,8 @@ template names:
 
 `space`, `fontSize`, `radius`, `size`, `componentHeight` and `avatarSize` each take the steps the
 token scale has, half steps included (space 50 to 950; type 50, 150, 250, 350; radius
-150 to 650). `size` is the numeric scale icons and avatars name (100 is 4px: `450` is 18px, every
-pixel from `250` to `600`, every 2px to `1200`, then `1400` to `3000`), plus the icon names `xxs` to
+150 to 650). `size` is the numeric scale icons, shapes and avatars name (100 is 4px: `450` is 18px;
+`100`, `150`, `175`, `200` and `225` for a dot of 4 to 9px, every pixel from `250` to `600`, every 2px to `1200`, then `1400` to `3000`), plus the icon names `xxs` to
 `xxl`; `avatarSize` takes the avatar names. `fontWeight` takes the weights (`100` to `900`, and `regular`,
 `medium`, `semibold`, `bold`, each standing for a step): `{ "600": "560" }` for a variable face
 whose 600 is too heavy. `opacity` takes the fades templates name, in thousandths every 0.05 (`500`
@@ -170,13 +172,14 @@ theme gives one; any other name is the theme's to add, and `bg: 'gradient-<name>
 `fill: 'gradient-<name>'` and a `we-text`'s `gradient: '<name>'` draw it:
 `{ "gradients": { "headline": "linear-gradient(100deg, teal-400 45%, purple-600 90%)" } }`. Inside a
 gradient a role (`accent`, `accent-soft`) or a ramp position (`teal-400`) is the theme's colour; a
-palette hue's bare name (`teal`) keeps its CSS meaning, so name its step.
+palette hue's bare name (`teal`) keeps its CSS meaning, so name its step. Inside a gradient or a
+shadow a role or a colour the theme names may be spelled either way, `textStrong` or `text-strong`.
 
 A component's `fill`, `text` and `border` take a role or a design's own colour (`"#1d1d1f"`,
 `"rgb(0 0 0 / 0.4)"`) — a one-off colour does not need a name. One the design reaches for in several
 places can have one (see [Naming your own](#naming-your-own)). Selected text and the
 text cursor are roles too: `textSelection` (the highlight), `textSelectionText` and `caret`, each the
-text's own colour until pinned.
+text's own colour until pinned. `placeholder` is every field's placeholder, `textFaint` until pinned.
 
 `surfaceImages` lays a gradient over every surface of a kind — `page`, `chrome`, `surface`,
 `surfaceRaised`, `surfaceSunken`. Gradients, or a picture the theme carries as a `data:` URL (a
@@ -299,7 +302,9 @@ is **the person's choice and wins over the theme**. Design for every mode; do no
 
 When one component should differ from its family, set it under `components`, by the name it
 registers (`button`, `menu-item`, `card`), with the family's own keys: `radius`, `padding`, `gap`,
-`borderWidth`, `shadow`, `type`, `fill`, `text`, `border`, `height`, and the type keys `fontFamily`,
+`borderWidth`, `shadow`, `type`, `fill`, `text`, `border`, `height`, `iconSize` (the glyph beside its
+words; a variant's is read ahead of its size's), `minWidth` (a badge's least width, its height unless
+set, so a count of one is round and a count of 99 grows), and the type keys `fontFamily`,
 `fontSize`, `fontWeight`, `letterSpacing`, `lineHeight`, `textTransform`, `fontStyle` and `textDecoration`
 (`"link": { "textDecoration": "underline" }` underlines every link). A type key wins over the role
 `type` names: `"tag": { "type": "caption", "fontWeight": "600" }` is the caption at 600. `radius` is a
@@ -325,7 +330,9 @@ parts and their keys are listed in `AGENTS.md` beside this file. A part's `fill`
 as a component's does (`"progress-bar": { "parts": { "fill": { "fill": "gradient-accent" } } }`),
 except a slider's `track` and `range`, whose fills are colour stops. Every floating list (a select's
 listbox, a picker's panel) is drawn from `menu`, and its options from `menu-item`. A variant goes
-one level down:
+one level down, and on a switch, checkbox or radio (each takes a `variant` the theme names) it may
+carry `parts` of its own, ahead of every one's:
+`"switch": { "variants": { "compact": { "parts": { "thumb": { "width": "10px" } } } } }`.
 
 ```json
 {
@@ -354,11 +361,15 @@ design draws (a feature card, a stat tile) and a template's `Card` with `variant
 `card.sizes.<xs…xl>` is read by a `Card` with that `size`. A variant takes every key a card does, its
 states included; a name the theme does not give draws the plain card:
 `"card": { "variants": { "stat": { "fill": "surface-sunken", "padding": "12px", "radius": "8px" } } }`.
+A card's variant may carry its own `sizes`, read ahead of the variant and of the size:
+`"today": { "padding": "8px", "sizes": { "sm": { "padding": "4px" } } }`. Only `card` reads a
+variant's sizes; the theme check refuses them anywhere else.
 
 A component's keys reach that component and not its family. `input`'s `padding` and `radius` change
 inputs only; `inputPadding` and `inputRadius` (step 5) change every field, a select's inset and
 corner included, and `select`'s own `padding` changes selects only. A field's `height` is shared on
-purpose: `input.height` sets every field's, and a select's or a textarea's own goes ahead of it. A
+purpose: `input.height` sets every field's, and a select's or a textarea's own goes ahead of it,
+of `input.sizes` too: `select.height` is every select's whatever `input` says for a size. A
 textarea's `height` is one row's, the floor it starts from, and its `lineHeight` is the leading its
 text is set in. A select's and a picker's own `fill`, `border`, `borderWidth`, `radius` and `shadow`,
 and their states, are drawn on the field you see, once: `select.borderWidth: '2px'` is a 2px edge on
@@ -381,6 +392,13 @@ its children. `border` is its colour (the `divider` role unless set), `borderWid
 `dotted`, `double`) sets the line a template's `variant` or `dividers: 'double'` asks for, and a
 double line is 3px unless `variants.double.borderWidth` says otherwise:
 `"divider": { "border": "border-strong", "variants": { "double": { "borderWidth": "4px" } } }`.
+A variant the theme names is a box's line too: `dividers: 'hairline'` draws `divider.variants.hairline`.
+
+An avatar's `edgeColor` is a band around the face, drawn as a border with the picture or fill inside
+it, so none of the fill shows round the edge; its width takes a stroke step (`'200'`) or a length.
+`avatar-stack.gap` is how far each face steps over the one before (a negative length overlaps:
+`"avatar-stack": { "gap": "-6px" }`), and a template gives each person their own `bg`, `color` or
+`tone` (the ring).
 
 A link's type keys set the line it stands on as well as its words, so
 a link in a row is as tall as its own leading, not the text's around it.
@@ -438,8 +456,9 @@ button. Name them in the theme rather than bending a built-in name to mean them.
 - **A variant.** Any name under `components.<name>.variants` works on every component that takes a
   variant: `"button": { "variants": { "pill": { "radius": "pill", "fontWeight": "700" } } }`, and a
   template writes `variant: 'pill'`. A variant starts from the component's default look (a solid
-  button, a soft badge, a solid divider, a body row) and overrides only the keys it sets. `we-link`
-  has no variants of its own and takes the theme's, and its `size` reads `link.sizes`.
+  button, a soft badge, a solid divider, a body row) and overrides only the keys it sets. `we-link`,
+  `we-switch`, `we-checkbox` and `we-radio` have no variants of their own and take the theme's, and a
+  link's `size` reads `link.sizes`.
 
 A name that no theme around an element declares draws nothing there. A colour is unset, a type role
 leaves the text as it was, and a variant draws the component's default look. The template validator

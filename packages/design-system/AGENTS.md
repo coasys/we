@@ -62,7 +62,7 @@ turn rather than rise, and the spinner keeps turning, since a still spinner look
 - we-button (DesignSystemElement)
   Props: variant: 'solid' | 'soft' | 'outline' | 'ghost' | 'bare' = 'solid', size: 'xs' | 'sm' | 'md' | 'lg' | 'xl' = 'md', text?: string | undefined, label: string = '', expanded?: boolean | undefined, pressed?: boolean | undefined, href?: string | undefined, disabled: boolean = false, loading: boolean = false, gradient: boolean = false, square: boolean = false, autofocus: boolean = false
 - we-checkbox (DesignSystemElement)
-  Props: checked: boolean = false, disabled: boolean = false, name: string = '', label: string = '', value: string = '', size: 'xs' | 'sm' | 'md' | 'lg' | 'xl' = 'md'
+  Props: checked: boolean = false, disabled: boolean = false, name: string = '', label: string = '', value: string = '', size: 'xs' | 'sm' | 'md' | 'lg' | 'xl' = 'md', variant: string = ''
 - we-code (DesignSystemElement)
   Props: block: boolean = false
 - we-color-picker (DesignSystemElement) — A colour, chosen from the theme's tokens or picked by hand.
@@ -278,7 +278,7 @@ Use DropdownMenu component for dropdown menus.
 - we-progress-bar (DesignSystemElement)
   Props: value: number = 0, max: number = 100, size: 'xs' | 'sm' | 'md' | 'lg' | 'xl' = 'md', label: string = ''
 - we-radio (DesignSystemElement)
-  Props: checked: boolean = false, disabled: boolean = false, name: string = '', label: string = '', value: string = '', size: 'xs' | 'sm' | 'md' | 'lg' | 'xl' = 'md'
+  Props: checked: boolean = false, disabled: boolean = false, name: string = '', label: string = '', value: string = '', size: 'xs' | 'sm' | 'md' | 'lg' | 'xl' = 'md', variant: string = ''
 - we-resize-handle (LayoutElement) — A drag target that reports how far it has moved, and nothing else.
 
 #### Why it reports a delta rather than owning a size
@@ -425,7 +425,7 @@ gesture. A sortable *inside* an overlay is unaffected — only the path between 
 item is considered.
   Props: direction: 'vertical' | 'horizontal' = 'vertical', gap: string = '', zone: string = '', group: string = '', locked: boolean = false
 - we-switch (DesignSystemElement)
-  Props: checked: boolean = false, disabled: boolean = false, name: string = '', label: string = '', value: string = '', size: 'xs' | 'sm' | 'md' | 'lg' | 'xl' = 'md', labelOff: string = '', labelOn: string = ''
+  Props: checked: boolean = false, disabled: boolean = false, name: string = '', label: string = '', value: string = '', size: 'xs' | 'sm' | 'md' | 'lg' | 'xl' = 'md', variant: string = '', labelOff: string = '', labelOn: string = ''
 - we-tab (DesignSystemElement)
   Props: key: string = '', selected: boolean = false, size: 'xs' | 'sm' | 'md' | 'lg' | 'xl' = 'md', disabled: boolean = false, label?: string | undefined, selectedProps?: Partial<DesignSystemProps> | undefined
 - we-table (DesignSystemElement)
@@ -521,7 +521,7 @@ The first phrase is drawn in full before anything types, so the line reads right
 @we/components:
 - AvatarStack
   Props: avatars: AvatarInfo[], max?: number, size?: "xs" | "sm" | "md" | "lg" | "xl" | "xxl" | "xxs", overlap?: number, edge?: string, edgeWidth?: string, ringWidth?: string, styles?: Record<string, string | number>
-  AvatarInfo: { image?: string, hash?: string, initials?: string, icon?: string, tone?: "" | AvatarTone }
+  AvatarInfo: { image?: string, hash?: string, initials?: string, icon?: string, tone?: (string & {}) | AvatarTone, bg?: string, color?: string }
 - Calendar
   Props: value?: string, events?: CalendarEvent[], onSelect?: ((date: string) => void), styles?: Record<string, string | number>
   CalendarEvent: { id?: string, date: string, label: string, color?: string }

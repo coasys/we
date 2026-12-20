@@ -113,6 +113,7 @@ export const contextData: ContextData = {
         { name: 'label', type: 'string', optional: false, default: "''" },
         { name: 'value', type: 'string', optional: false, default: "''" },
         { name: 'size', type: "'xs' | 'sm' | 'md' | 'lg' | 'xl'", optional: false, default: "'md'" },
+        { name: 'variant', type: 'string', optional: false, default: "''" },
       ],
     },
     {
@@ -567,6 +568,7 @@ export const contextData: ContextData = {
         { name: 'label', type: 'string', optional: false, default: "''" },
         { name: 'value', type: 'string', optional: false, default: "''" },
         { name: 'size', type: "'xs' | 'sm' | 'md' | 'lg' | 'xl'", optional: false, default: "'md'" },
+        { name: 'variant', type: 'string', optional: false, default: "''" },
       ],
     },
     {
@@ -689,6 +691,7 @@ export const contextData: ContextData = {
         { name: 'label', type: 'string', optional: false, default: "''" },
         { name: 'value', type: 'string', optional: false, default: "''" },
         { name: 'size', type: "'xs' | 'sm' | 'md' | 'lg' | 'xl'", optional: false, default: "'md'" },
+        { name: 'variant', type: 'string', optional: false, default: "''" },
         { name: 'labelOff', type: 'string', optional: false, default: "''" },
         { name: 'labelOn', type: 'string', optional: false, default: "''" },
       ],
@@ -2641,6 +2644,11 @@ export const contextData: ContextData = {
       name: 'size',
       type: 'Record<SizeToken, string>',
       values: {
+        '100': '0.25rem',
+        '150': '0.375rem',
+        '175': '0.4375rem',
+        '200': '0.5rem',
+        '225': '0.5625rem',
         '250': '0.625rem',
         '275': '0.6875rem',
         '300': '0.75rem',
