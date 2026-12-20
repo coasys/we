@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { clearRoleScope, roleScopeRule, roleValuedVariables, THEME_SCOPE_ATTR, writeRoleScope } from './roleScope';
 
 afterEach(() => {
-  document.head.querySelectorAll('style[data-we-theme-scope]').forEach((sheet) => sheet.remove());
+  document.head.querySelectorAll('style[data-we-themed-root]').forEach((sheet) => sheet.remove());
   document.body.innerHTML = '';
 });
 
@@ -29,7 +29,7 @@ describe("a theme's colours stated as roles, where a role is re-pointed", () => 
 
   it('scopes the rule to its root and stops it at a theme inside', () => {
     expect(roleScopeRule('3', [['--we-theme-button-fill', 'var(--we-role-accent)']])).toBe(
-      "@scope ([data-we-theme-scope='3']) to ([data-we-theme-scope]) { [data-we-role-scope] { --we-theme-button-fill: var(--we-role-accent); } }",
+      "@scope ([data-we-themed-root='3']) to ([data-we-themed-root]) { [data-we-role-scope] { --we-theme-button-fill: var(--we-role-accent); } }",
     );
   });
 
@@ -44,14 +44,28 @@ describe("a theme's colours stated as roles, where a role is re-pointed", () => 
     expect(outer.getAttribute(THEME_SCOPE_ATTR)).toBeTruthy();
     expect(inner.getAttribute(THEME_SCOPE_ATTR)).toBeTruthy();
     expect(outer.getAttribute(THEME_SCOPE_ATTR)).not.toBe(inner.getAttribute(THEME_SCOPE_ATTR));
-    expect(document.head.querySelectorAll('style[data-we-theme-scope]')).toHaveLength(1);
+    expect(document.head.querySelectorAll('style[data-we-themed-root]')).toHaveLength(1);
     // Written again, the one rule is rewritten rather than another added.
     writeRoleScope(outer, { '--we-theme-button-fill': 'var(--we-role-accent-soft)' });
-    const sheets = document.head.querySelectorAll('style[data-we-theme-scope]');
+    const sheets = document.head.querySelectorAll('style[data-we-themed-root]');
     expect(sheets).toHaveLength(1);
     expect(sheets[0].textContent).toContain('var(--we-role-accent-soft)');
     clearRoleScope(outer);
     expect(outer.hasAttribute(THEME_SCOPE_ATTR)).toBe(false);
-    expect(document.head.querySelectorAll('style[data-we-theme-scope]')).toHaveLength(0);
+    expect(document.head.querySelectorAll('style[data-we-themed-root]')).toHaveLength(0);
+  });
+  it("leaves the app's space theme boundary alone, on its root and in the page", () => {
+    // `data-we-theme-scope` marks where a space theme's own CSS is confined. A themed root that is
+    // also that boundary keeps it through a write and a clear, and nothing else gains it.
+    const space = document.createElement('div');
+    space.setAttribute('data-we-theme-scope', '');
+    document.body.append(space);
+    writeRoleScope(document.documentElement, { '--we-theme-button-fill': 'var(--we-role-accent)' });
+    writeRoleScope(space, { '--we-theme-button-fill': 'var(--we-role-accent)' });
+    expect(document.querySelectorAll('[data-we-theme-scope]')).toEqual(document.querySelectorAll('div'));
+    expect(space.getAttribute('data-we-theme-scope')).toBe('');
+    clearRoleScope(space);
+    clearRoleScope(document.documentElement);
+    expect(space.getAttribute('data-we-theme-scope')).toBe('');
   });
 });

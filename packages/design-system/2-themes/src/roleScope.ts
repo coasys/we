@@ -8,7 +8,7 @@
  * colour. An inverted surface re-points the field roles, and a theme's `input: { fill: 'field' }`
  * kept the page's field the same way.
  *
- * So each themed root carries an id (`data-we-theme-scope`), and one rule per root re-declares the
+ * So each themed root carries an id (`data-we-themed-root`), and one rule per root re-declares the
  * theme's role-valued component and type variables on every element that re-points roles
  * (`ROLE_SCOPE_ATTR` in @we/tokens), scoped to that root and stopping at the next themed root inside
  * it. There they resolve against the roles as re-pointed. Where nothing is re-pointed they resolve to
@@ -17,8 +17,12 @@
 import { isBuiltInRole } from '@we/design-utils';
 import { ROLE_SCOPE_ATTR } from '@we/tokens';
 
-/** The attribute naming a themed root, for the rule that reaches the elements under it. */
-export const THEME_SCOPE_ATTR = 'data-we-theme-scope';
+/**
+ * The attribute naming a themed root, for the rule that reaches the elements under it. Its own name,
+ * not the app's `data-we-theme-scope`: that one marks the boundary a space theme's CSS is confined
+ * to, and the page root, which every theme writes to, must not match it.
+ */
+export const THEME_SCOPE_ATTR = 'data-we-themed-root';
 
 let nextScope = 0;
 const scopeIds = new WeakMap<HTMLElement, string>();
@@ -68,7 +72,7 @@ export function writeRoleScope(root: HTMLElement, styles: Record<string, string>
   const doc = root.ownerDocument;
   if (!doc?.createElement) return;
   const sheet = existing ?? doc.createElement('style');
-  sheet.dataset.weThemeScope = id;
+  sheet.dataset.weThemedRoot = id;
   sheet.textContent = roleScopeRule(id, declarations);
   if (!sheet.isConnected) {
     const home = root.getRootNode?.();
