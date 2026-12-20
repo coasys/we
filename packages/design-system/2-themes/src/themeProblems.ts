@@ -10,13 +10,15 @@
  * refuses a theme that has any, so a converted design fails where it is written rather than where
  * it is looked at.
  */
-import { animation, COMPONENT_THEME_STATES, radius, role, shadow, type ThemeScaleName } from '@we/tokens';
+import { CSS_NAMED_COLOURS, isBuiltInRole, isRampPosition, namedColourProblem } from '@we/design-utils';
+import { animation, COMPONENT_THEME_STATES, radius, role, shadow, type ThemeScaleName, TYPE_ROLES } from '@we/tokens';
 
 import {
   glassValue,
   GRADIENT_NAME,
   gradientValue,
   LITERAL_COLOR,
+  namedColours,
   partFillTakesGradient,
   RADIUS_FAMILIES,
   scaleValue,
@@ -33,9 +35,25 @@ export interface ThemeProblem {
 
 const has = (table: object, key: string) => Object.prototype.hasOwnProperty.call(table, key);
 const camel = (name: string) => name.replace(/-([a-z0-9])/g, (_, c: string) => c.toUpperCase());
+const kebab = (name: string) => name.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
 
-/** A role by either spelling, or a colour as written. */
-const isColour = (value: string): boolean => LITERAL_COLOR.test(value.trim()) || has(role, camel(value.trim()));
+const isBuiltInTypeRole = (name: string) => (TYPE_ROLES as readonly string[]).includes(name);
+
+/** The colours the theme being checked names for itself; set by `themeProblems` for the checks below. */
+let named: ReadonlySet<string> = new Set();
+
+/** A role by either spelling, one of the theme's own colours, or a colour as written. */
+const isColour = (value: string): boolean =>
+  LITERAL_COLOR.test(value.trim()) || has(role, camel(value.trim())) || named.has(kebab(value.trim()));
+
+/**
+ * What a role's pin may be: a colour as written, a ramp position, a role or one of the theme's own
+ * colours by name, a colour CSS names, or an expression CSS reads as one (`oklch(from …)`).
+ */
+const isRoleValue = (value: string): boolean => {
+  const v = value.trim();
+  return v === '' || isColour(v) || isRampPosition(v) || CSS_NAMED_COLOURS.has(v.toLowerCase()) || /\(/.test(v);
+};
 
 const isLength = (value: string): boolean =>
   /^-?(\d*\.?\d+)(px|rem|em|%|vw|vh|ch|ex)?$/.test(value.trim()) || /^(calc|clamp|min|max|var)\(/.test(value.trim());
@@ -91,9 +109,57 @@ function checkComponent(
   }
 }
 
+/**
+ * The names a theme gives its own things, which a template may write and a built-in vocabulary does
+ * not hold: its colours (`roles`), its type roles (`typeStyles`) and each component's variants
+ * (`components.<name>.variants`), on either side and in its more-contrast block. Colours are dashed,
+ * as a template writes them.
+ */
+export interface ThemeNames {
+  colors: Set<string>;
+  typeRoles: Set<string>;
+  variants: Map<string, Set<string>>;
+}
+
+export function themeNames(theme: ThemeOverrides): ThemeNames {
+  const typeRoles = new Set<string>();
+  const variants = new Map<string, Set<string>>();
+  for (const block of [theme, theme.light, theme.dark, theme.contrast?.more]) {
+    for (const name of Object.keys(block?.typeStyles ?? {})) if (!isBuiltInTypeRole(name)) typeRoles.add(name);
+    for (const [component, override] of Object.entries(block?.components ?? {})) {
+      const names = Object.keys(override?.variants ?? {});
+      if (!names.length) continue;
+      const set = variants.get(component) ?? new Set<string>();
+      for (const name of names) set.add(name);
+      variants.set(component, set);
+    }
+  }
+  return { colors: namedColours(theme), typeRoles, variants };
+}
+
 /** Every value in `theme` that would be dropped or would draw nothing, with where it is. */
 export function themeProblems(theme: ThemeOverrides): ThemeProblem[] {
   const out: ThemeProblem[] = [];
+  named = namedColours(theme);
+
+  // Its colours by name, and what each role or colour is pinned to, on either side too.
+  const blocks: [string, ThemeOverrides | undefined][] = [
+    ['', theme],
+    ['light.', theme.light],
+    ['dark.', theme.dark],
+    ['contrast.more.', theme.contrast?.more],
+  ];
+  for (const [at, block] of blocks) {
+    for (const [name, value] of Object.entries(block?.roles ?? {})) {
+      const problem = isBuiltInRole(name) ? undefined : namedColourProblem(name);
+      if (problem) out.push({ path: `${at}roles.${name}`, problem: `"${name}" ${problem}` });
+      else if (typeof value === 'string' && !isRoleValue(value))
+        out.push({
+          path: `${at}roles.${name}`,
+          problem: `"${value}" is not a colour, a ramp position, or a role or colour by name`,
+        });
+    }
+  }
 
   for (const [name, override] of Object.entries(theme.components ?? {})) {
     if (!override) continue;

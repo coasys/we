@@ -7,7 +7,6 @@ import {
   GLOW_SHADOW,
   opacity as opacityScale,
   radius,
-  RAMP_FAMILIES,
   role,
   semanticValues,
   shadow,
@@ -21,6 +20,7 @@ import {
   toneVariables,
 } from '@we/tokens';
 
+import { colourWords, isNamedColourShape } from './namedColours';
 import { dataUriToBlob } from './saveFile';
 import { tierQuery } from './surface';
 
@@ -29,6 +29,7 @@ export * from './colorValue';
 export * from './dividers';
 export * from './fileHold';
 export * from './hoverGroups';
+export * from './namedColours';
 export * from './propValues';
 export * from './record';
 export * from './safeHref';
@@ -563,6 +564,9 @@ export function tokenVar(prefix: string, token?: string, fallback = '0', axis?: 
     if (scaled !== token) return scaled;
   }
 
+  // A shadow written out names its colour as a role or a theme's own colour may (see `colourWords`).
+  if (prefix === 'shadow' && isRawCSSValue(token)) return colourWords(token);
+
   // Allow raw CSS values (hex colors, px, rem, %, rgba, etc.)
   if (isRawCSSValue(token)) return token;
 
@@ -577,6 +581,10 @@ export function tokenVar(prefix: string, token?: string, fallback = '0', axis?: 
   // `<hue>-<step>`, whose digit keeps it clear of the typo check below; these two are not, and were
   // reported as variables nothing declares while `--we-color-black` is declared and paints.
   if (prefix === 'color' && Object.prototype.hasOwnProperty.call(color.base, token)) return `var(--we-color-${token})`;
+
+  // A colour a theme names for itself (`roles: { gutter: '#4d576a' }`), written as a role is. A name
+  // no theme around the element declares draws nothing, as an unknown token always has.
+  if (prefix === 'color' && isNamedColourShape(token)) return `var(--we-role-${token})`;
 
   // A radius, padding or gap prop may name a theme family instead of a scale position, on the same
   // principle. `prefix` answers it for radius; for spacing the caller names the axis, since margin
@@ -1445,35 +1453,28 @@ export function bgImageLayer(raw: string): string {
 }
 
 /**
- * Words CSS already reads as colours. Several are also palette families here (`red` is the theme's
- * red in a `bg`), but inside a gradient they keep CSS's meaning: gradients were written with them
- * before roles reached in, and a wash in the theme's red is `red-soft` or `red-text` anyway.
- */
-const CSS_COLOUR_WORDS = new Set([
-  ...['red', 'orange', 'yellow', 'lime', 'green', 'teal', 'cyan', 'blue', 'purple', 'pink'],
-  ...['white', 'black', 'transparent', 'currentcolor'],
-]);
-
-/** A position on a colour ramp, `teal-500`, `accent-300`, `neutral-50`: the families that have one. */
-const SCALE_POSITION = new RegExp(`(?<![\\w-])(${RAMP_FAMILIES.join('|')})-(\\d{1,4})(?![\\w-])`, 'g');
-
-/**
- * A role or a palette colour named inside a gradient, as the theme's colour: `radial-gradient(circle
- * at 70% 0%, accent-soft, transparent 70%)`, a share of one with `color-mix(in oklch, accent 14%,
- * transparent)`, or a step of a ramp, `linear-gradient(90deg, teal-400, purple-600)`. A wash or a glow
- * is drawn from the theme the way a fill is, and follows it — in a scoped `theme` too — rather than
- * pinning a colour or spelling the variable behind the role. A theme's own named gradients are read
- * the same way (`gradients` in @we/themes).
+ * A role, a colour a theme names, or a step of a ramp named inside a gradient, as the theme's colour:
+ * `radial-gradient(circle at 70% 0%, accent-soft, transparent 70%)`, a share of one with
+ * `color-mix(in oklch, accent 14%, transparent)`, a step, `linear-gradient(90deg, teal-400,
+ * purple-600)`, or a theme's own colour, `linear-gradient(wash, transparent)`. A wash or a glow is drawn
+ * from the theme the way a fill is, and follows it — in a scoped `theme` too — rather than pinning a
+ * colour or spelling the variable behind the role. A theme's own named gradients are read the same way
+ * (`gradients` in @we/themes).
  *
- * Whole words only, and only role names and ramp positions, so a keyword (`circle`, `at`, `to`) and a
- * length are left alone. A palette hue's bare name (`teal`) keeps CSS's meaning; its step does not.
+ * Whole words only, and never a keyword (`circle`, `at`, `to`), a length or a word CSS reads as a
+ * colour: a palette hue's bare name (`teal`) keeps CSS's meaning, as gradients were written with them
+ * before roles reached in; its step does not. See `colourWords`.
  */
 export function gradientColours(gradient: string): string {
-  return gradient
-    .replace(SCALE_POSITION, (word) => `var(--we-color-${word})`)
-    .replace(/(?<![\w-])[a-z][a-z-]*[a-z](?![\w-]|\s*\()/g, (word) =>
-      ROLE_NAMES.has(word) && !CSS_COLOUR_WORDS.has(word) ? `var(--we-role-${word})` : word,
-    );
+  return colourWords(gradient);
+}
+
+/**
+ * A ring as the box shadow it draws, its colour a role, a theme's own colour or a ramp step by name:
+ * `ring: '0 0 0 2px accent'`, `'0 3px 0 wash'`. A ring written in plain CSS is drawn as written.
+ */
+export function resolveRing(ring: string): string {
+  return colourWords(ring);
 }
 
 /**
@@ -1647,7 +1648,9 @@ export function buildLayoutStyles(props: LayoutStyleProps, direction: 'row' | 'c
   if (props.shadow || props.ring) {
     // Resolved as a token: it was passed through as written, so `shadow: 'md'` on a Column became
     // `box-shadow: md`, which is invalid, and the elevation every template asked for was never drawn.
-    const parts = [props.ring, props.shadow ? tokenVar('shadow', props.shadow) : undefined].filter(Boolean).join(', ');
+    const parts = [props.ring && resolveRing(props.ring), props.shadow ? tokenVar('shadow', props.shadow) : undefined]
+      .filter(Boolean)
+      .join(', ');
     style['box-shadow'] = parts;
   }
   // `x`/`y`/`rotate` compose into this, in front of whatever the caller wrote — see composeTransform.

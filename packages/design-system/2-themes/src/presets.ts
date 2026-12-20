@@ -654,7 +654,7 @@ export function rangeForPolarity(
 // `role` comes through here too: the editor reads the defaults to work out which roles are derived
 // from which, and parsing that out of the table is what keeps the answer from drifting away from it.
 export { role } from '@we/tokens';
-export type { ComponentOverride, ThemeOverrides, ThemeRole, ThemeSide, TypeStyle } from './overrides';
+export type { ComponentOverride, ThemeOverrides, ThemeRole, ThemeRoles, ThemeSide, TypeStyle } from './overrides';
 export { COMPONENT_TYPE_PROPERTIES, writeComponentOverrides, writeScales, writeTypeStyles } from './componentStyles';
 export { migrateOverrides, parseOverrides, THEME_SCHEMA_VERSION } from './migrate';
 export { type ThemeSideName, themeSides, withThemeSide } from './sides';
@@ -665,7 +665,7 @@ export {
   proseLinksTooFaint,
   rolesBelowFloors,
 } from './contrastCheck';
-export { type ThemeProblem, themeProblems } from './themeProblems';
+export { type ThemeNames, themeNames, type ThemeProblem, themeProblems } from './themeProblems';
 export { fontFaceFamilies, fontFaceProblem, type FontFaceSetting, MAX_FONT_FACE_BYTES } from './fontFaces';
 export {
   grainTile,

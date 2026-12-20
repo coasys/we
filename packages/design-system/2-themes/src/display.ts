@@ -14,6 +14,8 @@
  * "Follow the system" is the default on the three axes the operating system has a signal for —
  * `prefers-color-scheme`, `prefers-contrast`, `prefers-reduced-motion` — and is resolved here, live.
  */
+import { isBuiltInRole } from '@we/design-utils';
+
 import { rolesBelowFloors } from './contrastCheck';
 import type { ThemeOverrides } from './overrides';
 import { type ThemeSideName, withThemeSide } from './sides';
@@ -138,7 +140,15 @@ export function withRecommendedContrast(theme: ThemeOverrides): ThemeOverrides {
   const below = rolesBelowFloors(theme);
   if (!below.length) return theme;
   const roles = { ...theme.roles };
-  for (const role of below) delete roles[role];
+  /*
+    A built-in role taken away falls back to what the theme derives. A colour the theme named has
+    nothing to fall back to, and a template naming it would draw nothing, so its words take the text
+    role instead, which the floors hold.
+  */
+  for (const role of below) {
+    if (isBuiltInRole(role)) delete roles[role];
+    else roles[role] = 'var(--we-role-text)';
+  }
   return { ...theme, roles };
 }
 

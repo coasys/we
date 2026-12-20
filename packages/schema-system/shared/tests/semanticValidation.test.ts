@@ -1154,6 +1154,56 @@ describe('a role named in its TypeScript spelling', () => {
   });
 });
 
+describe('a colour a theme names for itself', () => {
+  // Only what is said about colours: the test catalog's Column lacks some layers a colour prop needs.
+  const issuesFor = (props: Record<string, unknown>, theme?: Record<string, unknown>, context = ctx()) =>
+    validateSemantic({ type: 'Column', ...(theme ? { theme } : {}), props }, context).errors.filter((e) =>
+      e.message.includes('role'),
+    );
+
+  it('is a warning with no theme in reach, since it draws only under a theme that names it', () => {
+    const issues = issuesFor({ bg: 'wash' });
+    expect(issues).toHaveLength(1);
+    expect(issues[0]).toMatchObject({ severity: 'warning', path: '.props.bg' });
+    expect(issues[0].message).toContain('"wash" is no built-in role');
+  });
+
+  it('is caught on a foreground, a border and inside an expression, and says the role it is near', () => {
+    expect(issuesFor({ color: 'text-mutd' })[0].message).toContain('Did you mean the role "text-muted"?');
+    expect(issuesFor({ border: '1px solid gutter' })).toHaveLength(1);
+    expect(issuesFor({ bg: { $: "local.open ? 'wash' : 'surface'" } })).toHaveLength(1);
+  });
+
+  it('is known where a theme on the node or around it names it', () => {
+    expect(
+      issuesFor({ bg: 'wash', color: 'text-strong' }, { roles: { wash: 'accent-50', textStrong: '#222' } }),
+    ).toEqual([]);
+    const nested = {
+      type: 'Column',
+      theme: { roles: { wash: 'accent-50' } },
+      children: [{ type: 'Column', props: { bg: 'wash' } }],
+    };
+    expect(validateSemantic(nested, ctx()).errors.filter((e) => e.message.includes('role'))).toEqual([]);
+  });
+
+  it('is an error against a known theme that does not name it, and fine where it does', () => {
+    const judged = {
+      ...ctx(),
+      themeNames: { colors: new Set(['wash']), typeRoles: new Set<string>(), variants: new Map() },
+    };
+    expect(issuesFor({ bg: 'wash' }, undefined, judged)).toEqual([]);
+    const issues = issuesFor({ bg: 'gutter' }, undefined, judged);
+    expect(issues).toHaveLength(1);
+    expect(issues[0].severity).toBe('error');
+  });
+
+  it('leaves built-in roles, ramp steps, CSS colours and gradients alone', () => {
+    for (const bg of ['surface', 'accent-soft', 'teal-400', 'white', 'transparent', 'gradient-accent', '#123']) {
+      expect(issuesFor({ bg })).toEqual([]);
+    }
+  });
+});
+
 /**
  * `$if` in a value position is refused; `$if` in a handler position is the statement layer's one
  * conditional and must be let through.

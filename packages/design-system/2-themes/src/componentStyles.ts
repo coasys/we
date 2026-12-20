@@ -9,7 +9,14 @@
  * one (`'semibold'`, `'300'`, `'pill'`), a role name for a colour, otherwise raw CSS. Unknown words
  * pass through as CSS, so `'600'` and `'0.02em'` work without a token.
  */
-import { resolveBorderWidth, resolveFontFamily, safeBackdropFilter } from '@we/design-utils';
+import {
+  colourWords,
+  isBuiltInRole,
+  namedColourProblem,
+  resolveBorderWidth,
+  resolveFontFamily,
+  safeBackdropFilter,
+} from '@we/design-utils';
 import {
   animation,
   BORDER_SIDE_WORDS,
@@ -93,6 +100,18 @@ export const gradientValue = (value: string): string | undefined => {
 };
 const roleColor = (value: string): string =>
   LITERAL_COLOR.test(value.trim()) ? value.trim() : `var(--we-role-${kebab(value)})`;
+
+/**
+ * The colours a theme names for itself, dashed: every name in its `roles`, on either side and in its
+ * more-contrast block, that is not a built-in role and that a template could write.
+ */
+export function namedColours(theme: ThemeOverrides): Set<string> {
+  const names = new Set<string>();
+  for (const block of [theme, theme.light, theme.dark, theme.contrast?.more])
+    for (const name of Object.keys(block?.roles ?? {}))
+      if (!isBuiltInRole(name) && !namedColourProblem(name)) names.add(kebab(name));
+  return names;
+}
 
 /** The shape families a radius may name instead of a size, as the DS `r` prop accepts. */
 export const RADIUS_FAMILIES = ['control', 'surface', 'input', 'avatar', 'media'];
@@ -383,9 +402,10 @@ export function writeShadows(theme: ThemeOverrides, into: Record<string, string>
   if (!shadows) return;
   for (const step of Object.keys(shadow) as (keyof typeof shadow)[]) {
     const value = shadows[step];
-    if (value) into[`--we-shadow-${step}`] = value;
+    // Its colour may be a role or one of the theme's own colours by name: `'0 1px 3px gutter'`.
+    if (value) into[`--we-shadow-${step}`] = colourWords(value);
   }
-  if (shadows.surface) into['--we-theme-shadow'] = resolveShadow(shadows.surface);
+  if (shadows.surface) into['--we-theme-shadow'] = colourWords(resolveShadow(shadows.surface));
 }
 
 /**

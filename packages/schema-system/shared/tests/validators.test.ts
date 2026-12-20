@@ -231,8 +231,14 @@ describe('a node-scoped theme', () => {
     expect(errors.map((e) => e.message).join(' ')).toContain('glow');
   });
 
-  it('refuses a role name the token table does not define', () => {
-    expect(validateStructure(themed({ roles: { sparkle: '#fff' } })).valid).toBe(false);
+  it('takes a name the token table does not define as a colour of its own', () => {
+    expect(validateStructure(themed({ roles: { sparkle: '#fff', wash: 'accent-50' } })).valid).toBe(true);
+  });
+
+  it('refuses a colour name a template could not write, and a pin that is no colour', () => {
+    expect(validateStructure(themed({ roles: { navy: '#fff' } })).valid).toBe(false);
+    expect(validateStructure(themed({ roles: { 'teal-400': '#fff' } })).valid).toBe(false);
+    expect(validateStructure(themed({ roles: { sparkle: 'glittery' } })).valid).toBe(false);
   });
 
   it('refuses a value of the wrong type', () => {

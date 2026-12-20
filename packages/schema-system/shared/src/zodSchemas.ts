@@ -6,7 +6,6 @@ import {
   HEADING_LEVEL_KEYS,
   HEADING_LEVELS,
   PALETTE_HUES,
-  role,
   SURFACE_IMAGE_ROLES,
   THEME_SCALES,
   TYPE_ROLES,
@@ -144,8 +143,12 @@ const zThemeScales = z
   )
   .strict();
 
-// Role names come from the token table the runtime resolves them against, not from a restated list.
-const zThemeRole = z.enum(Object.keys(role) as [keyof typeof role, ...(keyof typeof role)[]]);
+/*
+  The built-in roles, and any other name a template could write: a colour the theme names for itself.
+  `themeProblems` refuses a name a template could not write (a CSS colour, a ramp position) and a pin
+  that is no colour, with the reason.
+*/
+const zThemeRoles = z.record(z.string().regex(/^[a-zA-Z][a-zA-Z0-9-]*$/), z.string().optional());
 
 /** Every parameter a theme has, without its sides — what a side may hold, and the base of the whole. */
 const themeParameterShape = {
@@ -185,7 +188,7 @@ const themeParameterShape = {
   polarity: z.enum(['light', 'dark']).optional(),
   lightnessFloor: z.string().optional(),
   lightnessCeiling: z.string().optional(),
-  roles: z.partialRecord(zThemeRole, z.string()).optional(),
+  roles: zThemeRoles.optional(),
   fontFamily: z.string().optional(),
   headingFontFamily: z.string().optional(),
   monoFontFamily: z.string().optional(),

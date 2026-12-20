@@ -36,6 +36,15 @@ import type { TextureSetting } from './texture';
 export type ThemeRole = RoleToken;
 
 /**
+ * A theme's role pins and its own colours, by name. The built-in roles are typed; any other name a
+ * template could write (lower-case words, dashed or camelCase, not a CSS colour, a ramp position or
+ * `gradient-…`) is a colour the theme adds, written as `--we-role-<name>` like the built-in ones, so
+ * it is re-pointed by a `tone` and scoped with the theme as they are. A name no theme around an
+ * element declares draws nothing there.
+ */
+export type ThemeRoles = Partial<Record<ThemeRole, string>> & { [name: string]: string | undefined };
+
+/**
  * The palette's settings: how vivid and how light its ten hues are as a set, and any one hue moved.
  *
  * As a group rather than ten settings per hue, because a palette is designed as a set — pastel,
@@ -292,9 +301,17 @@ export type ThemeOverrides = {
   lightnessFloor?: string;
   lightnessCeiling?: string;
 
-  // Semantic roles — pin individual role variables (--we-role-*) to any CSS color or var().
-  // Roles not listed keep their parametric default over the scale.
-  roles?: Partial<Record<ThemeRole, string>>;
+  /**
+   * Semantic roles: pin a role variable (`--we-role-*`) to a colour, and name the theme's own colours.
+   * Roles not listed keep their parametric default over the scale.
+   *
+   * A value is a colour as CSS writes it (`'#2e2848'`, `'oklch(…)'`, `'var(--we-role-page)'`), a ramp
+   * position (`'accent-50'`) or another role by name (`'text-muted'`, either spelling). A name that is
+   * not a built-in role is the theme's own colour — `{ textStrong: '#2e2848', gutter: '#4d576a', wash:
+   * 'accent-50' }` — and a template writes it, dashed, wherever it writes a role: `color: 'text-strong'`,
+   * `bg: 'wash'`, a border's colour, a gradient's stop, a ring. See `ThemeRoles`.
+   */
+  roles?: ThemeRoles;
 
   // Typography
   fontFamily?: string; // --we-font-family

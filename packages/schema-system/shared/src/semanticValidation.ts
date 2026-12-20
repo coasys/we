@@ -4,6 +4,7 @@ import {
   CSS_PROP_TO_VAR_SUFFIX,
   DS_PROP_VALUES,
   getKeysForLayers,
+  isNamedColourShape,
   layerKeyMap,
   radiusKeys,
   stateKeys,
@@ -21,6 +22,7 @@ import {
   walkExpr,
 } from '@we/expressions';
 import { queryProblems } from '@we/query';
+import { type ThemeNames, themeNames } from '@we/themes/themeProblems';
 import {
   borderWidths,
   isSizeStep,
@@ -216,6 +218,14 @@ export type ValidationContext = {
    * needs of a host — see {@link asBuiltIn}.
    */
   builtIn?: boolean;
+  /**
+   * The names the theme the template is worn in gives its own things — its colours, type roles and
+   * variants (`themeNames` in @we/themes) — when the caller knows that theme. A template is usually
+   * judged without one, since any theme may dress it: then a name that could be a theme's is a warning,
+   * and with one a name the theme does not give is an error, since it draws nothing. Names a `theme`
+   * on the node or an ancestor gives count either way.
+   */
+  themeNames?: ThemeNames;
 };
 
 // ── Constants ──────────────────────────────────────────────────────
@@ -760,6 +770,8 @@ export function buildValidationContext(data: ContextData): ValidationContext {
 
 interface WalkState {
   localScope: Set<string> | null; // null = no $localState in scope
+  /** What the `theme` on this node and its ancestors name for itself: colours, type roles, variants. */
+  themeNames?: ThemeNames;
   /**
    * Of those, the names contributed by `$queries` — which are read-only.
    *
@@ -1694,7 +1706,28 @@ function checkBranchSlot(
   walkNode(value, path, ctx, state, errors);
 }
 
-function updateLocalScope(n: Record<string, unknown>, state: WalkState): WalkState {
+/** Two sets of theme names as one: what either theme names. */
+function mergeThemeNames(a: ThemeNames | undefined, b: ThemeNames): ThemeNames {
+  if (!a) return b;
+  const variants = new Map(a.variants);
+  for (const [component, names] of b.variants)
+    variants.set(component, new Set([...(variants.get(component) ?? []), ...names]));
+  return {
+    colors: new Set([...a.colors, ...b.colors]),
+    typeRoles: new Set([...a.typeRoles, ...b.typeRoles]),
+    variants,
+  };
+}
+
+/** The names a `theme` written on the node gives, added to those of the themes around it. */
+function withNodeTheme(n: Record<string, unknown>, state: WalkState): WalkState {
+  const theme = n.theme;
+  if (!theme || typeof theme !== 'object' || Array.isArray(theme) || '$' in theme) return state;
+  return { ...state, themeNames: mergeThemeNames(state.themeNames, themeNames(theme)) };
+}
+
+function updateLocalScope(n: Record<string, unknown>, given: WalkState): WalkState {
+  const state = withNodeTheme(n, given);
   // Both live on the node itself (siblings of type/props/children), not inside props.
   const localState = n.$localState as Record<string, unknown> | undefined;
   /**
@@ -1861,11 +1894,22 @@ const ROLE_SPELLINGS = new Map(
 const COLOUR_PROPS = new Set(['bg', 'color', 'borderColor', 'fadeColor', 'bgImageTint', 'ring']);
 const BORDER_PROPS = new Set(['border', 'borderTop', 'borderRight', 'borderBottom', 'borderLeft']);
 
-/** Flag a role named in camelCase, wherever a colour can appear — including behind `$if`. */
-function checkColourValue(propName: string, value: unknown, path: string, errors: ValidationError[]): void {
+/**
+ * Flag a role named in camelCase, wherever a colour can appear — including behind `$if` — and a name
+ * that is no role and that no theme in reach gives as one of its own colours.
+ */
+function checkColourValue(
+  propName: string,
+  value: unknown,
+  path: string,
+  errors: ValidationError[],
+  ctx?: ValidationContext,
+  state?: WalkState,
+): void {
   // A colour computed by an expression is one of its string literals — `open ? 'accentSoft' : 'surface'`.
   if (isExpressionToken(value)) {
-    for (const literal of new Set(literalAnswers(value.$))) checkColourValue(propName, literal, path, errors);
+    for (const literal of new Set(literalAnswers(value.$)))
+      checkColourValue(propName, literal, path, errors, ctx, state);
     return;
   }
   if (typeof value === 'string') {
@@ -1880,9 +1924,48 @@ function checkColourValue(propName: string, value: unknown, path: string, errors
           `Use "${kebab}". As written it resolves to a CSS variable that does not exist, so nothing is painted.`,
         severity: 'error',
       });
+      return;
     }
-    return;
+    checkNamedColour(candidate.trim(), path, errors, ctx, state);
   }
+}
+
+/** The built-in roles, kebab-cased, for a nearest-name hint. */
+const ROLE_NAME_LIST = [...ROLE_SPELLINGS.values()];
+
+/**
+ * A colour named that is no built-in role: one a theme gives (`roles: { gutter: '#4d576a' }`), or a
+ * typo. A theme on the node or an ancestor, or the one the caller judges against, says which.
+ * Without one it may be either, and draws nothing under a theme that does not name it, so it is a
+ * warning; against a known theme that does not name it, it draws nothing, so it is an error.
+ */
+function checkNamedColour(
+  word: string,
+  path: string,
+  errors: ValidationError[],
+  ctx?: ValidationContext,
+  state?: WalkState,
+): void {
+  if (!isNamedColourShape(word)) return;
+  if (state?.themeNames?.colors.has(word) || ctx?.themeNames?.colors.has(word)) return;
+  const near = suggest(word, ROLE_NAME_LIST);
+  const hint = near ? ` Did you mean the role "${near}"?` : '';
+  if (ctx?.themeNames)
+    errors.push({
+      path,
+      message:
+        `"${word}" is no role, and the theme this is judged against names no colour "${word}", so it draws ` +
+        `nothing. Name it in the theme's roles, or write a role.${hint}`,
+      severity: 'error',
+    });
+  else
+    errors.push({
+      path,
+      message:
+        `"${word}" is no built-in role, so it draws only under a theme that names it in its roles ` +
+        `(roles: { "${word}": "#…" }); under any other theme it draws nothing.${hint}`,
+      severity: 'warning',
+    });
 }
 
 /**
@@ -2423,7 +2506,7 @@ function checkProps(
     checkValuePositionIf(propName, propValue, propPath, propTypes, errors);
 
     if (COLOUR_PROPS.has(propName) || BORDER_PROPS.has(propName)) {
-      checkColourValue(propName, propValue, propPath, errors);
+      checkColourValue(propName, propValue, propPath, errors, ctx, state);
     }
     checkSpaceValue(propName, propValue, propPath, errors);
     checkRadiusValue(propName, propValue, propPath, errors);

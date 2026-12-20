@@ -36,6 +36,7 @@ import {
   resolveFontWeight,
   resolveLineHeight,
   resolveOpacity,
+  resolveRing,
   safeBackdropFilter,
   safeClip,
   safeFilter,
@@ -874,10 +875,10 @@ function updateCustomVars(
   }
 
   setProperty(el, `${prefix}shadow`, props.shadow ? tokenVar('shadow', props.shadow) : undefined);
-  setProperty(el, `${prefix}ring`, props.ring ?? undefined);
+  setProperty(el, `${prefix}ring`, props.ring ? resolveRing(props.ring) : undefined);
   // Compose box-shadow from shadow + ring (both are optional, comma-separated when both present)
   const shadowVal = props.shadow ? tokenVar('shadow', props.shadow) : undefined;
-  const ringVal = props.ring ?? undefined;
+  const ringVal = props.ring ? resolveRing(props.ring) : undefined;
   /*
     A state that adds a ring and says nothing about the shadow keeps the shadow the element rests
     with, as a separate layer. Writing the ring alone replaced it: a raised card lost its elevation

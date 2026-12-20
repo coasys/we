@@ -6,11 +6,14 @@ import {
   contrastRatio,
   type Gamut,
   gradientColours,
+  isBuiltInRole,
   maxChromaFor,
+  namedColourProblem,
   oklchToRgb,
   parseColor,
   type Rgba,
   rgbToOklch,
+  roleValueCss,
 } from '@we/design-utils';
 import type { ChromaticFamily, ColorHueToken, ColorLightnessToken, PaletteHue } from '@we/tokens';
 import {
@@ -37,6 +40,7 @@ import {
 
 import {
   GRADIENT_NAME,
+  namedColours,
   writeComponentOverrides,
   writeMotion,
   writeScales,
@@ -480,11 +484,18 @@ export function themeParametersToStyle(overrides: ThemeOverrides): Record<string
   // a problem writes none, so a root carries a layer only when there is something to draw in it.
   Object.assign(style, textureVars(theme.texture));
 
-  // Semantic roles → pin individual --we-role-* variables. Roles not listed keep
-  // their parametric defaults over the scale (declared in the tokens CSS).
+  /*
+    Semantic roles → pin individual --we-role-* variables. Roles not listed keep their parametric
+    defaults over the scale (declared in the tokens CSS). A name that is no built-in role is a colour
+    the theme adds, written the same way, so a template's `bg: 'wash'` reads it. A value may name a
+    role, one of the theme's own colours or a ramp position (`roleValueCss`).
+  */
   if (theme.roles) {
+    const named = namedColours(theme);
     for (const [role, value] of Object.entries(theme.roles)) {
-      if (value !== undefined) style[roleVar(role as ThemeRole)] = String(value);
+      if (value === undefined) continue;
+      if (!isBuiltInRole(role) && namedColourProblem(role)) continue;
+      style[roleVar(role as ThemeRole)] = roleValueCss(String(value), named);
     }
   }
 

@@ -1,0 +1,151 @@
+/**
+ * What a theme names for itself, drawn: its own colours, written as `applyThemeVars` writes an
+ * installed theme and read off the elements that name them, so each test covers the writer, the
+ * resolver and the component between them.
+ */
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+
+import { chromePath } from '@we/e2e/env';
+import { build } from 'esbuild';
+import { type Browser, chromium, type Page } from 'playwright-core';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
+const ROOT = path.resolve(import.meta.dirname, '..');
+
+let browser: Browser;
+let page: Page;
+
+beforeAll(async () => {
+  const bundle = await build({
+    stdin: {
+      contents: [
+        "export * from './src/index.ts';",
+        "export { applyThemeVars, clearThemeVars } from '../2-themes/src/themeStyles.ts';",
+      ].join('\n'),
+      resolveDir: ROOT,
+      loader: 'ts',
+    },
+    absWorkingDir: ROOT,
+    bundle: true,
+    write: false,
+    format: 'iife',
+    globalName: 'WE',
+    define: { 'process.env.NODE_ENV': '"production"', 'import.meta.env.DEV': 'false' },
+    loader: { '.css': 'text', '.svg': 'text' },
+    logLevel: 'error',
+  });
+  browser = await chromium.launch({ executablePath: chromePath() });
+  page = await browser.newPage({ viewport: { width: 800, height: 600 } });
+  await page.setContent('<!doctype html><html><body style="margin:0;font:14px sans-serif"></body></html>');
+  await page.addScriptTag({ content: bundle.outputFiles[0].text });
+  const tokens = path.resolve(ROOT, '../1-tokens/dist/css');
+  for (const sheet of ['font', 'size', 'space', 'component', 'border', 'color', 'shadow']) {
+    await page.addStyleTag({ content: readFileSync(path.join(tokens, `${sheet}.css`), 'utf8') });
+  }
+  await page.addStyleTag({ content: ':root { --we-theme-state-duration: 0s; }' });
+});
+
+afterAll(async () => {
+  await browser?.close();
+});
+
+/**
+ * Apply `theme` to the document, draw `markup`, and read `props` from the element `select` names, or
+ * from its part `part` where it has a shadow root and one is given.
+ */
+async function read(
+  markup: string,
+  theme: Record<string, unknown>,
+  props: string[],
+  select = 'body > :first-child',
+  part?: string,
+): Promise<Record<string, string>> {
+  return (await page.evaluate(`(async () => {
+    const root = document.documentElement;
+    WE.clearThemeVars(root);
+    root.removeAttribute('style');
+    WE.applyThemeVars(root, ${JSON.stringify(theme)}, { crossFade: false });
+    document.body.innerHTML = ${JSON.stringify(markup)};
+    for (const el of document.body.querySelectorAll('*')) await el.updateComplete;
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r())));
+    const el = document.querySelector(${JSON.stringify(select)});
+    const target = ${JSON.stringify(part ?? null)} ? el.shadowRoot.querySelector('[part=' + ${JSON.stringify(part ?? '')} + ']') : el;
+    const cs = getComputedStyle(target);
+    return Object.fromEntries(${JSON.stringify(props)}.map((p) => [p, cs.getPropertyValue(p)]));
+  })()`)) as Record<string, string>;
+}
+
+describe("a theme's own colours", () => {
+  const theme = {
+    roles: { textStrong: 'rgb(46, 40, 72)', gutter: 'rgb(77, 87, 106)', wash: 'textStrong', tint: 'accent-50' },
+  };
+
+  it('draw wherever a template names a colour: words, a fill, a border, a ring, a gradient', async () => {
+    const text = await read('<we-text color="text-strong">Words</we-text>', theme, ['color'], 'we-text', 'base');
+    expect(text.color).toBe('rgb(46, 40, 72)');
+    const fill = await read('<we-text bg="gutter">x</we-text>', theme, ['background-color'], 'we-text', 'base');
+    expect(fill['background-color']).toBe('rgb(77, 87, 106)');
+    const edge = await read(
+      '<we-text border="1px solid gutter">x</we-text>',
+      theme,
+      ['border-top-color'],
+      'we-text',
+      'base',
+    );
+    expect(edge['border-top-color']).toBe('rgb(77, 87, 106)');
+    const ring = await read('<we-text ring="0 0 0 2px wash">x</we-text>', theme, ['box-shadow'], 'we-text', 'base');
+    expect(ring['box-shadow']).toContain('rgb(46, 40, 72)');
+    // A gradient's stops, in the theme's own gradients.
+    const wash = await read(
+      '<we-text bg="gradient-band">x</we-text>',
+      { ...theme, gradients: { band: 'linear-gradient(gutter, wash)' } },
+      ['background-image'],
+      'we-text',
+      'base',
+    );
+    expect(wash['background-image']).toBe('linear-gradient(rgb(77, 87, 106), rgb(46, 40, 72))');
+  });
+
+  it('take a ramp position, and colour a type role and a component', async () => {
+    const tint = await read('<we-text bg="tint">x</we-text>', theme, ['background-color'], 'we-text', 'base');
+    const step = await read('<we-text bg="accent-50">x</we-text>', theme, ['background-color'], 'we-text', 'base');
+    expect(tint['background-color']).toBe(step['background-color']);
+    const caption = await read(
+      '<we-text variant="caption">x</we-text>',
+      { ...theme, typeStyles: { caption: { color: 'gutter' } } },
+      ['color'],
+      'we-text',
+      'base',
+    );
+    expect(caption.color).toBe('rgb(77, 87, 106)');
+    const badge = await read(
+      '<we-badge>New</we-badge>',
+      { ...theme, components: { badge: { fill: 'wash' } } },
+      ['background-color'],
+      'we-badge',
+      'base',
+    );
+    expect(badge['background-color']).toBe('rgb(46, 40, 72)');
+  });
+
+  it('follow a tone where they are stated as a role', async () => {
+    const toned = { roles: { wash: 'accent' } };
+    const plain = await read('<we-text bg="accent">x</we-text>', toned, ['background-color'], 'we-text', 'base');
+    const inTone = await read(
+      '<div tone="danger"><we-text tone="danger" bg="wash">x</we-text></div>',
+      toned,
+      ['background-color'],
+      'we-text',
+      'base',
+    );
+    const danger = await read('<we-text bg="danger">x</we-text>', toned, ['background-color'], 'we-text', 'base');
+    expect(inTone['background-color']).toBe(danger['background-color']);
+    expect(inTone['background-color']).not.toBe(plain['background-color']);
+  });
+
+  it('draw nothing where no theme names them', async () => {
+    const none = await read('<we-text bg="gutter">x</we-text>', {}, ['background-color'], 'we-text', 'base');
+    expect(none['background-color']).toBe('rgba(0, 0, 0, 0)');
+  });
+});

@@ -135,11 +135,16 @@ describe('named tokens of a scale', () => {
     expect(spy).toHaveBeenCalledOnce();
   });
 
-  it('still reports a colour name the scale does not have', () => {
+  /*
+    A colour name no role has may be one a theme names for itself (`roles: { blackish: '#111' }`), so
+    it resolves as a role and is not reported here: a report would fire on correct templates. The
+    template validator says when no theme in reach declares it.
+  */
+  it("reads a colour name the scale does not have as a theme's own colour", () => {
     const spy = warn();
 
-    expect(tokenVar('color', 'blackish')).toBe('var(--we-color-blackish)');
-    expect(spy).toHaveBeenCalledOnce();
+    expect(tokenVar('color', 'blackish')).toBe('var(--we-role-blackish)');
+    expect(spy).not.toHaveBeenCalled();
   });
 
   /*
