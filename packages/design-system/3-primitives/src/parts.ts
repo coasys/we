@@ -34,6 +34,7 @@ export const PUBLIC_PARTS: Record<string, readonly string[]> = {
     'time',
   ],
   'we-divider': ['base'],
+  'we-docked-drawer': ['base'],
   'we-drawer': ['backdrop', 'base', 'close-button'],
   'we-drop-zone': ['base', 'hint'],
   'we-file-upload': ['base', 'file-list', 'file-item', 'remove', 'error'],
