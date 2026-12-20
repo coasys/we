@@ -15,7 +15,7 @@
 5. `compileManifest` turns an `EntityManifest` into `Ad4mModel` classes through AD4M's own decorators (`@Model`, `@Property`, `@Flag`, `@HasMany`, `@HasOne`). `toNeutralManifest` projects manifest entries back to a neutral `EntityManifest`.
 6. `getForeignShacl` and `buildEntityClasses` read another app's SHACL and build classes for it.
 7. `createAd4mQueryAdapter` declares `ad4mCapabilities`. A `compute-up` gap is refused on this path, as `unsupported` is. A relation-path or projection sort without a `limit` is `degraded`.
-8. `createAd4mShapeStore` keeps a space's own shapes as SHACL plus annotation links (`shapeCodec.ts`).
+8. `createAd4mShapeStore` keeps a space's own shapes as SHACL plus annotation links (`shapeCodec.ts`), read back with one `shapes(…, { links: true })` call.
 
 </details>
 

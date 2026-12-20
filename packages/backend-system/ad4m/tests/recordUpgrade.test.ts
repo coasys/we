@@ -10,6 +10,7 @@ import * as entities from '../src/entities';
 import { compileManifest } from '../src/manifestCompiler';
 import { createAd4mShapeStore } from '../src/nativeShapes';
 import { createAd4mRecordUpgradePort } from '../src/recordUpgrade';
+import { shapeNodes } from '../src/shapeCodec';
 import fixture from './fixtures/shapeBeforeRdfTypes.json';
 
 const RDF_TYPE = 'http://www.w3.org/1999/02/22-rdf-syntax-ns#type';
@@ -31,22 +32,22 @@ function setup() {
     links.push({ data, author, timestamp, status });
   const perspective = {
     uuid: 'space',
-    shapes: async () =>
-      [...registered.values()].map((shape) => ({ name: '', shape: SHACLShape.fromJSON(shape.toJSON()), hash: '' })),
+    shapes: async (names?: string[], options?: { links?: boolean }) =>
+      [...registered.values()]
+        .filter((shape) => !names || names.includes(shape.targetClass!))
+        .map((shape) => {
+          const nodes = new Set(shapeNodes(shape));
+          return {
+            name: '',
+            shape: SHACLShape.fromJSON(shape.toJSON()),
+            hash: '',
+            ...(options?.links ? { links: links.filter((l) => nodes.has(l.data.source)) } : {}),
+          };
+        }),
     get: async (q: { source?: string; predicate?: string }) =>
       links.filter(
         (l) => (!q.source || l.data.source === q.source) && (!q.predicate || l.data.predicate === q.predicate),
       ),
-    /** The shape store's `VALUES ?s { <a> <b> } ?s ?p ?o` read: the (node, predicate) pairs on those nodes. */
-    querySparql: async (query: string) => {
-      const nodes = new Set([...query.matchAll(/<([^>]+)>/g)].map((m) => m[1]));
-      const pairs = new Map(
-        links
-          .filter((l) => nodes.has(l.data.source))
-          .map((l) => [`${l.data.source}\u0000${l.data.predicate}`, { s: l.data.source, p: l.data.predicate }]),
-      );
-      return [...pairs.values()];
-    },
     addLinks: async (next: Data[], status = 'shared') => {
       writes.push({ size: next.length, status });
       for (const { source, predicate, target } of next)

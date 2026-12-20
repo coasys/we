@@ -750,9 +750,9 @@ A space open registers once: \`installSpace(dataset, moduleSchemas)\` sends WE's
 modules' models in one \`registerShapes\` call (after one marker read). Do not register a model of your
 own on the current dataset: every \`SPACE_MODELS\` model is in already, and each extra call costs a round
 trip. Use \`schemas.ensure\` only for a dataset the switch did not register, or a model that is not in
-\`SPACE_MODELS\`. Read a shape's annotation
-links by predicate for all shapes at once (\`readAnnotations\` in \`nativeShapes.ts\`), never one
-\`get\` per shape node.
+\`SPACE_MODELS\`. Read shapes with their
+links (own, annotations and other software's) in one \`shapes(…, { links: true })\` call
+(\`readClasses\` in \`nativeShapes.ts\`), never a \`get\` or a SPARQL read per shape node.
 `;
 
 /** Where Solid and the Lit primitives meet. */

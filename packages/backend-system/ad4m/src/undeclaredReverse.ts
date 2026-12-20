@@ -124,10 +124,10 @@ export interface LinkPair {
 }
 
 /** A term that can be written as `<…>` in SPARQL: a scheme, and none of the characters an IRI refuses. */
-export const IRI_TERM = /^[A-Za-z][A-Za-z0-9+.-]*:[^\s<>"{}|\\^`]*$/;
+const IRI_TERM = /^[A-Za-z][A-Za-z0-9+.-]*:[^\s<>"{}|\\^`]*$/;
 
 /** How many ends go into one lookup, so a page of thousands is several short queries, not one long one. */
-export const LINK_BATCH = 300;
+const LINK_BATCH = 300;
 
 /**
  * The links through `predicate` ending at one of `ids`, looked up by their ends. An id or a predicate
