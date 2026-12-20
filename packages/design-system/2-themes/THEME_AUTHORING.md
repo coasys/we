@@ -344,7 +344,10 @@ inputs only; `inputPadding` and `inputRadius` (step 5) change every field, a sel
 corner included, and `select`'s own `padding` changes selects only. A field's `height` is shared on
 purpose: `input.height` sets every field's, and a select's or a textarea's own goes ahead of it. A
 textarea's `height` is one row's, the floor it starts from, and its `lineHeight` is the leading its
-text is set in.
+text is set in. A select's and a picker's own `fill`, `border`, `borderWidth`, `radius` and `shadow`,
+and their states, are drawn on the field you see, once: `select.borderWidth: '2px'` is a 2px edge on
+a field of the usual height. A field's `disabled` keys reach it whenever it is disabled, its
+`border` included, and a disabled field takes no hover look.
 
 A `border` colour or a `borderWidth` on a component that draws no border of its own (a badge, a
 solid button) draws one, solid unless `borderStyle` says otherwise. In `sizes` they only restate a

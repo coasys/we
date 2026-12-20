@@ -62,8 +62,12 @@ describe('fieldSurface is the one definition', () => {
     const css = cssTextOf(ctor);
     // The whole block, verbatim — Lit inlines an interpolated CSSResult's text, so a component that
     // called the function has it character for character, and one that reimplemented it does not.
+    // The box that is the control's own field reads the control's theme keys; any other reads the family's.
+    const component = (_name as string).slice('we-'.length);
     for (const part of parts) {
-      const drawn = [fieldSurface(part), fieldSurface(part, ':focus-within')].map((r) => declarations(r.cssText));
+      const drawn = [undefined, component]
+        .flatMap((c) => [fieldSurface(part, ':focus-visible', c), fieldSurface(part, ':focus-within', c)])
+        .map((r) => declarations(r.cssText));
       expect(drawn.some((text) => css.includes(text))).toBe(true);
     }
   });
@@ -126,6 +130,7 @@ describe('every field answers the pointer', () => {
   // had no hover rule at all, leaving it the only field in the family that did not respond. The
   // claim and the code now agree.
   it.each(PART_PAINTED)('%s changes fill on hover, not the edge alone', (_name, ctor) => {
-    expect(cssTextOf(ctor)).toContain('background: var(--we-role-field-hover)');
+    // Behind the control's own hover key, where its field reads one.
+    expect(cssTextOf(ctor)).toMatch(/background: (var\(--we-[a-z-]+-hover-fill, ){0,2}var\(--we-role-field-hover\)/);
   });
 });

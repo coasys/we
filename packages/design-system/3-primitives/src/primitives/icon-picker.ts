@@ -128,7 +128,7 @@ const styles = css`
   }
 
   /* After the reset above, never before it: all:unset clears border, radius and background. */
-  ${fieldSurface("[part='trigger']")}
+  ${fieldSurface("[part='trigger']", ':focus-visible', 'icon-picker')}
 
   [part='preview-icon'] {
     display: flex;

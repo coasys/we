@@ -227,6 +227,13 @@ export interface ComponentCascade {
    * it is still a raised surface. See SURFACE_IMAGE_ROLES in @we/tokens.
    */
   surfaceImage?: SurfaceImageRole;
+  /**
+   * The field the component draws is a part inside its base (a select's input wrapper, a picker's
+   * trigger), painted by `fieldSurface`, which reads the component's theme keys for it: fill, border,
+   * radius, shadow and their states. The base then takes none of them, or a theme's
+   * `select.borderWidth` drew a second border round the field and made it taller by twice the width.
+   */
+  fieldPart?: boolean;
 }
 
 /**
@@ -334,6 +341,7 @@ const COMPONENT_CASCADE: Record<string, ComponentCascade> = {
     paddingGroup: '--we-theme-input-padding',
     paddingDefault: '0 var(--we-space-200) 0 var(--we-space-300)',
     nativePadding: true,
+    fieldPart: true,
   },
   'number-input': {
     typeRole: 'body',
@@ -348,6 +356,7 @@ const COMPONENT_CASCADE: Record<string, ComponentCascade> = {
     radiusDefault: 'var(--we-radius-300)', // Explicit: wrapper — no r in DEFAULT_PROPS
     paddingGroup: '--we-theme-input-padding',
     paddingDefault: '0', // Explicit: wrapper div — inner parts own their own padding
+    fieldPart: true,
   },
   'color-picker': {
     radiusGroup: '--we-theme-input-radius',
@@ -358,7 +367,9 @@ const COMPONENT_CASCADE: Record<string, ComponentCascade> = {
   'icon-picker': {
     radiusGroup: '--we-theme-input-radius',
     radiusDefault: 'var(--we-radius-300)', // Explicit: wrapper — no r in DEFAULT_PROPS
+    fieldPart: true,
   },
+  'location-picker': { fieldPart: true },
   'file-upload': {
     radiusGroup: '--we-theme-input-radius',
     // A drop zone, so it is as tall as a textarea and capped for the same reason.
@@ -1259,6 +1270,18 @@ const BORDER_SIDES = ['Top', 'Right', 'Bottom', 'Left'] as const;
 const BORDER_SIDE_SUFFIXES = new Map(BORDER_SIDES.map((side) => [`border-${side.toLowerCase()}`, side]));
 
 /**
+ * The keys a component whose field is an inner part (`fieldPart`) paints on that part rather than on
+ * its base: the fill, the shadow and the border. `fieldSurface` reads the component's keys for them.
+ */
+const FIELD_PART_SUFFIXES = new Set([
+  'bg',
+  'box-shadow',
+  'border-color',
+  'border-width',
+  ...BORDER_SIDE_SUFFIXES.keys(),
+]);
+
+/**
  * A side of a border the theme gives a component that draws none of its own.
  *
  * It draws when the theme asks for it: `components.<name>.borderStyle` (or its variant's) says how,
@@ -1362,8 +1385,11 @@ function applyComponentTheme(
   const variant = typeof own === 'string' && own !== '' ? own : null;
   const role = roleFor(componentName, variant);
   const staticRole = roleFor(componentName, null);
+  // A field drawn by an inner part takes its fill, shadow and border there (see `fieldPart`).
+  const fieldPart = COMPONENT_CASCADE[componentName]?.fieldPart === true;
   for (const key of THEMED_KEYS) {
     if (key.explicit(raw)) continue;
+    if (fieldPart && FIELD_PART_SUFFIXES.has(key.suffix)) continue;
     const value = key.value(props);
     /*
       A value the component's selected look chose reads the theme's `selected` keys, and never the
@@ -1410,6 +1436,7 @@ function applyComponentTheme(
     if (resting === undefined) continue;
     setProperty(el, `--we-${componentName}-${key.suffix}`, resting);
   }
+  if (fieldPart) return;
   themeFillImage(el, componentName, variant, raw);
   const border =
     props.border && raw.border === undefined && !hasOwnSide(raw) && !hasOwnSide(props) && borderParts(props.border);
@@ -1647,12 +1674,13 @@ export function updateAllCustomVars(
   let hasState = false;
   ELEMENT_STATES.forEach((state) => {
     const stateProps = props[`${state}Props`] ?? (state === 'current' && props.current ? CURRENT_LOOK : undefined);
+    const given = state === 'disabled' ? withDisabledBorder(el, props, stateProps) : stateProps;
     // State props are always treated as explicit — no DEFAULT_PROPS fill state blocks.
-    if (stateProps && typeof stateProps === 'object') {
+    if (given && typeof given === 'object') {
       hasState = true;
-      updateCustomVars(el, componentName, withBoxSidesFilled(stateProps, [props]), undefined, state);
-      syncStateBorderSides(el, componentName, state, stateProps, props);
-      applyComponentStateTheme(el, componentName, state, stateProps, rawExplicitProps, selected, props, chosenState);
+      updateCustomVars(el, componentName, withBoxSidesFilled(given, [props]), undefined, state);
+      syncStateBorderSides(el, componentName, state, given, props);
+      applyComponentStateTheme(el, componentName, state, given, rawExplicitProps, selected, props, chosenState);
     }
   });
   /*
@@ -1684,6 +1712,27 @@ export function updateAllCustomVars(
   el.toggleAttribute(STATES_ATTR, hasState);
   el.toggleAttribute(TIERS_ATTR, hasTier);
   markStateFlags(el, props);
+}
+
+/**
+ * The disabled state of an element that can be disabled and draws a border at rest, with that border
+ * restated in it where the state says nothing of it.
+ *
+ * A theme's state key reaches a colour the component changes in that state (see
+ * `applyComponentStateTheme`), and a field changes nothing about its edge when disabled, so
+ * `input.disabled.border` had nothing to stand in front of. Restated, the disabled edge is the resting
+ * one until the theme says otherwise.
+ */
+function withDisabledBorder(
+  el: HTMLElement,
+  props: Partial<DesignSystemProps>,
+  stateProps: Partial<DesignSystemProps> | undefined,
+): Partial<DesignSystemProps> | undefined {
+  if (!('disabled' in el) || typeof props.border !== 'string') return stateProps;
+  const parts = borderParts(props.border);
+  const own = stateProps && (stateProps.border ?? stateProps.borderColor ?? stateProps.borderWidth);
+  if (!parts || own !== undefined) return stateProps;
+  return { ...stateProps, borderColor: parts.color, borderWidth: parts.width };
 }
 
 /**
@@ -1857,6 +1906,7 @@ export function getStaticDSStyles(
   // Build per-component visual and flex specs with cascade fallbacks where applicable.
   // The component tier for the keys a theme can set per component: its own value, then its role.
   const themed = (spec: PropSpec): PropSpec => {
+    if (cascade?.fieldPart && FIELD_PART_SUFFIXES.has(spec[1])) return spec;
     const chain = spec.length === 2 ? staticThemeChain(componentName, spec[1]) : undefined;
     return chain ? [spec[0], spec[1], chain] : spec;
   };
@@ -2034,6 +2084,17 @@ export function getStaticDSStyles(
               ? focusSelector(`[part='base']`, `:not(:disabled):not([aria-disabled='true'])`)
               : `[part='base']:${state}:not(:disabled):not([aria-disabled='true'])`;
         /*
+          The rule's selector, its host given as the attributes it must carry ('' for any element,
+          `[data-we-states]` for the gated rule). A disabled element is one whose base is disabled or
+          whose host is: a field's base is a `div` wrapping the native control, which `:disabled`
+          never matches, so a theme's `input.disabled.fill` never reached a disabled input. And a host
+          that is disabled takes no hover, press or focus look, whatever its base is.
+        */
+        const under = (attrs: string) =>
+          state === 'disabled'
+            ? `:host${attrs ? `(${attrs})` : ''} [part='base']:where(${state_}), :host(${attrs}[disabled]) [part='base']`
+            : `:host(${attrs}:not([disabled])) [part='base']:where(${state_})`;
+        /*
           How a state arrives stays in the base layer, ungated. The transition into a state is part of
           every element that has one — the resting rule's is `0s` so departures snap, and this is the
           one that gives arrivals their 50ms — so it cannot wait for the element to carry state props.
@@ -2053,15 +2114,17 @@ export function getStaticDSStyles(
         */
         const added = (cssProp: string, varSuffix: string) =>
           `${cssProp}: var(${sp}${varSuffix}, var(${componentThemeVar(componentName, `${state}-${ADDED_STATE_KEYS[varSuffix]}`)}, revert-layer));`;
-        const addedSpecs = l.has('visual') ? baseSpecs.filter(([, varSuffix]) => varSuffix in ADDED_STATE_KEYS) : [];
+        // A field drawn by an inner part takes its state fill and shadow there (see `fieldPart`).
+        const isAdded = (varSuffix: string) =>
+          varSuffix in ADDED_STATE_KEYS && !(cascade?.fieldPart && FIELD_PART_SUFFIXES.has(varSuffix));
+        const addedSpecs = l.has('visual') ? baseSpecs.filter(([, varSuffix]) => isAdded(varSuffix)) : [];
         const stateDecls = baseSpecs
           .map(([cssProp, varSuffix]) =>
-            varSuffix in ADDED_STATE_KEYS ? added(cssProp, varSuffix) : variantDecls(sp, [[cssProp, varSuffix]]),
+            isAdded(varSuffix) ? added(cssProp, varSuffix) : variantDecls(sp, [[cssProp, varSuffix]]),
           )
           .join(' ');
-        if (addedSpecs.length > 0)
-          rules.push(`:host [part='base']:where(${state_}) { ${addedSpecs.map(([c, v]) => added(c, v)).join(' ')} }`);
-        rules.push(`:host([${STATES_ATTR}]) [part='base']:where(${state_}) { ${stateDecls} }`);
+        if (addedSpecs.length > 0) rules.push(`${under('')} { ${addedSpecs.map(([c, v]) => added(c, v)).join(' ')} }`);
+        rules.push(`${under(`[${STATES_ATTR}]`)} { ${stateDecls} }`);
       }
 
       if (rules.length > 0) states.push(`@layer we-state-${state} { ${rules.join(' ')} }`);

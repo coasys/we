@@ -56,7 +56,8 @@ describe('state precedence', () => {
 
   it('matches state rules only on an element that carries state props', () => {
     const hover = css.split('\n').find((line) => line.startsWith('@layer we-state-hover'));
-    expect(hover).toContain(`:host([${STATES_ATTR}]) [part='base']:where(`);
+    // And never on one that is disabled, whatever its base is.
+    expect(hover).toContain(`:host([${STATES_ATTR}]:not([disabled])) [part='base']:where(`);
     expect(hover).toContain(`:host([${STATES_ATTR}]:hover)`);
   });
 });

@@ -45,7 +45,7 @@ const styles = css`
     Focus-within, since the focusable thing is the display input inside this wrapper — the same shape
     we-select has, and for the same reason: the ring follows the caret rather than waiting for Tab.
   */
-  ${fieldSurface("[part='input-wrapper']", ':focus-within')}
+  ${fieldSurface("[part='input-wrapper']", ':focus-within', 'date-picker')}
 
   [part='clear'] {
     all: unset;

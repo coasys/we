@@ -1,4 +1,10 @@
-import { type ComponentSizeName, componentSizeVar, componentThemeVar, FOCUS_RING_BEYOND_BORDER } from '@we/tokens';
+import {
+  componentChain,
+  type ComponentSizeName,
+  componentSizeVar,
+  componentThemeVar,
+  FOCUS_RING_BEYOND_BORDER,
+} from '@we/tokens';
 import { css, type CSSResult, unsafeCSS } from 'lit';
 
 /**
@@ -73,24 +79,42 @@ export function fieldHeight(component: string, size: ComponentSizeName): string 
 
 export const FIELD_RADIUS = unsafeCSS('var(--we-theme-input-radius, var(--we-radius-300))');
 
+/**
+ * @param component The component whose theme keys the box reads (`components.select.borderWidth`,
+ *                  `.fill`, `.radius`, `.shadow` and their `hover`, `focus` and `disabled` states),
+ *                  ahead of the field family's. A component whose field is this part is marked
+ *                  `fieldPart` in the cascade, so its base takes none of them. Omitted for a box
+ *                  that is a field inside a component rather than the component's own (a date
+ *                  picker's time input), which reads the family alone.
+ */
 export function fieldSurface(
   part: string,
   focusWith: ':focus-visible' | ':focus-within' = ':focus-visible',
+  component?: string,
 ): CSSResult {
   const box = unsafeCSS(part);
   const focus = unsafeCSS(`${part}${focusWith}`);
   const stateTransition = unsafeCSS('var(--we-theme-state-duration, var(--we-transition-100, 50ms)) ease-out');
+  // The component's key, then `fallback`; the fallback alone for a box that is no component's own.
+  const key = (name: string, fallback: string) =>
+    unsafeCSS(component ? componentChain(component, name, null, fallback) : fallback);
+  const fill = 'var(--we-role-field)';
+  const border = 'var(--we-role-field-border)';
+  const width = 'var(--we-border-width, 1px)';
 
   return css`
     ${box} {
-      border: var(--we-border-width, 1px) solid var(--we-role-field-border);
-      border-radius: ${FIELD_RADIUS};
-      background: var(--we-role-field);
+      border-width: ${key('borderWidth', width)};
+      border-style: ${key('borderStyle', 'solid')};
+      border-color: ${key('border', border)};
+      border-radius: ${component ? key('radius', String(FIELD_RADIUS)) : FIELD_RADIUS};
+      background: ${key('fill', fill)};
+      box-shadow: ${key('shadow', 'none')};
     }
 
     ${box}:hover:not([disabled]) {
-      background: var(--we-role-field-hover);
-      border-color: var(--we-role-field-border-hover);
+      background: ${key('hover-fill', 'var(--we-role-field-hover)')};
+      border-color: ${key('hover-border', 'var(--we-role-field-border-hover)')};
       transition:
         background-color ${stateTransition},
         border-color ${stateTransition};
@@ -101,13 +125,26 @@ export function fieldSurface(
       into and then left would otherwise drop to its resting fill with the ring still on it.
     */
     ${focus} {
-      background: var(--we-role-field-hover);
-      border-color: var(--we-ring-color);
+      background: ${key('focus-fill', 'var(--we-role-field-hover)')};
+      border-color: ${key('focus-border', 'var(--we-ring-color)')};
       box-shadow: ${unsafeCSS(FOCUS_RING_BEYOND_BORDER)};
       /* Both properties travel together or the ring pops in over an edge that is still moving. */
       transition:
         border-color ${stateTransition},
         box-shadow ${stateTransition};
+    }
+
+    /*
+      Disabled is the host's: the box is a wrapper or a trigger, and the component's disabled keys
+      are read here, each falling back to the box at rest. The fade is the host's, as on every
+      primitive (see shared/styles.ts).
+    */
+    :host([disabled]) ${box} {
+      background: ${key('disabled-fill', String(key('fill', fill)))};
+      border-color: ${key('disabled-border', String(key('border', border)))};
+      border-width: ${key('disabled-borderWidth', String(key('borderWidth', width)))};
+      color: ${key('disabled-text', 'inherit')};
+      box-shadow: ${key('disabled-shadow', String(key('shadow', 'none')))};
     }
   `;
 }

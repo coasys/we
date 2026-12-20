@@ -121,7 +121,7 @@ const styles = css`
     Focus-within rather than focus-visible: the focusable thing is the native input inside this
     wrapper, and the ring has to follow the caret whether it was reached by click or by Tab.
   */
-  ${fieldSurface("[part='input-wrapper']", ':focus-within')}
+  ${fieldSurface("[part='input-wrapper']", ':focus-within', 'select')}
 
   /* The room between the words and the caret. The field's own inset is the wrapper's padding. */
   input[part='native'] {
