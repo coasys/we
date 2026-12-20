@@ -438,6 +438,23 @@ describe('expressions sitting directly in a children array', () => {
   });
 });
 
+describe('a node in a slot', () => {
+  it('takes slot beside its props, on any element', () => {
+    for (const type of ['we-shape', 'we-icon', 'Row']) {
+      expect(messages({ type: 'we-button', children: [{ type, slot: 'start', props: {} }] }, 'warning')).toEqual([]);
+    }
+  });
+
+  it('says where slot goes when it is written in props, on any element', () => {
+    for (const type of ['we-shape', 'we-icon', 'Row']) {
+      const warnings = messages({ type: 'we-button', children: [{ type, props: { slot: 'start' } }] }, 'warning');
+      expect(warnings).toEqual([
+        `"slot" is the node's, not a prop: write it beside "props", as { "type": "${type}", "slot": "start", "props": { … } }`,
+      ]);
+    }
+  });
+});
+
 describe('breakpoint tiers', () => {
   it('accepts the tier bags on any component, layout-only ones included', () => {
     // They are not a DS *layer* — a layer answers "which kinds of property does this element

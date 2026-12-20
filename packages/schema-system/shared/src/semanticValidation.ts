@@ -2587,6 +2587,20 @@ function checkProps(
       to say so, whatever the row was meant to look like.
     */
     if (propName.startsWith('aria-') || propName === 'role') continue;
+    /*
+      `slot` is the node's, on every element: which of its parent's slots it fills, written beside
+      `props` (`{ type, slot, props }`), where the renderer reads it and puts it on whatever element
+      the node is drawn as. Told so here rather than offered the nearest prop name, which was some
+      unrelated prop of the element (`fit` on a shape, `color` on an icon).
+    */
+    if (propName === 'slot' && !knownProps?.has('slot')) {
+      errors.push({
+        path: propPath,
+        message: `"slot" is the node's, not a prop: write it beside "props", as { "type": "${componentType}", "slot": ${JSON.stringify(typeof propValue === 'string' ? propValue : '…')}, "props": { … } }`,
+        severity: 'warning',
+      });
+      continue;
+    }
 
     // Check if prop is known
     if (knownProps && !knownProps.has(propName)) {
