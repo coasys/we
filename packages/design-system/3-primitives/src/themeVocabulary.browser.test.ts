@@ -197,3 +197,61 @@ describe('gradients a theme names', () => {
     expect(badge['background-image']).toBe('linear-gradient(90deg, rgb(1, 2, 3), rgb(4, 5, 6))');
   });
 });
+
+describe('a rule on a side the component never drew', () => {
+  const sides = ['border-top-width', 'border-right-width', 'border-bottom-width', 'border-left-width'];
+
+  it("moves a blockquote's rule to the side the theme names, in the rule's look", async () => {
+    const theme = { components: { blockquote: { borderSides: 'top', border: 'accent', borderWidth: '4px' } } };
+    const top = await read(
+      '<we-blockquote>Quoted</we-blockquote>',
+      theme,
+      [...sides, 'border-top-style'],
+      'we-blockquote',
+      'base',
+    );
+    expect(top).toEqual({
+      'border-top-width': '4px',
+      'border-right-width': '0px',
+      'border-bottom-width': '0px',
+      'border-left-width': '0px',
+      'border-top-style': 'solid',
+    });
+    const x = await read(
+      '<we-blockquote>Quoted</we-blockquote>',
+      { components: { blockquote: { borderSides: 'x' } } },
+      sides,
+      'we-blockquote',
+      'base',
+    );
+    expect(x).toEqual({
+      'border-top-width': '0px',
+      'border-right-width': '3px',
+      'border-bottom-width': '0px',
+      'border-left-width': '3px',
+    });
+  });
+
+  it('keeps the rule down the left where the theme names no side', async () => {
+    const plain = await read('<we-blockquote>Quoted</we-blockquote>', {}, sides, 'we-blockquote', 'base');
+    expect(plain).toEqual({
+      'border-top-width': '0px',
+      'border-right-width': '0px',
+      'border-bottom-width': '0px',
+      'border-left-width': '3px',
+    });
+  });
+
+  it("moves a table row's divider to the top, in a variant too", async () => {
+    // The header variant names its sides on its own: a variant naming a side its component zeroed
+    // still reads the component's zero, as it did before sides could be added.
+    const theme = { components: { 'table-row': { variants: { header: { borderSides: 'y' } } } } };
+    const moved = { components: { 'table-row': { borderSides: 'top' } } };
+    const markup =
+      '<we-table><we-table-row id="h" variant="header"><we-table-cell>A</we-table-cell></we-table-row><we-table-row id="r"><we-table-cell>B</we-table-cell></we-table-row></we-table>';
+    const row = await read(markup, moved, ['border-top-width', 'border-bottom-width'], '#r', 'base');
+    expect(row).toEqual({ 'border-top-width': '1px', 'border-bottom-width': '0px' });
+    const header = await read(markup, theme, ['border-top-width', 'border-bottom-width'], '#h', 'base');
+    expect(header).toEqual({ 'border-top-width': '1px', 'border-bottom-width': '1px' });
+  });
+});

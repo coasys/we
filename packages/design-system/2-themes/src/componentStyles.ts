@@ -315,10 +315,15 @@ function writeOverride(
   set('fontStyle', override.fontStyle);
   set('textDecoration', override.textDecoration);
   set('borderStyle', override.borderStyle);
-  // `borderSides: 'bottom'` → the other three sides at no width. A side named keeps its own.
+  /*
+    `borderSides: 'bottom'` → the other three sides at no width. A side named keeps its own, and is
+    marked drawn (`--we-theme-<c>-border-bottom-drawn: 1`), so a component that rules only some sides
+    (a blockquote's left) draws a side it never drew, `blockquote: { borderSides: 'top' }`.
+  */
   if (override.borderSides) {
     const named = new Set(override.borderSides.split(/\s+/).flatMap((word) => BORDER_SIDE_WORDS[word] ?? []));
-    for (const side of BORDER_SIDE_WORDS.all) if (!named.has(side)) set(`border${side}Width`, '0px');
+    for (const side of BORDER_SIDE_WORDS.all)
+      set(`border${side}${named.has(side) ? 'Drawn' : 'Width'}`, named.has(side) ? '1' : '0px');
   }
   set('iconSize', override.iconSize && resolveSize(override.iconSize));
   set('shadow', override.shadow && resolveShadow(override.shadow));

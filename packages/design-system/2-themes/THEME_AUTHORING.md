@@ -331,7 +331,12 @@ text is set in.
 
 A `border` colour or a `borderWidth` on a component that draws no border of its own (a badge, a
 solid button) draws one, solid unless `borderStyle` says otherwise. In `sizes` they only restate a
-border that is already drawn. A link's type keys set the line it stands on as well as its words, so
+border that is already drawn. `borderSides` picks the sides a component's border is drawn on:
+`input: { borderSides: 'bottom' }` draws fields as underlines, and on a component that rules only
+some sides it moves the rule, in the rule's colour, width and style: a blockquote's rule down the
+left goes on top with `blockquote: { borderSides: 'top' }` or both sides with `'x'`, and a table
+row's divider goes above it with `'top'`. A variant's sides narrow its component's: it cannot bring
+back a side the component's own `borderSides` left out. A link's type keys set the line it stands on as well as its words, so
 a link in a row is as tall as its own leading, not the text's around it.
 
 A table is three components. `table` is the sheet: its `fill`, its outer `border` and `radius`.

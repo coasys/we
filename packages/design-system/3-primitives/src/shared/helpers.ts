@@ -1411,9 +1411,20 @@ function applyComponentTheme(
   if (raw.border !== undefined || hasOwnSide(raw) || props.border) return;
   const prefix = `--we-${componentName}-`;
   const drawsNone = !hasOwnSide(props);
+  /*
+    A side the component leaves out is drawn where the theme's `borderSides` names it (the writer marks
+    it `border<Side>Drawn`), in the look of a side it does draw: `blockquote: { borderSides: 'top' }`
+    moves the rule to the top. Unnamed, its width is `calc(0 * …)`, nothing.
+  */
+  const drawn = drawsNone
+    ? undefined
+    : BORDER_SIDES.map((side) => props[`border${side}`])
+        .map((value) => (typeof value === 'string' ? borderParts(value) : undefined))
+        .find((parts) => parts !== undefined);
   for (const side of BORDER_SIDES) {
     const value = props[`border${side}`];
-    const parts = typeof value === 'string' ? borderParts(value) : undefined;
+    const own = typeof value === 'string' ? borderParts(value) : undefined;
+    const parts = own ?? drawn;
     /*
       No border at all: the theme may add one (see themeAddedBorderSide). The static sheet answers for
       an element with no variant; a variant's own keys are written here, which the static sheet can't.
@@ -1423,12 +1434,15 @@ function applyComponentTheme(
       continue;
     }
     if (!parts) continue;
-    const width = componentChain(
+    const themedWidth = componentChain(
       componentName,
       `border${side}Width`,
       variant,
       componentChain(componentName, 'borderWidth', variant, parts.width),
     );
+    const width = own
+      ? themedWidth
+      : `calc(${componentChain(componentName, `border${side}Drawn`, variant, '0')} * ${themedWidth})`;
     const style = componentChain(componentName, 'borderStyle', variant, parts.style);
     const color = componentChain(componentName, 'border', variant, parts.color);
     setProperty(el, `${prefix}border-${side.toLowerCase()}`, `${width} ${style} ${color}`);

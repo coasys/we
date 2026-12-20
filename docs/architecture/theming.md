@@ -54,7 +54,10 @@ set one component's words without swapping its whole role, and a heading level r
 the heading role. `borderStyle`
 and `borderSides` shape the border a component draws itself; `borderSides` is written as the widths
 of the sides it leaves out (`--we-theme-input-border-top-width: 0px`), which `themeBorderSides` in
-`helpers.ts` reads into every side, at rest and in each state. `type` names a type role; `fill`,
+`helpers.ts` reads into every side, at rest and in each state. Each side it names is marked
+`--we-theme-<name>-border-<side>-drawn: 1`, so a component that draws only some sides (a
+blockquote's left rule, a table row's divider) draws a named side it never drew, in the look of the
+side it does draw, at `calc(<drawn> * <width>)`. `type` names a type role; `fill`,
 `text` and `border` name a colour role, or carry a design's own colour (`#1d1d1f`, `rgb(…)`,
 `oklch(…)`, `color-mix(…)`, `transparent`), which passes through as written. A resting `fill` may
 also be a gradient (one of the theme's `gradients` by name, `gradient-accent` or `gradient-<name>`, or

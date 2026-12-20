@@ -119,6 +119,7 @@ export interface ComponentOverride {
   /**
    * Which sides of its border the component draws: `'all'`, `'none'`, a side (`'bottom'`), `'x'`,
    * `'y'`, or several (`'top bottom'`). A field drawn as an underline is `input: { borderSides: 'bottom' }`.
+   * On a component that rules only some sides it moves the rule: `blockquote: { borderSides: 'top' }`.
    * A variant's sides narrow the component's; they cannot restore a side it removed.
    */
   borderSides?: string;
