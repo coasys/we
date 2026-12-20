@@ -68,9 +68,9 @@ export const cursorMenuItem: SchemaNode = {
       props: {
         selected: { $: 'modules.live.cursorsOn' },
         onSelect: { $invoke: 'modules.live.toggleCursors' },
-        px: '300',
+        px: 'item',
         py: '100',
-        gap: '200',
+        gap: 'related',
         fontSize: '200',
       },
       children: [
@@ -145,9 +145,9 @@ export const wheelMenuItem: SchemaNode = {
       props: {
         selected: { $: 'modules.live.driving' },
         onSelect: { $invoke: 'modules.live.toggleWheel' },
-        px: '300',
+        px: 'item',
         py: '100',
-        gap: '200',
+        gap: 'related',
         fontSize: '200',
       },
       children: [
@@ -185,9 +185,9 @@ export const driverStrip: SchemaNode = {
     then: {
       type: 'Row',
       props: {
-        gap: '200',
+        gap: 'related',
         ay: 'center',
-        px: '300',
+        /* pinned: no family: chip inset */ px: '300',
         py: '100',
         r: 'control',
         bg: 'page',
@@ -281,7 +281,7 @@ export const problemStrip: SchemaNode = {
  */
 export const fakeCursorControls: SchemaNode = {
   type: 'Row',
-  props: { gap: '100', ay: 'center', pointerEvents: 'auto' },
+  props: { gap: 'tight', ay: 'center', pointerEvents: 'auto' },
   children: [
     /*
       The glyph is what makes this readable, and it carries the triple's own tooltip.

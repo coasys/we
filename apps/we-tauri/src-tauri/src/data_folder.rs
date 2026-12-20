@@ -118,10 +118,10 @@ mod tests {
     #[test]
     fn the_custody_folder_is_named_by_no_identifier() {
         // The custody service's folder is the shared crate's, the same for the Electron sidecar.
-        use ad4m_custody::host::{custody_dir, Network};
+        use ad4m_custody::host::{custody_dir, Universe};
         let home = Path::new("/home/someone");
-        let staging = custody_dir(home, Network::Staging);
-        let production = custody_dir(home, Network::Production);
+        let staging = custody_dir(home, Universe::Staging);
+        let production = custody_dir(home, Universe::Production);
         assert!(staging.ends_with("coasys/custody"), "{staging:?}");
         assert!(
             production.ends_with("coasys-production/custody"),

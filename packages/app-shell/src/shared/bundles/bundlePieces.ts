@@ -60,6 +60,8 @@ export interface BundlePieces {
   spaceGate?: SchemaNode;
   /** The panel a space's settings open in, while its app is in use. */
   spacePanel?: SchemaNode;
+  /** The dialog a new space is made in, while its app is in use. */
+  createSpace?: SchemaNode;
   /** What a space made in its app starts with, with the template and theme it sets under the bundle's id. */
   starters: SpaceStarter[];
 }
@@ -144,6 +146,7 @@ export function bundlePieces(bundle: Bundle): BundlePieces {
     ...(bundle.base ? { base: land(bundle.base) } : {}),
     ...(bundle.spaceGate ? { spaceGate: bundle.spaceGate } : {}),
     ...(bundle.spacePanel ? { spacePanel: bundle.spacePanel } : {}),
+    ...(bundle.createSpace ? { createSpace: bundle.createSpace } : {}),
     starters: (bundle.starters ?? []).map(landStarter),
   };
 }

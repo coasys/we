@@ -238,7 +238,7 @@ function replyBody(
           type: 'Row',
           props: {
             ay: 'center',
-            gap: '200',
+            gap: 'related',
             width: '100%',
             cursor: 'pointer',
             /*
@@ -299,7 +299,7 @@ function replyBody(
                   // At the end of the line rather than before the face: nothing is inserted to the
                   // left of the avatar, so folding no longer moves it.
                   type: 'Row',
-                  props: { ay: 'center', gap: '200', flex: '1', minWidth: '0' },
+                  props: { ay: 'center', gap: 'related', flex: '1', minWidth: '0' },
                   children: [
                     {
                       type: 'we-text',
@@ -373,7 +373,7 @@ function replyBody(
                 then: {
                   type: 'Row',
                   props: {
-                    gap: '100',
+                    gap: 'tight',
                     ay: 'center',
                     flexShrink: '0',
                     opacity: { $: `(${roused}) ? 1 : 0` },
@@ -468,7 +468,7 @@ function replyBody(
             above, not about having something to fold.
           */
           type: 'Row',
-          props: { width: '100%', gap: '200', ay: 'stretch' },
+          props: { width: '100%', gap: 'related', ay: 'stretch' },
           children: [
             {
               type: 'Column',
@@ -567,7 +567,7 @@ function replyBody(
                   children: [
                     {
                       type: 'Column',
-                      props: { width: '100%', gap: '100' },
+                      props: { width: '100%', gap: 'tight' },
                       children: [
                         /*
                   The words, flush with the face above them — and the press that opens the actions.
@@ -602,7 +602,7 @@ function replyBody(
                             condition: { $: `${as}.id in local.${OPEN}` },
                             then: {
                               type: 'Row',
-                              props: { gap: '300', ay: 'center', wrap: true, width: '100%' },
+                              props: { gap: 'peers', ay: 'center', wrap: true, width: '100%' },
                               children: [
                                 /*
                           What people have made of this reply, at a reply's weight.
@@ -673,7 +673,7 @@ export function discussionSection(opts: DiscussionSectionOptions): SchemaNode {
     type: 'Column',
     // Named for what it discusses, so its id holds when the content beside it changes shape.
     key: `discussion-${opts.record}`,
-    props: { gap: '300', width: '100%' },
+    props: { gap: 'peers', width: '100%' },
     $localState: {
       [REPLY_TO]: { type: 'string', initial: '' },
       [ROOT]: { type: 'string', initial: '' },
@@ -723,7 +723,7 @@ export function discussionSection(opts: DiscussionSectionOptions): SchemaNode {
           condition: { $: `local.${ROOT}` },
           then: {
             type: 'Column',
-            props: { gap: '200', width: '100%' },
+            props: { gap: 'related', width: '100%' },
             children: [
               {
                 type: 'we-button',
@@ -766,12 +766,12 @@ export function discussionSection(opts: DiscussionSectionOptions): SchemaNode {
                     */
                     type: 'Column',
                     props: {
-                      gap: '100',
+                      gap: 'tight',
                       width: '100%',
                       p: '300',
                       r: 'surface',
                       bg: 'accent-soft',
-                      borderLeft: '3px solid accent',
+                      borderLeft: '300 solid accent',
                     },
                     children: replyBody('focused', 'false', opts, false),
                   },
@@ -815,7 +815,7 @@ export function discussionSection(opts: DiscussionSectionOptions): SchemaNode {
             // Asymmetric on purpose: this line belongs to the branch ABOVE it and was sitting on
             // the last reply's words. The space over it is what makes it read as the foot of that
             // branch rather than as another line of it.
-            pt: '300',
+            /* pinned: asymmetric on purpose, see comment above */ pt: '300',
             pb: '100',
             // Re-rooting shows a different list, so how much of the last one was asked for does
             // not carry across — see `resetTopLimit`.
@@ -863,7 +863,7 @@ export function discussionSection(opts: DiscussionSectionOptions): SchemaNode {
           extends downward, and a button tracking the middle of a three-line draft drifts.
         */
         type: 'Row',
-        props: { gap: '200', ay: 'end', width: '100%' },
+        props: { gap: 'related', ay: 'end', width: '100%' },
         children: [
           {
             /*

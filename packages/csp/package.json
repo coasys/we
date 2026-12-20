@@ -13,6 +13,10 @@
       "types": "./src/index.d.ts",
       "import": "./src/index.js"
     },
+    "./hosting-index": {
+      "types": "./src/hostingIndex.d.ts",
+      "import": "./src/hostingIndex.js"
+    },
     "./vite": {
       "types": "./src/vite.d.ts",
       "import": "./src/vite.js"

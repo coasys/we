@@ -10,15 +10,15 @@ const bar = row(
     width: '100%',
     flex: '0 0 auto',
     height: '64px',
-    px: '16px',
-    gap: '14px',
+    px: '400',
+    gap: '350',
     ay: 'center',
     bg: 'page',
-    mdUpProps: { px: '40px', gap: '28px' },
+    mdUpProps: { px: '700', gap: '550' },
   },
   display('18px', { flex: '0 0 auto', whiteSpace: 'nowrap' }, $('spaceSettings.currentSpace.name')),
   row(
-    { gap: '4px', flex: '1', minWidth: '0', overflowX: 'auto', scrollbarWidth: 'none' },
+    { gap: '100', flex: '1', minWidth: '0', overflowX: 'auto', scrollbarWidth: 'none' },
     each(
       'navigation.viewNav',
       'page',
@@ -27,9 +27,9 @@ const bar = row(
         props: {
           text: $('page.label'),
           flex: '0 0 auto',
-          px: '12px',
+          px: '300',
           height: '40px',
-          fontSize: '15px',
+          fontSize: '250',
           fontWeight: 'semibold',
           color: $(`${HERE} ? 'text' : 'text-muted'`),
           borderBottom: $(`${HERE} ? '3px solid accent' : '3px solid transparent'`),
@@ -47,6 +47,13 @@ export const slackwaterSpace: TemplateSchema & { id: string } = {
     name: 'Slackwater',
     description: 'A festival on an island, timed by its tide.',
     icon: 'waves',
+    // The line over the sea, the tide, and two columns.
+    thumbnail: [
+      { x: 8, y: 9, width: 134, height: 12, rx: 4 },
+      { x: 8, y: 26, width: 134, height: 22, rx: 4 },
+      { x: 8, y: 53, width: 64, height: 38, rx: 4 },
+      { x: 78, y: 53, width: 64, height: 38, rx: 4 },
+    ],
     requires: {
       catalogs: { core: '^1' },
       contracts: { navigation: '^0.5', identity: '^0.5', 'space-settings': '^0.6' },

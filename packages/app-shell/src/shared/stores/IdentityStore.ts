@@ -23,15 +23,16 @@
  * asked to make an identity here — or to start without one, which `startWithoutIdentity` remembers
  * for that account on this computer.
  */
-import type {
-  BackendPorts,
-  IdentityCapabilities,
-  IdentityChange,
-  IdentityChangeOutcome,
-  IdentityCustodyView,
-  IdentityStatusView,
-  KeyLogEvent,
-  KeyLogFork,
+import {
+  type BackendPorts,
+  type IdentityCapabilities,
+  type IdentityChange,
+  type IdentityChangeOutcome,
+  type IdentityCustodyView,
+  type IdentityStatusView,
+  isNewerFormatError,
+  type KeyLogEvent,
+  type KeyLogFork,
 } from '@we/backend-shared';
 import { latest } from '@we/module-shared';
 import type { Accessor, ReactivityPort } from '@we/reactivity';
@@ -86,6 +87,11 @@ export interface IdentityStore {
   /** The backend found two logs for this identity. */
   forked: Accessor<boolean>;
   fork: Accessor<KeyLogFork | null>;
+  /**
+   * This identity uses a newer version of Coasys than this build: the status says so, or a change was
+   * refused for it. Show one notice to update; `error` stays empty for that refusal.
+   */
+  newerFormat: Accessor<boolean>;
   /** Whether this computer can sign changes, public facts only; null where the backend says nothing. */
   custody: Accessor<IdentityCustodyView | null>;
   /** An identity was made here and is not published yet: `makeIdentity` finishes it. */
@@ -179,9 +185,18 @@ export function createIdentityStore({
   const [running, setRunning] = signal<IdentityChange | null>(null);
   const busy = () => running() !== null;
   const [lastOutcome, setLastOutcome] = signal<IdentityChangeOutcome | ''>('');
-  const [changeError, setError] = signal('');
+  // Why a change was refused or failed, apart from why the log could not be read: a change ends with a
+  // read of the log, and neither may hide the other.
+  const [refusal, setRefusal] = signal('');
+  const [readError, setReadError] = signal('');
   // This store's own failures, else the session's failure to read the status.
-  const error = memo(() => changeError() || session.identityStatusError());
+  // A newer-format refusal is said by `newerFormat`'s notice, not as the backend's raw reason; the
+  // log's and the session's failures to read are different failures and still show.
+  const error = memo(
+    () => (isNewerFormatError(refusal()) ? '' : refusal()) || readError() || session.identityStatusError(),
+  );
+  // The log is in a format this build cannot read: the backend says so in the status, or refused a change for it.
+  const newerFormat = memo(() => status()?.newerFormat != null || isNewerFormatError(refusal()));
   const [startNowChosen, setStartNowChosen] = signal(false);
 
   const deviceKey = memo(() => status()?.deviceKey ?? '');
@@ -211,7 +226,8 @@ export function createIdentityStore({
       setFork(null);
       setCustody(null);
       setLastOutcome('');
-      setError('');
+      setRefusal('');
+      setReadError('');
       setStartNowChosen(false);
     });
   }
@@ -244,11 +260,12 @@ export function createIdentityStore({
         // The backend's own answer, a fork it no longer reports included: a banner stays only while true.
         setFork(log?.fork ?? untrack(status)?.fork ?? null);
         setKeyLogLoaded(true);
-        setError('');
+        setRefusal('');
+        setReadError('');
       });
     } catch (e) {
       if (!current()) return;
-      setError(message(e));
+      setReadError(message(e));
     }
   }
 
@@ -322,11 +339,12 @@ export function createIdentityStore({
         changeBlocked();
     if (refused || !identity?.change) {
       setLastOutcome('failed');
-      setError(refused);
+      setRefusal(refused);
       return 'failed';
     }
     setRunning(change);
-    setError('');
+    setRefusal('');
+    setReadError('');
     let outcome: IdentityChangeOutcome;
     let reason = '';
     try {
@@ -337,12 +355,15 @@ export function createIdentityStore({
     } finally {
       setRunning(null);
     }
+    // A change that ends after the session moved to another backend is that backend's no longer.
+    if (port() !== identity) return outcome;
     setLastOutcome(outcome);
     // The session reads the status again with `me`: a device added or removed changes which authors
     // are this person's (`identity.ownDids`).
     await refresh();
-    // After the read, which clears `error` when it succeeds: why the change failed outlives it.
-    if (reason) setError(reason);
+    // After the read, which clears `error` when it succeeds: why the change failed outlives it,
+    // unless the session moved to another backend during the read.
+    if (reason && port() === identity) setRefusal(reason);
     return outcome;
   }
 
@@ -364,6 +385,7 @@ export function createIdentityStore({
     keyLogLoaded,
     forked: () => fork() !== null,
     fork,
+    newerFormat,
     custody,
     pending: () => !!custody()?.pending,
     needsFirstRun: memo(

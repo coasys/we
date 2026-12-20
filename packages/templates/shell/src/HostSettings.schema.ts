@@ -22,7 +22,7 @@ function detail(label: string, value: SchemaProp): SchemaNode {
       condition: value,
       then: {
         type: 'Row',
-        props: { gap: '300', ay: 'start', ax: 'between', wrap: true },
+        props: { gap: 'peers', ay: 'start', ax: 'between', wrap: true },
         children: [
           { type: 'we-text', props: { variant: 'footnote', color: 'text-muted' }, children: [label] },
           {
@@ -38,7 +38,7 @@ function detail(label: string, value: SchemaProp): SchemaNode {
 
 const identity: SchemaNode = {
   type: 'Row',
-  props: { gap: '300', ay: 'center' },
+  props: { gap: 'peers', ay: 'center' },
   children: [
     {
       type: 'we-avatar',
@@ -50,7 +50,7 @@ const identity: SchemaNode = {
     },
     {
       type: 'Column',
-      props: { gap: '100' },
+      props: { gap: 'tight' },
       children: [
         {
           type: 'we-text',
@@ -76,10 +76,11 @@ const identity: SchemaNode = {
 };
 
 /**
- * The balance, and only when the operator is actually charging.
+ * The balance of any hosted session, with a way to add credits.
  *
- * `freeAccess` is not the same as a zero balance: on a free node the number is meaningless, and
- * showing "0 credits" there would read as an account that had run dry.
+ * `freeAccess` is not the same as a zero balance: on a free node the number is meaningless, so a free
+ * host reads "Free on this host" and offers no top-up. "Add credits" opens the host's own screen
+ * (`core:creditsGate`, the one top-up in WE) and does not draw a second one here.
  *
  * On Plan & usage rather than in the host's details: credits are the person's usage of their plan,
  * and that page is where they look for it. The host section says who runs the node and what it can do.
@@ -87,22 +88,42 @@ const identity: SchemaNode = {
 export const hostCredits: SchemaNode = {
   type: '$if',
   props: {
-    condition: { $: 'weApp.session.hostAccount && !weApp.session.hostAccount.freeAccess' },
+    // `billing` is the live balance of any hosted session, a password's or a device key's; `hostAccount` is
+    // what the host said once at sign-in, and a key session has none.
+    condition: { $: 'weApp.session.billing' },
     then: {
       type: 'Row',
-      props: { gap: '300', ay: 'center', ax: 'between', bg: 'surface', r: '300', px: '300', py: '200' },
+      props: { gap: 'peers', ay: 'center', ax: 'between', bg: 'surface', r: '300', px: 'item', py: 'item' },
       children: [
         {
           type: 'Row',
-          props: { gap: '200', ay: 'center' },
+          props: { gap: 'related', ay: 'center' },
           children: [
             { type: 'we-icon', props: { name: 'lightning', color: 'text-muted' } },
-            { type: 'we-text', props: { variant: 'footnote' }, children: ['Credits remaining'] },
+            { type: 'we-text', props: { variant: 'footnote' }, children: ['Credits'] },
           ],
         },
         {
-          type: 'we-number',
-          props: { value: { $: 'weApp.session.hostAccount.remainingCredits' }, shorten: true },
+          type: 'Row',
+          props: { gap: 'peers', ay: 'center' },
+          children: [
+            {
+              type: 'we-text',
+              props: { variant: 'footnote' },
+              children: [{ $: "weApp.session.billing.free ? 'Free on this host' : weApp.session.billing.balance" }],
+            },
+            {
+              type: '$if',
+              props: {
+                condition: { $: '!weApp.session.billing.free' },
+                then: {
+                  type: 'we-button',
+                  props: { size: 'sm', variant: 'soft', onClick: { $invoke: 'weApp.session.addCredits' } },
+                  children: ['Add credits'],
+                },
+              },
+            },
+          ],
         },
       ],
     },
@@ -121,12 +142,12 @@ const advertisedModels: SchemaNode = {
     condition: { $: 'count(weApp.session.host.aiModels)' },
     then: {
       type: 'Column',
-      props: { gap: '200' },
+      props: { gap: 'related' },
       children: [
         { type: 'we-text', props: { variant: 'footnote', color: 'text-muted' }, children: ['AI models offered'] },
         {
           type: 'Row',
-          props: { gap: '200', wrap: true },
+          props: { gap: 'related', wrap: true },
           children: [
             {
               type: '$each',
@@ -146,7 +167,7 @@ const pricing: SchemaNode = {
     condition: { $: 'count(weApp.session.host.rates)' },
     then: {
       type: 'Column',
-      props: { gap: '200' },
+      props: { gap: 'related' },
       children: [
         { type: 'we-text', props: { variant: 'footnote', color: 'text-muted' }, children: ['Rates'] },
         {
@@ -155,13 +176,13 @@ const pricing: SchemaNode = {
           children: [
             {
               type: 'Row',
-              props: { gap: '300', ax: 'between', ay: 'center' },
+              props: { gap: 'peers', ax: 'between', ay: 'center' },
               children: [
                 { type: 'we-text', props: { variant: 'footnote' }, children: [{ $: 'rate.description' }] },
                 {
                   type: 'we-text',
                   props: { variant: 'footnote', color: 'text-muted' },
-                  children: [{ $: '`${rate.priceInHOT} HOT`' }],
+                  children: [{ $: '`${rate.priceInHOT} HF`' }],
                 },
               ],
             },
@@ -178,11 +199,11 @@ export const hostSection: SchemaNode = {
     condition: { $: 'weApp.session.host' },
     then: {
       type: 'Column',
-      props: { gap: '300' },
+      props: { gap: 'peers' },
       children: [
         {
           type: 'Row',
-          props: { gap: '200', ay: 'center' },
+          props: { gap: 'related', ay: 'center' },
           children: [
             { type: 'we-icon', props: { name: 'hard-drives', color: 'text-muted' } },
             { type: 'we-text', props: { fontWeight: 'semibold' }, children: ['Connected to'] },
@@ -194,12 +215,12 @@ export const hostSection: SchemaNode = {
           children: [
             {
               type: 'Column',
-              props: { gap: '300' },
+              props: { gap: 'peers' },
               children: [
                 identity,
                 {
                   type: 'Column',
-                  props: { gap: '100' },
+                  props: { gap: 'tight' },
                   children: [
                     detail('Address', { $: 'weApp.session.host.url' }),
                     detail('Location', { $: 'weApp.session.host.location' }),
@@ -212,9 +233,7 @@ export const hostSection: SchemaNode = {
                 {
                   type: 'we-text',
                   props: { variant: 'footnote', color: 'text-faint', italic: true },
-                  children: [
-                    'Your data and your agent live on this node. Signing out forgets it and returns you to the host picker.',
-                  ],
+                  children: ['Your data and your agent live on this node.'],
                 },
               ],
             },

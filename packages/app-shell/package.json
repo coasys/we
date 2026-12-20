@@ -13,7 +13,7 @@
     "publish-templates": "tsx scripts/publishTemplates.mjs",
     "record:kernels": "tsx scripts/recordKernelVectors.ts",
     "generate-registries": "pnpm --filter @we/template-cartridges build && node scripts/generateRegistries.mjs",
-    "build:steps": "pnpm generate-registries && tsup",
+    "build:steps": "pnpm generate-registries",
     "build": "we-build",
     "pretest": "pnpm generate-registries",
     "test": "vitest run",
@@ -27,13 +27,13 @@
   },
   "exports": {
     "./shared": {
-      "import": "./dist/shared/index.js",
-      "types": "./dist/shared/index.d.ts"
+      "import": "./src/shared/index.ts",
+      "types": "./src/shared/index.ts"
     },
     "./shared/index.scss": "./src/shared/index.scss",
     "./shared/*": {
-      "import": "./dist/shared/*.js",
-      "types": "./dist/shared/*.d.ts"
+      "import": "./src/shared/*.ts",
+      "types": "./src/shared/*.ts"
     },
     "./solid": {
       "import": "./src/frameworks/solid/index.ts",
@@ -52,6 +52,7 @@
     "@we/calendar": "workspace:*",
     "@we/clock": "workspace:*",
     "@we/components": "workspace:*",
+    "@we/csp": "workspace:*",
     "@we/design-utils": "workspace:*",
     "@we/drag": "workspace:*",
     "@we/editor": "workspace:*",
@@ -109,7 +110,6 @@
     "@we/backend-inmemory": "workspace:*",
     "@we/brand": "workspace:*",
     "@we/cli": "workspace:*",
-    "@we/csp": "workspace:*",
     "@we/e2e": "workspace:*",
     "@we/template-cartridges": "workspace:*",
     "esbuild": "^0.28.2",
@@ -119,7 +119,6 @@
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "sass": "^1.107.1",
-    "tsup": "^9.0.0",
     "vite": "^8.3.5",
     "vite-plugin-solid": "^2.11.15",
     "vitest": "^5.0.5"

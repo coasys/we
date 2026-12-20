@@ -14,6 +14,7 @@ import type { FileTable } from '../fileTable';
 import type { Operations } from '../invokeOperation';
 import type { LeaveGuards } from '../leaveGuards';
 import type { AccountStore } from './AccountStore';
+import type { ActivityStore } from './ActivityStore';
 import type { AppStore } from './AppStore';
 import type { AssistantStore } from './AssistantStore';
 import type { BundleStore } from './BundleStore';
@@ -24,9 +25,9 @@ import type { DeviceStore } from './DeviceStore';
 import type { EditorStore } from './EditorStore';
 import type { HistoryStore } from './HistoryStore';
 import type { IdentityStore } from './IdentityStore';
-import type { InboxStore } from './InboxStore';
 import type { InterpretationStore } from './InterpretationStore';
 import type { LayoutStore } from './LayoutStore';
+import type { MessagesStore } from './MessagesStore';
 import type { ModelAdminStore } from './ModelAdminStore';
 import type { PolicyStore } from './PolicyStore';
 import type { PresenceStore } from './PresenceStore';
@@ -74,7 +75,8 @@ export interface StoreRegistry {
   files: FileTable;
   historyStore: HistoryStore;
   identityStore: IdentityStore;
-  inboxStore: InboxStore;
+  activityStore: ActivityStore;
+  messagesStore: MessagesStore;
   interpretationStore: InterpretationStore;
   /**
    * Not a store: the leave guards this composition's templates hold (`leaveGuards.ts`) — what the

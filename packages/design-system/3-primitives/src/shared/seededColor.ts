@@ -71,3 +71,24 @@ export function seededFill(seed: string): { bg: string; fg: string } {
   const hue = seededHue(seed);
   return { bg: rampStep('100', hue), fg: rampStep('700', hue) };
 }
+
+/**
+ * A strong fill from an id, for a mark meant to be seen at a glance rather than read beside text: a
+ * space's tile in the rail, a space's chip before its name.
+ *
+ * Unlike {@link seededFill} it does not follow the ramp. A tile is a fill, and fills keep their own
+ * lightness in both polarities, as the theme's families do: a space is the same orange in a light
+ * theme and a dark one. The gradient runs from the hue at 0.66 down to 25 degrees warmer at 0.52, so
+ * a tile reads as lit from its top corner. Its letters are white, which these lightnesses carry at
+ * the bold, large sizes a tile's letters are drawn at.
+ *
+ * The chroma follows the theme's saturation, so a muted theme mutes its tiles too.
+ */
+export function seededVivid(seed: string): { bg: string; fg: string } {
+  const hue = seededHue(seed);
+  const chroma = 'calc(var(--we-color-saturation, 75) / 100 * 0.19)';
+  return {
+    bg: `linear-gradient(135deg, oklch(0.66 ${chroma} ${hue}), oklch(0.52 ${chroma} ${(hue + 335) % 360}))`,
+    fg: 'oklch(0.99 0 0)',
+  };
+}

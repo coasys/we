@@ -1,6 +1,13 @@
+import type { LayoutBoxProps } from '@we/design-utils';
+
 export type CodeEditorLanguage = 'json' | 'css';
 
-export interface CodeEditorProps {
+/**
+ * The editor's own props, and a box's layout props — `flex`, `width`, `minHeight`, margins, a grid
+ * place — so it sits in a layout without the `styles` escape hatch. `maxHeight` is the editor's own
+ * (below), not the box's.
+ */
+export interface CodeEditorProps extends Omit<LayoutBoxProps, 'maxHeight'> {
   code: string;
   language?: CodeEditorLanguage;
   readOnly?: boolean;

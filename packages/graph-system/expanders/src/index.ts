@@ -23,6 +23,8 @@ export { collectionExpander } from './collection';
 export type { CollectionExpanderOptions } from './collection';
 export { entityExpander } from './entity';
 export type { EntityExpanderOptions } from './entity';
+export { DEFAULT_LINKS, linksExpander } from './links';
+export type { LinksExpanderOptions } from './links';
 export { edgeId, labelProperty, placeholder, rowToNode } from './nodes';
 export {
   type FollowedRelation,
@@ -97,6 +99,7 @@ export type { QuerySeedOptions, SchemaSeedOptions } from './seeds';
 import { canvasSeed } from './canvas';
 import { collectionExpander } from './collection';
 import { entityExpander } from './entity';
+import { linksExpander } from './links';
 import { propertyExpander } from './property';
 import type { ReifiedEdgeMap } from './reified';
 import { INSTANCES_TYPE, schemaExpander } from './schema';
@@ -118,6 +121,7 @@ export function defaultExpanders(options: { reified?: ReifiedEdgeMap } = {}) {
     expanders: [
       entityExpander({ reified: options.reified }),
       collectionExpander(),
+      linksExpander(),
       schemaExpander(),
       // A model's Records node, opened into its instances — named apart so a graph that opens a model
       // into its properties does not also open it into every record it has.

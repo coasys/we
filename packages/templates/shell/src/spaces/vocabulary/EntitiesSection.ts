@@ -20,15 +20,15 @@ const HAS_DNA_PAGE = { $: "count(filter(weApp.templates.currentTemplate.routes, 
 /** One space-defined model in the list. */
 const shapeRow: SchemaNode = {
   type: 'Column',
-  props: { gap: '100', py: '200' },
+  props: { gap: 'tight', py: 'item' },
   children: [
     {
       type: 'Row',
-      props: { gap: '300', ay: 'center', ax: 'between', wrap: true },
+      props: { gap: 'peers', ay: 'center', ax: 'between', wrap: true },
       children: [
         {
           type: 'Row',
-          props: { gap: '300', ay: 'center' },
+          props: { gap: 'peers', ay: 'center' },
           children: [
             {
               type: 'we-icon',
@@ -43,7 +43,7 @@ const shapeRow: SchemaNode = {
               children: [
                 {
                   type: 'Row',
-                  props: { gap: '200', ay: 'center' },
+                  props: { gap: 'related', ay: 'center' },
                   children: [
                     { type: 'we-text', props: { fontWeight: 'semibold' }, children: [{ $: 'shape.name' }] },
                     {
@@ -68,7 +68,7 @@ const shapeRow: SchemaNode = {
         },
         {
           type: 'Row',
-          props: { gap: '100' },
+          props: { gap: 'tight' },
           children: [
             {
               type: 'we-button',
@@ -133,12 +133,12 @@ const shapeRow: SchemaNode = {
 /** One core entity offering hint tuning. */
 const hintEntityRow: SchemaNode = {
   type: 'Row',
-  props: { gap: '300', ay: 'center', ax: 'between', py: '100' },
+  props: { gap: 'peers', ay: 'center', ax: 'between', py: '100' },
   children: [
     {
       type: 'Row',
       // Shrinks before the button does: a narrow panel elides the name rather than break it mid-word.
-      props: { gap: '200', ay: 'center', flex: '1 1 auto', minWidth: '0' },
+      props: { gap: 'related', ay: 'center', flex: '1 1 auto', minWidth: '0' },
       children: [
         { type: 'we-icon', props: { name: 'package', color: 'text-muted' } },
         // No "Built-in" badge: the list's heading says it, and the name needs the width.
@@ -172,7 +172,7 @@ const modelList: SchemaNode[] = [
           condition: { $: 'count(weApp.recordTypes.spaceDefined)' },
           then: {
             type: 'Column',
-            props: { gap: '100' },
+            props: { gap: 'tight' },
             children: [
               {
                 type: '$each',
@@ -183,7 +183,7 @@ const modelList: SchemaNode[] = [
           },
           else: {
             type: 'Column',
-            props: { ax: 'center', gap: '200', p: '400' },
+            props: { ax: 'center', gap: 'related', p: '400' },
             children: [
               { type: 'we-icon', props: { name: 'cube', size: 'lg', color: 'text-faint' } },
               {
@@ -208,7 +208,7 @@ const modelList: SchemaNode[] = [
 const builtInHints: SchemaNode[] = [
   {
     type: 'Column',
-    props: { gap: '100' },
+    props: { gap: 'tight' },
     children: [
       { type: 'we-text', props: { variant: 'label' }, children: ['Built-in shapes'] },
       {
@@ -274,7 +274,7 @@ export const modelsSection: SchemaNode = sectionCard({
         condition: HAS_DNA_PAGE,
         then: {
           type: 'Column',
-          props: { gap: '400' },
+          props: { gap: 'group' },
           children: [
             {
               type: 'we-text',
@@ -287,7 +287,7 @@ export const modelsSection: SchemaNode = sectionCard({
             ...builtInHints,
           ],
         },
-        else: { type: 'Column', props: { gap: '400' }, children: [...modelList, ...builtInHints] },
+        else: { type: 'Column', props: { gap: 'group' }, children: [...modelList, ...builtInHints] },
       },
     },
   ],

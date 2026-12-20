@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Northwind Analytics</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;width:1440px;height:900px;overflow:hidden;background:#0d1117;color:#c9d1d9;font:13px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif;display:flex}
+aside{width:224px;background:#010409;border-right:1px solid #21262d;padding:20px 14px;display:flex;flex-direction:column;gap:4px}
+.logo{display:flex;align-items:center;gap:10px;font-weight:700;font-size:15px;color:#f0f6fc;padding:0 8px 22px}
+.logo i{width:26px;height:26px;border-radius:7px;background:linear-gradient(135deg,#2dd4bf,#3b82f6)}
+.nav{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:6px;color:#8b949e;font-weight:500}
+.nav svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:1.6}
+.nav.on{background:#161b22;color:#f0f6fc;box-shadow:inset 2px 0 0 #2dd4bf}
+.sec{font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:#6e7681;padding:18px 10px 6px}
+.me{margin-top:auto;display:flex;gap:10px;align-items:center;padding:10px;border-top:1px solid #21262d}
+.av{width:30px;height:30px;border-radius:50%;background:#8957e5;color:#fff;display:grid;place-items:center;font-weight:600;font-size:11px}
+main{flex:1;padding:22px 28px;display:flex;flex-direction:column;gap:16px}
+header{display:flex;align-items:center;justify-content:space-between}
+h1{margin:0;font-size:20px;color:#f0f6fc;font-weight:600}
+header p{margin:2px 0 0;color:#6e7681}
+.ctl{display:flex;gap:8px}
+.btn{border:1px solid #30363d;background:#161b22;border-radius:6px;padding:6px 12px;color:#c9d1d9;font-size:12px}
+.btn.p{background:#238636;border-color:#2ea043;color:#fff}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+.k{background:#161b22;border:1px solid #21262d;border-radius:10px;padding:14px 16px}
+.k small{color:#8b949e;font-size:11px;text-transform:uppercase;letter-spacing:.06em}
+.k b{display:block;font-size:26px;color:#f0f6fc;margin:4px 0 2px;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.d{font-size:12px;font-weight:600}.up{color:#3fb950}.dn{color:#f85149}
+.d span{color:#6e7681;font-weight:400}
+.row{display:grid;grid-template-columns:1.7fr 1fr;gap:14px}
+.card{background:#161b22;border:1px solid #21262d;border-radius:10px;padding:14px 16px}
+.card h2{margin:0 0 10px;font-size:13px;color:#f0f6fc;font-weight:600;display:flex;justify-content:space-between}
+.card h2 em{font-style:normal;font-weight:400;color:#6e7681;font-size:11px}
+.lg{display:flex;gap:14px;font-size:11px;color:#8b949e}
+.lg i{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:5px}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th{font-size:10.5px;text-transform:uppercase;letter-spacing:.07em;color:#6e7681;font-weight:600;text-align:left;padding:6px 8px;border-bottom:1px solid #30363d}
+td{padding:7px 8px;border-bottom:1px solid #21262d}
+th.r,td.r{text-align:right}
+th.s::after{content:" \25BE";color:#2dd4bf}
+tr:hover td{background:#1c2128}
+.tag{font-size:10.5px;padding:1px 7px;border-radius:10px;background:#1f6feb33;color:#79c0ff}
+</style></head><body>
+<aside>
+<div class="logo"><i></i>Northwind</div>
+<div class="nav on"><svg viewBox="0 0 16 16"><rect x="2" y="2" width="5" height="5"/><rect x="9" y="2" width="5" height="5"/><rect x="2" y="9" width="5" height="5"/><rect x="9" y="9" width="5" height="5"/></svg>Overview</div>
+<div class="nav"><svg viewBox="0 0 16 16"><path d="M2 13l4-5 3 3 5-7"/></svg>Revenue</div>
+<div class="nav"><svg viewBox="0 0 16 16"><circle cx="8" cy="5" r="3"/><path d="M2 14c1-4 11-4 12 0"/></svg>Customers</div>
+<div class="nav"><svg viewBox="0 0 16 16"><path d="M2 4h12M2 8h12M2 12h8"/></svg>Funnels</div>
+<div class="nav"><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="M8 4v4l3 2"/></svg>Retention</div>
+<div class="sec">Workspace</div>
+<div class="nav"><svg viewBox="0 0 16 16"><path d="M3 2h10v12H3z"/></svg>Reports</div>
+<div class="nav"><svg viewBox="0 0 16 16"><path d="M8 2v12M2 8h12"/></svg>Alerts</div>
+<div class="nav"><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="2"/><path d="M8 1v3M8 12v3M1 8h3M12 8h3"/></svg>Settings</div>
+<div class="me"><div class="av">MR</div><div><div style="color:#f0f6fc;font-weight:600">Maya Reyes</div><div style="color:#6e7681;font-size:11px">Growth lead</div></div></div>
+</aside>
+<main>
+<header><div><h1>Overview</h1><p>Mar 1 – Mar 30, 2026 · compared with previous 30 days</p></div>
+<div class="ctl"><span class="btn">Last 30 days ▾</span><span class="btn">All regions ▾</span><span class="btn p">Export</span></div></header>
+<section class="kpis">
+<div class="k"><small>Net revenue</small><b>$482,910</b><div class="d up">▲ 12.4% <span>vs $429.6k</span></div></div>
+<div class="k"><small>Active accounts</small><b>18,274</b><div class="d up">▲ 3.1% <span>vs 17.7k</span></div></div>
+<div class="k"><small>Conversion rate</small><b>4.82%</b><div class="d dn">▼ 0.6% <span>vs 5.42%</span></div></div>
+<div class="k"><small>Churn</small><b>1.9%</b><div class="d up">▼ 0.3% <span>vs 2.2%</span></div></div>
+</section>
+<section class="row">
+<div class="card"><h2>Revenue &amp; sessions <span class="lg"><span><i style="background:#2dd4bf"></i>Revenue</span><span><i style="background:#8b5cf6"></i>Trials</span></span></h2>
+<svg width="100%" height="230" viewBox="0 0 760 230" preserveAspectRatio="none">
+<defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2dd4bf" stop-opacity=".4"/><stop offset="1" stop-color="#2dd4bf" stop-opacity="0"/></linearGradient></defs>
+<g stroke="#21262d"><path d="M0 20H760M0 70H760M0 120H760M0 170H760M0 215H760"/></g>
+<g fill="#6e7681" font-size="10"><text x="2" y="16">$24k</text><text x="2" y="66">$18k</text><text x="2" y="116">$12k</text><text x="2" y="166">$6k</text></g>
+<path d="M0 150L50 140L100 148L150 118L200 126L250 98L300 104L350 84L400 92L450 66L500 78L550 52L600 60L650 40L700 48L760 30V215H0Z" fill="url(#g)"/>
+<path d="M0 150L50 140L100 148L150 118L200 126L250 98L300 104L350 84L400 92L450 66L500 78L550 52L600 60L650 40L700 48L760 30" fill="none" stroke="#2dd4bf" stroke-width="2"/>
+<path d="M0 185L60 180L120 176L180 168L240 172L300 158L360 160L420 150L480 154L540 142L600 146L660 132L760 124" fill="none" stroke="#8b5cf6" stroke-width="2" stroke-dasharray="5 4"/>
+<circle cx="760" cy="30" r="4" fill="#2dd4bf"/></svg></div>
+<div class="card"><h2>Signups by channel <em>thousands</em></h2>
+<svg width="100%" height="230" viewBox="0 0 400 230">
+<g stroke="#21262d"><path d="M0 20H400M0 80H400M0 140H400M0 200H400"/></g>
+<g><rect x="20" y="70" width="38" height="130" rx="3" fill="#3b82f6"/><rect x="88" y="100" width="38" height="100" rx="3" fill="#3b82f6"/><rect x="156" y="40" width="38" height="160" rx="3" fill="#2dd4bf"/><rect x="224" y="130" width="38" height="70" rx="3" fill="#3b82f6"/><rect x="292" y="150" width="38" height="50" rx="3" fill="#3b82f6"/><rect x="350" y="170" width="38" height="30" rx="3" fill="#3b82f6"/></g>
+<g fill="#8b949e" font-size="10" text-anchor="middle"><text x="39" y="218">Organic</text><text x="107" y="218">Paid</text><text x="175" y="218">Referral</text><text x="243" y="218">Email</text><text x="311" y="218">Social</text><text x="369" y="218">Other</text></g>
+<g fill="#f0f6fc" font-size="10" text-anchor="middle"><text x="39" y="64">6.5</text><text x="107" y="94">5.0</text><text x="175" y="34">8.0</text><text x="243" y="124">3.5</text><text x="311" y="144">2.5</text><text x="369" y="164">1.5</text></g></svg></div>
+</section>
+<section class="card" style="flex:1;overflow:hidden"><h2>Top accounts <em>Showing 8 of 214</em></h2>
+<table><tr><th class="s">Account</th><th>Plan</th><th class="r">Seats</th><th class="r">MRR</th><th class="r">Usage</th><th class="r">Growth</th></tr>
+<tr><td>Halcyon Freight</td><td><span class="tag">Enterprise</span></td><td class="r">1,240</td><td class="r">$38,400</td><td class="r">92.1%</td><td class="r up">+8.2%</td></tr>
+<tr><td>Brightwell Health</td><td><span class="tag">Enterprise</span></td><td class="r">860</td><td class="r">$27,950</td><td class="r">88.4%</td><td class="r up">+5.7%</td></tr>
+<tr><td>Orchard &amp; Vine</td><td><span class="tag">Business</span></td><td class="r">412</td><td class="r">$14,220</td><td class="r">71.9%</td><td class="r dn">-2.3%</td></tr>
+<tr><td>Lumen Robotics</td><td><span class="tag">Business</span></td><td class="r">388</td><td class="r">$12,880</td><td class="r">79.0%</td><td class="r up">+11.0%</td></tr>
+<tr><td>Fieldnote Studio</td><td><span class="tag">Team</span></td><td class="r">96</td><td class="r">$4,310</td><td class="r">64.2%</td><td class="r dn">-0.9%</td></tr>
+<tr><td>Kestrel Logistics</td><td><span class="tag">Team</span></td><td class="r">74</td><td class="r">$3,640</td><td class="r">58.6%</td><td class="r up">+3.4%</td></tr>
+</table></section>
+</main></body></html>

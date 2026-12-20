@@ -1,0 +1,702 @@
+{
+  "id": "conversion-motion",
+  "type": "Column",
+  "props": {
+    "position": "relative",
+    "width": "100%",
+    "height": "100vh",
+    "overflow": "hidden",
+    "bg": "page"
+  },
+  "children": [
+    {
+      "type": "Column",
+      "props": {
+        "position": "absolute",
+        "right": "-60px",
+        "top": "60px",
+        "width": "640px",
+        "height": "640px",
+        "r": "pill",
+        "shadow": "xl",
+        "filter": "blur(2px)",
+        "bgImage": "radial-gradient(circle at 35% 30%, #ff7ad9 0%, #8b5cf6 40%, #2b1c7a 72%, transparent 74%)"
+      }
+    },
+    {
+      "type": "Column",
+      "props": {
+        "position": "absolute",
+        "left": "-100px",
+        "bottom": "-120px",
+        "width": "360px",
+        "height": "360px",
+        "r": "pill",
+        "opacity": "700",
+        "filter": "blur(2px)",
+        "bgImage": "radial-gradient(circle, #22d3ee, #0e3a8a 65%, transparent 70%)"
+      }
+    },
+    {
+      "type": "Column",
+      "props": {
+        "position": "absolute",
+        "right": "210px",
+        "top": "230px",
+        "width": "420px",
+        "height": "420px",
+        "r": "pill",
+        "border": "1px dashed border",
+        "zIndex": 1
+      }
+    },
+    {
+      "type": "Row",
+      "props": {
+        "position": "absolute",
+        "top": "0",
+        "left": "0",
+        "right": "0",
+        "height": "84px",
+        "ax": "between",
+        "ay": "center",
+        "px": "gutter",
+        "zIndex": 3
+      },
+      "children": [
+        {
+          "type": "Row",
+          "props": {
+            "ay": "center",
+            "gap": "tight"
+          },
+          "children": [
+            {
+              "type": "Column",
+              "props": {
+                "width": "30px",
+                "height": "30px",
+                "r": "350",
+                "bg": "gradient-accent"
+              }
+            },
+            {
+              "type": "we-text",
+              "props": {
+                "variant": "heading-sm",
+                "tag": "span"
+              },
+              "children": ["Waveform"]
+            }
+          ]
+        },
+        {
+          "type": "Row",
+          "props": {
+            "gap": "related"
+          },
+          "children": [
+            {
+              "type": "we-text",
+              "props": {
+                "variant": "label"
+              },
+              "children": ["Studio"]
+            },
+            {
+              "type": "we-text",
+              "props": {
+                "variant": "label"
+              },
+              "children": ["Mastering"]
+            },
+            {
+              "type": "we-text",
+              "props": {
+                "variant": "label"
+              },
+              "children": ["Pricing"]
+            },
+            {
+              "type": "we-text",
+              "props": {
+                "variant": "label"
+              },
+              "children": ["Artists"]
+            }
+          ]
+        },
+        {
+          "type": "we-button",
+          "props": {
+            "variant": "outline",
+            "size": "sm"
+          },
+          "children": ["Sign in"]
+        }
+      ]
+    },
+    {
+      "type": "Column",
+      "props": {
+        "position": "absolute",
+        "left": "72px",
+        "top": "150px",
+        "width": "700px",
+        "ax": "start",
+        "zIndex": 2
+      },
+      "children": [
+        {
+          "type": "we-badge",
+          "props": {
+            "variant": "soft"
+          },
+          "children": ["New · Spatial mix engine 2.0"]
+        },
+        {
+          "type": "Column",
+          "props": {
+            "mt": "600",
+            "mb": "500",
+            "ax": "start"
+          },
+          "children": [
+            {
+              "type": "we-text",
+              "props": {
+                "variant": "display",
+                "tag": "h1"
+              },
+              "children": ["Hear every"]
+            },
+            {
+              "type": "we-text",
+              "props": {
+                "variant": "display",
+                "tag": "span",
+                "gradient": "accent",
+                "inline": true
+              },
+              "children": ["last detail."]
+            }
+          ]
+        },
+        {
+          "type": "we-text",
+          "props": {
+            "variant": "ingress",
+            "tag": "p",
+            "maxWidth": "560px",
+            "mb": "700"
+          },
+          "children": [
+            "Record, mix and master in one browser tab. Waveform's studio-grade engine cleans up noise, balances your stems and delivers a release-ready master in minutes."
+          ]
+        },
+        {
+          "type": "Row",
+          "props": {
+            "ay": "baseline",
+            "gap": "550"
+          },
+          "children": [
+            {
+              "type": "we-button",
+              "props": {
+                "variant": "solid",
+                "size": "lg",
+                "gradient": true
+              },
+              "children": [
+                "Start free trial",
+                {
+                  "type": "we-icon",
+                  "props": {
+                    "name": "arrow-right",
+                    "weight": "bold"
+                  }
+                }
+              ]
+            },
+            {
+              "type": "we-link",
+              "props": {
+                "href": "#"
+              },
+              "children": ["Watch the 90-second demo"]
+            }
+          ]
+        },
+        {
+          "type": "Row",
+          "props": {
+            "ay": "end",
+            "gap": "150",
+            "height": "90px",
+            "mt": "750"
+          },
+          "children": [
+            {
+              "type": "Column",
+              "props": {
+                "width": "9px",
+                "height": "30px",
+                "r": "250",
+                "bgImage": "linear-gradient(#ff7ad9, #22d3ee)"
+              }
+            },
+            {
+              "type": "Column",
+              "props": {
+                "width": "9px",
+                "height": "58px",
+                "r": "250",
+                "bgImage": "linear-gradient(#ff7ad9, #22d3ee)"
+              }
+            },
+            {
+              "type": "Column",
+              "props": {
+                "width": "9px",
+                "height": "44px",
+                "r": "250",
+                "bgImage": "linear-gradient(#ff7ad9, #22d3ee)"
+              }
+            },
+            {
+              "type": "Column",
+              "props": {
+                "width": "9px",
+                "height": "80px",
+                "r": "250",
+                "bgImage": "linear-gradient(#ff7ad9, #22d3ee)"
+              }
+            },
+            {
+              "type": "Column",
+              "props": {
+                "width": "9px",
+                "height": "62px",
+                "r": "250",
+                "bgImage": "linear-gradient(#ff7ad9, #22d3ee)"
+              }
+            },
+            {
+              "type": "Column",
+              "props": {
+                "width": "9px",
+                "height": "90px",
+                "r": "250",
+                "bgImage": "linear-gradient(#ff7ad9, #22d3ee)"
+              }
+            },
+            {
+              "type": "Column",
+              "props": {
+                "width": "9px",
+                "height": "48px",
+                "r": "250",
+                "bgImage": "linear-gradient(#ff7ad9, #22d3ee)"
+              }
+            },
+            {
+              "type": "Column",
+              "props": {
+                "width": "9px",
+                "height": "72px",
+                "r": "250",
+                "bgImage": "linear-gradient(#ff7ad9, #22d3ee)"
+              }
+            },
+            {
+              "type": "Column",
+              "props": {
+                "width": "9px",
+                "height": "34px",
+                "r": "250",
+                "bgImage": "linear-gradient(#ff7ad9, #22d3ee)"
+              }
+            },
+            {
+              "type": "Column",
+              "props": {
+                "width": "9px",
+                "height": "84px",
+                "r": "250",
+                "bgImage": "linear-gradient(#ff7ad9, #22d3ee)"
+              }
+            },
+            {
+              "type": "Column",
+              "props": {
+                "width": "9px",
+                "height": "52px",
+                "r": "250",
+                "bgImage": "linear-gradient(#ff7ad9, #22d3ee)"
+              }
+            },
+            {
+              "type": "Column",
+              "props": {
+                "width": "9px",
+                "height": "66px",
+                "r": "250",
+                "bgImage": "linear-gradient(#ff7ad9, #22d3ee)"
+              }
+            },
+            {
+              "type": "Column",
+              "props": {
+                "width": "9px",
+                "height": "38px",
+                "r": "250",
+                "bgImage": "linear-gradient(#ff7ad9, #22d3ee)"
+              }
+            },
+            {
+              "type": "Column",
+              "props": {
+                "width": "9px",
+                "height": "76px",
+                "r": "250",
+                "bgImage": "linear-gradient(#ff7ad9, #22d3ee)"
+              }
+            },
+            {
+              "type": "Column",
+              "props": {
+                "width": "9px",
+                "height": "28px",
+                "r": "250",
+                "bgImage": "linear-gradient(#ff7ad9, #22d3ee)"
+              }
+            },
+            {
+              "type": "Column",
+              "props": {
+                "width": "9px",
+                "height": "56px",
+                "r": "250",
+                "bgImage": "linear-gradient(#ff7ad9, #22d3ee)"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "Card",
+      "props": {
+        "position": "absolute",
+        "right": "250px",
+        "top": "300px",
+        "width": "290px",
+        "py": "450",
+        "px": "500",
+        "r": "550",
+        "bg": "surface-raised",
+        "border": "1px solid border",
+        "shadow": "none",
+        "zIndex": 2
+      },
+      "children": [
+        {
+          "type": "we-text",
+          "props": {
+            "variant": "overline"
+          },
+          "children": ["Now mastering"]
+        },
+        {
+          "type": "we-text",
+          "props": {
+            "variant": "subheading",
+            "tag": "b",
+            "mt": "150",
+            "mb": "300"
+          },
+          "children": ["Midnight Drive (v4)"]
+        },
+        {
+          "type": "we-progress-bar",
+          "props": {
+            "value": 62,
+            "size": "md",
+            "label": "Progress"
+          }
+        },
+        {
+          "type": "Row",
+          "props": {
+            "ax": "between",
+            "mt": "150"
+          },
+          "children": [
+            {
+              "type": "we-text",
+              "props": {
+                "variant": "footnote"
+              },
+              "children": ["2:14"]
+            },
+            {
+              "type": "we-text",
+              "props": {
+                "variant": "footnote"
+              },
+              "children": ["3:38"]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "Row",
+      "props": {
+        "position": "absolute",
+        "right": "72px",
+        "bottom": "60px",
+        "gap": "peers",
+        "zIndex": 3,
+        "ay": "start"
+      },
+      "children": [
+        {
+          "type": "$animate",
+          "props": {
+            "enterTransition": {
+              "type": "slide",
+              "direction": "down",
+              "distance": "14px",
+              "duration": 900,
+              "easing": "var(--we-ease-out)",
+              "delay": 200
+            }
+          },
+          "children": [
+            {
+              "type": "Card",
+              "props": {
+                "width": "250px",
+                "p": "surface",
+                "r": "surface",
+                "shadow": "lg"
+              },
+              "children": [
+                {
+                  "type": "we-icon-tile",
+                  "props": {
+                    "name": "wave-sine",
+                    "size": "md",
+                    "tone": "cyan",
+                    "mb": "400",
+                    "alignSelf": "start",
+                    "bgImage": "linear-gradient(135deg, accent, accent-active)"
+                  }
+                },
+                {
+                  "type": "we-text",
+                  "props": {
+                    "variant": "title",
+                    "tag": "h3",
+                    "mb": "150"
+                  },
+                  "children": ["AI noise removal"]
+                },
+                {
+                  "type": "we-text",
+                  "props": {
+                    "variant": "body",
+                    "tag": "p"
+                  },
+                  "children": ["Strip hiss, hum and room echo without touching the tone of the take."]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "$animate",
+          "props": {
+            "enterTransition": {
+              "type": "slide",
+              "direction": "down",
+              "distance": "14px",
+              "duration": 900,
+              "easing": "var(--we-ease-out)",
+              "delay": 400
+            }
+          },
+          "children": [
+            {
+              "type": "Card",
+              "props": {
+                "width": "250px",
+                "p": "surface",
+                "r": "surface",
+                "shadow": "lg"
+              },
+              "children": [
+                {
+                  "type": "we-icon-tile",
+                  "props": {
+                    "name": "waveform",
+                    "size": "md",
+                    "tone": "purple",
+                    "mb": "400",
+                    "alignSelf": "start",
+                    "bgImage": "linear-gradient(135deg, accent, accent-active)"
+                  }
+                },
+                {
+                  "type": "we-text",
+                  "props": {
+                    "variant": "title",
+                    "tag": "h3",
+                    "mb": "150"
+                  },
+                  "children": ["Stem separation"]
+                },
+                {
+                  "type": "we-text",
+                  "props": {
+                    "variant": "body",
+                    "tag": "p"
+                  },
+                  "children": ["Split any track into vocals, drums, bass and more in under a minute."]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "$animate",
+          "props": {
+            "enterTransition": {
+              "type": "slide",
+              "direction": "down",
+              "distance": "14px",
+              "duration": 900,
+              "easing": "var(--we-ease-out)",
+              "delay": 600
+            }
+          },
+          "children": [
+            {
+              "type": "Card",
+              "props": {
+                "width": "250px",
+                "p": "surface",
+                "r": "surface",
+                "shadow": "lg"
+              },
+              "children": [
+                {
+                  "type": "we-icon-tile",
+                  "props": {
+                    "name": "clock",
+                    "size": "md",
+                    "tone": "pink",
+                    "mb": "400",
+                    "alignSelf": "start",
+                    "bgImage": "linear-gradient(135deg, accent, accent-active)"
+                  }
+                },
+                {
+                  "type": "we-text",
+                  "props": {
+                    "variant": "title",
+                    "tag": "h3",
+                    "mb": "150"
+                  },
+                  "children": ["One-click master"]
+                },
+                {
+                  "type": "we-text",
+                  "props": {
+                    "variant": "body",
+                    "tag": "p"
+                  },
+                  "children": ["Loudness targets for every platform, tuned to your reference track."]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "Row",
+      "props": {
+        "position": "absolute",
+        "left": "72px",
+        "bottom": "60px",
+        "gap": "group",
+        "zIndex": 2
+      },
+      "children": [
+        {
+          "type": "Column",
+          "children": [
+            {
+              "type": "we-text",
+              "props": {
+                "variant": "heading-lg",
+                "tag": "b"
+              },
+              "children": ["2.4M"]
+            },
+            {
+              "type": "we-text",
+              "props": {
+                "variant": "caption"
+              },
+              "children": ["tracks mastered"]
+            }
+          ]
+        },
+        {
+          "type": "Column",
+          "children": [
+            {
+              "type": "we-text",
+              "props": {
+                "variant": "heading-lg",
+                "tag": "b"
+              },
+              "children": ["48 kHz"]
+            },
+            {
+              "type": "we-text",
+              "props": {
+                "variant": "caption"
+              },
+              "children": ["lossless pipeline"]
+            }
+          ]
+        },
+        {
+          "type": "Column",
+          "children": [
+            {
+              "type": "we-text",
+              "props": {
+                "variant": "heading-lg",
+                "tag": "b"
+              },
+              "children": ["4.9/5"]
+            },
+            {
+              "type": "we-text",
+              "props": {
+                "variant": "caption"
+              },
+              "children": ["from 12k artists"]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

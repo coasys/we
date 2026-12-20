@@ -116,7 +116,7 @@ export function peopleFilter(opts: PeopleFilterOptions): SchemaNode {
     type: 'Row',
     // `500` between one control and the next, where each keeps its own parts at `200`: at `400` the
     // groups ran together, and a switch read as belonging to the words of the control before it.
-    props: { gap: '500', ay: 'center', wrap: true },
+    props: { gap: 'region', ay: 'center', wrap: true },
     children: [
       /*
         The faces and what they are filtering to, as one control: "2 of 65 cards · Dim | Hide · ✕" is
@@ -125,11 +125,11 @@ export function peopleFilter(opts: PeopleFilterOptions): SchemaNode {
       */
       {
         type: 'Row',
-        props: { gap: '300', ay: 'center', wrap: true },
+        props: { gap: 'peers', ay: 'center', wrap: true },
         children: [
           {
             type: 'Row',
-            props: { gap: '200', ay: 'center' },
+            props: { gap: 'related', ay: 'center' },
             children: [
               { type: '$each', props: { items: { $: inline }, as: 'face' }, children: [faceToggle('face')] },
               // Chosen from the full list and not already a face — so the row always shows the whole filter.
@@ -205,7 +205,7 @@ export function peopleFilter(opts: PeopleFilterOptions): SchemaNode {
               condition: { $: chosen },
               then: {
                 type: 'Row',
-                props: { gap: '200', ay: 'center' },
+                props: { gap: 'related', ay: 'center' },
                 children: [
                   {
                     type: 'we-text',
@@ -358,7 +358,7 @@ export function labelledSwitch(opts: { icon: string; label: string; checked: str
     children: [
       {
         type: 'Row',
-        props: { gap: '200', ay: 'center' },
+        props: { gap: 'related', ay: 'center' },
         children: [
           {
             type: 'Row',

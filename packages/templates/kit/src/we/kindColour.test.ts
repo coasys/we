@@ -1,7 +1,7 @@
 import { evaluateExpression, listFunctions, parseExpression } from '@we/schema-shared';
 import { describe, expect, it } from 'vitest';
 
-import { KIND_CARD_RULES, kindCardFill, kindDisc, kindGlyph } from './kindColour.ts';
+import { chosenMark, KIND_CARD_RULES, kindCardFill, kindDisc, kindGlyph } from './kindColour.ts';
 
 /**
  * What a kind is drawn in, checked by running the expressions — strings assembled from parts, which
@@ -55,5 +55,13 @@ describe('a kind’s colour', () => {
       { when: { type: 'TaskBlock' }, style: { color: 'blue-soft' } },
       { when: { type: 'Proposal' }, style: { color: 'red-soft' } },
     ]);
+  });
+});
+
+describe('a chosen colour as a mark', () => {
+  it('draws a palette name as its hue’s fill role, anything else as chosen, and nothing as the fallback', () => {
+    expect(run(chosenMark('topic.color'), { topic: { color: 'green' } })).toBe('green');
+    expect(run(chosenMark('topic.color'), { topic: { color: '#e07a5f' } })).toBe('#e07a5f');
+    expect(run(chosenMark('topic.color'), { topic: { color: '' } })).toBe('text-faint');
   });
 });

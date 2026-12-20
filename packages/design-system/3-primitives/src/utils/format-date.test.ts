@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { formatRelativeTime } from './format-date';
+import { formatDayLabel, formatGlance, formatRelativeTime } from './format-date';
 
 /** A fixed reference point, so these assert on formatting rather than on when they ran. */
 const NOW = new Date('2026-08-24T12:00:00Z');
@@ -58,5 +58,38 @@ describe('formatRelativeTime', () => {
     expect(formatRelativeTime(new Date(2027, 0, 7, 20), morning)).toBe('in 21 days');
     expect(formatRelativeTime(new Date(2026, 11, 15, 3), morning)).toBe('2 days ago');
     expect(formatRelativeTime(new Date(2026, 11, 18, 20), morning)).toBe('tomorrow');
+  });
+});
+
+/*
+  In the reader's own time zone, as the formatters count days: a Monday noon, built from local parts so
+  the day boundaries hold wherever the tests run.
+*/
+const MONDAY_NOON = new Date(2026, 7, 24, 12, 0);
+const before = (ms: number) => new Date(MONDAY_NOON.getTime() - ms);
+
+describe('formatGlance', () => {
+  it('reads a moment ago as "now", then minutes and hours the same day', () => {
+    expect(formatGlance(before(20 * SECOND), MONDAY_NOON)).toBe('now');
+    expect(formatGlance(before(2 * MINUTE), MONDAY_NOON)).toBe('2m');
+    expect(formatGlance(before(3 * HOUR + 5 * MINUTE), MONDAY_NOON)).toBe('3h');
+  });
+
+  it('gives the weekday within the week, then the date, with the year only when it is another', () => {
+    expect(formatGlance(new Date(2026, 7, 23, 22, 0), MONDAY_NOON)).toBe('Sun');
+    expect(formatGlance(new Date(2026, 7, 18, 9, 0), MONDAY_NOON)).toBe('Tue');
+    expect(formatGlance(new Date(2026, 7, 3, 9, 0), MONDAY_NOON)).toBe('Aug 3');
+    expect(formatGlance(new Date(2026, 7, 3, 9, 0), MONDAY_NOON, 'en-GB')).toBe('3 Aug');
+    expect(formatGlance(new Date(2025, 11, 12, 9, 0), MONDAY_NOON, 'en-GB')).toBe('12 Dec 2025');
+  });
+});
+
+describe('formatDayLabel', () => {
+  it('names today and yesterday, the weekday within the week, then the date', () => {
+    expect(formatDayLabel(new Date(2026, 7, 24, 8, 0), MONDAY_NOON)).toBe('Today');
+    expect(formatDayLabel(new Date(2026, 7, 23, 23, 30), MONDAY_NOON)).toBe('Yesterday');
+    expect(formatDayLabel(new Date(2026, 7, 20, 9, 0), MONDAY_NOON)).toBe('Thursday');
+    expect(formatDayLabel(new Date(2026, 6, 14, 9, 0), MONDAY_NOON, 'en-GB')).toBe('14 July');
+    expect(formatDayLabel(new Date(2025, 6, 14, 9, 0), MONDAY_NOON, 'en-GB')).toBe('14 July 2025');
   });
 });
