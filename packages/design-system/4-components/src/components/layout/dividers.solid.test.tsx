@@ -65,3 +65,13 @@ describe('rules between the children of a box', () => {
     expect(sheets[0].textContent).toContain("[data-we-dividers~='top'] > * + *");
   });
 });
+
+describe('a box that re-points roles', () => {
+  it('is marked for the theme where it has a tone or is an inverse surface, and only there', () => {
+    expect(draw(() => <Column tone="teal">x</Column>).hasAttribute('data-we-role-scope')).toBe(true);
+    dispose?.();
+    expect(draw(() => <Card bg="surface-inverse">x</Card>).hasAttribute('data-we-role-scope')).toBe(true);
+    dispose?.();
+    expect(draw(() => <Row bg="surface">x</Row>).hasAttribute('data-we-role-scope')).toBe(false);
+  });
+});

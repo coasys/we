@@ -61,6 +61,7 @@ import {
   type HeadingLevel,
   type HeadingLevelKey,
   headingLevelVar,
+  ROLE_SCOPE_ATTR,
   roleTakes,
   type SurfaceImageRole,
   surfaceImageRoleOf,
@@ -1002,6 +1003,10 @@ function applyTone(el: HTMLElement, tone: DesignSystemProps['tone']): void {
  */
 const appliedSurfaceRoles = new WeakMap<HTMLElement, string[]>();
 
+/** Whether an element re-points roles inside itself: a tone, or an inverted surface. */
+const rePointsRoles = (props: Partial<DesignSystemProps>) =>
+  !!props.tone || Object.keys(surfaceRoleVariables(typeof props.bg === 'string' ? props.bg : undefined)).length > 0;
+
 function applySurfaceRoles(el: HTMLElement, bg: DesignSystemProps['bg']): void {
   for (const prop of appliedSurfaceRoles.get(el) ?? []) el.style.removeProperty(prop);
   const vars = surfaceRoleVariables(typeof bg === 'string' ? bg : undefined);
@@ -1636,6 +1641,8 @@ export function updateAllCustomVars(
   applyComponentTheme(el, componentName, props, rawExplicitProps, selected, chosenState);
   applyTone(el, props.tone);
   applySurfaceRoles(el, props.bg);
+  // Where it re-points roles, the theme's colours stated as roles are re-declared (`ROLE_SCOPE_ATTR`).
+  el.toggleAttribute(ROLE_SCOPE_ATTR, rePointsRoles(props));
   applyInlineStyles(el, props.styles);
   let hasState = false;
   ELEMENT_STATES.forEach((state) => {

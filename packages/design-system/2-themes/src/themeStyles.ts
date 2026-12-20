@@ -48,6 +48,7 @@ import { currentDisplay, onDisplayChange, withDisplay } from './display';
 import { applyFontFaces } from './fontFaces';
 import type { ThemeOverrides, ThemeRole, ThemeStateSteps } from './overrides';
 import { isThemeName, THEME_PRESETS } from './presets';
+import { clearRoleScope, writeRoleScope } from './roleScope';
 import { fetchesRemotely } from './sanitiseCss';
 import { isImageList, TEXTURE_ATTRIBUTE, TEXTURE_VARS, textureVars } from './texture';
 import { type DirectSetting, THEME_SETTING_VARIABLES, writeThemeSettings } from './themeSettings';
@@ -673,6 +674,7 @@ export function clearThemeVars(root: HTMLElement): void {
   appliedThemes.delete(root);
   applyFontFaces(root, {});
   root.removeAttribute?.(TEXTURE_ATTRIBUTE);
+  clearRoleScope(root);
 }
 
 /**
@@ -844,6 +846,8 @@ export function applyThemeVars(root: HTMLElement, asked: ThemeOverrides, options
   }
   // Inline, so a theme beats any stylesheet — including a component's own defaults.
   for (const [prop, value] of Object.entries(styles)) root.style.setProperty(prop, value);
+  // Its colours stated as roles, re-declared where a tone or an inverted surface re-points them.
+  writeRoleScope(root, styles);
   /*
     The kept corrections, written back over the defaults just written — or the text dims for the
     length of a drag: muted and faint text are corrected for contrast when measured, and their

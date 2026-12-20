@@ -408,7 +408,9 @@ removed, `@keyframes` are namespaced, and a space's theme is confined to the spa
   `3-primitives/src/parts.ts` is the list, and it is versioned as API; anything else can change under
   you.
 - **Read colours from roles:** `var(--we-role-accent-border)`, not a hex, so the CSS follows the
-  theme's settings and a `tone`.
+  theme's settings and a `tone`. The same holds in settings: a component colour or a type role's
+  colour named as a role (`"fill": "accent"`) follows a `tone` on the element around it, and one
+  written as a colour (`"fill": "#7c3aed"`) does not.
 - **Never `!important` on a custom property.** A node's `theme` and a person's display preferences
   are applied inline, and `!important` in a stylesheet defeats them.
 

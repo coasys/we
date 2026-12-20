@@ -136,6 +136,15 @@ tone. Every theme root declares `--we-held-accent-*: var(--we-role-accent-*)`
 accent, and no tone ever re-points them. Writing the vocabulary's default definitions instead, as it
 once did, lost any accent a theme had pinned.
 
+A theme's own colours stated as roles follow a tone as well: `button: { fill: 'accent' }` is written
+on the theme root as `--we-theme-button-fill: var(--we-role-accent)`, which resolves there, so a tone
+further down could not reach it. Every themed root carries `data-we-theme-scope`, and one rule per
+root (`roleScope.ts` in `2-themes`) re-declares its role-valued `--we-theme-*` and `--we-type-*`
+variables on each element that re-points roles (`ROLE_SCOPE_ATTR`, set by a `tone` and by
+`bg: 'surface-inverse'`), scoped with `@scope (root) to ([data-we-theme-scope])` so it stops at a
+theme inside. There they resolve against the roles as re-pointed: a toned card's themed buttons take
+its tone, and a dark band's themed fields its inverse field roles.
+
 ## How a theme becomes CSS
 
 `applyThemeVars(root, theme)` in `2-themes/src/themeStyles.ts` is the single chokepoint, called for

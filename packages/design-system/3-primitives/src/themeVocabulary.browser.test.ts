@@ -352,3 +352,34 @@ describe('muted words and fields on an inverse surface', () => {
     expect(words.color).toMatch(/^oklch\(0\.99\d* [\d.e-]+ [\d.]+ \/ 0\.75\)$/);
   });
 });
+
+describe('a tone, and an inverse surface, reach a theme colour stated as a role', () => {
+  const bg = ['background-color'];
+
+  it('draws a component the theme fills with the accent in the tone around it', async () => {
+    const theme = { components: { blockquote: { fill: 'accent' } } };
+    const markup =
+      '<we-text tone="teal"><we-blockquote id="toned">x</we-blockquote></we-text><we-blockquote id="plain">x</we-blockquote><span id="teal" style="color: var(--we-role-teal)">t</span><span id="accent" style="color: var(--we-role-accent)">a</span>';
+    const toned = await read(markup, theme, bg, '#toned', 'base');
+    const plain = await read(markup, theme, bg, '#plain', 'base');
+    const teal = (await read(markup, theme, ['color'], '#teal')).color;
+    const accent = (await read(markup, theme, ['color'], '#accent')).color;
+    expect(teal).not.toBe(accent);
+    expect(toned['background-color']).toBe(teal);
+    expect(plain['background-color']).toBe(accent);
+  });
+
+  it("draws a type role's colour stated as a role in the tone too", async () => {
+    const theme = { typeStyles: { heading: { color: 'accent-text' } } };
+    const markup =
+      '<we-text tone="teal"><we-text id="toned" variant="heading-md">x</we-text></we-text><span id="teal" style="color: var(--we-role-teal-text)">t</span>';
+    const toned = (await read(markup, theme, ['color'], '#toned', 'base')).color;
+    expect(toned).toBe((await read(markup, theme, ['color'], '#teal')).color);
+  });
+
+  it('draws a field the theme fills with the field role in the inverse field role, inside an inverse surface', async () => {
+    const theme = { components: { input: { fill: 'field' } }, roles: { fieldInverse: '#112233' } };
+    const markup = '<we-text bg="surface-inverse"><we-input id="in"></we-input></we-text>';
+    expect(await read(markup, theme, bg, '#in', 'base')).toEqual({ 'background-color': 'rgb(17, 34, 51)' });
+  });
+});

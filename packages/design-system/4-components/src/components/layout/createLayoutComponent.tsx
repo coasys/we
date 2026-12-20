@@ -16,6 +16,7 @@ import {
   type ComponentSizeName,
   componentSizeVar,
   componentThemeVar,
+  surfaceRoleVariables,
   type ThemeFamily,
   themeFamily,
 } from '@we/tokens';
@@ -285,6 +286,14 @@ function ensureStateSheet(name: string, variant?: string): void {
   document.head.append(sheet);
 }
 
+/**
+ * Whether a box re-points roles inside itself, a tone or an inverted surface, so the theme's colours
+ * stated as roles are re-declared on it (`ROLE_SCOPE_ATTR` in @we/tokens; the attribute is written as
+ * a literal above, as JSX needs).
+ */
+const rePointsRoles = (props: LayoutProps) =>
+  !!props.tone || Object.keys(surfaceRoleVariables(typeof props.bg === 'string' ? props.bg : undefined)).length > 0;
+
 export function createLayoutComponent<P extends LayoutProps, H = unknown>(
   config: LayoutComponentConfig<P, H>,
 ): (allProps: P) => JSX.Element {
@@ -349,6 +358,7 @@ export function createLayoutComponent<P extends LayoutProps, H = unknown>(
         data-we-component={config.name}
         data-we-variant={config.name ? config.themedAs?.(designSystemProps).variant || undefined : undefined}
         data-we-dividers={dividers()}
+        data-we-role-scope={rePointsRoles(designSystemProps) ? '' : undefined}
         ref={composedRef}
       >
         {config.wrapChildren
