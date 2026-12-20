@@ -69,6 +69,7 @@ import { createHistoryStore } from './stores/HistoryStore';
 import { createIdentityStore } from './stores/IdentityStore';
 import { createInterpretationStore } from './stores/InterpretationStore';
 import { createLayoutStore, type LayoutHostState } from './stores/LayoutStore';
+import { createMessagesStore, messagesOffered } from './stores/MessagesStore';
 import { createModelAdminStore } from './stores/ModelAdminStore';
 import { waivedErrors } from './stores/policy/context';
 import { createPolicyStore, type SpaceAdministration } from './stores/PolicyStore';
@@ -88,7 +89,7 @@ import { createTemplateStore } from './stores/TemplateStore';
 import { createThemeParts, createThemeStore } from './stores/ThemeStore';
 import { createWorkflowWatches } from './stores/workflow/watches';
 import { createWorkflowStore } from './stores/WorkflowStore';
-import type { Toasts } from './toasts';
+import { holdFailuresWhile, type Toasts } from './toasts';
 import { wireHost } from './wireHost';
 import { stepNeeds } from './workflowViews';
 
@@ -102,6 +103,8 @@ export interface StoreCompositionDeps {
   firstScreen: FirstScreen;
   /** The host's password field state — see `shared/credential.ts`. */
   credential: Credential;
+  /** Separate host-only SMTP credential, never shared with sign-in. */
+  smtpCredential?: Credential;
   /** How the host holds a live template document — see `shared/liveTemplate.ts`. */
   liveTemplates: LiveTemplates;
   /** What the layout store reads of the page: whether a cover asks for the whole window. */
@@ -115,7 +118,7 @@ export interface StoreCompositionDeps {
  * host's root, once: the stores' effects belong to whatever owner is running.
  */
 export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
-  const { reactivity, platform, backend, toasts, firstScreen, credential, liveTemplates } = deps;
+  const { reactivity, platform, backend, firstScreen, credential, liveTemplates } = deps;
 
   /*
     Depends on nothing: this composition's declared-operation runner — its queues, its speculations
@@ -200,7 +203,15 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
     credential,
     firstScreen,
     accountStore,
+    prompts,
   });
+  /*
+    Every store's toasts, held back while the host's "Add credits to start" screen is up because the
+    host needs credits (not when a person opened it from Settings): the host refuses every call then,
+    and the screen is the one thing that says so. The refusal raises the screen before the failed
+    call's caller can catch it, so a store's failure toast finds it up.
+  */
+  const toasts = holdFailuresWhile(deps.toasts, () => reactivity.untrack(sessionStore.creditGate)?.required === true);
   // Straight after the session: it reads only the port bundle, and its consent subscription must be
   // live before anything can mount an embedded app that asks for credentials.
   const runtimeStore = createRuntimeStore({
@@ -210,6 +221,8 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
     sessionStore,
     shellStore,
     prompts,
+    credential,
+    smtpCredential: deps.smtpCredential,
     // Made below; read only when somebody asks for an upgrade.
     datasets: () => datasetStore.datasets(),
   });
@@ -516,6 +529,7 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
     offered: () => activityOffered(templateStore.appTemplate().meta),
     whenOpen: () => firstScreen.whenOpen(),
     timers: platform.timers,
+    now: () => platform.now(),
     spaces: () => {
       if (sessionStore.bootState() === 'login') return [];
       const records = spaceStore.mySpaces();
@@ -530,8 +544,52 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
     mutedDids: () => spaceStore.mutedDids(),
     markRead: (node, space) =>
       operations.invoke('core.markRead', { node, space }, { dataset: datasetStore.rootDataset()?.handle }),
-    openRecord: (spaceId, recordId, kind) =>
-      spaceStore.navigateToSpace(spaceId, recordView('CollectionBlock', recordId, kind)),
+    openRecord: (spaceId, recordId, kind, entity) =>
+      spaceStore.navigateToSpace(spaceId, recordView(entity ?? 'CollectionBlock', recordId, kind)),
+    workflows: () => sessionStore.backendPorts()?.workflows,
+    run: (operation, args, handle) => operations.invoke(operation, args, { dataset: handle }),
+    // What the person wants to hear about is kept where their other settings are, in their own dataset.
+    agentSettings: () => datasetStore.agentSettings()?.moduleSettings,
+    setAgentSetting: (group, key, value) => spaceStore.setAgentModuleSetting(group, key, value),
+    setSpaceSetting: (space, group, key, value) =>
+      operations.invoke(
+        'core.setMyModuleSetting',
+        { space, group, key, ...(value === undefined ? {} : { value }) },
+        { dataset: datasetStore.rootDataset()?.handle },
+      ),
+  });
+  /*
+    Conversations with people outside any space, for an app that has Messages and a backend with a
+    letterbox. Each person's copy is kept in their personal space; the letters between copies travel
+    through the backend.
+  */
+  const messagesStore = createMessagesStore({
+    reactivity,
+    offered: () => messagesOffered(templateStore.appTemplate().meta),
+    letterbox: () => sessionStore.backendPorts()?.letterbox,
+    personal: () => {
+      const ds = datasetStore.personalDataset();
+      return ds ? { id: ds.id, handle: ds.handle } : null;
+    },
+    ownDataset: () => datasetStore.rootDataset()?.handle,
+    ownDids: () => sessionStore.ownDids(),
+    mutedDids: () => spaceStore.mutedDids(),
+    setAgentMuted: (did, muted) => spaceStore.setAgentMuted(did, muted),
+    spaces: () => {
+      const records = spaceStore.mySpaces();
+      return datasetStore
+        .datasets()
+        .filter((ds) => records.some((record) => isSpaceSelf(record, ds)))
+        .map((ds) => ds.id);
+    },
+    membersOf: async (space) => {
+      const lifecycle = sessionStore.lifecycle();
+      return lifecycle?.members ? lifecycle.members(space) : [];
+    },
+    markRead: (node, space) =>
+      operations.invoke('core.markRead', { node, space }, { dataset: datasetStore.rootDataset()?.handle }),
+    now: () => new Date().toISOString(),
+    newKey: () => globalThis.crypto.randomUUID(),
   });
   const assistantStore = createAssistantStore({
     reactivity,
@@ -886,6 +944,7 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
     historyStore,
     identityStore,
     activityStore,
+    messagesStore,
     interpretationStore,
     layoutStore,
     leaveGuards,
@@ -941,6 +1000,14 @@ export function startBoot({
 
   session.onSessionUnlocked(async () => {
     if (!session.lifecycle()) return;
+
+    /*
+      A paid host with nothing left to spend: the "Add credits to start" screen is up, and nothing is
+      loaded until the credit arrives — every read below would be refused, and each store would then
+      have its own error to show. A session that is not hosted, or is free, goes straight on.
+    */
+    // Signed out from the credit screen while it waited: nothing is loaded, and the boot is not ready.
+    if (!(await session.whenCreditsAllow())) return;
 
     /*
       One list read, then everything that only needs the list, side by side.

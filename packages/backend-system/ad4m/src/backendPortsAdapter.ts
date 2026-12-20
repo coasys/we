@@ -8,6 +8,7 @@ import { Ad4mModel } from '@coasys/ad4m';
 import type {
   BackendPorts,
   BackendPortsContext,
+  CreditsPort,
   DataBindingDeps,
   DatasetHandle,
   EntityManifest,
@@ -40,12 +41,14 @@ import { createAd4mAgentPort } from './agentPort';
 import { installCallerIds } from './callerIds';
 import { createAd4mCallPort } from './callPort';
 import { installContainmentPredicate } from './containment';
+import { createAd4mCreditsPort } from './creditsPort';
 import { Space } from './entities';
 import { type Ad4mCustodyHost, type Ad4mServing, createAd4mIdentityPort } from './identityPort';
 import { createAd4mInterpretationPort } from './interpretationAdapter';
 import { readInterpretationHints, resetInterpretationHints, writeInterpretationHints } from './interpretationHints';
 import { installJsonValues } from './jsonValues';
 import { type Ad4mHttpConnection, createAd4mLanguageModelPort } from './languageModelPort';
+import { createAd4mLetterboxPort, directMessagesSwitchedOn, type LetterboxClientLike } from './letterboxPort';
 import { type Ad4mLifecycleOptions, createAd4mAgentSession, createAd4mDatasetLifecycle } from './lifecycleAdapter';
 import { compileManifest, manifestToEntries } from './manifestCompiler';
 import { createAd4mModelAdmin } from './modelAdminAdapter';
@@ -242,6 +245,11 @@ export function installModelLayer(model: typeof Ad4mModel, selfId: () => string 
   installCallerIds(model);
 }
 
+/** The credits member, only when the client has the calls: absent, the shell asks nobody for credits. */
+function withCredits(credits: CreditsPort | undefined): { credits?: CreditsPort } {
+  return credits ? { credits } : {};
+}
+
 export function createAd4mBackendPorts(
   backendClient: unknown,
   ctx: BackendPortsContext,
@@ -344,6 +352,16 @@ export function createAd4mBackendPorts(
     persons: createAd4mPersonPort(backendClient),
     // The agent's own key, so what this person exports is signed and checks on any host.
     signer: createAd4mSignerPort(backendClient as Ad4mClient),
+    // Letters between people through the executor's direct-message language, where its seed has one;
+    // `available` asks the executor, and Messages says it is not here where it answers no. Only where
+    // switched on for now: see `directMessagesSwitchedOn`.
+    // The client is cast because the one WE is pinned to does not yet name the `direct-message` event.
+    letterbox: directMessagesSwitchedOn()
+      ? createAd4mLetterboxPort(backendClient as LetterboxClientLike, ctx.selfId)
+      : undefined,
+    // A hosted account's credits, and the executor turning calls down for want of them. The shell asks
+    // only on a session the connector marked as a customer's of the host.
+    ...withCredits(createAd4mCreditsPort(backendClient)),
     // Per-dataset like interpretation: every operation names the space the call is in.
     call: createAd4mCallPort(),
     ephemeral,

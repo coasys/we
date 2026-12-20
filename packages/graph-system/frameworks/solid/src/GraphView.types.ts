@@ -386,6 +386,12 @@ export interface GraphViewProps {
    * beside the canvas for a reader to turn up or down. Called when it changes, with the seed's id.
    */
   onSeedSummary?: (payload: { source: string } & Record<string, unknown>) => void;
+  /**
+   * The kinds of node the graph holds — every node `type` on it, sorted — called when that set changes.
+   * What a key beside the graph is drawn from: the kinds actually on screen rather than every kind the
+   * data could hold, so a map grown from one record lists what it reached.
+   */
+  onTypesChange?: (payload: { types: string[] }) => void;
   onNodeArrange?: (payload: {
     id: string;
     into: 'child' | 'sibling' | 'loose';

@@ -92,6 +92,15 @@ describe('style resolution', () => {
     expect(nodeVisual(belief, {}, NO_METRICS).borderStyle).toBeUndefined();
   });
 
+  it('rings a dot, at a default width, and never anything that is not a dot', () => {
+    const ringed = nodeVisual(belief, { ring: 'accent-border' }, NO_METRICS);
+    expect([ringed.ring, ringed.ringWidth]).toEqual(['accent-border', 2]);
+    expect(nodeVisual(belief, { ring: 'accent', ringWidth: 3 }, NO_METRICS).ringWidth).toBe(3);
+    expect(nodeVisual(belief, {}, NO_METRICS).ring).toBeUndefined();
+    // A card or a chip has its own outline and its own selection chrome; a ring is a dot's.
+    expect(nodeVisual(belief, { shape: 'card', ring: 'accent' }, NO_METRICS).ring).toBeUndefined();
+  });
+
   it('reads an icon off the node, and keeps the earlier rule where the node carries none', () => {
     const withIcon = { ...belief, data: { ...belief.data, icon: 'database' } };
     const rules: NodeStyleRules = [{ style: { icon: 'circle' } }, { style: { icon: { from: 'data.icon' } } }];

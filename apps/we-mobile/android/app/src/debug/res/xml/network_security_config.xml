@@ -5,8 +5,11 @@
 
   It allows cleartext to the phone's own loopback and nothing else. That is how an emulator, or a
   phone on USB, reaches an executor on the development machine: `adb reverse tcp:12600 tcp:12600`,
-  then http://127.0.0.1:12600 in ad4m-connect's URL field. Every other host is still https/wss only,
-  as in release.
+  then set the `we-phone/key-host` localStorage entry to http://127.0.0.1:12600 over CDP
+  (apps/we-mobile/README.md, "node scripts/cdp-eval.mjs ..."). Settings → Devices' host address field
+  does not work for this: it accepts https:// addresses only (apps/we-web/src/platform/keyHost.ts).
+  Use 127.0.0.1, not localhost: Capacitor serves the app itself from https://localhost. Every other
+  host is still https/wss only, as in release.
 -->
 <network-security-config>
     <base-config cleartextTrafficPermitted="false" />

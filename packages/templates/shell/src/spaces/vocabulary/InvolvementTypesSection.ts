@@ -93,7 +93,8 @@ function kindFields(names: KindFieldNames): SchemaNode[] {
   ];
 }
 
-const createModal: SchemaNode = formModal({
+/** The form that adds a kind, opened by `local.createInvolvementTypeOpen`. */
+export const createModal: SchemaNode = formModal({
   open: { $: 'local.createInvolvementTypeOpen' },
   close: { $setLocal: 'createInvolvementTypeOpen', value: false },
   title: 'New kind of involvement',
@@ -151,7 +152,7 @@ const EDITING = 'find(vocabulary.involvementKinds, { slug: local.editInvolvement
 const APPLIES = `(count(${EDITING}.appliesTo) == 1) ? first(${EDITING}.appliesTo) : ''`;
 
 /** Changing a kind the community already has — `TaskStatesSection`'s `editModal`, one vocabulary along. */
-const editModal: SchemaNode = formModal({
+export const editModal: SchemaNode = formModal({
   open: { $: 'local.editInvolvementTypeSlug' },
   close: { $setLocal: 'editInvolvementTypeSlug', value: '' },
   title: 'Edit kind of involvement',
@@ -221,7 +222,13 @@ const APPLIES_LABEL =
 
 const kindRow: SchemaNode = {
   type: 'Row',
-  props: { gap: '300', ay: 'center', width: '100%', py: '300', borderBottom: '1px solid border' },
+  props: {
+    gap: 'peers',
+    ay: 'center',
+    width: '100%',
+    /* pinned: no family: taller than a list row */ py: '300',
+    borderBottom: '1px solid border',
+  },
   children: [
     {
       type: 'we-icon',
@@ -229,11 +236,11 @@ const kindRow: SchemaNode = {
     },
     {
       type: 'Column',
-      props: { gap: '100', flex: '1' },
+      props: { gap: 'tight', flex: '1' },
       children: [
         {
           type: 'Row',
-          props: { gap: '200', ay: 'center', wrap: true },
+          props: { gap: 'related', ay: 'center', wrap: true },
           children: [
             { type: 'we-text', props: { fontWeight: '600' }, children: [{ $: 'kind.name' }] },
             {

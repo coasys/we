@@ -91,7 +91,7 @@ const joinSpaceModal: SchemaNode = formModal({
         condition: { $: 'weApp.spaces.joinSlow' },
         then: {
           type: 'Row',
-          props: { gap: '200', ay: 'center' },
+          props: { gap: 'related', ay: 'center' },
           children: [
             { type: 'we-animated-icon', props: { name: 'spinner', size: 'xs', color: 'text-faint' } },
             {

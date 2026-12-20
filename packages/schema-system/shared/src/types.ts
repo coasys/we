@@ -210,6 +210,21 @@ export type Subject =
   | { type: 'record'; entity: string; id: string; kind?: string }
   | { type: 'agent'; id: string; did: string };
 
+/**
+ * One box of a template's sketch (`TemplateMeta.thumbnail`), in a frame 150 wide and 100 tall: the
+ * rectangle a `we-shape` mark is, so the sketch is drawn as one.
+ */
+export type TemplateThumbnailBox = {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  /** Corner radius, in the frame's units. */
+  rx?: number;
+  /** A colour role (`accent`, `border`) or a scale position. Absent, the sketch's own tint. */
+  fill?: string;
+};
+
 export type TemplateMeta = {
   name: string;
   description: string;
@@ -250,6 +265,17 @@ export type TemplateMeta = {
    * `themeId` is ignored. Read either with `templateThemeId`, which answers with the default.
    */
   themeIds?: string[];
+  /**
+   * A sketch of how this template lays a space out — a few boxes, its sidebar, its header, its main
+   * column — drawn small wherever templates are chosen between, in the theme the template suggests.
+   * Boxes are in a frame 150 wide and 100 tall; a box may name a colour role as its `fill`, and is
+   * otherwise drawn in a neutral tint of the theme. An empty list is a blank page.
+   *
+   * A sketch rather than a picture because a template is data and has no rendering of its own until
+   * it is drawn in a space: a sketch travels with a fork and a publish, costs nothing, and stays true
+   * to the template's own colours. Absent, the chooser draws a neutral sidebar-and-content sketch.
+   */
+  thumbnail?: TemplateThumbnailBox[];
   /**
    * What this view can be handed — a view slot offers it where one of these fits what the slot
    * hands over, and the record page uses it for a record nothing more specific claims (see
@@ -407,6 +433,12 @@ export type TemplateMeta = {
    * a space template or a view.
    */
   offersActivity?: boolean;
+  /**
+   * For an `'app'`: whether it has Messages, conversations with people outside any space
+   * (`weApp.messages`). Only `true` turns it on, and only where the backend has a letterbox to carry
+   * them. Ignored on a space template or a view.
+   */
+  offersMessages?: boolean;
   /**
    * The panels this interface has, and where each one starts. See {@link TemplatePanel}.
    *

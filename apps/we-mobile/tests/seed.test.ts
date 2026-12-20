@@ -24,29 +24,31 @@ async function configFor(seed: string | undefined) {
   return (await import('../capacitor.config')).default;
 }
 
-// The plain names are production's; the staging ones are tested under "the network" below.
+// The plain names are production's; the staging ones are tested under "the universe" below.
 beforeEach(() => {
-  vi.stubEnv('WE_NETWORK', 'production');
+  vi.stubEnv('WE_UNIVERSE', 'production');
 });
 afterEach(() => {
   vi.unstubAllEnvs();
 });
 
-describe('the network', () => {
-  it('is development unless WE_NETWORK says staging or production, and nothing else', () => {
-    vi.stubEnv('WE_NETWORK', '');
-    expect(seedFile.networkOf()).toBe('development');
-    vi.stubEnv('WE_NETWORK', 'staging');
-    expect(seedFile.networkOf()).toBe('staging');
-    vi.stubEnv('WE_NETWORK', 'production');
-    expect(seedFile.networkOf()).toBe('production');
-    vi.stubEnv('WE_NETWORK', 'mainnet');
-    expect(() => seedFile.networkOf()).toThrow(/development, staging or production/);
+describe('the universe', () => {
+  it('is development unless WE_UNIVERSE says staging or production, and nothing else', () => {
+    vi.stubEnv('WE_UNIVERSE', '');
+    expect(seedFile.universeOf()).toBe('development');
+    vi.stubEnv('WE_UNIVERSE', 'staging');
+    expect(seedFile.universeOf()).toBe('staging');
+    vi.stubEnv('WE_UNIVERSE', 'production');
+    expect(seedFile.universeOf()).toBe('production');
+    vi.stubEnv('WE_UNIVERSE', 'dev');
+    expect(() => seedFile.universeOf()).toThrow(/development, staging or production/);
+    vi.stubEnv('WE_UNIVERSE', 'mainnet');
+    expect(() => seedFile.universeOf()).toThrow(/development, staging or production/);
     expect(() => seedFile.mobileOf({})).toThrow(/development, staging or production/);
   });
 
   it('makes a development app its own app: name, application id, executor data folder and port', () => {
-    vi.stubEnv('WE_NETWORK', 'development');
+    vi.stubEnv('WE_UNIVERSE', 'development');
     const coasys = JSON.parse(coasysSeed);
     expect(seedFile.mobileOf(coasys)).toMatchObject({ appId: 'org.coasys.app.dev', productName: 'Coasys Dev' });
     expect(seedFile.desktopOf(coasys)).toMatchObject({ appId: 'io.coasys.app.dev', productName: 'Coasys Dev' });
@@ -56,16 +58,16 @@ describe('the network', () => {
     expect(seedFile.mobileOf({})).toMatchObject({ appId: 'io.weco.we.dev', productName: 'WE Dev' });
   });
 
-  it('gives each network its own Electron port, production keeping the one it always had', () => {
+  it('gives each universe its own Electron port, production keeping the one it always had', () => {
     expect(seedFile.launcherPortOf('production')).toBe(9080);
     expect(seedFile.launcherPortOf('staging')).toBe(9081);
     expect(seedFile.launcherPortOf('development')).toBe(9082);
-    vi.stubEnv('WE_NETWORK', '');
+    vi.stubEnv('WE_UNIVERSE', '');
     expect(seedFile.launcherPortOf()).toBe(9082);
   });
 
   it('makes a staging app its own app: name, application id and executor data folder', () => {
-    vi.stubEnv('WE_NETWORK', 'staging');
+    vi.stubEnv('WE_UNIVERSE', 'staging');
     const coasys = JSON.parse(coasysSeed);
     expect(seedFile.mobileOf(coasys)).toMatchObject({ appId: 'org.coasys.app.staging', productName: 'Coasys Staging' });
     expect(seedFile.desktopOf(coasys)).toMatchObject({ appId: 'io.coasys.app.staging', productName: 'Coasys Staging' });
@@ -87,12 +89,12 @@ describe('the network', () => {
   });
 
   it("is Capacitor's: a development build syncs the .dev id and name into the Android project", async () => {
-    vi.stubEnv('WE_NETWORK', 'development');
+    vi.stubEnv('WE_UNIVERSE', 'development');
     expect(await configFor(undefined)).toMatchObject({ appId: 'org.coasys.app.dev', appName: 'Coasys Dev' });
   });
 
   it("is Capacitor's: a staging build syncs the staging id and name into the Android project", async () => {
-    vi.stubEnv('WE_NETWORK', 'staging');
+    vi.stubEnv('WE_UNIVERSE', 'staging');
     expect(await configFor(undefined)).toMatchObject({ appId: 'org.coasys.app.staging', appName: 'Coasys Staging' });
   });
 });

@@ -40,7 +40,7 @@ export default {
   appId: `${desktop.appId}.electron`,
   /*
     The packaged app's own package.json `desktopName` (Electron's app_id / WM_CLASS on Linux, and with
-    `linux.syncDesktopName` the .desktop file's name and StartupWMClass), per network like the
+    `linux.syncDesktopName` the .desktop file's name and StartupWMClass), per universe like the
     appId: a development, a staging and a production copy would otherwise all be one launcher
     entry. electron-builder merges `extraMetadata` over package.json before it reads `desktopName`.
     package.json keeps production's value, which an unpackaged `electron:dev` run reads.

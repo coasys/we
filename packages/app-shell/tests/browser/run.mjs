@@ -296,20 +296,28 @@ async function main() {
         screenshot: async (label, selector) => {
           const dir = process.env.WE_BROWSER_SHOTS;
           if (!dir) return;
+          // The app's base rules hold the document to the viewport, so a shot stops at the fold, an
+          // element's too when it is taller than what is left below it. Grow the viewport to the
+          // mount for the shot, then put it back.
+          const before = page.viewportSize();
+          const height = await page.evaluate(() => document.getElementById('mount').scrollHeight);
           if (selector) {
+            await page.setViewportSize({ width: before.width, height: Math.max(before.height, Math.ceil(height)) });
+            await page.waitForTimeout(150);
             await page
               .locator(selector)
               .first()
               .screenshot({ path: join(dir, `${label}-${width}.png`) });
+            await page.setViewportSize(before);
             return;
           }
-          // The app's base rules hold the document to the viewport, so a full-page shot stops at the
-          // fold. Grow the viewport to the mount for the shot, then put it back.
-          const before = page.viewportSize();
-          const height = await page.evaluate(() => document.getElementById('mount').scrollHeight);
           await page.setViewportSize({ width: Math.max(before.width, width), height: Math.ceil(height) });
+          await page.evaluate(() => document.fonts.ready);
           await page.waitForTimeout(150);
-          await page.screenshot({ path: join(dir, `${label}-${width}.png`) });
+          await page.screenshot({
+            path: join(dir, `${label}-${width}.png`),
+            clip: { x: 0, y: 0, width, height: Math.ceil(height) },
+          });
           await page.setViewportSize(before);
         },
         // A state a case can put the page into. `hoverProps` is a whole code path — the values move

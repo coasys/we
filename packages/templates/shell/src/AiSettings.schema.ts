@@ -68,7 +68,7 @@ function formFooter(close: SchemaProp, save: string, complete: string): SchemaNo
     },
     {
       type: 'Row',
-      props: { gap: '200', ax: 'end' },
+      props: { gap: 'related', ax: 'end' },
       children: [
         // Guarded like the backdrop — one way out of the modal.
         { type: 'we-button', props: { text: 'Cancel', variant: 'soft', onClick: close } },
@@ -106,7 +106,7 @@ const apiKeyField: SchemaNode = {
   children: [
     {
       type: 'Row',
-      props: { gap: '200', ay: 'center' },
+      props: { gap: 'related', ay: 'center' },
       children: [
         {
           type: 'we-input',
@@ -162,7 +162,7 @@ const endpointForm: SchemaNode = {
   children: [
     {
       type: 'Column',
-      props: { gap: '400', width: '100%' },
+      props: { gap: 'group', width: '100%' },
       children: [
         {
           type: 'we-text',
@@ -244,7 +244,7 @@ const modelForm: SchemaNode = {
   children: [
     {
       type: 'Column',
-      props: { gap: '400', width: '100%' },
+      props: { gap: 'group', width: '100%' },
       children: [
         {
           type: 'we-text',
@@ -304,7 +304,7 @@ const modelForm: SchemaNode = {
           children: [
             {
               type: 'Row',
-              props: { gap: '200', ay: 'center' },
+              props: { gap: 'related', ay: 'center' },
               children: [
                 {
                   type: 'Combobox',
@@ -353,7 +353,7 @@ const modelForm: SchemaNode = {
             condition: { $: 'weApp.ai.aiPullText' },
             then: {
               type: 'Row',
-              props: { gap: '200', ay: 'center' },
+              props: { gap: 'related', ay: 'center' },
               children: [
                 { type: 'we-animated-icon', props: { name: 'spinner', size: 'sm' } },
                 footnote({ $: 'weApp.ai.aiPullText' }),
@@ -365,7 +365,7 @@ const modelForm: SchemaNode = {
                 condition: { $: 'weApp.ai.aiCanPull' },
                 then: {
                   type: 'Row',
-                  props: { gap: '300', ay: 'center', wrap: true },
+                  props: { gap: 'peers', ay: 'center', wrap: true },
                   children: [
                     footnote('The server does not have this model yet.'),
                     {
@@ -416,7 +416,7 @@ function rowActions(edit: string, remove: string, id: string, also = ''): Schema
       condition: { $: also ? `weApp.ai.canConfigureAi && ${also}` : 'weApp.ai.canConfigureAi' },
       then: {
         type: 'Row',
-        props: { gap: '200', ay: 'center' },
+        props: { gap: 'related', ay: 'center' },
         children: [
           {
             type: 'we-button',
@@ -436,15 +436,21 @@ function rowActions(edit: string, remove: string, id: string, also = ''): Schema
 
 const endpointCard: SchemaNode = {
   type: 'Column',
-  props: { gap: '200', bg: 'surface', r: '300', px: '300', py: '300' },
+  props: {
+    gap: 'related',
+    bg: 'surface',
+    r: '300',
+    /* pinned: no family: compact card inset */ px: '300',
+    /* pinned: no family: compact card inset */ py: '300',
+  },
   children: [
     {
       type: 'Row',
-      props: { gap: '300', ay: 'center', ax: 'between' },
+      props: { gap: 'peers', ay: 'center', ax: 'between' },
       children: [
         {
           type: 'Row',
-          props: { gap: '200', ay: 'center' },
+          props: { gap: 'related', ay: 'center' },
           children: [
             { type: 'we-text', props: { variant: 'label' }, children: [{ $: 'endpoint.name' }] },
             { type: 'we-badge', props: { size: 'xs' }, children: [{ $: 'endpoint.kindLabel' }] },
@@ -459,7 +465,7 @@ const endpointCard: SchemaNode = {
     }),
     {
       type: 'Row',
-      props: { gap: '200', ay: 'center', wrap: true },
+      props: { gap: 'related', ay: 'center', wrap: true },
       children: [
         {
           type: 'we-icon',
@@ -486,11 +492,11 @@ const endpointCard: SchemaNode = {
 
 const detectedRow: SchemaNode = {
   type: 'Row',
-  props: { gap: '300', ay: 'center', ax: 'between', bg: 'surface', r: '300', px: '300', py: '200' },
+  props: { gap: 'peers', ay: 'center', ax: 'between', bg: 'surface', r: '300', px: 'item', py: 'item' },
   children: [
     {
       type: 'Column',
-      props: { gap: '100' },
+      props: { gap: 'tight' },
       children: [
         { type: 'we-text', props: { variant: 'label' }, children: [{ $: 'found.label' }] },
         footnote({ $: 'found.detail' }),
@@ -531,7 +537,7 @@ const endpointsSection: SchemaNode = {
             condition: { $: 'count(weApp.ai.aiEndpoints)' },
             then: {
               type: 'Column',
-              props: { gap: '200' },
+              props: { gap: 'related' },
               children: [
                 {
                   type: '$each',
@@ -550,7 +556,7 @@ const endpointsSection: SchemaNode = {
             condition: { $: 'count(weApp.ai.aiDetectedEndpoints)' },
             then: {
               type: 'Column',
-              props: { gap: '200' },
+              props: { gap: 'related' },
               children: [
                 { type: 'we-text', props: { variant: 'overline', color: 'text-muted' }, children: ['On this machine'] },
                 {
@@ -567,7 +573,7 @@ const endpointsSection: SchemaNode = {
                 condition: { $: '!count(weApp.ai.aiEndpoints) && count(weApp.ai.aiInstallLinks)' },
                 then: {
                   type: 'Row',
-                  props: { gap: '200', ay: 'center', wrap: true },
+                  props: { gap: 'related', ay: 'center', wrap: true },
                   children: [
                     footnote('No model server found. Install one, then look again:'),
                     {
@@ -593,7 +599,7 @@ const endpointsSection: SchemaNode = {
             condition: { $: 'weApp.ai.canConfigureAi' },
             then: {
               type: 'Row',
-              props: { gap: '200' },
+              props: { gap: 'related' },
               children: [
                 {
                   type: 'we-button',
@@ -627,15 +633,21 @@ const endpointsSection: SchemaNode = {
 
 const modelCard: SchemaNode = {
   type: 'Column',
-  props: { gap: '200', bg: 'surface', r: '300', px: '300', py: '300' },
+  props: {
+    gap: 'related',
+    bg: 'surface',
+    r: '300',
+    /* pinned: no family: compact card inset */ px: '300',
+    /* pinned: no family: compact card inset */ py: '300',
+  },
   children: [
     {
       type: 'Row',
-      props: { gap: '300', ay: 'center', ax: 'between' },
+      props: { gap: 'peers', ay: 'center', ax: 'between' },
       children: [
         {
           type: 'Row',
-          props: { gap: '200', ay: 'center' },
+          props: { gap: 'related', ay: 'center' },
           children: [
             { type: 'we-text', props: { variant: 'label' }, children: [{ $: 'model.name' }] },
             {
@@ -649,7 +661,7 @@ const modelCard: SchemaNode = {
         },
         {
           type: 'Row',
-          props: { gap: '200', ay: 'center' },
+          props: { gap: 'related', ay: 'center' },
           children: [
             // Changing the models is the node operator's, listing them is not. A guest on somebody
             // else's node reads this page; these would return a capability error.
@@ -675,7 +687,7 @@ const modelCard: SchemaNode = {
     },
     {
       type: 'Row',
-      props: { gap: '200', ay: 'center', wrap: true },
+      props: { gap: 'related', ay: 'center', wrap: true },
       children: [
         footnote({ $: 'model.kindLabel' }),
         {
@@ -696,11 +708,17 @@ const modelCard: SchemaNode = {
 
 const taskCard: SchemaNode = {
   type: 'Column',
-  props: { gap: '100', bg: 'surface', r: '300', px: '300', py: '200' },
+  props: {
+    gap: 'tight',
+    bg: 'surface',
+    r: '300',
+    /* pinned: no family: compact card inset */ px: '300',
+    /* pinned: no family: compact card inset */ py: '200',
+  },
   children: [
     {
       type: 'Row',
-      props: { gap: '300', ay: 'center', ax: 'between' },
+      props: { gap: 'peers', ay: 'center', ax: 'between' },
       children: [
         { type: 'we-text', props: { variant: 'label' }, children: [{ $: 'task.name' }] },
         {
@@ -772,7 +790,7 @@ function setupCard(value: string, icon: string, title: string, text: string): Sc
       {
         type: 'Column',
         props: {
-          gap: '200',
+          gap: 'related',
           p: '400',
           ax: 'start',
           width: '100%',
@@ -827,12 +845,12 @@ const setupChooser = (choosing: string, heading: boolean): SchemaNode => ({
     condition: { $: choosing },
     then: {
       type: 'Column',
-      props: { gap: '300' },
+      props: { gap: 'peers' },
       children: [
         ...(heading ? [aiSetupHeading('settings')] : []),
         {
           type: 'Row',
-          props: { gap: '300', wrap: true },
+          props: { gap: 'peers', wrap: true },
           children: [
             setupChoice(
               'local',
@@ -865,7 +883,7 @@ const setupChooser = (choosing: string, heading: boolean): SchemaNode => ({
 
 const planRow: SchemaNode = {
   type: 'Row',
-  props: { gap: '300', ay: 'center', ax: 'between' },
+  props: { gap: 'peers', ay: 'center', ax: 'between' },
   children: [
     {
       type: 'Column',
@@ -873,7 +891,7 @@ const planRow: SchemaNode = {
       children: [
         {
           type: 'Row',
-          props: { gap: '200', ay: 'center', minWidth: '0' },
+          props: { gap: 'related', ay: 'center', minWidth: '0' },
           children: [
             // The kind, not the model's own id: the id means nothing to read.
             { type: 'we-text', props: { variant: 'label', truncate: true }, children: [{ $: 'item.label' }] },
@@ -889,7 +907,7 @@ const planRow: SchemaNode = {
 
 const runtimeRow: SchemaNode = {
   type: 'Row',
-  props: { gap: '200', ay: 'center' },
+  props: { gap: 'related', ay: 'center' },
   children: [
     {
       type: 'we-icon',
@@ -949,7 +967,7 @@ const localActions: SchemaNode = {
     else: footnote('Set up local AI in the ADAM launcher on this node, or ask its operator.'),
     then: {
       type: 'Row',
-      props: { gap: '200', ay: 'center', wrap: true },
+      props: { gap: 'related', ay: 'center', wrap: true },
       children: [
         {
           type: '$if',
@@ -958,7 +976,7 @@ const localActions: SchemaNode = {
             // A failed server is offered both: Start tries it again, Stop lets it go.
             then: {
               type: 'Row',
-              props: { gap: '200', ay: 'center' },
+              props: { gap: 'related', ay: 'center' },
               children: [
                 {
                   type: '$if',
@@ -1085,12 +1103,18 @@ const localSection = (shown: string): SchemaNode => ({
                 condition: { $: 'weApp.ai.localAi.loaded' },
                 then: {
                   type: 'Column',
-                  props: { gap: '300' },
+                  props: { gap: 'peers' },
                   children: [
                     // The machine: what the plan below is fitted to.
                     {
                       type: 'Column',
-                      props: { gap: '100', bg: 'surface', r: '300', px: '300', py: '300' },
+                      props: {
+                        gap: 'tight',
+                        bg: 'surface',
+                        r: '300',
+                        /* pinned: no family: compact card inset */ px: '300',
+                        /* pinned: no family: compact card inset */ py: '300',
+                      },
                       children: [
                         {
                           type: 'we-text',
@@ -1106,7 +1130,13 @@ const localSection = (shown: string): SchemaNode => ({
                     // What an install brings, and whether it fits.
                     {
                       type: 'Column',
-                      props: { gap: '200', bg: 'surface', r: '300', px: '300', py: '300' },
+                      props: {
+                        gap: 'related',
+                        bg: 'surface',
+                        r: '300',
+                        /* pinned: no family: compact card inset */ px: '300',
+                        /* pinned: no family: compact card inset */ py: '300',
+                      },
                       children: [
                         {
                           type: '$each',
@@ -1146,7 +1176,7 @@ const localSection = (shown: string): SchemaNode => ({
                         condition: { $: 'weApp.ai.localAi.progress' },
                         then: {
                           type: 'Column',
-                          props: { gap: '200' },
+                          props: { gap: 'related' },
                           children: [
                             {
                               type: 'we-progress-bar',
@@ -1174,7 +1204,7 @@ const localSection = (shown: string): SchemaNode => ({
                         },
                         then: {
                           type: 'Column',
-                          props: { gap: '200' },
+                          props: { gap: 'related' },
                           children: [
                             {
                               type: '$each',
@@ -1249,7 +1279,7 @@ export const aiModelsSection: SchemaNode = adminSection({
         condition: { $: 'count(weApp.ai.aiModels)' },
         then: {
           type: 'Column',
-          props: { gap: '200' },
+          props: { gap: 'related' },
           children: [
             {
               type: '$each',
@@ -1322,7 +1352,7 @@ export const aiSection: SchemaNode = {
                 condition: { $: 'count(weApp.ai.aiTasks)' },
                 then: {
                   type: 'Column',
-                  props: { gap: '200' },
+                  props: { gap: 'related' },
                   children: [
                     {
                       type: '$each',

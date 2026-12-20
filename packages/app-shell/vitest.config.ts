@@ -15,6 +15,8 @@ const alias = { '@shared': r('./src/shared'), '@solid': r('./src/frameworks/soli
   run again), inlined so Node's own resolution does not hand back the server build.
 */
 const STORE_TESTS = [
+  'tests/hostingFlow.test.ts',
+  'tests/hostingServer.test.ts',
   'tests/accountStore.test.ts',
   'tests/appStore.test.ts',
   'tests/canvasHistory.test.ts',
@@ -29,6 +31,7 @@ const STORE_TESTS = [
   'tests/followLive.test.ts',
   'tests/identityStore.test.ts',
   'tests/activityStore.test.ts',
+  'tests/messagesStore.test.ts',
   'tests/interpretationExtraction.test.ts',
   'tests/interpretationStore.test.ts',
   'tests/keyedSignals.test.ts',

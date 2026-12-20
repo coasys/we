@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Meadow · Garden Mobile App</title>
+<style>
+*{box-sizing:border-box}
+html{background:#f6f1fb}
+body{margin:0;width:1440px;height:900px;overflow:hidden;background:linear-gradient(160deg,#f7f1fc 0%,#efeafc 45%,#e8f2fb 100%);color:#3b3556;font:14px/1.45 "Noto Sans","DejaVu Sans",sans-serif;display:flex;flex-direction:column}
+button{font:inherit;cursor:pointer;color:inherit}
+.top{padding:22px 32px 0;display:flex;align-items:center;gap:18px}
+.proj{display:flex;align-items:center;gap:12px}
+.pi{width:44px;height:44px;border-radius:16px;background:#ffd9e4;display:grid;place-items:center;box-shadow:0 4px 12px rgba(224,130,160,.25)}
+.proj h1{margin:0;font-size:22px;font-weight:700;letter-spacing:-.01em;color:#2e2848}
+.proj small{display:block;color:#8c84a8;font-size:12.5px}
+.star{width:30px;height:30px;border-radius:50%;border:0;background:#fff;display:grid;place-items:center;box-shadow:0 2px 6px rgba(80,60,140,.08)}
+.sp{flex:1}
+.av{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:700;border:3px solid #f4effc;color:#3b3556;flex:none}
+.avs{display:flex}.avs .av{margin-left:-9px}.avs .av:first-child{margin-left:0}
+.invite{height:38px;border-radius:19px;border:0;background:#fff;padding:0 16px;font-weight:600;color:#6c4fd6;box-shadow:0 2px 8px rgba(80,60,140,.1)}
+.tabs{display:flex;gap:4px;background:rgba(255,255,255,.6);padding:4px;border-radius:16px}
+.tabs button{height:32px;border:0;border-radius:12px;padding:0 14px;background:transparent;font-weight:600;color:#8c84a8}
+.tabs .on{background:#fff;color:#3b3556;box-shadow:0 2px 6px rgba(80,60,140,.1)}
+.filters{padding:18px 32px 16px;display:flex;gap:10px;align-items:center}
+.search{width:240px;height:36px;border-radius:18px;border:0;background:#fff;padding:0 16px;font:inherit;box-shadow:0 2px 8px rgba(80,60,140,.06);outline:0;color:#3b3556}
+.chip{height:34px;border-radius:17px;border:2px solid transparent;padding:0 14px;font-weight:600;font-size:13px;display:flex;align-items:center;gap:7px;background:#fff;color:#6f6790}
+.chip i{width:9px;height:9px;border-radius:50%}
+.chip.on{border-color:#b9a6f5;background:#ece5ff;color:#5b3fc4}
+.board{flex:1;display:flex;gap:18px;padding:0 32px 24px;min-height:0}
+.col{flex:1;min-width:0;border-radius:26px;padding:14px 12px 12px;display:flex;flex-direction:column;gap:10px;min-height:0}
+.col>header{display:flex;align-items:center;gap:8px;padding:0 6px 4px}
+.col>header h2{margin:0;font-size:14px;font-weight:700;letter-spacing:.01em}
+.col>header .n{background:rgba(255,255,255,.75);border-radius:10px;font-size:12px;font-weight:700;padding:0 8px;height:20px;line-height:20px}
+.col>header button{margin-left:auto;border:0;background:rgba(255,255,255,.6);width:26px;height:26px;border-radius:50%;font-weight:700}
+.c1{background:#e6dcfa}.c2{background:#fde4d5}.c3{background:#d8eefa}.c4{background:#d9f3e2}
+.card{background:#fff;border-radius:18px;padding:14px 14px 12px;box-shadow:0 3px 10px rgba(80,60,140,.08)}
+.card h3{margin:8px 0 4px;font-size:14px;font-weight:600;line-height:1.35;color:#2e2848}
+.card p{margin:0 0 8px;font-size:12.5px;color:#8c84a8}
+.tags{display:flex;gap:6px;flex-wrap:wrap}
+.tag{font-size:11px;font-weight:700;border-radius:9px;padding:1px 9px;height:20px;line-height:20px}
+.t-p{background:#e9defc;color:#6a43c9}.t-o{background:#ffe2cf;color:#b45a1c}.t-b{background:#d4ecfb;color:#1d6fa0}.t-g{background:#d3f1de;color:#237a48}.t-r{background:#ffdce3;color:#b8325a}.t-y{background:#fff0bf;color:#8f6b00}
+.prog{display:flex;align-items:center;gap:8px;margin:10px 0 2px;font-size:11.5px;color:#8c84a8;font-weight:600}
+.prog .bar{flex:1;height:7px;background:#efeaf8;border-radius:4px;overflow:hidden}
+.prog .bar i{display:block;height:100%;border-radius:4px;background:#8b6cf0}
+.prog.done .bar i{background:#4cc58a}
+.foot{display:flex;align-items:center;gap:10px;margin-top:10px;font-size:12px;color:#8c84a8;font-weight:600}
+.foot .due{display:flex;align-items:center;gap:4px;background:#f4f0fb;border-radius:9px;padding:1px 8px;height:22px}
+.foot .due.late{background:#ffdede;color:#d23a3a}
+.foot .cm{display:flex;align-items:center;gap:4px}
+.foot .avs{margin-left:auto}
+.foot .av{width:24px;height:24px;font-size:9.5px;border-width:2px;border-color:#fff;margin-left:-7px}
+.foot svg{width:13px;height:13px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.cover{height:54px;border-radius:12px;background:linear-gradient(120deg,#cfe9d8,#bfe0f3 60%,#e9ddfb);position:relative;overflow:hidden}
+.cover:before{content:"";position:absolute;left:14px;top:12px;width:34px;height:34px;border-radius:50%;background:#ffe8a6}
+.cover:after{content:"";position:absolute;right:-6px;bottom:-14px;width:120px;height:46px;border-radius:50% 50% 0 0;background:#8fcaa3}
+.ghost{height:42px;border-radius:16px;border:2px dashed rgba(70,50,140,.28);background:transparent;color:#6a5aa6;font-weight:600;display:flex;align-items:center;justify-content:center;gap:6px}
+.col.last{background:rgba(255,255,255,.4);border:2px dashed rgba(70,50,140,.15)}
+.col.last .ghost{background:rgba(255,255,255,.5)}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="proj"><div class="pi"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#d6457a" stroke-width="2" stroke-linecap="round"><path d="M12 21v-9M12 12c0-4 2.5-6 6-6 0 4-2 6-6 6zM12 15c0-3-2-5-5-5 0 3 2 5 5 5z"/></svg></div>
+    <div><h1>Garden Mobile App</h1><small>Sprint 14 · Dec 14 – Dec 27 · 11 days left</small></div>
+    <button class="star" aria-label="Favourite"><svg width="15" height="15" viewBox="0 0 14 14" fill="#f5b83d"><path d="M7 .8l1.9 4 4.3.5-3.2 3 .9 4.3L7 10.3 3.1 12.6 4 8.3.8 5.3l4.3-.5z"/></svg></button></div>
+  <span class="sp"></span>
+  <div class="tabs" role="tablist"><button class="on">Board</button><button>List</button><button>Timeline</button></div>
+  <div class="avs"><div class="av" style="background:#ffc9d9">AK</div><div class="av" style="background:#c9e6ff">LM</div><div class="av" style="background:#d2f2c8">SR</div><div class="av" style="background:#ffe3a8">DO</div><div class="av" style="background:#fff;color:#8c84a8">+3</div></div>
+  <button class="invite">Invite</button>
+</header>
+<div class="filters">
+  <input class="search" type="search" placeholder="Search cards…" aria-label="Search cards">
+  <button class="chip on"><i style="background:#8b6cf0"></i>Assigned to me</button>
+  <button class="chip"><i style="background:#f08a4b"></i>Due this week</button>
+  <button class="chip"><i style="background:#e0527a"></i>Bug</button>
+  <button class="chip"><i style="background:#3fa7d6"></i>Design</button>
+  <span class="sp"></span>
+  <button class="chip" style="color:#8c84a8">Clear filters</button>
+</div>
+<div class="board">
+  <section class="col c1" aria-label="Backlog">
+    <header><h2>Backlog</h2><span class="n">5</span><button aria-label="Add card">+</button></header>
+    <article class="card"><div class="tags"><span class="tag t-p">Research</span><span class="tag t-y">Q1</span></div>
+      <h3>Interview 8 community gardeners about watering habits</h3>
+      <div class="foot"><span class="due"><svg viewBox="0 0 14 14"><rect x="2" y="3" width="10" height="9" rx="2"/><path d="M2 6h10M5 1.5v3M9 1.5v3"/></svg>Jan 9</span><span class="cm"><svg viewBox="0 0 14 14"><path d="M2 3h10v6H7l-3 3V9H2z"/></svg>3</span><div class="avs"><div class="av" style="background:#ffc9d9">AK</div></div></div></article>
+    <article class="card"><div class="cover"></div><h3>Plant identification: confidence score UX</h3>
+      <div class="tags"><span class="tag t-b">Design</span><span class="tag t-g">ML</span></div>
+      <div class="prog"><span>1/5</span><span class="bar"><i style="width:20%"></i></span></div>
+      <div class="foot"><span class="due"><svg viewBox="0 0 14 14"><rect x="2" y="3" width="10" height="9" rx="2"/><path d="M2 6h10M5 1.5v3M9 1.5v3"/></svg>Jan 16</span><span class="cm"><svg viewBox="0 0 14 14"><path d="M2 3h10v6H7l-3 3V9H2z"/></svg>7</span><div class="avs"><div class="av" style="background:#c9e6ff">LM</div><div class="av" style="background:#ffe3a8">DO</div></div></div></article>
+    <article class="card"><div class="tags"><span class="tag t-o">Content</span></div><h3>Write copy for empty-garden onboarding screen</h3>
+      <div class="foot"><span class="due"><svg viewBox="0 0 14 14"><rect x="2" y="3" width="10" height="9" rx="2"/><path d="M2 6h10M5 1.5v3M9 1.5v3"/></svg>Jan 12</span><span class="cm"><svg viewBox="0 0 14 14"><path d="M2 3h10v6H7l-3 3V9H2z"/></svg>1</span><div class="avs"><div class="av" style="background:#d2f2c8">SR</div></div></div></article>
+  </section>
+  <section class="col c2" aria-label="In progress">
+    <header><h2>In progress</h2><span class="n">4</span><button aria-label="Add card">+</button></header>
+    <article class="card"><div class="tags"><span class="tag t-r">Bug</span><span class="tag t-o">iOS</span></div><h3>Watering reminders fire twice after timezone change</h3>
+      <p>Reproduced on iOS 19.2 with travel mode on.</p>
+      <div class="prog"><span>2/4</span><span class="bar"><i style="width:50%"></i></span></div>
+      <div class="foot"><span class="due late"><svg viewBox="0 0 14 14"><circle cx="7" cy="7" r="5.2"/><path d="M7 4v3.2l2 1.2"/></svg>Dec 18 · overdue</span><span class="cm"><svg viewBox="0 0 14 14"><path d="M2 3h10v6H7l-3 3V9H2z"/></svg>12</span><div class="avs"><div class="av" style="background:#ffe3a8">DO</div></div></div></article>
+    <article class="card"><div class="tags"><span class="tag t-b">Design</span><span class="tag t-p">Feature</span></div><h3>Seasonal planting calendar view</h3>
+      <div class="prog"><span>6/8</span><span class="bar"><i style="width:75%"></i></span></div>
+      <div class="foot"><span class="due"><svg viewBox="0 0 14 14"><rect x="2" y="3" width="10" height="9" rx="2"/><path d="M2 6h10M5 1.5v3M9 1.5v3"/></svg>Dec 23</span><span class="cm"><svg viewBox="0 0 14 14"><path d="M2 3h10v6H7l-3 3V9H2z"/></svg>9</span><div class="avs"><div class="av" style="background:#c9e6ff">LM</div><div class="av" style="background:#ffc9d9">AK</div></div></div></article>
+    <article class="card"><div class="tags"><span class="tag t-g">API</span></div><h3>Cache soil-moisture readings for offline use</h3>
+      <div class="prog"><span>1/3</span><span class="bar"><i style="width:33%"></i></span></div>
+      <div class="foot"><span class="due"><svg viewBox="0 0 14 14"><rect x="2" y="3" width="10" height="9" rx="2"/><path d="M2 6h10M5 1.5v3M9 1.5v3"/></svg>Dec 26</span><span class="cm"><svg viewBox="0 0 14 14"><path d="M2 3h10v6H7l-3 3V9H2z"/></svg>2</span><div class="avs"><div class="av" style="background:#d2f2c8">SR</div></div></div></article>
+  </section>
+  <section class="col c3" aria-label="In review">
+    <header><h2>In review</h2><span class="n">3</span><button aria-label="Add card">+</button></header>
+    <article class="card"><div class="tags"><span class="tag t-y">Accessibility</span></div><h3>Raise tap targets on bed-layout editor to 44 pt</h3>
+      <div class="prog done"><span>5/5</span><span class="bar"><i style="width:100%"></i></span></div>
+      <div class="foot"><span class="due"><svg viewBox="0 0 14 14"><rect x="2" y="3" width="10" height="9" rx="2"/><path d="M2 6h10M5 1.5v3M9 1.5v3"/></svg>Dec 22</span><span class="cm"><svg viewBox="0 0 14 14"><path d="M2 3h10v6H7l-3 3V9H2z"/></svg>5</span><div class="avs"><div class="av" style="background:#ffc9d9">AK</div></div></div></article>
+    <article class="card"><div class="tags"><span class="tag t-r">Bug</span></div><h3>Photo upload stalls on spotty connections</h3>
+      <div class="prog"><span>3/4</span><span class="bar"><i style="width:75%"></i></span></div>
+      <div class="foot"><span class="due late"><svg viewBox="0 0 14 14"><circle cx="7" cy="7" r="5.2"/><path d="M7 4v3.2l2 1.2"/></svg>Dec 19 · overdue</span><span class="cm"><svg viewBox="0 0 14 14"><path d="M2 3h10v6H7l-3 3V9H2z"/></svg>6</span><div class="avs"><div class="av" style="background:#ffe3a8">DO</div><div class="av" style="background:#d2f2c8">SR</div></div></div></article>
+  </section>
+  <section class="col c4" aria-label="Done">
+    <header><h2>Done</h2><span class="n">6</span><button aria-label="Add card">+</button></header>
+    <article class="card"><div class="tags"><span class="tag t-p">Feature</span></div><h3>Dark mode for garden dashboard</h3>
+      <div class="prog done"><span>7/7</span><span class="bar"><i style="width:100%"></i></span></div>
+      <div class="foot"><span class="due"><svg viewBox="0 0 14 14"><path d="M3 7.5l2.6 2.6L11 4.5"/></svg>Dec 15</span><span class="cm"><svg viewBox="0 0 14 14"><path d="M2 3h10v6H7l-3 3V9H2z"/></svg>14</span><div class="avs"><div class="av" style="background:#c9e6ff">LM</div></div></div></article>
+    <article class="card"><div class="tags"><span class="tag t-g">Release</span></div><h3>Ship v2.3 to TestFlight and Play beta</h3>
+      <div class="foot"><span class="due"><svg viewBox="0 0 14 14"><path d="M3 7.5l2.6 2.6L11 4.5"/></svg>Dec 17</span><span class="cm"><svg viewBox="0 0 14 14"><path d="M2 3h10v6H7l-3 3V9H2z"/></svg>4</span><div class="avs"><div class="av" style="background:#d2f2c8">SR</div><div class="av" style="background:#ffe3a8">DO</div></div></div></article>
+    <button class="ghost">+ Add a card</button>
+  </section>
+</div>
+</body>
+</html>

@@ -29,13 +29,13 @@ import { topicsSection } from './vocabulary/TopicsSection.ts';
  * would be worse: a community that defined signal types in one space and cannot find them from
  * another has no way to tell a missing feature from a missing space.
  */
-const openSpaceFirst: SchemaNode = {
+export const openSpaceFirst: SchemaNode = {
   type: 'Column',
-  props: { gap: '300', p: '400', bg: 'surface', r: '300', border: '1px solid border' },
+  props: { gap: 'peers', p: '400', bg: 'surface', r: '300', border: '1px solid border' },
   children: [
     {
       type: 'Column',
-      props: { gap: '100' },
+      props: { gap: 'tight' },
       children: [
         { type: 'we-text', props: { variant: 'label' }, children: ['Vocabulary'] },
         {
@@ -63,7 +63,7 @@ const openSpaceFirst: SchemaNode = {
   ],
 };
 
-const signalTypesSection: SchemaNode = sectionCard({
+export const signalTypesSection: SchemaNode = sectionCard({
   title: SOCIAL_DNA_LABELS.signals,
   description: 'What a reaction means here — a like, a vote, a rating, whatever this community counts.',
   aside: {
@@ -113,16 +113,16 @@ export const bundlesSection: SchemaNode = {
           children: [
             {
               type: 'Row',
-              props: { ay: 'center', ax: 'between', gap: '300', py: '200' },
+              props: { ay: 'center', ax: 'between', gap: 'peers', py: 'item' },
               children: [
                 {
                   type: 'Row',
-                  props: { gap: '300', ay: 'center', flex: '1', minWidth: '0' },
+                  props: { gap: 'peers', ay: 'center', flex: '1', minWidth: '0' },
                   children: [
                     { type: 'we-icon', props: { name: { $: 'dna.icon' } } },
                     {
                       type: 'Column',
-                      props: { gap: '100', flex: '1', minWidth: '0' },
+                      props: { gap: 'tight', flex: '1', minWidth: '0' },
                       children: [
                         { type: 'we-text', props: { variant: 'label' }, children: [{ $: 'dna.name' }] },
                         {
@@ -194,7 +194,7 @@ export const spaceVocabularyBody = (withAdd: boolean): SchemaNode => ({
     condition: { $: 'space.id == weApp.spaces.currentDataset.id' },
     then: {
       type: 'Column',
-      props: { gap: '400' },
+      props: { gap: 'group' },
       $localState: {
         createSignalTypeOpen: { type: 'boolean', initial: false },
         createRelationshipTypeOpen: { type: 'boolean', initial: false },

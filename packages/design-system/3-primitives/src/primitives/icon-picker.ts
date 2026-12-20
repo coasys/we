@@ -4,7 +4,7 @@ import { css, html, nothing } from 'lit';
 import { customElement, property, state } from 'lit/decorators.js';
 
 import { DesignSystemElement } from '../shared/design-system-element';
-import { fieldSurface } from '../shared/field-surface';
+import { fieldHeight, fieldSurface } from '../shared/field-surface';
 import { openFloatingPanel } from '../shared/floating-panel';
 import { floatingPanel } from '../shared/panel-style';
 import sharedStyles from '../shared/styles';
@@ -92,14 +92,6 @@ const SIZE_DEFAULTS: Record<ComponentSize, Partial<DesignSystemProps>> = {
   xl: { fontSize: '400' },
 };
 
-const CONTROL_HEIGHT: Record<ComponentSize, string> = {
-  xs: 'calc(var(--we-component-height-xs) + var(--we-theme-control-height-offset, 0px))',
-  sm: 'calc(var(--we-component-height-sm) + var(--we-theme-control-height-offset, 0px))',
-  md: 'calc(var(--we-component-height-md) + var(--we-theme-control-height-offset, 0px))',
-  lg: 'calc(var(--we-component-height-lg) + var(--we-theme-control-height-offset, 0px))',
-  xl: 'calc(var(--we-component-height-xl) + var(--we-theme-control-height-offset, 0px))',
-};
-
 const styles = css`
   :host {
     position: relative;
@@ -136,7 +128,7 @@ const styles = css`
   }
 
   /* After the reset above, never before it: all:unset clears border, radius and background. */
-  ${fieldSurface("[part='trigger']")}
+  ${fieldSurface("[part='trigger']", ':focus-visible', 'icon-picker')}
 
   [part='preview-icon'] {
     display: flex;
@@ -198,8 +190,8 @@ const styles = css`
     font-weight: 500;
     color: var(--we-role-text-muted);
     transition:
-      background var(--we-transition-200, 150ms) ease,
-      color var(--we-transition-200, 150ms) ease;
+      background var(--we-transition-200, 150ms) var(--we-ease-standard),
+      color var(--we-transition-200, 150ms) var(--we-ease-standard);
   }
 
   [part='tab']:hover {
@@ -231,7 +223,7 @@ const styles = css`
   ${fieldSurface("[part='search']", ':focus-within')}
 
   [part='search']::placeholder {
-    color: var(--we-role-text-faint);
+    color: var(--we-role-placeholder);
   }
 
   /* Icon grid */
@@ -254,8 +246,8 @@ const styles = css`
     cursor: pointer;
     border: var(--we-border-width, 1px) solid transparent;
     transition:
-      background var(--we-transition-200, 150ms) ease,
-      border-color var(--we-transition-200, 150ms) ease;
+      background var(--we-transition-200, 150ms) var(--we-ease-standard),
+      border-color var(--we-transition-200, 150ms) var(--we-ease-standard);
   }
 
   [part='icon-btn']:hover {
@@ -280,7 +272,7 @@ const styles = css`
     color: var(--we-role-accent);
     cursor: pointer;
     border-radius: var(--we-radius-300);
-    transition: background var(--we-transition-200, 150ms) ease;
+    transition: background var(--we-transition-200, 150ms) var(--we-ease-standard);
   }
 
   [part='load-more']:hover {
@@ -314,8 +306,8 @@ const styles = css`
     font-size: 1.2em;
     line-height: 1;
     transition:
-      background var(--we-transition-200, 150ms) ease,
-      border-color var(--we-transition-200, 150ms) ease;
+      background var(--we-transition-200, 150ms) var(--we-ease-standard),
+      border-color var(--we-transition-200, 150ms) var(--we-ease-standard);
   }
 
   [part='emoji-btn']:hover {
@@ -488,7 +480,7 @@ export default class IconPicker extends DesignSystemElement {
   }
 
   private _renderTrigger() {
-    const h = CONTROL_HEIGHT[this.size];
+    const h = fieldHeight('icon-picker', this.size);
     const hasValue = Boolean(this.value);
 
     return html`

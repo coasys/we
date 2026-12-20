@@ -97,7 +97,7 @@ const dragHandle: SchemaNode = {
  */
 const rowActions = (buttons: SchemaNode[]): SchemaNode => ({
   type: 'Row',
-  props: { gap: '100', ay: 'center', height: 'var(--we-component-height-sm)' },
+  props: { gap: 'tight', ay: 'center', height: 'var(--we-component-height-sm)' },
   children: buttons,
 });
 
@@ -305,7 +305,7 @@ const propertyDetail: SchemaNode = {
     ],
     then: {
       type: 'Column',
-      props: { gap: '300', pt: '200' },
+      props: { gap: 'peers', /* pinned: space below the heading above */ pt: '200' },
       children: [
         {
           type: '$if',
@@ -382,7 +382,7 @@ const propertyRow: SchemaNode = {
   // neutral-0, not neutral-50: neutral-50 is what `we-input` fills itself with, so a card painted
   // in it made every field disappear into its own container. Surfaces take the surface step and
   // controls keep their recessed one — see the note on `relationshipRow` for the tinted case.
-  props: { gap: '200', p: '300', bg: 'surface-sunken', r: '300', border: '1px solid border', ay: 'start' },
+  props: { gap: 'related', p: '300', bg: 'surface-sunken', r: '300', border: '1px solid border', ay: 'start' },
   children: [
     dragHandle,
     {
@@ -400,7 +400,7 @@ const propertyRow: SchemaNode = {
       children: [
         {
           type: 'Row',
-          props: { gap: '300', ay: 'center', wrap: true },
+          props: { gap: 'peers', ay: 'center', wrap: true },
           children: [
             memberNameInput,
             {
@@ -496,7 +496,7 @@ const propertyRow: SchemaNode = {
                 variant: 'footnote',
                 color: 'text-faint',
                 // Its own spacing, since the Column has no gap to give it — see the note there.
-                pt: '200',
+                /* pinned: its own spacing, see comment above */ pt: '200',
                 truncate: true,
                 /*
                   `truncate` says the intent; this pins it.
@@ -535,16 +535,16 @@ const relationshipRow: SchemaNode = {
   type: 'Row',
   // A tint is fine where a fill is not: accent-50 is a different step from the neutral-50 that
   // `we-input` paints itself, so the fields still read as recessed against it.
-  props: { gap: '200', p: '300', bg: 'accent-soft', r: '300', border: '1px solid accent-soft', ay: 'start' },
+  props: { gap: 'related', p: '300', bg: 'accent-soft', r: '300', border: '1px solid accent-soft', ay: 'start' },
   children: [
     dragHandle,
     {
       type: 'Column',
-      props: { gap: '200', flex: '1', minWidth: '0' },
+      props: { gap: 'related', flex: '1', minWidth: '0' },
       children: [
         {
           type: 'Row',
-          props: { gap: '300', ay: 'center', wrap: true },
+          props: { gap: 'peers', ay: 'center', wrap: true },
           children: [
             memberNameInput,
             { type: 'we-icon', props: { name: 'arrow-right', color: 'text-faint' } },
@@ -672,7 +672,7 @@ const shapeWizardModal: SchemaNode = {
     },
     {
       type: 'Column',
-      props: { gap: '400' },
+      props: { gap: 'group' },
       children: [
         /*
           Identity, and the one-click route out of filling the rest in by hand.
@@ -694,7 +694,7 @@ const shapeWizardModal: SchemaNode = {
         */
         {
           type: 'Row',
-          props: { gap: '300', ay: 'end', wrap: true },
+          props: { gap: 'peers', ay: 'end', wrap: true },
           children: [
             {
               type: 'we-form-field',
@@ -768,7 +768,7 @@ const shapeWizardModal: SchemaNode = {
         },
         {
           type: 'Column',
-          props: { gap: '200' },
+          props: { gap: 'related' },
           children: [
             { type: 'we-text', props: { variant: 'label' }, children: ['Fields'] },
             {
@@ -780,10 +780,10 @@ const shapeWizardModal: SchemaNode = {
                   props: {
                     ax: 'center',
                     py: '400',
-                    px: '400',
+                    /* pinned: empty-state box's inset */ px: '400',
                     r: '300',
                     border: '1px dashed border-strong',
-                    gap: '100',
+                    gap: 'tight',
                   },
                   children: [
                     {
@@ -840,7 +840,7 @@ const shapeWizardModal: SchemaNode = {
             },
             {
               type: 'Row',
-              props: { gap: '200', wrap: true },
+              props: { gap: 'related', wrap: true },
               children: [
                 {
                   type: 'we-button',
@@ -883,15 +883,15 @@ const shapeWizardModal: SchemaNode = {
         */
         {
           type: 'Column',
-          props: { gap: '200', p: '400', bg: 'surface-sunken', r: '300', border: '1px solid border' },
+          props: { gap: 'related', p: '400', bg: 'surface-sunken', r: '300', border: '1px solid border' },
           children: [
             {
               type: 'Row',
-              props: { width: '100%', gap: '400', ay: 'center' },
+              props: { width: '100%', gap: 'group', ay: 'center' },
               children: [
                 {
                   type: 'Column',
-                  props: { gap: '100', flex: '1' },
+                  props: { gap: 'tight', flex: '1' },
                   children: [
                     { type: 'we-text', props: { variant: 'label' }, children: ['Let AI create these'] },
                     {
@@ -1009,7 +1009,7 @@ const shapeWizardModal: SchemaNode = {
             condition: { $: 'count(weApp.recordTypes.draftErrors)' },
             then: {
               type: 'Column',
-              props: { gap: '100' },
+              props: { gap: 'tight' },
               children: [
                 {
                   type: '$each',
@@ -1025,7 +1025,7 @@ const shapeWizardModal: SchemaNode = {
     {
       type: 'Row',
       slot: 'footer',
-      props: { ax: 'end', gap: '200' },
+      props: { ax: 'end', gap: 'related' },
       children: [
         {
           type: 'we-button',
@@ -1075,7 +1075,7 @@ const hintEditorModal: SchemaNode = {
     {
       type: 'Row',
       slot: 'header',
-      props: { gap: '200', ay: 'center', ax: 'between' },
+      props: { gap: 'related', ay: 'center', ax: 'between' },
       children: [
         {
           type: 'we-text',
@@ -1094,7 +1094,7 @@ const hintEditorModal: SchemaNode = {
     },
     {
       type: 'Column',
-      props: { gap: '400' },
+      props: { gap: 'group' },
       children: [
         {
           type: 'we-text',
@@ -1146,7 +1146,7 @@ const hintEditorModal: SchemaNode = {
     {
       type: 'Row',
       slot: 'footer',
-      props: { ax: 'between', gap: '200', ay: 'center' },
+      props: { ax: 'between', gap: 'related', ay: 'center' },
       children: [
         {
           type: '$if',
@@ -1169,7 +1169,7 @@ const hintEditorModal: SchemaNode = {
         },
         {
           type: 'Row',
-          props: { gap: '200' },
+          props: { gap: 'related' },
           children: [
             {
               type: 'we-button',

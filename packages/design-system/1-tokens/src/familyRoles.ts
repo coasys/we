@@ -149,6 +149,17 @@ export const HELD_ACCENT_VARS: Record<string, string> = Object.fromEntries(
  * corrections included — instead of aliasing a variable to itself. The vocabulary's definition is the
  * fallback, for an element under no theme root.
  */
+/**
+ * Marks an element that re-points roles inside itself: one with a `tone`, or an inverted surface (see
+ * `surfaceRoleVariables`). A custom property resolves where it is declared, so a theme's component
+ * colour stated as a role (`button: { fill: 'accent' }`, written on the theme's root as
+ * `var(--we-role-accent)`) arrives below as the root's colour, and a tone re-pointing the accent
+ * further down could not reach it. The theme writer re-declares those variables on every element
+ * carrying this attribute (`roleScopeRule` in @we/themes), so there they resolve again against the
+ * roles as re-pointed.
+ */
+export const ROLE_SCOPE_ATTR = 'data-we-role-scope';
+
 export function toneVariables(tone: ChromaticFamily | 'neutral'): Record<string, string> {
   const vars: Record<string, string> = {};
   const held = (name: string) => `var(${heldVariable(name)}, ${FAMILY_ROLES[name as FamilyRole]})`;

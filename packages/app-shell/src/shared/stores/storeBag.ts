@@ -11,6 +11,7 @@ import type { EditorStore } from './EditorStore';
 import type { IdentityStore } from './IdentityStore';
 import type { InterpretationStore } from './InterpretationStore';
 import type { LayoutStore } from './LayoutStore';
+import type { MessagesStore } from './MessagesStore';
 import type { ModelAdminStore } from './ModelAdminStore';
 import type { PolicyStore } from './PolicyStore';
 import type { PresenceStore } from './PresenceStore';
@@ -82,6 +83,7 @@ export interface Stores extends RendererStores {
   interpretationStore: InterpretationStore;
   bundleStore: BundleStore;
   activityStore: ActivityStore;
+  messagesStore: MessagesStore;
   clockStore: ClockStore;
   workflowStore: WorkflowStore;
   identityStore: IdentityStore;

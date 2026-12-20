@@ -46,8 +46,8 @@ See VISION.md for the full rationale.
 WE's data layer is **AD4M** — an agent-centric, local-first, peer-to-peer meta-ontology.
 Data is yours, stored locally and synced P2P (via Holochain) with no central server. The Solid
 app (`@we/app-shell`, hosted by the web/electron/tauri targets) talks to an **AD4M executor**
-(the ad4m runtime, reached with `@coasys/ad4m`; the browser signs in to a remote one through
-`ad4m-connect`) that holds perspectives and syncs
+(the ad4m runtime, reached with `@coasys/ad4m`; the browser signs in to a remote one by its
+address, with an email and password) that holds perspectives and syncs
 neighbourhoods. Stores (`sessionStore`, `datasetStore`, `spaceStore`, …) hold the reactive state. A schema names none of them: it reads the
 **host contracts** (`navigation`, `spaceSettings`, …) that the stores are published through.
 
@@ -66,7 +66,7 @@ Glossary (these terms pervade stores, models, and `$query`/`perspective` in sche
 - **SDNA (Social DNA)** — SHACL schemas installed into a perspective that define its data model.
   WE's models are SDNA-typed; `initializeAsWeSpace` installs WE's Space SDNA into a foreign perspective.
 - **Expression / Language** — an AD4M content object addressed by a URL, stored/retrieved via a
-  Language plugin (e.g. images go through FILE_STORAGE_LANGUAGE → an expression URL).
+  Language plugin (e.g. images go through FILE_STORAGE_LANGUAGE, the alias `file-storage` that every AD4M universe resolves to its own file storage language → an expression URL).
 - **Model (Ad4mModel)** — WE's ORM over perspective links (`Space.create`, `findAll`, `include`, …);
   SDNA/SHACL-typed classes. See Record CRUD Patterns for conventions.
 

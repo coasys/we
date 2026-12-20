@@ -360,6 +360,20 @@ export interface WeSeedFile {
   spaceStarters?: SpaceStarter[];
 
   /**
+   * The hosting index this app lists hosts from, and that a host's operator lists their computer on,
+   * for each universe a build can belong to (`WE_UNIVERSE`): a build reads its own universe's, e.g.
+   * `{ "production": "https://hosting.example.org", "staging": "https://hosting-staging.example.org" }`.
+   * Each address is also allowed as an image source, for the hosts' pictures.
+   *
+   * Absent, or absent for the build's universe: the host choice lists no hosts (a person can still add
+   * one by its address), and Settings → Hosting can host for free but cannot list this computer.
+   */
+  hostingIndex?: { development?: string; staging?: string; production?: string };
+
+  /** The unit the hosting index's prices are in, as written after a number ("HF"). Omitted, prices show bare. */
+  hostingIndexUnit?: string;
+
+  /**
    * The neighbourhood URL of the module marketplace.
    * When set, users get a marketplace icon in the sidebar. First click prompts them to join.
    */

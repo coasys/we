@@ -135,9 +135,34 @@ function themeAccessor(
   if (!('$' in raw)) return () => raw;
   const resolved = resolveProp(raw, stores, context, solidReactivity.memo);
   return () => {
-    const value = deepUnwrap(readResolved(resolved));
+    const value = themeParameters(deepUnwrap(readResolved(resolved)));
     return value && typeof value === 'object' && !Array.isArray(value) ? value : undefined;
   };
+}
+
+/**
+ * A theme's parameters as a node is handed them: the object, or the same written as JSON text.
+ *
+ * Text because that is how a theme's record keeps them, and so how every theme list a template reads
+ * carries them (`appearance.builtInThemes`, `spaceThemes`, `installedThemes`: `ThemeData.overrides`).
+ * A template has no way to parse JSON, so without this `theme: { $: 'theme.overrides' }` over one of
+ * those lists answered text and drew nothing in the row's theme. Parsed once per value here, the one
+ * place every themed node passes through, rather than by each list's many writers.
+ */
+const parsedThemeText = new Map<string, unknown>();
+function themeParameters(value: unknown): unknown {
+  if (typeof value !== 'string') return value;
+  if (!parsedThemeText.has(value)) {
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(value);
+    } catch {
+      parsed = undefined;
+    }
+    if (parsedThemeText.size > 200) parsedThemeText.clear();
+    parsedThemeText.set(value, parsed);
+  }
+  return parsedThemeText.get(value);
 }
 
 /** Apply a node's theme to the element carrying it, or take an earlier one off when it has none now. */

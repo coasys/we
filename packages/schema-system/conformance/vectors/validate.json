@@ -572,7 +572,7 @@
       "errors": [
         {
           "at": ["children", 0, "props", "r"],
-          "message": "\"42\" is not a radius token. Use a step of the scale (0, 100, 200, 300, 400, 500, 600, 700, 800, 900, pill, full), a theme family (control, surface, input, avatar, media) or a CSS length — a card or any other sheet is \"surface\". As written it resolves to var(--we-radius-42), which no theme declares, so the corners are square."
+          "message": "\"42\" is not a radius token. Use a step of the scale (0, 50, 100, 150, 200, 250, 300, 350, 400, 450, 500, 550, 600, 650, 700, 750, 800, 850, 900, 950, 1000, pill, full), a theme family (control, surface, input, avatar, media, item) or a CSS length — a card or any other sheet is \"surface\". As written it resolves to var(--we-radius-42), which no theme declares, so the corners are square."
         }
       ]
     },
@@ -591,7 +591,7 @@
           {
             "type": "Column",
             "props": {
-              "gap": "450"
+              "gap": "475"
             }
           }
         ]
@@ -600,7 +600,7 @@
       "errors": [
         {
           "at": ["children", 0, "props", "gap"],
-          "message": "\"450\" is not a space token. Use a step of the scale (0, 100, 200, 300, 400, 500, 600, 700, 800, 900, 1000), a theme family (control, surface) or a CSS length. As written it resolves to var(--we-space-450), which nothing declares, so no space is applied."
+          "message": "\"475\" is not a space token. Use a step of the scale (0, 50, 100, 150, 200, 250, 300, 350, 400, 450, 500, 550, 600, 650, 700, 750, 800, 850, 900, 950, 1000), a theme family (control, surface, lines, tight, related, peers, group, region) or a CSS length. As written it resolves to var(--we-space-475), which nothing declares, so no space is applied."
         }
       ]
     },
@@ -1539,7 +1539,7 @@
         },
         {
           "at": ["meta", "requires", "contracts"],
-          "message": "\"nowhere\" is not a host contract. The contracts are: navigation, view-state, session, layout, presence, identity, space-settings, appearance, vocabulary, record-types, workflows, history, shell, we://app/start, we://app/session, we://app/keys, we://app/devices, we://app/runtime, we://app/ai, we://app/recordTypes, we://app/templates, we://app/themes, we://app/bundles, we://app/editor, we://app/apps, we://app/content, we://app/layout, we://app/chrome, we://app/spaces, we://app/activity, we://app/policy, we://app/profile."
+          "message": "\"nowhere\" is not a host contract. The contracts are: navigation, view-state, session, layout, presence, identity, space-settings, appearance, vocabulary, record-types, workflows, history, shell, we://app/start, we://app/session, we://app/keys, we://app/devices, we://app/runtime, we://app/ai, we://app/recordTypes, we://app/templates, we://app/themes, we://app/bundles, we://app/editor, we://app/apps, we://app/content, we://app/layout, we://app/chrome, we://app/spaces, we://app/activity, we://app/messages, we://app/policy, we://app/profile."
         }
       ]
     },
@@ -2106,7 +2106,7 @@
       "errors": [
         {
           "at": ["meta", "requires", "optionalContracts"],
-          "message": "\"nowhere\" is not a host contract. The contracts are: navigation, view-state, session, layout, presence, identity, space-settings, appearance, vocabulary, record-types, workflows, history, shell, we://app/start, we://app/session, we://app/keys, we://app/devices, we://app/runtime, we://app/ai, we://app/recordTypes, we://app/templates, we://app/themes, we://app/bundles, we://app/editor, we://app/apps, we://app/content, we://app/layout, we://app/chrome, we://app/spaces, we://app/activity, we://app/policy, we://app/profile."
+          "message": "\"nowhere\" is not a host contract. The contracts are: navigation, view-state, session, layout, presence, identity, space-settings, appearance, vocabulary, record-types, workflows, history, shell, we://app/start, we://app/session, we://app/keys, we://app/devices, we://app/runtime, we://app/ai, we://app/recordTypes, we://app/templates, we://app/themes, we://app/bundles, we://app/editor, we://app/apps, we://app/content, we://app/layout, we://app/chrome, we://app/spaces, we://app/activity, we://app/messages, we://app/policy, we://app/profile."
         }
       ]
     },

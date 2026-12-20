@@ -11,6 +11,8 @@ export {
   activityTemplate,
   landingPageTemplate,
   marketplaceTemplate,
+  messagesTemplate,
+  searchTemplate,
   CHROME_RAIL_WIDTH,
   chromeRail,
   profileTemplate,

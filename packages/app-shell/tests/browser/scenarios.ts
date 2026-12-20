@@ -9,6 +9,9 @@ import { bundlePieces } from '@shared/bundles/bundlePieces';
 import { defaultSocialDna, socialDnaEntry, socialDnaList } from '@shared/bundles/socialDna';
 import { resolveParts } from '@shared/registries/moduleParts';
 import { provenanceOf } from '@shared/stores/BundleStore';
+import { createHosting, HOSTING_PUBLIC_URL_KEY } from '@shared/stores/runtime/hosting';
+import { createHostingServer } from '@shared/stores/runtime/hostingServer';
+import type { ExecutorConfig, HostingAdminPort, RuntimeAdminPort } from '@we/backend-shared';
 import { ToastContainer, toastService } from '@we/components/solid';
 import { type CaptureItem, createCaptureStore, indexedDbStorage } from '@we/module-capture';
 import { feedView } from '@we/module-feed';
@@ -16,6 +19,7 @@ import { GRAPH_LIBRARY_PARTS } from '@we/module-graph';
 import { markAction, markState, memberKind } from '@we/module-shared';
 import { createTranscribeStore, interpretationTargets, transcriptLines } from '@we/module-transcribe';
 import { LIBRARY_PARTS, ringChart, sampleActivity, sampleRoadmap, sampleTimeline, seasonsWheel } from '@we/module-vis';
+import { solidReactivity } from '@we/reactivity-solid';
 import {
   cardFace,
   cardShell,
@@ -47,6 +51,8 @@ import {
   bundlePrompt,
   createSpaceModal,
   landingPageTemplate,
+  messagesTemplate,
+  phoneTabBar,
   safeModeBanner,
   settingsTemplate,
   sidebar,
@@ -69,6 +75,18 @@ import coasysBundle from '../../../../bundles/coasys.bundle.json';
 import fieldGuideBundle from '../../../../bundles/field-guide.bundle.json';
 import projectManagementBundle from '../../../../bundles/project-management.bundle.json';
 import toolLibraryBundle from '../../../../bundles/tool-library.bundle.json';
+import { createAd4mHostingAdmin } from '../../../backend-system/ad4m/src/hostingAdminAdapter';
+// By path: the config translation alone, without the SDK the package index brings.
+import {
+  isAgentKey,
+  LEDGER_ADDRESS_HINT,
+  LEDGER_CURRENCY,
+  LEDGER_UNIT,
+  meteredOperations,
+  toHostingBalance,
+  toHostingHistory,
+} from '../../../backend-system/ad4m/src/hostingLedger';
+import { serverSettingsFrom, serverSettingsWrite } from '../../../backend-system/ad4m/src/hostingServerConfig';
 // By path: the app shell does not depend on `@we/messages`, and a scenario only needs its reader.
 import { lineContent } from '../../../module-system/messages/src/index.ts';
 import { viewBar } from '../../../templates/cartridges/src/coasys/space/bar.ts';
@@ -88,10 +106,17 @@ import {
   standingGlyph,
 } from '../../../templates/cartridges/src/examples/arkhive/marks.ts';
 import { devicesPage } from '../../../templates/shell/src/AccountSettingsPages.ts';
+import { hostedUsersSection, hostingSection } from '../../../templates/shell/src/HostingSettings.schema.ts';
 import { channelList } from '../../../templates/views/src/views/FluxView/ChannelList.ts';
+import { smtpCredential } from '../../src/frameworks/solid/credential';
 import { custodyDevice, deviceRows, servingDevice, UNNAMED_DEVICE } from '../../src/shared/identityRows';
 import { overlaySurfaceStyle } from '../../src/shared/overlaySurface';
 import { sharingPickerOptions } from '../../src/shared/sharingOptions';
+import { summarizeEarnings } from '../../src/shared/stores/runtime/hostingEarnings';
+import { meteredRateRows } from '../../src/shared/stores/runtime/hostingRates';
+import { describeTransfer, reviewTransfer } from '../../src/shared/stores/runtime/hostingTransfer';
+import { hostingUserRows, hostingUsersSummary } from '../../src/shared/stores/runtime/hostingUsersView';
+import { hostingWalletView } from '../../src/shared/stores/runtime/hostingWalletView';
 
 export interface Scenario {
   /** The schema to mount, exactly as the app would render it. */
@@ -2640,6 +2665,7 @@ const activityRows = (): Scenario => {
     spaceName: 'Larch House',
     spaceAvatar: '',
     isNew: false,
+    today: false,
     ...more,
   });
   return {
@@ -2654,6 +2680,7 @@ const activityRows = (): Scenario => {
           row('m1', 'mention', 'did:key:ade', '2026-12-18T09:00:00Z', {
             text: '@Iris can you add the Harlow quote to the decision?',
             isNew: true,
+            today: true,
           }),
           row('r1', 'reply', 'did:key:mei', '2026-12-18T08:00:00Z', {
             text: 'I can bring the long ladder',
@@ -2661,6 +2688,7 @@ const activityRows = (): Scenario => {
             spaceId: 'space-b',
             spaceName: 'Everyday',
             isNew: true,
+            today: true,
           }),
           row('reactions:p1', 'reaction', 'did:key:tomas', '2026-12-17T18:00:00Z', {
             about: 'House agreement — draft 3',
@@ -2679,6 +2707,136 @@ const activityRows = (): Scenario => {
           { did: 'did:key:priya', name: 'Priya Nair', avatar: '' },
         ],
       },
+    },
+  };
+};
+
+/** Messages with one conversation open, its lines from both sides, and a request waiting. */
+const messagesOpen = (): Scenario => {
+  const ME = 'did:key:iris';
+  const conversation = (key: string, other: string, lastText: string, more: Record<string, unknown> = {}) => ({
+    key,
+    title: '',
+    members: [ME, other],
+    others: [other],
+    state: 'joined',
+    lastAt: '2026-12-18T09:00:00Z',
+    lastSentAt: '2026-12-18T09:00:00Z',
+    lastText,
+    lastFrom: other,
+    lastFromMe: false,
+    unread: false,
+    unreadCount: 0,
+    ...more,
+  });
+  const ade = conversation('k1', 'did:key:ade', 'I will bring the long ladder');
+  const mark =
+    (name: string) =>
+    (...args: unknown[]) => {
+      document.body.setAttribute(`data-${name}`, JSON.stringify(args));
+      return Promise.resolve();
+    };
+  return {
+    node: { type: 'Column', props: { width: '100%', height: '800px' }, children: [messagesTemplate as SchemaNode] },
+    tables: {},
+    stores: {
+      messagesStore: {
+        offered: true,
+        supported: true,
+        loaded: true,
+        unread: 1,
+        conversations: [ade, conversation('k2', 'did:key:mei', 'See you Saturday', { unread: true, unreadCount: 2 })],
+        requests: [conversation('k3', 'did:key:marta', 'Is the seed swap open to anyone?', { state: 'request' })],
+        people: ['did:key:ade', 'did:key:mei'],
+        sharedSpaces: { 'did:key:ade': [], 'did:key:mei': [] },
+        current: 'k1',
+        currentConversation: ade,
+        lines: [
+          {
+            key: 'l1',
+            from: 'did:key:ade',
+            mine: false,
+            text: 'Are you coming on Saturday?',
+            sentAt: '2026-12-18T08:00:00Z',
+            edited: false,
+            deleted: false,
+            failed: false,
+            reactions: [{ emoji: '🎉', count: 1, mine: true }],
+            newDay: true,
+            firstOfRun: true,
+            lastOfRun: true,
+          },
+          {
+            key: 'l2',
+            from: ME,
+            mine: true,
+            text: 'Yes, at ten',
+            sentAt: '2026-12-18T08:30:00Z',
+            edited: true,
+            deleted: false,
+            failed: false,
+            reactions: [],
+            newDay: false,
+            firstOfRun: true,
+            lastOfRun: true,
+          },
+          {
+            key: 'l3',
+            from: 'did:key:ade',
+            mine: false,
+            text: 'I will bring the long ladder',
+            sentAt: '2026-12-18T09:00:00Z',
+            edited: false,
+            deleted: false,
+            failed: false,
+            reactions: [],
+            newDay: false,
+            firstOfRun: true,
+            lastOfRun: true,
+          },
+        ],
+        open: mark('opened'),
+        close: mark('closed'),
+        send: mark('sent'),
+        accept: mark('accepted'),
+        decline: mark('declined'),
+        block: mark('blocked'),
+        react: mark('reacted'),
+        edit: mark('edited'),
+        remove: mark('removed'),
+        startDirect: mark('started'),
+        start: mark('started'),
+        refreshPeople: () => Promise.resolve(),
+      },
+      profileStore: {
+        profiles: [
+          { did: 'did:key:ade', name: 'Ade Bello', avatar: '' },
+          { did: 'did:key:mei', name: 'Mei Chen', avatar: '' },
+          { did: 'did:key:marta', name: 'Marta Quill', avatar: '' },
+        ],
+      },
+    },
+  };
+};
+
+/** The phone's tabs over a page, with messages and activity waiting; `scale` 1 is an app with neither. */
+const phoneTabs = (scale?: number): Scenario => {
+  const bare = scale === 1;
+  const mark =
+    (name: string) =>
+    (...args: unknown[]) => {
+      document.body.setAttribute(`data-${name}`, JSON.stringify(args));
+      return Promise.resolve();
+    };
+  return {
+    node: { type: 'Column', props: { width: '100%', height: '100vh', position: 'relative' }, children: [phoneTabBar] },
+    tables: {},
+    stores: {
+      layoutStore: { narrowWindow: true, chromeCovered: false },
+      shellStore: { activeView: 'messages', openView: mark('view'), closeView: mark('closed') },
+      appStore: { deactivateApp: () => Promise.resolve() },
+      messagesStore: { offered: !bare, unread: 2, requests: [{ key: 'k3' }] },
+      activityStore: { available: !bare, unread: 120, markSeen: mark('seen') },
     },
   };
 };
@@ -3409,6 +3567,33 @@ const gridAlign = (): Scenario => ({
   tables: {},
 });
 
+/**
+ * A row that is a hover group, with a member that shows only while the row is under the pointer,
+ * and a row that is the current one of a list, in the theme's selected roles.
+ */
+const groupAndCurrent = (): Scenario => ({
+  node: {
+    type: 'Column',
+    props: { width: '400px', p: '400', gap: '400', bg: 'page' },
+    children: [
+      {
+        type: 'Row',
+        props: { 'data-probe': 'group', hoverGroup: true, p: '500', gap: '200' },
+        children: [
+          {
+            type: 'Row',
+            props: { 'data-probe': 'member', opacity: '0', groupHoverProps: { opacity: '1' } },
+            children: ['Reply'],
+          },
+        ],
+      },
+      { type: 'Row', props: { 'data-probe': 'current', current: true, p: '200' }, children: ['Chosen'] },
+      { type: 'Row', props: { 'data-probe': 'plain', p: '200' }, children: ['Not chosen'] },
+    ],
+  },
+  tables: {},
+});
+
 const borderWithHover = (): Scenario => ({
   node: {
     type: 'Column',
@@ -3431,6 +3616,44 @@ const borderWithHover = (): Scenario => ({
           hoverProps: { border: '2px solid danger' },
         },
         children: ['A border when lit'],
+      },
+    ],
+  },
+  tables: {},
+});
+
+/**
+ * Cards drawn in a theme that styles `components.card`: its border, its words and its hover, with a
+ * card inside a card to show a lit card does not light the one it holds, beside an unthemed card.
+ */
+const cardTheme = (): Scenario => ({
+  node: {
+    type: 'Column',
+    props: { width: '400px', p: '400', gap: '400', bg: 'page' },
+    children: [
+      { type: 'Card', props: { 'data-probe': 'plain', bg: 'surface' }, children: ['Unthemed'] },
+      {
+        type: 'Column',
+        theme: {
+          components: {
+            card: {
+              border: 'danger',
+              borderWidth: '3px',
+              borderStyle: 'dashed',
+              borderSides: 'bottom',
+              fontSize: '13px',
+              textTransform: 'uppercase',
+              hover: { fill: '#102030', border: 'accent' },
+            },
+          },
+        },
+        children: [
+          {
+            type: 'Card',
+            props: { 'data-probe': 'outer', bg: 'surface' },
+            children: [{ type: 'Card', props: { 'data-probe': 'inner', bg: 'surface' }, children: ['Inner'] }],
+          },
+        ],
       },
     ],
   },
@@ -4924,6 +5147,619 @@ const overlayScroll = (): Scenario => ({
   stores: {},
 });
 
+const HOSTING_FIXTURE_MODELS = [
+  { name: 'Local LLM', kind: 'LLM' },
+  { name: 'Speech transcription', kind: 'TRANSCRIPTION' },
+];
+const HOSTING_FIXTURE_RATES = [
+  { description: 'link write', price: 0 },
+  { description: 'Local LLM', price: 0.05 },
+  { description: 'Speech transcription', price: 0.01 },
+];
+const HOSTING_FIXTURE_TENANT_KEY = 'uhCAkTenantWalletKeyOfTheHostingFixture0000000000wxyz';
+const HOSTING_FIXTURE_OWN_KEY = 'uhCAkLocalHostingAgentKeyOfTheHostingFixture00000abcd';
+const HOSTING_FIXTURE_PAYOUT = 'uhCAkExampleOperatorPayoutKeyForTheHostingFixture0000';
+/** The clock the fixture's "online" and "last seen" are read against, so screenshots do not drift. */
+const HOSTING_FIXTURE_NOW = Date.parse('2026-12-14T18:30:00Z');
+/** One metered user seen minutes ago and one free user seen two days ago. */
+const HOSTING_FIXTURE_USERS = [
+  {
+    email: 'tenant@example.org',
+    id: 'did:tenant',
+    credits: '25.00',
+    freeAccess: false,
+    lastSeen: '2026-12-14T18:26:00Z',
+    walletAddress: HOSTING_FIXTURE_TENANT_KEY,
+    perspectiveCount: 3,
+  },
+  {
+    email: null,
+    id: 'did:key:z6MkGuestExampleAgentForTheHostingFixture',
+    credits: '0.00',
+    freeAccess: true,
+    lastSeen: '2026-12-12T09:00:00Z',
+    walletAddress: null,
+    perspectiveCount: 1,
+  },
+];
+/** Holochain timestamps are microseconds since the epoch. */
+const microseconds = (iso: string) => Date.parse(iso) * 1000;
+/**
+ * A page of `get_history` in the shape a real Unyt cell answers (amounts as unit maps, `tx_type`,
+ * nested `history`, µs timestamps): 1,000 HF received from the tenant, 0.50 HF sent to the payout
+ * address (its proposal folds into the accept), and a 20 HF offer from another host still waiting.
+ */
+const HOSTING_FIXTURE_HISTORY = toHostingHistory([
+  {
+    id: 'uhCkkAcceptTenantPayment',
+    tx_type: 'Accept',
+    amount: { '0': 1000 },
+    fee: {},
+    counterparty: HOSTING_FIXTURE_TENANT_KEY,
+    timestamp: microseconds('2026-12-14T18:05:00Z'),
+    creator: HOSTING_FIXTURE_OWN_KEY,
+    history: [{ id: 'uhCkkProposalTenantPayment', tx_type: 'Proposal', amount: { '0': 1000 } }],
+    details: { Accept: {} },
+  },
+  {
+    id: 'uhCkkAcceptPayout',
+    tx_type: 'Accept',
+    amount: { '0': '-0.5' },
+    fee: { '0': '0.01' },
+    counterparty: HOSTING_FIXTURE_PAYOUT,
+    timestamp: microseconds('2026-12-13T10:15:00Z'),
+    creator: HOSTING_FIXTURE_PAYOUT,
+    history: [{ id: 'uhCkkProposalPayout', tx_type: 'Proposal', amount: { '0': '-0.5' } }],
+    details: { Accept: {} },
+  },
+  {
+    id: 'uhCkkProposalPayout',
+    tx_type: 'Proposal',
+    amount: { '0': '-0.5' },
+    fee: {},
+    counterparty: HOSTING_FIXTURE_PAYOUT,
+    timestamp: microseconds('2026-12-13T10:14:00Z'),
+    creator: HOSTING_FIXTURE_OWN_KEY,
+    history: [],
+    details: { Proposal: {} },
+  },
+  {
+    id: 'uhCkkProposalFromAnotherHost',
+    tx_type: 'Proposal',
+    amount: { '0': 20 },
+    fee: {},
+    counterparty: 'uhCAkAnotherHostAgentKeyOfTheHostingFixture000000qrst',
+    timestamp: microseconds('2026-12-14T17:40:00Z'),
+    creator: 'uhCAkAnotherHostAgentKeyOfTheHostingFixture000000qrst',
+    history: [],
+    details: { Proposal: {} },
+  },
+]);
+/** `get_ledger` as a real Unyt cell answers it. */
+const HOSTING_FIXTURE_BALANCE = toHostingBalance({
+  balance: { '0': 1020 },
+  carry_forward_units: {},
+  fees_owed: {},
+  proposed_balance: {},
+});
+/** An AD4M node's own translations: how it reads an address, explains a refusal, guides setup. */
+const AD4M_HOSTING = createAd4mHostingAdmin({ runtime: {} });
+/** The fixtures are an AD4M node's, so its ledger carries the AD4M adapter's names. */
+const HOSTING_FIXTURE_LEDGER = { currency: LEDGER_CURRENCY, unit: LEDGER_UNIT, addressHint: LEDGER_ADDRESS_HINT };
+
+type HostingStep = 'off' | 'mode' | 'account' | 'verify' | 'join' | 'prices' | 'reachability' | 'dashboard';
+const HOSTING_STEP_ORDER: HostingStep[] = ['mode', 'account', 'verify', 'join', 'prices', 'reachability', 'dashboard'];
+
+/**
+ * Real hosting settings with deterministic operator answers; no node or account is changed.
+ * The wizard step, the on/off switch and free/paid mode are signals, so the case can press the
+ * real controls and see the next step; every other action only records itself on <body>.
+ */
+const hostingSettings = (
+  initial: HostingStep = 'account',
+  {
+    allowed = true,
+    failed = false,
+    free = false,
+    rates = HOSTING_FIXTURE_RATES,
+    unreachable = false,
+  }: {
+    allowed?: boolean;
+    failed?: boolean;
+    free?: boolean;
+    rates?: typeof HOSTING_FIXTURE_RATES;
+    unreachable?: boolean;
+  } = {},
+): Scenario => {
+  // The account flag stays the account's own; the host's free mode is the view's business.
+  const fixtureUsers = HOSTING_FIXTURE_USERS;
+  const [payoutAddress, setPayoutAddress] = createSignal('');
+  const [transferReview, setTransferReview] = createSignal('');
+  const userRows = hostingUserRows(
+    fixtureUsers,
+    summarizeEarnings(HOSTING_FIXTURE_HISTORY, fixtureUsers, LEDGER_UNIT),
+    HOSTING_FIXTURE_NOW,
+    { hostFree: free },
+  );
+  const reached = (target: HostingStep) =>
+    initial !== 'off' && HOSTING_STEP_ORDER.indexOf(initial) >= HOSTING_STEP_ORDER.indexOf(target);
+  const [step, setStep] = createSignal<HostingStep>(initial);
+  const [freeAccess, setFreeAccess] = createSignal(free);
+  const accountStage = free ? 'signed-out' : reached('join') ? 'ready' : initial === 'verify' ? 'verify' : 'signed-out';
+  const joined = reached('prices');
+  const record =
+    (name: string) =>
+    (...args: unknown[]) =>
+      document.body.setAttribute(`data-hosting-${name}`, JSON.stringify(args));
+  const next = (): HostingStep => {
+    if (freeAccess() && step() === 'mode') return 'reachability';
+    const at = HOSTING_STEP_ORDER.indexOf(step());
+    return HOSTING_STEP_ORDER[Math.min(at + 1, HOSTING_STEP_ORDER.length - 1)];
+  };
+  // Exercise the real URL invalidation/probe state, not a second implementation of that gate.
+  // The real AD4M probe, which invokes no operator RPC; the rate editor's memo asks what is billed,
+  // which is nothing here.
+  const connectivityPort = {
+    meteredOperations: () => [],
+    publicEndpoint: AD4M_HOSTING.publicEndpoint,
+    checkReachable: AD4M_HOSTING.checkReachable,
+  } as unknown as HostingAdminPort;
+  // A finished setup has a saved public address; earlier steps start without one.
+  const saved = new Map<string, string>(
+    initial === 'dashboard' ? [[HOSTING_PUBLIC_URL_KEY, 'https://host.example:12001']] : [],
+  );
+  const connectivity = createHosting({
+    reactivity: solidReactivity,
+    desktop: true,
+    timers: globalThis,
+    now: () => Date.now(),
+    port: () => connectivityPort,
+    storage: {
+      getItem: (key) => saved.get(key) ?? null,
+      setItem: (key, value) => void saved.set(key, value),
+      removeItem: (key) => void saved.delete(key),
+    },
+  });
+  const runtimeStore = {
+    get hostingReachability() {
+      // The dashboard after a restart whose background re-check failed: still drawn, with a warning.
+      if (unreachable && connectivity.hostingReachability().outcome === 'idle')
+        return {
+          publicUrl: 'https://host.example:12001',
+          status: 'WSS did not answer within 10 s.',
+          verified: false,
+          private: false,
+          outcome: 'failure' as const,
+          settled: false,
+        };
+      return {
+        publicUrl: connectivity.hostingReachability().publicUrl,
+        status: connectivity.hostingReachability().status,
+        verified: initial === 'dashboard' || connectivity.hostingReachability().verified,
+        private: connectivity.hostingReachability().private,
+        outcome: connectivity.hostingReachability().outcome,
+        settled: initial === 'dashboard' || connectivity.hostingReachability().settled,
+      };
+    },
+    hostingRecheckReachability: () => {
+      record('recheck')();
+      connectivity.hostingRecheckReachability();
+    },
+    hostingPublicUrlChanged: connectivity.hostingPublicUrlChanged,
+    hostingVerifyReachability: connectivity.hostingVerifyReachability,
+    hostingUpdateListingUrl: record('listing'),
+    canManageHosting: allowed,
+    hostingError: failed ? 'Could not reach the hosting index. Check your connection and try again.' : '',
+    hostingErrorStep: failed ? initial : '',
+    get hostingWizard() {
+      return {
+        step: step(),
+        stepErrors: failed
+          ? { [initial]: 'Could not reach the hosting index. Check your connection and try again.' }
+          : {},
+        busy: connectivity.hostingWizard().busy,
+        progress: '',
+        blockReason: '',
+        blockDetails: '',
+        blockRemedy: '',
+      };
+    },
+    get hostingEnabled() {
+      return step() !== 'off';
+    },
+    get hostingFreeAccess() {
+      return freeAccess();
+    },
+    hostingAccount: {
+      stage: accountStage,
+      email: accountStage === 'signed-out' ? '' : 'operator@example.org',
+    },
+    hostingSnapshot: {
+      installedVersion: joined ? '0.5.0' : null,
+      bundledVersion: '0.5.0',
+      agentKey: joined ? HOSTING_FIXTURE_OWN_KEY : null,
+      networkHash: joined ? 'uhC0kExampleUnytNetworkHash' : null,
+      networkSeed: 'unyt-mainnet',
+      joined,
+      balance: joined ? HOSTING_FIXTURE_BALANCE : null,
+      installError: null,
+      balanceError: null,
+    },
+    hostingTerms:
+      '# ADAM Executor Index — Beta Terms of Service\n\n**DRAFT — PENDING LEGAL REVIEW**\n\nThis software is provided as beta software for testing and evaluation purposes only.\n\n## No Warranty\n\nTHE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.\n\n## Financial Risk\n\nHoloFuel held within this application is held in a beta environment and may be\nlost through software bugs, network issues, or other failures. You are strongly\nadvised to:\n\n- Keep balances small and limited to testing amounts\n- Move HoloFuel to a separate wallet regularly\n- Do not rely on balances shown in the application as an accurate record of\n  your holdings\n\nBy using this software you acknowledge and accept these risks.',
+    hostingRawRates: joined ? rates : [],
+    hostingLedger: HOSTING_FIXTURE_LEDGER,
+    hostingRates: (() => {
+      const rows = meteredRateRows(joined ? rates : [], meteredOperations(HOSTING_FIXTURE_MODELS), LEDGER_UNIT);
+      return {
+        rows,
+        unmetered: [],
+        // Some metered operation has no saved rate — a sliced rates table leaves one, as the
+        // store's own `ratesUnsaved` derives it; `!joined` hid it on every joined dashboard.
+        unsaved: rows.some((row) => row.saved === null),
+      };
+    })(),
+    hostingEarnings: summarizeEarnings(
+      joined ? HOSTING_FIXTURE_HISTORY : { entries: [], readable: '' },
+      HOSTING_FIXTURE_USERS,
+      LEDGER_UNIT,
+    ),
+    get hostingTransferReview() {
+      return transferReview();
+    },
+    hostingUsers: joined || free ? fixtureUsers : [],
+    get hostingUsersRead() {
+      return failed ? 'failed' : joined || free ? 'ok' : 'idle';
+    },
+    // The real views over the fixture's readings, as the store derives them.
+    hostingUserRows: joined || free ? userRows : [],
+    hostingUsersSummary: hostingUsersSummary(joined || free ? userRows : []),
+    hostingWalletView: hostingWalletView(
+      joined
+        ? {
+            agentKey: HOSTING_FIXTURE_OWN_KEY,
+            balance: HOSTING_FIXTURE_BALANCE,
+          }
+        : null,
+      joined ? HOSTING_FIXTURE_HISTORY : null,
+      fixtureUsers,
+      LEDGER_UNIT,
+    ),
+    get hostingPayoutAddress() {
+      return payoutAddress();
+    },
+    hostingSetPayoutAddress: (address: string) => {
+      record('payout')(address);
+      setPayoutAddress(address.trim());
+    },
+    hostingSetUserFreeAccess: record('user-free'),
+    hostingSetUserCredits: record('user-credits'),
+    hostingSetEnabled: (on: boolean) => {
+      record('enabled')(on);
+      setStep(on ? 'mode' : 'off');
+    },
+    hostingSetFreeAccess: (on: boolean) => {
+      record('free')(on);
+      setFreeAccess(on);
+      setStep(on ? 'reachability' : 'account');
+    },
+    hostingWizardContinue: () => {
+      if (step() === 'reachability' && !connectivity.hostingReachability().verified) return;
+      setStep(next());
+    },
+    hostingWizardEdit: (target: HostingStep) => setStep(target),
+    hostingLoad: record('load'),
+    hostingSignup: record('signup'),
+    hostingLogin: record('login'),
+    hostingSignOut: record('signout'),
+    hostingVerify: record('verify'),
+    hostingResend: record('resend'),
+    hostingJoin: record('join'),
+    hostingSetRate: record('rate'),
+    hostingSaveSuggestedRates: record('suggested'),
+    hostingLoadWallet: record('wallet'),
+    hostingReviewTransfer: (to: string, amount: string) => {
+      record('review')(to, amount);
+      const review = reviewTransfer(to, amount, fixtureUsers, { ...HOSTING_FIXTURE_LEDGER, isAddress: isAgentKey });
+      setTransferReview(typeof review === 'string' ? review : describeTransfer(review, LEDGER_UNIT));
+    },
+    hostingConfirmTransfer: record('confirm'),
+    hostingCancelTransfer: () => {
+      record('cancel')();
+      setTransferReview('');
+    },
+  };
+  return {
+    registry: 'chrome',
+    // The actual Settings layout and route page, not a bare operator schema. The
+    // outlet is filled exactly as buildRoutes does, with the hosting route's local state.
+    node: (() => {
+      const { routes, meta: _meta, ...settings } = settingsTemplate;
+      const page = routes!.find((route) => route.path === '/hosting')!;
+      const fill = (node: unknown): unknown => {
+        if (Array.isArray(node)) return node.map(fill);
+        if (!node || typeof node !== 'object') return node;
+        if ((node as SchemaNode).type === '$routes') return page;
+        return Object.fromEntries(Object.entries(node).map(([key, value]) => [key, fill(value)]));
+      };
+      return {
+        type: 'Column',
+        theme: BUNDLE_LAB_THEMES.find((theme) => theme.label === 'coasys-glow')!.theme,
+        props: { width: '100%', bg: 'chrome', minHeight: '100vh' },
+        children: [{ type: '$surface', children: [fill(settings) as SchemaNode] }],
+      };
+    })(),
+    tables: {},
+    stores: {
+      routeStore: { currentPath: '/hosting', segments: ['hosting'], templateSegments: [], params: {} },
+      sessionStore: { devFeatures: false },
+      runtimeStore,
+    },
+  };
+};
+
+/** Real hosting store plus an executor that refuses the custody/multi-user combination. */
+const hostingBlocked = (legacyRefusal = true): Scenario => {
+  let hostingOn = false;
+  const scenario = hostingSettings('off');
+  const unexpected = async (): Promise<never> => {
+    throw new Error('Unexpected executor call in custody fixture');
+  };
+  const port: HostingAdminPort = {
+    hostingEnabled: async () => hostingOn,
+    setHostingEnabled: async (on: boolean) => {
+      if (!legacyRefusal) {
+        hostingOn = on;
+        return;
+      }
+      throw new Error(
+        'RPC 403: Refusing the custody channel with multi-user mode: the channel gives a master key to the process that started the executor.',
+      );
+    },
+    explainRefusal: AD4M_HOSTING.explainRefusal,
+    publicEndpoint: AD4M_HOSTING.publicEndpoint,
+    checkReachable: AD4M_HOSTING.checkReachable,
+    freeAccess: unexpected,
+    setFreeAccess: unexpected,
+    rates: unexpected,
+    setRates: unexpected,
+    users: unexpected,
+    setUserCredits: unexpected,
+    setUserFreeAccess: unexpected,
+    models: unexpected,
+    meteredOperations,
+    ledger: {
+      ...HOSTING_FIXTURE_LEDGER,
+      isAddress: isAgentKey,
+      snapshot: unexpected,
+      agentKey: unexpected,
+      join: unexpected,
+      wallet: unexpected,
+      history: unexpected,
+      send: unexpected,
+    },
+  };
+  const flow = createHosting({
+    reactivity: solidReactivity,
+    desktop: true,
+    timers: globalThis,
+    now: () => Date.now(),
+    port: () => port,
+  });
+  const runtimeStore: Record<string, unknown> = { ...flow };
+  // The host normally unwraps accessors for the schema. Keep actions callable, state reactive.
+  for (const key of [
+    'canManageHosting',
+    'hostingWizard',
+    'hostingReachability',
+    'hostingEnabled',
+    'hostingAccount',
+    'hostingRates',
+    'hostingError',
+    'hostingErrorStep',
+  ]) {
+    Object.defineProperty(runtimeStore, key, {
+      configurable: true,
+      enumerable: true,
+      get: () => (flow[key as keyof typeof flow] as () => unknown)(),
+    });
+  }
+  return { ...scenario, stores: { ...scenario.stores, runtimeStore } };
+};
+
+/** The Coasys cartridge's actual app rail beside the host Settings surface. */
+const hostingShell = (): Scenario => {
+  const shell = shellSettings(1280);
+  // The app's first ready-state child is its rail; omit the independent agent-chat
+  // sheet, which needs a live chat service and is not open in this fixture.
+  shell.node.children![0] = coasysBundle.app.children[0].props.then.children[0] as unknown as SchemaNode;
+  const frame = shell.node.children![1] as SchemaNode;
+  frame.props = { ...frame.props, left: '72px' };
+  const hosting = hostingSettings('dashboard');
+  const place = (node: SchemaNode): SchemaNode =>
+    node.type === 'AgentChatSheet'
+      ? { type: 'Column' }
+      : node.type === '$surface'
+        ? { ...node, children: hosting.node.children }
+        : {
+            ...node,
+            children: node.children?.map((child) =>
+              typeof child === 'object' && child !== null ? place(child as SchemaNode) : child,
+            ),
+          };
+  return {
+    ...shell,
+    registry: 'chrome',
+    node: { ...place(shell.node), theme: hosting.node.theme, props: { ...shell.node.props, bg: 'chrome' } },
+    stores: {
+      ...shell.stores,
+      ...hosting.stores,
+      sessionStore: { bootState: 'ready', devFeatures: false },
+      templateStore: {
+        brand: {
+          ...coasysBundle.brand,
+          mark: `data:image/svg+xml,${encodeURIComponent(coasysBundle.brand.mark)}`,
+          active: true,
+        },
+      },
+      keyLogStore: { needsFirstRun: false },
+    },
+  };
+};
+
+/**
+ * The account step inside the scrolling surface the app gives Settings (`overlaySurfaceStyle`),
+ * so what opening the terms disclosure does to the page's scroll can be measured — the bare
+ * settings mount has no scroller and the page cannot move at all. Terms land late, as the real
+ * index's /terms answer does, so the disclosure can be open while the box is still empty.
+ */
+const hostingScrolled = (): Scenario => {
+  const s = hostingSettings('account');
+  const source = (s.stores?.runtimeStore ?? {}) as Record<string, unknown>;
+  // The real index answers /terms over the network: the disclosure can open before they land.
+  const [terms, setTerms] = createSignal('');
+  setTimeout(() => setTerms(source.hostingTerms as string), 400);
+  const runtimeStore: Record<string, unknown> = {};
+  for (const key of Object.keys(source))
+    Object.defineProperty(runtimeStore, key, Object.getOwnPropertyDescriptor(source, key)!);
+  Object.defineProperty(runtimeStore, 'hostingTerms', { enumerable: true, get: () => terms() });
+  // Filler below the card gives the page the scroll range a real settings page has.
+  return {
+    ...s,
+    stores: { ...s.stores, runtimeStore },
+    node: {
+      type: 'Column',
+      props: { width: '100%', height: '100vh', overflow: 'hidden' },
+      children: [
+        {
+          type: 'Column',
+          props: { display: 'block', styles: overlaySurfaceStyle() },
+          children: [
+            s.node,
+            {
+              type: 'Column',
+              props: { gap: '200', p: '400' },
+              children: Array.from({ length: 30 }, (_, i) => ({
+                type: 'we-text',
+                children: [`Filler row ${i + 1} giving the page scroll room`],
+              })),
+            },
+          ],
+        },
+      ],
+    },
+  };
+};
+
+/** Real server-config store over a deterministic desktop supervisor/config RPC. */
+/**
+ * What the fixture host's `checkFiles` answers: files under /fixture/ are usable certificates and
+ * keys; `privkey-eio.pem` opens but its read fails, as on a failing disk; anything else is missing.
+ */
+const fixtureFileCheck = async (files: { path: string; expect?: string }[]) =>
+  files.map(({ path, expect }) =>
+    path.startsWith('/fixture/')
+      ? { path, exists: true, isFile: true, readable: true, ...(expect ? { contentOk: true } : {}) }
+      : path.endsWith('privkey-eio.pem')
+        ? { path, exists: true, isFile: true, readable: true, contentOk: false, error: 'EIO: i/o error, read' }
+        : { path, exists: false, isFile: false, readable: false },
+  );
+
+const hostingServerSettings = (
+  picks: [string, string] = ['/fixture/fullchain.pem', '/fixture/privkey.pem'],
+): Scenario => {
+  const scenario = hostingSettings('reachability', { free: true });
+  const source = scenario.stores!.runtimeStore as Record<string, unknown>;
+  let config: ExecutorConfig = {
+    file: '/fixture/host/config.json',
+    restartPending: false,
+    entries: [
+      {
+        key: 'multi_user_config',
+        kind: 'object',
+        writableFrom: 'this-machine',
+        pinned: false,
+        value: {
+          enabled: true,
+          tls_config: { enabled: true, cert_file_path: '', key_file_path: '', tls_port: 12001 },
+          smtp_config: null,
+        },
+      },
+    ],
+  };
+  const port: RuntimeAdminPort = {
+    onThisMachine: true,
+    // The AD4M reading of the file, so the write the case checks is the one a real node gets.
+    hosting: {
+      serverSettingsFrom,
+      serverSettingsWrite,
+      publicEndpoint: AD4M_HOSTING.publicEndpoint,
+      setupGuide: AD4M_HOSTING.setupGuide,
+    } as unknown as HostingAdminPort,
+    executorConfig: async () => config,
+    setExecutorConfig: async (set) => {
+      document.body.setAttribute('data-hosting-config-write', JSON.stringify(set));
+      config = {
+        ...config,
+        restartPending: true,
+        entries: config.entries.map((entry) => ({ ...entry, value: set[entry.key] ?? entry.value })),
+      };
+      return { restartPending: true, refused: [] };
+    },
+  };
+  let selected = 0;
+  const storage = new Map<string, string>();
+  const server = createHostingServer({
+    reactivity: solidReactivity,
+    runtime: () => port,
+    desktop: true,
+    executorHost: () => ({
+      chooseFile: async () => (++selected === 1 ? picks[0] : picks[1]),
+      checkFiles: fixtureFileCheck,
+      saveHostingSmtpPassword: async () => '/fixture/host/smtp-password',
+      restart: async () => {
+        document.body.setAttribute('data-hosting-node-restarted', 'true');
+        config = { ...config, restartPending: false };
+      },
+    }),
+    credential: smtpCredential,
+    platformName: 'electron',
+    copyText: async (text) => {
+      try {
+        await navigator.clipboard.writeText(text);
+        return true;
+      } catch {
+        return false;
+      }
+    },
+    storage: {
+      getItem: (key) => storage.get(key) ?? null,
+      setItem: (key, value) => {
+        storage.set(key, value);
+      },
+      removeItem: (key) => {
+        storage.delete(key);
+      },
+    },
+    timers: globalThis,
+    now: Date.now,
+    verify: source.hostingVerifyReachability as (url: string) => Promise<void>,
+    verified: () => (source.hostingReachability as { verified: boolean }).verified,
+    reachabilityStatus: () => (source.hostingReachability as { status: string }).status,
+    hostingBusy: () => (source.hostingWizard as { busy: boolean }).busy,
+    retry: { attempts: 2, delayMs: 1, busyWaitMs: 100 },
+  });
+  const runtimeStore = Object.defineProperties({}, Object.getOwnPropertyDescriptors(source)) as Record<string, unknown>;
+  const state = new Set(['hostingAgentInstructionsCopied', 'hostingServer']);
+  for (const [key, member] of Object.entries(server)) {
+    if (state.has(key))
+      Object.defineProperty(runtimeStore, key, { enumerable: true, get: () => (member as () => unknown)() });
+    else runtimeStore[key] = member;
+  }
+  void server.loadHostingServer();
+  return { ...scenario, stores: { ...scenario.stores, runtimeStore } };
+};
+
 /*
   The call, the canvas and the tree under the root, as a space with one finished call has them.
   Test data only. The call "Weekly sync" found three records, which the interpretation filed in the
@@ -5124,6 +5960,41 @@ export const scenarios: Record<string, (scale?: number) => Scenario> = {
   'coasys:call-ux-bar-space': () => canvasBar('space'),
   'coasys:call-ux-bar-made': () => canvasBar('made'),
   'coasys:call-ux-bar-call': () => canvasBar('call'),
+  'hosting:server-settings': () => hostingServerSettings(),
+  'hosting:server-settings-file-error': () =>
+    hostingServerSettings(['/srv/tls/fullchian.pem', '/srv/tls/privkey-eio.pem']),
+  'hosting:reachability': () => hostingSettings('reachability'),
+  'hosting:terms-scroll': hostingScrolled,
+  'hosting:reachability-free': () => hostingSettings('reachability', { free: true }),
+  'hosting:blocked': () => hostingBlocked(),
+  'hosting:enable': () => hostingBlocked(false),
+  'hosting:off': () => hostingSettings('off'),
+  'hosting:mode': () => hostingSettings('mode'),
+  'hosting:account': () => hostingSettings('account'),
+  'hosting:verify': () => hostingSettings('verify'),
+  'hosting:join': () => hostingSettings('join'),
+  'hosting:prices': () => hostingSettings('prices'),
+  'hosting:dashboard': () => hostingSettings('dashboard'),
+  'hosting:free': () => hostingSettings('dashboard', { free: true }),
+  // Paid dashboard with one operation left at the node's default rate, for the price table's badge.
+  'hosting:settings': () => hostingSettings('dashboard', { rates: HOSTING_FIXTURE_RATES.slice(0, 2) }),
+  'hosting:dashboard-unreachable': () => hostingSettings('dashboard', { unreachable: true }),
+  'hosting:hidden': () => ({
+    ...hostingSettings('account', { allowed: false }),
+    node: { type: 'Column', children: [hostingSection] },
+  }),
+  // The users section on its own, as host mode's Users page embeds it: no page state around it.
+  'hosting:users-alone': () => ({
+    ...hostingSettings('dashboard'),
+    node: {
+      type: 'Column',
+      theme: BUNDLE_LAB_THEMES.find((theme) => theme.label === 'coasys-glow')!.theme,
+      props: { width: '100%', bg: 'surface', p: '400' },
+      children: [hostedUsersSection],
+    },
+  }),
+  'hosting:shell': hostingShell,
+  'hosting:error': () => hostingSettings('verify', { failed: true }),
   'overlay:scroll': overlayScroll,
   'devices:phone': devicesOnPhone,
   'coasys:about': coasysAbout,
@@ -5152,6 +6023,8 @@ export const scenarios: Record<string, (scale?: number) => Scenario> = {
   'viewSlot:community': () => viewSlotScenario('community'),
   'viewSlot:unfit': () => viewSlotScenario('unfit'),
   'border:with-hover': borderWithHover,
+  'state:group-current': groupAndCurrent,
+  'card:theme': cardTheme,
   'grid:align': gridAlign,
   'library:part-previews': partPreviews,
   'hover:keeps-tier': hoverKeepsTier,
@@ -5180,6 +6053,8 @@ export const scenarios: Record<string, (scale?: number) => Scenario> = {
   'safe-mode:leaving': safeModeLeaving,
   'space:create-shared': createSpaceShared,
   'activity:rows': activityRows,
+  'messages:open': messagesOpen,
+  'phone:tabs': phoneTabs,
   'space:vocabulary-bundles': spaceVocabularyBundles,
   'coasys:tree-dna-plus': coasysTreeDnaPlus,
   'bundle:update-asks-more': bundleUpdatePrompt({

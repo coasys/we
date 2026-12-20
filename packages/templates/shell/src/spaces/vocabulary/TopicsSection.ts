@@ -37,7 +37,8 @@ const labelled = (label: string, control: SchemaNode): SchemaNode => ({
   children: [control],
 });
 
-const createModal: SchemaNode = formModal({
+/** The form that adds a topic, opened by `local.createTopicOpen`. */
+export const createModal: SchemaNode = formModal({
   open: { $: 'local.createTopicOpen' },
   close: { $setLocal: 'createTopicOpen', value: false },
   title: 'New topic',
@@ -67,7 +68,7 @@ const createModal: SchemaNode = formModal({
     }),
     {
       type: 'Row',
-      props: { gap: '300', width: '100%', wrap: true },
+      props: { gap: 'peers', width: '100%', wrap: true },
       children: [
         labelled('Icon', {
           type: 'we-icon-picker',
@@ -115,7 +116,13 @@ const createModal: SchemaNode = formModal({
 /** One topic, as it will be read on a map: its icon and colour, its name, and where its line is. */
 const topicRow: SchemaNode = {
   type: 'Row',
-  props: { gap: '300', ay: 'center', width: '100%', py: '300', borderBottom: '1px solid border' },
+  props: {
+    gap: 'peers',
+    ay: 'center',
+    width: '100%',
+    /* pinned: no family: taller than a list row */ py: '300',
+    borderBottom: '1px solid border',
+  },
   children: [
     {
       type: 'we-icon',
@@ -126,7 +133,7 @@ const topicRow: SchemaNode = {
     },
     {
       type: 'Column',
-      props: { gap: '100', flex: '1' },
+      props: { gap: 'tight', flex: '1' },
       children: [
         { type: 'we-text', props: { fontWeight: '600' }, children: [{ $: 'topic.name' }] },
         {

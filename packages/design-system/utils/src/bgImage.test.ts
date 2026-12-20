@@ -151,3 +151,11 @@ describe('bg emits longhands, never the shorthand', () => {
     expect(style['background-color']).toContain('accent-500');
   });
 });
+
+describe('colours named inside a gradient', () => {
+  it('reads a ramp position and a role as the theme’s, and leaves CSS colour words and keywords alone', () => {
+    expect(bgImageLayer('linear-gradient(to right, teal-400 45%, accent-soft, red)')).toBe(
+      'linear-gradient(to right, var(--we-color-teal-400) 45%, var(--we-role-accent-soft), red)',
+    );
+  });
+});
