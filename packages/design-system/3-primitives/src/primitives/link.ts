@@ -1,12 +1,13 @@
 import type { DesignSystemProps } from '@we/design-types';
 import { safeHref } from '@we/design-utils';
-import { componentChain, type ComponentSizeName, FOCUS_OUTLINE } from '@we/tokens';
+import { componentChain, FOCUS_OUTLINE } from '@we/tokens';
 import { css, html, nothing, unsafeCSS } from 'lit';
 import { customElement, property } from 'lit/decorators.js';
 import { styleMap } from 'lit/directives/style-map.js';
 
 import { DesignSystemElement } from '../shared/design-system-element';
 import sharedStyles from '../shared/styles';
+import type { ComponentSize } from '../types';
 
 const DEFAULT_PROPS: Partial<DesignSystemProps> = {
   display: 'inline',
@@ -124,7 +125,7 @@ export default class Link extends DesignSystemElement {
    * A size of link: `components.link.sizes.<xs…xl>`, its type ahead of the link's own and behind a
    * variant's. Unset, a link takes the size of the words around it.
    */
-  @property({ type: String, reflect: true }) size: ComponentSizeName | '' = '';
+  @property({ type: String, reflect: true }) size: ComponentSize | '' = '';
   @property({ type: Object }) styles?: Record<string, string | number | undefined>;
 
   static getDefaultProps() {

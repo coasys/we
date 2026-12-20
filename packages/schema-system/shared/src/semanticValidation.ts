@@ -1995,8 +1995,8 @@ function themeVariantOf(
       ? `typeStyles.${variant} (a type role of its own) or components.text.variants.${variant}`
       : `components.${component}.variants.${variant}`;
   const hint = ctx.themeNames
-    ? ` The theme this is judged against does not name it either: a theme adds it as ${where}.`
-    : ` Or a variant a theme names for itself, as ${where}: under a theme that does not, "${componentType}" draws its default look.`;
+    ? ` — and the theme this is judged against does not name it either; a theme adds it as ${where}.`
+    : ` — or a variant a theme names for itself, as ${where}; under a theme that does not, "${componentType}" draws its default look.`;
   return { known, hint, where };
 }
 
