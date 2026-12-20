@@ -60,7 +60,14 @@ export type {
   ColorValue,
 } from './color.js';
 export type { ScrollbarToken } from './component.js';
-export type { SemanticGap, SemanticPadding, SemanticSpace, ThemeFamily, ThemeFamilyAxis } from './themeFamily.js';
+export type {
+  FamilyAxis,
+  SemanticGap,
+  SemanticPadding,
+  SemanticSpace,
+  ThemeFamily,
+  ThemeFamilyAxis,
+} from './themeFamily.js';
 export type {
   FontFamilyToken,
   FontFamilyValue,

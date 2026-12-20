@@ -280,6 +280,28 @@ value a template takes the first of these that fits:
 components, weights off the weight scale, faces other than the theme's (`base`, `heading`, `mono`),
 opacities, borders wider than a hairline, written-out shadows and durations, and the same in `styles`. It is a ratchet: each file's count is in `literal-baseline.json`, and may only fall.
 
+`pnpm audit:families` reports the next rung down: a step where a name fits. `gap: '300'` is what
+`stack` resolves to with no theme, so writing `stack` changes nothing today and lets a theme make a
+list roomier without moving every other 300. The finding lists each family with that value; which
+one is the job, and only the author knows it. A step that must stay a step (an optical nudge, a
+shape's geometry, a place that must not grow with the theme) carries its reason just before the prop,
+`/* pinned: centres the glyph on the avatar */ gap: '100'`, and is counted apart. Also a ratchet,
+in `family-baseline.json`.
+
+### Adding a family
+
+A family is worth having only if templates use it, and the families before this rule were used about
+three times in four thousand steps. So a new one:
+
+1. **Has evidence from two or more designs** that the same relationship recurs and wants one value.
+   One design's habit is a step.
+2. **Is named for its job**, what it separates or insets (`stack`, `item`, `gutter`), never for a size
+   (`medium`) or a place (`sidebar`).
+3. **Defaults to the step templates already use** for that job, so moving them onto it moves no
+   pixel, and is a theme setting (`themeSettings.ts`) with its type in `overrides.ts`.
+4. **Lands with its audit**: `audit:families` reads the family table, so a new family's default is
+   reported wherever templates write it as a step, and its baseline goes up in the same change.
+
 Matching a particular design is then theme work, not template work: its spacing and type values
 become the theme's `scales`, its control sizes `components.<name>.sizes`, its text styles type roles.
 The steps are in [`THEME_AUTHORING.md`](../../packages/design-system/2-themes/THEME_AUTHORING.md),
