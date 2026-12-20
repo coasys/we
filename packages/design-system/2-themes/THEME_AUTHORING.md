@@ -158,8 +158,13 @@ shadow off that one side of a box, for a panel docked to the opposite edge: a dr
 `stateSteps` says how far a filled colour (accent, success, danger…) moves under the pointer and when
 pressed, as OKLCH lightness: `{ "hover": 0.03, "active": 0.06 }` for a quiet hover, `0` for none.
 Unset, 0.05 and 0.09. A surface's hover is a role (`surfaceHover`, `surfaceActive`); pin that.
-`gradients.accent` is the theme's own accent gradient, which `bg: 'gradient-accent'` and a solid
-button's `gradient` draw.
+`gradients` names the theme's own gradients. `accent` is the accent gradient, which
+`bg: 'gradient-accent'` and a solid button's `gradient` draw, drawn from the accent hue unless the
+theme gives one; any other name is the theme's to add, and `bg: 'gradient-<name>'`, a component's
+`fill: 'gradient-<name>'` and a `we-text`'s `gradient: '<name>'` draw it:
+`{ "gradients": { "headline": "linear-gradient(100deg, teal-400 45%, purple-600 90%)" } }`. Inside a
+gradient a role (`accent`, `accent-soft`) or a ramp position (`teal-400`) is the theme's colour; a
+palette hue's bare name (`teal`) keeps its CSS meaning, so name its step.
 
 A component's `fill`, `text` and `border` take a role or a design's own colour (`"#1d1d1f"`,
 `"rgb(0 0 0 / 0.4)"`) — a one-off colour does not need a role invented for it. Selected text and the
