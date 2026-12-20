@@ -69,7 +69,7 @@ import {
   toneVariables,
   type TypeRole,
   type TypeRoleKey,
-  typeRoleVar,
+  typeRoleRead,
 } from '@we/tokens';
 
 /**
@@ -1198,7 +1198,7 @@ const roleChain = (
 ) => {
   const chain = (() => {
     if (!(role && key.roleKey && roleTakes(role, key.roleKey))) return fallback;
-    const one = `var(${typeRoleVar(role, key.roleKey)}${fallback ? `, ${fallback}` : ''})`;
+    const one = typeRoleRead(role, key.roleKey, fallback);
     return key.roleKey === 'size' ? `var(--we-${componentName}-sized-role-size, ${one})` : one;
   })();
   // A heading's own level, ahead of the role: `typeStyles.heading.levels.xl.size`.

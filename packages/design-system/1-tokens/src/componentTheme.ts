@@ -117,6 +117,18 @@ export const headingLevelVar = (level: HeadingLevel, key: HeadingLevelKey): stri
 export const typeRoleVar = (role: TypeRole, key: TypeRoleKey): string => `--we-type-${role}-${kebab(key)}`;
 
 /**
+ * One key of a role as a component reads it, ahead of `fallback`: `var(--we-type-label-size, 12px)`,
+ * and for a role with a parent the parent's key between the two
+ * (`var(--we-type-footnote-size, var(--we-type-caption-size, 12px))`), so an eyebrow is the overline
+ * wherever its own key is unset, whether or not the theme writer stated the link.
+ */
+export function typeRoleRead(role: TypeRole, key: TypeRoleKey, fallback?: string): string {
+  const parent = TYPE_ROLE_PARENTS[role];
+  const behind = parent ? `var(${typeRoleVar(parent, key)}${fallback ? `, ${fallback}` : ''})` : fallback;
+  return `var(${typeRoleVar(role, key)}${behind ? `, ${behind}` : ''})`;
+}
+
+/**
  * The keys a theme can set on one component, each the same word a family uses.
  *
  * `type` names a type role; `fill`, `text` and `border` name colour roles. The geometry keys take a
@@ -363,8 +375,7 @@ export function typeRoleDeclarations(
   return (Object.entries(TYPE_ROLE_KEYS) as [TypeRoleKey, string][])
     .filter(([key]) => !omit.includes(key) && roleTakes(role, key))
     .map(([key, property]) => {
-      const fallback = fallbacks[key];
-      return `${property}: var(${typeRoleVar(role, key)}${fallback ? `, ${fallback}` : ''});`;
+      return `${property}: ${typeRoleRead(role, key, fallbacks[key])};`;
     })
     .join(' ');
 }

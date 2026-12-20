@@ -165,6 +165,7 @@ export {
   TYPE_ROLE_PARENTS,
   TYPE_ROLES,
   typeRoleDeclarations,
+  typeRoleRead,
   typeRoleSizeVar,
   typeRoleVar,
 } from './componentTheme.js';
