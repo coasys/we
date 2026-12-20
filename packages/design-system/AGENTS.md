@@ -314,7 +314,9 @@ with its box.
 #### Coordinates
 
 `viewBox` sets the drawing's own coordinates (default `0 0 100 100`), and the drawing scales to
-whatever box the element is given — `width`, `height` or `aspectRatio` as on any element. `fit`
+whatever box the element is given — `width`, `height` or `aspectRatio` as on any element. Given
+neither a width nor a height it is a glyph, sized as `we-icon` is: `size` (a name, a step, `text`
+for the size of the words around it, or a length), else the icon size its container publishes. `fit`
 says what happens when the box is a different shape: `contain` (default) keeps the drawing whole
 and centred, `cover` fills the box and crops, `stretch` distorts it to fit.
 
@@ -322,7 +324,8 @@ and centred, `cover` fills the box and crops, `stretch` distorts it to fit.
 
 Each mark's `fill` and `stroke` take a role, a scale position or CSS. A mark with neither is
 filled with the element's `color` (default `text`), so `color` and `tone` recolour a one-colour
-mark the way they recolour text.
+mark the way they recolour text. A mark written `currentColor` takes the shape's `color` where it
+has one, and otherwise the colour of the words around it.
 
 #### Marks from data
 
@@ -335,7 +338,7 @@ carrying anything but commands and numbers is refused.
 
 With a `label` the drawing is an image with that name; without one it is decoration and hidden
 from assistive technology.
-  Props: viewBox: string = '0 0 100 100', marks: ShapeMark[] = [], fit: 'contain' | 'cover' | 'stretch' = 'contain', label: string = ''
+  Props: viewBox: string = '0 0 100 100', marks: ShapeMark[] = [], fit: 'contain' | 'cover' | 'stretch' = 'contain', label: string = '', size: 'xs' | 'sm' | 'md' | 'lg' | 'xl' | 'text' | '{size-step}' | '{css-length}' = ''
 - we-skeleton (DesignSystemElement)
   Props: width: string = '100%', height: string = '20px', animation: 'pulse' | 'wave' = 'pulse'
 - we-slider (DesignSystemElement)

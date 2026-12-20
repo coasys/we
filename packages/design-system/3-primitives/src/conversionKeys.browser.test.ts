@@ -400,3 +400,76 @@ describe('an avatar', () => {
     expect(shadow).toBe(`${pageColour} 0px 0px 0px 3px inset`);
   });
 });
+
+describe("a tag's gap", () => {
+  it('sets the room between its words and its dismiss button', async () => {
+    const theme = { components: { tag: { gap: '20px' } } };
+    expect(
+      await measure(
+        '<we-tag dismissible>Design</we-tag>',
+        theme,
+        'we-tag',
+        "return { gap: style(part('base'), 'column-gap')['column-gap'], room: Math.round(part('dismiss').getBoundingClientRect().left - (() => { const r = document.createRange(); r.selectNodeContents(el); return r.getBoundingClientRect().right; })()) };",
+      ),
+    ).toEqual({ gap: '20px', room: 20 });
+  });
+});
+
+describe('a shape', () => {
+  const marks = JSON.stringify([{ d: 'M0 0H10V10H0Z', fill: 'currentColor' }, { r: 5 }]).replace(/"/g, '&quot;');
+  const fills =
+    "const [own, unfilled] = el.shadowRoot.querySelectorAll('path, circle'); return { own: getComputedStyle(own).fill, unfilled: getComputedStyle(unfilled).fill, text: colour('var(--we-role-text)') };";
+
+  it('draws currentColor in the colour of the words around it', async () => {
+    const got = await measure<{ own: string; unfilled: string; text: string }>(
+      `<div style="color: rgb(200, 30, 30)"><we-shape marks="${marks}"></we-shape></div>`,
+      {},
+      'we-shape',
+      fills,
+    );
+    expect(got.own).toBe('rgb(200, 30, 30)');
+    // A mark with no fill keeps the shape's default colour.
+    expect(got.unfilled).toBe(got.text);
+  });
+
+  it('draws currentColor in its own colour where it has one', async () => {
+    const got = await measure<{ own: string; accent: string }>(
+      `<div style="color: rgb(200, 30, 30)"><we-shape color="accent" marks="${marks}"></we-shape></div>`,
+      {},
+      'we-shape',
+      "const [own] = el.shadowRoot.querySelectorAll('path'); return { own: getComputedStyle(own).fill, accent: colour('var(--we-role-accent)') };",
+    );
+    expect(got.own).toBe(got.accent);
+  });
+
+  const box = 'const r = el.getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height)];';
+
+  it('takes the icon size its container publishes, given no width or height', async () => {
+    expect(
+      await measure('<div style="--we-context-icon-size: 22px"><we-shape></we-shape></div>', {}, 'we-shape', box),
+    ).toEqual([22, 22]);
+  });
+
+  it('takes a size of its own: a name, text, or a length', async () => {
+    const md = await measure<number[]>('<div><we-shape></we-shape></div>', {}, 'we-shape', box);
+    const lg = await measure<number[]>('<div><we-shape size="lg"></we-shape></div>', {}, 'we-shape', box);
+    const sizeLg = await measure<number[]>('<div style="width: var(--we-size-lg); height: 1px"></div>', {}, 'div', box);
+    expect(md[0]).toBeGreaterThan(0);
+    expect(lg).toEqual([sizeLg[0], sizeLg[0]]);
+    expect(
+      await measure('<div style="font-size: 20px"><we-shape size="text"></we-shape></div>', {}, 'we-shape', box),
+    ).toEqual([24, 24]);
+    expect(await measure('<div><we-shape size="30px"></we-shape></div>', {}, 'we-shape', box)).toEqual([30, 30]);
+  });
+
+  it('keeps the box it is given', async () => {
+    expect(
+      await measure(
+        '<div style="--we-context-icon-size: 22px"><we-shape width="40px" height="10px"></we-shape></div>',
+        {},
+        'we-shape',
+        box,
+      ),
+    ).toEqual([40, 10]);
+  });
+});

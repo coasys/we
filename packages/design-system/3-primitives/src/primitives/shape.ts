@@ -1,10 +1,13 @@
 import type { DesignSystemProps } from '@we/design-types';
 import { colorValueCss } from '@we/design-utils';
+import { SIZE_ALIASES } from '@we/tokens';
 import { css, html, type PropertyValues } from 'lit';
 import { customElement, property } from 'lit/decorators.js';
 
 import { DesignSystemElement } from '../shared/design-system-element';
+import { sizeLength } from '../shared/sizeStep';
 import sharedStyles from '../shared/styles';
+import type { IconSize } from '../types';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
@@ -73,11 +76,27 @@ export function markKind(mark: ShapeMark): 'circle' | 'rect' | 'path' | null {
   return null;
 }
 
-const DEFAULT_PROPS: Partial<DesignSystemProps> = { display: 'block', color: 'text' };
+/*
+  No colour of its own: the shape's colour is what it inherits unless `color` or a theme gives one, so
+  a mark written `currentColor` takes the words around it. A mark with no fill and no stroke is still
+  drawn in `text` (UNFILLED), as it always was.
+*/
+const DEFAULT_PROPS: Partial<DesignSystemProps> = { display: 'block' };
+
+/** An unfilled mark's colour: the shape's `color`, its size's or its theme's, else `text`. */
+const UNFILLED = 'var(--we-shape-color, var(--we-shape-sized-text, var(--we-theme-shape-text, var(--we-role-text))))';
 
 const styles = css`
   :host {
     line-height: 0;
+    --we-shape-size: var(--we-context-icon-size, var(--we-size-md));
+  }
+
+  /* Given neither a width nor a height, a shape is a glyph: the size its container publishes for an
+     icon, as we-icon is, or its own size. */
+  :host([data-unsized]) {
+    width: var(--we-shape-size);
+    height: var(--we-shape-size);
   }
 
   svg {
@@ -96,7 +115,9 @@ const styles = css`
  * ## Coordinates
  *
  * `viewBox` sets the drawing's own coordinates (default `0 0 100 100`), and the drawing scales to
- * whatever box the element is given — `width`, `height` or `aspectRatio` as on any element. `fit`
+ * whatever box the element is given — `width`, `height` or `aspectRatio` as on any element. Given
+ * neither a width nor a height it is a glyph, sized as `we-icon` is: `size` (a name, a step, `text`
+ * for the size of the words around it, or a length), else the icon size its container publishes. `fit`
  * says what happens when the box is a different shape: `contain` (default) keeps the drawing whole
  * and centred, `cover` fills the box and crops, `stretch` distorts it to fit.
  *
@@ -104,7 +125,8 @@ const styles = css`
  *
  * Each mark's `fill` and `stroke` take a role, a scale position or CSS. A mark with neither is
  * filled with the element's `color` (default `text`), so `color` and `tone` recolour a one-colour
- * mark the way they recolour text.
+ * mark the way they recolour text. A mark written `currentColor` takes the shape's `color` where it
+ * has one, and otherwise the colour of the words around it.
  *
  * ## Marks from data
  *
@@ -134,6 +156,13 @@ export default class Shape extends DesignSystemElement {
   /** What the drawing shows, read out to somebody who cannot see it. Unset, it is decoration. */
   @property() label = '';
 
+  /**
+   * How big it is where it has neither a width nor a height: a name (`xs`…`xxl`), a step of the size
+   * scale (`450`), `text` for the size of the words around it, or a CSS length. Unset, the icon size
+   * its container publishes.
+   */
+  @property({ type: String, reflect: true }) size: IconSize = '';
+
   static getDefaultProps() {
     return DEFAULT_PROPS;
   }
@@ -143,6 +172,18 @@ export default class Shape extends DesignSystemElement {
   protected firstUpdated(): void {
     this.#svg = this.renderRoot.querySelector('svg') ?? undefined;
     this.#draw();
+  }
+
+  protected willUpdate(changed: PropertyValues<this>): void {
+    super.willUpdate(changed);
+    const box = this as unknown as { width?: string; height?: string };
+    this.toggleAttribute('data-unsized', !box.width && !box.height);
+    if (changed.has('size')) {
+      const named = this.size && this.size in SIZE_ALIASES ? `var(--we-size-${this.size})` : null;
+      const length = named ?? sizeLength(this.size, SIZE_ALIASES);
+      if (length) this.style.setProperty('--we-shape-size', length);
+      else this.style.removeProperty('--we-shape-size');
+    }
   }
 
   protected updated(changed: PropertyValues<this>): void {
@@ -191,7 +232,7 @@ export default class Shape extends DesignSystemElement {
       set('d', mark.d);
     }
     const stroke = paint(mark.stroke);
-    const fill = paint(mark.fill) ?? (stroke ? 'none' : 'currentColor');
+    const fill = paint(mark.fill) ?? (stroke ? 'none' : UNFILLED);
     set('fill', fill);
     if (stroke) {
       set('stroke', stroke);

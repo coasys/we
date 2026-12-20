@@ -616,13 +616,19 @@ export const contextData: ContextData = {
       tagName: 'we-shape',
       className: 'Shape',
       description:
-        "A drawing made of paths, circles and rectangles: a mark, a wordmark, a badge, a divider's\nornament — drawn rather than imported as a picture, so it takes the theme's colours and scales\nwith its box.\n\n## Coordinates\n\n`viewBox` sets the drawing's own coordinates (default `0 0 100 100`), and the drawing scales to\nwhatever box the element is given — `width`, `height` or `aspectRatio` as on any element. `fit`\nsays what happens when the box is a different shape: `contain` (default) keeps the drawing whole\nand centred, `cover` fills the box and crops, `stretch` distorts it to fit.\n\n## Colour\n\nEach mark's `fill` and `stroke` take a role, a scale position or CSS. A mark with neither is\nfilled with the element's `color` (default `text`), so `color` and `tone` recolour a one-colour\nmark the way they recolour text.\n\n## Marks from data\n\n`marks` is a list a template may build with an expression — a seal chosen by a hash, a gauge's\narc picked from a table — but nothing in it computes geometry: the paths are written out, and\nthis draws them. A mark that is not a path, circle or rectangle is left out, and path data\ncarrying anything but commands and numbers is refused.\n\n## Meaning\n\nWith a `label` the drawing is an image with that name; without one it is decoration and hidden\nfrom assistive technology.",
+        "A drawing made of paths, circles and rectangles: a mark, a wordmark, a badge, a divider's\nornament — drawn rather than imported as a picture, so it takes the theme's colours and scales\nwith its box.\n\n## Coordinates\n\n`viewBox` sets the drawing's own coordinates (default `0 0 100 100`), and the drawing scales to\nwhatever box the element is given — `width`, `height` or `aspectRatio` as on any element. Given\nneither a width nor a height it is a glyph, sized as `we-icon` is: `size` (a name, a step, `text`\nfor the size of the words around it, or a length), else the icon size its container publishes. `fit`\nsays what happens when the box is a different shape: `contain` (default) keeps the drawing whole\nand centred, `cover` fills the box and crops, `stretch` distorts it to fit.\n\n## Colour\n\nEach mark's `fill` and `stroke` take a role, a scale position or CSS. A mark with neither is\nfilled with the element's `color` (default `text`), so `color` and `tone` recolour a one-colour\nmark the way they recolour text. A mark written `currentColor` takes the shape's `color` where it\nhas one, and otherwise the colour of the words around it.\n\n## Marks from data\n\n`marks` is a list a template may build with an expression — a seal chosen by a hash, a gauge's\narc picked from a table — but nothing in it computes geometry: the paths are written out, and\nthis draws them. A mark that is not a path, circle or rectangle is left out, and path data\ncarrying anything but commands and numbers is refused.\n\n## Meaning\n\nWith a `label` the drawing is an image with that name; without one it is decoration and hidden\nfrom assistive technology.",
       superclass: 'DesignSystemElement',
       ownProps: [
         { name: 'viewBox', type: 'string', optional: false, default: "'0 0 100 100'" },
         { name: 'marks', type: 'ShapeMark[]', optional: false, default: '[]' },
         { name: 'fit', type: "'contain' | 'cover' | 'stretch'", optional: false, default: "'contain'" },
         { name: 'label', type: 'string', optional: false, default: "''" },
+        {
+          name: 'size',
+          type: "'xs' | 'sm' | 'md' | 'lg' | 'xl' | 'text' | '{size-step}' | '{css-length}'",
+          optional: false,
+          default: "''",
+        },
       ],
     },
     {
