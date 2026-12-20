@@ -119,7 +119,12 @@ for (const file of files) sources.set(file, await readFile(file, 'utf-8').catch(
 
 /** Every literal on every node, with every file whose walk reached it. */
 const found = new Map<Node, Map<string, { type: string; files: Set<string> }>>();
-const seen = new Set<Node>();
+/*
+  Nodes each file's walk has reached. Per file: one shared set let the first file to reach a node
+  (a package's `index.ts`, which only re-exports) claim everything under it, so a re-export was
+  charged with literals its own source never wrote and the files that wrote them showed none.
+*/
+const seenIn = new Map<string, Set<Node>>();
 
 function scan(node: Node, props: Record<string, unknown>, file: string) {
   for (const id of lookLiterals(node.type ?? '', props)) record(node, file, id);
@@ -134,9 +139,10 @@ function record(node: Node, file: string, id: string) {
 }
 
 function walk(node: Node, file: string) {
-  scan(node, node.props ?? {}, file);
+  const seen = seenIn.get(file) ?? seenIn.set(file, new Set()).get(file)!;
   if (seen.has(node)) return;
   seen.add(node);
+  scan(node, node.props ?? {}, file);
   for (const child of childrenOf(node as SchemaNode)) walk(child, file);
 }
 
