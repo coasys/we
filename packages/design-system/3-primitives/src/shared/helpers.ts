@@ -1717,7 +1717,13 @@ function applyComponentStateTheme(
       // A toggle that is on keeps its on fill under the pointer: there it is the selected look (or
       // the checked one), and reads the theme's `selected` (or `checked`) keys as it does at rest.
       const kept = selected ? key.value(selected) === value : false;
-      const chain = componentChain(componentName, `${kept ? chosenState : themed}-${key.key}`, variant, value);
+      // A border the disabled state only restated is the resting one, the theme's and its variant's
+      // included, until the theme gives `disabled.border` (see `withDisabledBorder`).
+      const fallback =
+        key.key === 'border' && RESTATED_BORDERS.has(stateProps)
+          ? componentChain(componentName, key.key, variant, value)
+          : value;
+      const chain = componentChain(componentName, `${kept ? chosenState : themed}-${key.key}`, variant, fallback);
       // An invalid field stays invalid under the pointer: the theme's `invalid` keys ahead of its
       // hover and press. Focus keeps its own, the ring that says where typing goes.
       const held = selected && chosenState === 'invalid' && (themed === 'hover' || themed === 'active');
@@ -1825,8 +1831,13 @@ function withDisabledBorder(
   const parts = borderParts(props.border);
   const own = stateProps && (stateProps.border ?? stateProps.borderColor ?? stateProps.borderWidth);
   if (!parts || own !== undefined) return stateProps;
-  return { ...stateProps, borderColor: parts.color, borderWidth: parts.width };
+  const restated = { ...stateProps, borderColor: parts.color, borderWidth: parts.width };
+  RESTATED_BORDERS.add(restated);
+  return restated;
 }
+
+/** The disabled bags `withDisabledBorder` restated a border into, which read the resting chain. */
+const RESTATED_BORDERS = new WeakSet<Partial<DesignSystemProps>>();
 
 /**
  * The attributes the group and current states match on, and `aria-current` with them. Shared with

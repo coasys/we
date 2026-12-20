@@ -148,6 +148,35 @@ describe("a field's disabled keys", () => {
   });
 });
 
+describe("a disabled button's border", () => {
+  const read = `return style(part('base'), 'border-top-color')['border-top-color'];`;
+  const variants = (border: string) => ({ components: { button: { variants: { outline: { border } } } } });
+
+  it("keeps its variant's themed border, as it is at rest", async () => {
+    const theme = variants('rgb(0, 0, 250)');
+    const resting = await measure<string>('<we-button variant="outline">x</we-button>', theme, 'we-button', read);
+    const disabled = await measure<string>(
+      '<we-button variant="outline" disabled>x</we-button>',
+      theme,
+      'we-button',
+      read,
+    );
+    expect(resting).toBe('rgb(0, 0, 250)');
+    expect(disabled).toBe('rgb(0, 0, 250)');
+  });
+
+  it("takes the theme's disabled border over it", async () => {
+    const theme = {
+      components: {
+        button: { variants: { outline: { border: 'rgb(0, 0, 250)', disabled: { border: 'rgb(250, 0, 0)' } } } },
+      },
+    };
+    expect(await measure<string>('<we-button variant="outline" disabled>x</we-button>', theme, 'we-button', read)).toBe(
+      'rgb(250, 0, 0)',
+    );
+  });
+});
+
 describe("a select's border width", () => {
   const box = `
     const host = el.getBoundingClientRect();
