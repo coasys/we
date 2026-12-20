@@ -97,10 +97,21 @@ const roleColor = (value: string): string =>
 /** The shape families a radius may name instead of a size, as the DS `r` prop accepts. */
 export const RADIUS_FAMILIES = ['control', 'surface', 'input', 'avatar', 'media'];
 
-const resolveRadius = (value: string): string => {
+const resolveCorner = (value: string): string => {
   if (has(radius, value)) return `var(--we-radius-${value})`;
   if (RADIUS_FAMILIES.includes(value)) return `var(--we-theme-${value === 'media' ? 'surface' : value}-radius)`;
   return value;
+};
+
+/**
+ * A corner, or one to four as CSS writes them (`'0 8px 8px 0'`: a blockquote rounded on the side away
+ * from its rule), each a step, a family or a length.
+ */
+const resolveRadius = (value: string): string => {
+  const corners = value.trim().split(/\s+/);
+  return corners.length > 1 && corners.length <= 4 && !/[(]/.test(value)
+    ? corners.map(resolveCorner).join(' ')
+    : resolveCorner(value.trim());
 };
 
 /** A glyph's size: a size token where it names one (`'xs'`), else the length given. */
@@ -333,9 +344,12 @@ function writeOverride(
   if (fillImage) set('fillImage', fillImage);
   else set('fill', override.fill && roleColor(override.fill));
   set('border', override.border && roleColor(override.border));
+  // The role a component's words are set in, under the component's own type keys: `type: 'caption'`
+  // with `fontWeight: 600` is the caption at 600.
   if (override.type) {
     for (const [property, key] of Object.entries(COMPONENT_TYPE_PROPERTIES)) {
-      set(property, `var(${typeRoleVar(override.type, key)})`);
+      const own = (override as Record<string, unknown>)[property];
+      if (own === undefined || own === '') set(property, `var(${typeRoleVar(override.type, key)})`);
     }
   }
   // An explicit `text` wins over the colour the type role brings with it.

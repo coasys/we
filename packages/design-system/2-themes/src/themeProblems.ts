@@ -40,7 +40,12 @@ const isColour = (value: string): boolean => LITERAL_COLOR.test(value.trim()) ||
 const isLength = (value: string): boolean =>
   /^-?(\d*\.?\d+)(px|rem|em|%|vw|vh|ch|ex)?$/.test(value.trim()) || /^(calc|clamp|min|max|var)\(/.test(value.trim());
 
-const isRadius = (value: string): boolean => has(radius, value) || RADIUS_FAMILIES.includes(value) || isLength(value);
+const isCorner = (value: string): boolean => has(radius, value) || RADIUS_FAMILIES.includes(value) || isLength(value);
+/** A corner, or one to four of them as CSS writes them (`'0 8px 8px 0'`). */
+const isRadius = (value: string): boolean => {
+  const corners = value.trim().split(/\s+/);
+  return isCorner(value.trim()) || (corners.length <= 4 && corners.every(isCorner));
+};
 
 /** A shadow step, `glow`, `none`, or a shadow written out (it has a length in it). */
 const isShadow = (value: string): boolean =>
@@ -60,7 +65,10 @@ function checkComponent(
     if (value && !isColour(value)) out.push({ path: `${path}.${key}`, problem: `"${value}" ${COLOUR}` });
   }
   if (override.radius && !isRadius(override.radius))
-    out.push({ path: `${path}.radius`, problem: `"${override.radius}" is not a radius step, a family or a length` });
+    out.push({
+      path: `${path}.radius`,
+      problem: `"${override.radius}" is not a radius step, a family, a length, or up to four of them`,
+    });
   if (override.shadow && !isShadow(override.shadow))
     out.push({ path: `${path}.shadow`, problem: `"${override.shadow}" is not a shadow step, glow, none or a shadow` });
   if (override.glass && !glassValue(override.glass))
@@ -164,7 +172,10 @@ export function themeProblems(theme: ThemeOverrides): ThemeProblem[] {
     if (value && !isColour(value)) out.push({ path: `scrollbar.${key}`, problem: `"${value}" ${COLOUR}` });
   }
   if (bar?.radius && !isRadius(bar.radius))
-    out.push({ path: 'scrollbar.radius', problem: `"${bar.radius}" is not a radius step, a family or a length` });
+    out.push({
+      path: 'scrollbar.radius',
+      problem: `"${bar.radius}" is not a radius step, a family, a length, or up to four of them`,
+    });
 
   // Anything that would fetch is dropped wherever it is.
   const walk = (value: unknown, path: string): void => {

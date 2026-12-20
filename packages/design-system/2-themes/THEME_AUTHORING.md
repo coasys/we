@@ -72,6 +72,11 @@ set in italic, `'normal'` to set a role upright) and `color` (a role name). `siz
 `heading`: headings are a scale of sizes, not one. A role has no defaults: each component keeps what it had for any key left unset, so
 setting `heading.weight` changes heading weights and nothing else.
 
+`heading.levels` sets each step of that scale (`sm`, `md`, `lg`, `xl`, `display`) with `size` and every
+key a role takes, `family` and `color` included: `"levels": { "display": { "family": "Georgia, serif",
+"size": "56px", "textTransform": "uppercase" } }`. A key a level leaves out is the heading role's.
+`we-text`'s heading variants and a markdown document's headings read them.
+
 `lineHeight` is a token (`'snug'`), a ratio or a length. The token `'normal'` is WE's 1.5, not CSS's
 `normal`; a design's `line-height: normal` (the face's own leading) is written `'font'`.
 
@@ -294,7 +299,10 @@ When one component should differ from its family, set it under `components`, by 
 registers (`button`, `menu-item`, `card`), with the family's own keys: `radius`, `padding`, `gap`,
 `borderWidth`, `shadow`, `type`, `fill`, `text`, `border`, `height`, and the type keys `fontFamily`,
 `fontSize`, `fontWeight`, `letterSpacing`, `lineHeight`, `textTransform`, `fontStyle` and `textDecoration`
-(`"link": { "textDecoration": "underline" }` underlines every link). The states `hover`, `active`,
+(`"link": { "textDecoration": "underline" }` underlines every link). A type key wins over the role
+`type` names: `"tag": { "type": "caption", "fontWeight": "600" }` is the caption at 600. `radius` is a
+step, a family, a length, or up to four of them for the corners as CSS writes them: `"blockquote":
+{ "radius": "0 8px 8px 0" }` rounds the side away from its rule. The states `hover`, `active`,
 `focus`, `disabled`, `selected` and `checked` each take `fill`, `text`, `border`, `borderWidth` and
 `shadow`.
 `selected` is the chosen one: the selected tab, the current menu item, the tree row you are on, a

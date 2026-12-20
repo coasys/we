@@ -103,10 +103,23 @@ export const typeRoleSizeVar = (role: TypeRole, size: ComponentSizeName): string
  * The heading levels a theme can set one by one — `we-text`'s `heading-sm` … `heading-xl`, and
  * `display`, the hero line above them — and the keys it can set per level. A design's headings are a
  * scale, each step its own size, weight, tracking and leading; one value for the role flattened them.
+ *
+ * Every key a role takes, and `size`, which the heading role does not: a display line set in another
+ * face, or in capitals, or in the accent, is a level's as much as its size is.
  */
 export const HEADING_LEVELS = ['sm', 'md', 'lg', 'xl', 'display'] as const;
 export type HeadingLevel = (typeof HEADING_LEVELS)[number];
-export const HEADING_LEVEL_KEYS = ['size', 'weight', 'letterSpacing', 'lineHeight', 'fontStyle'] as const;
+export const HEADING_LEVEL_KEYS = [
+  'family',
+  'size',
+  'weight',
+  'letterSpacing',
+  'lineHeight',
+  'textTransform',
+  'stretch',
+  'fontStyle',
+  'color',
+] as const satisfies readonly TypeRoleKey[];
 export type HeadingLevelKey = (typeof HEADING_LEVEL_KEYS)[number];
 
 /** One key of one heading level: `--we-type-heading-xl-size`. */

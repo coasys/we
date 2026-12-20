@@ -71,25 +71,26 @@ const styles = css`
     spaces it already; it keeps its rule, as a document split into several elements (around blocks
     drawn by something else) still has a section starting there.
   */
+  /* Muted, under each level's own colour where the theme gives one (below). */
+  :host([headings='document']) [part='base'] :is(h1, h2, h3, h4, h5, h6) {
+    color: var(--we-role-text-muted);
+  }
   :host([headings='document']) [part='base'] h1 {
-    ${unsafeCSS(headingLevelType('xl', '1.7em'))}
+    ${unsafeCSS(headingLevelType('xl', '1.7em', 'var(--we-role-text-muted)'))}
     margin-top: 1.8em;
   }
   :host([headings='document']) [part='base'] h2 {
-    ${unsafeCSS(headingLevelType('lg', '1.45em'))}
+    ${unsafeCSS(headingLevelType('lg', '1.45em', 'var(--we-role-text-muted)'))}
     margin-top: 1.6em;
     padding-top: 0.9em;
     border-top: 1px solid var(--we-role-divider);
   }
   :host([headings='document']) [part='base'] h3 {
-    ${unsafeCSS(headingLevelType('md', '1.2em'))}
+    ${unsafeCSS(headingLevelType('md', '1.2em', 'var(--we-role-text-muted)'))}
     margin-top: 1.4em;
   }
   :host([headings='document']) [part='base'] h4 {
-    ${unsafeCSS(headingLevelType('sm', '1em'))}
-  }
-  :host([headings='document']) [part='base'] :is(h1, h2, h3, h4, h5, h6) {
-    color: var(--we-role-text-muted);
+    ${unsafeCSS(headingLevelType('sm', '1em', 'var(--we-role-text-muted)'))}
   }
   :host([headings='document']) [part='base'] > :is(h1, h2, h3, h4, h5, h6):first-child {
     margin-top: 0;

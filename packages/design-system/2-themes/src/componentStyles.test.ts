@@ -225,6 +225,32 @@ describe('components', () => {
     expect(style['--we-type-heading-md-size']).toBe('initial');
   });
 
+  it("keeps a component's own type keys over the role its type names", () => {
+    const style = themeParametersToStyle({ components: { tag: { type: 'caption', fontWeight: '600' } } });
+    expect(style['--we-theme-tag-font-weight']).toBe('var(--we-font-weight-600)');
+    // The keys it does not state are the role's.
+    expect(style['--we-theme-tag-font-size']).toBe('var(--we-type-caption-size)');
+  });
+
+  it('writes a corner shorthand, each corner resolved', () => {
+    const style = themeParametersToStyle({ components: { blockquote: { radius: '0 300 8px surface' } } });
+    expect(style['--we-theme-blockquote-radius']).toBe(
+      'var(--we-radius-0) var(--we-radius-300) 8px var(--we-theme-surface-radius)',
+    );
+  });
+
+  it('writes every role key a heading level states, its face and colour included', () => {
+    const style = themeParametersToStyle({
+      typeStyles: {
+        heading: { levels: { display: { family: 'Georgia, serif', textTransform: 'uppercase', color: 'accent' } } },
+      },
+    });
+    expect(style['--we-type-heading-display-family']).toBe('Georgia, serif');
+    expect(style['--we-type-heading-display-text-transform']).toBe('uppercase');
+    expect(style['--we-type-heading-display-color']).toBe('var(--we-role-accent)');
+    expect(style['--we-type-heading-xl-family']).toBe('initial');
+  });
+
   it('writes the parts a component reads, and nothing else', () => {
     const style = themeParametersToStyle({
       components: {

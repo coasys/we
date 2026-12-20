@@ -314,3 +314,65 @@ describe('being current', () => {
     expect(got['background-color']).toBe('rgb(1, 99, 1)');
   });
 });
+
+describe("a component's type keys and its type role", () => {
+  it('draws the component key over the role', async () => {
+    const theme = {
+      typeStyles: { caption: { weight: 400, size: '11px' } },
+      components: { tag: { type: 'caption', fontWeight: '600' } },
+    };
+    expect(
+      await measure('<we-tag>Tag</we-tag>', theme, 'we-tag', "return style(part('base'), 'font-weight', 'font-size');"),
+    ).toEqual({ 'font-weight': '600', 'font-size': '11px' });
+  });
+});
+
+describe('a corner shorthand', () => {
+  it('rounds a blockquote on the side away from its rule', async () => {
+    const theme = { components: { blockquote: { radius: '0 8px 8px 0' } } };
+    expect(
+      await measure(
+        '<we-blockquote>Said</we-blockquote>',
+        theme,
+        'we-blockquote',
+        "return style(part('base'), 'border-top-left-radius', 'border-top-right-radius', 'border-bottom-left-radius');",
+      ),
+    ).toEqual({
+      'border-top-left-radius': '0px',
+      'border-top-right-radius': '8px',
+      'border-bottom-left-radius': '0px',
+    });
+  });
+});
+
+describe('a heading level', () => {
+  const theme = {
+    typeStyles: {
+      heading: { levels: { xl: { family: 'monospace', textTransform: 'uppercase', color: 'rgb(140, 20, 20)' } } },
+    },
+  };
+
+  it("sets a we-text heading's face, case and colour", async () => {
+    expect(
+      await measure(
+        '<we-text variant="heading-xl">Title</we-text>',
+        theme,
+        'we-text',
+        "return style(part('base'), 'font-family', 'text-transform', 'color');",
+      ),
+    ).toEqual({ 'font-family': 'monospace', 'text-transform': 'uppercase', color: 'rgb(140, 20, 20)' });
+  });
+
+  it("sets a markdown document's top heading the same way, and leaves the rest muted", async () => {
+    const got = await measure<{ h1: Record<string, string>; h2: string; muted: string }>(
+      '<we-markdown headings="document"></we-markdown>',
+      theme,
+      'we-markdown',
+      `el.content = '# One\\n\\n## Two'; await el.updateComplete; await settle();
+       const h = (tag) => el.shadowRoot.querySelector(tag);
+       return { h1: style(h('h1'), 'font-family', 'text-transform', 'color'), h2: style(h('h2'), 'color').color, muted: colour('var(--we-role-text-muted)') };`,
+    );
+    expect(got.h1).toEqual({ 'font-family': 'monospace', 'text-transform': 'uppercase', color: 'rgb(140, 20, 20)' });
+    expect(got.h2).toBe(got.muted);
+  });
+});
