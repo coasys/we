@@ -81,6 +81,28 @@ still yours to place. Work through them in the order
 [Matching a design](../../packages/design-system/2-themes/THEME_AUTHORING.md#matching-a-design)
 gives: colours, scales, names, type roles, then components and sizes.
 
+### Naming your own
+
+When the design has something WE has no name for, name it in the theme. Do not stretch the nearest
+built-in name to cover it. Three kinds of thing can be named
+([Naming your own](../../packages/design-system/2-themes/THEME_AUTHORING.md#naming-your-own) has the
+rules):
+
+- **A colour the design reuses** goes in `roles` under a name of its own, such as
+  `"roles": { "textStrong": "#2e2848", "gutter": "#4d576a" }`. The template then writes
+  `color: 'text-strong'` and `border: '1px solid gutter'`. Without a name, the colour would have to
+  borrow a built-in role that means something else, or be written as a hex value in every place.
+- **A kind of text** goes in `typeStyles`, such as
+  `"typeStyles": { "kicker": { "weight": 700, "textTransform": "uppercase" } }`. The template writes
+  `we-text` with `variant: 'kicker'`. Keep a built-in role for text that really is that role.
+- **A kind of component** goes under `components.<name>.variants`, on any component that takes a
+  variant. For example, `"button": { "variants": { "pill": { "radius": "pill" } } }` is written as
+  `variant: 'pill'`. A variant starts from the component's default look, so give it only the keys
+  that differ.
+
+The validator warns when a template uses a name that no theme in reach declares, so a name added to
+the template but forgotten in the theme gets flagged.
+
 ## 3. Write the template
 
 Lay the page out with design-system components and props, naming steps, named gaps, type roles and
@@ -129,9 +151,13 @@ Things that surprise a first conversion:
   `components.divider`; `dividers: 'dashed'`, `'dotted'` or `'double'` draws it that way, and a
   design's double rule (`border-bottom: 3px double`) is `we-divider variant: 'double'` or a theme's
   `borderStyle: 'double'`.
-- **Kinds of card.** A design with a stat tile, a feature card and a plain card has three looks for
-  one component: name them in the theme under `components.card.variants` and write
-  `{ "type": "Card", "props": { "variant": "stat" } }`; sizes go under `components.card.sizes`.
+- **Kinds of card, or of any component.** A design with a stat tile, a feature card and a plain card
+  has three looks for one component. Name them in the theme under `components.card.variants` and
+  write `{ "type": "Card", "props": { "variant": "stat" } }`. Sizes go under `components.card.sizes`.
+  A pill button, a quiet link and a ruled divider work the same way under their own component.
+- **An invalid field.** A field showing an error is `invalid` (or `aria-invalid="true"`), or sits in
+  a `we-form-field` with an `error`. How it looks is the theme's to say, under
+  `components.input.invalid` and the same key on textarea, number input and select.
 - **Checked rows apart from the open one.** Rows ticked for a bulk action are `checked` on a
   `we-table-row`, drawn in the `checked` and `onChecked` roles (and `components.table-row.checked`);
   the one open beside the table is `selected`.
@@ -139,7 +165,7 @@ Things that surprise a first conversion:
   a field inside one is drawn from the theme's `fieldInverse` roles without a prop.
 - **Words the vocabulary now has.** Italic is `fontStyle: 'italic'` on a type role or a component;
   a second kind of label or meta line is the `eyebrow` and `footnote` roles (`we-text variant:
-'eyebrow'`); a shadow cast off one side is `shadow: 'left'`, `'right'`, `'top'` or `'bottom'`, and
+'eyebrow'`), and any further kind is a type role of the theme's own; a shadow cast off one side is `shadow: 'left'`, `'right'`, `'top'` or `'bottom'`, and
   `xs` and `xxl` sit either end of the steps; a design's own gradient is named in the theme's
   `gradients` (`"headline": "linear-gradient(100deg, teal-400, purple-600)"`) and drawn by
   `bg: 'gradient-headline'`; a blockquote ruled on top is `blockquote: { borderSides: 'top' }`.

@@ -342,8 +342,11 @@ Each of these is a decision, not a gap. Do not build a workaround for one.
 - **A space's theme on the app's chrome**, unless the person lets it. The chrome is the person's; a
   space choosing for it would let a community restyle somebody's way out of that community.
 - **A theme over a person's display needs.** See Modes.
-- **A new role or component key from a theme.** The vocabulary is the registries. A word a theme
-  needs that they lack is a code change, which is how it reaches every other theme too.
+- **A new component key from a theme.** The keys a component reads are the registries. A key a
+  theme needs that they lack is a code change, which is how it reaches every other theme too. What a
+  theme can add is names: its own colours (`roles`), type roles (`typeStyles`) and variants
+  (`components.<name>.variants`). These are words a design has and WE does not. A template writes
+  them like the built-in names, and they draw nothing under a theme that does not declare them.
 - **Redistributing the ramp.** The fourteen steps sit at fixed lightnesses; a theme moves the ends,
   the hue and the saturation, not the spacing between steps. This one is a real limit rather than a
   principle, and could be lifted.
@@ -361,6 +364,10 @@ Each of these is a decision, not a gap. Do not build a workaround for one.
 | What each step of a scale is           | `scales.<scale>.<step>`: `space`, `fontSize`, `radius`, `size`, `componentHeight`, `avatarSize`                                                                                                                                                         |
 | One size of one component              | `components.<name>.sizes.<xs…xl>`, the same keys                                                                                                                                                                                                        |
 | A kind of card a design draws          | `components.card.variants.<name>`, drawn by a `Card` with `variant: '<name>'`; `sizes` by its `size`                                                                                                                                                    |
+| A design's own colour                  | a name in `roles` that is no built-in role (`gutter`, `textStrong`), written `--we-role-<name>`; a template writes it, dashed, wherever it writes a role                                                                                                |
+| A design's own kind of text            | a name in `typeStyles` that is no built-in role (`kicker`), drawn by `we-text variant: '<name>'` and a component's `type`                                                                                                                               |
+| A design's own kind of component       | `components.<name>.variants.<variant>` on any component that takes a variant, drawn from its default look                                                                                                                                               |
+| A field whose value is wrong           | `invalid` or `aria-invalid="true"` on input, textarea, number input, select; the theme's `components.<field>.invalid`                                                                                                                                   |
 | One component's values                 | `components.<name>`, keys as listed above                                                                                                                                                                                                               |
 | A gradient on a kind of surface        | `surfaceImages`                                                                                                                                                                                                                                         |
 | Elevation                              | `shadow` (`xs`…`xxl`; `left`, `right`, `top`, `bottom` cast off one side; `glow`); `shadowIntensity`, `glowIntensity`                                                                                                                                   |

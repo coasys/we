@@ -70,7 +70,8 @@ numbers, and held within 20° of the colour the hue is named for. Text on a pale
 (the width of a face that has a width axis, such as `'118%'`), `fontStyle` (`'italic'` for a standfirst
 set in italic, `'normal'` to set a role upright) and `color` (a role name). `size` is a font-size token (`'200'`) or a length, and is not taken by
 `heading`: headings are a scale of sizes, not one. A role has no defaults: each component keeps what it had for any key left unset, so
-setting `heading.weight` changes heading weights and nothing else.
+setting `heading.weight` changes heading weights and nothing else. A kind of text the design has and
+none of these is gets a name of its own (see [Naming your own](#naming-your-own)).
 
 `heading.levels` sets each step of that scale (`sm`, `md`, `lg`, `xl`, `display`) with `size` and every
 key a role takes, `family` and `color` included: `"levels": { "display": { "family": "Georgia, serif",
@@ -172,7 +173,8 @@ gradient a role (`accent`, `accent-soft`) or a ramp position (`teal-400`) is the
 palette hue's bare name (`teal`) keeps its CSS meaning, so name its step.
 
 A component's `fill`, `text` and `border` take a role or a design's own colour (`"#1d1d1f"`,
-`"rgb(0 0 0 / 0.4)"`) — a one-off colour does not need a role invented for it. Selected text and the
+`"rgb(0 0 0 / 0.4)"`) — a one-off colour does not need a name. One the design reaches for in several
+places can have one (see [Naming your own](#naming-your-own)). Selected text and the
 text cursor are roles too: `textSelection` (the highlight), `textSelectionText` and `caret`, each the
 text's own colour until pinned.
 
@@ -303,8 +305,12 @@ registers (`button`, `menu-item`, `card`), with the family's own keys: `radius`,
 `type` names: `"tag": { "type": "caption", "fontWeight": "600" }` is the caption at 600. `radius` is a
 step, a family, a length, or up to four of them for the corners as CSS writes them: `"blockquote":
 { "radius": "0 8px 8px 0" }` rounds the side away from its rule. The states `hover`, `active`,
-`focus`, `disabled`, `selected` and `checked` each take `fill`, `text`, `border`, `borderWidth` and
-`shadow`.
+`focus`, `disabled`, `selected`, `checked` and `invalid` each take `fill`, `text`, `border`, `borderWidth`
+and `shadow`.
+`invalid` is a field whose value is wrong: an input, textarea, number input or select with `invalid`
+or `aria-invalid="true"`. Its keys win over the field's resting and hover keys; focus keeps its ring.
+`"input": { "invalid": { "border": "danger", "fill": "danger-soft", "shadow": "0 0 0 3px danger-soft" } }`.
+Unset, an invalid field draws as it always has.
 `selected` is the chosen one: the selected tab, the current menu item, the tree row you are on, a
 toggle button that is on. A theme's resting `fill` never reaches it. A template's own rows and
 cards that are chosen (`current: true`) are drawn in the `selected` and `onSelected` roles, so
@@ -410,6 +416,36 @@ on the theme's motion, `motion.durations['300']` and `motion.easings.standard`.
 
 An explicit prop on an element still wins over all of this.
 
+### Naming your own
+
+A design has things WE has no word for: a colour it uses in several places, a kind of text, a kind of
+button. Name them in the theme rather than bending a built-in name to mean them.
+
+- **A colour.** A name in `roles` that is not a built-in role is a colour the theme adds:
+  `"roles": { "textStrong": "#2e2848", "gutter": "#4d576a", "wash": "accent-50" }`. Its value is a
+  colour, a ramp position or another role by name. A template writes the name, dashed, wherever it
+  writes a role: `color: 'text-strong'`, `bg: 'wash'`, `border: '1px solid gutter'`, a gradient stop,
+  a ring or a shadow. The theme can use it too, in a component's `fill`, a type role's `color` or a
+  shadow. Stated as a role, it follows a `tone`. The light, dark and more-contrast blocks can set
+  it. A named colour used as text is held to the body-text floor. A name cannot be a CSS colour
+  word (`navy`) or a ramp position (`teal-400`), and cannot start with `gradient-`.
+- **A type role.** Any other name in `typeStyles` takes the keys a built-in role takes:
+  `"typeStyles": { "kicker": { "family": "Fraunces", "weight": 700, "color": "gutter" } }`. A
+  template draws it as `we-text` with `variant: 'kicker'`, and a component's `"type": "kicker"` sets
+  the component's words in it. A name cannot be a built-in role, one of
+  `we-text`'s own variants (`display`, `subheading`, `ingress`, the heading scale), or a built-in role
+  followed by a dash (`body-lg`).
+- **A variant.** Any name under `components.<name>.variants` works on every component that takes a
+  variant: `"button": { "variants": { "pill": { "radius": "pill", "fontWeight": "700" } } }`, and a
+  template writes `variant: 'pill'`. A variant starts from the component's default look (a solid
+  button, a soft badge, a solid divider, a body row) and overrides only the keys it sets. `we-link`
+  has no variants of its own and takes the theme's, and its `size` reads `link.sizes`.
+
+A name that no theme around an element declares draws nothing there. A colour is unset, a type role
+leaves the text as it was, and a variant draws the component's default look. The template validator
+flags a name that no theme in reach declares, and the theme check refuses a name that a template
+could not write.
+
 ## 9. Only then, CSS
 
 The last tier, for effects no setting should express — a clip-path, keyframes, scanlines. A theme's
@@ -444,6 +480,7 @@ In order:
    they are close to one. Text it draws quieter than the floors can be pinned as drawn: the theme
    list will mark it, and Recommended accessibility will hold it to the floors for whoever needs that.
    Its links' underline (offset, thickness) is `linkUnderlineOffset` and `linkUnderlineThickness`.
+   A colour it uses that no role means becomes a colour of the theme's own.
 2. **Scales.** Its spacing, type sizes and radii become `scales` steps. Give each value the step a
    template would name for it: the step nearest it, using a half step where two values sit between
    whole ones.
@@ -451,7 +488,8 @@ In order:
    `peersGap`, `groupGap`, `regionGap`, and its insets `surfacePadding`, `itemPaddingX`/`Y`,
    `barPaddingX`/`Y` and `gutter`.
 4. **Type roles.** Its text styles become `typeStyles`: `body`, `title`, `caption`, `label`, `control`,
-   per size where its controls differ.
+   per size where its controls differ. A style none of them is becomes a type role of its own, and a
+   kind of component the design draws becomes a variant (see [Naming your own](#naming-your-own)).
 5. **Components.** Its control heights, paddings and corners become `components.<name>` and `sizes`.
 
 The template then names components, names and steps, and holds lengths only for layout. A value the
@@ -527,6 +565,7 @@ face carried in the theme:
 ## What a theme cannot do
 
 It cannot fetch anything, reach the app's chrome from a space unless the person lets it, override a
-person's display needs, or invent a role or a component key. Each is a
+person's display needs, or invent a component key. It can name its own colours, type roles and
+variants (see [Naming your own](#naming-your-own)). Each limit is a
 decision; the reasons and what to do instead are under "What is not possible" in
 [`docs/architecture/theming.md`](../../../docs/architecture/theming.md).
