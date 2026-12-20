@@ -12,10 +12,12 @@
  * thing — identity art contradicting the identity — where every other caller in the app seeds from
  * a DID and is stable for ever.
  */
+import './avatar';
+
 import { describe, expect, it } from 'vitest';
 
 import { seededFill, seededHue, seededVivid } from '../shared/seededColor';
-import { avatarInnerRings } from './avatar';
+import { avatarInnerRings, initialsOf } from './avatar';
 
 describe('what it draws', () => {
   /*
@@ -83,6 +85,34 @@ describe('the generated colour', () => {
     // Three spaces whose initials are all "D" — the case that made the palette necessary.
     const hues = ['design-uuid', 'dev-uuid', 'docs-uuid'].map(seededHue);
     expect(new Set(hues).size).toBe(3);
+  });
+});
+
+describe('the letters it draws', () => {
+  it('draws two capitals as written, since they are initials already', () => {
+    expect(initialsOf('AB')).toBe('AB');
+    expect(initialsOf('  AB ')).toBe('AB');
+  });
+
+  it('takes the letters from a name', () => {
+    expect(initialsOf('Ada Lovelace')).toBe('AL');
+    expect(initialsOf('Ada King Lovelace')).toBe('AL');
+    expect(initialsOf('design')).toBe('D');
+    expect(initialsOf('Jo')).toBe('J');
+    expect(initialsOf('NASA')).toBe('N');
+    expect(initialsOf('   ')).toBe('');
+  });
+
+  it('renders both letters of initials given as written', async () => {
+    const avatar = document.createElement('we-avatar') as HTMLElement & {
+      initials: string;
+      updateComplete: Promise<unknown>;
+    };
+    avatar.initials = 'AB';
+    document.body.append(avatar);
+    await avatar.updateComplete;
+    expect(avatar.shadowRoot?.querySelector('[part=initials]')?.textContent?.trim()).toBe('AB');
+    avatar.remove();
   });
 });
 

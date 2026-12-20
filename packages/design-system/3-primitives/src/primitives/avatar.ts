@@ -39,6 +39,26 @@ export function avatarInnerRings(opts: { ringColor?: string; ringWidth?: string;
   return [edge, ring].filter(Boolean).join(', ');
 }
 
+/**
+ * The letters an avatar draws for `initials`: initials as written, or a name to take them from.
+ *
+ * A name gives its first letter, or the first of its first and last words ("Ada Lovelace" is AL).
+ * Two capitals with nothing else are already initials and are drawn as written: `initials: 'AB'`
+ * draws AB, where reading it as a one-word name drew only A. Two letters in any other case are
+ * still a name ("Jo" is J), and so is a longer capitalised word ("NASA" is N), which a disc
+ * could not hold anyway.
+ */
+export function initialsOf(text: string): string {
+  const words = text.trim().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return '';
+  if (words.length === 1) {
+    const [word] = words;
+    if (/^\p{Lu}{2}$/u.test(word)) return word;
+    return word.charAt(0).toUpperCase();
+  }
+  return (words[0].charAt(0) + words[words.length - 1].charAt(0)).toUpperCase();
+}
+
 const styles = css`
   :host {
     --we-avatar-host-display: inline-flex;
@@ -225,6 +245,7 @@ export default class Avatar extends LayoutVisualElement {
    */
   @property({ type: String }) image = '';
   @property({ type: String, reflect: true }) hash = '';
+  /** Initials as written (`'AB'`), or a name to take them from (`'Ada Lovelace'` draws AL). */
   @property({ type: String, reflect: true }) initials = '';
   @property({ type: String }) icon = '';
   /** A name (`xxs`…`xxl`, `md` 40px), a step of the size scale (`850`, 34px: 100 is 4px) or a CSS length. */
@@ -273,10 +294,7 @@ export default class Avatar extends LayoutVisualElement {
   }
 
   private get derivedInitials(): string {
-    if (!this.initials) return '';
-    const words = this.initials.trim().split(/\s+/);
-    if (words.length === 1) return words[0].charAt(0).toUpperCase();
-    return (words[0].charAt(0) + words[words.length - 1].charAt(0)).toUpperCase();
+    return initialsOf(this.initials);
   }
 
   /*
