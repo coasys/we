@@ -5,6 +5,7 @@ import {
   getKeysForLayers,
   layerKeyMap,
   radiusKeys,
+  stateKeys,
   tierKeys,
 } from '@we/design-utils';
 import type { Expr } from '@we/expressions';
@@ -245,6 +246,9 @@ function suggest(name: string, knownNames: Iterable<string>): string | undefined
 // in @we/design-types). Every other layer key is a token/CSS string.
 export const DS_PROP_TYPE_OVERRIDES: Record<string, string> = {
   wrap: 'boolean',
+  // The flags of the hover-group and current states.
+  hoverGroup: 'boolean',
+  current: 'boolean',
   // On or off. Listed as a string before it was listed at all, so a string is still taken.
   containerUnits: 'string|boolean',
   // A step of the opacity scale (`'500'`), or 0–1 as a number.
@@ -1882,7 +1886,7 @@ const SPACE_FAMILIES = {
   gap: new Set(Object.keys(semanticValues('gap'))),
 };
 /** The bags whose keys are DS props in their own right, so a `mdUpProps: { gap: '050' }` is caught too. */
-const PROP_BAGS = new Set(['hoverProps', 'activeProps', 'focusProps', 'disabledProps', ...tierKeys]);
+const PROP_BAGS = new Set<string>([...stateKeys, ...tierKeys]);
 
 /**
  * Props a state or tier bag accepts and then drops on the floor.

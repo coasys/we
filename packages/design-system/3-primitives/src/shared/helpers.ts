@@ -10,6 +10,8 @@ import {
   borderParts,
   composeTransform,
   computeBgImageComposite,
+  CURRENT_ATTR,
+  CURRENT_LOOK,
   focusSelector,
   getMarginValues,
   getPaddingValues,
@@ -17,7 +19,10 @@ import {
   gridAreasValue,
   gridColumnsValue,
   gridPlacement,
+  GROUP_HOVER_ATTR,
+  GROUP_ON_ATTR,
   HOST_LAYOUT_SPECS as HOST_LAYOUT,
+  HOVER_GROUP_ATTR,
   isBgImageFaded,
   joinDeclsCSS as joinDecls,
   mapFlexAxes,
@@ -39,6 +44,7 @@ import {
   tierQuery,
   tokenVar,
   warnIfUnsurfaced,
+  watchHoverGroups,
   withBoxSidesFilled,
   zIndexVar,
 } from '@we/design-utils';
@@ -74,7 +80,22 @@ import {
  * 2. Update CSS custom properties on the host element at runtime based on DS props
  */
 
-const ELEMENT_STATES: ElementState[] = ['hover', 'focus', 'active', 'disabled'];
+/*
+  Lowest first: a later state's layer wins where two are true at once. The group's hover is the
+  weakest (the element's own hover says more), and being current sits below focus, so a chosen row
+  keeps its focus ring — a state rule falls back to the resting value for what it does not set, and
+  a current rule above focus would put the ring back to none.
+*/
+const ELEMENT_STATES: ElementState[] = ['groupHover', 'hover', 'current', 'focus', 'active', 'disabled'];
+
+/**
+ * The states an attribute on the host decides rather than a pseudo-class: the group's hover, which
+ * the shared listener in @we/design-utils writes (`watchHoverGroups`), and being current.
+ */
+const HOST_ATTR_STATES: Partial<Record<ElementState, string>> = {
+  groupHover: GROUP_ON_ATTR,
+  current: CURRENT_ATTR,
+};
 
 // ────────────────────────────────────────────
 // Cascade layers
@@ -1490,7 +1511,7 @@ export function updateAllCustomVars(
   applyInlineStyles(el, props.styles);
   let hasState = false;
   ELEMENT_STATES.forEach((state) => {
-    const stateProps = props[`${state}Props`];
+    const stateProps = props[`${state}Props`] ?? (state === 'current' && props.current ? CURRENT_LOOK : undefined);
     // State props are always treated as explicit — no DEFAULT_PROPS fill state blocks.
     if (stateProps && typeof stateProps === 'object') {
       hasState = true;
@@ -1527,6 +1548,20 @@ export function updateAllCustomVars(
   */
   el.toggleAttribute(STATES_ATTR, hasState);
   el.toggleAttribute(TIERS_ATTR, hasTier);
+  markStateFlags(el, props);
+}
+
+/**
+ * The attributes the group and current states match on, and `aria-current` with them. Shared with
+ * nothing else on purpose: both families write the same names, so one listener serves both.
+ */
+export function markStateFlags(el: HTMLElement, props: Partial<DesignSystemProps>): void {
+  el.toggleAttribute(HOVER_GROUP_ATTR, !!props.hoverGroup);
+  el.toggleAttribute(GROUP_HOVER_ATTR, !!props.groupHoverProps);
+  el.toggleAttribute(CURRENT_ATTR, !!props.current);
+  if (props.current) el.setAttribute('aria-current', 'true');
+  else if (el.getAttribute('aria-current') === 'true') el.removeAttribute('aria-current');
+  if (props.hoverGroup || props.groupHoverProps) watchHoverGroups(el.ownerDocument);
 }
 
 /** Present on a primitive whose props include any state bag (`hoverProps`, `focusProps`, …). */
@@ -1838,15 +1873,24 @@ export function getStaticDSStyles(
       // asymmetry is tolerable because the host layer carries HOST_LAYOUT only (sizing,
       // position, margin) — focus-driven layout changes are vanishingly rare, and every visual
       // state prop lands on [part='base'], which is corrected below.
+      const hostAttr = HOST_ATTR_STATES[state];
       if (hostSpecs.length > 0) {
-        const sel =
-          state === 'disabled'
+        const sel = hostAttr
+          ? `:host([${STATES_ATTR}][${hostAttr}])`
+          : state === 'disabled'
             ? `:host([${STATES_ATTR}][disabled])`
             : `:host([${STATES_ATTR}]:${state === 'focus' ? 'focus-within' : state})`;
         rules.push(`${sel} { ${variantDecls(sp, hostSpecs)} }`);
       }
 
-      if (baseSpecs.length > 0) {
+      if (baseSpecs.length > 0 && hostAttr) {
+        // Decided on the host, so the base is matched under it rather than by a pseudo-class of its own.
+        if (l.has('visual'))
+          base.push(
+            `:host([${hostAttr}]) [part='base'] { transition: var(${sp}transition, var(${p}transition, ${STATE_TRANSITION})); }`,
+          );
+        rules.push(`:host([${STATES_ATTR}][${hostAttr}]) [part='base'] { ${variantDecls(sp, baseSpecs)} }`);
+      } else if (baseSpecs.length > 0) {
         const state_ =
           state === 'disabled'
             ? `[part='base']:disabled, [part='base'][aria-disabled='true']`

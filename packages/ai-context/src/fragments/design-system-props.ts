@@ -385,6 +385,12 @@ Variants set size and weight only — color is always inherited or set explicitl
 | activeProps | Partial\\<DesignSystemProps\\> | Styles on :active |
 | focusProps | Partial\\<DesignSystemProps\\> | Styles on keyboard focus (:focus-visible) — deliberately not applied on mouse click. \`we-button\` and \`we-input\` already carry a default focus ring; only set this to override it |
 | disabledProps | Partial\\<DesignSystemProps\\> | Styles when disabled |
+| hoverGroup | boolean | Makes this element a hover group: while the pointer is anywhere on it, or keyboard focus is anywhere inside it, the \`groupHoverProps\` of the elements inside it apply |
+| groupHoverProps | Partial\\<DesignSystemProps\\> | Styles while the nearest \`hoverGroup\` around this element is hovered or holds focus. Reveal a row's actions with \`{ opacity: "0", groupHoverProps: { opacity: "1" } }\` on the actions and \`hoverGroup: true\` on the row — never local state set by pointer handlers |
+| current | boolean | This is the current one of a set: the chosen row, the page a nav item leads to, the picked day. Drawn in the theme's \`selected\` fill and \`on-selected\` words and announced as \`aria-current\`. Write \`current: { "$": "local.picked == item.id" }\` instead of a ternary on \`bg\` and \`color\` |
+| currentProps | Partial\\<DesignSystemProps\\> | Styles while \`current\` is true, in place of the theme's chosen look — for when a design draws chosen some other way (an accent edge, bold words) |
+
+Where several states are true at once, the later in this order wins: group hover, hover, current, focus, active, disabled. Focus sits above current, so a chosen row keeps its focus ring.
 
 ### Responsive — adapting to the space available
 

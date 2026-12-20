@@ -23,6 +23,7 @@ import { tierQuery } from './surface';
 export * from './color';
 export * from './colorValue';
 export * from './fileHold';
+export * from './hoverGroups';
 export * from './record';
 export * from './safeHref';
 export * from './saveFile';
@@ -42,7 +43,20 @@ export const borderKeys = [
   'borderLeft',
   'borderWidth',
 ] as const;
-export const stateKeys = ['hoverProps', 'activeProps', 'focusProps', 'disabledProps'] as const;
+export const stateKeys = [
+  'hoverProps',
+  'activeProps',
+  'focusProps',
+  'disabledProps',
+  'groupHoverProps',
+  'currentProps',
+] as const;
+/**
+ * The flags that make a state true: `hoverGroup` marks the element whose hover lights its
+ * descendants' `groupHoverProps`, and `current` is the chosen one of a set. Every element takes
+ * them, as every element takes a state bag.
+ */
+export const stateFlagKeys = ['hoverGroup', 'current'] as const;
 
 /** Which prop bag feeds which tier. */
 export const TIER_PROP_KEYS = {
@@ -260,6 +274,7 @@ export function getKeysForLayers(layers: DSLayer[]): string[] {
     kinds of prop apply, so every element takes one, bounded by its layers where it is emitted.
   */
   for (const key of stateKeys) keys.add(key);
+  for (const key of stateFlagKeys) keys.add(key);
   const result = [...keys];
   keysForLayersCache.set(cacheKey, result);
   return result;
@@ -272,6 +287,7 @@ export const designSystemKeys = [
   ...flexKeys,
   ...typographyKeys,
   ...stateKeys,
+  ...stateFlagKeys,
   /*
     Tiers sit outside `layerKeyMap` on purpose, alongside `styles`.
 

@@ -1,4 +1,4 @@
-import { designSystemKeys, filterProps, mergeProps, tierKeys } from '@we/design-utils';
+import { designSystemKeys, filterProps, mergeProps, stateFlagKeys, stateKeys, tierKeys } from '@we/design-utils';
 import { buildLayoutStyles, getBgImageAttrs, type LayoutProps, useStateProps } from '@we/design-utils/solid';
 import { COMPONENT_THEME_STATE_KEYS, componentChain, type ThemeFamily, themeFamily } from '@we/tokens';
 import { createMemo, type JSX, splitProps } from 'solid-js';
@@ -243,12 +243,9 @@ export function createLayoutComponent<P extends LayoutProps, H = unknown>(
 
     // Both axes of variance route through the same var indirection, so either one is reason enough
     // to use it. Missing the tier half here would leave `mdUpProps` typechecking and doing nothing.
+    // Every state bag and flag, from the shared lists, so a state added there reaches this element.
     const hasVariantProps = () =>
-      designSystemProps.hoverProps ||
-      designSystemProps.activeProps ||
-      designSystemProps.focusProps ||
-      designSystemProps.disabledProps ||
-      tierKeys.some((key) => (designSystemProps as Record<string, unknown>)[key]);
+      [...stateKeys, ...stateFlagKeys, ...tierKeys].some((key) => (designSystemProps as Record<string, unknown>)[key]);
 
     const { style, attrs, checkSurface } = useStateProps(baseStyle, designSystemProps, direction(), (bag) =>
       config.tierStyle ? config.tierStyle(bag as Partial<P>) : {},

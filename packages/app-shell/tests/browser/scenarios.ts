@@ -3544,6 +3544,33 @@ const gridAlign = (): Scenario => ({
   tables: {},
 });
 
+/**
+ * A row that is a hover group, with a member that shows only while the row is under the pointer,
+ * and a row that is the current one of a list, in the theme's selected roles.
+ */
+const groupAndCurrent = (): Scenario => ({
+  node: {
+    type: 'Column',
+    props: { width: '400px', p: '400', gap: '400', bg: 'page' },
+    children: [
+      {
+        type: 'Row',
+        props: { 'data-probe': 'group', hoverGroup: true, p: '500', gap: '200' },
+        children: [
+          {
+            type: 'Row',
+            props: { 'data-probe': 'member', opacity: '0', groupHoverProps: { opacity: '1' } },
+            children: ['Reply'],
+          },
+        ],
+      },
+      { type: 'Row', props: { 'data-probe': 'current', current: true, p: '200' }, children: ['Chosen'] },
+      { type: 'Row', props: { 'data-probe': 'plain', p: '200' }, children: ['Not chosen'] },
+    ],
+  },
+  tables: {},
+});
+
 const borderWithHover = (): Scenario => ({
   node: {
     type: 'Column',
@@ -5325,6 +5352,7 @@ export const scenarios: Record<string, (scale?: number) => Scenario> = {
   'viewSlot:community': () => viewSlotScenario('community'),
   'viewSlot:unfit': () => viewSlotScenario('unfit'),
   'border:with-hover': borderWithHover,
+  'state:group-current': groupAndCurrent,
   'card:theme': cardTheme,
   'grid:align': gridAlign,
   'library:part-previews': partPreviews,

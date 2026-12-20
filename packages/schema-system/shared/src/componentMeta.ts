@@ -1,4 +1,4 @@
-import { BASE_CLASS_LAYERS, BLEND_MODES, getKeysForLayers } from '@we/design-utils';
+import { BASE_CLASS_LAYERS, BLEND_MODES, getKeysForLayers, stateKeys } from '@we/design-utils';
 import { RAMP_FAMILIES, TONES } from '@we/tokens';
 
 import type { ContextData, PropEntry } from './contextTypes';
@@ -306,7 +306,7 @@ const EDITOR_LAYER_FOR_KEY: Record<string, PropLayer> = {
 // ── Skip filter ─────────────────────────────────────────────────────────────
 
 const SKIP_TYPE_FRAGMENTS = ['=>', 'Record<', '[]', 'HTMLElement', 'JSX', 'Partial<', 'File', 'PerspectiveProxy'];
-const SKIP_PROP_NAMES = new Set(['hoverProps', 'activeProps', 'focusProps', 'disabledProps', 'selectedProps']);
+const SKIP_PROP_NAMES = new Set([...stateKeys, 'selectedProps']);
 
 function isComplexType(raw: string): boolean {
   return SKIP_TYPE_FRAGMENTS.some((f) => raw.includes(f));

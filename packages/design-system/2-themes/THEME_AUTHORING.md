@@ -254,7 +254,9 @@ registers (`button`, `menu-item`, `card`), with the family's own keys: `radius`,
 (`"link": { "textDecoration": "underline" }` underlines every link). The states `hover`, `active`,
 `focus`, `disabled` and `selected` each take `fill`, `text`, `border`, `borderWidth` and `shadow`.
 `selected` is the chosen one: the selected tab, the current menu item, the tree row you are on, a
-toggle button that is on. A theme's resting `fill` never reaches it. `parts` styles a part that is
+toggle button that is on. A theme's resting `fill` never reaches it. A template's own rows and
+cards that are chosen (`current: true`) are drawn in the `selected` and `onSelected` roles, so
+setting those roles decides what chosen looks like in every list, not only in the components. `parts` styles a part that is
 not the component's base, such as a switch's `track` and `thumb` or a checkbox's `control`; the
 parts and their keys are listed in `AGENTS.md` beside this file. Every floating list (a select's
 listbox, a picker's panel) is drawn from `menu`, and its options from `menu-item`. A variant goes

@@ -1,4 +1,12 @@
-import { designSystemKeys, filterProps, mergeProps, requestFileHold } from '@we/design-utils';
+import {
+  designSystemKeys,
+  filterProps,
+  mergeProps,
+  requestFileHold,
+  stateFlagKeys,
+  stateKeys,
+  tierKeys,
+} from '@we/design-utils';
 import { buildLayoutStyles, getBgImageAttrs, useStateProps } from '@we/design-utils/solid';
 import { createMemo, createSignal, onCleanup, Show, splitProps } from 'solid-js';
 
@@ -106,12 +114,7 @@ export function EditableImage(allProps: EditableImageProps) {
   // Tiers count as much as states: both route through the same var indirection, and gating on the
   // states alone would leave `mdUpProps` here typechecking and doing nothing.
   const hasVariantProps = () =>
-    dsProps.hoverProps ||
-    dsProps.activeProps ||
-    dsProps.focusProps ||
-    dsProps.smUpProps ||
-    dsProps.mdUpProps ||
-    dsProps.lgUpProps;
+    [...stateKeys, ...stateFlagKeys, ...tierKeys].some((key) => (dsProps as Record<string, unknown>)[key]);
   const { style, attrs, checkSurface } = useStateProps(baseStyle, dsProps, 'column');
   /** The tile, which a hold request is asked from so it reaches the host above it. */
   let tile: HTMLDivElement | undefined;

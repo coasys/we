@@ -661,6 +661,26 @@ describe('opacity values', () => {
   });
 });
 
+describe('group hover and current', () => {
+  it('takes a hover group, its members and the current item on layout elements and primitives alike', () => {
+    for (const node of [
+      { type: 'Column', props: { hoverGroup: true } },
+      { type: 'Row', props: { opacity: '0', groupHoverProps: { opacity: '1', bg: 'item-hover' } } },
+      { type: 'Row', props: { current: true } },
+      { type: 'Row', props: { current: true, currentProps: { bg: 'accent-soft' } } },
+      { type: 'we-button', props: { groupHoverProps: { opacity: '1' }, current: true } },
+    ] as SchemaNode[]) {
+      expect(messages(node, 'error'), JSON.stringify(node)).toEqual([]);
+      expect(messages(node, 'warning'), JSON.stringify(node)).toEqual([]);
+    }
+  });
+
+  it('judges what a group-hover or current bag holds, as it judges a hover bag', () => {
+    expect(messages({ type: 'Row', props: { groupHoverProps: { opacity: '0.5' } } }, 'error')).toHaveLength(1);
+    expect(messages({ type: 'Row', props: { currentProps: { p: '-200' } } }, 'error')).toHaveLength(1);
+  });
+});
+
 describe('negative space steps', () => {
   it('lets a margin or an offset pull by a step, and refuses one on a padding or a gap', () => {
     for (const props of [{ mt: '-200' }, { mx: '-50' }, { top: '-400' }, { hoverProps: { ml: '-150' } }])

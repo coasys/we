@@ -29,7 +29,9 @@ describe('state precedence', () => {
       'we-tier-sm',
       'we-tier-md',
       'we-tier-lg',
+      'we-state-groupHover',
       'we-state-hover',
+      'we-state-current',
       'we-state-focus',
       'we-state-active',
       'we-state-disabled',
@@ -107,7 +109,7 @@ describe('a state never undoes what a component does on purpose', () => {
   const stateLines = css.split('\n').filter((line) => line.startsWith('@layer we-state-'));
 
   it('emits the states for a component that has them', () => {
-    expect(stateLines.length).toBe(4);
+    expect(stateLines.length).toBe(6);
   });
 
   it('never gives a state a value it was not asked for', () => {

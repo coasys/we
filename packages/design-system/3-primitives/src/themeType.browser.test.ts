@@ -205,3 +205,57 @@ describe('type a theme sets', () => {
     expect(themed.opacity).toBe('0.6');
   });
 });
+
+describe('states decided by attributes', () => {
+  /** Draw a hover group holding a member, set its props as properties, and read the member's base. */
+  async function memberColour(action: 'none' | 'hover' | 'focus' | 'away') {
+    if (action === 'none') {
+      await page.mouse.move(799, 599);
+      await page.evaluate(`(async () => {
+        document.documentElement.removeAttribute('style');
+        document.body.innerHTML = '<we-text id="group" style="display:block;padding:40px"><we-text id="member">M</we-text><button id="b">b</button></we-text><we-text id="outside">O</we-text>';
+        const group = document.getElementById('group');
+        group.hoverGroup = true;
+        const member = document.getElementById('member');
+        member.color = 'rgb(10, 20, 30)';
+        member.groupHoverProps = { color: 'rgb(162, 70, 46)' };
+        await member.updateComplete;
+        await group.updateComplete;
+      })()`);
+    }
+    if (action === 'hover') await page.hover('#group', { position: { x: 5, y: 5 } });
+    if (action === 'away') await page.mouse.move(799, 599);
+    if (action === 'focus') await page.evaluate(`document.getElementById('b').focus()`);
+    await page.waitForTimeout(50);
+    return page.evaluate(
+      `getComputedStyle(document.getElementById('member').shadowRoot.querySelector('[part=base]')).color`,
+    );
+  }
+
+  it('lights a member while its group is under the pointer or holds focus, not only while it is', async () => {
+    expect(await memberColour('none')).toBe('rgb(10, 20, 30)');
+    // On the group's padding, nowhere near the member itself.
+    expect(await memberColour('hover')).toBe('rgb(162, 70, 46)');
+    expect(await memberColour('away')).toBe('rgb(10, 20, 30)');
+    expect(await memberColour('focus')).toBe('rgb(162, 70, 46)');
+  });
+
+  it("draws the current item in the theme's selected roles, or its own current bag, and says so", async () => {
+    const read = (setup: string) =>
+      page.evaluate(`(async () => {
+        document.documentElement.style.setProperty('--we-role-selected', 'rgb(1, 2, 3)');
+        document.documentElement.style.setProperty('--we-role-on-selected', 'rgb(4, 5, 6)');
+        document.body.innerHTML = '<we-text id="c">C</we-text>';
+        const el = document.getElementById('c');
+        ${setup}
+        await el.updateComplete;
+        const cs = getComputedStyle(el.shadowRoot.querySelector('[part=base]'));
+        return { bg: cs.backgroundColor, color: cs.color, aria: el.getAttribute('aria-current') };
+      })()`);
+    expect(await read('el.current = true;')).toEqual({ bg: 'rgb(1, 2, 3)', color: 'rgb(4, 5, 6)', aria: 'true' });
+    expect(await read("el.current = true; el.currentProps = { bg: 'rgb(7, 8, 9)' };")).toMatchObject({
+      bg: 'rgb(7, 8, 9)',
+    });
+    expect(await read('')).toMatchObject({ aria: null });
+  });
+});

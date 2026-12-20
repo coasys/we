@@ -14,7 +14,11 @@ import type {
   ZIndexValue,
 } from '@we/tokens';
 
-export type ElementState = 'hover' | 'focus' | 'active' | 'disabled';
+/**
+ * The conditions a state bag applies under: the element's own pointer, focus, press and disabled,
+ * its hover group's (`groupHover`, see `hoverGroup`) and its being the current one (`current`).
+ */
+export type ElementState = 'groupHover' | 'hover' | 'current' | 'focus' | 'active' | 'disabled';
 export type Display =
   | 'block'
   | 'inline'
@@ -450,6 +454,29 @@ export interface DesignSystemProps {
   activeProps?: Partial<DesignSystemProps>;
   focusProps?: Partial<DesignSystemProps>;
   disabledProps?: Partial<DesignSystemProps>;
+
+  /**
+   * Marks this element as a hover group: while the pointer is anywhere on it, or keyboard focus is
+   * anywhere inside it, the `groupHoverProps` of the elements inside it apply. A comment that shows
+   * its reply button when you are over the comment, not only over the button's own row.
+   */
+  hoverGroup?: boolean;
+  /**
+   * What changes while the nearest `hoverGroup` around this element is under the pointer or holds
+   * keyboard focus. The same shape as `hoverProps`, answering for an ancestor instead of the element
+   * itself: `{ opacity: '0', groupHoverProps: { opacity: '1' } }` reveals an affordance on its row.
+   * It never needs JavaScript state (`local.pointerOnRow`) to say it.
+   */
+  groupHoverProps?: Partial<DesignSystemProps>;
+  /**
+   * This element is the current one of a set: the chosen row of a list, the page a nav item leads
+   * to, the day picked in a calendar. Says so to assistive technology (`aria-current`), and draws
+   * it in the theme's `selected` fill and `onSelected` words unless `currentProps` says otherwise,
+   * so what "chosen" looks like is the theme's to decide, once, for every list.
+   */
+  current?: boolean;
+  /** What changes while `current` is true (or `aria-current` is set). Replaces the theme's look. */
+  currentProps?: Partial<DesignSystemProps>;
 
   /**
    * Values that take over from this width up — the responsive axis.
