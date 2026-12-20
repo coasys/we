@@ -75,6 +75,9 @@ describe('lookLiterals', () => {
     expect(on({ border: '1px solid border' })).toEqual([]);
     expect(on({ shadow: '0 2px 12px rgb(0 0 0 / 0.12)' })).toEqual(['shadow=0 2px 12px rgb(0 0 0 / 0.12)']);
     expect(on({ shadow: 'md' })).toEqual([]);
+    // Every step and side of the theme's shadow scale is the theme's: `top` casts upward.
+    for (const step of ['xs', 'xxl', 'left', 'right', 'top', 'bottom', 'glow', 'none'])
+      expect(on({ shadow: step })).toEqual([]);
     expect(on({ transition: 'opacity 200ms ease' })).toEqual(['transition=opacity 200ms ease']);
     expect(on({ transition: 'opacity var(--we-transition-100)' })).toEqual([]);
   });
@@ -111,6 +114,55 @@ describe('lookLiterals', () => {
       'mdUpProps.p=12px',
     ]);
   });
+  it('reports a colour written out, alone or in a shorthand', () => {
+    expect(
+      on({
+        bg: '#f4f1ea',
+        color: 'rgb(58, 54, 47)',
+        ring: '0 0 0 2px #fff',
+        border: '1px solid #e2ddd3',
+        borderColor: 'oklch(70% 0.1 250)',
+        hoverProps: { bg: 'hsl(40 30% 90%)' },
+      }),
+    ).toEqual([
+      'bg=#f4f1ea',
+      'color=rgb(58, 54, 47)',
+      'ring=0 0 0 2px #fff',
+      'border=1px solid #e2ddd3',
+      'borderColor=oklch(70% 0.1 250)',
+      'hoverProps.bg=hsl(40 30% 90%)',
+    ]);
+  });
+
+  it("leaves a colour that is the theme's alone: a role, a palette position, a variable, a mix of them", () => {
+    expect(
+      on({
+        bg: 'surface-sunken',
+        color: 'text-muted',
+        ring: '0 0 0 2px accent',
+        border: '1px solid border',
+        borderColor: 'blue-500',
+      }),
+    ).toEqual([]);
+    expect(on({ bg: 'var(--we-role-page)', color: 'color-mix(in oklch, accent 40%, transparent)' })).toEqual([]);
+  });
+
+  it("reports a colour written out in a shape's marks", () => {
+    expect(
+      on(
+        {
+          marks: [
+            { d: 'M0 0H10', stroke: '#c0392b' },
+            { r: 4, fill: 'rgb(0 0 0 / 0.5)' },
+            { r: 2, fill: 'accent', stroke: 'currentColor' },
+          ],
+        },
+        'we-shape',
+      ),
+    ).toEqual(['marks.0.stroke=#c0392b', 'marks.1.fill=rgb(0 0 0 / 0.5)']);
+    expect(on({ marks: { $: 'local.marks' } }, 'we-shape')).toEqual([]);
+  });
+
   it('reports the focus colour worn outside a focus state, and not inside one', () => {
     expect(
       on({

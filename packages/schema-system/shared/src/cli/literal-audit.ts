@@ -24,7 +24,10 @@
  *   reaches it.
  * - A weight that is not a step of the weight scale (`fontWeight: 600` as a number, `650`), a face
  *   that is not one of the theme's (`base`, `heading`, `mono`), an opacity other than 0 or 1, a
- *   border wider than a hairline, a shadow that is not a token, a transition with its own duration.
+ *   border wider than a hairline, a shadow that is not a step of the theme's shadow scale, a
+ *   transition with its own duration.
+ * - A colour written out (hex, `rgb()`, `oklch()` and the rest) in `bg`, `color`, `ring`, a border,
+ *   or a shape's marks, where a role, a palette position or a colour the theme names belongs.
  * - The same values written in raw CSS, in `styles`.
  *
  * Widths and heights on layout boxes are layout and are not reported; nor are percentages, `fr`,
