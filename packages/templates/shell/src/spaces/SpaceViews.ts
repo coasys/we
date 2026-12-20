@@ -49,11 +49,11 @@ const viewStatus: SchemaNode = {
 
 const viewRow: SchemaNode = {
   type: 'Row',
-  props: { ay: 'center', ax: 'between', gap: '300', py: '200' },
+  props: { ay: 'center', ax: 'between', gap: 'peers', py: 'item' },
   children: [
     {
       type: 'Row',
-      props: { gap: '300', ay: 'center' },
+      props: { gap: 'peers', ay: 'center' },
       children: [
         {
           type: '$if',
@@ -113,7 +113,7 @@ const viewRow: SchemaNode = {
         { type: 'we-icon', props: { name: { $: 'view.icon' }, size: '500' } },
         {
           type: 'Column',
-          props: { gap: '100' },
+          props: { gap: 'tight' },
           children: [
             { type: 'we-text', props: { variant: 'label' }, children: [{ $: 'view.name' }] },
             {
@@ -128,11 +128,11 @@ const viewRow: SchemaNode = {
     },
     {
       type: 'Row',
-      props: { gap: '400', ay: 'center' },
+      props: { gap: 'group', ay: 'center' },
       children: [
         {
           type: 'Column',
-          props: { gap: '100', ax: 'center' },
+          props: { gap: 'tight', ax: 'center' },
           children: [
             { type: 'we-text', props: { variant: 'footnote', color: 'text-faint' }, children: ['For me'] },
             {
@@ -155,7 +155,7 @@ const viewRow: SchemaNode = {
         },
         {
           type: 'Column',
-          props: { gap: '100', ax: 'center' },
+          props: { gap: 'tight', ax: 'center' },
           children: [
             { type: 'we-text', props: { variant: 'footnote', color: 'text-faint' }, children: ['For everyone'] },
             {
@@ -198,7 +198,7 @@ const draggableRow: SchemaNode = {
  */
 const noViewsNotice: SchemaNode = {
   type: 'Column',
-  props: { gap: '200', p: '400', bg: 'surface', r: '300', border: '1px solid border' },
+  props: { gap: 'related', p: '400', bg: 'surface', r: '300', border: '1px solid border' },
   children: [
     { type: 'we-text', props: { variant: 'label' }, children: ['Views'] },
     {
@@ -213,11 +213,11 @@ const noViewsNotice: SchemaNode = {
 
 const viewsCard: SchemaNode = {
   type: 'Column',
-  props: { gap: '200', p: '400', bg: 'surface', r: '300', border: '1px solid border' },
+  props: { gap: 'related', p: '400', bg: 'surface', r: '300', border: '1px solid border' },
   children: [
     {
       type: 'Column',
-      props: { gap: '100' },
+      props: { gap: 'tight' },
       children: [
         { type: 'we-text', props: { variant: 'label' }, children: ['Views'] },
         {
@@ -263,7 +263,12 @@ const viewsCard: SchemaNode = {
         condition: { $: 'count(filter(weApp.spaces.spaceFeatures[space.id].views, { enabled: false }))' },
         then: {
           type: 'Column',
-          props: { gap: '200', pt: '300', mt: '200', borderTop: '1px solid border' },
+          props: {
+            gap: 'related',
+            /* pinned: no family: space under a divider */ pt: '300',
+            mt: '200',
+            borderTop: '1px solid border',
+          },
           children: [
             sectionLabel({ label: 'Not in this space' }),
             {
@@ -300,7 +305,7 @@ export const slotSelect: SchemaNode = {
 
 const slotRow: SchemaNode = {
   type: 'Row',
-  props: { ay: 'center', ax: 'between', gap: '300', py: '200' },
+  props: { ay: 'center', ax: 'between', gap: 'peers', py: 'item' },
   children: [{ type: 'we-text', children: [{ $: 'slot.label' }] }, slotSelect],
 };
 
@@ -323,11 +328,11 @@ const slotsCard: SchemaNode = {
     },
     then: {
       type: 'Column',
-      props: { gap: '200', p: '400', bg: 'surface', r: '300', border: '1px solid border' },
+      props: { gap: 'related', p: '400', bg: 'surface', r: '300', border: '1px solid border' },
       children: [
         {
           type: 'Column',
-          props: { gap: '100' },
+          props: { gap: 'tight' },
           children: [
             { type: 'we-text', props: { variant: 'label' }, children: ['Default views'] },
             {
@@ -353,7 +358,7 @@ const slotsCard: SchemaNode = {
 
 export const spaceViewsSection: SchemaNode = {
   type: 'Column',
-  props: { gap: '400' },
+  props: { gap: 'group' },
   children: [
     {
       type: '$if',

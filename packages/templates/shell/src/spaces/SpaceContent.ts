@@ -146,7 +146,7 @@ const choose: SchemaProp = {
 /** The search and the switch between the tree and a plain list. */
 const toolbar: SchemaNode = {
   type: 'Row',
-  props: { gap: '200', ay: 'center', width: '100%' },
+  props: { gap: 'related', ay: 'center', width: '100%' },
   children: [
     {
       type: 'we-input',
@@ -292,7 +292,7 @@ const connected = (r: string, how: string): SchemaNode => ({
   props: {
     variant: 'bare',
     width: '100%',
-    gap: '200',
+    gap: 'related',
     ay: 'center',
     py: '150',
     px: '100',
@@ -364,7 +364,7 @@ const inspector: SchemaNode = {
                 },
                 {
                   type: 'Row',
-                  props: { gap: '100', ay: 'center', minWidth: '0' },
+                  props: { gap: 'tight', ay: 'center', minWidth: '0' },
                   children: [
                     {
                       type: 'we-text',
@@ -417,7 +417,7 @@ const inspector: SchemaNode = {
             condition: { $: `(${CHOSEN}.$replies ?? 0) > 0` },
             then: {
               type: 'Row',
-              props: { gap: '100', ay: 'center', color: 'text-muted' },
+              props: { gap: 'tight', ay: 'center', color: 'text-muted' },
               children: [
                 { type: 'we-icon', props: { name: 'chat-teardrop-text', size: 'xs' } },
                 {
@@ -435,7 +435,11 @@ const inspector: SchemaNode = {
             condition: { $: `${ABOVE} || count(${under(CHOSEN)}) > 0` },
             then: {
               type: 'Column',
-              props: { gap: '0', borderTop: '1px solid border', pt: '200' },
+              props: {
+                gap: '0',
+                borderTop: '1px solid border',
+                /* pinned: no family: space under a divider */ pt: '200',
+              },
               children: [
                 {
                   type: 'we-text',
@@ -491,7 +495,7 @@ export const spaceContentSection: SchemaNode = {
         condition: { $: WIDE },
         then: {
           type: 'Grid',
-          props: { template: 'minmax(0, 1.3fr) minmax(0, 1fr)', gap: '300', ay: 'start', width: '100%' },
+          props: { template: 'minmax(0, 1.3fr) minmax(0, 1fr)', gap: 'peers', ay: 'start', width: '100%' },
           children: [listing, inspector],
         },
         else: listing,

@@ -25,7 +25,7 @@ export const spaceGateInitialize: SchemaNode = gatePrompt({
   children: [
     {
       type: 'Column',
-      props: { width: '100%', maxWidth: '400px', gap: '300' },
+      props: { width: '100%', maxWidth: '400px', gap: 'peers' },
       children: [
         {
           type: 'Row',

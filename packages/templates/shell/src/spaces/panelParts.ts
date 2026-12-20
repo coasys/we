@@ -49,11 +49,11 @@ export function cardHead(opts: CardHeadOptions): SchemaNode {
     children: [
       {
         type: 'Column',
-        props: { gap: '50', flex: '1', minWidth: '0' },
+        props: { gap: 'lines', flex: '1', minWidth: '0' },
         children: [
           {
             type: 'Row',
-            props: { gap: '200', ay: 'center', wrap: true },
+            props: { gap: 'related', ay: 'center', wrap: true },
             children: [words([opts.title], { variant: 'title', tag: 'h3' }), ...(opts.tag ? [opts.tag] : [])],
           },
           ...(opts.sub ? [words([opts.sub], { variant: 'caption', lineHeight: '1.45' })] : []),
@@ -126,13 +126,13 @@ export function pill(label: Content, opts: { icon?: SchemaProp; tone?: SchemaPro
 export function fold(key: string, label: Content, body: SchemaNode[]): SchemaNode {
   return {
     type: 'Column',
-    props: { gap: '200', width: '100%' },
+    props: { gap: 'related', width: '100%' },
     children: [
       {
         type: 'we-button',
         props: {
           variant: 'bare',
-          gap: '200',
+          gap: 'related',
           ax: 'start',
           ay: 'center',
           px: '150',
@@ -150,7 +150,10 @@ export function fold(key: string, label: Content, body: SchemaNode[]): SchemaNod
       },
       {
         type: '$if',
-        props: { condition: { $: `local.${key}` }, then: { type: 'Column', props: { gap: '200' }, children: body } },
+        props: {
+          condition: { $: `local.${key}` },
+          then: { type: 'Column', props: { gap: 'related' }, children: body },
+        },
       },
     ],
   };
@@ -162,7 +165,13 @@ export function fold(key: string, label: Content, body: SchemaNode[]): SchemaNod
 export function foldCard(key: string, label: Content, body: SchemaNode[]): SchemaNode {
   return {
     type: 'Column',
-    props: { border: '1px solid border', r: '500', px: '300', py: '150', width: '100%' },
+    props: {
+      border: '1px solid border',
+      r: '500',
+      /* pinned: no family: fold box inset, not a surface */ px: '300',
+      py: '150',
+      width: '100%',
+    },
     children: [fold(key, label, body)],
   };
 }
@@ -179,7 +188,7 @@ export function cardRow(
   return {
     type: 'Row',
     props: {
-      gap: '300',
+      gap: 'peers',
       ay: 'center',
       px: '150',
       py: '0.5625rem',

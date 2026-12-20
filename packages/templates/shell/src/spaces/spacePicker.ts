@@ -19,7 +19,13 @@ export const ADDABLE = 'weApp.bundles.socialDnaHere';
 /** One entry: what it is, what it would add, and Add or Added. */
 const entryRow: SchemaNode = {
   type: 'Row',
-  props: { gap: '300', ay: 'center', py: '300', borderBottom: '1px solid border', minWidth: '0' },
+  props: {
+    gap: 'peers',
+    ay: 'center',
+    /* pinned: no family: taller than a list row */ py: '300',
+    borderBottom: '1px solid border',
+    minWidth: '0',
+  },
   children: [
     {
       type: 'Column',
@@ -36,7 +42,7 @@ const entryRow: SchemaNode = {
     },
     {
       type: 'Column',
-      props: { gap: '100', flex: '1', minWidth: '0' },
+      props: { gap: 'tight', flex: '1', minWidth: '0' },
       children: [
         { type: 'we-text', props: { fontWeight: 'medium' }, children: [{ $: 'dna.name' }] },
         {
@@ -69,7 +75,7 @@ const entryRow: SchemaNode = {
         condition: { $: 'dna.installed' },
         then: {
           type: 'Row',
-          props: { gap: '100', ay: 'center', color: 'text-muted' },
+          props: { gap: 'tight', ay: 'center', color: 'text-muted' },
           children: [
             { type: 'we-icon', props: { name: 'check', size: 'sm' } },
             { type: 'we-text', props: { variant: 'footnote' }, children: ['In this space'] },
@@ -111,7 +117,7 @@ export function libraryPicker(options: { shelf: string; title: string; hint: str
         children: [
           {
             type: 'Row',
-            props: { gap: '300', ay: 'center', p: '300', r: '300', border: '1px dashed border' },
+            props: { gap: 'peers', ay: 'center', p: '300', r: '300', border: '1px dashed border' },
             children: [
               { type: 'we-icon', props: { name: 'books', color: 'text-muted' } },
               {
@@ -163,7 +169,12 @@ export function libraryPickerModal(options: { shelf: string; title: string; open
           },
           {
             type: 'Row',
-            props: { ax: 'between', ay: 'center', gap: '300', pt: '300' },
+            props: {
+              ax: 'between',
+              ay: 'center',
+              gap: 'peers',
+              /* pinned: no family: space above footer actions */ pt: '300',
+            },
             children: [
               {
                 type: 'we-button',

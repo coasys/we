@@ -218,7 +218,7 @@ const agreementFields: SchemaNode = {
     condition: { $: 'spaceSettings.canAdministerCurrentSpace' },
     then: {
       type: 'Column',
-      props: { gap: '300', width: '100%' },
+      props: { gap: 'peers', width: '100%' },
       children: [
         { type: 'we-divider' },
         // The same fields a workflow's step shows in the Workflows editor — see `stepRequirementFields`.
@@ -332,7 +332,13 @@ const SEMANTIC_LABEL =
 
 const stateRow: SchemaNode = {
   type: 'Row',
-  props: { gap: '300', ay: 'center', width: '100%', py: '300', borderBottom: '1px solid border' },
+  props: {
+    gap: 'peers',
+    ay: 'center',
+    width: '100%',
+    /* pinned: no family: list row taller than item */ py: '300',
+    borderBottom: '1px solid border',
+  },
   children: [
     /*
       The colour as a *fill*, which is what it is.
@@ -363,11 +369,11 @@ const stateRow: SchemaNode = {
     },
     {
       type: 'Column',
-      props: { gap: '100', flex: '1' },
+      props: { gap: 'tight', flex: '1' },
       children: [
         {
           type: 'Row',
-          props: { gap: '200', ay: 'center', wrap: true },
+          props: { gap: 'related', ay: 'center', wrap: true },
           children: [
             { type: 'we-text', props: { fontWeight: '600' }, children: [{ $: 'state.name' }] },
             {

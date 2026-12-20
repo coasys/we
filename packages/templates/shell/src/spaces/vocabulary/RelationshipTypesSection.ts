@@ -69,7 +69,7 @@ export const createModal: SchemaNode = formModal({
     }),
     {
       type: 'Row',
-      props: { gap: '300', width: '100%', wrap: true },
+      props: { gap: 'peers', width: '100%', wrap: true },
       children: [
         labelled('Icon', {
           type: 'we-icon-picker',
@@ -89,11 +89,11 @@ export const createModal: SchemaNode = formModal({
     },
     {
       type: 'Row',
-      props: { gap: '300', ay: 'center', ax: 'between', width: '100%' },
+      props: { gap: 'peers', ay: 'center', ax: 'between', width: '100%' },
       children: [
         {
           type: 'Column',
-          props: { gap: '100' },
+          props: { gap: 'tight' },
           children: [
             { type: 'we-text', props: { variant: 'label' }, children: ['Direction matters'] },
             {
@@ -138,10 +138,10 @@ export const createModal: SchemaNode = formModal({
 export const kindRow: SchemaNode = {
   type: 'Row',
   props: {
-    gap: '300',
+    gap: 'peers',
     ay: 'center',
     width: '100%',
-    py: '300',
+    /* pinned: no family: list row taller than item */ py: '300',
     borderBottom: '1px solid border',
   },
   children: [
@@ -154,11 +154,11 @@ export const kindRow: SchemaNode = {
     },
     {
       type: 'Column',
-      props: { gap: '100', flex: '1' },
+      props: { gap: 'tight', flex: '1' },
       children: [
         {
           type: 'Row',
-          props: { gap: '200', ay: 'center', wrap: true },
+          props: { gap: 'related', ay: 'center', wrap: true },
           children: [
             { type: 'we-text', props: { fontWeight: '600' }, children: [{ $: 'kind.name' }] },
             {

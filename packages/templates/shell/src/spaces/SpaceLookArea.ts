@@ -267,7 +267,7 @@ const shelfGroup = (label: string, items: string, as: string, card: SchemaNode, 
     condition: { $: `(${when}) && count(${items}) > 0` },
     then: {
       type: 'Column',
-      props: { gap: '200', width: '100%' },
+      props: { gap: 'related', width: '100%' },
       children: [
         words([label], { fontSize: '100', fontWeight: 'semibold', color: 'text-muted' }),
         grid(items, as, card),
@@ -288,12 +288,17 @@ const libraryDialog = (shelf: 'templates' | 'themes', title: string, groups: Sch
         { type: 'we-text', props: { variant: 'heading-sm' }, children: [title] },
         {
           type: 'Column',
-          props: { gap: '400', maxHeight: '60vh', overflowY: 'auto', width: '100%' },
+          props: { gap: 'group', maxHeight: '60vh', overflowY: 'auto', width: '100%' },
           children: groups,
         },
         {
           type: 'Row',
-          props: { ax: 'between', ay: 'center', gap: '300', pt: '300' },
+          props: {
+            ax: 'between',
+            ay: 'center',
+            gap: 'peers',
+            /* pinned: no family: space above an action row */ pt: '300',
+          },
           children: [
             {
               type: 'we-button',
@@ -373,7 +378,7 @@ function personalRow(opts: {
     [
       {
         type: 'Column',
-        props: { gap: '50', flex: '1', minWidth: '0' },
+        props: { gap: 'lines', flex: '1', minWidth: '0' },
         children: [
           words([opts.label], { fontSize: '200', fontWeight: 'semibold' }),
           words(
@@ -457,7 +462,7 @@ const justForYouCard = panelCard({
 /** The Look area's body. */
 export const spaceLookArea: SchemaNode = {
   type: 'Column',
-  props: { gap: '300', width: '100%' },
+  props: { gap: 'peers', width: '100%' },
   $localState: { lookLibrary: { type: 'string', initial: '' } },
   children: [templatesCard, themesCard, justForYouCard],
 };

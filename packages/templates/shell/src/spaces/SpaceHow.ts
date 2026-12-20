@@ -163,7 +163,7 @@ function chipWithCard(trigger: ChipOptions, body: SchemaNode[]): SchemaNode {
               bg: 'surface-raised',
               r: '500',
               p: '300',
-              gap: '200',
+              gap: 'related',
               width: '260px',
               shadow: 'lg',
               border: '1px solid border',
@@ -182,7 +182,7 @@ function settingRow(name: string, sub: Content, control: SchemaNode, divided: bo
     [
       {
         type: 'Column',
-        props: { gap: '50', flex: '1', minWidth: '0' },
+        props: { gap: 'lines', flex: '1', minWidth: '0' },
         children: [
           words([name], { fontSize: '200', fontWeight: 'semibold' }),
           words([sub], { fontSize: '100', color: 'text-muted', lineHeight: '1.4' }),
@@ -197,7 +197,12 @@ function settingRow(name: string, sub: Content, control: SchemaNode, divided: bo
 
 /** A note where a card has nothing to list yet. */
 const nothingYet = (text: string): SchemaNode =>
-  words([text], { fontSize: '100', color: 'text-muted', py: '200', px: '150' });
+  words([text], {
+    fontSize: '100',
+    color: 'text-muted',
+    /* pinned: no family: empty-note inset */ py: '200',
+    px: '150',
+  });
 
 // ─── Record types ──────────────────────────────────────────────────────────────
 
@@ -230,7 +235,7 @@ const recordTypeRow: SchemaNode = cardRow(
     },
     {
       type: 'Column',
-      props: { gap: '50', flex: '1', minWidth: '0' },
+      props: { gap: 'lines', flex: '1', minWidth: '0' },
       children: [
         words([{ $: 'rt.name' }], { fontSize: '200', fontWeight: 'semibold', truncate: true }),
         {
@@ -326,7 +331,7 @@ const STEP_TONE =
 function flowBox(children: SchemaNode[]): SchemaNode {
   return {
     type: 'Column',
-    props: { gap: '100', p: '300', r: '500', bg: 'page', border: '1px solid border', width: '100%', minWidth: '0' },
+    props: { gap: 'tight', p: '300', r: '500', bg: 'page', border: '1px solid border', width: '100%', minWidth: '0' },
     children,
   };
 }
@@ -335,7 +340,7 @@ function flowBox(children: SchemaNode[]): SchemaNode {
 function flowTop(name: SchemaNode, count: Content): SchemaNode {
   return {
     type: 'Row',
-    props: { gap: '200', ay: 'start', width: '100%' },
+    props: { gap: 'related', ay: 'start', width: '100%' },
     children: [
       { type: 'Row', props: { flex: '1', minWidth: '0' }, children: [name] },
       words([count], { fontSize: '100', color: 'text-faint', flexShrink: '0' }),
@@ -369,7 +374,7 @@ const flowCard: SchemaNode = flowBox([
   ),
   {
     type: 'Column',
-    props: { pt: '200', pb: '50' },
+    props: { /* pinned: no family: space above a step path */ pt: '200', pb: '50' },
     children: [stepPath({ items: { $: STEPS }, label: { $: 'step.label' }, tone: { $: STEP_TONE } })],
   },
   {
@@ -405,7 +410,7 @@ const tasksCard: SchemaNode = {
       ),
       {
         type: 'Column',
-        props: { pt: '200', pb: '50' },
+        props: { /* pinned: no family: space above a step path */ pt: '200', pb: '50' },
         children: [
           stepPath({ items: { $: TASK_STATES }, as: 'state', label: { $: 'state.name' }, tone: { $: STATE_TONE } }),
         ],
@@ -432,7 +437,7 @@ const flowsCard: SchemaNode = panelCard({
         condition: { $: 'local.flow || local.workflowEdit' },
         then: {
           type: 'Column',
-          props: { gap: '300', width: '100%', minWidth: '0' },
+          props: { gap: 'peers', width: '100%', minWidth: '0' },
           children: [
             {
               type: 'we-button',
@@ -449,7 +454,7 @@ const flowsCard: SchemaNode = panelCard({
         },
         else: {
           type: 'Column',
-          props: { gap: '200', width: '100%' },
+          props: { gap: 'related', width: '100%' },
           children: [
             { type: '$each', props: { items: { $: FLOWS }, as: 'flow' }, children: [flowCard] },
             tasksCard,
@@ -597,7 +602,7 @@ const connectionsList: SchemaNode = {
     condition: { $: 'local.connectionsOpen' },
     then: {
       type: 'Column',
-      props: { gap: '0', width: '100%', pb: '200' },
+      props: { gap: '0', width: '100%', /* pinned: no family: space after a list */ pb: '200' },
       children: [
         {
           type: '$each',
@@ -697,7 +702,7 @@ const topicsCard: SchemaNode = panelCard({
 const technicalDetails: SchemaNode = foldCard('howTech', 'Technical details', [
   {
     type: 'Column',
-    props: { gap: '300', width: '100%', pb: '200' },
+    props: { gap: 'peers', width: '100%', /* pinned: no family: space after a list */ pb: '200' },
     $localState: {
       createSignalTypeOpen: { type: 'boolean', initial: false },
       createTaskStateOpen: { type: 'boolean', initial: false },
@@ -715,7 +720,7 @@ const technicalDetails: SchemaNode = foldCard('howTech', 'Technical details', [
 
 const intro: SchemaNode = {
   type: 'Column',
-  props: { gap: '300', width: '100%' },
+  props: { gap: 'peers', width: '100%' },
   children: [
     words(
       [
@@ -766,7 +771,7 @@ export const spaceHowSection: SchemaNode = {
     condition: { $: 'space.id == weApp.spaces.currentDataset.id' },
     then: {
       type: 'Column',
-      props: { gap: '300', width: '100%' },
+      props: { gap: 'peers', width: '100%' },
       $queries: HOW_QUERIES,
       $localState: {
         ...FLOWS_LOCALS,

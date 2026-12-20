@@ -60,7 +60,7 @@ function card(onClick: SchemaProp, children: SchemaNode[], props: Record<string,
 
 const body = (children: SchemaNode[]): SchemaNode => ({
   type: 'Column',
-  props: { p: '400', gap: '200', flex: '1', minWidth: '0' },
+  props: { p: '400', gap: 'related', flex: '1', minWidth: '0' },
   children,
 });
 
@@ -161,7 +161,7 @@ export function templateCard(e = 'template'): SchemaNode {
     body([
       {
         type: 'Row',
-        props: { ax: 'between', ay: 'center', gap: '300' },
+        props: { ax: 'between', ay: 'center', gap: 'peers' },
         children: [text([{ $: `${e}.name` }], { fontWeight: 'medium', truncate: true }), swatches(e)],
       },
       text([{ $: `join(concat(${e}.labels.archetype, ${e}.labels.community), ' · ')` }], {
@@ -188,7 +188,7 @@ export function themeCard(t = 'theme'): SchemaNode {
         {
           type: 'Column',
           theme: { $: `${t}.overrides` },
-          props: { bg: 'page', color: 'text', height: '100%', px: '500', pt: '400', pb: '500', gap: '100' },
+          props: { bg: 'page', color: 'text', height: '100%', px: 'surface', pt: '400', pb: 'surface', gap: 'tight' },
           children: [
             text(['Aa'], { variant: 'heading-xl', fontSize: '900', lineHeight: 'none', tag: 'span' }),
             { type: 'Column', props: { flex: '1' } },
@@ -221,7 +221,7 @@ export function themeCard(t = 'theme'): SchemaNode {
     body([
       {
         type: 'Row',
-        props: { ax: 'between', ay: 'center', gap: '300' },
+        props: { ax: 'between', ay: 'center', gap: 'peers' },
         children: [
           text([{ $: `${t}.name` }], { fontWeight: 'medium', truncate: true }),
           tag({ $: `${t}.mode` }, { border: '1px solid border', bg: 'transparent' }),
@@ -243,7 +243,7 @@ const partPicture = (p: string): SchemaNode => ({
     overflow: 'hidden',
     ax: 'center',
     ay: 'center',
-    p: '500',
+    /* pinned: no family: preview stage */ p: '500',
     position: 'relative',
   },
   children: [
@@ -299,7 +299,7 @@ function modulePartCard(p: string): SchemaNode {
       text([{ $: `${p}.description` }], { fontSize: '200', color: 'text-muted', lines: 2 }),
       {
         type: 'Row',
-        props: { gap: '200', ay: 'center', mt: '100', minWidth: '0' },
+        props: { gap: 'related', ay: 'center', mt: '100', minWidth: '0' },
         children: [
           { type: 'we-icon', props: { name: { $: `${p}.module.icon` }, size: 'sm', color: 'text-faint' } },
           text([{ $: `'Uses ' + ${p}.module.name` }], { variant: 'footnote', color: 'text-muted', truncate: true }),
@@ -317,11 +317,11 @@ function examplePartCard(p: string): SchemaNode {
       text([{ $: `${p}.description` }], { fontSize: '200', color: 'text-muted', lines: 2 }),
       {
         type: 'Row',
-        props: { ax: 'between', ay: 'center', gap: '300', mt: '100' },
+        props: { ax: 'between', ay: 'center', gap: 'peers', mt: '100' },
         children: [
           {
             type: 'Row',
-            props: { gap: '200', ay: 'center', minWidth: '0' },
+            props: { gap: 'related', ay: 'center', minWidth: '0' },
             children: [
               { type: 'Column', props: { width: '8px', height: '8px', r: '100', bg: 'accent', flexShrink: 0 } },
               text([{ $: `${p}.example` }], { variant: 'footnote', color: 'text-muted', truncate: true }),
@@ -329,7 +329,7 @@ function examplePartCard(p: string): SchemaNode {
           },
           {
             type: 'Row',
-            props: { gap: '100', flexShrink: 0 },
+            props: { gap: 'tight', flexShrink: 0 },
             children: [
               {
                 type: '$each',
@@ -350,7 +350,7 @@ export function recordTypeCard(k = 'recordType'): SchemaNode {
     body([
       {
         type: 'Row',
-        props: { gap: '300', ay: 'center' },
+        props: { gap: 'peers', ay: 'center' },
         children: [
           {
             type: 'Column',
@@ -384,8 +384,8 @@ export function recordTypeCard(k = 'recordType'): SchemaNode {
                 props: {
                   ax: 'between',
                   ay: 'center',
-                  gap: '300',
-                  px: '300',
+                  gap: 'peers',
+                  px: 'item',
                   py: '100',
                   borderTop: { $: "index > 0 ? '1px solid border' : 'none'" },
                 },
@@ -438,7 +438,7 @@ export function recordTypeCard(k = 'recordType'): SchemaNode {
 export function packCard(k = 'pack'): SchemaNode {
   const line = (mark: SchemaNode, entry: string, detail: string): SchemaNode => ({
     type: 'Row',
-    props: { gap: '300', ay: 'start' },
+    props: { gap: 'peers', ay: 'start' },
     children: [
       {
         type: 'Column',
@@ -463,11 +463,11 @@ export function packCard(k = 'pack'): SchemaNode {
   });
   return {
     type: 'Column',
-    props: { bg: 'surface', border: '1px solid border', r: '600', p: '500', gap: '400', height: '100%' },
+    props: { bg: 'surface', border: '1px solid border', r: '600', p: 'surface', gap: 'group', height: '100%' },
     children: [
       {
         type: 'Row',
-        props: { gap: '300', ay: 'center' },
+        props: { gap: 'peers', ay: 'center' },
         children: [
           {
             type: 'Column',
@@ -489,7 +489,7 @@ export function packCard(k = 'pack'): SchemaNode {
       text([{ $: `${k}.description` }], { fontSize: '200', color: 'text-muted' }),
       {
         type: 'Column',
-        props: { gap: '300', flex: '1' },
+        props: { gap: 'peers', flex: '1' },
         children: [
           {
             type: '$each',
@@ -558,7 +558,13 @@ const badge = (icon: string, name: string): SchemaNode => ({
 /** Where an item comes from, at the foot of its card: an icon and a line. */
 const fromLine = (icon: string, line: string): SchemaNode => ({
   type: 'Row',
-  props: { gap: '200', ay: 'center', mt: 'auto', pt: '200', minWidth: '0' },
+  props: {
+    gap: 'related',
+    ay: 'center',
+    mt: 'auto',
+    /* pinned: no family: space above a card footer line */ pt: '200',
+    minWidth: '0',
+  },
   children: [
     { type: 'we-icon', props: { name: { $: icon }, size: 'sm', color: 'text-faint' } },
     text([{ $: line }], { variant: 'footnote', color: 'text-muted', truncate: true }),
@@ -570,7 +576,7 @@ function plainCard(x: string, foot: SchemaNode[], onClick?: SchemaProp): SchemaN
   const inner = body([
     {
       type: 'Row',
-      props: { gap: '300', ay: 'center' },
+      props: { gap: 'peers', ay: 'center' },
       children: [badge(`${x}.icon`, `${x}.name`), text([{ $: `${x}.name` }], { fontWeight: 'medium', truncate: true })],
     },
     text([{ $: `${x}.description` }], { fontSize: '200', color: 'text-muted', lines: 3 }),
@@ -617,7 +623,7 @@ export function moduleCard(m = 'module'): SchemaNode {
   return plainCard(m, [
     {
       type: 'Row',
-      props: { gap: '200', wrap: true, mt: '100' },
+      props: { gap: 'related', wrap: true, mt: '100' },
       children: [
         {
           type: '$if',
@@ -648,7 +654,7 @@ export function flowCard(w = 'flow'): SchemaNode {
     body([
       {
         type: 'Row',
-        props: { gap: '300', ay: 'center' },
+        props: { gap: 'peers', ay: 'center' },
         children: [
           badge("'flow-arrow'", `${w}.name`),
           text([{ $: `${w}.name` }], { fontWeight: 'medium', truncate: true }),
@@ -664,7 +670,7 @@ export function flowCard(w = 'flow'): SchemaNode {
       text([{ $: `join(${w}.steps, ' → ')` }], { fontSize: '200', lines: 2 }),
       {
         type: 'Row',
-        props: { gap: '100', wrap: true },
+        props: { gap: 'tight', wrap: true },
         children: [
           {
             type: '$each',
@@ -684,7 +690,7 @@ export function rulesCard(r = 'rules'): SchemaNode {
     body([
       {
         type: 'Row',
-        props: { gap: '300', ay: 'center' },
+        props: { gap: 'peers', ay: 'center' },
         children: [
           badge("'shield-check'", `${r}.name`),
           text([{ $: `${r}.name + ' rules'` }], { fontWeight: 'medium', truncate: true }),

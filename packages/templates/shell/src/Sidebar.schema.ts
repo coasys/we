@@ -99,7 +99,14 @@ const brandSquare: SchemaNode = {
 /** The phone's bar: the mark and a menu glyph as one button called "Menu", the app's name beside it. */
 const menuSquare: SchemaNode = {
   type: 'Row',
-  props: { width: '100%', height: PHONE_BAR, flex: '0 0 auto', ay: 'center', gap: '200', px: '300' },
+  props: {
+    width: '100%',
+    height: PHONE_BAR,
+    flex: '0 0 auto',
+    ay: 'center',
+    gap: 'related',
+    /* pinned: no family: phone bar inset, narrower than bar */ px: '300',
+  },
   children: [
     {
       type: 'we-button',
@@ -107,7 +114,7 @@ const menuSquare: SchemaNode = {
         variant: 'ghost',
         label: 'Menu',
         expanded: { $: 'local.expanded' },
-        gap: '200',
+        gap: 'related',
         px: '200',
         onClick: { $toggleLocal: 'expanded' },
       },

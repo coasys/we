@@ -183,7 +183,7 @@ const memberPills = (props: Record<string, SchemaProp> = {}): SchemaNode => ({
     condition: { $: `count(${MEMBER_ROLES}) > 0` },
     then: {
       type: 'Row',
-      props: { gap: '100', wrap: true, ay: 'center', ...props },
+      props: { gap: 'tight', wrap: true, ay: 'center', ...props },
       children: [{ type: '$each', props: { items: { $: MEMBER_ROLES }, as: 'held' }, children: [rolePill('held')] }],
     },
   },
@@ -245,7 +245,7 @@ const memberWhere: SchemaNode = {
         condition: { $: LAST_SEEN },
         then: {
           type: 'Row',
-          props: { gap: '100', ay: 'center' },
+          props: { gap: 'tight', ay: 'center' },
           children: [
             words(['Last here'], { fontSize: '100', color: 'text-muted' }),
             {
@@ -264,11 +264,11 @@ const memberRow: SchemaNode = cardRow(
     memberFace,
     {
       type: 'Column',
-      props: { gap: '50', flex: '1', minWidth: '0' },
+      props: { gap: 'lines', flex: '1', minWidth: '0' },
       children: [
         {
           type: 'Row',
-          props: { gap: '100', ay: 'baseline', minWidth: '0' },
+          props: { gap: 'tight', ay: 'baseline', minWidth: '0' },
           children: [
             words([{ $: 'member.name' }], { fontSize: '200', fontWeight: 'medium', truncate: true }),
             {
@@ -337,7 +337,7 @@ const membersCard: SchemaNode = panelCard({
 /** One role as a card: its glyph, its name, what it means, and how many hold it. */
 const roleCard: SchemaNode = {
   type: 'Column',
-  props: { gap: '50', p: '300', r: '500', border: '1px solid border', bg: 'page', minWidth: '0' },
+  props: { gap: 'lines', p: '300', r: '500', border: '1px solid border', bg: 'page', minWidth: '0' },
   children: [
     {
       type: 'Column',
@@ -380,7 +380,7 @@ const rolesCard: SchemaNode = panelCard({
   children: [
     {
       type: 'Grid',
-      props: { columns: { $: `${WIDE} ? 4 : 2` }, gap: '200' },
+      props: { columns: { $: `${WIDE} ? 4 : 2` }, gap: 'related' },
       children: [{ type: '$each', props: { items: { $: ROLES }, as: 'role' }, children: [roleCard] }],
     },
     // Carries its own `$if` — see `formModal`.
@@ -439,7 +439,7 @@ function presetCard(opts: {
     children: [
       {
         type: 'Column',
-        props: { gap: '50', width: '100%', ax: 'start' },
+        props: { gap: 'lines', width: '100%', ax: 'start' },
         children: [
           {
             type: 'Column',
@@ -481,7 +481,7 @@ function presetCard(opts: {
 
 const presets: SchemaNode = {
   type: 'Grid',
-  props: { columns: { $: `${WIDE} ? 3 : 1` }, gap: '200', mb: '300' },
+  props: { columns: { $: `${WIDE} ? 3 : 1` }, gap: 'related', mb: '300' },
   children: [
     presetCard({
       key: 'open',
@@ -516,7 +516,7 @@ const presets: SchemaNode = {
  */
 const ruleRow: SchemaNode = {
   type: 'Row',
-  props: { gap: '200', ay: 'start', width: '100%' },
+  props: { gap: 'related', ay: 'start', width: '100%' },
   $localState: { removeOpen: { type: 'boolean', initial: false }, removing: { type: 'boolean', initial: false } },
   children: [
     words([{ $: 'rule.says' }], { fontSize: '200', lineHeight: '1.5', flex: '1', minWidth: '0' }),
@@ -589,7 +589,7 @@ const ruleGroup: SchemaNode = {
     { type: 'Row', props: { minWidth: '0' }, children: [groupWho] },
     {
       type: 'Column',
-      props: { gap: '100', minWidth: '0' },
+      props: { gap: 'tight', minWidth: '0' },
       children: [
         {
           type: '$if',
@@ -599,7 +599,7 @@ const ruleGroup: SchemaNode = {
               type: 'we-button',
               props: {
                 variant: 'bare',
-                gap: '200',
+                gap: 'related',
                 ay: 'center',
                 px: '150',
                 py: '100',
@@ -626,7 +626,7 @@ const ruleGroup: SchemaNode = {
             condition: { $: `!(${FOLDED}) || local.groupOpen` },
             then: {
               type: 'Column',
-              props: { gap: '100' },
+              props: { gap: 'tight' },
               children: [{ type: '$each', props: { items: { $: 'group.rules' }, as: 'rule' }, children: [ruleRow] }],
             },
           },
@@ -669,7 +669,7 @@ const ruleBuilder: SchemaNode = {
   children: [
     {
       type: 'Row',
-      props: { gap: '200', ay: 'center', wrap: true, fontSize: '300' },
+      props: { gap: 'related', ay: 'center', wrap: true, fontSize: '300' },
       children: [
         words(['Only'], { fontSize: '300' }),
         token('ruleWho', { $: WHO_OPTIONS }, 'Who'),
@@ -680,7 +680,7 @@ const ruleBuilder: SchemaNode = {
     },
     {
       type: 'Row',
-      props: { gap: '200', ay: 'start', color: 'text-muted' },
+      props: { gap: 'related', ay: 'start', color: 'text-muted' },
       children: [
         { type: 'we-icon', props: { name: 'info', size: 'xs', mt: '50' } },
         words(
@@ -695,7 +695,7 @@ const ruleBuilder: SchemaNode = {
     },
     {
       type: 'Row',
-      props: { gap: '200', ax: 'end' },
+      props: { gap: 'related', ax: 'end' },
       children: [
         {
           type: 'we-button',
@@ -736,7 +736,7 @@ const rulesBody: SchemaNode = {
           props: {
             gap: '250',
             ay: 'start',
-            px: '300',
+            /* pinned: no family: callout inset */ px: '300',
             py: '250',
             r: '450',
             bg: 'orange-soft',
@@ -796,7 +796,7 @@ const PRESET_NAME =
 /** Folded: one line on where the rules stand. */
 const rulesFolded: SchemaNode = {
   type: 'Row',
-  props: { gap: '200', ay: 'start', color: 'text-muted' },
+  props: { gap: 'related', ay: 'start', color: 'text-muted' },
   children: [
     {
       type: 'we-icon',
@@ -836,7 +836,7 @@ export const spaceRulesSection: SchemaNode = {
         props: {
           variant: 'ghost',
           size: 'sm',
-          gap: '100',
+          gap: 'tight',
           'aria-expanded': { $: 'local.rulesShown' },
           onClick: { $setLocal: 'rulesShown', value: { $: '!local.rulesShown' } },
         },
@@ -876,7 +876,7 @@ const slotRow: SchemaNode = cardRow(
   [
     {
       type: 'Column',
-      props: { gap: '50', flex: '1', minWidth: '0' },
+      props: { gap: 'lines', flex: '1', minWidth: '0' },
       children: [
         words([{ $: 'slot.hint ? slot.hint : slot.slot' }], { fontSize: '200', fontWeight: 'medium' }),
         words([{ $: `${APP_NAME} + ' · ' + slot.slot` }], { fontSize: '100', color: 'text-muted' }),
@@ -940,7 +940,7 @@ export const spacePeopleSection: SchemaNode = {
     condition: { $: 'space.id == weApp.spaces.currentDataset.id' },
     then: {
       type: 'Column',
-      props: { gap: '300', width: '100%' },
+      props: { gap: 'peers', width: '100%' },
       $localState: {
         createRoleOpen: { type: 'boolean', initial: false },
         memberQuery: { type: 'string', initial: '' },

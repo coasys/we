@@ -222,7 +222,13 @@ const APPLIES_LABEL =
 
 const kindRow: SchemaNode = {
   type: 'Row',
-  props: { gap: '300', ay: 'center', width: '100%', py: '300', borderBottom: '1px solid border' },
+  props: {
+    gap: 'peers',
+    ay: 'center',
+    width: '100%',
+    /* pinned: no family: taller than a list row */ py: '300',
+    borderBottom: '1px solid border',
+  },
   children: [
     {
       type: 'we-icon',
@@ -230,11 +236,11 @@ const kindRow: SchemaNode = {
     },
     {
       type: 'Column',
-      props: { gap: '100', flex: '1' },
+      props: { gap: 'tight', flex: '1' },
       children: [
         {
           type: 'Row',
-          props: { gap: '200', ay: 'center', wrap: true },
+          props: { gap: 'related', ay: 'center', wrap: true },
           children: [
             { type: 'we-text', props: { fontWeight: '600' }, children: [{ $: 'kind.name' }] },
             {

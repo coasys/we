@@ -232,7 +232,7 @@ function entry(area: Area, on = `local.area == '${area.key}'`): SchemaNode {
       gap: '250',
       ay: 'center',
       px: '250',
-      py: '200',
+      py: 'item',
       r: '300',
       bg: { $: `${on} ? 'selected' : 'transparent'` },
       hoverProps: { bg: { $: `${on} ? 'selected' : 'item-hover'` } },
@@ -308,7 +308,7 @@ const backHeader: SchemaNode = {
   props: {
     role: 'button',
     tabindex: 0,
-    gap: '200',
+    gap: 'related',
     ay: 'center',
     cursor: 'pointer',
     minWidth: '0',
@@ -349,11 +349,11 @@ const windowButton = (icon: SchemaProp, label: SchemaProp, onClick: SchemaProp):
 const panelTop: SchemaNode = {
   type: 'Row',
   props: {
-    gap: '300',
+    gap: 'peers',
     ay: 'center',
-    pl: '400',
-    pr: '300',
-    py: '300',
+    pl: 'bar',
+    /* pinned: no family: header end inset narrower than bar, to hold a button */ pr: '300',
+    py: 'bar',
     minHeight: '62px',
     flexShrink: '0',
     borderBottom: '1px solid border',
@@ -365,7 +365,7 @@ const panelTop: SchemaNode = {
     },
     {
       type: 'Row',
-      props: { gap: '50', flexShrink: '0' },
+      props: { gap: 'lines', flexShrink: '0' },
       children: [
         // Not on a phone, where the panel is a sheet and has nothing wider to become.
         {
@@ -396,12 +396,12 @@ const SHARED = "space.kind == 'shared'";
  */
 const dangerZone: SchemaNode = {
   type: 'Column',
-  props: { gap: '300', pb: '200' },
+  props: { gap: 'peers', /* pinned: no family: space under a danger zone */ pb: '200' },
   $localState: { removeOpen: { type: 'boolean', initial: false }, removing: { type: 'boolean', initial: false } },
   children: [
     {
       type: 'Row',
-      props: { gap: '200', wrap: true },
+      props: { gap: 'related', wrap: true },
       children: [
         {
           type: 'we-button',
@@ -463,12 +463,12 @@ const AREA_BODIES: Record<string, SchemaNode[]> = {
 /** The open area, by `local.area`. */
 const areaBody: SchemaNode = {
   type: 'Column',
-  props: { gap: '300', width: '100%' },
+  props: { gap: 'peers', width: '100%' },
   children: PANEL_AREAS.map((area): SchemaNode => ({
     type: '$if',
     props: {
       condition: { $: `local.area == '${area.key}'` },
-      then: { type: 'Column', props: { gap: '300', width: '100%' }, children: AREA_BODIES[area.key] },
+      then: { type: 'Column', props: { gap: 'peers', width: '100%' }, children: AREA_BODIES[area.key] },
     },
   })),
 };
@@ -491,12 +491,12 @@ const hero: SchemaNode = {
     },
     {
       type: 'Column',
-      props: { gap: '250', px: '400', pb: '400', mt: '-30px', ax: 'start' },
+      props: { gap: '250', px: 'gutter', pb: '400', mt: '-30px', ax: 'start' },
       children: [
         spaceTile('4rem', { ring: '0 0 0 4px var(--we-role-surface)' }),
         {
           type: 'Column',
-          props: { gap: '100' },
+          props: { gap: 'tight' },
           children: [
             text([{ $: 'space.name' }], { fontSize: '500', fontWeight: 'medium', tag: 'h2' }),
             {
@@ -535,7 +535,7 @@ const inviteRow: SchemaNode = {
     condition: { $: `${INVITE}.shareLink` },
     then: {
       type: 'Row',
-      props: { gap: '200', ay: 'center' },
+      props: { gap: 'related', ay: 'center' },
       children: [
         // A field that only shows the link: its size, corners and centring are the theme's.
         {
@@ -567,11 +567,11 @@ const inviteRow: SchemaNode = {
 /** The hub, where no area is open: the space, the invite, and a tile for each area. */
 const home: SchemaNode = {
   type: 'Column',
-  props: { gap: '300' },
+  props: { gap: 'peers' },
   children: [
     hero,
     inviteRow,
-    { type: 'Grid', props: { columns: 2, gap: '200' }, children: ALL_AREAS.map((area) => tile(area)) },
+    { type: 'Grid', props: { columns: 2, gap: 'related' }, children: ALL_AREAS.map((area) => tile(area)) },
   ],
 };
 
@@ -585,7 +585,7 @@ const overview: SchemaNode = spaceOverview({
 /** What scrolls: the hub or the open area. Fills what is left, and scrolls rather than growing. */
 const scroller = (children: SchemaNode[], props: Record<string, SchemaProp> = {}): SchemaNode => ({
   type: 'Column',
-  props: { flex: '1', minHeight: '0', overflowY: 'auto', gap: '300', p: '400', ...props },
+  props: { flex: '1', minHeight: '0', overflowY: 'auto', gap: 'peers', p: '400', ...props },
   children,
 });
 
@@ -614,7 +614,7 @@ const wide: SchemaNode = {
       props: {
         width: '290px',
         flexShrink: '0',
-        gap: '50',
+        gap: 'lines',
         px: '250',
         py: '350',
         overflowY: 'auto',
@@ -632,7 +632,7 @@ const wide: SchemaNode = {
         {
           type: 'Column',
           props: {
-            gap: '400',
+            gap: 'group',
             width: '100%',
             // A sentence's measure, but Content sets its tree beside the record it chose, which wants more.
             maxWidth: { $: "local.area == 'content' ? '1036px' : '696px'" },
@@ -719,7 +719,7 @@ export function spacePanelBody(id: SchemaProp): SchemaNode {
 /** What the panel says when there is no space to configure. See `SpaceSettingsPanel.schema.ts`. */
 const noSpaceOpen: SchemaNode = {
   type: 'Column',
-  props: { gap: '200', p: '400', m: '400', bg: 'surface', r: '300', border: '1px solid border' },
+  props: { gap: 'related', p: '400', m: '400', bg: 'surface', r: '300', border: '1px solid border' },
   children: [
     text(['No space open'], { variant: 'label' }),
     text(['Open a space and it appears here.'], { variant: 'footnote', color: 'text-faint' }),

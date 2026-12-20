@@ -41,7 +41,7 @@ const MOD_HIDDEN = 'mod.enabled && mod.installed && !mod.visible';
 function rowWords(name: Content, sub: Content, subColor: SchemaProp, hidden: string): SchemaNode {
   return {
     type: 'Column',
-    props: { gap: '50', flex: '1', minWidth: '0' },
+    props: { gap: 'lines', flex: '1', minWidth: '0' },
     children: [
       words([name], {
         fontSize: '200',
@@ -311,11 +311,11 @@ function settingRow(
 ): SchemaNode {
   return {
     type: 'Row',
-    props: { gap: '300', ay: 'center', py: '250', width: '100%', minWidth: '0', ...props },
+    props: { gap: 'peers', ay: 'center', py: '250', width: '100%', minWidth: '0', ...props },
     children: [
       {
         type: 'Column',
-        props: { gap: '50', flex: '1', minWidth: '0' },
+        props: { gap: 'lines', flex: '1', minWidth: '0' },
         children: [
           words([name], { fontSize: '200', fontWeight: 'medium' }),
           words([sub], { fontSize: '100', color: 'text-muted', lineHeight: '1.4' }),
@@ -365,7 +365,7 @@ const aiCard: SchemaNode = {
             condition: { $: `count(${CANDIDATES})` },
             then: {
               type: 'Row',
-              props: { gap: '200', wrap: true, pt: '100' },
+              props: { gap: 'related', wrap: true, pt: '100' },
               children: [
                 {
                   type: '$each',
@@ -409,7 +409,7 @@ const moduleSettingRow: SchemaNode = settingRow(
   },
   {
     type: 'Row',
-    props: { gap: '300', ay: 'center', flexShrink: '0' },
+    props: { gap: 'peers', ay: 'center', flexShrink: '0' },
     children: [
       {
         type: '$if',
@@ -507,7 +507,7 @@ const settingsFold: SchemaNode = foldCard('moduleSettingsOpen', 'Module settings
 
 export const spaceViewsArea: SchemaNode = {
   type: 'Column',
-  props: { gap: '300', width: '100%' },
+  props: { gap: 'peers', width: '100%' },
   $localState: {
     [PICKER]: { type: 'boolean', initial: false },
     moduleSettingsOpen: { type: 'boolean', initial: false },

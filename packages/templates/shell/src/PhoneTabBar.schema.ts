@@ -49,7 +49,7 @@ function tab(opts: { icon: string; label: string; active: string; onClick: Schem
     children: [
       {
         type: 'Column',
-        props: { position: 'relative', width: '100%', ax: 'center', ay: 'center', gap: '100', py: '200' },
+        props: { position: 'relative', width: '100%', ax: 'center', ay: 'center', gap: 'tight', py: 'item' },
         children: [
           {
             type: 'we-icon',

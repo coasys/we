@@ -51,7 +51,7 @@ const glyph = (icon: string): SchemaNode => ({
 /** A row's words: what it is, and what it means. */
 const words = (label: string, says: SchemaNode['children']): SchemaNode => ({
   type: 'Column',
-  props: { flex: '1', minWidth: '0', gap: '50' },
+  props: { flex: '1', minWidth: '0', gap: 'lines' },
   children: [text([label], { fontSize: '200' }), text(says, { fontSize: '100', color: 'text-muted' })],
 });
 
@@ -68,14 +68,25 @@ const toggle = (label: string, key: string): SchemaNode => ({
 /** One row of a card, with a line under it unless it is the last. */
 const cardRow = (children: SchemaNode[], last: boolean): SchemaNode => ({
   type: 'Row',
-  props: { gap: '300', ay: 'center', py: '300', ...(last ? {} : { borderBottom: '1px solid border' }) },
+  props: {
+    gap: 'peers',
+    ay: 'center',
+    /* pinned: no family: taller than a list row: rows of a settings card */ py: '300',
+    ...(last ? {} : { borderBottom: '1px solid border' }),
+  },
   children,
 });
 
 /** A group of rows on a raised card. */
 const card = (children: SchemaNode[]): SchemaNode => ({
   type: 'Column',
-  props: { px: '400', py: '200', r: '600', bg: 'surface', border: '1px solid border' },
+  props: {
+    /* pinned: no family: settings card inset, not a surface */ px: '400',
+    /* pinned: no family: settings card inset, not a surface */ py: '200',
+    r: '600',
+    bg: 'surface',
+    border: '1px solid border',
+  },
   children,
 });
 
@@ -89,7 +100,7 @@ const column = (child: SchemaNode): SchemaNode => ({
 const kinds = card([
   {
     type: 'Row',
-    props: { gap: '300', pt: '200', pb: '100' },
+    props: { gap: 'peers', /* pinned: no family: column-heading row of a card */ pt: '200', pb: '100' },
     children: [
       { type: 'Column', props: { flex: '1' } },
       column(text(['In WE'], { fontSize: '100', color: 'text-faint' })),
@@ -177,7 +188,7 @@ const blocked: SchemaNode = {
         condition: { $: 'local.managing' },
         then: {
           type: 'Column',
-          props: { gap: '200', pb: '300', pl: '46px' },
+          props: { gap: 'related', /* pinned: no family: space after a muted list */ pb: '300', pl: '46px' },
           children: [
             {
               type: '$each',
@@ -189,7 +200,7 @@ const blocked: SchemaNode = {
                   children: [
                     {
                       type: 'Row',
-                      props: { gap: '300', ay: 'center' },
+                      props: { gap: 'peers', ay: 'center' },
                       children: [
                         {
                           type: 'we-avatar',
@@ -251,11 +262,11 @@ const who = card([
 /** The Notifications page of a person's settings. */
 export const notificationsPage: SchemaNode = {
   type: 'Column',
-  props: { gap: '400', maxWidth: '640px' },
+  props: { gap: 'group', maxWidth: '640px' },
   children: [
     {
       type: 'Column',
-      props: { gap: '200' },
+      props: { gap: 'related' },
       children: [
         text(['Notifications'], { tag: 'h2', fontSize: '28px', fontWeight: 'regular' }),
         text(['What you hear about, across all your spaces. Each space can turn itself down from its panel.'], {

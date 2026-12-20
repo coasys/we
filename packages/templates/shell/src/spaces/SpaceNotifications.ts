@@ -38,7 +38,7 @@ const level = ({ value, label, says }: (typeof LEVELS)[number], last: boolean): 
       children: [
         {
           type: 'Column',
-          props: { gap: '50' },
+          props: { gap: 'lines' },
           children: [words([label], { fontSize: '200' }), words([says], { fontSize: '100', color: 'text-muted' })],
         },
       ],
@@ -61,7 +61,7 @@ const mute = ({ value, label }: (typeof MUTES)[number]): SchemaNode => ({
 /** The way out of a mute in force, saying when it ends. */
 const muted: SchemaNode = {
   type: 'Row',
-  props: { gap: '200', ay: 'center', wrap: true },
+  props: { gap: 'related', ay: 'center', wrap: true },
   children: [
     words(['Muted until'], { fontSize: '100', color: 'text-muted' }),
     // The day and the time: a mute for an hour ends at a time, a mute for a week on a day.
@@ -100,7 +100,7 @@ export const spaceNotificationsCard: SchemaNode = {
         ...LEVELS.map((choice, i) => level(choice, i === LEVELS.length - 1)),
         {
           type: 'Row',
-          props: { gap: '200', ay: 'center', pt: '250', borderTop: '1px solid border', wrap: true },
+          props: { gap: 'related', ay: 'center', pt: '250', borderTop: '1px solid border', wrap: true },
           children: [
             words(['Mute for a while'], { fontSize: '200', flex: '1' }),
             {
@@ -108,7 +108,7 @@ export const spaceNotificationsCard: SchemaNode = {
               props: {
                 condition: { $: `${LEVEL}.muted` },
                 then: muted,
-                else: { type: 'Row', props: { gap: '200', wrap: true }, children: MUTES.map(mute) },
+                else: { type: 'Row', props: { gap: 'related', wrap: true }, children: MUTES.map(mute) },
               },
             },
           ],
@@ -143,11 +143,11 @@ export const spaceNotificationsJustForYou: SchemaNode = {
           children: [
             {
               type: 'Row',
-              props: { gap: '300', ay: 'center', py: '150', width: '100%' },
+              props: { gap: 'peers', ay: 'center', py: '150', width: '100%' },
               children: [
                 {
                   type: 'Column',
-                  props: { gap: '50', flex: '1', minWidth: '0' },
+                  props: { gap: 'lines', flex: '1', minWidth: '0' },
                   children: [
                     words(['Notifications'], { fontSize: '200', fontWeight: 'medium' }),
                     words([{ $: `${LEVEL}.muted ? 'Muted for now' : ${LEVEL_SAYS}` }], {
@@ -178,12 +178,16 @@ export const spaceNotificationsJustForYou: SchemaNode = {
                 condition: { $: 'local.changingLevel' },
                 then: {
                   type: 'Column',
-                  props: { gap: '0', pt: '200', borderTop: '1px solid border' },
+                  props: {
+                    gap: '0',
+                    /* pinned: no family: space under a divider */ pt: '200',
+                    borderTop: '1px solid border',
+                  },
                   children: [
                     ...LEVELS.map((choice, i) => level(choice, i === LEVELS.length - 1)),
                     {
                       type: 'Row',
-                      props: { gap: '200', ay: 'center', pt: '250', borderTop: '1px solid border', wrap: true },
+                      props: { gap: 'related', ay: 'center', pt: '250', borderTop: '1px solid border', wrap: true },
                       children: [
                         words(['Mute for a while'], { fontSize: '200', flex: '1' }),
                         {
@@ -191,7 +195,7 @@ export const spaceNotificationsJustForYou: SchemaNode = {
                           props: {
                             condition: { $: `${LEVEL}.muted` },
                             then: muted,
-                            else: { type: 'Row', props: { gap: '200', wrap: true }, children: MUTES.map(mute) },
+                            else: { type: 'Row', props: { gap: 'related', wrap: true }, children: MUTES.map(mute) },
                           },
                         },
                       ],

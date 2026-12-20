@@ -26,7 +26,7 @@ const isPersonal = { $: 'dataset.id == weApp.spaces.personalDataset.id' };
 
 const datasetCard: SchemaNode = {
   type: 'Column',
-  props: { gap: '200', p: '300', bg: 'surface', r: '300', border: '1px solid border' },
+  props: { gap: 'related', p: '300', bg: 'surface', r: '300', border: '1px solid border' },
   $localState: {
     confirmDeleteOpen: { type: 'boolean', initial: false },
     deleting: { type: 'boolean', initial: false },
@@ -34,7 +34,7 @@ const datasetCard: SchemaNode = {
   children: [
     {
       type: 'Row',
-      props: { gap: '200', ay: 'center', wrap: true },
+      props: { gap: 'related', ay: 'center', wrap: true },
       children: [
         {
           type: 'we-icon',
@@ -71,7 +71,7 @@ const datasetCard: SchemaNode = {
     },
     {
       type: 'Row',
-      props: { gap: '200', ay: 'center', wrap: true },
+      props: { gap: 'related', ay: 'center', wrap: true },
       children: [
         {
           type: 'we-button',
@@ -152,7 +152,7 @@ const datasetCard: SchemaNode = {
 
 export const advancedDatasetsSection: SchemaNode = {
   type: 'Column',
-  props: { gap: '300' },
+  props: { gap: 'peers' },
   $localState: { advancedOpen: { type: 'boolean', initial: false } },
   children: [
     {
@@ -172,7 +172,7 @@ export const advancedDatasetsSection: SchemaNode = {
         condition: { $: 'local.advancedOpen' },
         then: {
           type: 'Column',
-          props: { gap: '200' },
+          props: { gap: 'related' },
           children: [
             {
               type: 'we-text',

@@ -23,7 +23,7 @@ const SUMMARY = `${STATUS}.summary`;
 function figure(label: Content, value: Content): SchemaNode {
   return {
     type: 'Row',
-    props: { gap: '300', ay: 'start', py: '0.4375rem', width: '100%', minWidth: '0' },
+    props: { gap: 'peers', ay: 'start', py: '0.4375rem', width: '100%', minWidth: '0' },
     children: [
       words([label], { fontSize: '0.78125rem', color: 'text-muted', flex: '1', minWidth: '0' }),
       // A long value (an error, an address) breaks onto more lines rather than running off.
@@ -43,10 +43,10 @@ const syncCard: SchemaNode = panelCard({
     {
       type: 'Row',
       props: {
-        gap: '300',
+        gap: 'peers',
         ay: 'center',
         width: '100%',
-        pb: '200',
+        /* pinned: no family: space under a summary header */ pb: '200',
         mb: '100',
         // The rows under it only where there are some.
         borderBottom: { $: `${SUMMARY} ? '1px solid border' : '0'` },
@@ -55,7 +55,7 @@ const syncCard: SchemaNode = panelCard({
         statusLight({ tone: { $: TONE }, size: 'lg' }),
         {
           type: 'Column',
-          props: { gap: '50', flex: '1', minWidth: '0' },
+          props: { gap: 'lines', flex: '1', minWidth: '0' },
           children: [
             words([{ $: SYNC_STATE }], { fontSize: '200', fontWeight: 'medium' }),
             words([{ $: SYNC_LINE }], {
@@ -99,11 +99,11 @@ const callsCard: SchemaNode = {
       children: [
         {
           type: 'Row',
-          props: { gap: '300', ay: 'center', width: '100%' },
+          props: { gap: 'peers', ay: 'center', width: '100%' },
           children: [
             {
               type: 'Column',
-              props: { gap: '50', flex: '1', minWidth: '0' },
+              props: { gap: 'lines', flex: '1', minWidth: '0' },
               children: [
                 words(['Route calls through a server'], { fontSize: '200', fontWeight: 'medium' }),
                 words(
@@ -142,7 +142,7 @@ const engineFold: SchemaNode = {
         children: [
           {
             type: 'Column',
-            props: { gap: '0', width: '100%', px: '150', pb: '200' },
+            props: { gap: '0', width: '100%', px: '150', /* pinned: no family: tail space of a fold card */ pb: '200' },
             children: [
               words([{ $: 'group.title' }], {
                 fontSize: '50',
@@ -171,7 +171,12 @@ const logFold: SchemaNode = {
     then: foldCard('logOpen', 'Log', [
       {
         type: 'Column',
-        props: { gap: '200', width: '100%', px: '150', pb: '200' },
+        props: {
+          gap: 'related',
+          width: '100%',
+          px: '150',
+          /* pinned: no family: tail space of a fold card */ pb: '200',
+        },
         children: [logControls, ...logLines],
       },
     ]),
@@ -180,7 +185,7 @@ const logFold: SchemaNode = {
 
 export const spaceAdvancedArea: SchemaNode = {
   type: 'Column',
-  props: { gap: '300', width: '100%' },
+  props: { gap: 'peers', width: '100%' },
   $localState: {
     syncEngineOpen: { type: 'boolean', initial: false },
     logOpen: { type: 'boolean', initial: false },

@@ -22,7 +22,7 @@ function detail(label: string, value: SchemaProp): SchemaNode {
       condition: value,
       then: {
         type: 'Row',
-        props: { gap: '300', ay: 'start', ax: 'between', wrap: true },
+        props: { gap: 'peers', ay: 'start', ax: 'between', wrap: true },
         children: [
           { type: 'we-text', props: { variant: 'footnote', color: 'text-muted' }, children: [label] },
           {
@@ -38,7 +38,7 @@ function detail(label: string, value: SchemaProp): SchemaNode {
 
 const identity: SchemaNode = {
   type: 'Row',
-  props: { gap: '300', ay: 'center' },
+  props: { gap: 'peers', ay: 'center' },
   children: [
     {
       type: 'we-avatar',
@@ -50,7 +50,7 @@ const identity: SchemaNode = {
     },
     {
       type: 'Column',
-      props: { gap: '100' },
+      props: { gap: 'tight' },
       children: [
         {
           type: 'we-text',
@@ -90,11 +90,11 @@ export const hostCredits: SchemaNode = {
     condition: { $: 'weApp.session.hostAccount && !weApp.session.hostAccount.freeAccess' },
     then: {
       type: 'Row',
-      props: { gap: '300', ay: 'center', ax: 'between', bg: 'surface', r: '300', px: '300', py: '200' },
+      props: { gap: 'peers', ay: 'center', ax: 'between', bg: 'surface', r: '300', px: 'item', py: 'item' },
       children: [
         {
           type: 'Row',
-          props: { gap: '200', ay: 'center' },
+          props: { gap: 'related', ay: 'center' },
           children: [
             { type: 'we-icon', props: { name: 'lightning', color: 'text-muted' } },
             { type: 'we-text', props: { variant: 'footnote' }, children: ['Credits remaining'] },
@@ -121,12 +121,12 @@ const advertisedModels: SchemaNode = {
     condition: { $: 'count(weApp.session.host.aiModels)' },
     then: {
       type: 'Column',
-      props: { gap: '200' },
+      props: { gap: 'related' },
       children: [
         { type: 'we-text', props: { variant: 'footnote', color: 'text-muted' }, children: ['AI models offered'] },
         {
           type: 'Row',
-          props: { gap: '200', wrap: true },
+          props: { gap: 'related', wrap: true },
           children: [
             {
               type: '$each',
@@ -146,7 +146,7 @@ const pricing: SchemaNode = {
     condition: { $: 'count(weApp.session.host.rates)' },
     then: {
       type: 'Column',
-      props: { gap: '200' },
+      props: { gap: 'related' },
       children: [
         { type: 'we-text', props: { variant: 'footnote', color: 'text-muted' }, children: ['Rates'] },
         {
@@ -155,7 +155,7 @@ const pricing: SchemaNode = {
           children: [
             {
               type: 'Row',
-              props: { gap: '300', ax: 'between', ay: 'center' },
+              props: { gap: 'peers', ax: 'between', ay: 'center' },
               children: [
                 { type: 'we-text', props: { variant: 'footnote' }, children: [{ $: 'rate.description' }] },
                 {
@@ -178,11 +178,11 @@ export const hostSection: SchemaNode = {
     condition: { $: 'weApp.session.host' },
     then: {
       type: 'Column',
-      props: { gap: '300' },
+      props: { gap: 'peers' },
       children: [
         {
           type: 'Row',
-          props: { gap: '200', ay: 'center' },
+          props: { gap: 'related', ay: 'center' },
           children: [
             { type: 'we-icon', props: { name: 'hard-drives', color: 'text-muted' } },
             { type: 'we-text', props: { fontWeight: 'semibold' }, children: ['Connected to'] },
@@ -194,12 +194,12 @@ export const hostSection: SchemaNode = {
           children: [
             {
               type: 'Column',
-              props: { gap: '300' },
+              props: { gap: 'peers' },
               children: [
                 identity,
                 {
                   type: 'Column',
-                  props: { gap: '100' },
+                  props: { gap: 'tight' },
                   children: [
                     detail('Address', { $: 'weApp.session.host.url' }),
                     detail('Location', { $: 'weApp.session.host.location' }),

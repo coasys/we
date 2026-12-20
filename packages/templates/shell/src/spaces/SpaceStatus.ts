@@ -35,7 +35,7 @@ export const LOG = 'weApp.spaces.spaceLog';
 
 const card = (children: SchemaNode[]): SchemaNode => ({
   type: 'Column',
-  props: { gap: '200', width: '100%', p: '400', bg: 'surface', r: '300', border: '1px solid border' },
+  props: { gap: 'related', width: '100%', p: '400', bg: 'surface', r: '300', border: '1px solid border' },
   children,
 });
 
@@ -57,7 +57,7 @@ const group: SchemaNode = card([
     children: [
       {
         type: 'Row',
-        props: { ax: 'between', ay: 'start', gap: '400', width: '100%' },
+        props: { ax: 'between', ay: 'start', gap: 'group', width: '100%' },
         children: [
           {
             type: 'we-text',
@@ -87,7 +87,7 @@ const LEVELS = [
 /** The sync log's controls: a level to show from, follow or pause, and copy. The panel's Log fold draws them too. */
 export const logControls: SchemaNode = {
   type: 'Row',
-  props: { gap: '200', ay: 'center' },
+  props: { gap: 'related', ay: 'center' },
   children: [
     {
       type: 'we-select',
@@ -158,7 +158,7 @@ export const logLines: SchemaNode[] = [
 const logCard: SchemaNode = card([
   {
     type: 'Row',
-    props: { ax: 'between', ay: 'center', gap: '200', width: '100%', wrap: true },
+    props: { ax: 'between', ay: 'center', gap: 'related', width: '100%', wrap: true },
     children: [{ type: 'we-text', props: { variant: 'label' }, children: ['Log'] }, logControls],
   },
   ...logLines,
@@ -175,7 +175,7 @@ export const spaceStatusSection: SchemaNode = {
     then: footnote("Status isn't available here."),
     else: {
       type: 'Column',
-      props: { gap: '400', width: '100%' },
+      props: { gap: 'group', width: '100%' },
       children: [
         {
           type: '$if',

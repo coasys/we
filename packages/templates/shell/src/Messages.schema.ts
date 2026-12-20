@@ -111,7 +111,7 @@ const FOUND = (c: string) =>
 /** What was said last, and by whom where that needs saying: "You:", or a group's sender by first name. */
 const lastLine = (c: string): SchemaNode => ({
   type: 'Row',
-  props: { gap: '100', ay: 'center', minWidth: '0' },
+  props: { gap: 'tight', ay: 'center', minWidth: '0' },
   children: [
     {
       type: '$if',
@@ -151,7 +151,7 @@ const conversationRow: SchemaNode = withPerson('c.others[0]', [
             type: 'Row',
             props: {
               width: '100%',
-              gap: '300',
+              gap: 'peers',
               px: '250',
               py: '250',
               ay: 'center',
@@ -167,11 +167,11 @@ const conversationRow: SchemaNode = withPerson('c.others[0]', [
               },
               {
                 type: 'Column',
-                props: { flex: '1', minWidth: '0', gap: '50' },
+                props: { flex: '1', minWidth: '0', gap: 'lines' },
                 children: [
                   {
                     type: 'Row',
-                    props: { gap: '200', ay: 'baseline' },
+                    props: { gap: 'related', ay: 'baseline' },
                     children: [
                       text([{ $: NAME_OF('c') }], {
                         flex: '1',
@@ -210,7 +210,7 @@ const requestRow: SchemaNode = withPerson('c.others[0]', [
         type: 'Row',
         props: {
           width: '100%',
-          gap: '300',
+          gap: 'peers',
           px: '250',
           py: '250',
           ay: 'center',
@@ -223,11 +223,11 @@ const requestRow: SchemaNode = withPerson('c.others[0]', [
           face('c.others[0]', '38px'),
           {
             type: 'Column',
-            props: { flex: '1', minWidth: '0', gap: '50' },
+            props: { flex: '1', minWidth: '0', gap: 'lines' },
             children: [
               {
                 type: 'Row',
-                props: { gap: '200', ay: 'baseline' },
+                props: { gap: 'related', ay: 'baseline' },
                 children: [
                   text([{ $: NAME_OF('c') }], { flex: '1', truncate: true, fontSize: '200', fontWeight: 'medium' }),
                   {
@@ -238,7 +238,7 @@ const requestRow: SchemaNode = withPerson('c.others[0]', [
               },
               {
                 type: 'Row',
-                props: { gap: '100', ay: 'center', color: 'warning-text' },
+                props: { gap: 'tight', ay: 'center', color: 'warning-text' },
                 children: [icon('envelope-simple', { size: 'xs' }), text(['Message request'], { fontSize: '200' })],
               },
             ],
@@ -287,7 +287,14 @@ const requestsRow: SchemaNode = {
           children: [
             {
               type: 'Row',
-              props: { width: '100%', gap: '300', px: '250', py: '300', ay: 'center', textAlign: 'left' },
+              props: {
+                width: '100%',
+                gap: 'peers',
+                px: '250',
+                /* pinned: no family: list row taller than item */ py: '300',
+                ay: 'center',
+                textAlign: 'left',
+              },
               children: [
                 iconDisc({
                   icon: 'envelope-simple',
@@ -298,7 +305,7 @@ const requestsRow: SchemaNode = {
                 }),
                 {
                   type: 'Column',
-                  props: { flex: '1', minWidth: '0', gap: '50' },
+                  props: { flex: '1', minWidth: '0', gap: 'lines' },
                   children: [
                     text(['Requests'], { fontSize: '200', fontWeight: 'medium' }),
                     withPerson(`${M}.requests[0].others[0]`, [
@@ -350,7 +357,7 @@ const requestsRow: SchemaNode = {
 
 const noConversations: SchemaNode = {
   type: 'Column',
-  props: { ax: 'center', gap: '200', px: '500', py: '800' },
+  props: { ax: 'center', gap: 'related', /* pinned: no family: empty-state box */ px: '500', py: '800' },
   children: [
     icon('chat-circle', { size: 'xl', color: 'text-faint' }),
     text(['No conversations yet'], { fontSize: '400', fontWeight: 'medium' }),
@@ -368,7 +375,7 @@ const conversationList: SchemaNode = {
     condition: { $: `count(${M}.conversations) > 0` },
     then: {
       type: 'Column',
-      props: { gap: '50' },
+      props: { gap: 'lines' },
       children: [
         { type: '$each', props: { items: { $: `${M}.conversations` }, as: 'c' }, children: [conversationRow] },
       ],
@@ -416,9 +423,9 @@ const personChoice: SchemaNode = withPerson('did', [
             type: 'Row',
             props: {
               width: '100%',
-              gap: '300',
+              gap: 'peers',
               px: '200',
-              py: '200',
+              py: 'item',
               ay: 'center',
               r: '500',
               textAlign: 'left',
@@ -464,7 +471,7 @@ const chosenChip: SchemaNode = withPerson('did', [
 /** A note under the list, with the glyph that says what it is about. */
 const note = (glyph: string, words: string): SchemaNode => ({
   type: 'Row',
-  props: { gap: '200', ay: 'center', color: 'text-muted' },
+  props: { gap: 'related', ay: 'center', color: 'text-muted' },
   children: [icon(glyph, { size: 'xs' }), text([words], { fontSize: '100' })],
 });
 
@@ -487,7 +494,7 @@ const newMessage: SchemaNode = formModal({
   children: [
     {
       type: 'Column',
-      props: { gap: '300' },
+      props: { gap: 'peers' },
       children: [
         {
           type: 'we-input',
@@ -502,7 +509,7 @@ const newMessage: SchemaNode = formModal({
             {
               type: 'Row',
               slot: 'start',
-              props: { gap: '100', ay: 'center', wrap: true },
+              props: { gap: 'tight', ay: 'center', wrap: true },
               children: [
                 text(['To'], { fontSize: '200', color: 'text-muted', pr: '100' }),
                 { type: '$each', props: { items: { $: 'local.chosen' }, as: 'did' }, children: [chosenChip] },
@@ -517,7 +524,7 @@ const newMessage: SchemaNode = formModal({
             condition: { $: `count(${M}.people) > 0` },
             then: {
               type: 'Column',
-              props: { gap: '50', maxHeight: '320px', overflowY: 'auto' },
+              props: { gap: 'lines', maxHeight: '320px', overflowY: 'auto' },
               children: [
                 { type: '$each', props: { items: { $: `${M}.people` }, as: 'did' }, children: [personChoice] },
               ],
@@ -534,7 +541,7 @@ const newMessage: SchemaNode = formModal({
 
 const listHeader: SchemaNode = {
   type: 'Row',
-  props: { ay: 'center', gap: '200', px: '100' },
+  props: { ay: 'center', gap: 'related', px: '100' },
   children: [
     // A phone's page title is larger, with nothing else at the top of the window to say where this is.
     text(['Messages'], { tag: 'h1', flex: '1', fontSize: { $: `${WIDE} ? '500' : '28px'` }, fontWeight: 'medium' }),
@@ -569,13 +576,13 @@ const search: SchemaNode = {
  */
 const listPane = (props: Record<string, SchemaProp>): SchemaNode => ({
   type: 'Column',
-  props: { gap: '300', px: '300', py: '400', ...props },
+  props: { gap: 'peers', /* pinned: no family: pane inset */ px: '300', py: '400', ...props },
   children: [
     listHeader,
     search,
     {
       type: 'Column',
-      props: { gap: '50' },
+      props: { gap: 'lines' },
       children: [
         conversationList,
         {
@@ -621,11 +628,11 @@ const lineActions: SchemaNode = {
       children: [
         {
           type: 'Column',
-          props: { bg: 'surface-raised', r: 'surface', p: '200', gap: '200', shadow: 'lg', minWidth: '200px' },
+          props: { bg: 'surface-raised', r: 'surface', p: '200', gap: 'related', shadow: 'lg', minWidth: '200px' },
           children: [
             {
               type: 'Row',
-              props: { gap: '100', ax: 'center' },
+              props: { gap: 'tight', ax: 'center' },
               children: QUICK_REACTIONS.map((emoji) => ({
                 type: 'we-button',
                 props: {
@@ -673,7 +680,7 @@ const lineActions: SchemaNode = {
 /** A line being changed: its text in a field, Enter to keep the change, Escape to leave it. */
 const editor: SchemaNode = {
   type: 'Column',
-  props: { gap: '200', width: '100%', maxWidth: '520px' },
+  props: { gap: 'related', width: '100%', maxWidth: '520px' },
   children: [
     {
       type: 'we-input',
@@ -710,11 +717,22 @@ const dayHeading: SchemaNode = {
     condition: { $: 'line.newDay' },
     then: {
       type: 'Row',
-      props: { width: '100%', ax: 'center', pt: '300', pb: '200' },
+      props: {
+        width: '100%',
+        ax: 'center',
+        /* pinned: no family: day divider spacing */ pt: '300',
+        /* pinned: no family: day divider spacing */ pb: '200',
+      },
       children: [
         {
           type: 'Row',
-          props: { px: '300', py: '50', r: 'pill', bg: 'surface-raised', color: 'text-muted' },
+          props: {
+            /* pinned: no family: pill inset */ px: '300',
+            py: '50',
+            r: 'pill',
+            bg: 'surface-raised',
+            color: 'text-muted',
+          },
           children: [{ type: 'we-timestamp', props: { value: { $: 'line.sentAt' }, dayLabel: true, fontSize: '50' } }],
         },
       ],
@@ -732,7 +750,7 @@ const runHeading: SchemaNode = {
       [
         {
           type: 'Row',
-          props: { gap: '150', ay: 'baseline', pl: '750', pt: '200' },
+          props: { gap: '150', ay: 'baseline', pl: '750', /* pinned: no family: sender line spacing */ pt: '200' },
           children: [
             text([{ $: 'sender.name' }], { fontSize: '50', fontWeight: 'medium', color: 'text-muted' }),
             {
@@ -758,8 +776,8 @@ const runHeading: SchemaNode = {
 const bubble: SchemaNode = {
   type: 'Column',
   props: {
-    px: '300',
-    py: '200',
+    /* pinned: no family: message bubble inset */ px: '300',
+    /* pinned: no family: message bubble inset */ py: '200',
     r: '500',
     rbl: { $: "!line.mine && line.lastOfRun ? '100' : '500'" },
     rbr: { $: "line.mine && line.lastOfRun ? '100' : '500'" },
@@ -788,7 +806,7 @@ const reactions: SchemaNode = {
     then: {
       type: 'Row',
       props: {
-        gap: '100',
+        gap: 'tight',
         wrap: true,
         mt: '-150',
         px: '200',
@@ -830,7 +848,7 @@ const lineRow: SchemaNode = {
   type: 'Column',
   props: {
     width: '100%',
-    gap: '50',
+    gap: 'lines',
     onMouseEnter: { $setLocal: 'hover', value: { $: 'line.key' } },
     onMouseLeave: {
       $if: { condition: { $: 'local.hover == line.key' }, then: { $setLocal: 'hover', value: '' } },
@@ -904,7 +922,7 @@ const emojiPicker: SchemaNode = {
       children: [
         {
           type: 'Row',
-          props: { bg: 'surface-raised', r: 'surface', p: '200', gap: '100', shadow: 'lg' },
+          props: { bg: 'surface-raised', r: 'surface', p: '200', gap: 'tight', shadow: 'lg' },
           children: COMPOSER_EMOJI.map((emoji) => ({
             type: 'we-button',
             props: {
@@ -924,7 +942,7 @@ const emojiPicker: SchemaNode = {
 /** What to say, and the way to say it: Enter sends, Shift+Enter is left to the field. */
 const composer: SchemaNode = {
   type: 'Row',
-  props: { gap: '200', ay: 'center', px: '500', py: '400' },
+  props: { gap: 'related', ay: 'center', /* pinned: no family: composer inset wider than bar */ px: '500', py: '400' },
   children: [
     {
       type: 'we-input',
@@ -974,12 +992,12 @@ const composer: SchemaNode = {
 /** A request opened: say what it is, and answer it, before anything can be said back. */
 const requestBanner: SchemaNode = {
   type: 'Column',
-  props: { px: '500', py: '400' },
+  props: { /* pinned: no family: banner inset */ px: '500', py: '400' },
   children: [
     {
       type: 'Row',
       props: {
-        gap: '300',
+        gap: 'peers',
         p: '400',
         r: '500',
         bg: 'warning-soft',
@@ -991,7 +1009,7 @@ const requestBanner: SchemaNode = {
         icon('envelope-simple', { color: 'warning-text', size: 'md' }),
         {
           type: 'Column',
-          props: { flex: '1', minWidth: '240px', gap: '100' },
+          props: { flex: '1', minWidth: '240px', gap: 'tight' },
           children: [
             text([{ $: `${FIRST('person.name')} + ' wants to message you'` }], {
               fontSize: '200',
@@ -1003,7 +1021,7 @@ const requestBanner: SchemaNode = {
             }),
             {
               type: 'Row',
-              props: { gap: '200', ax: 'end', pt: '200' },
+              props: { gap: 'related', ax: 'end', /* pinned: no family: space above an action row */ pt: '200' },
               children: [
                 {
                   type: 'we-button',
@@ -1057,7 +1075,14 @@ const conversationHeader = (back: boolean): SchemaNode =>
   withPerson('c.others[0]', [
     {
       type: 'Row',
-      props: { gap: '300', px: '500', py: '300', minHeight: '64px', ay: 'center', borderBottom: '1px solid border' },
+      props: {
+        gap: 'peers',
+        /* pinned: no family: header inset wider than bar */ px: '500',
+        py: 'bar',
+        minHeight: '64px',
+        ay: 'center',
+        borderBottom: '1px solid border',
+      },
       children: [
         ...(back
           ? [
@@ -1122,7 +1147,7 @@ const conversationPane = (props: Record<string, SchemaProp>, back: boolean): Sch
           children: [
             {
               type: 'Column',
-              props: { gap: '100', px: '500', py: '400' },
+              props: { gap: 'tight', /* pinned: no family: page body */ px: '500', py: '400' },
               children: [{ type: '$each', props: { items: { $: `${M}.lines` }, as: 'line' }, children: [lineRow] }],
             },
           ],
@@ -1148,9 +1173,9 @@ const sharedSpaceRow: SchemaNode = {
       type: 'Row',
       props: {
         width: '100%',
-        gap: '300',
+        gap: 'peers',
         px: '200',
-        py: '200',
+        py: 'item',
         r: '400',
         ay: 'center',
         hoverProps: { bg: 'surface-hover' },
@@ -1177,7 +1202,7 @@ const sharedSpaceRow: SchemaNode = {
 const memberRow: SchemaNode = withPerson('did', [
   {
     type: 'Row',
-    props: { gap: '300', px: '200', py: '200', ay: 'center' },
+    props: { gap: 'peers', px: '200', py: 'item', ay: 'center' },
     children: [face('did', '28px'), text([{ $: 'person.name' }], { fontSize: '200', truncate: true })],
   },
 ]);
@@ -1204,11 +1229,11 @@ const detailsPane: SchemaNode = {
         withPerson('c.others[0]', [
           {
             type: 'Column',
-            props: { gap: '500', px: '400', py: '600' },
+            props: { gap: 'region', px: 'gutter', py: '600' },
             children: [
               {
                 type: 'Column',
-                props: { ax: 'center', gap: '200' },
+                props: { ax: 'center', gap: 'related' },
                 children: [
                   {
                     type: '$if',
@@ -1223,7 +1248,7 @@ const detailsPane: SchemaNode = {
                   condition: { $: GROUP('c') },
                   then: {
                     type: 'Column',
-                    props: { gap: '100' },
+                    props: { gap: 'tight' },
                     children: [
                       sectionLabel(['People'], { px: '200' }),
                       { type: '$each', props: { items: { $: 'c.others' }, as: 'did' }, children: [memberRow] },
@@ -1235,7 +1260,7 @@ const detailsPane: SchemaNode = {
                       condition: { $: `count(${SHARED('c.others[0]')}) > 0` },
                       then: {
                         type: 'Column',
-                        props: { gap: '100' },
+                        props: { gap: 'tight' },
                         children: [
                           sectionLabel(['Spaces you share'], { px: '200' }),
                           {
@@ -1251,12 +1276,12 @@ const detailsPane: SchemaNode = {
               },
               {
                 type: 'Column',
-                props: { gap: '200' },
+                props: { gap: 'related' },
                 children: [
                   sectionLabel(['Privacy'], { px: '200' }),
                   {
                     type: 'Row',
-                    props: { gap: '200', px: '200', ay: 'start', color: 'text-muted' },
+                    props: { gap: 'related', px: '200', ay: 'start', color: 'text-muted' },
                     children: [
                       icon('lock-simple', { size: 'xs', mt: '50' }),
                       text(
@@ -1302,7 +1327,7 @@ const detailsPane: SchemaNode = {
 
 const nothingOpen: SchemaNode = {
   type: 'Column',
-  props: { flex: '1', height: '100%', ax: 'center', ay: 'center', gap: '200', p: '600', bg: 'page' },
+  props: { flex: '1', height: '100%', ax: 'center', ay: 'center', gap: 'related', p: '600', bg: 'page' },
   children: [
     icon('chats-circle', { size: 'xl', color: 'text-faint' }),
     text(['Choose a conversation, or start a new one.'], { fontSize: '200', color: 'text-muted' }),
@@ -1311,7 +1336,7 @@ const nothingOpen: SchemaNode = {
 
 const unsupported: SchemaNode = {
   type: 'Column',
-  props: { width: '100%', height: '100%', ax: 'center', ay: 'center', gap: '200', p: '600', bg: 'page' },
+  props: { width: '100%', height: '100%', ax: 'center', ay: 'center', gap: 'related', p: '600', bg: 'page' },
   children: [
     icon('chat-circle-slash', { size: 'xl', color: 'text-faint' }),
     text(['Messages aren’t available on this node yet'], { fontSize: '400', fontWeight: 'medium' }),

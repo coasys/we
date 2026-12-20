@@ -101,7 +101,7 @@ const depthControl: SchemaNode = segmented({
 
 const toolbar: SchemaNode = {
   type: 'Row',
-  props: { ay: 'center', gap: '200' },
+  props: { ay: 'center', gap: 'related' },
   children: [
     depthControl,
     { type: 'Row', props: { flex: '1' } },
@@ -127,7 +127,7 @@ const finder: SchemaNode = {
     condition: { $: 'local.finding' },
     then: {
       type: 'Column',
-      props: { gap: '200' },
+      props: { gap: 'related' },
       $queries: {
         records: {
           entity: { $: 'recordTypes.creatable.map(k, k.value)' },
@@ -250,7 +250,7 @@ const canvas: SchemaNode = {
 /** A dot in each kind's colour and its name, for the kinds on the graph. */
 const key: SchemaNode = {
   type: 'Row',
-  props: { gap: '300', wrap: true, px: '100' },
+  props: { gap: 'peers', wrap: true, px: '100' },
   children: [
     {
       type: '$each',
@@ -258,7 +258,7 @@ const key: SchemaNode = {
       children: [
         {
           type: 'Row',
-          props: { gap: '100', ay: 'center' },
+          props: { gap: 'tight', ay: 'center' },
           children: [
             { type: 'Row', props: { width: '8px', height: '8px', r: 'pill', bg: { $: kindGlyph('kind') } } },
             text(
@@ -279,7 +279,7 @@ const unchosen: SchemaNode = {
     height: '200px',
     ax: 'center',
     ay: 'center',
-    gap: '200',
+    gap: 'related',
     p: '400',
     r: '400',
     border: '1px dashed border',
@@ -293,7 +293,7 @@ const unchosen: SchemaNode = {
 
 const drawn: SchemaNode = {
   type: 'Column',
-  props: { gap: '300' },
+  props: { gap: 'peers' },
   $queries: {
     newest: {
       entity: { $: 'recordTypes.spaceDefined.map(s, s.name)' },
@@ -317,7 +317,7 @@ const drawn: SchemaNode = {
       type: '$if',
       props: {
         condition: { $: START },
-        then: { type: 'Column', props: { gap: '300' }, children: [canvas, key] },
+        then: { type: 'Column', props: { gap: 'peers' }, children: [canvas, key] },
         else: unchosen,
       },
     },
@@ -327,7 +327,7 @@ const drawn: SchemaNode = {
 
 export const spaceGraphSection: SchemaNode = {
   type: 'Column',
-  props: { gap: '300' },
+  props: { gap: 'peers' },
   $localState: {
     depth: { type: 'number', initial: 2 },
     finding: { type: 'boolean', initial: false },

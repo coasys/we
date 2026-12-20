@@ -109,7 +109,7 @@ const pictures: SchemaNode[] = [
   },
   {
     type: 'Row',
-    props: { px: '400', mt: '-500', position: 'relative' },
+    props: { px: 'gutter', mt: '-500', position: 'relative' },
     children: [
       {
         type: '$if',
@@ -148,7 +148,7 @@ const pictures: SchemaNode[] = [
 /** The name and the pencil that opens it for changing, for whoever runs the space. */
 const nameLine: SchemaNode = {
   type: 'Row',
-  props: { gap: '100', ay: 'center', minWidth: '0' },
+  props: { gap: 'tight', ay: 'center', minWidth: '0' },
   children: [
     words([{ $: 'space.name' }], { fontSize: '500', fontWeight: 'medium', tag: 'h2', truncate: true }),
     {
@@ -185,7 +185,7 @@ const nameLine: SchemaNode = {
 /** The name and description as fields, saved together. */
 const aboutEditor: SchemaNode = {
   type: 'Column',
-  props: { gap: '200', width: '100%' },
+  props: { gap: 'related', width: '100%' },
   children: [
     {
       type: 'we-input',
@@ -211,7 +211,7 @@ const aboutEditor: SchemaNode = {
     },
     {
       type: 'Row',
-      props: { gap: '200', ax: 'end' },
+      props: { gap: 'related', ax: 'end' },
       children: [
         {
           type: 'we-button',
@@ -249,7 +249,7 @@ const hero: SchemaNode = {
     ...pictures,
     {
       type: 'Column',
-      props: { gap: '0', px: '400', pt: '250', pb: '400' },
+      props: { gap: '0', px: 'gutter', pt: '250', pb: '400' },
       children: [
         {
           type: '$if',
@@ -364,7 +364,7 @@ const inviteCard: SchemaNode = {
       children: [
         {
           type: 'Row',
-          props: { gap: '200', ay: 'center', width: '100%' },
+          props: { gap: 'related', ay: 'center', width: '100%' },
           children: [
             // A field that only shows the link: its size, corners and centring are the theme's.
             {
@@ -456,7 +456,7 @@ function summaryRow(lead: SchemaNode, title: Content, line: Content, onClick: Sc
       lead,
       {
         type: 'Column',
-        props: { gap: '50', flex: '1', minWidth: '0' },
+        props: { gap: 'lines', flex: '1', minWidth: '0' },
         children: [
           words([title], { fontSize: '200', fontWeight: 'medium', truncate: true }),
           words([line], { fontSize: '100', color: 'text-muted', lines: 2 }),
@@ -544,7 +544,7 @@ const whereItShowsUp: SchemaNode = {
               [
                 {
                   type: 'Column',
-                  props: { gap: '50', flex: '1', minWidth: '0' },
+                  props: { gap: 'lines', flex: '1', minWidth: '0' },
                   children: [
                     words(['Listed on the globe'], { fontSize: '200', fontWeight: 'medium' }),
                     words(['People can find this space on the discovery globe.'], {
@@ -569,7 +569,7 @@ const whereItShowsUp: SchemaNode = {
               [
                 {
                   type: 'Column',
-                  props: { gap: '50', flex: '1', minWidth: '0' },
+                  props: { gap: 'lines', flex: '1', minWidth: '0' },
                   children: [
                     words(['Location'], { fontSize: '200', fontWeight: 'medium' }),
                     words(
@@ -602,7 +602,7 @@ const whereItShowsUp: SchemaNode = {
 export function spaceOverview(opts: OverviewOptions): SchemaNode {
   return {
     type: 'Column',
-    props: { gap: '300', width: '100%' },
+    props: { gap: 'peers', width: '100%' },
     $localState: { leaving: { type: 'boolean', initial: false } },
     children: [
       hero,
@@ -613,7 +613,13 @@ export function spaceOverview(opts: OverviewOptions): SchemaNode {
       whereItShowsUp,
       {
         type: 'Column',
-        props: { border: '1px solid border', r: '500', px: '300', py: '150', width: '100%' },
+        props: {
+          border: '1px solid border',
+          r: '500',
+          /* pinned: no family: fold box inset, not a surface */ px: '300',
+          py: '150',
+          width: '100%',
+        },
         children: [
           fold(
             'leaving',

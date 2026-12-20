@@ -105,9 +105,9 @@ export function activityRow(beside: boolean): SchemaNode {
               type: 'Row',
               props: {
                 width: '100%',
-                gap: '300',
+                gap: 'peers',
                 px: '250',
-                py: '300',
+                /* pinned: no family: list row taller than item */ py: '300',
                 ay: 'start',
                 textAlign: 'left',
                 r: '500',
@@ -132,7 +132,7 @@ export function activityRow(beside: boolean): SchemaNode {
                 }),
                 {
                   type: 'Column',
-                  props: { flex: '1', minWidth: '0', gap: '200' },
+                  props: { flex: '1', minWidth: '0', gap: 'related' },
                   children: [
                     sentence,
                     {
@@ -141,7 +141,10 @@ export function activityRow(beside: boolean): SchemaNode {
                         condition: { $: 'item.text' },
                         then: {
                           type: 'Row',
-                          props: { borderLeft: '200 solid border-strong', pl: '300' },
+                          props: {
+                            borderLeft: '200 solid border-strong',
+                            /* pinned: no family: quote indent beside its rule */ pl: '300',
+                          },
                           children: [
                             text([{ $: 'item.text' }], {
                               fontSize: '200',
@@ -155,7 +158,7 @@ export function activityRow(beside: boolean): SchemaNode {
                     },
                     {
                       type: 'Row',
-                      props: { gap: '200', ay: 'center' },
+                      props: { gap: 'related', ay: 'center' },
                       children: [
                         spaceTile('16px'),
                         text([{ $: 'item.spaceName' }], { fontSize: '100', color: 'text-muted', truncate: true }),
@@ -266,9 +269,9 @@ export function needRow(beside: boolean): SchemaNode {
         type: 'Row',
         props: {
           width: '100%',
-          gap: '300',
+          gap: 'peers',
           px: '250',
-          py: '300',
+          /* pinned: no family: list row taller than item */ py: '300',
           ay: 'start',
           r: '500',
           bg: { $: `${selected} ? 'surface-raised' : 'transparent'` },
@@ -301,7 +304,7 @@ export function needRow(beside: boolean): SchemaNode {
           },
           {
             type: 'Column',
-            props: { flex: '1', minWidth: '0', gap: '200' },
+            props: { flex: '1', minWidth: '0', gap: 'related' },
             children: [
               leaving(
                 {
@@ -310,7 +313,7 @@ export function needRow(beside: boolean): SchemaNode {
                   children: [
                     {
                       type: 'Column',
-                      props: { width: '100%', gap: '200', textAlign: 'left' },
+                      props: { width: '100%', gap: 'related', textAlign: 'left' },
                       children: [
                         needSentence,
                         {
@@ -319,7 +322,10 @@ export function needRow(beside: boolean): SchemaNode {
                             condition: { $: "need.note != ''" },
                             then: {
                               type: 'Row',
-                              props: { borderLeft: '200 solid border-strong', pl: '300' },
+                              props: {
+                                borderLeft: '200 solid border-strong',
+                                /* pinned: no family: quote indent beside its rule */ pl: '300',
+                              },
                               children: [
                                 text([{ $: 'need.note' }], {
                                   fontSize: '200',
@@ -333,7 +339,7 @@ export function needRow(beside: boolean): SchemaNode {
                         },
                         {
                           type: 'Row',
-                          props: { gap: '200', ay: 'center' },
+                          props: { gap: 'related', ay: 'center' },
                           children: [
                             spaceTile('16px', 'need'),
                             text([{ $: 'need.spaceName' }], { fontSize: '100', color: 'text-muted', truncate: true }),
@@ -343,7 +349,7 @@ export function needRow(beside: boolean): SchemaNode {
                                 condition: { $: "need.at != ''" },
                                 then: {
                                   type: 'Row',
-                                  props: { gap: '200', ay: 'center' },
+                                  props: { gap: 'related', ay: 'center' },
                                   children: [
                                     text(['·'], { fontSize: '100', color: 'text-faint' }),
                                     {
@@ -373,7 +379,7 @@ export function needRow(beside: boolean): SchemaNode {
                   condition: { $: "need.kind == 'step'" },
                   then: {
                     type: 'Row',
-                    props: { gap: '200', pt: '100' },
+                    props: { gap: 'related', pt: '100' },
                     children: [
                       leaving(rowButton('Have your say', pressRow(beside, 'need'), true), beside),
                       rowButton('Later', { $invoke: 'weApp.activity.later', args: [{ $: 'need.id' }] }),
@@ -381,7 +387,7 @@ export function needRow(beside: boolean): SchemaNode {
                   },
                   else: {
                     type: 'Row',
-                    props: { gap: '200', pt: '100' },
+                    props: { gap: 'related', pt: '100' },
                     children: [
                       rowButton('Accept', { $invoke: 'weApp.activity.accept', args: [{ $: 'need.id' }] }),
                       rowButton('Can’t', { $invoke: 'weApp.activity.decline', args: [{ $: 'need.id' }] }),
@@ -410,7 +416,13 @@ export function needRow(beside: boolean): SchemaNode {
 /** A group's heading: small capitals, with how many where that is worth saying. */
 const groupHeading = (label: string, count?: string): SchemaNode => ({
   type: 'Row',
-  props: { gap: '200', ay: 'baseline', px: '250', pt: '400', pb: '200' },
+  props: {
+    gap: 'related',
+    ay: 'baseline',
+    px: '250',
+    pt: '400',
+    /* pinned: no family: group heading inset */ pb: '200',
+  },
   children: [
     text([label], {
       color: 'text-faint',
@@ -431,7 +443,7 @@ export function needsGroup(items: string, beside: boolean, heading = true): Sche
       condition: { $: `count(${items}) > 0` },
       then: {
         type: 'Column',
-        props: { gap: '50' },
+        props: { gap: 'lines' },
         children: [
           ...(heading ? [groupHeading('Needs you', `count(${items})`)] : []),
           { type: '$each', props: { items: { $: items }, as: 'need' }, children: [needRow(beside)] },
@@ -443,7 +455,7 @@ export function needsGroup(items: string, beside: boolean, heading = true): Sche
 
 const nothing: SchemaNode = {
   type: 'Column',
-  props: { ax: 'center', gap: '200', px: '500', py: '900' },
+  props: { ax: 'center', gap: 'related', /* pinned: no family: empty-state box */ px: '500', py: '900' },
   children: [
     { type: 'we-icon', props: { name: 'bell', size: 'xl', color: 'text-faint' } },
     text(['Nothing yet'], { fontSize: '400', fontWeight: 'medium' }),
@@ -483,7 +495,7 @@ const spaceFilter: SchemaNode = {
             variant: 'bare',
             height: '1.875rem',
             px: '0.6875rem',
-            gap: '100',
+            gap: 'tight',
             r: 'pill',
             fontSize: '100',
             ay: 'center',
@@ -527,7 +539,7 @@ const spaceFilter: SchemaNode = {
 
 const filters: SchemaNode = {
   type: 'Row',
-  props: { gap: '200', ay: 'center', px: '100', overflowX: 'auto', flexShrink: '0' },
+  props: { gap: 'related', ay: 'center', px: '100', overflowX: 'auto', flexShrink: '0' },
   children: [chip('all', 'All'), chip('needs', 'Needs you'), ...FILTERS.map((f) => chip(f.key, f.label)), spaceFilter],
 };
 
@@ -538,7 +550,7 @@ const group = (label: string, which: string): SchemaNode => ({
     condition: { $: `count(${SHOWN}.filter(i, ${which})) > 0` },
     then: {
       type: 'Column',
-      props: { gap: '50' },
+      props: { gap: 'lines' },
       children: [
         groupHeading(label),
         {
@@ -577,7 +589,7 @@ const list: SchemaNode = {
             },
             then: {
               type: 'Column',
-              props: { ax: 'center', px: '500', py: '800' },
+              props: { ax: 'center', /* pinned: no family: empty-state box */ px: '500', py: '800' },
               children: [
                 text(
                   [
@@ -604,11 +616,11 @@ const replyLine: SchemaNode = {
   children: [
     {
       type: 'Column',
-      props: { gap: '100' },
+      props: { gap: 'tight' },
       children: [
         {
           type: 'Row',
-          props: { gap: '200', ay: 'baseline', pl: '750' },
+          props: { gap: 'related', ay: 'baseline', pl: '750' },
           children: [
             text([{ $: 'person.name' }], { fontSize: '50', fontWeight: 'medium', color: 'text-muted' }),
             {
@@ -619,7 +631,7 @@ const replyLine: SchemaNode = {
         },
         {
           type: 'Row',
-          props: { gap: '300', ay: 'end' },
+          props: { gap: 'peers', ay: 'end' },
           children: [
             {
               type: 'we-avatar',
@@ -634,7 +646,13 @@ const replyLine: SchemaNode = {
             },
             {
               type: 'Column',
-              props: { px: '300', py: '200', r: '500', bg: 'surface-raised', maxWidth: '560px' },
+              props: {
+                /* pinned: no family: message bubble inset */ px: '300',
+                /* pinned: no family: message bubble inset */ py: '200',
+                r: '500',
+                bg: 'surface-raised',
+                maxWidth: '560px',
+              },
               children: [text([{ $: 'reply.text' }], { fontSize: '200', whiteSpace: 'pre-wrap' })],
             },
           ],
@@ -647,7 +665,7 @@ const replyLine: SchemaNode = {
 /** The answer to a step, in the pane: a word under the record, and the vote itself. */
 const answerBox: SchemaNode = {
   type: 'Column',
-  props: { gap: '300', p: '400', r: '600', bg: 'surface', border: '1px solid accent-border' },
+  props: { gap: 'peers', p: '400', r: '600', bg: 'surface', border: '1px solid accent-border' },
   children: [
     text(['Your answer'], { fontSize: '200', fontWeight: 'medium' }),
     {
@@ -661,7 +679,7 @@ const answerBox: SchemaNode = {
     },
     {
       type: 'Row',
-      props: { gap: '200', ay: 'center' },
+      props: { gap: 'related', ay: 'center' },
       children: [
         {
           type: 'we-button',
@@ -718,10 +736,10 @@ const needPane: SchemaNode = {
         {
           type: 'Row',
           props: {
-            gap: '200',
+            gap: 'related',
             ay: 'center',
-            px: '500',
-            py: '300',
+            /* pinned: no family: header inset wider than bar */ px: '500',
+            py: 'bar',
             minHeight: '60px',
             borderBottom: '1px solid border',
           },
@@ -734,7 +752,7 @@ const needPane: SchemaNode = {
                 condition: { $: "need.kind == 'step'" },
                 then: {
                   type: 'Row',
-                  props: { gap: '200', ay: 'center', minWidth: '0' },
+                  props: { gap: 'related', ay: 'center', minWidth: '0' },
                   children: [
                     { type: 'we-icon', props: { name: 'caret-right', size: 'xs', color: 'text-faint' } },
                     text([{ $: 'need.workflowLabel' }], { fontSize: '200', color: 'text-muted', truncate: true }),
@@ -757,7 +775,7 @@ const needPane: SchemaNode = {
         },
         {
           type: 'Column',
-          props: { gap: '400', px: '600', py: '600', maxWidth: '760px' },
+          props: { gap: 'group', px: '600', py: '600', maxWidth: '760px' },
           children: [
             {
               type: 'Row',
@@ -803,7 +821,7 @@ const needPane: SchemaNode = {
             },
             {
               type: 'Column',
-              props: { gap: '400', pt: '400', borderTop: '1px solid border' },
+              props: { gap: 'group', pt: '400', borderTop: '1px solid border' },
               children: [
                 { type: '$each', props: { items: { $: 'need.replies ?? []' }, as: 'reply' }, children: [replyLine] },
                 {
@@ -817,7 +835,7 @@ const needPane: SchemaNode = {
                       children: [
                         {
                           type: 'Column',
-                          props: { gap: '300' },
+                          props: { gap: 'peers' },
                           children: [
                             text(
                               [
@@ -829,7 +847,7 @@ const needPane: SchemaNode = {
                             ),
                             {
                               type: 'Row',
-                              props: { gap: '200' },
+                              props: { gap: 'related' },
                               children: [
                                 rowButton(
                                   'Accept',
@@ -871,10 +889,10 @@ const preview: SchemaNode = {
             {
               type: 'Row',
               props: {
-                gap: '200',
+                gap: 'related',
                 ay: 'center',
-                px: '500',
-                py: '300',
+                /* pinned: no family: header inset wider than bar */ px: '500',
+                py: 'bar',
                 minHeight: '60px',
                 borderBottom: '1px solid border',
               },
@@ -895,7 +913,7 @@ const preview: SchemaNode = {
             },
             {
               type: 'Column',
-              props: { gap: '400', px: '600', py: '600', maxWidth: '760px' },
+              props: { gap: 'group', px: '600', py: '600', maxWidth: '760px' },
               children: [
                 {
                   type: 'Row',
@@ -915,11 +933,11 @@ const preview: SchemaNode = {
                 }),
                 {
                   type: 'Column',
-                  props: { gap: '200', pt: '400', borderTop: '1px solid border' },
+                  props: { gap: 'related', pt: '400', borderTop: '1px solid border' },
                   children: [
                     {
                       type: 'Row',
-                      props: { gap: '200', ay: 'baseline', pl: '750' },
+                      props: { gap: 'related', ay: 'baseline', pl: '750' },
                       children: [
                         text([{ $: 'person.name' }], { fontSize: '50', fontWeight: 'medium', color: 'text-muted' }),
                         {
@@ -930,7 +948,7 @@ const preview: SchemaNode = {
                     },
                     {
                       type: 'Row',
-                      props: { gap: '300', ay: 'start' },
+                      props: { gap: 'peers', ay: 'start' },
                       children: [
                         {
                           type: 'we-avatar',
@@ -949,7 +967,13 @@ const preview: SchemaNode = {
                             condition: { $: 'item.text' },
                             then: {
                               type: 'Column',
-                              props: { px: '300', py: '200', r: '500', bg: 'surface-raised', maxWidth: '560px' },
+                              props: {
+                                /* pinned: no family: message bubble inset */ px: '300',
+                                /* pinned: no family: message bubble inset */ py: '200',
+                                r: '500',
+                                bg: 'surface-raised',
+                                maxWidth: '560px',
+                              },
                               children: [text([{ $: 'item.text' }], { fontSize: '200', whiteSpace: 'pre-wrap' })],
                             },
                             else: text(
@@ -978,7 +1002,7 @@ const preview: SchemaNode = {
         condition: { $: `count(filter(weApp.activity.items, { id: local.selected })) == 0 && !(${NEED_OPEN})` },
         then: {
           type: 'Column',
-          props: { flex: '1', ax: 'center', ay: 'center', gap: '200', p: '600' },
+          props: { flex: '1', ax: 'center', ay: 'center', gap: 'related', p: '600' },
           children: [
             { type: 'we-icon', props: { name: 'cursor-click', size: 'xl', color: 'text-faint' } },
             text(['Choose something to see it here.'], { fontSize: '200', color: 'text-muted' }),
@@ -992,7 +1016,7 @@ const preview: SchemaNode = {
 /** The page's name, and the way to say everything in it has been seen. */
 const heading: SchemaNode = {
   type: 'Row',
-  props: { gap: '200', ay: 'center', px: '100' },
+  props: { gap: 'related', ay: 'center', px: '100' },
   children: [
     text(['Activity'], { tag: 'h1', flex: '1', fontSize: { $: `${WIDE} ? '500' : '28px'` }, fontWeight: 'medium' }),
     {
@@ -1083,8 +1107,8 @@ export const activityTemplate: TemplateSchema = {
                 flexShrink: '0',
                 height: '100%',
                 overflowY: 'auto',
-                gap: '300',
-                px: '300',
+                gap: 'peers',
+                /* pinned: no family: page body */ px: '300',
                 py: '400',
               },
               children: [heading, filters, list],
@@ -1094,7 +1118,14 @@ export const activityTemplate: TemplateSchema = {
         },
         else: {
           type: 'Column',
-          props: { width: '100%', minHeight: '100%', bg: 'page', gap: '300', px: '300', py: '400' },
+          props: {
+            width: '100%',
+            minHeight: '100%',
+            bg: 'page',
+            gap: 'peers',
+            /* pinned: no family: page body */ px: '300',
+            py: '400',
+          },
           children: [heading, filters, list],
         },
       },
@@ -1126,7 +1157,14 @@ export function activityQuickLook(after: SchemaProp[] = []): SchemaNode {
     children: [
       {
         type: 'Row',
-        props: { gap: '200', ay: 'center', px: '400', py: '300', borderBottom: '1px solid border', flexShrink: '0' },
+        props: {
+          gap: 'related',
+          ay: 'center',
+          px: 'bar',
+          py: 'bar',
+          borderBottom: '1px solid border',
+          flexShrink: '0',
+        },
         children: [
           text(['Activity'], { flex: '1', fontSize: '300', fontWeight: 'medium' }),
           {
@@ -1144,7 +1182,14 @@ export function activityQuickLook(after: SchemaProp[] = []): SchemaNode {
       },
       {
         type: 'Column',
-        props: { flex: '1', minHeight: '0', overflowY: 'auto', px: '200', py: '200', gap: '50' },
+        props: {
+          flex: '1',
+          minHeight: '0',
+          overflowY: 'auto',
+          px: '200',
+          /* pinned: no family: list well inset */ py: '200',
+          gap: 'lines',
+        },
         children: [
           needsGroup('weApp.activity.needs', false, false),
           {
@@ -1158,7 +1203,7 @@ export function activityQuickLook(after: SchemaProp[] = []): SchemaNode {
               condition: { $: 'count(weApp.activity.items) + count(weApp.activity.needs) == 0' },
               then: {
                 type: 'Column',
-                props: { ax: 'center', px: '500', py: '700' },
+                props: { ax: 'center', /* pinned: no family: empty-state box */ px: '500', py: '700' },
                 children: [text(['Nothing yet.'], { fontSize: '200', color: 'text-muted' })],
               },
             },
@@ -1167,7 +1212,7 @@ export function activityQuickLook(after: SchemaProp[] = []): SchemaNode {
       },
       {
         type: 'Row',
-        props: { px: '400', py: '300', borderTop: '1px solid border', flexShrink: '0' },
+        props: { px: 'bar', py: 'bar', borderTop: '1px solid border', flexShrink: '0' },
         children: [
           leaving(
             {
@@ -1176,7 +1221,7 @@ export function activityQuickLook(after: SchemaProp[] = []): SchemaNode {
                 variant: 'bare',
                 color: 'accent-text',
                 fontSize: '200',
-                gap: '100',
+                gap: 'tight',
                 ay: 'center',
                 // The page says it has all been seen, as the rail's press always did.
                 onClick: [
