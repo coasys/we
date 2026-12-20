@@ -149,7 +149,7 @@ These fail when a value is on the wrong side, so a converted design stays conver
 - **`pnpm audit:literals`** counts colours, font sizes and paddings written in templates. It gates
   CI, so a template that adds one fails until the value moves to the theme.
 - **`pnpm audit:families`** reports a step where a family names the job (`gap: '300'` where
-  `stack` fits). Use the name, or pin the step with `/* pinned: reason */` before the prop.
+  `peers` fits). Use the name, or pin the step with `/* pinned: reason */` before the prop.
 - **`pnpm audit:roles`** reports a template colour that names a scale position where a role belongs,
   since a scale position cannot follow a theme's pinned roles.
 - **`pnpm audit:surfaces`** reports a sunken surface placed on a ground it cannot be seen against.

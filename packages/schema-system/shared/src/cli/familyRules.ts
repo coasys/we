@@ -3,8 +3,8 @@
  * where a family names the same value, so the step could say what it is for instead of how big it
  * is. See family-audit.ts for the rule and the ratchet.
  *
- * "Fits" is an exact match with a family's default: `gap: '300'` is what `stack` resolves to when no
- * theme speaks, so writing `stack` (or `inline`, or whichever names the job) changes nothing today
+ * "Fits" is an exact match with a family's default: `gap: '300'` is what `peers` resolves to when no
+ * theme speaks, so writing `peers` (or `related`, or whichever names the job) changes nothing today
  * and lets a theme move it tomorrow. A step no family matches (`gap: '250'`) is a legitimate step
  * and not reported. Which family is right is the job, which only the author knows: the finding
  * lists every family with that value, and the author picks one, or pins the step.
