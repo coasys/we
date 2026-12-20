@@ -47,6 +47,55 @@ describe('a draft theme measured from a design', () => {
     });
   });
 
+  it('names the room the design keeps restating by its job, on two readings or more', () => {
+    const spaced = pickTokens({
+      ...reading,
+      gaps: [
+        { across: false, gap: 4, lines: true, icon: false },
+        { across: false, gap: 4, lines: true, icon: false },
+        { across: true, gap: 6, lines: false, icon: true },
+        { across: true, gap: 6, lines: false, icon: true },
+        { across: true, gap: 12, lines: false, icon: false },
+        { across: true, gap: 12, lines: false, icon: false },
+        { across: false, gap: 16, lines: false, icon: false },
+        { across: false, gap: 16, lines: false, icon: false },
+        // Once is one place's habit: not taken.
+        { across: false, gap: 40, lines: false, icon: false },
+      ],
+      insets: [
+        { kind: 'item', x: 14, y: 10, even: true, fill: null },
+        { kind: 'item', x: 14, y: 10, even: true, fill: null },
+        { kind: 'bar', x: 24, y: 12, even: true, fill: null },
+        { kind: 'bar', x: 24, y: 12, even: true, fill: null },
+        { kind: 'gutter', x: 32, y: 0, even: true, fill: null },
+        { kind: 'gutter', x: 32, y: 0, even: true, fill: null },
+        { kind: 'box', x: 20, y: 20, even: true, fill: 'rgb(28, 30, 36)' },
+        { kind: 'box', x: 20, y: 20, even: true, fill: 'rgb(28, 30, 36)' },
+        // A filled box that is not the surface is some other thing's inset.
+        { kind: 'box', x: 8, y: 8, even: true, fill: 'rgb(99, 102, 241)' },
+        { kind: 'box', x: 8, y: 8, even: true, fill: 'rgb(99, 102, 241)' },
+      ],
+    });
+    expect(spaced.tokens).toMatchObject({
+      '--we-theme-lines-gap': '4px',
+      '--we-theme-tight-gap': '6px',
+      '--we-theme-inline-gap': '12px',
+      '--we-theme-stack-gap': '16px',
+      '--we-theme-surface-padding': '20px',
+      '--we-theme-item-padding-x': '14px',
+      '--we-theme-item-padding-y': '10px',
+      '--we-theme-bar-padding-x': '24px',
+      '--we-theme-bar-padding-y': '12px',
+      '--we-theme-gutter': '32px',
+    });
+    expect(spaced.report.find((line: string) => line.startsWith('column gaps'))).toContain('40px (1)');
+  });
+
+  it('takes no family from a design that shows each spacing once', () => {
+    const once = pickTokens({ ...reading, gaps: [{ across: true, gap: 12, lines: false, icon: false }], insets: [] });
+    expect(Object.keys(once.tokens).filter((k) => /gap|padding|gutter/.test(k))).toEqual([]);
+  });
+
   it('writes them as a stylesheet the tokens reader takes', () => {
     const css = tokensCss(picked, 'design.html');
     expect(css).toContain('color-scheme: dark;');

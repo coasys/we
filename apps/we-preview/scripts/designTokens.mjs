@@ -13,7 +13,19 @@ export function sample() {
   const visible = (el, cs, box) =>
     box.width > 0 && box.height > 0 && cs.visibility !== 'hidden' && cs.display !== 'none' && Number(cs.opacity) > 0;
   const clear = (c) => !c || c === 'transparent' || /^rgba\([^)]*,\s*0\)$/.test(c) || /\/\s*0\)$/.test(c);
-  const out = { fills: [], words: [], borders: [], controls: [], fields: [], shadows: [], headings: [], code: [] };
+  const out = {
+    fills: [],
+    words: [],
+    borders: [],
+    controls: [],
+    fields: [],
+    shadows: [],
+    headings: [],
+    code: [],
+    gaps: [],
+    insets: [],
+  };
+  const px = (v) => Math.round(parseFloat(v) || 0);
   for (const el of document.body.querySelectorAll('*')) {
     const cs = getComputedStyle(el);
     const box = el.getBoundingClientRect();
@@ -69,6 +81,38 @@ export function sample() {
         border: bordered ? cs.borderTopColor : null,
         fill: clear(cs.backgroundColor) ? null : cs.backgroundColor,
       });
+    /*
+      Room between things, by what it separates: a row's or a column's gap, and whether its children
+      are lines of words alone or an icon beside words. Named into families in pickTokens.
+    */
+    const kids = [...el.children].filter((k) => k.getBoundingClientRect().width > 0);
+    if (/flex|grid/.test(cs.display) && kids.length > 1) {
+      const across = cs.display.includes('flex')
+        ? !cs.flexDirection.startsWith('column')
+        : cs.gridTemplateColumns.split(' ').length > 1;
+      const gap = px(across ? cs.columnGap : cs.rowGap);
+      if (gap > 0)
+        out.gaps.push({
+          across,
+          gap,
+          lines: !across && kids.every((k) => k.children.length === 0 && k.textContent.trim() !== ''),
+          icon: across && kids.length <= 3 && kids.some((k) => k.matches('svg, img, i, [class*=icon]')),
+        });
+    }
+    // Insets, by what is inset: a row of a list, a bar along an edge, the page's sides, a filled box.
+    const inset = { x: px(cs.paddingLeft), y: px(cs.paddingTop), even: cs.paddingLeft === cs.paddingRight };
+    if (inset.x || inset.y) {
+      const kind = el.matches('li, [role=listitem], [role=menuitem], [role=option], [role=row], nav a, td, th')
+        ? 'item'
+        : el.matches('header, footer, [role=toolbar], [role=banner]')
+          ? 'bar'
+          : el.matches('main, [role=main]')
+            ? 'gutter'
+            : !clear(cs.backgroundColor) && (parseFloat(radius) > 0 || bordered)
+              ? 'box'
+              : null;
+      if (kind) out.insets.push({ kind, ...inset, fill: clear(cs.backgroundColor) ? null : cs.backgroundColor });
+    }
     if (cs.boxShadow && cs.boxShadow !== 'none') out.shadows.push(cs.boxShadow);
     if (/^H[1-3]$/.test(el.tagName)) out.headings.push(cs.fontFamily);
     if (el.matches('code, pre, kbd, samp')) out.code.push(cs.fontFamily);
@@ -189,6 +233,35 @@ export function pickTokens(s) {
   const inputRadius = tally(s.fields.map((f) => [f.radius, 1]))[0]?.[0];
   if (inputRadius) tokens['--we-theme-input-radius'] = inputRadius;
 
+  /*
+    Spacing families, from the room the design keeps restating for the same job. Taken only on two
+    or more readings, since one is a habit of one place, not the design's; the rest is reported. A
+    group or region gap is not guessed: both are column gaps like a stack's, told apart only by what
+    is inside, so the column gaps by count are in the report for a person to name.
+  */
+  const mode = (values) => {
+    const [best] = tally(values.map((v) => [v, 1]));
+    return best && best[1] >= 2 ? best[0] : undefined;
+  };
+  const length = (n) => (n === undefined ? undefined : `${n}px`);
+  const gaps = s.gaps ?? [];
+  const insets = s.insets ?? [];
+  const families = {
+    '--we-theme-lines-gap': mode(gaps.filter((g) => g.lines).map((g) => g.gap)),
+    '--we-theme-tight-gap': mode(gaps.filter((g) => g.icon).map((g) => g.gap)),
+    '--we-theme-inline-gap': mode(gaps.filter((g) => g.across && !g.icon).map((g) => g.gap)),
+    '--we-theme-stack-gap': mode(gaps.filter((g) => !g.across && !g.lines).map((g) => g.gap)),
+    '--we-theme-surface-padding': mode(
+      insets.filter((i) => i.kind === 'box' && i.fill === surface && i.x === i.y).map((i) => i.x),
+    ),
+    '--we-theme-item-padding-x': mode(insets.filter((i) => i.kind === 'item').map((i) => i.x)),
+    '--we-theme-item-padding-y': mode(insets.filter((i) => i.kind === 'item').map((i) => i.y)),
+    '--we-theme-bar-padding-x': mode(insets.filter((i) => i.kind === 'bar').map((i) => i.x)),
+    '--we-theme-bar-padding-y': mode(insets.filter((i) => i.kind === 'bar').map((i) => i.y)),
+    '--we-theme-gutter': mode(insets.filter((i) => i.kind === 'gutter' && i.even).map((i) => i.x)),
+  };
+  for (const [variable, value] of Object.entries(families)) if (value !== undefined) tokens[variable] = length(value);
+
   const scheme = page ? (describeColour(page).lightness < 0.5 ? 'dark' : 'light') : undefined;
 
   const top = (rows, n = 5) =>
@@ -202,6 +275,10 @@ export function pickTokens(s) {
   report.push(`weights by characters: ${top(tally(s.words.map((w) => [w.weight, w.chars])))}`);
   report.push(`control heights: ${top(tally(s.controls.map((c) => [`${Math.round(c.height)}px`, 1])))}`);
   report.push(`shadows: ${top(tally(s.shadows.map((x) => [x, 1])), 3)}`);
+  report.push(
+    `column gaps by count (stack, group, region): ${top(tally(gaps.filter((g) => !g.across).map((g) => [`${g.gap}px`, 1])), 6)}`,
+  );
+  report.push(`row gaps by count: ${top(tally(gaps.filter((g) => g.across).map((g) => [`${g.gap}px`, 1])), 6)}`);
   return { tokens, scheme, report };
 }
 

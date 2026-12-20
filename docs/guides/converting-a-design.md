@@ -7,14 +7,14 @@ you when a value has landed on the wrong side.
 
 ## The split
 
-| Goes in the theme                                     | Goes in the template                             |
-| ----------------------------------------------------- | ------------------------------------------------ |
-| Colours, as role pins                                 | Which components, in what order                  |
-| Spacing, type and radius scale steps                  | Rows, columns, grids and their tracks            |
-| The named gaps (`stackGap`, `surfacePadding`, …)      | Which named gap or step a layout uses            |
-| Type styles: `body`, `title`, `caption`, `label`, …   | Which type role a piece of text takes            |
-| Component heights, paddings, corners, fills, per size | Which component size a control takes             |
-| Fonts, embedded as `data:` URLs                       | Lengths that only describe layout (a rail width) |
+| Goes in the theme                                      | Goes in the template                             |
+| ------------------------------------------------------ | ------------------------------------------------ |
+| Colours, as role pins                                  | Which components, in what order                  |
+| Spacing, type and radius scale steps                   | Rows, columns, grids and their tracks            |
+| The families (`stackGap`, `itemPaddingX`, `gutter`, …) | Which family a layout uses (`gap: 'stack'`)      |
+| Type styles: `body`, `title`, `caption`, `label`, …    | Which type role a piece of text takes            |
+| Component heights, paddings, corners, fills, per size  | Which component size a control takes             |
+| Fonts, embedded as `data:` URLs                        | Lengths that only describe layout (a rail width) |
 
 A template that writes a colour, a font size or a padding is drawing the look itself, so the next
 theme cannot change it. When a template has to write one because the theme has no word for it, that
@@ -55,8 +55,12 @@ pnpm --filter @we/themes theme:from-tokens tokens.css > theme.json
 ```
 
 It opens the page and counts what it sees: fills by area, text colours by characters, a button's
-fill, the faces, the corners. It names each as the WE variable it is used as, and prints what it
-counted on stderr, so a wrong guess is one line of `tokens.css` to correct. `--shot` photographs the
+fill, the faces, the corners, and the room it keeps restating for one job: lines of words, an icon
+and its words, a row, a column, a card's inset, a list row's, a header's, the page's sides. Each
+becomes the family a template names (`stackGap`, `itemPaddingX`, `gutter`), taken only where the
+design shows it twice. Column gaps between groups and regions look alike from outside, so they are
+listed, not named. It names each as the WE variable it is used as, and prints what it counted on
+stderr, so a wrong guess is one line of `tokens.css` to correct. `--shot` photographs the
 page at the size and scale the preview renders at, for the comparison in step 4.
 
 **A screenshot.** Nothing reads one into a theme; measure it instead. `measure.mjs` gives its
