@@ -284,7 +284,7 @@ function subHeader(text: string, icon?: string) {
   if (icon) {
     return {
       type: 'Row',
-      props: { gap: '250', ay: 'center', mb: '-10px' },
+      props: { gap: '250', ay: 'center', mb: '-250' },
       children: [
         { type: 'we-icon', props: { name: icon, size: '900', gradient: 'accent' } },
         { type: 'we-text', props: { variant: 'heading-sm', color: 'accent-text' }, children: [text] },

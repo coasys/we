@@ -603,7 +603,7 @@ const ruleGroup: SchemaNode = {
                 ay: 'center',
                 px: '150',
                 py: '100',
-                ml: '-0.375rem',
+                ml: '-150',
                 ax: 'start',
                 color: 'text-muted',
                 fontSize: '100',

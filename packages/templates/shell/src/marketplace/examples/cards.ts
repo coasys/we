@@ -72,7 +72,7 @@ const swatches = (e: string): SchemaNode => ({
     {
       type: '$each',
       props: { items: { $: `slice(${themesOf(e)}, 0, 3)` }, as: 'swatchTheme' },
-      children: [{ type: 'Column', props: { ml: '-4px' }, children: [swatchDisc('swatchTheme.overrides', '14px')] }],
+      children: [{ type: 'Column', props: { ml: '-100' }, children: [swatchDisc('swatchTheme.overrides', '14px')] }],
     },
   ],
 });

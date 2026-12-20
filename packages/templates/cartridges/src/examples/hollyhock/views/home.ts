@@ -176,7 +176,7 @@ const comingUp: SchemaNode = card(
     'event',
     press(
       go('~/events', '{ id: event.id }'),
-      { width: '100%', gap: '300', py: '200', px: '200', mx: '-8px', r: '400', hoverProps: { bg: 'item-hover' } },
+      { width: '100%', gap: '300', py: '200', px: '200', mx: '-200', r: '400', hoverProps: { bg: 'item-hover' } },
       [
         dateTile(`${whenOf('event')}.startDate`),
         col(
@@ -224,7 +224,7 @@ const hereNow: SchemaNode = card(
     'person',
     press(
       go('~/profile', '{ id: person }'),
-      { width: '100%', gap: '300', py: '150', px: '200', mx: '-8px', r: '400', hoverProps: { bg: 'item-hover' } },
+      { width: '100%', gap: '300', py: '150', px: '200', mx: '-200', r: '400', hoverProps: { bg: 'item-hover' } },
       [
         presentAvatar('person', 'sm'),
         col(

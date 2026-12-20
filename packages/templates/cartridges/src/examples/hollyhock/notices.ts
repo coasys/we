@@ -138,8 +138,8 @@ export function noticeRow(n = 'notice', unseen = `time(${n}.at) > ${SEEN}`): Sch
         row(
           {
             position: 'absolute',
-            right: '-4px',
-            bottom: '-4px',
+            right: '-100',
+            bottom: '-100',
             width: '20px',
             height: '20px',
             r: 'full',

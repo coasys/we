@@ -156,7 +156,7 @@ const question = (words: string, help?: string): SchemaNode[] => [
     letterSpacing: '-0.02em',
     color: 'inherit',
   }),
-  ...(help ? [text([help], { fontSize: '150', lineHeight: '1.4', color: 'inherit', mt: '-6px' })] : []),
+  ...(help ? [text([help], { fontSize: '150', lineHeight: '1.4', color: 'inherit', mt: '-150' })] : []),
 ];
 
 const errorLine: SchemaNode = {

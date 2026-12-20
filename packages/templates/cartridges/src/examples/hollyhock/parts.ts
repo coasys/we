@@ -126,7 +126,7 @@ function gallery(post: string): SchemaNode {
   return when(
     `count(${images}) > 0`,
     row(
-      { gap: '100', height: '280px', r: '500', overflow: 'hidden', mx: '-8px' },
+      { gap: '100', height: '280px', r: '500', overflow: 'hidden', mx: '-200' },
       when(
         `count(${images}) == 1`,
         cell(`first(${images})`),
@@ -503,7 +503,7 @@ export function postCard(post = 'post', opts: { open?: boolean } = {}): SchemaNo
     when(
       `count(local.pinned.filter(l, l.node == ${post}.id)) > 0`,
       row(
-        { gap: '150', ay: 'center', mb: '-8px' },
+        { gap: '150', ay: 'center', mb: '-200' },
         icon('push-pin', { size: 'xs', color: 'accent-text' }),
         t({ fontSize: '100', fontWeight: 'semibold', color: 'accent-text' }, 'Pinned'),
       ),
@@ -1065,7 +1065,7 @@ function messageActions(message: string, room: string): SchemaNode {
   return row(
     {
       position: 'absolute',
-      top: '-14px',
+      top: '-350',
       right: '20px',
       zIndex: 2,
       gap: '50',

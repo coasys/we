@@ -429,7 +429,7 @@ export function reactions(record: string, opts: { size?: 'sm' | 'xs'; add?: bool
                 hoverProps: { borderColor: 'border-hover', color: 'text-muted' },
               },
               icon('smiley', { size: 'sm' }),
-              t({ fontSize: '100', fontWeight: 'bold', mt: '-8px', ml: '-2px' }, '+'),
+              t({ fontSize: '100', fontWeight: 'bold', mt: '-200', ml: '-50' }, '+'),
             ),
             reactionPicker(record),
             { label: 'Add a reaction' },

@@ -137,7 +137,7 @@ export function fold(key: string, label: Content, body: SchemaNode[]): SchemaNod
           ay: 'center',
           px: '150',
           py: '150',
-          ml: '-0.375rem',
+          ml: '-150',
           color: 'text-muted',
           fontSize: '100',
           'aria-expanded': { $: `local.${key}` },

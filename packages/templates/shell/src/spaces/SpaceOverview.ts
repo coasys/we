@@ -109,7 +109,7 @@ const pictures: SchemaNode[] = [
   },
   {
     type: 'Row',
-    props: { px: '400', mt: '-24px', position: 'relative' },
+    props: { px: '400', mt: '-500', position: 'relative' },
     children: [
       {
         type: '$if',

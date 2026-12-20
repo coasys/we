@@ -286,8 +286,8 @@ const phoneBar: SchemaNode = row(
             `page.segment == 'notifications' && ${UNREAD_NOTICES} > 0`,
             row({
               position: 'absolute',
-              top: '-2px',
-              right: '-4px',
+              top: '-50',
+              right: '-100',
               width: '8px',
               height: '8px',
               r: 'full',

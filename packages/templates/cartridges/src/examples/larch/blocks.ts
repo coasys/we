@@ -134,7 +134,7 @@ const front = (asked: string): SchemaNode =>
     { width: '100%', maxWidth: '520px', mx: 'auto' },
     row({ width: '100%', height: '14px', bg: 'accent-active', r: '200', position: 'relative', zIndex: '1' }),
     row(
-      { width: '100%', px: '250', mt: '-6px' },
+      { width: '100%', px: '250', mt: '-150' },
       col(
         { width: '100%', bg: 'accent', color: 'on-accent', px: '450', pt: '34px', mdUpProps: { px: '600' } },
         grid(
@@ -834,7 +834,7 @@ export const book: Block = {
               button(
                 'Who settled it',
                 [set('opened', $('proposal.id')), invoke('workflows.loadMoves', FLOW, $('proposal.id'))],
-                { variant: 'ghost', size: 'sm', icon: 'users', props: { ml: '-10px' } },
+                { variant: 'ghost', size: 'sm', icon: 'users', props: { ml: '-250' } },
               ),
             ),
           ),

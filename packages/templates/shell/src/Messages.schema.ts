@@ -790,7 +790,7 @@ const reactions: SchemaNode = {
       props: {
         gap: '100',
         wrap: true,
-        mt: '-6px',
+        mt: '-150',
         px: '200',
         position: 'relative',
         ax: { $: "line.mine ? 'end' : 'start'" },

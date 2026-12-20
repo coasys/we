@@ -364,7 +364,7 @@ const person = (did: string, host: string): SchemaNode =>
           row(
             {
               position: 'absolute',
-              bottom: '-4px',
+              bottom: '-100',
               left: '50%',
               x: '-50%',
               px: '100',
