@@ -29,6 +29,9 @@ export { sleep };
 /** The prefix of every data directory this starts. See the header. */
 export const DATA_PREFIX = 'we-live-web-';
 
+/** The ad4m universe every test executor runs in (`init --universe`, `run --universe`). */
+const UNIVERSE = 'local';
+
 /** A TCP port free on 127.0.0.1 a moment ago. */
 export function freePort() {
   return new Promise((done, fail) => {
@@ -67,7 +70,10 @@ export async function startExecutor({
   // Kept, not printed: it is only worth reading when something went wrong, and then all of it is.
   const output = [];
 
-  const init = spawnSync(binary, ['init', '--data-path', dataPath], { encoding: 'utf8' });
+  // The `local` universe: its seed needs no bootstrap store gateway (its language-language carries the
+  // other system languages) and names the link server on 127.0.0.1:3456. Without it the executor takes
+  // the build's own universe, whose languages come from a deployed gateway a test must not reach.
+  const init = spawnSync(binary, ['init', '--data-path', dataPath, '--universe', UNIVERSE], { encoding: 'utf8' });
   if (init.status !== 0) {
     rmSync(dataPath, { recursive: true, force: true });
     throw new Error(`ad4m-executor init failed: ${init.stderr || init.error}`);
@@ -75,7 +81,7 @@ export async function startExecutor({
 
   // prettier-ignore
   const child = spawn(binary, [
-    'run', '--app-data-path', dataPath, '--port', String(port),
+    'run', '--app-data-path', dataPath, '--universe', UNIVERSE, '--port', String(port),
     '--admin-credential', adminCredential,
     ...(multiUser ? ['--enable-multi-user', 'true'] : []),
     '--hc-admin-port', String(hcAdminPort), '--hc-app-port', String(hcAppPort),

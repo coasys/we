@@ -15,17 +15,19 @@ A target fills two contracts. The **platform adapter** (`PlatformAdapter`) says 
 
 <details><summary>How it works</summary>
 
-| `PlatformAdapter` member    | Web                                              | Electron, Tauri                                                    |
-| --------------------------- | ------------------------------------------------ | ------------------------------------------------------------------ |
-| the `PlatformPort` members  | `createBrowserPlatform()`                        | `createBrowserPlatform()`, spread by `createDesktopPlatform`       |
-| `platform`, `isDesktop`     | `'web'`, `false`                                 | `'electron'` or `'tauri'`, `true`                                  |
-| `resolveAppUrl(app, isDev)` | the dev server, else `webUrl` or `dist`          | the dev server, else `http://localhost:<portMap[app.id]>`          |
-| `accounts: AccountHost`     | absent                                           | list, create, select, remove, `applySelection`                     |
-| `executor: ExecutorHost`    | absent                                           | `restart`, `chooseFile`; `getSettings`/`setSettings` on Tauri only |
-| `saveFile`                  | absent (the browser's save picker or a download) | the host's save dialog (Electron)                                  |
-| `screenSources`             | absent (the browser's picker)                    | a source list where the OS draws no picker (Electron)              |
+| `PlatformAdapter` member    | Web                                              | Electron, Tauri                                                                  |
+| --------------------------- | ------------------------------------------------ | -------------------------------------------------------------------------------- |
+| the `PlatformPort` members  | `createBrowserPlatform()`                        | `createBrowserPlatform()`, spread by `createDesktopPlatform`                     |
+| `platform`, `isDesktop`     | `'web'`, `false`                                 | `'electron'` or `'tauri'`, `true`                                                |
+| `resolveAppUrl(app, isDev)` | the dev server, else `webUrl` or `dist`          | the dev server, else `http://localhost:<portMap[app.id]>`                        |
+| `accounts: AccountHost`     | absent                                           | list, create, select, remove, `applySelection`                                   |
+| `executor: ExecutorHost`    | absent                                           | `restart`, `chooseFile`, `checkFiles`; `getSettings`/`setSettings` on Tauri only |
+| `saveFile`                  | absent (the browser's save picker or a download) | the host's save dialog (Electron)                                                |
+| `screenSources`             | absent (the browser's picker)                    | a source list where the OS draws no picker (Electron)                            |
 
 `ExecutorHost` holds the arguments of a process that has not started yet, so a change ends with `restart()`. On Electron the settings live in the executor's own config file, and the settings page reaches them through `RuntimeAdminPort.executorConfig`.
+
+`ExecutorHost.checkFiles` lets Settings → Hosting check the TLS certificate, key and SMTP password file before a save writes them and before Verify probes the public URL. A host without it (web) checks nothing. A host with it fails closed: a rejected call, a short answer, an `error`, or a missing `contentOk` for a certificate or key refuses the save or the Verify, with the reason under the field. The public URL is kept in memory while it is typed; only an address Verify's endpoint check accepted goes to storage (`we.hosting.publicUrl`), and a stored value that is not storable (credentials, query) is cleared on load.
 
 </details>
 

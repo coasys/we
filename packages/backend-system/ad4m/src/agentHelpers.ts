@@ -433,17 +433,16 @@ export { FILE_STORAGE_LANGUAGE };
 /**
  * Make sure the file-storage language is installed for this agent.
  *
- * It is not a bootstrap language: the executor only ships the language/agent/perspective/
- * neighbourhood languages, so on a freshly generated agent nothing has ever pulled the
- * file-storage bundle down. `expression.create` does NOT install on demand — it looks the
- * language up in the loaded-runtimes map and fails with `NotFound` — and `expression.get`
- * resolves to null for a missing expression or an unloaded language, and rejects only when the
- * lookup itself fails (`resolveExpressionToDataUri` treats both as no picture), so every avatar, cover image and file
- * block fails until something installs it. `languages.byAddress` is the install trigger
- * (executor-side it calls `language_by_ref`, which fetches + saves the bundle); Flux gets away
- * with never thinking about this because its `createProfile` calls `byAddress` first, which is
- * why running Flux once "fixes" WE. Once installed the bundle is on disk and reloaded at every
- * boot, so this is a one-time cost per agent — repeat calls short-circuit on the loaded check.
+ * The executor installs it with the other system languages when the agent unlocks, and reaches it
+ * by the alias `file-storage`. That install can fail (the bootstrap store is unreachable), and
+ * `expression.create` does NOT install on demand — it looks the language up in the loaded-runtimes
+ * map and fails with `NotFound` — while `expression.get` resolves to null for a missing expression
+ * or an unloaded language, and rejects only when the lookup itself fails
+ * (`resolveExpressionToDataUri` treats both as no picture). So every avatar, cover image and file
+ * block fails until the language loads. `languages.byAddress` is the install trigger (executor-side
+ * it calls `language_by_ref`, which resolves the alias, then fetches and saves the bundle). Once
+ * installed the bundle is on disk and reloaded at every boot, and repeat calls short-circuit on the
+ * loaded check.
  */
 export async function ensureFileStorageLanguage(backendClient: unknown): Promise<void> {
   const client = backendClient as Ad4mClient;
