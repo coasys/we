@@ -33,6 +33,9 @@ export default defineConfig({
   },
   build: {
     target: 'esnext',
+    // `WE_SOURCEMAP=1` writes source maps beside the bundles: the ad4m nightly sets it, so the AD4M
+    // call report of its browser suites names source files and lines. A release build has none.
+    sourcemap: process.env.WE_SOURCEMAP === '1',
     /*
       Above the flat 500 kB default, deliberately.
 
