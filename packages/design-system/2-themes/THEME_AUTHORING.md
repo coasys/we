@@ -334,6 +334,35 @@ solid button) draws one, solid unless `borderStyle` says otherwise. In `sizes` t
 border that is already drawn. A link's type keys set the line it stands on as well as its words, so
 a link in a row is as tall as its own leading, not the text's around it.
 
+A table is three components. `table` is the sheet: its `fill`, its outer `border` and `radius`.
+`table-row` is a row: `height` is the least a row is, `border` and `borderWidth` its divider (under
+every row, in the divider role, unless `borderSides` moves it), `hover.fill` makes rows answer the
+pointer, and `selected` is the chosen row. Its `variants.header` is the header row, whose `fill`,
+`border`, `height` and `type` (the label role unless you swap it, `overline` for capitals) its cells
+inherit, and `variants.stripe.fill` is every other body row: zebra rows are a theme's to turn on,
+and a theme that sets no stripe fill draws none. `table-cell` is a cell: `padding` (a list row's
+`itemPaddingX`/`itemPaddingY` unless set) and the type keys; `borderStyle` with `borderSides: 'x'`
+rules the columns. Its borders collapse as a design's HTML table's do.
+
+```json
+{
+  "components": {
+    "table": { "fill": "surface", "border": "border" },
+    "table-row": {
+      "height": "32px",
+      "hover": { "fill": "item-hover" },
+      "variants": { "header": { "fill": "surface-sunken", "height": "28px", "type": "overline" } }
+    },
+    "table-cell": { "padding": "0 8px" }
+  }
+}
+```
+
+`docked-drawer`, the panel docked beside a page's content, is a surface: `fill`, `border` (on the
+edge facing the content), `shadow` (over the content; none when it pushes the content aside),
+`radius`, `padding`, `gap` and `glass`, and the theme's surface opacity, image and blur. It slides
+on the theme's motion, `motion.durations['300']` and `motion.easings.standard`.
+
 An explicit prop on an element still wins over all of this.
 
 ## 9. Only then, CSS

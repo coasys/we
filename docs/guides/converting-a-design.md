@@ -91,6 +91,39 @@ A design that leaves `line-height` at `normal` (most do, for headings and button
 own leading. Write it `lineHeight: 'font'`: WE's token `'normal'` is 1.5, and a measured pixel leading
 holds only for the face it was measured in.
 
+Things that surprise a first conversion:
+
+- **Spacing that comes with a component.** A `Card` takes its padding, its corners and the gap
+  between its children from the theme (`surfacePadding`, `surfaceRadius`, `surfaceGap`). Set those
+  to the design's card rather than wrapping the card's children in a `Column` with its own gap, or
+  the two add up. A `we-text` set as a `p` keeps `paragraphSpacing` under it, so a gapped column of
+  paragraphs spaces them twice: let either the gap or `paragraphSpacing` do it, not both.
+- **Which borders go where.** A border that belongs to a component's look (a card's edge, a field's
+  outline, a table's row rules) is a theme key on that component. A rule that divides the page's own
+  regions (a sidebar's edge, a line between two columns of a layout) is layout, and goes on the box
+  in the template, with a colour role (`borderColor: 'border'`) and the theme's border width.
+- **Slots.** A component with named slots takes a child that says which slot it fills:
+  `{ "type": "…", "slot": "actions" }` on the child, not a prop on the parent.
+- **Inline SVG.** An icon or SVG sitting in a line of text rests on the baseline and leaves the
+  descender's room under it, a few pixels the design did not have. Put it in a `Row` with
+  `alignItems: 'center'` beside its words, so it sits in a box of its own height.
+- **Charts and drawn shapes.** A chart with data is a `VisChart`. A fixed drawing (a sparkline, a
+  logo mark, a decorative blob) is a `we-shape`, whose marks are paths, circles and rectangles in
+  the shape's own coordinates with colours taken from roles. Copy the design's path data into the
+  marks; keep its colours as roles so a theme can recolour it.
+- **Tables.** A `<table>` is a `we-table` of `we-table-row`s of `we-table-cell`s, not a column of
+  grids: its borders collapse as the design's do and its columns line up by themselves. The header
+  row is `variant: 'header'`, a number's cell `numeric: true`, the chosen row `selected`, and the
+  body rows one `$each` whose child is a row. Column widths are the template's
+  (`columns: ['30px', 'auto', '120px']`); the row height, the cell padding, the header's fill and
+  type, the row rules, stripes and hover are the theme's, under `table`, `table-row` and
+  `table-cell`. A cell spans one column, so a message across the whole table goes outside it.
+- **Side panels.** An inspector or details panel docked to an edge of the page, with nothing dimmed
+  behind it, is a `we-docked-drawer`, not an absolutely placed `Column`: `side`, `open`, and
+  `mode: 'overlay'` over the content's edge (in a `position: 'relative'` box) or `mode: 'push'`
+  beside it (in a `Row`), its width the template's. Its fill, inner border and shadow are the
+  theme's.
+
 ## 4. Compare, and repeat
 
 A fixture names the template, carries the theme and fills the space with sample content (see

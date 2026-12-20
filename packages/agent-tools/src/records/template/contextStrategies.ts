@@ -329,6 +329,11 @@ const COMPONENT_WORDS: Record<string, string[]> = {
   slider: ['we-slider'],
   alert: ['we-alert'],
   skeleton: ['we-skeleton'],
+  table: ['we-table', 'we-table-row', 'we-table-cell'],
+  spreadsheet: ['we-table', 'we-table-row', 'we-table-cell'],
+  drawer: ['we-docked-drawer', 'we-drawer'],
+  inspector: ['we-docked-drawer'],
+  sidebar: ['we-docked-drawer'],
 };
 
 /** Tags a template already uses — the components a change to it is most likely to touch. */
