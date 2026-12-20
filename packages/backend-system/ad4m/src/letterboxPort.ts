@@ -49,7 +49,7 @@ export const DIRECT_MESSAGES_KEY = 'we:direct-messages';
 /**
  * Whether this session offers direct messages at all.
  *
- * Workaround for coasys/ad4m#DM_RUNTIME_PR: an executor without it answers `runtime.inbox` with an
+ * Workaround for coasys/ad4m#2302: an executor without it answers `runtime.inbox` with an
  * empty list rather than refusing it, so `available` cannot tell it from one that carries letters.
  * Off unless switched on here, for a node known to carry them. Delete this, and offer the port
  * everywhere, once the executors WE connects to answer honestly.
