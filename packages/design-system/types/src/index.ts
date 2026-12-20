@@ -189,12 +189,17 @@ export interface DesignSystemProps {
    * and a danger one at once. A template names a step: a number is a fade no theme can reach.
    */
   opacity?: number | OpacityStep | `var(${string})`;
+  /**
+   * `width style colour`. The width may be a step of the border-width scale (`'200 solid accent'` is
+   * 2px, which a theme restates; `'100'` is the hairline), or a length (`1px` is the hairline too).
+   */
   border?: string;
   borderColor?: ColorValue;
   borderTop?: string;
   borderRight?: string;
   borderBottom?: string;
   borderLeft?: string;
+  /** A step of the border-width scale (`'200'` is 2px), or CSS (`'2px 0'`). */
   borderWidth?: string;
   shadow?: ShadowValue;
   ring?: string;

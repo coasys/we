@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 
 import type { animation as animationTokens } from '../src/animation.js';
 import type { border as borderTokens } from '../src/border.js';
+import { borderWidths as borderWidthSteps } from '../src/border.js';
 import type { breakpoint as breakpointTokens } from '../src/breakpoint.js';
 import type { color as colorTokens } from '../src/color.js';
 import { CHROMA_CEILING, RAMP, STATE_STEPS } from '../src/color.js';
@@ -172,6 +173,11 @@ export function generateBorderCSS(_border: typeof borderTokens) {
   /* Border Width */
   /* Themeable: a theme sets --we-theme-border-width to move every stroke at once. */
   --we-border-width: ${THEME_DERIVED_VARIABLES['--we-border-width']};
+
+  /* Border width steps: hundredths of a pixel, 100 the hairline above; a theme restates each. */
+${Object.keys(borderWidthSteps)
+  .map((step) => `  --we-border-width-${step}: ${THEME_DERIVED_VARIABLES[`--we-border-width-${step}`]};`)
+  .join('\n')}
 
   /* Focus ring color — resolves to the focus role, so a theme pinning that role moves the ring
      with it. There is deliberately no separate theme key: two ways to say one thing is how they

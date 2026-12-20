@@ -9,7 +9,7 @@
  * one (`'semibold'`, `'300'`, `'pill'`), a role name for a colour, otherwise raw CSS. Unknown words
  * pass through as CSS, so `'600'` and `'0.02em'` work without a token.
  */
-import { resolveFontFamily } from '@we/design-utils';
+import { resolveBorderWidth, resolveFontFamily } from '@we/design-utils';
 import {
   animation,
   BORDER_SIDE_WORDS,
@@ -199,9 +199,27 @@ function opacityValue(value: string): string | undefined {
   return value.trim() !== '' && Number.isFinite(n) && n >= 0 && n <= 1 ? String(n) : undefined;
 }
 
-/** One step's value: a weight for the weight scale, an opacity for the opacities, a length for the rest. */
+/**
+ * A stroke's width, as written: `px` stays `px`, since a stroke is a stroke at any text size (the
+ * defaults are `px` too). Only a plain, non-negative length; anything else is not one.
+ */
+function strokeValue(value: string): string | undefined {
+  const match = SCALE_LENGTH.exec(value.trim());
+  return match && parseFloat(match[1]) >= 0 ? `${match[1]}${match[2]}` : undefined;
+}
+
+/**
+ * One step's value: a weight for the weight scale, an opacity for the opacities, a stroke for the
+ * border widths, a length for the rest.
+ */
 export const scaleValue = (scale: ThemeScaleName, value: string): string | undefined =>
-  scale === 'fontWeight' ? weightValue(value) : scale === 'opacity' ? opacityValue(value) : scaleLength(value);
+  scale === 'fontWeight'
+    ? weightValue(value)
+    : scale === 'opacity'
+      ? opacityValue(value)
+      : scale === 'borderWidth'
+        ? strokeValue(value)
+        : scaleLength(value);
 
 /**
  * Write every step of every scale: the theme's length where it gives one, `initial` where not.
@@ -249,7 +267,7 @@ function writeOverride(
   set('radius', override.radius && resolveRadius(override.radius));
   set('padding', override.padding && resolveSpace(override.padding));
   set('gap', override.gap && resolveSpace(override.gap));
-  set('borderWidth', override.borderWidth);
+  set('borderWidth', override.borderWidth && resolveBorderWidth(override.borderWidth));
   // One component's words, where swapping its whole type role would say too much.
   set('fontFamily', override.fontFamily && resolveFontFamily(override.fontFamily));
   set('fontSize', override.fontSize && TYPE_VALUE.size(override.fontSize));
@@ -285,7 +303,7 @@ function writeOverride(
       if (!value) continue;
       set(
         `${state}-${key}`,
-        key === 'borderWidth' ? value : key === 'shadow' ? resolveShadow(value) : roleColor(value),
+        key === 'borderWidth' ? resolveBorderWidth(value)! : key === 'shadow' ? resolveShadow(value) : roleColor(value),
       );
     }
   }

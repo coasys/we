@@ -28,6 +28,7 @@ import {
   mapFlexAxes,
   mergeProps,
   parseBorder,
+  resolveBorderWidth,
   resolveFontFamily,
   resolveOpacity,
   safeClip,
@@ -199,6 +200,15 @@ describe('mapFlexAxes', () => {
     expect(resolveOpacity(0.5)).toBe('0.5');
     expect(resolveOpacity('var(--we-x)')).toBe('var(--we-x)');
     expect(resolveOpacity(undefined)).toBeUndefined();
+  });
+
+  // A stroke a template names is the theme's to restate, in a shorthand as well as on its own.
+  it('reads a border-width step through its variable, alone and in a border', () => {
+    expect(resolveBorderWidth('200')).toBe('var(--we-border-width-200)');
+    expect(resolveBorderWidth('2px')).toBe('2px');
+    expect(parseBorder('200 solid accent')).toBe('var(--we-border-width-200) solid var(--we-role-accent)');
+    expect(parseBorder('1px solid border')).toBe('var(--we-border-width, 1px) solid var(--we-role-border)');
+    expect(buildLayoutStyles({ borderWidth: '300' }, 'column')['border-width']).toBe('var(--we-border-width-300)');
   });
 });
 

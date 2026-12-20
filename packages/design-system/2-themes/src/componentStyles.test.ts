@@ -264,6 +264,13 @@ describe('writeScales', () => {
     expect(vars['--we-theme-opacity-850']).toBe('initial');
   });
 
+  it('keeps a border-width step in px, the stroke not growing with the text, and drops anything else', () => {
+    const vars = write({ borderWidth: { '200': '1.75px', '300': '-1px', '400': 'thick' } });
+    expect(vars['--we-theme-border-width-200']).toBe('1.75px');
+    expect(vars['--we-theme-border-width-300']).toBe('initial');
+    expect(vars['--we-theme-border-width-400']).toBe('initial');
+  });
+
   it('takes the upper space half steps, 550 to 950', () => {
     const vars = write({ space: { '550': '28px', '750': '44px', '950': '80px' } });
     expect(vars['--we-theme-space-550']).toBe('1.75rem');

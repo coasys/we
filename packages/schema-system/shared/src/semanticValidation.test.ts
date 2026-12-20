@@ -661,6 +661,25 @@ describe('opacity values', () => {
   });
 });
 
+describe('border width steps', () => {
+  it('takes a step as a width, alone or in a border, and refuses a bare number that is not one', () => {
+    for (const props of [
+      { borderWidth: '200' },
+      { border: '150 solid accent' },
+      { hoverProps: { borderTop: '300 dashed border' } },
+      { border: '2px solid accent' },
+      { border: '0' },
+    ])
+      expect(messages({ type: 'Column', props }, 'error'), JSON.stringify(props)).toEqual([]);
+    for (const props of [
+      { borderWidth: '2' },
+      { border: '2 solid accent' },
+      { focusProps: { borderLeft: '350 solid x' } },
+    ])
+      expect(messages({ type: 'Column', props }, 'error'), JSON.stringify(props)).toHaveLength(1);
+  });
+});
+
 describe('size steps', () => {
   it('lets an icon and an avatar take a step of the size scale, but not a step that is not one', () => {
     expect(messages({ type: 'we-icon', props: { size: '450' } }, 'warning')).toEqual([]);

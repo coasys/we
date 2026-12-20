@@ -105,7 +105,7 @@ export interface ComponentOverride {
   padding?: string;
   /** The space between the component's children: a length or a space token. */
   gap?: string;
-  /** The width of the component's border: `'1.5px'`. */
+  /** The width of the component's border: `'1.5px'`, or a step of the border-width scale (`'200'`). */
   borderWidth?: string;
   /**
    * The style of the border the component draws: `'solid'`, `'dashed'`, `'dotted'` or `'double'`. On a
@@ -320,8 +320,9 @@ export type ThemeOverrides = {
    * the design's own values go here, and a template written against the steps wears any theme's
    * exactly. Scales: `space`, `fontSize`, `radius`, `size` (glyphs and fixed boxes),
    * `componentHeight` (a control's height at each size, `xs` to `xl`), `avatarSize`,
-   * `fontWeight` (`{ '600': '560' }`, or one name: `{ semibold: '560' }`) and `opacity`
-   * (`{ '500': '0.6' }`: every element faded to `'500'` shows 60% instead).
+   * `fontWeight` (`{ '600': '560' }`, or one name: `{ semibold: '560' }`), `opacity`
+   * (`{ '500': '0.6' }`: every element faded to `'500'` shows 60% instead) and `borderWidth`
+   * (`{ '200': '1.75px' }`: hundredths of a pixel, `'100'` the hairline; kept in `px`).
    *
    * Weights 1 to 1000, opacities 0 to 1. Lengths in `px`, `rem` or `em`. A `px` value is written as `rem`, so text size and font
    * scale still move it as they move every default step. A step left out keeps the default.

@@ -141,6 +141,11 @@ const RAW: [Record<string, unknown>, string?][] = [
   [{ borderTop: '4px solid accent' }],
   [{ borderBottom: '3px solid accent' }],
   [{ borderLeft: '1px solid border' }],
+  // A stroke named by a step of the border-width scale, in a shorthand and alone; 100 is the hairline.
+  [{ border: '200 solid accent' }],
+  [{ borderTop: '150 dashed border' }],
+  [{ borderWidth: '300' }],
+  [{ border: '100 solid border' }],
   [{ ring: '0 0 0 10px color-mix(in srgb, var(--we-role-accent) 18%, transparent)' }],
   [{ transition: 'opacity 300 ease-in-out' }],
   [{ transition: 'opacity var(--we-theme-state-duration, 300ms) ease-out' }],

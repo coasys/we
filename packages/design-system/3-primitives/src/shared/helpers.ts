@@ -26,6 +26,7 @@ import {
   parseBorder,
   parseTransition,
   radiusKeys,
+  resolveBorderWidth,
   resolveFontFamily,
   resolveFontWeight,
   resolveLineHeight,
@@ -708,11 +709,12 @@ function syncBorderVars(el: HTMLElement, prefix: string, props: Partial<DesignSy
     setProperty(el, `${prefix}border-right`, props.borderRight ? parseBorder(props.borderRight) : undefined);
     setProperty(el, `${prefix}border-bottom`, props.borderBottom ? parseBorder(props.borderBottom) : undefined);
     setProperty(el, `${prefix}border-left`, props.borderLeft ? parseBorder(props.borderLeft) : undefined);
-    setProperty(el, `${prefix}border-width`, props.borderWidth);
+    setProperty(el, `${prefix}border-width`, resolveBorderWidth(props.borderWidth));
   }
   if (props.border && props.borderColor)
     setProperty(el, `${prefix}border-color`, tokenVar('color', props.borderColor, ''));
-  if (props.border && props.borderWidth) setProperty(el, `${prefix}border-width`, props.borderWidth);
+  if (props.border && props.borderWidth)
+    setProperty(el, `${prefix}border-width`, resolveBorderWidth(props.borderWidth));
 }
 
 function updateCustomVars(
@@ -1021,7 +1023,7 @@ const THEMED_KEYS: ThemedKey[] = [
     prop: 'borderWidth',
     suffix: 'border-width',
     key: 'borderWidth',
-    value: (p) => p.borderWidth ?? borderPart(p, 'width'),
+    value: (p) => resolveBorderWidth(p.borderWidth) ?? borderPart(p, 'width'),
     explicit: (raw) => raw.borderWidth !== undefined || raw.border !== undefined,
   },
   {

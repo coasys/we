@@ -1,5 +1,6 @@
 import type { BlendMode, DesignSystemProps, FlexDirection } from '@we/design-types';
 import {
+  borderWidths,
   color,
   font,
   GLOW_SHADOW,
@@ -361,6 +362,15 @@ function makeTokenResolver(tokens: Set<string>, cssVarPrefix: string) {
     if (!value) return undefined;
     return tokens.has(value) ? `var(--we-${cssVarPrefix}-${value})` : value;
   };
+}
+
+/**
+ * Resolves a stroke's width: a step of the border-width scale (`'200'` is 2px, `'100'` the hairline) →
+ * its variable, which a theme restates; a length or anything else as written.
+ */
+export function resolveBorderWidth(value?: string): string | undefined {
+  if (value === undefined || value === '') return undefined;
+  return value in borderWidths ? `var(--we-border-width-${value})` : value;
 }
 
 /**
@@ -812,6 +822,9 @@ function topLevelParts(value: string): string[] {
  * staying behind as the only thin lines on the screen. A border that must not follow writes some
  * other width; `2px` and `0.5px` are their own.
  *
+ * A step of the border-width scale is a width too: `'200 solid accent'` draws 2px until the theme
+ * restates `200`, and `'100'` is the hairline.
+ *
  * Parts are split at the top level, so a colour written as `var(…)`, `color-mix(…)` or `rgb(…)`
  * passes through whole while the width and the style are still read.
  */
@@ -836,7 +849,7 @@ export function borderParts(value: string): { width: string; style: string; colo
   const [width, style, ...colorParts] = parts;
   const color = colorParts.join(' ');
   return {
-    width: width === '1px' ? 'var(--we-border-width, 1px)' : width,
+    width: width === '1px' ? 'var(--we-border-width, 1px)' : (resolveBorderWidth(width) ?? width),
     style,
     color: /[(#]/.test(color) ? color : tokenVar('color', color, ''),
   };
@@ -1562,7 +1575,7 @@ export function buildLayoutStyles(props: LayoutStyleProps, direction: 'row' | 'c
   if (props.borderRight) style['border-right'] = parseBorder(props.borderRight);
   if (props.borderBottom) style['border-bottom'] = parseBorder(props.borderBottom);
   if (props.borderLeft) style['border-left'] = parseBorder(props.borderLeft);
-  if (props.borderWidth) style['border-width'] = props.borderWidth;
+  if (props.borderWidth) style['border-width'] = resolveBorderWidth(props.borderWidth)!;
   if (props.shadow || props.ring) {
     // Resolved as a token: it was passed through as written, so `shadow: 'md'` on a Column became
     // `box-shadow: md`, which is invalid, and the elevation every template asked for was never drawn.

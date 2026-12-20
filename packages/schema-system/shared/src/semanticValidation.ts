@@ -19,7 +19,16 @@ import {
   walkExpr,
 } from '@we/expressions';
 import { queryProblems } from '@we/query';
-import { isSizeStep, opacity as opacityScale, radius, role, semanticValues, space, TONES } from '@we/tokens';
+import {
+  borderWidths,
+  isSizeStep,
+  opacity as opacityScale,
+  radius,
+  role,
+  semanticValues,
+  space,
+  TONES,
+} from '@we/tokens';
 
 import { FUNCTION_CATALOG_OF, FUNCTION_CATALOGS } from './catalogs';
 import type { ContextData, OperationEntry, PropEntry, StateMemberMeta } from './contextTypes';
@@ -2003,13 +2012,37 @@ function checkRadiusValue(propName: string, value: unknown, path: string, errors
 }
 
 /**
+ * A border's width written as a bare number — `borderWidth: '2'`, `border: '2 solid accent'` — is a
+ * step of the border-width scale or a mistake. A step is hundredths of a pixel (`'200'` is 2px), so
+ * `'2'` was meant as 2px and would draw nothing: CSS takes no unitless width.
+ */
+function checkBorderWidthValue(propName: string, value: unknown, path: string, errors: ValidationError[]): void {
+  if (propName !== 'borderWidth' && !BORDER_PROPS.has(propName)) return;
+  if (isExpressionToken(value)) {
+    for (const literal of new Set(literalAnswers(value.$))) checkBorderWidthValue(propName, literal, path, errors);
+    return;
+  }
+  if (typeof value !== 'string') return;
+  const width = propName === 'borderWidth' ? value.trim() : value.trim().split(/\s+/)[0];
+  if (!/^\d+(\.\d+)?$/.test(width) || width === '0' || width in borderWidths) return;
+  errors.push({
+    path,
+    message:
+      `"${width}" is not a border-width step. Use a step (${Object.keys(borderWidths).join(', ')}): ` +
+      `hundredths of a pixel, so '200' is 2px and '100' the hairline; or a length with its unit.`,
+    severity: 'error',
+  });
+}
+
+// The ends, hidden and whole, are no step of the scale: a string of either is as good as the number.
+const OPACITY_ENDS = new Set(['0', '1']);
+
+/**
  * An opacity that is neither a step of the scale, a number from 0 to 1 nor a variable.
  *
  * `opacity: '0.5'` as a string, or `'50'` for half, reads as a fade and draws none: neither is a
  * step, so the element shows in full.
  */
-const OPACITY_ENDS = new Set(['0', '1']);
-
 function checkOpacityValue(propName: string, value: unknown, path: string, errors: ValidationError[]): void {
   if (propName !== 'opacity') return;
   if (isExpressionToken(value)) {
@@ -2020,7 +2053,6 @@ function checkOpacityValue(propName: string, value: unknown, path: string, error
     if (value < 0 || value > 1) errors.push({ path, message: `opacity ${value} is outside 0–1.`, severity: 'error' });
     return;
   }
-  // The ends, hidden and whole, are no step of the scale: a string of either is as good as the number.
   if (typeof value !== 'string' || value in opacityScale || OPACITY_ENDS.has(value.trim())) return;
   if (/^\s*var\(/.test(value) || CSS_KEYWORD_RE.test(value)) return;
   errors.push({
@@ -2319,11 +2351,13 @@ function checkProps(
     checkSpaceValue(propName, propValue, propPath, errors);
     checkRadiusValue(propName, propValue, propPath, errors);
     checkOpacityValue(propName, propValue, propPath, errors);
+    checkBorderWidthValue(propName, propValue, propPath, errors);
     if (PROP_BAGS.has(propName) && propValue && typeof propValue === 'object' && !isTokenObject(propValue)) {
       for (const [bagProp, bagValue] of Object.entries(propValue)) {
         checkSpaceValue(bagProp, bagValue, `${propPath}.${bagProp}`, errors);
         checkRadiusValue(bagProp, bagValue, `${propPath}.${bagProp}`, errors);
         checkOpacityValue(bagProp, bagValue, `${propPath}.${bagProp}`, errors);
+        checkBorderWidthValue(bagProp, bagValue, `${propPath}.${bagProp}`, errors);
         const unread = unreadInBag(bagProp, propName, componentType, ctx);
         if (unread) errors.push({ path: `${propPath}.${bagProp}`, message: unread, severity: 'error' });
       }

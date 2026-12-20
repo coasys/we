@@ -16,7 +16,7 @@
  * that depends on a theme setting and is not in this list is the bug this exists to prevent; the
  * themes package's scoping test fails when a setting changes nothing inside a scoped wrapper.
  */
-import { borderWidth } from './border.js';
+import { borderWidth, borderWidths } from './border.js';
 import { CHROMATIC_FAMILIES, familySaturationDefault, familySaturationVar } from './families.js';
 import { fontSize, fontWeight, WEIGHT_ALIASES } from './font.js';
 import { opacity } from './opacity.js';
@@ -44,6 +44,7 @@ export const THEME_SCALES = {
   avatarSize: { tokens: avatarSize, prefix: 'avatar-size' },
   fontWeight: { tokens: fontWeight, prefix: 'font-weight' },
   opacity: { tokens: opacity, prefix: 'opacity' },
+  borderWidth: { tokens: borderWidths, prefix: 'border-width' },
 } as const;
 export type ThemeScaleName = keyof typeof THEME_SCALES;
 
@@ -130,10 +131,10 @@ export const THEME_DERIVED_VARIABLES: Readonly<Record<string, string>> = {
         : stepValue('radius', step, `calc(${value} * var(--we-theme-radius-scale, 1))`),
     ]),
   ),
-  // The fixed sizes, the weights and the opacities, restated by step like the scales above. Not
-  // scaled: a control's height, a weight or a fade is the theme's to say outright.
+  // The fixed sizes, the weights, the opacities and the stroke widths, restated by step like the
+  // scales above. Not scaled: a control's height, a weight, a fade or a stroke is the theme's to say outright.
   ...Object.fromEntries(
-    (['size', 'componentHeight', 'avatarSize', 'fontWeight', 'opacity'] as const).flatMap((scale) =>
+    (['size', 'componentHeight', 'avatarSize', 'fontWeight', 'opacity', 'borderWidth'] as const).flatMap((scale) =>
       Object.entries(THEME_SCALES[scale].tokens).map(([step, value]) => [
         `--we-${THEME_SCALES[scale].prefix}-${step}`,
         stepAlias(scale, step) ?? stepValue(scale, step, value),

@@ -36,3 +36,19 @@ describe('opacity steps', () => {
     expect(Object.keys(opacity)).toHaveLength(19);
   });
 });
+
+describe('border width steps', () => {
+  it('names each width in hundredths of a pixel, the 100 the hairline, and reads a theme first', async () => {
+    const { borderWidths } = await import('../src/border');
+    const { THEME_DERIVED_VARIABLES } = await import('../src/themeInputs');
+    const { generateBorderCSS } = await import('../scripts/generate-css');
+    const css = generateBorderCSS({ width: '1px' });
+    for (const [step, value] of Object.entries(borderWidths)) {
+      if (step !== '100') expect(value).toBe(`${Number(step) / 100}px`);
+      const variable = `--we-border-width-${step}`;
+      expect(THEME_DERIVED_VARIABLES[variable]).toBe(`var(--we-theme-border-width-${step}, ${value})`);
+      expect(css).toContain(`${variable}: var(--we-theme-border-width-${step}, ${value});`);
+    }
+    expect(borderWidths['100']).toBe('var(--we-border-width)');
+  });
+});

@@ -123,7 +123,9 @@ pixel from `250` to `600`, every 2px to `1200`, then `1400` to `3000`), plus the
 `xxl`; `avatarSize` takes the avatar names. `fontWeight` takes the weights (`100` to `900`, and `regular`,
 `medium`, `semibold`, `bold`, each standing for a step): `{ "600": "560" }` for a variable face
 whose 600 is too heavy. `opacity` takes the fades templates name, in thousandths every 0.05 (`500`
-is half): `{ "500": "0.6" }` fades everything named `500` less. A name stands for a step (an icon's `sm` is `600`, an
+is half): `{ "500": "0.6" }` fades everything named `500` less. `borderWidth` takes the stroke
+widths, in hundredths of a pixel (`200` is 2px, `100` the hairline, the theme's `borderWidth`), kept
+in `px` since a stroke does not grow with the text: `{ "200": "1.75px" }`. A name stands for a step (an icon's `sm` is `600`, an
 avatar's `md` is `1000`) and reads the theme's length for itself first, then the step's: restate a
 step to move everything that names it, a name to move only that. A step left out keeps its default. A step may be fluid — `clamp(18px, 2vw + 1rem, 28px)`, or `min()`, `max()`, `calc()` over lengths. Pixels are written as `rem`, so a person's text size
 still moves them.

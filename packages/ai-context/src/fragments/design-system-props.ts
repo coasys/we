@@ -245,13 +245,13 @@ the item is never asked to be narrower than its content in the first place.
 | bgImageTint | ColorValue | Color bgImage fades toward as bgImageOpacity decreases (default: the element's own \`bg\`, or neutral-0) — only meaningful with bgImageOpacity |
 | color | ColorValue | Text/foreground color (token) |
 | opacity | step \\| number | A step of the opacity scale, in thousandths (\`"500"\` is half; every 50, \`"50"\`–\`"950"\`), which the theme restates. Write a step, not a number. |
-| border | string | Border shorthand (e.g. "1px solid border" — color tokens are resolved) |
+| border | string | Border shorthand: width, style, colour token (\`"1px solid border"\`). \`1px\` is the theme's hairline; a heavier stroke is a step of the border-width scale, in hundredths of a pixel (\`"200 solid accent"\` is 2px; \`50\`–\`800\`), which the theme restates. |
 | borderColor | ColorValue | Border color (token, e.g. "border", "border-strong") |
 | borderTop | string | Top border shorthand (color tokens resolved) |
 | borderRight | string | Right border shorthand (color tokens resolved) |
 | borderBottom | string | Bottom border shorthand (color tokens resolved) |
 | borderLeft | string | Left border shorthand (color tokens resolved) |
-| borderWidth | string | Border width (raw CSS, e.g. "1px", "2px 0") |
+| borderWidth | string | Border width: a step of the border-width scale (\`"200"\` is 2px, \`"100"\` the hairline), or CSS (\`"2px 0"\`) |
 | shadow | "sm" \\| "md" \\| "lg" \\| "xl" \\| "glow" | Elevation, built from the theme's shadow colour and strength. "glow" is the accent as light — a thin ring and a soft halo — and follows the element's \`tone\` |
 | cursor | "pointer" \\| "default" \\| "text" \\| "not-allowed" | Cursor style |
 | pointerEvents | "none" \\| "auto" | Pointer events |

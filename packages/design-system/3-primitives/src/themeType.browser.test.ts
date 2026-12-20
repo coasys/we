@@ -177,6 +177,25 @@ describe('type a theme sets', () => {
     expect(text['border-top-width']).toBe('0px');
     expect((await base('<we-text>Plain</we-text>', {}, props))['border-bottom-width']).toBe('0px');
   });
+  it('draws a border-width step, alone and in a shorthand, which the theme restates', async () => {
+    const props = ['border-top-width', 'border-left-width'];
+    const step = await base('<we-text border="200 solid accent">B</we-text>', {}, props);
+    expect(step['border-top-width']).toBe('2px');
+    const restated = await base(
+      '<we-text border="200 solid accent">B</we-text>',
+      { '--we-theme-border-width-200': '3px' },
+      props,
+    );
+    expect(restated['border-top-width']).toBe('3px');
+    const alone = await base('<we-text border="1px solid accent" borderWidth="300">B</we-text>', {}, props);
+    expect(alone['border-left-width']).toBe('3px');
+    const hairline = await base(
+      '<we-text border="100 solid accent">B</we-text>',
+      { '--we-theme-border-width': '2px' },
+      props,
+    );
+    expect(hairline['border-top-width']).toBe('2px');
+  });
   it('fades an element by an opacity step, which the theme restates', async () => {
     const plain = await base('<we-text opacity="500">Faded</we-text>', {}, ['opacity'], false, 'base');
     expect(plain.opacity).toBe('0.5');
