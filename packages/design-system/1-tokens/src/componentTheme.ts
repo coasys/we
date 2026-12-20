@@ -200,6 +200,20 @@ export const COMPONENT_PARTS = {
   'progress-bar': {
     fill: { keys: ['fill', 'radius'], selected: [] },
   },
+  /*
+    A slider's thumb, its track, and the range of the track it has filled. Drawn on the range input's
+    pseudo-elements, so held to its keys by a test of its own that reads the pixels. No sizes: the
+    fill is placed from the thumb's size in script.
+  */
+  slider: {
+    thumb: { keys: ['fill', 'radius', 'shadow'], selected: [] },
+    track: { keys: ['fill', 'radius'], selected: [] },
+    range: { keys: ['fill'], selected: [] },
+  },
+  // A calendar's day, at rest and chosen: a design's round or square date cells.
+  'date-picker': {
+    day: { keys: ['fill', 'text', 'radius', 'width', 'height'], selected: ['fill', 'text'] },
+  },
 } as const satisfies Record<
   string,
   Record<string, { keys: readonly ComponentPartKey[]; selected: readonly ComponentPartKey[] }>

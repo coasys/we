@@ -134,6 +134,10 @@ The parts and the keys each reads:
 - `modal.backdrop`: `fill`
 - `drawer.backdrop`: `fill`
 - `progress-bar.fill`: `fill`, `radius`
+- `slider.thumb`: `fill`, `radius`, `shadow`
+- `slider.track`: `fill`, `radius`
+- `slider.range`: `fill`
+- `date-picker.day`: `fill`, `text`, `radius`, `width`, `height`; on: `fill`, `text`
 
 Every floating list is drawn as a menu: a select's listbox and a picker's panel read `components.menu`, and a
 listbox's options read `components.menu-item` (padding, corner, words, and the `hover` and `selected` fills).

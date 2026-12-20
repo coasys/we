@@ -1,6 +1,7 @@
 import type { DesignSystemProps } from '@we/design-types';
 import { type DSLayer, filterProps, getKeysForLayers, mergeProps } from '@we/design-utils';
-import { css, html, nothing, type PropertyValues } from 'lit';
+import { partChain } from '@we/tokens';
+import { css, html, nothing, type PropertyValues, unsafeCSS } from 'lit';
 import { customElement, property, state } from 'lit/decorators.js';
 import { styleMap } from 'lit/directives/style-map.js';
 
@@ -25,6 +26,10 @@ const SIZE_DEFAULTS: Record<ComponentSize, Partial<DesignSystemProps>> = {
 };
 
 const DAYS = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'];
+
+/** A key of a day cell, as a theme's `'date-picker': { parts: { day } }` sets it. */
+const day = (key: string, fallback: string, selected = false) =>
+  unsafeCSS(partChain('date-picker', 'day', key, fallback, selected));
 
 const styles = css`
   [part='input-wrapper'] {
@@ -131,9 +136,11 @@ const styles = css`
     align-items: center;
     justify-content: center;
     cursor: pointer;
-    width: 32px;
-    height: 32px;
-    border-radius: var(--we-radius-400);
+    width: ${day('width', '32px')};
+    height: ${day('height', '32px')};
+    border-radius: ${day('radius', 'var(--we-radius-400)')};
+    background-color: ${day('fill', 'transparent')};
+    color: ${day('text', 'inherit')};
     transition: background var(--we-transition-200, 150ms) var(--we-ease-standard);
   }
 
@@ -142,8 +149,8 @@ const styles = css`
   }
 
   [part='day'][aria-selected='true'] {
-    background: var(--we-role-selected);
-    color: var(--we-role-on-selected);
+    background: ${day('fill', 'var(--we-role-selected)', true)};
+    color: ${day('text', 'var(--we-role-on-selected)', true)};
   }
 
   [part='day'][data-other-month] {

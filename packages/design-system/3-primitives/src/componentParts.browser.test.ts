@@ -5,6 +5,7 @@
  */
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
+import { inflateSync } from 'node:zlib';
 
 import { chromePath } from '@we/e2e/env';
 import { COMPONENT_PARTS, themedParts } from '@we/tokens';
@@ -66,10 +67,32 @@ const MOUNTS: Record<string, (on: boolean) => string> = {
   modal: () => '<we-modal open>Body</we-modal>',
   drawer: () => '<we-drawer open>Body</we-drawer>',
   'progress-bar': () => '<we-progress-bar value="50"></we-progress-bar>',
+  'date-picker': () => '<we-date-picker value="2026-03-11"></we-date-picker>',
+  slider: () => '<we-slider value="0"></we-slider>',
+};
+
+/** Components whose parts are pseudo-elements no style can be read from: tested by their pixels below. */
+const PAINTED = new Set(['slider']);
+
+/** What to do before reading, for a part that shows only once opened. */
+const OPEN: Record<string, string> = {
+  'date-picker': `el.shadowRoot.querySelector('[part=display]').click(); await el.updateComplete;`,
+};
+
+/** Which of several matching parts to read when the component is on: the chosen one. */
+const ON_TARGET: Record<string, string> = {
+  'date-picker': "[aria-selected='true']",
 };
 
 /** Draw `markup` under root variables, and read one property of a part of its first element. */
-async function readPart(markup: string, vars: Record<string, string>, part: string, property: string, extra = '') {
+async function readPart(
+  markup: string,
+  vars: Record<string, string>,
+  part: string,
+  property: string,
+  extra = '',
+  open = '',
+) {
   return (await page.evaluate(`(async () => {
     const root = document.documentElement;
     root.removeAttribute('style');
@@ -77,16 +100,19 @@ async function readPart(markup: string, vars: Record<string, string>, part: stri
     document.body.innerHTML = ${JSON.stringify(markup)};
     const el = document.body.firstElementChild;
     await el.updateComplete;
+    ${open}
     await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r())));
     const target = el.shadowRoot.querySelector(${JSON.stringify(`[part~='${part}']${extra}`)});
     return getComputedStyle(target).getPropertyValue(${JSON.stringify(property)});
   })()`)) as string;
 }
 
-const cases = themedParts().flatMap(({ component, part, keys, selected }) => [
-  ...keys.map((key) => ({ component, part, key, on: false })),
-  ...selected.map((key) => ({ component, part, key, on: true })),
-]);
+const cases = themedParts()
+  .filter(({ component }) => !PAINTED.has(component))
+  .flatMap(({ component, part, keys, selected }) => [
+    ...keys.map((key) => ({ component, part, key, on: false })),
+    ...selected.map((key) => ({ component, part, key, on: true })),
+  ]);
 
 describe('every themeable part reads every key it lists', () => {
   it('has a way to draw every component in the table', () => {
@@ -100,13 +126,17 @@ describe('every themeable part reads every key it lists', () => {
     const vars: Record<string, string> = { [variable]: probe.value };
     if (key === 'border') vars[`--we-theme-${component}__${part}-border-width`] = '2px';
     const markup = MOUNTS[component](on);
+    const extra = on ? (ON_TARGET[component] ?? '') : '';
+    const open = OPEN[component] ?? '';
     const without = await readPart(
       markup,
       key === 'border' ? { [`--we-theme-${component}__${part}-border-width`]: '2px' } : {},
       part,
       probe.property,
+      extra,
+      open,
     );
-    const withIt = await readPart(markup, vars, part, probe.property);
+    const withIt = await readPart(markup, vars, part, probe.property, extra, open);
     expect(withIt).toBe(probe.expected);
     expect(without).not.toBe(probe.expected);
   });
@@ -139,6 +169,75 @@ describe('every themeable part reads every key it lists', () => {
     // 24px tall track, 14px thumb: 5px all round, at either end.
     expect(await at(false)).toEqual([5, 41, 5, 5]);
     expect(await at(true)).toEqual([41, 5, 5, 5]);
+  });
+});
+
+/** The colour of one pixel of the page, from a 1×1 screenshot (RGB or RGBA, eight bits). */
+async function pixel(x: number, y: number): Promise<string> {
+  const png = await page.screenshot({ clip: { x, y, width: 1, height: 1 } });
+  const chunks: Buffer[] = [];
+  let colourType = 6;
+  for (let at = 8; at < png.length;) {
+    const length = png.readUInt32BE(at);
+    const type = png.toString('ascii', at + 4, at + 8);
+    const data = png.subarray(at + 8, at + 8 + length);
+    if (type === 'IHDR') colourType = data[9];
+    if (type === 'IDAT') chunks.push(data);
+    at += length + 12;
+  }
+  // One pixel in one row: whatever the row's filter, it predicts from nothing, so the bytes are raw.
+  const raw = inflateSync(Buffer.concat(chunks));
+  const [r, g, b] = colourType === 2 || colourType === 6 ? [raw[1], raw[2], raw[3]] : [raw[1], raw[1], raw[1]];
+  return `rgb(${r}, ${g}, ${b})`;
+}
+
+describe("a slider's parts, read from the pixels they paint", () => {
+  /** Draw a slider at `value` under `vars`, and the native input's box. */
+  const slider = async (value: number, vars: Record<string, string>) =>
+    (await page.evaluate(`(async () => {
+      const root = document.documentElement;
+      root.removeAttribute('style');
+      for (const [k, v] of Object.entries(${JSON.stringify(vars)})) root.style.setProperty(k, v);
+      document.body.innerHTML = '<we-slider value="${value}" style="width:400px;margin:40px;display:block"></we-slider>';
+      const el = document.body.firstElementChild;
+      await el.updateComplete;
+      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r())));
+      const box = el.shadowRoot.querySelector('[part=native]').getBoundingClientRect();
+      return { left: Math.round(box.left), right: Math.round(box.right), cy: Math.round(box.top + box.height / 2) };
+    })()`)) as { left: number; right: number; cy: number };
+  const DARK = 'rgb(11, 22, 33)';
+
+  it("fills the thumb, the track and the range the theme's way", async () => {
+    // The thumb (18px at md) at the start, its centre 9px in; the track's rest at the far end.
+    const at = await slider(0, {
+      '--we-theme-slider__thumb-fill': DARK,
+      '--we-theme-slider__track-fill': 'rgb(44, 55, 66)',
+    });
+    expect(await pixel(at.left + 9, at.cy)).toBe(DARK);
+    expect(await pixel(at.right - 20, at.cy)).toBe('rgb(44, 55, 66)');
+    const full = await slider(100, { '--we-theme-slider__range-fill': 'rgb(77, 88, 99)' });
+    expect(await pixel(Math.round((full.left + full.right) / 2), full.cy)).toBe('rgb(77, 88, 99)');
+    // And the defaults are something else.
+    const plain = await slider(0, {});
+    expect(await pixel(plain.left + 9, plain.cy)).not.toBe(DARK);
+  });
+
+  it('shapes and shadows the thumb, and rounds the track, as the theme says', async () => {
+    // A round thumb leaves its square's corner empty; a square one fills it.
+    const square = { '--we-theme-slider__thumb-fill': DARK, '--we-theme-slider__thumb-radius': '0' };
+    const sq = await slider(0, square);
+    expect(await pixel(sq.left + 1, sq.cy - 8)).toBe(DARK);
+    const round = await slider(0, { '--we-theme-slider__thumb-fill': DARK });
+    expect(await pixel(round.left + 1, round.cy - 8)).not.toBe(DARK);
+    // A shadow dropped well below the thumb shows there.
+    const shadow = await slider(0, { '--we-theme-slider__thumb-shadow': '0 8px 0 rgb(1, 2, 3)' });
+    expect(await pixel(shadow.left + 9, shadow.cy + 12)).toBe('rgb(1, 2, 3)');
+    // A square track fills its end's corner (6px tall at md); a pill leaves it empty.
+    const track = { '--we-theme-slider__track-fill': 'rgb(44, 55, 66)' };
+    const sqTrack = await slider(0, { ...track, '--we-theme-slider__track-radius': '0' });
+    expect(await pixel(sqTrack.right - 1, sqTrack.cy - 3)).toBe('rgb(44, 55, 66)');
+    const pill = await slider(0, track);
+    expect(await pixel(pill.right - 1, pill.cy - 3)).not.toBe('rgb(44, 55, 66)');
   });
 });
 
