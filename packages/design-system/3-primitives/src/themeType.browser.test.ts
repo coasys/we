@@ -87,6 +87,35 @@ describe('type a theme sets', () => {
     expect(sm['font-weight']).toBe('600');
   });
 
+  // A document's markdown headings are a page's headings: each level reads the theme's scale.
+  it("draws a markdown document's headings at the theme's heading levels", async () => {
+    const heading = async (vars: Record<string, string>) =>
+      (await page.evaluate(`(async () => {
+        const root = document.documentElement;
+        root.removeAttribute('style');
+        for (const [k, v] of Object.entries(${JSON.stringify(vars)})) root.style.setProperty(k, v);
+        document.body.innerHTML = '<we-markdown headings="document"></we-markdown>';
+        const el = document.body.firstElementChild;
+        el.content = ${JSON.stringify('# One\n\n## Two\n\n#### Four')};
+        await el.updateComplete;
+        await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r())));
+        return ['h1', 'h2', 'h4'].map((h) => {
+          const cs = getComputedStyle(el.shadowRoot.querySelector(h));
+          return [cs.fontSize, cs.fontWeight, cs.letterSpacing].join(' ');
+        });
+      })()`)) as string[];
+    expect(
+      await heading({
+        '--we-type-heading-xl-size': '40px',
+        '--we-type-heading-xl-weight': '800',
+        '--we-type-heading-lg-letter-spacing': '-1px',
+        '--we-type-heading-sm-size': '17px',
+      }),
+    ).toEqual(['40px 800 normal', '23.2px 600 -1px', '17px 600 normal']);
+    // Unstated, a level keeps the document's own step (1.7em of 16px for the h1).
+    expect((await heading({}))[0]).toBe('27.2px 600 normal');
+  });
+
   it("sets one component's words with the type keys", async () => {
     const vars = {
       '--we-theme-badge-font-size': '11px',

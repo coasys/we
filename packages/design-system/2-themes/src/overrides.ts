@@ -86,7 +86,8 @@ export interface TypeStyle {
   /**
    * Headings only: each level its own — `levels: { xl: { size: '48px', weight: 800, letterSpacing:
    * '-0.02em' }, sm: { size: '18px' } }`. Read ahead of the role's own keys by `we-text`'s
-   * `heading-sm` … `heading-xl`.
+   * `heading-sm` … `heading-xl`, and by markdown drawn as a document (`headings="document"`): its h1
+   * at `xl`, h2 `lg`, h3 `md`, h4 `sm`.
    */
   levels?: Partial<Record<HeadingLevel, Partial<Record<HeadingLevelKey, string | number>>>>;
 }
