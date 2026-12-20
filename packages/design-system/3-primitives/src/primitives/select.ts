@@ -1,6 +1,6 @@
 import type { DesignSystemProps } from '@we/design-types';
 import { type DSLayer, filterProps, getKeysForLayers, mergeProps } from '@we/design-utils';
-import { DISABLED_OPACITY, FOCUS_RING_INSET, typeRoleDeclarations } from '@we/tokens';
+import { componentChain, DISABLED_OPACITY, FOCUS_RING_INSET, typeRoleDeclarations } from '@we/tokens';
 import { css, html, nothing, type PropertyValues, unsafeCSS } from 'lit';
 import { customElement, property, state } from 'lit/decorators.js';
 import { styleMap } from 'lit/directives/style-map.js';
@@ -39,6 +39,23 @@ const SIZE_DEFAULTS: Record<ComponentSize, Partial<DesignSystemProps>> = {
   lg: { fontSize: '400' },
   xl: { fontSize: '400' },
 };
+
+/*
+  The field's inset: its own `p`, then the theme's for selects (per size, then every size), then the
+  field family's (`inputPadding`), then the inset it has always had — the value's 12px on the left
+  and the caret's 8px on the right.
+
+  On the visible box, the input wrapper, as we-input's is on its host: the theme's padding is the
+  field's, so it insets the words from the left edge and the caret from the right. It was on the
+  base, outside the visible box — so a theme's padding drew a gap around the field rather than room
+  inside it — and the trigger's own inset was a fixed 12px no theme reached.
+
+  Never the input's own key: `components.input.padding` is written apart from the family's (see
+  `componentThemeVar` in @we/tokens), so a theme padding its inputs leaves selects alone.
+*/
+const FIELD_PADDING = unsafeCSS(
+  `var(--we-select-padding, ${componentChain('select', 'padding', null, 'var(--we-theme-input-padding, 0 var(--we-space-200) 0 var(--we-space-300))')})`,
+);
 
 const styles = css`
   :host {
@@ -85,6 +102,8 @@ const styles = css`
     position: relative;
     display: flex;
     align-items: center;
+    box-sizing: border-box;
+    padding: ${FIELD_PADDING};
   }
 
   /*
@@ -104,10 +123,11 @@ const styles = css`
   */
   ${fieldSurface("[part='input-wrapper']", ':focus-within')}
 
+  /* The room between the words and the caret. The field's own inset is the wrapper's padding. */
   input[part='native'] {
     all: unset;
     flex: 1;
-    padding: 0 var(--we-space-300);
+    padding: 0 var(--we-space-300) 0 0;
     font: inherit;
     color: inherit;
   }
@@ -118,7 +138,7 @@ const styles = css`
     align-items: center;
     justify-content: center;
     cursor: pointer;
-    padding: 0 var(--we-space-200);
+    padding: 0 0 0 var(--we-space-200);
     opacity: 0.5;
   }
 
@@ -142,7 +162,7 @@ const styles = css`
     */
     display: grid;
     align-items: center;
-    padding: 0 var(--we-space-300);
+    padding: 0 var(--we-space-300) 0 0;
     font: inherit;
     color: inherit;
     cursor: pointer;
@@ -303,11 +323,11 @@ const styles = css`
   }
 
   :host([variant='token']) [part='native-button'] {
-    padding: 0 var(--we-space-100) 0 var(--we-space-300);
+    padding: 0 var(--we-space-100) 0 0;
   }
 
   :host([variant='token']) [part='toggle'] {
-    padding: 0 var(--we-space-200) 0 0;
+    padding: 0;
     opacity: 0.8;
   }
 `;
@@ -478,6 +498,16 @@ export default class Select extends DesignSystemElement {
     this.dispatchEvent(new CustomEvent('change', { detail: opt.value, bubbles: true, composed: true }));
   }
 
+  /*
+    A press on the field's own inset — the wrapper's padding, around the words and the caret — acts as
+    a press on the field, as it did when that inset was the trigger's own padding.
+  */
+  private _onWrapperClick(e: MouseEvent) {
+    if (e.target !== e.currentTarget || this.disabled) return;
+    this.renderRoot.querySelector<HTMLElement>('[part="native"], [part="native-button"]')?.focus();
+    if (!this.searchable) this._toggle();
+  }
+
   private _toggle() {
     this._keyboard = false;
     this._open = !this._open;
@@ -598,7 +628,7 @@ export default class Select extends DesignSystemElement {
 
     return html`
       <div part="base" style=${styleMap({ position: 'relative', ...this.styles })}>
-        <div part="input-wrapper" style=${styleMap({ height: h })}>
+        <div part="input-wrapper" style=${styleMap({ height: h })} @click=${this._onWrapperClick}>
           ${
             this.searchable
               ? html`

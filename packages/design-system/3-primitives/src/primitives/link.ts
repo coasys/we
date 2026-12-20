@@ -1,6 +1,6 @@
 import type { DesignSystemProps } from '@we/design-types';
 import { safeHref } from '@we/design-utils';
-import { FOCUS_OUTLINE } from '@we/tokens';
+import { componentChain, FOCUS_OUTLINE } from '@we/tokens';
 import { css, html, nothing, unsafeCSS } from 'lit';
 import { customElement, property } from 'lit/decorators.js';
 import { styleMap } from 'lit/directives/style-map.js';
@@ -21,6 +21,13 @@ const DEFAULT_PROPS: Partial<DesignSystemProps> = {
   textDecoration: 'var(--we-prose-link-decoration, none)' as DesignSystemProps['textDecoration'],
 };
 
+/** The theme's chain for each key the host carries: its value for the link's size, then for every link. */
+const HOST_TYPE = {
+  fontSize: unsafeCSS(componentChain('link', 'fontSize', null)),
+  lineHeight: unsafeCSS(componentChain('link', 'lineHeight', null)),
+  fontFamily: unsafeCSS(componentChain('link', 'fontFamily', null)),
+};
+
 const styles = css`
   /*
     Inline on the outside as well as the inside. A link sits in a sentence; the host's shared default
@@ -30,6 +37,30 @@ const styles = css`
   */
   :host {
     --we-link-host-display: inline;
+  }
+
+  /*
+    The link's size, leading and face are the host's, and the anchor inherits them.
+
+    In a flex or grid row the host is a block, and a block's line is at least its own strut: the
+    font and line height the host has. With the theme's link type on the anchor alone, the host kept
+    the body's, so a link set at 12px on 16px leading still stood a body line tall and made its row
+    too tall. Copying the keys onto the host as well would have compounded them: an em size applied
+    twice, once to the host and again to the anchor inside it. So the chain the design system writes
+    for the anchor (the node's own value, the theme's for its size, the theme's for every link) is
+    read here instead, and the anchor takes the result as it is. With nothing set, each ends unset
+    and is inherited, as before.
+  */
+  :host {
+    font-size: var(--we-link-font-size, ${HOST_TYPE.fontSize});
+    line-height: var(--we-link-line-height, ${HOST_TYPE.lineHeight});
+    font-family: var(--we-link-font-family, ${HOST_TYPE.fontFamily});
+  }
+
+  :host [part='base'] {
+    font-size: inherit;
+    line-height: inherit;
+    font-family: inherit;
   }
 
   /*

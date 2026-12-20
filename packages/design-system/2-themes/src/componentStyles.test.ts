@@ -147,6 +147,41 @@ describe('components', () => {
     expect(style['--we-theme-tag-border-left-width']).toBeUndefined();
   });
 
+  it('writes a border colour or width without a style as a solid border to add, for a component or a variant', () => {
+    const style = themeParametersToStyle({
+      components: {
+        badge: { border: 'accent' },
+        button: { variants: { solid: { borderWidth: '2px' } }, sizes: { sm: { borderWidth: '3px' } } },
+        tag: { border: 'accent', borderStyle: 'dashed' },
+      },
+    });
+    expect(style['--we-theme-badge-added-border-style']).toBe('solid');
+    expect(style['--we-theme-button--solid-added-border-style']).toBe('solid');
+    // A size says how thick, not whether; a style said is the style.
+    expect(Object.keys(style).filter((k) => k.includes('button-size-sm-added'))).toEqual([]);
+    expect(style['--we-theme-button-added-border-style']).toBeUndefined();
+    expect(style['--we-theme-tag-added-border-style']).toBeUndefined();
+  });
+
+  it("writes the input's own padding and corner apart from the field family's", () => {
+    const style = themeParametersToStyle({
+      inputPadding: '0 14px',
+      inputRadius: '3px',
+      components: { input: { padding: '0 20px', radius: '2px' }, select: { padding: '0 16px' } },
+    });
+    expect(style['--we-theme-input-padding']).toBe('0 14px');
+    expect(style['--we-theme-input-radius']).toBe('3px');
+    expect(style['--we-theme-input-own-padding']).toBe('var(--we-space-0) 20px');
+    expect(style['--we-theme-input-own-radius']).toBe('2px');
+    expect(style['--we-theme-select-padding']).toBe('var(--we-space-0) 16px');
+  });
+
+  it("writes the input's own padding and corner apart from the family's even with no family set", () => {
+    const style = themeParametersToStyle({ components: { input: { padding: '0 20px' } } });
+    expect(style['--we-theme-input-own-padding']).toBe('var(--we-space-0) 20px');
+    expect(style['--we-theme-input-padding']).not.toBe('var(--we-space-0) 20px');
+  });
+
   it("writes a theme's own shadows over the steps, and the one a surface rests at", () => {
     const layered = '0 1px 3px rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1)';
     const style = themeParametersToStyle({ shadowIntensity: 'dramatic', shadows: { md: layered, surface: 'sm' } });
