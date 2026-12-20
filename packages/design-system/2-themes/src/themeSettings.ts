@@ -292,14 +292,14 @@ export const THEME_SETTINGS: { [K in DirectSetting]: ThemeSetting<K> } = {
     variable: '--we-theme-tight-gap',
     read: asString,
   },
-  inlineGap: {
-    doc: "The gap between things side by side in a row, `gap: 'inline'`.",
-    variable: '--we-theme-inline-gap',
+  relatedGap: {
+    doc: "The gap between things read together, `gap: 'related'`: a row's avatar, name and time; a set of chips.",
+    variable: '--we-theme-related-gap',
     read: asString,
   },
-  stackGap: {
-    doc: "The gap between items stacked in a column, `gap: 'stack'`: a list's rows, a form's fields.",
-    variable: '--we-theme-stack-gap',
+  peersGap: {
+    doc: "The gap between the members of a set, `gap: 'peers'`: a list's rows, a form's fields, a toolbar's buttons.",
+    variable: '--we-theme-peers-gap',
     read: asString,
   },
   regionGap: {

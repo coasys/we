@@ -246,11 +246,20 @@ export function pickTokens(s) {
   const length = (n) => (n === undefined ? undefined : `${n}px`);
   const gaps = s.gaps ?? [];
   const insets = s.insets ?? [];
+  /*
+    The rest of the gaps, in rows and columns alike, since how closely things belong decides the
+    room and not which way they run: the two commonest values, the closer `related` and the looser
+    `peers`. One recurring value alone is reported, since it could be either.
+  */
+  const [first, second] = tally(gaps.filter((g) => !g.lines && !g.icon).map((g) => [g.gap, 1])).filter(
+    ([, n]) => n >= 2,
+  );
+  const [related, peers] = first && second ? [first[0], second[0]].sort((a, b) => a - b) : [];
   const families = {
     '--we-theme-lines-gap': mode(gaps.filter((g) => g.lines).map((g) => g.gap)),
     '--we-theme-tight-gap': mode(gaps.filter((g) => g.icon).map((g) => g.gap)),
-    '--we-theme-inline-gap': mode(gaps.filter((g) => g.across && !g.icon).map((g) => g.gap)),
-    '--we-theme-stack-gap': mode(gaps.filter((g) => !g.across && !g.lines).map((g) => g.gap)),
+    '--we-theme-related-gap': related,
+    '--we-theme-peers-gap': peers,
     '--we-theme-surface-padding': mode(
       insets.filter((i) => i.kind === 'box' && i.fill === surface && i.x === i.y).map((i) => i.x),
     ),
@@ -276,7 +285,7 @@ export function pickTokens(s) {
   report.push(`control heights: ${top(tally(s.controls.map((c) => [`${Math.round(c.height)}px`, 1])))}`);
   report.push(`shadows: ${top(tally(s.shadows.map((x) => [x, 1])), 3)}`);
   report.push(
-    `column gaps by count (stack, group, region): ${top(tally(gaps.filter((g) => !g.across).map((g) => [`${g.gap}px`, 1])), 6)}`,
+    `column gaps by count (peers, group, region): ${top(tally(gaps.filter((g) => !g.across).map((g) => [`${g.gap}px`, 1])), 6)}`,
   );
   report.push(`row gaps by count: ${top(tally(gaps.filter((g) => g.across).map((g) => [`${g.gap}px`, 1])), 6)}`);
   return { tokens, scheme, report };

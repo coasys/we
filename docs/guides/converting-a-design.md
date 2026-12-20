@@ -11,7 +11,7 @@ you when a value has landed on the wrong side.
 | ------------------------------------------------------ | ------------------------------------------------ |
 | Colours, as role pins                                  | Which components, in what order                  |
 | Spacing, type and radius scale steps                   | Rows, columns, grids and their tracks            |
-| The families (`stackGap`, `itemPaddingX`, `gutter`, …) | Which family a layout uses (`gap: 'stack'`)      |
+| The families (`peersGap`, `itemPaddingX`, `gutter`, …) | Which family a layout uses (`gap: 'peers'`)      |
 | Type styles: `body`, `title`, `caption`, `label`, …    | Which type role a piece of text takes            |
 | Component heights, paddings, corners, fills, per size  | Which component size a control takes             |
 | Fonts, embedded as `data:` URLs                        | Lengths that only describe layout (a rail width) |
@@ -57,7 +57,7 @@ pnpm --filter @we/themes theme:from-tokens tokens.css > theme.json
 It opens the page and counts what it sees: fills by area, text colours by characters, a button's
 fill, the faces, the corners, and the room it keeps restating for one job: lines of words, an icon
 and its words, a row, a column, a card's inset, a list row's, a header's, the page's sides. Each
-becomes the family a template names (`stackGap`, `itemPaddingX`, `gutter`), taken only where the
+becomes the family a template names (`peersGap`, `itemPaddingX`, `gutter`), taken only where the
 design shows it twice. Column gaps between groups and regions look alike from outside, so they are
 listed, not named. It names each as the WE variable it is used as, and prints what it counted on
 stderr, so a wrong guess is one line of `tokens.css` to correct. `--shot` photographs the

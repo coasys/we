@@ -97,9 +97,11 @@ translucent colour for a soft ring. `paragraphSpacing` is the space under a para
 (`"24px"`): a `we-text` set as a `p`, and markdown's paragraphs.
 
 Templates space things by what separates them, and each name is a setting: `linesGap` (lines of text
-read as one block, a name over its caption), `tightGap` (an icon and its words), `inlineGap` (things
-side by side in a row), `stackGap` (items in a column), `groupGap` (groups of items, a form's
-sections) and `regionGap` (a page's major blocks). Insets are named the same way: `surfacePadding`
+read as one block, a name over its caption), `tightGap` (the parts of one thing, an icon and its words),
+`relatedGap` (things read together, a row's avatar, name and time), `peersGap` (a set's members, a
+list's rows), `groupGap` (groups of items, a form's
+sections) and `regionGap` (a page's major blocks), each a step looser than the last, in a row or a
+column alike. Insets are named the same way: `surfacePadding`
 (inside a card or panel), `itemPaddingX`/`itemPaddingY` (a list row or menu item), `barPaddingX`/
 `barPaddingY` (a toolbar or header strip) and `gutter` (a page's side margins). A roomier design is
 mostly these.
@@ -324,8 +326,8 @@ In order:
 2. **Scales.** Its spacing, type sizes and radii become `scales` steps. Give each value the step a
    template would name for it: the step nearest it, using a half step where two values sit between
    whole ones.
-3. **Names.** Its recurring spacing relationships become `linesGap`, `tightGap`, `inlineGap`,
-   `stackGap`, `groupGap`, `regionGap`, and its insets `surfacePadding`, `itemPaddingX`/`Y`,
+3. **Names.** Its recurring spacing relationships become `linesGap`, `tightGap`, `relatedGap`,
+   `peersGap`, `groupGap`, `regionGap`, and its insets `surfacePadding`, `itemPaddingX`/`Y`,
    `barPaddingX`/`Y` and `gutter`.
 4. **Type roles.** Its text styles become `typeStyles`: `body`, `title`, `caption`, `label`, `control`,
    per size where its controls differ.

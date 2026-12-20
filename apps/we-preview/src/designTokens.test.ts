@@ -55,9 +55,11 @@ describe('a draft theme measured from a design', () => {
         { across: false, gap: 4, lines: true, icon: false },
         { across: true, gap: 6, lines: false, icon: true },
         { across: true, gap: 6, lines: false, icon: true },
+        // Rows and columns alike: the closer of the two commonest is related, the looser peers.
         { across: true, gap: 12, lines: false, icon: false },
-        { across: true, gap: 12, lines: false, icon: false },
+        { across: false, gap: 12, lines: false, icon: false },
         { across: false, gap: 16, lines: false, icon: false },
+        { across: true, gap: 16, lines: false, icon: false },
         { across: false, gap: 16, lines: false, icon: false },
         // Once is one place's habit: not taken.
         { across: false, gap: 40, lines: false, icon: false },
@@ -79,8 +81,8 @@ describe('a draft theme measured from a design', () => {
     expect(spaced.tokens).toMatchObject({
       '--we-theme-lines-gap': '4px',
       '--we-theme-tight-gap': '6px',
-      '--we-theme-inline-gap': '12px',
-      '--we-theme-stack-gap': '16px',
+      '--we-theme-related-gap': '12px',
+      '--we-theme-peers-gap': '16px',
       '--we-theme-surface-padding': '20px',
       '--we-theme-item-padding-x': '14px',
       '--we-theme-item-padding-y': '10px',
@@ -92,7 +94,16 @@ describe('a draft theme measured from a design', () => {
   });
 
   it('takes no family from a design that shows each spacing once', () => {
-    const once = pickTokens({ ...reading, gaps: [{ across: true, gap: 12, lines: false, icon: false }], insets: [] });
+    const once = pickTokens({
+      ...reading,
+      gaps: [
+        { across: true, gap: 12, lines: false, icon: false },
+        // One recurring value could be either related or peers: not taken.
+        { across: true, gap: 16, lines: false, icon: false },
+        { across: false, gap: 16, lines: false, icon: false },
+      ],
+      insets: [],
+    });
     expect(Object.keys(once.tokens).filter((k) => /gap|padding|gutter/.test(k))).toEqual([]);
   });
 

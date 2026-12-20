@@ -113,7 +113,8 @@ export const themeFamily = {
   /*
     The spacing relationships a layout keeps restating, named for what they separate rather than how
     far apart they are, so a theme can make a design roomier or tighter without every template's
-    `gap: '300'` having been written for one design. Gap only: each names the room *between* things,
+    `gap: '300'` having been written for one design. Each is a step up in how loosely things
+    belong, in either direction. Gap only: each names the room *between* things,
     and padding has its own family (`surface`).
 
     Fallbacks are what the templates used for the same relationship before the names existed, so a
@@ -125,19 +126,23 @@ export const themeFamily = {
     gap: { var: '--we-theme-lines-gap', fallback: 'var(--we-space-50)' },
   },
 
-  /** An icon and its words, a dot and its label: things read as one. */
+  /** The parts of one thing: an icon and its words, a dot and its label, a label and its value. */
   tight: {
     gap: { var: '--we-theme-tight-gap', fallback: 'var(--we-space-100)' },
   },
 
-  /** Things side by side in a row: a row's avatar, title and meta; a toolbar's buttons. */
-  inline: {
-    gap: { var: '--we-theme-inline-gap', fallback: 'var(--we-space-200)' },
+  /** Things read together: a row's avatar, name and time; a field's label and input; a set of chips. */
+  related: {
+    gap: { var: '--we-theme-related-gap', fallback: 'var(--we-space-200)' },
   },
 
-  /** Items stacked in a column: a list's rows, a form's fields, a card's lines. */
-  stack: {
-    gap: { var: '--we-theme-stack-gap', fallback: 'var(--we-space-300)' },
+  /**
+   * The members of a set: a list's rows, a form's fields, a toolbar's buttons, a header's actions.
+   * In a row or a column alike: the ladder from `lines` to `region` is how closely things belong,
+   * never which way they run, since templates use every step both ways.
+   */
+  peers: {
+    gap: { var: '--we-theme-peers-gap', fallback: 'var(--we-space-300)' },
   },
 
   /** The sections inside a card, cards in a grid, the blocks of a column: groups of things. */

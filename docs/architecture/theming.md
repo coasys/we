@@ -265,7 +265,7 @@ value a template takes the first of these that fits:
 
 1. **A component** that draws the thing, sized by its `size` prop (`we-icon-tile`, a read-only
    `we-input`, `we-badge`). A theme sizes each component per size: `components.<name>.sizes`.
-2. **A name** for what the value is for: `gap: 'lines' | 'tight' | 'inline' | 'stack' | 'group' |
+2. **A name** for what the value is for: `gap: 'lines' | 'tight' | 'related' | 'peers' | 'group' |
 'region'`, `p: 'surface' | 'item' | 'bar'`, `px: 'gutter'`, `r: 'control'`, a `we-text` variant
    (`title`, `caption`, `label`, `code`). `item` and `bar` are insets with their own across and down
    values (`itemPaddingX`, `itemPaddingY`), so `p` sets both and `px`/`py` take the matching half.

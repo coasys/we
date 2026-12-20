@@ -36,14 +36,21 @@ is how a box follows a theme's \`surfaceRadius\` or \`surfacePadding\` instead o
 | \`input\` | ✓ | | | Fields, selects, pickers. |
 | \`avatar\` | ✓ | | | Anything square that reads as a profile picture. |
 | \`media\` | ✓ | | | A **full-bleed** banner, video or embed spanning an edge. |
-| \`tight\` | | | ✓ | Between things read as one: an icon and its words, a dot and its label. |
-| \`inline\` | | | ✓ | Between things side by side in a row. |
-| \`stack\` | | | ✓ | Between items stacked in a column: a list's rows, a form's fields. |
+| \`lines\` | | | ✓ | Between the lines of one block of text: a name and its handle. |
+| \`tight\` | | | ✓ | Between the parts of one thing: an icon and its words, a label and its value. |
+| \`related\` | | | ✓ | Between things read together: a row's avatar, name and time; a set of chips. |
+| \`peers\` | | | ✓ | Between the members of a set: a list's rows, a form's fields, a toolbar's buttons. |
+| \`group\` | | | ✓ | Between groups of things: a card's sections, cards in a grid. |
 | \`region\` | | | ✓ | Between a page's or panel's major blocks. |
+| \`item\` | | ✓ | | Inside a list row or menu entry (across and down differ). |
+| \`bar\` | | ✓ | | Inside a header, footer or toolbar (across and down differ). |
+| \`gutter\` | | ✓ | | A page's sides, across only: \`px: 'gutter'\`. |
 
-The first five name **what kind of box** this is (a card's gap is \`surface\`). The last four name
-**what the gap separates**, for any layout box: reach for them on a \`Row\` or \`Column\` that is not
-itself a card. Each is a theme setting (\`tightGap\`, \`inlineGap\`, \`stackGap\`, \`regionGap\`).
+The first five name **what kind of box** this is (a card's gap is \`surface\`). The gap names say
+**how closely the things belong**, in a \`Row\` or a \`Column\` alike, for any layout box that is not
+itself a card; the insets say **what is inset**. Each is a theme setting (\`linesGap\`, \`tightGap\`,
+\`relatedGap\`, \`peersGap\`, \`groupGap\`, \`regionGap\`, \`itemPaddingX\`/\`Y\`, \`barPaddingX\`/\`Y\`,
+\`gutter\`).
 
 \`surface\` and \`media\` read the same theme variable and differ only in what they fall back to when a
 theme sets nothing: \`surface\` is rounded like a card, \`media\` is **square**. Pick by whether the box

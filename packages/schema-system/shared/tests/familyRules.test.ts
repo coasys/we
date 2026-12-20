@@ -12,7 +12,7 @@ describe('familiesAt', () => {
   it('offers every family whose default is the step', () => {
     expect(familiesAt('gap', '50')).toEqual(['lines']);
     expect(familiesAt('gap', '100')).toEqual(['tight']);
-    expect(familiesAt('gap', '300').sort()).toEqual(['control', 'stack']);
+    expect(familiesAt('gap', '300').sort()).toEqual(['control', 'peers']);
     expect(familiesAt('gap', '500')).toEqual(['region']);
     expect(familiesAt('r', '300')).toEqual(['input']);
   });
@@ -30,7 +30,7 @@ describe('familiesAt', () => {
   it('leaves alone a step no family matches, a margin, and anything not a step', () => {
     expect(familiesAt('gap', '250')).toEqual([]);
     expect(familiesAt('m', '300')).toEqual([]);
-    expect(familiesAt('gap', 'stack')).toEqual([]);
+    expect(familiesAt('gap', 'peers')).toEqual([]);
     expect(familiesAt('gap', '12px')).toEqual([]);
   });
 });
@@ -83,7 +83,7 @@ describe('familyHint', () => {
   it('names each step a family fits, with its node and families', () => {
     expect(familyHint(tree('300', '500'))).toBe(
       "2 steps you wrote have a name that says the job, which lets a theme tune it: gap: '300' on root is " +
-        "'control' or 'stack'; p: '500' on row is 'surface'. Use the name that fits what the space is for; " +
+        "'control' or 'peers'; p: '500' on row is 'surface'. Use the name that fits what the space is for; " +
         'keep the step only where it must not move with the theme.',
     );
   });
@@ -94,6 +94,6 @@ describe('familyHint', () => {
   });
 
   it('says nothing of names, steps no family matches, or layout', () => {
-    expect(familyHint(tree('stack', '250'))).toBeUndefined();
+    expect(familyHint(tree('peers', '250'))).toBeUndefined();
   });
 });

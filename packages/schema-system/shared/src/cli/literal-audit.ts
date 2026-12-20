@@ -11,7 +11,7 @@
  * For any visual value, in order of preference:
  *
  * 1. **A component** that draws the thing (`we-icon-tile`, a read-only `we-input`), sized by `size`.
- * 2. **A named role or family**: `p: 'surface'`, `gap: 'stack'`, `variant: 'caption'`.
+ * 2. **A named role or family**: `p: 'surface'`, `gap: 'peers'`, `variant: 'caption'`.
  * 3. **A scale step**: `gap: '250'`, `fontSize: '150'`, `r: '350'`. The theme gives each step its
  *    value, and has half steps for the values between.
  * 4. **A literal**, only for layout: a pane's width, a percentage, `fr`, an aspect ratio.

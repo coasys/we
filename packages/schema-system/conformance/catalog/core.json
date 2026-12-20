@@ -1,6 +1,6 @@
 {
   "catalog": "core",
-  "version": "1.28.0",
+  "version": "1.29.0",
   "note": "The core catalog: every element a template may name and its props, the design-system props, token names, theme parameters and transitions. Generated from the design system’s declarations; the version is stepped by what changed. Do not edit.",
   "elements": {
     "AudioDisplay": {
@@ -1723,7 +1723,6 @@
     "headingFontFamily",
     "iconTextScale",
     "iconWeight",
-    "inlineGap",
     "inputPadding",
     "inputRadius",
     "itemPaddingX",
@@ -1740,9 +1739,11 @@
     "neutralSaturation",
     "palette",
     "paragraphSpacing",
+    "peersGap",
     "polarity",
     "radiusScale",
     "regionGap",
+    "relatedGap",
     "roles",
     "saturation",
     "scales",
@@ -1751,7 +1752,6 @@
     "shadowIntensity",
     "shadows",
     "spacingScale",
-    "stackGap",
     "stateDuration",
     "stateSteps",
     "successHue",

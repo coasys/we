@@ -4,7 +4,7 @@
  *
  * A step (`gap: '300'`) is the theme's length, but it is still a size: a theme can make every 300
  * bigger, and cannot make a list's rows roomier without also moving every other 300 on the page. A
- * family (`gap: 'stack'`, `p: 'item'`, `r: 'control'`) names the job, so a theme reaches the job.
+ * family (`gap: 'peers'`, `p: 'item'`, `r: 'control'`) names the job, so a theme reaches the job.
  * Families were there before this audit and templates used them about three times in four
  * thousand; this is what keeps the next family from going the same way.
  *

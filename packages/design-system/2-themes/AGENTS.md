@@ -221,8 +221,8 @@ but which mode is worn is the person's, and it applies over every theme, a space
 - `barPaddingY` — A header's, footer's or toolbar's inset down, `p: 'bar'` or `py: 'bar'`.
 - `gutter` — A page's inset from the sides of the window, `px: 'gutter'`.
 - `tightGap` — The gap between things read as one, `gap: 'tight'`: an icon and its words.
-- `inlineGap` — The gap between things side by side in a row, `gap: 'inline'`.
-- `stackGap` — The gap between items stacked in a column, `gap: 'stack'`: a list's rows, a form's fields.
+- `relatedGap` — The gap between things read together, `gap: 'related'`: a row's avatar, name and time; a set of chips.
+- `peersGap` — The gap between the members of a set, `gap: 'peers'`: a list's rows, a form's fields, a toolbar's buttons.
 - `regionGap` — The gap between a page's or panel's major blocks, `gap: 'region'`.
 - `inputPadding` — A field's padding, as a shorthand.
 - `iconWeight` — The weight every icon is drawn in unless it names its own: thin, light, regular, bold, fill, duotone.

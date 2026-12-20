@@ -40,11 +40,11 @@ describe('spacing names are scoped to the axis that has them', () => {
   });
 
   it('the named relationships are gaps a theme sizes, and not paddings', () => {
-    expect(tokenVar('space', 'stack', '0', 'gap')).toBe('var(--we-theme-stack-gap, var(--we-space-300))');
-    expect(tokenVar('space', 'inline', '0', 'gap')).toBe('var(--we-theme-inline-gap, var(--we-space-200))');
+    expect(tokenVar('space', 'peers', '0', 'gap')).toBe('var(--we-theme-peers-gap, var(--we-space-300))');
+    expect(tokenVar('space', 'related', '0', 'gap')).toBe('var(--we-theme-related-gap, var(--we-space-200))');
     expect(tokenVar('space', 'tight', '0', 'gap')).toBe('var(--we-theme-tight-gap, var(--we-space-100))');
     expect(tokenVar('space', 'region', '0', 'gap')).toBe('var(--we-theme-region-gap, var(--we-space-500))');
-    expect(tokenVar('space', 'stack', '0', 'padding')).not.toContain('--we-theme-stack');
+    expect(tokenVar('space', 'peers', '0', 'padding')).not.toContain('--we-theme-peers');
   });
 
   it('the same name means a different variable per axis', () => {
