@@ -70,7 +70,7 @@ export function watchHoverGroups(doc: Document | null | undefined): void {
     'pointerout',
     (event) => {
       // Leaving the window: nothing is under the pointer any more.
-      if (!(event as PointerEvent).relatedTarget) update(new Set(), focused);
+      if (!event.relatedTarget) update(new Set(), focused);
     },
     true,
   );
@@ -78,7 +78,7 @@ export function watchHoverGroups(doc: Document | null | undefined): void {
   doc.addEventListener(
     'focusout',
     (event) => {
-      if (!(event as FocusEvent).relatedTarget) update(hovered, new Set());
+      if (!event.relatedTarget) update(hovered, new Set());
     },
     true,
   );

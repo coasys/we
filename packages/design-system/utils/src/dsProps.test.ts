@@ -207,7 +207,7 @@ describe('mapFlexAxes', () => {
     expect(tokenVar('space', '-200')).toBe('calc(-1 * var(--we-space-200))');
     expect(tokenVar('space', '-8px')).toBe('-8px');
     const styles = buildLayoutStyles({ mt: '-300', left: '-50' }, 'column');
-    expect(styles.margin?.split(' 0')[0]).toBe('calc(-1 * var(--we-space-300))');
+    expect(String(styles.margin).split(' 0')[0]).toBe('calc(-1 * var(--we-space-300))');
     expect(styles.left).toBe('calc(-1 * var(--we-space-50))');
     expect(tokenVar('space', '-200', '0', 'padding')).not.toContain('calc(-1');
   });
