@@ -28,7 +28,7 @@ stderr, one line for each thing it could not take and why.
 **A `tokens.css` in WE's variable names**, such as one written for WE or exported from a WE theme:
 
 ```sh
-pnpm --filter @we/themes theme:from-tokens path/to/tokens.css > theme.json
+pnpm -s --filter @we/themes theme:from-tokens path/to/tokens.css > theme.json
 ```
 
 It reads light and dark blocks (`[data-mode]`, `[data-theme]`, `.dark`/`.light`, and
@@ -44,14 +44,14 @@ becomes the control and surface corners.
 Dictionary write it). Aliases (`{color.primary}`) are resolved; a second file is the other mode:
 
 ```sh
-pnpm --filter @we/themes theme:from-tokens light.json --dark dark.json > theme.json
+pnpm -s --filter @we/themes theme:from-tokens light.json --dark dark.json > theme.json
 ```
 
 **A page in HTML and CSS with no tokens at all.** Measure what it draws first, then read that:
 
 ```sh
 node apps/we-preview/scripts/design-tokens.mjs path/to/design.html --width 1440 --shot design.png > tokens.css
-pnpm --filter @we/themes theme:from-tokens tokens.css > theme.json
+pnpm -s --filter @we/themes theme:from-tokens tokens.css > theme.json
 ```
 
 It opens the page and counts what it sees: fills by area, text colours by characters, a button's
@@ -134,7 +134,7 @@ pnpm --filter @we/app-preview build
 pnpm --filter @we/app-preview check:conversions [name…]
 ```
 
-The check photographs each design, renders its template under its theme and diffs the two. It fails
+The check photographs each design, renders its template under its theme and diffs the two. An animated design is photographed at rest, its animations off, since the render is photographed once its motion has settled. It fails
 when a conversion differs by more pixels than it was recorded at, or anywhere outside the recorded
 region, so a change to the design system that moves a converted design shows up. Run it after a
 change to a primitive, the theme engine or the tokens. Fonts rasterise differently between machines,

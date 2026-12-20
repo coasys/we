@@ -46,3 +46,6 @@ docs/spec/host-functions/functions.json
 
 # The preview harness's screenshots and the fixtures written beside them; never committed.
 apps/we-preview/shots
+
+# A worked conversion keeps its design exactly as it arrived (check-conversions photographs it).
+apps/we-preview/conversions/*/design.html

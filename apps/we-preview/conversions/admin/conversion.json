@@ -1,0 +1,16 @@
+{
+  "width": 1440,
+  "height": 900,
+  "accepted": 436366,
+  "acceptedBox": [32, 18, 2848, 1224],
+  "residuals": [
+    "The two checked rows are drawn in accent-soft (#e3ecfa) where the design tints them #eef4fd (about 242,000 px, the largest residual). The design has three tints of chosen: checked rows #eef4fd, the row open in the inspector #dce8fa (the selected role, through current), and the filter chips and bulk bar #e3ecfa. WE has a role for the current row (selected) and one for a soft accent fill, but none for rows that are checked as distinct from current.",
+    "Table text sits half a pixel right and the rows half a pixel low (about 80,000 px of antialiasing over the table): the design is an HTML table with border-collapse, whose outer border straddles the cell edge, so cells start at 16.5px. WE has no table primitive; a Column with a border and Grid rows starts its cells inside the border.",
+    "The search field is white with a grey edge where the design draws it #383c42 with no edge (about 39,500 px). It is a we-input on the inverse bar; field and fieldBorder are one pair for every field, and nothing says a field on an inverse surface.",
+    "The drawer's form below the Notes label is 7.4px higher than the design's (most of about 50,000 px in the drawer): we-textarea sizes itself from rows x the theme-wide lineHeight, and neither components.textarea.height nor components.textarea.lineHeight reaches it, so the 70px box at 1.4 leading is 62.6px. The two selects also set their value 12px in (the trigger's padding is var(--we-space-300), not the input family's padding) and draw a caret icon where the design draws a text triangle.",
+    "The pagination has no borders or white fills and its current page is the light selected tint where the design draws a dark #2b2e33 page (about 16,000 px): we-pagination reads no component keys apart from gap, its buttons are fixed at 24px per size in code, its current page reads the selected role directly, and its arrows are caret icons where the design draws text chevrons.",
+    "'Directory' and 'Prod · eu-west-1' on the bar are white where the design writes #b6bac0 (about 2,400 px): there is no muted foreground for the inverse surface.",
+    "'Showing 1–13 of 1,284' is caption grey #80858c where the design writes #6b7078 (about 2,500 px): the design has three quiet greys (#52575e, #6b7078, #80858c), WE two (text-muted, text-faint).",
+    "Checkbox ticks are we-checkbox's own glyph where the design draws a rotated L of 2px borders; the drawer's ID line and names in the user column sit a fraction of a pixel off because the design sets them inline (a 10px small in a 12px line, a name on an inline-grid avatar's baseline)."
+  ]
+}
