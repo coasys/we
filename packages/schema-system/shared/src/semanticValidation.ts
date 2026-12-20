@@ -258,6 +258,8 @@ export const DS_PROP_TYPE_OVERRIDES: Record<string, string> = {
   current: 'boolean',
   // On or off. Listed as a string before it was listed at all, so a string is still taken.
   containerUnits: 'string|boolean',
+  // `dividers: true`, or the line's style.
+  dividers: 'string|boolean',
   // A step of the opacity scale (`'500'`), or 0–1 as a number.
   opacity: 'string|number',
   bgImageOpacity: 'number',
@@ -308,6 +310,8 @@ export function classifyPropType(typeText: string): string {
     return t.split('|').some((p) => p.trim() === 'number') ? 'string|number' : 'string';
   // Named types that accept both strings and numbers (e.g. ZIndexValue)
   if (t === 'ZIndexValue') return 'string|number';
+  // `dividers: true`, or the line's style (`'dashed'`): on, or how.
+  if (t === 'Dividers') return 'string|boolean';
   // Named types (e.g. ButtonVariant, SpaceValue) — all current enums are string-based
   if (/^[A-Z]/.test(t)) return 'string';
   return 'unknown';

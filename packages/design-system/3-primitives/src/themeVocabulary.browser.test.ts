@@ -319,6 +319,24 @@ describe("the theme's divider, a double line, and rules between a box's children
     const reversed = await page.evaluate(`WE.dividersValue('dashed', 'column', true)`);
     expect(reversed).toBe('bottom dashed');
   });
+
+  it('rules between children the template renderer has wrapped in box-less elements', async () => {
+    // Each node in its own `display: contents` wrapper, and a `$each`'s items in one more.
+    const wrap = (inner: string) => `<div style="display: contents">${inner}</div>`;
+    const top = `data-we-dividers="${await page.evaluate(`WE.dividersValue(true, 'column')`)}"`;
+    const box = `<div ${top}>${wrap('<div id="a">A</div>')}${wrap('<div id="b">B</div>')}${wrap(
+      wrap('<div id="c">C</div>') + wrap('<div id="d">D</div>'),
+    )}</div>`;
+    const width = async (id: string) => (await read(box, {}, ['border-top-width'], `#${id}`))['border-top-width'];
+    expect(await width('a')).toBe('0px');
+    expect(await width('b')).toBe('1px');
+    expect(await width('c')).toBe('1px');
+    expect(await width('d')).toBe('1px');
+    // A list's first item, when the list is the box's only child, has nothing before it.
+    const list = `<div ${top}>${wrap(wrap('<div id="e">E</div>') + wrap('<div id="f">F</div>'))}</div>`;
+    expect((await read(list, {}, ['border-top-width'], '#e'))['border-top-width']).toBe('0px');
+    expect((await read(list, {}, ['border-top-width'], '#f'))['border-top-width']).toBe('1px');
+  });
 });
 
 describe('muted words and fields on an inverse surface', () => {

@@ -43,6 +43,31 @@ export function dividersValue(
     : side;
 }
 
+/** A wrapper that draws no box: the template renderer puts one around each node it draws. */
+const CONTENTS = `[style*='display: contents']`;
+
+/**
+ * Every child of `box` that draws a box and is not its first, looking through up to two levels of
+ * box-less wrappers.
+ *
+ * `> * + *` alone found the wrappers, not the children: a rendered template puts each node in a
+ * `display: contents` element (and a `$each` puts its items in one more), so the border landed on an
+ * element with no box and painted nothing. A child is later than the first when it, or a wrapper it
+ * sits in under the box, has an element before it.
+ */
+function laterChildren(box: string): string {
+  const item = `*:not(${CONTENTS})`;
+  const later = ':not(:first-child)';
+  return [
+    `${box} > ${item}${later}`,
+    `${box} > ${CONTENTS} > ${item}${later}`,
+    `${box} > ${CONTENTS}${later} > ${item}`,
+    `${box} > ${CONTENTS} > ${CONTENTS} > ${item}${later}`,
+    `${box} > ${CONTENTS} > ${CONTENTS}${later} > ${item}`,
+    `${box} > ${CONTENTS}${later} > ${CONTENTS} > ${item}`,
+  ].join(', ');
+}
+
 /**
  * The stylesheet that draws them, once per document. The line's look is read on the box, from the
  * theme's divider keys, so a theme scoped to a subtree restyles the rules inside it.
@@ -63,7 +88,7 @@ export function dividersSheet(): string {
   });
   const sides = SIDES.map(
     (side) =>
-      `[${DIVIDERS_ATTR}~='${side}'] > * + * { border-${side}: var(--we-dividers-width) var(--we-dividers-style) var(--we-dividers-color) !important; }`,
+      `${laterChildren(`[${DIVIDERS_ATTR}~='${side}']`)} { border-${side}: var(--we-dividers-width) var(--we-dividers-style) var(--we-dividers-color) !important; }`,
   );
   return [`${box} { ${look} }`, ...styles, ...sides].join('\n');
 }
