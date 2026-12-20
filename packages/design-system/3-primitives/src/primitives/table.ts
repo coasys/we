@@ -263,6 +263,8 @@ export class TableRow extends DesignSystemElement {
    *
    * Read by the theme as the row's variant (`components.table-row.variants.header`). A body row the
    * table stripes reads as `stripe` (`variants.stripe`), which is set by its place, never written.
+   * Any other name is a variant the theme names for itself (`variants.total`): a body row, with the
+   * theme's keys for it.
    */
   @property({ type: String })
   get variant(): TableRowVariant {
@@ -270,7 +272,7 @@ export class TableRow extends DesignSystemElement {
     return (this._variant || (this.stripe ? 'stripe' : '')) as TableRowVariant;
   }
   set variant(value: TableRowVariant) {
-    this._variant = value === 'header' ? 'header' : '';
+    this._variant = typeof value === 'string' && (value as string) !== 'stripe' ? value : '';
   }
 
   /**

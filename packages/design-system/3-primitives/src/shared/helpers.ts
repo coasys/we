@@ -1265,6 +1265,29 @@ function staticThemeChain(componentName: string, suffix: string): string | undef
 const VARIANT_AXES = ['radius', 'padding', 'gap'] as const;
 type VariantAxis = (typeof VARIANT_AXES)[number];
 
+/**
+ * The keys `fieldSurface` paints a `fieldPart` component's field with, which its variant reaches the
+ * same way: `--we-select-variant-fill` points at `components.select.variants.<variant>.fill`, read
+ * ahead of the component's own. A variant the theme names for itself has no attribute a static sheet
+ * could select on.
+ */
+export const FIELD_VARIANT_KEYS = [
+  'fill',
+  'border',
+  'borderWidth',
+  'borderStyle',
+  'shadow',
+  'hover-fill',
+  'hover-border',
+  'focus-fill',
+  'focus-border',
+  'disabled-fill',
+  'disabled-border',
+  'disabled-borderWidth',
+  'disabled-text',
+  'disabled-shadow',
+] as const;
+
 const BORDER_SIDES = ['Top', 'Right', 'Bottom', 'Left'] as const;
 const BORDER_SIDE_SUFFIXES = new Map(BORDER_SIDES.map((side) => [`border-${side.toLowerCase()}`, side]));
 
@@ -1393,6 +1416,13 @@ function applyComponentTheme(
     );
   // A field drawn by an inner part takes its fill, shadow and border there (see `fieldPart`).
   const fieldPart = COMPONENT_CASCADE[componentName]?.fieldPart === true;
+  if (fieldPart)
+    for (const key of FIELD_VARIANT_KEYS)
+      setProperty(
+        el,
+        `--we-${componentName}-variant-${key}`,
+        variant ? `var(${componentThemeVar(componentName, key, variant)})` : undefined,
+      );
   for (const key of THEMED_KEYS) {
     if (key.explicit(raw)) continue;
     if (fieldPart && FIELD_PART_SUFFIXES.has(key.suffix)) continue;
@@ -1977,6 +2007,9 @@ export function getStaticDSStyles(
   const hostLines: string[] = [
     `display: var(${p}host-display, flex);`,
     ...VARIANT_AXES.map((axis) => `${p}variant-${axis}: initial;`),
+    ...(COMPONENT_CASCADE[componentName]?.fieldPart
+      ? FIELD_VARIANT_KEYS.map((key) => `${p}variant-${key}: initial;`)
+      : []),
   ];
   if (l.has('layout')) hostLines.push(joinDecls(p, HOST_LAYOUT));
   base.push(`:host { ${hostLines.join('\n    ')} }`);

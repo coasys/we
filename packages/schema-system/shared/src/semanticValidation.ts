@@ -1980,7 +1980,7 @@ function themeVariantOf(
   variant: string,
   ctx: ValidationContext,
   state: WalkState,
-): { known: boolean; hint: string } | undefined {
+): { known: boolean; hint: string; where: string } | undefined {
   if (!componentType.startsWith('we-')) return undefined;
   const component = componentType.slice('we-'.length);
   const dashed = (name: string) => name.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
@@ -1997,7 +1997,7 @@ function themeVariantOf(
   const hint = ctx.themeNames
     ? ` The theme this is judged against does not name it either: a theme adds it as ${where}.`
     : ` Or a variant a theme names for itself, as ${where}: under a theme that does not, "${componentType}" draws its default look.`;
-  return { known, hint };
+  return { known, hint, where };
 }
 
 /**
@@ -2676,6 +2676,21 @@ function checkProps(
           });
         }
       }
+
+      // A component with no variants of its own (`we-link`) takes only those a theme names.
+      if (
+        !allowed &&
+        knownProps?.has(propName) &&
+        themeVariant &&
+        !themeVariant.known &&
+        propValue !== '' &&
+        !propValue.includes('{')
+      )
+        errors.push({
+          path: propPath,
+          message: `"${componentType}" has no variants of its own, so "${propValue}" draws only under a theme that names it, as ${themeVariant.where}; under any other it draws the plain ${componentType.slice('we-'.length)}.`,
+          severity: 'warning',
+        });
 
       // Catch bare numbers on props that explicitly accept CSS lengths (e.g. "16" should be "16px")
       // Only flag props whose allowed values include {css-length} — all others may use bare numbers as content

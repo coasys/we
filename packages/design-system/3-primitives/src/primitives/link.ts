@@ -1,6 +1,6 @@
 import type { DesignSystemProps } from '@we/design-types';
 import { safeHref } from '@we/design-utils';
-import { componentChain, FOCUS_OUTLINE } from '@we/tokens';
+import { componentChain, type ComponentSizeName, FOCUS_OUTLINE } from '@we/tokens';
 import { css, html, nothing, unsafeCSS } from 'lit';
 import { customElement, property } from 'lit/decorators.js';
 import { styleMap } from 'lit/directives/style-map.js';
@@ -114,6 +114,17 @@ export default class Link extends DesignSystemElement {
    */
   @property({ type: String }) label = '';
   @property({ type: Boolean, reflect: true }) disabled = false;
+  /**
+   * A kind of link the theme names: `components.link.variants.<name>` (`'quiet'`, `'nav'`), its
+   * colour, type and line ahead of the link's own. A link has no built-in variants; a name the theme
+   * does not give draws the plain link.
+   */
+  @property({ type: String, reflect: true }) variant = '';
+  /**
+   * A size of link: `components.link.sizes.<xs…xl>`, its type ahead of the link's own and behind a
+   * variant's. Unset, a link takes the size of the words around it.
+   */
+  @property({ type: String, reflect: true }) size: ComponentSizeName | '' = '';
   @property({ type: Object }) styles?: Record<string, string | number | undefined>;
 
   static getDefaultProps() {

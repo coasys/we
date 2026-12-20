@@ -1,4 +1,5 @@
 import type { DesignSystemProps } from '@we/design-types';
+import { tokenVar } from '@we/design-utils';
 import { componentChain } from '@we/tokens';
 import { css, html, unsafeCSS } from 'lit';
 import { customElement, property } from 'lit/decorators.js';
@@ -15,14 +16,24 @@ const DEFAULT_PROPS: Partial<DesignSystemProps> = {};
   line is 3px, the least that shows two. A box's `dividers` read the same keys. The element's own
   `thickness` and `color` go ahead of all of it.
 */
+const lineChains = (variant: string, style: string, width = '1px') => ({
+  '--_w': componentChain('divider', 'borderWidth', variant, width),
+  '--_s': componentChain('divider', 'borderStyle', variant, style),
+  '--_k': componentChain('divider', 'border', variant, 'var(--we-role-divider)'),
+});
 const line = (variant: string, style: string, width = '1px') =>
   unsafeCSS(
-    [
-      `--_w: ${componentChain('divider', 'borderWidth', variant, width)};`,
-      `--_s: ${componentChain('divider', 'borderStyle', variant, style)};`,
-      `--_k: ${componentChain('divider', 'border', variant, 'var(--we-role-divider)')};`,
-    ].join(' '),
+    Object.entries(lineChains(variant, style, width))
+      .map(([name, value]) => `${name}: ${value};`)
+      .join(' '),
   );
+
+/*
+  A variant the theme names for itself (`components.divider.variants.hairline`) starts from the solid
+  line: its keys, then the divider's, then solid at 1px in the divider role. Set on the line itself,
+  where no attribute selector can name it.
+*/
+const BUILT_IN_VARIANTS = new Set(['solid', 'dashed', 'dotted', 'double']);
 
 const styles = css`
   [part='base'] {
@@ -56,9 +67,10 @@ const styles = css`
   }
 `;
 
+/** A colour as every colour prop takes it: a role, a ramp position, a colour the theme names, or CSS. */
 function resolveColor(value: string): string {
   if (!value || value.includes('(') || value.startsWith('#') || value.startsWith('rgb')) return value;
-  return `var(--we-color-${value})`;
+  return tokenVar('color', value);
 }
 
 @customElement('we-divider')
@@ -66,6 +78,7 @@ export default class Divider extends LayoutElement {
   static styles = [sharedStyles, styles];
 
   @property({ type: String, reflect: true }) orientation: 'horizontal' | 'vertical' = 'horizontal';
+  /** A line style, or a variant the theme names for itself (see `lineChains`). */
   @property({ type: String, reflect: true }) variant: 'solid' | 'dashed' | 'dotted' | 'double' = 'solid';
   @property({ type: String }) color?: string;
   @property({ type: String }) thickness?: string;
@@ -77,6 +90,7 @@ export default class Divider extends LayoutElement {
 
   render() {
     const hrStyle: Record<string, string | undefined> = {
+      ...(this.variant && !BUILT_IN_VARIANTS.has(this.variant) ? lineChains(this.variant, 'solid') : {}),
       ...(this.color ? { '--_c': resolveColor(this.color) } : {}),
       ...(this.thickness ? { '--_t': this.thickness } : {}),
       ...(this.styles || {}),

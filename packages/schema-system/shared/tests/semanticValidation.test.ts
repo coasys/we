@@ -1275,6 +1275,32 @@ describe('a variant or type role a theme names for itself', () => {
     expect(issues[0].message).toContain('does not name it either');
   });
 
+  it("takes a link's variant only where a theme names it, a link having none of its own", () => {
+    const linkCtx = ctx({
+      primitives: [
+        {
+          tagName: 'we-link',
+          className: 'Link',
+          superclass: 'DesignSystemElement',
+          ownProps: [{ name: 'variant', type: 'string', optional: true }],
+        },
+      ],
+    });
+    const linkIssues = (node: Record<string, unknown>) =>
+      validateSemantic(node, linkCtx).errors.filter((e) => e.message.includes('no variants of its own'));
+    const issues = linkIssues({ type: 'we-link', props: { variant: 'quiet' } });
+    expect(issues).toHaveLength(1);
+    expect(issues[0]).toMatchObject({ severity: 'warning' });
+    expect(issues[0].message).toContain('components.link.variants.quiet');
+    expect(
+      linkIssues({
+        type: 'we-link',
+        theme: { components: { link: { variants: { quiet: { text: 'text-muted' } } } } },
+        props: { variant: 'quiet' },
+      }),
+    ).toEqual([]);
+  });
+
   it('leaves the built-in variants alone', () => {
     expect(variantIssues({ type: 'we-button', props: { variant: 'ghost' } })).toEqual([]);
     expect(variantIssues({ type: 'we-text', props: { variant: 'caption' } })).toEqual([]);

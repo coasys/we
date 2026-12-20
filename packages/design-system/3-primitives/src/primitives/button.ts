@@ -349,6 +349,14 @@ export default class Button extends DesignSystemElement {
   static styles = [sharedStyles, CSS_STYLES];
 
   @property({ type: String, reflect: true }) variant: ButtonVariant = 'solid';
+
+  /**
+   * The built-in look the button is drawn from: its variant, or `solid`, the default, for a variant the
+   * theme names for itself (`components.button.variants.pill`), whose keys then override it.
+   */
+  private get look(): ButtonVariant {
+    return Object.prototype.hasOwnProperty.call(VARIANT_DEFAULTS, this.variant) ? this.variant : 'solid';
+  }
   @property({ type: String, reflect: true }) size: ComponentSize = 'md';
   @property({ type: String }) text?: string;
   /**
@@ -427,7 +435,7 @@ export default class Button extends DesignSystemElement {
       this.renderRoot.querySelector<HTMLElement>('[part="base"]')?.focus();
     }
     // Gradients are a solid-variant affordance; anywhere else the flag is meaningless.
-    const hasGradient = this.gradient && this.variant === 'solid';
+    const hasGradient = this.gradient && this.look === 'solid';
     this.style.setProperty('--we-button-gradient', hasGradient ? 'var(--we-gradient-accent)' : 'none');
     // Generates the overlay pseudo-element only when it has something to draw — see the note beside
     // `[part='base']::before`. `none` suppresses the box entirely rather than drawing an invisible one.
@@ -445,7 +453,7 @@ export default class Button extends DesignSystemElement {
     const ctor = this.constructor as typeof Button & { __dsLayers: readonly DSLayer[] };
     const activeKeys = getKeysForLayers([...ctor.__dsLayers]);
     const usedProps = filterProps(this as unknown as Record<string, unknown>, activeKeys);
-    const table = VARIANT_DEFAULTS[this.variant] ?? VARIANT_DEFAULTS.solid;
+    const table = VARIANT_DEFAULTS[this.look];
     const variantDefaults = this.tone && this.tone !== 'neutral' ? table.toned : table.neutral;
     const sizeDefaults = SIZE_DEFAULTS[this.size] ?? {};
     // Merge chain: explicit user props > variant > size > component defaults
@@ -513,7 +521,7 @@ export default class Button extends DesignSystemElement {
    * accent fill is an invisible spinner, which is worse than a flat one.
    */
   private _spinner() {
-    const onOwnFill = FILLED_VARIANTS.has(this.variant);
+    const onOwnFill = FILLED_VARIANTS.has(this.look);
     return html`<we-animated-icon
       name="spinner"
       part="spinner"

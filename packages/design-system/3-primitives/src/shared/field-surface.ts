@@ -95,9 +95,17 @@ export function fieldSurface(
   const box = unsafeCSS(part);
   const focus = unsafeCSS(`${part}${focusWith}`);
   const stateTransition = unsafeCSS('var(--we-theme-state-duration, var(--we-transition-100, 50ms)) ease-out');
-  // The component's key, then `fallback`; the fallback alone for a box that is no component's own.
+  /*
+    The component's variant's key, then the component's, then `fallback`; the fallback alone for a box
+    that is no component's own. The variant's is pointed at by the element (`FIELD_VARIANT_KEYS` in
+    helpers), since a variant the theme names for itself has no attribute to select on.
+  */
   const key = (name: string, fallback: string) =>
-    unsafeCSS(component ? componentChain(component, name, null, fallback) : fallback);
+    unsafeCSS(
+      component
+        ? `var(--we-${component}-variant-${name}, ${componentChain(component, name, null, fallback)})`
+        : fallback,
+    );
   const fill = 'var(--we-role-field)';
   const border = 'var(--we-role-field-border)';
   const width = 'var(--we-border-width, 1px)';

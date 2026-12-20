@@ -195,3 +195,99 @@ describe("a theme's own type roles", () => {
     expect(kicker).toEqual(plain);
   });
 });
+
+describe("a theme's own variants", () => {
+  /** The colour a role computes to, read off words drawn in it. */
+  const roleColour = async (role: string) =>
+    (await read(`<we-text color="${role}">x</we-text>`, {}, ['color'], 'we-text', 'base')).color;
+
+  it("draw a button from its default look, with the variant's keys over it", async () => {
+    const theme = { components: { button: { variants: { pill: { radius: '999px', fontWeight: '800' } } } } };
+    const solid = await read('<we-button>Go</we-button>', theme, ['background-color', 'color'], 'we-button', 'base');
+    const pill = await read(
+      '<we-button variant="pill">Go</we-button>',
+      theme,
+      ['background-color', 'color', 'border-top-left-radius', 'font-weight'],
+      'we-button',
+      'base',
+    );
+    expect(pill).toMatchObject({ ...solid, 'border-top-left-radius': '999px', 'font-weight': '800' });
+    // A solid button's gradient, which a variant drawn from the solid look keeps.
+    const gradient = await read(
+      '<we-button variant="pill" gradient>Go</we-button>',
+      theme,
+      ['--we-button-gradient'],
+      'we-button',
+    );
+    expect(gradient['--we-button-gradient']).toContain('linear-gradient');
+  });
+
+  it('draw a badge, a tag and an alert from their default looks', async () => {
+    const danger = await roleColour('danger');
+    for (const tag of ['we-badge', 'we-tag', 'we-alert']) {
+      const name = tag.slice(3);
+      const theme = { components: { [name]: { variants: { loud: { text: 'danger' } } } } };
+      const plain = await read(`<${tag}>x</${tag}>`, theme, ['background-color'], tag, 'base');
+      const loud = await read(`<${tag} variant="loud">x</${tag}>`, theme, ['background-color', 'color'], tag, 'base');
+      expect(loud.color, tag).toBe(danger);
+      expect(loud['background-color'], tag).toBe(plain['background-color']);
+    }
+  });
+
+  it("draw a divider's line from the solid one", async () => {
+    const theme = { components: { divider: { variants: { rule: { borderWidth: '3px', border: 'danger' } } } } };
+    const rule = await read(
+      '<we-divider variant="rule"></we-divider>',
+      theme,
+      ['border-top-width', 'border-top-style', 'border-top-color'],
+      'we-divider',
+      'base',
+    );
+    expect(rule).toEqual({
+      'border-top-width': '3px',
+      'border-top-style': 'solid',
+      'border-top-color': await roleColour('danger'),
+    });
+    // Its own colour takes a role or a theme's colour, as every colour prop does.
+    const own = await read(
+      '<we-divider color="gutter"></we-divider>',
+      { roles: { gutter: 'rgb(77, 87, 106)' } },
+      ['border-top-color'],
+      'we-divider',
+      'base',
+    );
+    expect(own['border-top-color']).toBe('rgb(77, 87, 106)');
+  });
+
+  it("keep a table row's name, and paint a select's field", async () => {
+    const accent = (await read('<we-text bg="accent">x</we-text>', {}, ['background-color'], 'we-text', 'base'))[
+      'background-color'
+    ];
+    const row = await read(
+      '<we-table><we-table-row variant="total"><we-table-cell>Sum</we-table-cell></we-table-row></we-table>',
+      { components: { 'table-row': { variants: { total: { fill: 'accent' } } } } },
+      ['background-color'],
+      'we-table-row',
+      'base',
+    );
+    expect(row['background-color']).toBe(accent);
+    const select = await read(
+      '<we-select variant="quiet"></we-select>',
+      { components: { select: { variants: { quiet: { fill: 'accent', borderWidth: '0px' } } } } },
+      ['background-color', 'border-top-width'],
+      'we-select',
+      'input-wrapper',
+    );
+    expect(select).toEqual({ 'background-color': accent, 'border-top-width': '0px' });
+  });
+
+  it('give a link variants and sizes', async () => {
+    const theme = {
+      components: { link: { variants: { quiet: { text: 'danger' } }, sizes: { lg: { fontSize: '22px' } } } },
+    };
+    const quiet = await read('<we-link variant="quiet" href="#">x</we-link>', theme, ['color'], 'we-link', 'base');
+    expect(quiet.color).toBe(await roleColour('danger'));
+    const large = await read('<we-link size="lg" href="#">x</we-link>', theme, ['font-size'], 'we-link');
+    expect(large['font-size']).toBe('22px');
+  });
+});
