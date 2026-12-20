@@ -1922,7 +1922,7 @@ export const settingsTemplate: TemplateSchema = {
                   it has room to stick; on a phone's list it is the whole row and cannot move.
                 */
                 position: 'sticky',
-                top: '24px',
+                top: '500',
                 // Never taller than the window, and scrolls inside itself, so the lower entries
                 // stay reachable on a short window.
                 maxHeight: 'calc(100vh - 24px)',

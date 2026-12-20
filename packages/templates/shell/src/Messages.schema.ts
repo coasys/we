@@ -92,9 +92,9 @@ const groupFace = (c: string): SchemaNode => ({
   type: 'Column',
   props: { position: 'relative', width: '38px', height: '38px', flexShrink: '0' },
   children: [
-    withPerson(`${c}.others[0]`, [face(`${c}.others[0]`, '24px', { position: 'absolute', top: '0', left: '0' })]),
+    withPerson(`${c}.others[0]`, [face(`${c}.others[0]`, '600', { position: 'absolute', top: '0', left: '0' })]),
     withPerson(`${c}.others[1]`, [
-      face(`${c}.others[1]`, '24px', {
+      face(`${c}.others[1]`, '600', {
         position: 'absolute',
         bottom: '0',
         right: '0',
@@ -163,7 +163,7 @@ const conversationRow: SchemaNode = withPerson('c.others[0]', [
             children: [
               {
                 type: '$if',
-                props: { condition: { $: GROUP('c') }, then: groupFace('c'), else: face('c.others[0]', '38px') },
+                props: { condition: { $: GROUP('c') }, then: groupFace('c'), else: face('c.others[0]', '950') },
               },
               {
                 type: 'Column',
@@ -220,7 +220,7 @@ const requestRow: SchemaNode = withPerson('c.others[0]', [
           hoverProps: { bg: { $: `${M}.current == c.key ? 'selected' : 'surface-hover'` } },
         },
         children: [
-          face('c.others[0]', '38px'),
+          face('c.others[0]', '950'),
           {
             type: 'Column',
             props: { flex: '1', minWidth: '0', gap: 'lines' },
@@ -432,7 +432,7 @@ const personChoice: SchemaNode = withPerson('did', [
               hoverProps: { bg: 'surface-hover' },
             },
             children: [
-              face('did', '38px'),
+              face('did', '950'),
               {
                 type: 'Column',
                 props: { flex: '1', minWidth: '0' },
@@ -464,7 +464,7 @@ const chosenChip: SchemaNode = withPerson('did', [
       color: 'on-selected',
       onClose: { $setLocal: 'chosen', value: { $: 'without(local.chosen, did)' } },
     },
-    children: [face('did', '16px'), { $: 'person.name' }],
+    children: [face('did', '400'), { $: 'person.name' }],
   },
 ]);
 
@@ -875,7 +875,7 @@ const lineRow: SchemaNode = {
                   type: '$if',
                   props: {
                     condition: { $: 'line.firstOfRun' },
-                    then: withPerson('line.from', [face('line.from', '30px', { alignSelf: 'start', mt: '50' })]),
+                    then: withPerson('line.from', [face('line.from', '750', { alignSelf: 'start', mt: '50' })]),
                     else: { type: 'Column', props: { width: '30px', flexShrink: '0' } },
                   },
                 },
@@ -1095,7 +1095,7 @@ const conversationHeader = (back: boolean): SchemaNode =>
           : []),
         {
           type: '$if',
-          props: { condition: { $: GROUP('c') }, then: groupFace('c'), else: face('c.others[0]', '38px') },
+          props: { condition: { $: GROUP('c') }, then: groupFace('c'), else: face('c.others[0]', '950') },
         },
         {
           type: 'Column',
@@ -1203,7 +1203,7 @@ const memberRow: SchemaNode = withPerson('did', [
   {
     type: 'Row',
     props: { gap: 'peers', px: '200', py: 'item', ay: 'center' },
-    children: [face('did', '28px'), text([{ $: 'person.name' }], { fontSize: '200', truncate: true })],
+    children: [face('did', '700'), text([{ $: 'person.name' }], { fontSize: '200', truncate: true })],
   },
 ]);
 
@@ -1237,7 +1237,7 @@ const detailsPane: SchemaNode = {
                 children: [
                   {
                     type: '$if',
-                    props: { condition: { $: GROUP('c') }, then: groupFace('c'), else: face('c.others[0]', '72px') },
+                    props: { condition: { $: GROUP('c') }, then: groupFace('c'), else: face('c.others[0]', '1800') },
                   },
                   text([{ $: NAME_OF('c') }], { fontSize: '300', fontWeight: 'medium', textAlign: 'center' }),
                 ],

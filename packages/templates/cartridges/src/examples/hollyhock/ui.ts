@@ -401,7 +401,7 @@ export function reactions(record: string, opts: { size?: 'sm' | 'xs'; add?: bool
             },
           },
         },
-        icon($('kind.icon'), { size: small ? '13px' : '15px' }),
+        icon($('kind.icon'), { size: small ? '325' : '375' }),
         t(
           {
             fontSize: small ? '100' : '200',

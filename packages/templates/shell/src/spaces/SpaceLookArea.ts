@@ -175,7 +175,7 @@ const inUse: SchemaNode = (() => {
   const base = pill('In use', { icon: 'check', tone: 'success' });
   return {
     ...base,
-    props: { ...base.props, bg: 'page', shadow: 'sm', position: 'absolute', top: '10px', right: '10px' },
+    props: { ...base.props, bg: 'page', shadow: 'sm', position: 'absolute', top: '250', right: '250' },
   };
 })();
 
@@ -201,7 +201,7 @@ function choiceCard(opts: {
       p: { $: `(${opts.chosen}) ? '5px' : '6px'` },
       pb: { $: `(${opts.chosen}) ? '7px' : '8px'` },
       r: '500',
-      border: { $: `(${opts.chosen}) ? '2px solid accent' : '1px solid border'` },
+      border: { $: `(${opts.chosen}) ? '200 solid accent' : '1px solid border'` },
       bg: 'page',
       position: 'relative',
       width: '100%',

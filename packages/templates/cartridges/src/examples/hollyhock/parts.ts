@@ -303,7 +303,7 @@ export function dateTile(at: string, size: 'sm' | 'md' = 'sm'): SchemaNode {
       },
     ),
     row(
-      { width: '100%', ax: 'center', pt: md ? '100' : '2px', pb: md ? '0' : '2px' },
+      { width: '100%', ax: 'center', pt: md ? '100' : '50', pb: md ? '0' : '50' },
       {
         type: 'we-timestamp',
         props: { value: $(at), day: 'numeric', fontSize: md ? '600' : '400', fontWeight: 'bold', lineHeight: 'none' },
@@ -650,8 +650,8 @@ function attachTray(): SchemaNode {
                 r: 'full',
                 label: 'Remove picture',
                 position: 'absolute',
-                top: '4px',
-                right: '4px',
+                top: '100',
+                right: '100',
                 onClick: { $setLocal: 'images', value: $('local.images.filter(i, i.fileToken != img.fileToken)') },
               },
               children: [icon('x', { size: 'xs' })],
@@ -1087,7 +1087,7 @@ function messageActions(message: string, room: string): SchemaNode {
     {
       position: 'absolute',
       top: '-350',
-      right: '20px',
+      right: '450',
       zIndex: 2,
       gap: 'lines',
       p: '50',
@@ -1146,13 +1146,13 @@ export function messageGroup(message = 'message', prev = 'prev', room = 'navigat
     {
       gap: 'peers',
       /* pinned: message line's side inset */ px: '500',
-      py: $(`${grouped} ? '2px' : '200'`),
-      pt: $(`${grouped} ? '2px' : '300'`),
+      py: $(`${grouped} ? '50' : '200'`),
+      pt: $(`${grouped} ? '50' : '300'`),
       width: '100%',
       ay: 'start',
       bg: $(`${message}.mentions.exists(m, m in identity.ownDids) ? 'warning-soft' : 'transparent'`),
       borderLeft: $(
-        `${message}.mentions.exists(m, m in identity.ownDids) ? '2px solid warning' : '2px solid transparent'`,
+        `${message}.mentions.exists(m, m in identity.ownDids) ? '200 solid warning' : '200 solid transparent'`,
       ),
       hoverProps: { bg: $(`${message}.mentions.exists(m, m in identity.ownDids) ? 'warning-soft' : 'surface-hover'`) },
       position: 'relative',

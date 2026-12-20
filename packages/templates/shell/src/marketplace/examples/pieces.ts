@@ -403,7 +403,7 @@ export function shelfTab(opts: { label: string; count?: string; selected: string
       flexShrink: 0,
       cursor: 'pointer',
       color: { $: `${selected} ? 'text' : 'text-muted'` },
-      borderBottom: { $: `${selected} ? '2px solid accent' : '2px solid transparent'` },
+      borderBottom: { $: `${selected} ? '200 solid accent' : '200 solid transparent'` },
       hoverProps: { color: 'text', borderColor: 'border-hover' },
       onClick: opts.onClick,
     },

@@ -127,7 +127,7 @@ export function activityRow(beside: boolean): SchemaNode {
               children: [
                 badgedAvatar({
                   avatar: { src: { $: 'person.avatar' }, name: { $: 'person.name' }, hash: { $: 'person.did' } },
-                  size: '34px',
+                  size: '850',
                   badge: { icon: { $: KIND_ICON }, tone: 'neutral' },
                 }),
                 {
@@ -160,7 +160,7 @@ export function activityRow(beside: boolean): SchemaNode {
                       type: 'Row',
                       props: { gap: 'related', ay: 'center' },
                       children: [
-                        spaceTile('16px'),
+                        spaceTile('400'),
                         text([{ $: 'item.spaceName' }], { fontSize: '100', color: 'text-muted', truncate: true }),
                         text(['·'], { fontSize: '100', color: 'text-faint' }),
                         {
@@ -341,7 +341,7 @@ export function needRow(beside: boolean): SchemaNode {
                           type: 'Row',
                           props: { gap: 'related', ay: 'center' },
                           children: [
-                            spaceTile('16px', 'need'),
+                            spaceTile('400', 'need'),
                             text([{ $: 'need.spaceName' }], { fontSize: '100', color: 'text-muted', truncate: true }),
                             {
                               type: '$if',
@@ -744,7 +744,7 @@ const needPane: SchemaNode = {
             borderBottom: '1px solid border',
           },
           children: [
-            spaceTile('18px', 'need'),
+            spaceTile('450', 'need'),
             text([{ $: 'need.spaceName' }], { fontSize: '200', color: 'text-muted', truncate: true }),
             {
               type: '$if',
@@ -897,7 +897,7 @@ const preview: SchemaNode = {
                 borderBottom: '1px solid border',
               },
               children: [
-                spaceTile('18px'),
+                spaceTile('450'),
                 text([{ $: 'item.spaceName' }], { fontSize: '200', color: 'text-muted', flex: '1', truncate: true }),
                 {
                   type: 'we-button',

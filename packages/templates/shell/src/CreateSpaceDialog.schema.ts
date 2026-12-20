@@ -576,7 +576,7 @@ function startCard(options: {
           then: {
             type: 'Column',
             props: { position: 'absolute', top: '8px', right: '8px' },
-            children: [iconDisc({ icon: 'check', size: '22px', bg: 'accent', color: 'on-accent', iconSize: '14px' })],
+            children: [iconDisc({ icon: 'check', size: '22px', bg: 'accent', color: 'on-accent', iconSize: '350' })],
           },
         },
       },

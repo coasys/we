@@ -293,7 +293,7 @@ const identity: SchemaNode = {
   type: 'Row',
   props: { gap: '250', ay: 'center', minWidth: '0', flex: '1' },
   children: [
-    spaceTile('2.25rem'),
+    spaceTile('900'),
     {
       type: 'Column',
       props: { gap: '0', minWidth: '0' },
@@ -493,7 +493,7 @@ const hero: SchemaNode = {
       type: 'Column',
       props: { gap: '250', px: 'gutter', pb: '400', mt: '-30px', ax: 'start' },
       children: [
-        spaceTile('4rem', { ring: '0 0 0 4px var(--we-role-surface)' }),
+        spaceTile('1600', { ring: '0 0 0 4px var(--we-role-surface)' }),
         {
           type: 'Column',
           props: { gap: 'tight' },

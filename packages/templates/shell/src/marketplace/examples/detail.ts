@@ -229,7 +229,7 @@ const phoneRow: SchemaNode = {
                     width: '100%',
                     p: '3px',
                     r: '22px',
-                    border: { $: `phone.route == ${CURRENT}.route ? '2px solid accent' : '2px solid transparent'` },
+                    border: { $: `phone.route == ${CURRENT}.route ? '200 solid accent' : '200 solid transparent'` },
                   },
                   children: [phoneFrame(shot('phone.src', '390 / 844'), { width: '100%' })],
                 },
