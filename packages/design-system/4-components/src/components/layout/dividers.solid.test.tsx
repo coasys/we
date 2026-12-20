@@ -48,6 +48,16 @@ describe('rules between the children of a box', () => {
     ).toBe('left double');
   });
 
+  it('sets the look of a divider variant the theme names on the box', () => {
+    const el = draw(() => <Column dividers="strong">x</Column>);
+    expect(el.getAttribute('data-we-dividers')).toBe('top');
+    expect(el.style.getPropertyValue('--we-dividers-color')).toContain('--we-theme-divider--strong-border');
+    expect(el.style.getPropertyValue('--we-dividers-width')).toContain('--we-theme-divider--strong-border-width');
+    dispose?.();
+    // A style word is the sheet's, and sets nothing on the box.
+    expect(draw(() => <Column dividers="dashed">x</Column>).style.getPropertyValue('--we-dividers-color')).toBe('');
+  });
+
   it('draws none, and writes no style for them, where the box has none', () => {
     const el = draw(() => <Column>x</Column>);
     expect(el.hasAttribute('data-we-dividers')).toBe(false);

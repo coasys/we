@@ -174,35 +174,50 @@ const CSS_STYLES = css`
 
   /* Provide icon sizing context and size-specific padding/gap/radius for nested we-icon children */
   /*
-    The glyph beside the words: the theme's size for this size, then for every size, then the step
-    for the size. A design's 11px glyph in an 18px badge is a theme setting, not a template's.
+    The glyph beside the words: the theme's size for the variant, then for this size, then for every
+    size, then the step for the size. A design's 11px glyph in an 18px badge is a theme setting, not a template's.
   */
   :host([size='xs']) {
-    --we-context-icon-size: var(--we-button-sized-icon-size, var(--we-theme-button-icon-size, var(--we-size-xxs)));
+    --we-context-icon-size: var(
+      --we-button-variant-icon-size,
+      var(--we-button-sized-icon-size, var(--we-theme-button-icon-size, var(--we-size-xxs)))
+    );
     --we-button-size-radius: var(--we-radius-200);
     --we-button-size-padding-x: var(--we-space-200);
     --we-button-size-gap: var(--we-space-100);
   }
   :host([size='sm']) {
-    --we-context-icon-size: var(--we-button-sized-icon-size, var(--we-theme-button-icon-size, var(--we-size-xs)));
+    --we-context-icon-size: var(
+      --we-button-variant-icon-size,
+      var(--we-button-sized-icon-size, var(--we-theme-button-icon-size, var(--we-size-xs)))
+    );
     --we-button-size-radius: var(--we-radius-300);
     --we-button-size-padding-x: var(--we-space-300);
     --we-button-size-gap: var(--we-space-200);
   }
   :host([size='md']) {
-    --we-context-icon-size: var(--we-button-sized-icon-size, var(--we-theme-button-icon-size, var(--we-size-sm)));
+    --we-context-icon-size: var(
+      --we-button-variant-icon-size,
+      var(--we-button-sized-icon-size, var(--we-theme-button-icon-size, var(--we-size-sm)))
+    );
     --we-button-size-radius: var(--we-radius-400);
     --we-button-size-padding-x: var(--we-space-400);
     --we-button-size-gap: var(--we-space-300);
   }
   :host([size='lg']) {
-    --we-context-icon-size: var(--we-button-sized-icon-size, var(--we-theme-button-icon-size, var(--we-size-md)));
+    --we-context-icon-size: var(
+      --we-button-variant-icon-size,
+      var(--we-button-sized-icon-size, var(--we-theme-button-icon-size, var(--we-size-md)))
+    );
     --we-button-size-radius: var(--we-radius-400);
     --we-button-size-padding-x: var(--we-space-500);
     --we-button-size-gap: var(--we-space-300);
   }
   :host([size='xl']) {
-    --we-context-icon-size: var(--we-button-sized-icon-size, var(--we-theme-button-icon-size, var(--we-size-lg)));
+    --we-context-icon-size: var(
+      --we-button-variant-icon-size,
+      var(--we-button-sized-icon-size, var(--we-theme-button-icon-size, var(--we-size-lg)))
+    );
     --we-button-size-radius: var(--we-radius-400);
     --we-button-size-padding-x: var(--we-space-500);
     --we-button-size-gap: var(--we-space-300);

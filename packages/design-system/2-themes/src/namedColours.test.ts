@@ -25,6 +25,21 @@ describe("a theme's own colours", () => {
     expect(style['--we-role-ink']).toBe('var(--we-role-text-strong)');
   });
 
+  it('reads one inside a shadow or a gradient in either spelling, and leaves CSS words alone', () => {
+    const style = themeParametersToStyle({
+      roles: { markGlow: '#7c3aed' },
+      shadows: { md: '0 0 12px markGlow, 0 1px 2px currentColor' },
+      gradients: { headline: 'linear-gradient(90deg, markGlow, AliceBlue, surfaceRaised)' },
+      components: { badge: { shadow: '0 0 0 3px markGlow', hover: { shadow: '0 0 4px mark-glow' } } },
+    });
+    expect(style['--we-shadow-md']).toBe('0 0 12px var(--we-role-mark-glow), 0 1px 2px currentColor');
+    expect(style['--we-gradient-headline']).toBe(
+      'linear-gradient(90deg, var(--we-role-mark-glow), AliceBlue, var(--we-role-surface-raised))',
+    );
+    expect(style['--we-theme-badge-shadow']).toBe('0 0 0 3px var(--we-role-mark-glow)');
+    expect(style['--we-theme-badge-hover-shadow']).toBe('0 0 4px var(--we-role-mark-glow)');
+  });
+
   it('lets a built-in pin name a role or a ramp step, and leaves what a pin always said alone', () => {
     const style = themeParametersToStyle({
       roles: { surface: 'page', textMuted: 'neutral-500', focusGap: 'white', page: 'oklch(98% 0.01 278)' },

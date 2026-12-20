@@ -10,13 +10,16 @@
  * The line is the theme's divider: `components.divider.border` (the `divider` role unless set),
  * `borderWidth` (1px) and `borderStyle` (solid), the keys a `we-divider` reads. A style word in place
  * of `true` (`'dashed'`, `'dotted'`, `'double'`) draws it that way; a double rule is 3px unless the
- * theme's `components.divider.variants.double.borderWidth` says otherwise. The rule takes the place
- * of the child's own border on that side.
+ * theme's `components.divider.variants.double.borderWidth` says otherwise. Any other word is a divider
+ * variant the theme names for itself (`components.divider.variants.strong`), drawn with that
+ * variant's `border`, `borderWidth` and `borderStyle` as a `we-divider variant: 'strong'` is, and a
+ * style word reads its own variant's keys the same way. The rule takes the place of the child's own
+ * border on that side.
  */
 import { componentChain, componentThemeVar } from '@we/tokens';
 
-/** What `dividers` may be: on, or the style of the line. */
-export type Dividers = boolean | DividerStyle;
+/** What `dividers` may be: on, the style of the line, or a divider variant the theme names. */
+export type Dividers = boolean | DividerStyle | (string & {});
 
 /** The styles a divider is drawn in. */
 export const DIVIDER_STYLES = ['solid', 'dashed', 'dotted', 'double'] as const;
@@ -38,9 +41,25 @@ export function dividersValue(
 ): string | undefined {
   if (!dividers) return undefined;
   const side = direction === 'row' ? (reverse ? 'right' : 'left') : reverse ? 'bottom' : 'top';
-  return typeof dividers === 'string' && (DIVIDER_STYLES as readonly string[]).includes(dividers)
-    ? `${side} ${dividers}`
-    : side;
+  return typeof dividers === 'string' && isStyle(dividers) ? `${side} ${dividers}` : side;
+}
+
+const isStyle = (word: string): word is DividerStyle => (DIVIDER_STYLES as readonly string[]).includes(word);
+
+/**
+ * The line's look for a divider variant the theme names (`'strong'`), as variables set on the box:
+ * the variant's keys, then the divider's, then solid at 1px in the divider role, as a `we-divider`
+ * with that variant draws. A variant's name has no attribute a static sheet could select on, so it
+ * is set on the box itself, where it wins over the sheet's look. Undefined for `true`, a style word
+ * (the sheet draws those) and none.
+ */
+export function dividersStyle(dividers: Dividers | undefined): Record<string, string> | undefined {
+  if (typeof dividers !== 'string' || dividers === '' || isStyle(dividers)) return undefined;
+  return {
+    '--we-dividers-width': componentChain('divider', 'borderWidth', dividers, '1px'),
+    '--we-dividers-style': componentChain('divider', 'borderStyle', dividers, 'solid'),
+    '--we-dividers-color': componentChain('divider', 'border', dividers, 'var(--we-role-divider)'),
+  };
 }
 
 /** A wrapper that draws no box: the template renderer puts one around each node it draws. */
@@ -79,12 +98,18 @@ export function dividersSheet(): string {
     `--we-dividers-style: ${componentChain('divider', 'borderStyle', null, 'solid')};`,
     `--we-dividers-color: ${componentChain('divider', 'border', null, 'var(--we-role-divider)')};`,
   ].join(' ');
+  // A style word is a variant too, and reads its own keys ahead of the divider's, as `we-divider`'s
+  // variant of that name does: `variants.dashed.border` colours a box's dashed rules.
   const styles = DIVIDER_STYLES.filter((style) => style !== 'solid').map((style) => {
-    const width =
-      style === 'double'
-        ? ` --we-dividers-width: var(${componentThemeVar('divider', 'borderWidth', 'double')}, 3px);`
-        : '';
-    return `[${DIVIDERS_ATTR}~='${style}'] { --we-dividers-style: ${style};${width} }`;
+    // The word is the style unless its variant restates it. A double's width is its variant's or 3px,
+    // the least that shows two lines, not the divider's single line.
+    const own = (key: string, fallback: string) => `var(${componentThemeVar('divider', key, style)}, ${fallback})`;
+    const decls = [
+      `--we-dividers-width: ${style === 'double' ? own('borderWidth', '3px') : componentChain('divider', 'borderWidth', style, '1px')};`,
+      `--we-dividers-style: ${own('borderStyle', style)};`,
+      `--we-dividers-color: ${componentChain('divider', 'border', style, 'var(--we-role-divider)')};`,
+    ];
+    return `[${DIVIDERS_ATTR}~='${style}'] { ${decls.join(' ')} }`;
   });
   const sides = SIDES.map(
     (side) =>

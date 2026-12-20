@@ -2,6 +2,7 @@ import { CORE_RECORD_NAMESPACE, moduleNamespace, operationIri } from '@we/backen
 import {
   BASE_CLASS_LAYERS,
   CSS_PROP_TO_VAR_SUFFIX,
+  DIVIDER_STYLES,
   DS_PROP_VALUES,
   getKeysForLayers,
   isNamedColourShape,
@@ -2668,6 +2669,27 @@ function checkProps(
         message: `Unknown tone "${propValue}" on "${componentType}"${suggestion ? ` — did you mean "${suggestion}"?` : ''}. Tones: ${TONES.join(', ')}`,
         severity: 'warning',
       });
+      continue;
+    }
+
+    /*
+      `dividers` takes a line style or a divider variant a theme names (`'strong'`, drawn with
+      `components.divider.variants.strong`). A name no theme in reach declares draws the plain rule.
+    */
+    if (
+      propName === 'dividers' &&
+      typeof propValue === 'string' &&
+      propValue !== '' &&
+      !propValue.includes('{') &&
+      !(DIVIDER_STYLES as readonly string[]).includes(propValue)
+    ) {
+      const variant = themeVariantOf('we-divider', propValue, ctx, state);
+      if (variant && !variant.known)
+        errors.push({
+          path: propPath,
+          message: `"dividers: '${propValue}'" is neither a line style (${DIVIDER_STYLES.join(', ')}) nor a divider variant a theme in reach names. A theme adds it as ${variant.where}; under one that does not, the rule is the plain divider.`,
+          severity: 'warning',
+        });
       continue;
     }
 

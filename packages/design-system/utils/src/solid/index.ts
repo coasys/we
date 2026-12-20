@@ -54,8 +54,9 @@ export function toValue<T>(v: MaybeAccessor<T>): T {
 export type LayoutProps = Omit<DesignSystemProps, 'direction'> & {
   reverse?: boolean;
   /**
-   * A rule between every two children, in the theme's divider (`components.divider`): `true`, or the
-   * line's style, `'dashed'`, `'dotted'`, `'double'`. See `dividersSheet`.
+   * A rule between every two children, in the theme's divider (`components.divider`): `true`, the
+   * line's style, `'dashed'`, `'dotted'`, `'double'`, or a divider variant the theme names
+   * (`'strong'`, drawn with `components.divider.variants.strong`). See `dividersSheet`.
    */
   dividers?: Dividers;
   styles?: JSX.CSSProperties;

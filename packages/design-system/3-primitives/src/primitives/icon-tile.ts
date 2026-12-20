@@ -79,8 +79,8 @@ const styles = css`
   }
   [part='base'] {
     --we-context-icon-size: var(
-      --we-icon-tile-sized-icon-size,
-      var(--we-theme-icon-tile-icon-size, var(--we-icon-tile-glyph))
+      --we-icon-tile-variant-icon-size,
+      var(--we-icon-tile-sized-icon-size, var(--we-theme-icon-tile-icon-size, var(--we-icon-tile-glyph)))
     );
   }
 `;

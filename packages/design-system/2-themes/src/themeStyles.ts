@@ -5,7 +5,6 @@ import {
   type ContrastLevel,
   contrastRatio,
   type Gamut,
-  gradientColours,
   isBuiltInRole,
   maxChromaFor,
   namedColourProblem,
@@ -14,6 +13,7 @@ import {
   type Rgba,
   rgbToOklch,
   roleValueCss,
+  themeColourWords,
 } from '@we/design-utils';
 import type { ChromaticFamily, ColorHueToken, ColorLightnessToken, PaletteHue } from '@we/tokens';
 import {
@@ -600,12 +600,12 @@ export function themeParametersToStyle(overrides: ThemeOverrides): Record<string
   /*
     The theme's own gradients by name, `--we-gradient-<name>`, which `bg: 'gradient-<name>'`, a
     component's `fill` and a `we-text`'s `gradient` draw. A design's own accent gradient wins over the
-    one drawn from the hue. Roles and ramp positions named inside are the theme's colours
-    (`gradientColours`); one that would fetch is dropped.
+    one drawn from the hue. Roles, the theme's own colours (in either spelling) and ramp positions
+    named inside are the theme's colours (`themeColourWords`); one that would fetch is dropped.
   */
   for (const [name, value] of Object.entries(theme.gradients ?? {})) {
     if (!value || !GRADIENT_NAME.test(name) || fetchesRemotely(value)) continue;
-    style[`--we-gradient-${name}`] = gradientColours(value);
+    style[`--we-gradient-${name}`] = themeColourWords(value);
   }
 
   /*

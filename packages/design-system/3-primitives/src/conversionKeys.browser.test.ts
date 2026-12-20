@@ -391,13 +391,13 @@ describe('an avatar', () => {
   });
 
   it('draws an edge in a role by name, at a width of its own', async () => {
-    const { shadow, page: pageColour } = await measure<{ shadow: string; page: string }>(
+    const { edge, page: pageColour } = await measure<{ edge: Record<string, string>; page: string }>(
       '<we-avatar initials="AB" edgeColor="page" edgeWidth="3px"></we-avatar>',
       {},
       'we-avatar',
-      "return { shadow: getComputedStyle(part('base'), '::after').boxShadow, page: colour('var(--we-role-page)') };",
+      "return { edge: style(part('base'), 'border-top-color', 'border-top-width'), page: colour('var(--we-role-page)') };",
     );
-    expect(shadow).toBe(`${pageColour} 0px 0px 0px 3px inset`);
+    expect(edge).toEqual({ 'border-top-color': pageColour, 'border-top-width': '3px' });
   });
 });
 

@@ -1,5 +1,6 @@
 import {
   designSystemKeys,
+  dividersStyle,
   dividersValue,
   ensureDividersSheet,
   filterProps,
@@ -232,11 +233,23 @@ function themeComponent(
       record[`border-${side.toLowerCase()}-width`] = chain(`border${side}Width`, width);
     }
     record['border-style'] = chain('borderStyle', chain('addedBorderStyle', 'none'));
-    record['border-color'] = chain('border', 'var(--we-role-border)');
+    /*
+      Per side, as the widths are. A component with a state of its own (being current, a hover bag)
+      has its border colour moved to the state sheet's variables, and that sheet also declares each
+      side's shorthand, which with no side set resets the side's colour to currentColor: a current
+      card of a variant drew its selected edge in its words' colour. A side's colour stays inline.
+    */
+    const color = chain('border', 'var(--we-role-border)');
+    for (const side of SIDES) record[`border-${side.toLowerCase()}-color`] = color;
   }
   for (const [key, css] of Object.entries(STATE_STYLE)) {
-    // A width is drawn per side, so a state's width reaches each side the theme left drawn.
-    const targets = key === 'borderWidth' ? SIDES.map((side) => `border-${side.toLowerCase()}-width`) : [css];
+    // A width and a colour are drawn per side, so a state's reaches each side the theme left drawn.
+    const targets =
+      key === 'borderWidth'
+        ? SIDES.map((side) => `border-${side.toLowerCase()}-width`)
+        : key === 'border'
+          ? SIDES.map((side) => `border-${side.toLowerCase()}-color`)
+          : [css];
     for (const target of targets) {
       const resting = record[target];
       if (resting !== undefined) record[target] = `var(${stateVar(name, key)}, ${resting})`;
@@ -311,7 +324,8 @@ export function createLayoutComponent<P extends LayoutProps, H = unknown>(
 ): (allProps: P) => JSX.Element {
   const ownKeys = config.ownKeys ?? [];
   const family = familyDefaults(config.family);
-  // `dividers` is drawn by a stylesheet (see `dividersSheet`), never as a style of the box.
+  // `dividers` is drawn by a stylesheet (see `dividersSheet`), never as a style of the box; a divider
+  // variant the theme names sets the line's look on the box (see `dividersStyle`).
   const keys = [
     ...designSystemKeys.filter((key) => key !== 'direction'),
     'reverse',
@@ -376,7 +390,11 @@ export function createLayoutComponent<P extends LayoutProps, H = unknown>(
 
     return (
       <div
-        style={{ ...(hasVariantProps() ? style() : baseStyle()), ...(extras?.style?.() ?? {}) }}
+        style={{
+          ...(hasVariantProps() ? style() : baseStyle()),
+          ...(extras?.style?.() ?? {}),
+          ...(dividersStyle(designSystemProps.dividers) ?? {}),
+        }}
         {...getBgImageAttrs(designSystemProps)}
         {...rest}
         {...(hasVariantProps() ? attrs : {})}

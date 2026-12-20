@@ -62,17 +62,19 @@ import { css, type CSSResult, unsafeCSS } from 'lit';
 /**
  * The height of a field that is not a `we-input` — a select, a picker's trigger — at one size.
  *
- * Its own theme height for the size, then the input's, then each one's height for every size, then
- * the control height the size has always had. These draw the box inline, which no stylesheet chain
+ * Its own theme height, for the size and then for every size, then the input's the same way, then the
+ * control height the size has always had. These draw the box inline, which no stylesheet chain
  * reaches, so the chain is written into the value: a theme that sets the input's heights resizes every
- * field with them, and one that sets the select's moves only that.
+ * field with them, and one that sets the select's moves only that. The component's own height for
+ * every size goes ahead of the input's for one size: `select.height` is the select's whatever size
+ * the input's heights are stated for.
  */
 export function fieldHeight(component: string, size: ComponentSizeName): string {
   const control = `calc(var(--we-component-height-${size}) + var(--we-theme-control-height-offset, 0px))`;
   return [
     componentSizeVar(component, size, 'height'),
-    componentSizeVar('input', size, 'height'),
     componentThemeVar(component, 'height'),
+    componentSizeVar('input', size, 'height'),
     componentThemeVar('input', 'height'),
   ].reduceRight((fallback, name) => `var(${name}, ${fallback})`, control);
 }

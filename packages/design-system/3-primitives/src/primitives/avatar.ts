@@ -1,5 +1,12 @@
 import type { DesignSystemProps } from '@we/design-types';
-import { colorValueCss, type DSLayer, filterProps, getKeysForLayers, mergeProps } from '@we/design-utils';
+import {
+  colorValueCss,
+  type DSLayer,
+  filterProps,
+  getKeysForLayers,
+  mergeProps,
+  resolveBorderWidth,
+} from '@we/design-utils';
 import { AVATAR_SIZE_ALIASES, AVATAR_TONES, type AvatarTone, avatarToneColor } from '@we/tokens';
 import { toSvg } from 'jdenticon';
 import { css, html } from 'lit';
@@ -25,21 +32,36 @@ const ringColorOf = (value: string): string =>
   (AVATAR_TONES as readonly string[]).includes(value) ? avatarToneColor(value as AvatarTone) : colorValueCss(value, '');
 
 /**
- * The rings an avatar paints inside its own edge, as one `box-shadow` list — or nothing.
+ * The ring an avatar paints inside its own edge, as a `box-shadow` — or nothing.
  *
- * The edge is outermost and listed first, since the first shadow in a list paints on top: it is a
- * thin band in the colour behind the avatar, which is how overlapping faces in a stack stay apart.
- * The ring sits inside it. Both are inset, and both are drawn on a layer *above* the picture — see
- * the `::after` rule — because an inset shadow on the box itself paints beneath its content, and
- * the `<img>` would cover it.
+ * Inset, and drawn on a layer *above* the picture — see the `::after` rule — because an inset
+ * shadow on the box itself paints beneath its content, and the `<img>` would cover it. The layer is
+ * the box inside the edge (see `avatarEdge`), so a ring sits just inside an edge without adding the
+ * edge's width to its own.
+ *
+ * A width is a length or a step of the border widths (`'200'`, 2px; see `scales.borderWidth`).
  */
-export function avatarInnerRings(opts: { ringColor?: string; ringWidth?: string; edgeColor?: string }): string {
-  const edge = opts.edgeColor ? `inset 0 0 0 var(--we-avatar-edge-width) ${ringColorOf(opts.edgeColor)}` : '';
-  const width = opts.ringWidth || 'var(--we-avatar-ring-width)';
-  const ring = opts.ringColor
-    ? `inset 0 0 0 ${opts.edgeColor ? `calc(var(--we-avatar-edge-width) + ${width})` : width} ${ringColorOf(opts.ringColor)}`
-    : '';
-  return [edge, ring].filter(Boolean).join(', ');
+export function avatarInnerRings(opts: { ringColor?: string; ringWidth?: string }): string {
+  const width = resolveBorderWidth(opts.ringWidth) || 'var(--we-avatar-ring-width)';
+  return opts.ringColor ? `inset 0 0 0 ${width} ${ringColorOf(opts.ringColor)}` : '';
+}
+
+/**
+ * The edge an avatar draws, as the declarations its face takes — or none.
+ *
+ * A thin band in the colour behind the avatar, which is how overlapping faces in a stack stay apart.
+ * Drawn as a border, with the fill clipped inside it, as a design's `border: 2px solid white` on a
+ * face is. It was an inset shadow over a fill that ran to the outer edge, and where the curve is
+ * smoothed the fill showed through as a hairline around the band. The picture sits inside the
+ * border too, so the band is never painted over it.
+ */
+export function avatarEdge(opts: { edgeColor?: string; edgeWidth?: string }): Record<string, string> {
+  if (!opts.edgeColor) return {};
+  return {
+    ...(opts.edgeWidth ? { '--we-avatar-edge-width': resolveBorderWidth(opts.edgeWidth)! } : {}),
+    border: `var(--we-avatar-edge-width) solid ${ringColorOf(opts.edgeColor)}`,
+    'background-clip': 'padding-box',
+  };
 }
 
 /**
@@ -156,7 +178,8 @@ const styles = css`
     24px face look 28px beside a 24px button, made ringed and unringed faces in one row look like two
     sizes, and reached into whatever sat next to it. Above the picture, because an inset shadow on
     [part=base] itself paints beneath its content and the image would cover it. radius: inherit, so
-    it follows the theme's avatar shape — a circle, a rounded square, a square.
+    it follows the theme's avatar shape — a circle, a rounded square, a square. Inside the edge, which
+    is the face's border: an absolute box fills its parent's padding box.
   */
   [part='base']::after {
     content: '';
@@ -266,14 +289,17 @@ export default class Avatar extends LayoutVisualElement {
    * the face stays the size it says.
    */
   @property({ type: String }) ringColor = '';
-  /** How thick that ring is — any CSS length. Empty for the size's own default. */
+  /** How thick that ring is — a CSS length or a border-width step (`'200'`). Empty for the size's own default. */
   @property({ type: String }) ringWidth = '';
   /**
    * A thin band just inside the edge, in the colour behind the avatar — how faces that overlap stay
    * apart. `AvatarStack` sets it; a face on its own has no use for one.
    */
   @property({ type: String }) edgeColor = '';
-  /** How thick that band is — any CSS length. Empty for the size's own default (2px, 1.5px small). */
+  /**
+   * How thick that band is — a CSS length or a border-width step (`'300'`, 3px). Empty for the size's
+   * own default (2px, 1.5px small).
+   */
   @property({ type: String }) edgeWidth = '';
   /**
    * `tile` (a rounded square in proportion to the face, for a space) or `circle` (for a person,
@@ -370,11 +396,11 @@ export default class Avatar extends LayoutVisualElement {
   render() {
     // The caller's own `styles` last, so a call site that names a background still wins over the
     // generated one.
-    const rings = avatarInnerRings({ ringColor: this.ringColor, ringWidth: this.ringWidth, edgeColor: this.edgeColor });
+    const rings = avatarInnerRings({ ringColor: this.ringColor, ringWidth: this.ringWidth });
     const inline = {
       ...this.initialsFill(),
       ...(rings ? { '--we-avatar-inner-rings': rings } : {}),
-      ...(this.edgeWidth ? { '--we-avatar-edge-width': this.edgeWidth } : {}),
+      ...avatarEdge({ edgeColor: this.edgeColor, edgeWidth: this.edgeWidth }),
       ...(this.styles || {}),
     };
     return this.clickable

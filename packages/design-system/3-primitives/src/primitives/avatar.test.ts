@@ -17,7 +17,7 @@ import './avatar';
 import { describe, expect, it } from 'vitest';
 
 import { seededFill, seededHue, seededVivid } from '../shared/seededColor';
-import { avatarInnerRings, initialsOf } from './avatar';
+import { avatarEdge, avatarInnerRings, initialsOf } from './avatar';
 
 describe('what it draws', () => {
   /*
@@ -163,23 +163,35 @@ describe('a ring on a face', () => {
 
   it('reads a role by name, for the ring and the edge alike', () => {
     // `page` as written once reached the shadow bare, and a shadow with no colour CSS knows paints nothing.
-    expect(avatarInnerRings({ edgeColor: 'page' })).toBe('inset 0 0 0 var(--we-avatar-edge-width) var(--we-role-page)');
+    expect(avatarEdge({ edgeColor: 'page' }).border).toBe('var(--we-avatar-edge-width) solid var(--we-role-page)');
     expect(avatarInnerRings({ ringColor: 'text-muted' })).toContain('var(--we-role-text-muted)');
     expect(avatarInnerRings({ ringColor: 'blue-500' })).toContain('var(--we-color-blue-500)');
   });
 
-  it('takes a thickness of its own', () => {
+  it('takes a thickness of its own, a length or a border-width step', () => {
     expect(avatarInnerRings({ ringColor: 'danger', ringWidth: '3px' })).toBe('inset 0 0 0 3px var(--we-role-danger)');
+    expect(avatarInnerRings({ ringColor: 'danger', ringWidth: '200' })).toBe(
+      'inset 0 0 0 var(--we-border-width-200) var(--we-role-danger)',
+    );
   });
 
-  it('keeps an edge outermost and on top, with the ring inside it', () => {
-    expect(avatarInnerRings({ ringColor: 'warning', edgeColor: 'var(--we-role-surface)' })).toBe(
-      'inset 0 0 0 var(--we-avatar-edge-width) var(--we-role-surface), inset 0 0 0 calc(var(--we-avatar-edge-width) + var(--we-avatar-ring-width)) var(--we-role-warning)',
+  it('draws an edge as a border with the fill clipped inside it', () => {
+    expect(avatarEdge({ edgeColor: 'var(--we-role-surface)' })).toEqual({
+      border: 'var(--we-avatar-edge-width) solid var(--we-role-surface)',
+      'background-clip': 'padding-box',
+    });
+  });
+
+  it("takes an edge's width as a length or a border-width step", () => {
+    expect(avatarEdge({ edgeColor: 'page', edgeWidth: '3px' })['--we-avatar-edge-width']).toBe('3px');
+    expect(avatarEdge({ edgeColor: 'page', edgeWidth: '300' })['--we-avatar-edge-width']).toBe(
+      'var(--we-border-width-300)',
     );
   });
 
   it('paints nothing when asked for nothing', () => {
     expect(avatarInnerRings({})).toBe('');
+    expect(avatarEdge({ edgeWidth: '3px' })).toEqual({});
   });
 });
 

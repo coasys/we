@@ -10,12 +10,12 @@
  * pass through as CSS, so `'600'` and `'0.02em'` work without a token.
  */
 import {
-  colourWords,
   isBuiltInRole,
   namedColourProblem,
   resolveBorderWidth,
   resolveFontFamily,
   safeBackdropFilter,
+  themeColourWords,
 } from '@we/design-utils';
 import {
   animation,
@@ -61,10 +61,11 @@ import type { ComponentOverride, ThemeOverrides } from './overrides';
  * A shadow token as the value a component reads. `glow` has no variable of its own — it is written
  * out where it is drawn, so `tone` can colour it (see `GLOW_SHADOW`) — and passed through as the
  * bare word it was a `box-shadow` of nothing. A shadow written out may colour itself with a role or
- * one of the theme's own colours by name: `'0 0 0 3px danger-soft'`.
+ * one of the theme's own colours by name, in either spelling: `'0 0 0 3px danger-soft'`,
+ * `'0 0 12px markGlow'` (see `themeColourWords`).
  */
 const resolveShadow = (value: string): string =>
-  value === 'glow' ? GLOW_SHADOW : has(shadow, value) ? `var(--we-shadow-${value})` : colourWords(value);
+  value === 'glow' ? GLOW_SHADOW : has(shadow, value) ? `var(--we-shadow-${value})` : themeColourWords(value);
 
 const kebab = (name: string): string => name.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
 const has = (table: object, key: string) => Object.prototype.hasOwnProperty.call(table, key);
@@ -410,8 +411,9 @@ export function writeShadows(theme: ThemeOverrides, into: Record<string, string>
   if (!shadows) return;
   for (const step of Object.keys(shadow) as (keyof typeof shadow)[]) {
     const value = shadows[step];
-    // Its colour may be a role or one of the theme's own colours by name: `'0 1px 3px gutter'`.
-    if (value) into[`--we-shadow-${step}`] = colourWords(value);
+    // Its colour may be a role or one of the theme's own colours by name, in either spelling:
+    // `'0 1px 3px gutter'`, `'0 0 12px markGlow'`.
+    if (value) into[`--we-shadow-${step}`] = themeColourWords(value);
   }
   if (shadows.surface) into['--we-theme-shadow'] = resolveShadow(shadows.surface);
 }

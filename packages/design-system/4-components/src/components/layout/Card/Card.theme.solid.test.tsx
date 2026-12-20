@@ -111,7 +111,7 @@ describe("a card's border from the theme", () => {
     expect(style.getPropertyValue('border-top-width')).not.toContain('0px');
     // Nothing is drawn unless the theme asks: the style ends at none, and solid where it gave a colour or width.
     expect(style.getPropertyValue('border-style')).toContain('--we-theme-card-added-border-style, none');
-    expect(style.getPropertyValue('border-color')).toContain('var(--we-role-border)');
+    expect(style.getPropertyValue('border-top-color')).toContain('var(--we-role-border)');
   });
 
   it("keeps the node's own border", () => {

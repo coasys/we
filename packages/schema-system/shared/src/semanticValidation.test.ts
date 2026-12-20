@@ -438,6 +438,35 @@ describe('expressions sitting directly in a children array', () => {
   });
 });
 
+describe("a glyph's size", () => {
+  it('takes the same steps on a shape and an icon, down to a dot', () => {
+    for (const type of ['we-shape', 'we-icon'])
+      for (const size of ['100', '200', '225', '450', 'sm', 'text', '8px'])
+        expect(messages({ type, props: { size } }, 'warning'), `${type} ${size}`).toEqual([]);
+  });
+});
+
+describe("a box's dividers", () => {
+  const dividerWarnings = (node: SchemaNode) => messages(node, 'warning').filter((m) => m.includes('dividers'));
+
+  it('take a line style or a divider variant a theme in reach names', () => {
+    expect(dividerWarnings({ type: 'Column', props: { dividers: true } })).toEqual([]);
+    expect(dividerWarnings({ type: 'Column', props: { dividers: 'dashed' } })).toEqual([]);
+    expect(
+      dividerWarnings({
+        type: 'Column',
+        theme: { components: { divider: { variants: { strong: { border: 'border-strong' } } } } },
+        props: { dividers: 'strong' },
+      } as SchemaNode),
+    ).toEqual([]);
+  });
+
+  it('warn at a name no theme in reach declares, saying where a theme names it', () => {
+    const [warning] = dividerWarnings({ type: 'Column', props: { dividers: 'strong' } });
+    expect(warning).toContain('components.divider.variants.strong');
+  });
+});
+
 describe('a node in a slot', () => {
   it('takes slot beside its props, on any element', () => {
     for (const type of ['we-shape', 'we-icon', 'Row']) {

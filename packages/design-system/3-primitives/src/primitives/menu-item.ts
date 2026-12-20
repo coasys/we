@@ -92,26 +92,41 @@ const styles = css`
     --we-menu-item-size-padding-y: var(--we-space-100);
     --we-menu-item-size-padding-x: var(--we-space-200);
     --we-menu-item-size-gap: var(--we-space-200);
-    --we-context-icon-size: var(--we-menu-item-sized-icon-size, var(--we-theme-menu-item-icon-size, var(--we-size-xs)));
+    --we-context-icon-size: var(
+      --we-menu-item-variant-icon-size,
+      var(--we-menu-item-sized-icon-size, var(--we-theme-menu-item-icon-size, var(--we-size-xs)))
+    );
   }
   :host([size='sm']) {
     --we-menu-item-size-padding-y: var(--we-space-100);
     --we-menu-item-size-gap: var(--we-space-200);
-    --we-context-icon-size: var(--we-menu-item-sized-icon-size, var(--we-theme-menu-item-icon-size, var(--we-size-sm)));
+    --we-context-icon-size: var(
+      --we-menu-item-variant-icon-size,
+      var(--we-menu-item-sized-icon-size, var(--we-theme-menu-item-icon-size, var(--we-size-sm)))
+    );
   }
   :host([size='md']) {
-    --we-context-icon-size: var(--we-menu-item-sized-icon-size, var(--we-theme-menu-item-icon-size, var(--we-size-md)));
+    --we-context-icon-size: var(
+      --we-menu-item-variant-icon-size,
+      var(--we-menu-item-sized-icon-size, var(--we-theme-menu-item-icon-size, var(--we-size-md)))
+    );
   }
   :host([size='lg']) {
     --we-menu-item-size-padding-y: var(--we-space-300);
     --we-menu-item-size-padding-x: var(--we-space-400);
-    --we-context-icon-size: var(--we-menu-item-sized-icon-size, var(--we-theme-menu-item-icon-size, var(--we-size-md)));
+    --we-context-icon-size: var(
+      --we-menu-item-variant-icon-size,
+      var(--we-menu-item-sized-icon-size, var(--we-theme-menu-item-icon-size, var(--we-size-md)))
+    );
   }
   :host([size='xl']) {
     --we-menu-item-size-padding-y: var(--we-space-300);
     --we-menu-item-size-padding-x: var(--we-space-400);
     --we-menu-item-size-gap: var(--we-space-400);
-    --we-context-icon-size: var(--we-menu-item-sized-icon-size, var(--we-theme-menu-item-icon-size, var(--we-size-lg)));
+    --we-context-icon-size: var(
+      --we-menu-item-variant-icon-size,
+      var(--we-menu-item-sized-icon-size, var(--we-theme-menu-item-icon-size, var(--we-size-lg)))
+    );
   }
 `;
 

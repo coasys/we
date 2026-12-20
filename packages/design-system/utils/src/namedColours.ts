@@ -118,6 +118,22 @@ export function colourWords(value: string): string {
 }
 
 /**
+ * The colours named in a gradient, a shadow or a ring a theme writes, as `colourWords` reads them,
+ * with a role or a theme's own colour in either spelling: `'0 0 12px markGlow'` is
+ * `'0 0 12px mark-glow'`. A theme declares its colours in camelCase beside the built-in roles, and
+ * names them so in a component's `fill`; inside a string only the dashed spelling drew, and the
+ * camelCase one was left as a word CSS does not know, which drew nothing. A word CSS has, in any case
+ * (`currentColor`, `AliceBlue`), keeps its meaning. A template still writes the dashed spelling.
+ */
+export function themeColourWords(value: string): string {
+  return colourWords(
+    value.replace(/(?<![\w#.-])[a-z][a-z0-9]*(?:[A-Z][a-z0-9]*)+(?![\w-]|\s*\()/g, (word) =>
+      isCssColourWord(word) ? word : kebab(word),
+    ),
+  );
+}
+
+/**
  * A colour a theme writes for one of its roles, as CSS: a role by name, either spelling, or one of the
  * theme's own (`'text-muted'`, `'wash'`), a ramp position (`'accent-50'`), or anything CSS reads as a
  * colour, passed through as written (`'#2e2848'`, `'oklch(…)'`, `'var(--we-role-page)'`, `'navy'`).

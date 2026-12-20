@@ -1417,6 +1417,13 @@ function applyComponentTheme(
       `--we-${componentName}-variant-${axis}`,
       variant ? `var(${componentThemeVar(componentName, axis, variant)})` : undefined,
     );
+  // The variant's glyph size, which a sized component's sheet reads ahead of its size's when it
+  // publishes the size its icons and shapes are drawn at (`--we-context-icon-size`).
+  setProperty(
+    el,
+    `--we-${componentName}-variant-icon-size`,
+    variant ? `var(${componentThemeVar(componentName, 'iconSize', variant)})` : undefined,
+  );
   // A field drawn by an inner part takes its fill, shadow and border there (see `fieldPart`).
   const fieldPart = COMPONENT_CASCADE[componentName]?.fieldPart === true;
   if (fieldPart) {
@@ -2023,6 +2030,7 @@ export function getStaticDSStyles(
   const hostLines: string[] = [
     `display: var(${p}host-display, flex);`,
     ...VARIANT_AXES.map((axis) => `${p}variant-${axis}: initial;`),
+    `${p}variant-icon-size: initial;`,
     ...(COMPONENT_CASCADE[componentName]?.fieldPart
       ? [
           ...FIELD_VARIANT_KEYS.map((key) => `${p}variant-${key}: initial;`),
