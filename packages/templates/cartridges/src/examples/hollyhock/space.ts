@@ -59,7 +59,7 @@ function navItem(opts: {
       width: '100%',
       gap: opts.small ? '200' : '300',
       minHeight: opts.small ? '32px' : '38px',
-      px: '300',
+      px: 'item',
       r: '400',
       bg: $(`${opts.current} ? 'surface' : 'transparent'`),
       border: $(`${opts.current} ? '1px solid border' : '1px solid transparent'`),
@@ -83,18 +83,28 @@ const countPill = (count: string, signal = false): SchemaNode =>
       {
         minWidth: '20px',
         height: '20px',
-        px: '6px',
+        px: '150',
         r: 'pill',
         ax: 'center',
         ay: 'center',
         bg: signal ? 'warning' : 'surface-inverse',
       },
-      t({ fontSize: '11px', fontWeight: 'bold', color: signal ? 'on-warning' : 'on-inverse' }, $(count)),
+      t({ fontSize: '50', fontWeight: 'bold', color: signal ? 'on-warning' : 'on-inverse' }, $(count)),
     ),
   );
 
 const overline = (label: string): SchemaNode =>
-  t({ variant: 'overline', fontSize: '100', color: 'text-faint', px: '300', pt: '500', pb: '200' }, label);
+  t(
+    {
+      variant: 'overline',
+      fontSize: '100',
+      color: 'text-faint',
+      /* pinned: nav section label's inset */ px: '300',
+      /* pinned: nav section label's space above */ pt: '500',
+      /* pinned: nav section label's space below */ pb: '200',
+    },
+    label,
+  );
 
 const sidebar: SchemaNode = col(
   {
@@ -105,8 +115,8 @@ const sidebar: SchemaNode = col(
     borderRight: '1px solid border',
     overflowY: 'auto',
     scrollbarWidth: 'none',
-    px: '300',
-    pt: '300',
+    /* pinned: sidebar rail's own inset */ px: '300',
+    /* pinned: sidebar rail's own inset */ pt: '300',
     pb: '400',
     display: 'none',
     mdUpProps: { display: 'flex' },
@@ -116,7 +126,7 @@ const sidebar: SchemaNode = col(
   row(
     { ax: 'between', ay: 'end', mt: '-26px', px: '200' },
     col(
-      { width: '52px', height: '52px', r: '500', overflow: 'hidden', border: '3px solid chrome', flex: '0 0 auto' },
+      { width: '52px', height: '52px', r: '500', overflow: 'hidden', border: '300 solid chrome', flex: '0 0 auto' },
       spaceMark('600'),
     ),
     menu(
@@ -137,13 +147,13 @@ const sidebar: SchemaNode = col(
     ),
   ),
   col(
-    { px: '200', pt: '200', gap: '100' },
+    { px: '200', /* pinned: space title block's inset */ pt: '200', gap: 'tight' },
     t(
       { variant: 'heading-sm', fontSize: '500', letterSpacing: 'tight', lineHeight: 'tight' },
       $('spaceSettings.currentSpace.name'),
     ),
     row(
-      { gap: '6px', ay: 'center' },
+      { gap: '150', ay: 'center' },
       row({ width: '7px', height: '7px', r: 'full', bg: 'success' }),
       t(
         { fontSize: '100', color: 'text-muted' },
@@ -177,7 +187,7 @@ const sidebar: SchemaNode = col(
   ),
   // The pages.
   col(
-    { gap: '2px' },
+    { gap: 'lines' },
     each(
       PAGES,
       'page',
@@ -235,7 +245,7 @@ const sidebar: SchemaNode = col(
     go('~/profile', `{ id: ${ME} }`),
     {
       width: '100%',
-      gap: '300',
+      gap: 'peers',
       p: '200',
       mt: '400',
       r: '500',
@@ -274,7 +284,7 @@ const phoneBar: SchemaNode = row(
     'page',
     press(
       OPEN_PAGE,
-      { direction: 'column', gap: '2px', ay: 'center', px: '300', py: '100', r: '400' },
+      { direction: 'column', gap: 'lines', ay: 'center', px: 'item', py: '100', r: '400' },
       [
         row(
           { position: 'relative' },
@@ -286,8 +296,8 @@ const phoneBar: SchemaNode = row(
             `page.segment == 'notifications' && ${UNREAD_NOTICES} > 0`,
             row({
               position: 'absolute',
-              top: '-2px',
-              right: '-4px',
+              top: '-50',
+              right: '-100',
               width: '8px',
               height: '8px',
               r: 'full',
@@ -315,9 +325,9 @@ const phoneHead: SchemaNode = row(
   {
     width: '100%',
     flex: '0 0 auto',
-    gap: '300',
-    px: '400',
-    py: '300',
+    gap: 'peers',
+    px: 'bar',
+    py: 'bar',
     ay: 'center',
     bg: 'chrome',
     borderBottom: '1px solid border',
@@ -335,9 +345,15 @@ export const hollyhockSpace: TemplateSchema & { id: string } = {
     name: 'Hollyhock',
     description: 'A community’s social space: a feed, chat, events and the people in it.',
     icon: 'flower',
+    // The space's own sidebar and the page beside it.
+    thumbnail: [
+      { x: 8, y: 9, width: 34, height: 82, rx: 4 },
+      { x: 47, y: 9, width: 95, height: 20, rx: 4 },
+      { x: 47, y: 34, width: 95, height: 57, rx: 4 },
+    ],
     requires: {
       catalogs: { core: '^1' },
-      contracts: { navigation: '^0.5', identity: '^0.5', presence: '^0.1', 'space-settings': '^0.6' },
+      contracts: { navigation: '^0.5', identity: '^0.5', presence: '^0.2', 'space-settings': '^0.6' },
     },
     // What is opened by its own address, from outside the space or from a link, is drawn as it is here.
     recordViews: {

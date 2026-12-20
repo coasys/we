@@ -1,5 +1,6 @@
 import type { DesignSystemProps } from '@we/design-types';
-import { css, html, nothing } from 'lit';
+import { partChain } from '@we/tokens';
+import { css, html, nothing, unsafeCSS } from 'lit';
 import { customElement, property } from 'lit/decorators.js';
 import { styleMap } from 'lit/directives/style-map.js';
 
@@ -33,7 +34,7 @@ const styles = css`
     position: absolute;
     width: 100%;
     height: 100%;
-    background: var(--we-role-overlay);
+    background: ${unsafeCSS(partChain('drawer', 'backdrop', 'fill', 'var(--we-role-overlay)'))};
   }
 
   [part='base'] {
@@ -43,7 +44,7 @@ const styles = css`
       --we-theme-shadow,
       var(--we-shadow-lg, 0 10px 40px color-mix(in srgb, var(--we-role-shadow-color) 15%, transparent))
     );
-    transition: transform var(--we-transition-300, 250ms) ease;
+    transition: transform var(--we-transition-300, 250ms) var(--we-ease-standard);
   }
 
   [part='close-button-wrapper'] {

@@ -34,7 +34,7 @@ import {
   chromeRail,
   consentPrompt,
   consentSecret,
-  createSpaceModalMount,
+  creditsGate,
   destructivePrompt,
   installPrompt,
   joinPrompt,
@@ -226,6 +226,7 @@ export const PROTECTED_SLOTS: ReadonlySet<string> = new Set([
   'core:destructivePrompt',
   'core:joinPrompt',
   'core:leavePrompt',
+  'core:creditsGate',
 ]);
 
 export const isProtectedSlot = (id: string): boolean => PROTECTED_SLOTS.has(id);
@@ -377,6 +378,12 @@ export const slotRegistry = {
   },
 };
 
+/** The create-space dialog, while somebody is making a space. A component, as it switches bags. */
+const createSpaceMount: SchemaNode = {
+  type: '$if',
+  props: { condition: { $: 'weApp.chrome.createSpaceOpen' }, then: { type: 'CreateSpaceDialog' } },
+};
+
 /**
  * Host chrome, registered as ordinary entries so there is exactly one mechanism rather than a special
  * case beside a general one. The order values preserve the previous hardcoded sequence.
@@ -407,7 +414,8 @@ export function registerCoreSlots(): void {
   slotRegistry.register({ id: 'core:removeAccount', anchor: 'overlay', node: removeAccountModal, order: 3 });
   // Chrome for the same reason, plus one of its own: it is opened from two places — the settings
   // page and the sidebar's spaces group — so it cannot belong to either. See `shellStore.createSpaceOpen`.
-  slotRegistry.register({ id: 'core:createSpace', anchor: 'overlay', node: createSpaceModalMount, order: 4 });
+  // The app's own dialog where the app in use brings one, WE's otherwise — see `CreateSpaceDialog.tsx`.
+  slotRegistry.register({ id: 'core:createSpace', anchor: 'overlay', node: createSpaceMount, order: 4 });
   // Its sibling, opened from the same two places and chrome for the same reason — see
   // `shellStore.joinSpaceOpen`. The two are mutually exclusive in practice (one menu, two items),
   // so the order between them decides nothing; it sits next to the one it belongs with.
@@ -468,6 +476,14 @@ export function registerCoreSlots(): void {
   // What safe mode is, and the way out of it. Not a safety prompt — it asks nothing — so a seed may
   // restyle it like any other chrome. See `safeMode.ts`.
   slotRegistry.register({ id: 'core:safeModeBanner', anchor: 'overlay', node: safeModeBanner, order: 10 });
+  /*
+    "Add credits to start": the one screen a person on a paid host sees with nothing to spend.
+
+    Last of the overlays, so it is in front of every dialog, and a safety prompt, so the prompt layer
+    holds the top layer for it. The name prompt does not open while its gate is up
+    (`profileStore.needsName`). See CreditsGate.schema.ts.
+  */
+  slotRegistry.register({ id: 'core:creditsGate', anchor: 'overlay', node: creditsGate, order: 11 });
   /*
     The space's assistant over the whole of a new space: its name, its people, the call, and the
     question and the field to answer it in, over a moving field. Over the template's area rather than

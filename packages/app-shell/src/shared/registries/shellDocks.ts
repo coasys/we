@@ -20,7 +20,6 @@
  * about the gear being outside the launcher list.
  */
 import type { SchemaNode } from '@we/schema-shared';
-import { spaceSettingsPanel } from '@we/template-shell';
 
 import { dockFrame, dockRegistry } from './dockRegistry';
 import { slotRegistry } from './slotRegistry';
@@ -58,6 +57,11 @@ export const ASSISTANT_DOCK_ID = 'shell:assistant';
  * configure, which is the case docking exists for and the whole point of not being an overlay.
  */
 export function registerShellDocks(): void {
+  /*
+    The app's own panel where the app in use brings one (`Bundle.spacePanel`), drawn with its bag;
+    WE's otherwise. A component, because it switches bags — see `SpacePanel.tsx`.
+  */
+  const spacePanel: SchemaNode = { type: 'SpacePanel' };
   dockRegistry.register({
     id: SPACE_SETTINGS_DOCK_ID,
     moduleId: SHELL_DOCK_STORE_ID,
@@ -70,14 +74,23 @@ export function registerShellDocks(): void {
       drawn as `shellStore.closeSpaceSettings` took the click and did nothing.
     */
     closeAction: { $invoke: 'shell.closeSpaceSettings' },
-    node: spaceSettingsPanel,
+    node: spacePanel,
     order: 24,
+    /*
+      Unframed, as the assistant is: the hub brings its own top — the space, where in its settings,
+      a way to widen it and a close — rather than a titlebar saying "Space settings" over it.
+    */
+    frame: 'none',
+    // Widened, it is the app's settings page for the space: beside the rail, which stays.
+    fullScreen: 'app',
+    // On a phone, a sheet up from the bottom over everything: the hub's tiles want the whole width.
+    phone: 'sheet',
   });
   slotRegistry.register({
     anchor: 'dock-right',
     order: 24,
     id: `dock:${SPACE_SETTINGS_DOCK_ID}`,
-    node: dockFrame(dockRegistry.get(SPACE_SETTINGS_DOCK_ID)!, spaceSettingsPanel),
+    node: dockFrame(dockRegistry.get(SPACE_SETTINGS_DOCK_ID)!, spacePanel),
   });
 
   /*

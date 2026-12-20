@@ -30,6 +30,8 @@ const sessionStub = {
   ownDids: () => [ME],
   backendPorts: () => ({ profiles: profilePort }),
   bootState: () => 'ready',
+  creditGate: () => null,
+  creditRefusal: () => false,
 };
 const accountsStub = { syncDisplay: async () => {} };
 

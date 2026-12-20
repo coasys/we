@@ -1,5 +1,5 @@
 import { invoke } from '@tauri-apps/api/core';
-import type { Account, ExecutorSettings } from '@we/app-shell/shared';
+import type { Account, ExecutorSettings, HostFileCheck } from '@we/app-shell/shared';
 import { createDesktopPlatform } from '@we/app-shell/shared';
 
 import portMap from '../generated/seed-port-map.json';
@@ -28,5 +28,6 @@ export const tauriPlatform = createDesktopPlatform({
     setSettings: (settings) => invoke<ExecutorSettings>('set_executor_settings', { settings }),
     restart: () => invoke<void>('restart_executor'),
     chooseFile: (options) => invoke<string | null>('choose_file', options),
+    checkFiles: (files) => invoke<HostFileCheck[]>('check_files', { files }),
   },
 });

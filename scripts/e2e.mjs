@@ -37,6 +37,13 @@ export const SUITES = {
     build: [{ command: 'pnpm', args: ['build:web'] }],
     run: [{ command: 'pnpm', args: ['--filter', '@we/app-web', 'test:live'] }],
   },
+  messages: {
+    kind: 'journey',
+    about: 'Two people messaging, and a stranger asking, in the built web app on one executor.',
+    executor: true,
+    build: [{ command: 'pnpm', args: ['build:web'] }],
+    run: [{ command: 'pnpm', args: ['--filter', '@we/app-web', 'test:messages'] }],
+  },
   spaces: {
     kind: 'journey',
     about: 'The Coasys app, vertical by vertical (apps/we-web/e2e/coasys-spaces).',

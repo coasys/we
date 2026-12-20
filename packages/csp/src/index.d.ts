@@ -6,10 +6,11 @@ export interface ContentSources {
   frames: string[];
 }
 
-/** The part of a seed this reads — `contentSecurity`, and each app's `paths.webUrl`. */
+/** The part of a seed this reads — `contentSecurity`, each app's `paths.webUrl`, and `hostingIndex`. */
 export interface SeedLike {
   contentSecurity?: Partial<ContentSources>;
   apps?: Array<{ paths?: { webUrl?: string } }>;
+  hostingIndex?: Partial<Record<'development' | 'staging' | 'production', string>>;
 }
 
 export const SKYBOX_TEXTURES: string;

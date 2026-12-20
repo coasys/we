@@ -51,7 +51,7 @@ export const screenSourcePrompt: SchemaNode = {
             removed. The picture is the identification and the name is the caption.
           */
           type: 'Grid',
-          props: { minChildWidth: '220px', gap: '300', width: '100%' },
+          props: { minChildWidth: '220px', gap: 'peers', width: '100%' },
           children: [
             {
               type: '$each',
@@ -71,7 +71,7 @@ export const screenSourcePrompt: SchemaNode = {
                   children: [
                     {
                       type: 'Column',
-                      props: { gap: '200', width: '100%' },
+                      props: { gap: 'related', width: '100%' },
                       children: [
                         {
                           /*

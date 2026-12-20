@@ -1,0 +1,18 @@
+{
+  "width": 1440,
+  "height": 900,
+  "accepted": 63220,
+  "acceptedBox": [0, 0, 2880, 1800],
+  "residuals": [
+    "The design is photographed at rest, its animations off, and the render once WE's motion has settled, so the two are the same moment. The box is the whole page because the orbs, ring, equaliser, heading and cards each differ a little at rest (below).",
+    "The orbs' pulse (scale 1 to 1.06, 5s and 7s ease-in-out, the second offset by -2s): WE has no looping animation a template can tune. $animate's `pulse` is fixed keyframes (scale 1.05 plus a fade to 0.7) and takes no amplitude or negative offset, so the orbs are drawn still at scale 1. Their edges, the glow and the frosted cards over them all differ by phase.",
+    "The dashed ring's 40s spin, the 'Now mastering' card's 6s float and the equaliser's 16 bars (scaleY 1 to 0.55, 1.2s alternate, each with its own negative delay): no WE vocabulary for a keyframe loop on a box. All three are drawn still, at rest.",
+    "The heading's gradient: `gradient: 'accent'` draws the theme's one named gradient (90deg, stops evenly spread), which the button also wears. The design's heading gradient is a different one (100deg, stops at 45% and 90%, background-size 200%) and flows on an 8s loop. Neither the second gradient, its size nor the flow can be named, so 'last detail.' differs almost everywhere.",
+    "The button's shine (a skewed white band crossing it every 3.2s after 1s): we-button has no shine. It is off-canvas in both stills, but the motion is lost.",
+    "The cards' rise: carried by $animate (slide 14px, 900ms, the theme's `out` easing, staggered 200/400/600ms). The design also fades them from 0.82; `fade` always starts at 0, so the fade is left out. In the still the design's second and third cards are still rising.",
+    "The logo mark draws `bg: 'gradient-accent'` at 90deg; the design draws the same three colours at 135deg.",
+    "The progress fill is solid cyan: the validator refuses a gradient on `progress-bar.parts.fill.fill` (colours only), though the part paints with `background`.",
+    "The card icons are Phosphor glyphs (wave-sine, waveform, clock, arrow-right) where the design draws its own strokes.",
+    "'Now mastering' and the stat captions sit about 1.5px high: the design sets small text inline in a line box sized by the parent's 16px font, and the template sets it as its own line."
+  ]
+}

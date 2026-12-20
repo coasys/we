@@ -87,6 +87,10 @@ export interface BundleJudgement {
     base?: boolean;
     /** Whether it draws its own space gate. */
     spaceGate?: boolean;
+    /** Whether it draws its own space panel. */
+    spacePanel?: boolean;
+    /** Whether it draws its own create-space dialog. */
+    createSpace?: boolean;
   };
   /** What it will be able to do, in the words a person reads. */
   capabilities: string[];
@@ -298,6 +302,9 @@ export function judgeBundle(bundle: Bundle, deps: BundleJudgeDeps): BundleJudgem
     around them.
   */
   if (bundle.spaceGate) judge(spaceGateTemplate(bundle), APP_TIER, 'Its space gate');
+  // The panel a space's settings open in: the app's own, judged the same way.
+  if (bundle.spacePanel) judge(spacePanelTemplate(bundle), APP_TIER, 'Its space panel');
+  if (bundle.createSpace) judge(createSpaceTemplate(bundle), APP_TIER, 'Its create-space dialog');
   for (const template of [...spaceTemplatesIn, ...viewsIn])
     judge(template, SPACE_TIER, `"${template.meta?.name ?? template.id}"`);
   // A page is the app's own, drawn above everything as the app is: the same tier.
@@ -362,6 +369,8 @@ export function judgeBundle(bundle: Bundle, deps: BundleJudgeDeps): BundleJudgem
       ...(bundle.bootScreen ? { bootScreen: true } : {}),
       ...(bundle.base ? { base: true } : {}),
       ...(bundle.spaceGate ? { spaceGate: true } : {}),
+      ...(bundle.spacePanel ? { spacePanel: true } : {}),
+      ...(bundle.createSpace ? { createSpace: true } : {}),
     },
     capabilities: describeCapabilities([...groups]),
     groups: [...groups].sort(),
@@ -402,6 +411,24 @@ export function spaceGateTemplate(bundle: Pick<Bundle, 'spaceGate' | 'name'>): T
     ...(bundle.spaceGate as SchemaNode),
     schemaVersion: TEMPLATE_SCHEMA_VERSION,
     meta: { name: `${bundle.name} space gate`, description: 'A space not held', icon: 'door', role: 'app' },
+  };
+}
+
+/** A bundle's space panel as a template, judged as one — an app's own chrome. */
+export function spacePanelTemplate(bundle: Pick<Bundle, 'spacePanel' | 'name'>): TemplateSchema {
+  return {
+    ...(bundle.spacePanel as SchemaNode),
+    schemaVersion: TEMPLATE_SCHEMA_VERSION,
+    meta: { name: `${bundle.name} space panel`, description: "A space's settings", icon: 'gear', role: 'app' },
+  };
+}
+
+/** A bundle's create-space dialog as a template, judged as one — an app's own chrome. */
+export function createSpaceTemplate(bundle: Pick<Bundle, 'createSpace' | 'name'>): TemplateSchema {
+  return {
+    ...(bundle.createSpace as SchemaNode),
+    schemaVersion: TEMPLATE_SCHEMA_VERSION,
+    meta: { name: `${bundle.name} new space`, description: 'Making a new space', icon: 'plus', role: 'app' },
   };
 }
 

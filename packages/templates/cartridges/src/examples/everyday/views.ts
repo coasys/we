@@ -14,12 +14,12 @@ import { type Block, place } from './part.ts';
 import { col, HEADING_SIZE } from './ui.ts';
 
 type Section = Block | [main: Block[], side: Block[]];
-const GAP = { gap: '44px', mdUpProps: { gap: '56px' } };
+const GAP = { gap: '750', mdUpProps: { gap: '850' } };
 
 /** A wide column and a narrow one, under each other on a phone. */
 const beside = ([main, side]: [Block[], Block[]]): SchemaNode =>
   col(
-    { width: '100%', gap: '44px', mdUpProps: { direction: 'row', gap: '48px', ay: 'start' } },
+    { width: '100%', gap: '750', mdUpProps: { direction: 'row', gap: '800', ay: 'start' } },
     col({ flex: '1.55 1 0', minWidth: '0', width: '100%', ...GAP }, ...main.map((b) => place(b))),
     col({ flex: '1 1 0', minWidth: '0', width: '100%', ...GAP }, ...side.map((b) => place(b))),
   );
@@ -34,7 +34,7 @@ const titled = (node: SchemaNode): SchemaNode => {
       done = true;
       // One already drawn larger, the greeting's and the hero's, is a title as it stands.
       if (fontSize !== HEADING_SIZE) return n;
-      return { ...n, props: { ...n.props, tag: 'h1', fontSize: '38px', mdUpProps: { fontSize: '56px' } } };
+      return { ...n, props: { ...n.props, tag: 'h1', fontSize: '38px', mdUpProps: { fontSize: '900' } } };
     }
     return n.children ? { ...n, children: (n.children as SchemaNode[]).map(walk) } : n;
   };
@@ -56,11 +56,11 @@ const view = (
       width: '100%',
       maxWidth: '1180px',
       mx: 'auto',
-      px: '16px',
-      pt: '24px',
+      px: '400',
+      pt: '500',
       pb: '72px',
       ...GAP,
-      mdUpProps: { px: '32px', pt: '40px', pb: '96px', gap: '56px' },
+      mdUpProps: { px: '600', pt: '700', pb: '1000', gap: '850' },
     },
     ...sections
       .map((s) => (Array.isArray(s) ? beside(s) : place(s)))

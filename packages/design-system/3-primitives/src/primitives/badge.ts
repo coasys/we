@@ -59,7 +59,9 @@ export const BADGE_VARIANT_DEFAULTS: Record<
 */
 const sized = (size: ComponentSize, fontSize: string): Partial<DesignSystemProps> => {
   const height = `calc(var(--we-component-height-${size}) + var(--we-theme-control-height-offset, 0px))`;
-  return { fontSize, height, minWidth: height };
+  // The floor reads the badge's own height variable, which carries the theme's height chain: a theme
+  // that makes its badges shorter makes their floor narrower with them.
+  return { fontSize, height, minWidth: 'var(--we-badge-height)' };
 };
 
 const SIZE_DEFAULTS: Record<ComponentSize, Partial<DesignSystemProps>> = {
@@ -90,41 +92,71 @@ const styles = css`
     Every size sets a gap. Only xs and sm did, and the rest fell back to none, so an md badge put its
     icon or dot flush against its label.
   */
+  /*
+    The glyph beside the words: the theme's size for this size, then for every size, then the step
+    for the size. A design's 11px glyph in an 18px badge is a theme setting, not a template's.
+  */
   :host([size='xs']) {
-    --we-context-icon-size: var(--we-size-xxs);
+    --we-context-icon-size: var(
+      --we-badge-variant-icon-size,
+      var(--we-badge-sized-icon-size, var(--we-theme-badge-icon-size, var(--we-size-xxs)))
+    );
     --we-badge-size-padding-x: var(--we-space-200);
     --we-badge-size-gap: var(--we-space-100);
   }
   :host([size='sm']) {
-    --we-context-icon-size: var(--we-size-xs);
+    --we-context-icon-size: var(
+      --we-badge-variant-icon-size,
+      var(--we-badge-sized-icon-size, var(--we-theme-badge-icon-size, var(--we-size-xs)))
+    );
     --we-badge-size-padding-x: var(--we-space-300);
     --we-badge-size-gap: var(--we-space-200);
   }
   :host([size='md']) {
-    --we-context-icon-size: var(--we-size-sm);
+    --we-context-icon-size: var(
+      --we-badge-variant-icon-size,
+      var(--we-badge-sized-icon-size, var(--we-theme-badge-icon-size, var(--we-size-sm)))
+    );
     --we-badge-size-padding-x: var(--we-space-400);
     --we-badge-size-gap: var(--we-space-200);
   }
   :host([size='lg']) {
-    --we-context-icon-size: var(--we-size-md);
+    --we-context-icon-size: var(
+      --we-badge-variant-icon-size,
+      var(--we-badge-sized-icon-size, var(--we-theme-badge-icon-size, var(--we-size-md)))
+    );
     --we-badge-size-padding-x: var(--we-space-500);
     --we-badge-size-gap: var(--we-space-300);
   }
   :host([size='xl']) {
-    --we-context-icon-size: var(--we-size-lg);
+    --we-context-icon-size: var(
+      --we-badge-variant-icon-size,
+      var(--we-badge-sized-icon-size, var(--we-theme-badge-icon-size, var(--we-size-lg)))
+    );
     --we-badge-size-padding-x: var(--we-space-500);
     --we-badge-size-gap: var(--we-space-300);
   }
 
   [part='base'] {
-    /* Padding cascade: explicit prop (full shorthand) → component theme → group density → size default (x-only) */
+    /*
+      Explicit prop (full shorthand) → the theme's padding for this variant, then for this size →
+      its padding for this component (a shorthand, as components.<name>.padding is written) → group
+      density (x only) → size default. The per-component step read a --we-theme-badge-padding-x that
+      nothing wrote, while the theme wrote --we-theme-badge-padding, so components.badge.padding
+      never arrived.
+    */
     padding: var(
       --we-badge-padding,
-      0
+      var(
+        --we-badge-variant-padding,
         var(
-          --we-theme-badge-padding-x,
-          var(--we-theme-control-padding-x, var(--we-badge-size-padding-x, var(--we-space-400)))
+          --we-badge-sized-padding,
+          var(
+            --we-theme-badge-padding,
+            0 var(--we-theme-control-padding-x, var(--we-badge-size-padding-x, var(--we-space-400)))
+          )
         )
+      )
     );
   }
 `;

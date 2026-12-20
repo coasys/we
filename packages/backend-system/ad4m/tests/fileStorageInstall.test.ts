@@ -45,6 +45,15 @@ describe('file storage install', () => {
     expect(client.languages.byAddress).toHaveBeenCalledWith(FILE_STORAGE_LANGUAGE);
   });
 
+  it("names the language by the system alias, which the executor resolves to its universe's own language", async () => {
+    const { client, finishInstall } = fakeClient();
+    finishInstall();
+    await createFileExpression(client, { base64: 'AA==', name: 'a.png', mimeType: 'image/png' });
+    expect(FILE_STORAGE_LANGUAGE).toBe('file-storage');
+    expect(client.languages.byAddress).toHaveBeenCalledWith('file-storage');
+    expect(client.expression.create).toHaveBeenCalledWith(expect.any(String), 'file-storage');
+  });
+
   it('shares one install between callers in flight together, and asks again after it settles', async () => {
     const { client, finishInstall } = fakeClient();
     const first = ensureFileStorageLanguage(client);

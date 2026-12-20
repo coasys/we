@@ -33,13 +33,16 @@ export const HOST_VIEWS: ReadonlySet<string> = new Set([
   'settings',
   'profile',
   'marketplace',
-  'inbox',
+  'activity',
+  'messages',
+  'search',
   'schema-tests',
 ]);
 
 /**
  * The space-settings panel's sections, the first being where it opens when nothing, or something it
- * does not have, is asked for.
+ * does not have, is asked for. They are the tabbed panel's names; WE's hub reads each as the area
+ * that holds it (`SpaceHub.schema.ts`), and `about`, the default, as the hub itself.
  */
 export const SPACE_SETTINGS_SECTIONS: readonly string[] = [
   'about',
@@ -48,6 +51,7 @@ export const SPACE_SETTINGS_SECTIONS: readonly string[] = [
   'features',
   'vocabulary',
   'workflows',
+  'status',
 ];
 
 /**
@@ -60,6 +64,7 @@ export const MY_SETTINGS_SECTIONS: readonly { name: string; path: string; holds:
   { name: 'security', path: '/security', holds: 'their keys and sign-in' },
   { name: 'devices', path: '/devices', holds: 'the devices they use this account on' },
   { name: 'appearance', path: '/appearance', holds: 'their own theme, and how the app is displayed' },
+  { name: 'notifications', path: '/notifications', holds: 'what they hear about, and who can message them' },
   { name: 'ai', path: '/ai', holds: 'the language models the app uses' },
   { name: 'languages', path: '/languages', holds: 'the language the app is in' },
   { name: 'camera', path: '/camera', holds: 'their camera and microphone' },

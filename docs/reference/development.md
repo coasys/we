@@ -199,13 +199,13 @@ strings target/release/ad4m-executor | grep "your log string"
 
 **After modifying `@coasys/ad4m` TypeScript (e.g. `core/src/model/Ad4mModel.ts`):**
 
-The root `package.json`'s pnpm `overrides` pin `@coasys/ad4m` and `@coasys/ad4m-connect` to one
+The root `package.json`'s pnpm `overrides` pin `@coasys/ad4m` to one
 **ad4m commit** — on `dev` and feature branches its pkg.pr.new snapshot
 (`https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@<full sha>`), on `main` a published npm version — and
 every WE build installs exactly that. Workspace packages declare `"*"`; never write a version into
 one. `scripts/ad4m-pin.mjs` is the one reader of the pin (`--commit` prints the ad4m commit), and
 `pnpm bump:ad4m` the one writer: `dev`, a sha, `'#<N>'` for an ad4m PR's head, or a version. It also
-writes each snapshot's integrity into the lockfile, which pnpm does not do for a URL, so move the pin
+writes the snapshot's integrity into the lockfile, which pnpm does not do for a URL, so move the pin
 with it rather than by hand.
 
 So a local `cd ad4m/core && pnpm run build` does NOT get picked up by WE — changes to `@coasys/ad4m`

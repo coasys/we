@@ -17,7 +17,7 @@ import type { TextTag, TextVariant } from '../types';
  * font and a space-scoped theme changing --we-font-family would move its body text and leave its
  * headings behind. Resolved here, both follow whatever is ambient at the element.
  *
- * Applied to the four heading variants only. A display face is chosen for the sizes that carry a
+ * Applied to the four heading variants and `display` only. A display face is chosen for the sizes that carry a
  * page, and `subheading` sits inline among body text at 18px, where a second face reads as a
  * mistake rather than a decision.
  */
@@ -29,6 +29,8 @@ const VARIANT_DEFAULTS: Record<TextVariant, Partial<DesignSystemProps>> = {
   'heading-md': { fontSize: '600', fontWeight: 'bold', fontFamily: HEADING_FONT },
   'heading-lg': { fontSize: '700', fontWeight: 'bold', fontFamily: HEADING_FONT },
   'heading-xl': { fontSize: '800', fontWeight: 'bold', fontFamily: HEADING_FONT },
+  // The hero line above every heading: a landing page's headline, a cover's title.
+  display: { fontSize: '900', fontWeight: 'bold', fontFamily: HEADING_FONT, lineHeight: 'tight' },
   subheading: { fontSize: '400', fontWeight: 'medium' },
   ingress: { fontSize: '400', lineHeight: '1.6' },
   body: { fontSize: '300' },
@@ -40,19 +42,40 @@ const VARIANT_DEFAULTS: Record<TextVariant, Partial<DesignSystemProps>> = {
     No colour: it takes the colour of where it sits, which is usually a muted row.
   */
   overline: { fontSize: '100', letterSpacing: 'wide', textTransform: 'uppercase' },
+  // A second label in the overline's manner, for a design that draws two; the overline's until a theme says.
+  eyebrow: { fontSize: '100', letterSpacing: 'wide', textTransform: 'uppercase' },
+  /*
+    Three more kinds of text a design states once and uses everywhere, each on its own type role so
+    a theme sets all of them at once: the small line under or beside a thing (a count, a date, who
+    did it), the name of a card, tile or row, and text in the code face (a link, an identifier).
+    Without them a template restated the size and weight on every node, where no theme could reach.
+    A code run keeps the size around it unless a theme gives the role one.
+  */
+  caption: { fontSize: '100', color: 'text-muted' },
+  title: { fontSize: '300', fontWeight: 'medium' },
+  code: { fontFamily: 'mono' },
 };
 
 const styles = css`
   :host {
     --we-text-host-display: block;
     --we-text-display: block;
+    /*
+      What marks a link as one in running text. Defined here, and so only inside a we-text, from the
+      theme's setting (Recommended accessibility turns it on): a we-link slotted in these words
+      inherits it, and a link in a toolbar or a card's row, which is not in running text, does not.
+    */
+    --we-prose-link-decoration: var(--we-theme-prose-link-decoration);
     /* we-text is a content primitive often nested inside interactive components (e.g. we-button)
        that animate color. Excluding color here prevents we-text from starting its own
        independent ease curve on the inherited color value, which would compound the easing. */
     --we-text-transition:
-      background var(--we-transition-200, 150ms) ease, border-color var(--we-transition-200, 150ms) ease,
-      opacity var(--we-transition-200, 150ms) ease, box-shadow var(--we-transition-200, 150ms) ease,
-      transform var(--we-transition-200, 150ms) ease, border-radius var(--we-transition-200, 150ms) ease;
+      background var(--we-transition-200, 150ms) var(--we-ease-standard),
+      border-color var(--we-transition-200, 150ms) var(--we-ease-standard),
+      opacity var(--we-transition-200, 150ms) var(--we-ease-standard),
+      box-shadow var(--we-transition-200, 150ms) var(--we-ease-standard),
+      transform var(--we-transition-200, 150ms) var(--we-ease-standard),
+      border-radius var(--we-transition-200, 150ms) var(--we-ease-standard);
   }
 
   :host([uppercase]) {
@@ -118,10 +141,10 @@ const styles = css`
   /*
     Prose keeps the space under it, for the reader that wants stacked paragraphs rather than a
     gapped column — a margin on the paragraph itself, apart from any the margin props give the host,
-    and so on top of them.
+    and so on top of them. How much is the theme's paragraphSpacing (a design's rhythm), else 1em.
   */
   :host([tag='p']) {
-    --we-text-flow-margin: 0 0 1em 0;
+    --we-text-flow-margin: 0 0 var(--we-theme-paragraph-spacing, 1em) 0;
   }
 
   /*
@@ -167,6 +190,54 @@ const styles = css`
     overflow: hidden;
   }
   :host([lines]) [part='base'] {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: var(--we-text-lines);
+    line-clamp: var(--we-text-lines);
+    overflow: hidden;
+    overflow-wrap: anywhere;
+  }
+
+  /*
+    Placed in its box, when it is asked to be.
+
+    'ax' and 'ay' reach every primitive, and on text they set 'justify-content' and 'align-items'
+    on a block, which acts on neither. So a text given a height and 'ay: 'center'' (a link shown in
+    a field-shaped box) drew its words at the top of the box and nothing said why; the one caller
+    that got it right had also set 'display: 'flex'', which is knowing how the element is built.
+
+    Asked for, the box becomes a flex row (the props already map 'ay' to its cross axis and 'ax'
+    to its main), and the words go into a box of their own, which is what an ellipsis or a line
+    clamp needs: neither applies to the anonymous box a flex container makes of bare text. 'ax'
+    also aligns the lines inside that box, so wrapped text centres line by line rather than as a
+    ragged block in the middle. An explicit 'display' still wins, since it is written on the host.
+  */
+  :host([ax]),
+  :host([ay]) {
+    --we-text-display: flex;
+  }
+  :host([inline][ax]),
+  :host([inline][ay]) {
+    --we-text-display: inline-flex;
+  }
+  :host([lines]:is([ax], [ay])) [part='base'] {
+    display: flex;
+  }
+  [part='content'] {
+    min-width: 0;
+  }
+  :host([ax='center']) [part='content'] {
+    text-align: center;
+  }
+  :host([ax='end']) [part='content'] {
+    text-align: end;
+  }
+  :host([truncate]) [part='content'] {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  :host([lines]) [part='content'] {
     display: -webkit-box;
     -webkit-box-orient: vertical;
     -webkit-line-clamp: var(--we-text-lines);
@@ -286,6 +357,9 @@ export default class Text extends DesignSystemElement {
     const content = this.loading
       ? html`<we-skeleton width=${this.loadingWidth} height="1lh" style="display:block"></we-skeleton>`
       : (this.text ?? html`<slot></slot>`);
-    return renderFn(content, inline);
+    // Placed: the words in a box of their own, for the ellipsis (see "Placed in its box").
+    const self = this as unknown as { ax?: string; ay?: string };
+    const placed = self.ax || self.ay ? html`<span part="content">${content}</span>` : content;
+    return renderFn(placed, inline);
   }
 }

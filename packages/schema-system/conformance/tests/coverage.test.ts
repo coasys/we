@@ -12,7 +12,7 @@ import { parseExpression } from '@we/expressions';
 import { CATALOG_OF_FUNCTION, contextData, FUNCTION_CATALOGS } from '@we/schema-shared';
 import { describe, expect, it } from 'vitest';
 
-import { tokenVar } from '../../../design-system/utils/src/index.ts';
+import { resolveOpacity, tokenVar } from '../../../design-system/utils/src/index.ts';
 import { bundleDsProps, bundleFeatures } from '../src/bundle';
 import { THEME_NAMES } from '../src/cases/style';
 
@@ -210,6 +210,7 @@ function emitFor(prop: string, value: string): string | undefined {
   if (prop === 'fontSize') return tokenVar('font-size', value);
   if (prop === 'letterSpacing') return tokenVar('letter-spacing', value);
   if (prop === 'shadow') return tokenVar('shadow', value);
+  if (prop === 'opacity') return resolveOpacity(value);
   return undefined;
 }
 
