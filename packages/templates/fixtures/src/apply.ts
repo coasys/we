@@ -150,6 +150,18 @@ export async function applyFixture(deps: ApplyDeps, fixture: Fixture): Promise<A
     await setter.setRoot({ id: fixture.space.root });
   }
 
+  // The colours the community chose for its kinds, each a `TypeStyle` the space holds.
+  for (const [nodeType, color] of Object.entries(fixture.space.typeStyles ?? {})) {
+    const style = await getEntity('TypeStyle').create(
+      dataset,
+      { nodeType, color },
+      { id: `${fixture.id}-style-${slug(nodeType)}` },
+    );
+    const adder = space as { addTypeStyles?: (target: string) => Promise<unknown> };
+    if (!adder.addTypeStyles) throw new Error(`fixture '${fixture.id}': the backend has no Space.typeStyles relation`);
+    await adder.addTypeStyles(style.id);
+  }
+
   // Signal types first, and by slug: a fixture says a message was hearted, and the id that means
   // "heart" in this space does not exist until the type does. Templates resolve them the same way,
   // by slug through a hoisted query, precisely because the id is per-community.

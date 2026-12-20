@@ -22,11 +22,11 @@ const accountRow: SchemaNode = {
   children: [
     {
       type: 'Row',
-      props: { gap: '300', ay: 'center', ax: 'between' },
+      props: { gap: 'peers', ay: 'center', ax: 'between' },
       children: [
         {
           type: 'Row',
-          props: { gap: '300', ay: 'center' },
+          props: { gap: 'peers', ay: 'center' },
           children: [
             {
               type: 'we-avatar',
@@ -75,7 +75,7 @@ export const accountSettings: SchemaNode = {
     condition: { $: 'weApp.session.canManageAccounts' },
     then: {
       type: 'Column',
-      props: { gap: '300' },
+      props: { gap: 'peers' },
       children: [
         { type: 'we-text', props: { fontWeight: 'semibold' }, children: ['Accounts on this device'] },
         {
@@ -87,7 +87,7 @@ export const accountSettings: SchemaNode = {
         },
         {
           type: 'Column',
-          props: { gap: '200' },
+          props: { gap: 'related' },
           children: [
             {
               type: '$each',

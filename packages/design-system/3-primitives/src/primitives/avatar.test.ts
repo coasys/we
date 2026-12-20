@@ -12,10 +12,12 @@
  * thing — identity art contradicting the identity — where every other caller in the app seeds from
  * a DID and is stable for ever.
  */
+import './avatar';
+
 import { describe, expect, it } from 'vitest';
 
-import { seededFill, seededHue } from '../shared/seededColor';
-import { avatarInnerRings } from './avatar';
+import { seededFill, seededHue, seededVivid } from '../shared/seededColor';
+import { avatarEdge, avatarInnerRings, initialsOf } from './avatar';
 
 describe('what it draws', () => {
   /*
@@ -86,6 +88,67 @@ describe('the generated colour', () => {
   });
 });
 
+describe('the letters it draws', () => {
+  it('draws two capitals as written, since they are initials already', () => {
+    expect(initialsOf('AB')).toBe('AB');
+    expect(initialsOf('  AB ')).toBe('AB');
+  });
+
+  it('takes the letters from a name', () => {
+    expect(initialsOf('Ada Lovelace')).toBe('AL');
+    expect(initialsOf('Ada King Lovelace')).toBe('AL');
+    expect(initialsOf('design')).toBe('D');
+    expect(initialsOf('Jo')).toBe('J');
+    expect(initialsOf('NASA')).toBe('N');
+    expect(initialsOf('   ')).toBe('');
+  });
+
+  it('renders both letters of initials given as written', async () => {
+    const avatar = document.createElement('we-avatar') as HTMLElement & {
+      initials: string;
+      updateComplete: Promise<unknown>;
+    };
+    avatar.initials = 'AB';
+    document.body.append(avatar);
+    await avatar.updateComplete;
+    expect(avatar.shadowRoot?.querySelector('[part=initials]')?.textContent?.trim()).toBe('AB');
+    avatar.remove();
+  });
+
+  it('draws a count as written: an overflow chip is +3, not +', () => {
+    expect(initialsOf('+3')).toBe('+3');
+    expect(initialsOf(' 12 ')).toBe('12');
+  });
+
+  it('draws no letters for an avatar given no name, and does not throw', async () => {
+    expect(initialsOf(undefined)).toBe('');
+    expect(initialsOf(null)).toBe('');
+    // A framework that passes an unset prop through sets the property to undefined.
+    const avatar = document.createElement('we-avatar') as HTMLElement & {
+      initials: string | undefined;
+      updateComplete: Promise<unknown>;
+    };
+    avatar.initials = undefined;
+    document.body.append(avatar);
+    await avatar.updateComplete;
+    expect(avatar.shadowRoot?.querySelector('[part=initials]')).toBeNull();
+    expect(avatar.shadowRoot?.querySelector('[part=icon]')).not.toBeNull();
+    avatar.remove();
+  });
+
+  it('renders an overflow count in full', async () => {
+    const avatar = document.createElement('we-avatar') as HTMLElement & {
+      initials: string;
+      updateComplete: Promise<unknown>;
+    };
+    avatar.initials = '+3';
+    document.body.append(avatar);
+    await avatar.updateComplete;
+    expect(avatar.shadowRoot?.querySelector('[part=initials]')?.textContent?.trim()).toBe('+3');
+    avatar.remove();
+  });
+});
+
 describe('a ring on a face', () => {
   it('is drawn inside the face, so a ringed face is the size an unringed one is', () => {
     expect(avatarInnerRings({ ringColor: 'warning' })).toBe(
@@ -95,20 +158,60 @@ describe('a ring on a face', () => {
 
   it('reads a tone as its colour, and anything else as a colour', () => {
     expect(avatarInnerRings({ ringColor: 'accent' })).toContain('var(--we-role-accent)');
-    expect(avatarInnerRings({ ringColor: 'rebeccapurple' })).toContain('rebeccapurple');
+    expect(avatarInnerRings({ ringColor: 'rgb(102 51 153)' })).toContain('rgb(102 51 153)');
   });
 
-  it('takes a thickness of its own', () => {
+  it('reads a role by name, for the ring and the edge alike', () => {
+    // `page` as written once reached the shadow bare, and a shadow with no colour CSS knows paints nothing.
+    expect(avatarEdge({ edgeColor: 'page' }).border).toBe('var(--we-avatar-edge-width) solid var(--we-role-page)');
+    expect(avatarInnerRings({ ringColor: 'text-muted' })).toContain('var(--we-role-text-muted)');
+    expect(avatarInnerRings({ ringColor: 'blue-500' })).toContain('var(--we-color-blue-500)');
+  });
+
+  it('takes a thickness of its own, a length or a border-width step', () => {
     expect(avatarInnerRings({ ringColor: 'danger', ringWidth: '3px' })).toBe('inset 0 0 0 3px var(--we-role-danger)');
+    expect(avatarInnerRings({ ringColor: 'danger', ringWidth: '200' })).toBe(
+      'inset 0 0 0 var(--we-border-width-200) var(--we-role-danger)',
+    );
   });
 
-  it('keeps an edge outermost and on top, with the ring inside it', () => {
-    expect(avatarInnerRings({ ringColor: 'warning', edgeColor: 'var(--we-role-surface)' })).toBe(
-      'inset 0 0 0 var(--we-avatar-edge-width) var(--we-role-surface), inset 0 0 0 calc(var(--we-avatar-edge-width) + var(--we-avatar-ring-width)) var(--we-role-warning)',
+  it('draws an edge as a border with the fill clipped inside it', () => {
+    expect(avatarEdge({ edgeColor: 'var(--we-role-surface)' })).toEqual({
+      border: 'var(--we-avatar-edge-width) solid var(--we-role-surface)',
+      'background-clip': 'padding-box',
+    });
+  });
+
+  it("takes an edge's width as a length or a border-width step", () => {
+    expect(avatarEdge({ edgeColor: 'page', edgeWidth: '3px' })['--we-avatar-edge-width']).toBe('3px');
+    expect(avatarEdge({ edgeColor: 'page', edgeWidth: '300' })['--we-avatar-edge-width']).toBe(
+      'var(--we-border-width-300)',
     );
   });
 
   it('paints nothing when asked for nothing', () => {
     expect(avatarInnerRings({})).toBe('');
+    expect(avatarEdge({ edgeWidth: '3px' })).toEqual({});
+  });
+});
+
+describe('a vivid fill', () => {
+  it('is stable for a seed and shares its hue with the tinted fill', () => {
+    expect(seededVivid('did:a')).toEqual(seededVivid('did:a'));
+    expect(seededVivid('did:a').bg).toContain(`oklch(0.66 `);
+    expect(seededVivid('did:a').bg).toContain(` ${seededHue('did:a')})`);
+  });
+
+  it('keeps its own lightness, so a space is one colour in a light theme and a dark one', () => {
+    // A ramp step flips with polarity; a fill must not.
+    expect(seededVivid('space').bg).not.toContain('--we-color-lightness');
+  });
+
+  it('draws white letters', () => {
+    expect(seededVivid('space').fg).toBe('oklch(0.99 0 0)');
+  });
+
+  it('follows the theme saturation, so a muted theme mutes its tiles', () => {
+    expect(seededVivid('space').bg).toContain('var(--we-color-saturation');
   });
 });

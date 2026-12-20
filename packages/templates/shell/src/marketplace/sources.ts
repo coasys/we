@@ -304,7 +304,7 @@ function section(spec: ShelfSpec, source: Source): SchemaNode {
           }),
           {
             type: 'Grid',
-            props: { columns: { $: COLUMNS }, gap: '400', smUpProps: { gap: '500' }, width: '100%' },
+            props: { columns: { $: COLUMNS }, gap: 'group', smUpProps: { gap: 'region' }, width: '100%' },
             children: [
               cards(first, source, `${PREVIEW}`),
               ...rest.map((q) =>
@@ -319,7 +319,7 @@ function section(spec: ShelfSpec, source: Source): SchemaNode {
 }
 
 const prompt = (icon: string, title: string, body: string, children?: SchemaNode[]): SchemaNode =>
-  gatePrompt({ icon, iconColor: 'text-faint', title, body, fill: false, gap: '300', bodyWidth: '360px', children });
+  gatePrompt({ icon, iconColor: 'text-faint', title, body, fill: false, gap: 'peers', bodyWidth: '360px', children });
 
 /** A shelf whose things come from the app, not this source: where to find them instead. */
 function elsewhere(spec: ShelfSpec): SchemaNode {
@@ -401,7 +401,7 @@ function emptyAll(source: Source): SchemaNode {
 
 const sortBar: SchemaNode = {
   type: 'Row',
-  props: { gap: '300', ay: 'center', ax: 'end', mb: '500' },
+  props: { gap: 'peers', ay: 'center', ax: 'end', mb: '500' },
   children: [
     {
       type: 'we-select',
@@ -443,7 +443,11 @@ function page(source: Source): SchemaNode {
       header(source),
       {
         type: 'Column',
-        props: { px: '400', py: '500', smUpProps: { px: '600', py: '600' } },
+        props: {
+          px: 'gutter',
+          /* pinned: no family: page body top and bottom */ py: '500',
+          smUpProps: { px: '600', py: '600' },
+        },
         children: [
           {
             type: 'Column',

@@ -1,0 +1,3100 @@
+{
+  "type": "Column",
+  "props": {
+    "bg": "page",
+    "color": "text",
+    "width": "1440px",
+    "height": "900px",
+    "overflow": "hidden"
+  },
+  "children": [
+    {
+      "type": "Row",
+      "props": {
+        "height": "34px",
+        "ax": "center",
+        "ay": "center",
+        "bg": "promo",
+        "color": "on-promo",
+        "flexShrink": 0
+      },
+      "children": [
+        {
+          "type": "we-text",
+          "props": {
+            "variant": "promo"
+          },
+          "children": ["Winter clearance: extra 20% off sale packs with code TRAIL20"]
+        },
+        {
+          "type": "we-link",
+          "props": {
+            "href": "#",
+            "ml": "250",
+            "variant": "promo"
+          },
+          "children": ["Shop now"]
+        }
+      ]
+    },
+    {
+      "type": "Row",
+      "props": {
+        "height": "72px",
+        "ay": "center",
+        "px": "gutter",
+        "gap": "region",
+        "borderBottom": "200 solid border",
+        "flexShrink": 0
+      },
+      "children": [
+        {
+          "type": "Row",
+          "props": {
+            "width": "210px",
+            "flexShrink": 0
+          },
+          "children": [
+            {
+              "type": "we-text",
+              "props": {
+                "variant": "wordmark"
+              },
+              "children": [
+                "tumble",
+                {
+                  "type": "we-text",
+                  "props": {
+                    "color": "text",
+                    "inline": true
+                  },
+                  "children": ["weed"]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "Row",
+          "props": {
+            "position": "relative",
+            "flex": "1",
+            "maxWidth": "520px"
+          },
+          "children": [
+            {
+              "type": "we-input",
+              "props": {
+                "size": "lg",
+                "type": "search",
+                "placeholder": "Search packs, tents, boots…",
+                "label": "Search",
+                "width": "100%"
+              }
+            },
+            {
+              "type": "we-button",
+              "props": {
+                "size": "sm",
+                "square": true,
+                "variant": "solid",
+                "label": "Search",
+                "position": "absolute",
+                "right": "8px",
+                "top": "5px"
+              },
+              "children": [
+                {
+                  "type": "we-shape",
+                  "props": {
+                    "viewBox": "0 0 16 16",
+                    "width": "16px",
+                    "height": "16px",
+                    "marks": [
+                      {
+                        "cx": 7,
+                        "cy": 7,
+                        "r": 4.8,
+                        "stroke": "on-accent",
+                        "strokeWidth": 2,
+                        "fill": "none"
+                      },
+                      {
+                        "d": "M10.6 10.6L14 14",
+                        "stroke": "on-accent",
+                        "strokeWidth": 2
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "Row",
+          "props": {
+            "ml": "auto",
+            "gap": "500",
+            "ay": "center"
+          },
+          "children": [
+            {
+              "type": "we-link",
+              "props": {
+                "href": "#",
+                "variant": "utility"
+              },
+              "children": ["Stores"]
+            },
+            {
+              "type": "we-link",
+              "props": {
+                "href": "#",
+                "variant": "utility"
+              },
+              "children": ["Wishlist"]
+            },
+            {
+              "type": "we-link",
+              "props": {
+                "href": "#",
+                "variant": "utility"
+              },
+              "children": ["Sign in"]
+            },
+            {
+              "type": "Row",
+              "props": {
+                "position": "relative"
+              },
+              "children": [
+                {
+                  "type": "we-button",
+                  "props": {
+                    "size": "lg",
+                    "variant": "solid",
+                    "tone": "neutral"
+                  },
+                  "children": [
+                    {
+                      "type": "we-shape",
+                      "props": {
+                        "viewBox": "0 0 18 18",
+                        "width": "18px",
+                        "height": "18px",
+                        "marks": [
+                          {
+                            "d": "M2 3h2.5l1.8 8h7l1.7-6H5",
+                            "stroke": "on-inverse",
+                            "strokeWidth": 2,
+                            "fill": "none"
+                          },
+                          {
+                            "cx": 7,
+                            "cy": 14.5,
+                            "r": 1,
+                            "stroke": "on-inverse",
+                            "strokeWidth": 2,
+                            "fill": "none"
+                          },
+                          {
+                            "cx": 13,
+                            "cy": 14.5,
+                            "r": 1,
+                            "stroke": "on-inverse",
+                            "strokeWidth": 2,
+                            "fill": "none"
+                          }
+                        ]
+                      }
+                    },
+                    "Cart"
+                  ]
+                },
+                {
+                  "type": "we-badge",
+                  "props": {
+                    "size": "sm",
+                    "variant": "solid",
+                    "tone": "accent",
+                    "position": "absolute",
+                    "right": "-4px",
+                    "top": "-5px"
+                  },
+                  "children": ["3"]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "Row",
+      "props": {
+        "height": "44px",
+        "gap": "550",
+        "px": "gutter",
+        "ay": "center",
+        "bg": "surface",
+        "borderBottom": "1px solid band-rule",
+        "flexShrink": 0
+      },
+      "children": [
+        {
+          "type": "we-link",
+          "props": {
+            "href": "#"
+          },
+          "children": ["Camp & Hike"]
+        },
+        {
+          "type": "we-link",
+          "props": {
+            "href": "#",
+            "current": true
+          },
+          "children": ["Packs & Bags"]
+        },
+        {
+          "type": "we-link",
+          "props": {
+            "href": "#"
+          },
+          "children": ["Footwear"]
+        },
+        {
+          "type": "we-link",
+          "props": {
+            "href": "#"
+          },
+          "children": ["Outerwear"]
+        },
+        {
+          "type": "we-link",
+          "props": {
+            "href": "#"
+          },
+          "children": ["Tents & Sleep"]
+        },
+        {
+          "type": "we-link",
+          "props": {
+            "href": "#"
+          },
+          "children": ["Cook"]
+        },
+        {
+          "type": "we-link",
+          "props": {
+            "href": "#",
+            "variant": "sale"
+          },
+          "children": ["Sale"]
+        }
+      ]
+    },
+    {
+      "type": "Row",
+      "props": {
+        "pt": "350",
+        "px": "gutter",
+        "flexShrink": 0
+      },
+      "children": [
+        {
+          "type": "we-text",
+          "props": {
+            "variant": "crumb"
+          },
+          "children": [
+            "Home / Packs & Bags / ",
+            {
+              "type": "we-text",
+              "props": {
+                "fontWeight": "bold",
+                "inline": true
+              },
+              "children": ["Backpacks"]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "Row",
+      "props": {
+        "px": "gutter",
+        "gap": "region",
+        "ay": "start"
+      },
+      "children": [
+        {
+          "type": "Column",
+          "props": {
+            "width": "248px",
+            "flexShrink": 0,
+            "pt": "250",
+            "dividers": true
+          },
+          "children": [
+            {
+              "type": "we-text",
+              "props": {
+                "variant": "heading-md",
+                "tag": "h2",
+                "pb": "300"
+              },
+              "children": ["Filters"]
+            },
+            {
+              "type": "Column",
+              "props": {
+                "pt": "300",
+                "pb": "21px"
+              },
+              "children": [
+                {
+                  "type": "we-text",
+                  "props": {
+                    "variant": "overline",
+                    "tag": "h3",
+                    "mb": "250"
+                  },
+                  "children": ["Type"]
+                },
+                {
+                  "type": "Column",
+                  "props": {
+                    "gap": "peers"
+                  },
+                  "children": [
+                    {
+                      "type": "Row",
+                      "props": {
+                        "ay": "center"
+                      },
+                      "children": [
+                        {
+                          "type": "we-checkbox",
+                          "props": {
+                            "checked": true
+                          },
+                          "children": ["Daypacks"]
+                        },
+                        {
+                          "type": "we-text",
+                          "props": {
+                            "variant": "footnote",
+                            "ml": "auto"
+                          },
+                          "children": ["42"]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "Row",
+                      "props": {
+                        "ay": "center"
+                      },
+                      "children": [
+                        {
+                          "type": "we-checkbox",
+                          "props": {
+                            "checked": true
+                          },
+                          "children": ["Hiking packs"]
+                        },
+                        {
+                          "type": "we-text",
+                          "props": {
+                            "variant": "footnote",
+                            "ml": "auto"
+                          },
+                          "children": ["37"]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "Row",
+                      "props": {
+                        "ay": "center"
+                      },
+                      "children": [
+                        {
+                          "type": "we-checkbox",
+                          "props": {},
+                          "children": ["Travel packs"]
+                        },
+                        {
+                          "type": "we-text",
+                          "props": {
+                            "variant": "footnote",
+                            "ml": "auto"
+                          },
+                          "children": ["19"]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "Row",
+                      "props": {
+                        "ay": "center"
+                      },
+                      "children": [
+                        {
+                          "type": "we-checkbox",
+                          "props": {},
+                          "children": ["Hydration packs"]
+                        },
+                        {
+                          "type": "we-text",
+                          "props": {
+                            "variant": "footnote",
+                            "ml": "auto"
+                          },
+                          "children": ["11"]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "Column",
+              "props": {
+                "pt": "300",
+                "pb": "350"
+              },
+              "children": [
+                {
+                  "type": "we-text",
+                  "props": {
+                    "variant": "overline",
+                    "tag": "h3",
+                    "mb": "250"
+                  },
+                  "children": ["Price"]
+                },
+                {
+                  "type": "Column",
+                  "props": {
+                    "gap": "0"
+                  },
+                  "children": [
+                    {
+                      "type": "we-shape",
+                      "props": {
+                        "label": "Price range $40 to $180",
+                        "viewBox": "0 0 240 28",
+                        "fit": "stretch",
+                        "width": "240px",
+                        "height": "28px",
+                        "display": "block",
+                        "mx": "100",
+                        "mb": "100",
+                        "marks": [
+                          {
+                            "x": 0,
+                            "y": 12,
+                            "width": 240,
+                            "height": 4,
+                            "rx": 2,
+                            "fill": "control-surface"
+                          },
+                          {
+                            "x": 43.2,
+                            "y": 12,
+                            "width": 115.2,
+                            "height": 4,
+                            "fill": "accent"
+                          },
+                          {
+                            "cx": 52.2,
+                            "cy": 14,
+                            "r": 7.5,
+                            "fill": "page",
+                            "stroke": "border",
+                            "strokeWidth": 3
+                          },
+                          {
+                            "cx": 157.8,
+                            "cy": 14,
+                            "r": 7.5,
+                            "fill": "page",
+                            "stroke": "border",
+                            "strokeWidth": 3
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "type": "Row",
+                      "props": {
+                        "ay": "center",
+                        "gap": "related"
+                      },
+                      "children": [
+                        {
+                          "type": "we-input",
+                          "props": {
+                            "value": "$40",
+                            "label": "Minimum price",
+                            "flex": "1",
+                            "minWidth": "0"
+                          }
+                        },
+                        {
+                          "type": "we-text",
+                          "props": {
+                            "variant": "body"
+                          },
+                          "children": ["–"]
+                        },
+                        {
+                          "type": "we-input",
+                          "props": {
+                            "value": "$180",
+                            "label": "Maximum price",
+                            "flex": "1",
+                            "minWidth": "0"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "Column",
+              "props": {
+                "pt": "300",
+                "pb": "350"
+              },
+              "children": [
+                {
+                  "type": "we-text",
+                  "props": {
+                    "variant": "overline",
+                    "tag": "h3",
+                    "mb": "250"
+                  },
+                  "children": ["Colour"]
+                },
+                {
+                  "type": "Column",
+                  "props": {
+                    "gap": "peers"
+                  },
+                  "children": [
+                    {
+                      "type": "Row",
+                      "props": {
+                        "wrap": true,
+                        "gap": "250"
+                      },
+                      "children": [
+                        {
+                          "type": "Row",
+                          "props": {
+                            "width": "28px",
+                            "height": "28px",
+                            "r": "full",
+                            "bg": "#c8542f",
+                            "border": "200 solid page",
+                            "ring": "0 0 0 2.5px border"
+                          }
+                        },
+                        {
+                          "type": "Row",
+                          "props": {
+                            "width": "28px",
+                            "height": "28px",
+                            "r": "full",
+                            "bg": "#2f5d3a",
+                            "border": "200 solid page",
+                            "ring": "0 0 0 1.5px swatch-ring"
+                          }
+                        },
+                        {
+                          "type": "Row",
+                          "props": {
+                            "width": "28px",
+                            "height": "28px",
+                            "r": "full",
+                            "bg": "#1f3a68",
+                            "border": "200 solid page",
+                            "ring": "0 0 0 1.5px swatch-ring"
+                          }
+                        },
+                        {
+                          "type": "Row",
+                          "props": {
+                            "width": "28px",
+                            "height": "28px",
+                            "r": "full",
+                            "bg": "#d8c59a",
+                            "border": "200 solid page",
+                            "ring": "0 0 0 1.5px swatch-ring"
+                          }
+                        },
+                        {
+                          "type": "Row",
+                          "props": {
+                            "width": "28px",
+                            "height": "28px",
+                            "r": "full",
+                            "bg": "#1d1d1d",
+                            "border": "200 solid page",
+                            "ring": "0 0 0 1.5px swatch-ring"
+                          }
+                        },
+                        {
+                          "type": "Row",
+                          "props": {
+                            "width": "28px",
+                            "height": "28px",
+                            "r": "full",
+                            "bg": "#6cb7e6",
+                            "border": "200 solid page",
+                            "ring": "0 0 0 1.5px swatch-ring"
+                          }
+                        },
+                        {
+                          "type": "Row",
+                          "props": {
+                            "width": "28px",
+                            "height": "28px",
+                            "r": "full",
+                            "bg": "#f0b429",
+                            "border": "200 solid page",
+                            "ring": "0 0 0 1.5px swatch-ring"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "Column",
+              "props": {
+                "pt": "300",
+                "pb": "21px"
+              },
+              "children": [
+                {
+                  "type": "we-text",
+                  "props": {
+                    "variant": "overline",
+                    "tag": "h3",
+                    "mb": "250"
+                  },
+                  "children": ["Capacity"]
+                },
+                {
+                  "type": "Column",
+                  "props": {
+                    "gap": "peers"
+                  },
+                  "children": [
+                    {
+                      "type": "Row",
+                      "props": {
+                        "ay": "center"
+                      },
+                      "children": [
+                        {
+                          "type": "we-checkbox",
+                          "props": {},
+                          "children": ["Under 20 L"]
+                        },
+                        {
+                          "type": "we-text",
+                          "props": {
+                            "variant": "footnote",
+                            "ml": "auto"
+                          },
+                          "children": ["28"]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "Row",
+                      "props": {
+                        "ay": "center"
+                      },
+                      "children": [
+                        {
+                          "type": "we-checkbox",
+                          "props": {
+                            "checked": true
+                          },
+                          "children": ["20 – 35 L"]
+                        },
+                        {
+                          "type": "we-text",
+                          "props": {
+                            "variant": "footnote",
+                            "ml": "auto"
+                          },
+                          "children": ["46"]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "Row",
+                      "props": {
+                        "ay": "center"
+                      },
+                      "children": [
+                        {
+                          "type": "we-checkbox",
+                          "props": {},
+                          "children": ["35 L +"]
+                        },
+                        {
+                          "type": "we-text",
+                          "props": {
+                            "variant": "footnote",
+                            "ml": "auto"
+                          },
+                          "children": ["35"]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "Column",
+          "props": {
+            "flex": "1",
+            "minWidth": "0"
+          },
+          "children": [
+            {
+              "type": "Row",
+              "props": {
+                "ax": "between",
+                "ay": "center",
+                "pt": "200",
+                "pb": "400"
+              },
+              "children": [
+                {
+                  "type": "Row",
+                  "props": {
+                    "ay": "baseline"
+                  },
+                  "children": [
+                    {
+                      "type": "we-text",
+                      "props": {
+                        "variant": "heading-xl",
+                        "tag": "h1"
+                      },
+                      "children": ["Backpacks"]
+                    },
+                    {
+                      "type": "we-text",
+                      "props": {
+                        "variant": "body",
+                        "color": "text-muted",
+                        "ml": "250"
+                      },
+                      "children": ["84 products"]
+                    }
+                  ]
+                },
+                {
+                  "type": "Row",
+                  "props": {
+                    "ay": "center",
+                    "gap": "250"
+                  },
+                  "children": [
+                    {
+                      "type": "we-text",
+                      "props": {
+                        "variant": "emphasis"
+                      },
+                      "children": ["Sort by"]
+                    },
+                    {
+                      "type": "we-select",
+                      "props": {
+                        "width": "178px",
+                        "value": "best",
+                        "label": "Sort by",
+                        "options": [
+                          {
+                            "label": "Best sellers",
+                            "value": "best"
+                          },
+                          {
+                            "label": "Price: low to high",
+                            "value": "price"
+                          },
+                          {
+                            "label": "Newest",
+                            "value": "new"
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "Row",
+              "props": {
+                "gap": "related",
+                "mb": "400",
+                "ay": "center"
+              },
+              "children": [
+                {
+                  "type": "we-tag",
+                  "props": {
+                    "flexShrink": 0
+                  },
+                  "children": [
+                    "Daypacks",
+                    {
+                      "type": "we-text",
+                      "props": {
+                        "inline": true,
+                        "color": "text-faint"
+                      },
+                      "children": [" ×"]
+                    }
+                  ]
+                },
+                {
+                  "type": "we-tag",
+                  "props": {
+                    "flexShrink": 0
+                  },
+                  "children": [
+                    "Hiking packs",
+                    {
+                      "type": "we-text",
+                      "props": {
+                        "inline": true,
+                        "color": "text-faint"
+                      },
+                      "children": [" ×"]
+                    }
+                  ]
+                },
+                {
+                  "type": "we-tag",
+                  "props": {
+                    "flexShrink": 0
+                  },
+                  "children": [
+                    "Rust",
+                    {
+                      "type": "we-text",
+                      "props": {
+                        "inline": true,
+                        "color": "text-faint"
+                      },
+                      "children": [" ×"]
+                    }
+                  ]
+                },
+                {
+                  "type": "we-tag",
+                  "props": {
+                    "flexShrink": 0
+                  },
+                  "children": [
+                    "20 – 35 L",
+                    {
+                      "type": "we-text",
+                      "props": {
+                        "inline": true,
+                        "color": "text-faint"
+                      },
+                      "children": [" ×"]
+                    }
+                  ]
+                },
+                {
+                  "type": "we-link",
+                  "props": {
+                    "href": "#",
+                    "ml": "150",
+                    "variant": "quiet"
+                  },
+                  "children": ["Clear all"]
+                }
+              ]
+            },
+            {
+              "type": "Grid",
+              "props": {
+                "columns": 4,
+                "columnGap": "group",
+                "rowGap": "450"
+              },
+              "children": [
+                {
+                  "type": "Column",
+                  "props": {},
+                  "children": [
+                    {
+                      "type": "Card",
+                      "props": {
+                        "variant": "photo",
+                        "height": "120px",
+                        "position": "relative",
+                        "overflow": "hidden",
+                        "bg": "#fbe3d6"
+                      },
+                      "children": [
+                        {
+                          "type": "we-badge",
+                          "props": {
+                            "variant": "solid",
+                            "tone": "accent",
+                            "position": "absolute",
+                            "left": "10px",
+                            "top": "10px",
+                            "rotate": -3,
+                            "zIndex": 2
+                          },
+                          "children": ["SALE −25%"]
+                        },
+                        {
+                          "type": "we-button",
+                          "props": {
+                            "size": "xs",
+                            "square": true,
+                            "variant": "save",
+                            "label": "Save",
+                            "position": "absolute",
+                            "right": "10px",
+                            "top": "10px",
+                            "zIndex": 2
+                          },
+                          "children": [
+                            {
+                              "type": "we-shape",
+                              "props": {
+                                "viewBox": "0 0 14 14",
+                                "width": "14px",
+                                "height": "14px",
+                                "marks": [
+                                  {
+                                    "d": "M7 12S1.5 8.6 1.5 5a2.8 2.8 0 015.5-.7A2.8 2.8 0 0112.5 5C12.5 8.6 7 12 7 12z",
+                                    "stroke": "text",
+                                    "strokeWidth": 1.6,
+                                    "fill": "none"
+                                  }
+                                ]
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "type": "we-shape",
+                          "props": {
+                            "viewBox": "0 -14 88 124",
+                            "width": "74.8px",
+                            "height": "105.39999999999999px",
+                            "position": "absolute",
+                            "left": "calc(50% - 37.4px)",
+                            "top": "5.350000000000001px",
+                            "marks": [
+                              {
+                                "d": "M0 30A30 30 0 0 1 30 0H58A30 30 0 0 1 88 30V96A14 14 0 0 1 74 110H14A14 14 0 0 1 0 96Z",
+                                "fill": "#c8542f"
+                              },
+                              {
+                                "d": "M0 30A30 30 0 0 1 30 0H58A30 30 0 0 1 88 30V96A14 14 0 0 1 74 110H14A14 14 0 0 1 0 96Z",
+                                "fill": "pack-shade"
+                              },
+                              {
+                                "d": "M0 30A30 30 0 0 1 30 0H52A28 28 0 0 1 80 28V90A14 14 0 0 1 66 104H14A14 14 0 0 1 0 90Z",
+                                "fill": "#c8542f"
+                              },
+                              {
+                                "d": "M27 16V10A21 21 0 0 1 69 10V16",
+                                "stroke": "#a04326",
+                                "strokeWidth": 6,
+                                "fill": "none"
+                              },
+                              {
+                                "x": 10,
+                                "y": 26,
+                                "width": 68,
+                                "height": 14,
+                                "rx": 7,
+                                "fill": "pack-sheen"
+                              },
+                              {
+                                "x": 12,
+                                "y": 52,
+                                "width": 64,
+                                "height": 46,
+                                "rx": 8,
+                                "fill": "pack-shade"
+                              },
+                              {
+                                "x": 46,
+                                "y": 52,
+                                "width": 4,
+                                "height": 14,
+                                "rx": 2,
+                                "fill": "pack-zip"
+                              }
+                            ]
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "Column",
+                      "props": {
+                        "pt": "250",
+                        "px": "50",
+                        "flex": "1"
+                      },
+                      "children": [
+                        {
+                          "type": "we-text",
+                          "props": {
+                            "variant": "eyebrow"
+                          },
+                          "children": ["Daypack · 24 L"]
+                        },
+                        {
+                          "type": "we-text",
+                          "props": {
+                            "variant": "title",
+                            "tag": "h3",
+                            "mt": "50",
+                            "mb": "100"
+                          },
+                          "children": ["Mesa Ridge Daypack"]
+                        },
+                        {
+                          "type": "Row",
+                          "props": {
+                            "ay": "center",
+                            "gap": "1px"
+                          },
+                          "children": [
+                            {
+                              "type": "we-shape",
+                              "props": {
+                                "viewBox": "0 0 14 14",
+                                "width": "13px",
+                                "height": "13px",
+                                "marks": [
+                                  {
+                                    "d": "M7 .8l1.9 4 4.3.5-3.2 3 .9 4.3L7 10.3 3.1 12.6 4 8.3.8 5.3l4.3-.5z",
+                                    "fill": "star"
+                                  }
+                                ]
+                              }
+                            },
+                            {
+                              "type": "we-shape",
+                              "props": {
+                                "viewBox": "0 0 14 14",
+                                "width": "13px",
+                                "height": "13px",
+                                "marks": [
+                                  {
+                                    "d": "M7 .8l1.9 4 4.3.5-3.2 3 .9 4.3L7 10.3 3.1 12.6 4 8.3.8 5.3l4.3-.5z",
+                                    "fill": "star"
+                                  }
+                                ]
+                              }
+                            },
+                            {
+                              "type": "we-shape",
+                              "props": {
+                                "viewBox": "0 0 14 14",
+                                "width": "13px",
+                                "height": "13px",
+                                "marks": [
+                                  {
+                                    "d": "M7 .8l1.9 4 4.3.5-3.2 3 .9 4.3L7 10.3 3.1 12.6 4 8.3.8 5.3l4.3-.5z",
+                                    "fill": "star"
+                                  }
+                                ]
+                              }
+                            },
+                            {
+                              "type": "we-shape",
+                              "props": {
+                                "viewBox": "0 0 14 14",
+                                "width": "13px",
+                                "height": "13px",
+                                "marks": [
+                                  {
+                                    "d": "M7 .8l1.9 4 4.3.5-3.2 3 .9 4.3L7 10.3 3.1 12.6 4 8.3.8 5.3l4.3-.5z",
+                                    "fill": "star"
+                                  }
+                                ]
+                              }
+                            },
+                            {
+                              "type": "we-shape",
+                              "props": {
+                                "viewBox": "0 0 14 14",
+                                "width": "13px",
+                                "height": "13px",
+                                "marks": [
+                                  {
+                                    "d": "M7 .8l1.9 4 4.3.5-3.2 3 .9 4.3L7 10.3 3.1 12.6 4 8.3.8 5.3l4.3-.5z",
+                                    "fill": "star-empty"
+                                  }
+                                ]
+                              }
+                            },
+                            {
+                              "type": "we-text",
+                              "props": {
+                                "variant": "caption",
+                                "ml": "5px"
+                              },
+                              "children": ["4.0 (218)"]
+                            }
+                          ]
+                        },
+                        {
+                          "type": "Row",
+                          "props": {
+                            "ay": "baseline",
+                            "gap": "related",
+                            "mt": "150",
+                            "mb": "250"
+                          },
+                          "children": [
+                            {
+                              "type": "we-text",
+                              "props": {
+                                "variant": "heading-sm",
+                                "tag": "b",
+                                "color": "accent"
+                              },
+                              "children": ["$67.50"]
+                            },
+                            {
+                              "type": "we-text",
+                              "props": {
+                                "variant": "was",
+                                "textDecoration": "line-through"
+                              },
+                              "children": ["$90.00"]
+                            }
+                          ]
+                        },
+                        {
+                          "type": "we-button",
+                          "props": {
+                            "variant": "solid",
+                            "tone": "neutral",
+                            "width": "100%"
+                          },
+                          "children": ["Add to cart"]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "Column",
+                  "props": {},
+                  "children": [
+                    {
+                      "type": "Card",
+                      "props": {
+                        "variant": "photo",
+                        "height": "120px",
+                        "position": "relative",
+                        "overflow": "hidden",
+                        "bg": "#dce8dc"
+                      },
+                      "children": [
+                        {
+                          "type": "we-button",
+                          "props": {
+                            "size": "xs",
+                            "square": true,
+                            "variant": "save",
+                            "label": "Save",
+                            "position": "absolute",
+                            "right": "10px",
+                            "top": "10px",
+                            "zIndex": 2
+                          },
+                          "children": [
+                            {
+                              "type": "we-shape",
+                              "props": {
+                                "viewBox": "0 0 14 14",
+                                "width": "14px",
+                                "height": "14px",
+                                "marks": [
+                                  {
+                                    "d": "M7 12S1.5 8.6 1.5 5a2.8 2.8 0 015.5-.7A2.8 2.8 0 0112.5 5C12.5 8.6 7 12 7 12z",
+                                    "stroke": "text",
+                                    "strokeWidth": 1.6,
+                                    "fill": "none"
+                                  }
+                                ]
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "type": "we-shape",
+                          "props": {
+                            "viewBox": "0 -14 88 124",
+                            "width": "80.96000000000001px",
+                            "height": "114.08px",
+                            "position": "absolute",
+                            "left": "calc(50% - 40.480000000000004px)",
+                            "top": "0.519999999999996px",
+                            "marks": [
+                              {
+                                "d": "M0 30A30 30 0 0 1 30 0H58A30 30 0 0 1 88 30V96A14 14 0 0 1 74 110H14A14 14 0 0 1 0 96Z",
+                                "fill": "#2f5d3a"
+                              },
+                              {
+                                "d": "M0 30A30 30 0 0 1 30 0H58A30 30 0 0 1 88 30V96A14 14 0 0 1 74 110H14A14 14 0 0 1 0 96Z",
+                                "fill": "pack-shade"
+                              },
+                              {
+                                "d": "M0 30A30 30 0 0 1 30 0H52A28 28 0 0 1 80 28V90A14 14 0 0 1 66 104H14A14 14 0 0 1 0 90Z",
+                                "fill": "#2f5d3a"
+                              },
+                              {
+                                "d": "M27 16V10A21 21 0 0 1 69 10V16",
+                                "stroke": "#264a2e",
+                                "strokeWidth": 6,
+                                "fill": "none"
+                              },
+                              {
+                                "x": 10,
+                                "y": 26,
+                                "width": 68,
+                                "height": 14,
+                                "rx": 7,
+                                "fill": "pack-sheen"
+                              },
+                              {
+                                "x": 12,
+                                "y": 52,
+                                "width": 64,
+                                "height": 46,
+                                "rx": 8,
+                                "fill": "pack-shade"
+                              },
+                              {
+                                "x": 46,
+                                "y": 52,
+                                "width": 4,
+                                "height": 14,
+                                "rx": 2,
+                                "fill": "pack-zip"
+                              }
+                            ]
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "Column",
+                      "props": {
+                        "pt": "250",
+                        "px": "50",
+                        "flex": "1"
+                      },
+                      "children": [
+                        {
+                          "type": "we-text",
+                          "props": {
+                            "variant": "eyebrow"
+                          },
+                          "children": ["Hiking · 32 L"]
+                        },
+                        {
+                          "type": "we-text",
+                          "props": {
+                            "variant": "title",
+                            "tag": "h3",
+                            "mt": "50",
+                            "mb": "100"
+                          },
+                          "children": ["Pinecrest 32 Trail Pack"]
+                        },
+                        {
+                          "type": "Row",
+                          "props": {
+                            "ay": "center",
+                            "gap": "1px"
+                          },
+                          "children": [
+                            {
+                              "type": "we-shape",
+                              "props": {
+                                "viewBox": "0 0 14 14",
+                                "width": "13px",
+                                "height": "13px",
+                                "marks": [
+                                  {
+                                    "d": "M7 .8l1.9 4 4.3.5-3.2 3 .9 4.3L7 10.3 3.1 12.6 4 8.3.8 5.3l4.3-.5z",
+                                    "fill": "star"
+                                  }
+                                ]
+                              }
+                            },
+                            {
+                              "type": "we-shape",
+                              "props": {
+                                "viewBox": "0 0 14 14",
+                                "width": "13px",
+                                "height": "13px",
+                                "marks": [
+                                  {
+                                    "d": "M7 .8l1.9 4 4.3.5-3.2 3 .9 4.3L7 10.3 3.1 12.6 4 8.3.8 5.3l4.3-.5z",
+                                    "fill": "star"
+                                  }
+                                ]
+                              }
+                            },
+                            {
+                              "type": "we-shape",
+                              "props": {
+                                "viewBox": "0 0 14 14",
+                                "width": "13px",
+                                "height": "13px",
+                                "marks": [
+                                  {
+                                    "d": "M7 .8l1.9 4 4.3.5-3.2 3 .9 4.3L7 10.3 3.1 12.6 4 8.3.8 5.3l4.3-.5z",
+                                    "fill": "star"
+                                  }
+                                ]
+                              }
+                            },
+                            {
+                              "type": "we-shape",
+                              "props": {
+                                "viewBox": "0 0 14 14",
+                                "width": "13px",
+                                "height": "13px",
+                                "marks": [
+                                  {
+                                    "d": "M7 .8l1.9 4 4.3.5-3.2 3 .9 4.3L7 10.3 3.1 12.6 4 8.3.8 5.3l4.3-.5z",
+                                    "fill": "star"
+                                  }
+                                ]
+                              }
+                            },
+                            {
+                              "type": "we-shape",
+                              "props": {
+                                "viewBox": "0 0 14 14",
+                                "width": "13px",
+                                "height": "13px",
+                                "marks": [
+                                  {
+                                    "d": "M7 .8l1.9 4 4.3.5-3.2 3 .9 4.3L7 10.3 3.1 12.6 4 8.3.8 5.3l4.3-.5z",
+                                    "fill": "star"
+                                  }
+                                ]
+                              }
+                            },
+                            {
+                              "type": "we-text",
+                              "props": {
+                                "variant": "caption",
+                                "ml": "5px"
+                              },
+                              "children": ["4.8 (1,046)"]
+                            }
+                          ]
+                        },
+                        {
+                          "type": "Row",
+                          "props": {
+                            "ay": "baseline",
+                            "gap": "related",
+                            "mt": "150",
+                            "mb": "250"
+                          },
+                          "children": [
+                            {
+                              "type": "we-text",
+                              "props": {
+                                "variant": "heading-sm",
+                                "tag": "b"
+                              },
+                              "children": ["$149.00"]
+                            }
+                          ]
+                        },
+                        {
+                          "type": "we-button",
+                          "props": {
+                            "variant": "solid",
+                            "tone": "neutral",
+                            "width": "100%"
+                          },
+                          "children": ["Add to cart"]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "Column",
+                  "props": {},
+                  "children": [
+                    {
+                      "type": "Card",
+                      "props": {
+                        "variant": "photo",
+                        "height": "120px",
+                        "position": "relative",
+                        "overflow": "hidden",
+                        "bg": "#dbe4f2"
+                      },
+                      "children": [
+                        {
+                          "type": "we-badge",
+                          "props": {
+                            "variant": "inverse",
+                            "position": "absolute",
+                            "left": "10px",
+                            "top": "10px",
+                            "rotate": -3,
+                            "zIndex": 2
+                          },
+                          "children": ["NEW"]
+                        },
+                        {
+                          "type": "we-button",
+                          "props": {
+                            "size": "xs",
+                            "square": true,
+                            "variant": "save",
+                            "label": "Save",
+                            "position": "absolute",
+                            "right": "10px",
+                            "top": "10px",
+                            "zIndex": 2
+                          },
+                          "children": [
+                            {
+                              "type": "we-shape",
+                              "props": {
+                                "viewBox": "0 0 14 14",
+                                "width": "14px",
+                                "height": "14px",
+                                "marks": [
+                                  {
+                                    "d": "M7 12S1.5 8.6 1.5 5a2.8 2.8 0 015.5-.7A2.8 2.8 0 0112.5 5C12.5 8.6 7 12 7 12z",
+                                    "stroke": "text",
+                                    "strokeWidth": 1.6,
+                                    "fill": "none"
+                                  }
+                                ]
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "type": "we-shape",
+                          "props": {
+                            "viewBox": "0 -14 88 124",
+                            "width": "74.8px",
+                            "height": "105.39999999999999px",
+                            "position": "absolute",
+                            "left": "calc(50% - 37.4px)",
+                            "top": "5.350000000000001px",
+                            "marks": [
+                              {
+                                "d": "M0 30A30 30 0 0 1 30 0H58A30 30 0 0 1 88 30V96A14 14 0 0 1 74 110H14A14 14 0 0 1 0 96Z",
+                                "fill": "#1f3a68"
+                              },
+                              {
+                                "d": "M0 30A30 30 0 0 1 30 0H58A30 30 0 0 1 88 30V96A14 14 0 0 1 74 110H14A14 14 0 0 1 0 96Z",
+                                "fill": "pack-shade"
+                              },
+                              {
+                                "d": "M0 30A30 30 0 0 1 30 0H52A28 28 0 0 1 80 28V90A14 14 0 0 1 66 104H14A14 14 0 0 1 0 90Z",
+                                "fill": "#1f3a68"
+                              },
+                              {
+                                "d": "M27 16V10A21 21 0 0 1 69 10V16",
+                                "stroke": "#192e53",
+                                "strokeWidth": 6,
+                                "fill": "none"
+                              },
+                              {
+                                "x": 10,
+                                "y": 26,
+                                "width": 68,
+                                "height": 14,
+                                "rx": 7,
+                                "fill": "pack-sheen"
+                              },
+                              {
+                                "x": 12,
+                                "y": 52,
+                                "width": 64,
+                                "height": 46,
+                                "rx": 8,
+                                "fill": "pack-shade"
+                              },
+                              {
+                                "x": 46,
+                                "y": 52,
+                                "width": 4,
+                                "height": 14,
+                                "rx": 2,
+                                "fill": "pack-zip"
+                              }
+                            ]
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "Column",
+                      "props": {
+                        "pt": "250",
+                        "px": "50",
+                        "flex": "1"
+                      },
+                      "children": [
+                        {
+                          "type": "we-text",
+                          "props": {
+                            "variant": "eyebrow"
+                          },
+                          "children": ["Daypack · 22 L"]
+                        },
+                        {
+                          "type": "we-text",
+                          "props": {
+                            "variant": "title",
+                            "tag": "h3",
+                            "mt": "50",
+                            "mb": "100"
+                          },
+                          "children": ["Harbor Roll-Top Pack"]
+                        },
+                        {
+                          "type": "Row",
+                          "props": {
+                            "ay": "center",
+                            "gap": "1px"
+                          },
+                          "children": [
+                            {
+                              "type": "we-shape",
+                              "props": {
+                                "viewBox": "0 0 14 14",
+                                "width": "13px",
+                                "height": "13px",
+                                "marks": [
+                                  {
+                                    "d": "M7 .8l1.9 4 4.3.5-3.2 3 .9 4.3L7 10.3 3.1 12.6 4 8.3.8 5.3l4.3-.5z",
+                                    "fill": "star"
+                                  }
+                                ]
+                              }
+                            },
+                            {
+                              "type": "we-shape",
+                              "props": {
+                                "viewBox": "0 0 14 14",
+                                "width": "13px",
+                                "height": "13px",
+                                "marks": [
+                                  {
+                                    "d": "M7 .8l1.9 4 4.3.5-3.2 3 .9 4.3L7 10.3 3.1 12.6 4 8.3.8 5.3l4.3-.5z",
+                                    "fill": "star"
+                                  }
+                                ]
+                              }
+                            },
+                            {
+                              "type": "we-shape",
+                              "props": {
+                                "viewBox": "0 0 14 14",
+                                "width": "13px",
+                                "height": "13px",
+                                "marks": [
+                                  {
+                                    "d": "M7 .8l1.9 4 4.3.5-3.2 3 .9 4.3L7 10.3 3.1 12.6 4 8.3.8 5.3l4.3-.5z",
+                                    "fill": "star"
+                                  }
+                                ]
+                              }
+                            },
+                            {
+                              "type": "we-shape",
+                              "props": {
+                                "viewBox": "0 0 14 14",
+                                "width": "13px",
+                                "height": "13px",
+                                "marks": [
+                                  {
+                                    "d": "M7 .8l1.9 4 4.3.5-3.2 3 .9 4.3L7 10.3 3.1 12.6 4 8.3.8 5.3l4.3-.5z",
+                                    "fill": "star"
+                                  }
+                                ]
+                              }
+                            },
+                            {
+                              "type": "we-shape",
+                              "props": {
+                                "viewBox": "0 0 14 14",
+                                "width": "13px",
+                                "height": "13px",
+                                "marks": [
+                                  {
+                                    "d": "M7 .8l1.9 4 4.3.5-3.2 3 .9 4.3L7 10.3 3.1 12.6 4 8.3.8 5.3l4.3-.5z",
+                                    "fill": "star-empty"
+                                  }
+                                ]
+                              }
+                            },
+                            {
+                              "type": "we-text",
+                              "props": {
+                                "variant": "caption",
+                                "ml": "5px"
+                              },
+                              "children": ["4.2 (37)"]
+                            }
+                          ]
+                        },
+                        {
+                          "type": "Row",
+                          "props": {
+                            "ay": "baseline",
+                            "gap": "related",
+                            "mt": "150",
+                            "mb": "250"
+                          },
+                          "children": [
+                            {
+                              "type": "we-text",
+                              "props": {
+                                "variant": "heading-sm",
+                                "tag": "b"
+                              },
+                              "children": ["$112.00"]
+                            }
+                          ]
+                        },
+                        {
+                          "type": "we-button",
+                          "props": {
+                            "variant": "solid",
+                            "tone": "neutral",
+                            "width": "100%"
+                          },
+                          "children": ["Add to cart"]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "Column",
+                  "props": {},
+                  "children": [
+                    {
+                      "type": "Card",
+                      "props": {
+                        "variant": "photo",
+                        "height": "120px",
+                        "position": "relative",
+                        "overflow": "hidden",
+                        "bg": "#f6ecd0"
+                      },
+                      "children": [
+                        {
+                          "type": "we-badge",
+                          "props": {
+                            "variant": "solid",
+                            "tone": "accent",
+                            "position": "absolute",
+                            "left": "10px",
+                            "top": "10px",
+                            "rotate": -3,
+                            "zIndex": 2
+                          },
+                          "children": ["SALE −40%"]
+                        },
+                        {
+                          "type": "we-button",
+                          "props": {
+                            "size": "xs",
+                            "square": true,
+                            "variant": "save",
+                            "label": "Save",
+                            "position": "absolute",
+                            "right": "10px",
+                            "top": "10px",
+                            "zIndex": 2
+                          },
+                          "children": [
+                            {
+                              "type": "we-shape",
+                              "props": {
+                                "viewBox": "0 0 14 14",
+                                "width": "14px",
+                                "height": "14px",
+                                "marks": [
+                                  {
+                                    "d": "M7 12S1.5 8.6 1.5 5a2.8 2.8 0 015.5-.7A2.8 2.8 0 0112.5 5C12.5 8.6 7 12 7 12z",
+                                    "stroke": "text",
+                                    "strokeWidth": 1.6,
+                                    "fill": "none"
+                                  }
+                                ]
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "type": "we-shape",
+                          "props": {
+                            "viewBox": "0 -14 88 124",
+                            "width": "61.599999999999994px",
+                            "height": "86.8px",
+                            "position": "absolute",
+                            "left": "calc(50% - 30.799999999999997px)",
+                            "top": "15.700000000000003px",
+                            "marks": [
+                              {
+                                "d": "M0 30A30 30 0 0 1 30 0H58A30 30 0 0 1 88 30V96A14 14 0 0 1 74 110H14A14 14 0 0 1 0 96Z",
+                                "fill": "#f0b429"
+                              },
+                              {
+                                "d": "M0 30A30 30 0 0 1 30 0H58A30 30 0 0 1 88 30V96A14 14 0 0 1 74 110H14A14 14 0 0 1 0 96Z",
+                                "fill": "pack-shade"
+                              },
+                              {
+                                "d": "M0 30A30 30 0 0 1 30 0H52A28 28 0 0 1 80 28V90A14 14 0 0 1 66 104H14A14 14 0 0 1 0 90Z",
+                                "fill": "#f0b429"
+                              },
+                              {
+                                "d": "M27 16V10A21 21 0 0 1 69 10V16",
+                                "stroke": "#c09021",
+                                "strokeWidth": 6,
+                                "fill": "none"
+                              },
+                              {
+                                "x": 10,
+                                "y": 26,
+                                "width": 68,
+                                "height": 14,
+                                "rx": 7,
+                                "fill": "pack-sheen"
+                              },
+                              {
+                                "x": 12,
+                                "y": 52,
+                                "width": 64,
+                                "height": 46,
+                                "rx": 8,
+                                "fill": "pack-shade"
+                              },
+                              {
+                                "x": 46,
+                                "y": 52,
+                                "width": 4,
+                                "height": 14,
+                                "rx": 2,
+                                "fill": "pack-zip"
+                              }
+                            ]
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "Column",
+                      "props": {
+                        "pt": "250",
+                        "px": "50",
+                        "flex": "1"
+                      },
+                      "children": [
+                        {
+                          "type": "we-text",
+                          "props": {
+                            "variant": "eyebrow"
+                          },
+                          "children": ["Daypack · 18 L"]
+                        },
+                        {
+                          "type": "we-text",
+                          "props": {
+                            "variant": "title",
+                            "tag": "h3",
+                            "mt": "50",
+                            "mb": "100"
+                          },
+                          "children": ["Sunbeam Kids' Pack"]
+                        },
+                        {
+                          "type": "Row",
+                          "props": {
+                            "ay": "center",
+                            "gap": "1px"
+                          },
+                          "children": [
+                            {
+                              "type": "we-shape",
+                              "props": {
+                                "viewBox": "0 0 14 14",
+                                "width": "13px",
+                                "height": "13px",
+                                "marks": [
+                                  {
+                                    "d": "M7 .8l1.9 4 4.3.5-3.2 3 .9 4.3L7 10.3 3.1 12.6 4 8.3.8 5.3l4.3-.5z",
+                                    "fill": "star"
+                                  }
+                                ]
+                              }
+                            },
+                            {
+                              "type": "we-shape",
+                              "props": {
+                                "viewBox": "0 0 14 14",
+                                "width": "13px",
+                                "height": "13px",
+                                "marks": [
+                                  {
+                                    "d": "M7 .8l1.9 4 4.3.5-3.2 3 .9 4.3L7 10.3 3.1 12.6 4 8.3.8 5.3l4.3-.5z",
+                                    "fill": "star"
+                                  }
+                                ]
+                              }
+                            },
+                            {
+                              "type": "we-shape",
+                              "props": {
+                                "viewBox": "0 0 14 14",
+                                "width": "13px",
+                                "height": "13px",
+                                "marks": [
+                                  {
+                                    "d": "M7 .8l1.9 4 4.3.5-3.2 3 .9 4.3L7 10.3 3.1 12.6 4 8.3.8 5.3l4.3-.5z",
+                                    "fill": "star"
+                                  }
+                                ]
+                              }
+                            },
+                            {
+                              "type": "we-shape",
+                              "props": {
+                                "viewBox": "0 0 14 14",
+                                "width": "13px",
+                                "height": "13px",
+                                "marks": [
+                                  {
+                                    "d": "M7 .8l1.9 4 4.3.5-3.2 3 .9 4.3L7 10.3 3.1 12.6 4 8.3.8 5.3l4.3-.5z",
+                                    "fill": "star"
+                                  }
+                                ]
+                              }
+                            },
+                            {
+                              "type": "we-shape",
+                              "props": {
+                                "viewBox": "0 0 14 14",
+                                "width": "13px",
+                                "height": "13px",
+                                "marks": [
+                                  {
+                                    "d": "M7 .8l1.9 4 4.3.5-3.2 3 .9 4.3L7 10.3 3.1 12.6 4 8.3.8 5.3l4.3-.5z",
+                                    "fill": "star"
+                                  }
+                                ]
+                              }
+                            },
+                            {
+                              "type": "we-text",
+                              "props": {
+                                "variant": "caption",
+                                "ml": "5px"
+                              },
+                              "children": ["4.9 (402)"]
+                            }
+                          ]
+                        },
+                        {
+                          "type": "Row",
+                          "props": {
+                            "ay": "baseline",
+                            "gap": "related",
+                            "mt": "150",
+                            "mb": "250"
+                          },
+                          "children": [
+                            {
+                              "type": "we-text",
+                              "props": {
+                                "variant": "heading-sm",
+                                "tag": "b",
+                                "color": "accent"
+                              },
+                              "children": ["$29.97"]
+                            },
+                            {
+                              "type": "we-text",
+                              "props": {
+                                "variant": "was",
+                                "textDecoration": "line-through"
+                              },
+                              "children": ["$49.95"]
+                            }
+                          ]
+                        },
+                        {
+                          "type": "we-button",
+                          "props": {
+                            "variant": "solid",
+                            "tone": "neutral",
+                            "width": "100%"
+                          },
+                          "children": ["Add to cart"]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "Column",
+                  "props": {},
+                  "children": [
+                    {
+                      "type": "Card",
+                      "props": {
+                        "variant": "photo",
+                        "height": "120px",
+                        "position": "relative",
+                        "overflow": "hidden",
+                        "bg": "#e3e3e3"
+                      },
+                      "children": [
+                        {
+                          "type": "we-button",
+                          "props": {
+                            "size": "xs",
+                            "square": true,
+                            "variant": "save",
+                            "label": "Save",
+                            "position": "absolute",
+                            "right": "10px",
+                            "top": "10px",
+                            "zIndex": 2
+                          },
+                          "children": [
+                            {
+                              "type": "we-shape",
+                              "props": {
+                                "viewBox": "0 0 14 14",
+                                "width": "14px",
+                                "height": "14px",
+                                "marks": [
+                                  {
+                                    "d": "M7 12S1.5 8.6 1.5 5a2.8 2.8 0 015.5-.7A2.8 2.8 0 0112.5 5C12.5 8.6 7 12 7 12z",
+                                    "stroke": "text",
+                                    "strokeWidth": 1.6,
+                                    "fill": "none"
+                                  }
+                                ]
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "type": "we-shape",
+                          "props": {
+                            "viewBox": "0 -14 88 124",
+                            "width": "74.8px",
+                            "height": "105.39999999999999px",
+                            "position": "absolute",
+                            "left": "calc(50% - 37.4px)",
+                            "top": "5.350000000000001px",
+                            "marks": [
+                              {
+                                "d": "M0 30A30 30 0 0 1 30 0H58A30 30 0 0 1 88 30V96A14 14 0 0 1 74 110H14A14 14 0 0 1 0 96Z",
+                                "fill": "#1d1d1d"
+                              },
+                              {
+                                "d": "M0 30A30 30 0 0 1 30 0H58A30 30 0 0 1 88 30V96A14 14 0 0 1 74 110H14A14 14 0 0 1 0 96Z",
+                                "fill": "pack-shade"
+                              },
+                              {
+                                "d": "M0 30A30 30 0 0 1 30 0H52A28 28 0 0 1 80 28V90A14 14 0 0 1 66 104H14A14 14 0 0 1 0 90Z",
+                                "fill": "#1d1d1d"
+                              },
+                              {
+                                "d": "M27 16V10A21 21 0 0 1 69 10V16",
+                                "stroke": "#171717",
+                                "strokeWidth": 6,
+                                "fill": "none"
+                              },
+                              {
+                                "x": 10,
+                                "y": 26,
+                                "width": 68,
+                                "height": 14,
+                                "rx": 7,
+                                "fill": "pack-sheen"
+                              },
+                              {
+                                "x": 12,
+                                "y": 52,
+                                "width": 64,
+                                "height": 46,
+                                "rx": 8,
+                                "fill": "pack-shade"
+                              },
+                              {
+                                "x": 46,
+                                "y": 52,
+                                "width": 4,
+                                "height": 14,
+                                "rx": 2,
+                                "fill": "pack-zip"
+                              }
+                            ]
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "Column",
+                      "props": {
+                        "pt": "250",
+                        "px": "50",
+                        "flex": "1"
+                      },
+                      "children": [
+                        {
+                          "type": "we-text",
+                          "props": {
+                            "variant": "eyebrow"
+                          },
+                          "children": ["Travel · 28 L"]
+                        },
+                        {
+                          "type": "we-text",
+                          "props": {
+                            "variant": "title",
+                            "tag": "h3",
+                            "mt": "50",
+                            "mb": "100"
+                          },
+                          "children": ["Nightjar Commuter 28"]
+                        },
+                        {
+                          "type": "Row",
+                          "props": {
+                            "ay": "center",
+                            "gap": "1px"
+                          },
+                          "children": [
+                            {
+                              "type": "we-shape",
+                              "props": {
+                                "viewBox": "0 0 14 14",
+                                "width": "13px",
+                                "height": "13px",
+                                "marks": [
+                                  {
+                                    "d": "M7 .8l1.9 4 4.3.5-3.2 3 .9 4.3L7 10.3 3.1 12.6 4 8.3.8 5.3l4.3-.5z",
+                                    "fill": "star"
+                                  }
+                                ]
+                              }
+                            },
+                            {
+                              "type": "we-shape",
+                              "props": {
+                                "viewBox": "0 0 14 14",
+                                "width": "13px",
+                                "height": "13px",
+                                "marks": [
+                                  {
+                                    "d": "M7 .8l1.9 4 4.3.5-3.2 3 .9 4.3L7 10.3 3.1 12.6 4 8.3.8 5.3l4.3-.5z",
+                                    "fill": "star"
+                                  }
+                                ]
+                              }
+                            },
+                            {
+                              "type": "we-shape",
+                              "props": {
+                                "viewBox": "0 0 14 14",
+                                "width": "13px",
+                                "height": "13px",
+                                "marks": [
+                                  {
+                                    "d": "M7 .8l1.9 4 4.3.5-3.2 3 .9 4.3L7 10.3 3.1 12.6 4 8.3.8 5.3l4.3-.5z",
+                                    "fill": "star"
+                                  }
+                                ]
+                              }
+                            },
+                            {
+                              "type": "we-shape",
+                              "props": {
+                                "viewBox": "0 0 14 14",
+                                "width": "13px",
+                                "height": "13px",
+                                "marks": [
+                                  {
+                                    "d": "M7 .8l1.9 4 4.3.5-3.2 3 .9 4.3L7 10.3 3.1 12.6 4 8.3.8 5.3l4.3-.5z",
+                                    "fill": "star"
+                                  }
+                                ]
+                              }
+                            },
+                            {
+                              "type": "we-shape",
+                              "props": {
+                                "viewBox": "0 0 14 14",
+                                "width": "13px",
+                                "height": "13px",
+                                "marks": [
+                                  {
+                                    "d": "M7 .8l1.9 4 4.3.5-3.2 3 .9 4.3L7 10.3 3.1 12.6 4 8.3.8 5.3l4.3-.5z",
+                                    "fill": "star-empty"
+                                  }
+                                ]
+                              }
+                            },
+                            {
+                              "type": "we-text",
+                              "props": {
+                                "variant": "caption",
+                                "ml": "5px"
+                              },
+                              "children": ["4.4 (156)"]
+                            }
+                          ]
+                        },
+                        {
+                          "type": "Row",
+                          "props": {
+                            "ay": "baseline",
+                            "gap": "related",
+                            "mt": "150",
+                            "mb": "250"
+                          },
+                          "children": [
+                            {
+                              "type": "we-text",
+                              "props": {
+                                "variant": "heading-sm",
+                                "tag": "b"
+                              },
+                              "children": ["$96.00"]
+                            }
+                          ]
+                        },
+                        {
+                          "type": "we-button",
+                          "props": {
+                            "variant": "outline",
+                            "tone": "neutral",
+                            "width": "100%"
+                          },
+                          "children": ["Add to cart"]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "Column",
+                  "props": {},
+                  "children": [
+                    {
+                      "type": "Card",
+                      "props": {
+                        "variant": "photo",
+                        "height": "120px",
+                        "position": "relative",
+                        "overflow": "hidden",
+                        "bg": "#d8ebf7"
+                      },
+                      "children": [
+                        {
+                          "type": "we-badge",
+                          "props": {
+                            "variant": "solid",
+                            "tone": "accent",
+                            "position": "absolute",
+                            "left": "10px",
+                            "top": "10px",
+                            "rotate": -3,
+                            "zIndex": 2
+                          },
+                          "children": ["SALE −15%"]
+                        },
+                        {
+                          "type": "we-button",
+                          "props": {
+                            "size": "xs",
+                            "square": true,
+                            "variant": "save",
+                            "label": "Save",
+                            "position": "absolute",
+                            "right": "10px",
+                            "top": "10px",
+                            "zIndex": 2
+                          },
+                          "children": [
+                            {
+                              "type": "we-shape",
+                              "props": {
+                                "viewBox": "0 0 14 14",
+                                "width": "14px",
+                                "height": "14px",
+                                "marks": [
+                                  {
+                                    "d": "M7 12S1.5 8.6 1.5 5a2.8 2.8 0 015.5-.7A2.8 2.8 0 0112.5 5C12.5 8.6 7 12 7 12z",
+                                    "stroke": "text",
+                                    "strokeWidth": 1.6,
+                                    "fill": "none"
+                                  }
+                                ]
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "type": "we-shape",
+                          "props": {
+                            "viewBox": "0 -14 88 124",
+                            "width": "80.96000000000001px",
+                            "height": "114.08px",
+                            "position": "absolute",
+                            "left": "calc(50% - 40.480000000000004px)",
+                            "top": "0.519999999999996px",
+                            "marks": [
+                              {
+                                "d": "M0 30A30 30 0 0 1 30 0H58A30 30 0 0 1 88 30V96A14 14 0 0 1 74 110H14A14 14 0 0 1 0 96Z",
+                                "fill": "#6cb7e6"
+                              },
+                              {
+                                "d": "M0 30A30 30 0 0 1 30 0H58A30 30 0 0 1 88 30V96A14 14 0 0 1 74 110H14A14 14 0 0 1 0 96Z",
+                                "fill": "pack-shade"
+                              },
+                              {
+                                "d": "M0 30A30 30 0 0 1 30 0H52A28 28 0 0 1 80 28V90A14 14 0 0 1 66 104H14A14 14 0 0 1 0 90Z",
+                                "fill": "#6cb7e6"
+                              },
+                              {
+                                "d": "M27 16V10A21 21 0 0 1 69 10V16",
+                                "stroke": "#5692b8",
+                                "strokeWidth": 6,
+                                "fill": "none"
+                              },
+                              {
+                                "x": 10,
+                                "y": 26,
+                                "width": 68,
+                                "height": 14,
+                                "rx": 7,
+                                "fill": "pack-sheen"
+                              },
+                              {
+                                "x": 12,
+                                "y": 52,
+                                "width": 64,
+                                "height": 46,
+                                "rx": 8,
+                                "fill": "pack-shade"
+                              },
+                              {
+                                "x": 46,
+                                "y": 52,
+                                "width": 4,
+                                "height": 14,
+                                "rx": 2,
+                                "fill": "pack-zip"
+                              }
+                            ]
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "Column",
+                      "props": {
+                        "pt": "250",
+                        "px": "50",
+                        "flex": "1"
+                      },
+                      "children": [
+                        {
+                          "type": "we-text",
+                          "props": {
+                            "variant": "eyebrow"
+                          },
+                          "children": ["Hydration · 12 L"]
+                        },
+                        {
+                          "type": "we-text",
+                          "props": {
+                            "variant": "title",
+                            "tag": "h3",
+                            "mt": "50",
+                            "mb": "100"
+                          },
+                          "children": ["Creek Runner Vest"]
+                        },
+                        {
+                          "type": "Row",
+                          "props": {
+                            "ay": "center",
+                            "gap": "1px"
+                          },
+                          "children": [
+                            {
+                              "type": "we-shape",
+                              "props": {
+                                "viewBox": "0 0 14 14",
+                                "width": "13px",
+                                "height": "13px",
+                                "marks": [
+                                  {
+                                    "d": "M7 .8l1.9 4 4.3.5-3.2 3 .9 4.3L7 10.3 3.1 12.6 4 8.3.8 5.3l4.3-.5z",
+                                    "fill": "star"
+                                  }
+                                ]
+                              }
+                            },
+                            {
+                              "type": "we-shape",
+                              "props": {
+                                "viewBox": "0 0 14 14",
+                                "width": "13px",
+                                "height": "13px",
+                                "marks": [
+                                  {
+                                    "d": "M7 .8l1.9 4 4.3.5-3.2 3 .9 4.3L7 10.3 3.1 12.6 4 8.3.8 5.3l4.3-.5z",
+                                    "fill": "star"
+                                  }
+                                ]
+                              }
+                            },
+                            {
+                              "type": "we-shape",
+                              "props": {
+                                "viewBox": "0 0 14 14",
+                                "width": "13px",
+                                "height": "13px",
+                                "marks": [
+                                  {
+                                    "d": "M7 .8l1.9 4 4.3.5-3.2 3 .9 4.3L7 10.3 3.1 12.6 4 8.3.8 5.3l4.3-.5z",
+                                    "fill": "star"
+                                  }
+                                ]
+                              }
+                            },
+                            {
+                              "type": "we-shape",
+                              "props": {
+                                "viewBox": "0 0 14 14",
+                                "width": "13px",
+                                "height": "13px",
+                                "marks": [
+                                  {
+                                    "d": "M7 .8l1.9 4 4.3.5-3.2 3 .9 4.3L7 10.3 3.1 12.6 4 8.3.8 5.3l4.3-.5z",
+                                    "fill": "star-empty"
+                                  }
+                                ]
+                              }
+                            },
+                            {
+                              "type": "we-shape",
+                              "props": {
+                                "viewBox": "0 0 14 14",
+                                "width": "13px",
+                                "height": "13px",
+                                "marks": [
+                                  {
+                                    "d": "M7 .8l1.9 4 4.3.5-3.2 3 .9 4.3L7 10.3 3.1 12.6 4 8.3.8 5.3l4.3-.5z",
+                                    "fill": "star-empty"
+                                  }
+                                ]
+                              }
+                            },
+                            {
+                              "type": "we-text",
+                              "props": {
+                                "variant": "caption",
+                                "ml": "5px"
+                              },
+                              "children": ["3.6 (64)"]
+                            }
+                          ]
+                        },
+                        {
+                          "type": "Row",
+                          "props": {
+                            "ay": "baseline",
+                            "gap": "related",
+                            "mt": "150",
+                            "mb": "250"
+                          },
+                          "children": [
+                            {
+                              "type": "we-text",
+                              "props": {
+                                "variant": "heading-sm",
+                                "tag": "b",
+                                "color": "accent"
+                              },
+                              "children": ["$118.15"]
+                            },
+                            {
+                              "type": "we-text",
+                              "props": {
+                                "variant": "was",
+                                "textDecoration": "line-through"
+                              },
+                              "children": ["$139.00"]
+                            }
+                          ]
+                        },
+                        {
+                          "type": "we-button",
+                          "props": {
+                            "variant": "outline",
+                            "tone": "neutral",
+                            "width": "100%"
+                          },
+                          "children": ["Add to cart"]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "Column",
+                  "props": {},
+                  "children": [
+                    {
+                      "type": "Card",
+                      "props": {
+                        "variant": "photo",
+                        "height": "120px",
+                        "position": "relative",
+                        "overflow": "hidden",
+                        "bg": "#efe6d2"
+                      },
+                      "children": [
+                        {
+                          "type": "we-button",
+                          "props": {
+                            "size": "xs",
+                            "square": true,
+                            "variant": "save",
+                            "label": "Save",
+                            "position": "absolute",
+                            "right": "10px",
+                            "top": "10px",
+                            "zIndex": 2
+                          },
+                          "children": [
+                            {
+                              "type": "we-shape",
+                              "props": {
+                                "viewBox": "0 0 14 14",
+                                "width": "14px",
+                                "height": "14px",
+                                "marks": [
+                                  {
+                                    "d": "M7 12S1.5 8.6 1.5 5a2.8 2.8 0 015.5-.7A2.8 2.8 0 0112.5 5C12.5 8.6 7 12 7 12z",
+                                    "stroke": "text",
+                                    "strokeWidth": 1.6,
+                                    "fill": "none"
+                                  }
+                                ]
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "type": "we-shape",
+                          "props": {
+                            "viewBox": "0 -14 88 124",
+                            "width": "74.8px",
+                            "height": "105.39999999999999px",
+                            "position": "absolute",
+                            "left": "calc(50% - 37.4px)",
+                            "top": "5.350000000000001px",
+                            "marks": [
+                              {
+                                "d": "M0 30A30 30 0 0 1 30 0H58A30 30 0 0 1 88 30V96A14 14 0 0 1 74 110H14A14 14 0 0 1 0 96Z",
+                                "fill": "#d8c59a"
+                              },
+                              {
+                                "d": "M0 30A30 30 0 0 1 30 0H58A30 30 0 0 1 88 30V96A14 14 0 0 1 74 110H14A14 14 0 0 1 0 96Z",
+                                "fill": "pack-shade"
+                              },
+                              {
+                                "d": "M0 30A30 30 0 0 1 30 0H52A28 28 0 0 1 80 28V90A14 14 0 0 1 66 104H14A14 14 0 0 1 0 90Z",
+                                "fill": "#d8c59a"
+                              },
+                              {
+                                "d": "M27 16V10A21 21 0 0 1 69 10V16",
+                                "stroke": "#ad9e7b",
+                                "strokeWidth": 6,
+                                "fill": "none"
+                              },
+                              {
+                                "x": 10,
+                                "y": 26,
+                                "width": 68,
+                                "height": 14,
+                                "rx": 7,
+                                "fill": "pack-sheen"
+                              },
+                              {
+                                "x": 12,
+                                "y": 52,
+                                "width": 64,
+                                "height": 46,
+                                "rx": 8,
+                                "fill": "pack-shade"
+                              },
+                              {
+                                "x": 46,
+                                "y": 52,
+                                "width": 4,
+                                "height": 14,
+                                "rx": 2,
+                                "fill": "pack-zip"
+                              }
+                            ]
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "Column",
+                      "props": {
+                        "pt": "250",
+                        "px": "50",
+                        "flex": "1"
+                      },
+                      "children": [
+                        {
+                          "type": "we-text",
+                          "props": {
+                            "variant": "eyebrow"
+                          },
+                          "children": ["Hiking · 35 L"]
+                        },
+                        {
+                          "type": "we-text",
+                          "props": {
+                            "variant": "title",
+                            "tag": "h3",
+                            "mt": "50",
+                            "mb": "100"
+                          },
+                          "children": ["Dune Ranger 35"]
+                        },
+                        {
+                          "type": "Row",
+                          "props": {
+                            "ay": "center",
+                            "gap": "1px"
+                          },
+                          "children": [
+                            {
+                              "type": "we-shape",
+                              "props": {
+                                "viewBox": "0 0 14 14",
+                                "width": "13px",
+                                "height": "13px",
+                                "marks": [
+                                  {
+                                    "d": "M7 .8l1.9 4 4.3.5-3.2 3 .9 4.3L7 10.3 3.1 12.6 4 8.3.8 5.3l4.3-.5z",
+                                    "fill": "star"
+                                  }
+                                ]
+                              }
+                            },
+                            {
+                              "type": "we-shape",
+                              "props": {
+                                "viewBox": "0 0 14 14",
+                                "width": "13px",
+                                "height": "13px",
+                                "marks": [
+                                  {
+                                    "d": "M7 .8l1.9 4 4.3.5-3.2 3 .9 4.3L7 10.3 3.1 12.6 4 8.3.8 5.3l4.3-.5z",
+                                    "fill": "star"
+                                  }
+                                ]
+                              }
+                            },
+                            {
+                              "type": "we-shape",
+                              "props": {
+                                "viewBox": "0 0 14 14",
+                                "width": "13px",
+                                "height": "13px",
+                                "marks": [
+                                  {
+                                    "d": "M7 .8l1.9 4 4.3.5-3.2 3 .9 4.3L7 10.3 3.1 12.6 4 8.3.8 5.3l4.3-.5z",
+                                    "fill": "star"
+                                  }
+                                ]
+                              }
+                            },
+                            {
+                              "type": "we-shape",
+                              "props": {
+                                "viewBox": "0 0 14 14",
+                                "width": "13px",
+                                "height": "13px",
+                                "marks": [
+                                  {
+                                    "d": "M7 .8l1.9 4 4.3.5-3.2 3 .9 4.3L7 10.3 3.1 12.6 4 8.3.8 5.3l4.3-.5z",
+                                    "fill": "star"
+                                  }
+                                ]
+                              }
+                            },
+                            {
+                              "type": "we-shape",
+                              "props": {
+                                "viewBox": "0 0 14 14",
+                                "width": "13px",
+                                "height": "13px",
+                                "marks": [
+                                  {
+                                    "d": "M7 .8l1.9 4 4.3.5-3.2 3 .9 4.3L7 10.3 3.1 12.6 4 8.3.8 5.3l4.3-.5z",
+                                    "fill": "star"
+                                  }
+                                ]
+                              }
+                            },
+                            {
+                              "type": "we-text",
+                              "props": {
+                                "variant": "caption",
+                                "ml": "5px"
+                              },
+                              "children": ["4.7 (589)"]
+                            }
+                          ]
+                        },
+                        {
+                          "type": "Row",
+                          "props": {
+                            "ay": "baseline",
+                            "gap": "related",
+                            "mt": "150",
+                            "mb": "250"
+                          },
+                          "children": [
+                            {
+                              "type": "we-text",
+                              "props": {
+                                "variant": "heading-sm",
+                                "tag": "b"
+                              },
+                              "children": ["$164.00"]
+                            }
+                          ]
+                        },
+                        {
+                          "type": "we-button",
+                          "props": {
+                            "variant": "outline",
+                            "tone": "neutral",
+                            "width": "100%"
+                          },
+                          "children": ["Add to cart"]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "Column",
+                  "props": {},
+                  "children": [
+                    {
+                      "type": "Card",
+                      "props": {
+                        "variant": "photo",
+                        "height": "120px",
+                        "position": "relative",
+                        "overflow": "hidden",
+                        "bg": "#fbe3d6"
+                      },
+                      "children": [
+                        {
+                          "type": "we-badge",
+                          "props": {
+                            "variant": "solid",
+                            "tone": "accent",
+                            "position": "absolute",
+                            "left": "10px",
+                            "top": "10px",
+                            "rotate": -3,
+                            "zIndex": 2
+                          },
+                          "children": ["SALE −30%"]
+                        },
+                        {
+                          "type": "we-button",
+                          "props": {
+                            "size": "xs",
+                            "square": true,
+                            "variant": "save",
+                            "label": "Save",
+                            "position": "absolute",
+                            "right": "10px",
+                            "top": "10px",
+                            "zIndex": 2
+                          },
+                          "children": [
+                            {
+                              "type": "we-shape",
+                              "props": {
+                                "viewBox": "0 0 14 14",
+                                "width": "14px",
+                                "height": "14px",
+                                "marks": [
+                                  {
+                                    "d": "M7 12S1.5 8.6 1.5 5a2.8 2.8 0 015.5-.7A2.8 2.8 0 0112.5 5C12.5 8.6 7 12 7 12z",
+                                    "stroke": "text",
+                                    "strokeWidth": 1.6,
+                                    "fill": "none"
+                                  }
+                                ]
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "type": "we-shape",
+                          "props": {
+                            "viewBox": "0 -14 88 124",
+                            "width": "61.599999999999994px",
+                            "height": "86.8px",
+                            "position": "absolute",
+                            "left": "calc(50% - 30.799999999999997px)",
+                            "top": "15.700000000000003px",
+                            "marks": [
+                              {
+                                "d": "M0 30A30 30 0 0 1 30 0H58A30 30 0 0 1 88 30V96A14 14 0 0 1 74 110H14A14 14 0 0 1 0 96Z",
+                                "fill": "#e8402a"
+                              },
+                              {
+                                "d": "M0 30A30 30 0 0 1 30 0H58A30 30 0 0 1 88 30V96A14 14 0 0 1 74 110H14A14 14 0 0 1 0 96Z",
+                                "fill": "pack-shade"
+                              },
+                              {
+                                "d": "M0 30A30 30 0 0 1 30 0H52A28 28 0 0 1 80 28V90A14 14 0 0 1 66 104H14A14 14 0 0 1 0 90Z",
+                                "fill": "#e8402a"
+                              },
+                              {
+                                "d": "M27 16V10A21 21 0 0 1 69 10V16",
+                                "stroke": "#ba3322",
+                                "strokeWidth": 6,
+                                "fill": "none"
+                              },
+                              {
+                                "x": 10,
+                                "y": 26,
+                                "width": 68,
+                                "height": 14,
+                                "rx": 7,
+                                "fill": "pack-sheen"
+                              },
+                              {
+                                "x": 12,
+                                "y": 52,
+                                "width": 64,
+                                "height": 46,
+                                "rx": 8,
+                                "fill": "pack-shade"
+                              },
+                              {
+                                "x": 46,
+                                "y": 52,
+                                "width": 4,
+                                "height": 14,
+                                "rx": 2,
+                                "fill": "pack-zip"
+                              }
+                            ]
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "Column",
+                      "props": {
+                        "pt": "250",
+                        "px": "50",
+                        "flex": "1"
+                      },
+                      "children": [
+                        {
+                          "type": "we-text",
+                          "props": {
+                            "variant": "eyebrow"
+                          },
+                          "children": ["Daypack · 20 L"]
+                        },
+                        {
+                          "type": "we-text",
+                          "props": {
+                            "variant": "title",
+                            "tag": "h3",
+                            "mt": "50",
+                            "mb": "100"
+                          },
+                          "children": ["Ember Packable 20"]
+                        },
+                        {
+                          "type": "Row",
+                          "props": {
+                            "ay": "center",
+                            "gap": "1px"
+                          },
+                          "children": [
+                            {
+                              "type": "we-shape",
+                              "props": {
+                                "viewBox": "0 0 14 14",
+                                "width": "13px",
+                                "height": "13px",
+                                "marks": [
+                                  {
+                                    "d": "M7 .8l1.9 4 4.3.5-3.2 3 .9 4.3L7 10.3 3.1 12.6 4 8.3.8 5.3l4.3-.5z",
+                                    "fill": "star"
+                                  }
+                                ]
+                              }
+                            },
+                            {
+                              "type": "we-shape",
+                              "props": {
+                                "viewBox": "0 0 14 14",
+                                "width": "13px",
+                                "height": "13px",
+                                "marks": [
+                                  {
+                                    "d": "M7 .8l1.9 4 4.3.5-3.2 3 .9 4.3L7 10.3 3.1 12.6 4 8.3.8 5.3l4.3-.5z",
+                                    "fill": "star"
+                                  }
+                                ]
+                              }
+                            },
+                            {
+                              "type": "we-shape",
+                              "props": {
+                                "viewBox": "0 0 14 14",
+                                "width": "13px",
+                                "height": "13px",
+                                "marks": [
+                                  {
+                                    "d": "M7 .8l1.9 4 4.3.5-3.2 3 .9 4.3L7 10.3 3.1 12.6 4 8.3.8 5.3l4.3-.5z",
+                                    "fill": "star"
+                                  }
+                                ]
+                              }
+                            },
+                            {
+                              "type": "we-shape",
+                              "props": {
+                                "viewBox": "0 0 14 14",
+                                "width": "13px",
+                                "height": "13px",
+                                "marks": [
+                                  {
+                                    "d": "M7 .8l1.9 4 4.3.5-3.2 3 .9 4.3L7 10.3 3.1 12.6 4 8.3.8 5.3l4.3-.5z",
+                                    "fill": "star"
+                                  }
+                                ]
+                              }
+                            },
+                            {
+                              "type": "we-shape",
+                              "props": {
+                                "viewBox": "0 0 14 14",
+                                "width": "13px",
+                                "height": "13px",
+                                "marks": [
+                                  {
+                                    "d": "M7 .8l1.9 4 4.3.5-3.2 3 .9 4.3L7 10.3 3.1 12.6 4 8.3.8 5.3l4.3-.5z",
+                                    "fill": "star-empty"
+                                  }
+                                ]
+                              }
+                            },
+                            {
+                              "type": "we-text",
+                              "props": {
+                                "variant": "caption",
+                                "ml": "5px"
+                              },
+                              "children": ["4.1 (93)"]
+                            }
+                          ]
+                        },
+                        {
+                          "type": "Row",
+                          "props": {
+                            "ay": "baseline",
+                            "gap": "related",
+                            "mt": "150",
+                            "mb": "250"
+                          },
+                          "children": [
+                            {
+                              "type": "we-text",
+                              "props": {
+                                "variant": "heading-sm",
+                                "tag": "b",
+                                "color": "accent"
+                              },
+                              "children": ["$41.99"]
+                            },
+                            {
+                              "type": "we-text",
+                              "props": {
+                                "variant": "was",
+                                "textDecoration": "line-through"
+                              },
+                              "children": ["$59.99"]
+                            }
+                          ]
+                        },
+                        {
+                          "type": "we-button",
+                          "props": {
+                            "variant": "outline",
+                            "tone": "neutral",
+                            "width": "100%"
+                          },
+                          "children": ["Add to cart"]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "Row",
+              "props": {
+                "ax": "center",
+                "gap": "150",
+                "py": "400"
+              },
+              "children": [
+                {
+                  "type": "we-button",
+                  "props": {
+                    "variant": "step"
+                  },
+                  "children": ["‹ Prev"]
+                },
+                {
+                  "type": "we-button",
+                  "props": {
+                    "variant": "page",
+                    "square": true,
+                    "current": true
+                  },
+                  "children": ["1"]
+                },
+                {
+                  "type": "we-button",
+                  "props": {
+                    "variant": "page",
+                    "square": true
+                  },
+                  "children": ["2"]
+                },
+                {
+                  "type": "we-button",
+                  "props": {
+                    "variant": "page",
+                    "square": true
+                  },
+                  "children": ["3"]
+                },
+                {
+                  "type": "we-button",
+                  "props": {
+                    "variant": "page",
+                    "square": true
+                  },
+                  "children": ["4"]
+                },
+                {
+                  "type": "we-button",
+                  "props": {
+                    "variant": "page",
+                    "square": true
+                  },
+                  "children": ["…"]
+                },
+                {
+                  "type": "we-button",
+                  "props": {
+                    "variant": "page",
+                    "square": true
+                  },
+                  "children": ["11"]
+                },
+                {
+                  "type": "we-button",
+                  "props": {
+                    "variant": "step"
+                  },
+                  "children": ["Next ›"]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

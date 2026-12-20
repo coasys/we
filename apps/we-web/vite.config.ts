@@ -53,7 +53,7 @@ export default defineConfig({
   },
   // Never pre-bundle local file: deps — hard links break on rebuild, causing
   // Vite's dep optimizer cache to serve stale content after restart.
-  optimizeDeps: { exclude: ['@coasys/ad4m', '@coasys/ad4m-connect'] },
+  optimizeDeps: { exclude: ['@coasys/ad4m'] },
   resolve: {
     alias: {
       // Resolve @we/app-shell internal aliases

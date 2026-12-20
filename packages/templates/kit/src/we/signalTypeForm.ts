@@ -99,7 +99,7 @@ export function createSignalTypeModal(options: CreateSignalTypeModalOptions): Sc
       // Mode & icon selectors
       {
         type: 'Row',
-        props: { gap: '400', wrap: true },
+        props: { gap: 'group', wrap: true },
         children: [
           field({
             name: 'mode',
@@ -158,7 +158,7 @@ export function createSignalTypeModal(options: CreateSignalTypeModalOptions): Sc
           condition: { $: "local.mode == 'rating' || local.mode == 'slider'" },
           then: {
             type: 'Row',
-            props: { gap: '300' },
+            props: { gap: 'peers' },
             children: [
               {
                 type: 'we-form-field',
@@ -209,7 +209,7 @@ export function createSignalTypeModal(options: CreateSignalTypeModalOptions): Sc
       // Live preview
       {
         type: 'Column',
-        props: { gap: '200', mt: '200', ax: 'center', border: '1px solid border', p: '400', r: '500' },
+        props: { gap: 'related', mt: '200', ax: 'center', border: '1px solid border', p: '400', r: '500' },
         children: [
           { type: 'we-text', props: { variant: 'label', color: 'text-muted' }, children: ['Preview'] },
           {

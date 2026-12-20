@@ -29,7 +29,9 @@ describe('state precedence', () => {
       'we-tier-sm',
       'we-tier-md',
       'we-tier-lg',
+      'we-state-groupHover',
       'we-state-hover',
+      'we-state-current',
       'we-state-focus',
       'we-state-active',
       'we-state-disabled',
@@ -54,7 +56,8 @@ describe('state precedence', () => {
 
   it('matches state rules only on an element that carries state props', () => {
     const hover = css.split('\n').find((line) => line.startsWith('@layer we-state-hover'));
-    expect(hover).toContain(`:host([${STATES_ATTR}]) [part='base']:where(`);
+    // And never on one that is disabled, whatever its base is.
+    expect(hover).toContain(`:host([${STATES_ATTR}]:not([disabled])) [part='base']:where(`);
     expect(hover).toContain(`:host([${STATES_ATTR}]:hover)`);
   });
 });
@@ -107,16 +110,18 @@ describe('a state never undoes what a component does on purpose', () => {
   const stateLines = css.split('\n').filter((line) => line.startsWith('@layer we-state-'));
 
   it('emits the states for a component that has them', () => {
-    expect(stateLines.length).toBe(4);
+    expect(stateLines.length).toBe(6);
   });
 
   it('never gives a state a value it was not asked for', () => {
     // Every declaration in a state layer ends in `revert-layer`; there is no fallback chain to the
-    // base value, which is what used to reset the component's own.
+    // base value, which is what used to reset the component's own. The one thing read before it is
+    // the theme's own change for the state (`--we-theme-<name>-<state>-<key>`), which is asked for.
     for (const line of stateLines) {
       const declarations = line.match(/[a-z-]+: var\([^;]*\);/g) ?? [];
       expect(declarations.length).toBeGreaterThan(0);
-      for (const declaration of declarations) expect(declaration).toMatch(/, revert-layer\);$/);
+      for (const declaration of declarations)
+        expect(declaration).toMatch(/, (?:var\(--we-theme-[a-z-]+-(?:fill|text|shadow), )?revert-layer\)+;$/);
     }
   });
 });

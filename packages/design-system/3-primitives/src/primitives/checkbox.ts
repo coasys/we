@@ -1,6 +1,6 @@
 import type { DesignSystemProps } from '@we/design-types';
 import { type DSLayer, familyVar, filterProps, getKeysForLayers, mergeProps } from '@we/design-utils';
-import { FOCUS_OUTLINE } from '@we/tokens';
+import { FOCUS_OUTLINE, partChain } from '@we/tokens';
 import { css, html, nothing, unsafeCSS } from 'lit';
 import { customElement, property } from 'lit/decorators.js';
 import { styleMap } from 'lit/directives/style-map.js';
@@ -8,6 +8,13 @@ import { styleMap } from 'lit/directives/style-map.js';
 import { DesignSystemElement } from '../shared/design-system-element';
 import sharedStyles from '../shared/styles';
 import type { ComponentSize } from '../types';
+
+/** A part's key ahead of its own value, for the theme's `checkbox.parts` (see COMPONENT_PARTS). */
+const part = (name: 'control' | 'check', key: string, fallback: string, selected = false) =>
+  unsafeCSS(partChain('checkbox', name, key, fallback, selected));
+
+/** The box's corner without a part radius: see the note where it is drawn. */
+const BOX_RADIUS = `var(--we-theme-checkbox-radius, min(${familyVar('control', 'radius')}, var(--we-radius-200)))`;
 
 const DEFAULT_PROPS: Partial<DesignSystemProps> = {
   display: 'inline-flex',
@@ -55,29 +62,26 @@ const styles = css`
   }
 
   [part='control'] {
-    width: 18px;
-    height: 18px;
-    border: 2px solid var(--we-role-border-strong);
+    width: ${part('control', 'width', '18px')};
+    height: ${part('control', 'width', '18px')};
+    border: ${part('control', 'borderWidth', '2px')} solid ${part('control', 'border', 'var(--we-role-border-strong)')};
     /* The control family's corner, never rounder than the small one it always had: a theme that
        squares its controls squares this, and one that rounds them to a pill does not turn a box
        into a circle that reads as a radio. components.checkbox.radius says otherwise outright. */
-    border-radius: var(
-      --we-theme-checkbox-radius,
-      min(${unsafeCSS(familyVar('control', 'radius'))}, var(--we-radius-200))
-    );
-    background: transparent;
+    border-radius: ${part('control', 'radius', BOX_RADIUS)};
+    background: ${part('control', 'fill', 'transparent')};
     display: flex;
     align-items: center;
     justify-content: center;
     transition:
-      background-color var(--we-transition-200, 150ms) ease,
-      border-color var(--we-transition-200, 150ms) ease;
+      background-color var(--we-transition-200, 150ms) var(--we-ease-standard),
+      border-color var(--we-transition-200, 150ms) var(--we-ease-standard);
     flex-shrink: 0;
   }
 
   :host([checked]) [part='control'] {
-    background: var(--we-role-accent);
-    border-color: var(--we-role-accent);
+    background: ${part('control', 'fill', 'var(--we-role-accent)', true)};
+    border-color: ${part('control', 'border', 'var(--we-role-accent)', true)};
   }
 
   :host([disabled]) {
@@ -86,9 +90,9 @@ const styles = css`
 
   [part='check'] {
     display: none;
-    width: 10px;
-    height: 10px;
-    color: var(--we-role-on-accent);
+    width: ${part('check', 'width', '10px')};
+    height: ${part('check', 'width', '10px')};
+    color: ${part('check', 'text', 'var(--we-role-on-accent)')};
   }
 
   /* The ring on the box, since the input that takes focus is the hidden one — see FOCUS_OUTLINE. */
@@ -135,6 +139,12 @@ export default class Checkbox extends DesignSystemElement {
 
   @property({ type: String, reflect: true }) value = '';
   @property({ type: String, reflect: true }) size: ComponentSize = 'md';
+  /**
+   * A kind of checkbox the theme names: `components.checkbox.variants.<name>` (`'task'`, a to-do
+   * list's round box), its keys and its `parts` ahead of every checkbox's. A checkbox has no
+   * built-in variants; a name the theme does not give draws the plain checkbox.
+   */
+  @property({ type: String, reflect: true }) variant = '';
   @property({ type: Object }) styles?: Record<string, string | number | undefined>;
 
   static getDefaultProps() {

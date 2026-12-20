@@ -26,6 +26,9 @@ const entry = (id: string, startsAs: boolean) => ({
   icon: 'package',
   includes: `what ${id} brings`,
   startsAs,
+  counts: { views: 0, recordTypes: startsAs ? 2 : 1, flows: 1 },
+  hue: 'teal',
+  origin: 'built-in',
 });
 const SOCIAL_DNA = [
   entry('discussions', true),
@@ -63,7 +66,9 @@ const fire = (el: Element, type: string, detail?: unknown) =>
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 /** The "starts as" choices, by name, and the one chosen. */
-const startCards = (container: HTMLElement) => [...container.querySelectorAll('[role="radio"]')];
+const startCards = (container: HTMLElement) => [
+  ...container.querySelectorAll('[role="radiogroup"][aria-label="Starts as"] [role="radio"]'),
+];
 const startCard = (container: HTMLElement, name: string) =>
   startCards(container).find((card) => card.textContent?.includes(name))!;
 const chosenStart = (container: HTMLElement) =>
@@ -71,13 +76,14 @@ const chosenStart = (container: HTMLElement) =>
     .filter((card) => card.getAttribute('aria-checked') === 'true')
     .map((card) => card.querySelector('we-text')?.textContent);
 
-/** The "also add" checkboxes, by the name they carry. */
+/** The "also add" cards, by the name they carry. */
+const alsoCards = (container: HTMLElement) => [...container.querySelectorAll('[role="checkbox"]')];
 const checkbox = (container: HTMLElement, name: string) =>
-  [...container.querySelectorAll('we-checkbox')].find((el) => (el as unknown as { label: string }).label === name)!;
+  alsoCards(container).find((el) => el.getAttribute('aria-label') === name)!;
 const ticked = (container: HTMLElement) =>
-  [...container.querySelectorAll('we-checkbox')]
-    .filter((el) => (el as unknown as { checked: boolean }).checked)
-    .map((el) => (el as unknown as { label: string }).label);
+  alsoCards(container)
+    .filter((el) => el.getAttribute('aria-checked') === 'true')
+    .map((el) => el.getAttribute('aria-label'));
 
 const createButton = (container: HTMLElement) =>
   [...container.querySelectorAll('we-button')].find(
@@ -92,12 +98,26 @@ async function create(container: HTMLElement, createSpace: ReturnType<typeof vi.
   return createSpace.mock.calls[0];
 }
 
-/** The text of the "This space will have…" box. */
+/** The footer's line saying what the space will be made with. */
+const footerLine = (container: HTMLElement) => {
+  let footer: Element = createButton(container);
+  while (!footer.querySelector('we-text')) footer = footer.parentElement!;
+  return footer.querySelector('we-text')!.textContent;
+};
+
+/** Opens the library beside the form. */
+const browse = (container: HTMLElement) =>
+  fire(
+    [...container.querySelectorAll('we-button')].find((el) => el.textContent?.includes('Browse the library'))!,
+    'click',
+  );
+
+/** The text of the library's "This space will have" list. */
 const willHave = (container: HTMLElement) => {
   let box: Element = [...container.querySelectorAll('we-text')].find(
-    (el) => el.textContent === 'This space will have…',
+    (el) => el.textContent === 'This space will have',
   )!;
-  while (box.textContent === 'This space will have…') box = box.parentElement!;
+  while (box.textContent === 'This space will have') box = box.parentElement!;
   return box.textContent;
 };
 
@@ -111,17 +131,14 @@ describe('what a new space starts as', () => {
       'Workshop',
       'Nothing to begin with',
     ]);
-    expect(
-      [...container.querySelectorAll('we-checkbox')].map((el) => (el as unknown as { label: string }).label),
-    ).toEqual(['Projects', 'Reading']);
+    expect(alsoCards(container).map((el) => el.getAttribute('aria-label'))).toEqual(['Projects', 'Reading']);
   });
 
   it('starts with the store’s default, split between the two', async () => {
     const { container, createSpace } = renderDialog();
     expect(chosenStart(container)).toEqual(['Workshop']);
     expect(ticked(container)).toEqual(['Projects']);
-    expect(willHave(container)).toContain('Workshop');
-    expect(willHave(container)).toContain('Projects');
+    expect(footerLine(container)).toBe('Workshop + Projects');
 
     const args = await create(container, createSpace);
     expect(args[9]).toEqual(['workshop', 'projects']);
@@ -130,8 +147,8 @@ describe('what a new space starts as', () => {
   it('passes the one it starts as first, then what else was ticked', async () => {
     const { container, createSpace } = renderDialog();
     fire(startCard(container, 'Discussions'), 'click');
-    fire(checkbox(container, 'Reading'), 'change', true);
-    fire(checkbox(container, 'Projects'), 'change', false);
+    fire(checkbox(container, 'Reading'), 'click');
+    fire(checkbox(container, 'Projects'), 'click');
 
     expect(chosenStart(container)).toEqual(['Discussions']);
     const args = await create(container, createSpace);
@@ -141,9 +158,9 @@ describe('what a new space starts as', () => {
   it('makes an empty space with nothing chosen', async () => {
     const { container, createSpace } = renderDialog();
     fire(startCard(container, 'Nothing to begin with'), 'click');
-    fire(checkbox(container, 'Projects'), 'change', false);
+    fire(checkbox(container, 'Projects'), 'click');
 
-    expect(willHave(container)).toContain('an empty space');
+    expect(footerLine(container)).toBe('An empty space');
     const args = await create(container, createSpace);
     expect(args[9]).toEqual([]);
   });
@@ -156,49 +173,72 @@ describe('what a new space starts as', () => {
     expect(args[9]).toEqual(['discussions']);
   });
 
-  it('takes an entry off from the summary', async () => {
+  it('lists the library beside the form, and takes a kit off from what the space will have', async () => {
     const { container, createSpace } = renderDialog();
+    browse(container);
+    expect(willHave(container)).toContain('Workshop');
+    expect(willHave(container)).toContain('Projects');
+    // Added up while the library is open: 2 + 1 record types, 1 + 1 flows.
+    expect(footerLine(container)).toBe('Workshop + Projects · 3 record types, 2 flows');
+
     const off = [...container.querySelectorAll('we-button')].find(
-      (el) => (el as unknown as { label: string }).label === 'Take Workshop off',
+      (el) => (el as unknown as { label: string }).label === 'Take Projects off',
     )!;
     fire(off, 'click');
-
-    expect(chosenStart(container)).toEqual(['Nothing to begin with']);
+    expect(ticked(container)).toEqual([]);
+    // What it starts as is changed by choosing another, not taken off.
+    expect(
+      [...container.querySelectorAll('we-button')].some(
+        (el) => (el as unknown as { label: string }).label === 'Take Workshop off',
+      ),
+    ).toBe(false);
     const args = await create(container, createSpace);
-    expect(args[9]).toEqual(['projects']);
+    expect(args[9]).toEqual(['workshop']);
   });
 });
 
 describe('more options', () => {
-  const summary = (container: HTMLElement) =>
-    container.querySelector('[aria-expanded]')!.textContent!.replace('More options', '').trim();
-  const select = (container: HTMLElement, label: string) =>
-    [...container.querySelectorAll('we-select')].find((el) => (el as unknown as { label: string }).label === label);
+  const moreButton = (container: HTMLElement) =>
+    [...container.querySelectorAll('we-button')].find((el) => el.textContent === 'More options')!;
+  const summary = (container: HTMLElement) => {
+    let row: Element = moreButton(container);
+    while (!row.querySelector('we-text')) row = row.parentElement!;
+    return row.querySelector('we-text')!.textContent;
+  };
+  const syncCards = (container: HTMLElement) => [
+    ...container.querySelectorAll('[role="radiogroup"][aria-label="How it syncs"] [role="radio"]'),
+  ];
+  const justMe = (container: HTMLElement) =>
+    [...container.querySelectorAll('[role="radiogroup"][aria-label="Who it is for"] [role="radio"]')].find((el) =>
+      el.textContent?.includes('Just me'),
+    )!;
 
   it('stays closed behind a line saying what will happen', () => {
     const { container } = renderDialog();
-    expect(container.querySelector('[aria-expanded]')!.getAttribute('aria-expanded')).toBe('false');
-    expect(select(container, 'How it syncs')).toBeUndefined();
-    expect(summary(container)).toBe(
-      `Syncs through ${OPTIONS.find((o) => o.value === 'Qm-server')!.label} · Not on the globe · No location`,
-    );
+    expect(syncCards(container)).toEqual([]);
+    expect(summary(container)).toBe('Syncs through link.example.org · Not on the globe · No location');
   });
 
   it('opens on how it syncs, said to be fixed once made, for a shared space only', () => {
     const { container } = renderDialog();
-    fire(container.querySelector('[aria-expanded]')!, 'click');
-    expect(select(container, 'How it syncs')).toBeDefined();
-    expect(container.textContent).toContain('Fixed once the space is made');
+    fire(moreButton(container), 'click');
+    expect(syncCards(container).map((el) => el.getAttribute('aria-checked'))).toEqual(['true', 'false']);
+    expect(container.textContent).toContain('how a space syncs can’t be changed after it’s made');
 
-    fire(container.querySelector('we-switch')!, 'change', false);
-    expect(select(container, 'How it syncs')).toBeUndefined();
+    fire(justMe(container), 'click');
+    expect(syncCards(container)).toEqual([]);
+  });
+
+  it('says only on your devices for a space that is just for me', () => {
+    const { container } = renderDialog();
+    fire(justMe(container), 'click');
     expect(summary(container)).toBe('Only on your devices · No location');
   });
 
   it('passes the sync chosen there to createSpace', async () => {
     const { container, createSpace } = renderDialog();
-    fire(container.querySelector('[aria-expanded]')!, 'click');
-    fire(select(container, 'How it syncs')!, 'change', 'Qm-p2p');
+    fire(moreButton(container), 'click');
+    fire(syncCards(container)[1], 'click');
     const args = await create(container, createSpace);
     expect(args[2]).toBe('shared');
     expect(args[7]).toBe('Qm-p2p');

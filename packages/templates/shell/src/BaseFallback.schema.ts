@@ -27,7 +27,7 @@ const centred = (children: SchemaNode[]): SchemaNode => ({
     height: '100dvh',
     ax: 'center',
     ay: 'center',
-    gap: '500',
+    gap: 'region',
     p: '600',
     bg: 'page',
   },
@@ -45,12 +45,12 @@ const problem = (id: string, title: string | { $: string }, reason: string): Sch
     { type: 'we-text', props: { variant: 'heading-lg', tag: 'h1' }, children: [title] },
     {
       type: 'Column',
-      props: { width: '100%', maxWidth: '520px', gap: '400' },
+      props: { width: '100%', maxWidth: '520px', gap: 'group' },
       children: [
         { type: 'we-alert', props: { tone: 'danger' }, children: [{ $: reason }] },
         {
           type: 'Row',
-          props: { gap: '300', ax: 'end' },
+          props: { gap: 'peers', ax: 'end' },
           children: [
             {
               type: 'we-button',
@@ -90,7 +90,7 @@ const connectChoice: SchemaNode = {
     },
     {
       type: 'Column',
-      props: { width: '100%', maxWidth: '520px', gap: '400' },
+      props: { width: '100%', maxWidth: '520px', gap: 'group' },
       children: [
         {
           type: '$if',
@@ -101,7 +101,7 @@ const connectChoice: SchemaNode = {
         },
         {
           type: 'Row',
-          props: { gap: '300', ax: 'end', wrap: true },
+          props: { gap: 'peers', ax: 'end', wrap: true },
           children: [
             {
               type: '$each',

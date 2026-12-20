@@ -32,7 +32,7 @@ export function tag(value: SchemaProp, props: Record<string, SchemaProp> = {}): 
 export function tags(list: string, props: Record<string, SchemaProp> = {}): SchemaNode {
   return {
     type: 'Row',
-    props: { gap: '200', wrap: true, ...props },
+    props: { gap: 'related', wrap: true, ...props },
     children: [{ type: '$each', props: { items: { $: list }, as: 'label' }, children: [tag({ $: 'label' })] }],
   };
 }
@@ -56,7 +56,13 @@ export function browserFrame(content: SchemaNode, props: Record<string, SchemaPr
     children: [
       {
         type: 'Row',
-        props: { height: '22px', px: '300', gap: '100', ay: 'center', flexShrink: 0 },
+        props: {
+          height: '22px',
+          /* pinned: no family: browser-frame bar inset, fixed height */ px: '300',
+          gap: 'tight',
+          ay: 'center',
+          flexShrink: 0,
+        },
         children: [
           ...[0, 1, 2].map(() => ({
             type: 'Column',
@@ -79,13 +85,13 @@ export function phoneFrame(content: SchemaNode, props: Record<string, SchemaProp
     type: 'Column',
     props: {
       bg: '#16181d',
-      p: '4px',
-      r: '18px',
+      p: '100',
+      r: '650',
       shadow: 'xl',
       border: '1px solid #2c3038',
       ...props,
     },
-    children: [{ type: 'Column', props: { r: '14px', overflow: 'hidden', bg: 'black' }, children: [content] }],
+    children: [{ type: 'Column', props: { r: '550', overflow: 'hidden', bg: 'black' }, children: [content] }],
   };
 }
 
@@ -120,7 +126,7 @@ export function textureBox(themed: SchemaNode, props: Record<string, unknown> = 
 function themedPageBody(theme: string, name: string, aspect: string, compact: boolean): SchemaNode {
   const bar = (width: string, role = 'text-faint') => ({
     type: 'Column',
-    props: { height: compact ? '3px' : '5px', width, r: 'pill', bg: role, opacity: 0.5 },
+    props: { height: compact ? '3px' : '5px', width, r: 'pill', bg: role, opacity: '500' },
   });
   return {
     type: 'Column',
@@ -137,7 +143,7 @@ function themedPageBody(theme: string, name: string, aspect: string, compact: bo
     children: [
       {
         type: 'Row',
-        props: { gap: '100', ay: 'center' },
+        props: { gap: 'tight', ay: 'center' },
         children: [bar('18%', 'text'), { type: 'Column', props: { flex: '1' } }, bar('8%'), bar('8%'), bar('8%')],
       },
       text([{ $: name }], {
@@ -159,7 +165,7 @@ function themedPageBody(theme: string, name: string, aspect: string, compact: bo
             r: 'surface',
             border: '1px solid border',
             p: compact ? '100' : '300',
-            gap: '100',
+            gap: 'tight',
           },
           children: [
             {
@@ -211,15 +217,15 @@ export function sectionHead(opts: {
 }): SchemaNode {
   return {
     type: 'Row',
-    props: { ay: 'end', ax: 'between', gap: '300', mb: '400' },
+    props: { ay: 'end', ax: 'between', gap: 'peers', mb: '400' },
     children: [
       {
         type: 'Column',
-        props: { gap: '100', minWidth: '0' },
+        props: { gap: 'tight', minWidth: '0' },
         children: [
           {
             type: 'Row',
-            props: { gap: '200', ay: 'center' },
+            props: { gap: 'related', ay: 'center' },
             children: [
               { type: 'we-icon', props: { name: opts.icon, color: 'text-faint' } },
               text([opts.title], { tag: 'h2', fontSize: '400', fontWeight: 'medium', color: 'text' }),
@@ -270,12 +276,12 @@ export function segment(opts: {
       role: 'button',
       tabindex: 0,
       'aria-pressed': { $: opts.pressed },
-      gap: '200',
+      gap: 'related',
       ay: 'center',
       ax: 'center',
-      px: '300',
-      smUpProps: { px: '400' },
-      py: '200',
+      /* pinned: no family: pill chip inset */ px: '300',
+      smUpProps: { /* pinned: no family: pill chip inset */ px: '400' },
+      /* pinned: no family: pill chip inset */ py: '200',
       r: 'pill',
       minWidth: '0',
       cursor: 'pointer',
@@ -320,7 +326,7 @@ export function segmented(children: SchemaNode[], props: Record<string, SchemaPr
  * app ships, with pages of their own, so choosing one of the first two from there goes back to them.
  */
 export function sourceSwitch(onExamples: boolean): SchemaNode {
-  const fill = { flex: '1', smUpProps: { flex: 'none', px: '400' } };
+  const fill = { flex: '1', smUpProps: { flex: 'none', /* pinned: no family: pill segment inset */ px: '400' } };
   const toShelf = (value: string) =>
     onExamples
       ? { $invoke: 'navigation.navigate', args: ['~/', { query: { shelf: value } }] }
@@ -391,13 +397,13 @@ export function shelfTab(opts: { label: string; count?: string; selected: string
       role: 'tab',
       tabindex: 0,
       'aria-selected': { $: selected },
-      gap: '200',
+      gap: 'related',
       ay: 'center',
-      py: '300',
+      py: 'bar',
       flexShrink: 0,
       cursor: 'pointer',
       color: { $: `${selected} ? 'text' : 'text-muted'` },
-      borderBottom: { $: `${selected} ? '2px solid accent' : '2px solid transparent'` },
+      borderBottom: { $: `${selected} ? '200 solid accent' : '200 solid transparent'` },
       hoverProps: { color: 'text', borderColor: 'border-hover' },
       onClick: opts.onClick,
     },
@@ -436,18 +442,18 @@ export function libraryHeader(opts: {
     props: {
       bg: 'chrome',
       borderBottom: '1px solid border',
-      px: '400',
-      pt: '500',
+      px: 'gutter',
+      /* pinned: no family: page header top inset */ pt: '500',
       smUpProps: { px: '600', pt: '700' },
     },
     children: [
       {
         type: 'Column',
-        props: { ...MEASURE, gap: '400' },
+        props: { ...MEASURE, gap: 'group' },
         children: [
           {
             type: 'Row',
-            props: { gap: '400', ay: 'center' },
+            props: { gap: 'group', ay: 'center' },
             children: [
               {
                 type: 'Column',
@@ -504,7 +510,7 @@ export function libraryHeader(opts: {
           { type: 'Column', props: { mdUpProps: { display: 'none' } }, children: [librarySearch(opts.placeholder)] },
           {
             type: 'Row',
-            props: { role: 'tablist', gap: '500', ...STRIP, smUpProps: { wrap: true, gap: '600' } },
+            props: { role: 'tablist', gap: 'region', ...STRIP, smUpProps: { wrap: true, gap: '600' } },
             children: opts.tabs,
           },
         ],

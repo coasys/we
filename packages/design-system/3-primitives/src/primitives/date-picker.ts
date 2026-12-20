@@ -1,13 +1,14 @@
 import type { DesignSystemProps } from '@we/design-types';
-import { type DSLayer, familyVar, filterProps, getKeysForLayers, mergeProps } from '@we/design-utils';
+import { type DSLayer, filterProps, getKeysForLayers, mergeProps } from '@we/design-utils';
+import { partChain } from '@we/tokens';
 import { css, html, nothing, type PropertyValues, unsafeCSS } from 'lit';
 import { customElement, property, state } from 'lit/decorators.js';
 import { styleMap } from 'lit/directives/style-map.js';
 
 import { DesignSystemElement } from '../shared/design-system-element';
-import { fieldSurface } from '../shared/field-surface';
+import { fieldHeight, fieldSurface } from '../shared/field-surface';
 import { openFloatingPanel } from '../shared/floating-panel';
-import { floatingPanel } from '../shared/panel-style';
+import { floatingPanel, MENU_OPTION, menuPanelPadding } from '../shared/panel-style';
 import sharedStyles from '../shared/styles';
 import type { ComponentSize } from '../types';
 
@@ -24,15 +25,11 @@ const SIZE_DEFAULTS: Record<ComponentSize, Partial<DesignSystemProps>> = {
   xl: { fontSize: '400' },
 };
 
-const CONTROL_HEIGHT: Record<ComponentSize, string> = {
-  xs: 'calc(var(--we-component-height-xs) + var(--we-theme-control-height-offset, 0px))',
-  sm: 'calc(var(--we-component-height-sm) + var(--we-theme-control-height-offset, 0px))',
-  md: 'calc(var(--we-component-height-md) + var(--we-theme-control-height-offset, 0px))',
-  lg: 'calc(var(--we-component-height-lg) + var(--we-theme-control-height-offset, 0px))',
-  xl: 'calc(var(--we-component-height-xl) + var(--we-theme-control-height-offset, 0px))',
-};
-
 const DAYS = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'];
+
+/** A key of a day cell, as a theme's `'date-picker': { parts: { day } }` sets it. */
+const day = (key: string, fallback: string, selected = false) =>
+  unsafeCSS(partChain('date-picker', 'day', key, fallback, selected));
 
 const styles = css`
   [part='input-wrapper'] {
@@ -48,7 +45,7 @@ const styles = css`
     Focus-within, since the focusable thing is the display input inside this wrapper — the same shape
     we-select has, and for the same reason: the ring follows the caret rather than waiting for Tab.
   */
-  ${fieldSurface("[part='input-wrapper']", ':focus-within')}
+  ${fieldSurface("[part='input-wrapper']", ':focus-within', 'date-picker')}
 
   [part='clear'] {
     all: unset;
@@ -81,6 +78,11 @@ const styles = css`
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+
+  /* Every field's placeholder is the one role, where the browser's own grey stood here. */
+  input[part='display']::placeholder {
+    color: var(--we-role-placeholder);
   }
 
   /* Neither icon is what should give way when the field runs out of room. */
@@ -139,10 +141,12 @@ const styles = css`
     align-items: center;
     justify-content: center;
     cursor: pointer;
-    width: 32px;
-    height: 32px;
-    border-radius: var(--we-radius-400);
-    transition: background var(--we-transition-200, 150ms) ease;
+    width: ${day('width', '32px')};
+    height: ${day('height', '32px')};
+    border-radius: ${day('radius', 'var(--we-radius-400)')};
+    background: ${day('fill', 'transparent')};
+    color: ${day('text', 'inherit')};
+    transition: background var(--we-transition-200, 150ms) var(--we-ease-standard);
   }
 
   [part='day']:hover {
@@ -150,8 +154,8 @@ const styles = css`
   }
 
   [part='day'][aria-selected='true'] {
-    background: var(--we-role-selected);
-    color: var(--we-role-on-selected);
+    background: ${day('fill', 'var(--we-role-selected)', true)};
+    color: ${day('text', 'var(--we-role-on-selected)', true)};
   }
 
   [part='day'][data-other-month] {
@@ -165,7 +169,7 @@ const styles = css`
     margin-top: var(--we-space-200);
     padding-top: var(--we-space-200);
     /* Role tokens, like the panel around it — the raw ramp does not follow a theme. */
-    border-top: var(--we-border-width, 1px) solid var(--we-role-border);
+    border-top: var(--we-border-width, 1px) solid var(--we-role-divider);
     color: var(--we-role-text);
   }
 
@@ -199,7 +203,11 @@ const styles = css`
     display: none;
   }
 
-  /* The time list, dressed exactly as we-select's listbox — it is the same kind of thing. */
+  /*
+    The time list, drawn as we-select's listbox — it is the same kind of thing: the floating panel
+    and the menu's rows, from the same tables, so a theme's menu reaches it. It said so while drawing
+    its own panel and an accent hover, which a theme's menu never reached.
+  */
   [part='time-list'] {
     position: fixed;
     width: max-content;
@@ -207,13 +215,8 @@ const styles = css`
     z-index: var(--we-z-dropdown);
     max-height: 200px;
     overflow-y: auto;
-    background: var(--we-role-surface-raised);
-    border: var(--we-border-width, 1px) solid var(--we-role-border);
-    /* A surface, though the control that opens it is an input — the panel is its own kind of thing.
-       Through the table rather than by hand, so it cannot drift from every other surface. */
-    border-radius: ${unsafeCSS(familyVar('surface', 'radius'))};
-    box-shadow: 0 4px 12px color-mix(in srgb, var(--we-role-shadow-color) 10%, transparent);
-    padding: var(--we-space-100) 0;
+    ${floatingPanel()}
+    padding: ${menuPanelPadding('var(--we-space-100) 0')};
   }
 
   [part='time-option'] {
@@ -221,16 +224,23 @@ const styles = css`
     display: block;
     box-sizing: border-box;
     width: 100%;
-    padding: var(--we-space-200) var(--we-space-300);
+    padding: ${MENU_OPTION.padding};
+    border-radius: ${MENU_OPTION.radius};
+    background: ${MENU_OPTION.fill};
+    color: ${MENU_OPTION.text};
     cursor: pointer;
     white-space: nowrap;
-    transition: background var(--we-transition-200, 150ms) ease;
+    transition: background var(--we-transition-200, 150ms) var(--we-ease-standard);
   }
 
   [part='time-option']:hover,
-  [part='time-option']:focus-visible,
+  [part='time-option']:focus-visible {
+    background: ${MENU_OPTION.hoverFill};
+  }
+
   [part='time-option'][aria-selected='true'] {
-    background: var(--we-role-accent-soft);
+    background: ${MENU_OPTION.selectedFill};
+    color: ${MENU_OPTION.selectedText};
   }
 
   [part='time-toggle'] {
@@ -556,7 +566,7 @@ export default class DatePicker extends DesignSystemElement {
   }
 
   render() {
-    const h = CONTROL_HEIGHT[this.size];
+    const h = fieldHeight('date-picker', this.size);
     const monthLabel = new Date(this._viewYear, this._viewMonth).toLocaleString(undefined, {
       month: 'long',
       year: 'numeric',

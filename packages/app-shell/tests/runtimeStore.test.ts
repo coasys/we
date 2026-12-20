@@ -404,6 +404,86 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       return { runtime, host, calls };
     }
 
+    it('asks the file chooser for certificates and keys for TLS, any file for the SMTP password', async () => {
+      // The chooser filtered every pick to JSON, so a .pem certificate or key could not be chosen.
+      const { runtime, host } = configBackend();
+      const kinds: (string | undefined)[] = [];
+      runtime.hosting = {
+        serverSettingsFrom: () => ({
+          tlsEnabled: false,
+          tlsCertPath: '',
+          tlsKeyPath: '',
+          tlsPort: '12001',
+          smtpEnabled: false,
+          smtpHost: '',
+          smtpPort: '587',
+          smtpUser: '',
+          smtpFrom: '',
+          smtpPasswordFile: '',
+        }),
+        serverSettingsWrite: () => ({}),
+        meteredOperations: () => [],
+      } as unknown as NonNullable<typeof runtime.hosting>;
+      platform = { ...platform, platform: 'electron' } as TestPlatform;
+      executorHost = {
+        ...host,
+        chooseFile: async (options: { kind?: string }) => {
+          kinds.push(options.kind);
+          return '/srv/x.pem';
+        },
+      };
+      setActiveView('settings');
+      ports = { runtime };
+      const store = mount();
+      await vi.waitFor(() => expect(store.hostingServer().busy).toBe(false));
+
+      await store.hostingChooseServerFile('cert');
+      await store.hostingChooseServerFile('key');
+      await store.hostingChooseServerFile('smtp-password');
+      expect(kinds).toEqual(['tls', 'tls', 'any']);
+      expect(store.hostingServer().fields.tlsCertPath).toBe('/srv/x.pem');
+    });
+
+    it('does not read the connection settings again when one is edited with Settings open', async () => {
+      // The load effect followed the whole hosting-server view, which changes with every edit and
+      // every load, so an edit was answered by a read that put the saved settings back over it.
+      const { runtime, host, calls } = configBackend();
+      const read = vi.spyOn(runtime, 'executorConfig');
+      const settings = {
+        tlsEnabled: false,
+        tlsCertPath: '',
+        tlsKeyPath: '',
+        tlsPort: '12001',
+        smtpEnabled: false,
+        smtpHost: 'saved.example',
+        smtpPort: '587',
+        smtpUser: '',
+        smtpFrom: '',
+        smtpPasswordFile: '',
+      };
+      runtime.hosting = {
+        serverSettingsFrom: () => settings,
+        serverSettingsWrite: () => ({}),
+        meteredOperations: () => [],
+      } as unknown as NonNullable<typeof runtime.hosting>;
+      platform = { ...platform, platform: 'electron' } as TestPlatform;
+      executorHost = host;
+      setActiveView('settings');
+      ports = { runtime };
+      const store = mount();
+
+      await vi.waitFor(() => expect(store.hostingServer().fields.smtpHost).toBe('saved.example'));
+      await vi.waitFor(() => expect(store.hostingServer().busy).toBe(false));
+      const reads = read.mock.calls.length;
+
+      store.hostingServerSet('smtpHost', 'edited.example');
+      await new Promise((resolve) => setTimeout(resolve, 20));
+
+      expect(store.hostingServer().fields.smtpHost).toBe('edited.example');
+      expect(read.mock.calls.length).toBe(reads);
+      expect(calls.filter((c) => c.startsWith('set:'))).toEqual([]);
+    });
+
     it('writes MCP and log levels into the file, and restarts through the backend', async () => {
       const { runtime, host, calls } = configBackend();
       executorHost = host;

@@ -13,7 +13,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 // The checked-in config and the plain names are production's; the staging names are tested in
 // apps/we-mobile/tests/seed.test.ts beside the seed's other readers.
 beforeEach(() => {
-  vi.stubEnv('WE_NETWORK', 'production');
+  vi.stubEnv('WE_UNIVERSE', 'production');
 });
 afterEach(() => {
   vi.unstubAllEnvs();

@@ -101,7 +101,7 @@ function chipTray(facet: (typeof FACETS)[number]): SchemaNode {
       condition: { $: `local.facet == '${facet}'` },
       then: {
         type: 'Row',
-        props: { gap: '200', ay: 'center', ...STRIP },
+        props: { gap: 'related', ay: 'center', ...STRIP },
         children: [
           text([FACET_LABEL[facet]], { variant: 'overline', color: 'text-faint', mr: '100', flexShrink: 0 }),
           {
@@ -118,10 +118,10 @@ function chipTray(facet: (typeof FACETS)[number]): SchemaNode {
                   role: 'button',
                   tabindex: 0,
                   'aria-pressed': { $: pressed },
-                  gap: '100',
+                  gap: 'tight',
                   ay: 'center',
                   height: '28px',
-                  px: '300',
+                  /* pinned: no family: pill chip inset */ px: '300',
                   r: 'pill',
                   flexShrink: 0,
                   cursor: 'pointer',
@@ -161,7 +161,7 @@ const activeFilters: SchemaNode = {
     condition: { $: FILTERED },
     then: {
       type: 'Row',
-      props: { gap: '200', ay: 'center', wrap: true },
+      props: { gap: 'related', ay: 'center', wrap: true },
       children: [
         ...FACETS.map((facet): SchemaNode => ({
           type: '$each',
@@ -172,10 +172,10 @@ const activeFilters: SchemaNode = {
               props: {
                 role: 'button',
                 tabindex: 0,
-                gap: '100',
+                gap: 'tight',
                 ay: 'center',
                 height: '28px',
-                pl: '300',
+                /* pinned: no family: pill chip inset */ pl: '300',
                 pr: '200',
                 r: 'pill',
                 cursor: 'pointer',
@@ -201,10 +201,10 @@ const activeFilters: SchemaNode = {
             then: {
               type: 'Row',
               props: {
-                gap: '100',
+                gap: 'tight',
                 ay: 'center',
                 height: '28px',
-                pl: '300',
+                /* pinned: no family: pill chip inset */ pl: '300',
                 pr: '200',
                 r: 'pill',
                 cursor: 'pointer',
@@ -237,16 +237,20 @@ const activeFilters: SchemaNode = {
 
 const filterBar: SchemaNode = {
   type: 'Column',
-  props: { gap: '300' },
+  props: { gap: 'peers' },
   children: [
     {
       type: 'Row',
-      props: { gap: '300', ay: 'center' },
+      props: { gap: 'peers', ay: 'center' },
       children: [
-        { type: 'Row', props: { gap: '200', flex: '1', minWidth: '0', ...STRIP }, children: FACETS.map(facetButton) },
         {
           type: 'Row',
-          props: { gap: '300', ay: 'center', flexShrink: 0, display: 'none', smUpProps: { display: 'flex' } },
+          props: { gap: 'related', flex: '1', minWidth: '0', ...STRIP },
+          children: FACETS.map(facetButton),
+        },
+        {
+          type: 'Row',
+          props: { gap: 'peers', ay: 'center', flexShrink: 0, display: 'none', smUpProps: { display: 'flex' } },
           children: [
             text(
               [
@@ -274,7 +278,7 @@ const filterBar: SchemaNode = {
 
 const insideCount = (icon: string, count: string, one: string, many: string): SchemaNode => ({
   type: 'Row',
-  props: { gap: '100', ay: 'center' },
+  props: { gap: 'tight', ay: 'center' },
   children: [
     { type: 'we-icon', props: { name: icon, size: 'sm', color: 'text-muted' } },
     text([{ $: count }], { fontSize: '200', fontWeight: 'semibold' }),
@@ -331,15 +335,20 @@ const heroPager: SchemaNode = {
     then: {
       type: 'Row',
       // Positioned, as the grid above it is, so the grid's padding is not drawn over it.
-      props: { position: 'relative', ax: 'center', pb: '500', mt: '-200' },
+      props: {
+        position: 'relative',
+        ax: 'center',
+        /* pinned: no family: space under the pager */ pb: '500',
+        mt: '-200',
+      },
       children: [
         {
           type: 'Row',
           props: {
-            gap: '300',
+            gap: 'peers',
             ay: 'center',
-            px: '400',
-            py: '200',
+            /* pinned: no family: floating pill inset */ px: '400',
+            /* pinned: no family: floating pill inset */ py: '200',
             r: 'pill',
             bg: 'surface',
             border: '1px solid border',
@@ -366,7 +375,7 @@ const heroPager: SchemaNode = {
                             tabindex: 0,
                             'aria-label': { $: "'Show ' + pager.name" },
                             'aria-current': { $: "pager.id == featured.id ? 'true' : 'false'" },
-                            p: '4px',
+                            p: '100',
                             cursor: 'pointer',
                             onClick: { $setLocal: 'hero', value: { $: 'index' } },
                           },
@@ -398,7 +407,7 @@ const heroPager: SchemaNode = {
             },
             {
               type: 'Row',
-              props: { gap: '100', ay: 'baseline', 'aria-live': 'polite' },
+              props: { gap: 'tight', ay: 'baseline', 'aria-live': 'polite' },
               children: [
                 text([{ $: 'local.hero + 1' }], {
                   fontSize: '200',
@@ -467,16 +476,16 @@ const hero: SchemaNode = {
               children: [
                 {
                   type: 'Column',
-                  props: { gap: '500' },
+                  props: { gap: 'region' },
                   children: [templateStage('featured', { aspect: '16 / 10.5', ground: false })],
                 },
                 {
                   type: 'Column',
-                  props: { gap: '400', minWidth: '0' },
+                  props: { gap: 'group', minWidth: '0' },
                   children: [
                     {
                       type: 'Row',
-                      props: { gap: '200', ay: 'center', color: 'accent-text' },
+                      props: { gap: 'related', ay: 'center', color: 'accent-text' },
                       children: [
                         { type: 'we-icon', props: { name: 'sparkle', size: 'sm' } },
                         text(['Featured template'], { variant: 'overline' }),
@@ -509,7 +518,7 @@ const hero: SchemaNode = {
                     tags('concat(featured.labels.archetype, featured.labels.mood, [featured.labels.density])'),
                     {
                       type: 'Row',
-                      props: { gap: '500', wrap: true },
+                      props: { gap: 'region', wrap: true },
                       children: [
                         insideCount('palette', `count(${themesOf('featured')})`, 'theme', 'themes'),
                         insideCount('puzzle-piece', 'count(featured.parts)', 'part', 'parts'),
@@ -529,7 +538,7 @@ const hero: SchemaNode = {
                     },
                     {
                       type: 'Row',
-                      props: { gap: '300', mt: '200', wrap: true },
+                      props: { gap: 'peers', mt: '200', wrap: true },
                       children: [
                         {
                           type: 'we-button',
@@ -603,7 +612,7 @@ const SECTIONS = Object.fromEntries(
 function grid(s: (typeof SECTIONS)[Shelf], items: string): SchemaNode {
   return {
     type: 'Grid',
-    props: { columns: { $: s.columns }, gap: '400', smUpProps: { gap: '500' }, width: '100%' },
+    props: { columns: { $: s.columns }, gap: 'group', smUpProps: { gap: 'region' }, width: '100%' },
     children: [{ type: '$each', props: { items: { $: items }, as: s.as }, children: [s.card] }],
   };
 }
@@ -635,11 +644,11 @@ function partsBody(items: string): SchemaNode {
             children: [
               {
                 type: 'Column',
-                props: { gap: '400', width: '100%' },
+                props: { gap: 'group', width: '100%' },
                 children: [
                   {
                     type: 'Row',
-                    props: { gap: '200', ay: 'center' },
+                    props: { gap: 'related', ay: 'center' },
                     children: [
                       {
                         type: 'we-icon',
@@ -699,7 +708,7 @@ function packsBody(items: string): SchemaNode {
             children: [
               {
                 type: 'Column',
-                props: { gap: '400', width: '100%' },
+                props: { gap: 'group', width: '100%' },
                 children: [
                   text([{ $: 'group' }], { tag: 'h3', fontSize: '300', fontWeight: 'medium', color: 'text' }),
                   grid(s, `${items}.filter(x, x.group == group)`),
@@ -735,7 +744,7 @@ const packPicker: SchemaNode = {
         {
           type: 'Row',
           slot: 'footer',
-          props: { ax: 'end', gap: '200' },
+          props: { ax: 'end', gap: 'related' },
           children: [
             {
               type: 'we-button',
@@ -807,7 +816,7 @@ function emptyShelf(shelf: Shelf): SchemaNode {
         title: `No ${label.toLowerCase()} here yet`,
         body: EMPTY_SHELF[shelf] ?? `None of the examples has ${label.toLowerCase()} yet.`,
         fill: false,
-        gap: '300',
+        gap: 'peers',
         bodyWidth: '360px',
       }),
     },
@@ -820,7 +829,7 @@ const nothingMatches = gatePrompt({
   title: 'Nothing here matches',
   body: 'Let go of a chip or two, or clear the search, to see more.',
   fill: false,
-  gap: '300',
+  gap: 'peers',
   bodyWidth: '360px',
   children: [
     {
@@ -840,13 +849,17 @@ const noExamples = gatePrompt({
   title: 'No examples here yet',
   body: 'This version of the app ships without examples.',
   fill: false,
-  gap: '300',
+  gap: 'peers',
   bodyWidth: '360px',
 });
 
 const content: SchemaNode = {
   type: 'Column',
-  props: { px: '400', py: '500', smUpProps: { px: '600', py: '600' } },
+  props: {
+    px: 'gutter',
+    /* pinned: no family: page body vertical inset */ py: '500',
+    smUpProps: { px: '600', py: '600' },
+  },
   children: [
     {
       type: 'Column',

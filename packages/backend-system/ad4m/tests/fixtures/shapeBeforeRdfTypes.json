@@ -340,7 +340,7 @@
         "name": "photo",
         "max_count": 1,
         "writable": true,
-        "resolve_language": "QmzSYwddqhm49PrRMzSrJf3AvmmreXMKtr1u56nbTjBFVmCzS8N",
+        "resolve_language": "file-storage",
         "setter": [
           {
             "action": "setSingleTarget",
@@ -1121,7 +1121,7 @@
     {
       "source": "we://shape/test/Sighting.photo",
       "predicate": "ad4m://resolveLanguage",
-      "target": "literal:string:QmzSYwddqhm49PrRMzSrJf3AvmmreXMKtr1u56nbTjBFVmCzS8N"
+      "target": "literal:string:file-storage"
     },
     {
       "source": "we://shape/test/Sighting.photo",

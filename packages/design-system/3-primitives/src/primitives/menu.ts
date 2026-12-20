@@ -1,5 +1,5 @@
 import type { DesignSystemProps } from '@we/design-types';
-import { css, html, unsafeCSS } from 'lit';
+import { css, html } from 'lit';
 import { customElement, property } from 'lit/decorators.js';
 import { styleMap } from 'lit/directives/style-map.js';
 
@@ -9,9 +9,11 @@ import sharedStyles from '../shared/styles';
 
 const DEFAULT_PROPS: Partial<DesignSystemProps> = {
   direction: 'column',
-  // A floating panel (panel-style.ts): its fill, corner and shadow through the DS props, which
-  // the generated sheet would otherwise declare over any CSS here, and its blur below.
+  // A floating panel (panel-style.ts): its fill, corner, shadow and blur through the DS props, which
+  // the generated sheet would otherwise declare over any CSS here. The blur sat in the sheet below
+  // and so never reached a menu: a theme's surfaceBlur frosted every panel but this one.
   bg: FLOATING_PANEL_BG,
+  backdropFilter: FLOATING_PANEL_BLUR,
   r: 'surface',
   shadow: 'lg',
   overflow: 'hidden',
@@ -20,8 +22,7 @@ const DEFAULT_PROPS: Partial<DesignSystemProps> = {
 
 const styles = css`
   [part='base'] {
-    backdrop-filter: ${unsafeCSS(FLOATING_PANEL_BLUR)};
-    padding: var(--we-space-200) 0;
+    padding: var(--we-theme-menu-padding, var(--we-space-200) 0);
     min-width: 200px;
   }
 `;
