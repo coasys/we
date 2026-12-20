@@ -81,6 +81,12 @@ export type {
 } from './font.js';
 export type { ShadowToken, ShadowValue } from './shadow.js';
 export { GLOW_SHADOW } from './shadow.js';
+export {
+  SURFACE_BACKDROP,
+  SURFACE_BACKDROP_DECLARATION,
+  SURFACE_BACKDROP_VALUE,
+  SURFACE_BACKDROP_VAR,
+} from './surfaceBackdrop.js';
 export { SURFACE_IMAGE_ROLES, surfaceImageRoleOf, surfaceImageVar } from './surfaceImages.js';
 export type { SurfaceImageRole } from './surfaceImages.js';
 export { TEXTURE_ATTRIBUTE, TEXTURE_VARS } from './texture.js';

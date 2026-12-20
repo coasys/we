@@ -158,7 +158,7 @@ ${reducedVars}
 @media (prefers-reduced-transparency: reduce) {
   :root {
     --we-theme-surface-opacity: 1 !important;
-    --we-theme-surface-blur: 0px !important;
+    --we-theme-surface-blur: initial !important;
   }
 }`;
 

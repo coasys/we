@@ -29,6 +29,13 @@ describe("a card's theme keys", () => {
     expect(style.getPropertyValue('backdrop-filter')).toContain('--we-theme-card-glass');
   });
 
+  it('falls back to no filter where the theme has no blur, never blur(0px)', () => {
+    const style = styleOf({});
+    expect(style.getPropertyValue('--we-surface-backdrop')).toBe('blur(var(--we-theme-surface-blur))');
+    expect(style.getPropertyValue('backdrop-filter')).toContain('var(--we-surface-backdrop, none)');
+    expect(style.getPropertyValue('backdrop-filter')).not.toContain('0px');
+  });
+
   it("keeps the node's own background and backdrop", () => {
     const style = styleOf({ bg: 'gradient-accent', backdropFilter: 'blur(2px)' });
     expect(style.getPropertyValue('background-image')).not.toContain('fill-image');

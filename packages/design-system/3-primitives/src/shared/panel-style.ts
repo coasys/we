@@ -1,4 +1,5 @@
 import { familyVar } from '@we/design-utils';
+import { SURFACE_BACKDROP } from '@we/tokens';
 import { unsafeCSS } from 'lit';
 
 /**
@@ -21,7 +22,7 @@ export const FLOATING_PANEL_BG =
   'color-mix(in srgb, var(--we-role-surface-raised) calc(var(--we-theme-surface-opacity, 1) * 100%), transparent)';
 export const FLOATING_PANEL_RADIUS = familyVar('surface', 'radius');
 export const FLOATING_PANEL_SHADOW = 'var(--we-shadow-lg)';
-export const FLOATING_PANEL_BLUR = 'blur(var(--we-theme-surface-blur, 0px))';
+export const FLOATING_PANEL_BLUR = SURFACE_BACKDROP;
 
 /**
  * The panel's declarations, for a rule that also says where the panel goes and what it holds.

@@ -1,5 +1,5 @@
 export type * from './Card.types';
-import { componentChain } from '@we/tokens';
+import { componentChain, SURFACE_BACKDROP, SURFACE_BACKDROP_VALUE, SURFACE_BACKDROP_VAR } from '@we/tokens';
 
 import { createLayoutComponent } from '../createLayoutComponent';
 import type { CardProps } from './Card.types';
@@ -32,14 +32,12 @@ const render = createLayoutComponent<CardProps>({
       if (bgColor) {
         styleRecord['background-color'] =
           `color-mix(in srgb, ${bgColor} calc(var(--we-theme-surface-opacity, 1) * 100%), transparent)`;
-        // The theme's glass for cards, else its surface blur; a node's own backdropFilter is kept.
-        if (props.backdropFilter === undefined)
-          styleRecord['backdrop-filter'] = componentChain(
-            'card',
-            'glass',
-            null,
-            'blur(var(--we-theme-surface-blur, 0px))',
-          );
+        // The theme's glass for cards, else its surface blur, else no filter at all (blur(0px) still
+        // makes a layer and greys the card's text); a node's own backdropFilter is kept.
+        if (props.backdropFilter === undefined) {
+          styleRecord[SURFACE_BACKDROP_VAR] = SURFACE_BACKDROP_VALUE;
+          styleRecord['backdrop-filter'] = componentChain('card', 'glass', null, SURFACE_BACKDROP);
+        }
       }
     }
     return style;

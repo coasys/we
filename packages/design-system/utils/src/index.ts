@@ -710,8 +710,18 @@ export function safeFilter(value: string | undefined): string | undefined {
   return fetchesNothing(value) && FILTER_FUNCTION.test(value) ? value.trim() : undefined;
 }
 
-/** `backdropFilter` as it may be written: filter functions, as `filter` takes them, or `none`. */
-export const safeBackdropFilter = safeFilter;
+/** One of WE's own variables, with `none` as its fallback, as a whole filter value (SURFACE_BACKDROP). */
+const WE_FILTER_VAR = /^var\(--we-[\w-]+(?:,\s*none)?\)$/;
+
+/**
+ * `backdropFilter` as it may be written: filter functions, as `filter` takes them, or `none`, or one of
+ * WE's own variables holding a whole filter (the theme's surface backdrop, which is `none` where the
+ * theme has no blur, since `blur(0px)` still makes a layer).
+ */
+export function safeBackdropFilter(value: string | undefined): string | undefined {
+  if (value && WE_FILTER_VAR.test(value.trim())) return value.trim();
+  return safeFilter(value);
+}
 
 /** `gridColumns` as CSS: a count is that many equal columns that may shrink below their content. */
 export function gridColumnsValue(value: string | number | undefined): string | undefined {
