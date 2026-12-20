@@ -14,6 +14,7 @@ import {
   space,
   surfaceImageRoleOf,
   surfaceImageVar,
+  surfaceRoleVariables,
   textLength,
   type Tier,
   TIERS,
@@ -1570,6 +1571,8 @@ export function buildLayoutStyles(props: LayoutStyleProps, direction: 'row' | 'c
 
   // The tone first: it re-points the accent roles that `bg`, `color` and borders may name below.
   if (props.tone) Object.assign(style, toneVariables(props.tone));
+  // An inverted surface re-points the field roles inside it (`surfaceRoleVariables` in @we/tokens).
+  Object.assign(style, surfaceRoleVariables(props.bg));
 
   // Colors & backgrounds
   if (props.bg) {

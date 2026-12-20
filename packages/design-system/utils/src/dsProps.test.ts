@@ -561,3 +561,16 @@ describe('tone on a layout component', () => {
     expect(buildLayoutStyles({ p: 'surface' }, 'column').padding).toContain('--we-theme-surface-padding');
   });
 });
+
+describe('an inverse surface', () => {
+  it('re-points the field roles inside a layout box whose bg is surface-inverse, and nowhere else', async () => {
+    const { buildLayoutStyles } = await import('./index');
+    const inverse = buildLayoutStyles({ bg: 'surface-inverse' }, 'column');
+    expect(inverse['--we-role-field']).toBe('var(--we-role-field-inverse)');
+    expect(inverse['--we-role-field-border']).toBe('var(--we-role-field-inverse-border)');
+    expect(inverse['--we-role-field-hover']).toBe('var(--we-role-field-inverse-hover)');
+    expect(inverse['--we-role-field-border-hover']).toBe('var(--we-role-field-inverse-border-hover)');
+    const card = buildLayoutStyles({ bg: 'surface' }, 'column');
+    expect(Object.keys(card).filter((key) => key.startsWith('--we-role-field'))).toEqual([]);
+  });
+});

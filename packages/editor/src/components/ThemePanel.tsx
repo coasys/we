@@ -411,6 +411,11 @@ const ROLE_GROUPS: { label: string; hint: string; roles: { role: ThemeRole; labe
         label: 'On inverse',
         hint: 'Text on the inverse surface — a tooltip. Holds its lightness in both light and dark.',
       },
+      {
+        role: 'onInverseMuted',
+        label: 'Muted on inverse',
+        hint: 'Secondary text on the inverse surface — a note in a dark band. On inverse, a step quieter.',
+      },
     ],
   },
   {
@@ -450,6 +455,11 @@ const ROLE_GROUPS: { label: string; hint: string; roles: { role: ThemeRole; labe
       },
       { role: 'fieldBorder', label: 'Field edge', hint: "The outline of an input, a select, a picker's trigger." },
       { role: 'fieldBorderHover', label: 'Field edge, hover', hint: 'The same, under the pointer.' },
+      {
+        role: 'fieldInverseBorder',
+        label: 'Field edge on inverse',
+        hint: 'The outline of a field inside an inverse surface. The field edge unless set.',
+      },
     ],
   },
   {
@@ -472,6 +482,11 @@ const ROLE_GROUPS: { label: string; hint: string; roles: { role: ThemeRole; labe
         role: 'surfaceInverse',
         label: 'Inverse surface',
         hint: 'A surface deliberately opposite to the page — a tooltip. Measured from the page, so it stays clear of it in a dark theme too.',
+      },
+      {
+        role: 'fieldInverse',
+        label: 'Field on inverse',
+        hint: "A field inside an inverse surface — a dark band's email box. The field unless set.",
       },
       { role: 'overlay', label: 'Scrim', hint: 'The dimming behind a modal or drawer. Carries its own transparency.' },
       {
@@ -522,6 +537,7 @@ const CONTRAST_PAIRS: { fg: ThemeRole; bg: ThemeRole; level: ContrastLevel; what
   { fg: 'accentText', bg: 'surface', level: 'body', what: 'Accent text on a card' },
   { fg: 'accentText', bg: 'accentSoft', level: 'body', what: 'Accent text on its own tint' },
   { fg: 'onInverse', bg: 'surfaceInverse', level: 'body', what: 'Tooltip text' },
+  { fg: 'onInverseMuted', bg: 'surfaceInverse', level: 'ui', what: 'Muted text on an inverse surface' },
   { fg: 'dangerText', bg: 'dangerSoft', level: 'body', what: 'Danger text on its tint' },
   { fg: 'dangerText', bg: 'surface', level: 'body', what: 'Danger text on a card' },
   { fg: 'successText', bg: 'successSoft', level: 'body', what: 'Success text on its tint' },

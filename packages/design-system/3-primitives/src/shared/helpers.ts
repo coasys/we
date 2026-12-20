@@ -64,6 +64,7 @@ import {
   type SurfaceImageRole,
   surfaceImageRoleOf,
   surfaceImageVar,
+  surfaceRoleVariables,
   type Tier,
   TIERS,
   toneVariables,
@@ -993,6 +994,21 @@ function applyTone(el: HTMLElement, tone: DesignSystemProps['tone']): void {
   appliedTones.set(el, Object.keys(vars));
 }
 
+/**
+ * The roles an inverted surface re-points inside itself (`surfaceRoleVariables` in @we/tokens): on a
+ * host whose `bg` is `surface-inverse`, the fields inside read the inverse field roles. Removed by
+ * name when the `bg` changes, as a tone's are.
+ */
+const appliedSurfaceRoles = new WeakMap<HTMLElement, string[]>();
+
+function applySurfaceRoles(el: HTMLElement, bg: DesignSystemProps['bg']): void {
+  for (const prop of appliedSurfaceRoles.get(el) ?? []) el.style.removeProperty(prop);
+  const vars = surfaceRoleVariables(typeof bg === 'string' ? bg : undefined);
+  for (const [prop, value] of Object.entries(vars)) el.style.setProperty(prop, value);
+  if (Object.keys(vars).length) appliedSurfaceRoles.set(el, Object.keys(vars));
+  else appliedSurfaceRoles.delete(el);
+}
+
 // ────────────────────────────────────────────
 // The component tier
 // ────────────────────────────────────────────
@@ -1613,6 +1629,7 @@ export function updateAllCustomVars(
   updateCustomVars(el, componentName, props, rawExplicitProps);
   applyComponentTheme(el, componentName, props, rawExplicitProps, selected);
   applyTone(el, props.tone);
+  applySurfaceRoles(el, props.bg);
   applyInlineStyles(el, props.styles);
   let hasState = false;
   ELEMENT_STATES.forEach((state) => {

@@ -225,7 +225,9 @@ These are **derived when the theme is applied**, and will overrule a bad default
 leave them unset:
 
 - **Labels on fills** (`onAccent`, `onDanger`, and every family's) are chosen by measuring, so a
-  bright fill gets a dark label. `onAccentMuted` follows `onAccent` at 0.8 alpha.
+  bright fill gets a dark label. `onAccentMuted` follows `onAccent` at 0.8 alpha, and
+  `onInverseMuted`, the quieter words on `surfaceInverse` (a note in a dark band), follows
+  `onInverse` at 0.75.
 - **Text on surfaces** (`textMuted`, `textFaint`, every `<family>Text`) keeps its hue and moves its
   lightness until it clears.
 - **Fills** move if no label can sit on them at all.
@@ -234,6 +236,11 @@ leave them unset:
 - **Fields** (`field`, `fieldHover`) follow `surfaceSunken` and its hover unless pinned. Pin them to
   draw inputs differently from troughs, wells and code blocks, which keep `surfaceSunken`: for
   example, `field: surface` gives outlined fields on the sheet, as many design systems draw them.
+- **Fields on an inverse surface** (`fieldInverse`, `fieldInverseHover`, `fieldInverseBorder`,
+  `fieldInverseBorderHover`) are the page's field roles unless pinned. Inside any box whose `bg` is
+  `surface-inverse` they stand in for `field` and its border, so a dark band's email box is drawn
+  from them with no prop: `"fieldInverse": "oklch(100% 0 0 / 0.08)", "fieldInverseBorder":
+"oklch(100% 0 0 / 0.24)"`. The field's words stay the template's to set (`color: 'on-inverse'`).
 
 Pin one of these and you own it, including in the polarity you were not looking at.
 

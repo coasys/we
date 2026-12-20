@@ -47,6 +47,8 @@ export const PAIRS: { fg: ThemeRole; bg: ThemeRole; level: ContrastLevel; what: 
   */
   { fg: 'onAccent', bg: 'accent', level: 'ui', what: 'a primary button label' },
   { fg: 'onInverse', bg: 'surfaceInverse', level: 'body', what: 'tooltip text' },
+  // `ui`, as `textFaint` is: a footnote or a hint on a dark band, never its paragraphs.
+  { fg: 'onInverseMuted', bg: 'surfaceInverse', level: 'ui', what: 'secondary text on an inverse surface' },
   // The pair nothing named, which is how a dark theme shipped a near-white label on a light red.
   { fg: 'onDanger', bg: 'danger', level: 'ui', what: 'a destructive button label' },
   { fg: 'onSuccess', bg: 'success', level: 'ui', what: 'a success fill label' },
@@ -276,6 +278,13 @@ const RELATIVE =
 const RELATIVE_CLAMPED =
   /^oklch\(from\s+var\((--we-role-[a-z0-9-]+)\)\s+clamp\(([\d.]+),\s*calc\(l\s*([+-])\s*([\d.]+)\),\s*([\d.]+)\)\s+c\s+h\)$/;
 
+/**
+ * `oklch(from var(--we-role-x) l c h / 0.75)`: a role at a share of its opacity, composited over
+ * whatever it sits on — `onAccentMuted`, `onInverseMuted`. Followed after the labels are chosen, since
+ * what it thins is a label.
+ */
+const THINNED = /^oklch\(from\s+var\((--we-role-[a-z0-9-]+)\)\s+l\s+c\s+h\s*\/\s*([\d.]+)\)$/;
+
 /** `color-mix(in oklab, var(--we-role-a) 16%, var(--we-role-b))`: `a` at that share, the rest `b`. */
 const MIX = /^color-mix\(in oklab,\s*var\((--we-role-[a-z0-9-]+)\)\s+([\d.]+)%,\s*var\((--we-role-[a-z0-9-]+)\)\)$/;
 
@@ -419,7 +428,15 @@ function themeColors(theme: ThemeOverrides): Map<ThemeRole, Rgba> {
     if (parsed) colors.set(name, parsed);
   }
 
-  // ── 3. Interaction states, which depend on the labels chosen above ────────────────────────────
+  // ── 3. A label thinned, which depends on the label chosen above ────────────────────────────────
+  for (const name of Object.keys(role) as ThemeRole[]) {
+    if (colors.has(name)) continue;
+    const thinned = THINNED.exec(declared(name)?.trim() ?? '');
+    const from = thinned && colors.get(roleOf(thinned[1]));
+    if (from) colors.set(name, { ...from, a: from.a * parseFloat(thinned[2]) });
+  }
+
+  // ── 4. Interaction states, which depend on the labels chosen above ────────────────────────────
   for (const name of Object.keys(role) as ThemeRole[]) {
     if (colors.has(name)) continue;
     const value = declared(name);

@@ -12,7 +12,7 @@ import { component, scrollbarRules } from './component.js';
 import { font } from './font.js';
 import { layout } from './layout.js';
 import { opacity } from './opacity.js';
-import { role, ROLE_ALIASES, ROLE_RELATIVE_FALLBACK } from './role.js';
+import { role, ROLE_ALIASES, ROLE_RELATIVE_FALLBACK, surfaceRoleVariables } from './role.js';
 import { shadow } from './shadow.js';
 import { avatarSize, componentHeight, radius, size } from './size.js';
 import { space } from './space.js';
@@ -37,6 +37,7 @@ export {
   role,
   ROLE_ALIASES,
   ROLE_RELATIVE_FALLBACK,
+  surfaceRoleVariables,
   shadow,
   size,
   semanticValues,

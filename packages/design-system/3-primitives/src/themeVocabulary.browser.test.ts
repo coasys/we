@@ -320,3 +320,35 @@ describe("the theme's divider, a double line, and rules between a box's children
     expect(reversed).toBe('bottom dashed');
   });
 });
+
+describe('muted words and fields on an inverse surface', () => {
+  const band = '<we-text bg="surface-inverse"><we-input id="in"></we-input></we-text><we-input id="out"></we-input>';
+  const look = ['background-color', 'border-top-color'];
+
+  it("draws a field inside an inverse surface from the theme's inverse field roles", async () => {
+    const theme = { roles: { fieldInverse: '#112233', fieldInverseBorder: '#445566' } };
+    expect(await read(band, theme, look, '#in', 'base')).toEqual({
+      'background-color': 'rgb(17, 34, 51)',
+      'border-top-color': 'rgb(68, 85, 102)',
+    });
+    // Outside it, a field is the page's.
+    const out = await read(band, theme, look, '#out', 'base');
+    expect(out['background-color']).not.toBe('rgb(17, 34, 51)');
+  });
+
+  it('draws it as any other field where the theme sets no inverse field roles', async () => {
+    const inside = await read(band, {}, look, '#in', 'base');
+    const outside = await read(band, {}, look, '#out', 'base');
+    expect(inside).toEqual(outside);
+  });
+
+  it('draws muted words on an inverse surface as its words, thinned', async () => {
+    const words = await read(
+      '<span id="m" style="color: var(--we-role-on-inverse-muted)">x</span><span id="w" style="color: var(--we-role-on-inverse)">x</span>',
+      { roles: { onInverse: '#ffffff' } },
+      ['color'],
+      '#m',
+    );
+    expect(words.color).toMatch(/^oklch\(0\.99\d* [\d.e-]+ [\d.]+ \/ 0\.75\)$/);
+  });
+});

@@ -331,6 +331,7 @@ exports[`token CSS generation > color.css — hues, lightness ramp, palettes, ro
   --we-role-text-muted: var(--we-color-neutral-600);
   --we-role-text-faint: var(--we-color-neutral-400);
   --we-role-on-inverse: oklch(98.5% calc(var(--we-color-neutral-saturation) / 100 * var(--we-color-neutral-chroma-max, 0.18) * 0.0300) var(--we-color-neutral-hue));
+  --we-role-on-inverse-muted: oklch(from var(--we-role-on-inverse) l c h / 0.75);
   --we-role-surface-inverse: oklch(from var(--we-role-page) clamp(0.04, calc(l - 0.09), 0.25) c h);
   --we-role-border: var(--we-color-neutral-200);
   --we-role-border-strong: var(--we-color-neutral-500);
@@ -350,6 +351,10 @@ exports[`token CSS generation > color.css — hues, lightness ramp, palettes, ro
   --we-role-field-hover: var(--we-role-surface-sunken-hover);
   --we-role-field-border: var(--we-role-border);
   --we-role-field-border-hover: var(--we-role-border-hover);
+  --we-role-field-inverse: var(--we-role-field);
+  --we-role-field-inverse-hover: var(--we-role-field-hover);
+  --we-role-field-inverse-border: var(--we-role-field-border);
+  --we-role-field-inverse-border-hover: var(--we-role-field-border-hover);
   --we-role-control-surface: var(--we-color-neutral-200);
   --we-role-overlay: oklch(14.6% calc(var(--we-color-neutral-saturation) / 100 * var(--we-color-neutral-chroma-max, 0.18) * 0.2920) var(--we-color-neutral-hue) / 60%);
   --we-role-shadow-color: oklch(14.6% calc(var(--we-color-neutral-saturation) / 100 * var(--we-color-neutral-chroma-max, 0.18) * 0.2920) var(--we-color-neutral-hue));
@@ -481,6 +486,7 @@ exports[`token CSS generation > color.css — hues, lightness ramp, palettes, ro
     --we-role-surface-sunken: var(--we-color-neutral-100);
     --we-role-surface-inverse: oklch(24.8% calc(var(--we-color-neutral-saturation) / 100 * var(--we-color-neutral-chroma-max, 0.18) * 0.4960) var(--we-color-neutral-hue));
     --we-role-on-accent-muted: var(--we-role-on-accent);
+    --we-role-on-inverse-muted: var(--we-role-on-inverse);
     --we-role-accent-hover: var(--we-role-accent);
     --we-role-accent-active: var(--we-role-accent);
     --we-role-success-hover: var(--we-role-success);
