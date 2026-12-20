@@ -15,9 +15,10 @@ const DEFAULT_PROPS: Partial<DesignSystemProps> = {
   /*
     No line at rest, unless the link is in running text and the theme underlines those (see
     we-text's --we-prose-link-decoration), or a theme's own link.textDecoration says otherwise,
-    which reads ahead of this.
+    which reads ahead of this. A variable is not one of the keywords an author may write, hence the
+    cast: the prop's type stays the author's vocabulary.
   */
-  textDecoration: 'var(--we-prose-link-decoration, none)',
+  textDecoration: 'var(--we-prose-link-decoration, none)' as DesignSystemProps['textDecoration'],
 };
 
 const styles = css`
