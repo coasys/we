@@ -58,6 +58,12 @@ const styles = css`
   :host {
     --we-text-host-display: block;
     --we-text-display: block;
+    /*
+      What marks a link as one in running text. Defined here, and so only inside a we-text, from the
+      theme's setting (Recommended accessibility turns it on): a we-link slotted in these words
+      inherits it, and a link in a toolbar or a card's row, which is not in running text, does not.
+    */
+    --we-prose-link-decoration: var(--we-theme-prose-link-decoration);
     /* we-text is a content primitive often nested inside interactive components (e.g. we-button)
        that animate color. Excluding color here prevents we-text from starting its own
        independent ease curve on the inherited color value, which would compound the easing. */

@@ -243,10 +243,20 @@ for more contrast — for a theme whose colours need saying differently rather t
 
 A design may want quieter text than the recommended contrast floors allow, and a theme may pin a role
 below its floor: nothing has to be declared. WE measures each pinned role against the roles it is read
-on. The theme list marks a theme that goes below, and a person who turns on **Recommended contrast**
-(or asks for more contrast) gets the pins that fall short dropped back to the ramp's values, which
-clear the floors. Where a foreground and its background are both pinned, the foreground is the one
-dropped: the surface is the design, the words on it are what must be read.
+on. The theme list marks a theme that goes below, and a person who turns on **Recommended
+accessibility** (or asks for more contrast) gets the pins that fall short dropped back to the ramp's
+values, which clear the floors. Where a foreground and its background are both pinned, the foreground
+is the one dropped: the surface is the design, the words on it are what must be read.
+
+Links work the same way. A link is told from its words by colour at rest and by a line under the
+pointer and on keyboard focus (`linkHoverUnderline`, on unless `false`); where the line sits and how
+thick it is are `linkUnderlineOffset` and `linkUnderlineThickness`. Colour alone is enough in running
+text only at 3:1 against the words around it (WCAG 1.4.1, technique G183), so a theme whose link
+colour is closer to its text than that is marked too, unless it underlines them: `proseLinkUnderline:
+true` underlines links in running text (a `we-link` in a `we-text`, and markdown) and leaves links in
+toolbars, rows and cards bare; `"link": { "textDecoration": "underline" }` underlines every link.
+Recommended accessibility turns `proseLinkUnderline` on for every theme. The built-in themes set it,
+since their link colour is under 3:1 against their text.
 
 Which side is worn, and whether contrast is raised, text enlarged, density changed or motion reduced,
 is **the person's choice and wins over the theme**. Design for every mode; do not try to prevent one.
@@ -322,7 +332,8 @@ In order:
 
 1. **Colours.** The mockup's surfaces and text become role pins (`roles`), or a preset and a hue if
    they are close to one. Text it draws quieter than the floors can be pinned as drawn: the theme
-   list will mark it, and Recommended contrast will hold it to the floors for whoever needs that.
+   list will mark it, and Recommended accessibility will hold it to the floors for whoever needs that.
+   Its links' underline (offset, thickness) is `linkUnderlineOffset` and `linkUnderlineThickness`.
 2. **Scales.** Its spacing, type sizes and radii become `scales` steps. Give each value the step a
    template would name for it: the step nearest it, using a half step where two values sit between
    whole ones.

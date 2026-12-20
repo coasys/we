@@ -190,6 +190,29 @@ export const THEME_SETTINGS: { [K in DirectSetting]: ThemeSetting<K> } = {
     doc: 'The space under a paragraph of prose: a `we-text` set as a `p`, and markdown paragraphs.',
     variable: '--we-theme-paragraph-spacing',
   },
+  // Links: told apart from their words by colour at rest, and by a line under the pointer or focus.
+  linkUnderlineOffset: {
+    doc: "How far a link's underline sits below its words (`'3px'`, `'0.15em'`). 2px unless set.",
+    variable: '--we-theme-link-underline-offset',
+    read: asString,
+  },
+  linkUnderlineThickness: {
+    doc: "How thick a link's underline is, at rest and under the pointer (`'1px'`). From the font at rest, 2px under the pointer, unless set.",
+    variable: '--we-theme-link-underline-thickness',
+    read: asString,
+  },
+  linkHoverUnderline: {
+    doc: 'Whether a link draws its underline under the pointer and on keyboard focus: the cue beside its colour. On unless `false`.',
+    variable: '--we-theme-link-hover-decoration',
+    write: (value) => (value ? 'underline' : 'none'),
+    read: (raw) => (raw === 'none' ? false : raw === 'underline' ? true : undefined),
+  },
+  proseLinkUnderline: {
+    doc: 'Underline links in running text (a `we-link` in a `we-text`, and markdown) at rest, as well as under the pointer. Recommended accessibility turns it on.',
+    variable: '--we-theme-prose-link-decoration',
+    write: (value) => (value ? 'underline' : 'none'),
+    read: (raw) => (raw === 'none' ? false : raw === 'underline' ? true : undefined),
+  },
   stateDuration: {
     doc: 'How long a hover, press or focus takes to arrive. Departures snap.',
     variable: '--we-theme-state-duration',

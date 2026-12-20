@@ -433,6 +433,14 @@ export type ThemeOverrides = {
    * 1em under a `we-text` paragraph and 0.5em in markdown when unset.
    */
   paragraphSpacing?: string;
+  /** How far a link's underline sits below its words: `'3px'`, `'0.15em'`. 2px unless set. */
+  linkUnderlineOffset?: string;
+  /** A link's underline thickness, at rest and under the pointer. */
+  linkUnderlineThickness?: string;
+  /** Whether a link underlines under the pointer and on keyboard focus. On unless `false`. */
+  linkHoverUnderline?: boolean;
+  /** Underline links in running text at rest. Recommended accessibility turns it on. */
+  proseLinkUnderline?: boolean;
 
   // Density — padding/gap cascade: component p=/gap= prop → component theme → group theme → size default
   controlPaddingX?: string; // --we-theme-control-padding-x  (button / badge / tag horizontal padding)

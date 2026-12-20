@@ -167,7 +167,7 @@ but which mode is worn is the person's, and it applies over every theme, a space
 | --- | --- | --- | --- |
 | `colorScheme` | light, dark, system | yes | Which side of a two-sided theme is worn. |
 | `contrast` | standard, more, system | yes | More separation between text, borders and their ground — the theme's own `contrast.more` where it has one. |
-| `recommendedContrast` | on or off, off by default | no | Every theme held to the recommended contrast floors: the role pins that measure below them are taken away. On under more contrast. |
+| `recommendedAccessibility` | on or off, off by default | no | Every theme held to the recommended accessibility: the colour pins below the contrast floors are taken away, and links in running text are underlined. On under more contrast. |
 | `textSize` | a multiplier, 1 by default | no | On the theme's own text size. |
 | `density` | compact, normal, roomy | no | How much room things take. |
 | `motion` | full, reduced, system | yes | Reduced stops every transition and animation. |
@@ -195,6 +195,10 @@ but which mode is worn is the person's, and it applies over every theme, a space
 - `focusRingWidth` — The focus ring's thickness.
 - `focusRingOffset` — A gap between a focused thing and its ring, painted in the `focusGap` role. 0 unless set.
 - `paragraphSpacing` — The space under a paragraph of prose: a `we-text` set as a `p`, and markdown paragraphs.
+- `linkUnderlineOffset` — How far a link's underline sits below its words (`'3px'`, `'0.15em'`). 2px unless set.
+- `linkUnderlineThickness` — How thick a link's underline is, at rest and under the pointer (`'1px'`). From the font at rest, 2px under the pointer, unless set.
+- `linkHoverUnderline` — Whether a link draws its underline under the pointer and on keyboard focus: the cue beside its colour. On unless `false`.
+- `proseLinkUnderline` — Underline links in running text (a `we-link` in a `we-text`, and markdown) at rest, as well as under the pointer. Recommended accessibility turns it on.
 - `stateDuration` — How long a hover, press or focus takes to arrive. Departures snap.
 - `disabledOpacity` — 0–1, how far a disabled control fades.
 - `fontFamily` — The body face, as a font stack.

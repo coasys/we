@@ -12,6 +12,12 @@ const DEFAULT_PROPS: Partial<DesignSystemProps> = {
   display: 'inline',
   color: 'accent-text',
   cursor: 'pointer',
+  /*
+    No line at rest, unless the link is in running text and the theme underlines those (see
+    we-text's --we-prose-link-decoration), or a theme's own link.textDecoration says otherwise,
+    which reads ahead of this.
+  */
+  textDecoration: 'var(--we-prose-link-decoration, none)',
 };
 
 const styles = css`
@@ -26,16 +32,28 @@ const styles = css`
   }
 
   /*
-    No underline of its own: a theme draws one (link: { textDecoration: 'underline' }), or a node
-    does. One written here never showed, as the DS sheet's text-decoration is declared after it.
+    The line itself is the DS sheet's text-decoration (see DEFAULT_PROPS); where it sits and how thick
+    it is are the theme's. Thickness over :host, since the DS sheet's shorthand comes later and
+    resets it at equal weight.
   */
   [part='base'] {
-    text-underline-offset: 2px;
+    text-underline-offset: var(--we-theme-link-underline-offset, 2px);
     transition: opacity var(--we-transition-200, 150ms) var(--we-ease-standard);
   }
 
-  [part='base']:hover {
-    text-decoration-thickness: 2px;
+  :host [part='base'] {
+    text-decoration-thickness: var(--we-theme-link-underline-thickness, auto);
+  }
+
+  /*
+    The cue beside the colour (WCAG 1.4.1): a line under the pointer and on keyboard focus, which a
+    theme can turn off (linkHoverUnderline: false). A node's own hoverProps still win, as the DS
+    sheet's state rules come later.
+  */
+  [part='base']:hover,
+  [part='base']:focus-visible {
+    text-decoration-line: var(--we-theme-link-hover-decoration, underline);
+    text-decoration-thickness: var(--we-theme-link-underline-thickness, 2px);
   }
 
   [part='base']:focus-visible {

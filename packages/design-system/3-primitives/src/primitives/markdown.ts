@@ -1,5 +1,6 @@
 import type { DesignSystemProps } from '@we/design-types';
 import { tokenVar } from '@we/design-utils';
+import { componentChain } from '@we/tokens';
 import DOMPurify from 'dompurify';
 import { css, html, unsafeCSS } from 'lit';
 import { customElement, property } from 'lit/decorators.js';
@@ -150,10 +151,22 @@ const styles = css`
     color: var(--we-role-text-muted);
   }
 
-  /* Links */
+  /*
+    Links, as a we-link draws them: the theme's colour and line for links, else no line at rest
+    unless the theme underlines links in running text (Recommended accessibility does, and markdown
+    is running text), and a line under the pointer and on focus either way.
+  */
   [part='base'] a {
-    color: var(--we-role-accent-text);
-    text-decoration: underline;
+    color: ${unsafeCSS(componentChain('link', 'text', null, 'var(--we-role-accent-text)'))};
+    text-decoration: ${unsafeCSS(componentChain('link', 'textDecoration', null, 'var(--we-theme-prose-link-decoration, none)'))};
+    text-underline-offset: var(--we-theme-link-underline-offset, 2px);
+    text-decoration-thickness: var(--we-theme-link-underline-thickness, auto);
+  }
+
+  [part='base'] a:hover,
+  [part='base'] a:focus-visible {
+    text-decoration-line: var(--we-theme-link-hover-decoration, underline);
+    text-decoration-thickness: var(--we-theme-link-underline-thickness, 2px);
   }
 
   /*
