@@ -322,6 +322,12 @@ and a variant ahead of both:
 }
 ```
 
+A card's variants and sizes are the theme's to name. `card.variants.<name>` is a kind of card the
+design draws (a feature card, a stat tile) and a template's `Card` with `variant: '<name>'` draws it;
+`card.sizes.<xs…xl>` is read by a `Card` with that `size`. A variant takes every key a card does, its
+states included; a name the theme does not give draws the plain card:
+`"card": { "variants": { "stat": { "fill": "surface-sunken", "padding": "12px", "radius": "8px" } } }`.
+
 A component's keys reach that component and not its family. `input`'s `padding` and `radius` change
 inputs only; `inputPadding` and `inputRadius` (step 5) change every field, a select's inset and
 corner included, and `select`'s own `padding` changes selects only. A field's `height` is shared on

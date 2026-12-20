@@ -49,3 +49,40 @@ describe("a card's theme keys", () => {
     expect(style.getPropertyValue('backdrop-filter')).toBe('blur(2px)');
   });
 });
+
+describe('a kind and a size of card the theme names', () => {
+  const order = (value: string, names: string[]) => names.map((name) => value.indexOf(name));
+
+  it("reads the variant's keys ahead of the card's, in its states too", () => {
+    const style = styleOf({ variant: 'feature' });
+    const padding = style.getPropertyValue('padding');
+    const [variant, own] = order(padding, ['--we-theme-card--feature-padding', '--we-theme-card-padding']);
+    expect(variant).toBeGreaterThanOrEqual(0);
+    expect(own).toBeGreaterThan(variant);
+    expect(style.getPropertyValue('background-color')).toContain('--we-theme-card--feature-fill');
+    expect(style.getPropertyValue('border-top-width')).toContain('--we-theme-card--feature-border-width');
+    expect(style.getPropertyValue('backdrop-filter')).toContain('--we-theme-card--feature-glass');
+    expect(host?.firstElementChild?.getAttribute('data-we-variant')).toBe('feature');
+    const sheet = document.head.querySelector("style[data-we-component-states='card--feature']");
+    expect(sheet?.textContent).toContain("[data-we-component='card'][data-we-variant='feature']:hover");
+    expect(sheet?.textContent).toContain('--we-theme-card--feature-hover-fill');
+  });
+
+  it("reads the size's keys behind a variant's and ahead of the card's", () => {
+    const padding = styleOf({ variant: 'stat', size: 'sm' }).getPropertyValue('padding');
+    const [variant, size, own] = order(padding, [
+      '--we-theme-card--stat-padding',
+      '--we-theme-card-size-sm-padding',
+      '--we-theme-card-padding',
+    ]);
+    expect(variant).toBeGreaterThanOrEqual(0);
+    expect(size).toBeGreaterThan(variant);
+    expect(own).toBeGreaterThan(size);
+  });
+
+  it('reads only the card where it names neither', () => {
+    const style = styleOf({});
+    expect(style.getPropertyValue('padding')).not.toMatch(/--we-theme-card--|size-/);
+    expect(host?.firstElementChild?.hasAttribute('data-we-variant')).toBe(false);
+  });
+});

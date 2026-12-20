@@ -16,7 +16,9 @@ const render = createLayoutComponent<CardProps>({
     // Not a family axis: shadow has no group, so a theme reaches it through this one variable.
     shadow: 'var(--we-theme-shadow, none)',
   },
-  ownKeys: ['direction'],
+  ownKeys: ['direction', 'variant', 'size'],
+  // eslint-disable-next-line solid/reactivity -- read inside the layout factory's memo and JSX, not here
+  themedAs: (props) => ({ variant: props.variant, size: props.size }),
   // eslint-disable-next-line solid/reactivity -- a callback the layout factory calls with the props, not a component
   direction: (props) => props.direction ?? 'column',
   finalizeStyle: (style, props) => {
@@ -36,7 +38,7 @@ const render = createLayoutComponent<CardProps>({
         // makes a layer and greys the card's text); a node's own backdropFilter is kept.
         if (props.backdropFilter === undefined) {
           styleRecord[SURFACE_BACKDROP_VAR] = SURFACE_BACKDROP_VALUE;
-          styleRecord['backdrop-filter'] = componentChain('card', 'glass', null, SURFACE_BACKDROP);
+          styleRecord['backdrop-filter'] = componentChain('card', 'glass', props.variant || null, SURFACE_BACKDROP);
         }
       }
     }

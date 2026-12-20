@@ -9,7 +9,16 @@ import {
   tierKeys,
 } from '@we/design-utils';
 import { buildLayoutStyles, getBgImageAttrs, type LayoutProps, useStateProps } from '@we/design-utils/solid';
-import { COMPONENT_THEME_STATE_KEYS, componentChain, type ThemeFamily, themeFamily } from '@we/tokens';
+import {
+  COMPONENT_SIZES,
+  COMPONENT_THEME_STATE_KEYS,
+  componentChain,
+  type ComponentSizeName,
+  componentSizeVar,
+  componentThemeVar,
+  type ThemeFamily,
+  themeFamily,
+} from '@we/tokens';
 import { createMemo, type JSX, splitProps } from 'solid-js';
 
 /**
@@ -61,6 +70,11 @@ export interface LayoutComponentConfig<P extends LayoutProps, H = unknown> {
    * theme to set apart.
    */
   name?: string;
+  /**
+   * The variant and size of the theme's entries this call reads, from its own props: Card's `variant`
+   * and `size`. Both are names the theme gives (`components.card.variants.<name>`, `sizes.<xs…xl>`).
+   */
+  themedAs?: (props: P) => ThemedAs;
   /** DS-prop defaults merged beneath the caller's props. */
   defaults?: Partial<P>;
   /** Component-own prop names: split off with the DS props but excluded from style building. */
@@ -165,11 +179,43 @@ const STATE_STYLE: Record<(typeof COMPONENT_THEME_STATE_KEYS)[number], string> =
 const stateVar = (name: string, key: string) =>
   `--we-${name}-state-${key.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)}`;
 
-function themeComponent(name: string, style: JSX.CSSProperties, used: Record<string, unknown>): void {
+/**
+ * Which of a theme's entries for the component this one reads: a `variant` a theme names
+ * (`components.card.variants.<name>`) and a `size` (`components.card.sizes.<xs…xl>`).
+ */
+export interface ThemedAs {
+  variant?: string;
+  size?: ComponentSizeName;
+}
+
+/**
+ * One key's chain: the variant's, then the size's, then the component's, then `fallback`, the order a
+ * primitive reads them in (see `componentChain`). A primitive's sheet aliases its size's variables per
+ * `[size]`; a layout component has no sheet of its own to declare them in, and an alias written on
+ * the element would reach every card inside it, so the size's variable is named in the chain itself.
+ */
+function themedChain(name: string, as: ThemedAs) {
+  const variant = as.variant || null;
+  const size = as.size && (COMPONENT_SIZES as readonly string[]).includes(as.size) ? as.size : undefined;
+  return (key: string, fallback?: string): string => {
+    if (!size) return componentChain(name, key, variant, fallback);
+    const own = `var(${componentThemeVar(name, key)}${fallback ? `, ${fallback}` : ''})`;
+    const sized = `var(${componentSizeVar(name, size, key)}, ${own})`;
+    return variant ? `var(${componentThemeVar(name, key, variant)}, ${sized})` : sized;
+  };
+}
+
+function themeComponent(
+  name: string,
+  style: JSX.CSSProperties,
+  used: Record<string, unknown>,
+  as: ThemedAs = {},
+): void {
   const record = style as Record<string, string | undefined>;
+  const chain = themedChain(name, as);
   for (const [props, css, key] of THEMED_STYLE) {
     if (props.some((prop) => used[prop] !== undefined)) continue;
-    record[css] = componentChain(name, key, null, record[css]);
+    record[css] = chain(key, record[css]);
   }
   /*
     The border a theme gives the component — colour, width, style and the sides it draws
@@ -177,12 +223,12 @@ function themeComponent(name: string, style: JSX.CSSProperties, used: Record<str
     no theme border the width is 0, so nothing is drawn, as before.
   */
   if (!BORDER_PROPS.some((prop) => used[prop] !== undefined)) {
-    const width = componentChain(name, 'borderWidth', null, '0px');
+    const width = chain('borderWidth', '0px');
     for (const side of SIDES) {
-      record[`border-${side.toLowerCase()}-width`] = componentChain(name, `border${side}Width`, null, width);
+      record[`border-${side.toLowerCase()}-width`] = chain(`border${side}Width`, width);
     }
-    record['border-style'] = componentChain(name, 'borderStyle', null, 'solid');
-    record['border-color'] = componentChain(name, 'border', null, 'currentcolor');
+    record['border-style'] = chain('borderStyle', 'solid');
+    record['border-color'] = chain('border', 'currentcolor');
   }
   for (const [key, css] of Object.entries(STATE_STYLE)) {
     // A width is drawn per side, so a state's width reaches each side the theme left drawn.
@@ -193,6 +239,7 @@ function themeComponent(name: string, style: JSX.CSSProperties, used: Record<str
     }
   }
   ensureStateSheet(name);
+  if (as.variant) ensureStateSheet(name, as.variant);
 }
 
 /*
@@ -214,21 +261,26 @@ const stateSheets = new Set<string>();
  * element's state variables set to the theme's values for it. The variables do not inherit, so a
  * hovered card does not light the cards inside it.
  */
-function ensureStateSheet(name: string): void {
-  if (stateSheets.has(name) || typeof document === 'undefined') return;
-  stateSheets.add(name);
+function ensureStateSheet(name: string, variant?: string): void {
+  const id = variant ? `${name}--${variant}` : name;
+  if (stateSheets.has(id) || typeof document === 'undefined') return;
+  stateSheets.add(id);
   const keys = Object.keys(STATE_STYLE);
-  const at = keys.map((key) => `@property ${stateVar(name, key)} { syntax: '*'; inherits: false; }`);
+  // A variant's states are read ahead of the component's: its sheet comes later and its selector is narrower.
+  const at = variant ? [] : keys.map((key) => `@property ${stateVar(name, key)} { syntax: '*'; inherits: false; }`);
+  const on = `[data-we-component='${name}']${variant ? `[data-we-variant='${CSS.escape(variant)}']` : ''}`;
   const rules = STATE_SELECTORS.map(([state, selector]) => {
     const scoped = selector
       .split(', ')
-      .map((part) => `[data-we-component='${name}']${part}`)
+      .map((part) => `${on}${part}`)
       .join(', ');
-    const declarations = keys.map((key) => `${stateVar(name, key)}: ${componentChain(name, `${state}-${key}`, null)};`);
+    const declarations = keys.map(
+      (key) => `${stateVar(name, key)}: ${componentChain(name, `${state}-${key}`, variant ?? null)};`,
+    );
     return `${scoped} { ${declarations.join(' ')} }`;
   });
   const sheet = document.createElement('style');
-  sheet.dataset.weComponentStates = name;
+  sheet.dataset.weComponentStates = id;
   sheet.textContent = [...at, ...rules].join('\n');
   document.head.append(sheet);
 }
@@ -259,7 +311,7 @@ export function createLayoutComponent<P extends LayoutProps, H = unknown>(
       const usedProps = filterProps(designSystemProps, styleKeys);
       const merged = mergeProps(usedProps, { ...LAYOUT_DEFAULTS, ...family, ...config.defaults }) as P;
       const style = buildLayoutStyles(merged, direction());
-      if (config.name) themeComponent(config.name, style, usedProps);
+      if (config.name) themeComponent(config.name, style, usedProps, config.themedAs?.(designSystemProps));
       return config.finalizeStyle ? config.finalizeStyle(style, designSystemProps) : style;
     });
 
@@ -295,6 +347,7 @@ export function createLayoutComponent<P extends LayoutProps, H = unknown>(
         {...rest}
         {...(hasVariantProps() ? attrs : {})}
         data-we-component={config.name}
+        data-we-variant={config.name ? config.themedAs?.(designSystemProps).variant || undefined : undefined}
         data-we-dividers={dividers()}
         ref={composedRef}
       >

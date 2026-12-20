@@ -133,6 +133,11 @@ Roles work anywhere a colour token does, including inside a border shorthand
 (\`"1px solid border"\`) and behind a ternary
 (\`{ "$": "row.selected ? 'accent-soft' : 'surface-sunken'" }\`).
 
+**A kind of card the design repeats** (a stat tile, a feature card) is a \`Card\` with \`variant\`, a name
+the theme gives under \`components.card.variants\`, and \`size\` reads \`components.card.sizes\`:
+\`{ "type": "Card", "props": { "variant": "stat" } }\`. The look lives in the theme; the template only
+names the kind.
+
 **A line between every two children** is \`dividers\` on the \`Row\`, \`Column\` or \`Card\` that holds
 them, never a \`we-divider\` between each pair or a \`borderBottom\` on each child, which an \`$each\`
 cannot leave off the last: \`{ "type": "Column", "props": { "dividers": true }, "children": [...] }\`.
