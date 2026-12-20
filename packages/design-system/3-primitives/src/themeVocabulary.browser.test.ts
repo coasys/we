@@ -165,3 +165,35 @@ describe('shadow steps beyond four, and a shadow cast off one side', () => {
     expect(own['box-shadow']).toBe('rgba(0, 0, 0, 0.08) -6px 0px 14px 0px');
   });
 });
+
+describe('gradients a theme names', () => {
+  it('draws a gradient by any name the theme gives, with ramp positions and roles inside as its colours', async () => {
+    const theme = {
+      accentHue: 263,
+      gradients: { headline: 'linear-gradient(90deg, teal-400 45%, accent 90%)' },
+    };
+    const css = await read(
+      '<we-text bg="gradient-headline">Words</we-text>',
+      theme,
+      ['background-image'],
+      'we-text',
+      'base',
+    );
+    const teal = (await read('<we-text bg="teal-400">x</we-text>', theme, ['background-color'], 'we-text', 'base'))[
+      'background-color'
+    ];
+    const accent = (await read('<we-text bg="accent">x</we-text>', theme, ['background-color'], 'we-text', 'base'))[
+      'background-color'
+    ];
+    expect(css['background-image']).toBe(`linear-gradient(90deg, ${teal} 45%, ${accent} 90%)`);
+  });
+
+  it('fills a component with one, through its fill key', async () => {
+    const theme = {
+      gradients: { brand: 'linear-gradient(90deg, rgb(1, 2, 3), rgb(4, 5, 6))' },
+      components: { badge: { fill: 'gradient-brand' } },
+    };
+    const badge = await read('<we-badge>New</we-badge>', theme, ['background-image'], 'we-badge', 'base');
+    expect(badge['background-image']).toBe('linear-gradient(90deg, rgb(1, 2, 3), rgb(4, 5, 6))');
+  });
+});

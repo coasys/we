@@ -57,7 +57,8 @@ of the sides it leaves out (`--we-theme-input-border-top-width: 0px`), which `th
 `helpers.ts` reads into every side, at rest and in each state. `type` names a type role; `fill`,
 `text` and `border` name a colour role, or carry a design's own colour (`#1d1d1f`, `rgb(…)`,
 `oklch(…)`, `color-mix(…)`, `transparent`), which passes through as written. A resting `fill` may
-also be a gradient (`gradient-accent`, or `linear-gradient(…)` written out), written to
+also be a gradient (one of the theme's `gradients` by name, `gradient-accent` or `gradient-<name>`, or
+`linear-gradient(…)` written out), written to
 `--we-theme-<name>[--<variant>]-fill-image` and drawn as the background image behind any the element
 sets. `glass` frosts what shows through the component: a blur length or backdrop filter functions,
 read as the component's `backdrop-filter` unless the element sets its own. A bare word is always

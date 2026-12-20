@@ -7,6 +7,14 @@ import { themeProblems } from './themeProblems';
 const paths = (theme: ThemeOverrides) => themeProblems(theme).map((p) => p.path);
 
 describe('themeProblems', () => {
+  it('takes a gradient by any name, and refuses a name it cannot draw or a value that is no gradient', () => {
+    expect(themeProblems({ gradients: { headline: 'linear-gradient(90deg, teal-400, accent)' } })).toEqual([]);
+    expect(themeProblems({ gradients: { Headline: 'linear-gradient(red, blue)' } }).map((p) => p.path)).toEqual([
+      'gradients.Headline',
+    ]);
+    expect(themeProblems({ gradients: { brand: '#f00' } }).map((p) => p.path)).toEqual(['gradients.brand']);
+  });
+
   it('finds nothing in a theme that is all roles, colours, steps and gradients', () => {
     expect(
       themeProblems({

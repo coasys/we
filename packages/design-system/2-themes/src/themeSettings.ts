@@ -74,7 +74,8 @@ export const SPECIAL_SETTING_DOCS: Record<Exclude<SpecialSetting, 'schemaVersion
     'How far a fill moves under the pointer (`hover`) and when pressed (`active`), as OKLCH lightness 0–0.3; 0.05 and 0.09 unset.',
   scrollbar:
     'The scrollbar every scroll region draws: `width`, `thumb`, `thumbHover`, `track` (roles or colours), `radius`, `inset`.',
-  gradients: "The theme's own gradients by name — `accent`, which `bg: 'gradient-accent'` draws.",
+  gradients:
+    "The theme's own gradients by name, which `bg: 'gradient-<name>'` and a component's `fill` draw: `accent` (drawn from the accent hue unless given) and any others; roles and ramp positions (`teal-400`) inside are the theme's colours.",
   components: 'One component apart from its family, by its registered name, with the family keys.',
   light: 'What differs on the light side of a two-sided theme.',
   dark: 'What differs on the dark side.',

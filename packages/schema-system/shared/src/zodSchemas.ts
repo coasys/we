@@ -229,7 +229,8 @@ const themeParameterShape = {
     .object({ hover: z.number().min(0).max(0.3).optional(), active: z.number().min(0).max(0.3).optional() })
     .strict()
     .optional(),
-  gradients: z.object({ accent: z.string().optional() }).strict().optional(),
+  // The theme's gradients by name; the name is the word after `gradient-` in `bg: 'gradient-<name>'`.
+  gradients: z.record(z.string(), z.string()).optional(),
   scrollbar: z
     .object({
       width: z.string().optional(),

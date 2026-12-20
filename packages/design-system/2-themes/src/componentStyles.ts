@@ -79,6 +79,9 @@ export const glassValue = (value: string): string | undefined => {
   return safeBackdropFilter(v);
 };
 
+/** What a theme's gradient may be called: the word after `gradient-` in `bg: 'gradient-<name>'`. */
+export const GRADIENT_NAME = /^[a-z][a-z0-9-]*$/;
+
 /**
  * A fill that is a gradient, as the image CSS draws: one of the theme's named gradients
  * (`'gradient-accent'`) or a gradient written out (`'linear-gradient(…)'`). Undefined for a colour.

@@ -7,6 +7,7 @@ import {
   GLOW_SHADOW,
   opacity as opacityScale,
   radius,
+  RAMP_FAMILIES,
   role,
   semanticValues,
   shadow,
@@ -1436,7 +1437,7 @@ export function isGradientValue(raw: string): boolean {
 export function bgImageLayer(raw: string): string {
   // No image at all — not even the one the theme lays on the element's surface role.
   if (raw.trim() === 'none') return 'none';
-  if (isGradientValue(raw)) return gradientRoles(raw.trim().replace(/\s+/g, ' '));
+  if (isGradientValue(raw)) return gradientColours(raw.trim().replace(/\s+/g, ' '));
   return `url("${resolveBgImageUrl(raw)}")`;
 }
 
@@ -1450,19 +1451,26 @@ const CSS_COLOUR_WORDS = new Set([
   ...['white', 'black', 'transparent', 'currentcolor'],
 ]);
 
+/** A position on a colour ramp, `teal-500`, `accent-300`, `neutral-50`: the families that have one. */
+const SCALE_POSITION = new RegExp(`(?<![\\w-])(${RAMP_FAMILIES.join('|')})-(\\d{1,4})(?![\\w-])`, 'g');
+
 /**
- * A role named inside a gradient, as the theme's colour: `radial-gradient(circle at 70% 0%,
- * accent-soft, transparent 70%)`, or a share of one with `color-mix(in oklch, accent 14%,
- * transparent)`. A wash or a glow is drawn from the theme the way a fill is, and follows it — in a
- * scoped `theme` too — rather than pinning a colour or spelling the variable behind the role.
+ * A role or a palette colour named inside a gradient, as the theme's colour: `radial-gradient(circle
+ * at 70% 0%, accent-soft, transparent 70%)`, a share of one with `color-mix(in oklch, accent 14%,
+ * transparent)`, or a step of a ramp, `linear-gradient(90deg, teal-400, purple-600)`. A wash or a glow
+ * is drawn from the theme the way a fill is, and follows it — in a scoped `theme` too — rather than
+ * pinning a colour or spelling the variable behind the role. A theme's own named gradients are read
+ * the same way (`gradients` in @we/themes).
  *
- * Whole words only, and only role names, so a keyword (`circle`, `at`, `to`) and a length are left
- * alone.
+ * Whole words only, and only role names and ramp positions, so a keyword (`circle`, `at`, `to`) and a
+ * length are left alone. A palette hue's bare name (`teal`) keeps CSS's meaning; its step does not.
  */
-function gradientRoles(gradient: string): string {
-  return gradient.replace(/(?<![\w-])[a-z][a-z-]*[a-z](?![\w-]|\s*\()/g, (word) =>
-    ROLE_NAMES.has(word) && !CSS_COLOUR_WORDS.has(word) ? `var(--we-role-${word})` : word,
-  );
+export function gradientColours(gradient: string): string {
+  return gradient
+    .replace(SCALE_POSITION, (word) => `var(--we-color-${word})`)
+    .replace(/(?<![\w-])[a-z][a-z-]*[a-z](?![\w-]|\s*\()/g, (word) =>
+      ROLE_NAMES.has(word) && !CSS_COLOUR_WORDS.has(word) ? `var(--we-role-${word})` : word,
+    );
 }
 
 /**

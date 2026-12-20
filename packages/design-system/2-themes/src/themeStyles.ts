@@ -5,6 +5,7 @@ import {
   type ContrastLevel,
   contrastRatio,
   type Gamut,
+  gradientColours,
   maxChromaFor,
   oklchToRgb,
   parseColor,
@@ -35,6 +36,7 @@ import {
 } from '@we/tokens';
 
 import {
+  GRADIENT_NAME,
   writeComponentOverrides,
   writeMotion,
   writeScales,
@@ -583,8 +585,16 @@ export function themeParametersToStyle(overrides: ThemeOverrides): Record<string
       `oklch(var(--we-color-lightness-500) calc(min(var(--we-color-accent-saturation) * ${CHROMA_PER_SATURATION}, ${CHROMA_CEILING}) * ${TAPER_500}) calc(var(--we-color-accent-hue) - 30)) 0%, ` +
       `oklch(var(--we-color-lightness-500) calc(min(var(--we-color-accent-saturation) * ${CHROMA_PER_SATURATION}, ${CHROMA_CEILING}) * ${TAPER_500}) calc(var(--we-color-accent-hue) + 30)) 100%)`;
   }
-  // A design's own accent gradient wins over the one drawn from the hue.
-  if (theme.gradients?.accent) style['--we-gradient-accent'] = theme.gradients.accent;
+  /*
+    The theme's own gradients by name, `--we-gradient-<name>`, which `bg: 'gradient-<name>'`, a
+    component's `fill` and a `we-text`'s `gradient` draw. A design's own accent gradient wins over the
+    one drawn from the hue. Roles and ramp positions named inside are the theme's colours
+    (`gradientColours`); one that would fetch is dropped.
+  */
+  for (const [name, value] of Object.entries(theme.gradients ?? {})) {
+    if (!value || !GRADIENT_NAME.test(name) || fetchesRemotely(value)) continue;
+    style[`--we-gradient-${name}`] = gradientColours(value);
+  }
 
   /*
     The font scale, two ways at once, and `applyThemeVars` keeps whichever the element needs.

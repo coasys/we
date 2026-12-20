@@ -368,9 +368,12 @@ export type ThemeOverrides = {
    */
   stateSteps?: ThemeStateSteps;
   /**
-   * The theme's own gradients, by the name a template's `bg: 'gradient-accent'` uses. `accent` is the
-   * only one: `gradients: { accent: 'linear-gradient(90deg, #7c3aed, #db2777)' }`. Unset, it is drawn
-   * from the accent hue.
+   * The theme's own gradients, by the name a template's `bg: 'gradient-<name>'` uses:
+   * `gradients: { accent: 'linear-gradient(90deg, #7c3aed, #db2777)', headline: 'linear-gradient(100deg,
+   * teal-400 45%, purple-600 90%)' }`. A component's `fill`, a `we-text`'s or `we-icon`'s `gradient` and
+   * a solid button's `gradient` (the accent) draw them too. Roles (`accent-soft`) and ramp positions
+   * (`teal-400`) inside are the theme's colours; a palette hue's bare name (`teal`) is CSS's. `accent`
+   * is drawn from the accent hue unless the theme gives its own; any other name is the theme's to add.
    */
   gradients?: ThemeGradients;
   /**
@@ -563,8 +566,8 @@ export interface ThemeScrollbar {
   inset?: string;
 }
 
-/** A theme's own gradients. See `ThemeOverrides.gradients`. */
-export type ThemeGradients = Partial<Record<'accent', string>>;
+/** A theme's own gradients, by name. See `ThemeOverrides.gradients`. */
+export type ThemeGradients = Record<string, string>;
 
 /** A theme's own durations and curves. See `ThemeOverrides.motion`. */
 export interface ThemeMotion {

@@ -14,6 +14,7 @@ import { animation, COMPONENT_THEME_STATES, radius, role, shadow, type ThemeScal
 
 import {
   glassValue,
+  GRADIENT_NAME,
   gradientValue,
   LITERAL_COLOR,
   partFillTakesGradient,
@@ -137,6 +138,16 @@ export function themeProblems(theme: ThemeOverrides): ThemeProblem[] {
       out.push({
         path: `surfaceImages.${kind}`,
         problem: 'is dropped: a surface image is gradients, or images carried as data: URLs (at most 256 KB)',
+      });
+  }
+
+  for (const [name, value] of Object.entries(theme.gradients ?? {})) {
+    if (!GRADIENT_NAME.test(name))
+      out.push({ path: `gradients.${name}`, problem: 'is not a name: lower-case letters, digits and dashes' });
+    else if (value && !gradientValue(value))
+      out.push({
+        path: `gradients.${name}`,
+        problem: `"${value}" is not a gradient: linear-, radial- or conic-gradient(…), or several of them`,
       });
   }
 
