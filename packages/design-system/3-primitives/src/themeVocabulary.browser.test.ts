@@ -146,3 +146,22 @@ describe('a second eyebrow and a second meta line', () => {
     expect(badge['font-size']).toBe('9px');
   });
 });
+
+describe('shadow steps beyond four, and a shadow cast off one side', () => {
+  const shadowOf = (shadow: string, theme: Record<string, unknown> = {}) =>
+    read(`<we-text shadow="${shadow}">Panel</we-text>`, theme, ['box-shadow'], 'we-text', 'base');
+
+  it('draws a step below sm and one above xl', async () => {
+    const xs = (await shadowOf('xs'))['box-shadow'];
+    const xxl = (await shadowOf('xxl'))['box-shadow'];
+    expect(xs).toMatch(/ 0px 1px 0px 0px$/);
+    expect(xxl).toMatch(/ 0px 25px 50px -12px$/);
+  });
+
+  it('casts a side shadow off that side only, and takes the theme’s own', async () => {
+    expect((await shadowOf('left'))['box-shadow']).toMatch(/ -10px 0px 15px -3px$/);
+    expect((await shadowOf('top'))['box-shadow']).toMatch(/ 0px -10px 15px -3px$/);
+    const own = await shadowOf('left', { shadows: { left: '-6px 0 14px rgb(0 0 0 / 0.08)' } });
+    expect(own['box-shadow']).toBe('rgba(0, 0, 0, 0.08) -6px 0px 14px 0px');
+  });
+});

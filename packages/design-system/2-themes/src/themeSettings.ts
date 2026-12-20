@@ -69,7 +69,7 @@ export const SPECIAL_SETTING_DOCS: Record<Exclude<SpecialSetting, 'schemaVersion
   motion:
     "The theme's own duration for each transition step (`'100'`…`'500'`) and its curves (`standard`, `out`, `in`), over `animationSpeed`.",
   shadows:
-    "The theme's own shadow for each step (`sm`, `md`, `lg`, `xl`), layers included, and `surface`, the one a resting surface wears.",
+    "The theme's own shadow for each step (`xs` to `xxl`) and each side (`left`, `right`, `top`, `bottom`, cast off that side only), layers included, and `surface`, the one a resting surface wears.",
   stateSteps:
     'How far a fill moves under the pointer (`hover`) and when pressed (`active`), as OKLCH lightness 0–0.3; 0.05 and 0.09 unset.',
   scrollbar:

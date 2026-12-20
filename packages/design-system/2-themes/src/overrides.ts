@@ -349,7 +349,9 @@ export type ThemeOverrides = {
    * The theme's own shadows, step by step — layered values welcome:
    * `shadows: { md: '0 1px 3px rgb(0 0 0 / .1), 0 1px 2px -1px rgb(0 0 0 / .1)' }`. Every `shadow: 'md'`
    * draws it. Name the `shadowColor` role (`var(--we-role-shadow-color)`) to keep the theme's shadow
-   * colour. `surface` is what a resting surface wears: a step (`'sm'`), `'none'`, or a shadow.
+   * colour. The steps run `xs` to `xxl`; `left`, `right`, `top` and `bottom` are cast off one side
+   * only, for a docked panel (`left: '-6px 0 14px rgb(0 0 0 / .08)'`). `surface` is what a resting
+   * surface wears: a step (`'sm'`), `'none'`, or a shadow.
    */
   shadows?: ThemeShadows;
   /**
@@ -571,7 +573,9 @@ export interface ThemeMotion {
 }
 
 /** A theme's own shadow for each step, and the one a resting surface wears. See `ThemeOverrides.shadows`. */
-export type ThemeShadows = Partial<Record<'sm' | 'md' | 'lg' | 'xl' | 'surface', string>>;
+export type ThemeShadows = Partial<
+  Record<'xs' | 'sm' | 'md' | 'lg' | 'xl' | 'xxl' | 'left' | 'right' | 'top' | 'bottom' | 'surface', string>
+>;
 
 /** A theme's own lengths for the steps of each scale it restates. See `ThemeOverrides.scales`. */
 export type ThemeScales = Partial<Record<ThemeScaleName, Record<string, string>>>;

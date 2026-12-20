@@ -227,9 +227,16 @@ const BORDER_ROLE_OPTIONS = [
 const SHADOW_OPTIONS = [
   { value: '', label: 'Default' },
   { value: 'none', label: 'None' },
+  { value: 'xs', label: 'Hairline' },
   { value: 'sm', label: 'Small' },
   { value: 'md', label: 'Medium' },
   { value: 'lg', label: 'Large' },
+  { value: 'xl', label: 'Extra large' },
+  { value: 'xxl', label: 'Deepest' },
+  { value: 'left', label: 'Cast left' },
+  { value: 'right', label: 'Cast right' },
+  { value: 'top', label: 'Cast up' },
+  { value: 'bottom', label: 'Cast down' },
   { value: 'glow', label: 'Glow' },
 ];
 

@@ -264,7 +264,7 @@ the item is never asked to be narrower than its content in the first place.
 | borderBottom | string | Bottom border shorthand (color tokens resolved) |
 | borderLeft | string | Left border shorthand (color tokens resolved) |
 | borderWidth | string | Border width: a step of the border-width scale (\`"200"\` is 2px, \`"100"\` the hairline), or CSS (\`"2px 0"\`) |
-| shadow | "sm" \\| "md" \\| "lg" \\| "xl" \\| "glow" | Elevation, built from the theme's shadow colour and strength. "glow" is the accent as light — a thin ring and a soft halo — and follows the element's \`tone\` |
+| shadow | "xs" \\| "sm" \\| "md" \\| "lg" \\| "xl" \\| "xxl" \\| "left" \\| "right" \\| "top" \\| "bottom" \\| "glow" | Elevation, built from the theme's shadow colour and strength, \`xs\` the faintest and \`xxl\` the deepest. "left", "right", "top" and "bottom" cast it off that side only, for a panel docked to the opposite edge (a right-hand drawer is \`shadow: 'left'\`). "glow" is the accent as light — a thin ring and a soft halo — and follows the element's \`tone\` |
 | cursor | "pointer" \\| "default" \\| "text" \\| "not-allowed" | Cursor style |
 | pointerEvents | "none" \\| "auto" | Pointer events |
 | transform | string | CSS transform |

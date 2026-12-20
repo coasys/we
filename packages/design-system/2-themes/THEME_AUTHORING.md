@@ -150,7 +150,10 @@ still moves them.
 
 `shadowIntensity` sets how strong shadows are and which one a surface rests at; `glowIntensity` how
 bright `shadow: 'glow'` is. Shadows are built from the `shadowColor` role, so a coloured shadow is one
-pin.
+pin. The steps run `xs`, `sm`, `md`, `lg`, `xl`, `xxl`, and `left`, `right`, `top` and `bottom` cast a
+shadow off that one side of a box, for a panel docked to the opposite edge: a drawer on the right is
+`shadow: 'left'`. `shadows` restates any of them as the design draws it:
+`{ "shadows": { "left": "-6px 0 14px rgb(0 0 0 / 0.08)" } }`.
 
 `stateSteps` says how far a filled colour (accent, success, danger…) moves under the pointer and when
 pressed, as OKLCH lightness: `{ "hover": 0.03, "active": 0.06 }` for a quiet hover, `0` for none.

@@ -243,10 +243,16 @@ const themeParameterShape = {
     .optional(),
   shadows: z
     .object({
+      xs: z.string().optional(),
       sm: z.string().optional(),
       md: z.string().optional(),
       lg: z.string().optional(),
       xl: z.string().optional(),
+      xxl: z.string().optional(),
+      left: z.string().optional(),
+      right: z.string().optional(),
+      top: z.string().optional(),
+      bottom: z.string().optional(),
       surface: z.string().optional(),
     })
     .strict()
