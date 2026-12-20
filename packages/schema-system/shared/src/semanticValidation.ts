@@ -1951,6 +1951,16 @@ function checkSpaceValue(propName: string, value: unknown, path: string, errors:
   }
   if (typeof value !== 'string') return;
   const families = isPadding ? SPACE_FAMILIES.padding : propName === 'gap' ? SPACE_FAMILIES.gap : undefined;
+  // A negative step is a margin's or an offset's: a pull. A padding or a gap has no negative.
+  if (value.startsWith('-') && SPACE_SCALE.has(value.slice(1))) {
+    if (MARGIN_AND_OFFSET_PROPS.has(propName)) return;
+    errors.push({
+      path,
+      message: `"${value}" is a negative space step, which only a margin or an offset takes: a ${propName} cannot be negative.`,
+      severity: 'error',
+    });
+    return;
+  }
   if (
     SPACE_SCALE.has(value) ||
     families?.has(value) ||

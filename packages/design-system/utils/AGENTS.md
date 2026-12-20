@@ -72,6 +72,10 @@ so either would produce an invalid rule.
 puts *inside* itself, which answers nothing about the space between it and its neighbour. `m:
 "surface"` resolves to nothing and warns.
 
+**A pull is a negative step.** A margin or an offset takes a step with a minus sign: `mt: "-200"`
+lifts an element by the theme's step 200, so an overlap (an avatar over a cover) follows the theme
+instead of pinning `-8px`. A padding or a gap cannot be negative, and the validator says so.
+
 ### Semantic Colour Roles — reach for these before a scale position
 
 A scale position says *which grey*. A role says *what the colour is for*, and that is what a theme

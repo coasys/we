@@ -515,6 +515,15 @@ export function tokenVar(prefix: string, token?: string, fallback = '0', axis?: 
   // Bare 0 is always a valid unitless CSS value, not a token name
   if (token === '0') return '0';
 
+  /*
+    A negative step pulls rather than pushes: `mt: '-200'` lifts an element by step 200, as the
+    theme states it, so an overlap a design draws (an avatar over a cover, a heading's hanging rule)
+    follows the theme's spacing instead of pinning a length. Margins and offsets only, which are read
+    with no axis; a padding or a gap cannot be negative.
+  */
+  if (prefix === 'space' && axis === undefined && token.startsWith('-') && token.slice(1) in space)
+    return `calc(-1 * var(--we-space-${token.slice(1)}))`;
+
   // Allow raw CSS values (hex colors, px, rem, %, rgba, etc.)
   if (isRawCSSValue(token)) return token;
 

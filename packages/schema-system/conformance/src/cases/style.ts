@@ -146,6 +146,9 @@ const RAW: [Record<string, unknown>, string?][] = [
   [{ borderTop: '150 dashed border' }],
   [{ borderWidth: '300' }],
   [{ border: '100 solid border' }],
+  // A pull: a negative space step, on a margin and an offset.
+  [{ mt: '-200' }],
+  [{ top: '-400' }],
   [{ ring: '0 0 0 10px color-mix(in srgb, var(--we-role-accent) 18%, transparent)' }],
   [{ transition: 'opacity 300 ease-in-out' }],
   [{ transition: 'opacity var(--we-theme-state-duration, 300ms) ease-out' }],

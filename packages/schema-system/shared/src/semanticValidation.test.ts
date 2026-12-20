@@ -661,6 +661,15 @@ describe('opacity values', () => {
   });
 });
 
+describe('negative space steps', () => {
+  it('lets a margin or an offset pull by a step, and refuses one on a padding or a gap', () => {
+    for (const props of [{ mt: '-200' }, { mx: '-50' }, { top: '-400' }, { hoverProps: { ml: '-150' } }])
+      expect(messages({ type: 'Column', props }, 'error'), JSON.stringify(props)).toEqual([]);
+    for (const props of [{ p: '-200' }, { gap: '-100' }, { mt: '-210' }])
+      expect(messages({ type: 'Column', props }, 'error'), JSON.stringify(props)).toHaveLength(1);
+  });
+});
+
 describe('border width steps', () => {
   it('takes a step as a width, alone or in a border, and refuses a bare number that is not one', () => {
     for (const props of [

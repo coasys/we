@@ -202,6 +202,16 @@ describe('mapFlexAxes', () => {
     expect(resolveOpacity(undefined)).toBeUndefined();
   });
 
+  // A pull a template names follows the theme's spacing, on a margin or an offset and nowhere else.
+  it('reads a negative space step as the step pulled the other way, for margins and offsets only', () => {
+    expect(tokenVar('space', '-200')).toBe('calc(-1 * var(--we-space-200))');
+    expect(tokenVar('space', '-8px')).toBe('-8px');
+    const styles = buildLayoutStyles({ mt: '-300', left: '-50' }, 'column');
+    expect(styles.margin?.split(' 0')[0]).toBe('calc(-1 * var(--we-space-300))');
+    expect(styles.left).toBe('calc(-1 * var(--we-space-50))');
+    expect(tokenVar('space', '-200', '0', 'padding')).not.toContain('calc(-1');
+  });
+
   // A stroke a template names is the theme's to restate, in a shorthand as well as on its own.
   it('reads a border-width step through its variable, alone and in a border', () => {
     expect(resolveBorderWidth('200')).toBe('var(--we-border-width-200)');
