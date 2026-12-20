@@ -135,6 +135,7 @@ const THEMED_STYLE: [props: string[], css: string, key: string][] = [
   [['lineHeight'], 'line-height', 'lineHeight'],
   [['letterSpacing'], 'letter-spacing', 'letterSpacing'],
   [['textTransform'], 'text-transform', 'textTransform'],
+  [['fontStyle'], 'font-style', 'fontStyle'],
 ];
 
 const BORDER_PROPS = ['border', 'borderColor', 'borderWidth', 'borderTop', 'borderRight', 'borderBottom', 'borderLeft'];

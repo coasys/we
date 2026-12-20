@@ -20,4 +20,5 @@ export const headingLevelType = (level: HeadingLevel, size: string): string =>
     `font-weight: var(${headingLevelVar(level, 'weight')}, var(${typeRoleVar('heading', 'weight')}, 600));`,
     `letter-spacing: var(${headingLevelVar(level, 'letterSpacing')}, var(${typeRoleVar('heading', 'letterSpacing')}));`,
     `line-height: var(${headingLevelVar(level, 'lineHeight')}, var(${typeRoleVar('heading', 'lineHeight')}));`,
+    `font-style: var(${headingLevelVar(level, 'fontStyle')}, var(${typeRoleVar('heading', 'fontStyle')}));`,
   ].join(' ');

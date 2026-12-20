@@ -58,6 +58,7 @@ const zTypeStyle = z
     lineHeight: z.string().optional(),
     textTransform: z.enum(['none', 'uppercase', 'lowercase', 'capitalize']).optional(),
     stretch: z.string().optional(),
+    fontStyle: z.enum(['normal', 'italic', 'oblique']).optional(),
     color: z.string().optional(),
     levels: z
       .partialRecord(
@@ -95,6 +96,7 @@ const componentOverrideShape = {
   letterSpacing: z.string().optional(),
   lineHeight: z.string().optional(),
   textTransform: z.enum(['none', 'uppercase', 'lowercase', 'capitalize']).optional(),
+  fontStyle: z.enum(['normal', 'italic', 'oblique']).optional(),
   textDecoration: z.enum(['none', 'underline', 'line-through', 'overline']).optional(),
   borderSides: z
     .string()

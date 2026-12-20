@@ -167,6 +167,7 @@ describe('a node-scoped theme', () => {
       borderStyle: 'dashed',
       borderSides: 'bottom',
       textTransform: 'uppercase',
+      fontStyle: 'italic',
       fontFamily: 'heading',
       fontWeight: '600',
       fill: 'accent',

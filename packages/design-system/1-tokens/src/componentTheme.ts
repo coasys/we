@@ -69,6 +69,8 @@ export const TYPE_ROLE_KEYS = {
   textTransform: 'text-transform',
   /** A width-axis face's width: `'118%'`. */
   stretch: 'font-stretch',
+  /** The slant: `'italic'`, `'oblique'`, or `'normal'` to set a role upright that sits in italic text. */
+  fontStyle: 'font-style',
   color: 'color',
 } as const;
 export type TypeRoleKey = keyof typeof TYPE_ROLE_KEYS;
@@ -90,7 +92,7 @@ export const typeRoleSizeVar = (role: TypeRole, size: ComponentSizeName): string
  */
 export const HEADING_LEVELS = ['sm', 'md', 'lg', 'xl', 'display'] as const;
 export type HeadingLevel = (typeof HEADING_LEVELS)[number];
-export const HEADING_LEVEL_KEYS = ['size', 'weight', 'letterSpacing', 'lineHeight'] as const;
+export const HEADING_LEVEL_KEYS = ['size', 'weight', 'letterSpacing', 'lineHeight', 'fontStyle'] as const;
 export type HeadingLevelKey = (typeof HEADING_LEVEL_KEYS)[number];
 
 /** One key of one heading level: `--we-type-heading-xl-size`. */
@@ -109,7 +111,8 @@ export const typeRoleVar = (role: TypeRole, key: TypeRoleKey): string => `--we-t
  * field's magnifier), as a length or a size token. `borderStyle` and `borderSides` shape the border
  * the component draws itself: `'dashed'`, and which sides it is on (`'bottom'`, `'x'`, `'top bottom'`).
  * The type keys (`fontSize`, `fontWeight`, `letterSpacing`, `lineHeight`, `textTransform`,
- * `fontFamily`) set one component's words where swapping its whole `type` role would say too much.
+ * `fontStyle`, `fontFamily`) set one component's words where swapping its whole `type` role would say
+ * too much.
  * `glass` frosts what shows through the component: a blur length, or backdrop filter functions.
  */
 export const COMPONENT_THEME_KEYS = [
@@ -130,6 +133,7 @@ export const COMPONENT_THEME_KEYS = [
   'letterSpacing',
   'lineHeight',
   'textTransform',
+  'fontStyle',
   'fill',
   'text',
   'border',
@@ -261,9 +265,27 @@ export const BORDER_SIDE_WORDS: Record<string, readonly ('Top' | 'Right' | 'Bott
   y: ['Top', 'Bottom'],
 };
 
+/**
+ * Family settings whose variable a component's own key would otherwise be named: `inputRadius` and
+ * `inputPadding` are every field's corner and padding, `avatarRadius` every square face's.
+ *
+ * By the naming rule `components.input.padding` is `--we-theme-input-padding`, which is the whole
+ * field family's — so a theme padding its inputs padded every select and picker with them. A
+ * component whose name is a family's writes these keys under `-own-` instead
+ * (`--we-theme-input-own-padding`): the component reads its own ahead of the family's, and the
+ * family's other members never see it.
+ */
+const FAMILY_VARIABLES: ReadonlySet<string> = new Set([
+  '--we-theme-input-radius',
+  '--we-theme-input-padding',
+  '--we-theme-avatar-radius',
+]);
+
 /** The variable a component override writes, for every variant or for one. */
-export const componentThemeVar = (component: string, key: string, variant?: string): string =>
-  `--we-theme-${component}${variant ? `--${variant}` : ''}-${kebab(key)}`;
+export const componentThemeVar = (component: string, key: string, variant?: string): string => {
+  const name = `--we-theme-${component}${variant ? `--${variant}` : ''}-${kebab(key)}`;
+  return FAMILY_VARIABLES.has(name) ? `--we-theme-${component}-own-${kebab(key)}` : name;
+};
 
 /** The variable a component override writes for one size: `--we-theme-button-size-sm-padding`. */
 export const componentSizeVar = (component: string, size: ComponentSizeName, key: string): string =>

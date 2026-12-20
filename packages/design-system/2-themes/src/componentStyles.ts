@@ -120,6 +120,7 @@ const TYPE_VALUE: Record<TypeRoleKey, (value: string) => string> = {
     v === FONT_OWN_LEADING ? 'normal' : has(font.lineHeight, v) ? `var(--we-line-height-${v})` : textLength(v),
   textTransform: (v) => v,
   stretch: (v) => v,
+  fontStyle: (v) => v,
   color: roleColor,
 };
 
@@ -277,6 +278,7 @@ export const COMPONENT_TYPE_PROPERTIES: Record<string, TypeRoleKey> = {
   lineHeight: 'lineHeight',
   textTransform: 'textTransform',
   fontStretch: 'stretch',
+  fontStyle: 'fontStyle',
 };
 
 function writeOverride(
@@ -301,6 +303,7 @@ function writeOverride(
   set('letterSpacing', override.letterSpacing && TYPE_VALUE.letterSpacing(override.letterSpacing));
   set('lineHeight', override.lineHeight && TYPE_VALUE.lineHeight(override.lineHeight));
   set('textTransform', override.textTransform);
+  set('fontStyle', override.fontStyle);
   set('textDecoration', override.textDecoration);
   set('borderStyle', override.borderStyle);
   // `borderSides: 'bottom'` → the other three sides at no width. A side named keeps its own.
@@ -451,16 +454,37 @@ function writeParts(component: string, parts: ComponentOverride['parts'], into: 
   }
 }
 
+/**
+ * A border's colour or width given to a component that draws no border of its own is a border the
+ * theme wants drawn: `badge: { border: 'accent' }` edges every badge, solid, without `borderStyle`
+ * having to say so. It is written as the style of such an added border (`addedBorderStyle`), which
+ * only a component with no border reads (see `themeAddedBorderSide` in @we/primitives), so a field's
+ * own dashed edge stays dashed when a theme recolours it. `borderStyle` still says what style, and
+ * wins. A size's keys imply nothing: a size says how thick a border is, not whether there is one.
+ */
+function writeAddedBorderStyle(
+  component: string,
+  override: Omit<ComponentOverride, 'variants' | 'sizes'>,
+  variant: string | undefined,
+  into: Record<string, string>,
+): void {
+  if (override.borderStyle || !(override.border || override.borderWidth)) return;
+  into[componentThemeVar(component, 'addedBorderStyle', variant)] = 'solid';
+}
+
 /** Write each component override: `--we-theme-button-radius`, `--we-theme-button--soft-border-width`. */
 export function writeComponentOverrides(theme: ThemeOverrides, into: Record<string, string>): void {
   for (const [component, override] of Object.entries(theme.components ?? {})) {
     if (!override || !/^[a-z][a-z0-9-]*$/.test(component)) continue;
     const { variants, sizes, parts, ...own } = override;
     writeOverride(component, own, undefined, into);
+    writeAddedBorderStyle(component, own, undefined, into);
     writeParts(component, parts, into);
     for (const [variant, variantOverride] of Object.entries(variants ?? {})) {
-      if (variantOverride && /^[a-z][a-z0-9-]*$/.test(variant))
+      if (variantOverride && /^[a-z][a-z0-9-]*$/.test(variant)) {
         writeOverride(component, variantOverride, variant, into);
+        writeAddedBorderStyle(component, variantOverride, variant, into);
+      }
     }
     // `sizes.sm` → `--we-theme-button-size-sm-padding`, which the component's sheet aliases to the
     // size it is drawn at (see `componentSizeAliases` in @we/tokens).

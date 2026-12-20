@@ -326,8 +326,11 @@ const COMPONENT_CASCADE: Record<string, ComponentCascade> = {
     typeRole: 'body',
     radiusGroup: '--we-theme-input-radius',
     radiusDefault: 'var(--we-radius-300)', // Explicit: wrapper — no r in DEFAULT_PROPS
+    // As textarea — the padding is the visible field's, its input wrapper, which select.ts writes
+    // from this group; on the base it padded around the field rather than inside it.
     paddingGroup: '--we-theme-input-padding',
-    paddingDefault: '0', // Explicit: wrapper div — inner parts own their own padding
+    paddingDefault: '0 var(--we-space-200) 0 var(--we-space-300)',
+    nativePadding: true,
   },
   'number-input': {
     typeRole: 'body',
@@ -1112,6 +1115,15 @@ const THEMED_KEYS: ThemedKey[] = [
     value: (p) => p.textTransform,
     explicit: (raw) => raw.textTransform !== undefined,
   },
+  // The slant: a standfirst or a masthead a design sets in italic, said by the theme.
+  {
+    prop: 'fontStyle',
+    suffix: 'font-style',
+    key: 'fontStyle',
+    roleKey: 'fontStyle',
+    value: (p) => p.fontStyle,
+    explicit: (raw) => raw.fontStyle !== undefined,
+  },
   // A line on the words: a design's links drawn underlined, which the theme says once for all of them.
   {
     prop: 'textDecoration',
@@ -1208,12 +1220,14 @@ const BORDER_SIDE_SUFFIXES = new Map(BORDER_SIDES.map((side) => [`border-${side.
 /**
  * A side of a border the theme gives a component that draws none of its own.
  *
- * It draws only when the theme says how: `components.<name>.borderStyle` (or its variant's) is the
- * switch, and the style ends at `none` without one, so nothing appears that no one asked for. The
- * width ends at the theme's hairline and the colour at the border role, and both take the theme's
- * own `borderWidth`, per-side widths and `border` first, and the element's `borderColor` and
- * `borderWidth` ahead of those. A theme could not give a filled button the 1px edge in its own fill
- * that a design drew round it: a component with no border of its own was beyond `borderStyle`.
+ * It draws when the theme asks for it: `components.<name>.borderStyle` (or its variant's) says how,
+ * and a `border` colour or `borderWidth` without one draws it solid (the theme writer's
+ * `addedBorderStyle`). With none of those the style ends at `none`, so nothing appears that no one
+ * asked for. The width ends at the theme's hairline and the colour at the border role, and both
+ * take the theme's own `borderWidth`, per-side widths and `border` first, and the element's
+ * `borderColor` and `borderWidth` ahead of those. A theme could not give a filled button the 1px
+ * edge in its own fill that a design drew round it: a component with no border of its own was
+ * beyond `borderStyle`.
  */
 function themeAddedBorderSide(componentName: string, variant: string | null, side: (typeof BORDER_SIDES)[number]) {
   const prefix = `--we-${componentName}-`;
@@ -1223,7 +1237,14 @@ function themeAddedBorderSide(componentName: string, variant: string | null, sid
     variant,
     componentChain(componentName, 'borderWidth', variant, `var(${prefix}border-width, var(--we-border-width, 1px))`),
   );
-  const style = componentChain(componentName, 'borderStyle', variant, 'none');
+  // The theme's `borderStyle`, else solid where it gave the component a border colour or width (the
+  // writer's `addedBorderStyle`), else none.
+  const style = componentChain(
+    componentName,
+    'borderStyle',
+    variant,
+    componentChain(componentName, 'addedBorderStyle', variant, 'none'),
+  );
   const color = `var(${prefix}border-color, ${componentChain(componentName, 'border', variant, 'var(--we-role-border)')})`;
   return `${width} ${style} ${color}`;
 }
@@ -1645,7 +1666,7 @@ function cascadeSpec(
     // The theme's value for the size it is drawn at ahead of its value for every size, as in
     // `cascadeRest`: without it a theme's `sizes.sm.padding` reached only the components with a
     // group, and a menu item's or a tab's size kept the padding of every size.
-    const own = `--we-theme-${componentName}-${varSuffix}`;
+    const own = componentThemeVar(componentName, varSuffix);
     const sized = componentSizedVar(componentName, varSuffix);
     return [
       cssProp,
@@ -1683,7 +1704,7 @@ function cascadeRest(
   tokenDefault: string,
   capGroupVar?: string,
 ): string {
-  const compThemeVar = `--we-theme-${componentName}-${varSuffix}`;
+  const compThemeVar = componentThemeVar(componentName, varSuffix);
   // Capped inside the group arm only, so the per-component variable stays the last word.
   const group = capGroupVar
     ? `min(var(${groupVar}, ${tokenDefault}), var(${capGroupVar}, ${tokenDefault}))`

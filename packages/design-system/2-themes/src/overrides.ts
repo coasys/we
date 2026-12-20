@@ -81,11 +81,13 @@ export interface TypeStyle {
   textTransform?: 'none' | 'uppercase' | 'lowercase' | 'capitalize';
   /** A width-axis face's width, as `font-stretch` takes it: `'118%'`, `'condensed'`. */
   stretch?: string;
+  /** The slant: a standfirst or a masthead set in `'italic'`. `'normal'` sets a role upright. */
+  fontStyle?: 'normal' | 'italic' | 'oblique';
   /** A colour role, kebab-case: `'accent-text'`. */
   color?: string;
   /**
    * Headings only: each level its own — `levels: { xl: { size: '48px', weight: 800, letterSpacing:
-   * '-0.02em' }, sm: { size: '18px' } }`. Read ahead of the role's own keys by `we-text`'s
+   * '-0.02em' }, lg: { fontStyle: 'italic' }, sm: { size: '18px' } }`. Read ahead of the role's own keys by `we-text`'s
    * `heading-sm` … `heading-xl` and `display` (level `display`), and by markdown drawn as a document (`headings="document"`): its h1
    * at `xl`, h2 `lg`, h3 `md`, h4 `sm`.
    */
@@ -141,6 +143,8 @@ export interface ComponentOverride {
   /** Its leading: `'1.3'`, or a name (`'snug'`). */
   lineHeight?: string;
   textTransform?: 'none' | 'uppercase' | 'lowercase' | 'capitalize';
+  /** Its slant: `'italic'`, `'oblique'`, or `'normal'` for upright. */
+  fontStyle?: 'normal' | 'italic' | 'oblique';
   /** A line on its words: `'underline'` draws every link underlined; `'none'` takes it off. */
   textDecoration?: 'none' | 'underline' | 'line-through' | 'overline';
   /** The type role the component's words are set in, in place of its own. */

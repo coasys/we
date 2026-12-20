@@ -67,7 +67,8 @@ numbers, and held within 20° of the colour the hue is named for. Text on a pale
 
 `typeStyles` sets how each kind of text looks — `heading`, `body`, `label`, `control`, `badge`,
 `overline` — with `family`, `size`, `weight`, `letterSpacing`, `lineHeight`, `textTransform`, `stretch`
-(the width of a face that has a width axis, such as `'118%'`) and `color` (a role name). `size` is a font-size token (`'200'`) or a length, and is not taken by
+(the width of a face that has a width axis, such as `'118%'`), `fontStyle` (`'italic'` for a standfirst
+set in italic, `'normal'` to set a role upright) and `color` (a role name). `size` is a font-size token (`'200'`) or a length, and is not taken by
 `heading`: headings are a scale of sizes, not one. A role has no defaults: each component keeps what it had for any key left unset, so
 setting `heading.weight` changes heading weights and nothing else.
 
@@ -269,7 +270,7 @@ is **the person's choice and wins over the theme**. Design for every mode; do no
 When one component should differ from its family, set it under `components`, by the name it
 registers (`button`, `menu-item`, `card`), with the family's own keys: `radius`, `padding`, `gap`,
 `borderWidth`, `shadow`, `type`, `fill`, `text`, `border`, `height`, and the type keys `fontFamily`,
-`fontSize`, `fontWeight`, `letterSpacing`, `lineHeight`, `textTransform` and `textDecoration`
+`fontSize`, `fontWeight`, `letterSpacing`, `lineHeight`, `textTransform`, `fontStyle` and `textDecoration`
 (`"link": { "textDecoration": "underline" }` underlines every link). The states `hover`, `active`,
 `focus`, `disabled` and `selected` each take `fill`, `text`, `border`, `borderWidth` and `shadow`.
 `selected` is the chosen one: the selected tab, the current menu item, the tree row you are on, a
