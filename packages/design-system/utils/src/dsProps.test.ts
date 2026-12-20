@@ -544,6 +544,8 @@ describe('tone on a layout component', () => {
     expect(resolveLineHeight('22px')).toBe(scaled('1.375rem'));
     expect(tokenVar('font-size', '1.2em')).toBe('1.2em');
     expect(resolveLineHeight('1.4')).toBe('1.4');
+    expect(resolveLineHeight('font')).toBe('normal');
+    expect(resolveLineHeight('normal')).toBe('var(--we-line-height-normal)');
     expect(tokenVar('space', '15px')).toBe('15px');
     expect(buildLayoutStyles({ fontSize: '12px' }, 'column')['font-size']).toBe(scaled('0.75rem'));
   });

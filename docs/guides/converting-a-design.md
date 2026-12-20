@@ -87,6 +87,10 @@ Lay the page out with design-system components and props, naming steps, named ga
 component sizes. Leave the look out of it; if the result looks wrong, the fix is almost always in the
 theme.
 
+A design that leaves `line-height` at `normal` (most do, for headings and buttons) means the face's
+own leading. Write it `lineHeight: 'font'`: WE's token `'normal'` is 1.5, and a measured pixel leading
+holds only for the face it was measured in.
+
 ## 4. Compare, and repeat
 
 A fixture names the template, carries the theme and fills the space with sample content (see

@@ -71,6 +71,9 @@ numbers, and held within 20° of the colour the hue is named for. Text on a pale
 `heading`: headings are a scale of sizes, not one. A role has no defaults: each component keeps what it had for any key left unset, so
 setting `heading.weight` changes heading weights and nothing else.
 
+`lineHeight` is a token (`'snug'`), a ratio or a length. The token `'normal'` is WE's 1.5, not CSS's
+`normal`; a design's `line-height: normal` (the face's own leading) is written `'font'`.
+
 `caption` is a meta line (a time, a count, a byline), `title` a card's or a row's title, and `code`
 anything set in the mono face; `we-text` takes each as a `variant`.
 

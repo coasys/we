@@ -28,6 +28,15 @@ describe('typeStyles', () => {
     expect(style['--we-type-overline-line-height']).toBe('var(--we-line-height-snug)');
   });
 
+  // The token `normal` is WE's 1.5; a design's CSS `normal` is the face's own leading, `'font'`.
+  it("writes 'font' as the face's own leading, and 'normal' as the token", () => {
+    const style = themeParametersToStyle({
+      typeStyles: { body: { lineHeight: 'font' }, title: { lineHeight: 'normal' } },
+    });
+    expect(style['--we-type-body-line-height']).toBe('normal');
+    expect(style['--we-type-title-line-height']).toBe('var(--we-line-height-normal)');
+  });
+
   // A theme may be applied inside another, whose headings would otherwise show through it.
   it('clears what it does not set', () => {
     const style = themeParametersToStyle({ typeStyles: { heading: { weight: 'semibold' } } });

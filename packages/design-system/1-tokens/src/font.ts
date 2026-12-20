@@ -28,7 +28,15 @@ export type FontSizeValue = FontSizeToken | (string & {});
 export type FontWeightToken =
   '100' | '200' | '300' | '400' | '500' | '600' | '700' | '800' | '900' | 'regular' | 'medium' | 'semibold' | 'bold';
 export type LineHeightToken = 'none' | 'tight' | 'snug' | 'normal' | 'relaxed' | 'loose';
-export type LineHeightValue = LineHeightToken | (string & {});
+/**
+ * A leading: a token, a ratio or a length, or `'font'`, the face's own leading (CSS `normal`). The
+ * token named `normal` is WE's 1.5 and shadows the CSS keyword, so a design's `line-height: normal`
+ * is written `'font'`.
+ */
+export type LineHeightValue = LineHeightToken | 'font' | (string & {});
+
+/** The leading a face carries itself, CSS `normal`: what `lineHeight: 'font'` resolves to. */
+export const FONT_OWN_LEADING = 'font';
 export type LetterSpacingToken = 'tighter' | 'tight' | 'normal' | 'wide' | 'wider' | 'widest';
 export type LetterSpacingValue = LetterSpacingToken | (string & {});
 

@@ -23,6 +23,7 @@ import {
   componentSizeVar,
   componentThemeVar,
   font,
+  FONT_OWN_LEADING,
   GLOW_SHADOW,
   HEADING_LEVEL_KEYS,
   HEADING_LEVELS,
@@ -114,7 +115,9 @@ const TYPE_VALUE: Record<TypeRoleKey, (value: string) => string> = {
   size: (v) => (has(font.size, v) ? `var(--we-font-size-${v})` : textLength(v)),
   weight: (v) => (has(font.weight, v) ? `var(--we-font-weight-${v})` : v),
   letterSpacing: (v) => (has(font.letterSpacing, v) ? `var(--we-letter-spacing-${v})` : v),
-  lineHeight: (v) => (has(font.lineHeight, v) ? `var(--we-line-height-${v})` : textLength(v)),
+  // `'font'` is the face's own leading, CSS `normal` (the token `normal` is WE's 1.5).
+  lineHeight: (v) =>
+    v === FONT_OWN_LEADING ? 'normal' : has(font.lineHeight, v) ? `var(--we-line-height-${v})` : textLength(v),
   textTransform: (v) => v,
   stretch: (v) => v,
   color: roleColor,

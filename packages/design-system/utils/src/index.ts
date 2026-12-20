@@ -3,6 +3,7 @@ import {
   borderWidths,
   color,
   font,
+  FONT_OWN_LEADING,
   GLOW_SHADOW,
   opacity as opacityScale,
   radius,
@@ -406,6 +407,7 @@ export function resolveOpacity(value?: number | string): string | undefined {
 const lineHeightToken = makeTokenResolver(new Set(Object.keys(font.lineHeight)), 'line-height');
 /** Resolves lineHeight: a token → its variable; a pixel leading follows the text size with the text it spaces. */
 export const resolveLineHeight = (value?: string): string | undefined => {
+  if (value === FONT_OWN_LEADING) return 'normal';
   const resolved = lineHeightToken(value);
   return resolved === undefined ? undefined : textLength(resolved);
 };
