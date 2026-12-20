@@ -348,8 +348,8 @@ pointer.
 | Prop | Type | Description |
 |------|------|-------------|
 | direction | "row" \\| "row-reverse" \\| "column" \\| "column-reverse" | Flex direction |
-| ax | "start" \\| "center" \\| "end" \\| "between" \\| "around" \\| "even" \\| "stretch" | Main-axis alignment |
-| ay | "start" \\| "center" \\| "end" \\| "between" \\| "around" \\| "even" \\| "stretch" \\| "baseline" | Cross-axis alignment (\`baseline\` in a row: first lines share a baseline) |
+| ax | "start" \\| "center" \\| "end" \\| "between" \\| "around" \\| "even" \\| "stretch" | Horizontal alignment, whatever the direction: the main axis in a row, the cross axis in a column. \`between\`, \`around\` and \`even\` apply in a row; \`stretch\` in a column |
+| ay | "start" \\| "center" \\| "end" \\| "between" \\| "around" \\| "even" \\| "stretch" \\| "baseline" | Vertical alignment, whatever the direction: the cross axis in a row, the main axis in a column. \`between\`, \`around\` and \`even\` apply in a column; \`stretch\` and \`baseline\` (first lines share a baseline) in a row |
 | wrap | boolean | Enable flex wrap |
 | gap | SpaceValue | Gap between children (token) |
 | rowGap | SpaceValue | Gap between rows alone (a grid, or a wrapping row). Defaults to \`gap\` |
