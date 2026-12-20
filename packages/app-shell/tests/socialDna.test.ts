@@ -210,7 +210,26 @@ describe('the social DNA registry', () => {
     const seen = socialDnaEntry(first);
     expect(seen).not.toHaveProperty('starter');
     expect(seen).not.toHaveProperty('bundleId');
-    expect(Object.keys(seen).sort()).toEqual(['description', 'icon', 'id', 'includes', 'name', 'startsAs']);
+    expect(Object.keys(seen).sort()).toEqual([
+      'counts',
+      'description',
+      'hue',
+      'icon',
+      'id',
+      'includes',
+      'name',
+      'origin',
+      'startsAs',
+    ]);
+  });
+
+  it('counts what an entry brings as numbers, and draws each in a hue of its own name', () => {
+    const list = socialDnaList({ app: inApp(), builtIn, seed: [seedStarter], installed: [] });
+    expect(list[0].counts).toEqual({ views: 0, recordTypes: 1, flows: 1 });
+    expect(list.at(-1)?.counts).toEqual({ views: 0, recordTypes: 0, flows: 0 });
+    expect(list.map((entry) => entry.origin)).toEqual(['built-in', 'built-in', 'built-in', 'built-in']);
+    // The same hue on every load, from the id alone.
+    expect(socialDnaList({ app: inApp(), builtIn, seed: undefined })[0].hue).toBe(list[0].hue);
   });
 
   it('is made of the manifests the seed builds in, none of them left out or given another description', () => {

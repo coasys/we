@@ -127,6 +127,7 @@ export interface ConversationRecord extends WeNodeRecord {
   title: string;
   state: string;
   lastAt: string;
+  lastSentAt: string;
   lastFrom: string;
   lastText: string;
 }
@@ -286,6 +287,8 @@ export interface RoleRecord extends RecordInstance {
   slug: string;
   name: string;
   description: string;
+  icon: string;
+  color: string;
 }
 
 export interface RoleGrantRecord extends RecordInstance {

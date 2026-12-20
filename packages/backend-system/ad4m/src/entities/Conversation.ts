@@ -54,6 +54,13 @@ export class Conversation extends WeNode {
   @Property({ through: 'we://last_at' })
   lastAt: string = '';
 
+  /**
+   * When its last line was sent, ISO-8601 UTC, by its sender's clock: the time the list shows
+   * beside it. Lines that arrive together (after a sign-in) were said at different times.
+   */
+  @Property({ through: 'we://last_sent_at' })
+  lastSentAt: string = '';
+
   /** Who sent its last line. */
   @Property({ through: 'we://last_from' })
   lastFrom: string = '';

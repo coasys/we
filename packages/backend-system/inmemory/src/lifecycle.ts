@@ -411,6 +411,12 @@ export function createInMemoryProfileDirectory(
 
 export interface InMemoryBackendPortsOptions {
   agent?: InMemoryAgentOptions;
+  /**
+   * The clock the workflow port's times are read from, in milliseconds since the epoch. Absent, a
+   * tick (1, 2, 3…): two writes still have an order, and what a test records is the same every run.
+   * A demo host that shows when a move was asked for gives it the wall clock.
+   */
+  clock?: () => number;
   datasets?: InMemoryDatasetSeed[];
   /**
    * The entity vocabulary to compile and register on connect. Defaults to the host's own core
@@ -650,7 +656,7 @@ export function createInMemoryBackendPorts(
     lifecycle,
     schemas,
     profiles: createInMemoryProfileDirectory(ctx, opts.profiles),
-    workflows: createInMemoryWorkflowPort(ctx.selfId),
+    workflows: createInMemoryWorkflowPort(ctx.selfId, opts.clock),
     enforcesSpaceRules: true,
     /*
       A key made for the session and kept in memory with everything else here: what this backend

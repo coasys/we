@@ -403,6 +403,10 @@ export function nodeVisual(node: GraphNode, style: NodeStyle, metrics: MetricVal
   }
   if (style.borderColor !== undefined) visual.borderColor = style.borderColor;
   if (style.borderWidth !== undefined) visual.borderWidth = style.borderWidth;
+  if (style.ring !== undefined && visual.shape === 'circle') {
+    visual.ring = style.ring;
+    visual.ringWidth = style.ringWidth ?? 2;
+  }
   if (style.borderStyle !== undefined) visual.borderStyle = style.borderStyle;
   if (style.opacity !== undefined) visual.opacity = style.opacity;
   if (style.icon !== undefined) {

@@ -1,6 +1,8 @@
 import {
+  CURRENT_ATTR,
   focusSelector,
   generateTierCSS,
+  GROUP_ON_ATTR,
   joinDeclsCSS,
   joinRestingDeclsCSS,
   joinStateDeclsCSS,
@@ -129,7 +131,19 @@ const BG_IMAGE_CSS = `
  * already fall back from.
  */
 function buildVarScopeCSS(): string {
-  const prefixes = ['', 'at-', 'hover-', 'focus-', 'active-', 'disabled-', 'sm-', 'md-', 'lg-'];
+  const prefixes = [
+    '',
+    'at-',
+    'groupHover-',
+    'hover-',
+    'current-',
+    'focus-',
+    'active-',
+    'disabled-',
+    'sm-',
+    'md-',
+    'lg-',
+  ];
   const names = new Set<string>();
   for (const prefix of prefixes)
     for (const [, varSuffix] of INTERACTIVE_SPECS) names.add(`--we-ds-${prefix}${varSuffix}`);
@@ -154,13 +168,17 @@ function buildInteractiveStateCSS(): string {
   const base = `[data-we-interactive], [data-we-responsive] { ${joinRestingDeclsCSS('--we-ds-', INTERACTIVE_SPECS)}\n    ${joinDeclsCSS(REST, INTERACTIVE_SPECS)} }`;
   const focus = `${focusSelector('[data-we-interactive]')} { ${joinStateDeclsCSS('--we-ds-focus-', REST, INTERACTIVE_SPECS)} }`;
   const hover = `[data-we-interactive]:hover { ${joinStateDeclsCSS('--we-ds-hover-', REST, INTERACTIVE_SPECS)} }`;
+  // Decided by attributes, not pseudo-classes: the nearest hover group's (written by
+  // `watchHoverGroups`) and being current. Group-hover is the weakest state, current sits below focus.
+  const groupHover = `[data-we-interactive][${GROUP_ON_ATTR}] { ${joinStateDeclsCSS('--we-ds-groupHover-', REST, INTERACTIVE_SPECS)} }`;
+  const current = `[data-we-interactive][${CURRENT_ATTR}] { ${joinStateDeclsCSS('--we-ds-current-', REST, INTERACTIVE_SPECS)} }`;
   const active = `[data-we-interactive]:active { ${joinStateDeclsCSS('--we-ds-active-', REST, INTERACTIVE_SPECS)} }`;
   // Layout elements have no native :disabled, so disabledProps keys off
   // aria-disabled="true" — the consumer marks the element disabled the accessible
   // way and the styling follows. Declared last so a disabled element's styles win
   // over hover/active at equal specificity.
   const disabled = `[data-we-interactive][aria-disabled='true'] { ${joinStateDeclsCSS('--we-ds-disabled-', REST, INTERACTIVE_SPECS)} }`;
-  return [base, hover, focus, active, disabled].join('\n');
+  return [base, groupHover, hover, current, focus, active, disabled].join('\n');
 }
 
 /*

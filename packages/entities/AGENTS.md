@@ -132,6 +132,7 @@ Conversation extends WeNode:
   - title: string [we://title]
   - state: string = 'joined' [we://conversation_state]
   - lastAt: string [we://last_at]
+  - lastSentAt: string [we://last_sent_at]
   - lastFrom: string [we://last_from]
   - lastText: string [we://last_text]
 
@@ -295,6 +296,8 @@ Role extends Ad4mModel:
   - slug: string [we://slug]
   - name: string (required) [we://name]
   - description: string [we://description]
+  - icon: string [we://icon]
+  - color: string [we://color]
 
 RoleGrant extends Ad4mModel:
   Fields:

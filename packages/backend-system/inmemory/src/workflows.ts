@@ -117,12 +117,17 @@ export interface InMemoryWorkflowPort extends WorkflowPort {
   as<T>(did: string, act: (port: WorkflowPort) => T): T;
 }
 
-export function createInMemoryWorkflowPort(selfId: () => string | undefined): InMemoryWorkflowPort {
+export function createInMemoryWorkflowPort(
+  selfId: () => string | undefined,
+  /** Milliseconds since the epoch; absent, a tick — see `InMemoryBackendPortsOptions.clock`. */
+  clock?: () => number,
+): InMemoryWorkflowPort {
   let acting: string | undefined;
   const stores = new WeakMap<object, WorkflowStore>();
-  // A tick rather than the clock: two writes in the same millisecond must still have an order.
+  // A tick rather than the clock unless one is given: two writes in the same millisecond must still
+  // have an order, so a given clock is moved on by one where it has not moved.
   let tick = 0;
-  const now = () => ++tick;
+  const now = clock ? () => (tick = Math.max(clock(), tick + 1)) : () => ++tick;
 
   const storeFor = (dataset: DatasetHandle): WorkflowStore => {
     const key = dataset as object;

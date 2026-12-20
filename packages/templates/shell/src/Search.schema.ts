@@ -17,7 +17,14 @@ const SPACES = `shell.spaces.filter(s, ${has('s.name')})`;
 const CONVERSATIONS = `weApp.messages.conversations.filter(c, ${has('c.title')} || ${has('c.lastText')})`;
 
 const heading = (label: string): SchemaNode =>
-  text([label], { fontSize: '100', color: 'text-muted', textTransform: 'uppercase', px: '300', pt: '400', pb: '100' });
+  text([label], {
+    fontSize: '100',
+    color: 'text-muted',
+    textTransform: 'uppercase',
+    /* pinned: no family: section heading inset */ px: '300',
+    pt: '400',
+    pb: '100',
+  });
 
 const row = (children: SchemaNode[], onClick: SchemaProp): SchemaNode => ({
   type: 'we-button',
@@ -27,9 +34,9 @@ const row = (children: SchemaNode[], onClick: SchemaProp): SchemaNode => ({
       type: 'Row',
       props: {
         width: '100%',
-        gap: '300',
-        px: '300',
-        py: '200',
+        gap: 'peers',
+        px: 'item',
+        py: 'item',
         ay: 'center',
         r: '300',
         hoverProps: { bg: 'surface-hover' },
@@ -163,7 +170,7 @@ const conversationRows: SchemaNode = {
 
 const prompt: SchemaNode = {
   type: 'Column',
-  props: { ax: 'center', gap: '200', px: '500', py: '800' },
+  props: { ax: 'center', gap: 'related', /* pinned: no family: empty-state box */ px: '500', py: '800' },
   children: [
     { type: 'we-icon', props: { name: 'magnifying-glass', size: 'xl', color: 'text-faint' } },
     text(['Find a space, a person or a conversation.'], { fontSize: '200', color: 'text-muted', textAlign: 'center' }),
@@ -183,11 +190,18 @@ export const searchTemplate: TemplateSchema = {
   children: [
     {
       type: 'Column',
-      props: { width: '100%', minHeight: '100%', bg: 'page', ax: 'center', px: '400', py: '500' },
+      props: {
+        width: '100%',
+        minHeight: '100%',
+        bg: 'page',
+        ax: 'center',
+        px: 'gutter',
+        /* pinned: no family: page body top and bottom */ py: '500',
+      },
       children: [
         {
           type: 'Column',
-          props: { width: '100%', maxWidth: '640px', gap: '300' },
+          props: { width: '100%', maxWidth: '640px', gap: 'peers' },
           children: [
             text(['Search'], { tag: 'h1', fontSize: '600', fontWeight: 'medium', letterSpacing: 'tight' }),
             {

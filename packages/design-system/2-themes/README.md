@@ -17,7 +17,7 @@ other element to theme only what is inside it. In the app, the theme store calls
 
 ## What is here
 
-- **The presets.** `light`, `dark`, `black`, `retro` and `cyberpunk`, in `THEME_PRESETS`.
+- **The presets.** `light`, `dark`, `slate`, `black`, `retro` and `cyberpunk`, in `THEME_PRESETS`.
 - **The vocabulary.** `ThemeOverrides` is the type of everything a theme may set.
 - **A stylesheet per preset**, for the few effects settings cannot express. `@we/themes` is all of
   them, and `@we/themes/dark` is one. Their rules apply under `[data-we-theme='dark']`, and **they do

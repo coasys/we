@@ -21,6 +21,7 @@ import {
   type AddServerOutcome,
   type DeviceKeyView,
   type IdentityChangeOutcome,
+  isNewerFormatError,
   MasterKeptError,
   type ServingSessionEnded,
   type ServingView,
@@ -150,6 +151,8 @@ export interface DeviceStore {
   requests: Accessor<RequestRow[]>;
   /** Why the last read failed, or empty. */
   error: Accessor<string>;
+  /** The last change was refused because the identity uses a newer version of Coasys; `error` is empty then. */
+  newerFormat: Accessor<boolean>;
 
   refresh: () => Promise<void>;
   /** Adds a server to the identity, by an offer link it is given. */
@@ -262,7 +265,10 @@ export function createDeviceStore({
 
   const [raw, setRaw] = signal<DeviceKeyView[]>([]);
   const [devicesLoaded, setDevicesLoaded] = signal(false);
-  const [error, setError] = signal('');
+  const [rawError, setError] = signal('');
+  // A newer-format refusal is said by the identity's notice (`identity.newerFormat`), not as a raw reason.
+  const error = memo(() => (isNewerFormatError(rawError()) ? '' : rawError()));
+  const newerFormat = memo(() => isNewerFormatError(rawError()));
   const [confirmingUnlink, setConfirmingUnlink] = signal(false);
   const [unlinking, setUnlinking] = signal(false);
   const [deletingMaster, setDeletingMaster] = signal(false);
@@ -383,13 +389,14 @@ export function createDeviceStore({
     // from the row, which stays while the status still lists this computer.
     // A read that throws must not leave the flag set, or every device button stays disabled.
     try {
-      if (outcome !== 'failed') {
+      // A session that moved to another backend meanwhile has nothing here to read or to blame.
+      if (outcome !== 'failed' && port() === p) {
         await identity.refresh();
         await refresh();
       }
     } finally {
       // After the reads, which clear `error` when they succeed: why it failed outlives them.
-      if (reason) setError(reason);
+      if (reason && port() === p) setError(reason);
       setUnlinking(false);
       setConfirmingUnlink(false);
     }
@@ -556,6 +563,7 @@ export function createDeviceStore({
         : [],
     ),
     error,
+    newerFormat,
     refresh,
     addDevice: () => step(() => identity.open({ kind: 'add-device' })),
     addBot: () => step(() => identity.open({ kind: 'add-bot' })),

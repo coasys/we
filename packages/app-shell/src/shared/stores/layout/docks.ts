@@ -9,6 +9,7 @@ import { dockIsOffered } from '@shared/dockGating';
 import {
   arrangeDrop,
   arrangeHomeDrop,
+  asSheet,
   type ContentInset,
   contentInset,
   coveredInset,
@@ -485,6 +486,8 @@ export function createLayoutDocks(deps: {
             size: (readDockKey(entry, entry.size) as DockSize) ?? 'md',
             float: Boolean(readDockKey(entry, entry.float)),
             min: readDockKey(entry, entry.min) as DockMin | undefined,
+            ...(entry.fullScreen && { fullScreen: entry.fullScreen }),
+            ...(entry.phone && { phone: entry.phone }),
           };
           /*
             A seat-mate of the panel being dragged has left its lane along with the leader.
@@ -693,7 +696,8 @@ export function createLayoutDocks(deps: {
     // A maximised panel that is away is not the mode Escape would be leaving.
     if (panelsAway()) return;
     const maximised = dockRequests().filter(
-      (request) => request.edge && (request.size === 'full' || placementOf(request).maximised),
+      (request) =>
+        request.edge && !asSheet(request, viewport()) && (request.size === 'full' || placementOf(request).maximised),
     );
     if (maximised.length === 0) return;
     event.preventDefault();
@@ -718,7 +722,15 @@ export function createLayoutDocks(deps: {
       // A maximised panel put away with the rest is not covering anything, and the sidebar and rail that
       // hide for one would otherwise go with it — taking the way back to the panels along too.
       !panelsAway() &&
-      dockRequests().some((request) => request.edge && (request.size === 'full' || placementOf(request).maximised)),
+      dockRequests().some(
+        (request) =>
+          request.edge &&
+          // Full screen within the app leaves the app's chrome where it is: that is what it is for.
+          request.fullScreen !== 'app' &&
+          // Nor does a phone sheet, which is never maximised — see `asSheet`.
+          !asSheet(request, viewport()) &&
+          (request.size === 'full' || placementOf(request).maximised),
+      ),
   );
 
   const floatChrome = memo<ContentInset>(() => ({
@@ -742,6 +754,14 @@ export function createLayoutDocks(deps: {
     right: 0,
     top: moduleReserves().top,
     bottom: moduleReserves().bottom,
+  }));
+
+  /** What a panel full screen within the app stands clear of: the app's frame, and the bars over it. */
+  const appChrome = memo<ContentInset>(() => ({
+    left: appFrame().left,
+    right: appFrame().right,
+    top: appFrame().top + moduleReserves().top,
+    bottom: appFrame().bottom + moduleReserves().bottom,
   }));
 
   /**
@@ -838,6 +858,7 @@ export function createLayoutDocks(deps: {
       viewport: viewport(),
       chrome: floatChrome(),
       fullScreenChrome: fullScreenChrome(),
+      appChrome: appChrome(),
       touched: touchedById(),
       titles: dockTitles(),
       settling: settling(),

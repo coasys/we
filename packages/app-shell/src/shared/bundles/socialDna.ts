@@ -20,7 +20,9 @@
  * them are left out.
  */
 import type { SpaceStarter, TemplateSchema } from '@we/schema-shared';
+import type { PaletteHue } from '@we/tokens';
 
+import { nameHue } from '../kindHue';
 import type { BundlePieces } from './bundlePieces';
 import type { InstalledBundle } from './installedBundles';
 
@@ -32,7 +34,7 @@ export interface SocialDnaFacts {
     BundlePieces,
     'bundleId' | 'name' | 'description' | 'starters' | 'recordTypes' | 'workflows'
   > &
-    Partial<Pick<BundlePieces, 'icon'>>)[];
+    Partial<Pick<BundlePieces, 'icon' | 'views'>>)[];
   /** The seed's own starters. */
   seed: readonly SpaceStarter[] | undefined;
   /** The designs this agent installed, from their install records. */
@@ -43,7 +45,8 @@ export interface SocialDnaFacts {
 export type InstalledDesign = Pick<
   InstalledBundle,
   'id' | 'name' | 'icon' | 'description' | 'spaceTemplates' | 'starters' | 'recordTypes' | 'workflows'
->;
+> &
+  Partial<Pick<InstalledBundle, 'views'>>;
 
 /** One social DNA a space can install, as the create dialog and the space settings list it. */
 export interface SocialDnaEntry {
@@ -59,6 +62,20 @@ export interface SocialDnaEntry {
    * one at most: the dialog offers these as one choice and the rest as checkboxes.
    */
   startsAs: boolean;
+  /**
+   * What it brings, as numbers a card can show and a summary can add up: the views (sections) it
+   * switches on, its record types and its flows. Zero where it brings none of a kind, as a deployment's
+   * own starter does, whose words are in `includes`.
+   */
+  counts: { views: number; recordTypes: number; flows: number };
+  /**
+   * The palette hue it is drawn in — a card's cover, a tile's tint — taken from its id, so it is the
+   * same on every device and needs nobody to choose it. A hue rather than a colour, so each theme
+   * draws it in its own palette (see `kindHue`).
+   */
+  hue: PaletteHue;
+  /** Where it comes from: built into this deployment, or a design this agent installed from a library. */
+  origin: 'built-in' | 'installed';
 }
 
 /** An entry with what installing it does. A template never handles these: it reads `SocialDnaEntry`. */
@@ -96,6 +113,9 @@ export function socialDnaList(facts: SocialDnaFacts): SocialDna[] {
         .filter(Boolean)
         .join(' · '),
       startsAs: !!starter && givesLook(starter),
+      counts: counts(bundle.views?.length ?? 0, bundle.recordTypes.length, bundle.workflows.length),
+      hue: nameHue(bundle.bundleId),
+      origin: 'built-in',
       bundleId: bundle.bundleId,
       ...(starter ? { starter } : {}),
     };
@@ -110,6 +130,9 @@ export function socialDnaList(facts: SocialDnaFacts): SocialDna[] {
         icon: starter.icon ?? 'package',
         includes: starterIncludes(starter),
         startsAs: givesLook(starter),
+        counts: counts(0, 0, 0),
+        hue: nameHue(starter.id),
+        origin: 'built-in',
         starter,
       }));
   const designs: SocialDna[] = appBrings
@@ -131,12 +154,20 @@ export function socialDnaList(facts: SocialDnaFacts): SocialDna[] {
               .join(' · '),
             // Its template and theme are copied for the space, whatever its starter says.
             startsAs: true,
+            counts: counts(design.views?.length ?? 0, design.recordTypes?.length ?? 0, design.workflows?.length ?? 0),
+            hue: nameHue(design.id),
+            origin: 'installed',
             bundleId: design.id,
             starter,
           },
         ];
       });
   return [...bundles, ...own, ...designs];
+}
+
+/** An entry's counts. */
+function counts(views: number, recordTypes: number, flows: number): SocialDnaEntry['counts'] {
+  return { views, recordTypes, flows };
 }
 
 /** Whether a starter gives a space a template of its own: one it carries, or one it names. */

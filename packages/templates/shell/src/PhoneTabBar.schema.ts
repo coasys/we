@@ -3,7 +3,10 @@ import type { SchemaNode, SchemaProp } from '@we/schema-shared';
 /** The bar's height: the band WE's app frame keeps free at the foot of a phone's window. */
 export const PHONE_TAB_BAR = 64;
 
-/** A count on a tab, drawn only when there is something to count; past 99 it says so. */
+/**
+ * A count on a tab, drawn only when there is something to count; past 99 it says so. In the
+ * notification colour, ringed in the bar's own, as the rail's counts are.
+ */
 const badge = (count: string): SchemaNode => ({
   type: '$if',
   props: {
@@ -12,14 +15,15 @@ const badge = (count: string): SchemaNode => ({
       type: 'we-text',
       props: {
         position: 'absolute',
-        top: '0',
+        top: '2px',
         left: '55%',
         px: '5px',
         minWidth: '18px',
         height: '18px',
         r: 'full',
-        bg: 'accent',
-        color: 'on-accent',
+        bg: 'danger',
+        color: 'on-danger',
+        ring: '0 0 0 2px var(--we-role-chrome)',
         fontSize: '50',
         fontWeight: 'semibold',
         lineHeight: '18px',
@@ -30,7 +34,7 @@ const badge = (count: string): SchemaNode => ({
   },
 });
 
-/** One tab: its icon over its name, filled while it is where the person is. */
+/** One tab: its icon over its name, in the accent while it is where the person is. */
 function tab(opts: { icon: string; label: string; active: string; onClick: SchemaProp; count?: string }): SchemaNode {
   return {
     type: 'we-button',
@@ -45,13 +49,13 @@ function tab(opts: { icon: string; label: string; active: string; onClick: Schem
     children: [
       {
         type: 'Column',
-        props: { position: 'relative', width: '100%', ax: 'center', ay: 'center', gap: '100', py: '200' },
+        props: { position: 'relative', width: '100%', ax: 'center', ay: 'center', gap: 'tight', py: 'item' },
         children: [
           {
             type: 'we-icon',
-            props: { name: opts.icon, size: 'md', weight: { $: `${opts.active} ? 'fill' : 'regular'` } },
+            props: { name: opts.icon, size: 'md' },
           },
-          { type: 'we-text', props: { fontSize: '100', fontWeight: 'medium' }, children: [opts.label] },
+          { type: 'we-text', props: { fontSize: '50', fontWeight: 'medium' }, children: [opts.label] },
           ...(opts.count ? [badge(opts.count)] : []),
         ],
       },
@@ -97,10 +101,12 @@ export const phoneTabBar: SchemaNode = {
           props: {
             condition: { $: 'weApp.messages.offered' },
             then: tab({
-              icon: 'chat-circle',
+              icon: 'chat-circle-dots',
               label: 'Messages',
               active: "shell.activeView == 'messages'",
-              count: '(weApp.messages.unread + count(weApp.messages.requests))',
+              // None where the person turned Messages off in their notifications.
+              count:
+                '(weApp.activity.preferences.inWe.messages == false ? 0 : weApp.messages.unread + count(weApp.messages.requests))',
               onClick: [{ $invoke: 'weApp.apps.deactivateApp' }, { $invoke: 'shell.openView', args: ['messages'] }],
             }),
           },

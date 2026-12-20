@@ -19,6 +19,17 @@ export { messagesTemplate } from './Messages.schema';
 export { PHONE_TAB_BAR, phoneTabBar } from './PhoneTabBar.schema';
 export { searchTemplate } from './Search.schema';
 export { installPrompt } from './InstallPrompt.schema';
+export { changeHostAction } from './AccountSettingsPages';
+export { creditsGate } from './CreditsGate.schema';
+export { hostCredits } from './HostSettings.schema';
+export {
+  hostedUsersSection,
+  hostingLocalState,
+  hostingSection,
+  pricesSection,
+  sendSection,
+  walletSection,
+} from './HostingSettings.schema';
 export { namePrompt } from './NamePrompt.schema';
 export { landingPageTemplate } from './about';
 export { marketplaceTemplate } from './marketplace';

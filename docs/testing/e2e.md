@@ -127,7 +127,8 @@ plain ES modules with hand-written types and no build step. Import a piece from 
 
 `startExecutor` starts a fresh executor that is **multi-user** by default, the way a hosted node runs.
 It has fresh data in a temp directory named `we-live-web-…`, free ports, and no bootstrap, proxy or
-mDNS. `mcp: true` turns on its MCP endpoint. Its `stop()` can be called more than once: it stops the
+mDNS. It runs in ad4m's `local` universe (`init --universe local` and `run --universe local`), whose
+seed needs no bootstrap store gateway, so a test reaches no deployed universe. `mcp: true` turns on its MCP endpoint. Its `stop()` can be called more than once: it stops the
 process, writes the log to `logFile` when one is given, and removes the data. An exit guard stops an
 executor that a crashed run left behind. `signUp` creates an account on it and returns that
 account's token and DID, with no email step. This is how every live test signs in, so what passes

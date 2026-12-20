@@ -67,7 +67,10 @@ describe('rows', () => {
 
     for (const size of ['xs', 'sm', 'md', 'lg', 'xl']) {
       const block = new RegExp(`:host\\(\\[size='${size}'\\]\\)\\s*\\{([^}]*)\\}`).exec(sheet)?.[1] ?? '';
-      expect(block, `size ${size}`).toContain(`--we-textarea-control-height: calc(var(--we-component-height-${size})`);
+      expect(block, `size ${size}`).toContain('--we-textarea-control-height:');
+      expect(block, `size ${size}`).toContain(`calc(var(--we-component-height-${size})`);
+      // The theme's height for this size goes ahead of the control height, as a select's does.
+      expect(block, `size ${size}`).toContain(`var(--we-theme-textarea-size-${size}-height`);
       // The theme's control-height offset travels with it, or a themed row drifts apart again.
       expect(block, `size ${size}`).toContain('--we-theme-control-height-offset');
     }
@@ -257,8 +260,8 @@ describe('the vertical padding', () => {
   it('is derived from the control height rather than pinned to one size', () => {
     const rule = css();
     expect(rule).toContain('--we-textarea-control-height');
-    // The line box, as 1em times the ratio — which is what avoids the `lh` unit.
-    expect(rule).toMatch(/1em\s*\*/);
+    // The line box, as the box's own leading: a ratio or a length, the theme's or the node's.
+    expect(rule).toMatch(/-\s*1lh/);
   });
 
   it('sets the horizontal half from the size too, not md for everybody', () => {

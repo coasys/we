@@ -275,6 +275,26 @@ export type {
   UnsupportedCapability,
 } from './runtimeAdmin';
 export type {
+  HostingAdminPort,
+  HostingBalance,
+  HostingEndpoint,
+  HostingHistory,
+  HostingJoinResult,
+  HostingLedgerEntry,
+  HostingLedgerPort,
+  HostingMeteredOperation,
+  HostingRate,
+  HostingServerSettings,
+  HostingSnapshot,
+  HostingUser,
+  HostingModel,
+  HostingProbeOptions,
+  HostingRefusal,
+  HostingSetupFacts,
+  HostingWallet,
+} from './hosting';
+export type { CreditAccount, CreditAccountReading, CreditRequestResult, CreditsPort } from './credits';
+export type {
   CreateOptions,
   IncludeExtras,
   IncludeOf,
@@ -378,7 +398,15 @@ export {
 } from './agreement';
 export type { CallPort, CallSessionOptions } from './call';
 export type { Letter, LetterboxCapabilities, LetterboxPort } from './letterbox';
-export { MasterKeptError, NO_IDENTITY_CAPABILITIES, THIS_COMPUTER_ID, UnlinkUncertainError } from './identity';
+export {
+  executorReason,
+  isNewerFormatError,
+  MasterKeptError,
+  NEWER_FORMAT_PREFIX,
+  NO_IDENTITY_CAPABILITIES,
+  THIS_COMPUTER_ID,
+  UnlinkUncertainError,
+} from './identity';
 export { SELF_PERSONS } from './persons';
 export {
   actionOf,
@@ -435,6 +463,7 @@ export type {
   KeyLogEvent,
   KeyLogFork,
   KeyLogHead,
+  KeyLogNewerFormat,
   KeyLogStoreBehind,
   KeyLogView,
   AddServerOutcome,

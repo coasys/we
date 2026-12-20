@@ -399,7 +399,7 @@ describe('the readouts the bar dropped', () => {
   it('is one menu line that turns the relay on or off, shown to everyone', () => {
     const item = routeRow();
     // Drawn like the menu's other lines: the same metrics, and done once chosen.
-    expect(props(item)).toMatchObject({ dismiss: true, px: '300', py: '100', gap: '200', fontSize: '200' });
+    expect(props(item)).toMatchObject({ dismiss: true, px: 'item', py: '100', gap: 'related', fontSize: '200' });
     // Choosing it asks the store for the other route.
     expect(props(item).onSelect).toEqual({
       $invoke: 'modules.call.switchTopology',

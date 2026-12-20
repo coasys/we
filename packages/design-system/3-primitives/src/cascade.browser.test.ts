@@ -29,7 +29,7 @@ const PAGE = `<!doctype html>
   /* No arrival fade, so a state is fully applied by the time it is read. Departures already snap. */
   :root { --we-theme-state-duration: 0s; }
   /* The few roles a check reads, since no theme is loaded: distinct, so no two states can agree by accident. */
-  :root { --we-ring-color: rgb(0, 90, 200); --we-role-border: rgb(200, 200, 200); --we-role-border-hover: rgb(150, 150, 150); }
+  :root { --we-ring-color: rgb(0, 90, 200); --we-role-border: rgb(200, 200, 200); --we-role-border-hover: rgb(150, 150, 150); --we-role-field-border: var(--we-role-border); --we-role-field-border-hover: var(--we-role-border-hover); }
   body { margin: 0; font: 14px sans-serif; }
   .surface { container: we-surface / inline-size; padding: 8px 0; }
 </style>
