@@ -1,6 +1,6 @@
 {
   "catalog": "core",
-  "version": "1.35.0",
+  "version": "1.37.0",
   "note": "The core catalog: every element a template may name and its props, the design-system props, token names, theme parameters and transitions. Generated from the design system’s declarations; the version is stepped by what changed. Do not edit.",
   "elements": {
     "AudioDisplay": {
@@ -838,7 +838,9 @@
         "href": { "type": "string" },
         "label": { "type": "string" },
         "rel": { "type": "string" },
-        "target": { "type": "string" }
+        "size": { "type": "string", "values": ["xs", "sm", "md", "lg", "xl", ""] },
+        "target": { "type": "string" },
+        "variant": { "type": "string" }
       }
     },
     "we-live-cursor": {
@@ -929,6 +931,7 @@
       "layers": ["layout", "visual", "flex", "typography", "state"],
       "props": {
         "disabled": { "type": "boolean" },
+        "invalid": { "type": "boolean" },
         "label": { "type": "string" },
         "max": { "type": "unknown" },
         "min": { "type": "number" },
@@ -1026,6 +1029,7 @@
       "props": {
         "disabled": { "type": "boolean" },
         "fit": { "type": "boolean" },
+        "invalid": { "type": "boolean" },
         "label": { "type": "string" },
         "name": { "type": "string" },
         "options": { "type": "string" },
@@ -1191,6 +1195,7 @@
       "props": {
         "autoGrow": { "type": "boolean" },
         "disabled": { "type": "boolean" },
+        "invalid": { "type": "boolean" },
         "label": { "type": "string" },
         "maxlength": { "type": "unknown" },
         "maxRows": { "type": "number" },

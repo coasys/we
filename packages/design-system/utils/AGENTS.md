@@ -148,7 +148,16 @@ Roles work anywhere a colour token does, including inside a border shorthand
 **A kind of card the design repeats** (a stat tile, a feature card) is a `Card` with `variant`, a name
 the theme gives under `components.card.variants`, and `size` reads `components.card.sizes`:
 `{ "type": "Card", "props": { "variant": "stat" } }`. The look lives in the theme; the template only
-names the kind.
+names the kind. Every component that takes a `variant` takes one the theme names the same way
+(`components.button.variants.pill`, drawn by `variant: 'pill'`), starting from its default look;
+`we-link` has no variants of its own, only the theme's, and a `size`.
+
+**Names the theme gives.** Beside the built-in roles a theme can name its own colours (`roles: { gutter:
+'#4d576a' }`) and its own type roles (`typeStyles: { kicker: { … } }`). Write them as you would a
+built-in name, dashed: `color: 'gutter'`, `border: '1px solid gutter'`, `we-text` with `variant:
+'kicker'`. Use one only where the theme the template is drawn under names it: under any other it
+draws nothing (a colour unset, the text as it was, a variant at the default look), and the validator
+warns where no theme in reach declares it. Prefer a built-in role wherever one means what you want.
 
 **A line between every two children** is `dividers` on the `Row`, `Column` or `Card` that holds
 them, never a `we-divider` between each pair or a `borderBottom` on each child, which an `$each`
@@ -406,7 +415,7 @@ min-content — so under it the long string still pushes its container wider tha
 
 `we-text` variants (set via the `variant` prop) bundle typography presets. Always pair with a semantic `tag` prop for correct HTML structure:
 body (300, tag: p/span), label (200 + medium, tag: span), footnote (100, tag: span), subheading (400 + medium, tag: h5/p), ingress (400 + lineHeight 1.6, tag: p), heading-sm (500 + bold, tag: h4), heading-md (600 + bold, tag: h3), heading-lg (700 + bold, tag: h2), heading-xl (800 + bold, tag: h1), display (900 + bold, tight leading — the hero line above every heading: a landing page's headline, a cover's title; tag: h1), overline (100, wide tracking, capitals — the name of a group or an eyebrow above a heading, tag: span).
-A variant is a type role, and the theme says how each role looks: its face, size, weight, leading, tracking, case and, when the theme gives one, its colour (`typeStyles.<role>.color`). So leave `color` off text that should take its role's colour, and set it only where this text means something its role does not (`color: 'text-muted'` on a footnote the theme leaves at the body colour).
+A variant is a type role, and the theme says how each role looks (any other name is a type role the theme names in `typeStyles`): its face, size, weight, leading, tracking, case and, when the theme gives one, its colour (`typeStyles.<role>.color`). So leave `color` off text that should take its role's colour, and set it only where this text means something its role does not (`color: 'text-muted'` on a footnote the theme leaves at the body colour).
 
 ### State
 

@@ -73,18 +73,32 @@ leave it unset; another role (`var(--we-role-page)`); a relative colour from one
 move. Foregrounds, fills on which no label reads, hover and pressed states and the elevation stack
 are corrected when the theme is applied — but only where they are left unset.
 
+**Naming a colour of the theme's own.** Any other name in `roles` is a colour the theme adds:
+`roles: { textStrong: '#2e2848', gutter: '#4d576a', wash: 'accent-50' }`, each a colour, a ramp position
+or another role by name. A template writes it, dashed, wherever it writes a role (`color: 'text-strong'`,
+`bg: 'wash'`, a border, a gradient stop, a ring, a shadow), and so do the theme's own component and type
+keys. It follows a `tone` where stated as a role; a name no theme around an element declares draws
+nothing there. Not a CSS colour word, a ramp position, or `gradient-…`.
+
 ### Type roles
 
 `typeStyles` sets how each kind of text looks: `heading`, `body`, `label`, `control`, `badge`, `overline`, `eyebrow`, `caption`, `footnote`, `title`, `code`. Each role takes
 `family`, `size`, `weight`, `letterSpacing`, `lineHeight`, `textTransform`, `stretch`, `fontStyle`, `color` — `color` is a role name. A role holds no defaults:
 each component keeps the value it had for any key the theme leaves unset.
 
+Any other name is a type role of the theme's own, with the same keys:
+`typeStyles: { kicker: { weight: 700, textTransform: 'uppercase', color: 'gutter' } }`, drawn by
+`we-text` with `variant: 'kicker'` and by a component's `type: 'kicker'`. Not a built-in role, one of
+`we-text`'s own variants, or a built-in role and a dash (`body-lg`).
+
 ### Components
 
 `components.<name>` and `components.<name>.variants.<variant>` take `height`, `radius`, `padding`, `gap`, `borderWidth`, `borderStyle`, `borderSides`, `iconSize`, `shadow`, `glass`, `type`, `fontFamily`, `fontSize`, `fontWeight`, `letterSpacing`, `lineHeight`, `textTransform`, `fontStyle`, `fill`, `text`, `border`.
 `<name>` is what the component registers: a primitive's tag without `we-` (`button`, `menu-item`),
 a component's own name (`card`, `icon-tile`); any such name is accepted, and one nothing reads does
-nothing. `type` names a type role; `fill`, `text` and `border` name colour
+nothing. A variant may be any name, on every component that takes one (`we-link` included): one of the
+theme's own starts from the component's default look and overrides only the keys it sets, and a
+template draws it as `variant: '<name>'`. `type` names a type role; `fill`, `text` and `border` name colour
 roles. `fill` may also be a gradient, one of the theme's (`'gradient-accent'`) or written out
 (`'linear-gradient(…)'`), drawn as the component's background image; a state's fill is a colour only.
 An explicit prop on an element still wins; then the variant, the component, the family, and
@@ -98,12 +112,14 @@ left out keeps WE's. An opacity step is thousandths (`'500'` is half), and a the
 A border-width step is hundredths of a pixel (`'200'` is 2px; `'100'` is the hairline, `borderWidth`), kept in `px`:
 `{ borderWidth: { '200': '1.75px' } }`.
 
-Either may also take the states `hover`, `active`, `focus`, `disabled` and `selected`, each with
+Either may also take the states `hover`, `active`, `focus`, `disabled`, `selected`, `checked` and `invalid`, each with
 `fill`, `text`, `border`, `borderWidth` and `shadow`:
 `button: { variants: { outline: { hover: { fill: 'accent', text: 'on-accent' } } } }`. They are read ahead of the change
 the component already makes in that state. Set for the whole component, `fill`, `text` and `shadow` also add one where it
 makes none: `tag: { hover: { shadow: 'sm' } }`. `selected` is the chosen tab, the current menu item, the tree row you are
 on and a toggle button that is on. The resting keys never reach it: `tab: { fill: 'chrome', selected: { fill: 'surface' } }`.
+`invalid` is a field whose value is wrong (`invalid` or `aria-invalid="true"` on an input, textarea, number input or
+select): its keys win at rest and under the pointer, focus keeps its ring: `input: { invalid: { border: 'danger' } }`.
 
 The type keys `fontFamily`, `fontSize`, `fontWeight`, `letterSpacing`, `lineHeight` and
 `textTransform` set one component's words without swapping its `type`, and win over it: `text: { variants: { ingress: { fontSize: '21px' } } }`.
@@ -265,7 +281,8 @@ but which mode is worn is the person's, and it applies over every theme, a space
   the space's content, and the sidebar and the app's own screens wear the person's theme — until they
   choose to let a space theme the whole window.
 - **Override a person's display needs.** Contrast, text size, density and motion are theirs.
-- **Invent a role or a component key.** The vocabulary is the registries; a new word is a code change.
+- **Invent a component key.** The keys are the registries; a new one is a code change. A theme names its own
+  colours, type roles and variants, which templates write by name.
 
 The long form — how a theme becomes CSS, where it reaches, how to extend the system — is
 `docs/architecture/theming.md`; writing one is `packages/design-system/2-themes/THEME_AUTHORING.md`.
