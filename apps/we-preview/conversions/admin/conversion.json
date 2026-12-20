@@ -1,7 +1,7 @@
 {
   "width": 1440,
   "height": 900,
-  "accepted": 436366,
+  "accepted": 436308,
   "acceptedBox": [32, 18, 2848, 1224],
   "residuals": [
     "The two checked rows are drawn in accent-soft (#e3ecfa) where the design tints them #eef4fd (about 242,000 px, the largest residual). The design has three tints of chosen: checked rows #eef4fd, the row open in the inspector #dce8fa (the selected role, through current), and the filter chips and bulk bar #e3ecfa. WE has a role for the current row (selected) and one for a soft accent fill, but none for rows that are checked as distinct from current.",

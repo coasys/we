@@ -1,7 +1,11 @@
 {
   "apps/we-preview/conversions/article/template.json": 1,
+  "apps/we-preview/conversions/calendar/template.json": 5,
+  "apps/we-preview/conversions/chat/template.json": 15,
   "apps/we-preview/conversions/dashboard/template.json": 1,
+  "apps/we-preview/conversions/kanban/template.json": 8,
   "apps/we-preview/conversions/magazine/template.json": 5,
+  "apps/we-preview/conversions/shop/template.json": 49,
   "packages/app-shell/src/shared/schemas/hostBuilt.ts": 2,
   "packages/app-shell/src/shared/schemas/shell/index.ts": 59,
   "packages/module-system/feed/src/Feed.schema.ts": 6,
