@@ -386,8 +386,8 @@ pointer, `selected` is the chosen row and `checked` a row ticked for a bulk acti
 `border`, `height` and `type` (the label role unless you swap it, `overline` for capitals) its cells
 inherit, and `variants.stripe.fill` is every other body row: zebra rows are a theme's to turn on,
 and a theme that sets no stripe fill draws none. `table-cell` is a cell: `padding` (a list row's
-`itemPaddingX`/`itemPaddingY` unless set) and the type keys; `borderStyle` with `borderSides: 'x'`
-rules the columns. Its borders collapse as a design's HTML table's do.
+`itemPaddingX`/`itemPaddingY` unless set) and the type keys, which set the body's cells (a header
+cell is set in its row's type and colour); `borderStyle` with `borderSides: 'x'` rules the columns. Its borders collapse as a design's HTML table's do.
 
 ```json
 {

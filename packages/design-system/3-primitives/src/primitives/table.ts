@@ -58,7 +58,7 @@
  */
 import type { DesignSystemProps } from '@we/design-types';
 import { type DSLayer, filterProps, getKeysForLayers, mergeProps } from '@we/design-utils';
-import { componentChain, type ComponentChosenState } from '@we/tokens';
+import { componentChain, type ComponentChosenState, componentThemeVar } from '@we/tokens';
 import { css, html, nothing, unsafeCSS } from 'lit';
 import { customElement, property } from 'lit/decorators.js';
 import { styleMap } from 'lit/directives/style-map.js';
@@ -384,6 +384,25 @@ const CELL_DEFAULTS: Partial<DesignSystemProps> = {
 /** A number reads down its column by its last digit. */
 const NUMERIC_DEFAULTS: Partial<DesignSystemProps> = { textAlign: 'end' };
 
+/*
+  The theme's keys for every cell (`components.table-cell.fontSize`, `.text`, and the role its `type`
+  names), unset in a header cell, so it is set in what its row gives it: the header row's type and
+  colour (`components.table-row.variants.header`). A cell's own props still win.
+*/
+const HEADER_CELL_INHERITS = [
+  'fontFamily',
+  'fontSize',
+  'fontWeight',
+  'letterSpacing',
+  'lineHeight',
+  'textTransform',
+  'fontStretch',
+  'fontStyle',
+  'text',
+]
+  .map((key) => `${componentThemeVar('table-cell', key)}: initial;`)
+  .join(' ');
+
 /* As a row's: no host box, and a cell sized by its column rather than by the generated 100%. */
 const CELL_STYLES = css`
   :host {
@@ -397,6 +416,10 @@ const CELL_STYLES = css`
   /* Figures of one width, so a column of numbers lines up digit under digit. */
   :host([numeric]) [part='base'] {
     font-variant-numeric: tabular-nums;
+  }
+  /* A header cell's words are its row's: the theme's type and colour for every cell are the body's. */
+  :host([header]) {
+    ${unsafeCSS(HEADER_CELL_INHERITS)}
   }
 `;
 

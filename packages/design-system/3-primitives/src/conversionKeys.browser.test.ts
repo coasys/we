@@ -473,3 +473,86 @@ describe('a shape', () => {
     ).toEqual([40, 10]);
   });
 });
+
+describe("a table's header row", () => {
+  const table =
+    '<we-table columns="auto auto"><we-table-row variant="header"><we-table-cell>Name</we-table-cell><we-table-cell>Owner</we-table-cell></we-table-row><we-table-row><we-table-cell>A</we-table-cell><we-table-cell>B</we-table-cell></we-table-row></we-table>';
+  const cell =
+    "const c = document.querySelector('we-table-cell'); const b = c.shadowRoot.querySelector('[part=base]'); return style(b, 'font-size', 'font-weight', 'text-transform', 'letter-spacing');";
+
+  it('sets its cells in the type role its variant names', async () => {
+    const theme = {
+      typeStyles: { eyebrow: { size: '9px', weight: 800, textTransform: 'uppercase', letterSpacing: '2px' } },
+      components: { 'table-row': { variants: { header: { type: 'eyebrow' } } } },
+    };
+    expect(await measure(table, theme, 'we-table', cell)).toEqual({
+      'font-size': '9px',
+      'font-weight': '800',
+      'text-transform': 'uppercase',
+      'letter-spacing': '2px',
+    });
+  });
+
+  it('reaches words set in we-text inside its cells', async () => {
+    const theme = {
+      typeStyles: { eyebrow: { size: '9px', weight: 800, textTransform: 'uppercase', letterSpacing: '2px' } },
+      components: { 'table-row': { variants: { header: { type: 'eyebrow', text: 'accent' } } } },
+    };
+    const markup = table.replace(
+      '<we-table-cell>Name</we-table-cell>',
+      '<we-table-cell><we-text>Name</we-text></we-table-cell>',
+    );
+    expect(
+      await measure(
+        markup,
+        theme,
+        'we-table',
+        "const t = document.querySelector('we-text'); const b = t.shadowRoot.querySelector('[part=base]'); return { ...style(b, 'font-size', 'font-weight', 'text-transform', 'letter-spacing', 'color'), accent: colour('var(--we-role-accent)') };",
+      ),
+    ).toMatchObject({
+      'font-size': '9px',
+      'font-weight': '800',
+      'text-transform': 'uppercase',
+      'letter-spacing': '2px',
+    });
+  });
+
+  it('sets its cells in its type over the type keys a theme gives every cell', async () => {
+    const theme = {
+      typeStyles: { eyebrow: { size: '9px', weight: 800, textTransform: 'uppercase', letterSpacing: '2px' } },
+      components: {
+        'table-row': { variants: { header: { type: 'eyebrow', text: 'accent' } } },
+        'table-cell': { fontSize: '11.5px', fontWeight: '400', text: '#3a362f' },
+      },
+    };
+    const got = await measure<Record<string, string>>(
+      table,
+      theme,
+      'we-table',
+      "const [h] = document.querySelectorAll('we-table-cell'); const b = (c) => c.shadowRoot.querySelector('[part=base]'); const body = document.querySelectorAll('we-table-cell')[2]; return { ...style(b(h), 'font-size', 'font-weight', 'text-transform', 'letter-spacing', 'color'), accent: colour('var(--we-role-accent)'), bodySize: style(b(body), 'font-size')['font-size'], bodyColour: style(b(body), 'color').color };",
+    );
+    expect(got).toMatchObject({
+      'font-size': '9px',
+      'font-weight': '800',
+      'text-transform': 'uppercase',
+      'letter-spacing': '2px',
+    });
+    expect(got.color).toBe(got.accent);
+    // A body cell keeps the theme's keys for cells.
+    expect(got.bodySize).toBe('11.5px');
+    expect(got.bodyColour).toBe('rgb(58, 54, 47)');
+  });
+
+  it("sets its cells in its variant's own type keys", async () => {
+    const theme = {
+      components: {
+        'table-row': { variants: { header: { fontSize: '10px', fontWeight: '700', textTransform: 'uppercase' } } },
+      },
+    };
+    expect(await measure(table, theme, 'we-table', cell)).toMatchObject({
+      'font-size': '10px',
+      'font-weight': '700',
+      'text-transform': 'uppercase',
+    });
+  });
+});
