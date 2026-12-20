@@ -146,7 +146,7 @@ const tabBar: SchemaNode = {
     px: '100',
     py: '100',
     bg: 'surface',
-    borderTop: '2px solid text',
+    borderTop: '200 solid text',
     mdUpProps: { display: 'none' },
   },
   children: [

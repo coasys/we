@@ -88,7 +88,7 @@ const cover: SchemaNode = withValue(
           px: cq(0.58),
           pt: cq(0.38),
           pb: cq(0.45),
-          border: '1.5px solid border-strong',
+          border: '150 solid border-strong',
           r: '350',
           bg: 'rgba(208, 208, 208, 0.79)',
         },
@@ -133,7 +133,7 @@ const cover: SchemaNode = withValue(
           pointerEvents: 'none',
         },
         children: [
-          micro([date('c.date')], { pl: '5px', borderLeft: '2px solid white' }),
+          micro([date('c.date')], { pl: '5px', borderLeft: '200 solid white' }),
           micro([{ $: '`${c.discipline.name} / Cover plate`' }]),
         ],
       },
@@ -789,7 +789,7 @@ const bandLink = (children: unknown[], onClick: SchemaProp): SchemaNode => ({
 
 const weekBand: SchemaNode = {
   type: 'Column',
-  props: { id: 'fn-week', borderTop: '2px solid text', pt: '300' },
+  props: { id: 'fn-week', borderTop: '200 solid text', pt: '300' },
   children: [
     deskHeading(
       'Week in review',
@@ -865,7 +865,7 @@ const weekBand: SchemaNode = {
 
 const articlesDesk: SchemaNode = {
   type: 'Column',
-  props: { borderTop: '2px solid text', pt: '250' },
+  props: { borderTop: '200 solid text', pt: '250' },
   children: [
     deskHeading('Articles', bandLink(['Browse records ↗'], goTo('~/archive'))),
     {
@@ -1066,7 +1066,7 @@ export const radarSix = (items: string): SchemaNode => ({
 
 const radarBand: SchemaNode = {
   type: 'Column',
-  props: { id: 'fn-radar', borderTop: '2px solid text', pt: '13px', pb: '1px' },
+  props: { id: 'fn-radar', borderTop: '200 solid text', pt: '13px', pb: '1px' },
   children: [deskHeading('On the radar', bandLink(['All dispatches ↗'], goTo('~/archive'))), radarSix(RADAR)],
 };
 

@@ -135,7 +135,7 @@ export const presentAvatar = (did: string, size = 'md'): SchemaNode => ({
         height: '10px',
         r: 'full',
         bg: 'success',
-        border: '2px solid surface',
+        border: '200 solid surface',
       }),
     ),
   ],

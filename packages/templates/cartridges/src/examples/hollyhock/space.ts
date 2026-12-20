@@ -116,7 +116,7 @@ const sidebar: SchemaNode = col(
   row(
     { ax: 'between', ay: 'end', mt: '-26px', px: '200' },
     col(
-      { width: '52px', height: '52px', r: '500', overflow: 'hidden', border: '3px solid chrome', flex: '0 0 auto' },
+      { width: '52px', height: '52px', r: '500', overflow: 'hidden', border: '300 solid chrome', flex: '0 0 auto' },
       spaceMark('600'),
     ),
     menu(

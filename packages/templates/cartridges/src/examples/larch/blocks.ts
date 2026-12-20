@@ -163,7 +163,7 @@ const front = (asked: string): SchemaNode =>
                       height: '62px',
                       gap: '3px',
                       p: '100',
-                      borderBottom: '6px solid accent-soft',
+                      borderBottom: '600 solid accent-soft',
                       mdUpProps: { height: '84px' },
                     }),
                     when(
@@ -382,7 +382,7 @@ const question: SchemaNode = each(
         "(asked.rejecters ?? []).map(d, { who: d, said: last(sortBy((proposal.responses ?? []).filter(r, r.author == d), 'createdAt')) })",
         'voice',
         row(
-          { gap: '300', borderLeft: '4px solid danger', pl: '400', py: '50', maxWidth: '520px' },
+          { gap: '300', borderLeft: '400 solid danger', pl: '400', py: '50', maxWidth: '520px' },
           col(
             { gap: '50', minWidth: '0', flex: '1' },
             strong(
@@ -782,7 +782,7 @@ export const book: Block = {
           width: '100%',
           gap: '350',
           py: '22px',
-          borderTop: '1.5px solid border-strong',
+          borderTop: '150 solid border-strong',
           mdUpProps: { gap: '600' },
         },
         display(
@@ -844,7 +844,7 @@ export const book: Block = {
     when(
       `answered(local.proposalsStatus) && count(${inState('Settled')}) == 0`,
       small(
-        { py: '450', fontSize: '300', borderTop: '1.5px solid border-strong' },
+        { py: '450', fontSize: '300', borderTop: '150 solid border-strong' },
         'The first thing the house settles will be written here as number one.',
       ),
     ),

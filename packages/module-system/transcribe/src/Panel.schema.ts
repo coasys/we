@@ -1128,7 +1128,7 @@ const suggestedChangesGroup: SchemaNode = {
                         bg: 'surface',
                         color: 'text',
                         // Amber, as a change is marked everywhere else — the accent is what selected means.
-                        borderLeft: '3px solid warning',
+                        borderLeft: '300 solid warning',
                         r: '300',
                         px: '300',
                         py: '300',
@@ -1432,7 +1432,7 @@ const proposals: SchemaNode = {
                                   props: {
                                     bg: 'surface',
                                     color: 'text',
-                                    borderLeft: '3px solid warning',
+                                    borderLeft: '300 solid warning',
                                     r: '300',
                                     px: '300',
                                     py: '300',
@@ -2387,7 +2387,7 @@ const extractedCard: SchemaNode = {
     bg: 'surface',
     color: 'text',
     // `we-alert`'s `accent` edge, in the role that says this one is settled.
-    borderLeft: '3px solid success',
+    borderLeft: '300 solid success',
     r: '300',
     px: '300',
     py: '300',
@@ -2418,7 +2418,7 @@ const recognisedCard: SchemaNode = {
   props: {
     bg: 'surface',
     color: 'text',
-    borderLeft: '3px solid border-strong',
+    borderLeft: '300 solid border-strong',
     r: '300',
     px: '300',
     py: '300',
@@ -2542,7 +2542,7 @@ const amendmentCard: SchemaNode = {
     bg: 'surface',
     color: 'text',
     // Green, as everything settled in this panel is — the same edge the accepted records wear.
-    borderLeft: '3px solid success',
+    borderLeft: '300 solid success',
     r: '300',
     px: '300',
     py: '300',

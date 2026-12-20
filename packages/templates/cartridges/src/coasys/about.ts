@@ -852,7 +852,7 @@ const appSection = section('app', { bgImage: APP_WASH }, [
         props: { flex: '1 1 300px', minWidth: '0', gap: '18px' },
         children: APP_POINTS.map((point) => ({
           type: 'Column',
-          props: { pl: '18px', borderLeft: '3px solid accent' },
+          props: { pl: '18px', borderLeft: '300 solid accent' },
           children: [
             {
               type: 'we-text',

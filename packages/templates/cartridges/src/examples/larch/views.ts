@@ -33,7 +33,7 @@ export const views = [
     'What the house is being asked, with a light for everybody who agrees, and the week below.',
     inside({ pt: '450', mdUpProps: { px: '700', pt: '650' } }, place(houseAnswers)),
     col(
-      { width: '100%', flex: '1', bg: 'surface-sunken', borderTop: '4px solid border-strong' },
+      { width: '100%', flex: '1', bg: 'surface-sunken', borderTop: '400 solid border-strong' },
       inside({ pt: '30px', pb: '850', mdUpProps: { px: '700', pt: '750', pb: '72px' } }, place(thisWeek)),
     ),
   ),

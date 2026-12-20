@@ -64,7 +64,7 @@ const legend: SchemaNode = {
     [
       ['passed', { bg: 'surface-sunken' }],
       ['played', { bg: 'accent' }],
-      ['now', { border: '2px solid blue' }],
+      ['now', { border: '200 solid blue' }],
     ] as const
   ).map(([label, swatch]) => ({
     type: 'Row',
@@ -126,7 +126,7 @@ const dayPlay: SchemaNode = {
           children: [
             {
               type: 'Column',
-              props: { gap: '50', py: '200', px: '300', my: '150', borderLeft: '4px solid accent', width: '100%' },
+              props: { gap: '50', py: '200', px: '300', my: '150', borderLeft: '400 solid accent', width: '100%' },
               children: [
                 // Words and pictures have no length: a run of only them is put in, not played.
                 text([{ $: `run.end > run.start ? (${FLOW}) + ' · ' + (${RUN_LENGTH}) : 'Put in, no length'` }], {
@@ -341,7 +341,7 @@ function pager(level: Level): SchemaNode | null {
       ),
       {
         type: 'we-text',
-        props: { fontSize: '250', fontWeight: '800', px: '18px', py: '9px', r: 'pill', border: '2px dashed text' },
+        props: { fontSize: '250', fontWeight: '800', px: '18px', py: '9px', r: 'pill', border: '200 dashed text' },
         children: [{ $: label }],
       },
       round('›', toLevel(level, `iso(time(${unit}.endIso) + ${halfway})`), `time(${unit}.endIso) > ${NOW_MS}`, 'Later'),

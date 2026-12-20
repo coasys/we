@@ -231,7 +231,7 @@ export const roundView: TemplateSchema & { id: string } = {
                     },
                     {
                       type: 'Column',
-                      props: { gap: '500', width: '100%', pl: '300', py: '200', borderLeft: '3px solid accent' },
+                      props: { gap: '500', width: '100%', pl: '300', py: '200', borderLeft: '300 solid accent' },
                       children: [{ type: '$each', props: { items: { $: TURNS }, as: 't' }, children: [turn('t')] }],
                     },
                     {

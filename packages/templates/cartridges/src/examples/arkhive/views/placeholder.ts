@@ -36,7 +36,7 @@ export function placeholderView(p: PlannedPage): TemplateSchema & { id: string }
         pencil([p.description], { fontSize: '350', maxWidth: '34rem' }),
         {
           type: 'Column',
-          props: { gap: '200', p: '400', border: '2px dashed border-strong', maxWidth: '34rem' },
+          props: { gap: '200', p: '400', border: '200 dashed border-strong', maxWidth: '34rem' },
           children: p.plan.map((line) => pencil([line])),
         },
       ]),

@@ -202,7 +202,7 @@ export const rota: Block = {
                         ax: 'center',
                         ay: 'center',
                         r: 'full',
-                        border: '1.5px dashed danger',
+                        border: '150 dashed danger',
                         hoverProps: { bg: 'danger-soft' },
                       },
                       icon('plus', { size: '400', weight: 'bold', color: 'danger-text' }),
@@ -281,7 +281,7 @@ export const shifts: Block = {
             each(
               `slice([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12], 0, ${short('shift')})`,
               'place',
-              row({ width: '32px', height: '32px', r: 'full', border: '1.5px dashed text-faint', flex: '0 0 auto' }),
+              row({ width: '32px', height: '32px', r: 'full', border: '150 dashed text-faint', flex: '0 0 auto' }),
             ),
           ),
           button(
@@ -327,7 +327,7 @@ export const turns: Block = {
                 ax: 'center',
                 ay: 'center',
                 r: 'full',
-                border: '1.5px dashed danger',
+                border: '150 dashed danger',
               },
               icon($("next.chore.icon ? next.chore.icon : 'broom'"), { size: '500', color: 'danger-text' }),
             ),

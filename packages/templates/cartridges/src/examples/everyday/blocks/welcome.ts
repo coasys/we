@@ -384,7 +384,7 @@ export const noticeBoard: Block = {
           gap: '200',
           p: '700',
           r: 'surface',
-          border: '1.5px dashed border',
+          border: '150 dashed border',
           textAlign: 'center',
         },
         row(

@@ -96,7 +96,7 @@ export function landedCaptures(o: LandedOptions): SchemaNode {
               px: '400',
               py: '200',
               bg: 'surface',
-              border: '2px solid text',
+              border: '200 solid text',
               r: '600',
             },
             children: [

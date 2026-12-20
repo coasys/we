@@ -1183,7 +1183,7 @@ export function messageGroup(message = 'message', prev = 'prev', room = 'navigat
       when(
         quoted,
         row(
-          { gap: '200', ay: 'center', pl: '300', borderLeft: '2px solid border-strong' },
+          { gap: '200', ay: 'center', pl: '300', borderLeft: '200 solid border-strong' },
           avatar(`${quoted}.author`, 'xxs'),
           t(
             { fontSize: '200', fontWeight: 'semibold', color: 'text-muted' },

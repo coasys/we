@@ -145,7 +145,7 @@ export function noticeRow(n = 'notice', unseen = `time(${n}.at) > ${SEEN}`): Sch
             r: 'full',
             ax: 'center',
             ay: 'center',
-            border: '2px solid surface',
+            border: '200 solid surface',
             bg: $(`${TONE}[${n}.kind]`),
           },
           icon($(`${LOOK}[${n}.kind]`), { size: '250', weight: 'bold', color: 'white' }),

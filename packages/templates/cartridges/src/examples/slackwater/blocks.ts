@@ -241,7 +241,7 @@ export const crossings: Block = {
       SEA,
       'sea',
       col(
-        { width: '100%', borderTop: '1.5px solid border-strong' },
+        { width: '100%', borderTop: '150 solid border-strong' },
         each(
           'count(sea.turns) ? sea.days : []',
           'day',
@@ -316,7 +316,7 @@ export const coming: Block = {
               { variant: 'solid', icon: $(`${I_AM} ? 'check' : 'hand-waving'`) },
             ),
             button('See the programme', invoke('navigation.navigate', '~/programme'), {
-              props: { bg: 'transparent', border: '1.5px solid border-strong' },
+              props: { bg: 'transparent', border: '150 solid border-strong' },
             }),
           ),
           when(
@@ -502,7 +502,7 @@ const sheet: SchemaNode = col(
       ),
     ),
     row(
-      { position: 'relative', width: '100%', height: '34px', borderBottom: '1.5px solid border-strong', pl: SIDE },
+      { position: 'relative', width: '100%', height: '34px', borderBottom: '150 solid border-strong', pl: SIDE },
       row(
         { position: 'relative', width: '100%' },
         each(

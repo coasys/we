@@ -74,7 +74,7 @@ const tools: SchemaNode = {
     gap: '300',
     wrap: true,
     p: fl(7, 0.65, 12),
-    border: '1.5px solid border-strong',
+    border: '150 solid border-strong',
     r: '250',
     bg: 'surface',
   },

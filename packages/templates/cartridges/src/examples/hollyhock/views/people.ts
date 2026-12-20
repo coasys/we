@@ -269,7 +269,7 @@ const profileBody: SchemaNode = each(
       row(
         { gap: '400', ay: 'end', mt: '-56px', wrap: true },
         col(
-          { r: 'full', border: '4px solid page', flex: '0 0 auto', bg: 'page' },
+          { r: 'full', border: '400 solid page', flex: '0 0 auto', bg: 'page' },
           {
             type: 'we-avatar',
             props: {

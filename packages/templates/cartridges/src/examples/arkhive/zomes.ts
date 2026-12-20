@@ -273,7 +273,7 @@ export const facedownPile = (width: string): SchemaNode => ({
         right: `${6 - d}px`,
         bottom: `${6 - d}px`,
         bg: 'surface',
-        border: '1.5px solid text',
+        border: '150 solid text',
       },
     })),
     {
@@ -282,7 +282,7 @@ export const facedownPile = (width: string): SchemaNode => ({
         position: 'relative',
         aspectRatio: '1 / 1.4142',
         bg: 'surface',
-        border: '2px solid text',
+        border: '200 solid text',
         ax: 'center',
         ay: 'center',
       },

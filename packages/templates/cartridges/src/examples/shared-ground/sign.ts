@@ -166,7 +166,7 @@ const errorLine: SchemaNode = {
     then: text([$('local.error')], {
       fontSize: '150',
       pl: '9px',
-      borderLeft: '2px solid currentColor',
+      borderLeft: '200 solid currentColor',
       color: 'inherit',
     }),
   },
@@ -272,7 +272,7 @@ function option(
               height: '19px',
               flexShrink: '0',
               r: mark === 'radio' ? 'full' : '2px',
-              border: '1.5px solid currentColor',
+              border: '150 solid currentColor',
               ax: 'center',
               ay: 'center',
             },

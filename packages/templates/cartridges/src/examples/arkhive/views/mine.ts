@@ -158,7 +158,7 @@ const heldCard: SchemaNode = {
             width: '56px',
             flex: '0 0 auto',
             aspectRatio: '1 / 1.4142',
-            border: '2px solid text',
+            border: '200 solid text',
             bg: 'surface',
             overflow: 'hidden',
           },

@@ -771,7 +771,7 @@ export function discussionSection(opts: DiscussionSectionOptions): SchemaNode {
                       p: '300',
                       r: 'surface',
                       bg: 'accent-soft',
-                      borderLeft: '3px solid accent',
+                      borderLeft: '300 solid accent',
                     },
                     children: replyBody('focused', 'false', opts, false),
                   },

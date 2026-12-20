@@ -400,7 +400,7 @@ function answer(as: string, depth: number): SchemaNode {
               when(
                 `count(${children}) > 0`,
                 col(
-                  { gap: '400', pl: '400', mt: '200', borderLeft: '2px solid border' },
+                  { gap: '400', pl: '400', mt: '200', borderLeft: '200 solid border' },
                   each(children, `r${depth + 1}`, answer(`r${depth + 1}`, depth + 1)),
                 ),
               ),

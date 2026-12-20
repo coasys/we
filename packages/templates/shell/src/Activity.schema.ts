@@ -141,7 +141,7 @@ export function activityRow(beside: boolean): SchemaNode {
                         condition: { $: 'item.text' },
                         then: {
                           type: 'Row',
-                          props: { borderLeft: '2px solid border-strong', pl: '300' },
+                          props: { borderLeft: '200 solid border-strong', pl: '300' },
                           children: [
                             text([{ $: 'item.text' }], {
                               fontSize: '200',
@@ -319,7 +319,7 @@ export function needRow(beside: boolean): SchemaNode {
                             condition: { $: "need.note != ''" },
                             then: {
                               type: 'Row',
-                              props: { borderLeft: '2px solid border-strong', pl: '300' },
+                              props: { borderLeft: '200 solid border-strong', pl: '300' },
                               children: [
                                 text([{ $: 'need.note' }], {
                                   fontSize: '200',

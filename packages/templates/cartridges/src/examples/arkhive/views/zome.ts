@@ -143,7 +143,7 @@ const askNote: SchemaNode = {
     condition: { $: `${H}.ask == true` },
     then: {
       type: 'Column',
-      props: { px: '400', py: '300', bg: 'blue-soft', borderLeft: '4px solid blue', alignSelf: 'stretch' },
+      props: { px: '400', py: '300', bg: 'blue-soft', borderLeft: '400 solid blue', alignSelf: 'stretch' },
       children: [
         {
           type: 'we-text',
@@ -306,7 +306,7 @@ const edit: SchemaNode = {
         condition: { $: 'local.editing' },
         then: {
           type: 'Column',
-          props: { gap: '300', p: '400', border: '2px solid text', bg: 'surface' },
+          props: { gap: '300', p: '400', border: '200 solid text', bg: 'surface' },
           children: [
             pencil(['Ask for a change. A teller takes it in, or sends it back.']),
             {
@@ -540,7 +540,7 @@ const voiceFace: SchemaNode = {
             bg: 'blue',
             ax: 'center',
             ay: 'center',
-            border: '2px solid text',
+            border: '200 solid text',
           },
           children: [icon('play', { weight: 'fill', color: 'white', name: { $: "local.playing ? 'stop' : 'play'" } })],
         },

@@ -350,7 +350,7 @@ const stateRow: SchemaNode = {
         r: '400',
         flexShrink: '0',
         bg: { $: stateFill('state') },
-        border: '2px solid border',
+        border: '200 solid border',
       },
     },
     {
