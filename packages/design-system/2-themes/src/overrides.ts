@@ -124,6 +124,12 @@ export interface ComponentOverride {
   iconSize?: string;
   /** A shadow token (`'sm'`…`'xl'`, `'glow'`) or `'none'`. */
   shadow?: string;
+  /**
+   * Frosted glass: what shows through the component blurred. A length (`'16px'`), backdrop filter
+   * functions (`'blur(8px) saturate(1.4)'`), or `'none'`. Give the component a translucent `fill` for
+   * the blur to show: `card: { glass: '16px', fill: 'rgb(255 255 255 / 0.6)' }`.
+   */
+  glass?: string;
   /** The component's face: `'heading'`, `'mono'`, `'base'`, or a stack. */
   fontFamily?: string;
   /** The component's text size: a font-size step (`'250'`) or a length. */

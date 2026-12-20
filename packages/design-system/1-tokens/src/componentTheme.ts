@@ -110,6 +110,7 @@ export const typeRoleVar = (role: TypeRole, key: TypeRoleKey): string => `--we-t
  * the component draws itself: `'dashed'`, and which sides it is on (`'bottom'`, `'x'`, `'top bottom'`).
  * The type keys (`fontSize`, `fontWeight`, `letterSpacing`, `lineHeight`, `textTransform`,
  * `fontFamily`) set one component's words where swapping its whole `type` role would say too much.
+ * `glass` frosts what shows through the component: a blur length, or backdrop filter functions.
  */
 export const COMPONENT_THEME_KEYS = [
   'height',
@@ -121,6 +122,7 @@ export const COMPONENT_THEME_KEYS = [
   'borderSides',
   'iconSize',
   'shadow',
+  'glass',
   'type',
   'fontFamily',
   'fontSize',

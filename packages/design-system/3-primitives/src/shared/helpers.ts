@@ -1056,6 +1056,14 @@ const THEMED_KEYS: ThemedKey[] = [
     // A resting ring is composed into the same property, so a component that has one keeps its own.
     explicit: (raw) => raw.shadow !== undefined || raw.ring !== undefined,
   },
+  // Frosted glass: what shows through a card, a sidebar or a panel, blurred as the theme says.
+  {
+    prop: 'backdropFilter',
+    suffix: 'backdrop-filter',
+    key: 'glass',
+    value: (p) => safeBackdropFilter(p.backdropFilter),
+    explicit: (raw) => raw.backdropFilter !== undefined,
+  },
   {
     prop: 'fontFamily',
     suffix: 'font-family',

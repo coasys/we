@@ -12,6 +12,7 @@ describe('themeProblems', () => {
       themeProblems({
         components: {
           button: { fill: 'accent', text: '#fff', radius: 'control', shadow: 'sm', hover: { fill: 'accent-hover' } },
+          card: { glass: '12px' },
           badge: { fill: 'gradient-accent', variants: { soft: { fill: 'radial-gradient(circle, red, blue)' } } },
           switch: { parts: { thumb: { fill: 'rgb(255 255 255)' }, track: { selected: { fill: 'success' } } } },
         },

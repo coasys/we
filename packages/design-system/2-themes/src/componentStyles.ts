@@ -9,7 +9,7 @@
  * one (`'semibold'`, `'300'`, `'pill'`), a role name for a colour, otherwise raw CSS. Unknown words
  * pass through as CSS, so `'600'` and `'0.02em'` work without a token.
  */
-import { resolveBorderWidth, resolveFontFamily } from '@we/design-utils';
+import { resolveBorderWidth, resolveFontFamily, safeBackdropFilter } from '@we/design-utils';
 import {
   animation,
   BORDER_SIDE_WORDS,
@@ -65,6 +65,18 @@ const has = (table: object, key: string) => Object.prototype.hasOwnProperty.call
  */
 export const LITERAL_COLOR =
   /^(#[0-9a-f]{3,8}$|(rgba?|hsla?|oklch|oklab|lab|lch|hwb|color|color-mix|var)\(|transparent$|currentcolor$)/i;
+/**
+ * Frosted glass as the backdrop filter it draws: a length is a blur (`'12px'` → `blur(12px)`), `'0'`
+ * and `'none'` are none, and filter functions (`'blur(8px) saturate(1.4)'`) are taken as written when
+ * they are safe. Anything else is no glass.
+ */
+export const glassValue = (value: string): string | undefined => {
+  const v = value.trim();
+  if (v === '0' || v === 'none') return 'none';
+  if (/^\d*\.?\d+(px|rem|em)$/.test(v)) return `blur(${v})`;
+  return safeBackdropFilter(v);
+};
+
 /**
  * A fill that is a gradient, as the image CSS draws: one of the theme's named gradients
  * (`'gradient-accent'`) or a gradient written out (`'linear-gradient(…)'`). Undefined for a colour.
@@ -295,6 +307,7 @@ function writeOverride(
   }
   set('iconSize', override.iconSize && resolveSize(override.iconSize));
   set('shadow', override.shadow && resolveShadow(override.shadow));
+  set('glass', override.glass ? glassValue(override.glass) : undefined);
   // A gradient fill is an image, written to its own variable (see `themeFillImage` in @we/primitives).
   const fillImage = override.fill ? gradientValue(override.fill) : undefined;
   if (fillImage) set('fillImage', fillImage);

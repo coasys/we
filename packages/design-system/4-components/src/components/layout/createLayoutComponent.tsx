@@ -123,6 +123,9 @@ const THEMED_STYLE: [props: string[], css: string, key: string][] = [
   [['gap'], 'gap', 'gap'],
   [['height'], 'height', 'height'],
   [['bg'], 'background-color', 'fill'],
+  // A gradient fill is an image, behind any the element draws; its own bg or image keeps it.
+  [['bg', 'bgImage'], 'background-image', 'fillImage'],
+  [['backdropFilter'], 'backdrop-filter', 'glass'],
   [['color'], 'color', 'text'],
   [['shadow', 'ring'], 'box-shadow', 'shadow'],
   // One component's words. Unset, each ends invalid, which is `inherit` for all of them.

@@ -12,7 +12,7 @@
  */
 import { animation, COMPONENT_THEME_STATES, radius, role, shadow, type ThemeScaleName } from '@we/tokens';
 
-import { gradientValue, LITERAL_COLOR, RADIUS_FAMILIES, scaleValue } from './componentStyles';
+import { glassValue, gradientValue, LITERAL_COLOR, RADIUS_FAMILIES, scaleValue } from './componentStyles';
 import type { ComponentOverride, ThemeOverrides } from './overrides';
 import { fetchesRemotely } from './sanitiseCss';
 import { isImageList } from './texture';
@@ -55,6 +55,11 @@ function checkComponent(
     out.push({ path: `${path}.radius`, problem: `"${override.radius}" is not a radius step, a family or a length` });
   if (override.shadow && !isShadow(override.shadow))
     out.push({ path: `${path}.shadow`, problem: `"${override.shadow}" is not a shadow step, glow, none or a shadow` });
+  if (override.glass && !glassValue(override.glass))
+    out.push({
+      path: `${path}.glass`,
+      problem: `"${override.glass}" is not a blur length, backdrop filter functions or none`,
+    });
   for (const state of COMPONENT_THEME_STATES) {
     const keys = override[state];
     if (!keys) continue;

@@ -52,6 +52,15 @@ describe('components', () => {
     expect(themeParametersToStyle({ polarity: 'light' })[name]).toBe('initial');
   });
 
+  it('writes glass as the backdrop filter it draws', () => {
+    const style = themeParametersToStyle({
+      components: { card: { glass: '16px' }, menu: { glass: 'blur(8px) saturate(1.4)' }, popover: { glass: 'none' } },
+    });
+    expect(style['--we-theme-card-glass']).toBe('blur(16px)');
+    expect(style['--we-theme-menu-glass']).toBe('blur(8px) saturate(1.4)');
+    expect(style['--we-theme-popover-glass']).toBe('none');
+  });
+
   // A gradient is an image: it rides its own variable, and the colour fill is left alone.
   it('writes a gradient fill as the component’s fill image', () => {
     const style = themeParametersToStyle({

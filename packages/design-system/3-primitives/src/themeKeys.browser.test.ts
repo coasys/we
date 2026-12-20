@@ -77,6 +77,15 @@ async function base(
 }
 
 describe('the smaller theme keys', () => {
+  // Glass per kind of surface: a theme frosts a component that has none, or changes a panel's own.
+  it('frosts a component the theme gives glass', async () => {
+    const filter = async (markup: string, vars: Record<string, string>) =>
+      (await base(markup, vars, ['backdrop-filter']))['backdrop-filter'];
+    expect(await filter('<we-badge>New</we-badge>', { '--we-theme-badge-glass': 'blur(10px)' })).toBe('blur(10px)');
+    expect(await filter('<we-badge>New</we-badge>', {})).toBe('none');
+    expect(await filter('<we-menu>x</we-menu>', { '--we-theme-menu-glass': 'blur(3px)' })).toBe('blur(3px)');
+  });
+
   // A gradient is an image: a theme fills a component or one variant with it, and an element's own
   // bg keeps its colour.
   it('fills a component or a variant with the theme’s gradient', async () => {
