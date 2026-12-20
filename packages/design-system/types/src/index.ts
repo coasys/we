@@ -57,7 +57,8 @@ export type FlexMainAxis = 'start' | 'center' | 'end' | 'between' | 'around' | '
 export type FlexCrossAxis = 'start' | 'center' | 'end' | 'stretch' | 'baseline';
 export type Position = 'static' | 'relative' | 'absolute' | 'fixed' | 'sticky';
 export type Overflow = 'visible' | 'hidden' | 'clip' | 'scroll' | 'auto' | 'overlay';
-export type TextAlign = 'left' | 'center' | 'right' | 'justify';
+/** `start` and `end` follow the writing direction: the left and right of a left-to-right page. */
+export type TextAlign = 'start' | 'end' | 'left' | 'center' | 'right' | 'justify';
 export type FontWeight = FontWeightToken | 'light' | 'normal' | 'bolder';
 /**
  * The CSS cursor keywords. Unlike spacing or colour, this isn't a design decision with a
@@ -381,6 +382,13 @@ export interface DesignSystemProps {
   scrollSnap?: string;
   /** Where this child stops a snapping scroller (`scroll-snap-align`): `'start'`, `'center'`, `'end'`. */
   scrollSnapAlign?: 'start' | 'center' | 'end' | 'none';
+  /**
+   * Where the element sits on its line or in its table row (`vertical-align`). For an inline
+   * element in running text (an inline-block badge, an icon beside a word), and for a
+   * `display: 'table-cell'` box, whose content `'middle'` centres in a row taller than it is.
+   * It does nothing in a flex or grid parent: there, `ay` on the parent or `alignSelf` says it.
+   */
+  verticalAlign?: 'baseline' | 'top' | 'middle' | 'bottom' | 'text-top' | 'text-bottom';
   /** `flex`: `1` (or `'1'`) to take the room left, `'0 0 240px'` for a fixed basis. */
   flex?: string | number;
   /**

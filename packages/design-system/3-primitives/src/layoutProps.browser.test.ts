@@ -136,4 +136,20 @@ describe('layout and text props on a primitive', () => {
     expect(s.t).toBe('x mandatory');
     expect(s.a).toBe('start');
   });
+
+  // An inline badge sits on its line's baseline unless it says otherwise; `top` lifts it to the top
+  // of a line box taller than it is. (A table cell's is the same property; Column, Row and Grid
+  // carry `display: 'table-cell'` on their own element, where it centres the cell's content.)
+  it('places an inline element on its line', async () => {
+    const offset = (extra: Record<string, string>) =>
+      draw<number>(
+        `<we-text ${p({ lineHeight: '60px' })}>x<we-badge ${p(extra)}>b</we-badge></we-text>`,
+        `box(kids[0]).top - box(base).top`,
+      );
+    // One after the other: each draw replaces the page.
+    const plain = await offset({});
+    const top = await offset({ verticalAlign: 'top' });
+    expect(plain).toBeGreaterThan(5);
+    expect(top).toBeLessThan(2);
+  });
 });

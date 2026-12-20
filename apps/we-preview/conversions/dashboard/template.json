@@ -335,7 +335,8 @@
                       "props": {
                         "display": "table-cell",
                         "pb": "300",
-                        "borderBottom": "1px solid border"
+                        "borderBottom": "1px solid border",
+                        "verticalAlign": "middle"
                       },
                       "children": [
                         {
@@ -353,7 +354,8 @@
                       "props": {
                         "display": "table-cell",
                         "pb": "300",
-                        "borderBottom": "1px solid border"
+                        "borderBottom": "1px solid border",
+                        "verticalAlign": "middle"
                       },
                       "children": [
                         {
@@ -371,7 +373,8 @@
                       "props": {
                         "display": "table-cell",
                         "pb": "300",
-                        "borderBottom": "1px solid border"
+                        "borderBottom": "1px solid border",
+                        "verticalAlign": "middle"
                       },
                       "children": [
                         {
@@ -390,7 +393,8 @@
                         "display": "table-cell",
                         "pb": "300",
                         "borderBottom": "1px solid border",
-                        "textAlign": "end"
+                        "textAlign": "end",
+                        "verticalAlign": "middle"
                       },
                       "children": [
                         {
@@ -416,7 +420,8 @@
                       "props": {
                         "display": "table-cell",
                         "py": "300",
-                        "borderBottom": "1px solid border"
+                        "borderBottom": "1px solid border",
+                        "verticalAlign": "middle"
                       },
                       "children": ["Harbor & Finch"]
                     },
@@ -425,7 +430,8 @@
                       "props": {
                         "display": "table-cell",
                         "py": "300",
-                        "borderBottom": "1px solid border"
+                        "borderBottom": "1px solid border",
+                        "verticalAlign": "middle"
                       },
                       "children": ["INV-2041"]
                     },
@@ -434,13 +440,15 @@
                       "props": {
                         "display": "table-cell",
                         "py": "300",
-                        "borderBottom": "1px solid border"
+                        "borderBottom": "1px solid border",
+                        "verticalAlign": "middle"
                       },
                       "children": [
                         {
                           "type": "we-badge",
                           "props": {
-                            "tone": "success"
+                            "tone": "success",
+                            "mt": "200"
                           },
                           "children": ["Paid"]
                         }
@@ -452,7 +460,8 @@
                         "display": "table-cell",
                         "py": "300",
                         "borderBottom": "1px solid border",
-                        "textAlign": "end"
+                        "textAlign": "end",
+                        "verticalAlign": "middle"
                       },
                       "children": [
                         {
@@ -477,7 +486,8 @@
                       "props": {
                         "display": "table-cell",
                         "py": "300",
-                        "borderBottom": "1px solid border"
+                        "borderBottom": "1px solid border",
+                        "verticalAlign": "middle"
                       },
                       "children": ["Northwind Studio"]
                     },
@@ -486,7 +496,8 @@
                       "props": {
                         "display": "table-cell",
                         "py": "300",
-                        "borderBottom": "1px solid border"
+                        "borderBottom": "1px solid border",
+                        "verticalAlign": "middle"
                       },
                       "children": ["INV-2040"]
                     },
@@ -495,13 +506,15 @@
                       "props": {
                         "display": "table-cell",
                         "py": "300",
-                        "borderBottom": "1px solid border"
+                        "borderBottom": "1px solid border",
+                        "verticalAlign": "middle"
                       },
                       "children": [
                         {
                           "type": "we-badge",
                           "props": {
-                            "tone": "danger"
+                            "tone": "danger",
+                            "mt": "200"
                           },
                           "children": ["Overdue"]
                         }
@@ -513,7 +526,8 @@
                         "display": "table-cell",
                         "py": "300",
                         "borderBottom": "1px solid border",
-                        "textAlign": "end"
+                        "textAlign": "end",
+                        "verticalAlign": "middle"
                       },
                       "children": [
                         {
@@ -538,7 +552,8 @@
                       "props": {
                         "display": "table-cell",
                         "py": "300",
-                        "borderBottom": "1px solid border"
+                        "borderBottom": "1px solid border",
+                        "verticalAlign": "middle"
                       },
                       "children": ["Pale Moon Bakery"]
                     },
@@ -547,7 +562,8 @@
                       "props": {
                         "display": "table-cell",
                         "py": "300",
-                        "borderBottom": "1px solid border"
+                        "borderBottom": "1px solid border",
+                        "verticalAlign": "middle"
                       },
                       "children": ["INV-2039"]
                     },
@@ -556,13 +572,15 @@
                       "props": {
                         "display": "table-cell",
                         "py": "300",
-                        "borderBottom": "1px solid border"
+                        "borderBottom": "1px solid border",
+                        "verticalAlign": "middle"
                       },
                       "children": [
                         {
                           "type": "we-badge",
                           "props": {
-                            "tone": "success"
+                            "tone": "success",
+                            "mt": "200"
                           },
                           "children": ["Paid"]
                         }
@@ -574,7 +592,8 @@
                         "display": "table-cell",
                         "py": "300",
                         "borderBottom": "1px solid border",
-                        "textAlign": "end"
+                        "textAlign": "end",
+                        "verticalAlign": "middle"
                       },
                       "children": [
                         {
@@ -598,7 +617,8 @@
                       "type": "Column",
                       "props": {
                         "display": "table-cell",
-                        "py": "300"
+                        "py": "300",
+                        "verticalAlign": "middle"
                       },
                       "children": ["Orbit Labs"]
                     },
@@ -606,7 +626,8 @@
                       "type": "Column",
                       "props": {
                         "display": "table-cell",
-                        "py": "300"
+                        "py": "300",
+                        "verticalAlign": "middle"
                       },
                       "children": ["INV-2038"]
                     },
@@ -614,13 +635,15 @@
                       "type": "Column",
                       "props": {
                         "display": "table-cell",
-                        "py": "300"
+                        "py": "300",
+                        "verticalAlign": "middle"
                       },
                       "children": [
                         {
                           "type": "we-badge",
                           "props": {
-                            "tone": "success"
+                            "tone": "success",
+                            "mt": "200"
                           },
                           "children": ["Paid"]
                         }
@@ -631,7 +654,8 @@
                       "props": {
                         "display": "table-cell",
                         "py": "300",
-                        "textAlign": "end"
+                        "textAlign": "end",
+                        "verticalAlign": "middle"
                       },
                       "children": [
                         {

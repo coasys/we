@@ -210,6 +210,7 @@ we-animated-icon, we-divider, we-icon, we-menu-group, we-popover, we-tooltip
 | gridArea | string | The named area it sits in (`'side'`), from the parent's `gridAreas`. Wins over `gridColumn` / `gridRow` |
 | scrollSnap | string | Snap scrolling on this scroll box (scroll-snap-type): `'x mandatory'`, `'y proximity'` |
 | scrollSnapAlign | "start" \| "center" \| "end" \| "none" | Where a child of a snapping box comes to rest |
+| verticalAlign | "baseline" \| "top" \| "middle" \| "bottom" \| "text-top" \| "text-bottom" | Where it sits on its line (an inline-block badge or icon in running text) or, on a `display: 'table-cell'` box, where its content sits in a taller row: `middle` centres it. Does nothing in a flex or grid parent; use `ay` / `alignSelf` there |
 | userSelect | "auto" \| "none" \| "text" \| "all" | Whether its text can be selected. `all` selects a code or an id in one click |
 | m | SpaceValue | Margin (all sides) |
 | mx | SpaceValue | Margin left + right |
@@ -354,9 +355,9 @@ pointer.
 
 | Prop | Type | Description |
 |------|------|-------------|
-| textAlign | "left" \| "center" \| "right" \| "justify" | Text alignment |
+| textAlign | "start" \| "end" \| "left" \| "center" \| "right" \| "justify" | Text alignment. `start` / `end` follow the writing direction |
 | fontFamily | "base" \| {css-font-family} | Font family token |
-| fontWeight | "regular" \| "medium" \| "semibold" \| "bold" (named tokens) or "100"–"900" (numeric) or "light" \| "normal" \| "bolder" (CSS pass-through) | Font weight |
+| fontWeight | "regular" \| "medium" \| "semibold" \| "bold" (named tokens) or "100"–"900" (numeric; any weight from "1" to "1000" for a variable font) or "light" \| "normal" \| "bolder" (CSS pass-through) | Font weight |
 | fontSize | "base" \| "100"–"1000" \| {css-length} | Font size token |
 | lineHeight | "none" \| "tight" \| "snug" \| "normal" \| "relaxed" \| "loose" | Line height token |
 | letterSpacing | "tighter" \| "tight" \| "normal" \| "wide" \| "wider" \| "widest" | Letter spacing token |

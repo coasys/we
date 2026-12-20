@@ -1177,6 +1177,11 @@ export const contextData: ContextData = {
         { name: 'gridArea', type: 'string', optional: true },
         { name: 'scrollSnap', type: 'string', optional: true },
         { name: 'scrollSnapAlign', type: '"none" | "start" | "center" | "end"', optional: true },
+        {
+          name: 'verticalAlign',
+          type: '"top" | "bottom" | "baseline" | "middle" | "text-top" | "text-bottom"',
+          optional: true,
+        },
         { name: 'userSelect', type: '"none" | "auto" | "text" | "all"', optional: true },
         { name: 'm', type: 'SpaceValue', optional: true },
         { name: 'mx', type: 'SpaceValue', optional: true },

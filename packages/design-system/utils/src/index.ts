@@ -24,6 +24,7 @@ export * from './color';
 export * from './colorValue';
 export * from './fileHold';
 export * from './hoverGroups';
+export * from './propValues';
 export * from './record';
 export * from './safeHref';
 export * from './saveFile';
@@ -101,6 +102,7 @@ export const layoutKeys = [
   'gridArea',
   'scrollSnap',
   'scrollSnapAlign',
+  'verticalAlign',
   'userSelect',
   ...marginKeys,
 ] as const;
@@ -1097,6 +1099,7 @@ export const HOST_LAYOUT_SPECS: PropSpec[] = [
   */
   ['grid-area', 'grid-area'],
   ['scroll-snap-align', 'scroll-snap-align'],
+  ['vertical-align', 'vertical-align'],
   ['flex', 'flex'],
   /*
     `flex-shrink` as well as `flex`, because they are not the same prop and the shorthand is not a
@@ -1684,6 +1687,7 @@ export function buildLayoutStyles(props: LayoutStyleProps, direction: 'row' | 'c
   if (placement) style['grid-area'] = placement;
   if (props.scrollSnap) style['scroll-snap-type'] = props.scrollSnap;
   if (props.scrollSnapAlign) style['scroll-snap-align'] = props.scrollSnapAlign;
+  if (props.verticalAlign) style['vertical-align'] = props.verticalAlign;
   if (props.overflow) style.overflow = props.overflow;
   if (props.overflowX) style['overflow-x'] = props.overflowX;
   if (props.overflowY) style['overflow-y'] = props.overflowY;

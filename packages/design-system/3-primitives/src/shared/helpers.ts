@@ -761,6 +761,7 @@ function updateCustomVars(
   setProperty(el, `${prefix}container-type`, props.containerUnits ? 'inline-size' : undefined);
   setProperty(el, `${prefix}grid-area`, gridPlacement(props));
   setProperty(el, `${prefix}scroll-snap-align`, props.scrollSnapAlign);
+  setProperty(el, `${prefix}vertical-align`, props.verticalAlign);
   setProperty(el, `${prefix}position`, props.position);
   /*
     Offsets resolve space tokens, exactly as margin, padding and gap do.

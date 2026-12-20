@@ -1302,3 +1302,38 @@ describe('$page', () => {
     expect(pageErrors(node)).toEqual([expect.stringContaining('belongs in a panel')]);
   });
 });
+
+describe('keyword props', () => {
+  it('takes the words a keyword prop knows, a CSS-wide keyword and a variable', () => {
+    for (const node of [
+      { type: 'Column', props: { display: 'table-cell', verticalAlign: 'middle' } },
+      { type: 'we-badge', props: { verticalAlign: 'text-bottom', position: 'inherit' } },
+      { type: 'Row', props: { hoverProps: { cursor: 'pointer' }, textAlign: 'var(--x)' } },
+    ] as SchemaNode[])
+      expect(messages(node, 'error'), JSON.stringify(node)).toEqual([]);
+  });
+
+  it('refuses a word it does not know, in a prop, a state bag or an expression', () => {
+    for (const node of [
+      { type: 'Column', props: { verticalAlign: 'center' } },
+      { type: 'we-badge', props: { position: 'nope' } },
+      { type: 'Row', props: { hoverProps: { cursor: 'hand' } } },
+      { type: 'Row', props: { textAlign: { $: "local.wide ? 'middle' : 'left'" } } },
+    ] as SchemaNode[])
+      expect(
+        messages(node, 'error').filter((m) => m.includes('is not a value of')),
+        JSON.stringify(node),
+      ).toHaveLength(1);
+  });
+});
+
+describe('keyword props that take more than their words', () => {
+  it('takes a variable weight, a logical alignment and an empty answer', () => {
+    for (const node of [
+      { type: 'we-text', props: { fontWeight: '480', textAlign: 'start' } },
+      { type: 'we-text', props: { fontWeight: { $: "local.on ? 'semibold' : ''" }, textAlign: 'end' } },
+    ] as SchemaNode[])
+      expect(messages(node, 'error'), JSON.stringify(node)).toEqual([]);
+    expect(messages({ type: 'we-text', props: { fontWeight: '1200' } }, 'error')).toHaveLength(1);
+  });
+});

@@ -101,7 +101,7 @@ const DS_PROP_OPTIONS: Record<string, string[]> = {
   letterSpacing: LETTER_SPACING,
   fontFamily: FONT_FAMILY,
   // enums
-  textAlign: ['left', 'center', 'right', 'justify'],
+  textAlign: ['start', 'end', 'left', 'center', 'right', 'justify'],
   textDecoration: ['underline', 'line-through', 'overline', 'none'],
   textTransform: ['uppercase', 'lowercase', 'capitalize', 'none'],
   whiteSpace: ['normal', 'nowrap', 'pre', 'pre-wrap', 'pre-line', 'break-spaces'],
@@ -125,6 +125,7 @@ const DS_PROP_OPTIONS: Record<string, string[]> = {
   textOverflow: ['clip', 'ellipsis'],
   userSelect: ['auto', 'none', 'text', 'all'],
   scrollSnapAlign: ['start', 'center', 'end', 'none'],
+  verticalAlign: ['baseline', 'top', 'middle', 'bottom', 'text-top', 'text-bottom'],
 };
 
 /**
@@ -159,7 +160,7 @@ const TYPE_ALIAS_OPTIONS: Record<string, string[]> = {
   Display: ['flex', 'block', 'inline', 'inline-block', 'grid', 'inline-flex'],
   Position: ['relative', 'absolute', 'fixed', 'sticky'],
   Overflow: ['hidden', 'auto', 'overlay'],
-  TextAlign: ['left', 'center', 'right', 'justify'],
+  TextAlign: ['start', 'end', 'left', 'center', 'right', 'justify'],
   TextDecoration: ['underline', 'line-through', 'overline', 'none'],
   TextTransform: ['uppercase', 'lowercase', 'capitalize', 'none'],
   Cursor: ['pointer', 'default', 'text', 'not-allowed'],
@@ -209,6 +210,7 @@ const EDITOR_LAYER_FOR_KEY: Record<string, PropLayer> = {
   gridRow: 'position',
   gridArea: 'position',
   scrollSnapAlign: 'position',
+  verticalAlign: 'position',
   /*
     Grouped with positioning rather than with `transform`, which lives under visual.
 

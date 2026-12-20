@@ -2,6 +2,7 @@ import { CORE_RECORD_NAMESPACE, moduleNamespace, operationIri } from '@we/backen
 import {
   BASE_CLASS_LAYERS,
   CSS_PROP_TO_VAR_SUFFIX,
+  DS_PROP_VALUES,
   getKeysForLayers,
   layerKeyMap,
   radiusKeys,
@@ -104,6 +105,12 @@ export type ValidationContext = {
   componentProps: Map<string, Set<string>>;
   componentPropTypes: Map<string, Map<string, string>>;
   componentPropAllowedValues: Map<string, Map<string, string[]>>;
+  /**
+   * The keyword props each component takes from the design system rather than declaring itself
+   * (`position`, `verticalAlign`, …), whose words `DS_PROP_VALUES` lists. A prop of the same name a
+   * component declares for itself is its own, and judged by its own type.
+   */
+  componentKeywordProps?: Map<string, Set<string>>;
   universalProps: Set<string>;
   storeNames: Set<string>;
   storeMembers: Map<string, Set<string>>;
@@ -479,6 +486,10 @@ export function buildValidationContext(data: ContextData): ValidationContext {
   const componentProps = new Map<string, Set<string>>();
   const componentPropTypes = new Map<string, Map<string, string>>();
   const componentPropAllowedValues = new Map<string, Map<string, string[]>>();
+  const componentKeywordProps = new Map<string, Set<string>>();
+  /** The design system's keyword props on a component, bar those it declares itself. */
+  const keywordPropsOf = (dsKeys: Iterable<string>, own: ReadonlySet<string>) =>
+    new Set([...dsKeys].filter((key) => key in DS_PROP_VALUES && !own.has(key)));
   const dsPropToLayer = new Map<string, string>();
 
   // Build dsPropToLayer reverse map
@@ -508,6 +519,7 @@ export function buildValidationContext(data: ContextData): ValidationContext {
     if (prim.superclass && BASE_CLASS_LAYERS[prim.superclass]) {
       const layers = BASE_CLASS_LAYERS[prim.superclass];
       const dsKeys = getKeysForLayers(layers);
+      componentKeywordProps.set(prim.tagName, keywordPropsOf(dsKeys, props));
       for (const key of dsKeys) {
         props.add(key);
         propTypes.set(key, DS_PROP_TYPE_OVERRIDES[key] ?? 'string');
@@ -556,6 +568,7 @@ export function buildValidationContext(data: ContextData): ValidationContext {
     if (comp.superclass && BASE_CLASS_LAYERS[comp.superclass]) {
       const layers = BASE_CLASS_LAYERS[comp.superclass];
       const dsKeys = getKeysForLayers(layers);
+      componentKeywordProps.set(comp.name, keywordPropsOf(dsKeys, props));
       for (const key of dsKeys) {
         props.add(key);
         propTypes.set(key, DS_PROP_TYPE_OVERRIDES[key] ?? 'string');
@@ -721,6 +734,7 @@ export function buildValidationContext(data: ContextData): ValidationContext {
     componentProps,
     componentPropTypes,
     componentPropAllowedValues,
+    componentKeywordProps,
     universalProps,
     storeNames,
     storeMembers,
@@ -2048,6 +2062,40 @@ function checkBorderWidthValue(propName: string, value: unknown, path: string, e
   });
 }
 
+/**
+ * A word a keyword prop of the design system does not know: `verticalAlign: 'center'`,
+ * `position: 'nope'`. The browser drops the declaration, so the element draws as if the prop were
+ * not there, with no sign why. Words an expression can answer are checked the same way.
+ */
+function checkKeywordValue(
+  propName: string,
+  value: unknown,
+  path: string,
+  keywordProps: ReadonlySet<string> | undefined,
+  errors: ValidationError[],
+): void {
+  if (!keywordProps?.has(propName)) return;
+  if (isExpressionToken(value)) {
+    for (const literal of new Set(literalAnswers(value.$)))
+      checkKeywordValue(propName, literal, path, keywordProps, errors);
+    return;
+  }
+  // An empty string is no value: `cond ? 'semibold' : ''` sets the weight or leaves it alone.
+  if (typeof value !== 'string' || value === '' || /^\s*var\(/.test(value) || CSS_KEYWORD_RE.test(value)) return;
+  // A variable font takes any weight from 1 to 1000, not only the hundreds.
+  if (propName === 'fontWeight' && /^\d{1,4}$/.test(value) && +value >= 1 && +value <= 1000) return;
+  const words: readonly string[] = DS_PROP_VALUES[propName as keyof typeof DS_PROP_VALUES];
+  if (words.includes(value)) return;
+  const near = suggest(value, words);
+  errors.push({
+    path,
+    message:
+      `"${value}" is not a value of ${propName}. ${near ? `Did you mean '${near}'? ` : ''}` +
+      `It takes ${words.map((w) => `'${w}'`).join(' | ')}.`,
+    severity: 'error',
+  });
+}
+
 // The ends, hidden and whole, are no step of the scale: a string of either is as good as the number.
 const OPACITY_ENDS = new Set(['0', '1']);
 
@@ -2366,12 +2414,15 @@ function checkProps(
     checkRadiusValue(propName, propValue, propPath, errors);
     checkOpacityValue(propName, propValue, propPath, errors);
     checkBorderWidthValue(propName, propValue, propPath, errors);
+    const keywordProps = ctx.componentKeywordProps?.get(componentType);
+    checkKeywordValue(propName, propValue, propPath, keywordProps, errors);
     if (PROP_BAGS.has(propName) && propValue && typeof propValue === 'object' && !isTokenObject(propValue)) {
       for (const [bagProp, bagValue] of Object.entries(propValue)) {
         checkSpaceValue(bagProp, bagValue, `${propPath}.${bagProp}`, errors);
         checkRadiusValue(bagProp, bagValue, `${propPath}.${bagProp}`, errors);
         checkOpacityValue(bagProp, bagValue, `${propPath}.${bagProp}`, errors);
         checkBorderWidthValue(bagProp, bagValue, `${propPath}.${bagProp}`, errors);
+        checkKeywordValue(bagProp, bagValue, `${propPath}.${bagProp}`, keywordProps, errors);
         const unread = unreadInBag(bagProp, propName, componentType, ctx);
         if (unread) errors.push({ path: `${propPath}.${bagProp}`, message: unread, severity: 'error' });
       }

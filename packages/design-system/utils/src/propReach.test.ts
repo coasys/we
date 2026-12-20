@@ -81,6 +81,7 @@ const SAMPLE: Record<string, unknown> = {
   gridArea: 'main',
   scrollSnap: 'x mandatory',
   scrollSnapAlign: 'start',
+  verticalAlign: 'middle',
   userSelect: 'none',
   m: '400',
   mx: '400',
