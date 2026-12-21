@@ -160,6 +160,7 @@ export {
   newThingChooser,
 } from './we/canvasCards.ts';
 export {
+  chosenMark,
   KIND_CARD_RULES,
   KIND_STYLES_QUERY,
   kindCardFill,

@@ -6,6 +6,7 @@
  * pnpm --filter @we/app-preview shoot -- --fixture discord
  * pnpm --filter @we/app-preview shoot -- --fixture discord --width 1280 --clip '[part="base"]'
  * pnpm --filter @we/app-preview shoot -- --target ~/discord.png --fixture discord
+ * pnpm --filter @we/app-preview shoot -- --target design.png --diff --fixture my-design
  * ```
  *
  * ## Why a script rather than an MCP browser server
@@ -29,12 +30,22 @@
  * looking: it samples the dominant colours to real hex, and it composites target beside render into
  * one image, which is far easier to judge than two files. Both run in the page on a canvas, because
  * the browser is already an image library and the box has neither ImageMagick nor `sharp`.
+ *
+ * ## When a pixel diff is right: `--diff`
+ *
+ * Converting a design is the case the argument above excludes: the fixture carries the design's own
+ * content, so the render should converge on the design pixel for pixel. `--diff` takes a target
+ * captured at the same viewport and scale, counts the pixels that differ (see `pixelDiff.mjs`) and
+ * writes `<stem>-diff.png`, the render with every differing pixel in magenta. A target of another
+ * size is refused rather than scaled, since scaling alone would make every edge differ.
  */
 import { mkdir, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { chromium } from 'playwright-core';
+
+import { diffImages } from './diffImages.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const OUT_DIR = resolve(here, '../shots');
@@ -57,6 +68,7 @@ function parseArgs(argv) {
     else if (flag === '--target') args.target = consume();
     else if (flag === '--base') args.base = consume();
     else if (flag === '--full') args.full = true;
+    else if (flag === '--diff') args.diff = true;
   }
   return args;
 }
@@ -110,6 +122,15 @@ async function shoot(fixtureId) {
     report.compare = resolve(OUT_DIR, `${stem}-compare.png`);
     report.targetPalette = analysis.targetPalette;
     report.renderPalette = analysis.renderPalette;
+    if (args.diff) {
+      const result = await diffImages(page, shotPath, targetPath);
+      report.diff = result.error ?? result;
+      if (result.image) {
+        report.diff.path = resolve(OUT_DIR, `${stem}-diff.png`);
+        await writeFile(report.diff.path, Buffer.from(result.image, 'base64'));
+        delete report.diff.image;
+      }
+    }
   }
 
   if (problems.length) report.problems = [...new Set(problems)].slice(0, 15);
@@ -218,6 +239,12 @@ for (const report of reports) {
     console.log(`  render  ${report.renderPalette.map((c) => `${c.hex} ${(c.share * 100).toFixed(0)}%`).join('  ')}`);
     console.log(`  compare ${report.compare}`);
   }
+  if (typeof report.diff === 'string') console.log(`  diff    refused: ${report.diff}`);
+  else if (report.diff)
+    console.log(
+      `  diff    ${report.diff.count} px (${(report.diff.share * 100).toFixed(2)}%)` +
+        (report.diff.box ? ` in [${report.diff.box.join(', ')}]  →  ${report.diff.path}` : ''),
+    );
   if (report.problems) {
     console.log('  problems:');
     for (const problem of report.problems) console.log(`    ${problem.slice(0, 160)}`);

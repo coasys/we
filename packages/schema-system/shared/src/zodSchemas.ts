@@ -1,4 +1,14 @@
-import { PALETTE_HUES, role, SURFACE_IMAGE_ROLES, TYPE_ROLES } from '@we/tokens';
+import { themeProblems } from '@we/themes/themeProblems';
+import {
+  COMPONENT_PART_KEYS,
+  COMPONENT_PARTS,
+  COMPONENT_SIZES,
+  HEADING_LEVEL_KEYS,
+  HEADING_LEVELS,
+  PALETTE_HUES,
+  SURFACE_IMAGE_ROLES,
+  THEME_SCALES,
+} from '@we/tokens';
 import { z } from 'zod';
 
 import { isMessageKey } from './messages';
@@ -35,47 +45,123 @@ const lazyRouteSchema = z.lazy(() => zRouteSchema);
 type LegacyThemeKey = 'multiplier' | 'subtractor' | 'primaryHue';
 const LEGACY_THEME_KEYS: ReadonlySet<string> = new Set<LegacyThemeKey>(['multiplier', 'subtractor', 'primaryHue']);
 
-const zTypeRole = z.enum(TYPE_ROLES);
+/*
+  A type role by name: a built-in one, or one the theme names in its typeStyles. Whether the name is
+  one a template could write, and whether a component's type names a role the theme has, is
+  themeProblems' to say, with where and why.
+*/
+const zTypeRoleName = z.string().regex(/^[a-zA-Z][a-zA-Z0-9-]*$/, 'a type role by name');
 const zTypeStyle = z
   .object({
     family: z.string().optional(),
-    size: z.string().optional(),
+    // One size, or one per size of the component drawing the role.
+    size: z.union([z.string(), z.partialRecord(z.enum(COMPONENT_SIZES), z.string())]).optional(),
     weight: z.union([z.string(), z.number()]).optional(),
     letterSpacing: z.string().optional(),
     lineHeight: z.string().optional(),
     textTransform: z.enum(['none', 'uppercase', 'lowercase', 'capitalize']).optional(),
     stretch: z.string().optional(),
+    fontStyle: z.enum(['normal', 'italic', 'oblique']).optional(),
+    textDecoration: z.enum(['none', 'underline', 'line-through', 'overline']).optional(),
     color: z.string().optional(),
+    levels: z
+      .partialRecord(
+        z.enum(HEADING_LEVELS),
+        z
+          .object(
+            Object.fromEntries(
+              HEADING_LEVEL_KEYS.map((key) => [key, z.union([z.string(), z.number()]).optional()]),
+            ) as Record<(typeof HEADING_LEVEL_KEYS)[number], z.ZodOptional<z.ZodUnion<[z.ZodString, z.ZodNumber]>>>,
+          )
+          .strict(),
+      )
+      .optional(),
   })
   .strict();
-// What a component override says about one state: the colours (COMPONENT_THEME_STATE_KEYS).
+// What a component override says about one state (COMPONENT_THEME_STATE_KEYS).
 const componentStateShape = {
   fill: z.string().optional(),
   text: z.string().optional(),
   border: z.string().optional(),
+  borderWidth: z.string().optional(),
+  shadow: z.string().optional(),
 };
+const zComponentState = z.object(componentStateShape).strict().optional();
 const componentOverrideShape = {
+  height: z.string().optional(),
+  minWidth: z.string().optional(),
   radius: z.string().optional(),
   padding: z.string().optional(),
   gap: z.string().optional(),
   borderWidth: z.string().optional(),
+  borderStyle: z.enum(['solid', 'dashed', 'dotted', 'double']).optional(),
+  fontFamily: z.string().optional(),
+  fontSize: z.string().optional(),
+  fontWeight: z.union([z.string(), z.number()]).optional(),
+  letterSpacing: z.string().optional(),
+  lineHeight: z.string().optional(),
+  textTransform: z.enum(['none', 'uppercase', 'lowercase', 'capitalize']).optional(),
+  fontStyle: z.enum(['normal', 'italic', 'oblique']).optional(),
+  textDecoration: z.enum(['none', 'underline', 'line-through', 'overline']).optional(),
+  borderSides: z
+    .string()
+    .regex(
+      /^(all|none|top|right|bottom|left|x|y)( (top|right|bottom|left|x|y))*$/,
+      'sides: all, none, top, right, bottom, left, x, y',
+    )
+    .optional(),
+  iconSize: z.string().optional(),
   shadow: z.string().optional(),
-  type: zTypeRole.optional(),
+  // Frosted glass: a blur length or backdrop filter functions.
+  glass: z.string().optional(),
+  type: zTypeRoleName.optional(),
   fill: z.string().optional(),
   text: z.string().optional(),
   border: z.string().optional(),
-  hover: z.object(componentStateShape).strict().optional(),
-  active: z.object(componentStateShape).strict().optional(),
+  hover: zComponentState,
+  active: zComponentState,
+  focus: zComponentState,
+  disabled: zComponentState,
+  selected: zComponentState,
+  checked: zComponentState,
+  invalid: zComponentState,
 };
+// One part's keys (COMPONENT_PART_KEYS), and the same keys when the component is on.
+const partKeysShape = Object.fromEntries(COMPONENT_PART_KEYS.map((key) => [key, z.string().optional()])) as Record<
+  (typeof COMPONENT_PART_KEYS)[number],
+  z.ZodOptional<z.ZodString>
+>;
+const zComponentPart = z.object({ ...partKeysShape, selected: z.object(partKeysShape).strict().optional() }).strict();
+const zComponentSizes = z.partialRecord(z.enum(COMPONENT_SIZES), z.object(componentOverrideShape).strict()).optional();
+const zComponentParts = z.record(z.string(), zComponentPart).optional();
+// A variant's keys, and its own sizes and parts, each ahead of the component's.
+const zComponentVariant = z
+  .object({ ...componentOverrideShape, sizes: zComponentSizes, parts: zComponentParts })
+  .strict();
 const zComponentOverride = z
   .object({
     ...componentOverrideShape,
-    variants: z.record(z.string().regex(/^[a-z][a-z0-9-]*$/), z.object(componentOverrideShape).strict()).optional(),
+    parts: zComponentParts,
+    variants: z.record(z.string().regex(/^[a-z][a-z0-9-]*$/), zComponentVariant).optional(),
+    sizes: zComponentSizes,
   })
   .strict();
 
-// Role names come from the token table the runtime resolves them against, not from a restated list.
-const zThemeRole = z.enum(Object.keys(role) as [keyof typeof role, ...(keyof typeof role)[]]);
+// A theme's own scales: a length per step, by scale. The steps are the token tables' own keys.
+const zThemeScales = z
+  .object(
+    Object.fromEntries(
+      Object.keys(THEME_SCALES).map((scale) => [scale, z.record(z.string(), z.string()).optional()]),
+    ) as Record<keyof typeof THEME_SCALES, z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodString>>>,
+  )
+  .strict();
+
+/*
+  The built-in roles, and any other name a template could write: a colour the theme names for itself.
+  `themeProblems` refuses a name a template could not write (a CSS colour, a ramp position) and a pin
+  that is no colour, with the reason.
+*/
+const zThemeRoles = z.record(z.string().regex(/^[a-zA-Z][a-zA-Z0-9-]*$/), z.string().optional());
 
 /** Every parameter a theme has, without its sides — what a side may hold, and the base of the whole. */
 const themeParameterShape = {
@@ -115,7 +201,7 @@ const themeParameterShape = {
   polarity: z.enum(['light', 'dark']).optional(),
   lightnessFloor: z.string().optional(),
   lightnessCeiling: z.string().optional(),
-  roles: z.partialRecord(zThemeRole, z.string()).optional(),
+  roles: zThemeRoles.optional(),
   fontFamily: z.string().optional(),
   headingFontFamily: z.string().optional(),
   monoFontFamily: z.string().optional(),
@@ -147,8 +233,90 @@ const themeParameterShape = {
   letterSpacing: z.string().optional(),
   lineHeight: z.string().optional(),
   fontScale: z.number().optional(),
-  typeStyles: z.partialRecord(zTypeRole, zTypeStyle).optional(),
-  components: z.record(z.string().regex(/^[a-z][a-z0-9-]*$/), zComponentOverride).optional(),
+  typeStyles: z.record(zTypeRoleName, zTypeStyle.optional()).optional(),
+  scales: zThemeScales.optional(),
+  motion: z
+    .object({
+      durations: z.partialRecord(z.enum(['100', '200', '300', '400', '500']), z.string()).optional(),
+      easings: z.partialRecord(z.enum(['standard', 'out', 'in']), z.string()).optional(),
+    })
+    .strict()
+    .optional(),
+  stateSteps: z
+    .object({ hover: z.number().min(0).max(0.3).optional(), active: z.number().min(0).max(0.3).optional() })
+    .strict()
+    .optional(),
+  // The theme's gradients by name; the name is the word after `gradient-` in `bg: 'gradient-<name>'`.
+  gradients: z.record(z.string(), z.string()).optional(),
+  scrollbar: z
+    .object({
+      width: z.string().optional(),
+      thumb: z.string().optional(),
+      thumbHover: z.string().optional(),
+      track: z.string().optional(),
+      radius: z.string().optional(),
+      inset: z.string().optional(),
+    })
+    .strict()
+    .optional(),
+  shadows: z
+    .object({
+      xs: z.string().optional(),
+      sm: z.string().optional(),
+      md: z.string().optional(),
+      lg: z.string().optional(),
+      xl: z.string().optional(),
+      xxl: z.string().optional(),
+      left: z.string().optional(),
+      right: z.string().optional(),
+      top: z.string().optional(),
+      bottom: z.string().optional(),
+      surface: z.string().optional(),
+    })
+    .strict()
+    .optional(),
+  components: z
+    .record(z.string().regex(/^[a-z][a-z0-9-]*$/), zComponentOverride)
+    .superRefine((components, ctx) => {
+      // A part, or a key of one, that its component does not read: written, it would do nothing.
+      const table = COMPONENT_PARTS as Record<
+        string,
+        Record<string, { keys: readonly string[]; selected: readonly string[] }>
+      >;
+      for (const [component, override] of Object.entries(components)) {
+        for (const [part, keys] of Object.entries(override.parts ?? {})) {
+          const known = table[component]?.[part];
+          if (!known) {
+            const parts = Object.keys(table[component] ?? {});
+            ctx.addIssue({
+              code: 'custom',
+              path: [component, 'parts', part],
+              message: parts.length
+                ? `${component} has no themeable part "${part}"; it has ${parts.join(', ')}`
+                : `${component} has no themeable parts`,
+            });
+            continue;
+          }
+          for (const key of Object.keys(keys)) {
+            if (key === 'selected') {
+              for (const on of Object.keys(keys.selected ?? {}))
+                if (!known.selected.includes(on))
+                  ctx.addIssue({
+                    code: 'custom',
+                    path: [component, 'parts', part, 'selected', on],
+                    message: `${component}'s ${part} takes ${known.selected.join(', ') || 'nothing'} when on`,
+                  });
+            } else if (!known.keys.includes(key))
+              ctx.addIssue({
+                code: 'custom',
+                path: [component, 'parts', part, key],
+                message: `${component}'s ${part} takes ${known.keys.join(', ')}`,
+              });
+          }
+        }
+      }
+    })
+    .optional(),
   controlRadius: z.string().optional(),
   surfaceRadius: z.string().optional(),
   inputRadius: z.string().optional(),
@@ -156,15 +324,35 @@ const themeParameterShape = {
   borderWidth: z.string().optional(),
   stateDuration: z.string().optional(),
   focusRingWidth: z.string().optional(),
+  focusRingOffset: z.string().optional(),
+  paragraphSpacing: z.string().optional(),
+  linkUnderlineOffset: z.string().optional(),
+  linkUnderlineThickness: z.string().optional(),
+  linkHoverUnderline: z.boolean().optional(),
+  proseLinkUnderline: z.boolean().optional(),
   controlPaddingX: z.string().optional(),
   controlGap: z.string().optional(),
   controlHeightOffset: z.string().optional(),
   surfacePadding: z.string().optional(),
   surfaceGap: z.string().optional(),
+  linesGap: z.string().optional(),
+  tightGap: z.string().optional(),
+  relatedGap: z.string().optional(),
+  peersGap: z.string().optional(),
+  groupGap: z.string().optional(),
+  regionGap: z.string().optional(),
+  itemRadius: z.string().optional(),
+  itemPaddingX: z.string().optional(),
+  itemPaddingY: z.string().optional(),
+  barPaddingX: z.string().optional(),
+  barPaddingY: z.string().optional(),
+  gutter: z.string().optional(),
   inputPadding: z.string().optional(),
   spacingScale: z.number().optional(),
+  radiusScale: z.number().min(0).optional(),
   disabledOpacity: z.number().optional(),
   iconWeight: z.enum(['thin', 'light', 'regular', 'bold', 'fill', 'duotone']).optional(),
+  iconTextScale: z.number().optional(),
   shadowIntensity: z.enum(['flat', 'subtle', 'elevated', 'dramatic']).optional(),
   glowIntensity: z.enum(['none', 'subtle', 'medium', 'strong']).optional(),
   surfaceOpacity: z.number().optional(),
@@ -192,7 +380,18 @@ const themeOverridesShape = {
   [K in keyof ThemeOverrides | LegacyThemeKey]-?: z.ZodType<(ThemeOverrides & Record<LegacyThemeKey, unknown>)[K]>;
 };
 
-const zThemeOverrides = z.object(themeOverridesShape).strict();
+/*
+  The schema says what a theme may hold; `themeProblems` says what in it would do nothing once it is
+  written: a colour word that names no role, a step without a unit, an image that would fetch. The
+  writer drops those quietly, so a theme with one converts and looks wrong with nothing saying why.
+*/
+const zThemeOverrides = z
+  .object(themeOverridesShape)
+  .strict()
+  .superRefine((theme, ctx) => {
+    for (const { path, problem } of themeProblems(theme))
+      ctx.addIssue({ code: 'custom', path: path.split('.'), message: `${path} ${problem}` });
+  });
 
 /** What a node's `theme` and a theme may set, by name: the core catalog's theme parameters. */
 export const THEME_PARAMETER_NAMES: readonly string[] = Object.keys(themeOverridesShape)
@@ -536,6 +735,21 @@ export const zTemplateMeta: z.ZodType<TemplateMeta> = z
     themeId: z.string().optional(),
     /** The themes this template is designed for, its default first. See `TemplateMeta.themeIds`. */
     themeIds: z.array(z.string()).optional(),
+    /** A sketch of the template's layout, drawn where templates are chosen. See `TemplateMeta.thumbnail`. */
+    thumbnail: z
+      .array(
+        z
+          .object({
+            x: z.number(),
+            y: z.number(),
+            width: z.number().nonnegative(),
+            height: z.number().nonnegative(),
+            rx: z.number().nonnegative().optional(),
+            fill: z.string().optional(),
+          })
+          .strict(),
+      )
+      .optional(),
     /** What a view can be handed. See `TemplateMeta.draws`. */
     draws: z
       .array(
@@ -645,8 +859,10 @@ export const zTemplateMeta: z.ZodType<TemplateMeta> = z
     settings: z.record(z.string(), z.record(z.string(), z.unknown())).optional(),
     /** Whether an app offers the space's assistant. See `TemplateMeta.offersAssistant`. */
     offersAssistant: z.boolean().optional(),
-    /** Whether an app has an inbox across the person's spaces. See `TemplateMeta.offersInbox`. */
-    offersInbox: z.boolean().optional(),
+    /** Whether an app has Activity across the person's spaces. See `TemplateMeta.offersActivity`. */
+    offersActivity: z.boolean().optional(),
+    /** Whether an app has Messages. See `TemplateMeta.offersMessages`. */
+    offersMessages: z.boolean().optional(),
     /**
      * The panels this interface has, and where each starts. See `TemplatePanel`.
      *

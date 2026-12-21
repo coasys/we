@@ -1280,12 +1280,14 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     // Appearance, so every template can name the app it is in — WE's own, or a bundle's brand.
     brand: state('appearance'),
     appTemplate: WIRING,
-    // The groups the app in use is drawn with, its own sign-in screen and its space gate: read by
-    // the host as it builds the bags, never by a template.
+    // The groups the app in use is drawn with, its own sign-in screen, space gate, space panel and
+    // create-space dialog: read by the host as it builds the bags, never by a template.
     appGrants: WIRING,
     grantsOf: WIRING,
     appBootScreen: WIRING,
     appSpaceGate: WIRING,
+    appSpacePanel: WIRING,
+    appCreateSpace: WIRING,
     // The overlay opens a bundle's page through this; a template opens one with `openView`.
     bundlePage: WIRING,
     operationLoading: state('appearance'),
@@ -1737,6 +1739,7 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     online: state('presence'),
     onlineHere: state('presence'),
     available: state('presence'),
+    availability: state('presence'),
     focusDepth: WIRING,
     setFocusDepth: WIRING,
     setAvailability: action('presence'),
@@ -1798,6 +1801,8 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     examples: state('library'),
     exampleDetails: state('library'),
     moduleParts: state('library'),
+    libraryViews: state('library'),
+    libraryModules: state('library'),
     packs: state('library'),
     addPack: WIRING,
     installExample: action('library'),
@@ -1856,7 +1861,7 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     What happened to the person in every space they are in. `chrome-only`: a space's template sees only
     the space it is in, and this is all of them at once — what was said to somebody, where, by whom.
   */
-  inboxStore: {
+  activityStore: {
     available: state('chrome-only'),
     // Read as the list's status (`STATUS_OF`), never by name.
     loaded: WIRING,
@@ -1864,6 +1869,53 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     unread: state('chrome-only'),
     markSeen: action('chrome-only'),
     openItem: action('chrome-only'),
+    needs: state('chrome-only'),
+    accept: action('chrome-only'),
+    decline: action('chrome-only'),
+    later: action('chrome-only'),
+    agree: action('chrome-only'),
+    against: action('chrome-only'),
+    reply: action('chrome-only'),
+    preferences: state('chrome-only'),
+    setPreference: action('chrome-only'),
+    spaceLevels: state('chrome-only'),
+    setSpaceLevel: action('chrome-only'),
+    muteSpace: action('chrome-only'),
+  },
+
+  /*
+    The person's conversations with people outside any space. `chrome-only` for Activity's reason, and
+    one more: what is said in them is nobody's business but the people in them, and a space's
+    template is somebody else's code.
+  */
+  messagesStore: {
+    offered: state('chrome-only'),
+    // The store's own gate; a template asks `offered`, and `supported` for why there is nothing.
+    available: WIRING,
+    supported: state('chrome-only'),
+    // Read as the list's status (`STATUS_OF`), never by name.
+    loaded: WIRING,
+    conversations: state('chrome-only'),
+    requests: state('chrome-only'),
+    unread: state('chrome-only'),
+    people: state('chrome-only'),
+    sharedSpaces: state('chrome-only'),
+    current: state('chrome-only'),
+    currentConversation: state('chrome-only'),
+    lines: state('chrome-only'),
+    open: action('chrome-only'),
+    close: action('chrome-only'),
+    startDirect: action('chrome-only'),
+    start: action('chrome-only'),
+    send: action('chrome-only'),
+    edit: action('chrome-only'),
+    remove: action('chrome-only'),
+    react: action('chrome-only'),
+    accept: action('chrome-only'),
+    decline: action('chrome-only'),
+    block: action('chrome-only'),
+    unblock: action('chrome-only'),
+    refreshPeople: action('chrome-only'),
   },
 
   /*
@@ -2280,7 +2332,16 @@ export const CONTRACT_HOMES: Readonly<Record<string, Readonly<Record<string, rea
     ],
   },
   presence: {
-    presenceStore: ['available', 'peers', 'online', 'onlineHere', 'setAvailability', 'setActivity', 'clearActivity'],
+    presenceStore: [
+      'available',
+      'peers',
+      'online',
+      'onlineHere',
+      'availability',
+      'setAvailability',
+      'setActivity',
+      'clearActivity',
+    ],
   },
   identity: {
     profileStore: ['ownProfile', 'profiles', 'updateOwnProfile', 'setOwnProfileImage', 'updateOwnLocation'],
@@ -2490,6 +2551,8 @@ export const WE_APP_HOMES: Readonly<Record<string, Readonly<Record<string, reado
       'examples',
       'exampleDetails',
       'moduleParts',
+      'libraryViews',
+      'libraryModules',
       'packs',
       'installExample',
     ],
@@ -2605,8 +2668,53 @@ export const WE_APP_HOMES: Readonly<Record<string, Readonly<Record<string, reado
       'toggleVisualPanel',
     ],
   },
-  'weApp.inbox': {
-    inboxStore: ['available', 'items', 'unread', 'markSeen', 'openItem'],
+  'weApp.activity': {
+    activityStore: [
+      'available',
+      'items',
+      'unread',
+      'markSeen',
+      'openItem',
+      'needs',
+      'accept',
+      'decline',
+      'later',
+      'agree',
+      'against',
+      'reply',
+      'preferences',
+      'setPreference',
+      'spaceLevels',
+      'setSpaceLevel',
+      'muteSpace',
+    ],
+  },
+  'weApp.messages': {
+    messagesStore: [
+      'offered',
+      'supported',
+      'conversations',
+      'requests',
+      'unread',
+      'people',
+      'sharedSpaces',
+      'current',
+      'currentConversation',
+      'lines',
+      'open',
+      'close',
+      'startDirect',
+      'start',
+      'send',
+      'edit',
+      'remove',
+      'react',
+      'accept',
+      'decline',
+      'block',
+      'unblock',
+      'refreshPeople',
+    ],
   },
   'weApp.keys': {
     identityStore: [
@@ -3138,7 +3246,8 @@ export const STATUS_OF: ReadonlyMap<string, readonly [store: string, flag: strin
         'entitiesLoaded',
       ],
       [['workflows.list', 'workflows.details'], 'workflowStore', 'listRead'],
-      [['weApp.inbox.items'], 'inboxStore', 'loaded'],
+      [['weApp.activity.items', 'weApp.activity.needs'], 'activityStore', 'loaded'],
+      [['weApp.messages.conversations', 'weApp.messages.requests'], 'messagesStore', 'loaded'],
       [['weApp.keys.status'], 'identityStore', 'statusLoaded'],
       [['weApp.keys.keyLog'], 'identityStore', 'keyLogLoaded'],
       [['weApp.devices.devices'], 'deviceStore', 'devicesLoaded'],

@@ -61,20 +61,19 @@
     cursor: pointer;
     border-radius: var(--we-radius-400);
     font-size: var(--we-font-size-300);
-    transition: background 0.1s ease;
+    transition: background var(--we-transition-100) var(--we-ease-standard);
     position: relative;
 
     &:hover {
       background: var(--we-role-surface-hover);
     }
 
-    &--selected {
-      background: var(--we-role-accent);
-      color: var(--we-role-on-accent);
-
-      &:hover {
-        background: var(--we-role-accent-hover);
-      }
+    // The chosen day in the role for what has been chosen, as we-date-picker draws it: the two
+    // day grids disagreed (accent here, selected there).
+    &--selected,
+    &--selected:hover {
+      background: var(--we-role-selected);
+      color: var(--we-role-on-selected);
     }
 
     &--today {

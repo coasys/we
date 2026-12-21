@@ -45,12 +45,15 @@ import {
   treeRow,
 } from '@we/template-kit';
 import {
+  activityTemplate,
   assistantHeader,
   bootScreen,
   bundlePrompt,
   createSpaceModal,
   hostModeTemplate,
   landingPageTemplate,
+  messagesTemplate,
+  phoneTabBar,
   safeModeBanner,
   settingsTemplate,
   sidebar,
@@ -2634,7 +2637,7 @@ const createSpaceShared = (): Scenario => ({
           id: 'Qm-server',
           name: 'server-link-language',
           kind: 'server',
-          servers: ['https://link.ad4m.dev', 'https://link-staging.ad4m.dev'],
+          servers: ['https://links.example.org', 'https://link-staging.coasys.app'],
         },
         { id: 'Qm-p2p', name: 'perspective-diff-sync', kind: 'peer-to-peer' },
       ]),
@@ -2652,6 +2655,196 @@ const createSpaceShared = (): Scenario => ({
     datasetStore: { globalDataset: null, globalSpaceConfigured: false },
   },
 });
+
+/** Activity with one of each kind across two spaces, two of them new. */
+const activityRows = (): Scenario => {
+  const row = (id: string, kind: string, author: string, at: string, more: Record<string, unknown> = {}) => ({
+    id,
+    kind,
+    author,
+    at,
+    text: '',
+    about: '',
+    opens: `record-${id}`,
+    spaceId: 'space-a',
+    spaceName: 'Larch House',
+    spaceAvatar: '',
+    isNew: false,
+    today: false,
+    ...more,
+  });
+  return {
+    node: { type: 'Column', props: { width: '100%', height: '800px' }, children: [activityTemplate as SchemaNode] },
+    tables: {},
+    stores: {
+      activityStore: {
+        available: true,
+        loaded: true,
+        unread: 0,
+        items: [
+          row('m1', 'mention', 'did:key:ade', '2026-12-18T09:00:00Z', {
+            text: '@Iris can you add the Harlow quote to the decision?',
+            isNew: true,
+            today: true,
+          }),
+          row('r1', 'reply', 'did:key:mei', '2026-12-18T08:00:00Z', {
+            text: 'I can bring the long ladder',
+            about: 'Work day tools',
+            spaceId: 'space-b',
+            spaceName: 'Everyday',
+            isNew: true,
+            today: true,
+          }),
+          row('reactions:p1', 'reaction', 'did:key:tomas', '2026-12-17T18:00:00Z', {
+            about: 'House agreement — draft 3',
+            others: 2,
+          }),
+          row('g1', 'going', 'did:key:priya', '2026-12-17T12:00:00Z', { about: 'Summer party' }),
+        ],
+        openItem: async (id: string) => void document.body.setAttribute('data-opened', id),
+        markSeen: async () => {},
+      },
+      profileStore: {
+        profiles: [
+          { did: 'did:key:ade', name: 'Ade Bello', avatar: '' },
+          { did: 'did:key:mei', name: 'Mei Chen', avatar: '' },
+          { did: 'did:key:tomas', name: 'Tomás Vidal', avatar: '' },
+          { did: 'did:key:priya', name: 'Priya Nair', avatar: '' },
+        ],
+      },
+    },
+  };
+};
+
+/** Messages with one conversation open, its lines from both sides, and a request waiting. */
+const messagesOpen = (): Scenario => {
+  const ME = 'did:key:iris';
+  const conversation = (key: string, other: string, lastText: string, more: Record<string, unknown> = {}) => ({
+    key,
+    title: '',
+    members: [ME, other],
+    others: [other],
+    state: 'joined',
+    lastAt: '2026-12-18T09:00:00Z',
+    lastSentAt: '2026-12-18T09:00:00Z',
+    lastText,
+    lastFrom: other,
+    lastFromMe: false,
+    unread: false,
+    unreadCount: 0,
+    ...more,
+  });
+  const ade = conversation('k1', 'did:key:ade', 'I will bring the long ladder');
+  const mark =
+    (name: string) =>
+    (...args: unknown[]) => {
+      document.body.setAttribute(`data-${name}`, JSON.stringify(args));
+      return Promise.resolve();
+    };
+  return {
+    node: { type: 'Column', props: { width: '100%', height: '800px' }, children: [messagesTemplate as SchemaNode] },
+    tables: {},
+    stores: {
+      messagesStore: {
+        offered: true,
+        supported: true,
+        loaded: true,
+        unread: 1,
+        conversations: [ade, conversation('k2', 'did:key:mei', 'See you Saturday', { unread: true, unreadCount: 2 })],
+        requests: [conversation('k3', 'did:key:marta', 'Is the seed swap open to anyone?', { state: 'request' })],
+        people: ['did:key:ade', 'did:key:mei'],
+        sharedSpaces: { 'did:key:ade': [], 'did:key:mei': [] },
+        current: 'k1',
+        currentConversation: ade,
+        lines: [
+          {
+            key: 'l1',
+            from: 'did:key:ade',
+            mine: false,
+            text: 'Are you coming on Saturday?',
+            sentAt: '2026-12-18T08:00:00Z',
+            edited: false,
+            deleted: false,
+            failed: false,
+            reactions: [{ emoji: '🎉', count: 1, mine: true }],
+            newDay: true,
+            firstOfRun: true,
+            lastOfRun: true,
+          },
+          {
+            key: 'l2',
+            from: ME,
+            mine: true,
+            text: 'Yes, at ten',
+            sentAt: '2026-12-18T08:30:00Z',
+            edited: true,
+            deleted: false,
+            failed: false,
+            reactions: [],
+            newDay: false,
+            firstOfRun: true,
+            lastOfRun: true,
+          },
+          {
+            key: 'l3',
+            from: 'did:key:ade',
+            mine: false,
+            text: 'I will bring the long ladder',
+            sentAt: '2026-12-18T09:00:00Z',
+            edited: false,
+            deleted: false,
+            failed: false,
+            reactions: [],
+            newDay: false,
+            firstOfRun: true,
+            lastOfRun: true,
+          },
+        ],
+        open: mark('opened'),
+        close: mark('closed'),
+        send: mark('sent'),
+        accept: mark('accepted'),
+        decline: mark('declined'),
+        block: mark('blocked'),
+        react: mark('reacted'),
+        edit: mark('edited'),
+        remove: mark('removed'),
+        startDirect: mark('started'),
+        start: mark('started'),
+        refreshPeople: () => Promise.resolve(),
+      },
+      profileStore: {
+        profiles: [
+          { did: 'did:key:ade', name: 'Ade Bello', avatar: '' },
+          { did: 'did:key:mei', name: 'Mei Chen', avatar: '' },
+          { did: 'did:key:marta', name: 'Marta Quill', avatar: '' },
+        ],
+      },
+    },
+  };
+};
+
+/** The phone's tabs over a page, with messages and activity waiting; `scale` 1 is an app with neither. */
+const phoneTabs = (scale?: number): Scenario => {
+  const bare = scale === 1;
+  const mark =
+    (name: string) =>
+    (...args: unknown[]) => {
+      document.body.setAttribute(`data-${name}`, JSON.stringify(args));
+      return Promise.resolve();
+    };
+  return {
+    node: { type: 'Column', props: { width: '100%', height: '100vh', position: 'relative' }, children: [phoneTabBar] },
+    tables: {},
+    stores: {
+      layoutStore: { narrowWindow: true, chromeCovered: false },
+      shellStore: { activeView: 'messages', openView: mark('view'), closeView: mark('closed') },
+      appStore: { deactivateApp: () => Promise.resolve() },
+      messagesStore: { offered: !bare, unread: 2, requests: [{ key: 'k3' }] },
+      activityStore: { available: !bare, unread: 120, markSeen: mark('seen') },
+    },
+  };
+};
 
 /** The space settings at Vocabulary, with the social DNAs this space can have: one set up, one to add. */
 const spaceVocabularyBundles = (): Scenario => ({
@@ -3379,6 +3572,33 @@ const gridAlign = (): Scenario => ({
   tables: {},
 });
 
+/**
+ * A row that is a hover group, with a member that shows only while the row is under the pointer,
+ * and a row that is the current one of a list, in the theme's selected roles.
+ */
+const groupAndCurrent = (): Scenario => ({
+  node: {
+    type: 'Column',
+    props: { width: '400px', p: '400', gap: '400', bg: 'page' },
+    children: [
+      {
+        type: 'Row',
+        props: { 'data-probe': 'group', hoverGroup: true, p: '500', gap: '200' },
+        children: [
+          {
+            type: 'Row',
+            props: { 'data-probe': 'member', opacity: '0', groupHoverProps: { opacity: '1' } },
+            children: ['Reply'],
+          },
+        ],
+      },
+      { type: 'Row', props: { 'data-probe': 'current', current: true, p: '200' }, children: ['Chosen'] },
+      { type: 'Row', props: { 'data-probe': 'plain', p: '200' }, children: ['Not chosen'] },
+    ],
+  },
+  tables: {},
+});
+
 const borderWithHover = (): Scenario => ({
   node: {
     type: 'Column',
@@ -3401,6 +3621,44 @@ const borderWithHover = (): Scenario => ({
           hoverProps: { border: '2px solid danger' },
         },
         children: ['A border when lit'],
+      },
+    ],
+  },
+  tables: {},
+});
+
+/**
+ * Cards drawn in a theme that styles `components.card`: its border, its words and its hover, with a
+ * card inside a card to show a lit card does not light the one it holds, beside an unthemed card.
+ */
+const cardTheme = (): Scenario => ({
+  node: {
+    type: 'Column',
+    props: { width: '400px', p: '400', gap: '400', bg: 'page' },
+    children: [
+      { type: 'Card', props: { 'data-probe': 'plain', bg: 'surface' }, children: ['Unthemed'] },
+      {
+        type: 'Column',
+        theme: {
+          components: {
+            card: {
+              border: 'danger',
+              borderWidth: '3px',
+              borderStyle: 'dashed',
+              borderSides: 'bottom',
+              fontSize: '13px',
+              textTransform: 'uppercase',
+              hover: { fill: '#102030', border: 'accent' },
+            },
+          },
+        },
+        children: [
+          {
+            type: 'Card',
+            props: { 'data-probe': 'outer', bg: 'surface' },
+            children: [{ type: 'Card', props: { 'data-probe': 'inner', bg: 'surface' }, children: ['Inner'] }],
+          },
+        ],
       },
     ],
   },
@@ -6047,6 +6305,8 @@ export const scenarios: Record<string, (scale?: number) => Scenario> = {
   'viewSlot:community': () => viewSlotScenario('community'),
   'viewSlot:unfit': () => viewSlotScenario('unfit'),
   'border:with-hover': borderWithHover,
+  'state:group-current': groupAndCurrent,
+  'card:theme': cardTheme,
   'grid:align': gridAlign,
   'library:part-previews': partPreviews,
   'hover:keeps-tier': hoverKeepsTier,
@@ -6074,6 +6334,9 @@ export const scenarios: Record<string, (scale?: number) => Scenario> = {
   'bundle:prompt': bundleInstallPrompt,
   'safe-mode:leaving': safeModeLeaving,
   'space:create-shared': createSpaceShared,
+  'activity:rows': activityRows,
+  'messages:open': messagesOpen,
+  'phone:tabs': phoneTabs,
   'space:vocabulary-bundles': spaceVocabularyBundles,
   'coasys:tree-dna-plus': coasysTreeDnaPlus,
   'bundle:update-asks-more': bundleUpdatePrompt({

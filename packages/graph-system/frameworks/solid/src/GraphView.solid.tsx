@@ -915,6 +915,22 @@ export function GraphView(props: GraphViewProps) {
     if (reason === 'positions' || reason === 'graph') follow.moved();
   });
 
+  /*
+    The kinds of node on the graph, reported when they change — what a key beside the graph lists. Only
+    on a change to what the graph holds, and only when the set differs, so a map that grows by three
+    more of the same kinds says nothing.
+  */
+  let typesShown = '';
+  // eslint-disable-next-line solid/reactivity -- the engine calls this on each change; props are read then
+  engine.subscribe((reason) => {
+    if (reason !== 'graph' || !props.onTypesChange) return;
+    const types = [...new Set([...engine.store.nodes()].map((node) => node.type))].sort();
+    const key = types.join('\n');
+    if (key === typesShown) return;
+    typesShown = key;
+    props.onTypesChange({ types });
+  });
+
   /**
    * The marks a host wants drawn, split into the two questions the render asks separately.
    *
@@ -4380,6 +4396,12 @@ export function GraphView(props: GraphViewProps) {
                   '--node-border': color(entry.visual.borderColor, 'transparent'),
                   '--node-border-width': `${entry.visual.borderWidth ?? 0}px`,
                   '--node-border-style': entry.visual.borderStyle ?? 'solid',
+                  ...(entry.visual.ring
+                    ? {
+                        '--node-ring': color(entry.visual.ring, 'accent'),
+                        '--node-ring-width': `${entry.visual.ringWidth ?? 2}px`,
+                      }
+                    : {}),
                   '--node-radius': nodeRadius(entry.visual),
                   '--node-clip': nodeClip(entry.visual),
                   '--node-inset': nodeInset(entry.visual),

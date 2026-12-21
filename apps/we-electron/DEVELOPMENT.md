@@ -220,15 +220,15 @@ ad4m-custody --locked`) and cached by commit in `~/.cache/we/ad4m-custody/<commi
   `identityWindow.js` refuses any other step, and a step that names a device or a request without
   one.
 
-The network names the identity store, not WE: the executor's bootstrap seed carries it, and the
-seed's store serves the app with no configuration. A build belongs to one network, fixed when it is
-built (`WE_NETWORK`): staging builds are "WE Staging" (`appId` `.staging`, its own `userData`, and the
-executor's `~/.ad4m-staging`: `main.js` passes the network of `seed-runtime.json` to the sidecar as
-`--network`), a production release has the plain names, and a development build (`WE_NETWORK` unset:
+The universe names the identity store, not WE: the executor's bootstrap seed carries it, and the
+seed's store serves the app with no configuration. A build belongs to one universe, fixed when it is
+built (`WE_UNIVERSE`): staging builds are "WE Staging" (`appId` `.staging`, its own `userData`, and the
+executor's `~/.ad4m-staging`: `main.js` passes the universe of `seed-runtime.json` to the sidecar as
+`--universe`), a production release has the plain names, and a development build (`WE_UNIVERSE` unset:
 `electron:dev`, a package built locally) is "WE Dev" with `.dev` and `~/.ad4m-dev`. The packaged app serves
 its UI on `launcherPort` of `seed-runtime.json`: 9080 production, 9081 staging, 9082 development (the
 address is also the renderer's localStorage origin; a taken port is logged by name). On Linux
-`electron-builder.config.js` sets `desktopName` per network too (`extraMetadata`), so the launcher entry
+`electron-builder.config.js` sets `desktopName` per universe too (`extraMetadata`), so the launcher entry
 and WM_CLASS differ. Custody goes the other way: staging keeps the
 custody folder `coasys/custody` and the plain keychain names of the builds made before the split (they
 were staging builds), and production has `coasys-production/custody` and `production:`-named items. A production build refuses

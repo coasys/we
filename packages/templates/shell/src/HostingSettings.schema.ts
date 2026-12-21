@@ -35,13 +35,13 @@ const pre = (content: string | ExpressionToken): SchemaNode => ({
 });
 export const row = (children: SchemaNode[]): SchemaNode => ({
   type: 'Row',
-  props: { gap: '200', wrap: true },
+  props: { gap: 'related', wrap: true },
   children,
 });
 /** A page's heading: the same title and one muted line as Profile, Security and Devices. */
 export const heading = (title: string, blurb: string | ExpressionToken): SchemaNode => ({
   type: 'Column',
-  props: { gap: '100' },
+  props: { gap: 'tight' },
   children: [
     { type: 'we-text', props: { variant: 'heading-sm', tag: 'h2' }, children: [title] },
     { type: 'we-text', props: { variant: 'body', color: 'text-muted' }, children: [blurb] },
@@ -76,7 +76,7 @@ export const card = (
 /** A row with a rule around it, for a record in a list: the shape of the Developer switches. */
 export const listRow = (children: SchemaNode[]): SchemaNode => ({
   type: 'Row',
-  props: { gap: '300', ay: 'center', ax: 'between', wrap: true, p: '300', r: '300', border: '1px solid border' },
+  props: { gap: 'peers', ay: 'center', ax: 'between', wrap: true, p: '300', r: '300', border: '1px solid border' },
   children,
 });
 export function button(
@@ -330,7 +330,7 @@ export const hostedUsersSection: SchemaNode = {
 /** The switch row, in the shape of the Developer page's switches. */
 const enableRow: SchemaNode = {
   type: 'Row',
-  props: { gap: '300', ay: 'center', ax: 'between', p: '300', r: '300', border: '1px solid border' },
+  props: { gap: 'peers', ay: 'center', ax: 'between', p: '300', r: '300', border: '1px solid border' },
   children: [
     stack(
       [
@@ -385,7 +385,7 @@ const enableCard: SchemaNode = card('', [
 /** Which decisions are made, each with a way back. Buttons keep the "✓ … · edit" labels. */
 const summary: SchemaNode = {
   type: 'Row',
-  props: { gap: '100', wrap: true },
+  props: { gap: 'tight', wrap: true },
   children: [
     when(
       "weApp.runtime.hostingWizard.step != 'mode' && weApp.runtime.hostingFreeAccess",
@@ -517,7 +517,7 @@ const listing: SchemaNode = stack([
 /** The listing is its own part of the step: a rule above it separates it from the connection check. */
 const listingPart: SchemaNode = {
   type: 'Column',
-  props: { gap: '300', pt: '400', borderTop: '1px solid border' },
+  props: { gap: 'peers', pt: '400', borderTop: '1px solid border' },
   children: [listing],
 };
 

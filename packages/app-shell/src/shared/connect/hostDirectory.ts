@@ -1,7 +1,7 @@
 /**
  * The hosts a person can pick from, and the address of one they type.
  *
- * The list is the hosting index's (`GET {index}/hosts`; the index the seed names for the build's network,
+ * The list is the hosting index's (`GET {index}/hosts`; the index the seed names for the build's universe,
  * `defaultHostingIndex()`). It is a public read: it
  * needs no backend and no identity, so a person with nothing connected yet can read it. When the index
  * does not answer, the list says so ({@link HostDirectory} `offline`) and the address a person types
@@ -12,7 +12,7 @@
  *
  * Neutral: the network and the clock are passed in (`fetch`, `timers`), like the stores'.
  */
-import { hostingIndexUnit } from '../hosting/network';
+import { hostingIndexUnit } from '../hosting/universe';
 import type { PlatformTimers } from '../platform/port';
 
 /** One rate a host charges, in the index's unit (the seed's `hostingIndexUnit`). */

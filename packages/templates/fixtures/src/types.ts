@@ -198,6 +198,12 @@ export interface Fixture {
      * `spaceSettings.currentSpace.calendars.<id>`.
      */
     calendars?: Record<string, unknown>;
+    /**
+     * The colour the community chose for each kind, by kind (`Space.typeStyles`, as the workshop's
+     * key writes them): a palette hue such as `'purple'`, or a CSS colour. A kind left out is drawn
+     * in its own hue.
+     */
+    typeStyles?: Record<string, string>;
   };
   agents: FixtureAgent[];
   signalTypes?: FixtureSignalType[];

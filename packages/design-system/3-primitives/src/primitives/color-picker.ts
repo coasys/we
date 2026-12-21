@@ -90,7 +90,7 @@ const styles = css`
     border: 2px solid var(--we-role-border);
     cursor: pointer;
     box-sizing: border-box;
-    transition: border-color var(--we-transition-200, 150ms) ease;
+    transition: border-color var(--we-transition-200, 150ms) var(--we-ease-standard);
   }
 
   [part='preview']:hover {
@@ -219,7 +219,7 @@ const styles = css`
     cursor: pointer;
     border: 2px solid transparent;
     box-sizing: border-box;
-    transition: border-color var(--we-transition-200, 150ms) ease;
+    transition: border-color var(--we-transition-200, 150ms) var(--we-ease-standard);
   }
 
   [part~='token'] {

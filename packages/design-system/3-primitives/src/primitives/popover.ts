@@ -72,8 +72,28 @@ export default class Popover extends LayoutElement {
     if (this.triggerElement) this.triggerElement.addEventListener('click', () => (this.open = !this.open));
     this.addEventListener('keydown', this._onKeyDown);
     this.addEventListener(POPOVER_DISMISS, this._onDismiss);
+    this.addEventListener('click', this._onPress);
     warnAboutBoxlessLayoutProps(this, 'we-popover');
   }
+
+  /**
+   * A press inside the panel on something marked `data-popover-dismiss` closes it, after the press
+   * has done what it does.
+   *
+   * `POPOVER_DISMISS` is how a control says it is finished, and `we-menu-item` raises it; a panel
+   * that is not a menu — a quick look at a list, whose rows each go somewhere — has buttons that go
+   * somewhere and buttons that answer where they are, and only the first kind should take the panel
+   * with them. The mark is how a template says which: opt-in, so a panel nobody marks behaves as it
+   * always did.
+   */
+  private _onPress = (e: Event) => {
+    if (!this.open) return;
+    const path = e.composedPath();
+    const inPanel =
+      path.includes(this.popoverElement) || path.some((el) => el instanceof Element && el.slot === 'content');
+    if (inPanel && path.some((el) => el instanceof Element && el.hasAttribute('data-popover-dismiss')))
+      this.open = false;
+  };
 
   /**
    * The browser saying this panel opened or closed — and nothing else that calls itself `toggle`.

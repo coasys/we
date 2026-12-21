@@ -16,6 +16,7 @@ import type { EphemeralPort } from './ephemeral';
 import type { IdentityPort } from './identity';
 import type { InterpretationPort } from './interpretation';
 import type { LanguageModelPort } from './languageModel';
+import type { LetterboxPort } from './letterbox';
 import type { AgentSessionPort, DatasetLifecyclePort } from './lifecycle';
 import type { LivePool, LivePoolTimers } from './livePool';
 import type { EntityManifest } from './manifest';
@@ -359,6 +360,12 @@ export interface BackendPorts {
    * stored in a form it no longer reads. See {@link RecordUpgradePort}.
    */
   recordUpgrade?: RecordUpgradePort;
+  /**
+   * Small messages for one person, held until they come online: what direct messages travel in.
+   * Optional: absent, there are no direct messages here and Messages says so. See
+   * {@link LetterboxPort}.
+   */
+  letterbox?: LetterboxPort;
 }
 
 /** What a dataset holds in an earlier form: what an upgrade would change, or did. */

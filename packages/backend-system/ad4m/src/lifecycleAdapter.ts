@@ -28,19 +28,14 @@ const SCHEME = 'neighbourhood://';
 const OPTIONAL_TEMPLATE_PARAMS = ['description'];
 
 /**
- * The server link language names its room `UID` and carries a default `SERVER_URL`
- * (`https://link.ad4m.dev`), so a template declaring `UID` can publish with no server configured:
- * the executor only replaces a variable it is given a value for. Builds before that named the room
+ * The server link language names its room `UID` and carries a default `SERVER_URL` (its
+ * universe's link server, filled in when the language is built), so a template declaring `UID` can
+ * publish with no server configured: the executor only replaces a variable it is given a value
+ * for. Builds before that named the room
  * `ROOM_ID` and had no default, so they still need a configured server.
  */
 const ROOM_PARAMS = ['UID', 'ROOM_ID'];
 const hasDefaultServer = (params: readonly string[]) => params.includes('UID');
-
-/**
- * The link servers AD4M runs, offered for every server template: the one built into the server
- * link language first, then staging. A deployment's own `linkServerUrl` goes ahead of both.
- */
-const AD4M_LINK_SERVERS = ['https://link.ad4m.dev', 'https://link-staging.ad4m.dev'];
 
 /** What a template that declares no parameters has always been given. */
 const pick = ({ uid, name }: Record<string, string>) => ({ uid, name });
@@ -48,8 +43,10 @@ const pick = ({ uid, name }: Record<string, string>) => ({ uid, name });
 export interface Ad4mLifecycleOptions {
   /**
    * The link server a shared space syncs through unless somebody picks another, from the
-   * deployment's seed (`ad4m.linkServerUrl`). Without one the default is the server built into the
-   * server link language (`https://link.ad4m.dev`), and a build too old to have one is not offered.
+   * deployment's seed (`ad4m.linkServerUrl`), offered first. After it comes the link server of the
+   * universe the executor runs in, as the executor reports it (`runtime.info().universe.linkServer`);
+   * AD4M's servers in other universes are never offered, for universes share nothing. Without a seed
+   * server, a build of the server link language too old to have a default server is not offered.
    */
   linkServerUrl?: string;
   /**
@@ -212,16 +209,31 @@ export function createAd4mDatasetLifecycle(
   const toRefs = (perspectives: PerspectiveProxy[]): DatasetRef[] =>
     perspectives.filter((p) => !isBackendBookkeeping(p) && isOwnPerspective(p.owners, ownDid)).map(toRef);
 
-  /** The servers a server template is offered with, default first and each once. */
-  const linkServers = [...new Set([options.linkServerUrl, ...AD4M_LINK_SERVERS].filter((url) => !!url))] as string[];
+  /**
+   * The servers a server template is offered with, the deployment's own first and each once, then
+   * the executor's universe server, each kept only if `parseServerUrl` accepts it. It is read each
+   * time (one cheap call, and an executor that could not answer yet may later); a failed read or an
+   * executor too old to answer offers only the seed's server, if any.
+   */
+  const linkServers = async (): Promise<string[]> => {
+    let universeServer: string | undefined;
+    try {
+      universeServer = (await client.runtime.info())?.universe?.linkServer || undefined;
+    } catch {
+      universeServer = undefined;
+    }
+    // The same check an explicit server gets, then each once: `https://x/` and `https://x` are one.
+    const parsed = [options.linkServerUrl, universeServer].map((url) => (url ? parseServerUrl(url) : null));
+    return [...new Set(parsed.filter((url): url is string => !!url))];
+  };
 
   /**
    * The servers one server template is offered with. An old build (one without `UID`) gets only
    * the deployment's own server, the one it is offered for: nobody has checked that it can talk to
    * the servers AD4M runs today.
    */
-  const serversFor = (params: readonly string[] | null): string[] =>
-    params && !hasDefaultServer(params) ? [options.linkServerUrl!] : [...linkServers];
+  const serversFor = (params: readonly string[] | null, offered: string[]): string[] =>
+    params && !hasDefaultServer(params) ? [options.linkServerUrl!] : offered;
 
   /**
    * The values `publish` can give a template's parameters, for one neighbourhood.
@@ -229,29 +241,31 @@ export function createAd4mDatasetLifecycle(
    * `uid` and the room are fresh each time, so every neighbourhood gets its own link language and,
    * on a link server, its own room — which the server creates when the first agent connects, so
    * there is nothing to provision. The room goes under both names the server link language has used
-   * (see `ROOM_PARAMS`); only the one a template declares is sent. `SERVER_URL` is always sent, even
-   * for the default: the picker named a server, and the language should sync through that one
-   * rather than through whatever its bundle defaults to. `description` is absent on purpose:
+   * (see `ROOM_PARAMS`); only the one a template declares is sent. `SERVER_URL` is sent whenever a
+   * server is named: the language should sync through that one rather than through whatever its
+   * bundle defaults to. With none (nothing configured, nothing reported) the language's own default
+   * applies. `description` is absent on purpose:
    * templates declaring it treat it as optional.
    */
-  function templateValues(datasetName: string, server = linkServers[0]): Record<string, string> {
+  function templateValues(datasetName: string, server?: string): Record<string, string> {
     const room = crypto.randomUUID();
     return {
       uid: crypto.randomUUID(),
       name: `${datasetName}-link-language`,
       ...Object.fromEntries(ROOM_PARAMS.map((param) => [param, room])),
-      SERVER_URL: server,
+      ...(server ? { SERVER_URL: server } : {}),
     };
   }
 
   /**
    * Parameters a template declares that `publish` has no value for — empty when it can publish.
    *
-   * A `SERVER_URL` always has a value now, but an old build (one without `UID`) is still only
-   * offered where the deployment named its server, as before. See `serversFor`.
+   * `SERVER_URL` is sent only when a server is named or offered; otherwise the template's own
+   * default applies. An old build (one without `UID`) is still only offered where the deployment
+   * named its server, as before. See `serversFor`.
    */
   function unfillableParams(params: readonly string[]): string[] {
-    const fillable = new Set([...Object.keys(templateValues('')), ...OPTIONAL_TEMPLATE_PARAMS]);
+    const fillable = new Set([...Object.keys(templateValues('', 'server')), ...OPTIONAL_TEMPLATE_PARAMS]);
     if (!options.linkServerUrl && !hasDefaultServer(params)) fillable.delete('SERVER_URL');
     return params.filter((param) => !fillable.has(param));
   }
@@ -328,11 +342,12 @@ export function createAd4mDatasetLifecycle(
    */
   async function publishableTemplates(): Promise<SharingOption[]> {
     await registerDevServerTemplate();
-    return (await knownTemplates())
-      .map(({ address, name, params }) => {
+    const [templates, servers] = await Promise.all([knownTemplates(), linkServers()]);
+    return templates
+      .map(({ address, name, params }): SharingOption | null => {
         if (params && unfillableParams(params).length) return null;
         return params?.includes('SERVER_URL')
-          ? { id: address, name, kind: 'server' as const, servers: serversFor(params) }
+          ? { id: address, name, kind: 'server' as const, servers: serversFor(params, servers) }
           : { id: address, name, kind: 'peer-to-peer' as const };
       })
       .filter((t) => t !== null)
@@ -382,8 +397,11 @@ export function createAd4mDatasetLifecycle(
      * the `SERVER_URL` a server template is given.
      */
     async publish(id: string, publishOptions?: { sharing?: string; server?: string }) {
-      const server = publishOptions?.server ? parseServerUrl(publishOptions.server) : linkServers[0];
-      if (!server) throw new Error(`publish: ${publishOptions?.server} is not an http(s) address.`);
+      const server = publishOptions?.server
+        ? (parseServerUrl(publishOptions.server) ?? undefined)
+        : (await linkServers())[0];
+      if (publishOptions?.server && !server)
+        throw new Error(`publish: ${publishOptions?.server} is not an http(s) address.`);
       const p = await listed(id);
       if (!p) throw new Error(`publish: no dataset with id ${id}`);
       const templateAddress = publishOptions?.sharing || (await publishableTemplates())[0]?.id;

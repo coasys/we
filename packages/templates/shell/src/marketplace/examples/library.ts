@@ -1,10 +1,15 @@
 /**
- * What the Examples source reads, as expressions: the examples whole, and the themes, parts and
- * kinds of record inside them, each carrying the labels of the example it came from.
+ * What the Examples source reads, as expressions: the examples whole, and the views, parts, themes,
+ * record types, flows and rules inside them, each carrying the labels of the example it came from;
+ * and beside them what WE itself ships, which no example made: its views, its modules and their
+ * parts, and the community packs.
  *
  * Labels are the example's, inherited by everything in it, so one chip ("Mood: Calm") narrows every
  * shelf at once: a part from a calm example is a calm part.
  */
+import type { SchemaNode } from '@we/schema-shared';
+
+import { LIBRARY_SHELVES, type ShelfKey } from '../shelves';
 
 /** The examples whole: empty for a moment, until the library has read them. */
 export const DETAILS = 'weApp.bundles.exampleDetails';
@@ -43,14 +48,30 @@ export const MODULE_PARTS = 'weApp.bundles.moduleParts';
  * passes it by, and it shows whenever none is pressed. Drawn in the theme on screen.
  */
 const moduleItem = (p: string) =>
-  `{ id: ${p}.id, partId: ${p}.id, name: ${p}.name, description: ${p}.description, kinds: [], schema: ${p}.picture, ` +
+  `{ id: ${p}.id, partId: ${p}.id, name: ${p}.name, description: ${p}.description, recordTypes: [], schema: ${p}.picture, ` +
   `theme: null, example: '', exampleId: '', labels: { archetype: [], community: [], mood: [], density: '' }, ` +
   `from: ${p}.module.name, fromIcon: ${p}.module.icon, group: ${p}.control ? '${CONTROLS}' : ${p}.module.name, people: [], module: ${p}.module, inputs: ${p}.inputs }`;
+
+/** Labels on an item no example made: a facet chip passes it by, and it shows whenever none is pressed. */
+const NO_LABELS = "labels: { archetype: [], community: [], mood: [], density: '' }";
 
 /** The community packs, as shelf items. Like a module's part, none carries an example's labels. */
 const PACKS =
   `weApp.bundles.packs.map(k, { id: k.id, name: k.name, description: k.description, icon: k.icon, group: k.group, lines: k.lines, steps: k.steps, otherwise: k.otherwise, cannot: k.cannot, ` +
-  `labels: { archetype: [], community: [], mood: [], density: '' }, from: 'Community packs' })`;
+  `${NO_LABELS}, from: 'Community packs' })`;
+
+/**
+ * The views this build ships, WE's own and the modules': each with the module a space needs on to
+ * show it, or none. Examples' own views follow them, carrying their example's labels.
+ */
+const BUILT_IN_VIEWS =
+  `weApp.bundles.libraryViews.map(v, { id: 'view:' + v.id, name: v.name, description: v.description, icon: v.icon, ` +
+  `module: v.module, example: '', exampleId: '', ${NO_LABELS}, from: v.module ? v.module.name : 'WE', fromIcon: v.module ? v.module.icon : 'sparkle' })`;
+
+/** The modules a space here can run, with what each publishes. */
+const MODULES =
+  `weApp.bundles.libraryModules.map(m, { id: 'module:' + m.id, name: m.name, description: m.description, icon: m.icon, ` +
+  `parts: m.parts, views: m.views, perSpace: m.perSpace, ${NO_LABELS}, from: 'WE', fromIcon: 'sparkle' })`;
 
 /**
  * A font stack's first family, as a person reads it: `'UNK Press', Georgia, serif` is "UNK Press".
@@ -58,35 +79,91 @@ const PACKS =
  */
 export const familyName = (stack: string) => `(${stack} ? first(split(first(split(${stack}, "'")), ',')) : 'DM Sans')`;
 
+/** A count and its noun, or nothing when there are none: one phrase of a template's "Includes" line. */
+const phrase = (n: string, one: string, many: string) =>
+  `(${n} > 0 ? ${n} + ' ' + plural(${n}, '${one}', '${many}') : '')`;
+
 /**
- * The library, one object: bound once (`$single`) at the top of the source, so every shelf, count
- * and chip reads the same rows rather than building them again.
+ * What a template brings, as its card ends: "Includes: 4 views · 3 record types · 2 flows · a theme ·
+ * sample records". What tells a person a template is a whole space, not only an interface.
  */
-export const LIBRARY = `{
-  compositions: ${DETAILS},
-  themes: flat(${DETAILS}.map(e, ${themesOf('e')}.map(t, {
+export const includesOf = (e: string) =>
+  `'Includes: ' + join([` +
+  [
+    phrase(`count(${e}.contents.views)`, 'view', 'views'),
+    phrase(`count(concat(${e}.bundle.recordTypes))`, 'record type', 'record types'),
+    phrase(`count(concat(${e}.bundle.workflows))`, 'flow', 'flows'),
+    `(count(${themesOf(e)}) == 1 ? 'a theme' : ${phrase(`count(${themesOf(e)})`, 'theme', 'themes')})`,
+    `(count(${e}.sample.records) > 0 ? 'sample records' : '')`,
+  ].join(', ') +
+  `].filter(s, s != ''), ' · ')`;
+
+/**
+ * The library's shelves as expressions, one each. Bound once at the top of a page (`withLibrary`), so
+ * every shelf, count and chip reads the same rows rather than building them again. One binding per
+ * shelf rather than one object, because an expression is held to 4000 characters.
+ */
+const SHELF_ROWS: Record<ShelfKey, string> = {
+  templates: `${DETAILS}`,
+  views: `concat(${BUILT_IN_VIEWS}, flat(${DETAILS}.map(e, concat(e.bundle.templates).filter(t, t.meta.role == 'view').map(t, {
+    id: e.id + '/view:' + t.id, name: t.meta.name ?? t.id, description: t.meta.description ?? '', icon: t.meta.icon ?? 'squares-four',
+    ${fromExample('e')}
+  }))))`,
+  parts: `concat(flat(${DETAILS}.map(e, e.parts.map(p, {
+    id: e.id + '/' + p.id, partId: p.id, name: p.meta.name, description: p.meta.description,
+    recordTypes: ${kindWords('p.meta.recordTypes')}, schema: p, theme: ${firstThemeOf('e')}.overrides, ${fromExample('e')}
+  }))), ${MODULE_PARTS}.filter(p, p.schema).map(p, ${moduleItem('p')}))`,
+  modules: `${MODULES}`,
+  themes: `flat(${DETAILS}.map(e, ${themesOf('e')}.map(t, {
     id: e.id + '/' + t.id, themeId: t.id, name: t.name, overrides: t.overrides,
     mode: t.overrides.polarity == 'dark' ? 'Dark' : 'Light',
     display: ${familyName('t.overrides.headingFontFamily ?? t.overrides.fontFamily')},
     body: ${familyName('t.overrides.fontFamily')},
     description: '', ${fromExample('e')}
-  }))),
-  parts: concat(flat(${DETAILS}.map(e, e.parts.map(p, {
-    id: e.id + '/' + p.id, partId: p.id, name: p.meta.name, description: p.meta.description,
-    kinds: ${kindWords('p.meta.kinds')}, schema: p, theme: ${firstThemeOf('e')}.overrides, ${fromExample('e')}
-  }))), ${MODULE_PARTS}.filter(p, p.schema).map(p, ${moduleItem('p')})),
-  kinds: flat(${DETAILS}.map(e, concat(e.bundle.recordTypes).map(k, {
+  })))`,
+  recordTypes: `flat(${DETAILS}.map(e, concat(e.bundle.recordTypes).map(k, {
     id: e.id + '/' + k.name, name: k.name, icon: k.icon ?? 'database', description: k.description ?? '',
     fields: keys(k.manifest.entities[k.name].properties).map(f, {
       name: f, type: k.manifest.entities[k.name].properties[f].type ?? 'text'
     }),
     ${fromExample('e')}
-  }))),
-  packs: ${PACKS}
-}`.replace(/\s*\n\s*/g, ' ');
+  })))`,
+  flows: `flat(${DETAILS}.map(e, concat(e.bundle.workflows).map(w, {
+    id: e.id + '/flow:' + w.name, name: w.name, description: w.hint ?? '', steps: w.states.map(st, st.name ?? st.id),
+    recordTypes: w.entities, ${fromExample('e')}
+  })))`,
+  rules: `${DETAILS}.filter(e, e.bundle.policy).map(e, {
+    id: e.id + '/rules', name: e.name, description: count(e.bundle.policy.permissions) + ' ' + plural(count(e.bundle.policy.permissions), 'rule', 'rules') + ' about who may do what',
+    count: count(e.bundle.policy.permissions), ${fromExample('e')}
+  })`,
+  packs: `${PACKS}`,
+};
 
-export const SHELVES = ['compositions', 'themes', 'parts', 'packs', 'kinds'] as const;
-export type Shelf = (typeof SHELVES)[number];
+const bindingOf = (key: ShelfKey) => `lib${key[0].toUpperCase()}${key.slice(1)}`;
+
+/**
+ * `children` with the library bound as `lib`: `lib.templates`, `lib.parts` and the rest, each a shelf's
+ * rows. Each shelf is bound on its own and `lib` gathers them.
+ */
+export function withLibrary(children: SchemaNode[]): SchemaNode {
+  const gathered: SchemaNode = {
+    type: '$single',
+    props: { item: { $: `{ ${SHELVES.map((k) => `${k}: ${bindingOf(k)}.rows`).join(', ')} }` }, as: 'lib' },
+    children,
+  };
+  return SHELVES.reduceRight<SchemaNode>(
+    (inner, key) => ({
+      type: '$single',
+      // In an object: `$single` given a list binds its first row, not the list.
+      props: { item: { $: `{ rows: ${SHELF_ROWS[key].replace(/\s*\n\s*/g, ' ')} }` }, as: bindingOf(key) },
+      children: [inner],
+    }),
+    gathered,
+  );
+}
+
+export const SHELVES = LIBRARY_SHELVES.map((s) => s.key);
+export type Shelf = ShelfKey;
 
 export const FACETS = ['archetype', 'community', 'mood', 'density', 'from'] as const;
 export type Facet = (typeof FACETS)[number];
@@ -122,7 +199,7 @@ export function matches(x: string, except?: Facet): string {
 export const shown = (shelf: Shelf) => `lib.${shelf}.filter(x, ${matches('x')})`;
 
 /** Everything the open source shows, before any chip: what a chip's count is a count of. */
-export const IN_VIEW = `(local.show == 'all' ? concat(lib.compositions, lib.themes, lib.parts, lib.packs, lib.kinds) : local.show == 'compositions' ? lib.compositions : local.show == 'themes' ? lib.themes : local.show == 'parts' ? lib.parts : local.show == 'packs' ? lib.packs : lib.kinds)`;
+export const IN_VIEW = `(local.show == 'all' ? concat(${SHELVES.map((k) => `lib.${k}`).join(', ')}) : ${SHELVES.map((k) => `local.show == '${k}' ? lib.${k} : `).join('')}[])`;
 
 /** How many of everything in view pass the chips and the search. */
 export const SHOWN_COUNT = `count(${IN_VIEW}.filter(x, ${matches('x')}))`;
@@ -148,5 +225,6 @@ export const FILTERED = `${FACETS.map((f) => `count(local.${f}) > 0`).join(' || 
  * examples are read whole, and from the summaries until then.
  */
 export const EXAMPLES_TOTAL =
-  `count(${MODULE_PARTS}.filter(p, p.schema)) + count(weApp.bundles.packs) + (count(${DETAILS}) > 0 ? count(${DETAILS}) + sum(${DETAILS}.map(e, count(${themesOf('e')}) + count(e.parts) + count(concat(e.bundle.recordTypes)))) : ` +
-  'count(weApp.bundles.examples) + sum(weApp.bundles.examples.map(e, count(e.contents.themes) + count(e.contents.parts) + count(e.contents.kinds))))';
+  `count(${MODULE_PARTS}.filter(p, p.schema)) + count(weApp.bundles.packs) + count(weApp.bundles.libraryViews) + count(weApp.bundles.libraryModules) + ` +
+  `(count(${DETAILS}) > 0 ? count(${DETAILS}) + sum(${DETAILS}.map(e, count(${themesOf('e')}) + count(e.parts) + count(e.contents.views) + count(concat(e.bundle.recordTypes)) + count(concat(e.bundle.workflows)) + (e.bundle.policy ? 1 : 0))) : ` +
+  'count(weApp.bundles.examples) + sum(weApp.bundles.examples.map(e, count(e.contents.themes) + count(e.contents.parts) + count(e.contents.views) + count(e.contents.recordTypes))))';

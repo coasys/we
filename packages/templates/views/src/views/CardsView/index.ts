@@ -86,7 +86,7 @@ export const cardsView: TemplateSchema = {
       contracts: {
         navigation: '^0.5',
         'view-state': '^0.4',
-        presence: '^0.1',
+        presence: '^0.2',
         identity: '^0.5',
         'space-settings': '^0.6',
         appearance: '^0.4',

@@ -314,6 +314,15 @@ function spreadPorts(
 export interface RadialLayoutOptions {
   /** Distance between rings. */
   ringGap?: number;
+  /**
+   * The node the rings are drawn round — its id, or the record id it stands for (`data.recordId`).
+   * For a neighbourhood grown from one record: the rings count steps from it along any line, whichever
+   * way the line points, and everything reached through one neighbour sits in that neighbour's slice of
+   * the circle, so a line runs outward rather than across. A fit frames the circle round it, so it
+   * stays in the middle of the view. Absent, the rings count down from the graph's roots and each
+   * ring is spread evenly.
+   */
+  centre?: string;
 }
 
 /** Concentric rings by distance from the roots — reads as "how far from the centre of this topic". */
@@ -323,6 +332,21 @@ export function radialLayout(rawOptions?: Record<string, unknown>): Layout {
     id: 'radial',
     description: 'Concentric rings by hop distance from the graph roots.',
     init(input): LayoutResult {
+      const centre = options.centre
+        ? input.nodes.find((node) => node.id === options.centre || node.data?.recordId === options.centre)
+        : undefined;
+      if (centre) {
+        const positions = keepFixed(aroundCentre(input, centre.id, options.ringGap), input);
+        /*
+          Framed round the centre, not round whatever the rings reached: a record with one neighbour
+          would otherwise sit at the edge of the view with its neighbour in the middle. At least a
+          ring's width each way, so a sparse neighbourhood is not blown up to fill the view.
+        */
+        const reach = Math.max(options.ringGap, ...[...positions.values()].map((p) => Math.hypot(p.x, p.y)));
+        const frame = { bounds: { minX: -reach, minY: -reach, maxX: reach, maxY: reach }, minZoom: 0 };
+        return { positions, frame };
+      }
+
       const levels = groupByLevel(levelise(input, findRoots(input)));
       const positions = new Map<string, Placement>();
 
@@ -340,6 +364,76 @@ export function radialLayout(rawOptions?: Record<string, unknown>): Layout {
       return { positions: keepFixed(positions, input) };
     },
   };
+}
+
+/**
+ * Rings round one node, each branch in its own slice.
+ *
+ * Breadth-first along every line in both directions, so each node hangs off the neighbour that first
+ * reached it — the tree a neighbourhood actually is. Every branch gets a slice of the circle in
+ * proportion to how many leaves it ends in, and a node sits in the middle of its slice, so a branch
+ * that opens wide has room and a line never crosses another branch to reach its child. Anything the
+ * centre does not reach goes on a ring beyond the rest, spread evenly.
+ */
+function aroundCentre(input: LayoutInput, centre: string, ringGap: number): Map<string, Placement> {
+  const neighbours = new Map<string, string[]>();
+  const link = (a: string, b: string) => {
+    const list = neighbours.get(a);
+    if (list) list.push(b);
+    else neighbours.set(a, [b]);
+  };
+  for (const edge of input.edges) {
+    if (edge.source === edge.target) continue;
+    link(edge.source, edge.target);
+    link(edge.target, edge.source);
+  }
+
+  const depth = new Map<string, number>([[centre, 0]]);
+  const children = new Map<string, string[]>();
+  const queue = [centre];
+  for (let head = 0; head < queue.length; head += 1) {
+    const id = queue[head];
+    for (const next of neighbours.get(id) ?? []) {
+      if (depth.has(next)) continue;
+      depth.set(next, depth.get(id)! + 1);
+      children.set(id, [...(children.get(id) ?? []), next]);
+      queue.push(next);
+    }
+  }
+
+  const leaves = new Map<string, number>();
+  const leavesOf = (id: string): number => {
+    const known = leaves.get(id);
+    if (known !== undefined) return known;
+    const count = (children.get(id) ?? []).reduce((sum, child) => sum + leavesOf(child), 0) || 1;
+    leaves.set(id, count);
+    return count;
+  };
+
+  const positions = new Map<string, Placement>([[centre, { x: 0, y: 0 }]]);
+  // Start a quarter turn back, so a lone neighbour sits above the centre rather than to its right.
+  const place = (id: string, from: number, span: number) => {
+    const kids = children.get(id) ?? [];
+    const total = kids.reduce((sum, child) => sum + leavesOf(child), 0);
+    let at = from;
+    for (const child of kids) {
+      const share = (span * leavesOf(child)) / total;
+      const angle = at + share / 2;
+      const radius = depth.get(child)! * ringGap;
+      positions.set(child, { x: Math.cos(angle) * radius, y: Math.sin(angle) * radius });
+      place(child, at, share);
+      at += share;
+    }
+  };
+  place(centre, -Math.PI / 2, Math.PI * 2);
+
+  const unreached = input.nodes.filter((node) => !positions.has(node.id));
+  const outer = (Math.max(0, ...depth.values()) + 1) * ringGap;
+  unreached.forEach((node, index) => {
+    const angle = -Math.PI / 2 + (index / unreached.length) * Math.PI * 2;
+    positions.set(node.id, { x: Math.cos(angle) * outer, y: Math.sin(angle) * outer });
+  });
+  return positions;
 }
 
 export interface GridLayoutOptions {

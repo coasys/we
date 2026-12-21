@@ -44,12 +44,12 @@ export const lending: Block = {
       primary('Lend something', set('adding', true), 'plus'),
     ),
     grid(
-      { width: '100%', columns: 2, gap: '20px', mdUpProps: { columns: 4 } },
+      { width: '100%', columns: 2, gap: '450', mdUpProps: { columns: 4 } },
       each(
         'local.things',
         'thing',
         col(
-          { gap: '12px', minWidth: '0' },
+          { gap: '300', minWidth: '0' },
           col(
             {
               width: '100%',
@@ -83,11 +83,11 @@ export const lending: Block = {
           col(
             { gap: '0', width: '100%', ax: 'start' },
             strong($('thing.title')),
-            small({ mb: '8px' }, $(`\`\${${firstNameOf('thing.author')}}’s\``)),
+            small({ mb: '200' }, $(`\`\${${firstNameOf('thing.author')}}’s\``)),
             when(
               'thing.borrower',
               row(
-                { gap: '8px', ay: 'center', wrap: true },
+                { gap: '200', ay: 'center', wrap: true },
                 tag(
                   `${overdue} ? 'danger' : ''`,
                   $(
@@ -108,14 +108,14 @@ export const lending: Block = {
                       day: 'numeric',
                       month: 'short',
                       locale: 'en-GB',
-                      fontSize: '13px',
+                      fontSize: '150',
                       color: 'text-muted',
                     }),
                   ),
                 ),
               ),
               row(
-                { gap: '8px', ay: 'center' },
+                { gap: '200', ay: 'center' },
                 tag("'success'", 'In'),
                 when(
                   '!(thing.author in identity.ownDids)',
@@ -143,7 +143,7 @@ export const lending: Block = {
 
 const cell = {
   p: '5px',
-  gap: '4px',
+  gap: '100',
   minHeight: '66px',
   borderBottom: '1px solid border',
   borderLeft: '1px solid border',
@@ -198,24 +198,24 @@ export const rooms: Block = {
                 col(
                   {
                     width: '100%',
-                    px: '8px',
-                    py: '6px',
+                    px: '200',
+                    py: '150',
                     r: 'min(var(--we-theme-control-radius, var(--we-radius-400)), 10px)',
                     bg: $(`${toneOf('booking.title')} + '-soft'`),
                     color: $(`${toneOf('booking.title')} + '-text'`),
                   },
                   t(
-                    { fontSize: '13px', fontWeight: 'semibold', color: 'inherit', lineHeight: '1.25' },
+                    { fontSize: '150', fontWeight: 'semibold', color: 'inherit', lineHeight: '1.25' },
                     $('booking.title'),
                   ),
-                  t({ fontSize: '13px', color: 'inherit', lineHeight: '1.25' }, $('booking.start')),
+                  t({ fontSize: '150', color: 'inherit', lineHeight: '1.25' }, $('booking.start')),
                 ),
               ),
               when(
                 `count(${taken}) == 0`,
                 col(
                   { flex: '1', width: '100%', ax: 'center', ay: 'center' },
-                  t({ fontSize: '13px', color: 'text-faint' }, 'Free'),
+                  t({ fontSize: '150', color: 'text-faint' }, 'Free'),
                 ),
               ),
             ),

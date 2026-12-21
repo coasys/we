@@ -32,7 +32,8 @@ const STORE_TESTS = [
   'tests/editTarget.test.ts',
   'tests/followLive.test.ts',
   'tests/identityStore.test.ts',
-  'tests/inboxStore.test.ts',
+  'tests/activityStore.test.ts',
+  'tests/messagesStore.test.ts',
   'tests/interpretationExtraction.test.ts',
   'tests/interpretationStore.test.ts',
   'tests/keyedSignals.test.ts',
@@ -236,10 +237,15 @@ const SOLID_TESTS = [
   'tests/pageOutlet.test.tsx',
   // Drives the create-space modal's schema through the real renderer: what reaches createSpace.
   'tests/createSpaceServer.test.tsx',
+  'tests/createSpaceDialog.test.tsx',
   // The AI settings schema through the real renderer: what an install's progress re-renders.
   'tests/localAiProgressRender.test.tsx',
   // Renders a space's settings panel and resizes it: when its Status section holds the store's watch.
   'tests/spaceStatusVisibility.test.tsx',
+  // WE's space panel through the real renderer: tiles, Back, and the old tab names.
+  'tests/spaceHub.test.tsx',
+  // A space's rules through the real renderer: groups, the removal question, the builder's preview.
+  'tests/spaceRules.test.tsx',
 ];
 
 export default defineConfig({

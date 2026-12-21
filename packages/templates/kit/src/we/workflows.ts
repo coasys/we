@@ -149,7 +149,7 @@ const iconButton = (
 /** A count or a status word stays on one line; a sentence (`wrap`) wraps inside its chip. */
 const chip = (content: string | { $: string }, tone = 'surface-sunken', wrap = false): SchemaNode => ({
   type: 'Row',
-  props: { px: '200', py: '100', r: 'full', bg: tone, ay: 'center', gap: '100' },
+  props: { px: '200', py: '100', r: 'full', bg: tone, ay: 'center', gap: 'tight' },
   children: [text(content, { variant: 'footnote', ...(wrap ? {} : { whiteSpace: 'nowrap' }) })],
 });
 
@@ -160,7 +160,7 @@ function stepCard(editing: boolean): SchemaNode {
   return {
     type: 'Column',
     props: {
-      gap: '100',
+      gap: 'tight',
       p: '300',
       r: 'surface',
       bg: 'surface-raised',
@@ -178,7 +178,7 @@ function stepCard(editing: boolean): SchemaNode {
     children: [
       {
         type: 'Row',
-        props: { gap: '200', ay: 'center' },
+        props: { gap: 'related', ay: 'center' },
         children: [
           text({ $: 'step.label' }, { fontWeight: 'semibold', truncate: true }),
           {
@@ -209,7 +209,7 @@ function stepCard(editing: boolean): SchemaNode {
           condition: { $: 'count(step.alsoFrom ?? [])' },
           then: {
             type: 'Row',
-            props: { gap: '100', ay: 'center' },
+            props: { gap: 'tight', ay: 'center' },
             children: [
               { type: 'we-icon', props: { name: 'arrow-bend-down-right', size: 'xs', color: 'accent-text' } },
               text(
@@ -224,7 +224,7 @@ function stepCard(editing: boolean): SchemaNode {
         ? [
             {
               type: 'Row',
-              props: { gap: '100', wrap: true },
+              props: { gap: 'tight', wrap: true },
               children: [
                 iconButton('arrow-left', 'Earlier', apply("{ op: 'moveStep', name: step.name, by: -1 }")),
                 iconButton('arrow-right', 'Later', apply("{ op: 'moveStep', name: step.name, by: 1 }")),
@@ -301,7 +301,7 @@ function lanes(source: string, editing: boolean): SchemaNode {
       gap: `${LANE_GAP}px`,
       width: '100%',
       overflowX: 'auto',
-      pb: '200',
+      /* pinned: room under the scroller's content */ pb: '200',
       pt: '100',
       position: 'relative',
       zIndex: 0,
@@ -367,7 +367,7 @@ function lanes(source: string, editing: boolean): SchemaNode {
                   condition: { $: '!lane.main && lane.rejoins && lane.rejoinsColumn <= lane.lastColumn' },
                   then: {
                     type: 'Row',
-                    props: { gap: '100', ay: 'center', mt: `${MID - 10}px`, ml: '200', flexShrink: '0' },
+                    props: { gap: 'tight', ay: 'center', mt: `${MID - 10}px`, ml: '200', flexShrink: '0' },
                     children: [
                       { type: 'we-icon', props: { name: 'arrow-bend-left-up', size: 'sm', color: 'accent-text' } },
                       text({ $: '`back to ${lane.rejoinsLabel}`' }, { variant: 'footnote', color: 'text-muted' }),
@@ -380,7 +380,7 @@ function lanes(source: string, editing: boolean): SchemaNode {
                     {
                       // On the lane's own row, so every lane stays one height and the lines meet.
                       type: 'Row',
-                      props: { gap: '200', ay: 'center', mt: `${MID - 14}px`, ml: '300', flexShrink: '0' },
+                      props: { gap: 'related', ay: 'center', mt: `${MID - 14}px`, ml: '300', flexShrink: '0' },
                       children: [
                         iconButton('plus', 'Add a step to the start of this line', [
                           { $setLocal: 'addStepLane', value: { $: 'lane.index' } },
@@ -420,7 +420,7 @@ function lanes(source: string, editing: boolean): SchemaNode {
 function exceptions(source: string, editing: boolean): SchemaNode {
   return {
     type: 'Column',
-    props: { gap: '200' },
+    props: { gap: 'related' },
     children: [
       {
         type: '$if',
@@ -435,7 +435,7 @@ function exceptions(source: string, editing: boolean): SchemaNode {
         children: [
           {
             type: 'Row',
-            props: { gap: '200', ay: 'center' },
+            props: { gap: 'related', ay: 'center' },
             children: [
               text({ $: '`${move.fromLabel} → ${move.toLabel}`' }, { variant: 'footnote' }),
               ...(editing
@@ -455,7 +455,7 @@ function exceptions(source: string, editing: boolean): SchemaNode {
         ? [
             {
               type: 'Row',
-              props: { gap: '200', ay: 'center', wrap: true },
+              props: { gap: 'related', ay: 'center', wrap: true },
               children: [
                 {
                   type: 'we-select',
@@ -517,7 +517,7 @@ const ruleWords = (source: string) =>
  */
 const walk: SchemaNode = {
   type: 'Row',
-  props: { gap: '100', ay: 'center', wrap: true },
+  props: { gap: 'tight', ay: 'center', wrap: true },
   children: [
     {
       type: '$each',
@@ -525,7 +525,7 @@ const walk: SchemaNode = {
       children: [
         {
           type: 'Row',
-          props: { gap: '100', ay: 'center' },
+          props: { gap: 'tight', ay: 'center' },
           children: [
             {
               type: '$if',
@@ -588,7 +588,7 @@ const historyList = (f: FlowChoice): SchemaNode => ({
     ],
     then: {
       type: 'Column',
-      props: { gap: '200', pl: '400' },
+      props: { gap: 'related', /* pinned: indent of nested content */ pl: '400' },
       children: [
         {
           type: '$each',
@@ -596,7 +596,7 @@ const historyList = (f: FlowChoice): SchemaNode => ({
           children: [
             {
               type: 'Row',
-              props: { gap: '300', ay: 'center', wrap: true },
+              props: { gap: 'peers', ay: 'center', wrap: true },
               children: [
                 text({ $: '`${step.fromLabel} → ${step.toLabel}`' }, { variant: 'footnote' }),
                 {
@@ -671,11 +671,13 @@ const recordName = (f: FlowChoice, open: boolean): SchemaNode => ({
  */
 const recordRow = (f: FlowChoice, open = false): SchemaNode => ({
   type: 'Column',
-  props: open ? { gap: '400', width: '100%' } : { gap: '200', p: '300', r: 'surface', border: '1px solid border' },
+  props: open
+    ? { gap: 'group', width: '100%' }
+    : { gap: 'related', p: '300', r: 'surface', border: '1px solid border' },
   children: [
     {
       type: 'Row',
-      props: { gap: '300', ay: 'center', wrap: true },
+      props: { gap: 'peers', ay: 'center', wrap: true },
       children: [
         open
           ? recordName(f, true)
@@ -697,7 +699,7 @@ const recordRow = (f: FlowChoice, open = false): SchemaNode => ({
             condition: { $: 'rec.startedAt' },
             then: {
               type: 'Row',
-              props: { gap: '100', ay: 'center', flexShrink: '0' },
+              props: { gap: 'tight', ay: 'center', flexShrink: '0' },
               children: [
                 text('started', { variant: 'footnote', color: 'text-faint' }),
                 {
@@ -729,7 +731,7 @@ const recordRow = (f: FlowChoice, open = false): SchemaNode => ({
       children: [
         {
           type: 'Row',
-          props: { gap: '200', ay: 'center', wrap: true },
+          props: { gap: 'related', ay: 'center', wrap: true },
           children: [
             text(
               { $: '`Asked to move to ${move.toLabel} · ${count(move.approvers)} of ${move.needs}`' },
@@ -781,7 +783,7 @@ const recordRow = (f: FlowChoice, open = false): SchemaNode => ({
         condition: { $: `!(${taskFlowShown(f)}) && count(rec.next)` },
         then: {
           type: 'Row',
-          props: { gap: '200', ay: 'center', wrap: true },
+          props: { gap: 'related', ay: 'center', wrap: true },
           children: [
             text('Next step', { variant: 'footnote', color: 'text-muted' }),
             {
@@ -814,11 +816,11 @@ const recordRow = (f: FlowChoice, open = false): SchemaNode => ({
 
 const openHeader = (f: FlowChoice): SchemaNode => ({
   type: 'Column',
-  props: { gap: '200' },
+  props: { gap: 'related' },
   children: [
     {
       type: 'Row',
-      props: { gap: '300', ay: 'center', wrap: true },
+      props: { gap: 'peers', ay: 'center', wrap: true },
       children: [
         text({ $: `${shown(f)}.label` }, { variant: 'heading-sm' }),
         { type: '$if', props: { condition: { $: `${shown(f)}.archived` }, then: chip('Archived') } },
@@ -845,7 +847,7 @@ const openHeader = (f: FlowChoice): SchemaNode => ({
             condition: { $: `${CAN_EDIT} && !(${taskFlowShown(f)})` },
             then: {
               type: 'Row',
-              props: { gap: '200' },
+              props: { gap: 'related' },
               children: [
                 {
                   type: '$if',
@@ -981,12 +983,12 @@ const workflowGraph = (f: FlowChoice): SchemaNode => ({
 
 const openWorkflow = (f: FlowChoice): SchemaNode => ({
   type: 'Column',
-  props: { gap: '500', width: '100%' },
+  props: { gap: 'region', width: '100%' },
   children: [
     openHeader(f),
     {
       type: 'Row',
-      props: { gap: '200' },
+      props: { gap: 'related' },
       children: [
         {
           type: 'we-button',
@@ -1015,7 +1017,7 @@ const openWorkflow = (f: FlowChoice): SchemaNode => ({
         then: workflowGraph(f),
         else: {
           type: 'Column',
-          props: { gap: '500', width: '100%' },
+          props: { gap: 'region', width: '100%' },
           // The moves no lane covers are said on the steps they lead into; the list is the editor's.
           children: [lanes(shownLanes(f), false)],
         },
@@ -1024,7 +1026,7 @@ const openWorkflow = (f: FlowChoice): SchemaNode => ({
     { type: 'we-divider' },
     {
       type: 'Row',
-      props: { gap: '200', ay: 'center', wrap: true },
+      props: { gap: 'related', ay: 'center', wrap: true },
       children: [
         text('In use', { variant: 'label' }),
         chip({ $: `count(${shown(f)}.records)` }),
@@ -1043,7 +1045,7 @@ const openWorkflow = (f: FlowChoice): SchemaNode => ({
         condition: { $: `count(${shown(f)}.records)` },
         then: {
           type: 'Column',
-          props: { gap: '200' },
+          props: { gap: 'related' },
           children: [
             { type: '$each', props: { items: { $: `${shown(f)}.records` }, as: 'rec' }, children: [recordRow(f)] },
           ],
@@ -1066,11 +1068,11 @@ const openWorkflow = (f: FlowChoice): SchemaNode => ({
 
 const draftHeader = (f: FlowChoice): SchemaNode => ({
   type: 'Column',
-  props: { gap: '300' },
+  props: { gap: 'peers' },
   children: [
     {
       type: 'Row',
-      props: { gap: '300', ay: 'center', wrap: true },
+      props: { gap: 'peers', ay: 'center', wrap: true },
       children: [
         {
           type: '$if',
@@ -1119,7 +1121,7 @@ const draftHeader = (f: FlowChoice): SchemaNode => ({
     },
     {
       type: 'Row',
-      props: { gap: '300', wrap: true },
+      props: { gap: 'peers', wrap: true },
       children: [
         {
           type: 'we-form-field',
@@ -1193,7 +1195,7 @@ const draftHeader = (f: FlowChoice): SchemaNode => ({
 
 const draftEditor = (f: FlowChoice): SchemaNode => ({
   type: 'Column',
-  props: { gap: '500', width: '100%' },
+  props: { gap: 'region', width: '100%' },
   // Whatever was written is lost with the page, so leaving it asks while there is anything to lose.
   leaveGuard: { when: { $: `${DRAFT}.dirty` }, message: 'This flow is not saved.' },
   children: [draftHeader(f), lanes(DRAFT, true), exceptions(DRAFT, true)],
@@ -1410,7 +1412,7 @@ const workflowButton = (f: FlowChoice): SchemaNode => ({
   children: [
     {
       type: 'Row',
-      props: { gap: '200', ay: 'center', width: '100%' },
+      props: { gap: 'related', ay: 'center', width: '100%' },
       children: [
         {
           type: 'we-icon',
@@ -1562,11 +1564,11 @@ export const startFlowButton: SchemaNode = {
 /** Every flow, to choose one: what the Flows page shows while none is chosen. */
 const workflowList = (f: FlowChoice): SchemaNode => ({
   type: 'Column',
-  props: { gap: '200', width: '100%', maxWidth: 'var(--we-layout-sm)' },
+  props: { gap: 'related', width: '100%', maxWidth: 'var(--we-layout-sm)' },
   children: [
     {
       type: 'Row',
-      props: { gap: '200', ay: 'center' },
+      props: { gap: 'related', ay: 'center' },
       children: [
         text('Flows', { variant: 'label', flex: '1' }),
         {
@@ -1605,7 +1607,7 @@ const workflowList = (f: FlowChoice): SchemaNode => ({
         },
         else: {
           type: 'Column',
-          props: { gap: '200' },
+          props: { gap: 'related' },
           children: [
             { type: 'we-skeleton', props: { height: '28px' } },
             { type: 'we-skeleton', props: { height: '28px', width: '80%' } },
@@ -1619,7 +1621,7 @@ const workflowList = (f: FlowChoice): SchemaNode => ({
         condition: { $: 'workflows.list.exists(f, f.archived)' },
         then: {
           type: 'Column',
-          props: { gap: '100' },
+          props: { gap: 'tight' },
           children: [
             {
               type: 'we-button',
@@ -1632,7 +1634,7 @@ const workflowList = (f: FlowChoice): SchemaNode => ({
                 condition: { $: 'local.showArchived' },
                 then: {
                   type: 'Column',
-                  props: { gap: '100' },
+                  props: { gap: 'tight' },
                   children: [
                     {
                       type: '$each',
@@ -1707,7 +1709,7 @@ export const workflowModals: SchemaNode[] = [
 export function workflowsPage(band: Record<string, string>, f: FlowChoice = LOCAL_FLOW): SchemaNode {
   return {
     type: 'Column',
-    props: { width: '100%', minHeight: '100%', ax: 'center', px: '400' },
+    props: { width: '100%', minHeight: '100%', ax: 'center', px: 'gutter' },
     children: [
       {
         type: '$if',
@@ -1715,7 +1717,7 @@ export function workflowsPage(band: Record<string, string>, f: FlowChoice = LOCA
           condition: { $: 'workflows.workflowsAvailable' },
           then: {
             type: 'Column',
-            props: { width: '100%', maxWidth: 'var(--we-layout-lg)', gap: '400', ...band },
+            props: { width: '100%', maxWidth: 'var(--we-layout-lg)', gap: 'group', ...band },
             children: [
               ...(f === ADDRESS_FLOW
                 ? []
@@ -1764,7 +1766,7 @@ export function workflowsPage(band: Record<string, string>, f: FlowChoice = LOCA
  */
 const inspectorMoves: SchemaNode = {
   type: 'Column',
-  props: { gap: '100', pl: '600' },
+  props: { gap: 'tight', pl: '600' },
   children: [
     {
       type: '$each',
@@ -1772,7 +1774,7 @@ const inspectorMoves: SchemaNode = {
       children: [
         {
           type: 'Row',
-          props: { gap: '200', ay: 'center', wrap: true },
+          props: { gap: 'related', ay: 'center', wrap: true },
           children: [
             text(
               { $: '`Asked to move to ${ask.toLabel} · ${count(ask.approvers)} of ${ask.needs}`' },
@@ -1818,7 +1820,7 @@ const inspectorMoves: SchemaNode = {
         condition: { $: 'count(inWorkflow.next)' },
         then: {
           type: 'Row',
-          props: { gap: '100', ay: 'center', wrap: true },
+          props: { gap: 'tight', ay: 'center', wrap: true },
           children: [
             text('Next step', { variant: 'footnote', color: 'text-muted' }),
             {
@@ -1889,7 +1891,7 @@ export function workflowsSection(opts: {
       },
       then: {
         type: 'Column',
-        props: { gap: '100' },
+        props: { gap: 'tight' },
         children: [
           foldingSectionLabel({
             label: 'Flows',
@@ -1916,7 +1918,7 @@ export function workflowsSection(opts: {
             children: [
               {
                 type: 'Column',
-                props: { gap: '200' },
+                props: { gap: 'related' },
                 children: [
                   {
                     type: '$each',
@@ -1924,11 +1926,11 @@ export function workflowsSection(opts: {
                     children: [
                       {
                         type: 'Column',
-                        props: { gap: '100' },
+                        props: { gap: 'tight' },
                         children: [
                           {
                             type: 'Row',
-                            props: { gap: '200', ay: 'center', wrap: true },
+                            props: { gap: 'related', ay: 'center', wrap: true },
                             children: [
                               { type: 'we-icon', props: { name: 'flow-arrow', size: 'sm' } },
                               text({ $: 'inWorkflow.label' }, { variant: 'label' }),

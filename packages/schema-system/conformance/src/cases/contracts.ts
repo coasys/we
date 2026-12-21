@@ -250,7 +250,13 @@ const ADDRESS = ['navigation.currentPath', 'navigation.segments', 'navigation.te
 const SPACE = ['navigation.spacePath', 'navigation.viewNav'];
 const PANELS = ['viewState.panelInstances'];
 const LAYOUT = ['layout.layoutDirty', 'layout.collapsedLanes'];
-const ROSTER = ['presence.available', 'presence.peers', 'presence.online', 'presence.onlineHere'];
+const ROSTER = [
+  'presence.available',
+  'presence.availability',
+  'presence.peers',
+  'presence.online',
+  'presence.onlineHere',
+];
 const SETTINGS = ['spaceSettings.currentSpace', 'spaceSettings.canAdministerCurrentSpace', 'spaceSettings.viewSlots'];
 const CLOCKS = ['viewState.clocks'];
 const TEMPLATES = ['appearance.switcherGroups', 'appearance.currentSwitcherId', 'appearance.templateOverrideOptions'];
