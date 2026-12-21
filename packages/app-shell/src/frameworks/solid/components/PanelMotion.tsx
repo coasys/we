@@ -14,8 +14,9 @@
  * remembered all the way so its landing starts from where it was let go), not for a lane easing into
  * or out of its strip (the lane eases its own thickness), not across a change of the
  * window's size (everything moves at once, and easing that is a lurch), not for a frame floating over
- * the window whose own transition already eases it, and not at all for a reader who asked for less
- * motion.
+ * the window whose own transition already eases it, not for a change the page is making as one move
+ * (a panel taking the window and giving it back, `PlatformDocument.morph`), and not at all for a
+ * reader who asked for less motion.
  */
 import { DOCK_FRAME_ATTR } from '@shared/registries/dockRegistry';
 import { createEffect, onCleanup } from 'solid-js';
@@ -166,6 +167,8 @@ export function PanelMotion() {
         const landed = landing.delete(id);
         if (
           !rearranged ||
+          // The page is making this change as one move already (`PlatformDocument.morph`).
+          document.documentElement.hasAttribute('data-we-morphing') ||
           resizing ||
           windowResized ||
           !before ||

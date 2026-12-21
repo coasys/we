@@ -713,7 +713,18 @@ export function createLayoutDocks(deps: {
     );
     if (maximised.length === 0) return;
     event.preventDefault();
-    for (const request of maximised) writePlacement(request.id, { ...placementOf(request), maximised: false });
+    // As one move, as the titlebar's button makes it (`toggleMaximiseDock`).
+    page.morph(
+      () => {
+        for (const request of maximised) writePlacement(request.id, { ...placementOf(request), maximised: false });
+      },
+      maximised.map((request) => ({
+        selector: `[${DOCK_FRAME_ATTR}="${page.escape(request.id)}"]`,
+        anchor: String(placementOf(request).snap ?? request.edge).includes('right')
+          ? ('right' as const)
+          : ('left' as const),
+      })),
+    );
   };
   onCleanup(platform.listen('keydown', onKeyDown));
 
