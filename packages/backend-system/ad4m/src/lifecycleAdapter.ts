@@ -39,7 +39,7 @@ const hasDefaultServer = (params: readonly string[]) => params.includes('UID');
  * The link servers AD4M runs, offered for every server template: the one built into the server
  * link language first, then staging. A deployment's own `linkServerUrl` goes ahead of both.
  */
-const AD4M_LINK_SERVERS = ['https://link.ad4m.dev', 'https://link-staging.ad4m.dev'];
+const AD4M_LINK_SERVERS = ['https://link.ad4m.dev', 'https://link-staging.coasys.app'];
 
 /** What a template that declares no parameters has always been given. */
 const pick = ({ uid, name }: Record<string, string>) => ({ uid, name });

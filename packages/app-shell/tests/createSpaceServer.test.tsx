@@ -15,7 +15,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { sharingPickerOptions } from '../src/shared/sharingOptions';
 
 const PRODUCTION = 'https://link.ad4m.dev';
-const STAGING = 'https://link-staging.ad4m.dev';
+const STAGING = 'https://link-staging.coasys.app';
 
 // As the AD4M backend lists them: the server link language first, as the default.
 const OPTIONS = sharingPickerOptions([

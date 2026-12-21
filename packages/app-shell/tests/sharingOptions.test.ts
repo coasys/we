@@ -12,7 +12,7 @@ const SERVER = {
   id: 'Qm-server',
   name: 'server-link-language',
   kind: 'server' as const,
-  servers: ['https://links.example.org:8443/sync', 'https://link-staging.ad4m.dev'],
+  servers: ['https://links.example.org:8443/sync', 'https://link-staging.coasys.app'],
 };
 
 describe('sharingPickerOptions', () => {
@@ -38,7 +38,7 @@ describe('sharingPickerOptions', () => {
 
     expect(server.servers).toEqual([
       { label: 'links.example.org:8443', value: 'https://links.example.org:8443/sync' },
-      { label: 'link-staging.ad4m.dev', value: 'https://link-staging.ad4m.dev' },
+      { label: 'link-staging.coasys.app', value: 'https://link-staging.coasys.app' },
       { label: 'Custom…', value: CUSTOM_SERVER },
     ]);
     expect(p2p.servers).toEqual([]);

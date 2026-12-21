@@ -18,7 +18,7 @@ const OLD_SERVER = {
 const UNDECLARED = { address: 'Qm-undeclared', name: 'legacy', params: null };
 
 const PRODUCTION = 'https://link.ad4m.dev';
-const STAGING = 'https://link-staging.ad4m.dev';
+const STAGING = 'https://link-staging.coasys.app';
 
 type Template = { address: string; name: string; params: string[] | null };
 

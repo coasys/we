@@ -231,7 +231,7 @@ export interface WeSeedFile {
     /**
      * The link server a shared space syncs through unless its creator picks another, e.g.
      * `https://links.example.org`. Creating a space that syncs through a server offers it first,
-     * then AD4M's own servers (`https://link.ad4m.dev`, `https://link-staging.ad4m.dev`) and an
+     * then AD4M's own servers (`https://link.ad4m.dev`, `https://link-staging.coasys.app`) and an
      * address typed in; unset, `https://link.ad4m.dev` is the default. Each space gets a fresh
      * room on the server chosen.
      *

@@ -36,7 +36,7 @@ export async function check({ click, count, type, hover, screenshot }) {
   if (!(await count('text=Link server'))) problems.push('a server-synced space is not asked which server');
 
   await click('we-select:has-text("link.ad4m.dev")');
-  for (const choice of ['link.ad4m.dev', 'link-staging.ad4m.dev', 'Custom…']) {
+  for (const choice of ['link.ad4m.dev', 'link-staging.coasys.app', 'Custom…']) {
     if (!(await count(`[role="option"]:has-text("${choice}")`)))
       problems.push(`the server picker does not offer ${choice}`);
   }
