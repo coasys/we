@@ -3544,7 +3544,8 @@
       "wiring": true
     },
     "identityStore.custody": {
-      "wiring": true
+      "group": "keys",
+      "kind": "state"
     },
     "identityStore.pending": {
       "group": "keys",

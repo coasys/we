@@ -804,6 +804,7 @@ export const storeEntries: StoreEntry[] = [
       },
       forked: { type: 'boolean' },
       newerFormat: { type: 'boolean' },
+      custody: { type: 'object', properties: ['did', 'holdsMaster', 'unlock', 'blocked'] },
       needsFirstRun: { type: 'boolean' },
       pending: { type: 'boolean' },
       busy: { type: 'boolean' },
