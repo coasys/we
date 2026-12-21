@@ -224,7 +224,7 @@ function AssistantPanelBody(props: { chat: AgentConversationRef | null; centred?
 
   /* ── Pieces ────────────────────────────────────────────────────────────── */
 
-  const lastId = () => messages().at(-1)?.id;
+  const lastId = () => messages()[messages().length - 1]?.id;
   /** Said after "Assistant" over a reply: what it is doing, while it is the last one. */
   const replyState = (message: AgentConversationMessage) => {
     if (message.id !== lastId() || message.status !== 'running') return '';
