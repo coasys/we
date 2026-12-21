@@ -14,8 +14,15 @@
  */
 import type { RouteSchema, SchemaNode, SchemaProp, TemplateSchema } from '@we/schema-shared';
 
-import { changeHostAction, logOutAction } from './AccountSettingsPages.ts';
-import { type SettingsPage, settingsPages } from './Settings.schema.ts';
+import { accountArea } from './appSettings/account.ts';
+import { advancedArea } from './appSettings/advanced.ts';
+import { aiArea } from './appSettings/ai.ts';
+import { devicesArea } from './appSettings/devices.ts';
+import { libraryArea } from './appSettings/library.ts';
+import { notificationsArea } from './appSettings/notifications.ts';
+import { sharedArea, when } from './appSettings/parts.ts';
+import { spacesArea } from './appSettings/spaces.ts';
+import { settingsPages } from './Settings.schema.ts';
 import { foldCard, panelCard, words } from './spaces/panelParts.ts';
 import { splitPicture, themeById, themePicture, themeSwatch } from './spaces/SpaceLookArea.ts';
 
@@ -124,8 +131,6 @@ const OPEN_LABEL = AREAS.slice(1).reduceRight(
 );
 
 const goTo = (key: string): SchemaProp => ({ $invoke: 'navigation.navigate', args: [`/${key}`] });
-const when = (condition: string | undefined, node: SchemaNode): SchemaNode =>
-  condition ? { type: '$if', props: { condition: { $: condition }, then: node } } : node;
 
 /** A square control in the panel's top, named by its tooltip. As the space hub's. */
 const windowButton = (icon: SchemaProp, label: SchemaProp, onClick: SchemaProp): SchemaNode => ({
@@ -697,67 +702,30 @@ const APPEARANCE_AREA: Omit<RouteSchema, 'path'> = {
 
 // ─── Areas ─────────────────────────────────────────────────────────────────────
 
-/** A page of Settings, drawn in an area: under a condition when it is only sometimes there. */
-interface Part {
-  page: SettingsPage;
-  when?: string;
-}
-
-/** An area's route body: its pages' sections one after another, with the local state they need. */
-function area(parts: Part[]): Omit<RouteSchema, 'path'> {
-  const $localState = parts.reduce<NonNullable<SettingsPage['$localState']>>(
-    (all, p) => ({ ...all, ...p.page.$localState }),
-    {},
-  );
-  return {
-    type: 'Column',
-    props: { gap: '600', width: '100%' },
-    ...(Object.keys($localState).length ? { $localState } : {}),
-    children: parts.flatMap((p) => {
-      const body: SchemaNode = { type: 'Column', props: { gap: '600', width: '100%' }, children: p.page.sections };
-      return [when(p.when, body)];
-    }),
-  };
-}
-
-const ACCOUNT = area([
-  { page: settingsPages.profile },
-  { page: settingsPages.security },
-  { page: settingsPages.plan },
-  // What the foot of Settings' nav holds: moving to another host, and logging out.
-  { page: { sections: [panelCard({ children: [changeHostAction, logOutAction] })] } },
-]);
-const LIBRARY = area([{ page: settingsPages.apps }, { page: settingsPages.modules }]);
-const AI = area([
-  { page: settingsPages.ai, when: 'weApp.ai.canManageAi' },
-  { page: settingsPages.connections, when: 'weApp.runtime.canManageApps' },
-]);
-const ADVANCED = area([
-  { page: settingsPages.hosting, when: 'weApp.runtime.canManageHosting' },
-  { page: settingsPages.camera, when: 'modules.call' },
-  { page: settingsPages.network },
-  { page: settingsPages.developer, when: 'weApp.session.devFeatures' },
-]);
+const ACCOUNT = accountArea;
+const LIBRARY = libraryArea;
+const AI = aiArea;
+const ADVANCED = advancedArea;
 
 const routes: RouteSchema[] = [
   { path: '/', type: 'Column', props: { gap: 'group', width: '100%' }, children: overview },
   { path: '/account', ...ACCOUNT },
   { path: '/security', ...ACCOUNT },
   { path: '/plan', ...ACCOUNT },
-  { path: '/security/key-log', ...area([{ page: settingsPages.keyLog }]) },
+  { path: '/security/key-log', ...sharedArea([{ page: settingsPages.keyLog }]) },
   { path: '/appearance', ...APPEARANCE_AREA },
-  { path: '/languages', ...area([{ page: settingsPages.languages }]) },
-  { path: '/notifications', ...area([{ page: settingsPages.notifications }]) },
-  { path: '/spaces', ...area([{ page: settingsPages.spaces }]) },
-  { path: '/spaces/space', ...area([{ page: settingsPages.space }]) },
+  { path: '/languages', ...sharedArea([{ page: settingsPages.languages }]) },
+  { path: '/notifications', ...notificationsArea },
+  { path: '/spaces', ...spacesArea },
+  { path: '/spaces/space', ...sharedArea([{ page: settingsPages.space }]) },
   { path: '/library', ...LIBRARY },
   { path: '/apps', ...LIBRARY },
   { path: '/modules', ...LIBRARY },
   { path: '/ai', ...AI },
   { path: '/connections', ...AI },
   { path: '/bots', ...AI },
-  { path: '/devices', ...area([{ page: settingsPages.devices }]) },
-  { path: '/devices/this', ...area([{ page: settingsPages.thisDevice }]) },
+  { path: '/devices', ...devicesArea },
+  { path: '/devices/this', ...sharedArea([{ page: settingsPages.thisDevice }]) },
   { path: '/advanced', ...ADVANCED },
   { path: '/hosting', ...ADVANCED },
   { path: '/camera', ...ADVANCED },
