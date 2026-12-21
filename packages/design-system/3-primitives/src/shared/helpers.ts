@@ -769,6 +769,27 @@ function syncBorderVars(el: HTMLElement, prefix: string, props: Partial<DesignSy
     setProperty(el, `${prefix}border-width`, resolveBorderWidth(props.borderWidth));
 }
 
+/**
+ * A `display` value split between the element and the box inside it — see `updateCustomVars`.
+ *
+ * `inline` is inline on both, since a block inside an inline element breaks the line around it. An
+ * `inline-flex`/`-grid`/`-block` sits on the line as one box (`inline-block`) and lays its content out
+ * as the rest of its name says. A table, a row or a group of rows holds the table's parts, so its base
+ * steps aside (`contents`) and the slotted cells are the table's own children; a cell or a caption
+ * keeps its base, which is the cell's content. `contents` and `none` place the element and leave its
+ * content as it was. Everything else is how the content is laid out, and stays on base.
+ */
+export function splitDisplay(display: string | undefined): { host?: string; base?: string } {
+  if (!display) return {};
+  if (display === 'inline') return { host: 'inline', base: 'inline' };
+  const inner = /^inline-(block|flex|grid)$/.exec(display);
+  if (inner) return { host: 'inline-block', base: inner[1] };
+  if (display === 'table-cell' || display === 'table-caption') return { host: display };
+  if (display.startsWith('table') || display === 'inline-table') return { host: display, base: 'contents' };
+  if (display === 'contents' || display === 'none') return { host: display };
+  return { base: display };
+}
+
 function updateCustomVars(
   el: HTMLElement,
   componentName: string,
@@ -930,9 +951,37 @@ function updateCustomVars(
     hasRadius && radiusExplicit ? getRadiusValues(props, cascadeRestFor(componentName, 'radius')) : undefined,
   );
 
-  // Layout on base. `lineClamp` needs a box that clamps — `-webkit-box`, hidden overflow — unless the
-  // element has said what it is itself.
-  setProperty(el, `${prefix}display`, props.display ?? (props.lineClamp ? '-webkit-box' : undefined));
+  /*
+    `display` is two questions, and each has its own box.
+
+    How the element sits among its neighbours — inline, as a table's row or cell, not at all — is the
+    element's own: those go on the host (`outer-display`, which `:host` reads ahead of the component's
+    own `host-display`). How its content is laid
+    out — flex, grid, block — is base's, where every layout prop already lands. Both went to base, so the
+    host stayed `block` around them: a table of `we-text` cells drew as a stack of lines, and an inline
+    `we-text` still broke its line.
+
+    Only a `display` somebody passed is split. A component's own default stays on base, where it was
+    written to go: `we-table` makes its base the table and its host `contents`, so the table layout sees
+    through every host to the rows and cells.
+
+    States and breakpoints split theirs the same way: their host rules read `outer-display` under their
+    prefix (see the tier and state layers), so `display: 'none'` below `md` and `'inline'` above it hide
+    and show the element itself. A state or breakpoint that names an inner kind gives the element back
+    its own display — the component's `host-display` — or `display: 'none'` with `smUpProps: { display:
+    'flex' }` would stay hidden at every size, its `flex` reaching only the box inside.
+
+    `lineClamp` needs a box that clamps — `-webkit-box`, hidden overflow — on base, unless the element has
+    said how its content is laid out itself.
+  */
+  const displayNamed = variant !== undefined || !rawExplicitProps || rawExplicitProps.display !== undefined;
+  const display = displayNamed ? splitDisplay(props.display) : { base: props.display };
+  setProperty(
+    el,
+    `${prefix}outer-display`,
+    display.host ?? (variant && display.base ? `var(--we-${componentName}-host-display, flex)` : undefined),
+  );
+  setProperty(el, `${prefix}display`, display.base ?? (props.lineClamp ? '-webkit-box' : undefined));
   setProperty(el, `${prefix}overflow`, props.overflow ?? (props.lineClamp ? 'hidden' : undefined));
   setProperty(el, `${prefix}scroll-snap`, props.scrollSnap);
   setProperty(el, `${prefix}user-select`, props.userSelect);
@@ -2071,7 +2120,8 @@ export function getStaticDSStyles(
   // (width, height, margin) — these properties rarely animate and hosting a transition
   // here would add a redundant animation layer for every nested content primitive.
   const hostLines: string[] = [
-    `display: var(${p}host-display, flex);`,
+    // A `display` somebody passed for the element itself, then the component's own — see `splitDisplay`.
+    `display: var(${p}outer-display, var(${p}host-display, flex));`,
     ...VARIANT_AXES.map((axis) => `${p}variant-${axis}: initial;`),
     `${p}variant-icon-size: initial;`,
     ...variantPartKeys(componentName).map(
@@ -2135,7 +2185,8 @@ export function getStaticDSStyles(
   // by the state layers and the tier layers below, so a `we-icon` gets layout props at a breakpoint
   // and nothing it never accepted in the first place.
   const hostSpecs: PropSpec[] = [];
-  if (l.has('layout')) hostSpecs.push(...HOST_LAYOUT);
+  // The element's own `display`, which `:host` reads from `outer-display` — see `splitDisplay`.
+  if (l.has('layout')) hostSpecs.push(...HOST_LAYOUT, ['display', 'outer-display']);
 
   const baseSpecs: PropSpec[] = [];
   if (l.has('visual')) baseSpecs.push(...baseVisual);

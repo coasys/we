@@ -189,15 +189,25 @@ describe('a state changes only what it names', () => {
     const props = { display: 'none', mdUpProps: { display: 'inline' }, hoverProps: { color: 'rgb(9, 9, 9)' } };
     await mount('shown-at-md', 'we-text', { width: 1000, props });
     await mount('hidden-below-md', 'we-text', { width: 700, props });
-    expect(await read('hidden-below-md', 'display')).toBe('none');
-    expect(await read('shown-at-md', 'display')).toBe('inline');
+    // On the element itself: `display` places the element, and its box goes with it (`splitDisplay`).
+    expect(await read('hidden-below-md', 'display', 'host')).toBe('none');
+    expect(await read('shown-at-md', 'display', 'host')).toBe('inline');
 
     await hover('shown-at-md');
     // Hovered for certain before sampling, so a flash has something to show up in.
     await settled('shown-at-md', 'color').toBe('rgb(9, 9, 9)');
-    const seen = await page.evaluate(() => window.harness.sample('shown-at-md', 'display'));
+    const seen = await page.evaluate(() => window.harness.sample('shown-at-md', 'display', 'host'));
     expect(seen).toEqual(['inline']);
     await leave();
+  });
+
+  it('shows an element hidden below a breakpoint that names an inner kind above it', async () => {
+    // `none` goes on the element and a breakpoint's `flex` inside it: the element must come back with
+    // its own display, or it would stay hidden at every size.
+    const props = { display: 'none', smUpProps: { display: 'flex' } };
+    await mount('flex-at-sm', 'we-link', { width: 1000, attrs: { href: '#' }, props });
+    expect(await read('flex-at-sm', 'display', 'host')).toBe('inline');
+    expect(await read('flex-at-sm', 'display')).toBe('flex');
   });
 
   it("does not undo the component's own hover style", async () => {
