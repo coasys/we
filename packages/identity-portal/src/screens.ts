@@ -45,11 +45,11 @@ export type Screen =
     }
   | { screen: 'linked'; seq: number; masterSent: boolean; note: string | null; bot: boolean }
   /** Adding a host as a device: it asks for an invite, and why the last one did not work. */
-  | { screen: 'cloud-invite'; host: string; error: string | null }
+  | { screen: 'cloud-invite'; host: string; address: string; error: string | null }
   /** Nothing to ask: the window sends `wait-claim`, and the host is asked to claim the offer. */
-  | { screen: 'cloud-joining'; host: string }
+  | { screen: 'cloud-joining'; host: string; address: string }
   /** The host claimed the offer; the code shows on both sides, and the person confirms. */
-  | { screen: 'cloud-match'; code: string; host: string }
+  | { screen: 'cloud-match'; code: string; host: string; address: string }
   /** The key log lists the host. `active`: it serves the person now. */
   | { screen: 'cloud-added'; host: string; active: boolean }
   | { screen: 'enter-code'; error: string | null }
@@ -324,17 +324,17 @@ export function heading(screen: Screen, noun: DeviceNoun = 'computer'): { title:
     case 'cloud-invite':
       return {
         title: `${screen.host} asks for an invite`,
-        lead: 'Paste the invite link, or its code, that the host gave you.',
+        lead: `Paste the invite link, or its code, that the host gave you. You opened ${screen.address}.`,
       };
     case 'cloud-joining':
       return {
         title: `Join ${screen.host}`,
-        lead: 'The host sets up your space on its computer. This takes a moment.',
+        lead: `The host at ${screen.address} sets up your space on its computer. This takes a moment.`,
       };
     case 'cloud-match':
       return {
         title: `Add ${screen.host}?`,
-        lead: 'Check that the code matches the one the host shows. Your master key stays on your own devices.',
+        lead: `Check that the code matches the one the host at ${screen.address} shows. Your master key stays on your own devices.`,
       };
     case 'cloud-added':
       return {
