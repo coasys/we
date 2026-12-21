@@ -2646,6 +2646,14 @@
       "group": "view-state",
       "kind": "state"
     },
+    "layoutStore.railOpen": {
+      "group": "view-state",
+      "kind": "state"
+    },
+    "layoutStore.setRailOpen": {
+      "group": "view-state",
+      "kind": "action"
+    },
     "layoutStore.dockGeometry": {
       "group": "chrome-only",
       "kind": "state"
@@ -3297,6 +3305,10 @@
     "activityStore.markSeen": {
       "group": "chrome-only",
       "kind": "action"
+    },
+    "activityStore.unseenSpaces": {
+      "group": "chrome-only",
+      "kind": "state"
     },
     "activityStore.openItem": {
       "group": "chrome-only",
