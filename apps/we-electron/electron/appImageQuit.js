@@ -6,7 +6,7 @@
  * Kill those processes, and wait until they are gone, while the mount is still up. A signal they
  * have to handle would run more code from the mount, so the signal is SIGKILL.
  */
-import { readFileSync, readdirSync, readlinkSync } from 'fs';
+import { readdirSync, readFileSync, readlinkSync } from 'fs';
 
 const MOUNT_PREFIX = '/tmp/.mount_';
 const REAP_BUDGET_MS = 1000;

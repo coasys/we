@@ -22,8 +22,8 @@ import { basename, dirname, extname, join } from 'path';
 import { fileURLToPath, pathToFileURL } from 'url';
 import { v4 as uuidv4 } from 'uuid';
 
-import { installAppImageQuitReap } from './appImageQuit.js';
 import { createAccountRegistry, expandHome } from './accounts.js';
+import { installAppImageQuitReap } from './appImageQuit.js';
 import { startCustody, superviseCustody } from './custodySidecar.js';
 import { openExecutorLog } from './executorLog.js';
 import {
