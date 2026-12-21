@@ -301,6 +301,11 @@ export interface AssistantWhere {
    * to space, and acts on whichever they are in when they ask.
    */
   personal?: boolean;
+  /**
+   * The library is open over the space, and where in it they are, in words ("the page of the Seed
+   * swap template", "the Commons, on its themes"). Absent: it is not open.
+   */
+  library?: string;
 }
 
 /**
@@ -412,7 +417,30 @@ export function assistantSystemPrompt(space: AssistantSpace | undefined, where: 
     ]
       .filter(Boolean)
       .join('\n'),
-  ].join('\n\n');
+    where.library ? libraryPrompt(where.library) : '',
+  ]
+    .filter(Boolean)
+    .join('\n\n');
+}
+
+/** What the assistant is told while the library is open: it is there to help them find and choose. */
+function libraryPrompt(at: string): string {
+  return [
+    '## The library',
+    [
+      `- They have the library open over the space, at ${at}. It holds what the app is built with (Built in), ` +
+        'what they have kept (Mine) and what other communities share (the Commons): whole templates, views, ' +
+        'parts, themes, record types, flows, rules and packs.',
+      '- Here they are mostly looking for something, or choosing between a few. Find what fits with ' +
+        '`find_building_blocks` (and `find_examples` for whole designs), say in a line or two how the best few ' +
+        'differ, and open the one they want to see with `open_in_library` rather than describing it.',
+      '- To use something they found: a part goes into the layout with `use_part` and your patch tool; a record ' +
+        'type, flow, rules or pack goes in with `use_kept`; a theme becomes the space’s look with `theme_create` ' +
+        'from it. Say which space it goes into (this one) before you change anything.',
+      '- When they are building a template of their own, suggest the pieces that would save them making one ' +
+        'from nothing, and offer to keep what they build (`keep_part`, `keep_in_library`).',
+    ].join('\n'),
+  ].join('\n');
 }
 
 /** The day, which a model has no other way to know: "next Thursday" is a date only from today. */

@@ -34,6 +34,7 @@ export const KEEP_IN_LIBRARY = 'keep_in_library';
 export const USE_KEPT = 'use_kept';
 export const FIND_EXAMPLES = 'find_examples';
 export const READ_EXAMPLE = 'read_example';
+export const OPEN_IN_LIBRARY = 'open_in_library';
 
 /** What the library's three sources (Built in, Mine and the Commons) hold, by kind. */
 export const BLOCK_KINDS = ['part', 'view', 'template', 'theme', 'recordType', 'flow', 'rules', 'pack'] as const;
@@ -126,6 +127,11 @@ export interface LibraryHost {
   examples?: () => Promise<ExampleSummary[]>;
   /** One example whole, by its id. */
   readExample?: (id: string) => Promise<ExampleEntry | undefined>;
+  /**
+   * Open the library at what was found, for the person to see: its own page where it has one, the
+   * shelf it is on otherwise. Answers what is now on their screen. Absent: `open_in_library` is not offered.
+   */
+  open?: (block: { id: string; kind: BlockKind | 'example'; source: BlockSource }) => string;
 }
 
 /** What a kept kind, flow or set of rules brings: the parts of an app it is. */
@@ -292,10 +298,38 @@ export function createLibraryToolset(host: LibraryHost): SessionToolset {
       },
     );
 
+  if (host.open)
+    tools.push({
+      name: OPEN_IN_LIBRARY,
+      description:
+        'Open the library on the person’s screen at something found with find_building_blocks or find_examples, ' +
+        'for them to see it whole: its own page (what it is, what it holds, where it is used) where it has one, ' +
+        'the shelf it is on otherwise. Use it when they are choosing, or ask to see something; it changes nothing. ' +
+        'An example (a whole design from find_examples) is `kind: "example"` with `source: "examples"`.',
+      parameters: {
+        type: 'object',
+        properties: {
+          id: { type: 'string' },
+          kind: { type: 'string', enum: [...BLOCK_KINDS, 'example'] },
+          source: { type: 'string', enum: [...BLOCK_SOURCES] },
+        },
+        required: ['id', 'kind', 'source'],
+      },
+      writes: false,
+    });
+
   return {
     tools,
     async call(name, args): Promise<SessionAnswer> {
       switch (name) {
+        case OPEN_IN_LIBRARY: {
+          const id = text(args.id);
+          const kind = args.kind;
+          if (!id) return { text: 'Error: Give the `id` find_building_blocks or find_examples answered.' };
+          if (kind !== 'example' && !BLOCK_KINDS.includes(kind as BlockKind))
+            return { text: `Error: \`kind\` is one of ${[...BLOCK_KINDS, 'example'].join(', ')}.` };
+          return { text: host.open!({ id, kind: kind as BlockKind | 'example', source: sourceOf(args.source) }) };
+        }
         case KEEP_PART:
           return keepPart(host, args);
         case USE_PART:
