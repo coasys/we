@@ -3,6 +3,7 @@
  * dashboard at any path no other host page claims, so a row's `active` expression is where the lie
  * would be: a trailing slash the router tolerates, or a path under a host page that is no host page.
  */
+import type { SchemaNode } from '@we/schema-shared';
 import { describe, expect, it } from 'vitest';
 
 import { hostRailFooter, hostRailPages } from './hostRail.ts';
@@ -66,5 +67,24 @@ describe('hostRail page markers', () => {
     expect(all).toContain("shell.activeView == 'host'");
     expect(all).toContain("(shell.viewPath ?? '/') == '/stop'");
     expect(all).toContain("(shell.viewPath ?? '/') == '/stop/'");
+  });
+});
+
+describe('host rail: free and paid hosting', () => {
+  const rows = (hostRailPages().children ?? []) as SchemaNode[];
+
+  it('marks the mode first, under the logo, by the navigation-tier hostFree flag', () => {
+    const marker = rows[0];
+    expect(marker.key).toBe('host-mode-marker');
+    expect(marker.props?.condition).toEqual({ $: 'weApp.runtime.hostFree' });
+    const text = JSON.stringify(marker);
+    expect(text).toContain('Paid hosting · HoloFuel');
+    expect(text).toContain('Free hosting · Free for everyone');
+  });
+
+  it('keeps Prices and Wallet only while hosting is paid', () => {
+    const paidOnly = rows.filter((row) => row.type === '$if' && row.key !== 'host-mode-marker');
+    expect(paidOnly.map((row) => (row.props?.then as SchemaNode).key)).toEqual(['host-prices', 'host-wallet']);
+    for (const row of paidOnly) expect(row.props?.condition).toEqual({ $: '!weApp.runtime.hostFree' });
   });
 });
