@@ -110,7 +110,7 @@ const post = (initials: string, name: string, meta: string, badge: [string, stri
 
 const event = (day: string, name: string, where: string): SchemaNode =>
   row({ gap: 'control', ay: 'center' }, [
-    col({ width: '40px', py: '100', r: 'control', bg: 'accent-soft', color: 'accent-text', ax: 'center', gap: '0' }, [
+    col({ width: '40px', py: '100', r: 'item', bg: 'accent-soft', color: 'accent-text', ax: 'center', gap: '0' }, [
       text([day], { fontSize: '300', fontWeight: 'semibold', lineHeight: 'tight' }),
       text(['DEC'], { fontSize: '50', fontWeight: 'semibold' }),
     ]),
