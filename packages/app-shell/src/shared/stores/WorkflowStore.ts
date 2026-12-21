@@ -52,7 +52,7 @@ import { type ActionOutcome, done, LOADING, pending, type ReadStatus, READY, ref
 import { distinctSignal } from '../distinctSignal';
 import type { FirstScreen } from '../firstScreen';
 import { kindSchemaOf } from '../kernels/recordCatalog';
-import { toLanes } from '../kernels/workflowLanes';
+import { flowShape, toLanes } from '../kernels/workflowLanes';
 import { modelLabel } from '../shapes/recordDisplay';
 import { CORE_CATALOG } from '../shapes/spaceShapes';
 import { stableList } from '../stableList';
@@ -98,6 +98,13 @@ export interface WorkflowSummaryView {
   steps: { name: string; label: string; final: boolean }[];
   /** The moves between them. */
   moves: { from: string; to: string }[];
+  /**
+   * The main path as one line, each step with its other ways on (`forks`, with the move's name where
+   * it has one): what the space panel's Flows card draws. Empty until the definition has been read.
+   */
+  path: { name: string; label: string; final: boolean; forks: { name: string; label: string; move?: string }[] }[];
+  /** States every step can reach (Blocked, Deferred): drawn once, as "from any step". */
+  side: { name: string; label: string }[];
 }
 
 /** One workflow, drawn, and the records going through it. */
@@ -467,6 +474,29 @@ export function createWorkflowStore(deps: WorkflowStoreDeps): WorkflowStore {
   /** Two labels in the same order on every host: by code point, never by the reader's collation. */
   const byLabel = (a: { label: string }, b: { label: string }) => (a.label < b.label ? -1 : a.label > b.label ? 1 : 0);
 
+  /** A definition as the Flows card draws it: see `flowShape`. */
+  const pathOf = (
+    definition: WorkflowDefinition | undefined,
+    label: (state: string) => string,
+    leaving: Set<string>,
+  ): Pick<WorkflowSummaryView, 'path' | 'side'> => {
+    if (!definition) return { path: [], side: [] };
+    const shape = flowShape(definition);
+    return {
+      path: shape.main.map((name) => ({
+        name,
+        label: label(name),
+        final: !leaving.has(name),
+        forks: (shape.forks[name] ?? []).map((f) => ({
+          name: f.to,
+          label: label(f.to),
+          ...(f.name ? { move: f.name } : {}),
+        })),
+      })),
+      side: shape.side.map((name) => ({ name, label: label(name) })),
+    };
+  };
+
   const list = memo<WorkflowSummaryView[]>(() => {
     const archived = new Set(taskWorkflow.archivedWorkflows());
     const defs = definitions();
@@ -491,6 +521,7 @@ export function createWorkflowStore(deps: WorkflowStoreDeps): WorkflowStore {
             final: !leaving.has(state.name),
           })),
           moves: (definition?.transitions ?? []).map((t) => ({ from: t.from, to: t.to })),
+          ...pathOf(definition, labels.state, leaving),
         };
       })
       .sort(byLabel);

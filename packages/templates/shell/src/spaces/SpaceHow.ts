@@ -27,11 +27,11 @@ import {
   kindGlyph,
   LOCAL_FLOW,
   segmented,
-  stepPath,
   workflowModals,
   workflowPane,
 } from '@we/template-kit';
 
+import { flowPath, SPACE_STATES, spaceStatePill, statesBox } from './flowParts.ts';
 import { onSpace } from './onSpace.ts';
 import { cardRow, foldCard, panelCard, words } from './panelParts.ts';
 import { ADDABLE, libraryPickerModal } from './spacePicker.ts';
@@ -321,11 +321,10 @@ const STEPS = `(${DETAILS}.steps ?? flow.steps)`;
 const ASKS = `join(${STEPS}.filter(s, count(s.requires) > 0).map(s, s.label + ' needs ' + join(s.requires, ' and ') + ' first.'), ' ')`;
 
 /**
- * A step's tone: where work ends is done, a step that asks for something before anything enters is
- * the one to watch, and any other step after the first is work in hand.
+ * A step's tone where no space state has its name: where work ends is done, and any other step after
+ * the first is work in hand.
  */
-const STEP_TONE =
-  "step.final ? 'success' : ((count(step.requires) > 0 || step.approvals > 1) ? 'orange' : (index > 0 ? 'accent' : ''))";
+const PATH_TONE = "step.final ? 'success' : (index > 0 ? 'accent' : '')";
 
 /** A flow at a glance, in a box of its own inside the card. */
 function flowBox(children: SchemaNode[]): SchemaNode {
@@ -374,8 +373,8 @@ const flowCard: SchemaNode = flowBox([
   ),
   {
     type: 'Column',
-    props: { /* pinned: no family: space above a step path */ pt: '200', pb: '50' },
-    children: [stepPath({ items: { $: STEPS }, label: { $: 'step.label' }, tone: { $: STEP_TONE } })],
+    props: { gap: 'related', /* pinned: no family: space above a step path */ pt: '200', pb: '50', width: '100%' },
+    children: flowPath('flow', PATH_TONE),
   },
   {
     type: '$if',
@@ -389,10 +388,6 @@ const flowCard: SchemaNode = flowBox([
 /** The task states as a flow: the stages a task moves through, where the space has tasks. */
 const TASK_STATES = 'vocabulary.taskStates.filter(s, !s.retired)';
 const HAS_TASKS = "'TaskBlock' in recordTypes.creatable.map(k, k.value)";
-
-/** A task state's tone, from what it counts as. */
-const STATE_TONE =
-  "state.semantic == 'done' ? 'success' : (state.semantic == 'active' ? 'accent' : (state.semantic == 'blocked' ? 'orange' : ''))";
 
 const tasksCard: SchemaNode = {
   type: '$if',
@@ -412,7 +407,32 @@ const tasksCard: SchemaNode = {
         type: 'Column',
         props: { /* pinned: no family: space above a step path */ pt: '200', pb: '50' },
         children: [
-          stepPath({ items: { $: TASK_STATES }, as: 'state', label: { $: 'state.name' }, tone: { $: STATE_TONE } }),
+          {
+            type: 'Row',
+            props: { gap: 'tight', ay: 'center', wrap: true, minWidth: '0' },
+            children: [
+              {
+                type: '$each',
+                props: { items: { $: TASK_STATES }, as: 'state' },
+                children: [
+                  {
+                    type: 'Row',
+                    props: { gap: 'tight', ay: 'center', flexShrink: '0' },
+                    children: [
+                      {
+                        type: '$if',
+                        props: {
+                          condition: { $: 'index > 0' },
+                          then: { type: 'we-icon', props: { name: 'caret-right', size: 'xs', color: 'text-faint' } },
+                        },
+                      },
+                      spaceStatePill('state'),
+                    ],
+                  },
+                ],
+              },
+            ],
+          },
         ],
       },
     ]),
@@ -456,6 +476,7 @@ const flowsCard: SchemaNode = panelCard({
           type: 'Column',
           props: { gap: 'related', width: '100%' },
           children: [
+            { type: '$if', props: { condition: { $: `count(${SPACE_STATES}) > 0` }, then: statesBox() } },
             { type: '$each', props: { items: { $: FLOWS }, as: 'flow' }, children: [flowCard] },
             tasksCard,
             {
@@ -776,6 +797,7 @@ export const spaceHowSection: SchemaNode = {
       $localState: {
         ...FLOWS_LOCALS,
         howPickerOpen: { type: 'boolean', initial: false },
+        flowFork: { type: 'string', initial: '' },
         howTech: { type: 'boolean', initial: false },
         connectionsOpen: { type: 'boolean', initial: false },
         createSignalTypeOpen: { type: 'boolean', initial: false },
