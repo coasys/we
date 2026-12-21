@@ -260,6 +260,17 @@ describe('a hue of its own', () => {
     avatar.remove();
   });
 
+  it('is its colour alone, with no stand-in glyph, when it is given a hue and no glyph', async () => {
+    const { avatar, bgImage } = await mount({ fill: 'vivid', hue: 40 });
+    expect(bgImage).toBe(seededVivid('', 40).bg);
+    expect(avatar.shadowRoot!.querySelector('[part=icon]')).toBeNull();
+    avatar.remove();
+    // Without a hue it is a missing face as before, and draws the person glyph.
+    const plain = await mount({ fill: 'vivid' });
+    expect(plain.avatar.shadowRoot!.querySelector('[part=icon]')).not.toBeNull();
+    plain.avatar.remove();
+  });
+
   it('leaves a glyph on the plain disc without a hue, and a pattern as it was', async () => {
     const plain = await mount({ fill: 'vivid', icon: 'plus' });
     expect(plain.bgImage).toBe('');

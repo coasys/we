@@ -9,7 +9,7 @@ import {
 } from '@we/design-utils';
 import { AVATAR_SIZE_ALIASES, AVATAR_TONES, type AvatarTone, avatarToneColor } from '@we/tokens';
 import { toSvg } from 'jdenticon';
-import { css, html } from 'lit';
+import { css, html, nothing } from 'lit';
 import { customElement, property } from 'lit/decorators.js';
 import { styleMap } from 'lit/directives/style-map.js';
 import { unsafeSVG } from 'lit/directives/unsafe-svg.js';
@@ -358,6 +358,9 @@ export default class Avatar extends LayoutVisualElement {
         >${this.derivedInitials}</span
       >`;
     if (this.hash) return unsafeSVG(toSvg(this.hash, 100));
+    // A hued tile given no glyph is its colour alone: a space being made, before it has a name, is
+    // not a person, so the stand-in for a missing person's face is not its to draw.
+    if (this.vividGlyph && !this.icon) return nothing;
     return html`<we-icon part="icon" name=${this.icon || 'user'}></we-icon>`;
   }
 
