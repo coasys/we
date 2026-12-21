@@ -131,7 +131,10 @@ export type BlockComposerProps = Omit<DesignSystemProps, 'direction'> & {
   compact?: boolean;
   /** Sent on Enter in `compact` mode: the line's text and its marks. Nothing is sent for an empty line. */
   onSubmit?: (line: { text: string; marks: StandoffMark[] }) => void;
-  /** What an empty compact composer says. */
+  /**
+   * What an empty composer says: a compact one's line, or a full one's single paragraph while nothing
+   * is written (its other empty paragraphs keep their usual hint).
+   */
   placeholder?: string;
 };
 

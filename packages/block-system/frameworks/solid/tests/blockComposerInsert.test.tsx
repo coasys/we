@@ -10,7 +10,7 @@ import { BlockComposer } from '../src';
 
 type Api = { save: () => void; insert: (type: string, props?: Record<string, unknown>) => void };
 
-async function mount() {
+async function mount(placeholder?: string) {
   const host = document.createElement('div');
   document.body.appendChild(host);
   let api: Api | undefined;
@@ -20,6 +20,7 @@ async function mount() {
     () => (
       <BlockComposer
         handles={false}
+        placeholder={placeholder}
         autoFocus={false}
         onReady={(a) => (api = a)}
         onSave={(doc) => saved.push(doc)}
@@ -54,6 +55,15 @@ describe('BlockComposer — insert', () => {
     expect(saved[0].blocks.some((b) => b._type === 'nonsense')).toBe(false);
     expect(warn).toHaveBeenCalledWith(expect.stringContaining('nonsense'));
     warn.mockRestore();
+    dispose();
+  });
+
+  it('says what it asks for while untouched, and gives way once something is added', async () => {
+    const { host, dispose, api } = await mount('Share something…');
+    const lead = () => host.querySelector('.we-block-placeholder-lead');
+    expect(lead()?.getAttribute('data-placeholder')).toBe('Share something…');
+    api().insert('link', { url: 'https://example.org' });
+    expect(lead()).toBeNull();
     dispose();
   });
 });

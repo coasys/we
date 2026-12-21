@@ -263,7 +263,7 @@ export function BlockComposer(props: Props) {
       gapCursor(),
       linksPlugin(),
       blockChromePlugin(),
-      placeholdersPlugin(),
+      placeholdersPlugin(undefined, props.placeholder),
     ];
   }
 

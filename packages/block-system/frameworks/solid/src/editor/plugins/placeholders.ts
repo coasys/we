@@ -24,21 +24,27 @@ function placeholderFor(name: string, attrs: Record<string, unknown>, paragraph?
   }
 }
 
-/** `paragraph` replaces what an empty paragraph says — a one-line composer has no `/` menu to offer. */
-export function placeholdersPlugin(paragraph?: string): Plugin {
+/**
+ * `paragraph` replaces what an empty paragraph says — a one-line composer has no `/` menu to offer.
+ * `lead` is what a composer with nothing in it says in its one paragraph — "Share something…" — so
+ * an untouched composer reads as a field asking for something; once there is more than that one
+ * empty paragraph, each empty one says what it usually does.
+ */
+export function placeholdersPlugin(paragraph?: string, lead?: string): Plugin {
   return new Plugin({
     props: {
       decorations(state) {
         const focused = focusedBlock(state);
         const decorations: Decoration[] = [];
+        const untouched = !!lead && state.doc.childCount === 1 && state.doc.firstChild?.type.name === 'paragraph';
         for (const { pos, node } of indexBlocks(state.doc)) {
           if (!node.type.isTextblock || node.content.size > 0) continue;
-          const text = placeholderFor(node.type.name, node.attrs, paragraph);
+          const text = untouched ? lead : placeholderFor(node.type.name, node.attrs, paragraph);
           if (!text) continue;
           const isFocused = focused?.pos === pos;
           decorations.push(
             Decoration.node(pos, pos + node.nodeSize, {
-              class: `we-block-placeholder-empty${isFocused ? ' we-block-placeholder-focused' : ''}`,
+              class: `we-block-placeholder-empty${isFocused ? ' we-block-placeholder-focused' : ''}${untouched ? ' we-block-placeholder-lead' : ''}`,
               'data-placeholder': text,
             }),
           );
