@@ -33,6 +33,12 @@ export const openPart = (id: string) => ({
   args: ['~/examples/part', { $: `{ query: { id: ${id} } }` }],
 });
 
+/** Open a theme's own page, by its id on the Themes shelf. */
+export const openTheme = (id: string) => ({
+  $invoke: 'navigation.navigate',
+  args: ['~/examples/theme', { $: `{ query: { id: ${id} } }` }],
+});
+
 /** Open a view's, a module's, a record type's, a flow's, a set of rules' or a pack's own page. */
 export const openItem = (kind: string, id: string) => ({
   $invoke: 'navigation.navigate',
@@ -186,7 +192,7 @@ export function templateCard(e = 'template'): SchemaNode {
 
 /** A theme drawn in itself: its page, its display face, its ink, its palette and its texture. */
 export function themeCard(t = 'theme'): SchemaNode {
-  return card(openExample(`${t}.exampleId`, `${t}.themeId`), [
+  return card(openTheme(`${t}.id`), [
     {
       // The texture a theme carries is drawn over its root's nearest placed box: this one.
       type: 'Column',

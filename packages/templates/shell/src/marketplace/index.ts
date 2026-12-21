@@ -4,6 +4,7 @@ import { examplesBrowseRoute } from './examples/browse';
 import { exampleDetailRoute } from './examples/detail';
 import { itemDetailRoute } from './examples/item';
 import { partDetailRoute } from './examples/part';
+import { themeDetailRoute } from './examples/theme';
 import { SHELF_STATE, SOURCE_SHELVES, sourceBrowseRoute } from './sources';
 
 /**
@@ -29,5 +30,6 @@ export const marketplaceTemplate: TemplateSchema = {
     { path: '/examples/template', ...exampleDetailRoute },
     { path: '/examples/part', ...partDetailRoute },
     { path: '/examples/item', ...itemDetailRoute },
+    { path: '/examples/theme', ...themeDetailRoute },
   ],
 };
