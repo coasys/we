@@ -11,7 +11,7 @@ import type { Server } from 'node:http';
 import path from 'node:path';
 
 import { Ad4mClient } from '@coasys/ad4m';
-import { type Browser, type BrowserContext, expect, type FrameLocator, type Page, test } from '@playwright/test';
+import { type Browser, type BrowserContext, expect, type Frame, type Page, test } from '@playwright/test';
 
 import {
   APP_ORIGIN,
@@ -53,7 +53,12 @@ const sockets: string[] = [];
 /** The tokens whose socket the host has closed on the app. */
 const closed = new Set<string>();
 
-const frame = (): FrameLocator => page.frameLocator(`iframe[src^="${SITE}"]`);
+/**
+ * The Connect frame. Connect mounts its iframe in a closed shadow root, which no selector reaches,
+ * so the frame comes from the page's frame tree, by the site's address.
+ */
+const frame = (): Promise<Frame> =>
+  until('the Connect frame', () => page.frames().find((f) => f.url().startsWith(SITE)));
 
 /** What the host says to a person it does not know yet or no longer: the two words of the refusal. */
 const refused = (error: unknown) => String((error as Error).message ?? error);
@@ -110,16 +115,16 @@ test('the holder joins the host by invite', async () => {
 test('"Link this browser", the holder accepts it, the picker lists the host and the app opens signed in', async () => {
   await page.goto(APP_ORIGIN);
   await page.getByText('Link this browser').first().click();
-  await frame().getByText('Link this browser').first().waitFor({ timeout: 60_000 });
+  await (await frame()).getByText('Link this browser').first().waitFor({ timeout: 60_000 });
 
-  const html = await frame().locator('body').innerHTML();
+  const html = await (await frame()).locator('body').innerHTML();
   const device = html.match(/coasys:device:1:[A-Za-z0-9_\-.]+/)?.[0];
   expect(device, 'the frame shows the device link').toBeTruthy();
 
   await holder.send({ cmd: 'scan', did, store: store.url, device });
   await holder.send({ cmd: 'waitClaim' });
   // The match code both sides show: the browser's frame has it, the holder confirms it.
-  await expect(frame().getByText('Compare this code')).toBeVisible({ timeout: 60_000 });
+  await expect((await frame()).getByText('Compare this code')).toBeVisible({ timeout: 60_000 });
   const confirmed = await holder.send<{ keyId: string }>({
     cmd: 'confirm',
     name: 'This browser',
@@ -128,8 +133,8 @@ test('"Link this browser", the holder accepts it, the picker lists the host and 
   });
   browserKeyId = confirmed.keyId;
 
-  await expect(frame().getByText('Choose where your Coasys is')).toBeVisible({ timeout: 60_000 });
-  const entry = frame().getByRole('button', { name: `${HOST_NAME} · Community host` });
+  await expect((await frame()).getByText('Choose where your Coasys is')).toBeVisible({ timeout: 60_000 });
+  const entry = (await frame()).getByRole('button', { name: `${HOST_NAME} · Community host` });
   await expect(entry).toBeVisible();
   await entry.click();
 
@@ -148,8 +153,8 @@ test('"Link this browser", the holder accepts it, the picker lists the host and 
 test('after a reload Connect goes straight to the host list and no token is stored', async () => {
   await page.reload();
   // The browser's key is in the frame's own vault: no code to scan again.
-  await expect(frame().getByText('Choose where your Coasys is')).toBeVisible({ timeout: 60_000 });
-  await expect(frame().getByRole('button', { name: `${HOST_NAME} · Community host` })).toBeVisible();
+  await expect((await frame()).getByText('Choose where your Coasys is')).toBeVisible({ timeout: 60_000 });
+  await expect((await frame()).getByRole('button', { name: `${HOST_NAME} · Community host` })).toBeVisible();
 
   const stored = await page.evaluate(async () => {
     const out: string[] = [JSON.stringify({ ...localStorage }), JSON.stringify({ ...sessionStorage })];
@@ -176,9 +181,7 @@ test('after a reload Connect goes straight to the host list and no token is stor
   expect(stored.toLowerCase()).not.toContain('"token"');
 
   // And the sign-in that follows is the same: the host's name, one tap.
-  await frame()
-    .getByRole('button', { name: `${HOST_NAME} · Community host` })
-    .click();
+  await (await frame()).getByRole('button', { name: `${HOST_NAME} · Community host` }).click();
   await expect(page.getByText('What should we call you?')).toBeVisible({ timeout: 60_000 });
   const latest = [...sockets].reverse().find((url) => url.includes('token='))!;
   token = new URL(latest).searchParams.get('token')!;
