@@ -14,6 +14,7 @@ export {
   chromeRail,
   profileTemplate,
   settingsTemplate,
+  homeTemplate,
   sidebar,
   templateEditor,
 } from './shell';

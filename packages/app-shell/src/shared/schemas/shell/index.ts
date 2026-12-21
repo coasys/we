@@ -9,6 +9,7 @@
 export {
   bootScreen,
   activityTemplate,
+  homeTemplate,
   landingPageTemplate,
   marketplaceTemplate,
   messagesTemplate,

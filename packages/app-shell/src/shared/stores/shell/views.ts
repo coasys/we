@@ -30,6 +30,7 @@ function initialShellView(platform: Pick<PlatformPort, 'location'>): string {
  */
 export const HOST_VIEWS: ReadonlySet<string> = new Set([
   'about',
+  'home',
   'settings',
   'profile',
   'marketplace',

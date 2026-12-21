@@ -17,6 +17,7 @@
  */
 import {
   activityTemplate,
+  homeTemplate,
   landingPageTemplate,
   marketplaceTemplate,
   messagesTemplate,
@@ -40,6 +41,7 @@ export type ShellViewEntry = {
 const shellViews: Record<string, ShellViewEntry> = {
   about: { schema: landingPageTemplate },
   activity: { schema: activityTemplate },
+  home: { schema: homeTemplate },
   marketplace: { schema: marketplaceTemplate },
   messages: { schema: messagesTemplate },
   search: { schema: searchTemplate },

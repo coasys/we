@@ -64,5 +64,6 @@ export { screenSourcePrompt } from './ScreenSourcePrompt.schema.ts';
 export { spaceSettingsPanel } from './spaces/SpaceSettingsPanel.schema';
 export { themeSwatch } from './spaces/SpaceLookArea';
 export { appSettingsPanel } from './AppSettingsPanel.schema';
+export { homeTemplate } from './Home.schema';
 export { settingsPages } from './Settings.schema';
 export { PANEL_AREAS, spaceHubPanel, spacePanelBody } from './spaces/SpaceHub.schema';

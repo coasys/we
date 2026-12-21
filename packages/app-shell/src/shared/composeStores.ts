@@ -824,7 +824,20 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
 
   // Registered before the stores below are built, as it always has been: they follow the dataset
   // the sequence opens, so they are composed after it is set up.
-  startBoot({ platform, firstScreen, sessionStore, datasetStore, profileStore, spaceStore, routeStore });
+  startBoot({
+    platform,
+    firstScreen,
+    sessionStore,
+    datasetStore,
+    profileStore,
+    spaceStore,
+    routeStore,
+    // WE opens on Home; an app of its own keeps its landing (its About page).
+    openHome: () => {
+      if (shellStore.activeView() === 'about' && !templateStore.appTemplate().source?.bundle)
+        shellStore.openView('home');
+    },
+  });
 
   // Presence follows the current dataset and the route. App-lifetime, not view-lifetime: it must
   // outlive navigation rather than being torn down with a view.
@@ -979,9 +992,12 @@ export function startBoot({
   profileStore,
   spaceStore,
   routeStore,
+  openHome,
 }: Pick<StoreRegistry, 'sessionStore' | 'datasetStore' | 'profileStore' | 'spaceStore' | 'routeStore'> & {
   platform: Pick<PlatformPort, 'location'>;
   firstScreen: Pick<FirstScreen, 'whenOpen'>;
+  /** Puts Home up in place of the landing page, for a boot that opened at the start. */
+  openHome?: () => void;
 }): void {
   /*
     The URL the user landed on, captured before any boot-time navigation and spent once.
@@ -1101,5 +1117,10 @@ export function startBoot({
     const target = pendingDeepLink ?? here();
     pendingDeepLink = null;
     routeStore.navigate(target || '/');
+    /*
+      Opened at the start rather than at a link: WE opens on Home, the person's page across their
+      spaces, where it opened on its landing page. An app of its own keeps its landing (its About).
+    */
+    if (!target || target === '/') openHome?.();
   });
 }

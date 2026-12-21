@@ -329,8 +329,11 @@ export type TemplateMeta = {
    * connected — making or linking an identity, choosing where to connect, the device being offline.
    * Only a bundle brings one, in its `base`, and only the base host draws it, against the session-less
    * `baseStore`; see `Bundle.base`.
+   *
+   * A `'dashboard'` is a person's own page across every space they are in — Home, where WE opens. Its
+   * cards read across spaces (a `$query` whose `dataset` is `weApp.spaces.orderedDatasets`).
    */
-  role?: 'space' | 'view' | 'app' | 'page' | 'part' | 'base';
+  role?: 'space' | 'view' | 'app' | 'page' | 'part' | 'base' | 'dashboard';
   /**
    * For a `'part'`: up to six rows of each query it reads, as they were where it was kept, holding only
    * the fields it reads. What it is drawn against where it is not in a space — its card in the person's

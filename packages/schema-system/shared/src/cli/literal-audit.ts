@@ -86,7 +86,12 @@ interface Exception {
 /**
  * Lengths that stay, and why. A reason has to say why no component, name or step expresses it.
  */
-const LITERAL_EXCEPTIONS: Exception[] = [];
+const LITERAL_EXCEPTIONS: Exception[] = (['width=2.625rem', 'height=2.625rem'] as const).map((literal) => ({
+  file: 'packages/app-shell/src/shared/schemas/shell/index.ts',
+  literal,
+  reason:
+    "WE's rail tiles (schema-kit's rail.ts and the account rail's add tiles): a square the side of a space's avatar tile beside it, so an icon and a space read as one shape. A button's size scale sets its height and padding, not a square side, so no size names it.",
+}));
 
 /** Fixtures that write every value on purpose, as in `surface-audit`. */
 const FIXTURES = [/\/schemas\/shell\/tests\//, /SchemaTests\.schema\.ts$/];

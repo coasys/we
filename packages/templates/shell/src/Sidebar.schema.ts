@@ -480,6 +480,18 @@ const rail: SchemaNode = railShell({
       opening the page is what says it has been seen. In the open rail (a phone's menu, where there is
       no hover) the row goes to the page, as every other row goes somewhere.
     */
+    // Home: the person's page across every space, where WE opens. Above the places things wait.
+    {
+      ...railItem({
+        ...tile,
+        tooltip: 'Home',
+        icon: 'house',
+        label: 'Home',
+        active: { $: "shell.activeView == 'home'" },
+        onClick: andClose([{ $invoke: 'weApp.apps.deactivateApp' }, { $invoke: 'shell.openView', args: ['home'] }]),
+      }),
+      key: 'home',
+    },
     {
       type: '$if',
       props: {
