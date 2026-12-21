@@ -1871,6 +1871,31 @@ describe('transport and device lifetime', () => {
         expect(store.switchingTopology()).toBe(false);
       });
 
+      it('switches while muted without handing the new session the muted microphone', async () => {
+        const { store, sessions, fire } = await inCallWith('did:someone');
+        fire('topology-changed', 'mesh');
+        await settle();
+        // A call starts muted: this unmutes.
+        await store.toggleAudio();
+        await settle();
+        const microphone = [...sessions[0]!.session.sent].reverse().find(([kind]) => kind === 'audio')?.[1];
+        expect(microphone, 'the microphone is on and sent').toBeTruthy();
+        await store.toggleAudio();
+        await settle();
+        expect(sessions[0]!.session.sent.at(-1), 'muting tells the session to send no microphone').toEqual([
+          'audio',
+          null,
+        ]);
+
+        await store.switchTopology('sfu');
+
+        const joined = sessions[1]!.session.joinedWith?.getAudioTracks() ?? [];
+        expect(joined, 'a muted microphone is held, not sent').toEqual([]);
+        await store.toggleAudio();
+        await settle();
+        expect(sessions[1]!.session.sent.at(-1), 'unmuting sends it again').toEqual(['audio', microphone]);
+      });
+
       it('follows a switch another participant made, once', async () => {
         const { store, backendArgs, fire, publishesCall } = await inCallWith('did:someone');
         fire('topology-changed', 'mesh');
