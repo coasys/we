@@ -95,17 +95,61 @@ describe('media controller', () => {
     expect(controller.state()).toEqual({ audioEnabled: true, videoEnabled: true, screenShareEnabled: false });
   });
 
-  it('mutes by disabling the track, keeping the sender in place', async () => {
+  /*
+    Muting is published as "send nothing", not left to `track.enabled` alone.
+
+    The AD4M mesh sends each peer connection its own *clone* of the track, and a clone's `enabled` is
+    its own: flipping the source's is heard by nobody, so the other side kept hearing a muted
+    microphone and seeing a camera that was off. `replaceTrack(kind, null)` is the one thing a
+    session is guaranteed to honour, and it never renegotiates — the sections exist from the start.
+  */
+  it('mutes by publishing no microphone, and unmuting publishes it again', async () => {
     const { controller, mic, tracks } = setup();
     await controller.start();
-    const before = tracks.length;
 
-    controller.setAudioEnabled(false);
+    await controller.setAudioEnabled(false);
 
     expect(mic.enabled).toBe(false);
-    // No new outbound track: swapping one would force a renegotiation on every unmute.
-    expect(tracks).toHaveLength(before);
+    expect(sent(tracks, 'audio')).toBeNull();
     expect(controller.state().audioEnabled).toBe(false);
+
+    await controller.setAudioEnabled(true);
+
+    expect(mic.enabled).toBe(true);
+    expect(sent(tracks, 'audio')).toBe(mic);
+  });
+
+  it('turns the camera off by publishing no video, and on by publishing it again', async () => {
+    const { controller, camera, tracks } = setup();
+    await controller.start();
+
+    await controller.setVideoEnabled(false);
+
+    expect(camera.enabled).toBe(false);
+    expect(sent(tracks, 'video')).toBeNull();
+
+    await controller.setVideoEnabled(true);
+
+    expect(camera.enabled).toBe(true);
+    expect(sent(tracks, 'video')).toBe(camera);
+  });
+
+  it('does not publish the camera while a screen is being shared, whatever the camera button says', async () => {
+    const { controller, screen, tracks } = setup();
+    await controller.start();
+    await controller.startScreenShare();
+
+    await controller.setVideoEnabled(true);
+
+    expect(sent(tracks, 'video')).toBe(screen);
+  });
+
+  it('does not send a microphone it started without', async () => {
+    const { controller, tracks } = setup();
+    await controller.setAudioEnabled(false);
+    await controller.start();
+
+    expect(sent(tracks, 'audio')).toBeNull();
   });
 
   it('falls back to audio-only when the camera is refused', async () => {
@@ -644,7 +688,8 @@ describe('turning the microphone on when there is no microphone', () => {
     // The mute won: muted in state, and the microphone it raced is silent.
     expect(controller.state().audioEnabled).toBe(false);
     expect(mic.enabled).toBe(false);
-    expect(sent(tracks, 'audio')).toBe(mic);
+    // Held silent, and not sent: the mute won.
+    expect(sent(tracks, 'audio')).toBeNull();
   });
 
   /*
@@ -826,7 +871,8 @@ describe('turning the microphone on when there is no microphone', () => {
 
     expect(controller.state().videoEnabled).toBe(false);
     expect(camera.enabled).toBe(false);
-    expect(sent(tracks, 'video')).toBe(camera);
+    // Held silent, and not sent: the camera-off won.
+    expect(sent(tracks, 'video')).toBeNull();
   });
 
   it("lets a later camera-off win over a camera-on queued behind start's request", async () => {
@@ -847,7 +893,8 @@ describe('turning the microphone on when there is no microphone', () => {
     expect(requests).toHaveLength(1);
     expect(controller.state().videoEnabled).toBe(false);
     expect(camera.enabled).toBe(false);
-    expect(sent(tracks, 'video')).toBe(camera);
+    // Held silent, and not sent: the camera-off won.
+    expect(sent(tracks, 'video')).toBeNull();
   });
 
   /*
