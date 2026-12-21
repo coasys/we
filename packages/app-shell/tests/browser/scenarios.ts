@@ -3799,6 +3799,28 @@ const partPreviews = (): Scenario => {
   };
 };
 
+/**
+ * A long column of live previews, as a library shelf or a grid of starts is: most of them far below
+ * the screen, where none should be drawn until it is about to be seen.
+ */
+const previewsInView = (): Scenario => {
+  const part = { type: 'Column', props: { height: '80px', bg: 'accent', class: 'drawn' }, children: ['Drawn'] };
+  return {
+    node: {
+      type: 'Column',
+      $localState: { part: { type: 'object', initial: part } },
+      props: { gap: '300' },
+      children: Array.from({ length: 14 }, (_, i) => ({
+        type: 'Column',
+        props: { id: `card-${i}`, width: '300px', height: '280px', bg: 'surface' },
+        children: [{ type: 'TemplateRecordPreview', props: { schema: { $: 'local.part' }, samplesOnly: true } }],
+      })),
+    },
+    pageBag: true,
+    tables: {},
+  };
+};
+
 const gridAlign = (): Scenario => ({
   node: {
     type: 'Grid',
@@ -6271,6 +6293,7 @@ export const scenarios: Record<string, (scale?: number) => Scenario> = {
   'card:theme': cardTheme,
   'grid:align': gridAlign,
   'library:part-previews': partPreviews,
+  'library:previews-in-view': previewsInView,
   'hover:keeps-tier': hoverKeepsTier,
   'coasys:lockup': coasysLockup,
   'signIn:coasys': coasysSignIn,
