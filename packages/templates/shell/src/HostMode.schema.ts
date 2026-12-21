@@ -154,8 +154,9 @@ const dashboardPage: SchemaNode = stack(
         // The counts appear only once the hosted-users read has answered; before it they are not zero.
         when(dash('usersRead'), stat('Hosted users', [{ $: `${dash('users')}` }])),
         when(dash('usersRead'), stat('Online now', [{ $: `${dash('online')}` }])),
+        // Free hosting earns nothing: the mode card says so, and an old paid history is not this mode's.
         when(
-          dash('earned'),
+          `!weApp.runtime.hostFree && ${dash('earned')}`,
           stat('Earned', [{ $: dash('earned') }], hint({ $: `'Loaded wallet page only. ' + ${dash('earnedScope')}` })),
         ),
         when(`!weApp.runtime.hostFree && ${dash('balance')}`, stat('Wallet', [{ $: dash('balance') }])),

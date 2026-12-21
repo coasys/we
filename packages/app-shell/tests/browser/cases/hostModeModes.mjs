@@ -29,7 +29,7 @@ const DASHBOARDS = {
   'host-mode-app:dashboard-free': {
     shot: 'host-mode-dashboard-free',
     has: ['Free hosting', 'Everyone hosted here uses it for free.', 'Change mode'],
-    not: ['Paid hosting with HoloFuel', 'Balance: '],
+    not: ['Paid hosting with HoloFuel', 'Balance: ', 'Earned'],
   },
 };
 
