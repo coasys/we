@@ -367,7 +367,7 @@ export function EditableImage(allProps: EditableImageProps) {
       <Show when={camera()} fallback={[picture(), overlay()]}>
         {/* The picture and its veil in one clip, so the blurred veil keeps to the picture's corners. */}
         <div class="editable-image__clip">
-          {picture()}
+          <div class="editable-image__shown">{picture()}</div>
           <div class="editable-image__overlay editable-image__overlay--camera">
             <we-icon name="camera" size="24px" color="on-inverse" />
           </div>

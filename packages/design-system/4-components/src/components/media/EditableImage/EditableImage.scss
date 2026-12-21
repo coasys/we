@@ -75,14 +75,44 @@
   flex-direction: column;
 }
 
+// A face standing in for the picture (a space's letters on its colour) fills the frame square and
+// takes the frame's corners from the clip. Its own corners, a tile's 30%, are not the frame's, and
+// the slivers between the two curves let the cover and the page show through at the corners. A
+// descendant, not a child: the renderer wraps what a template places inside.
+.editable-image we-avatar {
+  --we-theme-avatar-radius: 0;
+}
+
 // Dim enough, and blurred, that what the tile shows (a space's letters) is gone under the camera
-// rather than showing through it beside the glyph. Rounded itself as well: a blurred backdrop is not
-// held by its parent's rounded clip in Chrome, and drew as a dark square past the corners.
+// rather than showing through it beside the glyph. The blur is on what the tile shows, not a
+// backdrop filter on the veil: a backdrop blur is not held by a rounded clip in Chrome, and thins at
+// its own edge, which drew a dark square past the corners and then a hairline of the face round the
+// veil. An ordinary filter is cut by the clip like everything else in it.
 .editable-image__overlay--camera {
   position: absolute;
   border-radius: inherit;
   display: flex;
   align-items: center;
   justify-content: center;
-  backdrop-filter: blur(var(--we-space-150, 6px));
+}
+
+// What the tile shows, in a box of the component's own: what a template places is wrapped by the
+// renderer in an element with no box (display: contents), which a filter does nothing to.
+.editable-image__shown {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  transition:
+    filter var(--we-transition-300, 250ms) var(--we-ease-standard),
+    transform var(--we-transition-300, 250ms) var(--we-ease-standard);
+}
+
+// A blur fades what it blurs at its own edge, which let what is behind the tile (a cover, the page)
+// show through the veil: grown a little, the faded edge falls outside the clip.
+.editable-image--camera:hover .editable-image__shown,
+.editable-image--camera:focus-visible .editable-image__shown,
+.editable-image--camera.editable-image--dragging .editable-image__shown {
+  filter: blur(var(--we-space-150, 6px));
+  transform: scale(1.2);
 }

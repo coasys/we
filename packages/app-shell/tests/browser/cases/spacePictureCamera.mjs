@@ -1,7 +1,8 @@
 /**
  * A space's tile says it can be changed by dimming to a camera under the pointer, with nothing on it
- * at rest. The veil hides the letters rather than dimming them and keeps to the tile's rounded corners
- * (a blurred veil drew as a dark square past them), a tile with no picture goes straight to the
+ * at rest. The veil hides the letters rather than dimming them, by blurring what the tile shows (a
+ * blurred veil, a backdrop filter, drew as a dark square past the corners and then a hairline round
+ * itself), and keeps to the tile's rounded corners. A tile with no picture goes straight to the
  * picker, and one with a picture opens a menu of what to do.
  */
 export const name = 'a space tile changes its picture from a camera under the pointer and a menu';
@@ -26,11 +27,12 @@ export async function check({ evaluate, hover, click, count, screenshot }) {
   const veil = await evaluate(() => {
     const el = document.querySelector('[data-probe="empty"] .editable-image__overlay--camera');
     const tile = document.querySelector('[data-probe="empty"] .editable-image');
+    const shown = document.querySelector('[data-probe="empty"] .editable-image__shown');
     const cs = el && getComputedStyle(el);
-    return cs && tile
+    return cs && tile && shown
       ? {
           opacity: cs.opacity,
-          blur: cs.backdropFilter,
+          blur: getComputedStyle(shown).filter,
           radius: cs.borderTopLeftRadius,
           tile: getComputedStyle(tile).borderTopLeftRadius,
         }
