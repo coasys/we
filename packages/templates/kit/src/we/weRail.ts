@@ -80,7 +80,7 @@ function endAction(action: NonNullable<RailItemOptions['action']>): SchemaNode {
             type: 'we-button',
             props: {
               variant: 'bare',
-              size: 'xs',
+              size: 'sm',
               square: true,
               r: 'item',
               ax: 'center',
@@ -115,6 +115,10 @@ function besideName(tile: SchemaNode, named: Named): SchemaNode {
       gap: 'related',
       minWidth: '0',
       r: 'item',
+      // Taller than the tile by a little each side, so the fill under the pointer is not flush with
+      // the face; pulled back by as much, so the tiles stand where they did.
+      py: '150',
+      my: '-150',
       hoverGroup: true,
       transition: 'background-color 150',
       hoverProps: { $: "local.expanded ? { bg: 'item-hover' } : {}" },
@@ -185,10 +189,9 @@ export function weRailItem(opts: WeRailItemOptions): SchemaNode {
   const tooltip = item.tooltip ?? (isName(item.label) ? item.label : undefined);
   const phoneRow = railItem({ ...item, ...(tooltip !== undefined && { tooltip }) });
   // The row round it is the hover group, and open, the row's end carries the action instead of the tile's corner.
-  const tile = railTile(
-    { ...item, tooltip: look ? undefined : tooltip },
-    { hoverGroup: false, badgeWhen: { $: '!local.expanded' } },
-  );
+  // Named by its tooltip only while shut: open, its name is already beside it, and a bubble would cover it.
+  const tileTooltip = look || tooltip === undefined ? undefined : expr`local.expanded ? '' : ${tooltip}`;
+  const tile = railTile({ ...item, tooltip: tileTooltip }, { hoverGroup: false, badgeWhen: { $: '!local.expanded' } });
   const named = besideName(tile, item);
   const tiled: SchemaNode = look
     ? {

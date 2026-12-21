@@ -261,14 +261,13 @@ const spacePicture: SchemaNode = {
     onImageChange: { $setLocal: 'avatar', value: { $: 'event' } },
     onImageRemove: { $setLocal: 'avatar', value: null },
   },
-  // Its letters on its colour until there is a picture; before there is a name, the camera on it.
+  // Its letters on its colour until there is a picture; before there is a name, the colour alone (the camera is the hover's).
   children: [
     {
       type: 'we-avatar',
       props: {
         initials: { $: 'local.name' },
         hue: { $: 'local.hue' },
-        icon: 'camera',
         size: '96px',
         shape: 'tile',
         fill: 'vivid',
