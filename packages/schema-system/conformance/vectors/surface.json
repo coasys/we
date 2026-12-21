@@ -491,6 +491,10 @@
       "group": "navigation",
       "kind": "state"
     },
+    "runtimeStore.hostFree": {
+      "group": "navigation",
+      "kind": "state"
+    },
     "runtimeStore.hostingReadEnabled": {
       "wiring": true
     },

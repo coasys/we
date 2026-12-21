@@ -1220,6 +1220,270 @@
       }
     },
     {
+      "id": "token.bg.success-soft.light",
+      "note": "a bundle token value resolved under the light theme",
+      "props": {
+        "bg": "success-soft"
+      },
+      "theme": "light",
+      "direction": "row",
+      "style": {
+        "display": "flex",
+        "flex-direction": "row",
+        "flex-wrap": "nowrap",
+        "background-color": "var(--we-role-success-soft)"
+      },
+      "resolved": {
+        "bg": {
+          "token": "success-soft",
+          "var": "--we-role-success-soft",
+          "color": "oklch(0.96 0.0147 145)"
+        }
+      }
+    },
+    {
+      "id": "token.bg.success-soft.dark",
+      "note": "a bundle token value resolved under the dark theme",
+      "props": {
+        "bg": "success-soft"
+      },
+      "theme": "dark",
+      "direction": "row",
+      "style": {
+        "display": "flex",
+        "flex-direction": "row",
+        "flex-wrap": "nowrap",
+        "background-color": "var(--we-role-success-soft)"
+      },
+      "resolved": {
+        "bg": {
+          "token": "success-soft",
+          "var": "--we-role-success-soft",
+          "color": "oklch(0.2404 0.0684 145)"
+        }
+      }
+    },
+    {
+      "id": "token.bg.success-soft.black",
+      "note": "a bundle token value resolved under the black theme",
+      "props": {
+        "bg": "success-soft"
+      },
+      "theme": "black",
+      "direction": "row",
+      "style": {
+        "display": "flex",
+        "flex-direction": "row",
+        "flex-wrap": "nowrap",
+        "background-color": "var(--we-role-success-soft)"
+      },
+      "resolved": {
+        "bg": {
+          "token": "success-soft",
+          "var": "--we-role-success-soft",
+          "color": "oklch(0.1472 0.0436 145)"
+        }
+      }
+    },
+    {
+      "id": "token.bg.success-soft.retro",
+      "note": "a bundle token value resolved under the retro theme",
+      "props": {
+        "bg": "success-soft"
+      },
+      "theme": "retro",
+      "direction": "row",
+      "style": {
+        "display": "flex",
+        "flex-direction": "row",
+        "flex-wrap": "nowrap",
+        "background-color": "var(--we-role-success-soft)"
+      },
+      "resolved": {
+        "bg": {
+          "token": "success-soft",
+          "var": "--we-role-success-soft",
+          "color": "oklch(0.96 0.0147 145)"
+        }
+      }
+    },
+    {
+      "id": "token.bg.success-soft.cyberpunk",
+      "note": "a bundle token value resolved under the cyberpunk theme",
+      "props": {
+        "bg": "success-soft"
+      },
+      "theme": "cyberpunk",
+      "direction": "row",
+      "style": {
+        "display": "flex",
+        "flex-direction": "row",
+        "flex-wrap": "nowrap",
+        "background-color": "var(--we-role-success-soft)"
+      },
+      "resolved": {
+        "bg": {
+          "token": "success-soft",
+          "var": "--we-role-success-soft",
+          "color": "oklch(0.2736 0.0955 145)"
+        }
+      }
+    },
+    {
+      "id": "token.bg.success-soft.glow",
+      "note": "a bundle token value resolved under the glow theme",
+      "props": {
+        "bg": "success-soft"
+      },
+      "theme": "glow",
+      "direction": "row",
+      "style": {
+        "display": "flex",
+        "flex-direction": "row",
+        "flex-wrap": "nowrap",
+        "background-color": "var(--we-role-success-soft)"
+      },
+      "resolved": {
+        "bg": {
+          "token": "success-soft",
+          "var": "--we-role-success-soft",
+          "color": "oklab(0.356 -0.0124 -0.0514)"
+        }
+      }
+    },
+    {
+      "id": "token.bg.orange-soft.light",
+      "note": "a bundle token value resolved under the light theme",
+      "props": {
+        "bg": "orange-soft"
+      },
+      "theme": "light",
+      "direction": "row",
+      "style": {
+        "display": "flex",
+        "flex-direction": "row",
+        "flex-wrap": "nowrap",
+        "background-color": "var(--we-role-orange-soft)"
+      },
+      "resolved": {
+        "bg": {
+          "token": "orange-soft",
+          "var": "--we-role-orange-soft",
+          "color": "oklch(0.925 0.0218 55)"
+        }
+      }
+    },
+    {
+      "id": "token.bg.orange-soft.dark",
+      "note": "a bundle token value resolved under the dark theme",
+      "props": {
+        "bg": "orange-soft"
+      },
+      "theme": "dark",
+      "direction": "row",
+      "style": {
+        "display": "flex",
+        "flex-direction": "row",
+        "flex-wrap": "nowrap",
+        "background-color": "var(--we-role-orange-soft)"
+      },
+      "resolved": {
+        "bg": {
+          "token": "orange-soft",
+          "var": "--we-role-orange-soft",
+          "color": "oklch(0.2758 0.0619 55)"
+        }
+      }
+    },
+    {
+      "id": "token.bg.orange-soft.black",
+      "note": "a bundle token value resolved under the black theme",
+      "props": {
+        "bg": "orange-soft"
+      },
+      "theme": "black",
+      "direction": "row",
+      "style": {
+        "display": "flex",
+        "flex-direction": "row",
+        "flex-wrap": "nowrap",
+        "background-color": "var(--we-role-orange-soft)"
+      },
+      "resolved": {
+        "bg": {
+          "token": "orange-soft",
+          "var": "--we-role-orange-soft",
+          "color": "oklch(0.1841 0.043 55)"
+        }
+      }
+    },
+    {
+      "id": "token.bg.orange-soft.retro",
+      "note": "a bundle token value resolved under the retro theme",
+      "props": {
+        "bg": "orange-soft"
+      },
+      "theme": "retro",
+      "direction": "row",
+      "style": {
+        "display": "flex",
+        "flex-direction": "row",
+        "flex-wrap": "nowrap",
+        "background-color": "var(--we-role-orange-soft)"
+      },
+      "resolved": {
+        "bg": {
+          "token": "orange-soft",
+          "var": "--we-role-orange-soft",
+          "color": "oklch(0.925 0.0218 55)"
+        }
+      }
+    },
+    {
+      "id": "token.bg.orange-soft.cyberpunk",
+      "note": "a bundle token value resolved under the cyberpunk theme",
+      "props": {
+        "bg": "orange-soft"
+      },
+      "theme": "cyberpunk",
+      "direction": "row",
+      "style": {
+        "display": "flex",
+        "flex-direction": "row",
+        "flex-wrap": "nowrap",
+        "background-color": "var(--we-role-orange-soft)"
+      },
+      "resolved": {
+        "bg": {
+          "token": "orange-soft",
+          "var": "--we-role-orange-soft",
+          "color": "oklch(0.3074 0.0846 55)"
+        }
+      }
+    },
+    {
+      "id": "token.bg.orange-soft.glow",
+      "note": "a bundle token value resolved under the glow theme",
+      "props": {
+        "bg": "orange-soft"
+      },
+      "theme": "glow",
+      "direction": "row",
+      "style": {
+        "display": "flex",
+        "flex-direction": "row",
+        "flex-wrap": "nowrap",
+        "background-color": "var(--we-role-orange-soft)"
+      },
+      "resolved": {
+        "bg": {
+          "token": "orange-soft",
+          "var": "--we-role-orange-soft",
+          "color": "oklab(0.3496 0.0169 -0.0485)"
+        }
+      }
+    },
+    {
       "id": "token.color.text.light",
       "note": "a bundle token value resolved under the light theme",
       "props": {
@@ -3064,6 +3328,138 @@
           "token": "orange",
           "var": "--we-role-orange",
           "color": "oklch(0.84 0.0952 50)"
+        }
+      }
+    },
+    {
+      "id": "token.color.orange-text.light",
+      "note": "a bundle token value resolved under the light theme",
+      "props": {
+        "color": "orange-text"
+      },
+      "theme": "light",
+      "direction": "row",
+      "style": {
+        "display": "flex",
+        "flex-direction": "row",
+        "flex-wrap": "nowrap",
+        "color": "var(--we-role-orange-text)"
+      },
+      "resolved": {
+        "color": {
+          "token": "orange-text",
+          "var": "--we-role-orange-text",
+          "color": "oklch(0.42 0.1219 55)"
+        }
+      }
+    },
+    {
+      "id": "token.color.orange-text.dark",
+      "note": "a bundle token value resolved under the dark theme",
+      "props": {
+        "color": "orange-text"
+      },
+      "theme": "dark",
+      "direction": "row",
+      "style": {
+        "display": "flex",
+        "flex-direction": "row",
+        "flex-wrap": "nowrap",
+        "color": "var(--we-role-orange-text)"
+      },
+      "resolved": {
+        "color": {
+          "token": "orange-text",
+          "var": "--we-role-orange-text",
+          "color": "oklch(0.796 0.0481 55)"
+        }
+      }
+    },
+    {
+      "id": "token.color.orange-text.black",
+      "note": "a bundle token value resolved under the black theme",
+      "props": {
+        "color": "orange-text"
+      },
+      "theme": "black",
+      "direction": "row",
+      "style": {
+        "display": "flex",
+        "flex-direction": "row",
+        "flex-wrap": "nowrap",
+        "color": "var(--we-role-orange-text)"
+      },
+      "resolved": {
+        "color": {
+          "token": "orange-text",
+          "var": "--we-role-orange-text",
+          "color": "oklch(0.777 0.0661 55)"
+        }
+      }
+    },
+    {
+      "id": "token.color.orange-text.retro",
+      "note": "a bundle token value resolved under the retro theme",
+      "props": {
+        "color": "orange-text"
+      },
+      "theme": "retro",
+      "direction": "row",
+      "style": {
+        "display": "flex",
+        "flex-direction": "row",
+        "flex-wrap": "nowrap",
+        "color": "var(--we-role-orange-text)"
+      },
+      "resolved": {
+        "color": {
+          "token": "orange-text",
+          "var": "--we-role-orange-text",
+          "color": "oklch(0.42 0.1219 55)"
+        }
+      }
+    },
+    {
+      "id": "token.color.orange-text.cyberpunk",
+      "note": "a bundle token value resolved under the cyberpunk theme",
+      "props": {
+        "color": "orange-text"
+      },
+      "theme": "cyberpunk",
+      "direction": "row",
+      "style": {
+        "display": "flex",
+        "flex-direction": "row",
+        "flex-wrap": "nowrap",
+        "color": "var(--we-role-orange-text)"
+      },
+      "resolved": {
+        "color": {
+          "token": "orange-text",
+          "var": "--we-role-orange-text",
+          "color": "oklch(0.805 0.0565 55)"
+        }
+      }
+    },
+    {
+      "id": "token.color.orange-text.glow",
+      "note": "a bundle token value resolved under the glow theme",
+      "props": {
+        "color": "orange-text"
+      },
+      "theme": "glow",
+      "direction": "row",
+      "style": {
+        "display": "flex",
+        "flex-direction": "row",
+        "flex-wrap": "nowrap",
+        "color": "var(--we-role-orange-text)"
+      },
+      "resolved": {
+        "color": {
+          "token": "orange-text",
+          "var": "--we-role-orange-text",
+          "color": "oklch(0.784 0.1041 50)"
         }
       }
     },
@@ -10186,6 +10582,138 @@
           "token": "600",
           "var": "--we-space-600",
           "px": 32
+        }
+      }
+    },
+    {
+      "id": "token.px.item.light",
+      "note": "a bundle token value resolved under the light theme",
+      "props": {
+        "px": "item"
+      },
+      "theme": "light",
+      "direction": "row",
+      "style": {
+        "display": "flex",
+        "flex-direction": "row",
+        "flex-wrap": "nowrap",
+        "padding": "0 var(--we-theme-item-padding-x, var(--we-space-300)) 0 var(--we-theme-item-padding-x, var(--we-space-300))"
+      },
+      "resolved": {
+        "px": {
+          "token": "item",
+          "var": "--we-space-item",
+          "value": null
+        }
+      }
+    },
+    {
+      "id": "token.px.item.dark",
+      "note": "a bundle token value resolved under the dark theme",
+      "props": {
+        "px": "item"
+      },
+      "theme": "dark",
+      "direction": "row",
+      "style": {
+        "display": "flex",
+        "flex-direction": "row",
+        "flex-wrap": "nowrap",
+        "padding": "0 var(--we-theme-item-padding-x, var(--we-space-300)) 0 var(--we-theme-item-padding-x, var(--we-space-300))"
+      },
+      "resolved": {
+        "px": {
+          "token": "item",
+          "var": "--we-space-item",
+          "value": null
+        }
+      }
+    },
+    {
+      "id": "token.px.item.black",
+      "note": "a bundle token value resolved under the black theme",
+      "props": {
+        "px": "item"
+      },
+      "theme": "black",
+      "direction": "row",
+      "style": {
+        "display": "flex",
+        "flex-direction": "row",
+        "flex-wrap": "nowrap",
+        "padding": "0 var(--we-theme-item-padding-x, var(--we-space-300)) 0 var(--we-theme-item-padding-x, var(--we-space-300))"
+      },
+      "resolved": {
+        "px": {
+          "token": "item",
+          "var": "--we-space-item",
+          "value": null
+        }
+      }
+    },
+    {
+      "id": "token.px.item.retro",
+      "note": "a bundle token value resolved under the retro theme",
+      "props": {
+        "px": "item"
+      },
+      "theme": "retro",
+      "direction": "row",
+      "style": {
+        "display": "flex",
+        "flex-direction": "row",
+        "flex-wrap": "nowrap",
+        "padding": "0 var(--we-theme-item-padding-x, var(--we-space-300)) 0 var(--we-theme-item-padding-x, var(--we-space-300))"
+      },
+      "resolved": {
+        "px": {
+          "token": "item",
+          "var": "--we-space-item",
+          "value": null
+        }
+      }
+    },
+    {
+      "id": "token.px.item.cyberpunk",
+      "note": "a bundle token value resolved under the cyberpunk theme",
+      "props": {
+        "px": "item"
+      },
+      "theme": "cyberpunk",
+      "direction": "row",
+      "style": {
+        "display": "flex",
+        "flex-direction": "row",
+        "flex-wrap": "nowrap",
+        "padding": "0 var(--we-theme-item-padding-x, var(--we-space-300)) 0 var(--we-theme-item-padding-x, var(--we-space-300))"
+      },
+      "resolved": {
+        "px": {
+          "token": "item",
+          "var": "--we-space-item",
+          "value": null
+        }
+      }
+    },
+    {
+      "id": "token.px.item.glow",
+      "note": "a bundle token value resolved under the glow theme",
+      "props": {
+        "px": "item"
+      },
+      "theme": "glow",
+      "direction": "row",
+      "style": {
+        "display": "flex",
+        "flex-direction": "row",
+        "flex-wrap": "nowrap",
+        "padding": "0 var(--we-theme-item-padding-x, var(--we-space-300)) 0 var(--we-theme-item-padding-x, var(--we-space-300))"
+      },
+      "resolved": {
+        "px": {
+          "token": "item",
+          "var": "--we-space-item",
+          "value": null
         }
       }
     },
