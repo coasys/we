@@ -16,6 +16,8 @@
  *    repositories, as the executor is: `$XDG_CACHE_HOME/we/ad4m-custody/<commit>/ad4m-custody`
  *    (`~/.cache/…` without it). Keyed by commit and only ever written whole, by a rename, so a file
  *    there is that commit's and moving between branches that pin different commits finds each built.
+ *    Built with the Rust toolchain ad4m's `rust-toolchain.toml` names at that commit (`RUSTUP_TOOLCHAIN`),
+ *    which rustup would not see from outside the repository.
  *
  * Nothing on Windows: the crate has no Windows support, and the app starts there without identity.
  * `--soft` (development) reports a failed build and carries on, so the app still starts, with identity off.
@@ -58,28 +60,51 @@ function buildInCheckout(checkout) {
   return join(process.env.CARGO_TARGET_DIR || join(checkout, 'target'), 'release', BINARY);
 }
 
+/** The `channel` a `rust-toolchain.toml` names, or null when it names none. */
+export function toolchainChannel(text) {
+  return /^\s*channel\s*=\s*"([^"]+)"/m.exec(text)?.[1] ?? null;
+}
+
+/**
+ * The environment for building `commit` with `cargo install --git`. That build runs outside ad4m, so
+ * rustup never sees ad4m's `rust-toolchain.toml` and would use the default toolchain, which may be
+ * too old for the crate. `RUSTUP_TOOLCHAIN` set to the commit's channel restores the pin. One the
+ * person set themselves is kept, and without a channel (the file unreadable) the default stands.
+ */
+export function toolchainEnv(channel, env = process.env) {
+  if (!channel || env.RUSTUP_TOOLCHAIN) return env;
+  return { ...env, RUSTUP_TOOLCHAIN: channel };
+}
+
+/** The toolchain channel ad4m pins at `commit`, or null when it cannot be read. */
+async function pinnedChannel(commit) {
+  try {
+    const response = await fetch(`https://raw.githubusercontent.com/${AD4M_REPO}/${commit}/rust-toolchain.toml`);
+    return response.ok ? toolchainChannel(await response.text()) : null;
+  } catch {
+    return null;
+  }
+}
+
 /** The pinned commit's binary, built into the cache when it is not there. */
 async function buildPinned() {
   const commit = await pinCommit(readPin());
   const cached = cachedBinary(commit);
   if (existsSync(cached)) return cached;
+  const channel = await pinnedChannel(commit);
+  if (channel)
+    console.log(`[build-custody] Building with Rust ${channel}, the toolchain ad4m pins at ${commit.slice(0, 9)}`);
   const dir = resolve(cached, '..');
   mkdirSync(resolve(dir, '..'), { recursive: true });
   const root = mkdtempSync(`${dir}.tmp-`);
   try {
     // `--locked`: the binary that ships is built from the dependencies ad4m's lockfile names, not
     // whatever newer ones a resolver would pick today.
-    run('cargo', [
-      'install',
-      '--git',
-      `https://github.com/${AD4M_REPO}`,
-      '--rev',
-      commit,
-      BINARY,
-      '--locked',
-      '--root',
-      root,
-    ]);
+    run(
+      'cargo',
+      ['install', '--git', `https://github.com/${AD4M_REPO}`, '--rev', commit, BINARY, '--locked', '--root', root],
+      { env: toolchainEnv(channel) },
+    );
     mkdirSync(dir, { recursive: true });
     renameSync(join(root, 'bin', BINARY), cached);
   } finally {
