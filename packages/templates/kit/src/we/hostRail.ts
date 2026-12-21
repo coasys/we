@@ -92,15 +92,28 @@ function modeMark(mode: (typeof HOST_MODES)['paid' | 'free']): SchemaNode {
           gap: 'related',
           ay: 'center',
           px: 'item',
+          minWidth: '0',
+          overflow: 'hidden',
           display: { $: "local.expanded ? 'flex' : 'none'" },
         },
         children: [
           face,
           {
+            // One line each, truncated as the rail's own labels are, so the marker keeps its height
+            // while the rail's width animates.
             type: 'Column',
+            props: { flex: '1', minWidth: '0' },
             children: [
-              { type: 'we-text', props: { fontWeight: 'semibold', color: mode.color }, children: [mode.label] },
-              { type: 'we-text', props: { variant: 'caption', color: 'text-muted' }, children: [mode.detail] },
+              {
+                type: 'we-text',
+                props: { truncate: true, fontWeight: 'semibold', color: mode.color },
+                children: [mode.label],
+              },
+              {
+                type: 'we-text',
+                props: { truncate: true, variant: 'caption', color: 'text-muted' },
+                children: [mode.detail],
+              },
             ],
           },
         ],
