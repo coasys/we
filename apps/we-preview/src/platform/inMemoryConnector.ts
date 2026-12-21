@@ -1,9 +1,20 @@
-import type { BackendConnector, BackendInitResult } from '@we/app-shell/shared';
+import { type BackendConnector, type BackendInitResult } from '@we/app-shell/shared';
 import { moduleRegistry } from '@we/app-shell/solid';
-import { createInMemoryBackendPorts, type InMemoryWorkflowPort, type SeededPeer } from '@we/backend-inmemory';
+import {
+  createInMemoryBackendPorts,
+  createInMemoryLetterNetwork,
+  type InMemoryWorkflowPort,
+  type SeededPeer,
+} from '@we/backend-inmemory';
 import type { ConversationReply, ConversationRequest, LanguageModelPort } from '@we/backend-shared';
 import { getEntity } from '@we/entities';
 import { applyFixture, datasetIdFor, type Fixture, type FixtureId, FIXTURES, pathFor } from '@we/template-fixtures';
+
+import { larchFixture } from './larchFixture';
+import { answerAs, seedSampleMessages, STRANGERS } from './sampleMessages';
+
+/** The agent this host signs in as. */
+const ME = 'did:preview:me';
 
 /**
  * The whole difference between this host and we-web.
@@ -27,6 +38,20 @@ import { applyFixture, datasetIdFor, type Fixture, type FixtureId, FIXTURES, pat
 let externalFixture: Fixture | undefined;
 export function useExternalFixture(fixture: Fixture): void {
   externalFixture = fixture;
+}
+
+/**
+ * An example's sample for `?fixture=<id>`, where the id is an example's rather than a bundled
+ * fixture's: fetched from the dev server, which builds it (see `exampleFixtures` in vite.config.ts).
+ * Larch House is enriched to what the space panel's designs show — see `larchFixture.ts`.
+ */
+export async function loadExampleFixture(): Promise<void> {
+  const id = new URLSearchParams(window.location.search).get('fixture');
+  if (!id || id in FIXTURES || externalFixture) return;
+  const response = await fetch(`/__example-fixture/${encodeURIComponent(id)}.json`);
+  if (!response.ok) return;
+  const base = (await response.json()) as Fixture;
+  externalFixture = id === 'larch' ? larchFixture(base, ME) : base;
 }
 
 export function requestedFixture(): Fixture {
@@ -98,8 +123,12 @@ export const inMemoryConnector: BackendConnector = {
     // beat picks up peers that did not exist when the ports were built.
     const presence: SeededPeer[] = [];
 
+    const letters = createInMemoryLetterNetwork();
     const ports = createInMemoryBackendPorts(ctx, {
-      agent: { id: 'did:preview:me', unlocked: true },
+      agent: { id: ME, unlocked: true },
+      // So Activity says when a decision was put to somebody, rather than a moment in 1970.
+      clock: Date.now,
+      letters,
       // Seeded with a `sharedUri` rather than created and published, so the id is knowable before
       // boot — the shoot script navigates straight to `/space/<id>/...` on first load, and an
       // in-memory backend re-mints everything on every load.
@@ -115,7 +144,7 @@ export const inMemoryConnector: BackendConnector = {
       profiles: [
         // The agent this host signs in as. Nameless, it met the first-run "what should we call you?"
         // prompt, which sat over every render this host exists to take.
-        { did: 'did:preview:me', firstName: 'Preview', lastName: 'User', handle: 'preview', bio: '' },
+        { did: ME, firstName: 'Preview', lastName: 'User', handle: 'preview', bio: '' },
         ...fixture.agents.map((agent) => ({
           did: agent.did,
           firstName: agent.firstName,
@@ -124,6 +153,7 @@ export const inMemoryConnector: BackendConnector = {
           bio: agent.bio ?? '',
           ...(agent.avatar ? { avatar: agent.avatar } : {}),
         })),
+        ...STRANGERS,
       ],
       presence,
       // "Earn with it" needs a hosting port; the preview offers one so that page can be shot.
@@ -167,6 +197,17 @@ export const inMemoryConnector: BackendConnector = {
           : {}),
       },
       fixture,
+    );
+
+    // Conversations waiting in Messages, and people who answer what is written to them: see
+    // `sampleMessages.ts`. Somebody else each: an example may count the person viewing among its people.
+    const people = fixture.agents.map((agent) => agent.did).filter((did) => did !== ME);
+    seedSampleMessages(letters, ME, people);
+    answerAs(
+      letters,
+      ME,
+      people,
+      STRANGERS.map((s) => s.did),
     );
 
     presence.push(

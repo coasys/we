@@ -397,6 +397,7 @@ export {
   ruleCovers,
 } from './agreement';
 export type { CallPort, CallSessionOptions } from './call';
+export type { Letter, LetterboxCapabilities, LetterboxPort } from './letterbox';
 export {
   executorReason,
   isNewerFormatError,

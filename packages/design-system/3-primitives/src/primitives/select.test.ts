@@ -288,6 +288,25 @@ describe('fitting to its options', () => {
   });
 });
 
+describe('a token', () => {
+  /*
+    A choice inside a sentence: sized to its widest option, as a fitted field is, so the sentence does
+    not reflow as the choice changes. How the pill looks is the stylesheet's, keyed on the attribute.
+  */
+  it('says it is a token, and measures its options as a fitted field does', async () => {
+    (el as unknown as { variant: string }).variant = 'token';
+    await el.updateComplete;
+    expect(el.getAttribute('variant')).toBe('token');
+    expect(el.shadowRoot!.querySelector('[part="sizer"]')).not.toBeNull();
+    expect(el.style.width).toBe('');
+  });
+
+  it('is a field, with no sizer, when nothing says otherwise', () => {
+    expect(el.getAttribute('variant') ?? '').toBe('');
+    expect(el.shadowRoot!.querySelector('[part="sizer"]')).toBeNull();
+  });
+});
+
 describe('grouped options', () => {
   /*
     Groups replaced per-option suffixes ("ImageBlock — block"), which were simultaneously redundant

@@ -121,7 +121,7 @@ export interface AssistantToolsetOptions {
    * The person's library and the marketplace: keeping parts and things of the space, finding them,
    * putting a part in. The template and the space's kinds are this conversation's own. Absent: not offered.
    */
-  library?: Omit<LibraryHost, 'tree' | 'kinds'>;
+  library?: Omit<LibraryHost, 'tree' | 'recordTypes'>;
   /** Further tools only the person's screen carries out. */
   session?: SessionToolset[];
   may: AssistantPermissions;
@@ -249,10 +249,10 @@ export function assistantToolsets(options: AssistantToolsetOptions): SessionTool
           return record ? templateTree(record) : undefined;
         },
         // WE's own beside the space's: a part reading posts reads a kind every space has.
-        kinds: () => [...hostEntityNames(), ...ownModels().map((m) => m.name)],
+        recordTypes: () => [...hostEntityNames(), ...ownModels().map((m) => m.name)],
         // Keeping something of the space is for someone who may change it.
         ...(may.models && may.flows && options.library.keep ? {} : { keep: undefined }),
-        ...(may.models ? {} : { readKept: undefined, addKinds: undefined, bringWords: undefined }),
+        ...(may.models ? {} : { readKept: undefined, addRecordTypes: undefined, bringWords: undefined }),
         ...(may.models && may.flows ? {} : { addPack: undefined }),
       })),
     );

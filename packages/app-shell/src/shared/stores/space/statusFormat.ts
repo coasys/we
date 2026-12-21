@@ -194,6 +194,38 @@ export function statusGroups(status: DatasetStatus, now: number): SpaceStatusGro
   return groups;
 }
 
+/**
+ * The few facts a short account of a space's sync leads with, each in words, `''` where the backend
+ * has not said: the panel's sync card, above the full groups.
+ */
+export interface SpaceStatusSummary {
+  /** When it last synced: "12 s ago". */
+  lastSync: string;
+  /** When it syncs next: "in 3 s". */
+  nextSync: string;
+  /** What waits to be sent: "Nothing", or "2 changes, 4 KB". */
+  waiting: string;
+  /** When changes from the other members last arrived: "3 h ago", "Not yet". */
+  lastReceived: string;
+  /** What is held here: "6,021 links". */
+  stored: string;
+}
+
+/** The short account of `status`, read at `now`. */
+export function statusSummary(status: DatasetStatus, now: number): SpaceStatusSummary {
+  const { sync, outbound, inbound, store } = status;
+  return {
+    lastSync: sync.lastAt === undefined ? '' : formatWhen(sync.lastAt, now),
+    nextSync: sync.nextAt === undefined ? '' : formatWhen(sync.nextAt, now),
+    waiting:
+      outbound.queuedDiffs === 0
+        ? 'Nothing'
+        : `${formatCount(outbound.queuedDiffs)} ${outbound.queuedDiffs === 1 ? 'change' : 'changes'}, ${formatBytes(outbound.queuedBytes)}`,
+    lastReceived: when(inbound.lastDiffAt, now),
+    stored: `${formatCount(store.links)} ${store.links === 1 ? 'link' : 'links'}`,
+  };
+}
+
 /** One log line as it is shown and copied: its time, its level and its text. */
 export function logLineText(line: DatasetLogLine): string {
   return `${new Date(line.at).toISOString()} ${line.level.toUpperCase().padEnd(5)} ${line.text}`;

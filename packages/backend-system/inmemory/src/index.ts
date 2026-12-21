@@ -100,5 +100,6 @@ export {
   type SeededPeer,
 } from './lifecycle';
 export { createInMemoryHostingPort, type InMemoryHostingOptions } from './hosting';
+export { createInMemoryLetterNetwork, type InMemoryLetterNetwork } from './letterbox';
 export { inMemoryCapabilities, inMemoryQueryAdapter } from './queryAdapter';
 export { createInMemoryWorkflowPort, type InMemoryWorkflowPort } from './workflows';

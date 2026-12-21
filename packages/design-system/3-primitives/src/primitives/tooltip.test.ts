@@ -178,6 +178,16 @@ describe('hover', () => {
     expect(el.open).toBe(false);
   });
 
+  it('stays shut, without throwing, while its words have not arrived', async () => {
+    // A template binds content to a value that may be missing; the property then holds undefined.
+    const el = (await mount({ content: undefined }, '<we-badge></we-badge>')) as Awaited<ReturnType<typeof mount>> & {
+      show: () => void;
+    };
+    // Called directly: an error in an event listener is reported, not thrown to the dispatcher.
+    expect(() => el.show()).not.toThrow();
+    expect(el.open).toBe(false);
+  });
+
   it('ignores a crossing between the trigger own children', async () => {
     /*
       The cost of bubbling events, and the well-worn answer: moving from a label to an icon inside

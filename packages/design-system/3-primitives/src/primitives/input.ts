@@ -1,11 +1,12 @@
 import type { DesignSystemProps } from '@we/design-types';
 import { type DSLayer, filterProps, getKeysForLayers, mergeProps } from '@we/design-utils';
-import { FOCUS_RING_BEYOND_BORDER } from '@we/tokens';
-import { css, html, nothing } from 'lit';
+import { type ComponentChosenState, componentThemeVar, FOCUS_RING_BEYOND_BORDER } from '@we/tokens';
+import { css, html, nothing, unsafeCSS } from 'lit';
 import { customElement, property, state } from 'lit/decorators.js';
 import { styleMap } from 'lit/directives/style-map.js';
 
 import { DesignSystemElement } from '../shared/design-system-element';
+import { INVALID_LOOK, isInvalid } from '../shared/invalid';
 import sharedStyles from '../shared/styles';
 import type { ComponentSize } from '../types';
 
@@ -25,7 +26,7 @@ const DEFAULT_PROPS: Partial<DesignSystemProps> = {
     the elevation stack has a role for that. The role is `surfaceSunken`.
   */
   bg: 'field',
-  border: '1px solid border',
+  border: '1px solid field-border',
   r: '300',
   color: 'text',
   /*
@@ -44,7 +45,7 @@ const DEFAULT_PROPS: Partial<DesignSystemProps> = {
     variant does — and that variant is what a `Select` trigger is, so an input sitting in a row of
     them was the one control whose edge did not answer the pointer.
   */
-  hoverProps: { bg: 'field-hover', border: '1px solid border-hover' },
+  hoverProps: { bg: 'field-hover', border: '1px solid field-border-hover' },
   // No pressed state, deliberately — a field is clicked INTO, not pushed, so a distinct pressed step
   // is a flash that snaps back on release. States compose, so a press shows whatever hover and focus
   // already say; this once had to repeat hover's values, when a pressed state reset the rest.
@@ -122,22 +123,29 @@ const SIZE_DEFAULTS: Record<ComponentSize, Partial<DesignSystemProps>> = {
   },
 };
 
+/*
+  A theme's glyph size for every field (`components.input.iconSize`), else one step under the field's
+  own size. One value rather than one per size: a theme that wants a smaller magnifier wants it in
+  every field.
+*/
+const ICON_SIZE = unsafeCSS(componentThemeVar('input', 'iconSize'));
+
 const styles = css`
   /* Provide icon sizing context for slotted we-icon children */
   :host([size='xs']) {
-    --we-context-icon-size: var(--we-size-xxs);
+    --we-context-icon-size: var(${ICON_SIZE}, var(--we-size-xxs));
   }
   :host([size='sm']) {
-    --we-context-icon-size: var(--we-size-xs);
+    --we-context-icon-size: var(${ICON_SIZE}, var(--we-size-xs));
   }
   :host([size='md']) {
-    --we-context-icon-size: var(--we-size-sm);
+    --we-context-icon-size: var(${ICON_SIZE}, var(--we-size-sm));
   }
   :host([size='lg']) {
-    --we-context-icon-size: var(--we-size-md);
+    --we-context-icon-size: var(${ICON_SIZE}, var(--we-size-md));
   }
   :host([size='xl']) {
-    --we-context-icon-size: var(--we-size-lg);
+    --we-context-icon-size: var(${ICON_SIZE}, var(--we-size-lg));
   }
 
   [part='input'] {
@@ -171,7 +179,7 @@ const styles = css`
   }
 
   [part='input']::placeholder {
-    color: var(--we-role-text-faint);
+    color: var(--we-role-placeholder);
   }
 
   /* Visually hidden, still read: the description the inner control points at. */
@@ -198,8 +206,8 @@ const styles = css`
     color: var(--we-role-text-muted);
     cursor: pointer;
     transition:
-      color var(--we-transition-200, 150ms) ease,
-      opacity var(--we-transition-200, 150ms) ease;
+      color var(--we-transition-200, 150ms) var(--we-ease-standard),
+      opacity var(--we-transition-200, 150ms) var(--we-ease-standard);
   }
 
   [part='reveal']:hover {
@@ -238,11 +246,14 @@ export default class Input extends DesignSystemElement {
    */
   @property({ type: String }) label = '';
   /**
-   * Whether the value is wrong, for anybody who cannot see the red ring. Rendered as `aria-invalid`
-   * on the **inner control**: a group's `aria-invalid` (as `we-form-field` sets) says nothing about
-   * the input inside it. `we-form-field` sets this while it has an error.
+   * Whether the value is wrong. Drawn in the theme's `input.invalid` keys, and rendered as
+   * `aria-invalid` on the inner control, for anybody who cannot see it: a group's `aria-invalid` (as
+   * `we-form-field` sets) says nothing about the control inside it. `we-form-field` sets this while it
+   * has an error. `aria-invalid="true"` written on the field does the same.
    */
-  @property({ type: Boolean }) invalid = false;
+  @property({ type: Boolean, reflect: true }) invalid = false;
+  /** `aria-invalid` as written on the field, which marks it invalid as `invalid` does. */
+  @property({ attribute: 'aria-invalid' }) _ariaInvalid: string | null = null;
   /**
    * The text that explains this control — an error, instructions — read after its name.
    *
@@ -279,6 +290,15 @@ export default class Input extends DesignSystemElement {
 
   static getDefaultProps() {
     return DEFAULT_PROPS;
+  }
+
+  /** An invalid field's look: the theme's `invalid` keys and nothing of its own (see `INVALID_LOOK`). */
+  getSelectedProps() {
+    return isInvalid(this) ? INVALID_LOOK : undefined;
+  }
+
+  getChosenState(): ComponentChosenState {
+    return 'invalid';
   }
 
   override getInstanceProps() {
@@ -363,7 +383,7 @@ export default class Input extends DesignSystemElement {
         <input
           part="input"
           aria-label=${this.label || nothing}
-          aria-invalid=${this.invalid ? 'true' : nothing}
+          aria-invalid=${isInvalid(this) ? 'true' : nothing}
           aria-describedby=${this.hint ? 'hint' : nothing}
           .value=${
             // A missing value is an empty field, not the text "undefined" — see `we-textarea`.

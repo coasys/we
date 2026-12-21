@@ -719,7 +719,15 @@
     },
     "Role": {
       "properties": {
+        "color": {
+          "type": "string",
+          "default": ""
+        },
         "description": {
+          "type": "string",
+          "default": ""
+        },
+        "icon": {
           "type": "string",
           "default": ""
         },

@@ -26,6 +26,7 @@ export type ThemeRegistryEntry = {
 export const themeRegistry: Record<string, ThemeRegistryEntry> = {
   light: { ...THEME_PRESETS.light, css: lightCss || null, overrides: THEME_PRESETS.light.parameters },
   dark: { ...THEME_PRESETS.dark, css: darkCss || null, overrides: THEME_PRESETS.dark.parameters },
+  slate: { ...THEME_PRESETS.slate, css: null, overrides: THEME_PRESETS.slate.parameters },
   black: { ...THEME_PRESETS.black, css: blackCss || null, overrides: THEME_PRESETS.black.parameters },
   retro: { ...THEME_PRESETS.retro, css: retroCss || null, overrides: THEME_PRESETS.retro.parameters },
   cyberpunk: {

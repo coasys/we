@@ -115,7 +115,10 @@ const render = createLayoutComponent<GridProps>({
   finalizeStyle: (style, props) => {
     // `childAspect` is deliberately absent from this chain: it is solved against the measured box,
     // so its tracks are written by the hook above, which applies last.
-    const gridTemplate = columnsOf(props) ?? (props.childAspect === undefined ? 'repeat(1, 1fr)' : undefined);
+    // One column by default, unless the template wrote its own tracks with the `gridColumns` prop.
+    const gridTemplate =
+      columnsOf(props) ??
+      (props.childAspect === undefined && style['grid-template-columns'] === undefined ? 'repeat(1, 1fr)' : undefined);
     return {
       ...style,
       ...(gridTemplate !== undefined && { 'grid-template-columns': gridTemplate }),

@@ -93,16 +93,16 @@ export const coverOf = (event: string) => `first(${event}.children.filter(c, c.s
 /** Face, name, role, and a line of metadata under them. */
 export function byline(did: string, meta: SchemaNode[], size = 'md'): SchemaNode {
   return row(
-    { gap: '300', ay: 'center', minWidth: '0', flex: '1' },
+    { gap: 'peers', ay: 'center', minWidth: '0', flex: '1' },
     press(go('~/profile', `{ id: ${did} }`), { r: 'full' }, [avatar(did, size)], $(`${profile(did)}.name`)),
     col(
-      { gap: '2px', minWidth: '0' },
+      { gap: 'lines', minWidth: '0' },
       row(
-        { gap: '200', ay: 'center' },
+        { gap: 'related', ay: 'center' },
         t({ fontSize: '300', fontWeight: 'semibold', truncate: true }, $(`${profile(did)}.name`)),
         roleBadge(did),
       ),
-      row({ gap: '6px', ay: 'center' }, ...meta),
+      row({ gap: '150', ay: 'center' }, ...meta),
     ),
   );
 }
@@ -126,15 +126,15 @@ function gallery(post: string): SchemaNode {
   return when(
     `count(${images}) > 0`,
     row(
-      { gap: '100', height: '280px', r: '500', overflow: 'hidden', mx: '-8px' },
+      { gap: 'tight', height: '280px', r: '500', overflow: 'hidden', mx: '-200' },
       when(
         `count(${images}) == 1`,
         cell(`first(${images})`),
         row(
-          { flex: '1', gap: '100', minWidth: '0' },
+          { flex: '1', gap: 'tight', minWidth: '0' },
           cell(`first(${images})`, { flex: '1.4' }),
           col(
-            { flex: '1', gap: '100', minWidth: '0' },
+            { flex: '1', gap: 'tight', minWidth: '0' },
             each(
               `slice(${images}, 1, 3)`,
               'pic',
@@ -188,7 +188,14 @@ function linkPreview(post: string): SchemaNode {
         }),
       ),
       col(
-        { flex: '1', minWidth: '0', px: '400', py: '300', gap: '100', ay: 'center' },
+        {
+          flex: '1',
+          minWidth: '0',
+          /* pinned: inset of a link card's text block */ px: '400',
+          /* pinned: inset of a link card's text block */ py: '300',
+          gap: 'tight',
+          ay: 'center',
+        },
         t({ fontSize: '100', color: 'text-faint', truncate: true }, $(`split(${link}.url, '/')[2]`)),
         t({ fontSize: '300', fontWeight: 'semibold', truncate: true }, $(`${link}.title`)),
         t({ fontSize: '200', color: 'text-muted', lines: 2 }, $(`${link}.description`)),
@@ -204,7 +211,7 @@ export function pollOptions(post: string): SchemaNode {
   return when(
     poll,
     col(
-      { gap: '200' },
+      { gap: 'related' },
       each(
         tally,
         'choice',
@@ -231,7 +238,13 @@ export function pollOptions(post: string): SchemaNode {
               transition: 'width 300',
             }),
             row(
-              { position: 'relative', flex: '1', px: '400', gap: '200', ay: 'center' },
+              {
+                position: 'relative',
+                flex: '1',
+                /* pinned: poll choice's label inset over its fill bar */ px: '400',
+                gap: 'related',
+                ay: 'center',
+              },
               when('choice.mine', icon('check-circle', { weight: 'fill', color: 'accent-text', size: 'sm' })),
               t(
                 {
@@ -249,7 +262,7 @@ export function pollOptions(post: string): SchemaNode {
         ),
       ),
       row(
-        { gap: '6px', ay: 'center', pt: '100' },
+        { gap: '150', ay: 'center', pt: '100' },
         t(
           { fontSize: '100', color: 'text-muted' },
           $(`sum(${tally}.map(c, c.count)) + (sum(${tally}.map(c, c.count)) == 1 ? ' vote' : ' votes')`),
@@ -290,7 +303,7 @@ export function dateTile(at: string, size: 'sm' | 'md' = 'sm'): SchemaNode {
       },
     ),
     row(
-      { width: '100%', ax: 'center', pt: md ? '100' : '2px', pb: md ? '0' : '2px' },
+      { width: '100%', ax: 'center', pt: md ? '100' : '50', pb: md ? '0' : '50' },
       {
         type: 'we-timestamp',
         props: { value: $(at), day: 'numeric', fontSize: md ? '600' : '400', fontWeight: 'bold', lineHeight: 'none' },
@@ -300,7 +313,7 @@ export function dateTile(at: string, size: 'sm' | 'md' = 'sm'): SchemaNode {
       ? [
           row(
             { width: '100%', ax: 'center' },
-            { type: 'we-timestamp', props: { value: $(at), weekday: 'short', fontSize: '11px', color: 'text-muted' } },
+            { type: 'we-timestamp', props: { value: $(at), weekday: 'short', fontSize: '50', color: 'text-muted' } },
           ),
         ]
       : []),
@@ -337,13 +350,13 @@ function eventEmbed(post: string): SchemaNode {
           ),
         ),
         row(
-          { gap: '300', p: '400', ay: 'center' },
+          { gap: 'peers', p: '400', ay: 'center' },
           dateTile(`${whenOf(event)}.startDate`),
           col(
-            { flex: '1', minWidth: '0', gap: '2px', ax: 'start' },
+            { flex: '1', minWidth: '0', gap: 'lines', ax: 'start' },
             t({ fontSize: '300', fontWeight: 'semibold', textAlign: 'left' }, $(`${event}.title`)),
             row(
-              { gap: '6px' },
+              { gap: '150' },
               {
                 type: 'we-timestamp',
                 props: {
@@ -373,7 +386,15 @@ function repliesLink(post: string, onClick: unknown): SchemaNode {
     `${post}.$replies > 0`,
     press(
       onClick,
-      { gap: '200', ay: 'center', px: '200', py: '100', r: 'pill', flex: '0 0 auto', hoverProps: { bg: 'item-hover' } },
+      {
+        gap: 'related',
+        ay: 'center',
+        px: '200',
+        py: '100',
+        r: 'pill',
+        flex: '0 0 auto',
+        hoverProps: { bg: 'item-hover' },
+      },
       [
         {
           type: 'AvatarStack',
@@ -447,7 +468,7 @@ export function postMenu(post: string): SchemaNode {
 /** A post's words opened for its author to change, in place. */
 function editor(post: string): SchemaNode {
   return col(
-    { gap: '300', width: '100%' },
+    { gap: 'peers', width: '100%' },
     {
       type: 'we-textarea',
       props: {
@@ -459,7 +480,7 @@ function editor(post: string): SchemaNode {
       },
     },
     row(
-      { gap: '200', ax: 'end' },
+      { gap: 'related', ax: 'end' },
       {
         type: 'we-button',
         props: { variant: 'ghost', size: 'sm', onClick: { $setLocal: 'editing', value: '' } },
@@ -494,22 +515,22 @@ export function postCard(post = 'post', opts: { open?: boolean } = {}): SchemaNo
   const topic = topicOf(post);
   return card(
     {
-      p: '500',
+      p: 'surface',
       pt: $(`count(local.pinned.filter(l, l.node == ${post}.id)) ? '300' : '500'`),
-      gap: '400',
+      gap: 'surface',
       hoverProps: opts.open ? {} : { borderColor: 'border-hover', shadow: 'md' },
       transition: 'box-shadow 200, border-color 200',
     },
     when(
       `count(local.pinned.filter(l, l.node == ${post}.id)) > 0`,
       row(
-        { gap: '6px', ay: 'center', mb: '-8px' },
+        { gap: '150', ay: 'center', mb: '-200' },
         icon('push-pin', { size: 'xs', color: 'accent-text' }),
         t({ fontSize: '100', fontWeight: 'semibold', color: 'accent-text' }, 'Pinned'),
       ),
     ),
     row(
-      { ax: 'between', ay: 'center', gap: '300' },
+      { ax: 'between', ay: 'center', gap: 'peers' },
       byline(`${post}.author`, [when_(`${post}.createdAt`), when(topic, dot), topicDot(topic)]),
       postMenu(post),
     ),
@@ -518,7 +539,7 @@ export function postCard(post = 'post', opts: { open?: boolean } = {}): SchemaNo
       editor(post),
       press(
         opts.open ? null : open,
-        { direction: 'column', gap: '300', ax: 'start', cursor: opts.open ? 'auto' : 'pointer' },
+        { direction: 'column', gap: 'peers', ax: 'start', cursor: opts.open ? 'auto' : 'pointer' },
         [
           when(`${post}.title`, t({ variant: 'heading-sm', fontSize: '500', lineHeight: 'snug' }, $(`${post}.title`))),
           t(
@@ -533,7 +554,7 @@ export function postCard(post = 'post', opts: { open?: boolean } = {}): SchemaNo
     pollOptions(post),
     eventEmbed(post),
     row(
-      { ax: 'between', ay: 'center', gap: '300', pt: '100' },
+      { ax: 'between', ay: 'center', gap: 'peers', pt: '100' },
       reactions(post),
       opts.open
         ? row({})
@@ -543,7 +564,7 @@ export function postCard(post = 'post', opts: { open?: boolean } = {}): SchemaNo
             press(
               open,
               {
-                gap: '200',
+                gap: 'related',
                 ay: 'center',
                 px: '200',
                 py: '100',
@@ -599,11 +620,11 @@ const field = (local: string, placeholder: string): SchemaNode => ({
 
 function attachTray(): SchemaNode {
   return col(
-    { gap: '200', pl: '700', ml: '300' },
+    { gap: 'related', pl: '700', ml: '300' },
     when(
       'count(local.images ?? []) > 0',
       row(
-        { gap: '200', wrap: true },
+        { gap: 'related', wrap: true },
         each(
           'local.images',
           'img',
@@ -629,8 +650,8 @@ function attachTray(): SchemaNode {
                 r: 'full',
                 label: 'Remove picture',
                 position: 'absolute',
-                top: '4px',
-                right: '4px',
+                top: '100',
+                right: '100',
                 onClick: { $setLocal: 'images', value: $('local.images.filter(i, i.fileToken != img.fileToken)') },
               },
               children: [icon('x', { size: 'xs' })],
@@ -642,12 +663,12 @@ function attachTray(): SchemaNode {
     when("local.attach == 'link'", field('linkUrl', 'Paste a link — https://…')),
     when(
       "local.attach == 'poll'",
-      col({ gap: '100' }, field('pollOptions', 'Choices, separated by commas — your words above are the question')),
+      col({ gap: 'tight' }, field('pollOptions', 'Choices, separated by commas — your words above are the question')),
     ),
     when(
       "local.attach == 'event'",
       row(
-        { gap: '200', wrap: true },
+        { gap: 'related', wrap: true },
         each(
           `slice(${UPCOMING}, 0, 6)`,
           'ev',
@@ -676,12 +697,12 @@ export function topicPicker(): SchemaNode {
   const chosen = 'find(local.topics, { id: local.topic })';
   return popover(
     row(
-      { gap: '6px', ay: 'center', height: '32px', px: '200', r: 'pill', hoverProps: { bg: 'item-hover' } },
+      { gap: '150', ay: 'center', height: '32px', px: '200', r: 'pill', hoverProps: { bg: 'item-hover' } },
       when(
         chosen,
         topicDot(chosen),
         row(
-          { gap: '6px', ay: 'center' },
+          { gap: '150', ay: 'center' },
           icon('tag', { color: 'accent-text', size: 'sm' }),
           t({ fontSize: '200', fontWeight: 'medium', color: 'text-muted', whiteSpace: 'nowrap' }, 'Topic'),
         ),
@@ -689,7 +710,7 @@ export function topicPicker(): SchemaNode {
     ),
     col(
       {
-        gap: '200',
+        gap: 'related',
         p: '300',
         width: '260px',
         bg: 'surface-raised',
@@ -698,7 +719,7 @@ export function topicPicker(): SchemaNode {
         border: '1px solid border',
       },
       row(
-        { gap: '200', wrap: true, maxHeight: '200px', overflowY: 'auto' },
+        { gap: 'related', wrap: true, maxHeight: '200px', overflowY: 'auto' },
         each(
           'local.topics',
           'topic',
@@ -765,9 +786,9 @@ export function composer(): SchemaNode {
     { $setLocal: 'topic', value: '' },
   ];
   return card(
-    { p: '400', pb: '300', gap: '300' },
+    { p: '400', /* pinned: composer card's tighter bottom edge */ pb: '300', gap: 'peers' },
     row(
-      { gap: '300', ay: 'start' },
+      { gap: 'peers', ay: 'start' },
       avatar(ME, 'md'),
       col(
         { flex: '1', minWidth: '0', pt: '100' },
@@ -791,12 +812,12 @@ export function composer(): SchemaNode {
       {
         ax: 'between',
         ay: 'center',
-        pt: '300',
+        pt: 'bar',
         borderTop: '1px solid border',
         mdUpProps: { pl: '700', ml: '300' },
       },
       row(
-        { gap: '100', ay: 'center' },
+        { gap: 'tight', ay: 'center' },
         {
           type: 'we-file-upload',
           props: {
@@ -831,9 +852,9 @@ export function composer(): SchemaNode {
         topicPicker(),
       ),
       row(
-        { gap: '300', ay: 'center' },
+        { gap: 'peers', ay: 'center' },
         row(
-          { gap: '100', ay: 'center', display: 'none', mdUpProps: { display: 'flex' } },
+          { gap: 'tight', ay: 'center', display: 'none', mdUpProps: { display: 'flex' } },
           icon('user', { size: 'xs', color: 'text-muted' }),
           t({ fontSize: '100', color: 'text-muted' }, $("'Everyone in ' + spaceSettings.currentSpace.name")),
         ),
@@ -912,7 +933,7 @@ export const topicChip = (topic: string): SchemaNode =>
   when(
     topic,
     row(
-      { gap: '6px', ay: 'center', px: '200', height: '22px', r: 'pill', bg: $(`${topicTone(topic)} + '-soft'`) },
+      { gap: '150', ay: 'center', px: '200', height: '22px', r: 'pill', bg: $(`${topicTone(topic)} + '-soft'`) },
       row({ width: '6px', height: '6px', r: 'full', bg: $(topicTone(topic)) }),
       t({ fontSize: '100', fontWeight: 'medium', color: $(`${topicTone(topic)} + '-text'`) }, $(`${topic}.name`)),
     ),
@@ -925,9 +946,9 @@ const answerBadge = (event: string): SchemaNode =>
       position: 'absolute',
       top: '200',
       right: '200',
-      gap: '100',
+      gap: 'tight',
       ay: 'center',
-      px: '300',
+      /* pinned: pill badge's inset */ px: '300',
       height: '26px',
       r: 'pill',
       shadow: 'sm',
@@ -955,9 +976,9 @@ export function eventRow(event = 'event'): SchemaNode {
     go('~/events', `{ id: ${event}.id }`),
     {
       width: '100%',
-      gap: '500',
+      gap: 'region',
       p: '400',
-      pl: '500',
+      /* pinned: wider left inset on an event card */ pl: '500',
       r: 'surface',
       bg: 'surface',
       border: '1px solid border',
@@ -968,9 +989,9 @@ export function eventRow(event = 'event'): SchemaNode {
     [
       dateTile(`${at}.startDate`, 'md'),
       col(
-        { flex: '1', minWidth: '0', gap: '200', ax: 'start' },
+        { flex: '1', minWidth: '0', gap: 'related', ax: 'start' },
         row(
-          { gap: '200', ay: 'center' },
+          { gap: 'related', ay: 'center' },
           {
             type: 'we-timestamp',
             props: {
@@ -996,20 +1017,20 @@ export function eventRow(event = 'event'): SchemaNode {
           $(`${event}.title`),
         ),
         row(
-          { gap: '200', ay: 'center', wrap: true, maxWidth: '100%' },
+          { gap: 'related', ay: 'center', wrap: true, maxWidth: '100%' },
           icon('clock', { size: 'xs', color: 'text-muted' }),
           timeRange(at, { fontSize: '200', color: 'text-muted' }),
           when(
             placeOf(at),
             row(
-              { gap: '200', ay: 'center', pl: '100', minWidth: '0', maxWidth: '100%' },
+              { gap: 'related', ay: 'center', pl: '100', minWidth: '0', maxWidth: '100%' },
               icon('map-pin', { size: 'xs', color: 'text-muted' }),
               t({ fontSize: '200', color: 'text-muted', truncate: true, flex: '1', minWidth: '0' }, $(placeOf(at))),
             ),
           ),
         ),
         row(
-          { gap: '200', ay: 'center', pt: '100' },
+          { gap: 'related', ay: 'center', pt: '100' },
           {
             type: 'AvatarStack',
             props: {
@@ -1065,11 +1086,11 @@ function messageActions(message: string, room: string): SchemaNode {
   return row(
     {
       position: 'absolute',
-      top: '-14px',
-      right: '20px',
+      top: '-350',
+      right: '450',
       zIndex: 2,
-      gap: '2px',
-      p: '2px',
+      gap: 'lines',
+      p: '50',
       bg: 'surface',
       border: '1px solid border',
       r: '400',
@@ -1123,15 +1144,15 @@ export function messageGroup(message = 'message', prev = 'prev', room = 'navigat
   const grouped = `(${prev} && ${prev}.author == ${message}.author && !(${quoted}))`;
   return row(
     {
-      gap: '300',
-      px: '500',
-      py: $(`${grouped} ? '2px' : '200'`),
-      pt: $(`${grouped} ? '2px' : '300'`),
+      gap: 'peers',
+      /* pinned: message line's side inset */ px: '500',
+      py: $(`${grouped} ? '50' : '200'`),
+      pt: $(`${grouped} ? '50' : '300'`),
       width: '100%',
       ay: 'start',
       bg: $(`${message}.mentions.exists(m, m in identity.ownDids) ? 'warning-soft' : 'transparent'`),
       borderLeft: $(
-        `${message}.mentions.exists(m, m in identity.ownDids) ? '2px solid warning' : '2px solid transparent'`,
+        `${message}.mentions.exists(m, m in identity.ownDids) ? '200 solid warning' : '200 solid transparent'`,
       ),
       hoverProps: { bg: $(`${message}.mentions.exists(m, m in identity.ownDids) ? 'warning-soft' : 'surface-hover'`) },
       position: 'relative',
@@ -1143,7 +1164,7 @@ export function messageGroup(message = 'message', prev = 'prev', room = 'navigat
     when(
       grouped,
       col(
-        { width: '40px', flex: '0 0 auto', ay: 'end', pt: '2px' },
+        { width: '40px', flex: '0 0 auto', ay: 'end', pt: '50' },
         {
           type: 'we-timestamp',
           props: {
@@ -1151,20 +1172,20 @@ export function messageGroup(message = 'message', prev = 'prev', room = 'navigat
             hour: '2-digit',
             minute: '2-digit',
             hourCycle: 'h23',
-            fontSize: '11px',
+            fontSize: '50',
             color: 'text-faint',
             opacity: 0,
           },
         },
       ),
-      col({ flex: '0 0 auto', pt: '2px' }, avatar(`${message}.author`, 'md')),
+      col({ flex: '0 0 auto', pt: '50' }, avatar(`${message}.author`, 'md')),
     ),
     col(
-      { flex: '1', minWidth: '0', gap: '6px' },
+      { flex: '1', minWidth: '0', gap: '150' },
       when(
         `!(${grouped})`,
         row(
-          { gap: '200', ay: 'baseline' },
+          { gap: 'related', ay: 'baseline' },
           t({ fontSize: '300', fontWeight: 'semibold' }, $(`${profile(`${message}.author`)}.name`)),
           roleBadge(`${message}.author`),
           {
@@ -1183,7 +1204,12 @@ export function messageGroup(message = 'message', prev = 'prev', room = 'navigat
       when(
         quoted,
         row(
-          { gap: '200', ay: 'center', pl: '300', borderLeft: '2px solid border-strong' },
+          {
+            gap: 'related',
+            ay: 'center',
+            /* pinned: indent past the quote rule */ pl: '300',
+            borderLeft: '200 solid border-strong',
+          },
           avatar(`${quoted}.author`, 'xxs'),
           t(
             { fontSize: '200', fontWeight: 'semibold', color: 'text-muted' },
@@ -1216,10 +1242,10 @@ export function messageGroup(message = 'message', prev = 'prev', room = 'navigat
         'file',
         row(
           {
-            gap: '300',
+            gap: 'peers',
             ay: 'center',
             p: '300',
-            pr: '400',
+            /* pinned: bubble's optical right inset */ pr: '400',
             r: '500',
             border: '1px solid border',
             bg: 'surface',
@@ -1255,7 +1281,14 @@ export function messageGroup(message = 'message', prev = 'prev', room = 'navigat
         `${message}.$threadCount > 0`,
         press(
           go('~/chat', `{ id: ${room}, thread: ${message}.id }`),
-          { gap: '200', ay: 'center', py: '100', pr: '300', r: '400', hoverProps: { bg: 'surface' } },
+          {
+            gap: 'related',
+            ay: 'center',
+            py: '100',
+            /* pinned: pill button's inset */ pr: '300',
+            r: '400',
+            hoverProps: { bg: 'surface' },
+          },
           [
             {
               type: 'AvatarStack',
@@ -1300,7 +1333,7 @@ export function memberCard(did = 'person'): SchemaNode {
       width: '100%',
       direction: 'column',
       ay: 'start',
-      gap: '200',
+      gap: 'related',
       p: '400',
       r: 'surface',
       bg: 'surface',
@@ -1313,9 +1346,14 @@ export function memberCard(did = 'person'): SchemaNode {
     [
       presentAvatar(did, 'lg'),
       col(
-        { gap: '2px', width: '100%', ax: 'start', pt: '200' },
+        {
+          gap: 'lines',
+          width: '100%',
+          ax: 'start',
+          /* pinned: optical nudge to centre the text block on the avatar */ pt: '200',
+        },
         row(
-          { gap: '200', ay: 'center', minWidth: '0' },
+          { gap: 'related', ay: 'center', minWidth: '0' },
           t({ fontSize: '300', fontWeight: 'semibold', truncate: true }, $(`${profile(did)}.name`)),
           roleBadge(did),
         ),
@@ -1328,7 +1366,7 @@ export function memberCard(did = 'person'): SchemaNode {
       when(
         `${intro}.interests`,
         row(
-          { gap: '6px', wrap: true },
+          { gap: '150', wrap: true },
           each(
             `slice(${interestsOf(did)}, 0, 3)`,
             'interest',
@@ -1364,7 +1402,7 @@ const part = (
   ({
     schemaVersion: 2,
     id: `hollyhock-${id}`,
-    meta: { name, description, icon: 'puzzle-piece', role: 'part', kinds, sample, ...extra },
+    meta: { name, description, icon: 'puzzle-piece', role: 'part', recordTypes: kinds, sample, ...extra },
     ...node,
   }) as TemplateSchema & { id: string };
 
@@ -1400,7 +1438,7 @@ const listPart = (
   as: string,
   node: SchemaNode,
   queries: Record<string, unknown>,
-  props: Record<string, unknown> = { gap: '400' },
+  props: Record<string, unknown> = { gap: 'group' },
   state?: LocalState,
 ): SchemaNode =>
   ({
@@ -1450,7 +1488,7 @@ export const parts: Array<TemplateSchema & { id: string }> = [
           order: { createdAt: 'desc' },
         },
       },
-      { gap: '400' },
+      { gap: 'group' },
       POST_STATE,
     ),
   ),
@@ -1522,7 +1560,7 @@ export const parts: Array<TemplateSchema & { id: string }> = [
       places: [{ id: 'sample-place', name: 'Polytunnel' }],
       involvements: [{ id: 'sample-going', node: 'sample-event', agent: READER, kind: 'going' }],
     },
-    listPart('events', 'event', eventRow('event'), EVENT_QUERIES, { gap: '300' }),
+    listPart('events', 'event', eventRow('event'), EVENT_QUERIES, { gap: 'peers' }),
   ),
   part(
     'message-group',
@@ -1585,7 +1623,7 @@ export const parts: Array<TemplateSchema & { id: string }> = [
     'A member: face with presence, name, handle and pronouns, role, a line of their bio and what they are into.',
     ['Introduction', 'RoleGrant', 'Role'],
     PEOPLE_SAMPLE,
-    listPart('intros', 'member', memberCard('member.agent'), PEOPLE_QUERIES, { gap: '300' }),
+    listPart('intros', 'member', memberCard('member.agent'), PEOPLE_QUERIES, { gap: 'peers' }),
   ),
   part(
     'notification-row',

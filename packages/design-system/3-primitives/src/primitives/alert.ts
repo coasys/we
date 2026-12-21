@@ -119,7 +119,7 @@ const styles = css`
     cursor: pointer;
     margin-left: auto;
     opacity: 0.6;
-    transition: opacity var(--we-transition-200, 150ms) ease;
+    transition: opacity var(--we-transition-200, 150ms) var(--we-ease-standard);
     flex-shrink: 0;
   }
 

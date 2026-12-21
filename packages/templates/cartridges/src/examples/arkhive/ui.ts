@@ -46,7 +46,7 @@ export const sectionHead = (title: unknown[], link?: { label: string; onClick: S
   children: [
     {
       type: 'we-text',
-      props: { tag: 'h2', fontSize: '18px', fontWeight: '800', fontStretch: '108%', lineHeight: '1.2' },
+      props: { tag: 'h2', fontSize: '400', fontWeight: '800', fontStretch: '108%', lineHeight: '1.2' },
       children: title as SchemaNode['children'],
     },
     ...(link
@@ -57,7 +57,7 @@ export const sectionHead = (title: unknown[], link?: { label: string; onClick: S
             children: [
               {
                 type: 'we-text',
-                props: { fontSize: '15px', fontWeight: '500', color: 'text-muted', textDecoration: 'underline' },
+                props: { fontSize: '250', fontWeight: '500', color: 'text-muted', textDecoration: 'underline' },
                 children: [link.label],
               },
             ],
@@ -70,7 +70,7 @@ export const sectionHead = (title: unknown[], link?: { label: string; onClick: S
 /** Words in pencil: meta lines, hints, empty states. */
 export const pencil = (children: unknown[], props: Record<string, unknown> = {}): SchemaNode => ({
   type: 'we-text',
-  props: { color: 'text-muted', fontSize: '15px', ...props },
+  props: { color: 'text-muted', fontSize: '250', ...props },
   children: children as SchemaNode['children'],
 });
 
@@ -95,11 +95,11 @@ export const chip = (label: unknown[], tone: 'plain' | 'act' | 'wait' | 'done' |
   type: 'we-text',
   props: {
     tag: 'span',
-    fontSize: '13px',
+    fontSize: '150',
     fontWeight: '700',
     lineHeight: '1',
-    px: '10px',
-    py: '6px',
+    px: '250',
+    py: '150',
     r: 'pill',
     bg: {
       plain: 'control-surface',

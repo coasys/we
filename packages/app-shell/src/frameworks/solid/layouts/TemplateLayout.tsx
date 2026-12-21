@@ -73,7 +73,7 @@ import { askBeforeLeaving } from './askBeforeLeaving';
 import { resolveShellView, type ShellViewEntry } from './shellViews';
 
 // Width of the collapsed shell sidebar — also set as --we-sidebar-width on :root.
-export const SHELL_SIDEBAR_WIDTH = '80px';
+export const SHELL_SIDEBAR_WIDTH = '72px';
 
 // Right-edge offset of the content viewport — shrinks it to make room for the editor's rails and
 // panels, and for any docked module. Shared with PersistentAppFrames so the persistent app iframes

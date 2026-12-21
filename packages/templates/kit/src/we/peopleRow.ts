@@ -73,7 +73,7 @@ export function peopleRow(opts: PeopleRowOptions): SchemaNode {
       {
         type: 'Row',
         props: {
-          gap: '300',
+          gap: 'peers',
           ay: 'center',
           ...(opts.minHeight && { minHeight: opts.minHeight }),
           ...opts.rowProps,
@@ -105,7 +105,7 @@ export function peopleRow(opts: PeopleRowOptions): SchemaNode {
             ? [
                 {
                   type: 'Row',
-                  props: { gap: '100', ay: 'center' },
+                  props: { gap: 'tight', ay: 'center' },
                   children: [
                     { type: 'we-number', props: { value: count, shorten: true } },
                     {
