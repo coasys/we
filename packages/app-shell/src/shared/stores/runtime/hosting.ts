@@ -79,6 +79,7 @@ export type HostingMembers = Pick<
   | 'hostingCancelTransfer'
   | 'hostingConfirmTransfer'
   | 'hostMode'
+  | 'hostFree'
   | 'hostingReadEnabled'
   | 'hostingEnabledFromSettings'
   | 'hostingDashboard'
@@ -1468,6 +1469,8 @@ export function createHosting(deps: HostingDeps): HostingMembers {
     // Host mode follows the settled value only: a refused enable never swaps the views for a
     // setting that rolled back, and the refusal is still read where the switch is.
     hostMode: r.memo(() => allowed() && settledEnabled() === true),
+    // Host mode with free hosting for everyone: what the rail and dashboard mark the mode by.
+    hostFree: r.memo(() => allowed() && settledEnabled() === true && free()),
     hostingEnabledFromSettings: enabledFromSettings,
     hostingDashboard: r.memo(() => {
       const page = rawHistory();

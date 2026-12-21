@@ -16,13 +16,28 @@ import type { SchemaNode, SchemaProp } from '@we/schema-shared';
 export const HOSTING: SchemaProp = { $: 'weApp.runtime.hostMode' };
 
 /** The host pages, by the path each opens the `host` view at. */
-export const HOST_RAIL_PAGES: readonly { label: string; icon: string; path: string }[] = [
+export const HOST_RAIL_PAGES: readonly { label: string; icon: string; path: string; paidOnly?: boolean }[] = [
   { label: 'Dashboard', icon: 'gauge', path: '/' },
   { label: 'Users', icon: 'users', path: '/users' },
-  { label: 'Prices', icon: 'tag', path: '/prices' },
-  { label: 'Wallet', icon: 'wallet', path: '/wallet' },
+  { label: 'Prices', icon: 'tag', path: '/prices', paidOnly: true },
+  { label: 'Wallet', icon: 'wallet', path: '/wallet', paidOnly: true },
   { label: 'Node', icon: 'hard-drives', path: '/node' },
 ];
+
+/** True in host mode while hosting is free for everyone; false while it is paid. */
+export const HOSTING_FREE: SchemaProp = { $: 'weApp.runtime.hostFree' };
+
+/** How the rail and the dashboard name each hosting mode. */
+export const HOST_MODES = {
+  paid: { icon: 'coins', label: 'Paid hosting', detail: 'HoloFuel', bg: 'orange-soft', color: 'orange-text' },
+  free: {
+    icon: 'hand-heart',
+    label: 'Free hosting',
+    detail: 'Free for everyone',
+    bg: 'success-soft',
+    color: 'success-text',
+  },
+} as const;
 
 const IN_HOST = "shell.activeView == 'host'";
 const PATH = "(shell.viewPath ?? '/')";
@@ -49,21 +64,101 @@ export interface HostRailOptions {
   onChoose?: SchemaProp;
 }
 
-/** The rows: the host's pages, in a column the rail's own children would otherwise fill. */
+/** One mode's mark: a round face with the mode's icon, and its name beside it while the rail is open. */
+function modeMark(mode: (typeof HOST_MODES)['paid' | 'free']): SchemaNode {
+  const name = `${mode.label} · ${mode.detail}`;
+  const face: SchemaNode = {
+    type: 'Row',
+    props: {
+      width: '40px',
+      height: '40px',
+      r: 'pill',
+      ax: 'center',
+      ay: 'center',
+      flex: '0 0 auto',
+      bg: mode.bg,
+      color: mode.color,
+    },
+    children: [{ type: 'we-icon', props: { name: mode.icon, size: '550' } }],
+  };
+  return {
+    type: 'Column',
+    props: { width: '100%' },
+    children: [
+      {
+        type: 'Row',
+        props: {
+          width: '100%',
+          gap: 'related',
+          ay: 'center',
+          px: 'item',
+          display: { $: "local.expanded ? 'flex' : 'none'" },
+        },
+        children: [
+          face,
+          {
+            type: 'Column',
+            children: [
+              { type: 'we-text', props: { fontWeight: 'semibold', color: mode.color }, children: [mode.label] },
+              { type: 'we-text', props: { variant: 'caption', color: 'text-muted' }, children: [mode.detail] },
+            ],
+          },
+        ],
+      },
+      {
+        type: 'Row',
+        props: { width: '100%', ax: 'center', display: { $: "local.expanded ? 'none' : 'flex'" } },
+        children: [
+          {
+            type: 'we-tooltip',
+            props: { content: name, placement: 'right' },
+            children: [{ ...face, props: { ...face.props, 'aria-label': name, role: 'img' } }],
+          },
+        ],
+      },
+    ],
+  };
+}
+
+/**
+ * Which hosting mode this computer is in, at the top of the host rail: paid with HoloFuel, or free
+ * for everyone. Read from the rail's own tier (`weApp.runtime.hostFree` is a navigation member).
+ */
+export function hostModeMarker(): SchemaNode {
+  return {
+    type: '$if',
+    key: 'host-mode-marker',
+    props: { condition: HOSTING_FREE, then: modeMark(HOST_MODES.free), else: modeMark(HOST_MODES.paid) },
+  };
+}
+
+/**
+ * The rows: the mode marker, then the host's pages, in a column the rail's own children would
+ * otherwise fill. Prices and Wallet are hidden while hosting is free: nobody pays, so they would be
+ * pages of zeros. The dashboard's mode card says how to switch to paid hosting.
+ */
 export function hostRailPages({ onChoose }: HostRailOptions = {}): SchemaNode {
   const before = onChoose === undefined ? [] : [onChoose];
   return {
     type: 'Column',
     props: { width: '100%', gap: 'tight' },
-    children: HOST_RAIL_PAGES.map((page) => ({
-      ...railItem({
-        icon: page.icon,
-        label: page.label,
-        active: onPage(page.path),
-        onClick: open(before, 'host', page.path),
+    children: [
+      hostModeMarker(),
+      ...HOST_RAIL_PAGES.map((page) => {
+        const item: SchemaNode = {
+          ...railItem({
+            icon: page.icon,
+            label: page.label,
+            active: onPage(page.path),
+            onClick: open(before, 'host', page.path),
+          }),
+          key: `host-${page.path.slice(1) || 'dashboard'}`,
+        };
+        return page.paidOnly
+          ? { type: '$if', props: { condition: { $: '!weApp.runtime.hostFree' }, then: item } }
+          : item;
       }),
-      key: `host-${page.path.slice(1) || 'dashboard'}`,
-    })),
+    ],
   };
 }
 

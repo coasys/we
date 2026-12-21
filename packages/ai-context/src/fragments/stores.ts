@@ -135,6 +135,7 @@ export const storeEntries: StoreEntry[] = [
       },
       hostingEarnings: { type: 'object', properties: ['total', 'count', 'recent', 'perUser', 'scope'] },
       hostMode: { type: 'boolean' },
+      hostFree: { type: 'boolean' },
       hostingPayoutSupported: { type: 'boolean' },
       hostingPayout: {
         type: 'object',
@@ -1503,6 +1504,8 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
         "string — the pending transfer's resolved recipient: a hosted user's email already read as their wallet address, so a recipient shortcut compares the review's own address, not the field. Empty when none",
       hostMode:
         "boolean — hosting is on for this node: the app opens the host dashboard (shell view 'host') instead of the person's own spaces; it closes when hosting is turned off",
+      hostFree:
+        "boolean — in host mode, and hosting is free for everyone; false while hosting is paid with the ledger's currency (HoloFuel) or hosting is off. The host rail marks the mode by it and hides Prices and Wallet while it is true",
       hostingPayoutSupported:
         'boolean — the node offers automatic payout. The probe checks only two things: runtime.info lists hostingAutoPayout, and the client has the hostingPayoutConfig method — the write, status, log and pay-now calls (hosting.payout*) are not probed, so a failure there surfaces as that action’s error, not as unsupported. False also while the check itself failed: it is retried (hostingPayout.probeFailed says so), so prefer a "could not check" wording over a flat "not supported", and either way offer a manual send through hostingReviewTransfer',
       hostingPayout:

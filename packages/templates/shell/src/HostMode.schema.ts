@@ -14,6 +14,7 @@
  * their spaces.
  */
 import type { SchemaNode, TemplateSchema } from '@we/schema-shared';
+import { HOST_MODES } from '@we/template-kit';
 
 import { hint, stack, when } from './HostingReachability.schema';
 import {
@@ -68,9 +69,83 @@ const finishSetup: SchemaNode = when("weApp.runtime.hostingWizard.step != 'dashb
   ],
 });
 
+/** Change mode: the Node page, at its mode step, where free and paid are chosen. */
+const changeMode: SchemaNode = {
+  type: 'we-button',
+  props: {
+    variant: 'soft',
+    size: 'sm',
+    onClick: [{ $invoke: 'weApp.runtime.hostingWizardEdit', args: ['mode'] }, go('/node')],
+  },
+  children: ['Change mode'],
+};
+
+/** The mode card's face: the mode's icon in its colour, the same mark the rail shows. */
+const modeFace = (mode: (typeof HOST_MODES)['paid' | 'free']): SchemaNode => ({
+  type: 'Row',
+  props: {
+    width: '48px',
+    height: '48px',
+    r: 'pill',
+    ax: 'center',
+    ay: 'center',
+    flex: '0 0 auto',
+    bg: mode.bg,
+    color: mode.color,
+  },
+  children: [{ type: 'we-icon', props: { name: mode.icon, size: '700' } }],
+});
+
+const modeCardBody = (mode: (typeof HOST_MODES)['paid' | 'free'], title: string, lines: SchemaNode[]): SchemaNode => ({
+  type: 'Row',
+  props: { gap: 'peers', ay: 'center', wrap: true, width: '100%' },
+  children: [
+    modeFace(mode),
+    {
+      type: 'Column',
+      props: { flex: '1', minWidth: '200px', gap: 'tight' },
+      children: [{ type: 'we-text', props: { variant: 'heading-sm', tag: 'h2' }, children: [title] }, ...lines],
+    },
+    changeMode,
+  ],
+});
+
+/**
+ * Which mode this computer hosts in, first on the dashboard: paid with HoloFuel (the network, what
+ * the prices are, the balance) or free for everyone. Both lead to the mode step on the Node page.
+ */
+const modeCard: SchemaNode = {
+  type: 'Card',
+  key: 'host-mode-card',
+  props: { bg: 'surface', width: '100%' },
+  children: [
+    {
+      type: '$if',
+      props: {
+        condition: { $: 'weApp.runtime.hostFree' },
+        then: modeCardBody(HOST_MODES.free, 'Free hosting', [
+          hint(
+            'Everyone hosted here uses it for free. Nobody is billed, so there are no prices or wallet to look after.',
+          ),
+        ]),
+        else: modeCardBody(HOST_MODES.paid, 'Paid hosting with HoloFuel', [
+          hint({ $: "'Network: ' + (weApp.runtime.hostingLedger.currency ?? 'HoloFuel')" }),
+          hint({
+            $: "count(weApp.runtime.hostingRates.rows) ? (count(weApp.runtime.hostingRates.rows) + ' operations priced in ' + (weApp.runtime.hostingLedger.unit ?? 'HoloFuel') + (weApp.runtime.hostingRates.unsaved ? ' · some prices not saved yet' : '')) : 'No prices set yet'",
+          }),
+          hint({
+            $: "weApp.runtime.hostingDashboard.balance ? 'Balance: ' + weApp.runtime.hostingDashboard.balance : 'Balance not read yet'",
+          }),
+        ]),
+      },
+    },
+  ],
+};
+
 const dashboardPage: SchemaNode = stack(
   [
     heading('Dashboard', 'Who uses this computer, who is online, and what it has earned.'),
+    modeCard,
     finishSetup,
     {
       type: 'Row',
@@ -83,7 +158,7 @@ const dashboardPage: SchemaNode = stack(
           dash('earned'),
           stat('Earned', [{ $: dash('earned') }], hint({ $: `'Loaded wallet page only. ' + ${dash('earnedScope')}` })),
         ),
-        when(dash('balance'), stat('Wallet', [{ $: dash('balance') }])),
+        when(`!weApp.runtime.hostFree && ${dash('balance')}`, stat('Wallet', [{ $: dash('balance') }])),
       ],
     },
     card('Online now', [

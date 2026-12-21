@@ -125,6 +125,8 @@ export interface RuntimeStore {
   hostingEarnings: Accessor<HostingEarnings | null>;
   /** Hosting is on for this node: the app shows the host dashboard (`host` view) instead of the person's own UI. */
   hostMode: Accessor<boolean>;
+  /** In host mode, and hosting is free for everyone (not paid with the ledger's currency). */
+  hostFree: Accessor<boolean>;
   /**
    * Whether the node hosts, read once per backend port at start so a host opens on its dashboard;
    * a failed read is retried on the timers' backoff, then on a slower recovery cadence until the

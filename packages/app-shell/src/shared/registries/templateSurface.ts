@@ -492,6 +492,9 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     // place of the spaces), and an app a deployment builds in is drawn at `APP_TIER`, which has no
     // `runtime-admin`. Whether this node hosts is no administration of it.
     hostMode: state('navigation'),
+    // `navigation` for the same reason: the rail marks free or paid hosting and drops Prices and
+    // Wallet while hosting is free.
+    hostFree: state('navigation'),
     hostingReadEnabled: WIRING,
     // Read as the host view's first-page choice comes, never by name.
     hostingEnabledFromSettings: WIRING,
@@ -2885,6 +2888,7 @@ export const WE_APP_HOMES: Readonly<Record<string, Readonly<Record<string, reado
       'hostingJoin',
       'hostingEarnings',
       'hostMode',
+      'hostFree',
       'hostingPayoutSupported',
       'hostingPayout',
       'hostingPayoutSetAddress',

@@ -5565,9 +5565,9 @@ const HOST_REACH: Record<HostReach, object> = {
 
 const hostMode = (
   path: '/' | '/users' | '/prices' | '/wallet' | '/node' | '/stop',
-  { payout = true, reach }: { payout?: boolean; reach?: HostReach } = {},
+  { payout = true, reach, free = false }: { payout?: boolean; reach?: HostReach; free?: boolean } = {},
 ): Scenario => {
-  const base = hostingSettings('dashboard');
+  const base = hostingSettings('dashboard', { free });
   const source = base.stores!.runtimeStore as Record<string, unknown>;
   const rates = meteredRateRows(HOSTING_FIXTURE_RATES.slice(1), meteredOperations(HOSTING_FIXTURE_MODELS), LEDGER_UNIT);
   const earnings = summarizeEarnings(HOSTING_FIXTURE_HISTORY, HOST_MODE_USERS, LEDGER_UNIT, 60);
@@ -5579,6 +5579,7 @@ const hostMode = (
   if (reach) Object.defineProperty(runtimeStore, 'hostingReachability', { value: HOST_REACH[reach] });
   Object.assign(runtimeStore, {
     hostMode: true,
+    hostFree: free,
     hostingUsers: HOST_MODE_USERS,
     hostingUserRows: hostingUserRows(HOST_MODE_USERS, earnings, HOST_MODE_NOW),
     hostingUsersSummary: hostingUsersSummary(hostingUserRows(HOST_MODE_USERS, earnings, HOST_MODE_NOW)),
@@ -5586,7 +5587,7 @@ const hostMode = (
     hostingEarnings: earnings,
     hostingDashboard: deriveHostingDashboard({
       users: HOST_MODE_USERS,
-      free: false,
+      free,
       rates,
       reachable: true,
       earnings,
@@ -5686,11 +5687,11 @@ const hostModeApp = (
   rail: 'coasys' | 'we',
   path: '/' | '/users' | '/prices' | '/wallet' | '/node' | '/stop',
   scale?: number,
-  { payout = true, reach }: { payout?: boolean; reach?: HostReach } = {},
+  { payout = true, reach, free }: { payout?: boolean; reach?: HostReach; free?: boolean } = {},
 ): Scenario => {
   const windowWidth = scale ?? 1280;
   const narrow = windowWidth < 640;
-  const inner = hostMode(path, { payout, reach });
+  const inner = hostMode(path, { payout, reach, free });
   const view = ((inner.node.children![0] as SchemaNode).children as SchemaNode[])[0];
   const railNode =
     rail === 'coasys' ? (coasysBundle.app.children[0].props.then.children[0] as unknown as SchemaNode) : sidebar;
@@ -5754,8 +5755,8 @@ const hostModeApp = (
  * (`APP_TIER`), not WE's chrome bag. What the rail reads must be in that tier, or it shows spaces in
  * host mode — which is how the Coasys build looked while `hostMode` was a `runtime-admin` member.
  */
-const hostModeCoasysRail = (scale?: number): Scenario => {
-  const app = hostModeApp('coasys', '/', scale);
+const hostModeCoasysRail = (scale?: number, free = false): Scenario => {
+  const app = hostModeApp('coasys', '/', scale, { free });
   return { ...app, registry: undefined, bag: 'app', node: { ...app.node, children: [app.node.children![0]] } };
 };
 
@@ -6275,6 +6276,8 @@ export const scenarios: Record<string, (scale?: number) => Scenario> = {
   'host-mode-app:node-no-address': (scale) => hostModeApp('coasys', '/node', scale, { reach: 'none' }),
   'host-mode-app:node-unverified': (scale) => hostModeApp('coasys', '/node', scale, { reach: 'unverified' }),
   'host-mode-app:coasys-rail': (scale) => hostModeCoasysRail(scale),
+  'host-mode-app:coasys-rail-free': (scale) => hostModeCoasysRail(scale, true),
+  'host-mode-app:dashboard-free': (scale) => hostModeApp('coasys', '/', scale, { free: true }),
   'host-mode-app:we-dashboard': (scale) => hostModeApp('we', '/', scale),
   'hosting:error': () => hostingSettings('verify', { failed: true }),
   'overlay:scroll': overlayScroll,

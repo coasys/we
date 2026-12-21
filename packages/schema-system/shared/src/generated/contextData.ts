@@ -3853,6 +3853,7 @@ export const contextData: ContextData = {
         },
         hostingEarnings: { type: 'object', properties: ['total', 'count', 'recent', 'perUser', 'scope'] },
         hostMode: { type: 'boolean' },
+        hostFree: { type: 'boolean' },
         hostingPayoutSupported: { type: 'boolean' },
         hostingPayout: {
           type: 'object',
@@ -4054,6 +4055,7 @@ export const contextData: ContextData = {
         hostingJoin: 'runtimeStore',
         hostingEarnings: 'runtimeStore',
         hostMode: 'runtimeStore',
+        hostFree: 'runtimeStore',
         hostingPayoutSupported: 'runtimeStore',
         hostingPayout: 'runtimeStore',
         hostingPayoutSetAddress: 'runtimeStore',
@@ -4164,6 +4166,7 @@ export const contextData: ContextData = {
         executorOnServer: 'runtime-admin',
         executorRestartPending: 'runtime-admin',
         exportDatabase: 'runtime-admin',
+        hostFree: 'navigation',
         hostingAccount: 'runtime-admin',
         hostingCancelTransfer: 'runtime-admin',
         hostingChooseServerFile: 'runtime-admin',
