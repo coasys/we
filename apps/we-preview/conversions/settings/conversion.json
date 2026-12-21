@@ -1,0 +1,14 @@
+{
+  "width": 1440,
+  "height": 900,
+  "accepted": 195367,
+  "acceptedBox": [46, 34, 2744, 1800],
+  "residuals": [
+    "Text rasterising: glyph edges throughout, the design's native text vs we-text and the controls' shadow-rooted text, often half a pixel apart vertically.",
+    "Below the Bio field everything sits ~2px higher: the design's textarea is inline-block and leaves a descender gap under it; the time-zone help line is 1px further down (tightGap 4px for the design's 3px margin).",
+    "Native radio and checkbox glyphs vs we-radio/we-checkbox: the unchecked ring's grey and the dot's size.",
+    "Logo mark: the design's open-sided rounded square approximated as one path.",
+    "Select chevron and the select's text position differ slightly from the design's background-image chevron.",
+    "Save bar: the dot-to-words gap is 6px for the design's 7px; the translucent bar shows the notifications card under it in both."
+  ]
+}

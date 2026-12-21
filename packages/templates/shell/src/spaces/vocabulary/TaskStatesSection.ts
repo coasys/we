@@ -11,6 +11,7 @@ import {
   stepRequirementFields,
 } from '@we/template-kit';
 
+import { adminOnly } from './adminOnly.ts';
 import { focusRow } from './focusRow';
 
 /**
@@ -217,7 +218,7 @@ const agreementFields: SchemaNode = {
     condition: { $: 'spaceSettings.canAdministerCurrentSpace' },
     then: {
       type: 'Column',
-      props: { gap: '300', width: '100%' },
+      props: { gap: 'peers', width: '100%' },
       children: [
         { type: 'we-divider' },
         // The same fields a workflow's step shows in the Workflows editor — see `stepRequirementFields`.
@@ -331,7 +332,13 @@ const SEMANTIC_LABEL =
 
 const stateRow: SchemaNode = {
   type: 'Row',
-  props: { gap: '300', ay: 'center', width: '100%', py: '300', borderBottom: '1px solid border' },
+  props: {
+    gap: 'peers',
+    ay: 'center',
+    width: '100%',
+    /* pinned: no family: list row taller than item */ py: '300',
+    borderBottom: '1px solid border',
+  },
   children: [
     /*
       The colour as a *fill*, which is what it is.
@@ -349,7 +356,7 @@ const stateRow: SchemaNode = {
         r: '400',
         flexShrink: '0',
         bg: { $: stateFill('state') },
-        border: '2px solid border',
+        border: '200 solid border',
       },
     },
     {
@@ -362,11 +369,11 @@ const stateRow: SchemaNode = {
     },
     {
       type: 'Column',
-      props: { gap: '100', flex: '1' },
+      props: { gap: 'tight', flex: '1' },
       children: [
         {
           type: 'Row',
-          props: { gap: '200', ay: 'center', wrap: true },
+          props: { gap: 'related', ay: 'center', wrap: true },
           children: [
             { type: 'we-text', props: { fontWeight: '600' }, children: [{ $: 'state.name' }] },
             {
@@ -419,7 +426,7 @@ const stateRow: SchemaNode = {
         },
       ],
     },
-    {
+    adminOnly({
       type: 'we-tooltip',
       props: { content: 'Edit this state' },
       children: [
@@ -446,8 +453,8 @@ const stateRow: SchemaNode = {
           children: [{ type: 'we-icon', props: { name: 'pencil-simple' } }],
         },
       ],
-    },
-    {
+    }),
+    adminOnly({
       type: 'we-tooltip',
       props: { content: { $: "state.retired ? 'Bring this state back' : 'Stop offering this state'" } },
       children: [
@@ -470,7 +477,7 @@ const stateRow: SchemaNode = {
           ],
         },
       ],
-    },
+    }),
   ],
 };
 
@@ -478,14 +485,14 @@ export const taskStatesSection: SchemaNode = sectionCard({
   title: SOCIAL_DNA_LABELS.states,
   description:
     'The stages work moves through here — "To do", "Blocked", "Shipped". Each becomes a column on the tasks board, and each says what it counts as so the rest of the app can still tell finished work from outstanding. A state can also ask for agreement, or for something to be there first: then a card dragged into it waits until enough people have approved, or is refused until it is.',
-  aside: {
+  aside: adminOnly({
     type: 'we-button',
     props: { variant: 'soft', size: 'sm', onClick: { $setLocal: 'createTaskStateOpen', value: true } },
     children: [
       { type: 'we-icon', props: { name: 'plus' } },
       { type: 'we-text', children: ['Add State'] },
     ],
-  },
+  }),
   children: [
     {
       /*

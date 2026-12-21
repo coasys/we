@@ -28,7 +28,10 @@ import {
   mapFlexAxes,
   mergeProps,
   parseBorder,
+  resolveBorderWidth,
   resolveFontFamily,
+  resolveLineHeight,
+  resolveOpacity,
   safeClip,
   safeFilter,
   stateDeclCSS,
@@ -185,6 +188,38 @@ describe('mapFlexAxes', () => {
   it('maps the DS axis vocabulary onto CSS keywords', () => {
     expect(mapFlexAxes({ ay: 'between' }, 'column').main).toBe('space-between');
     expect(mapFlexAxes({ ax: 'stretch' }, 'column').cross).toBe('stretch');
+  });
+
+  // A name and the smaller time beside it line up on their words, not their boxes.
+  it('aligns a row on its first baselines', () => {
+    expect(mapFlexAxes({ ay: 'baseline' }, 'row').cross).toBe('baseline');
+  });
+
+  // A fade a template names is the theme's to restate; a number is as written.
+  it('reads an opacity step through its variable, and a number as written', () => {
+    expect(resolveOpacity('500')).toBe('var(--we-opacity-500)');
+    expect(resolveOpacity(0.5)).toBe('0.5');
+    expect(resolveOpacity('var(--we-x)')).toBe('var(--we-x)');
+    expect(resolveOpacity(undefined)).toBeUndefined();
+  });
+
+  // A pull a template names follows the theme's spacing, on a margin or an offset and nowhere else.
+  it('reads a negative space step as the step pulled the other way, for margins and offsets only', () => {
+    expect(tokenVar('space', '-200')).toBe('calc(-1 * var(--we-space-200))');
+    expect(tokenVar('space', '-8px')).toBe('-8px');
+    const styles = buildLayoutStyles({ mt: '-300', left: '-50' }, 'column');
+    expect(String(styles.margin).split(' 0')[0]).toBe('calc(-1 * var(--we-space-300))');
+    expect(styles.left).toBe('calc(-1 * var(--we-space-50))');
+    expect(tokenVar('space', '-200', '0', 'padding')).not.toContain('calc(-1');
+  });
+
+  // A stroke a template names is the theme's to restate, in a shorthand as well as on its own.
+  it('reads a border-width step through its variable, alone and in a border', () => {
+    expect(resolveBorderWidth('200')).toBe('var(--we-border-width-200)');
+    expect(resolveBorderWidth('2px')).toBe('2px');
+    expect(parseBorder('200 solid accent')).toBe('var(--we-border-width-200) solid var(--we-role-accent)');
+    expect(parseBorder('1px solid border')).toBe('var(--we-border-width, 1px) solid var(--we-role-border)');
+    expect(buildLayoutStyles({ borderWidth: '300' }, 'column')['border-width']).toBe('var(--we-border-width-300)');
   });
 });
 
@@ -500,5 +535,42 @@ describe('tone on a layout component', () => {
   it('writes nothing for an untoned one', () => {
     const style = buildLayoutStyles({}, 'column');
     expect(Object.keys(style).some((k) => k.startsWith('--we-role-'))).toBe(false);
+  });
+
+  // Type a design states in pixels follows the reader's text size, as the steps do.
+  it('writes a pixel font size or leading to follow the text size, and leaves other lengths alone', () => {
+    const scaled = (rem: string) => `calc(${rem} * var(--we-theme-scoped-font-scale, 1))`;
+    expect(tokenVar('font-size', '15px')).toBe(scaled('0.9375rem'));
+    expect(resolveLineHeight('22px')).toBe(scaled('1.375rem'));
+    expect(tokenVar('font-size', '1.2em')).toBe('1.2em');
+    expect(resolveLineHeight('1.4')).toBe('1.4');
+    expect(resolveLineHeight('font')).toBe('normal');
+    expect(resolveLineHeight('normal')).toBe('var(--we-line-height-normal)');
+    expect(tokenVar('space', '15px')).toBe('15px');
+    expect(buildLayoutStyles({ fontSize: '12px' }, 'column')['font-size']).toBe(scaled('0.75rem'));
+  });
+
+  // An inset family is one length across and another down; each side reads its own.
+  it('reads an inset family per axis on each side', () => {
+    const x = 'var(--we-theme-item-padding-x, var(--we-space-300))';
+    const y = 'var(--we-theme-item-padding-y, var(--we-space-200))';
+    expect(buildLayoutStyles({ p: 'item' }, 'column').padding).toBe(`${y} ${x} ${y} ${x}`);
+    expect(buildLayoutStyles({ px: 'gutter', py: '200' }, 'column').padding).toBe(
+      'var(--we-space-200) var(--we-theme-gutter, var(--we-space-400)) var(--we-space-200) var(--we-theme-gutter, var(--we-space-400))',
+    );
+    expect(buildLayoutStyles({ p: 'surface' }, 'column').padding).toContain('--we-theme-surface-padding');
+  });
+});
+
+describe('an inverse surface', () => {
+  it('re-points the field roles inside a layout box whose bg is surface-inverse, and nowhere else', async () => {
+    const { buildLayoutStyles } = await import('./index');
+    const inverse = buildLayoutStyles({ bg: 'surface-inverse' }, 'column');
+    expect(inverse['--we-role-field']).toBe('var(--we-role-field-inverse)');
+    expect(inverse['--we-role-field-border']).toBe('var(--we-role-field-inverse-border)');
+    expect(inverse['--we-role-field-hover']).toBe('var(--we-role-field-inverse-hover)');
+    expect(inverse['--we-role-field-border-hover']).toBe('var(--we-role-field-inverse-border-hover)');
+    const card = buildLayoutStyles({ bg: 'surface' }, 'column');
+    expect(Object.keys(card).filter((key) => key.startsWith('--we-role-field'))).toEqual([]);
   });
 });

@@ -18,6 +18,8 @@
     "check:docs": "node scripts/check-docs.mjs",
     "validate:schemas": "pnpm --filter @we/schema-shared validate",
     "audit:roles": "pnpm --filter @we/schema-shared role-audit",
+    "audit:literals": "pnpm --filter @we/schema-shared literal-audit",
+    "audit:families": "pnpm --filter @we/schema-shared family-audit",
     "audit:surfaces": "pnpm --filter @we/schema-shared surface-audit",
     "create-module": "node scripts/create-module.mjs",
     "prepare": "pnpm --filter @we/cli run bootstrap && husky && node scripts/install-merge-driver.mjs",

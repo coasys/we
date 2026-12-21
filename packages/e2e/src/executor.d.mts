@@ -23,6 +23,13 @@ export interface StartExecutorOptions {
   readyTimeout?: number;
   /** Where the executor's output is written when it stops; default `WE_LIVE_LOG`. */
   logFile?: string;
+  /** A bootstrap seed file to start from instead of the executor's own; default `AD4M_SEED`. */
+  seed?: string;
+  /**
+   * Settings for languages by address, or the path of a JSON file of them; written after `init`.
+   * Default `AD4M_LANGUAGE_SETTINGS`.
+   */
+  languageSettings?: string | Record<string, unknown>;
 }
 
 export interface Executor {

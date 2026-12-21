@@ -121,6 +121,28 @@ export interface CollectionBlockRecord extends WeNodeRecord {
   setBoard(value: Pick<CollectionBlockRecord, 'id'>): Promise<unknown>;
 }
 
+export interface ConversationRecord extends WeNodeRecord {
+  key: string;
+  members?: unknown;
+  title: string;
+  state: string;
+  lastAt: string;
+  lastSentAt: string;
+  lastFrom: string;
+  lastText: string;
+}
+
+export interface DirectMessageRecord extends WeNodeRecord {
+  conversation: string;
+  key: string;
+  from: string;
+  text: string;
+  reactsTo: string;
+  sentAt: string;
+  editedAt: string;
+  deleted: boolean;
+}
+
 export interface DividerBlockRecord extends WeNodeRecord {
   style: string;
   version: number;
@@ -265,6 +287,8 @@ export interface RoleRecord extends RecordInstance {
   slug: string;
   name: string;
   description: string;
+  icon: string;
+  color: string;
 }
 
 export interface RoleGrantRecord extends RecordInstance {

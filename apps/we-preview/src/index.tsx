@@ -23,7 +23,13 @@ import { datasetIdFor, type Fixture } from '@we/template-fixtures';
 import { render } from 'solid-js/web';
 
 import { bareNode, type ExternalTemplate } from './bare';
-import { inMemoryConnector, requestedFixture, startRoute, useExternalFixture } from './platform/inMemoryConnector';
+import {
+  inMemoryConnector,
+  loadExampleFixture,
+  requestedFixture,
+  startRoute,
+  useExternalFixture,
+} from './platform/inMemoryConnector';
 import { previewPlatform } from './platform/previewPlatform';
 import { PreviewBootstrap } from './PreviewBootstrap';
 
@@ -43,6 +49,8 @@ if (fixtureUrl) {
     );
   useExternalFixture(loaded);
 }
+
+await loadExampleFixture();
 
 const templateUrl = params.get('templateUrl');
 const externalTemplate = templateUrl ? await loadExternalTemplate(templateUrl) : undefined;

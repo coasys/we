@@ -37,11 +37,11 @@ export interface GraphKeyItem {
 export function graphKey(items: GraphKeyItem[]): SchemaNode {
   return {
     type: 'Row',
-    props: { gap: '400', wrap: true, ay: 'center' },
+    props: { gap: 'group', wrap: true, ay: 'center' },
     children: items.map((item) => ({
       type: 'Row',
-      props: { gap: '200', ay: 'center' },
-      children: [swatch(item), text(item.label, { fontSize: '11px', color: 'text-muted' })],
+      props: { gap: 'related', ay: 'center' },
+      children: [swatch(item), text(item.label, { fontSize: '50', color: 'text-muted' })],
     })),
   };
 }
@@ -85,19 +85,19 @@ export function graphCard(o: GraphCardOptions): SchemaNode {
       bg: 'surface',
       border: '1px solid border',
       r: '400',
-      p: '500',
-      gap: '300',
+      p: 'surface',
+      gap: 'peers',
     },
     children: [
       {
         type: 'Row',
-        props: { ax: 'between', ay: 'start', gap: '400', wrap: true },
+        props: { ax: 'between', ay: 'start', gap: 'group', wrap: true },
         children: [
           {
             type: 'Column',
-            props: { gap: '100' },
+            props: { gap: 'tight' },
             children: [
-              text(o.title, { fontSize: '14px', fontWeight: '650', color: 'text' }),
+              text(o.title, { fontSize: '200', fontWeight: '650', color: 'text' }),
               ...(o.subtitle ? [text(o.subtitle, { fontSize: '11.5px', color: 'text-muted' })] : []),
             ],
           },

@@ -42,6 +42,8 @@ const shape = {
   inputRadius: '0px',
   borderWidth: '1px',
   shadowIntensity: 'flat' as const,
+  // A link fades to 0.58 under the pointer, between the scale's 550 and 600: its 600 is restated.
+  scales: { opacity: { '600': '0.58' } },
 };
 
 /** Paper: the default. Black ink on #f7f6f5, rules at #d5d7d4. */

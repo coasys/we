@@ -245,11 +245,11 @@ const BLOCK_TYPES = [
 function pageHeader(card: (typeof CTA_CARDS)[0]) {
   return {
     type: 'Column',
-    props: { gap: '300', mb: '400' },
+    props: { gap: 'peers', mb: '400' },
     children: [
       {
         type: 'Row',
-        props: { ay: 'center', gap: '400' },
+        props: { ay: 'center', gap: 'group' },
         children: [
           { type: 'we-icon', props: { name: card.icon, size: 'lg', color: 'accent-text' } },
           {
@@ -284,9 +284,9 @@ function subHeader(text: string, icon?: string) {
   if (icon) {
     return {
       type: 'Row',
-      props: { gap: '10px', ay: 'center', mb: '-10px' },
+      props: { gap: '250', ay: 'center', mb: '-250' },
       children: [
-        { type: 'we-icon', props: { name: icon, size: '36px', gradient: 'accent' } },
+        { type: 'we-icon', props: { name: icon, size: '900', gradient: 'accent' } },
         { type: 'we-text', props: { variant: 'heading-sm', color: 'accent-text' }, children: [text] },
       ],
     };
@@ -312,7 +312,7 @@ function bodyText(text: string, italic = false) {
 function bulletItem(text: string) {
   return {
     type: 'Row',
-    props: { gap: '300', ay: 'start' },
+    props: { gap: 'peers', ay: 'start' },
     children: [
       { type: 'we-text', props: { variant: 'heading-md', mt: '-3px' }, children: ['•'] },
       { type: 'we-text', props: { lineHeight: '1.6' }, children: [text] },
@@ -341,11 +341,11 @@ function ctaCard(card: (typeof CTA_CARDS)[0], imageLeft: boolean) {
   };
   const contentCol = {
     type: 'Column',
-    props: { p: '600', gap: '400', ay: 'center', ax: 'start', flex: '1 1 280px' },
+    props: { p: '600', gap: 'group', ay: 'center', ax: 'start', flex: '1 1 280px' },
     children: [
       {
         type: 'Row',
-        props: { ay: 'center', gap: '400' },
+        props: { ay: 'center', gap: 'group' },
         children: [
           {
             type: 'we-icon',
@@ -432,11 +432,11 @@ function roadmapCard(
     children: [
       {
         type: 'Column',
-        props: { gap: '300' },
+        props: { gap: 'peers' },
         children: [
           {
             type: 'Row',
-            props: { gap: '400', ay: 'center', mb: '400' },
+            props: { gap: 'group', ay: 'center', mb: '400' },
             children: [
               { type: 'we-icon', props: { name: icon, size: 'lg', gradient: 'accent' } },
               {
@@ -471,14 +471,14 @@ function roadmapItem(item: { title: string; description: string }, status: Roadm
         type: 'we-icon',
         props: {
           name: iconName,
-          size: '30px',
+          size: '750',
           gradient: 'accent',
           weight: 'bold',
         },
       },
       {
         type: 'Column',
-        props: { gap: '100' },
+        props: { gap: 'tight' },
         children: [
           {
             type: 'we-text',
@@ -509,12 +509,18 @@ const weAboutPage: SchemaNode = {
   children: [
     {
       type: 'Column',
-      props: { px: '500', py: '800', gap: '500', maxWidth: '1100px', width: '100%' },
+      props: {
+        /* pinned: no family: page body inset wider than gutter */ px: '500',
+        py: '800',
+        gap: 'region',
+        maxWidth: '1100px',
+        width: '100%',
+      },
       children: [
         // Hero
         {
           type: 'Column',
-          props: { gap: '400', ax: 'center', mt: '100px', mb: '180px' },
+          props: { gap: 'group', ax: 'center', mt: '100px', mb: '180px' },
           children: [
             { type: 'WeCube', props: { width: '350px', height: '350px' } },
             // {
@@ -651,7 +657,7 @@ const weAboutPage: SchemaNode = {
             {
               type: 'we-text',
               props: {
-                fontSize: '18px',
+                fontSize: '400',
                 textAlign: 'center',
                 maxWidth: '800px',
                 color: 'text',
@@ -729,7 +735,7 @@ const weAboutPage: SchemaNode = {
         // Card section label
         {
           type: 'Column',
-          props: { ax: 'center', gap: '300', mb: '400' },
+          props: { ax: 'center', gap: 'peers', mb: '400' },
           children: [
             {
               type: 'we-text',
@@ -741,7 +747,7 @@ const weAboutPage: SchemaNode = {
             },
             {
               type: 'Row',
-              props: { gap: '200', ay: 'center' },
+              props: { gap: 'related', ay: 'center' },
               children: [
                 {
                   type: 'we-text',
@@ -750,7 +756,7 @@ const weAboutPage: SchemaNode = {
                 },
                 {
                   type: 'we-icon',
-                  props: { name: 'hand-pointing', size: '28px', color: 'text-faint' },
+                  props: { name: 'hand-pointing', size: '700', color: 'text-faint' },
                   // styles: { transform: 'rotate(180deg)' },
                 },
                 // { type: 'we-icon', props: { name: 'arrow-down', color: 'text-faint' } },
@@ -762,7 +768,7 @@ const weAboutPage: SchemaNode = {
         // Flip card grid
         {
           type: 'Row',
-          props: { wrap: true, ax: 'center', gap: '400', mb: '900' },
+          props: { wrap: true, ax: 'center', gap: 'group', mb: '900' },
           children: FLIP_CARDS.map((card) => ({
             type: 'FlipCard',
             props: {
@@ -859,7 +865,7 @@ const weAboutPage: SchemaNode = {
           children: [
             {
               type: 'Column',
-              props: { gap: '300', ax: 'center' },
+              props: { gap: 'peers', ax: 'center' },
               children: [
                 {
                   type: 'we-text',
@@ -868,7 +874,7 @@ const weAboutPage: SchemaNode = {
                 },
                 // {
                 //   type: 'Row',
-                //   props: { gap: '200', ay: 'center' },
+                //   props: { gap: 'related', ay: 'center' },
                 //   children: [
                 //     {
                 //       type: 'we-text',
@@ -877,7 +883,7 @@ const weAboutPage: SchemaNode = {
                 //     },
                 //     {
                 //       type: 'we-icon',
-                //       props: { name: 'hand-pointing', size: '28px', color: 'text-faint' },
+                //       props: { name: 'hand-pointing', size: '700', color: 'text-faint' },
                 //       // styles: { transform: 'rotate(180deg)' },
                 //     },
                 //     // { type: 'we-icon', props: { name: 'arrow-down', color: 'text-faint' } },
@@ -916,7 +922,7 @@ const weAboutPage: SchemaNode = {
         // Roadmap
         {
           type: 'Column',
-          props: { gap: '300', ax: 'center', mb: '300' },
+          props: { gap: 'peers', ax: 'center', mb: '300' },
           children: [
             {
               type: 'we-text',
@@ -953,7 +959,7 @@ const weAboutPage: SchemaNode = {
         // Dive deeper
         {
           type: 'Column',
-          props: { gap: '300', ax: 'center' },
+          props: { gap: 'peers', ax: 'center' },
           children: [
             {
               type: 'we-text',
@@ -962,7 +968,7 @@ const weAboutPage: SchemaNode = {
             },
             {
               type: 'Row',
-              props: { gap: '200', ay: 'center' },
+              props: { gap: 'related', ay: 'center' },
               children: [
                 {
                   type: 'we-text',
@@ -986,7 +992,7 @@ const weAboutPage: SchemaNode = {
         // For Communities
         {
           type: 'Column',
-          props: { id: 'for-communities', gap: '500', pt: '100px' },
+          props: { id: 'for-communities', gap: 'region', pt: '100px' },
           children: [
             pageHeader(CTA_CARDS[0]),
             bodyText(
@@ -994,7 +1000,7 @@ const weAboutPage: SchemaNode = {
             ),
             {
               type: 'Column',
-              props: { gap: '200', pl: '200' },
+              props: { gap: 'related', pl: '200' },
               children: [
                 bulletItem('The interface is rigid.'),
                 bulletItem('The feed algorithms are predefined.'),
@@ -1009,7 +1015,7 @@ const weAboutPage: SchemaNode = {
 
             {
               type: 'Column',
-              props: { gap: '500', mt: '500' },
+              props: { gap: 'region', mt: '500' },
               children: [
                 subHeader('Own your data. Protect your culture.', 'house-line'),
                 bodyText(
@@ -1023,7 +1029,7 @@ const weAboutPage: SchemaNode = {
 
             {
               type: 'Column',
-              props: { gap: '500', mt: '500' },
+              props: { gap: 'region', mt: '500' },
               children: [
                 subHeader('Tools that grow with you', 'plant'),
                 bodyText(
@@ -1037,7 +1043,7 @@ const weAboutPage: SchemaNode = {
 
             {
               type: 'Column',
-              props: { gap: '500', mt: '500' },
+              props: { gap: 'region', mt: '500' },
               children: [
                 subHeader('Everything you need in one place', 'squares-four'),
                 bodyText(
@@ -1048,7 +1054,7 @@ const weAboutPage: SchemaNode = {
 
             {
               type: 'Column',
-              props: { gap: '500', mt: '500' },
+              props: { gap: 'region', mt: '500' },
               children: [
                 subHeader('Design signals that mean something to your community', 'thumbs-up'),
                 bodyText(
@@ -1059,7 +1065,7 @@ const weAboutPage: SchemaNode = {
 
             {
               type: 'Column',
-              props: { gap: '500', mt: '500' },
+              props: { gap: 'region', mt: '500' },
               children: [
                 subHeader('Learn from others, contribute back', 'storefront'),
                 bodyText(
@@ -1098,7 +1104,7 @@ const weAboutPage: SchemaNode = {
             ]),
             {
               type: 'Column',
-              props: { gap: '500' },
+              props: { gap: 'region' },
               children: [
                 sectionHeader('The deeper point'),
                 bodyText('WE starts from a simple conviction:'),
@@ -1119,7 +1125,7 @@ const weAboutPage: SchemaNode = {
         // For Builders
         {
           type: 'Column',
-          props: { id: 'for-builders', gap: '500', pt: '100px' },
+          props: { id: 'for-builders', gap: 'region', pt: '100px' },
           children: [
             pageHeader(CTA_CARDS[1]),
             bodyText(
@@ -1198,7 +1204,7 @@ const weAboutPage: SchemaNode = {
         // How It Works
         {
           type: 'Column',
-          props: { id: 'how-it-works', gap: '500', pt: '100px' },
+          props: { id: 'how-it-works', gap: 'region', pt: '100px' },
           children: [
             pageHeader(CTA_CARDS[2]),
 
@@ -1286,7 +1292,7 @@ const weAboutPage: SchemaNode = {
             ),
             {
               type: 'Row',
-              props: { wrap: true, gap: '400', ax: 'start' },
+              props: { wrap: true, gap: 'group', ax: 'start' },
               children: BLOCK_TYPES.map((block) => ({
                 type: 'Card',
                 props: {
@@ -1296,13 +1302,13 @@ const weAboutPage: SchemaNode = {
                   height: '180px',
                   ay: 'center',
                   ax: 'center',
-                  gap: '200',
+                  gap: 'related',
                   p: '300',
                 },
                 children: [
                   {
                     type: 'we-icon',
-                    props: { name: block.icon, size: '48px', gradient: 'accent' },
+                    props: { name: block.icon, size: 'xl', gradient: 'accent' },
                   },
                   {
                     type: 'we-text',
@@ -1346,7 +1352,7 @@ const weAboutPage: SchemaNode = {
         // See It In Practice
         {
           type: 'Column',
-          props: { id: 'see-it-in-practice', gap: '500', pt: '900' },
+          props: { id: 'see-it-in-practice', gap: 'region', pt: '900' },
           children: [
             pageHeader(CTA_CARDS[3]),
             bodyText(
@@ -1360,7 +1366,7 @@ const weAboutPage: SchemaNode = {
               ),
               {
                 type: 'Column',
-                props: { gap: '200' },
+                props: { gap: 'related' },
                 children: [
                   bulletItem(
                     'They fork a literature-review template and add a confidence-rating signal type specific to their methodology.',
@@ -1385,7 +1391,7 @@ const weAboutPage: SchemaNode = {
               ),
               {
                 type: 'Column',
-                props: { gap: '200' },
+                props: { gap: 'related' },
                 children: [
                   bulletItem('They use an offer/request experience with custom urgency and capacity signals.'),
                   bulletItem(
@@ -1405,7 +1411,7 @@ const weAboutPage: SchemaNode = {
               ),
               {
                 type: 'Column',
-                props: { gap: '200' },
+                props: { gap: 'related' },
                 children: [
                   bulletItem('They build a custom portfolio experience using ImageBlock, AudioBlock, and TextBlock.'),
                   bulletItem(
@@ -1425,7 +1431,7 @@ const weAboutPage: SchemaNode = {
               ),
               {
                 type: 'Column',
-                props: { gap: '200' },
+                props: { gap: 'related' },
                 children: [
                   bulletItem(
                     'They configure a community with linked experiences for proposals, structured discussions, and technical documentation.',
@@ -1447,7 +1453,7 @@ const weAboutPage: SchemaNode = {
               ),
               {
                 type: 'Column',
-                props: { gap: '200' },
+                props: { gap: 'related' },
                 children: [
                   bulletItem(
                     'Lessons are TextBlock and VideoBlock sequences, annotated with ChecklistBlock assessments.',
@@ -1467,7 +1473,7 @@ const weAboutPage: SchemaNode = {
               ),
               {
                 type: 'Column',
-                props: { gap: '200' },
+                props: { gap: 'related' },
                 children: [
                   bulletItem(
                     'They run a proposal template with defined phases: draft, discussion, amendment, and decision.',
@@ -1487,7 +1493,7 @@ const weAboutPage: SchemaNode = {
             bodyText('Across all of these: the community owns their environment, not the platform.'),
             {
               type: 'Column',
-              props: { gap: '200' },
+              props: { gap: 'related' },
               children: [
                 bulletItem('Data does not leave when tools change.'),
                 bulletItem('Templates are adapted, not rebuilt from scratch.'),
@@ -1547,11 +1553,17 @@ const brandAboutPage: SchemaNode = {
   children: [
     {
       type: 'Column',
-      props: { px: '500', py: '800', gap: '500', maxWidth: '720px', width: '100%' },
+      props: {
+        /* pinned: no family: page body inset wider than gutter */ px: '500',
+        py: '800',
+        gap: 'region',
+        maxWidth: '720px',
+        width: '100%',
+      },
       children: [
         {
           type: 'Column',
-          props: { gap: '400', ax: 'center', mt: '100px', mb: '500' },
+          props: { gap: 'group', ax: 'center', mt: '100px', mb: '500' },
           children: [
             {
               type: '$if',

@@ -332,7 +332,7 @@ export function taskCard(opts: TaskCardOptions = {}): SchemaNode {
     type: 'Column',
     props: {
       width: '100%',
-      gap: '200',
+      gap: 'related',
       bg: opts.bg ?? 'surface',
       r: '300',
       p: '300',
@@ -358,7 +358,7 @@ export function taskCard(opts: TaskCardOptions = {}): SchemaNode {
     children: [
       {
         type: 'Row',
-        props: { gap: '200', ay: 'start', ax: 'between', width: '100%' },
+        props: { gap: 'related', ay: 'start', ax: 'between', width: '100%' },
         children: [
           // The title gives up room; the badge never does — a badge squeezed onto three lines reads
           // as three words.
@@ -407,7 +407,7 @@ export function taskCard(opts: TaskCardOptions = {}): SchemaNode {
       ...(opts.workflows ? [workflowChips(opts.workflows)] : []),
       {
         type: 'Row',
-        props: { gap: '200', ay: 'center' },
+        props: { gap: 'related', ay: 'center' },
         children: [
           {
             type: '$if',
@@ -480,7 +480,7 @@ export function taskCard(opts: TaskCardOptions = {}): SchemaNode {
           {
             type: 'Row',
             // `300` between the controls and the faces: at `100` a stack and a button read as touching.
-            props: { ml: 'auto', gap: '300', ay: 'center' },
+            props: { ml: 'auto', gap: 'peers', ay: 'center' },
             children: [
               // First in the group, so the counts sit left of anything that can be pressed — they are
               // the one thing here that is a reading rather than a control.
@@ -536,7 +536,7 @@ export function taskCard(opts: TaskCardOptions = {}): SchemaNode {
                   condition: { $: pending },
                   then: {
                     type: 'Row',
-                    props: { gap: '100', ay: 'center' },
+                    props: { gap: 'tight', ay: 'center' },
                     // Drawn as the canvas draws them: a raised circle, the glyph in the success or
                     // danger role, filling with that role's surface under the pointer. The theme's
                     // accent says "primary action"; a tick that means "yes, this" is green everywhere
@@ -612,7 +612,9 @@ function cardPeople(as: string, entity: string, edge?: string): SchemaNode {
       {
         type: 'div',
         slot: 'content',
-        children: [{ type: 'Column', props: { gap: '300', minWidth: '160px', textAlign: 'left' }, children: content }],
+        children: [
+          { type: 'Column', props: { gap: 'peers', minWidth: '160px', textAlign: 'left' }, children: content },
+        ],
       },
       trigger,
     ],
@@ -628,7 +630,7 @@ function cardPeople(as: string, entity: string, edge?: string): SchemaNode {
     children: [
       {
         type: 'Column',
-        props: { gap: '100' },
+        props: { gap: 'tight' },
         children: [
           sectionLabel({ label: { $: 'part.name' } }),
           {
@@ -637,7 +639,7 @@ function cardPeople(as: string, entity: string, edge?: string): SchemaNode {
             children: [
               {
                 type: 'Row',
-                props: { gap: '200', ay: 'center' },
+                props: { gap: 'related', ay: 'center' },
                 children: [
                   {
                     // A stack of one, so the ring comes from the same tone the card's stack uses.
@@ -708,7 +710,7 @@ function cardPeople(as: string, entity: string, edge?: string): SchemaNode {
           */
           then: {
             type: 'Row',
-            props: { gap: '200', ay: 'center' },
+            props: { gap: 'related', ay: 'center' },
             children: [stack(doing, 3), stack(checking, 2)],
           },
           // Nobody on it: a dashed empty face where the faces would be, which is also the way in.
@@ -994,7 +996,7 @@ function workflowChips(workflows: string): SchemaNode {
       condition: { $: `count(${workflows} ?? [])` },
       then: {
         type: 'Row',
-        props: { gap: '100', wrap: true },
+        props: { gap: 'tight', wrap: true },
         children: [
           {
             type: '$each',
@@ -1009,7 +1011,7 @@ function workflowChips(workflows: string): SchemaNode {
                 children: [
                   {
                     type: 'Row',
-                    props: { gap: '100', ay: 'center' },
+                    props: { gap: 'tight', ay: 'center' },
                     children: [
                       { type: 'we-icon', props: { name: 'flow-arrow', size: 'xs' } },
                       {
@@ -1049,7 +1051,7 @@ function waitingLine(waiting: string, as: string): SchemaNode {
         type: 'Row',
         // A line of status inside the card, not something to press: the surface family's corners. With
         // the control family's it became a pill under a theme with pill buttons, and wrapped as one.
-        props: { gap: '200', ay: 'center', wrap: true, bg: 'warning-soft', r: 'surface', px: '200', py: '100' },
+        props: { gap: 'related', ay: 'center', wrap: true, bg: 'warning-soft', r: 'surface', px: '200', py: '100' },
         children: [
           { type: 'we-icon', props: { name: 'hourglass', size: 'xs', color: 'warning-text' } },
           {
@@ -1196,7 +1198,7 @@ function columnCards(opts: TaskBoardOptions, cell: string, group: SchemaProp): S
 function columnHeading(opts: TaskBoardOptions): SchemaNode {
   return {
     type: 'Row',
-    props: { gap: '200', ay: 'center', width: '100%' },
+    props: { gap: 'related', ay: 'center', width: '100%' },
     children: [
       // The state's shape — the community's icon, or the one its semantic implies. A lane
       // stands for no state and so has none.
@@ -1340,7 +1342,7 @@ function column(opts: TaskBoardOptions): SchemaNode {
           */
           width: '300px',
           minHeight: '240px',
-          gap: '300',
+          gap: 'peers',
           bg: 'surface-sunken',
           border: '1px solid border',
           r: '400',
@@ -1371,7 +1373,7 @@ function unplacedColumn(opts: TaskBoardOptions): SchemaNode {
           width: '300px',
           minHeight: '240px',
           flex: '0 0 auto',
-          gap: '300',
+          gap: 'peers',
           bg: 'surface-sunken',
           border: '1px dashed border-strong',
           r: '400',
@@ -1381,7 +1383,7 @@ function unplacedColumn(opts: TaskBoardOptions): SchemaNode {
         children: [
           {
             type: 'Row',
-            props: { gap: '200', ay: 'center', width: '100%' },
+            props: { gap: 'related', ay: 'center', width: '100%' },
             children: [
               {
                 type: 'we-text',
@@ -1535,7 +1537,14 @@ function columnHead(opts: TaskBoardOptions): SchemaNode {
           addOpen: { type: 'boolean', initial: false },
           renameOpen: { type: 'boolean', initial: false },
         },
-        props: { width: '300px', bg: 'surface-sunken', border: '1px solid border', r: '400', px: '300', py: '200' },
+        props: {
+          width: '300px',
+          bg: 'surface-sunken',
+          border: '1px solid border',
+          r: '400',
+          /* pinned: board column's inset */ px: '300',
+          /* pinned: board column's inset */ py: '200',
+        },
         children: [columnHeading(opts), opts.addCardModal ?? addTaskModal, renameModal],
       },
     ],
@@ -1562,11 +1571,11 @@ function personRows(opts: TaskBoardOptions): SchemaNode {
   const name = 'find(identity.profiles, { did: person }).name';
   return {
     type: 'Column',
-    props: { gap: '300', ay: 'start' },
+    props: { gap: 'peers', ay: 'start' },
     children: [
       {
         type: 'Row',
-        props: { gap: '400', ay: 'start' },
+        props: { gap: 'group', ay: 'start' },
         children: [
           { type: 'div', props: { style: { width: gutter, flex: '0 0 auto' } } },
           {
@@ -1595,11 +1604,17 @@ function personRows(opts: TaskBoardOptions): SchemaNode {
         children: [
           {
             type: 'Row',
-            props: { gap: '400', ay: 'stretch' },
+            props: { gap: 'group', ay: 'stretch' },
             children: [
               {
                 type: 'Row',
-                props: { width: gutter, flex: '0 0 auto', gap: '300', ay: 'start', pt: '300' },
+                props: {
+                  width: gutter,
+                  flex: '0 0 auto',
+                  gap: 'peers',
+                  ay: 'start',
+                  /* pinned: aligns the label with the first card */ pt: '300',
+                },
                 children: [
                   {
                     type: '$if',
@@ -1646,7 +1661,7 @@ function personRows(opts: TaskBoardOptions): SchemaNode {
               },
               {
                 type: 'Row',
-                props: { gap: '400', ay: 'stretch' },
+                props: { gap: 'group', ay: 'stretch' },
                 children: [
                   {
                     type: '$each',
@@ -1658,7 +1673,7 @@ function personRows(opts: TaskBoardOptions): SchemaNode {
                           width: '300px',
                           minHeight: '120px',
                           flex: '0 0 auto',
-                          gap: '300',
+                          gap: 'peers',
                           bg: 'surface-sunken',
                           border: '1px solid border',
                           r: '400',
@@ -1696,7 +1711,7 @@ function awaitingToggle(): SchemaNode {
       condition: { $: `vocabulary.taskFlow && (count(${VIEW}.awaiting) > 0 || local.boardAwaiting)` },
       then: {
         type: 'Row',
-        props: { gap: '200', ay: 'center' },
+        props: { gap: 'related', ay: 'center' },
         children: [
           {
             type: 'we-button',
@@ -1805,7 +1820,7 @@ export const taskBoardLoading: SchemaNode = {
 export function taskBoard(opts: TaskBoardOptions): SchemaNode {
   return {
     type: 'Column',
-    props: { width: '100%', gap: '300' },
+    props: { width: '100%', gap: 'peers' },
     $localState: {
       addColumnOpen: { type: 'boolean', initial: false },
       /*
@@ -1913,7 +1928,7 @@ export function taskBoard(opts: TaskBoardOptions): SchemaNode {
         ? [
             {
               type: 'Row',
-              props: { gap: '500', ay: 'center', wrap: true, width: '100%' },
+              props: { gap: 'region', ay: 'center', wrap: true, width: '100%' },
               children: [
                 ...(opts.people
                   ? [
@@ -1976,7 +1991,7 @@ export function taskBoard(opts: TaskBoardOptions): SchemaNode {
               */
               then: {
                 type: 'Row',
-                props: { width: '100%', gap: '400', ay: 'start', overflowX: 'auto' },
+                props: { width: '100%', gap: 'group', ay: 'start', overflowX: 'auto' },
                 children: [
                   {
                     type: '$if',
@@ -2021,7 +2036,7 @@ export function taskBoard(opts: TaskBoardOptions): SchemaNode {
               // A board with no columns has no last column to add after, so the empty state offers it.
               else: {
                 type: 'Column',
-                props: { width: '100%', ax: 'center', gap: '300' },
+                props: { width: '100%', ax: 'center', gap: 'peers' },
                 children: [
                   opts.empty,
                   {

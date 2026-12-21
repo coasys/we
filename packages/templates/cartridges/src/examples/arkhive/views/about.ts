@@ -49,13 +49,13 @@ const section = ([title, body]: [string, string]): SchemaNode => ({
       props: { tag: 'h2', fontSize: '19px', fontWeight: '800', fontStretch: '110%' },
       children: [title],
     },
-    { type: 'we-text', props: { fontSize: '16px', lineHeight: '1.55' }, children: [body] },
+    { type: 'we-text', props: { fontSize: '300', lineHeight: '1.55' }, children: [body] },
   ],
 });
 
 const cell = (children: unknown[], props: Record<string, unknown> = {}): SchemaNode => ({
   type: 'we-text',
-  props: { fontSize: '14px', lineHeight: '1.4', py: '10px', borderTop: '1px solid border', ...props },
+  props: { fontSize: '200', lineHeight: '1.4', py: '250', borderTop: '1px solid border', ...props },
   children: children as SchemaNode['children'],
 });
 
@@ -128,7 +128,7 @@ export const aboutView: TemplateSchema & { id: string } = {
         {
           type: 'we-button',
           props: { variant: 'bare', onClick: goTo('~/tale'), alignSelf: 'start' },
-          children: [pencil(['‹ Tale'], { tag: 'span', fontSize: '17px', fontWeight: '700' })],
+          children: [pencil(['‹ Tale'], { tag: 'span', fontSize: '350', fontWeight: '700' })],
         },
         {
           type: 'we-text',
@@ -147,7 +147,7 @@ export const aboutView: TemplateSchema & { id: string } = {
               $: `'Arkhive holds ' + ${NAME} + ': a shared record of its years, told in moments by the people who lived them.'`,
             },
           ],
-          { fontSize: '16px', lineHeight: '1.55', maxWidth: MEASURE, pt: '200' },
+          { fontSize: '300', lineHeight: '1.55', maxWidth: MEASURE, pt: '200' },
         ),
         ...SECTIONS.map(section),
         section([
@@ -157,7 +157,7 @@ export const aboutView: TemplateSchema & { id: string } = {
         table,
         {
           type: 'we-text',
-          props: { fontSize: '16px', lineHeight: '1.55', maxWidth: MEASURE, pt: '400' },
+          props: { fontSize: '300', lineHeight: '1.55', maxWidth: MEASURE, pt: '400' },
           children: [
             { $: `${NAME} + ' has ${TALE_GAMES} Games, the first beginning '` },
             {

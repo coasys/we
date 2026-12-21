@@ -50,6 +50,7 @@ import { createAd4mInterpretationPort } from './interpretationAdapter';
 import { readInterpretationHints, resetInterpretationHints, writeInterpretationHints } from './interpretationHints';
 import { installJsonValues } from './jsonValues';
 import { type Ad4mHttpConnection, createAd4mLanguageModelPort } from './languageModelPort';
+import { createAd4mLetterboxPort, directMessagesSwitchedOn, type LetterboxClientLike } from './letterboxPort';
 import { type Ad4mLifecycleOptions, createAd4mAgentSession, createAd4mDatasetLifecycle } from './lifecycleAdapter';
 import { compileManifest, manifestToEntries } from './manifestCompiler';
 import { createAd4mModelAdmin } from './modelAdminAdapter';
@@ -372,6 +373,13 @@ export function createAd4mBackendPorts(
           }),
         }
       : {}),
+    // Letters between people through the executor's direct-message language, where its seed has one;
+    // `available` asks the executor, and Messages says it is not here where it answers no. Only where
+    // switched on for now: see `directMessagesSwitchedOn`.
+    // The client is cast because the one WE is pinned to does not yet name the `direct-message` event.
+    letterbox: directMessagesSwitchedOn()
+      ? createAd4mLetterboxPort(backendClient as LetterboxClientLike, ctx.selfId)
+      : undefined,
     // A hosted account's credits, and the executor turning calls down for want of them. The shell asks
     // only on a session the connector marked as a customer's of the host.
     ...withCredits(createAd4mCreditsPort(backendClient)),

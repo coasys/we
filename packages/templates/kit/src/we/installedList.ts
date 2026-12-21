@@ -73,7 +73,7 @@ export function installedList(opts: InstalledListOptions): SchemaNode {
                 children: [
                   {
                     type: 'Row',
-                    props: { ay: 'center', gap: '300' },
+                    props: { ay: 'center', gap: 'peers' },
                     children: [
                       {
                         type: 'we-avatar',
@@ -81,7 +81,7 @@ export function installedList(opts: InstalledListOptions): SchemaNode {
                       },
                       {
                         type: 'Column',
-                        props: { gap: '100' },
+                        props: { gap: 'tight' },
                         children: [
                           {
                             type: 'we-text',
@@ -102,7 +102,7 @@ export function installedList(opts: InstalledListOptions): SchemaNode {
               // Right: action buttons
               {
                 type: 'Row',
-                props: { gap: '100' },
+                props: { gap: 'tight' },
                 children: [
                   // The row's own page. Renders itself away outside a space, which this list also
                   // appears in — see `recordLink`.
@@ -208,7 +208,7 @@ export function installedList(opts: InstalledListOptions): SchemaNode {
         body: [
           {
             type: 'Row',
-            props: { gap: '200', ay: 'center' },
+            props: { gap: 'related', ay: 'center' },
             children: [
               {
                 type: 'we-badge',

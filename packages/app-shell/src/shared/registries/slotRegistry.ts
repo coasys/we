@@ -34,7 +34,6 @@ import {
   chromeRail,
   consentPrompt,
   consentSecret,
-  createSpaceModalMount,
   creditsGate,
   destructivePrompt,
   installPrompt,
@@ -379,6 +378,12 @@ export const slotRegistry = {
   },
 };
 
+/** The create-space dialog, while somebody is making a space. A component, as it switches bags. */
+const createSpaceMount: SchemaNode = {
+  type: '$if',
+  props: { condition: { $: 'weApp.chrome.createSpaceOpen' }, then: { type: 'CreateSpaceDialog' } },
+};
+
 /**
  * Host chrome, registered as ordinary entries so there is exactly one mechanism rather than a special
  * case beside a general one. The order values preserve the previous hardcoded sequence.
@@ -409,7 +414,8 @@ export function registerCoreSlots(): void {
   slotRegistry.register({ id: 'core:removeAccount', anchor: 'overlay', node: removeAccountModal, order: 3 });
   // Chrome for the same reason, plus one of its own: it is opened from two places — the settings
   // page and the sidebar's spaces group — so it cannot belong to either. See `shellStore.createSpaceOpen`.
-  slotRegistry.register({ id: 'core:createSpace', anchor: 'overlay', node: createSpaceModalMount, order: 4 });
+  // The app's own dialog where the app in use brings one, WE's otherwise — see `CreateSpaceDialog.tsx`.
+  slotRegistry.register({ id: 'core:createSpace', anchor: 'overlay', node: createSpaceMount, order: 4 });
   // Its sibling, opened from the same two places and chrome for the same reason — see
   // `shellStore.joinSpaceOpen`. The two are mutually exclusive in practice (one menu, two items),
   // so the order between them decides nothing; it sits next to the one it belongs with.

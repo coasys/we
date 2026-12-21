@@ -12,6 +12,8 @@ import {
   CalloutBlock,
   CodeBlock,
   CollectionBlock,
+  Conversation,
+  DirectMessage,
   DividerBlock,
   EdgeRoute,
   EmbedBlock,
@@ -231,6 +233,13 @@ export async function installRootSdna(p: PerspectiveProxy): Promise<void> {
  */
 export const SPACE_MODELS = [
   Space,
+  /*
+    A person's own copies of their direct conversations. Written only in their personal space, never in
+    a shared one: every line travels to the others as a letter and each person keeps their own copy.
+    Listed with the space models because the personal space is a space.
+  */
+  Conversation,
+  DirectMessage,
   // The shape *catalogue* — Shape records are how a space carries its own content models, so the
   // entity that holds them installs into every space alongside Space itself.
   Shape,

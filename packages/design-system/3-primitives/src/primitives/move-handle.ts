@@ -57,7 +57,7 @@ const CSS_STYLES = css`
     /* Faint at rest and firm under the pointer, like the resize handle's line: a grip that shouts
        all the time is chrome on top of chrome, and this one sits over content. */
     color: var(--we-move-handle-color, var(--we-role-text-faint));
-    transition: color 120ms ease;
+    transition: color 120ms var(--we-ease-standard);
   }
 
   :host(:hover) [part='base'],

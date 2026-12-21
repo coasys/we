@@ -121,6 +121,35 @@ describe('radial layout', () => {
       expect(Math.hypot(at.x, at.y)).toBeCloseTo(100, 5);
     }
   });
+
+  it('rings round a named centre by steps along any line, each branch in its own slice', () => {
+    // The centre is answered by `parent` and answers `child`: lines both ways, one step each.
+    const nodes = [node('parent'), node('centre', { recordId: 'r1' }), node('a'), node('a1'), node('a2'), node('b')];
+    const edges = [
+      edge('parent', 'centre'),
+      edge('centre', 'a'),
+      edge('a', 'a1'),
+      edge('a', 'a2'),
+      edge('b', 'centre'),
+    ];
+    const result = radialLayout({ ringGap: 100, centre: 'r1' }).init(input(nodes, edges));
+    const at = (id: string) => result.positions.get(id)!;
+    const radius = (id: string) => Math.hypot(at(id).x, at(id).y);
+    const angle = (id: string) => Math.atan2(at(id).y, at(id).x);
+
+    expect(at('centre')).toMatchObject({ x: 0, y: 0 });
+    for (const id of ['parent', 'a', 'b']) expect(radius(id)).toBeCloseTo(100, 5);
+    for (const id of ['a1', 'a2']) expect(radius(id)).toBeCloseTo(200, 5);
+    // `a`'s children flank it, rather than landing anywhere on the outer ring.
+    const [low, high] = [angle('a1'), angle('a2')].sort((x, y) => x - y);
+    expect(angle('a')).toBeGreaterThan(low);
+    expect(angle('a')).toBeLessThan(high);
+  });
+
+  it('frames the circle round its centre, so the centre stays in the middle of a fit', () => {
+    const result = radialLayout({ ringGap: 100, centre: 'c' }).init(input([node('c'), node('a')], [edge('c', 'a')]));
+    expect(result.frame?.bounds).toEqual({ minX: -100, minY: -100, maxX: 100, maxY: 100 });
+  });
 });
 
 describe('grid layout', () => {
