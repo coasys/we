@@ -15,7 +15,7 @@
  * Read by `flowShape` in the host (the store's `path` and `side`): nothing about forks or side states
  * is stored, they are ordinary moves.
  */
-import type { SchemaNode } from '@we/schema-shared';
+import type { SchemaNode, SchemaProp } from '@we/schema-shared';
 
 import { words } from './panelParts.ts';
 
@@ -71,6 +71,8 @@ export function statePill(label: string, tone: string, stopped = 'false'): Schem
       },
       words([{ $: label }], {
         fontSize: '100',
+        // Regular in a button too, which would set it bold.
+        fontWeight: 'regular',
         color: { $: `(${tone}) && !(${stopped}) ? (${tone}) + '-text' : 'text'` },
       }),
     ],
@@ -94,11 +96,39 @@ const KEY: { label: string; tone: string; stopped?: boolean }[] = [
   { label: 'Stopped', tone: "''", stopped: true },
 ];
 
+/** What the States box offers whoever may change the space's states. */
+export interface StatesBoxEditing {
+  /** Whether the viewer may. */
+  when: string;
+  /** What the "+" after the states does: add one. */
+  add: SchemaProp;
+  /** What pressing a state does, with the state as `state`: open it to edit. */
+  pick: SchemaProp;
+  /** What "Edit states" does, and whether the editor it opens is open. */
+  toggle: SchemaProp;
+  open: string;
+}
+
 /**
- * The space's states, every flow's building blocks, in a box at the top of the Flows card. `add` is
- * what the "+" does, where the viewer may add one.
+ * The space's states, every flow's building blocks, in a box at the top of the Flows card. With
+ * `editing`, whoever may change them presses a state to edit it, "+" to add one, and "Edit states"
+ * for the rest: their order, withdrawing one, how cards move.
  */
-export function statesBox(add?: SchemaNode): SchemaNode {
+export function statesBox(editing?: StatesBoxEditing): SchemaNode {
+  const pill: SchemaNode = editing
+    ? {
+        type: '$if',
+        props: {
+          condition: { $: editing.when },
+          then: {
+            type: 'we-button',
+            props: { variant: 'bare', r: 'pill', label: { $: "'Edit ' + state.name" }, onClick: editing.pick },
+            children: [spaceStatePill('state')],
+          },
+          else: spaceStatePill('state'),
+        },
+      }
+    : spaceStatePill('state');
   return {
     type: 'Column',
     props: { gap: 'related', p: '300', r: '500', bg: 'page', border: '1px solid border', width: '100%', minWidth: '0' },
@@ -108,7 +138,22 @@ export function statesBox(add?: SchemaNode): SchemaNode {
         props: { gap: 'related', ay: 'center', ax: 'between', width: '100%' },
         children: [
           words(['States'], { fontSize: '200', fontWeight: 'medium' }),
-          words(['Every flow is built from these'], { fontSize: '100', color: 'text-faint' }),
+          ...(editing
+            ? [
+                {
+                  type: '$if',
+                  props: {
+                    condition: { $: editing.when },
+                    then: {
+                      type: 'we-button',
+                      props: { variant: 'ghost', size: 'xs', onClick: editing.toggle },
+                      children: [{ $: `${editing.open} ? 'Done' : 'Edit states'` }],
+                    },
+                    else: words(['Every flow is built from these'], { fontSize: '100', color: 'text-faint' }),
+                  },
+                } as SchemaNode,
+              ]
+            : [words(['Every flow is built from these'], { fontSize: '100', color: 'text-faint' })]),
         ],
       },
       {
@@ -118,9 +163,23 @@ export function statesBox(add?: SchemaNode): SchemaNode {
           {
             type: '$each',
             props: { items: { $: SPACE_STATES }, as: 'state' },
-            children: [spaceStatePill('state')],
+            children: [pill],
           },
-          ...(add ? [add] : []),
+          ...(editing
+            ? [
+                {
+                  type: '$if',
+                  props: {
+                    condition: { $: editing.when },
+                    then: {
+                      type: 'we-button',
+                      props: { variant: 'outline', size: 'xs', r: 'pill', label: 'Add a state', onClick: editing.add },
+                      children: [{ type: 'we-icon', props: { name: 'plus', size: 'xs' } }],
+                    },
+                  },
+                } as SchemaNode,
+              ]
+            : []),
         ],
       },
       {

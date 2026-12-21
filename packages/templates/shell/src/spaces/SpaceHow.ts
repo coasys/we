@@ -1,15 +1,14 @@
 /**
  * A space's How it works area: what it keeps track of, and how work moves through it.
  *
- * ## What is up front and what is folded
+ * ## One card per thing
  *
- * Up front is what a member reads the space by: its record types, its flows drawn as their steps, the
+ * What a member reads the space by: its record types, its states and the flows built from them, the
  * parts people take, what a reaction means, its topics, the connections people draw and how deep a
- * conversation goes. Each card says it in a line and offers its one action; a chip opens what there is
- * to say about it. What only someone tuning the space needs — the stored names, a reaction's mode and
- * counting, the order and rule of the task states, the hints for a pass reading a conversation — is
- * the vocabulary's own editors, folded under "Technical details" at the end, so the summary above
- * them never has to grow a setting.
+ * conversation goes. Each card says it in a line and offers its own actions; a chip opens what there
+ * is to say about it. The states' editor is the States box's own ("Edit states": their order, how
+ * cards move, withdrawing one, the name tasks store each by), and an opened flow has the panel to
+ * itself (`flowOpen.ts`).
  *
  * ## Read from the space on screen
  *
@@ -34,21 +33,19 @@ import {
 import { openedFlow } from './flowOpen.ts';
 import { flowPath, SPACE_STATES, spaceStatePill, statesBox } from './flowParts.ts';
 import { onSpace } from './onSpace.ts';
-import { cardRow, foldCard, panelCard, words } from './panelParts.ts';
+import { cardRow, panelCard, words } from './panelParts.ts';
 import { ADDABLE, libraryPickerModal } from './spacePicker.ts';
-import { openSpaceFirst, signalTypesSection } from './SpaceVocabulary.ts';
+import { openSpaceFirst } from './SpaceVocabulary.ts';
 import { ADMINISTERS, adminOnly } from './vocabulary/adminOnly.ts';
-import { modelsSection } from './vocabulary/EntitiesSection.ts';
 import {
   createModal as createInvolvementTypeModal,
   editModal as editInvolvementTypeModal,
-  involvementTypesSection,
 } from './vocabulary/InvolvementTypesSection.ts';
 import {
   createModal as createConnectionKindModal,
   kindRow as connectionKindRow,
 } from './vocabulary/RelationshipTypesSection.ts';
-import { taskStatesSection } from './vocabulary/TaskStatesSection.ts';
+import { taskStateModals, taskStatesEditor } from './vocabulary/TaskStatesSection.ts';
 import { createModal as createTopicModal } from './vocabulary/TopicsSection.ts';
 
 // ─── Small parts ───────────────────────────────────────────────────────────────
@@ -456,7 +453,25 @@ const flowsCard: SchemaNode = panelCard({
       type: 'Column',
       props: { gap: 'related', width: '100%' },
       children: [
-        { type: '$if', props: { condition: { $: `count(${SPACE_STATES}) > 0` }, then: statesBox() } },
+        {
+          type: '$if',
+          props: {
+            // Whoever may add one sees the box with none yet: it is where they are added.
+            condition: { $: `count(${SPACE_STATES}) > 0 || ${ADMINISTERS}` },
+            then: statesBox({
+              when: ADMINISTERS,
+              add: { $setLocal: 'createTaskStateOpen', value: true },
+              pick: [
+                // Its requirements first, so the form opens holding them (`TaskStatesSection`).
+                { $setLocal: 'editTaskStateEvidence', value: { $: 'state.evidence ?? []' } },
+                { $setLocal: 'editTaskStateSlug', value: { $: 'state.slug' } },
+              ],
+              toggle: { $toggleLocal: 'statesEditing' },
+              open: 'local.statesEditing',
+            }),
+          },
+        },
+        { type: '$if', props: { condition: { $: 'local.statesEditing' }, then: taskStatesEditor(false, true) } },
         { type: '$each', props: { items: { $: FLOWS }, as: 'flow' }, children: [flowCard] },
         tasksCard,
         {
@@ -719,30 +734,6 @@ const topicsCard: SchemaNode = panelCard({
   ],
 });
 
-// ─── Technical details ─────────────────────────────────────────────────────────
-
-/**
- * The vocabulary's own editors: stored names, a reaction's mode and counting, the task states' order
- * and rule, the hints for reading a conversation. Their forms' flags are their own here, so a chip
- * above opening one of the same forms opens it once.
- */
-const technicalDetails: SchemaNode = foldCard('howTech', 'Technical details', [
-  {
-    type: 'Column',
-    props: { gap: 'peers', width: '100%', /* pinned: no family: space after a list */ pb: '200' },
-    $localState: {
-      createSignalTypeOpen: { type: 'boolean', initial: false },
-      createTaskStateOpen: { type: 'boolean', initial: false },
-      editTaskStateSlug: { type: 'string', initial: '' },
-      evidenceTaskStateSlug: { type: 'string', initial: '' },
-      editTaskStateEvidence: { type: 'array', initial: [] },
-      createInvolvementTypeOpen: { type: 'boolean', initial: false },
-      editInvolvementTypeSlug: { type: 'string', initial: '' },
-    },
-    children: [taskStatesSection, signalTypesSection, involvementTypesSection, modelsSection],
-  },
-]);
-
 // ─── The area ──────────────────────────────────────────────────────────────────
 
 const intro: SchemaNode = {
@@ -807,7 +798,12 @@ export const spaceHowSection: SchemaNode = {
         ...FLOWS_OF_AREA,
         howPickerOpen: { type: 'boolean', initial: false },
         flowFork: { type: 'string', initial: '' },
-        howTech: { type: 'boolean', initial: false },
+        statesEditing: { type: 'boolean', initial: false },
+        createTaskStateOpen: { type: 'boolean', initial: false },
+        // The state being edited, by slug, and its requirements until Save (`TaskStatesSection`).
+        editTaskStateSlug: { type: 'string', initial: '' },
+        evidenceTaskStateSlug: { type: 'string', initial: '' },
+        editTaskStateEvidence: { type: 'array', initial: [] },
         connectionsOpen: { type: 'boolean', initial: false },
         createSignalTypeOpen: { type: 'boolean', initial: false },
         createRelationshipTypeOpen: { type: 'boolean', initial: false },
@@ -824,19 +820,12 @@ export const spaceHowSection: SchemaNode = {
             else: {
               type: 'Column',
               props: { gap: 'peers', width: '100%' },
-              children: [
-                intro,
-                recordTypesCard,
-                flowsCard,
-                takingPartCard,
-                reactionsCard,
-                topicsCard,
-                technicalDetails,
-              ],
+              children: [intro, recordTypesCard, flowsCard, takingPartCard, reactionsCard, topicsCard],
             },
           },
         },
         ...workflowModals,
+        ...taskStateModals,
       ],
     },
     else: openSpaceFirst,
