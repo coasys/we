@@ -2102,10 +2102,6 @@
       "group": "appearance",
       "kind": "state"
     },
-    "themeStore.currentThemeSides": {
-      "group": "appearance",
-      "kind": "state"
-    },
     "themeStore.setThemeMode": {
       "group": "agent",
       "kind": "action"
