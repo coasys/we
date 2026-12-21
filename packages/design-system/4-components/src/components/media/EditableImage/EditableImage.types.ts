@@ -62,8 +62,16 @@ export interface EditableImageProps extends Partial<DesignSystemProps> {
    * picture that is mostly looked at (a cover) where a veil on every pass of the pointer is noise. The
    * whole picture is pressable either way, and an empty one shows its background rather than a
    * placeholder glyph, since the chip already says what goes there.
+   *
+   * `badge`: a small camera disc on the corner, there all the time, for a small picture (a space's
+   * 64px tile) where a label will not fit. Under the pointer the picture dims to a camera and what it
+   * shows (a space's letters) fades out. With a picture, pressing opens a menu: upload another,
+   * adjust this one (the crop step on the picture there), and remove it when `onImageRemove` is given.
+   * Without one, pressing goes straight to the picker.
    */
-  affordance?: 'overlay' | 'chip';
+  affordance?: 'overlay' | 'chip' | 'badge';
+  /** The menu's words, with `affordance: 'badge'`. Defaults: "Upload a picture", "Adjust this one", "Remove picture". */
+  menuLabels?: { upload?: string; adjust?: string; remove?: string };
   /** Additional CSS class */
   class?: string;
   /**

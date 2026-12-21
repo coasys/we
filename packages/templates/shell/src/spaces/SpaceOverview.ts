@@ -9,7 +9,7 @@
  * The summary's lines open the areas they summarise, and the sync line opens Advanced.
  */
 import type { SchemaNode, SchemaProp } from '@we/schema-shared';
-import { type Content, MEMBERS, spaceImageChange } from '@we/template-kit';
+import { type Content, MEMBERS, spaceImageChange, spaceImageRemove } from '@we/template-kit';
 
 import { onSpace } from './onSpace.ts';
 import { cardRow, fold, panelCard, tileIcon, words } from './panelParts.ts';
@@ -126,10 +126,12 @@ const pictures: SchemaNode[] = [
               r: '650',
               bg: 'transparent',
               ring: '0 0 0 4px var(--we-role-surface)',
-              editLabel: 'Change',
-              uploadLabel: 'Add a picture',
-              fontSize: '100',
+              // A camera on the corner: "Add a picture" does not fit inside 64px. See `affordance`.
+              affordance: 'badge',
+              editLabel: 'Change the space picture',
+              uploadLabel: 'Add a space picture',
               onImageChange: spaceImageChange('avatar'),
+              onImageRemove: spaceImageRemove('avatar'),
             },
             // Its letters on its colour until it has a picture.
             children: [spaceTile],

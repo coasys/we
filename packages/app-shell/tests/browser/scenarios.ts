@@ -2495,6 +2495,53 @@ const spacePicture = (): Scenario => {
 };
 
 /**
+ * A space's 64px tile with the camera badge (`affordance: 'badge'`), as the space panel's Overview
+ * draws it: one with no picture (its letters on its colour) and one with a picture, which opens a
+ * menu. For the badge's centring, the veil hiding the letters, and the menu's entries.
+ */
+const spacePictureBadge = (): Scenario => {
+  const letters: SchemaNode = {
+    type: 'Column',
+    props: { width: '100%', height: '100%', ax: 'center', ay: 'center', bg: 'accent', color: 'on-accent' },
+    children: [{ type: 'we-text', props: { fontSize: '500', fontWeight: 'semibold' }, children: ['CC'] }],
+  };
+  const tile = (probe: string, src: string): SchemaNode => ({
+    type: 'Column',
+    props: { 'data-probe': probe, p: '300' },
+    children: [
+      {
+        type: 'EditableImage',
+        props: {
+          src,
+          alt: 'Space picture',
+          width: '4rem',
+          height: '4rem',
+          r: '650',
+          bg: 'transparent',
+          ring: '0 0 0 4px var(--we-role-surface)',
+          affordance: 'badge',
+          uploadLabel: 'Add a space picture',
+          editLabel: 'Change the space picture',
+          onImageChange: { $setLocal: 'changed', value: true },
+          onImageRemove: { $setLocal: 'removed', value: true },
+        },
+        children: [letters],
+      },
+    ],
+  });
+  const picture =
+    "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='64' height='64'><rect width='64' height='32' fill='%23e8c39e'/><rect y='32' width='64' height='32' fill='%234a7c3a'/></svg>";
+  return {
+    node: {
+      type: 'Row',
+      props: { gap: '600', p: '500', bg: 'surface', width: 'max-content' },
+      children: [tile('empty', ''), tile('pictured', picture)],
+    },
+    tables: {},
+  };
+};
+
+/**
  * A template reading the page through what a handler hands it (coasys/we#282).
  *
  * The page holds a secret in storage and a cookie, as a signed-in app holds its session token. One
@@ -6329,6 +6376,7 @@ export const scenarios: Record<string, (scale?: number) => Scenario> = {
   'state:group-current': groupAndCurrent,
   'card:theme': cardTheme,
   'look:theme-swatches': lookThemeSwatches,
+  'space:picture-badge': spacePictureBadge,
   'grid:align': gridAlign,
   'library:part-previews': partPreviews,
   'library:previews-in-view': previewsInView,
