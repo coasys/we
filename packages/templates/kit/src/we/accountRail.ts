@@ -94,68 +94,45 @@ export function railAddSpace(opts: RailRowOptions = {}): SchemaNode[] {
   ];
   if (opts.face !== 'tile') return rows;
   /*
-    In a rail of tiles, one tile for both: a dashed square that opens a menu of the two. Two tiles
-    would read as two more spaces; the menu costs a click, which a rail with no room for words pays.
-    While the rail is open (a phone's menu) the two rows are drawn, labelled, as ever.
+    In a rail of tiles, a tile for each: a dashed square, so neither reads as another space. They were
+    one tile opening a menu of the two, which cost every new space a second click to choose between
+    two things there was room to show. While the rail is open (a phone's menu) the two rows are drawn,
+    labelled, as ever. Each tile carries its row's key, so the assistant points at whichever is drawn.
   */
-  const tile: SchemaNode = {
-    type: 'Row',
-    key: 'add-space',
-    props: { width: '100%', ax: 'center', display: { $: "local.expanded ? 'none' : 'flex'" } },
+  const addTile = (key: string, icon: string, label: string, action: SchemaProp): SchemaNode => ({
+    type: 'we-tooltip',
+    key,
+    props: { content: label, placement: 'right' },
     children: [
       {
-        type: 'DropdownMenu',
+        type: 'we-button',
         props: {
-          placement: 'right-start',
-          items: [
-            { id: 'create', label: 'Create a space', icon: 'plus' },
-            { id: 'join', label: 'Join a space', icon: 'link' },
-          ],
-          onSelect: [
-            {
-              $if: {
-                condition: { $: "arg.id == 'create'" },
-                then: chosen(opts.onChoose, { $invoke: 'shell.openCreateSpace' }),
-              },
-            },
-            {
-              $if: {
-                condition: { $: "arg.id == 'join'" },
-                then: chosen(opts.onChoose, { $invoke: 'shell.openJoinSpace' }),
-              },
-            },
-          ],
+          variant: 'bare',
+          label,
+          width: '2.625rem',
+          height: '2.625rem',
+          p: '0',
+          r: '30%',
+          ax: 'center',
+          ay: 'center',
+          border: '1px dashed border',
+          color: 'text-faint',
+          hoverProps: { color: 'text', border: '1px dashed border-strong' },
+          onClick: chosen(opts.onChoose, action),
         },
-        children: [
-          {
-            type: 'we-tooltip',
-            props: { content: 'Add a space', placement: 'right' },
-            children: [
-              {
-                type: 'we-button',
-                props: {
-                  variant: 'bare',
-                  label: 'Add a space',
-                  width: '2.625rem',
-                  height: '2.625rem',
-                  p: '0',
-                  r: '30%',
-                  ax: 'center',
-                  ay: 'center',
-                  border: '1px dashed border',
-                  color: 'text-faint',
-                  hoverProps: { color: 'text', border: '1px dashed border-strong' },
-                },
-                children: [{ type: 'we-icon', props: { name: 'plus', size: '450' } }],
-              },
-            ],
-          },
-        ],
+        children: [{ type: 'we-icon', props: { name: icon, size: '450' } }],
       },
     ],
-  };
+  });
   return [
-    tile,
+    {
+      type: 'Column',
+      props: { width: '100%', ax: 'center', gap: 'related', display: { $: "local.expanded ? 'none' : 'flex'" } },
+      children: [
+        addTile('create-space', 'plus', 'Create a space', { $invoke: 'shell.openCreateSpace' }),
+        addTile('join-space', 'link', 'Join a space', { $invoke: 'shell.openJoinSpace' }),
+      ],
+    },
     {
       type: 'Column',
       props: { width: '100%', gap: 'related', display: { $: "local.expanded ? 'flex' : 'none'" } },

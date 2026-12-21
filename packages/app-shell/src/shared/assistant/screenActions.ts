@@ -38,7 +38,7 @@ export interface LayoutEditing {
 }
 
 /** A piece of chrome's key, as the spotlight finds it — see `Sidebar.schema.ts` and `accountRail.ts`. */
-const KEYED_TARGETS: Record<string, { key: string; also?: string; description: string }> = {
+const KEYED_TARGETS: Record<string, { key: string; description: string }> = {
   assistant_button: {
     key: 'assistant',
     description:
@@ -57,17 +57,15 @@ const KEYED_TARGETS: Record<string, { key: string; also?: string; description: s
     key: 'marketplace',
     description: 'The Marketplace entry in the sidebar: templates, views, themes and apps to install.',
   },
-  // `also`: a rail of tiles draws the two as one + tile, a menu of both, keyed `add-space`.
+  // A rail of tiles draws each as a dashed tile under the spaces, keyed as the row is.
   new_space_button: {
     key: 'create-space',
-    also: 'add-space',
-    description: 'The sidebar’s “Create a space”, under the spaces (in a rail of tiles, the + under them).',
+    description: 'The sidebar’s “Create a space”, under the spaces (in a rail of tiles, the dashed + under them).',
   },
   join_space_button: {
     key: 'join-space',
-    also: 'add-space',
     description:
-      'The sidebar’s “Join a space”, under the spaces: where an invitation’s address goes (in a rail of tiles, the + under them).',
+      'The sidebar’s “Join a space”, under the spaces: where an invitation’s address goes (in a rail of tiles, the dashed link tile under them).',
   },
 };
 
@@ -84,8 +82,7 @@ export function assistantPointTargets(): PointTarget[] {
 export function pointSelector(target: string): { selector: string; nth?: number } | undefined {
   const keyed = KEYED_TARGETS[target];
   if (!keyed) return undefined;
-  const selector = `[data-we-key="${keyed.key}"]`;
-  return { selector: keyed.also ? `${selector}, [data-we-key="${keyed.also}"]` : selector };
+  return { selector: `[data-we-key="${keyed.key}"]` };
 }
 
 export interface ScreenActionDeps {
