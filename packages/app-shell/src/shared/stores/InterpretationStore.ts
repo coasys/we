@@ -53,6 +53,7 @@ import { formatJson } from '@we/schema-shared';
 import { distinctSignal } from '../distinctSignal';
 import type { FirstScreen } from '../firstScreen';
 import { watchPassRecord } from '../interpretation/activityView';
+import { type AgentRelationDeps, settleNamedPeople } from '../interpretation/agentRelations';
 import type { PlatformPort } from '../platform/port';
 import type { ModuleHostServices } from '../registries/moduleHostServices';
 import { holdSubscription } from '../utils';
@@ -71,6 +72,8 @@ export interface InterpretationStoreDeps {
   };
   datasetStore: { currentDataset: Accessor<{ handle: DatasetProxy } | null> };
   profileStore: Pick<ProfileStore, 'profileFor' | 'fetchProfile'>;
+  /** Who a name the model staged for a relation of members can be: the space's members and the models it declares. */
+  agentRelations: AgentRelationDeps;
   /** Where an export that could not be written says so. */
   toasts: CallExportDeps['toasts'];
   /** The parts it is composed over that are built before it: what the space extracts. */
@@ -226,6 +229,7 @@ export function createInterpretationStore({
   sessionStore: session,
   datasetStore,
   profileStore,
+  agentRelations,
   toasts,
   parts,
   platform,
@@ -528,6 +532,7 @@ export function createInterpretationStore({
       collectionId ? extraction.members.autoInterpretFor(collectionId) : extraction.members.autoInterpret(),
     // The extraction runtime: what a pass asks for, where it files what it finds, and the standing watch.
     ...extraction.moduleHostServices,
+    settleNamedPeople: (dataset, id, property, port) => settleNamedPeople(dataset, id, property, port, agentRelations),
   };
 
   const runningCount = memo(() => activity().filter((row) => row.running).length);

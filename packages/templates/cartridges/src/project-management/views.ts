@@ -1,5 +1,5 @@
 import { bundlePieceId, type SchemaNode, type SchemaProp, type TemplateSchema } from '@we/schema-shared';
-import { field, formModal } from '@we/template-kit';
+import { agentRelationPicker, field, formModal, MEMBERS } from '@we/template-kit';
 
 import { BUNDLE_ID } from './id.ts';
 import { FLOW, STEPS } from './model.ts';
@@ -133,20 +133,55 @@ const sizeBadge = (item: string): SchemaNode =>
     children: [{ $: `${item}.size` }],
   });
 
-/** Who has it: an avatar, and the name where there is room. */
-const owner = (item: string, withName = true): SchemaNode =>
+/**
+ * The profile of one member, by DID. `identity.profiles` answers a device's DID with its person's
+ * profile too, so a name is found whichever DID a record holds. A DID with no profile yet is still a
+ * person: it has no name, and is drawn as "Someone", never as the DID.
+ */
+const PERSON = (did: string) => `(find(identity.profiles, { did: ${did} }) ?? { did: ${did} })`;
+
+/** What to call a person: their profile name, else "Someone". */
+const NAME = (person: string) => `(${person}.name ? ${person}.name : 'Someone')`;
+
+/**
+ * The people on a record, once each, as DIDs: what `field` holds, a bot left out (its profile says
+ * `kind: 'bot'`). A member's DID is the one `identity.memberDids` lists for the person, which is what
+ * a picker writes and a filter matches.
+ */
+const PEOPLE_OF = (record: string, field: 'owners' | 'assignees'): string =>
+  `distinct(${record}.${field}.filter(o, ${PERSON('o')}.kind != 'bot'))`;
+
+/**
+ * The space's people a choice is made from: each human member once, by profile. `identity.memberDids`
+ * is one DID per person, and a member whose profile has not arrived is left out until it does.
+ */
+const HUMAN_MEMBERS = `${MEMBERS}.filter(m, m.kind != 'bot')`;
+
+/** Who has it: a face and the name for each person, where there is room. */
+const people = (record: string, field: 'owners' | 'assignees', withName: boolean, none: string): SchemaNode =>
   show(
-    `${item}.owner`,
+    `count(${PEOPLE_OF(record, field)}) > 0`,
     {
       type: 'Row',
-      props: { gap: '100', ay: 'center', flexShrink: 0 },
+      props: { gap: '200', ay: 'center', flexShrink: 0 },
       children: [
-        { type: 'we-avatar', props: { initials: { $: `${item}.owner` }, size: 'xs' } },
-        ...(withName ? [muted({ $: `${item}.owner` })] : []),
+        each(PEOPLE_OF(record, field), 'person', [
+          {
+            type: 'Row',
+            props: { gap: '100', ay: 'center', flexShrink: 0 },
+            children: [
+              { type: 'we-avatar', props: { initials: { $: NAME(PERSON('person')) }, size: 'xs' } },
+              ...(withName ? [muted({ $: NAME(PERSON('person')) })] : []),
+            ],
+          },
+        ]),
       ],
     },
-    withName ? muted('No owner', { color: 'text-faint' }) : { type: 'Row', props: { flexShrink: 0 } },
+    withName ? muted(none, { color: 'text-faint' }) : { type: 'Row', props: { flexShrink: 0 } },
   );
+
+/** Who has a work item. */
+const owner = (item: string, withName = true): SchemaNode => people(item, 'owners', withName, 'No owner');
 
 /** "12-17": the day, without the year, where space is short. */
 const dueShort = (item: string): SchemaNode =>
@@ -255,7 +290,7 @@ const planMeta = (
   ...(record ? { contexts: ['page' as const, 'panel' as const] } : {}),
   requires: {
     catalogs: { core: '^1' },
-    contracts: { 'record-types': '^0.6', navigation: '^0.5', workflows: '^0.6' },
+    contracts: { 'record-types': '^0.6', navigation: '^0.5', workflows: '^0.6', identity: '^0.5' },
   },
 });
 
@@ -577,7 +612,7 @@ const passes = (w: string, keys: FilterKey[]): string =>
   [
     keys.includes('fStep') && `(!local.fStep || ${NO_STEP(w)} == local.fStep)`,
     keys.includes('fPriority') && `(!local.fPriority || ${w}.priority == local.fPriority)`,
-    keys.includes('fOwner') && `(!local.fOwner || ${w}.owner == local.fOwner)`,
+    keys.includes('fOwner') && `(!local.fOwner || local.fOwner in ${PEOPLE_OF(w, 'owners')})`,
     keys.includes('fGoal') && `(!local.fGoal || local.fGoal in ${ancestors(`${w}.partOf.id`)}.map(a, a.id))`,
   ]
     .filter(Boolean)
@@ -623,9 +658,7 @@ const filterRow = (keys: FilterKey[]): SchemaNode => ({
       : []),
     ...(keys.includes('fOwner')
       ? chipGroup('Owner', [
-          each(`distinct(${ITEMS}.map(w, w.owner).filter(o, o))`, 'ownerChoice', [
-            chip('fOwner', 'ownerChoice', { $: 'ownerChoice' }),
-          ]),
+          each(HUMAN_MEMBERS, 'ownerChoice', [chip('fOwner', 'ownerChoice.did', { $: NAME('ownerChoice') })]),
         ])
       : []),
     ...(keys.includes('fGoal')
@@ -936,6 +969,19 @@ const back: SchemaNode = show(`'record' in navigation.segments`, {
   ],
 });
 
+/** The people on a record, and beside them the menu that changes who they are. */
+const withPicker = (
+  who: SchemaNode,
+  entity: string,
+  record: string,
+  relation: 'owners' | 'assignees',
+  title: string,
+): SchemaNode => ({
+  type: 'Row',
+  props: { gap: '100', ay: 'center', wrap: true },
+  children: [who, agentRelationPicker({ entity, record, relation, title })],
+});
+
 const field2 = (label: string, value: SchemaNode): SchemaNode => ({
   type: 'Column',
   props: { gap: '0', py: '100', borderBottom: '1px solid border' },
@@ -1122,7 +1168,7 @@ export const itemView: TemplateSchema & { id: string } = {
                     children: [
                       field2('Priority', priorityBadge('item', true)),
                       field2('Size', show('item.size', sizeBadge('item'), muted('Not sized'))),
-                      field2('Owner', owner('item')),
+                      field2('Owner', withPicker(owner('item'), 'WorkItem', 'item', 'owners', 'Who has it')),
                       field2('Due', show('item.due', text({ $: 'item.due' }), muted('No date'))),
                       field2('Goal', text({ $: `(${ancestors('item.partOf.id')})[0].title` })),
                       field2(
@@ -1215,6 +1261,16 @@ export const goalView: TemplateSchema & { id: string } = {
               },
               text({ $: 'goal.title' }, { variant: 'heading-sm', fontWeight: 'semibold' }),
               show('goal.description', text({ $: 'goal.description' })),
+              field2(
+                'Carried by',
+                withPicker(
+                  people('goal', 'assignees', true, 'Nobody'),
+                  'StateOfAffair',
+                  'goal',
+                  'assignees',
+                  'Who carries it',
+                ),
+              ),
               progress('goal'),
               section('Work', [
                 each(`sortBy(${ITEMS}.filter(w, w.partOf.id == goal.id), 'rank')`, 'item', [leaf('item')]),

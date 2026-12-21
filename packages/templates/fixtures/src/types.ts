@@ -37,6 +37,8 @@ export interface FixtureAgent {
   bio?: string;
   /** A URL or data URI. Absent is fine — `we-avatar` falls back to a hash-generated face. */
   avatar?: string;
+  /** `bot` for a program acting by itself, as a profile says it; absent for anybody else. */
+  kind?: 'bot' | 'person';
 }
 
 /**

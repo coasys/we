@@ -58,6 +58,7 @@ describe.each(reactivityPorts)('interpretationStore, under %s', (_name, makePort
           sessionStore: { backendPorts: () => backendPorts, me: () => ({ did: ME }) },
           datasetStore: { currentDataset: current },
           profileStore: { fetchProfile: async () => undefined, profileFor: () => undefined },
+          agentRelations: { people: () => [], entities: () => [], add: () => Promise.resolve() },
           toasts: { error: () => 0 } as never,
           parts: {
             extraction: {

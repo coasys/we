@@ -235,6 +235,7 @@ function mount(name: string, width: number, scale?: number): void {
     relations: scenario.relations,
   });
   mountedBackend = backend;
+  scenario.attach?.(backend as never);
 
   const host = document.getElementById('mount') as HTMLElement;
   host.innerHTML = '';

@@ -56,6 +56,7 @@ import type { ReactivityPort } from '@we/reactivity';
 
 import { appClocks } from '../clocks';
 import type { FirstScreen } from '../firstScreen';
+import type { SettledPeople } from '../interpretation/agentRelations';
 import { addLiveMarks, addLivePointerListener } from '../liveView';
 
 /** What a store publishes here once it is live. All optional: a host need not provide any of it. */
@@ -127,6 +128,18 @@ export interface ModuleHostServices {
     property: string | undefined,
     port: InterpretationPort,
   ) => Promise<boolean | undefined>;
+  /**
+   * Settle the agent relations of a staged suggestion before it is kept: the names the model staged
+   * for a relation of members are dropped and the members they stand for written once the rest is
+   * kept — published by the interpretation store. Answers `undefined` for a suggestion with none.
+   * See `interpretation.accept` below and `shared/interpretation/agentRelations.ts`.
+   */
+  settleNamedPeople?: (
+    dataset: DatasetHandle,
+    id: string,
+    property: string | undefined,
+    port: InterpretationPort,
+  ) => Promise<SettledPeople | undefined>;
   languageModel?: LanguageModelPort;
   /** Where a module's `notify` lands — a toast, in this host. */
   notify?: (tone: NotifyTone, message: string, options?: NotifyOptions) => void;
@@ -703,8 +716,20 @@ export function createModuleStoreDeps(
       accept: async (id, property, target) => {
         const dataset = targeted(target);
         if (!dataset || !services.interpretation) return false;
+        /*
+          Names the model staged for a relation of members are settled first: dropped from what is
+          kept, and the members they stand for written after it. A suggestion about nothing else has
+          nothing left to keep.
+        */
+        const settled = await services.settleNamedPeople?.(dataset, id, property, services.interpretation);
+        if (settled?.only) {
+          await settled.after();
+          return true;
+        }
         const kept = await services.keepWithAgreement?.(dataset, id, property, services.interpretation);
-        return kept ?? services.interpretation.accept(dataset, id, property);
+        const done = kept ?? (await services.interpretation.accept(dataset, id, property));
+        if (done) await settled?.after();
+        return done;
       },
       reject: async (id, property, target) => {
         const dataset = targeted(target);

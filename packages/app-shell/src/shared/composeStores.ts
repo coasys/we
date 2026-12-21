@@ -40,6 +40,7 @@ import { editorSessionHost } from './editorSessionHost';
 import { createFileTable, isFileToken } from './fileTable';
 import type { FirstScreen } from './firstScreen';
 import { consumeGuestBootTarget } from './guestLink';
+import { addAgents } from './interpretation/agentRelations';
 import { createOperations } from './invokeOperation';
 import { createLeaveGuards } from './leaveGuards';
 import { createLibrary } from './library/library';
@@ -76,6 +77,7 @@ import { createPolicyStore, type SpaceAdministration } from './stores/PolicyStor
 import { createPresenceStore } from './stores/PresenceStore';
 import { createProfileStore } from './stores/ProfileStore';
 import { createHostPrompts } from './stores/prompts';
+import { entityNamed } from './stores/records/context';
 import { createRecordStore } from './stores/RecordStore';
 import { createRouteStore } from './stores/RouteStore';
 import { createRuntimeStore } from './stores/RuntimeStore';
@@ -844,6 +846,26 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
     sessionStore,
     datasetStore,
     profileStore,
+    // Who a name the model staged for a relation of members is: the members of the suggestion's space,
+    // which the host can read only while that space is on screen (a call left open across a space change
+    // is settled against nobody), and the relations its models declare as holding agents. See
+    // `interpretation/agentRelations.ts`.
+    agentRelations: {
+      people: (dataset) =>
+        datasetStore.currentDataset()?.handle === dataset
+          ? spaceStore.members().map((m) => ({ did: m.did, name: m.name, firstName: m.firstName, kind: m.kind }))
+          : null,
+      entities: (dataset) => [
+        ...manifestEntries(CORE_MANIFEST),
+        ...shapeStore
+          .spaceDefined()
+          .flatMap((shape) => (shape.manifest ? manifestEntries(shape.manifest, { parents: CORE_MANIFEST }) : [])),
+        ...(datasetStore.currentDataset()?.handle === dataset ? datasetStore.currentDatasetEntities() : []),
+      ],
+      // Each member is one more link on the relation, so a pick made meanwhile is not written over.
+      add: (dataset, entity, id, relation, dids) =>
+        addAgents(entityNamed(entity, dataset), dataset, id, relation, dids),
+    },
     parts: { extraction: spaceParts.extraction },
     platform,
   });
