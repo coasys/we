@@ -40,6 +40,18 @@ const PHONE_MENU = 'local.expanded && weApp.layout.narrowWindow';
  */
 const TILE_COLUMN = { $: "'calc(2 * (' + local.railInset + ') + 2rem)'" };
 
+/**
+ * The column a face stands in beside its name, the face centred in it. Shut, the rail's column. Open,
+ * the face is a list's 32px and the column narrows round it, so the name follows a row's gap after
+ * the face rather than a whole inset further on.
+ */
+const FACE_COLUMN = {
+  width: {
+    $: "local.expanded ? 'calc(' + local.railInset + ' + 2rem)' : 'calc(2 * (' + local.railInset + ') + 2rem)'",
+  },
+  ax: 'center',
+};
+
 /** Whether a label can also be a tooltip's words: a string, or an expression that reads one. */
 const isName = (label: RailItemOptions['label']): label is string | { $: string } =>
   typeof label === 'string' || (typeof label === 'object' && label !== null && '$' in label && !('type' in label));
@@ -119,17 +131,21 @@ function besideName(tile: SchemaNode, named: Named): SchemaNode {
       ay: 'center',
       gap: 'related',
       minWidth: '0',
-      r: 'item',
-      // Taller than the tile by a little each side, so the fill under the pointer is not flush with
-      // the face; pulled back by as much, so the tiles stand where they did.
-      py: '150',
-      my: '-150',
+      // The open sidebar's rows, as the sidebar's design rounds them: rounder than a list item's.
+      r: '450',
+      /*
+        Open, a list's row: a little taller than its 32px face, so the fill under the pointer stands
+        clear of it, and pulled in a little, so the rows sit closer than the shut rail's tiles. Shut,
+        the row is the tile and nothing moves.
+      */
+      py: { $: "local.expanded ? '150' : '0'" },
+      my: { $: "local.expanded ? '-50' : '0'" },
       hoverGroup: true,
       transition: 'background-color 150',
       ...(named.fill !== false && { hoverProps: { $: "local.expanded ? { bg: 'item-hover' } : {}" } }),
     },
     children: [
-      { type: 'Row', props: { width: TILE_COLUMN, ax: 'center', flexShrink: '0' }, children: [tile] },
+      { type: 'Row', props: { ...FACE_COLUMN, flexShrink: '0' }, children: [tile] },
       {
         type: 'we-button',
         props: {
@@ -196,7 +212,10 @@ export function weRailItem(opts: WeRailItemOptions): SchemaNode {
   // The row round it is the hover group, and open, the row's end carries the action instead of the tile's corner.
   // Named by its tooltip only while shut: open, its name is already beside it, and a bubble would cover it.
   const tileTooltip = look || tooltip === undefined ? undefined : expr`local.expanded ? '' : ${tooltip}`;
-  const tile = railTile({ ...item, tooltip: tileTooltip }, { hoverGroup: false, badgeWhen: { $: '!local.expanded' } });
+  const tile = railTile(
+    { ...item, tooltip: tileTooltip },
+    { hoverGroup: false, badgeWhen: { $: '!local.expanded' }, compact: { $: 'local.expanded' } },
+  );
   const named = besideName(tile, item);
   const tiled: SchemaNode = look
     ? {
@@ -290,16 +309,17 @@ export function weRailAddSpace(opts: RailRowOptions = {}): SchemaNode[] {
     const onClick = chosen(opts.onChoose, action);
     const tile: SchemaNode = {
       type: 'we-tooltip',
-      props: { content: label, placement: 'right' },
+      // Named by its tooltip only while shut: open, the name is beside it.
+      props: { content: expr`local.expanded ? '' : ${label}`, placement: 'right' },
       children: [
         {
           type: 'we-button',
           props: {
             variant: 'bare',
             label,
-            // A tile's side and corner, as every other tile in the rail.
-            width: '2.625rem',
-            height: '2.625rem',
+            // A tile's side and corner, as every other tile in the rail: a list's 32px while open.
+            width: { $: "local.expanded ? '2rem' : '2.625rem'" },
+            height: { $: "local.expanded ? '2rem' : '2.625rem'" },
             p: '0',
             r: '30%',
             ax: 'center',
@@ -345,8 +365,17 @@ export function weRailAccount(opts: RailAccountOptions = {}): SchemaNode[] {
     children: [
       {
         type: 'we-avatar',
-        // 38px: a circle lines up with the 42px rounded squares above it, having no corners to fill.
-        props: { image: person.src, initials: person.name, hash: person.hash, size: '950', shape: 'circle' },
+        /*
+          38px: a circle lines up with the 42px rounded squares above it, having no corners to fill.
+          Open, a list's 32px, as the faces above it are.
+        */
+        props: {
+          image: person.src,
+          initials: person.name,
+          hash: person.hash,
+          size: { $: "local.expanded ? '800' : '950'" },
+          shape: 'circle',
+        },
       },
       ...(opts.present !== undefined
         ? [
@@ -382,9 +411,13 @@ export function weRailAccount(opts: RailAccountOptions = {}): SchemaNode[] {
       label: name,
       width: '100%',
       p: '0',
+      // Open, a row as the entries above it are: the same height round its face, and the same fill.
+      py: { $: "local.expanded ? '150' : '0'" },
+      my: { $: "local.expanded ? '-50' : '0'" },
+      r: '450',
       ax: 'start',
       color: expr`(${active}) ? 'text' : 'text-muted'`,
-      hoverProps: { color: 'text' },
+      hoverProps: { $: "local.expanded ? { color: 'text', bg: 'item-hover' } : { color: 'text' }" },
     },
     // Laid out as every other entry is (`besideName`), so the name starts where theirs do.
     children: [
@@ -392,7 +425,7 @@ export function weRailAccount(opts: RailAccountOptions = {}): SchemaNode[] {
         type: 'Row',
         props: { width: '100%', ay: 'center', gap: 'related', minWidth: '0' },
         children: [
-          { type: 'Row', props: { width: TILE_COLUMN, ax: 'center', flexShrink: '0' }, children: [face] },
+          { type: 'Row', props: { ...FACE_COLUMN, flexShrink: '0' }, children: [face] },
           {
             type: 'we-text',
             props: { display: { $: "local.expanded ? 'block' : 'none'" }, truncate: true, fontSize: '200' },
@@ -405,7 +438,8 @@ export function weRailAccount(opts: RailAccountOptions = {}): SchemaNode[] {
   // The tooltip round the menu rather than in it, where it would make the trigger more than a button.
   const tiled: SchemaNode = {
     type: 'we-tooltip',
-    props: { content: name, placement: 'right' },
+    // Named by its tooltip only while shut: open, the name is beside it.
+    props: { content: expr`local.expanded ? '' : ${name}`, placement: 'right' },
     children: [accountMenu(opts, button)],
   };
   return [onePerLayout(accountMenu(opts, phoneRow), tiled), guestLogoutQuestion];

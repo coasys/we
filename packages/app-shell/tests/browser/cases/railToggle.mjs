@@ -2,9 +2,10 @@
  * The button above Settings opens WE's sidebar on a wide window and shuts it again, saying which in
  * its tooltip, and tells the layout so the choice is remembered on the device.
  *
- * Open, the sidebar is the shut one with names: every tile stays where it stood shut, and nothing is
- * added above the spaces — no heading, no fold. A "Spaces" heading once appeared as it opened and
- * pushed the spaces down.
+ * Open, the sidebar is a list of names: every tile is a list's 32px face, all on one left edge, in
+ * the order they stood shut; shut again, each is back where it was. Nothing is added above the
+ * spaces — no heading, no fold. A "Spaces" heading once appeared as it opened and pushed the spaces
+ * down.
  *
  * `scale` picks the theme (see `rail:spaces`); `WE_BROWSER_SHOTS` photographs the rail open.
  */
@@ -51,7 +52,7 @@ export async function check({ evaluate, pressAt, pointTo, screenshot }, _width, 
       for (const b of deep(rail)) {
         const r = b.getBoundingClientRect();
         const name = b.label || b.getAttribute('aria-label');
-        if (name && r.width >= 30 && r.width <= 48 && r.height >= 30) out[name] = { x: r.x, y: r.y };
+        if (name && r.width >= 30 && r.width <= 48 && r.height >= 30) out[name] = { x: r.x, y: r.y, w: r.width };
       }
       return out;
     });
@@ -86,13 +87,19 @@ export async function check({ evaluate, pressAt, pointTo, screenshot }, _width, 
   const openTiles = await tiles();
   const names = Object.keys(shutTiles);
   if (names.length < 8) problems.push(`found only ${names.length} tiles shut: ${names.join(', ')}`);
+  const edge = openTiles[names[0]]?.x;
   for (const n of names) {
-    const a = shutTiles[n];
     const b = openTiles[n];
     if (!b) problems.push(`open, the ${n} tile is gone`);
-    else if (Math.abs(a.x - b.x) > 1 || Math.abs(a.y - b.y) > 1)
-      problems.push(`open, the ${n} tile moved from ${a.x},${a.y} to ${b.x},${b.y}`);
+    else if (Math.abs(b.w - 32) > 1) problems.push(`open, the ${n} tile is ${b.w}px, not a list's 32px`);
+    else if (Math.abs(b.x - edge) > 1) problems.push(`open, the ${n} tile stands at x ${b.x}, off the others' ${edge}`);
   }
+  const byY = (set) =>
+    names
+      .filter((n) => set[n])
+      .sort((a, b) => set[a].y - set[b].y)
+      .join(', ');
+  if (byY(openTiles) !== byY(shutTiles)) problems.push(`open, the tiles are in another order: ${byY(openTiles)}`);
   const heading = await evaluate(() =>
     [...document.querySelectorAll('#we-sidebar we-text')].some(
       (t) => t.getBoundingClientRect().width > 0 && ['Spaces', 'Apps'].includes(t.textContent.trim()),
@@ -107,6 +114,15 @@ export async function check({ evaluate, pressAt, pointTo, screenshot }, _width, 
   await pressAt(again.x, again.y);
   await wait(450);
   if ((await railWidth()) !== shut) problems.push('pressed again, the rail did not shut');
+  const shutAgain = await tiles();
+  for (const n of names) {
+    const a = shutTiles[n];
+    const b = shutAgain[n];
+    if (!b || Math.abs(a.x - b.x) > 1 || Math.abs(a.y - b.y) > 1 || Math.abs(a.w - b.w) > 1)
+      problems.push(
+        `shut again, the ${n} tile is not back where it was: ${JSON.stringify(a)} then ${JSON.stringify(b)}`,
+      );
+  }
   if ((await evaluate(() => document.body.getAttribute('data-rail-open'))) !== JSON.stringify([false]))
     problems.push('shutting it did not tell the layout');
   return problems;

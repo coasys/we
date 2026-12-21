@@ -646,10 +646,20 @@ export interface RailTileLayout {
   hoverGroup?: boolean;
   /** When the action's corner badge is drawn, where the entry puts the action somewhere else at times. Default always. */
   badgeWhen?: SchemaProp;
+  /**
+   * When the tile draws at a list's size, 32px rather than the rail's 42px: while an open sidebar
+   * names every tile, the entries are a list of names and their faces a row's. It eases between the
+   * two with the sidebar's opening. A tool's square then leaves the fill under the pointer to the row
+   * round it. Default never.
+   */
+  compact?: SchemaProp;
 }
 
 export function railTile(opts: RailItemOptions, layout: RailTileLayout = {}): SchemaNode {
   const active = opts.active ?? false;
+  const compact = layout.compact ?? false;
+  // A list's face: 32px, the shut rail's 42px otherwise. See `RailTileLayout.compact`.
+  const side = layout.compact === undefined ? TILE : expr`${compact} ? '2rem' : ${TILE}`;
   const avatar = opts.avatar;
   const name = isName(opts.label) ? { label: opts.label } : {};
 
@@ -673,7 +683,7 @@ export function railTile(opts: RailItemOptions, layout: RailTileLayout = {}): Sc
               initials: avatar.name,
               ...(avatar.hash !== undefined && { hash: avatar.hash }),
               ...(avatar.hue !== undefined && { hue: avatar.hue }),
-              size: PERSON,
+              size: layout.compact === undefined ? PERSON : expr`${compact} ? '800' : ${PERSON}`,
               shape: 'circle',
             },
           },
@@ -708,8 +718,8 @@ export function railTile(opts: RailItemOptions, layout: RailTileLayout = {}): Sc
           type: 'we-button',
           props: {
             variant: 'bare',
-            width: TILE,
-            height: TILE,
+            width: side,
+            height: side,
             p: '0',
             r: TILE_RADIUS,
             /*
@@ -721,7 +731,7 @@ export function railTile(opts: RailItemOptions, layout: RailTileLayout = {}): Sc
             */
             opacity: expr`(${active}) || (${opts.live?.when ?? false}) ? 1 : 'var(--we-theme-rail-dim-opacity, 0.5)'`,
             filter: expr`(${active}) || (${opts.live?.when ?? false}) ? 'none' : 'saturate(var(--we-theme-rail-dim-saturation, 0.55))'`,
-            transition: 'opacity 200, filter 200',
+            transition: 'opacity 200, filter 200, width 200, height 200',
             groupHoverProps: { opacity: 1, filter: 'none' },
             ...name,
             ...(opts.disabled !== undefined && { disabled: opts.disabled }),
@@ -735,7 +745,7 @@ export function railTile(opts: RailItemOptions, layout: RailTileLayout = {}): Sc
                 initials: avatar.name,
                 ...(avatar.hash !== undefined && { hash: avatar.hash }),
                 ...(avatar.hue !== undefined && { hue: avatar.hue }),
-                size: TILE_STEP,
+                size: layout.compact === undefined ? TILE_STEP : expr`${compact} ? '800' : ${TILE_STEP}`,
                 shape: 'tile',
                 fill: 'vivid',
                 ...(opts.live && {
@@ -750,8 +760,8 @@ export function railTile(opts: RailItemOptions, layout: RailTileLayout = {}): Sc
           type: 'we-button',
           props: {
             variant: 'ghost',
-            width: TILE,
-            height: TILE,
+            width: side,
+            height: side,
             p: '0',
             r: TILE_RADIUS,
             ax: 'center',
@@ -766,12 +776,21 @@ export function railTile(opts: RailItemOptions, layout: RailTileLayout = {}): Sc
             */
             bg: expr`${active} ? 'accent' : 'transparent'`,
             color: expr`${active} ? 'on-accent' : 'text-faint'`,
-            transition: 'color 200, background-color 200',
-            hoverProps: expr`${active} ? { bg: 'accent-hover', color: 'on-accent' } : { bg: 'item-hover', color: 'text' }`,
-            focusProps: expr`${active} ? { color: 'on-accent' } : { bg: 'item-hover', color: 'text' }`,
+            transition: 'color 200, background-color 200, width 200, height 200',
+            // In a list (`compact`) the row round the square takes the fill under the pointer.
+            hoverProps: expr`${active} ? { bg: 'accent-hover', color: 'on-accent' } : ${compact} ? { color: 'text' } : { bg: 'item-hover', color: 'text' }`,
+            focusProps: expr`${active} ? { color: 'on-accent' } : ${compact} ? { color: 'text' } : { bg: 'item-hover', color: 'text' }`,
             activeProps: expr`${active} ? { bg: 'accent-active', color: 'on-accent' } : { bg: 'surface-active', color: 'text' }`,
           },
-          children: [{ type: 'we-icon', props: { name: opts.icon ?? '', size: '500' } }],
+          children: [
+            {
+              type: 'we-icon',
+              props: {
+                name: opts.icon ?? '',
+                size: layout.compact === undefined ? '500' : expr`${compact} ? '450' : '500'`,
+              },
+            },
+          ],
         };
 
   const tooltipped: SchemaNode = opts.tooltip
