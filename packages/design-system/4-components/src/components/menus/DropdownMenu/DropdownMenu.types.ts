@@ -121,6 +121,21 @@ export interface DropdownMenuProps {
   /** What the search field says while empty. */
   searchPlaceholder?: string;
   placement?: Placement;
+  /**
+   * What opens the menu. `click` (the default) is a press on the trigger. `context` makes it the
+   * trigger's context menu: a right-click, a long press, Shift+F10 or the menu key, while a press
+   * stays the trigger's own (a space's tile still goes to the space). A context trigger is slotted
+   * as it is, never wrapped in a button: it is already the thing pressed.
+   */
+  trigger?: 'click' | 'context';
+  /**
+   * A line at the top of the menu naming what it is about, with a face before it: a context menu
+   * opened on one of a row of like things says which one it was opened on. Not an entry.
+   */
+  heading?: {
+    label: string;
+    avatar?: { image?: string; hash?: string; name?: string };
+  };
   triggerLabel?: string;
   triggerIcon?: string;
   /**

@@ -260,6 +260,8 @@ export default class Tooltip extends LayoutElement {
     */
     this.addEventListener('pointerdown', this.hide);
     this.addEventListener('click', this.hide);
+    // A context menu opening on the trigger answers it too, and the bubble would stand beside the menu.
+    this.addEventListener('contextmenu', this.hide);
     this._warnAboutTitle();
     warnAboutBoxlessLayoutProps(this, 'we-tooltip');
   }

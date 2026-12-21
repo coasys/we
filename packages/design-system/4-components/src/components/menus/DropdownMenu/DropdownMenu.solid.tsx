@@ -448,6 +448,7 @@ export function DropdownMenu(props: SolidDropdownMenuProps) {
       class={`we-dropdown-menu ${props.class || ''}`}
       styles={props.styles}
       placement={props.placement || 'bottom'}
+      trigger={props.trigger === 'context' ? 'context' : 'click'}
       data-we-menu
     >
       {/*
@@ -459,7 +460,7 @@ export function DropdownMenu(props: SolidDropdownMenuProps) {
         when={!customTrigger()}
         fallback={
           <Show
-            when={controlTrigger()}
+            when={props.trigger === 'context' ? { outer: customTrigger.toArray()[0] as HTMLElement } : controlTrigger()}
             fallback={
               <we-button
                 slot="trigger"
@@ -472,7 +473,12 @@ export function DropdownMenu(props: SolidDropdownMenuProps) {
               </we-button>
             }
           >
-            {(trigger) => slotted(trigger().outer, trigger().control, props.triggerTitle)}
+            {(trigger) => {
+              const { outer, control } = trigger() as { outer: HTMLElement; control?: HTMLElement };
+              if (control) return slotted(outer, control, props.triggerTitle);
+              outer.slot = 'trigger';
+              return outer;
+            }}
           </Show>
         }
       >
@@ -484,6 +490,43 @@ export function DropdownMenu(props: SolidDropdownMenuProps) {
       </Show>
 
       <we-menu slot="content">
+        {/*
+          What the menu is about, above its entries and apart from them: a face and a name, set as a
+          heading rather than an entry, with a rule under it.
+        */}
+        <Show when={props.heading}>
+          {(heading) => (
+            <>
+              <div
+                data-menu-heading
+                style={{
+                  display: 'flex',
+                  'align-items': 'center',
+                  gap: 'var(--we-space-200)',
+                  padding: 'var(--we-space-150) var(--we-space-300) var(--we-space-200)',
+                  'min-width': '0',
+                }}
+              >
+                <Show when={heading().avatar}>
+                  {(avatar) => (
+                    <we-avatar
+                      size="sm"
+                      shape="tile"
+                      fill="vivid"
+                      image={avatar().image ?? ''}
+                      hash={avatar().hash ?? ''}
+                      initials={avatar().name ?? heading().label}
+                    />
+                  )}
+                </Show>
+                <we-text fontWeight="semibold" truncate>
+                  {heading().label}
+                </we-text>
+              </div>
+              <we-divider />
+            </>
+          )}
+        </Show>
         <Show when={props.searchable}>
           {/*
             Inside the menu rather than above it, so it sits in the same panel; the menu's own keys

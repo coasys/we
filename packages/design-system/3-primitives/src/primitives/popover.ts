@@ -49,6 +49,10 @@ const CSS_STYLES = css`
 
 /** How long the pointer rests on a hover trigger before its panel opens: long enough to pass over it. */
 export const HOVER_OPEN_MS = 250;
+/** How long a finger rests on a `context` trigger before its menu opens: the platforms' long press. */
+export const LONG_PRESS_MS = 500;
+/** How far a finger may drift during a long press before it counts as a scroll instead. */
+const LONG_PRESS_SLOP = 10;
 /** How long a hover panel stays once the pointer has left it or its trigger: time to cross the gap. */
 export const HOVER_CLOSE_MS = 300;
 
@@ -70,8 +74,11 @@ export default class Popover extends LayoutElement {
    *   it too. A press is left to the trigger itself: a button that goes somewhere goes there, and the
    *   panel closes. The panel is a quick look at what the press leads to. A touch has no hover, so on
    *   a touch screen the trigger is a plain button. See `HOVER_OPEN_MS` and `HOVER_CLOSE_MS`.
+   * - `context`: the trigger's context menu. A right-click, a long press on a touch screen
+   *   (`LONG_PRESS_MS`), Shift+F10 or the keyboard's menu key open the panel; a press is left to the
+   *   trigger, as with `hover`. Opened from the keyboard, focus moves into the panel.
    */
-  @property({ type: String }) trigger: 'click' | 'hover' = 'click';
+  @property({ type: String }) trigger: 'click' | 'hover' | 'context' = 'click';
 
   @query('[popover]') popoverElement!: HTMLElement;
   @query('[part="trigger"]') triggerElement!: HTMLElement;
@@ -94,14 +101,31 @@ export default class Popover extends LayoutElement {
   firstUpdated() {
     const trigger = this.triggerElement;
     if (trigger) {
-      trigger.addEventListener('click', () => {
-        if (this.trigger !== 'hover') {
-          this.open = !this.open;
-          return;
-        }
-        this.stopTimers();
-        this.open = false;
-      });
+      trigger.addEventListener(
+        'click',
+        (e) => {
+          // The press that ended a long press opened the menu, and is not also a press on the trigger.
+          if (this.longPressed) {
+            this.longPressed = false;
+            e.preventDefault();
+            e.stopPropagation();
+            return;
+          }
+          if (this.trigger === 'click') {
+            this.open = !this.open;
+            return;
+          }
+          this.stopTimers();
+          this.open = false;
+        },
+        true,
+      );
+      trigger.addEventListener('contextmenu', this._onContextMenu);
+      trigger.addEventListener('keydown', this._onContextKey);
+      trigger.addEventListener('pointerdown', this._onPressStart);
+      trigger.addEventListener('pointermove', this._onPressMove);
+      trigger.addEventListener('pointerup', this._onPressEnd);
+      trigger.addEventListener('pointercancel', this._onPressEnd);
       trigger.addEventListener('pointerenter', this._onHoverIn);
       trigger.addEventListener('pointerleave', this._onHoverOut);
       trigger.addEventListener('focusin', this._onFocusIn);
@@ -114,6 +138,112 @@ export default class Popover extends LayoutElement {
     this.addEventListener('click', this._onPress);
     warnAboutBoxlessLayoutProps(this, 'we-popover');
   }
+
+  /*
+    The context trigger. A right-click opens the menu in place of the browser's own; so does the
+    keyboard's menu key, which the browser raises as the same event. Shift+F10 is the other key the
+    platforms give a context menu, and it opens it too.
+
+    A long press is timed here rather than left to the browser's contextmenu, which only some touch
+    browsers raise for one. Whichever arrives first opens the menu; the other finds it open. The press
+    that ends a long press is swallowed (`longPressed`), so lifting the finger does not also go
+    wherever the trigger goes.
+  */
+  private pressTimer?: ReturnType<typeof setTimeout>;
+  private pressX = 0;
+  private pressY = 0;
+  private longPressed = false;
+
+  private openAsMenu(fromKeyboard: boolean) {
+    this.stopTimers();
+    if (fromKeyboard) {
+      /*
+        Once the panel is showing: before then its rows have no box and cannot take focus. Tried as
+        the update lands, and again when the browser says the panel opened, if that was later.
+      */
+      const panel = this.popoverElement;
+      const land = (e: Event) => {
+        if (e.target !== panel || (e as ToggleEvent).newState !== 'open') return;
+        panel.removeEventListener('toggle', land);
+        this.focusFirstInPanel();
+      };
+      panel?.addEventListener('toggle', land);
+      void this.updateComplete.then(() => {
+        if (this.focusFirstInPanel()) panel?.removeEventListener('toggle', land);
+      });
+    }
+    this.open = true;
+  }
+
+  /**
+   * The first thing in the panel that takes focus, so the keyboard lands in the menu it opened.
+   * Whether focus is now in the panel.
+   */
+  private focusFirstInPanel(): boolean {
+    const slot = this.renderRoot.querySelector('slot[name="content"]') as HTMLSlotElement | null;
+    for (const el of slot?.assignedElements({ flatten: true }) ?? []) {
+      // A menu knows its own rows, which sit inside each item's shadow root.
+      const menu = el.matches('we-menu') ? el : el.querySelector('we-menu');
+      if (menu && (menu as HTMLElement & { focusFirst?: () => boolean }).focusFirst?.()) return true;
+      const first =
+        (el.matches('we-menu-item, button, [tabindex]') ? el : null) ??
+        el.querySelector('we-menu-item:not([disabled]), button, [tabindex]:not([tabindex="-1"])');
+      if (first instanceof HTMLElement) {
+        first.focus();
+        return first.matches(':focus-within');
+      }
+    }
+    return false;
+  }
+
+  private _onContextMenu = (e: MouseEvent) => {
+    if (this.trigger !== 'context') return;
+    e.preventDefault();
+    // Already open when the menu key raised this: its keydown opened it, focus and all.
+    if (this.open) return;
+    /*
+      Where the event comes on the button going down (Linux, macOS) the button is still held, and its
+      release would land outside the panel just opened and light-dismiss it. So the panel opens once
+      the button is up. Where it comes on the release (Windows) there is nothing held, and it opens now.
+    */
+    if (e.buttons) {
+      window.addEventListener('pointerup', () => setTimeout(() => this.openAsMenu(false)), {
+        once: true,
+        capture: true,
+      });
+    } else this.openAsMenu(false);
+  };
+
+  private _onContextKey = (e: KeyboardEvent) => {
+    if (this.trigger !== 'context') return;
+    if ((e.key === 'F10' && e.shiftKey) || e.key === 'ContextMenu') {
+      e.preventDefault();
+      this.openAsMenu(true);
+    }
+  };
+
+  private _onPressStart = (e: PointerEvent) => {
+    if (this.trigger !== 'context' || e.pointerType !== 'touch') return;
+    this.longPressed = false;
+    this.pressX = e.clientX;
+    this.pressY = e.clientY;
+    clearTimeout(this.pressTimer);
+    this.pressTimer = setTimeout(() => {
+      this.pressTimer = undefined;
+      this.longPressed = true;
+      this.openAsMenu(false);
+    }, LONG_PRESS_MS);
+  };
+
+  private _onPressMove = (e: PointerEvent) => {
+    if (!this.pressTimer) return;
+    if (Math.hypot(e.clientX - this.pressX, e.clientY - this.pressY) > LONG_PRESS_SLOP) this._onPressEnd();
+  };
+
+  private _onPressEnd = () => {
+    clearTimeout(this.pressTimer);
+    this.pressTimer = undefined;
+  };
 
   private stopTimers() {
     clearTimeout(this.openTimer);
@@ -277,6 +407,7 @@ export default class Popover extends LayoutElement {
   disconnectedCallback() {
     super.disconnectedCallback();
     this.stopTimers();
+    clearTimeout(this.pressTimer);
     this.cleanup?.();
   }
 
