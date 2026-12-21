@@ -71,6 +71,34 @@ export async function check(ctx, width) {
     for (const entry of want.not)
       if (found.includes(entry) || text.includes(entry)) problems.push(`${scenario}: "${entry}" shown`);
     await screenshot(want.shot);
+    if (width >= 640) {
+      // Open the rail as a pointer does, and measure the marker mid-animation and fully open: it
+      // keeps one line per text, as the other rows do, so its height does not change.
+      const heights = [];
+      const markerHeight = () =>
+        evaluate(() => {
+          const label = [...document.querySelectorAll('we-text')].find((t) => /hosting$/.test(t.textContent.trim()));
+          return label ? label.parentElement.parentElement.getBoundingClientRect().height : -1;
+        });
+      await evaluate(() => {
+        // The rail is the outermost box at its closed width; a pointer arriving on it opens it.
+        const rail = [...document.querySelectorAll('#mount *')].find(
+          (el) => Math.round(el.getBoundingClientRect().width) === 72,
+        );
+        rail?.dispatchEvent(new MouseEvent('mouseenter'));
+        rail?.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
+      });
+      await evaluate(() => new Promise((resolve) => setTimeout(resolve, 60)));
+      heights.push(await markerHeight());
+      await screenshot(`${want.shot}-opening`);
+      await evaluate(() => new Promise((resolve) => setTimeout(resolve, 600)));
+      heights.push(await markerHeight());
+      await screenshot(`${want.shot}-open`);
+      if (heights.some((h) => h <= 0))
+        problems.push(`${scenario}: mode marker label not found while open (${heights})`);
+      else if (heights[0] !== heights[1])
+        problems.push(`${scenario}: mode marker grew while the rail opened (${heights})`);
+    }
   }
   for (const [scenario, want] of Object.entries(DASHBOARDS)) {
     await mount(ctx, scenario, width, false);
