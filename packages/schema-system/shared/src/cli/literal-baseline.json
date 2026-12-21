@@ -72,7 +72,7 @@
   "packages/templates/showcase/src/ScrapbookTemplate.schema.ts": 1,
   "packages/templates/showcase/src/WorkshopTemplate.schema.ts": 32,
   "packages/templates/views/src/views/CalendarView/index.ts": 1,
-  "packages/templates/views/src/views/CardsView/PostsList.ts": 5,
+  "packages/templates/views/src/views/CardsView/index.ts": 5,
   "packages/templates/views/src/views/GlobeView/SpaceModal.ts": 2,
   "packages/templates/views/src/views/GlobeView/index.ts": 2,
   "packages/templates/views/src/views/GraphView/EdgeDetail.ts": 6

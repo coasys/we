@@ -74,7 +74,7 @@ const dashboardPage: SchemaNode = stack(
     finishSetup,
     {
       type: 'Row',
-      props: { gap: '300', wrap: true, width: '100%' },
+      props: { gap: 'peers', wrap: true, width: '100%' },
       children: [
         // The counts appear only once the hosted-users read has answered; before it they are not zero.
         when(dash('usersRead'), stat('Hosted users', [{ $: `${dash('users')}` }])),
@@ -614,9 +614,9 @@ const walletPage = stack(
 /** The header: says this is a host. The way out is the rail's Stop hosting (`hostRailFooter`). */
 const header: SchemaNode = {
   type: 'Row',
-  props: { gap: '300', ay: 'center', width: '100%', pb: '400', borderBottom: '1px solid border' },
+  props: { gap: 'peers', ay: 'center', width: '100%', pb: '400', borderBottom: '1px solid border' },
   children: [
-    { type: 'we-icon', props: { name: 'hard-drives', size: '28px' } },
+    { type: 'we-icon', props: { name: 'hard-drives', size: '700' } },
     stack(
       [
         { type: 'we-text', props: { variant: 'heading-sm', tag: 'h1' }, children: ['Host mode'] },
@@ -703,12 +703,12 @@ export const hostModeTemplate: TemplateSchema = {
     {
       type: 'Column',
       props: {
-        px: '300',
-        py: '500',
-        gap: '500',
+        px: 'item',
+        py: 'surface',
+        gap: 'region',
         maxWidth: '1120px',
         width: '100%',
-        smUpProps: { px: '400', py: '700' },
+        smUpProps: { px: 'gutter', py: '700' },
       },
       children: [
         header,

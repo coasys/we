@@ -54,7 +54,7 @@ export function hostRailPages({ onChoose }: HostRailOptions = {}): SchemaNode {
   const before = onChoose === undefined ? [] : [onChoose];
   return {
     type: 'Column',
-    props: { width: '100%', gap: '100' },
+    props: { width: '100%', gap: 'tight' },
     children: HOST_RAIL_PAGES.map((page) => ({
       ...railItem({
         icon: page.icon,
@@ -72,7 +72,7 @@ export function hostRailFooter({ onChoose }: HostRailOptions = {}): SchemaNode {
   const before = onChoose === undefined ? [] : [onChoose];
   return {
     type: 'Column',
-    props: { width: '100%', gap: '200' },
+    props: { width: '100%', gap: 'related' },
     children: [
       railItem({
         icon: 'gear-six',
