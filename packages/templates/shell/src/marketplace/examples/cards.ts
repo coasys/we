@@ -8,6 +8,7 @@
  */
 import type { SchemaNode, SchemaProp } from '@we/schema-shared';
 
+import { tileIcon } from '../../spaces/panelParts';
 import { firstThemeOf, includesOf, themesOf } from './library';
 import { browserFrame, phoneFrame, shot, swatchDisc, tag, tags, themedPage } from './pieces';
 
@@ -352,21 +353,11 @@ export function recordTypeCard(k = 'recordType'): SchemaNode {
         type: 'Row',
         props: { gap: 'peers', ay: 'center' },
         children: [
-          {
-            type: 'Column',
-            props: {
-              tone: { $: `['accent', 'purple', 'teal', 'green', 'orange'][hash(${k}.name, 5)]` },
-              bg: 'accent-soft',
-              color: 'accent-text',
-              width: '32px',
-              height: '32px',
-              r: '400',
-              ax: 'center',
-              ay: 'center',
-              flexShrink: 0,
-            },
-            children: [{ type: 'we-icon', props: { name: { $: `${k}.icon` } } }],
-          },
+          tileIcon(
+            { $: `${k}.icon` },
+            { $: `['accent', 'purple', 'teal', 'green', 'orange'][hash(${k}.name, 5)]` },
+            'md',
+          ),
           text([{ $: `${k}.name` }], { fontWeight: 'medium', truncate: true }),
         ],
       },
@@ -469,20 +460,7 @@ export function packCard(k = 'pack'): SchemaNode {
         type: 'Row',
         props: { gap: 'peers', ay: 'center' },
         children: [
-          {
-            type: 'Column',
-            props: {
-              bg: 'accent-soft',
-              color: 'accent-text',
-              width: '36px',
-              height: '36px',
-              r: '400',
-              ax: 'center',
-              ay: 'center',
-              flexShrink: 0,
-            },
-            children: [{ type: 'we-icon', props: { name: { $: `${k}.icon` } } }],
-          },
+          tileIcon({ $: `${k}.icon` }, 'accent', 'md'),
           text([{ $: `${k}.name` }], { tag: 'h3', fontWeight: 'medium' }),
         ],
       },
@@ -539,21 +517,8 @@ export function packCard(k = 'pack'): SchemaNode {
 }
 
 /** The square an item without a picture leads with: its icon, in a tone its name picks. */
-const badge = (icon: string, name: string): SchemaNode => ({
-  type: 'Column',
-  props: {
-    tone: { $: `['accent', 'purple', 'teal', 'green', 'orange'][hash(${name}, 5)]` },
-    bg: 'accent-soft',
-    color: 'accent-text',
-    width: '32px',
-    height: '32px',
-    r: '400',
-    ax: 'center',
-    ay: 'center',
-    flexShrink: 0,
-  },
-  children: [{ type: 'we-icon', props: { name: { $: icon } } }],
-});
+const badge = (icon: string, name: string): SchemaNode =>
+  tileIcon({ $: icon }, { $: `['accent', 'purple', 'teal', 'green', 'orange'][hash(${name}, 5)]` }, 'md');
 
 /** Where an item comes from, at the foot of its card: an icon and a line. */
 const fromLine = (icon: string, line: string): SchemaNode => ({
