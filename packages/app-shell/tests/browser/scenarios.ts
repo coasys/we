@@ -72,6 +72,13 @@ import { createComponent, createSignal } from 'solid-js';
 import { render } from 'solid-js/web';
 
 import coasysBundle from '../../../../bundles/coasys.bundle.json';
+import exampleArkhive from '../../../../bundles/examples/arkhive.example.json';
+import exampleEveryday from '../../../../bundles/examples/everyday.example.json';
+import exampleFieldNotes from '../../../../bundles/examples/field-notes.example.json';
+import exampleHollyhock from '../../../../bundles/examples/hollyhock.example.json';
+import exampleLarch from '../../../../bundles/examples/larch.example.json';
+import exampleSharedGround from '../../../../bundles/examples/shared-ground.example.json';
+import exampleSlackwater from '../../../../bundles/examples/slackwater.example.json';
 import fieldGuideBundle from '../../../../bundles/field-guide.bundle.json';
 import projectManagementBundle from '../../../../bundles/project-management.bundle.json';
 import toolLibraryBundle from '../../../../bundles/tool-library.bundle.json';
@@ -106,6 +113,7 @@ import {
   standingGlyph,
 } from '../../../templates/cartridges/src/examples/arkhive/marks.ts';
 import { devicesPage } from '../../../templates/shell/src/AccountSettingsPages.ts';
+import { brandMark } from '../../../templates/shell/src/brandMark.ts';
 import { hostedUsersSection, hostingSection } from '../../../templates/shell/src/HostingSettings.schema.ts';
 import { channelList } from '../../../templates/views/src/views/FluxView/ChannelList.ts';
 import { smtpCredential } from '../../src/frameworks/solid/credential';
@@ -563,6 +571,51 @@ const vocabulary = (): Scenario => {
  * The theme lab template under one built-in theme — the `scale` axis picks which, by its place in
  * `THEME_LAB_THEMES`, so one case sweeps them all. Applied as a node theme, as a space's would be.
  */
+/**
+ * WE's mark as the sidebar draws it — a gradient masked by the mark — on the rail's ground under
+ * every built-in, showcase, bundle and example theme, a two-sided one as each of its sides. A theme
+ * with large surface corners must not round the mark's corners off with them.
+ */
+const sides = (label: string, theme: ThemeOverrides): { label: string; theme: ThemeOverrides }[] =>
+  themeSides(theme).length
+    ? (['light', 'dark'] as const).map((side) => ({ label: `${label}-${side}`, theme: withThemeSide(theme, side) }))
+    : [{ label, theme }];
+// A function, read when the scenario is: `BUNDLE_LAB_THEMES` is declared further down.
+const markThemeList = (): { label: string; theme: ThemeOverrides }[] => [
+  ...Object.entries({ ...THEME_PRESETS, ...SHOWCASE_THEME_PRESETS }).map(([id, preset]) => ({
+    label: id,
+    theme: preset.parameters as ThemeOverrides,
+  })),
+  ...BUNDLE_LAB_THEMES,
+  // The examples as the library ships them: their source reads files, and the page has none.
+  ...[
+    exampleArkhive,
+    exampleEveryday,
+    exampleFieldNotes,
+    exampleHollyhock,
+    exampleLarch,
+    exampleSharedGround,
+    exampleSlackwater,
+  ].flatMap(({ id, bundle }) =>
+    ((bundle as LabBundle).themes ?? ((bundle as LabBundle).theme ? [(bundle as LabBundle).theme!] : [])).flatMap((t) =>
+      sides(`${id}-${t.id}`, t.overrides as ThemeOverrides),
+    ),
+  ),
+];
+const markThemes = (): Scenario => ({
+  node: {
+    type: 'Row',
+    props: { id: 'marks', wrap: 'wrap', gap: '200', padding: '300' },
+    children: markThemeList().map(({ label, theme }) => ({
+      type: 'Column',
+      theme,
+      props: { id: `mark-${label}`, width: '72px', height: '64px', ax: 'center', ay: 'center', bg: 'chrome' },
+      children: [brandMark({ width: '36px', height: '36px', gradient: 'var(--we-gradient-accent)' })],
+    })),
+  },
+  tables: {},
+});
+
 /** The lab without its graphs, which need the graph module the harness does not register. */
 const withoutGraphs = (node: SchemaNode): SchemaNode => ({
   ...node,
@@ -6085,6 +6138,7 @@ export const scenarios: Record<string, (scale?: number) => Scenario> = {
   'ds:tone': toned,
   'theme:lab': themeLab,
   'theme:lab-bundle': bundleThemeLab,
+  'theme:marks': markThemes,
   'tone:held-accent': heldAccent,
   // Nothing of its own: for a case that mounts something else into the page, such as a panel.
   blank: () => ({ node: { type: 'Column' }, tables: {} }),

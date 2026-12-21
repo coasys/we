@@ -42,7 +42,13 @@ const CHROME = chromePath();
 /** The production web policy, as the harness page's header. See the server below. */
 const PAGE_POLICY = buildContentSecurityPolicy({ host: 'web', dev: false });
 
-const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.map': 'application/json' };
+const MIME = {
+  '.html': 'text/html',
+  '.js': 'text/javascript',
+  '.css': 'text/css',
+  '.map': 'application/json',
+  '.svg': 'image/svg+xml',
+};
 
 /*
   Stylesheets a module imported for their effect, collected while bundling so the page can carry
@@ -172,6 +178,11 @@ async function main() {
     if (url === '/shell.css') return send(shell, MIME['.css']);
     if (url === '/components.css') return send(components, MIME['.css']);
     if (url === '/entry.bundle.js') return send(js, MIME['.js']);
+    // The app's own mark, which the sidebar and About draw as a gradient masked by it: without the
+    // file there is no shape to mask, and a mark clipped by its corners cannot be seen to be.
+    if (url === '/we-text.svg') {
+      return readFile(join(ROOT, 'apps/we-web/public/we-text.svg')).then((body) => send(body, MIME['.svg']));
+    }
     for (const [prefix, dir] of Object.entries(DIRS)) {
       if (!url.startsWith(prefix)) continue;
       // Resolved under the mount, so a path climbing out of it cannot reach the rest of the repo.
