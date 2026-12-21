@@ -22,8 +22,8 @@ afterAll(() => rmSync(root, { recursive: true, force: true }));
 const mount = '/tmp/.mount_WE Dev8fqQO3';
 
 describe('appImageMount', () => {
-  it('uses APPDIR when it is the FUSE mount', () => {
-    expect(appImageMount({ APPDIR: `${mount}/` }, '')).toBe(mount);
+  it('does not use APPDIR when this process is not on a mount', () => {
+    expect(appImageMount({ APPDIR: `${mount}/` }, '')).toBeNull();
   });
 
   it('ignores an APPDIR that is not a mount and reads the mount from this process', () => {
@@ -33,6 +33,18 @@ describe('appImageMount', () => {
   it('returns null when this process is not an AppImage', () => {
     expect(appImageMount({}, '/usr/bin/electron')).toBeNull();
     expect(appImageMount({ APPDIR: '' }, '')).toBeNull();
+  });
+
+  it('rejects an inherited APPDIR when this process is not on that mount', () => {
+    expect(appImageMount({ APPDIR: '/tmp/.mount_other' }, '/usr/bin/electron')).toBeNull();
+  });
+
+  it('keeps this process mount when APPDIR names the same one', () => {
+    expect(appImageMount({ APPDIR: `${mount}/` }, `${mount}/we-dev`)).toBe(mount);
+  });
+
+  it('uses this process mount when APPDIR names a different one', () => {
+    expect(appImageMount({ APPDIR: '/tmp/.mount_other/' }, `${mount}/we-dev`)).toBe(mount);
   });
 });
 
@@ -115,6 +127,48 @@ describe('reapAppImageChildren', () => {
     });
     expect(result).toEqual({ mount: null, killed: [], left: [] });
     expect(kills).toEqual([]);
+  });
+
+  it('does not kill another AppImage whose APPDIR this process inherited', () => {
+    const kills = [];
+    const result = reapAppImageChildren({
+      env: { APPDIR: '/tmp/.mount_other' },
+      selfExe: '/usr/bin/electron',
+      selfPid: 1,
+      listProcesses: () => [{ pid: 2, exe: '/tmp/.mount_other/we-dev' }],
+      kill: (pid, sig) => kills.push([pid, sig]),
+      alive: () => true,
+      pause: () => {},
+      budgetMs: 0,
+    });
+    expect(result).toEqual({ mount: null, killed: [], left: [] });
+    expect(kills).toEqual([]);
+  });
+
+  it('reaps this mount when APPDIR names a different AppImage', () => {
+    const processes = [
+      { pid: 2, exe: `${mount}/we-dev`, alive: true },
+      { pid: 4, exe: '/tmp/.mount_other/we-dev', alive: true },
+    ];
+    const kills = [];
+    const result = reapAppImageChildren({
+      env: { APPDIR: '/tmp/.mount_other' },
+      selfExe: `${mount}/we-dev`,
+      selfPid: 1,
+      listProcesses: () => processes.filter((proc) => proc.alive),
+      kill: (pid, sig) => {
+        kills.push([pid, sig]);
+        const proc = processes.find((item) => item.pid === pid);
+        if (proc) proc.alive = false;
+      },
+      alive: (pid) => processes.find((item) => item.pid === pid)?.alive ?? false,
+      pause: () => {},
+      budgetMs: 0,
+      log: () => {},
+    });
+    expect(kills).toEqual([[2, 'SIGKILL']]);
+    expect(result).toMatchObject({ mount, killed: [2], left: [] });
+    expect(processes.find((proc) => proc.pid === 4).alive).toBe(true);
   });
 
   it('kills mount-backed children and waits until they are gone', () => {

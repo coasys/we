@@ -11,13 +11,28 @@ import { readdirSync, readFileSync, readlinkSync } from 'fs';
 const MOUNT_PREFIX = '/tmp/.mount_';
 const REAP_BUDGET_MS = 1000;
 
-/** The AppImage mount this process is running from, or null when this is not an AppImage. */
+/** The `/tmp/.mount_*` directory `exe` is on, or null when it is not. */
+function mountOf(exe) {
+  if (typeof exe !== 'string' || !exe.startsWith(MOUNT_PREFIX)) return null;
+  const slash = exe.indexOf('/', MOUNT_PREFIX.length);
+  return slash < 0 ? exe : exe.slice(0, slash);
+}
+
+/**
+ * The FUSE mount this process's binary is on, or null when this is not an AppImage.
+ *
+ * The mount comes from `selfExe` (`/proc/self/exe` at the call site). The runtime execs the
+ * payload from that mount, so the path is the one that disappears on exit. `APPDIR` is accepted
+ * only when it names the same directory. It is not a fallback: a dev or extracted launch can
+ * inherit another AppImage's `APPDIR`, and quitting would then SIGKILL that app's processes.
+ */
 export function appImageMount(env, selfExe) {
+  const fromExe = mountOf(selfExe);
+  if (!fromExe) return null;
   const fromEnv = typeof env.APPDIR === 'string' ? stripTrailingSlash(env.APPDIR) : '';
-  if (isMountPath(fromEnv)) return fromEnv;
-  if (typeof selfExe !== 'string' || !selfExe.startsWith(MOUNT_PREFIX)) return null;
-  const slash = selfExe.indexOf('/', MOUNT_PREFIX.length);
-  return slash < 0 ? selfExe : selfExe.slice(0, slash);
+  // A different APPDIR is another app. The processes to reap are still on this binary's mount.
+  if (isMountPath(fromEnv) && fromEnv !== fromExe) return fromExe;
+  return fromExe;
 }
 
 function isMountPath(dir) {
