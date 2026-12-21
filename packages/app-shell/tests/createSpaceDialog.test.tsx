@@ -219,6 +219,13 @@ describe('more options', () => {
     expect(summary(container)).toBe('Syncs through link.example.org · Not on the globe · No location');
   });
 
+  it('names the default server when no server is offered', () => {
+    const { container } = renderDialog({
+      sharing: sharingPickerOptions([{ id: 'Qm-server', name: 'server-link-language', kind: 'server' }]),
+    });
+    expect(summary(container)).toBe('Syncs through the default server · Not on the globe · No location');
+  });
+
   it('opens on how it syncs, said to be fixed once made, for a shared space only', () => {
     const { container } = renderDialog();
     fire(moreButton(container), 'click');

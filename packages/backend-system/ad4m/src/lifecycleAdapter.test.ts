@@ -162,6 +162,39 @@ describe('sharingOptions', () => {
     expect((await lifecycle.sharingOptions?.())?.[0].servers).toEqual([STAGING]);
   });
 
+  it('does not offer a universe server that is not an http(s) address', async () => {
+    const client = mockClient([SERVER], 'wss://link.example.org');
+    const lifecycle = createAd4mDatasetLifecycle(client as unknown as Ad4mClient, {
+      linkServerUrl: 'https://links.example.org',
+    });
+
+    expect((await lifecycle.sharingOptions?.())?.[0].servers).toEqual(['https://links.example.org']);
+  });
+
+  it('does not offer a server carrying a password', async () => {
+    const client = mockClient([SERVER], 'https://user:secret@link.example.org');
+    const lifecycle = createAd4mDatasetLifecycle(client as unknown as Ad4mClient);
+
+    expect((await lifecycle.sharingOptions?.())?.[0].servers).toEqual([]);
+  });
+
+  it('lists https://x/ and https://x once', async () => {
+    const client = mockClient([SERVER], 'https://links.example.org/');
+    const lifecycle = createAd4mDatasetLifecycle(client as unknown as Ad4mClient, {
+      linkServerUrl: 'https://links.example.org',
+    });
+
+    expect((await lifecycle.sharingOptions?.())?.[0].servers).toEqual(['https://links.example.org']);
+  });
+
+  it('sends no SERVER_URL for an empty server when none is offered, as the dialog’s default submits', async () => {
+    const client = mockClient([SERVER], new Error('no runtime.info'));
+    const lifecycle = createAd4mDatasetLifecycle(client as unknown as Ad4mClient);
+
+    await lifecycle.publish?.('dataset-1', { sharing: SERVER.address, server: '' });
+    expect(templateData(client)).not.toHaveProperty('SERVER_URL');
+  });
+
   it('keeps a template that declares no parameters', async () => {
     const client = mockClient([UNDECLARED]);
     const lifecycle = createAd4mDatasetLifecycle(client as unknown as Ad4mClient);

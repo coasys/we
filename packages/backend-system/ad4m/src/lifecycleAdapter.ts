@@ -135,9 +135,9 @@ export function createAd4mDatasetLifecycle(
 
   /**
    * The servers a server template is offered with, the deployment's own first and each once, then
-   * the executor's universe server. It is read each time (one cheap call, and an executor that
-   * could not answer yet may later); a failed read or an executor too old to answer offers only the
-   * seed's server, if any.
+   * the executor's universe server, each kept only if `parseServerUrl` accepts it. It is read each
+   * time (one cheap call, and an executor that could not answer yet may later); a failed read or an
+   * executor too old to answer offers only the seed's server, if any.
    */
   const linkServers = async (): Promise<string[]> => {
     let universeServer: string | undefined;
@@ -146,7 +146,9 @@ export function createAd4mDatasetLifecycle(
     } catch {
       universeServer = undefined;
     }
-    return [...new Set([options.linkServerUrl, universeServer].filter((url) => !!url))] as string[];
+    // The same check an explicit server gets, then each once: `https://x/` and `https://x` are one.
+    const parsed = [options.linkServerUrl, universeServer].map((url) => (url ? parseServerUrl(url) : null));
+    return [...new Set(parsed.filter((url): url is string => !!url))];
   };
 
   /**
@@ -182,8 +184,9 @@ export function createAd4mDatasetLifecycle(
   /**
    * Parameters a template declares that `publish` has no value for — empty when it can publish.
    *
-   * A `SERVER_URL` always has a value now, but an old build (one without `UID`) is still only
-   * offered where the deployment named its server, as before. See `serversFor`.
+   * `SERVER_URL` is sent only when a server is named or offered; otherwise the template's own
+   * default applies. An old build (one without `UID`) is still only offered where the deployment
+   * named its server, as before. See `serversFor`.
    */
   function unfillableParams(params: readonly string[]): string[] {
     const fillable = new Set([...Object.keys(templateValues('', 'server')), ...OPTIONAL_TEMPLATE_PARAMS]);

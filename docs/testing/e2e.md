@@ -78,8 +78,9 @@ address) when set, and Ctrl-C stops it all. Direct messages are off in the app u
 `localStorage['we:direct-messages']` is `'on'`, because the executors released so far answer the
 inbox as if they carried letters and refuse only the send; the journeys and `people.mjs` switch it on.
 
-A shared space syncs through a link server, by default the public `https://link.ad4m.dev`, so a local
-run of `calls` or `spaces` needs that host to answer. When it is slow, spaces time out being shared and
+A shared space syncs through a link server. The picker offers the seed's `ad4m.linkServerUrl` first,
+then the server the executor reports for its universe; with neither, the link language's built-in
+server for its universe is used. A local run of `calls` or `spaces` needs that host to answer. When it is slow, spaces time out being shared and
 people who joined never appear to each other. In CI both jobs run their own server on the runner
 (`.github/actions/ad4m-link-server`), built from ad4m's `link-server/` at the executor's commit, and
 build the app from a copy of the seed whose `ad4m.linkServerUrl` names it. To do the same locally,
