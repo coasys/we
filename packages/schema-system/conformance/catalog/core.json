@@ -1,6 +1,6 @@
 {
   "catalog": "core",
-  "version": "1.40.0",
+  "version": "1.41.0",
   "note": "The core catalog: every element a template may name and its props, the design-system props, token names, theme parameters and transitions. Generated from the design system’s declarations; the version is stepped by what changed. Do not edit.",
   "elements": {
     "AudioDisplay": {
@@ -1025,7 +1025,8 @@
         "maxWidth": { "type": "string" },
         "nearEnd": { "type": "number" },
         "nearStart": { "type": "number" },
-        "pin": { "type": "string", "values": ["", "end"] }
+        "pin": { "type": "string", "values": ["", "end"] },
+        "step": { "type": "string", "values": ["", "x"] }
       }
     },
     "we-select": {
