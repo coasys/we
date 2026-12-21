@@ -99,10 +99,17 @@ export interface WorkflowSummaryView {
   /** The moves between them. */
   moves: { from: string; to: string }[];
   /**
-   * The main path as one line, each step with its other ways on (`forks`, with the move's name where
-   * it has one): what the space panel's Flows card draws. Empty until the definition has been read.
+   * The main path as one line, each step with the name of the move that brings it from the step before
+   * (`move`, where it has one) and its other ways on (`forks`, with each move's name): what the space
+   * panel's Flows card draws. Empty until the definition has been read.
    */
-  path: { name: string; label: string; final: boolean; forks: { name: string; label: string; move?: string }[] }[];
+  path: {
+    name: string;
+    label: string;
+    final: boolean;
+    move?: string;
+    forks: { name: string; label: string; move?: string }[];
+  }[];
   /** States every step can reach (Blocked, Deferred): drawn once, as "from any step". */
   side: { name: string; label: string }[];
 }
@@ -483,16 +490,20 @@ export function createWorkflowStore(deps: WorkflowStoreDeps): WorkflowStore {
     if (!definition) return { path: [], side: [] };
     const shape = flowShape(definition);
     return {
-      path: shape.main.map((name) => ({
-        name,
-        label: label(name),
-        final: !leaving.has(name),
-        forks: (shape.forks[name] ?? []).map((f) => ({
-          name: f.to,
-          label: label(f.to),
-          ...(f.name ? { move: f.name } : {}),
-        })),
-      })),
+      path: shape.main.map((name, i) => {
+        const into = definition.transitions.find((t) => t.from === shape.main[i - 1] && t.to === name)?.name;
+        return {
+          name,
+          label: label(name),
+          final: !leaving.has(name),
+          ...(into ? { move: into } : {}),
+          forks: (shape.forks[name] ?? []).map((f) => ({
+            name: f.to,
+            label: label(f.to),
+            ...(f.name ? { move: f.name } : {}),
+          })),
+        };
+      }),
       side: shape.side.map((name) => ({ name, label: label(name) })),
     };
   };
