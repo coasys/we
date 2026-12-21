@@ -54,10 +54,13 @@ describe('sharingPickerOptions', () => {
     ]);
   });
 
-  it('still offers a custom server when the backend suggests none, and shows one it cannot parse as is', () => {
-    expect(sharingPickerOptions([{ ...SERVER, servers: undefined }])[0].servers).toEqual([
-      { label: 'Custom…', value: CUSTOM_SERVER },
-    ]);
+  it('offers the language’s default and a custom server when the backend suggests none, and shows one it cannot parse as is', () => {
+    for (const servers of [undefined, []]) {
+      expect(sharingPickerOptions([{ ...SERVER, servers }])[0].servers).toEqual([
+        { label: 'Default', value: '' },
+        { label: 'Custom…', value: CUSTOM_SERVER },
+      ]);
+    }
     expect(sharingPickerOptions([{ ...SERVER, servers: ['not a url'] }])[0].servers[0].label).toBe('not a url');
   });
 });
