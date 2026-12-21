@@ -70,7 +70,7 @@ const BUILT_IN_VIEWS =
 
 /** The modules a space here can run, with what each publishes. */
 const MODULES =
-  `weApp.bundles.libraryModules.map(m, { id: 'module:' + m.id, name: m.name, description: m.description, icon: m.icon, ` +
+  `weApp.bundles.libraryModules.map(m, { id: 'module:' + m.id, moduleId: m.id, name: m.name, description: m.description, icon: m.icon, ` +
   `parts: m.parts, views: m.views, perSpace: m.perSpace, ${NO_LABELS}, from: 'WE', fromIcon: 'sparkle' })`;
 
 /**
@@ -124,17 +124,18 @@ const SHELF_ROWS: Record<ShelfKey, string> = {
   recordTypes: `flat(${DETAILS}.map(e, concat(e.bundle.recordTypes).map(k, {
     id: e.id + '/' + k.name, name: k.name, icon: k.icon ?? 'database', description: k.description ?? '',
     fields: keys(k.manifest.entities[k.name].properties).map(f, {
-      name: f, type: k.manifest.entities[k.name].properties[f].type ?? 'text'
+      name: f, type: k.manifest.entities[k.name].properties[f].type ?? 'text', about: k.manifest.entities[k.name].properties[f].description ?? ''
     }),
     ${fromExample('e')}
   })))`,
   flows: `flat(${DETAILS}.map(e, concat(e.bundle.workflows).map(w, {
     id: e.id + '/flow:' + w.name, name: w.name, description: w.hint ?? '', steps: w.states.map(st, st.name ?? st.id),
+    states: w.states.map(st, { name: st.name, hint: st.hint ?? '' }), moves: w.transitions ?? [],
     recordTypes: w.entities, ${fromExample('e')}
   })))`,
   rules: `${DETAILS}.filter(e, e.bundle.policy).map(e, {
     id: e.id + '/rules', name: e.name, description: count(e.bundle.policy.permissions) + ' ' + plural(count(e.bundle.policy.permissions), 'rule', 'rules') + ' about who may do what',
-    count: count(e.bundle.policy.permissions), ${fromExample('e')}
+    count: count(e.bundle.policy.permissions), permissions: e.bundle.policy.permissions, ${fromExample('e')}
   })`,
   packs: `${PACKS}`,
 };

@@ -33,6 +33,12 @@ export const openPart = (id: string) => ({
   args: ['~/examples/part', { $: `{ query: { id: ${id} } }` }],
 });
 
+/** Open a view's, a module's, a record type's, a flow's, a set of rules' or a pack's own page. */
+export const openItem = (kind: string, id: string) => ({
+  $invoke: 'navigation.navigate',
+  args: ['~/examples/item', { $: `{ query: { kind: ${kind}, id: ${id} } }` }],
+});
+
 /** What a drawing with nothing to draw says: it reads records, and the library is in no space. */
 export const EMPTY_PART = 'Drawn from the records of the space it is placed in.';
 
@@ -347,7 +353,7 @@ function examplePartCard(p: string): SchemaNode {
 
 /** A record type: no picture, its fields. */
 export function recordTypeCard(k = 'recordType'): SchemaNode {
-  return card(openExample(`${k}.exampleId`), [
+  return card(openItem("'recordTypes'", `${k}.id`), [
     body([
       {
         type: 'Row',
@@ -452,65 +458,98 @@ export function packCard(k = 'pack'): SchemaNode {
       },
     ],
   });
+  // The body opens the pack's page and the button below it asks where to add it: two targets side by
+  // side, not one inside the other, since a press on the button would reach the card too.
   return {
     type: 'Column',
-    props: { bg: 'surface', border: '1px solid border', r: '600', p: 'surface', gap: 'group', height: '100%' },
+    props: {
+      bg: 'surface',
+      border: '1px solid border',
+      r: '600',
+      overflow: 'hidden',
+      height: '100%',
+      transition: 'border-color 200',
+      hoverProps: { borderColor: 'border-hover' },
+    },
     children: [
       {
-        type: 'Row',
-        props: { gap: 'peers', ay: 'center' },
+        type: 'Column',
+        props: {
+          role: 'link',
+          tabindex: 0,
+          p: 'surface',
+          gap: 'group',
+          flex: '1',
+          cursor: 'pointer',
+          transition: 'background-color 200',
+          hoverProps: { bg: 'surface-hover' },
+          focusProps: { outline: '2px solid focus' },
+          onClick: openItem("'packs'", `${k}.id`),
+        },
         children: [
-          tileIcon({ $: `${k}.icon` }, 'accent', 'md'),
-          text([{ $: `${k}.name` }], { tag: 'h3', fontWeight: 'medium' }),
+          {
+            type: 'Row',
+            props: { gap: 'peers', ay: 'center' },
+            children: [
+              tileIcon({ $: `${k}.icon` }, 'accent', 'md'),
+              text([{ $: `${k}.name` }], { tag: 'h3', fontWeight: 'medium' }),
+            ],
+          },
+          text([{ $: `${k}.description` }], { fontSize: '200', color: 'text-muted' }),
+          {
+            type: 'Column',
+            props: { gap: 'peers', flex: '1' },
+            children: [
+              {
+                type: '$each',
+                props: { items: { $: `${k}.lines` }, as: 'line' },
+                children: [
+                  line({ type: 'we-icon', props: { name: { $: 'line.icon' }, size: 'sm' } }, 'line', 'line.detail'),
+                ],
+              },
+              {
+                type: '$each',
+                props: { items: { $: `${k}.steps` }, as: 'step' },
+                children: [
+                  line(
+                    text([{ $: 'index + 1' }], {
+                      fontSize: '100',
+                      color: 'text-muted',
+                      fontVariantNumeric: 'tabular-nums',
+                    }),
+                    'step',
+                    'step.detail',
+                  ),
+                ],
+              },
+              {
+                type: '$if',
+                props: {
+                  condition: { $: `${k}.otherwise` },
+                  then: text([{ $: `'Or: ' + ${k}.otherwise` }], { fontSize: '100', color: 'text-muted', pl: '600' }),
+                },
+              },
+            ],
+          },
         ],
       },
-      text([{ $: `${k}.description` }], { fontSize: '200', color: 'text-muted' }),
       {
         type: 'Column',
-        props: { gap: 'peers', flex: '1' },
+        props: { px: 'surface', pb: 'surface' },
         children: [
-          {
-            type: '$each',
-            props: { items: { $: `${k}.lines` }, as: 'line' },
-            children: [
-              line({ type: 'we-icon', props: { name: { $: 'line.icon' }, size: 'sm' } }, 'line', 'line.detail'),
-            ],
-          },
-          {
-            type: '$each',
-            props: { items: { $: `${k}.steps` }, as: 'step' },
-            children: [
-              line(
-                text([{ $: 'index + 1' }], {
-                  fontSize: '100',
-                  color: 'text-muted',
-                  fontVariantNumeric: 'tabular-nums',
-                }),
-                'step',
-                'step.detail',
-              ),
-            ],
-          },
           {
             type: '$if',
             props: {
-              condition: { $: `${k}.otherwise` },
-              then: text([{ $: `'Or: ' + ${k}.otherwise` }], { fontSize: '100', color: 'text-muted', pl: '600' }),
+              condition: { $: `${k}.cannot` },
+              then: text([{ $: `${k}.cannot` }], { fontSize: '100', color: 'text-muted' }),
+              else: {
+                type: 'we-button',
+                props: { variant: 'soft', size: 'sm', onClick: addPack(`${k}.id`) },
+                children: [{ type: 'we-icon', props: { name: 'plus', slot: 'start' } }, 'Add to a space'],
+              },
             },
           },
         ],
-      },
-      {
-        type: '$if',
-        props: {
-          condition: { $: `${k}.cannot` },
-          then: text([{ $: `${k}.cannot` }], { fontSize: '100', color: 'text-muted' }),
-          else: {
-            type: 'we-button',
-            props: { variant: 'soft', size: 'sm', onClick: addPack(`${k}.id`) },
-            children: [{ type: 'we-icon', props: { name: 'plus', slot: 'start' } }, 'Add to a space'],
-          },
-        },
       },
     ],
   };
@@ -572,64 +611,56 @@ function plainCard(x: string, foot: SchemaNode[], onClick?: SchemaProp, picture?
  * space needs on; an example's open the example it is from.
  */
 export function viewCard(v = 'view'): SchemaNode {
-  return {
-    type: '$if',
-    props: {
-      condition: { $: `${v}.exampleId` },
-      then: plainCard(
-        v,
-        [fromLine(`${v}.fromIcon`, `'From ' + ${v}.example`)],
-        openExample(`${v}.exampleId`),
-        partPicture(v),
+  return plainCard(
+    v,
+    [
+      fromLine(
+        `${v}.exampleId ? ${v}.fromIcon : ${v}.module ? ${v}.module.icon : 'sparkle'`,
+        `${v}.exampleId ? 'From ' + ${v}.example : ${v}.module ? 'Uses ' + ${v}.module.name : 'Built into WE'`,
       ),
-      else: plainCard(
-        v,
-        [
-          fromLine(
-            `${v}.module ? ${v}.module.icon : 'sparkle'`,
-            `${v}.module ? 'Uses ' + ${v}.module.name : 'Built into WE'`,
-          ),
-        ],
-        undefined,
-        partPicture(v),
-      ),
-    },
-  };
+    ],
+    openItem("'views'", `${v}.id`),
+    partPicture(v),
+  );
 }
 
 /** A module: what it does, and what it brings, as the parts and views it publishes. */
 export function moduleCard(m = 'module'): SchemaNode {
-  return plainCard(m, [
-    {
-      type: 'Row',
-      props: { gap: 'related', wrap: true, mt: '100' },
-      children: [
-        {
-          type: '$if',
-          props: {
-            condition: { $: `${m}.parts > 0` },
-            then: tag({ $: `${m}.parts + ' ' + plural(${m}.parts, 'part', 'parts')` }, { bg: 'accent-soft' }),
+  return plainCard(
+    m,
+    [
+      {
+        type: 'Row',
+        props: { gap: 'related', wrap: true, mt: '100' },
+        children: [
+          {
+            type: '$if',
+            props: {
+              condition: { $: `${m}.parts > 0` },
+              then: tag({ $: `${m}.parts + ' ' + plural(${m}.parts, 'part', 'parts')` }, { bg: 'accent-soft' }),
+            },
           },
-        },
-        {
-          type: '$if',
-          props: {
-            condition: { $: `${m}.views > 0` },
-            then: tag({ $: `${m}.views + ' ' + plural(${m}.views, 'view', 'views')` }, { bg: 'accent-soft' }),
+          {
+            type: '$if',
+            props: {
+              condition: { $: `${m}.views > 0` },
+              then: tag({ $: `${m}.views + ' ' + plural(${m}.views, 'view', 'views')` }, { bg: 'accent-soft' }),
+            },
           },
-        },
-      ],
-    },
-    fromLine(
-      "'check-circle'",
-      `${m}.perSpace ? 'In this app: turn it on in a space’s settings' : 'In this app, wherever it is used'`,
-    ),
-  ]);
+        ],
+      },
+      fromLine(
+        "'check-circle'",
+        `${m}.perSpace ? 'In this app: turn it on in a space’s settings' : 'In this app, wherever it is used'`,
+      ),
+    ],
+    openItem("'modules'", `${m}.id`),
+  );
 }
 
 /** A flow: its steps in order, the record types it moves, and the example it is from. */
 export function flowCard(w = 'flow'): SchemaNode {
-  return card(openExample(`${w}.exampleId`), [
+  return card(openItem("'flows'", `${w}.id`), [
     body([
       {
         type: 'Row',
@@ -665,7 +696,7 @@ export function flowCard(w = 'flow'): SchemaNode {
 
 /** A space's rules, as a set: how many, and the example they are from. Rules are shown, not enforced, yet. */
 export function rulesCard(r = 'rules'): SchemaNode {
-  return card(openExample(`${r}.exampleId`), [
+  return card(openItem("'rules'", `${r}.id`), [
     body([
       {
         type: 'Row',

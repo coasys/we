@@ -2,6 +2,7 @@ import type { TemplateSchema } from '@we/schema-shared';
 
 import { examplesBrowseRoute } from './examples/browse';
 import { exampleDetailRoute } from './examples/detail';
+import { itemDetailRoute } from './examples/item';
 import { partDetailRoute } from './examples/part';
 import { SHELF_STATE, SOURCE_SHELVES, sourceBrowseRoute } from './sources';
 
@@ -27,5 +28,6 @@ export const marketplaceTemplate: TemplateSchema = {
     { path: '/examples', ...examplesBrowseRoute },
     { path: '/examples/template', ...exampleDetailRoute },
     { path: '/examples/part', ...partDetailRoute },
+    { path: '/examples/item', ...itemDetailRoute },
   ],
 };
