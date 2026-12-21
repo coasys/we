@@ -1,4 +1,4 @@
-import { Ad4mClient, type SessionChallenge, type SignedKeyStatement } from '@coasys/ad4m';
+import { Ad4mClient, type CapabilityInput, type SessionChallenge, type SignedKeyStatement } from '@coasys/ad4m';
 import type { ConnectRequest } from '@coasys/connect';
 import { signedStatement, statementBytes } from '@coasys/identity-wasm';
 
@@ -20,17 +20,12 @@ export const ad4mExecutor: ExecutorFactory = (address) => {
   return {
     sessionChallenge: () => client.agent.sessionChallenge(),
     loginWithKeyForWeb: (proof, request) =>
-      client.agent.loginWithKeyForWeb(
-        proof,
-        {
-          appName: request.app.name,
-          appDesc: request.app.description,
-          appDomain: new URL(request.origin).host,
-          appIconPath: request.app.iconPath,
-          capabilities: request.capabilities,
-        },
-        request.app.appId,
-      ),
+      client.agent.loginWithKeyForWeb(proof, {
+        appName: request.app.name,
+        appDesc: request.app.description,
+        appDomain: new URL(request.origin).host,
+        appIconPath: request.app.iconPath,
+      }),
     close: () => client.close(),
   };
 };
@@ -38,8 +33,21 @@ export const ad4mExecutor: ExecutorFactory = (address) => {
 /** The statement's audience: the origin the executor is dialed at, as http(s), never ws(s). */
 const audienceOf = (address: string): string => new URL(address.replace(/^ws/, 'http')).origin;
 
-/** The statement and this browser's signature over the bytes the WASM says to sign, as the executor takes it. */
-async function signed(key: BrowserKey, statement: SignedKeyStatement['statement']): Promise<SignedKeyStatement> {
+/**
+ * The statement and this browser's signature over the bytes the WASM says to sign, as the executor takes it.
+ *
+ * The executor cannot tell this key from a device key, and a `native` statement of it would be taken
+ * as one of a native app (the operator's, on the operator's identity). So this key signs a web
+ * statement for an origin and nothing else.
+ */
+export async function signWebStatement(
+  key: BrowserKey,
+  statement: SignedKeyStatement['statement'],
+): Promise<SignedKeyStatement> {
+  const client = statement.client as { kind?: string; origin?: unknown };
+  if (client?.kind !== 'web' || typeof client.origin !== 'string' || !client.origin) {
+    throw new Error('This browser key signs web statements only');
+  }
   await ready();
   return signedStatement(statement, await sign(key, statementBytes(statement))) as SignedKeyStatement;
 }
@@ -54,20 +62,28 @@ const base = (key: BrowserKey, address: string, c: SessionChallenge, nowSeconds:
   issuedAt: nowSeconds,
 });
 
-/** The `login` statement of a web client: it names the app's origin and the PKCE challenge. */
+/** What a web login asks for, signed with it: the executor grants exactly this. */
+export interface StatementApp {
+  appId: string;
+  capabilities: CapabilityInput[];
+}
+
+/** The `login` statement of a web client: it names the app's origin, the app, its capabilities and the PKCE challenge. */
 export const loginStatement = (
   key: BrowserKey,
   address: string,
   c: SessionChallenge,
   origin: string,
   codeChallenge: string,
+  app: StatementApp,
   nowSeconds: number,
 ) =>
-  signed(key, {
+  signWebStatement(key, {
     ...base(key, address, c, nowSeconds),
     purpose: 'login',
     client: { kind: 'web', origin },
     codeChallenge,
+    app,
   });
 
 /** The `renew` statement for the grant the app's session holds. */
@@ -78,4 +94,10 @@ export const renewStatement = (
   origin: string,
   grant: string,
   nowSeconds: number,
-) => signed(key, { ...base(key, address, c, nowSeconds), purpose: 'renew', client: { kind: 'web', origin }, grant });
+) =>
+  signWebStatement(key, {
+    ...base(key, address, c, nowSeconds),
+    purpose: 'renew',
+    client: { kind: 'web', origin },
+    grant,
+  });

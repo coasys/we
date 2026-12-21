@@ -88,7 +88,7 @@ const embedder = `<!doctype html><title>app</title><iframe id="f" src="${SITE}/c
   window.frameWindow = () => document.getElementById('f').contentWindow;
   addEventListener('message', (e) => window.log.push({ origin: e.origin, data: e.data }));
   window.sendRequest = () => window.frameWindow().postMessage({ type: 'connect', app: { appId: 'app1', name: 'Notes', description: 'Notes' },
-    origin: location.origin, capabilities: [], state: 'state-1', codeChallenge: 'pkce-challenge' }, '${SITE}');
+    origin: location.origin, capabilities: [{ with: { domain: '*', pointers: ['*'] }, can: ['READ'] }], state: 'state-1', codeChallenge: 'pkce-challenge' }, '${SITE}');
   window.sendToFrame = (m) => window.frameWindow().postMessage(m, '${SITE}');
 </script>`;
 
@@ -101,7 +101,7 @@ export interface World {
 export async function startWorld(dist: string): Promise<World> {
   loadWasm();
   const store = new FakeStore(`http://127.0.0.1:${PORTS.store}`);
-  const executor = new FakeExecutor(EXECUTOR_ORIGIN, { app1: [APP_ORIGIN] });
+  const executor = new FakeExecutor(EXECUTOR_ORIGIN);
   const servers = await Promise.all([
     listen(PORTS.site, siteListener(dist)),
     listen(
@@ -124,7 +124,7 @@ export async function startWorld(dist: string): Promise<World> {
       if (type === 'user.sessionChallenge')
         return socket.send(JSON.stringify({ id, result: executor.sessionChallenge() }));
       if (type === 'user.loginWithKey') {
-        const answer = executor.login(params.proof, params.appId);
+        const answer = executor.login(params.proof);
         return socket.send(
           JSON.stringify(
             typeof answer === 'string' ? { id, error: { code: 403, message: answer } } : { id, result: answer },

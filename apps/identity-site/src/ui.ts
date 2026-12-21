@@ -27,8 +27,12 @@ export class Screen {
   }
 
   /** The line that names who is asking: the exact origin the browser reported, never a name the app chose. It stays on every screen after this call. */
-  askedBy(appName: string, origin: string): void {
-    this.originLine = node('p', `${appName} at ${origin} wants to connect to your Coasys.`, 'origin');
+  askedBy(appName: string, origin: string, asks: string): void {
+    this.originLine = node(
+      'p',
+      `${appName} at ${origin} wants to connect to your Coasys. It asks for ${asks}.`,
+      'origin',
+    );
   }
 
   /** The screen of a request that was refused: it names nobody, because nobody was verified. */
