@@ -1484,6 +1484,7 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     scrollToId: ambient('view-state'),
 
     takePendingPath: WIRING,
+    takeAskedPath: WIRING,
   },
 
   /*

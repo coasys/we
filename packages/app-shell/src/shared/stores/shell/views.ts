@@ -175,6 +175,7 @@ export function createShellViews(deps: {
     | 'closeSpaceSettings'
     | 'spaceSettingsFocus'
     | 'takePendingPath'
+    | 'takeAskedPath'
     | 'rememberShellPath'
     | 'viewPath'
     | 'scrollToId'
@@ -185,9 +186,12 @@ export function createShellViews(deps: {
       if (typeof id !== 'string' || !(HOST_VIEWS.has(id) || isAppPage(id))) return;
       // An explicit path wins; otherwise the view reopens where it was last left, which is what a
       // person expects of somewhere they were half-way through configuring.
-      setPendingPath(path ?? lastShellPath[id] ?? null);
-      setViewPath(path ?? lastShellPath[id] ?? null);
-      setActiveView(id);
+      // As one write: an overlay already up reads the path as it arrives, and has to see which view it is for.
+      reactivity.batch(() => {
+        setPendingPath(path ?? lastShellPath[id] ?? null);
+        setViewPath(path ?? lastShellPath[id] ?? null);
+        setActiveView(id);
+      });
     },
     closeView: () => setActiveView(''),
     provideAppPages: (answer) => {
@@ -238,6 +242,11 @@ export function createShellViews(deps: {
       // Not cleared from `lastShellPath`: a remount asks again with nothing pending, and the answer
       // has to survive to be given.
       return path ?? lastShellPath[activeView()] ?? null;
+    },
+    takeAskedPath: () => {
+      const path = pendingPath();
+      if (path !== null) setPendingPath(null);
+      return path;
     },
     rememberShellPath: (path: string) => {
       const id = activeView();

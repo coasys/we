@@ -60,7 +60,10 @@ export function ShellRouterRoot(
     store.setCurrentPath(location.pathname);
     // Reported upwards on every move, because this store does not outlive the overlay and the
     // question "where was I" is asked after it has already been destroyed. See `rememberShellPath`.
-    shell.rememberShellPath(location.pathname + location.search);
+    const at = location.pathname + location.search;
+    // Untracked: it reads which view is up, and a view opening is not a move of this router. Tracked,
+    // opening another page of the view reported the page it was leaving as where it stood.
+    untrack(() => shell.rememberShellPath(at));
   });
   createEffect(() => store.setSearch(location.search));
 
@@ -75,6 +78,19 @@ export function ShellRouterRoot(
   // the account page, having asked for neither.
   onMount(() => {
     if (restoreTo && restoreTo !== location.pathname + location.search) navigate(restoreTo, { replace: true });
+  });
+  /*
+    And a page asked for while the overlay is already up: `openView('marketplace', path)` from a
+    control outside it, or the assistant opening a thing's page in the library. The overlay is not
+    remounted for it, so nothing above would ever read the path. Taken as it arrives, so the first
+    run (the one `restoreTo` already claimed) takes nothing.
+  */
+  createEffect(() => {
+    const asked = shell.takeAskedPath();
+    if (!asked || asked === untrack(() => location.pathname + location.search)) return;
+    // Remembered at once: a rebuild that lands before the move is reported puts it back here.
+    untrack(() => shell.rememberShellPath(asked));
+    navigate(asked);
   });
 
   return <>{props.children}</>;

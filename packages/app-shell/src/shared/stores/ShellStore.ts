@@ -87,6 +87,12 @@ export interface ShellStore {
    */
   takePendingPath: () => string | null;
   /**
+   * A page asked for with `openView` and not yet gone to, and nothing else: read by the overlay's
+   * router while it is up, so a page asked for then is gone to rather than kept for the next mount.
+   * Tracked where it is read, unlike `takePendingPath`, which falls back to where the overlay was.
+   */
+  takeAskedPath: () => string | null;
+  /**
    * Report where the open overlay currently is, so a remount can put it back.
    *
    * Called by `ShellRouterRoot` as the overlay navigates. It lives up here rather than in
