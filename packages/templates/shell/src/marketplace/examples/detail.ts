@@ -190,66 +190,157 @@ const stageBar: SchemaNode = {
 /** As large as the stage allows: four fit across a wide one, fewer are drawn larger. */
 const PHONE_WIDTH = `surface.tier == 'base' ? '150px' : count(view.mobile) <= 2 ? '230px' : count(view.mobile) == 3 ? '200px' : '170px'`;
 
-/**
- * Every page's phone, side by side, the one on the stage ringed; more than fit scroll. The inner
- * row centres itself with auto margins, which give way when it is wider than the stage, so the
- * first phone is never cut off the way a centred overflowing row cuts it.
- */
-const phoneRow: SchemaNode = {
-  type: 'Row',
-  props: {
-    width: '100%',
-    overflowX: 'auto',
-    scrollbarWidth: 'thin',
-    /* pinned: no family: room for the scrollbar */ pb: '200',
+/** The phone shown larger, by its place among the template's phones. */
+const ZOOM_AT = 'indexOf(view.mobile.map(z, z.route), local.zoom)';
+const ZOOMED = `view.mobile[${ZOOM_AT}]`;
+const stepZoom = (by: 1 | -1): SchemaProp => ({
+  $setLocal: 'zoom',
+  value: {
+    $:
+      by === 1
+        ? `${ZOOM_AT} + 1 < count(view.mobile) ? view.mobile[${ZOOM_AT} + 1].route : first(view.mobile).route`
+        : `${ZOOM_AT} > 0 ? view.mobile[${ZOOM_AT} - 1].route : last(view.mobile).route`,
   },
-  children: [
-    {
-      type: 'Row',
-      props: { gap: 'region', mx: 'auto', flexShrink: 0, ay: 'start' },
+});
+const zoomArrow = (by: 1 | -1): SchemaNode => ({
+  type: 'we-button',
+  props: {
+    variant: 'outline',
+    square: true,
+    r: 'full',
+    shadow: 'lg',
+    label: by === 1 ? 'Next screen' : 'Previous screen',
+    onClick: stepZoom(by),
+  },
+  children: [{ type: 'we-icon', props: { name: by === 1 ? 'caret-right' : 'caret-left' } }],
+});
+
+/**
+ * A phone screen larger, over the page: arrows and the arrow keys step between the screens, Escape
+ * closes it. Opened by pressing a phone in the row.
+ */
+const phoneZoom: SchemaNode = {
+  type: '$if',
+  props: {
+    condition: { $: `local.zoom != '' && ${ZOOM_AT} >= 0` },
+    then: {
+      type: 'we-modal',
+      props: { size: 'lg', close: { $setLocal: 'zoom', value: '' } },
       children: [
         {
-          type: '$each',
-          props: { items: { $: 'view.mobile' }, as: 'phone' },
+          type: 'we-text',
+          slot: 'header',
+          props: { variant: 'heading-sm', tag: 'h2' },
+          children: [{ $: `${ZOOMED}.page` }],
+        },
+        {
+          type: 'Row',
+          props: {
+            gap: 'region',
+            ax: 'center',
+            ay: 'center',
+            onKeyDown: {
+              $if: {
+                condition: { $: "event.key == 'ArrowRight'" },
+                then: stepZoom(1),
+                else: { $if: { condition: { $: "event.key == 'ArrowLeft'" }, then: stepZoom(-1) } },
+              },
+            },
+          },
           children: [
+            zoomArrow(-1),
             {
               type: 'Column',
-              props: {
-                role: 'button',
-                tabindex: 0,
-                'aria-pressed': { $: `phone.route == ${CURRENT}.route` },
-                'aria-label': { $: "'Show ' + phone.page" },
-                gap: 'peers',
-                ax: 'center',
-                flexShrink: 0,
-                width: { $: PHONE_WIDTH },
-                cursor: 'pointer',
-                hoverProps: { opacity: '850' },
-                onClick: { $setLocal: 'page', value: { $: 'phone.route' } },
-              },
+              props: { width: '300px', flexShrink: 0 },
+              children: [phoneFrame(shot(`${ZOOMED}.src`, '390 / 844'), { width: '100%' })],
+            },
+            zoomArrow(1),
+          ],
+        },
+        text([{ $: `(${ZOOM_AT} + 1) + ' of ' + count(view.mobile) + ' · ← → to step'` }], {
+          variant: 'footnote',
+          color: 'text-muted',
+          textAlign: 'center',
+        }),
+      ],
+    },
+  },
+};
+
+/**
+ * Every page's phone, side by side, the one on the stage ringed. More than fit step sideways, with
+ * arrows and faded edges rather than a bar; pressing one shows it larger. The inner row centres
+ * itself with auto margins, which give way when it is wider than the stage, so the first phone is
+ * never cut off the way a centred overflowing row cuts it.
+ */
+const phoneRow: SchemaNode = {
+  type: 'Column',
+  props: { width: '100%' },
+  children: [
+    {
+      type: 'we-scroll-area',
+      props: { step: 'x', width: '100%' },
+      children: [
+        {
+          type: 'Row',
+          props: { width: 'max-content', minWidth: '100%', /* pinned: no family: room for the ring */ py: '100' },
+          children: [
+            {
+              type: 'Row',
+              props: { gap: 'region', mx: 'auto', flexShrink: 0, ay: 'start' },
               children: [
                 {
-                  type: 'Column',
-                  props: {
-                    width: '100%',
-                    p: '3px',
-                    r: '22px',
-                    border: { $: `phone.route == ${CURRENT}.route ? '200 solid accent' : '200 solid transparent'` },
-                  },
-                  children: [phoneFrame(shot('phone.src', '390 / 844'), { width: '100%' })],
+                  type: '$each',
+                  props: { items: { $: 'view.mobile' }, as: 'phone' },
+                  children: [
+                    {
+                      type: 'Column',
+                      props: {
+                        role: 'button',
+                        tabindex: 0,
+                        'aria-pressed': { $: `phone.route == ${CURRENT}.route` },
+                        'aria-label': { $: "'Show ' + phone.page" },
+                        gap: 'peers',
+                        ax: 'center',
+                        flexShrink: 0,
+                        width: { $: PHONE_WIDTH },
+                        cursor: 'pointer',
+                        hoverProps: { opacity: '850' },
+                        onClick: [
+                          { $setLocal: 'page', value: { $: 'phone.route' } },
+                          { $setLocal: 'zoom', value: { $: 'phone.route' } },
+                        ],
+                      },
+                      children: [
+                        {
+                          type: 'Column',
+                          props: {
+                            width: '100%',
+                            p: '3px',
+                            r: '22px',
+                            border: {
+                              $: `phone.route == ${CURRENT}.route ? '200 solid accent' : '200 solid transparent'`,
+                            },
+                          },
+                          children: [phoneFrame(shot('phone.src', '390 / 844'), { width: '100%' })],
+                        },
+                        text([{ $: 'phone.page' }], {
+                          variant: 'footnote',
+                          truncate: true,
+                          maxWidth: '100%',
+                          color: { $: `phone.route == ${CURRENT}.route ? 'accent-text' : 'text-muted'` },
+                        }),
+                      ],
+                    },
+                  ],
                 },
-                text([{ $: 'phone.page' }], {
-                  variant: 'footnote',
-                  truncate: true,
-                  maxWidth: '100%',
-                  color: { $: `phone.route == ${CURRENT}.route ? 'accent-text' : 'text-muted'` },
-                }),
               ],
             },
           ],
         },
       ],
     },
+    phoneZoom,
   ],
 };
 
@@ -831,6 +922,8 @@ export const exampleDetailRoute: SchemaNode = {
     device: { type: 'string', initial: 'desktop', syncParam: 'device' },
     theme: { type: 'string', initial: '', syncParam: 'theme' },
     page: { type: 'string', initial: '', syncParam: 'page' },
+    // The phone screen shown larger, by its route; none while empty.
+    zoom: { type: 'string', initial: '' },
   },
   children: [
     {
