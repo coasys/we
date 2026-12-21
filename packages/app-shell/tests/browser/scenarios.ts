@@ -3430,6 +3430,35 @@ const railQuickLooks = (): Scenario => {
 };
 
 /**
+ * WE's shut rail with four spaces, the second on screen, under
+ * one of three themes, the `scale` axis picking which: Slate's dark side, its light side, and
+ * Garden. For how the rail picks out where the person is: the space on screen and the live one at
+ * full, the rest dimmed until hovered, the tools faint until hovered.
+ */
+const RAIL_SPACE_THEMES = ['slate-dark', 'slate-light', 'garden'] as const;
+const railSpaces = (index = 0): Scenario => {
+  const base = railQuickLooks();
+  const choice = RAIL_SPACE_THEMES[index] ?? 'slate-dark';
+  // Garden is Hollyhock's, as the library ships it; Slate is a built-in with two sides.
+  const theme =
+    choice === 'garden'
+      ? markThemeList().find((t) => t.label.endsWith('-garden'))!.theme
+      : withThemeSide(THEME_PRESETS.slate.parameters as ThemeOverrides, choice === 'slate-light' ? 'light' : 'dark');
+  const space = (n: number, name: string) => ({ id: `s${n}`, spaceId: `space-${n}`, name, avatar: '' });
+  const spaces = [space(1, 'Larch House'), space(2, 'Garden Club'), space(3, 'Harlow Street'), space(4, 'Book Swap')];
+  return {
+    ...base,
+    node: { ...base.node, theme },
+    stores: {
+      ...base.stores,
+      shellStore: { ...(base.stores!.shellStore as object), spaces },
+      routeStore: { params: {}, currentPath: '/space/space-2', segments: ['space', 'space-2'], templateSegments: [] },
+      spaceStore: { mutedDids: [], currentSpace: null, members: [], spaces },
+    },
+  };
+};
+
+/**
  * WE's landing page in the window beside the rail, as Settings is above: the mount is the window, so
  * a 412px mount is a phone held upright and the headline's viewport units answer to it.
  */
@@ -6215,6 +6244,7 @@ export const scenarios: Record<string, (scale?: number) => Scenario> = {
   'shell:space-settings': spaceSettingsPanelScenario,
   'shell:landing': shellLanding,
   'rail:quick-looks': railQuickLooks,
+  'rail:spaces': railSpaces,
   'coasys:tree-top': coasysTreeTop,
   'coasys:tree-section': coasysTreeSection,
   'flux:channels': fluxChannels,

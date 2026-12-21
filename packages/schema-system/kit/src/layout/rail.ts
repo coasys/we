@@ -553,10 +553,11 @@ export interface RailItemOptions {
    * How the row draws while the rail is shut.
    *
    * - `row` (the default): the face in a full-width row, whose label arrives as the rail opens.
-   * - `tile`: a square the rail centres. An icon sits on a filled square, the accent's fill while the
-   *   row is current, with a notice in the danger colour on its corner (`notice.count` as a number).
-   *   A place's avatar is a vivid rounded tile, ringed in the accent with a gap while current, its
-   *   notice a pill at the rail's edge and its `action` a small badge on the current tile's corner.
+   * - `tile`: a square the rail centres. An icon is a faint glyph that comes up on a fill under the
+   *   pointer, the accent's fill while the row is current, with a notice in the danger colour on its
+   *   corner (`notice.count` as a number). A place's avatar is a vivid rounded tile, dimmed unless it
+   *   is current or live and up to full under the pointer or the keyboard, its notice a pill at the
+   *   rail's edge and its `action` a small badge on the corner of whichever tile is hovered.
    *   A person's (`avatar.person`) is a smaller round face.
    *
    * A tile has no label, so it is for a rail that does not open under the pointer, named by its
@@ -675,10 +676,16 @@ function railTile(opts: RailItemOptions): SchemaNode {
             p: '0',
             r: TILE_RADIUS,
             /*
-            The current tile's ring stands off it by a band of the rail's own colour, so it reads as
-            a ring round the tile rather than a border on it.
-          */
-            ring: expr`${active} ? '0 0 0 2px var(--we-role-chrome), 0 0 0 4px var(--we-role-accent)' : ''`,
+              No ring on the space on screen: the pip at the rail's edge says which it is, and the
+              others step back. Dimmed and drained of some colour, they come up to full under the
+              pointer or the keyboard (the row's hover group), easing both ways. A space with a call
+              live in it is never dimmed, since its ring is the news. The strength is the theme's:
+              `--we-theme-rail-dim-opacity` and `--we-theme-rail-dim-saturation`.
+            */
+            opacity: expr`(${active}) || (${opts.live?.when ?? false}) ? 1 : 'var(--we-theme-rail-dim-opacity, 0.5)'`,
+            filter: expr`(${active}) || (${opts.live?.when ?? false}) ? 'none' : 'saturate(var(--we-theme-rail-dim-saturation, 0.55))'`,
+            transition: 'opacity 200, filter 200',
+            groupHoverProps: { opacity: 1, filter: 'none' },
             ...name,
             ...(opts.disabled !== undefined && { disabled: opts.disabled }),
             ...(opts.onClick !== undefined && { onClick: opts.onClick }),
@@ -714,10 +721,16 @@ function railTile(opts: RailItemOptions): SchemaNode {
             ...name,
             ...(opts.disabled !== undefined && { disabled: opts.disabled }),
             ...(opts.onClick !== undefined && { onClick: opts.onClick }),
-            // Filled at rest, and the accent's fill while current: a tile is a button, not a row.
-            bg: expr`${active} ? 'accent' : 'surface'`,
-            color: expr`${active} ? 'on-accent' : 'text-muted'`,
-            hoverProps: expr`${active} ? { bg: 'accent-hover', color: 'on-accent' } : { bg: 'surface-hover', color: 'text' }`,
+            /*
+              Quiet at rest: a faint glyph with no fill, so the rail's tools sit back as the spaces
+              not on screen do, and come up to the text colour on a fill under the pointer or the
+              keyboard. The accent's fill while current.
+            */
+            bg: expr`${active} ? 'accent' : 'transparent'`,
+            color: expr`${active} ? 'on-accent' : 'text-faint'`,
+            transition: 'color 200, background-color 200',
+            hoverProps: expr`${active} ? { bg: 'accent-hover', color: 'on-accent' } : { bg: 'item-hover', color: 'text' }`,
+            focusProps: expr`${active} ? { color: 'on-accent' } : { bg: 'item-hover', color: 'text' }`,
             activeProps: expr`${active} ? { bg: 'accent-active', color: 'on-accent' } : { bg: 'surface-active', color: 'text' }`,
           },
           children: [{ type: 'we-icon', props: { name: opts.icon ?? '', size: '1.25rem' } }],
@@ -832,8 +845,10 @@ function railTile(opts: RailItemOptions): SchemaNode {
       : [];
 
   /*
-    The row's own control, as a badge on the current tile's corner: a space's settings, reachable
-    from the tile of the space on screen. Only there, since another space's settings are that space's.
+    The row's own control, as a badge on the tile's corner: a space's settings. On any tile, while
+    the pointer or the keyboard is on it (the row's hover group), so every space's settings are one
+    press away and none are drawn at rest. Hidden rather than absent, so it is in place the moment
+    it is wanted; `visibility` keeps a hidden badge out of the tab order too.
   */
   const action = opts.action;
   const badge: SchemaNode[] = action
@@ -841,10 +856,18 @@ function railTile(opts: RailItemOptions): SchemaNode {
         {
           type: '$if',
           props: {
-            condition: active,
+            condition: true,
             then: {
               type: 'Column',
-              props: { position: 'absolute', right: '-5px', bottom: '-5px' },
+              props: {
+                position: 'absolute',
+                right: '-5px',
+                bottom: '-5px',
+                opacity: 0,
+                visibility: 'hidden',
+                transition: 'opacity 150, visibility 150',
+                groupHoverProps: { opacity: 1, visibility: 'visible' },
+              },
               children: [
                 {
                   type: 'we-tooltip',
@@ -854,19 +877,23 @@ function railTile(opts: RailItemOptions): SchemaNode {
                       type: 'we-button',
                       props: {
                         variant: 'bare',
-                        width: '18px',
-                        height: '18px',
+                        width: '20px',
+                        height: '20px',
                         p: '0',
                         r: 'pill',
                         ax: 'center',
                         ay: 'center',
-                        bg: 'accent',
-                        color: 'on-accent',
+                        // A small raised disc, ringed in the rail's colour so it reads against the tile.
+                        bg: 'surface-raised',
+                        color: 'text',
+                        border: '1px solid border',
                         ring: '0 0 0 2px var(--we-role-chrome)',
+                        shadow: 'sm',
+                        hoverProps: { color: 'accent-text' },
                         label: action.label,
                         onClick: action.onClick,
                       },
-                      children: [{ type: 'we-icon', props: { name: action.icon, size: '0.6875rem' } }],
+                      children: [{ type: 'we-icon', props: { name: action.icon, size: '0.75rem' } }],
                     },
                   ],
                 },
@@ -885,7 +912,8 @@ function railTile(opts: RailItemOptions): SchemaNode {
 
   return {
     type: 'Row',
-    props: { position: 'relative', width: '100%', ax: 'center' },
+    // A hover group: the pointer or the keyboard on the tile brings it up to full and shows its badge.
+    props: { position: 'relative', width: '100%', ax: 'center', hoverGroup: true },
     children: [...pill, faced],
   };
 }
