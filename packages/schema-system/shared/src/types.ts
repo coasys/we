@@ -822,7 +822,13 @@ export type QueryToken = {
      * Changing it re-asks the query, which is what tears the subscription down when a call ends.
      */
     subscribe?: SchemaProp;
-    /** Store path to the dataset handle (e.g. '$currentDataset', 'testStore.dataset'). */
+    /**
+     * Store path to the dataset handle (e.g. '$currentDataset', 'testStore.dataset'). A path to a
+     * list of datasets (`weApp.spaces.orderedDatasets`, every space the person is in) asks each the
+     * same question and answers with one list, ordered and limited as a whole, every row carrying the
+     * id of the dataset it came from as `$dataset`. A dataset that does not hold the record type
+     * answers with no rows.
+     */
     dataset?: string;
     /**
      * Run only while this expression is truthy. Until then the result is empty and `<name>Status`

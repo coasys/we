@@ -376,6 +376,7 @@ export const storeEntries: StoreEntry[] = [
       // none of which exist — so a schema reading them got undefined, and the validator confirmed
       // the wrong name while rejecting the right one.
       datasets: { type: 'array', properties: ['id', 'name', 'sharedUri', 'sharedId', 'handle'] },
+      orderedDatasets: { type: 'array', properties: ['id', 'name', 'sharedUri', 'sharedId', 'handle'] },
       currentDataset: { type: 'object', properties: ['id', 'name', 'sharedUri', 'sharedId', 'handle'] },
       currentDatasetEntities: { type: 'array' },
       systemDatasetUuids: { type: 'array' },
@@ -1699,6 +1700,8 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
   datasetStore: {
     state: {
       datasets: 'array of dataset handles (all joined datasets)',
+      orderedDatasets:
+        "the person's spaces as dataset handles, in their order, the app's own datasets left out. Name it as a $query's dataset ('weApp.spaces.orderedDatasets') to read across every space: each row then carries $dataset, the id of the space it came from (find(shell.spaces, { id: row.$dataset }))",
       currentDataset:
         "the shell's row for the dataset on screen, or null: its id is what shell.spaces rows are keyed by. Not the bare currentDataset, the backend's own handle, which has no fields to read",
       currentDatasetEntities:

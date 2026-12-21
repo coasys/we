@@ -1062,7 +1062,8 @@
       "kind": "state"
     },
     "datasetStore.orderedDatasets": {
-      "wiring": true
+      "group": "spaces",
+      "kind": "state"
     },
     "datasetStore.currentDataset": {
       "group": "content",

@@ -637,7 +637,9 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
   datasetStore: {
     // Every dataset held, so every space: `spaces`, as `shell.spaces` is.
     datasets: state('spaces'),
-    orderedDatasets: WIRING,
+    // The person's spaces in their order, system datasets left out: what a read across every space
+    // names as its `dataset` (`weApp.spaces.orderedDatasets`).
+    orderedDatasets: state('spaces'),
     /*
       The shell's own row for the space on screen, with its `id`: `weApp.spaces.currentDataset`. Not
       the host value `currentDataset` every template has, which is the backend's own handle and opaque
@@ -3010,6 +3012,7 @@ export const WE_APP_HOMES: Readonly<Record<string, Readonly<Record<string, reado
   'weApp.spaces': {
     datasetStore: [
       'datasets',
+      'orderedDatasets',
       'currentDataset',
       'currentDatasetEntities',
       'systemDatasetUuids',
