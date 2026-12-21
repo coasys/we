@@ -1,12 +1,12 @@
 /**
  * The studio's other previews: one of every control, the type ladder, and the sample space on a
  * phone. Each fills its box and is drawn in whatever theme that box wears; each painted part is
- * marked the way the sample space's are (`paints`), so clicking one says what paints it.
+ * marked the way the sample space's are (`data-paints`), so clicking one says what paints it.
  */
 import { Column, Grid, Row } from '@we/components/solid';
 import { For, type JSX } from 'solid-js';
 
-import { paints, SampleSpace } from './SampleSpace';
+import { SampleSpace } from './SampleSpace';
 
 function Block(props: { title: string; children: JSX.Element }) {
   return (
@@ -17,7 +17,8 @@ function Block(props: { title: string; children: JSX.Element }) {
       p="surface"
       gap="peers"
       width="100%"
-      {...paints('surface border', 'surface')}
+      attr:data-paints="surface border"
+      attr:data-corners="surface"
     >
       <we-text variant="overline" color="text-muted">
         {props.title}
@@ -36,20 +37,20 @@ const PEOPLE = [
 /** One of every control, in nine blocks. */
 export function ControlsSheet() {
   return (
-    <Column width="100%" height="100%" bg="page" color="text" p="500" overflow="auto" {...paints('page text')}>
+    <Column width="100%" height="100%" bg="page" color="text" p="500" overflow="auto" attr:data-paints="page text">
       <Grid columns={3} gap="group" width="100%">
         <Block title="Buttons">
           <Row gap="related" wrap ay="center">
-            <we-button variant="solid" size="sm" {...paints('accent onAccent', 'control')}>
+            <we-button variant="solid" size="sm" attr:data-paints="accent onAccent" attr:data-corners="control">
               Post
             </we-button>
-            <we-button variant="soft" size="sm" {...paints('accentSoft accentText', 'control')}>
+            <we-button variant="soft" size="sm" attr:data-paints="accentSoft accentText" attr:data-corners="control">
               Save draft
             </we-button>
-            <we-button variant="outline" size="sm" {...paints('borderStrong text', 'control')}>
+            <we-button variant="outline" size="sm" attr:data-paints="borderStrong text" attr:data-corners="control">
               Cancel
             </we-button>
-            <we-button variant="ghost" size="sm" {...paints('text surfaceHover', 'control')}>
+            <we-button variant="ghost" size="sm" attr:data-paints="text surfaceHover" attr:data-corners="control">
               Skip
             </we-button>
           </Row>
@@ -57,39 +58,62 @@ export function ControlsSheet() {
             <we-button variant="solid" size="sm" disabled>
               Disabled
             </we-button>
-            <we-button variant="outline" tone="danger" size="sm" {...paints('dangerText', 'control')}>
+            <we-button
+              variant="outline"
+              tone="danger"
+              size="sm"
+              attr:data-paints="dangerText"
+              attr:data-corners="control"
+            >
               Leave space
             </we-button>
-            <we-button variant="solid" size="sm" square label="Add" {...paints('accent onAccent', 'control')}>
+            <we-button
+              variant="solid"
+              size="sm"
+              square
+              label="Add"
+              attr:data-paints="accent onAccent"
+              attr:data-corners="control"
+            >
               <we-icon name="plus" />
             </we-button>
           </Row>
         </Block>
         <Block title="Fields">
-          <we-input value="Seed swap" size="sm" {...paints('fieldBorder text', 'input')} />
-          <we-input value="Winter plan" size="sm" {...paints('focus fieldBorderHover text', 'input')} />
-          <we-input placeholder="Search Elm Street…" size="sm" {...paints('placeholder fieldBorder', 'input')} />
+          <we-input value="Seed swap" size="sm" attr:data-paints="fieldBorder text" attr:data-corners="input" />
+          <we-input
+            value="Winter plan"
+            size="sm"
+            attr:data-paints="focus fieldBorderHover text"
+            attr:data-corners="input"
+          />
+          <we-input
+            placeholder="Search Elm Street…"
+            size="sm"
+            attr:data-paints="placeholder fieldBorder"
+            attr:data-corners="input"
+          />
         </Block>
         <Block title="Choices">
           <Row gap="related" ay="center" wrap>
-            <we-switch checked {...paints('accent controlSurface')} />
-            <we-switch {...paints('controlSurface')} />
-            <we-checkbox checked {...paints('accent onAccent text')}>
+            <we-switch checked attr:data-paints="accent controlSurface" />
+            <we-switch attr:data-paints="controlSurface" />
+            <we-checkbox checked attr:data-paints="accent onAccent text">
               Turn the compost
             </we-checkbox>
           </Row>
           <Row gap="related" ay="center">
-            <we-radio checked name="studio-often" {...paints('accent text')}>
+            <we-radio checked name="studio-often" attr:data-paints="accent text">
               Weekly
             </we-radio>
-            <we-radio name="studio-often" {...paints('fieldBorder text')}>
+            <we-radio name="studio-often" attr:data-paints="fieldBorder text">
               Monthly
             </we-radio>
           </Row>
-          <we-slider value={60} label="Amount" {...paints('accent controlSurface')} />
+          <we-slider value={60} label="Amount" attr:data-paints="accent controlSurface" />
         </Block>
         <Block title="Tabs and menus">
-          <we-tabs selectedKey="posts" {...paints('accentText border text')}>
+          <we-tabs selectedKey="posts" attr:data-paints="accentText border text">
             <we-tab size="sm">Posts</we-tab>
             <we-tab size="sm">Events</we-tab>
             <we-tab size="sm">Files</we-tab>
@@ -101,17 +125,18 @@ export function ControlsSheet() {
             p="100"
             gap="0"
             shadow="md"
-            {...paints('surfaceRaised border', 'surface')}
+            attr:data-paints="surfaceRaised border"
+            attr:data-corners="surface"
           >
             <we-menu-item>
               <we-icon name="pencil-simple" slot="start" />
               Edit
             </we-menu-item>
-            <we-menu-item selected {...paints('selected onSelected', 'item')}>
+            <we-menu-item selected attr:data-paints="selected onSelected" attr:data-corners="item">
               <we-icon name="push-pin" slot="start" />
               Pin to top
             </we-menu-item>
-            <we-menu-item tone="danger" {...paints('dangerText', 'item')}>
+            <we-menu-item tone="danger" attr:data-paints="dangerText" attr:data-corners="item">
               <we-icon name="trash" slot="start" />
               Delete
             </we-menu-item>
@@ -119,16 +144,16 @@ export function ControlsSheet() {
         </Block>
         <Block title="Tags and badges">
           <Row gap="related" wrap>
-            <we-badge tone="warning" size="sm" {...paints('warningSoft warningText', 'control')}>
+            <we-badge tone="warning" size="sm" attr:data-paints="warningSoft warningText" attr:data-corners="control">
               New
             </we-badge>
-            <we-badge tone="success" size="sm" {...paints('successSoft successText', 'control')}>
+            <we-badge tone="success" size="sm" attr:data-paints="successSoft successText" attr:data-corners="control">
               Done
             </we-badge>
-            <we-badge tone="accent" size="sm" {...paints('accentSoft accentText', 'control')}>
+            <we-badge tone="accent" size="sm" attr:data-paints="accentSoft accentText" attr:data-corners="control">
               Steward
             </we-badge>
-            <we-badge tone="danger" size="sm" {...paints('dangerSoft dangerText', 'control')}>
+            <we-badge tone="danger" size="sm" attr:data-paints="dangerSoft dangerText" attr:data-corners="control">
               Overdue
             </we-badge>
           </Row>
@@ -160,7 +185,8 @@ export function ControlsSheet() {
             r="surface"
             bg="surface-inverse"
             color="on-inverse"
-            {...paints('surfaceInverse onInverse onInverseMuted', 'surface')}
+            attr:data-paints="surfaceInverse onInverse onInverseMuted"
+            attr:data-corners="surface"
           >
             <we-icon name="check-circle" color="on-inverse" />
             <Column flex="1" gap="0">
@@ -175,7 +201,7 @@ export function ControlsSheet() {
               Undo
             </we-text>
           </Row>
-          <we-alert tone="warning" icon="warning" {...paints('warningSoft warningText')}>
+          <we-alert tone="warning" icon="warning" attr:data-paints="warningSoft warningText">
             The shed key moves to Tom on Sunday.
           </we-alert>
         </Block>
@@ -186,7 +212,8 @@ export function ControlsSheet() {
             r="surface"
             p="surface"
             gap="peers"
-            {...paints('surface border', 'surface')}
+            attr:data-paints="surface border"
+            attr:data-corners="surface"
           >
             <Row ay="center" gap="related">
               <Column
@@ -197,7 +224,8 @@ export function ControlsSheet() {
                 r="item"
                 bg="accent-soft"
                 gap="0"
-                {...paints('accentSoft accentText', 'item')}
+                attr:data-paints="accentSoft accentText"
+                attr:data-corners="item"
               >
                 <we-text fontSize="250" fontWeight="bold" color="accent-text">
                   14
@@ -230,7 +258,8 @@ export function ControlsSheet() {
                   p="200"
                   r="item"
                   bg={i() === 0 ? 'checked' : undefined}
-                  {...paints(i() === 0 ? 'checked onChecked' : 'text textMuted', 'item')}
+                  attr:data-paints={i() === 0 ? 'checked onChecked' : 'text textMuted'}
+                  attr:data-corners="item"
                 >
                   <we-avatar initials={initials} tone={tone} fill="vivid" size="sm" />
                   <Column flex="1" gap="0">
@@ -255,7 +284,8 @@ export function ControlsSheet() {
             p="surface"
             gap="peers"
             shadow="lg"
-            {...paints('surfaceRaised border shadowColor', 'surface')}
+            attr:data-paints="surfaceRaised border shadowColor"
+            attr:data-corners="surface"
           >
             <we-text fontSize="350" fontWeight="bold">
               Leave Elm Street?
@@ -267,7 +297,13 @@ export function ControlsSheet() {
               <we-button variant="ghost" size="sm">
                 Cancel
               </we-button>
-              <we-button variant="solid" tone="danger" size="sm" {...paints('danger onDanger', 'control')}>
+              <we-button
+                variant="solid"
+                tone="danger"
+                size="sm"
+                attr:data-paints="danger onDanger"
+                attr:data-corners="control"
+              >
                 Leave
               </we-button>
             </Row>
@@ -304,7 +340,7 @@ export function TypeSheet() {
       p="600"
       gap="group"
       overflow="auto"
-      {...paints('page text')}
+      attr:data-paints="page text"
     >
       <For each={LADDER}>
         {([name, variant, sample]) => (
@@ -314,7 +350,7 @@ export function TypeSheet() {
             width="100%"
             borderBottom="1px solid divider"
             pb="300"
-            {...paints('text divider')}
+            attr:data-paints="text divider"
           >
             <Column width="120px" flex="0 0 auto" gap="0">
               <we-text fontSize="200" color="text-muted">

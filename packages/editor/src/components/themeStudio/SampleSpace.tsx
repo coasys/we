@@ -9,13 +9,8 @@
 import { Column, Row } from '@we/components/solid';
 import { For, type JSX } from 'solid-js';
 
-/** The marks one painted part carries: the roles that paint it, and whose corners it has. */
-// `attr:` so the marks land as attributes on `we-*` elements too: Solid sets any other name on a
+// The marks are written `attr:data-paints` and `attr:data-corners`: Solid sets any other name on a
 // custom element as a property, which the inspector's `closest('[data-paints]')` cannot see.
-export const paints = (roles: string, corners?: string) => ({
-  'attr:data-paints': roles,
-  ...(corners ? { 'attr:data-corners': corners } : {}),
-});
 
 const NAV = [
   ['house', 'Home'],
@@ -46,7 +41,8 @@ function Post(props: {
       p="surface"
       gap="related"
       width="100%"
-      {...paints('surface border text', 'surface')}
+      attr:data-paints="surface border text"
+      attr:data-corners="surface"
     >
       <Row ay="center" gap="related" width="100%">
         <Avatar initials={props.initials} tone={props.tone} />
@@ -54,7 +50,7 @@ function Post(props: {
           <we-text fontSize="250" fontWeight="semibold" color="text">
             {props.name}
           </we-text>
-          <we-text fontSize="150" color="text-muted" {...paints('textMuted')}>
+          <we-text fontSize="150" color="text-muted" attr:data-paints="textMuted">
             {props.meta}
           </we-text>
         </Column>
@@ -80,7 +76,8 @@ function Event(props: { day: string; month: string; name: string; where: string 
         r="item"
         bg="accent-soft"
         color="accent-text"
-        {...paints('accentSoft accentText', 'item')}
+        attr:data-paints="accentSoft accentText"
+        attr:data-corners="item"
       >
         <we-text fontSize="250" fontWeight="bold" color="accent-text">
           {props.day}
@@ -110,7 +107,8 @@ function Card(props: { title: string; children: JSX.Element }) {
       p="surface"
       gap="peers"
       width="100%"
-      {...paints('surface border', 'surface')}
+      attr:data-paints="surface border"
+      attr:data-corners="surface"
     >
       <we-text variant="overline" color="text-muted">
         {props.title}
@@ -129,7 +127,7 @@ export function SampleSpace(props: {
 }) {
   const week = () => props.compact && props.view === 'week';
   return (
-    <Row width="100%" height="100%" bg="page" color="text" overflow="hidden" {...paints('page text')}>
+    <Row width="100%" height="100%" bg="page" color="text" overflow="hidden" attr:data-paints="page text">
       {/* The space's own sidebar. */}
       <Column
         width="200px"
@@ -140,7 +138,7 @@ export function SampleSpace(props: {
         p="300"
         gap="peers"
         display={props.compact ? 'none' : undefined}
-        {...paints('chrome border')}
+        attr:data-paints="chrome border"
       >
         <Row ay="center" gap="related" p="100">
           <Column
@@ -151,7 +149,8 @@ export function SampleSpace(props: {
             r="item"
             bg="accent"
             color="on-accent"
-            {...paints('accent onAccent', 'item')}
+            attr:data-paints="accent onAccent"
+            attr:data-corners="item"
           >
             <we-text fontWeight="bold" color="on-accent">
               E
@@ -177,13 +176,16 @@ export function SampleSpace(props: {
                 r="item"
                 bg={i() === 0 ? 'selected' : undefined}
                 color={i() === 0 ? 'on-selected' : 'text-muted'}
-                {...paints(i() === 0 ? 'selected onSelected' : 'textMuted itemHover', 'item')}
+                attr:data-paints={i() === 0 ? 'selected onSelected' : 'textMuted itemHover'}
+                attr:data-corners="item"
               >
                 <we-icon name={icon} size="sm" />
                 <we-text flex="1" fontSize="200" prop:fontWeight={i() === 0 ? 'semibold' : 'regular'}>
                   {label}
                 </we-text>
-                {i() === 1 ? <Column width="7px" height="7px" r="full" bg="warning" {...paints('warning')} /> : null}
+                {i() === 1 ? (
+                  <Column width="7px" height="7px" r="full" bg="warning" attr:data-paints="warning" />
+                ) : null}
               </Row>
             )}
           </For>
@@ -208,10 +210,10 @@ export function SampleSpace(props: {
         display={week() ? 'none' : undefined}
       >
         <Column gap="lines">
-          <we-text fontSize="600" fontWeight="bold" color="text" {...paints('text')}>
+          <we-text fontSize="600" fontWeight="bold" color="text" attr:data-paints="text">
             This week on Elm Street
           </we-text>
-          <we-text fontSize="250" color="text-muted" {...paints('textMuted')}>
+          <we-text fontSize="250" color="text-muted" attr:data-paints="textMuted">
             Seed swap on Saturday, and the new beds are in.
           </we-text>
         </Column>
@@ -224,13 +226,14 @@ export function SampleSpace(props: {
           bg="surface-sunken"
           border="1px solid field-border"
           width="100%"
-          {...paints('surfaceSunken fieldBorder placeholder', 'input')}
+          attr:data-paints="surfaceSunken fieldBorder placeholder"
+          attr:data-corners="input"
         >
           <Avatar initials="IO" tone="teal" />
           <we-text flex="1" fontSize="250" color="placeholder">
             Share something…
           </we-text>
-          <we-button variant="solid" size="sm" {...paints('accent onAccent', 'control')}>
+          <we-button variant="solid" size="sm" attr:data-paints="accent onAccent" attr:data-corners="control">
             Post
           </we-button>
         </Row>
@@ -240,13 +243,13 @@ export function SampleSpace(props: {
           name="Maya Adeyemi"
           meta="2 hours ago · Gardening"
           badge={
-            <we-badge tone="warning" size="sm" {...paints('warningSoft warningText', 'control')}>
+            <we-badge tone="warning" size="sm" attr:data-paints="warningSoft warningText" attr:data-corners="control">
               New
             </we-badge>
           }
           foot={
             <Row ay="center" gap="related">
-              <we-text fontSize="200" fontWeight="semibold" color="accent-text" {...paints('accentText')}>
+              <we-text fontSize="200" fontWeight="semibold" color="accent-text" attr:data-paints="accentText">
                 #harvest
               </we-text>
               <Row ay="center" gap="tight" color="text-muted">
@@ -268,7 +271,7 @@ export function SampleSpace(props: {
           name="Tom Kerr"
           meta="Yesterday · Notices"
           badge={
-            <we-badge tone="success" size="sm" {...paints('successSoft successText', 'control')}>
+            <we-badge tone="success" size="sm" attr:data-paints="successSoft successText" attr:data-corners="control">
               Done
             </we-badge>
           }
@@ -289,15 +292,21 @@ export function SampleSpace(props: {
         <Card title="Coming up">
           <Event day="14" month="DEC" name="Seed swap" where="Sat · Community hall" />
           <Event day="21" month="DEC" name="Winter planting" where="Sun · East beds" />
-          <we-button variant="outline" size="sm" width="100%" {...paints('borderStrong text', 'control')}>
+          <we-button
+            variant="outline"
+            size="sm"
+            width="100%"
+            attr:data-paints="borderStrong text"
+            attr:data-corners="control"
+          >
             See all events
           </we-button>
         </Card>
         <Card title="Jobs this week">
-          <we-checkbox checked {...paints('accent onAccent text')}>
+          <we-checkbox checked attr:data-paints="accent onAccent text">
             Turn the compost
           </we-checkbox>
-          <we-checkbox {...paints('fieldBorder text')}>Fix the shed door</we-checkbox>
+          <we-checkbox attr:data-paints="fieldBorder text">Fix the shed door</we-checkbox>
         </Card>
       </Column>
     </Row>
