@@ -1837,6 +1837,41 @@ function applyComponentStateTheme(
  * @param chosenState Which keys that look reads: `selected`, or `checked` for a row that is ticked rather
  * than chosen.
  */
+/**
+ * The props that say one thing between them: an author who sets one of a family at rest has said
+ * what that family is, and a default state must not say otherwise for any of it.
+ */
+const PROP_FAMILIES: readonly (readonly string[])[] = [
+  ['border', 'borderColor', 'borderWidth', 'borderTop', 'borderRight', 'borderBottom', 'borderLeft'],
+  ['bg', 'bgImage'],
+];
+const familyOf = (key: string) => PROP_FAMILIES.find((family) => family.includes(key)) ?? [key];
+
+/**
+ * A component's default state, less what the author turned off at rest.
+ *
+ * A field's default `hoverProps` gives it a fill and a 1px border. An author who drew a field with
+ * no border and no fill (Hollyhock's composer: `border: 'none'`, `bg: 'transparent'`) still got
+ * both under the pointer: the box grew by the border, the words moved, and the border faded in from
+ * the text colour. A default state is the component's idea of its states for its own look; where the
+ * author has replaced the look at rest, it drops what it would have said about that, and keeps the
+ * rest (a focus ring that does not move anything, say). An author's own state bag is theirs and is
+ * left alone.
+ */
+function defaultStateLessRest(
+  stateProps: Partial<DesignSystemProps> | undefined,
+  bag: string,
+  rawExplicitProps: Partial<DesignSystemProps> | undefined,
+): Partial<DesignSystemProps> | undefined {
+  if (!stateProps || !rawExplicitProps || (rawExplicitProps as Record<string, unknown>)[bag] !== undefined)
+    return stateProps;
+  const rest = rawExplicitProps as Record<string, unknown>;
+  const kept = Object.entries(stateProps).filter(([key]) => !familyOf(key).some((k) => rest[k] !== undefined));
+  return kept.length === Object.keys(stateProps).length
+    ? stateProps
+    : (Object.fromEntries(kept) as Partial<DesignSystemProps>);
+}
+
 export function updateAllCustomVars(
   el: HTMLElement,
   componentName: string,
@@ -1854,7 +1889,11 @@ export function updateAllCustomVars(
   applyInlineStyles(el, props.styles);
   let hasState = false;
   ELEMENT_STATES.forEach((state) => {
-    const stateProps = props[`${state}Props`] ?? (state === 'current' && props.current ? CURRENT_LOOK : undefined);
+    const stateProps = defaultStateLessRest(
+      props[`${state}Props`] ?? (state === 'current' && props.current ? CURRENT_LOOK : undefined),
+      `${state}Props`,
+      rawExplicitProps,
+    );
     const given = state === 'disabled' ? withDisabledBorder(el, props, stateProps) : stateProps;
     // State props are always treated as explicit — no DEFAULT_PROPS fill state blocks.
     if (given && typeof given === 'object') {

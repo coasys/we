@@ -210,6 +210,23 @@ describe('a state changes only what it names', () => {
     expect(await read('flex-at-sm', 'display')).toBe('flex');
   });
 
+  it('leaves a field the author drew without a border or fill as it is, under the pointer and in focus', async () => {
+    // Hollyhock's composer: a textarea with no border and no fill grew by the default hover's 1px
+    // border, moving its words, and the border faded in from the text colour.
+    await mount('bare-field', 'we-textarea', { props: { border: 'none', bg: 'transparent' }, text: '' });
+    const rest = await page.evaluate(() => window.harness.box('bare-field'));
+    await hover('bare-field');
+    const seen = await page.evaluate(() => window.harness.sample('bare-field', 'border-top-width'));
+    expect(seen).toEqual(['0px']);
+    expect(await read('bare-field', 'background-color')).toBe('rgba(0, 0, 0, 0)');
+    const hovered = await page.evaluate(() => window.harness.box('bare-field'));
+    expect(hovered.height).toBe(rest.height);
+    await page.evaluate(() => window.harness.focus('bare-field'));
+    await page.evaluate(() => window.harness.frames());
+    expect(await read('bare-field', 'border-top-width')).toBe('0px');
+    await leave();
+  });
+
   it("does not undo the component's own hover style", async () => {
     // `we-link` thickens its underline on hover in its own CSS. The DS hover rule used to reset it.
     await mount('link', 'we-link', { attrs: { href: '#' }, text: 'A link' });
