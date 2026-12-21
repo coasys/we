@@ -33,7 +33,7 @@ describe('sharingPickerOptions', () => {
     expect(server.description).toMatch(/encrypted/);
   });
 
-  it('offers a server option’s servers by host, default first, then a custom one', () => {
+  it('offers a server option’s servers by host, the deployment’s first, then a custom one', () => {
     const [p2p, server] = sharingPickerOptions([P2P, SERVER]);
 
     expect(server.servers).toEqual([

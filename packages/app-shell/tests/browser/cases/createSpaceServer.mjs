@@ -20,8 +20,8 @@ export async function check({ click, count, type, hover, screenshot }) {
   // A new space starts shared, syncing through the server link language's default server.
   if (!(await count('text=Shareable space'))) problems.push('a new space does not start shared');
   if (!(await count('text=Link server'))) problems.push('a new space does not start on the server link language');
-  if (!(await count('we-select:has-text("link.ad4m.dev")')))
-    problems.push('the link server picker does not show the default, link.ad4m.dev');
+  if (!(await count('we-select:has-text("links.example.org")')))
+    problems.push('the link server picker does not show the deployment’s server, links.example.org');
   await show('Not shown in global discovery');
   await screenshot('create-space-server-default');
 
@@ -35,8 +35,8 @@ export async function check({ click, count, type, hover, screenshot }) {
   await click('[role="option"]:has-text("Server")');
   if (!(await count('text=Link server'))) problems.push('a server-synced space is not asked which server');
 
-  await click('we-select:has-text("link.ad4m.dev")');
-  for (const choice of ['link.ad4m.dev', 'link-staging.coasys.app', 'Custom…']) {
+  await click('we-select:has-text("links.example.org")');
+  for (const choice of ['links.example.org', 'link-staging.coasys.app', 'Custom…']) {
     if (!(await count(`[role="option"]:has-text("${choice}")`)))
       problems.push(`the server picker does not offer ${choice}`);
   }
