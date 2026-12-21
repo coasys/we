@@ -595,6 +595,7 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
     reactivity,
     // The app in use decides first (Coasys's says no), then the deployment; WE's says nothing, and so offers it.
     offered: () => assistantOffered(templateStore.appTemplate().meta, getSeed().host?.ui?.assistant),
+    overlayUp: () => shellStore.activeView() !== '',
     timers: platform.timers,
     space: {
       dataset: () => {

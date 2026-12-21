@@ -339,6 +339,11 @@ export interface AssistantStoreDeps {
    * and not when asked. Read live, since the person can change app without reloading.
    */
   offered?: () => boolean;
+  /**
+   * Whether a shell page (Library, Settings, Messages…) is over the space. A new space's assistant is
+   * drawn over the space, centred, which a page covers; beside a page it docks at its edge instead.
+   */
+  overlayUp?: () => boolean;
   /** The platform's timers: how long a spotlight waits to be found, and the pause after speech. */
   timers: Pick<PlatformTimers, 'setTimeout' | 'clearTimeout'>;
   space: AssistantSpaceContext;
@@ -533,7 +538,7 @@ export function createAssistantStore(deps: AssistantStoreDeps): AssistantStore {
     else closed[at] = true;
     setClosedOn(closed);
   };
-  const centred = () => open() && space.isNew();
+  const centred = () => open() && space.isNew() && !deps.overlayUp?.();
 
   // ── Places ─────────────────────────────────────────────────────────────────
 

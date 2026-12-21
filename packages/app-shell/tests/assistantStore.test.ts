@@ -277,6 +277,17 @@ describe.each(reactivityPorts)('assistantStore, under %s', (_name, makePort) => 
     expect(store.assistantCentred()).toBe(false);
     expect(store.assistantEdge()).toBe('right');
   });
+  it('docks beside a shell page over a new space, rather than centred under it', async () => {
+    const [overlay, setOverlay] = port.signal(false);
+    const store = mount({ isNew: () => true, deps: { overlayUp: overlay } });
+    await Promise.resolve();
+    expect(store.assistantCentred()).toBe(true);
+    setOverlay(true);
+    expect(store.assistantCentred()).toBe(false);
+    expect(store.assistantEdge()).toBe('right');
+    setOverlay(false);
+    expect(store.assistantCentred()).toBe(true);
+  });
   it('never opens where the deployment does not offer it, not even over a new space', async () => {
     const store = mount({ isNew: () => true, deps: { offered: () => false } });
     await Promise.resolve();
