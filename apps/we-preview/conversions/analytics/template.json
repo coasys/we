@@ -1,0 +1,1932 @@
+{
+  "id": "conversion-analytics",
+  "type": "Row",
+  "props": {
+    "height": "100vh",
+    "overflow": "hidden",
+    "bg": "page"
+  },
+  "children": [
+    {
+      "type": "Column",
+      "props": {
+        "width": "224px",
+        "flexShrink": "0",
+        "bg": "chrome",
+        "borderRight": "1px solid border",
+        "p": "bar",
+        "gap": "100"
+      },
+      "children": [
+        {
+          "type": "Row",
+          "props": {
+            "ay": "center",
+            "gap": "related",
+            "px": "200",
+            "pb": "500"
+          },
+          "children": [
+            {
+              "type": "Column",
+              "props": {
+                "width": "26px",
+                "height": "26px",
+                "r": "350",
+                "bg": "gradient-accent"
+              }
+            },
+            {
+              "type": "we-text",
+              "props": {
+                "variant": "heading-md"
+              },
+              "children": ["Northwind"]
+            }
+          ]
+        },
+        {
+          "type": "we-menu-item",
+          "props": {
+            "selected": true
+          },
+          "children": [
+            {
+              "type": "we-shape",
+              "props": {
+                "color": "currentColor",
+                "viewBox": "0 0 16 16",
+                "width": "16px",
+                "height": "16px",
+                "marks": [
+                  {
+                    "x": 2,
+                    "y": 2,
+                    "width": 5,
+                    "height": 5,
+                    "stroke": "currentColor",
+                    "strokeWidth": 1.6,
+                    "fill": "none"
+                  },
+                  {
+                    "x": 9,
+                    "y": 2,
+                    "width": 5,
+                    "height": 5,
+                    "stroke": "currentColor",
+                    "strokeWidth": 1.6,
+                    "fill": "none"
+                  },
+                  {
+                    "x": 2,
+                    "y": 9,
+                    "width": 5,
+                    "height": 5,
+                    "stroke": "currentColor",
+                    "strokeWidth": 1.6,
+                    "fill": "none"
+                  },
+                  {
+                    "x": 9,
+                    "y": 9,
+                    "width": 5,
+                    "height": 5,
+                    "stroke": "currentColor",
+                    "strokeWidth": 1.6,
+                    "fill": "none"
+                  }
+                ]
+              },
+              "slot": "start"
+            },
+            "Overview"
+          ]
+        },
+        {
+          "type": "we-menu-item",
+          "props": {},
+          "children": [
+            {
+              "type": "we-shape",
+              "props": {
+                "color": "currentColor",
+                "viewBox": "0 0 16 16",
+                "width": "16px",
+                "height": "16px",
+                "marks": [
+                  {
+                    "d": "M2 13l4-5 3 3 5-7",
+                    "stroke": "currentColor",
+                    "strokeWidth": 1.6,
+                    "fill": "none"
+                  }
+                ]
+              },
+              "slot": "start"
+            },
+            "Revenue"
+          ]
+        },
+        {
+          "type": "we-menu-item",
+          "props": {},
+          "children": [
+            {
+              "type": "we-shape",
+              "props": {
+                "color": "currentColor",
+                "viewBox": "0 0 16 16",
+                "width": "16px",
+                "height": "16px",
+                "marks": [
+                  {
+                    "cx": 8,
+                    "cy": 5,
+                    "r": 3,
+                    "stroke": "currentColor",
+                    "strokeWidth": 1.6,
+                    "fill": "none"
+                  },
+                  {
+                    "d": "M2 14c1-4 11-4 12 0",
+                    "stroke": "currentColor",
+                    "strokeWidth": 1.6,
+                    "fill": "none"
+                  }
+                ]
+              },
+              "slot": "start"
+            },
+            "Customers"
+          ]
+        },
+        {
+          "type": "we-menu-item",
+          "props": {},
+          "children": [
+            {
+              "type": "we-shape",
+              "props": {
+                "color": "currentColor",
+                "viewBox": "0 0 16 16",
+                "width": "16px",
+                "height": "16px",
+                "marks": [
+                  {
+                    "d": "M2 4h12M2 8h12M2 12h8",
+                    "stroke": "currentColor",
+                    "strokeWidth": 1.6,
+                    "fill": "none"
+                  }
+                ]
+              },
+              "slot": "start"
+            },
+            "Funnels"
+          ]
+        },
+        {
+          "type": "we-menu-item",
+          "props": {},
+          "children": [
+            {
+              "type": "we-shape",
+              "props": {
+                "color": "currentColor",
+                "viewBox": "0 0 16 16",
+                "width": "16px",
+                "height": "16px",
+                "marks": [
+                  {
+                    "cx": 8,
+                    "cy": 8,
+                    "r": 6,
+                    "stroke": "currentColor",
+                    "strokeWidth": 1.6,
+                    "fill": "none"
+                  },
+                  {
+                    "d": "M8 4v4l3 2",
+                    "stroke": "currentColor",
+                    "strokeWidth": 1.6,
+                    "fill": "none"
+                  }
+                ]
+              },
+              "slot": "start"
+            },
+            "Retention"
+          ]
+        },
+        {
+          "type": "we-text",
+          "props": {
+            "variant": "overline",
+            "px": "250",
+            "pt": "450",
+            "pb": "150"
+          },
+          "children": ["Workspace"]
+        },
+        {
+          "type": "we-menu-item",
+          "props": {},
+          "children": [
+            {
+              "type": "we-shape",
+              "props": {
+                "color": "currentColor",
+                "viewBox": "0 0 16 16",
+                "width": "16px",
+                "height": "16px",
+                "marks": [
+                  {
+                    "d": "M3 2h10v12H3z",
+                    "stroke": "currentColor",
+                    "strokeWidth": 1.6,
+                    "fill": "none"
+                  }
+                ]
+              },
+              "slot": "start"
+            },
+            "Reports"
+          ]
+        },
+        {
+          "type": "we-menu-item",
+          "props": {},
+          "children": [
+            {
+              "type": "we-shape",
+              "props": {
+                "color": "currentColor",
+                "viewBox": "0 0 16 16",
+                "width": "16px",
+                "height": "16px",
+                "marks": [
+                  {
+                    "d": "M8 2v12M2 8h12",
+                    "stroke": "currentColor",
+                    "strokeWidth": 1.6,
+                    "fill": "none"
+                  }
+                ]
+              },
+              "slot": "start"
+            },
+            "Alerts"
+          ]
+        },
+        {
+          "type": "we-menu-item",
+          "props": {},
+          "children": [
+            {
+              "type": "we-shape",
+              "props": {
+                "color": "currentColor",
+                "viewBox": "0 0 16 16",
+                "width": "16px",
+                "height": "16px",
+                "marks": [
+                  {
+                    "cx": 8,
+                    "cy": 8,
+                    "r": 2,
+                    "stroke": "currentColor",
+                    "strokeWidth": 1.6,
+                    "fill": "none"
+                  },
+                  {
+                    "d": "M8 1v3M8 12v3M1 8h3M12 8h3",
+                    "stroke": "currentColor",
+                    "strokeWidth": 1.6,
+                    "fill": "none"
+                  }
+                ]
+              },
+              "slot": "start"
+            },
+            "Settings"
+          ]
+        },
+        {
+          "type": "Row",
+          "props": {
+            "mt": "auto",
+            "ay": "center",
+            "gap": "related",
+            "p": "250",
+            "borderTop": "1px solid border"
+          },
+          "children": [
+            {
+              "type": "we-avatar",
+              "props": {
+                "initials": "Maya Reyes",
+                "size": "sm"
+              }
+            },
+            {
+              "type": "Column",
+              "props": {},
+              "children": [
+                {
+                  "type": "we-text",
+                  "props": {
+                    "variant": "title"
+                  },
+                  "children": ["Maya Reyes"]
+                },
+                {
+                  "type": "we-text",
+                  "props": {
+                    "variant": "caption"
+                  },
+                  "children": ["Growth lead"]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "Column",
+      "props": {
+        "flex": "1",
+        "minWidth": "0",
+        "px": "gutter",
+        "py": "500",
+        "gap": "region"
+      },
+      "children": [
+        {
+          "type": "Row",
+          "props": {
+            "ax": "between",
+            "ay": "center"
+          },
+          "children": [
+            {
+              "type": "Column",
+              "props": {
+                "gap": "lines"
+              },
+              "children": [
+                {
+                  "type": "we-text",
+                  "props": {
+                    "tag": "h1",
+                    "variant": "heading-lg"
+                  },
+                  "children": ["Overview"]
+                },
+                {
+                  "type": "we-text",
+                  "props": {
+                    "color": "text-faint"
+                  },
+                  "children": ["Mar 1 – Mar 30, 2026 · compared with previous 30 days"]
+                }
+              ]
+            },
+            {
+              "type": "Row",
+              "props": {
+                "gap": "peers"
+              },
+              "children": [
+                {
+                  "type": "we-button",
+                  "props": {
+                    "variant": "outline"
+                  },
+                  "children": ["Last 30 days ▾"]
+                },
+                {
+                  "type": "we-button",
+                  "props": {
+                    "variant": "outline"
+                  },
+                  "children": ["All regions ▾"]
+                },
+                {
+                  "type": "we-button",
+                  "props": {
+                    "variant": "solid"
+                  },
+                  "children": ["Export"]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "Grid",
+          "props": {
+            "gridColumns": "repeat(4, 1fr)",
+            "gap": "group"
+          },
+          "children": [
+            {
+              "type": "Card",
+              "props": {
+                "gap": "0"
+              },
+              "children": [
+                {
+                  "type": "we-text",
+                  "props": {},
+                  "children": [
+                    {
+                      "type": "we-text",
+                      "props": {
+                        "variant": "label",
+                        "inline": true
+                      },
+                      "children": ["Net revenue"]
+                    }
+                  ]
+                },
+                {
+                  "type": "we-text",
+                  "props": {
+                    "variant": "heading-xl",
+                    "mt": "100",
+                    "mb": "50",
+                    "fontVariantNumeric": "tabular-nums"
+                  },
+                  "children": ["$482,910"]
+                },
+                {
+                  "type": "we-text",
+                  "props": {
+                    "fontSize": "100",
+                    "fontWeight": "semibold",
+                    "color": "success-text"
+                  },
+                  "children": [
+                    "▲ 12.4% ",
+                    {
+                      "type": "we-text",
+                      "props": {
+                        "color": "text-faint",
+                        "fontWeight": "regular",
+                        "inline": true
+                      },
+                      "children": ["vs $429.6k"]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "Card",
+              "props": {
+                "gap": "0"
+              },
+              "children": [
+                {
+                  "type": "we-text",
+                  "props": {},
+                  "children": [
+                    {
+                      "type": "we-text",
+                      "props": {
+                        "variant": "label",
+                        "inline": true
+                      },
+                      "children": ["Active accounts"]
+                    }
+                  ]
+                },
+                {
+                  "type": "we-text",
+                  "props": {
+                    "variant": "heading-xl",
+                    "mt": "100",
+                    "mb": "50",
+                    "fontVariantNumeric": "tabular-nums"
+                  },
+                  "children": ["18,274"]
+                },
+                {
+                  "type": "we-text",
+                  "props": {
+                    "fontSize": "100",
+                    "fontWeight": "semibold",
+                    "color": "success-text"
+                  },
+                  "children": [
+                    "▲ 3.1% ",
+                    {
+                      "type": "we-text",
+                      "props": {
+                        "color": "text-faint",
+                        "fontWeight": "regular",
+                        "inline": true
+                      },
+                      "children": ["vs 17.7k"]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "Card",
+              "props": {
+                "gap": "0"
+              },
+              "children": [
+                {
+                  "type": "we-text",
+                  "props": {},
+                  "children": [
+                    {
+                      "type": "we-text",
+                      "props": {
+                        "variant": "label",
+                        "inline": true
+                      },
+                      "children": ["Conversion rate"]
+                    }
+                  ]
+                },
+                {
+                  "type": "we-text",
+                  "props": {
+                    "variant": "heading-xl",
+                    "mt": "100",
+                    "mb": "50",
+                    "fontVariantNumeric": "tabular-nums"
+                  },
+                  "children": ["4.82%"]
+                },
+                {
+                  "type": "we-text",
+                  "props": {
+                    "fontSize": "100",
+                    "fontWeight": "semibold",
+                    "color": "danger-text"
+                  },
+                  "children": [
+                    "▼ 0.6% ",
+                    {
+                      "type": "we-text",
+                      "props": {
+                        "color": "text-faint",
+                        "fontWeight": "regular",
+                        "inline": true
+                      },
+                      "children": ["vs 5.42%"]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "Card",
+              "props": {
+                "gap": "0"
+              },
+              "children": [
+                {
+                  "type": "we-text",
+                  "props": {},
+                  "children": [
+                    {
+                      "type": "we-text",
+                      "props": {
+                        "variant": "label",
+                        "inline": true
+                      },
+                      "children": ["Churn"]
+                    }
+                  ]
+                },
+                {
+                  "type": "we-text",
+                  "props": {
+                    "variant": "heading-xl",
+                    "mt": "100",
+                    "mb": "50",
+                    "fontVariantNumeric": "tabular-nums"
+                  },
+                  "children": ["1.9%"]
+                },
+                {
+                  "type": "we-text",
+                  "props": {
+                    "fontSize": "100",
+                    "fontWeight": "semibold",
+                    "color": "success-text"
+                  },
+                  "children": [
+                    "▼ 0.3% ",
+                    {
+                      "type": "we-text",
+                      "props": {
+                        "color": "text-faint",
+                        "fontWeight": "regular",
+                        "inline": true
+                      },
+                      "children": ["vs 2.2%"]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "Grid",
+          "props": {
+            "gridColumns": "minmax(0, 1.7fr) minmax(0, 1fr)",
+            "gap": "group"
+          },
+          "children": [
+            {
+              "type": "Card",
+              "props": {},
+              "children": [
+                {
+                  "type": "Row",
+                  "props": {
+                    "ax": "between"
+                  },
+                  "children": [
+                    {
+                      "type": "we-text",
+                      "props": {
+                        "tag": "h2",
+                        "variant": "heading-sm"
+                      },
+                      "children": ["Revenue & sessions"]
+                    },
+                    {
+                      "type": "Row",
+                      "props": {
+                        "gap": "350"
+                      },
+                      "children": [
+                        {
+                          "type": "Row",
+                          "props": {
+                            "ay": "baseline",
+                            "gap": "tight"
+                          },
+                          "children": [
+                            {
+                              "type": "Column",
+                              "props": {
+                                "width": "8px",
+                                "height": "8px",
+                                "r": "100",
+                                "bg": "teal"
+                              }
+                            },
+                            {
+                              "type": "we-text",
+                              "props": {
+                                "variant": "caption",
+                                "color": "text-muted",
+                                "fontWeight": "semibold"
+                              },
+                              "children": ["Revenue"]
+                            }
+                          ]
+                        },
+                        {
+                          "type": "Row",
+                          "props": {
+                            "ay": "baseline",
+                            "gap": "tight"
+                          },
+                          "children": [
+                            {
+                              "type": "Column",
+                              "props": {
+                                "width": "8px",
+                                "height": "8px",
+                                "r": "100",
+                                "bg": "purple"
+                              }
+                            },
+                            {
+                              "type": "we-text",
+                              "props": {
+                                "variant": "caption",
+                                "color": "text-muted",
+                                "fontWeight": "semibold"
+                              },
+                              "children": ["Trials"]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "Column",
+                  "props": {
+                    "display": "block"
+                  },
+                  "children": [
+                    {
+                      "type": "Canvas",
+                      "props": {
+                        "artboard": {
+                          "width": 760,
+                          "height": 230
+                        },
+                        "fit": "stretch",
+                        "height": "230px",
+                        "display": "inline-block",
+                        "width": "100%"
+                      },
+                      "children": [
+                        {
+                          "type": "we-shape",
+                          "props": {
+                            "viewBox": "0 0 760 230",
+                            "fit": "stretch",
+                            "width": "760px",
+                            "height": "230px",
+                            "marks": [
+                              {
+                                "d": "M0 20H760M0 70H760M0 120H760M0 170H760M0 215H760",
+                                "stroke": "border"
+                              }
+                            ],
+                            "position": "absolute",
+                            "top": "0",
+                            "left": "0"
+                          }
+                        },
+                        {
+                          "type": "we-text",
+                          "props": {
+                            "fontSize": "50",
+                            "color": "text-faint",
+                            "x": 2,
+                            "y": 5,
+                            "whiteSpace": "nowrap",
+                            "position": "absolute",
+                            "top": "0",
+                            "left": "0"
+                          },
+                          "children": ["$24k"]
+                        },
+                        {
+                          "type": "we-text",
+                          "props": {
+                            "fontSize": "50",
+                            "color": "text-faint",
+                            "x": 2,
+                            "y": 55,
+                            "whiteSpace": "nowrap",
+                            "position": "absolute",
+                            "top": "0",
+                            "left": "0"
+                          },
+                          "children": ["$18k"]
+                        },
+                        {
+                          "type": "we-text",
+                          "props": {
+                            "fontSize": "50",
+                            "color": "text-faint",
+                            "x": 2,
+                            "y": 105,
+                            "whiteSpace": "nowrap",
+                            "position": "absolute",
+                            "top": "0",
+                            "left": "0"
+                          },
+                          "children": ["$12k"]
+                        },
+                        {
+                          "type": "we-text",
+                          "props": {
+                            "fontSize": "50",
+                            "color": "text-faint",
+                            "x": 2,
+                            "y": 155,
+                            "whiteSpace": "nowrap",
+                            "position": "absolute",
+                            "top": "0",
+                            "left": "0"
+                          },
+                          "children": ["$6k"]
+                        },
+                        {
+                          "type": "Column",
+                          "props": {
+                            "x": 0,
+                            "y": 30,
+                            "width": "760px",
+                            "height": "185px",
+                            "clip": "path('M 0 120 L 50 110 L 100 118 L 150 88 L 200 96 L 250 68 L 300 74 L 350 54 L 400 62 L 450 36 L 500 48 L 550 22 L 600 30 L 650 10 L 700 18 L 760 0 V 185 H 0 Z')",
+                            "bgImage": "linear-gradient(to bottom, color-mix(in oklch, accent 40%, transparent), color-mix(in oklch, accent 0%, transparent))",
+                            "position": "absolute",
+                            "top": "0",
+                            "left": "0"
+                          }
+                        },
+                        {
+                          "type": "we-shape",
+                          "props": {
+                            "viewBox": "0 0 760 230",
+                            "fit": "stretch",
+                            "width": "760px",
+                            "height": "230px",
+                            "marks": [
+                              {
+                                "d": "M0 150L50 140L100 148L150 118L200 126L250 98L300 104L350 84L400 92L450 66L500 78L550 52L600 60L650 40L700 48L760 30",
+                                "stroke": "teal",
+                                "strokeWidth": 2
+                              },
+                              {
+                                "d": "M0 185L60 180L120 176L180 168L240 172L300 158L360 160L420 150L480 154L540 142L600 146L660 132L760 124",
+                                "stroke": "purple",
+                                "strokeWidth": 2,
+                                "dash": "5 4"
+                              },
+                              {
+                                "cx": 760,
+                                "cy": 30,
+                                "r": 4,
+                                "fill": "teal"
+                              }
+                            ],
+                            "position": "absolute",
+                            "top": "0",
+                            "left": "0"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "Card",
+              "props": {},
+              "children": [
+                {
+                  "type": "Row",
+                  "props": {
+                    "ax": "between"
+                  },
+                  "children": [
+                    {
+                      "type": "we-text",
+                      "props": {
+                        "tag": "h2",
+                        "variant": "heading-sm"
+                      },
+                      "children": ["Signups by channel"]
+                    },
+                    {
+                      "type": "we-text",
+                      "props": {
+                        "variant": "caption"
+                      },
+                      "children": ["thousands"]
+                    }
+                  ]
+                },
+                {
+                  "type": "Column",
+                  "props": {
+                    "display": "block"
+                  },
+                  "children": [
+                    {
+                      "type": "Canvas",
+                      "props": {
+                        "artboard": {
+                          "width": 400,
+                          "height": 230
+                        },
+                        "fit": "contain",
+                        "height": "230px",
+                        "display": "inline-block",
+                        "width": "100%"
+                      },
+                      "children": [
+                        {
+                          "type": "we-shape",
+                          "props": {
+                            "viewBox": "0 0 400 230",
+                            "width": "400px",
+                            "height": "230px",
+                            "marks": [
+                              {
+                                "d": "M0 20H400M0 80H400M0 140H400M0 200H400",
+                                "stroke": "border"
+                              },
+                              {
+                                "x": 20,
+                                "y": 70,
+                                "width": 38,
+                                "height": 130,
+                                "rx": 3,
+                                "fill": "blue"
+                              },
+                              {
+                                "x": 88,
+                                "y": 100,
+                                "width": 38,
+                                "height": 100,
+                                "rx": 3,
+                                "fill": "blue"
+                              },
+                              {
+                                "x": 156,
+                                "y": 40,
+                                "width": 38,
+                                "height": 160,
+                                "rx": 3,
+                                "fill": "teal"
+                              },
+                              {
+                                "x": 224,
+                                "y": 130,
+                                "width": 38,
+                                "height": 70,
+                                "rx": 3,
+                                "fill": "blue"
+                              },
+                              {
+                                "x": 292,
+                                "y": 150,
+                                "width": 38,
+                                "height": 50,
+                                "rx": 3,
+                                "fill": "blue"
+                              },
+                              {
+                                "x": 350,
+                                "y": 170,
+                                "width": 38,
+                                "height": 30,
+                                "rx": 3,
+                                "fill": "blue"
+                              }
+                            ],
+                            "position": "absolute",
+                            "top": "0",
+                            "left": "0"
+                          }
+                        },
+                        {
+                          "type": "we-text",
+                          "props": {
+                            "fontSize": "50",
+                            "color": "text-muted",
+                            "x": 9,
+                            "y": 207,
+                            "whiteSpace": "nowrap",
+                            "width": "60px",
+                            "textAlign": "center",
+                            "position": "absolute",
+                            "top": "0",
+                            "left": "0"
+                          },
+                          "children": ["Organic"]
+                        },
+                        {
+                          "type": "we-text",
+                          "props": {
+                            "fontSize": "50",
+                            "color": "text-muted",
+                            "x": 77,
+                            "y": 207,
+                            "whiteSpace": "nowrap",
+                            "width": "60px",
+                            "textAlign": "center",
+                            "position": "absolute",
+                            "top": "0",
+                            "left": "0"
+                          },
+                          "children": ["Paid"]
+                        },
+                        {
+                          "type": "we-text",
+                          "props": {
+                            "fontSize": "50",
+                            "color": "text-muted",
+                            "x": 145,
+                            "y": 207,
+                            "whiteSpace": "nowrap",
+                            "width": "60px",
+                            "textAlign": "center",
+                            "position": "absolute",
+                            "top": "0",
+                            "left": "0"
+                          },
+                          "children": ["Referral"]
+                        },
+                        {
+                          "type": "we-text",
+                          "props": {
+                            "fontSize": "50",
+                            "color": "text-muted",
+                            "x": 213,
+                            "y": 207,
+                            "whiteSpace": "nowrap",
+                            "width": "60px",
+                            "textAlign": "center",
+                            "position": "absolute",
+                            "top": "0",
+                            "left": "0"
+                          },
+                          "children": ["Email"]
+                        },
+                        {
+                          "type": "we-text",
+                          "props": {
+                            "fontSize": "50",
+                            "color": "text-muted",
+                            "x": 281,
+                            "y": 207,
+                            "whiteSpace": "nowrap",
+                            "width": "60px",
+                            "textAlign": "center",
+                            "position": "absolute",
+                            "top": "0",
+                            "left": "0"
+                          },
+                          "children": ["Social"]
+                        },
+                        {
+                          "type": "we-text",
+                          "props": {
+                            "fontSize": "50",
+                            "color": "text-muted",
+                            "x": 339,
+                            "y": 207,
+                            "whiteSpace": "nowrap",
+                            "width": "60px",
+                            "textAlign": "center",
+                            "position": "absolute",
+                            "top": "0",
+                            "left": "0"
+                          },
+                          "children": ["Other"]
+                        },
+                        {
+                          "type": "we-text",
+                          "props": {
+                            "fontSize": "50",
+                            "color": "text",
+                            "x": 9,
+                            "y": 53,
+                            "whiteSpace": "nowrap",
+                            "width": "60px",
+                            "textAlign": "center",
+                            "position": "absolute",
+                            "top": "0",
+                            "left": "0"
+                          },
+                          "children": ["6.5"]
+                        },
+                        {
+                          "type": "we-text",
+                          "props": {
+                            "fontSize": "50",
+                            "color": "text",
+                            "x": 77,
+                            "y": 83,
+                            "whiteSpace": "nowrap",
+                            "width": "60px",
+                            "textAlign": "center",
+                            "position": "absolute",
+                            "top": "0",
+                            "left": "0"
+                          },
+                          "children": ["5.0"]
+                        },
+                        {
+                          "type": "we-text",
+                          "props": {
+                            "fontSize": "50",
+                            "color": "text",
+                            "x": 145,
+                            "y": 23,
+                            "whiteSpace": "nowrap",
+                            "width": "60px",
+                            "textAlign": "center",
+                            "position": "absolute",
+                            "top": "0",
+                            "left": "0"
+                          },
+                          "children": ["8.0"]
+                        },
+                        {
+                          "type": "we-text",
+                          "props": {
+                            "fontSize": "50",
+                            "color": "text",
+                            "x": 213,
+                            "y": 113,
+                            "whiteSpace": "nowrap",
+                            "width": "60px",
+                            "textAlign": "center",
+                            "position": "absolute",
+                            "top": "0",
+                            "left": "0"
+                          },
+                          "children": ["3.5"]
+                        },
+                        {
+                          "type": "we-text",
+                          "props": {
+                            "fontSize": "50",
+                            "color": "text",
+                            "x": 281,
+                            "y": 133,
+                            "whiteSpace": "nowrap",
+                            "width": "60px",
+                            "textAlign": "center",
+                            "position": "absolute",
+                            "top": "0",
+                            "left": "0"
+                          },
+                          "children": ["2.5"]
+                        },
+                        {
+                          "type": "we-text",
+                          "props": {
+                            "fontSize": "50",
+                            "color": "text",
+                            "x": 339,
+                            "y": 153,
+                            "whiteSpace": "nowrap",
+                            "width": "60px",
+                            "textAlign": "center",
+                            "position": "absolute",
+                            "top": "0",
+                            "left": "0"
+                          },
+                          "children": ["1.5"]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "Card",
+          "props": {
+            "flex": "1",
+            "overflow": "hidden"
+          },
+          "children": [
+            {
+              "type": "Row",
+              "props": {
+                "ax": "between"
+              },
+              "children": [
+                {
+                  "type": "we-text",
+                  "props": {
+                    "tag": "h2",
+                    "variant": "heading-sm"
+                  },
+                  "children": ["Top accounts"]
+                },
+                {
+                  "type": "we-text",
+                  "props": {
+                    "variant": "caption"
+                  },
+                  "children": ["Showing 8 of 214"]
+                }
+              ]
+            },
+            {
+              "type": "Column",
+              "props": {
+                "display": "table",
+                "width": "100%",
+                "fontVariantNumeric": "tabular-nums"
+              },
+              "children": [
+                {
+                  "type": "Column",
+                  "props": {
+                    "display": "table-row"
+                  },
+                  "children": [
+                    {
+                      "type": "Column",
+                      "props": {
+                        "display": "table-cell",
+                        "verticalAlign": "middle",
+                        "px": "item",
+                        "py": "150",
+                        "borderBottom": "1px solid border-strong"
+                      },
+                      "children": [
+                        {
+                          "type": "we-text",
+                          "props": {
+                            "variant": "overline"
+                          },
+                          "children": [
+                            "Account",
+                            {
+                              "type": "we-text",
+                              "props": {
+                                "color": "accent-text",
+                                "inline": true
+                              },
+                              "children": [" ▾"]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "Column",
+                      "props": {
+                        "display": "table-cell",
+                        "verticalAlign": "middle",
+                        "px": "item",
+                        "py": "150",
+                        "borderBottom": "1px solid border-strong"
+                      },
+                      "children": [
+                        {
+                          "type": "we-text",
+                          "props": {
+                            "variant": "overline"
+                          },
+                          "children": ["Plan"]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "Column",
+                      "props": {
+                        "display": "table-cell",
+                        "verticalAlign": "middle",
+                        "px": "item",
+                        "py": "150",
+                        "borderBottom": "1px solid border-strong",
+                        "textAlign": "end"
+                      },
+                      "children": [
+                        {
+                          "type": "we-text",
+                          "props": {
+                            "variant": "overline"
+                          },
+                          "children": ["Seats"]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "Column",
+                      "props": {
+                        "display": "table-cell",
+                        "verticalAlign": "middle",
+                        "px": "item",
+                        "py": "150",
+                        "borderBottom": "1px solid border-strong",
+                        "textAlign": "end"
+                      },
+                      "children": [
+                        {
+                          "type": "we-text",
+                          "props": {
+                            "variant": "overline"
+                          },
+                          "children": ["MRR"]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "Column",
+                      "props": {
+                        "display": "table-cell",
+                        "verticalAlign": "middle",
+                        "px": "item",
+                        "py": "150",
+                        "borderBottom": "1px solid border-strong",
+                        "textAlign": "end"
+                      },
+                      "children": [
+                        {
+                          "type": "we-text",
+                          "props": {
+                            "variant": "overline"
+                          },
+                          "children": ["Usage"]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "Column",
+                      "props": {
+                        "display": "table-cell",
+                        "verticalAlign": "middle",
+                        "px": "item",
+                        "py": "150",
+                        "borderBottom": "1px solid border-strong",
+                        "textAlign": "end"
+                      },
+                      "children": [
+                        {
+                          "type": "we-text",
+                          "props": {
+                            "variant": "overline"
+                          },
+                          "children": ["Growth"]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "Column",
+                  "props": {
+                    "display": "table-row"
+                  },
+                  "children": [
+                    {
+                      "type": "Column",
+                      "props": {
+                        "display": "table-cell",
+                        "verticalAlign": "baseline",
+                        "p": "item",
+                        "borderBottom": "1px solid border"
+                      },
+                      "children": ["Halcyon Freight"]
+                    },
+                    {
+                      "type": "Column",
+                      "props": {
+                        "display": "table-cell",
+                        "verticalAlign": "baseline",
+                        "p": "item",
+                        "borderBottom": "1px solid border"
+                      },
+                      "children": [
+                        {
+                          "type": "Row",
+                          "props": {},
+                          "children": [
+                            {
+                              "type": "we-tag",
+                              "props": {
+                                "tone": "blue"
+                              },
+                              "children": ["Enterprise"]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "Column",
+                      "props": {
+                        "display": "table-cell",
+                        "verticalAlign": "baseline",
+                        "p": "item",
+                        "borderBottom": "1px solid border",
+                        "textAlign": "end"
+                      },
+                      "children": ["1,240"]
+                    },
+                    {
+                      "type": "Column",
+                      "props": {
+                        "display": "table-cell",
+                        "verticalAlign": "baseline",
+                        "p": "item",
+                        "borderBottom": "1px solid border",
+                        "textAlign": "end"
+                      },
+                      "children": ["$38,400"]
+                    },
+                    {
+                      "type": "Column",
+                      "props": {
+                        "display": "table-cell",
+                        "verticalAlign": "baseline",
+                        "p": "item",
+                        "borderBottom": "1px solid border",
+                        "textAlign": "end"
+                      },
+                      "children": ["92.1%"]
+                    },
+                    {
+                      "type": "Column",
+                      "props": {
+                        "display": "table-cell",
+                        "verticalAlign": "baseline",
+                        "p": "item",
+                        "borderBottom": "1px solid border",
+                        "textAlign": "end"
+                      },
+                      "children": [
+                        {
+                          "type": "we-text",
+                          "props": {
+                            "color": "success-text"
+                          },
+                          "children": ["+8.2%"]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "Column",
+                  "props": {
+                    "display": "table-row"
+                  },
+                  "children": [
+                    {
+                      "type": "Column",
+                      "props": {
+                        "display": "table-cell",
+                        "verticalAlign": "baseline",
+                        "p": "item",
+                        "borderBottom": "1px solid border"
+                      },
+                      "children": ["Brightwell Health"]
+                    },
+                    {
+                      "type": "Column",
+                      "props": {
+                        "display": "table-cell",
+                        "verticalAlign": "baseline",
+                        "p": "item",
+                        "borderBottom": "1px solid border"
+                      },
+                      "children": [
+                        {
+                          "type": "Row",
+                          "props": {},
+                          "children": [
+                            {
+                              "type": "we-tag",
+                              "props": {
+                                "tone": "blue"
+                              },
+                              "children": ["Enterprise"]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "Column",
+                      "props": {
+                        "display": "table-cell",
+                        "verticalAlign": "baseline",
+                        "p": "item",
+                        "borderBottom": "1px solid border",
+                        "textAlign": "end"
+                      },
+                      "children": ["860"]
+                    },
+                    {
+                      "type": "Column",
+                      "props": {
+                        "display": "table-cell",
+                        "verticalAlign": "baseline",
+                        "p": "item",
+                        "borderBottom": "1px solid border",
+                        "textAlign": "end"
+                      },
+                      "children": ["$27,950"]
+                    },
+                    {
+                      "type": "Column",
+                      "props": {
+                        "display": "table-cell",
+                        "verticalAlign": "baseline",
+                        "p": "item",
+                        "borderBottom": "1px solid border",
+                        "textAlign": "end"
+                      },
+                      "children": ["88.4%"]
+                    },
+                    {
+                      "type": "Column",
+                      "props": {
+                        "display": "table-cell",
+                        "verticalAlign": "baseline",
+                        "p": "item",
+                        "borderBottom": "1px solid border",
+                        "textAlign": "end"
+                      },
+                      "children": [
+                        {
+                          "type": "we-text",
+                          "props": {
+                            "color": "success-text"
+                          },
+                          "children": ["+5.7%"]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "Column",
+                  "props": {
+                    "display": "table-row"
+                  },
+                  "children": [
+                    {
+                      "type": "Column",
+                      "props": {
+                        "display": "table-cell",
+                        "verticalAlign": "baseline",
+                        "p": "item",
+                        "borderBottom": "1px solid border"
+                      },
+                      "children": ["Orchard & Vine"]
+                    },
+                    {
+                      "type": "Column",
+                      "props": {
+                        "display": "table-cell",
+                        "verticalAlign": "baseline",
+                        "p": "item",
+                        "borderBottom": "1px solid border"
+                      },
+                      "children": [
+                        {
+                          "type": "Row",
+                          "props": {},
+                          "children": [
+                            {
+                              "type": "we-tag",
+                              "props": {
+                                "tone": "blue"
+                              },
+                              "children": ["Business"]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "Column",
+                      "props": {
+                        "display": "table-cell",
+                        "verticalAlign": "baseline",
+                        "p": "item",
+                        "borderBottom": "1px solid border",
+                        "textAlign": "end"
+                      },
+                      "children": ["412"]
+                    },
+                    {
+                      "type": "Column",
+                      "props": {
+                        "display": "table-cell",
+                        "verticalAlign": "baseline",
+                        "p": "item",
+                        "borderBottom": "1px solid border",
+                        "textAlign": "end"
+                      },
+                      "children": ["$14,220"]
+                    },
+                    {
+                      "type": "Column",
+                      "props": {
+                        "display": "table-cell",
+                        "verticalAlign": "baseline",
+                        "p": "item",
+                        "borderBottom": "1px solid border",
+                        "textAlign": "end"
+                      },
+                      "children": ["71.9%"]
+                    },
+                    {
+                      "type": "Column",
+                      "props": {
+                        "display": "table-cell",
+                        "verticalAlign": "baseline",
+                        "p": "item",
+                        "borderBottom": "1px solid border",
+                        "textAlign": "end"
+                      },
+                      "children": [
+                        {
+                          "type": "we-text",
+                          "props": {
+                            "color": "danger-text"
+                          },
+                          "children": ["-2.3%"]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "Column",
+                  "props": {
+                    "display": "table-row"
+                  },
+                  "children": [
+                    {
+                      "type": "Column",
+                      "props": {
+                        "display": "table-cell",
+                        "verticalAlign": "baseline",
+                        "p": "item",
+                        "borderBottom": "1px solid border"
+                      },
+                      "children": ["Lumen Robotics"]
+                    },
+                    {
+                      "type": "Column",
+                      "props": {
+                        "display": "table-cell",
+                        "verticalAlign": "baseline",
+                        "p": "item",
+                        "borderBottom": "1px solid border"
+                      },
+                      "children": [
+                        {
+                          "type": "Row",
+                          "props": {},
+                          "children": [
+                            {
+                              "type": "we-tag",
+                              "props": {
+                                "tone": "blue"
+                              },
+                              "children": ["Business"]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "Column",
+                      "props": {
+                        "display": "table-cell",
+                        "verticalAlign": "baseline",
+                        "p": "item",
+                        "borderBottom": "1px solid border",
+                        "textAlign": "end"
+                      },
+                      "children": ["388"]
+                    },
+                    {
+                      "type": "Column",
+                      "props": {
+                        "display": "table-cell",
+                        "verticalAlign": "baseline",
+                        "p": "item",
+                        "borderBottom": "1px solid border",
+                        "textAlign": "end"
+                      },
+                      "children": ["$12,880"]
+                    },
+                    {
+                      "type": "Column",
+                      "props": {
+                        "display": "table-cell",
+                        "verticalAlign": "baseline",
+                        "p": "item",
+                        "borderBottom": "1px solid border",
+                        "textAlign": "end"
+                      },
+                      "children": ["79.0%"]
+                    },
+                    {
+                      "type": "Column",
+                      "props": {
+                        "display": "table-cell",
+                        "verticalAlign": "baseline",
+                        "p": "item",
+                        "borderBottom": "1px solid border",
+                        "textAlign": "end"
+                      },
+                      "children": [
+                        {
+                          "type": "we-text",
+                          "props": {
+                            "color": "success-text"
+                          },
+                          "children": ["+11.0%"]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "Column",
+                  "props": {
+                    "display": "table-row"
+                  },
+                  "children": [
+                    {
+                      "type": "Column",
+                      "props": {
+                        "display": "table-cell",
+                        "verticalAlign": "baseline",
+                        "p": "item",
+                        "borderBottom": "1px solid border"
+                      },
+                      "children": ["Fieldnote Studio"]
+                    },
+                    {
+                      "type": "Column",
+                      "props": {
+                        "display": "table-cell",
+                        "verticalAlign": "baseline",
+                        "p": "item",
+                        "borderBottom": "1px solid border"
+                      },
+                      "children": [
+                        {
+                          "type": "Row",
+                          "props": {},
+                          "children": [
+                            {
+                              "type": "we-tag",
+                              "props": {
+                                "tone": "blue"
+                              },
+                              "children": ["Team"]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "Column",
+                      "props": {
+                        "display": "table-cell",
+                        "verticalAlign": "baseline",
+                        "p": "item",
+                        "borderBottom": "1px solid border",
+                        "textAlign": "end"
+                      },
+                      "children": ["96"]
+                    },
+                    {
+                      "type": "Column",
+                      "props": {
+                        "display": "table-cell",
+                        "verticalAlign": "baseline",
+                        "p": "item",
+                        "borderBottom": "1px solid border",
+                        "textAlign": "end"
+                      },
+                      "children": ["$4,310"]
+                    },
+                    {
+                      "type": "Column",
+                      "props": {
+                        "display": "table-cell",
+                        "verticalAlign": "baseline",
+                        "p": "item",
+                        "borderBottom": "1px solid border",
+                        "textAlign": "end"
+                      },
+                      "children": ["64.2%"]
+                    },
+                    {
+                      "type": "Column",
+                      "props": {
+                        "display": "table-cell",
+                        "verticalAlign": "baseline",
+                        "p": "item",
+                        "borderBottom": "1px solid border",
+                        "textAlign": "end"
+                      },
+                      "children": [
+                        {
+                          "type": "we-text",
+                          "props": {
+                            "color": "danger-text"
+                          },
+                          "children": ["-0.9%"]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "Column",
+                  "props": {
+                    "display": "table-row"
+                  },
+                  "children": [
+                    {
+                      "type": "Column",
+                      "props": {
+                        "display": "table-cell",
+                        "verticalAlign": "baseline",
+                        "p": "item",
+                        "borderBottom": "1px solid border"
+                      },
+                      "children": ["Kestrel Logistics"]
+                    },
+                    {
+                      "type": "Column",
+                      "props": {
+                        "display": "table-cell",
+                        "verticalAlign": "baseline",
+                        "p": "item",
+                        "borderBottom": "1px solid border"
+                      },
+                      "children": [
+                        {
+                          "type": "Row",
+                          "props": {},
+                          "children": [
+                            {
+                              "type": "we-tag",
+                              "props": {
+                                "tone": "blue"
+                              },
+                              "children": ["Team"]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "Column",
+                      "props": {
+                        "display": "table-cell",
+                        "verticalAlign": "baseline",
+                        "p": "item",
+                        "borderBottom": "1px solid border",
+                        "textAlign": "end"
+                      },
+                      "children": ["74"]
+                    },
+                    {
+                      "type": "Column",
+                      "props": {
+                        "display": "table-cell",
+                        "verticalAlign": "baseline",
+                        "p": "item",
+                        "borderBottom": "1px solid border",
+                        "textAlign": "end"
+                      },
+                      "children": ["$3,640"]
+                    },
+                    {
+                      "type": "Column",
+                      "props": {
+                        "display": "table-cell",
+                        "verticalAlign": "baseline",
+                        "p": "item",
+                        "borderBottom": "1px solid border",
+                        "textAlign": "end"
+                      },
+                      "children": ["58.6%"]
+                    },
+                    {
+                      "type": "Column",
+                      "props": {
+                        "display": "table-cell",
+                        "verticalAlign": "baseline",
+                        "p": "item",
+                        "borderBottom": "1px solid border",
+                        "textAlign": "end"
+                      },
+                      "children": [
+                        {
+                          "type": "we-text",
+                          "props": {
+                            "color": "success-text"
+                          },
+                          "children": ["+3.4%"]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

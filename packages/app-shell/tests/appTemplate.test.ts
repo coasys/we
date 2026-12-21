@@ -27,7 +27,7 @@ const builtIn = appTemplateRegistry[DEFAULT_APP_ID];
 describe('which app is drawn', () => {
   it('is WE’s own until somebody chooses', () => {
     expect(resolveAppTemplate({ safe: false, own: [] })).toBe(builtIn);
-    expect(builtIn.meta).toMatchObject({ role: 'app', frame: { left: 80 } });
+    expect(builtIn.meta).toMatchObject({ role: 'app', frame: { left: 72 } });
   });
 
   it('is the agent’s own app when they chose it, over the deployment’s', () => {

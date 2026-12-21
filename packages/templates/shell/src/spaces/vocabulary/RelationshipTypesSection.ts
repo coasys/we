@@ -1,6 +1,7 @@
 import type { SchemaNode } from '@we/schema-shared';
 import { field, formModal, sectionCard, SOCIAL_DNA_LABELS } from '@we/template-kit';
 
+import { adminOnly, deleteAsked } from './adminOnly.ts';
 import { focusRow } from './focusRow';
 
 /**
@@ -36,7 +37,8 @@ const labelled = (label: string, control: SchemaNode): SchemaNode => ({
   children: [control],
 });
 
-const createModal: SchemaNode = formModal({
+/** The form that adds a kind of connection, opened by `local.createRelationshipTypeOpen`. */
+export const createModal: SchemaNode = formModal({
   open: { $: 'local.createRelationshipTypeOpen' },
   close: { $setLocal: 'createRelationshipTypeOpen', value: false },
   title: 'New kind of connection',
@@ -67,7 +69,7 @@ const createModal: SchemaNode = formModal({
     }),
     {
       type: 'Row',
-      props: { gap: '300', width: '100%', wrap: true },
+      props: { gap: 'peers', width: '100%', wrap: true },
       children: [
         labelled('Icon', {
           type: 'we-icon-picker',
@@ -87,11 +89,11 @@ const createModal: SchemaNode = formModal({
     },
     {
       type: 'Row',
-      props: { gap: '300', ay: 'center', ax: 'between', width: '100%' },
+      props: { gap: 'peers', ay: 'center', ax: 'between', width: '100%' },
       children: [
         {
           type: 'Column',
-          props: { gap: '100' },
+          props: { gap: 'tight' },
           children: [
             { type: 'we-text', props: { variant: 'label' }, children: ['Direction matters'] },
             {
@@ -133,13 +135,13 @@ const createModal: SchemaNode = formModal({
 });
 
 /** One kind, as it will be read on a map: its icon and colour, its name, and how it reads backwards. */
-const kindRow: SchemaNode = {
+export const kindRow: SchemaNode = {
   type: 'Row',
   props: {
-    gap: '300',
+    gap: 'peers',
     ay: 'center',
     width: '100%',
-    py: '300',
+    /* pinned: no family: list row taller than item */ py: '300',
     borderBottom: '1px solid border',
   },
   children: [
@@ -152,11 +154,11 @@ const kindRow: SchemaNode = {
     },
     {
       type: 'Column',
-      props: { gap: '100', flex: '1' },
+      props: { gap: 'tight', flex: '1' },
       children: [
         {
           type: 'Row',
-          props: { gap: '200', ay: 'center', wrap: true },
+          props: { gap: 'related', ay: 'center', wrap: true },
           children: [
             { type: 'we-text', props: { fontWeight: '600' }, children: [{ $: 'kind.name' }] },
             {
@@ -192,19 +194,15 @@ const kindRow: SchemaNode = {
         },
       ],
     },
-    {
-      type: 'we-button',
-      props: {
-        size: 'xs',
-        variant: 'ghost',
-        color: 'danger-text',
-        // Removing a kind leaves the connections that used it: they keep their label and lose their
-        // colour, which is the right degradation. Deleting them with it would delete claims people
-        // made because somebody tidied a vocabulary.
-        onClick: { $invoke: 'record.delete', args: ['RelationshipType', { $: 'kind.id' }] },
-      },
-      children: [{ type: 'we-icon', props: { name: 'trash' } }],
-    },
+    // Removing a kind leaves the connections that used it: they keep their label and lose their
+    // colour, which is the right degradation. Deleting them with it would delete claims people made
+    // because somebody tidied a vocabulary.
+    deleteAsked({
+      label: 'Delete this kind of connection',
+      title: "'Delete “' + kind.name + '”?'",
+      body: 'Connections of this kind stay, keeping their label and losing their colour.',
+      confirm: { $invoke: 'record.delete', args: ['RelationshipType', { $: 'kind.id' }] },
+    }),
   ],
 };
 
@@ -212,7 +210,7 @@ export const relationshipTypesSection: SchemaNode = sectionCard({
   title: SOCIAL_DNA_LABELS.connections,
   description:
     'The kinds of connection members can draw between things here — "contradicts", "came out of". Naming a kind lets the graph colour it, and lets you find every connection of that kind.',
-  aside: {
+  aside: adminOnly({
     type: 'we-button',
     props: {
       variant: 'soft',
@@ -223,7 +221,7 @@ export const relationshipTypesSection: SchemaNode = sectionCard({
       { type: 'we-icon', props: { name: 'plus' } },
       { type: 'we-text', children: ['Add Kind'] },
     ],
-  },
+  }),
   children: [
     {
       type: '$each',

@@ -23,6 +23,7 @@ import { spaceChecklist } from './BundlePrompt.schema.ts';
 import { hostingLocalState, hostingSection } from './HostingSettings.schema.ts';
 import { keyLogPage } from './IdentitySettingsPages.ts';
 import { languagesLocalState, languagesSection } from './LanguageSettings.schema.ts';
+import { notificationsPage } from './NotificationSettings.schema.ts';
 import {
   backup,
   connectedApps,
@@ -43,7 +44,7 @@ import { spacesListSection } from './spaces/SpacesList.ts';
 
 const pageHeader: SchemaNode = {
   type: 'Row',
-  props: { gap: '300', ay: 'center' },
+  props: { gap: 'peers', ay: 'center' },
   children: [
     { type: 'we-icon', props: { name: 'gear', size: 'md' } },
     { type: 'we-text', props: { variant: 'heading-md' }, children: ['Settings'] },
@@ -56,7 +57,7 @@ const pageHeader: SchemaNode = {
  */
 const appSection: SchemaNode = {
   type: 'Column',
-  props: { gap: '300' },
+  props: { gap: 'peers' },
   children: [
     { type: 'we-text', props: { fontWeight: 'semibold' }, children: ['App'] },
     {
@@ -90,7 +91,7 @@ const appSection: SchemaNode = {
         condition: { $: 'count(weApp.templates.appTemplateOptions.filter(app, app.editable))' },
         then: {
           type: 'Column',
-          props: { gap: '100' },
+          props: { gap: 'tight' },
           children: [
             { type: 'we-text', props: { variant: 'label', color: 'text-muted' }, children: ['Your apps'] },
             {
@@ -99,13 +100,13 @@ const appSection: SchemaNode = {
               children: [
                 {
                   type: 'Row',
-                  props: { gap: '300', ay: 'center', p: '300', r: '200' },
+                  props: { gap: 'peers', ay: 'center', p: '300', r: '200' },
                   children: [
                     {
                       type: 'Row',
-                      props: { gap: '300', ay: 'center', flex: '1', minWidth: '0' },
+                      props: { gap: 'peers', ay: 'center', flex: '1', minWidth: '0' },
                       children: [
-                        { type: 'we-icon', props: { name: { $: "app.icon ? app.icon : 'app-window'" }, size: '20px' } },
+                        { type: 'we-icon', props: { name: { $: "app.icon ? app.icon : 'app-window'" }, size: '500' } },
                         {
                           type: 'we-text',
                           props: { variant: 'body', fontWeight: 'medium', truncate: true },
@@ -132,7 +133,7 @@ const appSection: SchemaNode = {
                             label: 'Delete this app',
                             onClick: { $invoke: 'weApp.templates.deleteTemplate', args: [{ $: 'app.value' }] },
                           },
-                          children: [{ type: 'we-icon', props: { name: 'trash', size: '16px', color: 'danger-text' } }],
+                          children: [{ type: 'we-icon', props: { name: 'trash', size: 'xs', color: 'danger-text' } }],
                         },
                       ],
                     },
@@ -177,7 +178,7 @@ const setUpPicker: SchemaNode = {
         {
           type: 'Row',
           slot: 'footer',
-          props: { ax: 'end', gap: '200' },
+          props: { ax: 'end', gap: 'related' },
           children: [
             {
               type: 'we-button',
@@ -203,7 +204,7 @@ const setUpPicker: SchemaNode = {
 
 const appsSection: SchemaNode = {
   type: 'Column',
-  props: { gap: '300' },
+  props: { gap: 'peers' },
   children: [
     { type: 'we-text', props: { fontWeight: 'semibold' }, children: ['Apps'] },
     {
@@ -219,13 +220,13 @@ const appsSection: SchemaNode = {
       children: [
         {
           type: 'Row',
-          props: { gap: '300', ay: 'center', p: '300', r: '200', wrap: true },
+          props: { gap: 'peers', ay: 'center', p: '300', r: '200', wrap: true },
           children: [
             {
               type: 'Row',
-              props: { gap: '300', ay: 'center', flex: '1', minWidth: '0' },
+              props: { gap: 'peers', ay: 'center', flex: '1', minWidth: '0' },
               children: [
-                { type: 'we-icon', props: { name: { $: "app.icon ? app.icon : 'app-window'" }, size: '20px' } },
+                { type: 'we-icon', props: { name: { $: "app.icon ? app.icon : 'app-window'" }, size: '500' } },
                 {
                   type: 'Column',
                   props: { minWidth: '0' },
@@ -288,7 +289,7 @@ const appsSection: SchemaNode = {
                         disabled: { $: 'weApp.bundles.busy' },
                         onClick: { $invoke: 'weApp.bundles.removeBundle', args: [{ $: 'app.id' }] },
                       },
-                      children: [{ type: 'we-icon', props: { name: 'trash', size: '16px', color: 'danger-text' } }],
+                      children: [{ type: 'we-icon', props: { name: 'trash', size: 'xs', color: 'danger-text' } }],
                     },
                   ],
                 },
@@ -308,7 +309,7 @@ const appsSection: SchemaNode = {
       children: [
         {
           type: 'Row',
-          props: { gap: '300', ay: 'center', ax: 'center', p: '300' },
+          props: { gap: 'peers', ay: 'center', ax: 'center', p: '300' },
           children: [
             { type: 'we-icon', props: { name: 'package', color: 'text-muted' } },
             { type: 'we-text', children: ['Install an app from a file'] },
@@ -318,7 +319,7 @@ const appsSection: SchemaNode = {
     },
     {
       type: 'Row',
-      props: { gap: '300', ay: 'center', wrap: true },
+      props: { gap: 'peers', ay: 'center', wrap: true },
       children: [
         {
           type: 'we-text',
@@ -362,12 +363,12 @@ const appsSection: SchemaNode = {
 
 const templatesSection: SchemaNode = {
   type: 'Column',
-  props: { gap: '300' },
+  props: { gap: 'peers' },
   children: [
     { type: 'we-text', props: { fontWeight: 'semibold' }, children: ['Templates'] },
     {
       type: 'Column',
-      props: { gap: '100' },
+      props: { gap: 'tight' },
       children: [
         {
           type: '$each',
@@ -376,7 +377,7 @@ const templatesSection: SchemaNode = {
             {
               type: 'Row',
               props: {
-                gap: '300',
+                gap: 'peers',
                 ay: 'center',
                 p: '300',
                 r: '200',
@@ -386,9 +387,9 @@ const templatesSection: SchemaNode = {
                 // Template icon + name
                 {
                   type: 'Row',
-                  props: { gap: '300', ay: 'center', flex: '1', minWidth: '0' },
+                  props: { gap: 'peers', ay: 'center', flex: '1', minWidth: '0' },
                   children: [
-                    { type: 'we-icon', props: { name: { $: 'template.icon' }, size: '20px' } },
+                    { type: 'we-icon', props: { name: { $: 'template.icon' }, size: '500' } },
                     {
                       type: 'Column',
                       children: [
@@ -433,7 +434,7 @@ const templatesSection: SchemaNode = {
                     condition: { $: '!template.isBuiltIn' },
                     then: {
                       type: 'Row',
-                      props: { gap: '200', ay: 'center' },
+                      props: { gap: 'related', ay: 'center' },
                       children: [
                         {
                           type: 'we-text',
@@ -463,7 +464,7 @@ const templatesSection: SchemaNode = {
                     condition: { $: 'template.isInstalled' },
                     then: {
                       type: 'Row',
-                      props: { gap: '200', ay: 'center' },
+                      props: { gap: 'related', ay: 'center' },
                       children: [
                         {
                           type: 'we-text',
@@ -518,7 +519,7 @@ const templatesSection: SchemaNode = {
                       children: [
                         {
                           type: 'we-icon',
-                          props: { name: 'trash', size: '16px', color: 'danger-text' },
+                          props: { name: 'trash', size: 'xs', color: 'danger-text' },
                         },
                       ],
                     },
@@ -545,7 +546,7 @@ function refusedTemplatesGroup(): SchemaNode {
       condition: { $: 'count(weApp.templates.refusedTemplates)' },
       then: {
         type: 'Column',
-        props: { gap: '200', pt: '300' },
+        props: { gap: 'related', /* pinned: no family: space above a list */ pt: '300' },
         children: [
           { type: 'we-text', props: { fontWeight: 'semibold' }, children: ["Couldn't load"] },
           {
@@ -563,9 +564,9 @@ function refusedTemplatesGroup(): SchemaNode {
             children: [
               {
                 type: 'Row',
-                props: { gap: '300', ay: 'center', p: '300', r: '200', bg: 'surface' },
+                props: { gap: 'peers', ay: 'center', p: '300', r: '200', bg: 'surface' },
                 children: [
-                  { type: 'we-icon', props: { name: 'warning', size: '20px', color: 'warning-text' } },
+                  { type: 'we-icon', props: { name: 'warning', size: '500', color: 'warning-text' } },
                   {
                     type: 'Column',
                     props: { flex: '1', minWidth: '0' },
@@ -591,7 +592,7 @@ function refusedTemplatesGroup(): SchemaNode {
                       loading: { $: 'weApp.templates.operationLoading == `delete:${refused.id}`' },
                       onClick: { $invoke: 'weApp.templates.deleteRefusedTemplate', args: [{ $: 'refused.id' }] },
                     },
-                    children: [{ type: 'we-icon', props: { name: 'trash', size: '16px', color: 'danger-text' } }],
+                    children: [{ type: 'we-icon', props: { name: 'trash', size: 'xs', color: 'danger-text' } }],
                   },
                 ],
               },
@@ -624,7 +625,7 @@ const templateUpdatesSection: SchemaNode = {
   props: {
     ay: 'center',
     ax: 'between',
-    gap: '300',
+    gap: 'peers',
     p: '300',
     bg: 'surface',
     r: '300',
@@ -633,7 +634,7 @@ const templateUpdatesSection: SchemaNode = {
   children: [
     {
       type: 'Column',
-      props: { gap: '100', flex: '1' },
+      props: { gap: 'tight', flex: '1' },
       children: [
         { type: 'we-text', props: { variant: 'label' }, children: ["Show others' template changes as they happen"] },
         {
@@ -657,7 +658,7 @@ const templateUpdatesSection: SchemaNode = {
 
 const themeScopeSection: SchemaNode = {
   type: 'Column',
-  props: { gap: '300' },
+  props: { gap: 'peers' },
   children: [
     { type: 'we-text', props: { fontWeight: 'semibold' }, children: ['Space themes'] },
     {
@@ -665,7 +666,7 @@ const themeScopeSection: SchemaNode = {
       props: {
         ay: 'center',
         ax: 'between',
-        gap: '300',
+        gap: 'peers',
         p: '300',
         bg: 'surface',
         r: '300',
@@ -674,7 +675,7 @@ const themeScopeSection: SchemaNode = {
       children: [
         {
           type: 'Column',
-          props: { gap: '100', flex: '1' },
+          props: { gap: 'tight', flex: '1' },
           children: [
             { type: 'we-text', props: { variant: 'label' }, children: ['Let spaces theme the whole window'] },
             {
@@ -711,7 +712,7 @@ const themeScopeSection: SchemaNode = {
       props: {
         ay: 'center',
         ax: 'between',
-        gap: '300',
+        gap: 'peers',
         p: '300',
         bg: 'surface',
         r: '300',
@@ -720,7 +721,7 @@ const themeScopeSection: SchemaNode = {
       children: [
         {
           type: 'Column',
-          props: { gap: '100', flex: '1' },
+          props: { gap: 'tight', flex: '1' },
           children: [
             { type: 'we-text', props: { variant: 'label' }, children: ['Let templates bring their own theme'] },
             {
@@ -759,11 +760,19 @@ const themeModeRow = (where: string): SchemaNode => ({
     condition: { $: `count(weApp.themes.currentThemeSides) && (${where})` },
     then: {
       type: 'Row',
-      props: { gap: '300', ay: 'center', ax: 'between', wrap: true, pl: '600', pr: '300', pb: '200' },
+      props: {
+        gap: 'peers',
+        ay: 'center',
+        ax: 'between',
+        wrap: true,
+        pl: '600',
+        /* pinned: no family: inset aligned under the row above */ pr: '300',
+        /* pinned: no family: inset aligned under the row above */ pb: '200',
+      },
       children: [
         {
           type: 'Column',
-          props: { gap: '100' },
+          props: { gap: 'tight' },
           children: [
             { type: 'we-text', props: { fontWeight: 'medium' }, children: ['Light or dark'] },
             {
@@ -805,11 +814,11 @@ const displayRow = (
   fallback: string | number,
 ): SchemaNode => ({
   type: 'Row',
-  props: { gap: '300', ay: 'center', ax: 'between', wrap: true },
+  props: { gap: 'peers', ay: 'center', ax: 'between', wrap: true },
   children: [
     {
       type: 'Column',
-      props: { gap: '100', flex: '1 1 16rem', minWidth: '0' },
+      props: { gap: 'tight', flex: '1 1 16rem', minWidth: '0' },
       children: [
         { type: 'we-text', props: { fontWeight: 'medium' }, children: [label] },
         { type: 'we-text', props: { variant: 'footnote', color: 'text-muted' }, children: [hint] },
@@ -838,11 +847,11 @@ const displayRow = (
 
 const displaySection: SchemaNode = {
   type: 'Column',
-  props: { gap: '300' },
+  props: { gap: 'peers' },
   children: [
     {
       type: 'Column',
-      props: { gap: '100' },
+      props: { gap: 'tight' },
       children: [
         { type: 'we-text', props: { fontWeight: 'semibold' }, children: ['Display'] },
         {
@@ -863,6 +872,43 @@ const displaySection: SchemaNode = {
       ],
       'system',
     ),
+    // A theme may choose quieter text than the recommended floors, or links marked by colour alone,
+    // for its look, if it says so; this holds every theme to the recommended levels. More contrast
+    // already does.
+    {
+      type: 'Row',
+      props: { gap: 'peers', ay: 'center', ax: 'between' },
+      children: [
+        {
+          type: 'Column',
+          props: { gap: 'tight', flex: '1 1 16rem', minWidth: '0' },
+          children: [
+            { type: 'we-text', props: { fontWeight: 'medium' }, children: ['Recommended accessibility'] },
+            {
+              type: 'we-text',
+              props: { variant: 'footnote', color: 'text-muted' },
+              children: [
+                'Hold every theme to the recommended contrast, and underline links in running text, even in a theme designed otherwise.',
+              ],
+            },
+          ],
+        },
+        {
+          type: 'we-switch',
+          props: {
+            label: 'Recommended accessibility',
+            checked: {
+              $: "weApp.themes.displayPreferences.recommendedAccessibility == true || weApp.themes.displayPreferences.contrast == 'more'",
+            },
+            disabled: { $: "weApp.themes.displayPreferences.contrast == 'more'" },
+            onChange: {
+              $invoke: 'weApp.themes.setDisplayPreference',
+              args: ['recommendedAccessibility', { $: 'event.detail' }],
+            },
+          },
+        },
+      ],
+    },
     displayRow(
       'textSize',
       'Text size',
@@ -903,13 +949,13 @@ const displaySection: SchemaNode = {
 
 const themesSection: SchemaNode = {
   type: 'Column',
-  props: { gap: '300' },
+  props: { gap: 'peers' },
   children: [
     { type: 'we-text', props: { fontWeight: 'semibold' }, children: ['Themes'] },
     themeModeRow('!weApp.themes.themeManagementList.exists(t, t.id == weApp.themes.currentTheme.id)'),
     {
       type: 'Column',
-      props: { gap: '100' },
+      props: { gap: 'tight' },
       children: [
         {
           type: '$each',
@@ -922,20 +968,38 @@ const themesSection: SchemaNode = {
               children: [
                 {
                   type: 'Row',
-                  props: { gap: '300', ay: 'center', p: '300' },
+                  props: { gap: 'peers', ay: 'center', p: '300' },
                   children: [
                     // Theme icon + name
                     {
                       type: 'Row',
-                      props: { gap: '300', ay: 'center', flex: '1', minWidth: '0' },
+                      props: { gap: 'peers', ay: 'center', flex: '1', minWidth: '0' },
                       children: [
-                        { type: 'we-icon', props: { name: { $: 'theme.icon' }, size: '20px' } },
+                        { type: 'we-icon', props: { name: { $: 'theme.icon' }, size: '500' } },
                         {
                           type: 'we-text',
                           props: { variant: 'body', fontWeight: 'medium' },
                           children: [{ $: 'theme.name' }],
                         },
                       ],
+                    },
+
+                    // Says where the theme falls short of the recommended accessibility, as it has to;
+                    // Display → Recommended accessibility holds it to the recommended levels.
+                    {
+                      type: '$if',
+                      props: {
+                        condition: { $: 'theme.accessibility.contrast || theme.accessibility.links' },
+                        then: {
+                          type: 'we-tag',
+                          props: {
+                            title: {
+                              $: "(theme.accessibility.contrast ? 'Some of its colours are quieter than the recommended contrast. ' : '') + (theme.accessibility.links ? 'Its links in running text are told apart by colour alone, and faintly. ' : '') + 'Turn on Recommended accessibility under Display to hold it to the recommended levels.'",
+                            },
+                          },
+                          children: ['Below recommended'],
+                        },
+                      },
                     },
 
                     // Built-in badge
@@ -958,7 +1022,7 @@ const themesSection: SchemaNode = {
                         condition: { $: '!theme.isBuiltIn' },
                         then: {
                           type: 'Row',
-                          props: { gap: '200', ay: 'center' },
+                          props: { gap: 'related', ay: 'center' },
                           children: [
                             {
                               type: 'we-text',
@@ -988,7 +1052,7 @@ const themesSection: SchemaNode = {
                         condition: { $: 'theme.isInstalled' },
                         then: {
                           type: 'Row',
-                          props: { gap: '200', ay: 'center' },
+                          props: { gap: 'related', ay: 'center' },
                           children: [
                             {
                               type: 'we-text',
@@ -1030,7 +1094,7 @@ const themesSection: SchemaNode = {
                           children: [
                             {
                               type: 'we-icon',
-                              props: { name: 'trash', size: '16px', color: 'danger-text' },
+                              props: { name: 'trash', size: 'xs', color: 'danger-text' },
                             },
                           ],
                         },
@@ -1055,7 +1119,7 @@ function moduleRow(control: SchemaNode): SchemaNode {
     props: {
       ay: 'center',
       ax: 'between',
-      gap: '300',
+      gap: 'peers',
       p: '300',
       bg: 'surface',
       r: '300',
@@ -1064,12 +1128,12 @@ function moduleRow(control: SchemaNode): SchemaNode {
     children: [
       {
         type: 'Row',
-        props: { gap: '300', ay: 'center' },
+        props: { gap: 'peers', ay: 'center' },
         children: [
-          { type: 'we-icon', props: { name: { $: 'mod.icon' }, size: '20px' } },
+          { type: 'we-icon', props: { name: { $: 'mod.icon' }, size: '500' } },
           {
             type: 'Column',
-            props: { gap: '100' },
+            props: { gap: 'tight' },
             children: [
               { type: 'we-text', props: { variant: 'label' }, children: [{ $: 'mod.name' }] },
               {
@@ -1122,11 +1186,11 @@ const agentModuleSettingsSection: SchemaNode = {
     condition: { $: 'count(weApp.spaces.agentModuleSettings)' },
     then: {
       type: 'Column',
-      props: { gap: '300', width: '100%' },
+      props: { gap: 'peers', width: '100%' },
       children: [
         {
           type: 'Column',
-          props: { gap: '100' },
+          props: { gap: 'tight' },
           children: [
             { type: 'we-text', props: { variant: 'heading-sm' }, children: ['What these modules do'] },
             {
@@ -1146,7 +1210,7 @@ const agentModuleSettingsSection: SchemaNode = {
               type: 'Row',
               props: {
                 width: '100%',
-                gap: '400',
+                gap: 'group',
                 ay: 'center',
                 p: '400',
                 bg: 'surface',
@@ -1156,11 +1220,11 @@ const agentModuleSettingsSection: SchemaNode = {
               children: [
                 {
                   type: 'Column',
-                  props: { gap: '100', flex: '1', minWidth: '0' },
+                  props: { gap: 'tight', flex: '1', minWidth: '0' },
                   children: [
                     {
                       type: 'Row',
-                      props: { gap: '200', ay: 'center', wrap: true },
+                      props: { gap: 'related', ay: 'center', wrap: true },
                       children: [
                         { type: 'we-text', props: { variant: 'label' }, children: [{ $: 'setting.label' }] },
                         { type: 'we-badge', props: { size: 'xs' }, children: [{ $: 'setting.groupLabel' }] },
@@ -1280,13 +1344,13 @@ function moduleGroup(title: string, blurb: string, surface: string, control: Sch
       condition: expr`count(${items})`,
       then: {
         type: 'Column',
-        props: { gap: '200' },
+        props: { gap: 'related' },
         children: [
           { type: 'we-text', props: { variant: 'label' }, children: [title] },
           { type: 'we-text', props: { variant: 'footnote', color: 'text-faint' }, children: [blurb] },
           {
             type: 'Column',
-            props: { gap: '200' },
+            props: { gap: 'related' },
             children: [{ type: '$each', props: { items, as: 'mod' }, children: [moduleRow(control)] }],
           },
         ],
@@ -1305,17 +1369,17 @@ const moduleSwitch: SchemaNode = {
 
 const modulesSection: SchemaNode = {
   type: 'Column',
-  props: { gap: '500' },
+  props: { gap: 'region' },
   children: [
     {
       type: 'Column',
-      props: { gap: '200' },
+      props: { gap: 'related' },
       children: [
         {
           type: 'Row',
-          props: { gap: '200', ay: 'center' },
+          props: { gap: 'related', ay: 'center' },
           children: [
-            { type: 'we-icon', props: { name: 'puzzle-piece', size: '20px' } },
+            { type: 'we-icon', props: { name: 'puzzle-piece', size: '500' } },
             { type: 'we-text', props: { variant: 'heading-sm' }, children: ['Modules'] },
           ],
         },
@@ -1368,7 +1432,7 @@ const modulesSection: SchemaNode = {
  */
 const spaceActions: SchemaNode = {
   type: 'Row',
-  props: { gap: '200', ay: 'center', wrap: true },
+  props: { gap: 'related', ay: 'center', wrap: true },
   children: [
     {
       type: 'we-button',
@@ -1405,7 +1469,7 @@ const spaceActions: SchemaNode = {
  */
 const deviceSection: SchemaNode = {
   type: 'Column',
-  props: { gap: '300' },
+  props: { gap: 'peers' },
   children: [
     { type: 'we-text', props: { fontWeight: 'semibold' }, children: ['Camera & microphone'] },
     {
@@ -1458,7 +1522,7 @@ const SETTINGS_PHONE_LIST = `${PHONE} && !${PAGE_OPEN}`;
  */
 const phonePageHeader: SchemaNode = {
   type: 'Row',
-  props: { gap: '200', ay: 'center', width: '100%', minWidth: '0' },
+  props: { gap: 'related', ay: 'center', width: '100%', minWidth: '0' },
   children: [
     {
       type: 'we-button',
@@ -1536,11 +1600,17 @@ function navItem(label: string, icon: string, path: string): SchemaNode {
 function navGroup(label: string, items: SchemaNode[]): SchemaNode {
   return {
     type: 'Row',
-    props: { gap: '100', wrap: true, width: '100%' },
+    props: { gap: 'tight', wrap: true, width: '100%' },
     children: [
       {
         type: 'we-text',
-        props: { variant: 'footnote', color: 'text-muted', px: '300', pt: '300', width: '100%' },
+        props: {
+          variant: 'footnote',
+          color: 'text-muted',
+          px: 'item',
+          /* pinned: no family: label top inset */ pt: '300',
+          width: '100%',
+        },
         children: [label],
       },
       ...items,
@@ -1565,7 +1635,7 @@ function navGroup(label: string, items: SchemaNode[]): SchemaNode {
  */
 const developerSection: SchemaNode = {
   type: 'Column',
-  props: { gap: '300' },
+  props: { gap: 'peers' },
   children: [
     { type: 'we-text', props: { fontWeight: 'semibold' }, children: ['Developer'] },
     developerSwitch(
@@ -1586,7 +1656,7 @@ const developerSection: SchemaNode = {
         condition: { $: 'weApp.session.devTools' },
         then: {
           type: 'Column',
-          props: { gap: '300' },
+          props: { gap: 'peers' },
           children: [
             developerSwitch(
               'Test people',
@@ -1615,7 +1685,7 @@ function mockPeopleControl(): SchemaNode {
     props: {
       ay: 'center',
       ax: 'between',
-      gap: '300',
+      gap: 'peers',
       p: '300',
       bg: 'surface',
       r: '300',
@@ -1624,7 +1694,7 @@ function mockPeopleControl(): SchemaNode {
     children: [
       {
         type: 'Column',
-        props: { gap: '100', flex: '1' },
+        props: { gap: 'tight', flex: '1' },
         children: [
           { type: 'we-text', props: { variant: 'label' }, children: ['Mock people'] },
           {
@@ -1668,7 +1738,7 @@ function developerSwitch(label: string, notes: string[], member: 'devTools' | 't
     props: {
       ay: 'center',
       ax: 'between',
-      gap: '300',
+      gap: 'peers',
       p: '300',
       bg: 'surface',
       r: '300',
@@ -1677,7 +1747,7 @@ function developerSwitch(label: string, notes: string[], member: 'devTools' | 't
     children: [
       {
         type: 'Column',
-        props: { gap: '100', flex: '1' },
+        props: { gap: 'tight', flex: '1' },
         children: [
           { type: 'we-text', props: { variant: 'label' }, children: [label] },
           ...notes.map((note) => ({
@@ -1760,6 +1830,8 @@ export const settingsTemplate: TemplateSchema = {
     // This app — how it looks and what it does here.
     // How things look — and only that. What you run is its own page, below.
     { path: '/appearance', ...page([themeScopeSection, themesSection, displaySection]) },
+    // What the person hears about, everywhere; each space turns itself down from its own panel.
+    { path: '/notifications', ...page([notificationsPage]) },
     // What you run: the app around every space, the apps you installed, and the templates spaces
     // are drawn with. A question apart from how they look, and from the spaces themselves.
     { path: '/apps', ...page([appSection, appsSection, templatesSection, templateUpdatesSection]) },
@@ -1804,12 +1876,12 @@ export const settingsTemplate: TemplateSchema = {
     {
       type: 'Column',
       props: {
-        px: '300',
-        py: '500',
+        /* pinned: no family: narrower than the gutter on a phone */ px: '300',
+        /* pinned: no family: page body vertical inset */ py: '500',
         gap: '600',
         maxWidth: '960px',
         width: '100%',
-        smUpProps: { px: '400', py: '800' },
+        smUpProps: { px: 'gutter', py: '800' },
       },
       // Whether a page was chosen from a phone's list — see `PAGE_OPEN`. Here rather than on the
       // root, which is a route's ancestor in the schema and not at render time; the nav, the header
@@ -1846,7 +1918,7 @@ export const settingsTemplate: TemplateSchema = {
             {
               type: 'Row',
               props: {
-                gap: '100',
+                gap: 'tight',
                 width: '100%',
                 wrap: true,
                 display: { $: `${SETTINGS_PHONE_PAGE} ? 'none' : 'flex'` },
@@ -1857,13 +1929,13 @@ export const settingsTemplate: TemplateSchema = {
                   it has room to stick; on a phone's list it is the whole row and cannot move.
                 */
                 position: 'sticky',
-                top: '24px',
+                top: '500',
                 // Never taller than the window, and scrolls inside itself, so the lower entries
                 // stay reachable on a short window.
                 maxHeight: 'calc(100vh - 24px)',
                 overflowY: 'auto',
                 smUpProps: {
-                  gap: '300',
+                  gap: 'peers',
                   width: '200px',
                   minWidth: '200px',
                 },
@@ -1907,6 +1979,14 @@ export const settingsTemplate: TemplateSchema = {
                 navGroup('This app', [
                   // How it looks, what it is drawn with, what it can do — then what you keep.
                   navItem('Appearance', 'palette', '/appearance'),
+                  // Where the app has Activity, which is what there is to hear about.
+                  {
+                    type: '$if',
+                    props: {
+                      condition: { $: 'weApp.activity.available' },
+                      then: navItem('Notifications', 'bell', '/notifications'),
+                    },
+                  },
                   navItem('Apps & templates', 'app-window', '/apps'),
                   navItem('Modules', 'squares-four', '/modules'),
                   navItem('Spaces & data', 'stack', '/spaces'),
@@ -1936,7 +2016,11 @@ export const settingsTemplate: TemplateSchema = {
                 // An action rather than a page, set apart at the foot of the nav — see `logOutAction`.
                 {
                   type: 'Column',
-                  props: { pt: '300', borderTop: '1px solid border', width: '100%' },
+                  props: {
+                    /* pinned: no family: space above a divider */ pt: '300',
+                    borderTop: '1px solid border',
+                    width: '100%',
+                  },
                   children: [changeHostAction, logOutAction],
                 },
               ],

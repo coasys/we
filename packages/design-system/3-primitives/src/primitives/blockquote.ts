@@ -13,13 +13,18 @@ const DEFAULT_PROPS: Partial<DesignSystemProps> = {
   py: '200',
   color: 'text-muted',
   fontSize: '300',
+  /*
+    Its rule and its slant, as props rather than in the sheet below. There they never showed: the DS
+    sheet declares both after it, from variables nobody set. As a prop the rule is the theme's too —
+    `blockquote: { border: 'accent', borderWidth: '3px' }`.
+  */
+  borderLeft: '3px solid border',
+  fontStyle: 'italic',
 };
 
 const styles = css`
   [part='base'] {
-    border-left: 3px solid var(--we-role-border);
     margin: 0;
-    font-style: italic;
   }
 `;
 

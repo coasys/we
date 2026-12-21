@@ -23,6 +23,8 @@ import {
   parseExpression,
   readBundle,
   type SchemaNode,
+  type ThemeOverrides,
+  themeProblems,
   validateSemantic,
   withBundle,
   withEntities,
@@ -728,6 +730,10 @@ describe('the Coasys cartridge', () => {
     // host's password field, and every step of signing in arrives with it.
     expect(JSON.stringify(bundle.bootScreen)).toContain('"id":"host.signIn.form"');
     expect(JSON.stringify(bundle.bootScreen)).toContain('"unlockLabel":"Unlock"');
+    // The tabbed space settings it has always had, kept by name: WE's own default panel can change
+    // without changing Coasys.
+    expect(bundle.spacePanel).toEqual({ type: '$part', props: { id: 'host.spacePanel.settings' } });
+    expect(bundle.createSpace).toEqual({ type: '$part', props: { id: 'host.createSpace.form' } });
     // Its About is a page of its own, which the bundle carries; the Markdown stays as the fallback. The
     // map of the spec family is the other.
     expect(bundle.pages?.map((page) => page.id)).toEqual([bundle.brand?.aboutPage, 'specs']);
@@ -3952,5 +3958,20 @@ describe('the Coasys base: Settings before a session', () => {
     expect(then).toContain('"Choose a host"');
     expect(then).toContain('This phone opens your spaces from a host, a computer that stays online.');
     expect(JSON.stringify(phone.props.else)).toContain('Where to keep your spaces');
+  });
+});
+
+describe("every cartridge's themes", () => {
+  // A theme value that would do nothing — a colour word that is no role, a step without a unit — is
+  // dropped quietly when the theme is written. A cartridge ships none.
+  it('hold nothing the theme writer would drop', () => {
+    const bundles = [...cartridgeBundles(), ...examples.map(({ cartridge }) => toBundle(cartridge))];
+    for (const bundle of bundles) {
+      for (const theme of bundleThemes(bundle)) {
+        const overrides = theme.overrides as ThemeOverrides;
+        const sides = [overrides, overrides.light, overrides.dark, overrides.contrast?.more];
+        for (const side of sides) if (side) expect(themeProblems(side), theme.name).toEqual([]);
+      }
+    }
   });
 });

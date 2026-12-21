@@ -70,9 +70,9 @@ const answer: SchemaNode = press(
       height: '100%',
       ax: 'start',
       textAlign: 'left',
-      gap: '2px',
-      px: '14px',
-      py: '12px',
+      gap: '50',
+      px: '350',
+      py: '300',
       r: 'min(var(--we-theme-control-radius, var(--we-radius-400)), 18px)',
       bg: $(`${mine}.stance == stance.id ? stance.tone + '-soft' : 'transparent'`),
       border: $(`\`1px solid \${${mine}.stance == stance.id ? stance.tone : 'border'}\``),
@@ -89,7 +89,7 @@ const answer: SchemaNode = press(
         color: $(`${mine}.stance == stance.id ? stance.tone : 'text-faint'`),
       }),
     ),
-    t({ fontSize: '14px', fontWeight: 'semibold', color: 'inherit', lineHeight: '1.25' }, $('stance.name')),
+    t({ fontSize: '200', fontWeight: 'semibold', color: 'inherit', lineHeight: '1.25' }, $('stance.name')),
   ),
 );
 
@@ -100,7 +100,7 @@ const HEARD = `(!proposal.closes || proposal.closes <= today() || count(${said('
 const objection: SchemaNode = when(
   'local.objecting == proposal.id',
   col(
-    { gap: '10px', width: '100%' },
+    { gap: '250', width: '100%' },
     {
       type: 'we-textarea',
       props: {
@@ -112,7 +112,7 @@ const objection: SchemaNode = when(
       },
     },
     row(
-      { gap: '8px', ax: 'end' },
+      { gap: '200', ax: 'end' },
       button('Cancel', set('objecting', ''), { variant: 'ghost', size: 'sm' }),
       button('Object', [take("stance: 'object', reason: trim(local.why)"), set('objecting', '')], {
         variant: 'solid',
@@ -125,7 +125,7 @@ const objection: SchemaNode = when(
 
 /** Where everybody stands, as one bar: each answer's share of the whole membership. */
 const share: SchemaNode = row(
-  { width: '100%', height: '10px', r: 'pill', bg: 'surface-sunken', overflow: 'hidden', gap: '2px' },
+  { width: '100%', height: '10px', r: 'pill', bg: 'surface-sunken', overflow: 'hidden', gap: '50' },
   each(
     STANCES,
     'stance',
@@ -157,7 +157,7 @@ export const decision: Block = {
   body: [
     heading('Open now', 'It passes when nobody objects', primary('Put something forward', set('adding', true), 'plus')),
     col(
-      { gap: '16px', width: '100%' },
+      { gap: '400', width: '100%' },
       each(
         'local.open',
         'proposal',
@@ -171,17 +171,17 @@ export const decision: Block = {
               row(
                 { gap: '5px' },
                 small({}, 'Closes'),
-                date('proposal.closes', { weekday: 'short', ...DAY_MONTH, fontSize: '14px', color: 'text-muted' }),
+                date('proposal.closes', { weekday: 'short', ...DAY_MONTH, fontSize: '200', color: 'text-muted' }),
               ),
             ),
           ),
           col(
-            { gap: '8px' },
+            { gap: '200' },
             display('23px', { tag: 'h3', lineHeight: '1.15' }, $('proposal.title')),
-            t({ fontSize: '16px', color: 'text-muted', maxWidth: '56ch' }, $('proposal.details')),
+            t({ fontSize: '300', color: 'text-muted', maxWidth: '56ch' }, $('proposal.details')),
           ),
           col(
-            { gap: '8px', width: '100%' },
+            { gap: '200', width: '100%' },
             share,
             small(
               {},
@@ -190,29 +190,29 @@ export const decision: Block = {
               ),
             ),
           ),
-          row({ gap: '8px', width: '100%', ay: 'stretch' }, each(STANCES, 'stance', answer)),
+          row({ gap: '200', width: '100%', ay: 'stretch' }, each(STANCES, 'stance', answer)),
           objection,
           each(
             `${said('proposal')}.filter(s, s.reason)`,
             'voice',
             row(
-              { gap: '12px', pt: '18px', borderTop: '1px solid border', width: '100%' },
+              { gap: '300', pt: '18px', borderTop: '1px solid border', width: '100%' },
               avatar('voice.author'),
               col(
                 { minWidth: '0', flex: '1' },
                 row(
                   { gap: '5px', wrap: true },
-                  t({ fontSize: '14px', fontWeight: 'semibold' }, $(nameOf('voice.author'))),
+                  t({ fontSize: '200', fontWeight: 'semibold' }, $(nameOf('voice.author'))),
                   small({}, $("{ agree: 'agrees', 'stand aside': 'stands aside', object: 'objects' }[voice.stance]")),
                 ),
-                t({ fontSize: '16px', color: 'text-muted' }, $('voice.reason')),
+                t({ fontSize: '300', color: 'text-muted' }, $('voice.reason')),
               ),
             ),
           ),
           when(
             'proposal.author in identity.ownDids',
             row(
-              { gap: '8px', ax: 'end' },
+              { gap: '200', ax: 'end' },
               closeAs('set aside', 'Set it aside', 'ghost'),
               when(
                 `count(${said('proposal', "'agree'")}) > 0 && count(${said('proposal', "'object'")}) == 0 && ${HEARD}`,
@@ -260,19 +260,19 @@ export const decided: Block = {
         "local.proposals.filter(p, p.status != 'open')",
         'proposal',
         line(
-          { gap: '12px', py: '14px', ax: 'between' },
+          { gap: '300', py: '350', ax: 'between' },
           col(
-            { gap: '2px', minWidth: '0', flex: '1' },
+            { gap: '50', minWidth: '0', flex: '1' },
             strong($('proposal.title')),
             when(
               'proposal.details',
-              t({ fontSize: '15px', color: 'text-muted', maxWidth: '60ch' }, $('proposal.details')),
+              t({ fontSize: '250', color: 'text-muted', maxWidth: '60ch' }, $('proposal.details')),
             ),
             row(
-              { gap: '6px', wrap: true },
+              { gap: '150', wrap: true },
               when(
                 'proposal.decidedOn',
-                date('proposal.decidedOn', { ...DAY_MONTH, fontSize: '14px', color: 'text-muted' }),
+                date('proposal.decidedOn', { ...DAY_MONTH, fontSize: '200', color: 'text-muted' }),
               ),
               small(
                 {},
@@ -291,7 +291,7 @@ export const decided: Block = {
     ),
     when(
       "answered(local.proposalsStatus) && !local.proposals.exists(p, p.status != 'open')",
-      small({ py: '16px' }, 'Nothing has been decided yet.'),
+      small({ py: '400' }, 'Nothing has been decided yet.'),
     ),
   ],
 };

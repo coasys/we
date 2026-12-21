@@ -48,6 +48,10 @@ export interface NodeVisual {
   borderColor?: string;
   borderWidth?: number;
   borderStyle?: 'solid' | 'dashed';
+  /** See `NodeStyle.ring`. */
+  ring?: string;
+  /** See `NodeStyle.ringWidth`. */
+  ringWidth?: number;
   opacity?: number;
   label?: string;
   labelColor?: string;

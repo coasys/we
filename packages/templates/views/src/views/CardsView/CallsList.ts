@@ -576,7 +576,7 @@ export const callsList: SchemaNode = {
                                       // this is the affordance on the card rather than one of a set — the
                                       // edit and delete beside it act on the record, this one takes you
                                       // into the call.
-                                      children: [{ type: 'we-icon', props: { name: 'phone-call', size: '20px' } }],
+                                      children: [{ type: 'we-icon', props: { name: 'phone-call', size: '500' } }],
                                     },
                                   ],
                                 },

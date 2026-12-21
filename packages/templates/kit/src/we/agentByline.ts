@@ -143,14 +143,14 @@ export function agentByline(opts: AgentBylineOptions): SchemaNode {
       opts.stacked
         ? {
             type: 'Row',
-            props: { gap: '300', ay: 'start' },
+            props: { gap: 'peers', ay: 'start' },
             children: [
               avatar,
               {
                 type: 'Column',
-                props: { gap: '100' },
+                props: { gap: 'tight' },
                 children: [
-                  { type: 'Row', props: { ay: 'center', gap: '200' }, children: [name, ...mark, ...time] },
+                  { type: 'Row', props: { ay: 'center', gap: 'related' }, children: [name, ...mark, ...time] },
                   ...(opts.children ?? []),
                 ],
               },

@@ -76,13 +76,13 @@ const segmented = (
   items: Array<{ label: string; chosen: string; onClick: SchemaProp | SchemaProp[] }>,
 ): SchemaNode => ({
   type: 'Row',
-  props: { border: '2px solid text', r: 'pill', overflow: 'hidden', flex: '0 0 auto', role: 'group' },
+  props: { border: '200 solid text', r: 'pill', overflow: 'hidden', flex: '0 0 auto', role: 'group' },
   children: items.map((item, i) => ({
     type: 'we-button',
     props: {
       variant: 'bare',
       onClick: item.onClick,
-      px: '14px',
+      px: '350',
       py: '9px',
       bg: { $: `${item.chosen} ? 'selected' : 'transparent'` },
       borderLeft: i ? '1.5px solid text' : undefined,
@@ -94,7 +94,7 @@ const segmented = (
         type: 'we-text',
         props: {
           tag: 'span',
-          fontSize: '15px',
+          fontSize: '250',
           fontWeight: '800',
           fontStretch: '108%',
           color: { $: `${item.chosen} ? 'on-selected' : 'text'` },
@@ -108,8 +108,8 @@ const segmented = (
 /** A small round outlined button: Now, − and +. */
 const smallPill = (label: string, onClick: SchemaProp, props: Record<string, unknown> = {}): SchemaNode => ({
   type: 'we-button',
-  props: { variant: 'bare', onClick, px: '12px', py: '6px', r: 'pill', border: '2px solid text', ...props },
-  children: [{ type: 'we-text', props: { tag: 'span', fontSize: '15px', fontWeight: '800' }, children: [label] }],
+  props: { variant: 'bare', onClick, px: '300', py: '150', r: 'pill', border: '200 solid text', ...props },
+  children: [{ type: 'we-text', props: { tag: 'span', fontSize: '250', fontWeight: '800' }, children: [label] }],
 });
 
 /** A date written out, inline in a sentence: 1 January 2020. */
@@ -145,7 +145,7 @@ const header: SchemaNode = {
         longDate(`iso(${END_MS} - ${DAY / 2})`),
         { $: `'. ' + count(${Z}.filter(z, ${shown('z')})) + ' zomes so far.'` },
       ],
-      { fontSize: '17px' },
+      { fontSize: '350' },
     ),
   ],
 };
@@ -227,7 +227,7 @@ const map: SchemaNode = {
   props: {
     width: '100%',
     height: { $: `${WIDE_SURFACE} ? '378px' : '300px'` },
-    r: '8px',
+    r: '400',
     overflow: 'hidden',
     border: '1px solid border',
   },
@@ -284,7 +284,7 @@ const mapCaption: SchemaNode = {
         shortDate(`${VIEW}.viewToIso`),
         '.',
       ],
-      { fontSize: '15px' },
+      { fontSize: '250' },
     ),
     {
       type: 'we-checkbox',
@@ -295,7 +295,7 @@ const mapCaption: SchemaNode = {
       children: [
         {
           type: 'we-text',
-          props: { tag: 'span', fontSize: '15px', fontWeight: '700' },
+          props: { tag: 'span', fontSize: '250', fontWeight: '700' },
           children: ['Only what’s on the map'],
         },
       ],
@@ -326,19 +326,19 @@ const timeControls: SchemaNode = {
         smallPill('Now', spanAbout(NOW_MS, 365.25 * DAY), { borderColor: 'blue', color: 'blue' }),
         {
           type: 'Row',
-          props: { border: '2px solid text', r: 'pill', overflow: 'hidden' },
+          props: { border: '200 solid text', r: 'pill', overflow: 'hidden' },
           children: [
             {
               type: 'we-button',
               props: {
                 variant: 'bare',
                 label: 'Zoom out',
-                px: '12px',
-                py: '4px',
+                px: '300',
+                py: '100',
                 onClick: { $invoke: 'viewState.zoomView', args: [CLOCK, 2] },
               },
               children: [
-                { type: 'we-text', props: { tag: 'span', fontSize: '17px', fontWeight: '800' }, children: ['−'] },
+                { type: 'we-text', props: { tag: 'span', fontSize: '350', fontWeight: '800' }, children: ['−'] },
               ],
             },
             {
@@ -346,20 +346,20 @@ const timeControls: SchemaNode = {
               props: {
                 variant: 'bare',
                 label: 'Zoom in',
-                px: '12px',
-                py: '4px',
-                borderLeft: '1.5px solid text',
+                px: '300',
+                py: '100',
+                borderLeft: '150 solid text',
                 onClick: { $invoke: 'viewState.zoomView', args: [CLOCK, 0.5] },
               },
               children: [
-                { type: 'we-text', props: { tag: 'span', fontSize: '17px', fontWeight: '800' }, children: ['+'] },
+                { type: 'we-text', props: { tag: 'span', fontSize: '350', fontWeight: '800' }, children: ['+'] },
               ],
             },
           ],
         },
       ],
     },
-    pencil(['Drag to move · scroll or pinch to zoom'], { fontSize: '13px' }),
+    pencil(['Drag to move · scroll or pinch to zoom'], { fontSize: '150' }),
   ],
 };
 
@@ -606,13 +606,13 @@ const overview: SchemaNode = {
 const LEGEND: Array<[string, SchemaNode]> = [
   [
     'a zome',
-    { type: 'Column', props: { width: '12px', height: '12px', r: 'full', bg: 'accent', border: '1.5px solid text' } },
+    { type: 'Column', props: { width: '12px', height: '12px', r: 'full', bg: 'accent', border: '150 solid text' } },
   ],
   [
     'a call',
     {
       type: 'Column',
-      props: { width: '24px', height: '11px', r: 'pill', bg: 'blue-soft', border: '1.5px solid text' },
+      props: { width: '24px', height: '11px', r: 'pill', bg: 'blue-soft', border: '150 solid text' },
     },
   ],
   [
@@ -622,16 +622,16 @@ const LEGEND: Array<[string, SchemaNode]> = [
       props: {
         width: '22px',
         height: '9px',
-        borderTop: '1.5px solid text',
-        borderLeft: '1.5px solid text',
-        borderRight: '1.5px solid text',
+        borderTop: '150 solid text',
+        borderLeft: '150 solid text',
+        borderRight: '150 solid text',
         rt: '11px',
       },
     },
   ],
   [
     'a card, when it was made',
-    { type: 'Column', props: { width: '9px', height: '14px', bg: 'surface', border: '1.5px solid text' } },
+    { type: 'Column', props: { width: '9px', height: '14px', bg: 'surface', border: '150 solid text' } },
   ],
   [
     'lived',
@@ -645,15 +645,15 @@ const legend: SchemaNode = {
   props: { gap: '400', ay: 'center', wrap: true, pt: '200' },
   children: LEGEND.map(([label, swatch]) => ({
     type: 'Row',
-    props: { gap: '6px', ay: 'center' },
-    children: [swatch, pencil([label], { fontSize: '15px' })],
+    props: { gap: '150', ay: 'center' },
+    children: [swatch, pencil([label], { fontSize: '250' })],
   })),
 };
 
 /** At the foot: what the tale is, its span, who tells it. */
 const about: SchemaNode = {
   type: 'Column',
-  props: { gap: '300', maxWidth: '44rem', pt: '800', mt: '600', borderTop: '2px solid text', width: '100%' },
+  props: { gap: '300', maxWidth: '44rem', pt: '800', mt: '600', borderTop: '200 solid text', width: '100%' },
   children: [
     {
       type: 'we-text',
@@ -666,22 +666,20 @@ const about: SchemaNode = {
         items: { $: "split(spaceSettings.currentSpace.description ?? '', '\\n').filter(p, trim(p) != '')" },
         as: 'para',
       },
-      children: [{ type: 'we-text', props: { fontSize: '17px' }, children: [{ $: 'para' }] }],
+      children: [{ type: 'we-text', props: { fontSize: '350' }, children: [{ $: 'para' }] }],
     },
     {
       type: 'Column',
-      props: { gap: '4px' },
+      props: { gap: '100' },
       children: [
         pencil([longDate(`${GENESIS} + 'T12:00:00Z'`), ' to ', longDate(`iso(${END_MS} - ${DAY / 2})`)], {
-          fontSize: '15px',
+          fontSize: '250',
         }),
-        pencil([{ $: `'Told by ' + join(local.tellers.map(g, ${firstName('g.agent')}), ', ')` }], { fontSize: '15px' }),
+        pencil([{ $: `'Told by ' + join(local.tellers.map(g, ${firstName('g.agent')}), ', ')` }], { fontSize: '250' }),
         {
           type: 'we-button',
           props: { variant: 'bare', alignSelf: 'start', onClick: goTo('~/story') },
-          children: [
-            pencil(['What is Arkhive?'], { fontSize: '15px', textDecoration: 'underline', fontWeight: '400' }),
-          ],
+          children: [pencil(['What is Arkhive?'], { fontSize: '250', textDecoration: 'underline', fontWeight: '400' })],
         },
       ],
     },

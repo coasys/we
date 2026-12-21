@@ -66,7 +66,7 @@ export const connectedApps: SchemaNode = {
             condition: { $: 'count(weApp.runtime.authorizedApps)' },
             then: {
               type: 'Column',
-              props: { gap: '200' },
+              props: { gap: 'related' },
               children: [
                 {
                   type: '$each',
@@ -78,20 +78,20 @@ export const connectedApps: SchemaNode = {
                       children: [
                         {
                           type: 'Row',
-                          props: { gap: '300', ay: 'center', ax: 'between' },
+                          props: { gap: 'peers', ay: 'center', ax: 'between' },
                           children: [
                             {
                               type: 'Row',
-                              props: { gap: '300', ay: 'center' },
+                              props: { gap: 'peers', ay: 'center' },
                               children: [
                                 { type: 'we-avatar', props: { image: { $: 'app.iconUrl' }, size: 'sm' } },
                                 {
                                   type: 'Column',
-                                  props: { gap: '100' },
+                                  props: { gap: 'tight' },
                                   children: [
                                     {
                                       type: 'Row',
-                                      props: { gap: '200', ay: 'center' },
+                                      props: { gap: 'related', ay: 'center' },
                                       children: [
                                         { type: 'we-text', props: { variant: 'label' }, children: [{ $: 'app.name' }] },
                                         {
@@ -118,7 +118,7 @@ export const connectedApps: SchemaNode = {
                             },
                             {
                               type: 'Row',
-                              props: { gap: '200' },
+                              props: { gap: 'related' },
                               children: [
                                 // Revoke stays available while unrevoked; remove always is,
                                 // so a stale entry can be cleared without revoking first.
@@ -180,7 +180,7 @@ export const trustedAgents: SchemaNode = {
             condition: { $: 'count(weApp.runtime.trustedAgents)' },
             then: {
               type: 'Column',
-              props: { gap: '200' },
+              props: { gap: 'related' },
               children: [
                 {
                   type: '$each',
@@ -189,13 +189,13 @@ export const trustedAgents: SchemaNode = {
                     {
                       type: 'Row',
                       props: {
-                        gap: '300',
+                        gap: 'peers',
                         ay: 'center',
                         ax: 'between',
                         bg: 'surface',
                         r: '300',
-                        px: '300',
-                        py: '200',
+                        px: 'item',
+                        py: 'item',
                       },
                       children: [
                         {
@@ -223,7 +223,7 @@ export const trustedAgents: SchemaNode = {
         },
         {
           type: 'Row',
-          props: { gap: '200' },
+          props: { gap: 'related' },
           children: [
             {
               type: 'we-input',
@@ -272,11 +272,11 @@ export const mcpServer: SchemaNode = {
     condition: { $: 'weApp.runtime.canConfigureExecutor' },
     then: {
       type: 'Column',
-      props: { gap: '300' },
+      props: { gap: 'peers' },
       children: [
         {
           type: 'Row',
-          props: { gap: '200', ay: 'center' },
+          props: { gap: 'related', ay: 'center' },
           children: [
             { type: 'we-icon', props: { name: 'plugs-connected', color: 'text-muted' } },
             { type: 'we-text', props: { fontWeight: 'semibold' }, children: ['AI tool access (MCP)'] },
@@ -291,7 +291,7 @@ export const mcpServer: SchemaNode = {
         },
         {
           type: 'Row',
-          props: { gap: '300', ay: 'center', wrap: true },
+          props: { gap: 'peers', ay: 'center', wrap: true },
           children: [
             {
               type: 'we-switch',
@@ -326,7 +326,7 @@ export const mcpServer: SchemaNode = {
             condition: { $: 'weApp.runtime.executorRestartPending' },
             then: {
               type: 'Row',
-              props: { gap: '300', ay: 'center', ax: 'between', bg: 'surface', r: '300', px: '300', py: '200' },
+              props: { gap: 'peers', ay: 'center', ax: 'between', bg: 'surface', r: '300', px: 'item', py: 'item' },
               children: [
                 {
                   type: 'we-text',
@@ -368,11 +368,11 @@ export const backup: SchemaNode = {
     condition: { $: 'weApp.runtime.canBackUp' },
     then: {
       type: 'Column',
-      props: { gap: '300' },
+      props: { gap: 'peers' },
       children: [
         {
           type: 'Row',
-          props: { gap: '200', ay: 'center' },
+          props: { gap: 'related', ay: 'center' },
           children: [
             { type: 'we-icon', props: { name: 'archive', color: 'text-muted' } },
             { type: 'we-text', props: { fontWeight: 'semibold' }, children: ['Backup'] },
@@ -387,7 +387,7 @@ export const backup: SchemaNode = {
         },
         {
           type: 'Row',
-          props: { gap: '200', wrap: true },
+          props: { gap: 'related', wrap: true },
           children: [
             {
               type: 'we-button',
@@ -443,11 +443,11 @@ export const logging: SchemaNode = {
     condition: { $: 'weApp.runtime.canConfigureExecutor' },
     then: {
       type: 'Column',
-      props: { gap: '300' },
+      props: { gap: 'peers' },
       children: [
         {
           type: 'Row',
-          props: { gap: '200', ay: 'center' },
+          props: { gap: 'related', ay: 'center' },
           children: [
             { type: 'we-icon', props: { name: 'file-text', color: 'text-muted' } },
             { type: 'we-text', props: { fontWeight: 'semibold' }, children: ['Logging'] },
@@ -464,7 +464,7 @@ export const logging: SchemaNode = {
             condition: { $: 'count(weApp.runtime.logLevels)' },
             then: {
               type: 'Column',
-              props: { gap: '200' },
+              props: { gap: 'related' },
               children: [
                 {
                   type: '$each',
@@ -472,7 +472,7 @@ export const logging: SchemaNode = {
                   children: [
                     {
                       type: 'Row',
-                      props: { gap: '200', ay: 'center', bg: 'surface', r: '300', px: '300', py: '200' },
+                      props: { gap: 'related', ay: 'center', bg: 'surface', r: '300', px: 'item', py: 'item' },
                       children: [
                         { type: 'we-code', props: { flex: '1' }, children: [{ $: 'entry.crate' }] },
                         {
@@ -508,7 +508,7 @@ export const logging: SchemaNode = {
         },
         {
           type: 'Row',
-          props: { gap: '200' },
+          props: { gap: 'related' },
           children: [
             {
               type: 'we-input',
@@ -572,11 +572,11 @@ export const executorSettings: SchemaNode = {
     condition: { $: 'weApp.runtime.canConfigureExecutor && weApp.runtime.executorConfigFile' },
     then: {
       type: 'Column',
-      props: { gap: '300' },
+      props: { gap: 'peers' },
       children: [
         {
           type: 'Row',
-          props: { gap: '200', ay: 'center' },
+          props: { gap: 'related', ay: 'center' },
           children: [
             { type: 'we-icon', props: { name: 'sliders-horizontal', color: 'text-muted' } },
             { type: 'we-text', props: { fontWeight: 'semibold' }, children: ['Startup settings'] },
@@ -608,7 +608,7 @@ export const executorSettings: SchemaNode = {
             condition: { $: 'weApp.runtime.executorRestartPending && weApp.runtime.canRestartExecutor' },
             then: {
               type: 'Row',
-              props: { gap: '300', ay: 'center', ax: 'between', bg: 'surface', r: '300', px: '300', py: '200' },
+              props: { gap: 'peers', ay: 'center', ax: 'between', bg: 'surface', r: '300', px: 'item', py: 'item' },
               children: [
                 {
                   type: 'we-text',
@@ -631,7 +631,7 @@ export const executorSettings: SchemaNode = {
         },
         {
           type: 'Column',
-          props: { gap: '100' },
+          props: { gap: 'tight' },
           children: [
             {
               type: '$each',
@@ -639,7 +639,7 @@ export const executorSettings: SchemaNode = {
               children: [
                 {
                   type: 'Row',
-                  props: { gap: '300', ay: 'center', ax: 'between', py: '100', wrap: true },
+                  props: { gap: 'peers', ay: 'center', ax: 'between', py: '100', wrap: true },
                   children: [
                     {
                       type: 'Column',
@@ -722,7 +722,7 @@ export const executorSettings: SchemaNode = {
         },
         {
           type: 'Row',
-          props: { gap: '300', ay: 'center' },
+          props: { gap: 'peers', ay: 'center' },
           children: [
             {
               type: 'we-button',
@@ -794,7 +794,7 @@ const networkMetricsModal: SchemaNode = {
         {
           type: 'Row',
           slot: 'header',
-          props: { gap: '200', ay: 'center' },
+          props: { gap: 'related', ay: 'center' },
           children: [
             { type: 'we-icon', props: { name: 'chart-line-up', color: 'text-muted' } },
             { type: 'we-text', props: { variant: 'heading-md' }, children: ['Network metrics'] },
@@ -831,7 +831,7 @@ const networkMetricsModal: SchemaNode = {
                 },
                 else: {
                   type: 'Column',
-                  props: { ax: 'center', ay: 'center', gap: '300', p: '600' },
+                  props: { ax: 'center', ay: 'center', gap: 'peers', p: '600' },
                   children: [
                     { type: 'we-animated-icon', props: { name: 'spinner' } },
                     {
@@ -848,7 +848,7 @@ const networkMetricsModal: SchemaNode = {
         {
           type: 'Row',
           slot: 'footer',
-          props: { gap: '200', ax: 'end', wrap: true },
+          props: { gap: 'related', ax: 'end', wrap: true },
           children: [
             {
               type: 'we-button',
@@ -901,7 +901,7 @@ const peerExchangeModal: SchemaNode = {
         {
           type: 'Row',
           slot: 'header',
-          props: { gap: '200', ay: 'center' },
+          props: { gap: 'related', ay: 'center' },
           children: [
             { type: 'we-icon', props: { name: 'handshake', color: 'text-muted' } },
             { type: 'we-text', props: { variant: 'heading-md' }, children: ['Exchange peer info'] },
@@ -909,7 +909,7 @@ const peerExchangeModal: SchemaNode = {
         },
         {
           type: 'Column',
-          props: { gap: '500' },
+          props: { gap: 'region' },
           children: [
             {
               type: 'we-text',
@@ -927,15 +927,15 @@ const peerExchangeModal: SchemaNode = {
             },
             {
               type: 'Column',
-              props: { gap: '200' },
+              props: { gap: 'related' },
               children: [
                 {
                   type: 'Row',
-                  props: { gap: '300', ay: 'center', ax: 'between', wrap: true },
+                  props: { gap: 'peers', ay: 'center', ax: 'between', wrap: true },
                   children: [
                     {
                       type: 'Column',
-                      props: { gap: '100' },
+                      props: { gap: 'tight' },
                       children: [
                         { type: 'we-text', props: { fontWeight: 'semibold' }, children: ['Records to send'] },
                         {
@@ -987,7 +987,7 @@ const peerExchangeModal: SchemaNode = {
                         condition: { $: "'loadPeerInfos' in weApp.runtime.pending" },
                         then: {
                           type: 'Row',
-                          props: { gap: '300', ay: 'center', p: '400', ax: 'center' },
+                          props: { gap: 'peers', ay: 'center', p: '400', ax: 'center' },
                           children: [
                             { type: 'we-animated-icon', props: { name: 'spinner', size: 'sm' } },
                             {
@@ -1028,7 +1028,7 @@ const peerExchangeModal: SchemaNode = {
         {
           type: 'Row',
           slot: 'footer',
-          props: { gap: '200', ax: 'end', wrap: true },
+          props: { gap: 'related', ax: 'end', wrap: true },
           children: [
             {
               type: 'we-button',
@@ -1097,14 +1097,14 @@ export const executorSupport: SchemaNode = {
             {
               type: 'Row',
               props: {
-                gap: '300',
+                gap: 'peers',
                 ay: 'center',
                 ax: 'between',
                 wrap: true,
                 bg: 'surface',
                 r: '300',
-                px: '300',
-                py: '200',
+                px: 'item',
+                py: 'item',
               },
               children: [
                 // The name verbatim, in code type: it is a string to search a codebase for, not
@@ -1149,7 +1149,7 @@ export const peerNetwork: SchemaNode = {
         },
         {
           type: 'Row',
-          props: { gap: '200', wrap: true },
+          props: { gap: 'related', wrap: true },
           children: [
             {
               type: 'we-button',

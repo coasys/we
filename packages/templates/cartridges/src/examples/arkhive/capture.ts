@@ -96,14 +96,14 @@ export function landedCaptures(o: LandedOptions): SchemaNode {
               px: '400',
               py: '200',
               bg: 'surface',
-              border: '2px solid text',
+              border: '200 solid text',
               r: '600',
             },
             children: [
               landedPicture(),
               {
                 type: 'we-text',
-                props: { fontSize: '15px', fontWeight: '600', flex: '1' },
+                props: { fontSize: '250', fontWeight: '600', flex: '1' },
                 children: [
                   { $: `${SAID}[landed.kind] + (landed.durationMs ? ', ' + ${duration('landed.durationMs')} : '')` },
                 ],
@@ -148,7 +148,7 @@ export function landedCaptures(o: LandedOptions): SchemaNode {
             children: [
               {
                 type: 'we-text',
-                props: { fontSize: '15px', color: 'text-muted' },
+                props: { fontSize: '250', color: 'text-muted' },
                 children: [
                   { $: "going.status == 'failed' ? 'Not sent: ' + (going.error ?? 'it failed') : 'Sending…'" },
                 ],

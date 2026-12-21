@@ -13,6 +13,13 @@ export interface IconDiscOptions {
   bg?: SchemaProp;
   /** Diameter. Defaults to 48px: room around a glyph at its ordinary size, so it reads as a mark. */
   size?: string;
+  /**
+   * How round it is, as a radius: `full` (the default) for the disc a kind is chosen by, or a
+   * rounded square (`30%`) where it leads a row of records and a circle would read as a person.
+   */
+  r?: string;
+  /** The glyph's size, a token or a length. Defaults to the icon's own, which suits the 48px disc. */
+  iconSize?: string;
 }
 
 /**
@@ -29,11 +36,16 @@ export function iconDisc(opts: IconDiscOptions): SchemaNode {
       width: size,
       height: size,
       flexShrink: '0',
-      r: 'full',
+      r: opts.r ?? 'full',
       ax: 'center',
       ay: 'center',
       bg: opts.bg ?? 'surface-sunken',
     },
-    children: [{ type: 'we-icon', props: { name: opts.icon, color: opts.color ?? 'text' } }],
+    children: [
+      {
+        type: 'we-icon',
+        props: { name: opts.icon, color: opts.color ?? 'text', ...(opts.iconSize ? { size: opts.iconSize } : {}) },
+      },
+    ],
   };
 }

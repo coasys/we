@@ -42,7 +42,7 @@ const can = (name: string) => ({ $: `weApp.session.identityCapabilities.${name}`
 
 const heading = (title: string, blurb: string): SchemaNode => ({
   type: 'Column',
-  props: { gap: '100' },
+  props: { gap: 'tight' },
   children: [
     { type: 'we-text', props: { variant: 'heading-sm', tag: 'h2' }, children: [title] },
     { type: 'we-text', props: { variant: 'body', color: 'text-muted' }, children: [blurb] },
@@ -52,7 +52,7 @@ const heading = (title: string, blurb: string): SchemaNode => ({
 /** A row of buttons that would act, drawn for a preview. */
 const actions = (...labels: string[]): SchemaNode => ({
   type: 'Row',
-  props: { gap: '200', wrap: true },
+  props: { gap: 'related', wrap: true },
   children: labels.map((label) => ({
     type: 'we-button',
     props: { variant: 'soft', size: 'sm' },
@@ -65,12 +65,12 @@ const actions = (...labels: string[]): SchemaNode => ({
 /** Your identifier, with a way to copy it. */
 const identifier: SchemaNode = {
   type: 'Card',
-  props: { bg: 'surface', gap: '200' },
+  props: { bg: 'surface', gap: 'related' },
   children: [
     { type: 'we-text', props: { variant: 'label', color: 'text-muted' }, children: ['Identifier'] },
     {
       type: 'Row',
-      props: { gap: '200', ay: 'center', ax: 'between' },
+      props: { gap: 'related', ay: 'center', ax: 'between' },
       children: [
         {
           type: 'we-text',
@@ -138,16 +138,16 @@ const avatar: SchemaNode = {
 */
 const advancedIdentifier: SchemaNode = {
   type: 'Column',
-  props: { gap: '300' },
+  props: { gap: 'peers' },
   $localState: { showAdvanced: { type: 'boolean', initial: false, persist: 'settings.profile.advanced' } },
   children: [
     {
       type: 'Row',
-      props: { gap: '300', ay: 'center', ax: 'between' },
+      props: { gap: 'peers', ay: 'center', ax: 'between' },
       children: [
         {
           type: 'Column',
-          props: { gap: '100' },
+          props: { gap: 'tight' },
           children: [
             { type: 'we-text', props: { fontWeight: 'semibold' }, children: ['Advanced'] },
             {
@@ -172,10 +172,10 @@ const advancedIdentifier: SchemaNode = {
 
 export const profilePage: SchemaNode = {
   type: 'Column',
-  props: { gap: '400' },
+  props: { gap: 'group' },
   children: [
     heading('Profile', 'What other people see in spaces and on your messages.'),
-    { type: 'Row', props: { gap: '400', ay: 'center' }, children: [avatar] },
+    { type: 'Row', props: { gap: 'group', ay: 'center' }, children: [avatar] },
     profileEditor,
     advancedIdentifier,
   ],
@@ -185,7 +185,7 @@ export const profilePage: SchemaNode = {
 
 export const securityPage: SchemaNode = {
   type: 'Column',
-  props: { gap: '400' },
+  props: { gap: 'group' },
   children: [
     heading('Security', 'How you protect and recover your identity.'),
     identityProblem,
@@ -196,7 +196,7 @@ export const securityPage: SchemaNode = {
       title: 'Master key',
       description: 'Links and removes your devices. Keep it on a device you trust.',
       preview: [actions('Send to a device', 'Rotate')],
-      children: [{ type: 'Row', props: { gap: '200', wrap: true }, children: [rotateMasterButton] }],
+      children: [{ type: 'Row', props: { gap: 'related', wrap: true }, children: [rotateMasterButton] }],
     }),
     comingSoon({
       available: can('keyLog'),
@@ -213,7 +213,7 @@ export const securityPage: SchemaNode = {
 
 export const planPage: SchemaNode = {
   type: 'Column',
-  props: { gap: '400' },
+  props: { gap: 'group' },
   children: [
     heading('Plan & usage', 'What your account includes, and how much of it you have used.'),
     // A hosted node's balance, where the operator charges for it; nothing elsewhere.
@@ -367,11 +367,11 @@ const thisDeviceRow: SchemaNode = {
       children: [
         {
           type: 'Row',
-          props: { gap: '300', ay: 'center', ax: 'between' },
+          props: { gap: 'peers', ay: 'center', ax: 'between' },
           children: [
             {
               type: 'Row',
-              props: { gap: '300', ay: 'center' },
+              props: { gap: 'peers', ay: 'center' },
               children: [
                 { type: 'we-icon', props: { name: { $: 'weApp.devices.serving.icon' }, size: 'md' } },
                 {
@@ -402,7 +402,7 @@ const thisDeviceRow: SchemaNode = {
 
 export const devicesPage: SchemaNode = {
   type: 'Column',
-  props: { gap: '400' },
+  props: { gap: 'group' },
   children: [
     heading('Devices', 'This computer and the devices you link to it.'),
     identityProblem,
@@ -474,7 +474,7 @@ export const devicesPage: SchemaNode = {
 export function thisDevicePage(advanced: SchemaNode[]): SchemaNode {
   return {
     type: 'Column',
-    props: { gap: '400' },
+    props: { gap: 'group' },
     $localState: { showAdvanced: { type: 'boolean', initial: false, persist: 'settings.device.advanced' } },
     children: [
       {
@@ -496,11 +496,11 @@ export function thisDevicePage(advanced: SchemaNode[]): SchemaNode {
       mcpServer,
       {
         type: 'Row',
-        props: { gap: '300', ay: 'center', ax: 'between' },
+        props: { gap: 'peers', ay: 'center', ax: 'between' },
         children: [
           {
             type: 'Column',
-            props: { gap: '100' },
+            props: { gap: 'tight' },
             children: [
               { type: 'we-text', props: { fontWeight: 'semibold' }, children: ['Advanced'] },
               {

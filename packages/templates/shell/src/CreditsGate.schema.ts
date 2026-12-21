@@ -68,7 +68,7 @@ export const creditsGate: SchemaNode = {
         },
         {
           type: 'Column',
-          props: { gap: '300' },
+          props: { gap: 'peers' },
           children: [
             {
               type: 'we-text',
@@ -81,7 +81,7 @@ export const creditsGate: SchemaNode = {
             },
             {
               type: 'Row',
-              props: { gap: '200', ay: 'center' },
+              props: { gap: 'related', ay: 'center' },
               children: [
                 { type: 'we-text', props: { color: 'text-muted' }, children: ['Balance'] },
                 {
@@ -105,7 +105,7 @@ export const creditsGate: SchemaNode = {
             amountField(),
             {
               type: 'Row',
-              props: { gap: '200' },
+              props: { gap: 'related' },
               children: ['5', '10', '25', '50'].map((amount) => ({
                 type: 'we-button',
                 key: `preset-${amount}`,
@@ -158,7 +158,7 @@ export const creditsGate: SchemaNode = {
         {
           type: 'Row',
           slot: 'footer',
-          props: { ax: 'end', gap: '300' },
+          props: { ax: 'end', gap: 'peers' },
           children: [
             {
               type: '$if',

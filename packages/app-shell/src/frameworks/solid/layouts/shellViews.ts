@@ -16,10 +16,12 @@
  * not do that, however true the boolean is — see `schemaTestsView`.
  */
 import {
-  inboxTemplate,
+  activityTemplate,
   landingPageTemplate,
   marketplaceTemplate,
+  messagesTemplate,
   profileTemplate,
+  searchTemplate,
   settingsTemplate,
 } from '@shared/schemas';
 import type { RouteStore } from '@shared/stores/RouteStore';
@@ -37,8 +39,10 @@ export type ShellViewEntry = {
 /** Views held in the main bundle. Ordinary chrome — every build can open all of them. */
 const shellViews: Record<string, ShellViewEntry> = {
   about: { schema: landingPageTemplate },
-  inbox: { schema: inboxTemplate },
+  activity: { schema: activityTemplate },
   marketplace: { schema: marketplaceTemplate },
+  messages: { schema: messagesTemplate },
+  search: { schema: searchTemplate },
   profile: { schema: profileTemplate },
   settings: { schema: settingsTemplate },
 };

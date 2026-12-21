@@ -1024,11 +1024,11 @@ export function createEditorSession(host: EditorSessionHost, reactivity: Reactiv
       createLibraryToolset({
         ...library,
         tree: () => Promise.resolve(latest),
-        kinds: () => host.models().map((m) => m.name),
-        installKind: undefined,
+        recordTypes: () => host.models().map((m) => m.name),
+        installRecordType: undefined,
         keep: undefined,
         readKept: undefined,
-        addKinds: undefined,
+        addRecordTypes: undefined,
       });
     const libraryNames = new Set(libraryTools?.tools.map((t) => t.name) ?? []);
 

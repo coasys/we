@@ -1,0 +1,450 @@
+{
+  "id": "conversion-mobile-inbox",
+  "type": "Column",
+  "props": {
+    "height": "100vh",
+    "bg": "page"
+  },
+  "children": [
+    {
+      "type": "Column",
+      "props": {
+        "px": "400",
+        "pt": "300",
+        "pb": "200"
+      },
+      "children": [
+        {
+          "type": "we-text",
+          "props": {
+            "tag": "h1",
+            "variant": "heading-lg"
+          },
+          "children": ["Inbox"]
+        }
+      ]
+    },
+    {
+      "type": "Row",
+      "props": {
+        "gap": "200",
+        "px": "400",
+        "pt": "200",
+        "pb": "300"
+      },
+      "children": [
+        {
+          "type": "we-button",
+          "props": {
+            "variant": "outline",
+            "size": "sm",
+            "pressed": true
+          },
+          "children": ["All"]
+        },
+        {
+          "type": "we-button",
+          "props": {
+            "variant": "outline",
+            "size": "sm"
+          },
+          "children": ["Unread"]
+        },
+        {
+          "type": "we-button",
+          "props": {
+            "variant": "outline",
+            "size": "sm"
+          },
+          "children": ["Groups"]
+        }
+      ]
+    },
+    {
+      "type": "Column",
+      "props": {
+        "flex": "1"
+      },
+      "children": [
+        {
+          "type": "Row",
+          "props": {
+            "gap": "300",
+            "px": "400",
+            "py": "300",
+            "borderBottom": "1px solid border"
+          },
+          "children": [
+            {
+              "type": "we-avatar",
+              "props": {
+                "initials": "Maya Okafor",
+                "size": "1100"
+              }
+            },
+            {
+              "type": "Column",
+              "props": {
+                "flex": "1",
+                "minWidth": "0"
+              },
+              "children": [
+                {
+                  "type": "Row",
+                  "props": {
+                    "ax": "between",
+                    "ay": "baseline",
+                    "gap": "200"
+                  },
+                  "children": [
+                    {
+                      "type": "we-text",
+                      "props": {
+                        "variant": "title"
+                      },
+                      "children": ["Maya Okafor"]
+                    },
+                    {
+                      "type": "we-text",
+                      "props": {
+                        "variant": "caption",
+                        "flexShrink": 0
+                      },
+                      "children": ["9:41"]
+                    }
+                  ]
+                },
+                {
+                  "type": "we-text",
+                  "props": {
+                    "color": "text",
+                    "mt": "50",
+                    "whiteSpace": "nowrap",
+                    "overflow": "hidden",
+                    "textOverflow": "ellipsis"
+                  },
+                  "children": ["Bringing the big pot for Saturday, can someone grab bread?"]
+                }
+              ]
+            },
+            {
+              "type": "we-badge",
+              "props": {
+                "variant": "solid",
+                "tone": "accent",
+                "alignSelf": "center"
+              },
+              "children": ["2"]
+            }
+          ]
+        },
+        {
+          "type": "Row",
+          "props": {
+            "gap": "300",
+            "px": "400",
+            "py": "300",
+            "borderBottom": "1px solid border"
+          },
+          "children": [
+            {
+              "type": "we-avatar",
+              "props": {
+                "initials": "Garden Share",
+                "size": "1100"
+              }
+            },
+            {
+              "type": "Column",
+              "props": {
+                "flex": "1",
+                "minWidth": "0"
+              },
+              "children": [
+                {
+                  "type": "Row",
+                  "props": {
+                    "ax": "between",
+                    "ay": "baseline",
+                    "gap": "200"
+                  },
+                  "children": [
+                    {
+                      "type": "we-text",
+                      "props": {
+                        "variant": "title"
+                      },
+                      "children": ["Garden share"]
+                    },
+                    {
+                      "type": "we-text",
+                      "props": {
+                        "variant": "caption",
+                        "flexShrink": 0
+                      },
+                      "children": ["9:12"]
+                    }
+                  ]
+                },
+                {
+                  "type": "we-text",
+                  "props": {
+                    "color": "text",
+                    "mt": "50",
+                    "whiteSpace": "nowrap",
+                    "overflow": "hidden",
+                    "textOverflow": "ellipsis"
+                  },
+                  "children": ["Tom: the tomatoes are finally in, come by after six"]
+                }
+              ]
+            },
+            {
+              "type": "we-badge",
+              "props": {
+                "variant": "solid",
+                "tone": "accent",
+                "alignSelf": "center"
+              },
+              "children": ["5"]
+            }
+          ]
+        },
+        {
+          "type": "Row",
+          "props": {
+            "gap": "300",
+            "px": "400",
+            "py": "300",
+            "borderBottom": "1px solid border"
+          },
+          "children": [
+            {
+              "type": "we-avatar",
+              "props": {
+                "initials": "Lena Park",
+                "size": "1100"
+              }
+            },
+            {
+              "type": "Column",
+              "props": {
+                "flex": "1",
+                "minWidth": "0"
+              },
+              "children": [
+                {
+                  "type": "Row",
+                  "props": {
+                    "ax": "between",
+                    "ay": "baseline",
+                    "gap": "200"
+                  },
+                  "children": [
+                    {
+                      "type": "we-text",
+                      "props": {
+                        "variant": "title"
+                      },
+                      "children": ["Lena Park"]
+                    },
+                    {
+                      "type": "we-text",
+                      "props": {
+                        "variant": "caption",
+                        "flexShrink": 0
+                      },
+                      "children": ["Yesterday"]
+                    }
+                  ]
+                },
+                {
+                  "type": "we-text",
+                  "props": {
+                    "color": "text-muted",
+                    "mt": "50",
+                    "whiteSpace": "nowrap",
+                    "overflow": "hidden",
+                    "textOverflow": "ellipsis"
+                  },
+                  "children": ["Thanks again for the ladder, returning it Sunday"]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "Row",
+          "props": {
+            "gap": "300",
+            "px": "400",
+            "py": "300",
+            "borderBottom": "1px solid border"
+          },
+          "children": [
+            {
+              "type": "we-avatar",
+              "props": {
+                "initials": "Repair Bench",
+                "size": "1100"
+              }
+            },
+            {
+              "type": "Column",
+              "props": {
+                "flex": "1",
+                "minWidth": "0"
+              },
+              "children": [
+                {
+                  "type": "Row",
+                  "props": {
+                    "ax": "between",
+                    "ay": "baseline",
+                    "gap": "200"
+                  },
+                  "children": [
+                    {
+                      "type": "we-text",
+                      "props": {
+                        "variant": "title"
+                      },
+                      "children": ["Repair caf\u00e9"]
+                    },
+                    {
+                      "type": "we-text",
+                      "props": {
+                        "variant": "caption",
+                        "flexShrink": 0
+                      },
+                      "children": ["Mon"]
+                    }
+                  ]
+                },
+                {
+                  "type": "we-text",
+                  "props": {
+                    "color": "text-muted",
+                    "mt": "50",
+                    "whiteSpace": "nowrap",
+                    "overflow": "hidden",
+                    "textOverflow": "ellipsis"
+                  },
+                  "children": ["Next session moved to the library basement"]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "Row",
+          "props": {
+            "gap": "300",
+            "px": "400",
+            "py": "300",
+            "borderBottom": "1px solid border"
+          },
+          "children": [
+            {
+              "type": "we-avatar",
+              "props": {
+                "initials": "Jonah Abrams",
+                "size": "1100"
+              }
+            },
+            {
+              "type": "Column",
+              "props": {
+                "flex": "1",
+                "minWidth": "0"
+              },
+              "children": [
+                {
+                  "type": "Row",
+                  "props": {
+                    "ax": "between",
+                    "ay": "baseline",
+                    "gap": "200"
+                  },
+                  "children": [
+                    {
+                      "type": "we-text",
+                      "props": {
+                        "variant": "title"
+                      },
+                      "children": ["Jonah Abrams"]
+                    },
+                    {
+                      "type": "we-text",
+                      "props": {
+                        "variant": "caption",
+                        "flexShrink": 0
+                      },
+                      "children": ["Sun"]
+                    }
+                  ]
+                },
+                {
+                  "type": "we-text",
+                  "props": {
+                    "color": "text-muted",
+                    "mt": "50",
+                    "whiteSpace": "nowrap",
+                    "overflow": "hidden",
+                    "textOverflow": "ellipsis"
+                  },
+                  "children": ["Sounds good, see you there"]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "Row",
+      "props": {
+        "ax": "around",
+        "pt": "250",
+        "pb": "500",
+        "borderTop": "1px solid border",
+        "bg": "surface"
+      },
+      "children": [
+        {
+          "type": "we-text",
+          "props": {
+            "variant": "label",
+            "color": "accent-text",
+            "fontWeight": "semibold"
+          },
+          "children": ["Inbox"]
+        },
+        {
+          "type": "we-text",
+          "props": {
+            "variant": "label",
+            "color": "text-muted"
+          },
+          "children": ["People"]
+        },
+        {
+          "type": "we-text",
+          "props": {
+            "variant": "label",
+            "color": "text-muted"
+          },
+          "children": ["Events"]
+        },
+        {
+          "type": "we-text",
+          "props": {
+            "variant": "label",
+            "color": "text-muted"
+          },
+          "children": ["You"]
+        }
+      ]
+    }
+  ]
+}

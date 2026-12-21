@@ -91,7 +91,7 @@ function channelRow(opts: ChannelRailOptions, as: string): SchemaNode {
     children: [
       {
         type: 'Row',
-        props: { gap: '200', ay: 'center', minWidth: '0' },
+        props: { gap: 'related', ay: 'center', minWidth: '0' },
         children: [
           { type: 'we-icon', props: { name: 'hash', color: 'text-faint' } },
           { type: 'we-text', props: { truncate: true }, children: [{ $: `${as}.title` }] },
@@ -114,7 +114,7 @@ function channelRow(opts: ChannelRailOptions, as: string): SchemaNode {
 export function channelRail(opts: ChannelRailOptions): SchemaNode {
   const flat: SchemaNode = {
     type: 'Column',
-    props: { width: '100%', gap: '100' },
+    props: { width: '100%', gap: 'tight' },
     // The channels directly in the space collection: loose ones, never one inside a category.
     $queries: { channelRows: channelQuery(SPACE_ROOT) },
     children: [
@@ -143,14 +143,14 @@ export function channelRail(opts: ChannelRailOptions): SchemaNode {
   if (!opts.categories) {
     return {
       type: 'Column',
-      props: { width: '100%', gap: '300' },
+      props: { width: '100%', gap: 'peers' },
       children: [flat, ...(opts.footer ? [opts.footer] : [])],
     };
   }
 
   return {
     type: 'Column',
-    props: { width: '100%', gap: '400' },
+    props: { width: '100%', gap: 'group' },
     $queries: {
       categoryRows: {
         entity: 'CollectionBlock',
@@ -176,7 +176,7 @@ export function channelRail(opts: ChannelRailOptions): SchemaNode {
         children: [
           {
             type: 'Column',
-            props: { width: '100%', gap: '100' },
+            props: { width: '100%', gap: 'tight' },
             $queries: { catChannelRows: channelQuery({ $: 'category.id' }) },
             children: [
               sectionLabel({ label: { $: 'category.title' } }),

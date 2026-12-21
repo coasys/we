@@ -1,5 +1,5 @@
 import type { SchemaNode, SchemaProp } from '@we/schema-shared';
-import { avatarSize, type AvatarTone, avatarToneColor, avatarToneLabel } from '@we/tokens';
+import { avatarSize, type AvatarTone, avatarToneColor, avatarToneLabel, isSizeStep } from '@we/tokens';
 
 /**
  * A face, optionally ringed, optionally marked in the corner — "something is true of this person
@@ -71,8 +71,9 @@ const EDGE = ((1 - Math.SQRT1_2) / 2 - DISC / 2).toFixed(4);
 
 const SIZE_TOKENS = new Set(Object.keys(avatarSize));
 
-/** The face's diameter as a CSS length, whether it was named as a token or given outright. */
-const dimensionOf = (size: string): string => (SIZE_TOKENS.has(size) ? `var(--we-avatar-size-${size})` : size);
+/** The face's diameter as a CSS length, whether it was named as a token, a numeric step or given outright. */
+const dimensionOf = (size: string): string =>
+  SIZE_TOKENS.has(size) ? `var(--we-avatar-size-${size})` : isSizeStep(size) ? `var(--we-size-${size})` : size;
 
 export function badgedAvatar(opts: BadgedAvatarOptions): SchemaNode {
   const size = opts.size ?? 'sm';

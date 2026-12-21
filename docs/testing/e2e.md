@@ -59,24 +59,33 @@ These follow a person's path through the built web app: real Chrome, a real exec
 people on it. They are the only tests that use the app as it ships, with its CSP, its connect flow and
 its bundle.
 
-| Suite        | Where                            | Runner · suffix             | CI                                                                           |
-| ------------ | -------------------------------- | --------------------------- | ---------------------------------------------------------------------------- |
-| `calls`      | `apps/we-web/e2e/calls.e2e.mjs`  | `node --test` · `*.e2e.mjs` | `ad4m-live.yaml`, `calls` job                                                |
-| `spaces`     | `apps/we-web/e2e/coasys-spaces/` | `node --test` · `*.e2e.mjs` | stub tier: `ad4m-live.yaml`, `spaces` job. Real tier: ad4m's nightly (below) |
-| `feed-scale` | `apps/we-web/e2e/feed-scale/`    | `node --test` · `*.e2e.mjs` | ad4m's nightly, `scripts/feed-scale.sh` there (below)                        |
-| `connect`    | `apps/identity-site/e2e-live/`   | Playwright · `*.spec.ts`    | `ad4m-live.yaml`, `connect` job                                              |
+| Suite        | Where                              | Runner · suffix             | CI                                                                           |
+| ------------ | ---------------------------------- | --------------------------- | ---------------------------------------------------------------------------- |
+| `calls`      | `apps/we-web/e2e/calls.e2e.mjs`    | `node --test` · `*.e2e.mjs` | `ad4m-live.yaml`, `calls` job                                                |
+| `messages`   | `apps/we-web/e2e/messages.e2e.mjs` | `node --test` · `*.e2e.mjs` | none yet: it needs an executor whose seed names a direct-message language    |
+| `spaces`     | `apps/we-web/e2e/coasys-spaces/`   | `node --test` · `*.e2e.mjs` | stub tier: `ad4m-live.yaml`, `spaces` job. Real tier: ad4m's nightly (below) |
+| `feed-scale` | `apps/we-web/e2e/feed-scale/`      | `node --test` · `*.e2e.mjs` | ad4m's nightly, `scripts/feed-scale.sh` there (below)                        |
+| `connect`    | `apps/identity-site/e2e-live/`     | Playwright · `*.spec.ts`    | `ad4m-live.yaml`, `connect` job                                              |
 
 `connect` is the Connect flow end to end in Chromium: a real `identity-store`, a real multi-user host, the person's executor with its custody channel, a holder acting as their desktop, the built Connect site and the built web app (`COASYS_ENV=e2e`). Run it with `pnpm --filter @we/identity-site test:e2e:live`; the programs it starts are found as `e2e-live/stack.ts` says. The registry is its one stand-in, a static answer in the real format. It shares local ports with the fake-server suite in `apps/identity-site/e2e/`, so the two never run together.
 
 Steps more than one journey takes, such as making a space or reading the call bar, live in
 `apps/we-web/e2e/steps/`. A step belongs there once a second journey needs it. The package scripts
 run the suites without building anything first: `pnpm --filter @we/app-web test:live` (calls),
-`test:spaces` and `test:feed-scale`. `pnpm e2e calls` builds the default app first; the spaces and
-feed-scale suites build the Coasys app (`WE_SEED=seeds/coasys.seed.json`). All three serve
+`test:messages`, `test:spaces` and `test:feed-scale`. `pnpm e2e calls` builds the default app first; the spaces and
+feed-scale suites build the Coasys app (`WE_SEED=seeds/coasys.seed.json`). All of them serve
 `apps/we-web/dist`, so after running one, run another without `--no-build`.
 
-A shared space syncs through a link server, by default the public `https://link.ad4m.dev`, so a local
-run of `calls` or `spaces` needs that host to answer. When it is slow, spaces time out being shared and
+To try by hand what more than one person does, `node apps/we-web/e2e/people.mjs [Name ...]` starts an
+executor the same way, signs each name up on it, and opens a browser window for each, on WE's own app
+with direct messages switched on. It serves the last build, or `WE_APP_URL` (such as `pnpm dev:web`'s
+address) when set, and Ctrl-C stops it all. Direct messages are off in the app unless
+`localStorage['we:direct-messages']` is `'on'`, because the executors released so far answer the
+inbox as if they carried letters and refuse only the send; the journeys and `people.mjs` switch it on.
+
+A shared space syncs through a link server. The picker offers the seed's `ad4m.linkServerUrl` first,
+then the server the executor reports for its universe; with neither, the link language's built-in
+server for its universe is used. A local run of `calls` or `spaces` needs that host to answer. When it is slow, spaces time out being shared and
 people who joined never appear to each other. In CI both jobs run their own server on the runner
 (`.github/actions/ad4m-link-server`), built from ad4m's `link-server/` at the executor's commit, and
 build the app from a copy of the seed whose `ad4m.linkServerUrl` names it. To do the same locally,
@@ -144,17 +153,18 @@ journey wraps every step this way, and the spaces suite captures every page of t
 
 ## Environment
 
-| Variable                                                | Read by                | Use                                                                                                                    |
-| ------------------------------------------------------- | ---------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| `AD4M_EXECUTOR`                                         | every live test        | The executor binary. Without it, the seed's `ad4m.executorPath`, else the pinned download.                             |
-| `WE_CHROME`                                             | every browser test     | The Chrome or Chromium to drive. Without it, Playwright's own, then `google-chrome`, then `chromium`.                  |
-| `WE_E2E_ARTIFACTS`                                      | journeys               | Where failure artifacts go. Without it, a new temp directory, whose path the run prints.                               |
-| `WE_LIVE_LOG`                                           | `startExecutor`        | A file to write the executor's output to when it stops.                                                                |
-| `WE_SEED`                                               | the build, `serveDist` | The seed the app is built with and whose CSP it is served under (`we-seed.json` otherwise).                            |
-| `AD4M_LIVE_URL`, `AD4M_LIVE_TOKEN`, `AD4M_LIVE_MCP_URL` | `backend-live`         | An executor already running, instead of a fresh one.                                                                   |
-| `AD4M_LIVE_OPERATOR_TOKEN`                              | `backend-live`         | With `AD4M_LIVE_URL`: the operator's credential, for reading the configuration and registering models. Else the token. |
-| `COASYS_SPACES_*`                                       | `spaces`               | Tier, verticals, model and artifacts: see the suite's README. `COASYS_SPACES_ARTIFACTS` overrides `WE_E2E_ARTIFACTS`.  |
-| `GITHUB_TOKEN` / `GH_TOKEN`                             | `pnpm ad4m:executor`   | Raises GitHub's rate limit for the executor download.                                                                  |
+| Variable                                                | Read by                | Use                                                                                                                                                                    |
+| ------------------------------------------------------- | ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `AD4M_EXECUTOR`                                         | every live test        | The executor binary. Without it, the seed's `ad4m.executorPath`, else the pinned download.                                                                             |
+| `AD4M_SEED`, `AD4M_LANGUAGE_SETTINGS`                   | every live test        | A bootstrap seed for `ad4m-executor init`, and settings for its languages by address (a JSON file), written before `run`: how a test runs languages not published yet. |
+| `WE_CHROME`                                             | every browser test     | The Chrome or Chromium to drive. Without it, Playwright's own, then `google-chrome`, then `chromium`.                                                                  |
+| `WE_E2E_ARTIFACTS`                                      | journeys               | Where failure artifacts go. Without it, a new temp directory, whose path the run prints.                                                                               |
+| `WE_LIVE_LOG`                                           | `startExecutor`        | A file to write the executor's output to when it stops.                                                                                                                |
+| `WE_SEED`                                               | the build, `serveDist` | The seed the app is built with and whose CSP it is served under (`we-seed.json` otherwise).                                                                            |
+| `AD4M_LIVE_URL`, `AD4M_LIVE_TOKEN`, `AD4M_LIVE_MCP_URL` | `backend-live`         | An executor already running, instead of a fresh one.                                                                                                                   |
+| `AD4M_LIVE_OPERATOR_TOKEN`                              | `backend-live`         | With `AD4M_LIVE_URL`: the operator's credential, for reading the configuration and registering models. Else the token.                                                 |
+| `COASYS_SPACES_*`                                       | `spaces`               | Tier, verticals, model and artifacts: see the suite's README. `COASYS_SPACES_ARTIFACTS` overrides `WE_E2E_ARTIFACTS`.                                                  |
+| `GITHUB_TOKEN` / `GH_TOKEN`                             | `pnpm ad4m:executor`   | Raises GitHub's rate limit for the executor download.                                                                                                                  |
 
 ## Adding a test
 
