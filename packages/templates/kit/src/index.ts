@@ -184,6 +184,8 @@ export {
   railAccount,
   railAddSpace,
 } from './we/accountRail.ts';
+export { weRailAccount, weRailAddSpace, weRailGroup, weRailItem } from './we/weRail.ts';
+export type { WeRailGroupOptions, WeRailItemOptions } from './we/weRail.ts';
 export { spaceFace, spaceFaceEdit } from './we/spaceFace.ts';
 export type { SpaceFaceOptions } from './we/spaceFace.ts';
 export type { RailAccountOptions } from './we/accountRail.ts';

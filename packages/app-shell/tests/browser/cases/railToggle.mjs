@@ -2,6 +2,10 @@
  * The button above Settings opens WE's sidebar on a wide window and shuts it again, saying which in
  * its tooltip, and tells the layout so the choice is remembered on the device.
  *
+ * Open, the sidebar is the shut one with names: every tile stays where it stood shut, and nothing is
+ * added above the spaces — no heading, no fold. A "Spaces" heading once appeared as it opened and
+ * pushed the spaces down.
+ *
  * `scale` picks the theme (see `rail:spaces`); `WE_BROWSER_SHOTS` photographs the rail open.
  */
 export const name = 'the sidebar toggle above Settings opens the rail and shuts it again';
@@ -32,7 +36,28 @@ export async function check({ evaluate, pressAt, pointTo, screenshot }, _width, 
       return Math.max(0, ...fixed.map((el) => Math.round(el.getBoundingClientRect().width)));
     });
 
+  /** Every drawn tile-sized button in the rail, by its name: where it stands. */
+  const tiles = () =>
+    evaluate(() => {
+      const deep = (root, out = []) => {
+        for (const el of root.querySelectorAll('*')) {
+          if (el.tagName === 'WE-BUTTON') out.push(el);
+          if (el.shadowRoot) deep(el.shadowRoot, out);
+        }
+        return out;
+      };
+      const rail = document.getElementById('we-sidebar');
+      const out = {};
+      for (const b of deep(rail)) {
+        const r = b.getBoundingClientRect();
+        const name = b.label || b.getAttribute('aria-label');
+        if (name && r.width >= 30 && r.width <= 48 && r.height >= 30) out[name] = { x: r.x, y: r.y };
+      }
+      return out;
+    });
+
   const shut = await railWidth();
+  const shutTiles = await tiles();
   const at = await toggle();
   if (!at) return ['no sidebar toggle on a wide window'];
   await pointTo(at.x, at.y);
@@ -58,6 +83,22 @@ export async function check({ evaluate, pressAt, pointTo, screenshot }, _width, 
   if (said !== JSON.stringify([true])) problems.push(`the layout was told ${said}, not that the rail is open`);
   const labelled = await evaluate(() => document.body.innerText.includes('Harlow Street'));
   if (!labelled) problems.push('open, the rail does not name its spaces');
+  const openTiles = await tiles();
+  const names = Object.keys(shutTiles);
+  if (names.length < 8) problems.push(`found only ${names.length} tiles shut: ${names.join(', ')}`);
+  for (const n of names) {
+    const a = shutTiles[n];
+    const b = openTiles[n];
+    if (!b) problems.push(`open, the ${n} tile is gone`);
+    else if (Math.abs(a.x - b.x) > 1 || Math.abs(a.y - b.y) > 1)
+      problems.push(`open, the ${n} tile moved from ${a.x},${a.y} to ${b.x},${b.y}`);
+  }
+  const heading = await evaluate(() =>
+    [...document.querySelectorAll('#we-sidebar we-text')].some(
+      (t) => t.getBoundingClientRect().width > 0 && ['Spaces', 'Apps'].includes(t.textContent.trim()),
+    ),
+  );
+  if (heading) problems.push('open, the rail draws a group heading');
   await pointTo(900, 700);
   await wait(300);
   await screenshot(`rail-open-${THEMES[scale]}`);

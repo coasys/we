@@ -8,10 +8,11 @@
  *   logging out ends their account.
  *
  * Both are rows of a `railShell`, and reach the host through the `shell`, `identity` and `sessionStore`
- * names every app's chrome is drawn with.
+ * names every app's chrome is drawn with. WE's sidebar, which draws everything as a tile, takes the
+ * same menu and the same two actions into its own parts (`weRail.ts`).
  */
 import { confirmModal, railItem } from '@we/schema-kit';
-import { expr, type SchemaNode, type SchemaProp } from '@we/schema-shared';
+import type { SchemaNode, SchemaProp } from '@we/schema-shared';
 
 /**
  * The flag the guest's question opens on. Declare it in the rail's `localState`: the menu sets it and
@@ -59,7 +60,8 @@ export const guestLogoutQuestion: SchemaNode = confirmModal({
   a desktop build has no address bar, so an address somebody was sent needs a visible place to go.
 */
 /** What a row does once chosen, after whatever the rail asks to happen first. */
-const chosen = (first: SchemaProp | undefined, action: SchemaProp): SchemaProp => (first ? [first, action] : action);
+export const chosen = (first: SchemaProp | undefined, action: SchemaProp): SchemaProp =>
+  first ? [first, action] : action;
 
 export interface RailRowOptions {
   /**
@@ -67,15 +69,11 @@ export interface RailRowOptions {
    * window, shutting it, so what was chosen is what shows (`closeWhenCompact`).
    */
   onChoose?: SchemaProp;
-  /** The rows' `face` — see `RailItemOptions.face`. Defaults to `row`. */
-  face?: 'row' | 'tile';
-  /** For tiles: while this holds and the rail is open, each tile stays, its label beside it. See `RailItemOptions.besideWhenOpen`. */
-  besideWhenOpen?: SchemaProp;
 }
 
 /** The ways to a new space: a group's `after`, under the spaces. */
 export function railAddSpace(opts: RailRowOptions = {}): SchemaNode[] {
-  const rows: SchemaNode[] = [
+  return [
     // Keyed: a space's assistant points at them by these.
     {
       ...railItem({
@@ -94,99 +92,6 @@ export function railAddSpace(opts: RailRowOptions = {}): SchemaNode[] {
       key: 'join-space',
     },
   ];
-  if (opts.face !== 'tile') return rows;
-  /*
-    In a rail of tiles, a tile for each: a dashed square, so neither reads as another space. They were
-    one tile opening a menu of the two, which cost every new space a second click to choose between
-    two things there was room to show. While the rail is open (a phone's menu) the two rows are drawn,
-    labelled, as ever. Each tile carries its row's key, so the assistant points at whichever is drawn.
-  */
-  const addTile = (key: string, icon: string, label: string, action: SchemaProp): SchemaNode => ({
-    type: 'we-tooltip',
-    key,
-    props: { content: label, placement: 'right' },
-    children: [
-      {
-        type: 'we-button',
-        props: {
-          variant: 'bare',
-          label,
-          width: '2.625rem',
-          height: '2.625rem',
-          p: '0',
-          r: '30%',
-          ax: 'center',
-          ay: 'center',
-          border: '1px dashed border',
-          color: 'text-faint',
-          hoverProps: { color: 'text', border: '1px dashed border-strong' },
-          onClick: chosen(opts.onChoose, action),
-        },
-        children: [{ type: 'we-icon', props: { name: icon, size: '450' } }],
-      },
-    ],
-  });
-  /*
-    With `besideWhenOpen`, the one pair of tiles is drawn open and shut alike, each name shown beside
-    its tile while the rail is open (as `railItem`'s); the rows are for an open rail where it does not
-    hold (a phone's menu).
-  */
-  const shown = opts.besideWhenOpen;
-  const rowsShown = shown === undefined ? 'local.expanded' : expr`local.expanded && !(${shown})`.$;
-  const named = (square: SchemaNode, label: string, action: SchemaProp): SchemaNode =>
-    shown === undefined
-      ? square
-      : {
-          type: 'Row',
-          props: { width: '100%', ay: 'center', gap: 'related', minWidth: '0' },
-          children: [
-            {
-              type: 'Row',
-              // The shut rail's row width, so the tile stands where it does while the rail is shut.
-              props: { width: { $: "'calc(2 * (' + local.railInset + ') + 2rem)'" }, ax: 'center', flexShrink: '0' },
-              children: [square],
-            },
-            {
-              type: 'we-button',
-              props: {
-                variant: 'bare',
-                display: { $: `local.expanded && !(${rowsShown}) ? 'flex' : 'none'` },
-                flex: '1',
-                minWidth: '0',
-                alignSelf: 'stretch',
-                px: '0',
-                ax: 'start',
-                color: 'text-muted',
-                hoverProps: { color: 'text' },
-                onClick: chosen(opts.onChoose, action),
-              },
-              children: [{ type: 'we-text', props: { truncate: true, fontSize: '200' }, children: [label] }],
-            },
-          ],
-        };
-  return [
-    {
-      type: 'Column',
-      props: { width: '100%', ax: 'center', gap: 'related', display: { $: `(${rowsShown}) ? 'none' : 'flex'` } },
-      children: [
-        named(
-          addTile('create-space', 'plus', 'Create a space', { $invoke: 'shell.openCreateSpace' }),
-          'Create a space',
-          {
-            $invoke: 'shell.openCreateSpace',
-          },
-        ),
-        named(addTile('join-space', 'link', 'Join a space', { $invoke: 'shell.openJoinSpace' }), 'Join a space', {
-          $invoke: 'shell.openJoinSpace',
-        }),
-      ],
-    },
-    {
-      type: 'Column',
-      props: { width: '100%', gap: 'related', display: { $: `(${rowsShown}) ? 'flex' : 'none'` } },
-      children: rows,
-    },
-  ];
 }
 
 export interface RailAccountOptions extends RailRowOptions {
@@ -201,9 +106,12 @@ export interface RailAccountOptions extends RailRowOptions {
   present?: SchemaProp;
 }
 
-/** The person at the foot of the rail, and the question a guest is asked before logging out. */
-export function railAccount(opts: RailAccountOptions = {}): SchemaNode[] {
-  const menu: SchemaNode = {
+/**
+ * The person's menu around whatever draws their face: their profile, an About where the app has one,
+ * logging out. {@link railAccount} puts a rail row in it; WE's sidebar, its own tile.
+ */
+export function accountMenu(opts: RailAccountOptions, face: SchemaNode): SchemaNode {
+  return {
     type: 'DropdownMenu',
     props: {
       placement: opts.placement ?? 'right-end',
@@ -232,34 +140,26 @@ export function railAccount(opts: RailAccountOptions = {}): SchemaNode[] {
         { $if: { condition: { $: "arg.id == 'logout'" }, then: logOutOrAskGuest } },
       ],
     },
-    children: [
-      railItem({
-        avatar: {
-          src: { $: 'identity.ownProfile.avatar' },
-          name: { $: 'identity.ownProfile.name' },
-          // The person, not this device, so every one of their devices draws them in one colour.
-          hash: { $: 'last(identity.ownDids) ?? me.did' },
-          person: true,
-          ...(opts.present !== undefined && { present: opts.present }),
-        },
-        label: { $: 'identity.ownProfile.name' },
-        active: { $: "shell.activeView == 'profile'" },
-        ...(opts.face && { face: opts.face, tooltip: { $: 'identity.ownProfile.name' } }),
-        ...(opts.besideWhenOpen !== undefined && { besideWhenOpen: opts.besideWhenOpen }),
-      }),
-    ],
+    children: [face],
   };
-  /*
-    A menu's trigger is as wide as what it holds, so a tile in it has nothing to be centred in: the
-    rail's width is given here, around the menu, instead.
-  */
-  const placed: SchemaNode =
-    opts.face === 'tile'
-      ? {
-          type: 'Row',
-          props: { width: '100%', ax: { $: "local.expanded ? 'start' : 'center'" } },
-          children: [menu],
-        }
-      : menu;
-  return [placed, guestLogoutQuestion];
+}
+
+/** The person's face, as a rail row or tile draws it: from their own profile, tinted by who they are. */
+export const accountFace = (present?: SchemaProp) => ({
+  src: { $: 'identity.ownProfile.avatar' },
+  name: { $: 'identity.ownProfile.name' },
+  // The person, not this device, so every one of their devices draws them in one colour.
+  hash: { $: 'last(identity.ownDids) ?? me.did' },
+  person: true,
+  ...(present !== undefined && { present }),
+});
+
+/** The person at the foot of the rail, and the question a guest is asked before logging out. */
+export function railAccount(opts: RailAccountOptions = {}): SchemaNode[] {
+  const row = railItem({
+    avatar: accountFace(opts.present),
+    label: { $: 'identity.ownProfile.name' },
+    active: { $: "shell.activeView == 'profile'" },
+  });
+  return [accountMenu(opts, row), guestLogoutQuestion];
 }
