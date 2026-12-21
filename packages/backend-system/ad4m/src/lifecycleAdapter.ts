@@ -28,8 +28,9 @@ const OPTIONAL_TEMPLATE_PARAMS = ['description'];
 
 /**
  * The server link language names its room `UID` and carries a default `SERVER_URL` (its
- * universe's link server, filled in when the language is built), so a template declaring `UID` can publish with no server configured:
- * the executor only replaces a variable it is given a value for. Builds before that named the room
+ * universe's link server, filled in when the language is built), so a template declaring `UID` can
+ * publish with no server configured: the executor only replaces a variable it is given a value
+ * for. Builds before that named the room
  * `ROOM_ID` and had no default, so they still need a configured server.
  */
 const ROOM_PARAMS = ['UID', 'ROOM_ID'];
