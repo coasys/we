@@ -2626,6 +2626,9 @@
     "shellStore.takePendingPath": {
       "wiring": true
     },
+    "shellStore.takeAskedPath": {
+      "wiring": true
+    },
     "layoutStore.provideModuleGate": {
       "wiring": true
     },
@@ -3181,6 +3184,10 @@
     },
     "bundleStore.installExample": {
       "group": "library",
+      "kind": "action"
+    },
+    "bundleStore.createSpaceFrom": {
+      "group": "space-admin",
       "kind": "action"
     },
     "interpretationStore.capable": {
@@ -4211,6 +4218,15 @@
       "wiring": true
     },
     "assistantStore.openingQuestion": {
+      "wiring": true
+    },
+    "assistantStore.pagePath": {
+      "wiring": true
+    },
+    "assistantStore.spaceKinds": {
+      "wiring": true
+    },
+    "assistantStore.libraryAt": {
       "wiring": true
     },
     "assistantStore.trace": {
