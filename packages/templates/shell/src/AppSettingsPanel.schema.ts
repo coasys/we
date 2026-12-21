@@ -1,7 +1,7 @@
 /**
- * WE's settings, as a panel beside the space — in the space hub's format: the same top (you, where
- * the space hub shows the space), an icon nav down the side while docked and a labelled one widened,
- * and the same cards.
+ * WE's settings, as a panel beside the space, laid out as the space's panel is (`areaPanel`): you at
+ * the top, the overview's tiles docked and an area under Back, the list down the side widened, and
+ * the same cards.
  *
  * Nine areas, regrouping Settings' pages: Overview · Account · Appearance · Notifications · Spaces &
  * data · Library & modules · AI & connections · Devices · Advanced. The pages' bodies are Settings'
@@ -20,40 +20,27 @@ import { aiArea } from './appSettings/ai.ts';
 import { devicesArea } from './appSettings/devices.ts';
 import { libraryArea } from './appSettings/library.ts';
 import { notificationsArea } from './appSettings/notifications.ts';
-import { sharedArea, when } from './appSettings/parts.ts';
+import { sharedArea } from './appSettings/parts.ts';
 import { spacesArea } from './appSettings/spaces.ts';
+import { type AreaNav, areaPanel, areaTile, type PanelArea } from './areaPanel.ts';
 import { settingsPages } from './Settings.schema.ts';
 import { foldCard, panelCard, words } from './spaces/panelParts.ts';
 import { splitPicture, themeById, themePicture, themeSwatch } from './spaces/SpaceLookArea.ts';
 
 /** This panel's dock, for its own widen and close. */
 const DOCK = 'shell:app-settings';
-const WIDENED = `weApp.layout.dockPlacement['${DOCK}'].maximised`;
-/** Widened (or wide enough): the labelled nav. Docked: the icon nav. */
-const WIDE = 'surface.width >= 760';
 
 const ME = 'identity.ownProfile';
 const MY_ID = 'last(identity.ownDids)';
 const MY_THEME = themeById('find(weApp.themes.themeManagementList, { isDefault: true }).id');
 
-interface Area {
-  key: string;
-  label: string;
-  /** The nav's short label, where the full one would not fit under its glyph. */
-  short?: string;
-  icon: string;
-  /** What it holds, on its tile in the overview. */
-  sum: string;
+interface Area extends PanelArea {
   /** The first path segments that belong to it: its own, and the old pages it now holds. */
   paths: string[];
-  /** Only shown when this holds. */
-  when?: string;
-  /** A line above it in the nav. */
-  ruleAbove?: boolean;
 }
 
 const AREAS: Area[] = [
-  { key: '', label: 'Overview', icon: 'house', sum: '', paths: [] },
+  { key: '', label: 'Overview', icon: 'house', sum: 'You, your theme, every area', paths: [] },
   {
     key: 'account',
     label: 'Account',
@@ -80,7 +67,6 @@ const AREAS: Area[] = [
   {
     key: 'spaces',
     label: 'Spaces & data',
-    short: 'Spaces',
     icon: 'database',
     sum: 'Every space you are in',
     paths: ['spaces'],
@@ -89,7 +75,6 @@ const AREAS: Area[] = [
   {
     key: 'library',
     label: 'Library & modules',
-    short: 'Library',
     icon: 'puzzle-piece',
     sum: 'Apps, templates and modules',
     paths: ['library', 'apps', 'modules'],
@@ -97,7 +82,6 @@ const AREAS: Area[] = [
   {
     key: 'ai',
     label: 'AI & connections',
-    short: 'AI',
     icon: 'sparkle',
     sum: 'Models and connected apps',
     paths: ['ai', 'connections', 'bots'],
@@ -125,203 +109,34 @@ function isOpen(area: Area): string {
   return area.paths.map((p) => `navigation.segments[0] == '${p}'`).join(' || ');
 }
 
-const OPEN_LABEL = AREAS.slice(1).reduceRight(
-  (rest, area) => `(${isOpen(area)}) ? '${area.label}' : ${rest}`,
-  "'Overview'",
-);
-
 const goTo = (key: string): SchemaProp => ({ $invoke: 'navigation.navigate', args: [`/${key}`] });
 
-/** A square control in the panel's top, named by its tooltip. As the space hub's. */
-const windowButton = (icon: SchemaProp, label: SchemaProp, onClick: SchemaProp): SchemaNode => ({
-  type: 'we-tooltip',
-  props: { content: label, placement: 'bottom' },
-  children: [
-    {
-      type: 'we-button',
-      props: { variant: 'ghost', size: 'sm', square: true, label, color: 'text-muted', onClick },
-      children: [{ type: 'we-icon', props: { name: icon } }],
-    },
-  ],
-});
+/** How an area is opened here: by the panel's router. */
+const NAV: AreaNav = { goTo, isOpen: (area) => isOpen(area as Area) };
 
 const myAvatar = (size: string): SchemaNode => ({
   type: 'we-avatar',
   props: { image: { $: `${ME}.avatar` }, initials: { $: `${ME}.name` }, hash: { $: MY_ID }, size },
 });
 
-/** The panel's top: you, then widen (or dock again) and close. */
-const panelTop: SchemaNode = {
+/** You, at the panel's top while the overview or the list is showing. */
+const identity: SchemaNode = {
   type: 'Row',
-  props: {
-    gap: 'peers',
-    ay: 'center',
-    pl: 'bar',
-    /* pinned: no family: header end inset narrower than bar, to hold a button */ pr: '300',
-    py: 'bar',
-    flexShrink: '0',
-    borderBottom: '1px solid border',
-  },
+  props: { gap: '250', ay: 'center', minWidth: '0', flex: '1' },
   children: [
-    {
-      type: 'Row',
-      props: { gap: '250', ay: 'center', minWidth: '0', flex: '1' },
-      children: [
-        myAvatar('900'),
-        {
-          type: 'Column',
-          props: { gap: '0', minWidth: '0' },
-          children: [
-            words([{ $: `${ME}.name ?? 'You'` }], { fontSize: '300', fontWeight: 'medium', truncate: true }),
-            words([{ $: `${ME}.handle ? '@' + ${ME}.handle : 'Your settings, in every space'` }], {
-              fontSize: '100',
-              color: 'text-muted',
-              truncate: true,
-            }),
-          ],
-        },
-      ],
-    },
-    {
-      type: 'Row',
-      props: { gap: 'lines', flexShrink: '0' },
-      children: [
-        {
-          type: '$if',
-          props: {
-            condition: { $: `!weApp.layout.dockGeometry['${DOCK}'].sheet` },
-            then: windowButton(
-              { $: `${WIDENED} ? 'arrows-in-simple' : 'arrows-out-simple'` },
-              { $: `${WIDENED} ? 'Dock' : 'Expand'` },
-              { $invoke: 'weApp.layout.toggleMaximiseDock', args: [DOCK] },
-            ),
-          },
-        },
-        windowButton('x', 'Close', { $invoke: 'shell.closeAppSettings' }),
-      ],
-    },
-  ],
-};
-
-/** A line between groups of the nav. */
-const navRule = (props: Record<string, SchemaProp>): SchemaNode => ({
-  type: 'Column',
-  props: { height: '1px', bg: 'border', flexShrink: '0', ...props },
-});
-
-/** The press that opens an area. */
-const pressable = (area: Area): Record<string, SchemaProp> => ({
-  role: 'button',
-  tabindex: 0,
-  'aria-current': { $: `(${isOpen(area)}) ? 'page' : 'false'` },
-  'aria-label': area.label,
-  cursor: 'pointer',
-  onClick: goTo(area.key),
-  bg: { $: `(${isOpen(area)}) ? 'selected' : 'transparent'` },
-  hoverProps: { bg: { $: `(${isOpen(area)}) ? 'selected' : 'item-hover'` } },
-  transition: 'background-color 150',
-});
-
-/** Docked: an area as its glyph over a short name. */
-function railEntry(area: Area): SchemaNode {
-  return {
-    type: 'Column',
-    props: {
-      ...pressable(area),
-      gap: 'tight',
-      ax: 'center',
-      py: 'item',
-      px: '0',
-      r: 'item',
-      color: { $: `(${isOpen(area)}) ? 'accent-text' : 'text-muted'` },
-    },
-    children: [
-      { type: 'we-icon', props: { name: area.icon, size: '450' } },
-      words([area.short ?? area.label], { fontSize: '50', textAlign: 'center', lineHeight: '1.2' }),
-    ],
-  };
-}
-
-/** Widened: an area as its glyph beside its name. */
-function listEntry(area: Area): SchemaNode {
-  return {
-    type: 'Row',
-    props: {
-      ...pressable(area),
-      gap: '250',
-      ay: 'center',
-      px: '250',
-      py: 'item',
-      r: 'item',
-      color: { $: `(${isOpen(area)}) ? 'accent-text' : 'text'` },
-    },
-    children: [
-      { type: 'we-icon', props: { name: area.icon, size: '400', color: 'text-muted' } },
-      words([area.label], { fontSize: '200', truncate: true }),
-    ],
-  };
-}
-
-function nav(entry: (area: Area) => SchemaNode, rule: Record<string, SchemaProp>): SchemaNode[] {
-  return AREAS.flatMap((area) => [...(area.ruleAbove ? [navRule(rule)] : []), when(area.when, entry(area))]);
-}
-
-/** Where the open area is drawn. */
-const scroller = (props: Record<string, SchemaProp>): SchemaNode => ({
-  type: 'Column',
-  props: { flex: '1', minHeight: '0', minWidth: '0', overflowY: 'auto', ...props },
-  children: [
+    myAvatar('900'),
     {
       type: 'Column',
-      props: { gap: 'group', width: '100%', maxWidth: '696px', mx: 'auto' },
+      props: { gap: '0', minWidth: '0' },
       children: [
-        words([{ $: OPEN_LABEL }], { fontSize: '500', fontWeight: 'semibold', tag: 'h1' }),
-        { type: '$routes' },
+        words([{ $: `${ME}.name ?? 'You'` }], { fontSize: '300', fontWeight: 'medium', truncate: true }),
+        words([{ $: `${ME}.handle ? '@' + ${ME}.handle : 'Your settings, in every space'` }], {
+          fontSize: '100',
+          color: 'text-muted',
+          truncate: true,
+        }),
       ],
     },
-  ],
-});
-
-const docked: SchemaNode = {
-  type: 'Row',
-  props: { flex: '1', minHeight: '0', ay: 'stretch' },
-  children: [
-    {
-      type: 'Column',
-      props: {
-        /* pinned: no family: the icon nav's width, a short label under each glyph */ width: '80px',
-        flexShrink: '0',
-        gap: 'lines',
-        p: '100',
-        overflowY: 'auto',
-        bg: 'chrome',
-        borderRight: '1px solid border',
-      },
-      children: nav(railEntry, { mx: '300', my: '150' }),
-    },
-    scroller({ px: 'gutter', pt: '400', pb: '600' }),
-  ],
-};
-
-const widened: SchemaNode = {
-  type: 'Row',
-  props: { flex: '1', minHeight: '0', ay: 'stretch' },
-  children: [
-    {
-      type: 'Column',
-      props: {
-        /* pinned: no family: the labelled nav's width, as the space hub's */ width: '220px',
-        flexShrink: '0',
-        gap: 'lines',
-        px: '250',
-        py: '350',
-        overflowY: 'auto',
-        bg: 'chrome',
-        borderRight: '1px solid border',
-      },
-      children: nav(listEntry, { mx: '250', my: '200' }),
-    },
-    scroller({ px: '600', pt: '550', pb: '800' }),
   ],
 };
 
@@ -478,46 +293,13 @@ const themeCard: SchemaNode = panelCard({
   ],
 });
 
-/** An area as a tile: its glyph, its name and what it holds. */
-function tile(area: Area): SchemaNode {
-  return when(area.when, {
-    type: 'Column',
-    props: {
-      role: 'button',
-      tabindex: 0,
-      cursor: 'pointer',
-      onClick: goTo(area.key),
-      gap: '250',
-      ax: 'start',
-      p: '300',
-      r: '550',
-      bg: 'surface',
-      border: '1px solid border',
-      hoverProps: { borderColor: 'border-hover' },
-      transition: 'border-color 150',
-      minWidth: '0',
-    },
-    children: [
-      { type: 'we-icon-tile', props: { name: area.icon, size: 'md' } },
-      {
-        type: 'Column',
-        props: { gap: '0', minWidth: '0' },
-        children: [
-          words([area.label], { fontSize: '200', fontWeight: 'medium', truncate: true }),
-          words([area.sum], { fontSize: '100', color: 'text-muted' }),
-        ],
-      },
-    ],
-  });
-}
-
 const overview: SchemaNode[] = [
   youCard,
   themeCard,
   {
     type: 'Grid',
     props: { minChildWidth: '150px', gap: 'peers', width: '100%' },
-    children: AREAS.slice(1).map(tile),
+    children: AREAS.slice(1).map((area) => areaTile(area, NAV)),
   },
 ];
 
@@ -757,5 +539,17 @@ export const appSettingsPanel: TemplateSchema = {
     borderLeft: { $: `weApp.layout.dockGeometry['${DOCK}'].sheet ? '0' : '1px solid border'` },
   },
   routes,
-  children: [panelTop, { type: '$if', props: { condition: { $: WIDE }, then: widened, else: docked } }],
+  children: [
+    areaPanel({
+      ...NAV,
+      dock: DOCK,
+      close: { $invoke: 'shell.closeAppSettings' },
+      identity,
+      backContext: "'Settings'",
+      backLabel: 'Back to settings',
+      areas: AREAS,
+      atHub: "navigation.currentPath == '/'",
+      body: { type: '$routes' },
+    }),
+  ],
 };

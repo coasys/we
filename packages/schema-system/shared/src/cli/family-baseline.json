@@ -119,7 +119,7 @@
   "packages/templates/shell/src/spaces/RecordUpgrade.ts": 1,
   "packages/templates/shell/src/spaces/SpaceDefaults.ts": 2,
   "packages/templates/shell/src/spaces/SpaceGraph.ts": 2,
-  "packages/templates/shell/src/spaces/SpaceHub.schema.ts": 2,
+  "packages/templates/shell/src/spaces/SpaceHub.schema.ts": 1,
   "packages/templates/shell/src/spaces/SpaceLookArea.ts": 2,
   "packages/templates/shell/src/spaces/SpacePeople.ts": 1,
   "packages/templates/shell/src/spaces/SpaceSettings.ts": 12,
