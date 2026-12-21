@@ -6,11 +6,13 @@ import {
   railAddSpace,
   railGroup,
   railItem,
+  type RailItemOptions,
   railShell,
 } from '@we/template-kit';
 
 import { activityQuickLook } from './Activity.schema';
 import { brandMark } from './brandMark';
+import { messagesQuickLook } from './Messages.schema';
 
 /**
  * Shell Sidebar
@@ -65,6 +67,56 @@ const andClose = (onClick: SchemaProp): SchemaProp[] => [
   ...(Array.isArray(onClick) ? onClick : [onClick]),
   closeOnPhone,
 ];
+
+/**
+ * A rail button for a page, with a quick look at the page beside it while the rail is shut. The look
+ * opens on hover and on keyboard focus (`we-popover`'s `hover` trigger); a press goes to the page. Open,
+ * the rail draws the row, which goes to the page.
+ */
+function quickLookRow(opts: {
+  key: string;
+  icon: string;
+  label: string;
+  active: SchemaProp;
+  go: SchemaProp[];
+  notice: RailItemOptions['notice'];
+  look: SchemaNode;
+}): SchemaNode {
+  const row = {
+    icon: opts.icon,
+    label: opts.label,
+    active: opts.active,
+    notice: opts.notice,
+    onClick: andClose(opts.go),
+  };
+  return {
+    type: 'Column',
+    key: opts.key,
+    props: { width: '100%' },
+    children: [
+      {
+        type: 'Column',
+        props: { width: '100%', display: { $: "local.expanded ? 'flex' : 'none'" } },
+        children: [railItem({ ...row, tooltip: opts.label })],
+      },
+      {
+        type: 'Row',
+        props: { width: '100%', ax: 'center', display: { $: "local.expanded ? 'none' : 'flex'" } },
+        children: [
+          {
+            type: 'we-popover',
+            props: { placement: 'right-start', trigger: 'hover', 'data-quick-look': opts.key },
+            // No tooltip on the tile: the look beside it is headed with the same name.
+            children: [
+              { ...railItem({ ...tile, ...row }), slot: 'trigger' },
+              { type: 'div', slot: 'content', children: [opts.look] },
+            ],
+          },
+        ],
+      },
+    ],
+  };
+}
 
 /**
  * The rail's top square: WE's mark, which opens the About page — or, on a phone, the menu bar.
@@ -262,93 +314,52 @@ const rail: SchemaNode = railShell({
       Conversations with people outside any space, where the app in use has Messages: offered even where
       the backend cannot carry them, so the person learns why rather than finding nothing.
     */
-    {
-      type: '$if',
-      props: {
-        condition: { $: 'weApp.messages.offered' },
-        then: {
-          ...railItem({
-            ...tile,
-            tooltip: 'Messages',
-            icon: 'chat-circle-dots',
-            label: 'Messages',
-            active: { $: "shell.activeView == 'messages'" },
-            onClick: andClose([
-              { $invoke: 'weApp.apps.deactivateApp' },
-              { $invoke: 'shell.openView', args: ['messages'] },
-            ]),
-            // How many conversations wait on the person, counting requests from people they don't know.
-            notice: {
-              // None where the person turned Messages off in their notifications.
-              when: {
-                $: 'weApp.activity.preferences.inWe.messages != false && (weApp.messages.unread > 0 || count(weApp.messages.requests) > 0)',
-              },
-              count: { $: 'weApp.messages.unread + count(weApp.messages.requests)' },
-            },
-          }),
-          key: 'messages',
-        },
-      },
-    },
     /*
-      What happened to the person across their spaces, where the app in use has Activity. The bell is a
-      quick look beside the rail, leaving the space where it is; the whole page is a press from there.
-      In the open rail (a phone's menu) the row goes to the page, as every other row goes somewhere.
+      Each one a page, with a quick look at it beside the rail while the rail is shut: the pointer
+      resting on the button opens the look, and a press goes to the page. Looking reads nothing;
+      opening the page is what says it has been seen. In the open rail (a phone's menu, where there is
+      no hover) the row goes to the page, as every other row goes somewhere.
     */
     {
       type: '$if',
       props: {
+        condition: { $: 'weApp.messages.offered' },
+        then: quickLookRow({
+          key: 'messages',
+          icon: 'chat-circle-dots',
+          label: 'Messages',
+          active: { $: "shell.activeView == 'messages'" },
+          go: [{ $invoke: 'weApp.apps.deactivateApp' }, { $invoke: 'shell.openView', args: ['messages'] }],
+          // How many conversations wait on the person, counting requests from people they don't know.
+          notice: {
+            // None where the person turned Messages off in their notifications.
+            when: {
+              $: 'weApp.activity.preferences.inWe.messages != false && (weApp.messages.unread > 0 || count(weApp.messages.requests) > 0)',
+            },
+            count: { $: 'weApp.messages.unread + count(weApp.messages.requests)' },
+          },
+          look: messagesQuickLook([closeOnPhone]),
+        }),
+      },
+    },
+    {
+      type: '$if',
+      props: {
         condition: { $: 'weApp.activity.available' },
-        then: {
-          type: 'Column',
+        then: quickLookRow({
           key: 'activity',
-          props: { width: '100%' },
-          children: [
-            {
-              type: 'Column',
-              props: { width: '100%', display: { $: "local.expanded ? 'flex' : 'none'" } },
-              children: [
-                railItem({
-                  tooltip: 'Activity',
-                  icon: 'bell',
-                  label: 'Activity',
-                  active: { $: "shell.activeView == 'activity'" },
-                  // Opening it is what says it has been seen, so the dot goes.
-                  onClick: andClose([
-                    { $invoke: 'weApp.apps.deactivateApp' },
-                    { $invoke: 'weApp.activity.markSeen' },
-                    { $invoke: 'shell.openView', args: ['activity'] },
-                  ]),
-                  notice: { when: { $: 'weApp.activity.unread > 0' } },
-                }),
-              ],
-            },
-            {
-              type: 'Row',
-              props: { width: '100%', ax: 'center', display: { $: "local.expanded ? 'none' : 'flex'" } },
-              children: [
-                {
-                  type: 'we-popover',
-                  props: { placement: 'right-start' },
-                  children: [
-                    {
-                      ...railItem({
-                        ...tile,
-                        tooltip: 'Activity',
-                        icon: 'bell',
-                        label: 'Activity',
-                        active: { $: "shell.activeView == 'activity'" },
-                        notice: { when: { $: 'weApp.activity.unread > 0' } },
-                      }),
-                      slot: 'trigger',
-                    },
-                    { type: 'div', slot: 'content', children: [activityQuickLook([closeOnPhone])] },
-                  ],
-                },
-              ],
-            },
+          icon: 'bell',
+          label: 'Activity',
+          active: { $: "shell.activeView == 'activity'" },
+          // Opening it is what says it has been seen, so the dot goes.
+          go: [
+            { $invoke: 'weApp.apps.deactivateApp' },
+            { $invoke: 'weApp.activity.markSeen' },
+            { $invoke: 'shell.openView', args: ['activity'] },
           ],
-        },
+          notice: { when: { $: 'weApp.activity.unread > 0' } },
+          look: activityQuickLook([closeOnPhone]),
+        }),
       },
     },
     /*

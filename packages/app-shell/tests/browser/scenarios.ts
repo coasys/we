@@ -3315,6 +3315,90 @@ const treeCaretEnd = (): Scenario => {
 };
 
 /**
+ * WE's rail with Messages and Activity each holding something, and the shell marking on the body which
+ * page a press opened and whether Activity was marked seen: for the quick looks beside the two buttons.
+ */
+const railQuickLooks = (): Scenario => {
+  const mark =
+    (name: string) =>
+    (...args: unknown[]) => {
+      document.body.setAttribute(`data-${name}`, JSON.stringify(args));
+      return Promise.resolve();
+    };
+  const conversation = (key: string, other: string, lastText: string, unreadCount = 0) => ({
+    key,
+    title: '',
+    members: ['did:key:iris', other],
+    others: [other],
+    state: 'joined',
+    lastAt: '2026-12-18T09:00:00Z',
+    lastSentAt: '2026-12-18T09:00:00Z',
+    lastText,
+    lastFrom: other,
+    lastFromMe: false,
+    unread: unreadCount > 0,
+    unreadCount,
+  });
+  return {
+    node: {
+      type: 'Column',
+      props: { width: '100%', height: '100vh', position: 'relative', overflow: 'hidden' },
+      children: [sidebar],
+    },
+    tables: {},
+    stores: {
+      sessionStore: { bootState: 'ready', devTools: false, devFeatures: false, isGuest: false },
+      shellStore: { activeView: '', openView: mark('view'), closeView: mark('closed') },
+      layoutStore: { panelMaximised: false, narrowWindow: false },
+      routeStore: { params: {}, currentPath: '/', segments: [], templateSegments: [] },
+      templateStore: { brand: { name: 'WE' } },
+      appStore: { apps: [], appsWithWe: [], activeAppId: null, deactivateApp: () => Promise.resolve() },
+      spaceStore: { mutedDids: [], currentSpace: null, members: [], spaces: [] },
+      messagesStore: {
+        offered: true,
+        supported: true,
+        unread: 1,
+        requests: [],
+        conversations: [
+          conversation('k1', 'did:key:ade', 'I will bring the long ladder', 1),
+          conversation('k2', 'did:key:mei', 'See you on Saturday'),
+        ],
+        open: mark('conversation'),
+      },
+      activityStore: {
+        available: true,
+        loaded: true,
+        unread: 1,
+        needs: [],
+        items: [
+          {
+            id: 'm1',
+            kind: 'mention',
+            author: 'did:key:ade',
+            at: '2026-12-18T09:00:00Z',
+            text: '@Iris can you add the Harlow quote?',
+            about: '',
+            opens: 'record-m1',
+            spaceId: 'space-a',
+            spaceName: 'Larch House',
+            spaceAvatar: '',
+            isNew: true,
+            today: true,
+          },
+        ],
+        markSeen: mark('seen'),
+      },
+      profileStore: {
+        profiles: [
+          { did: 'did:key:ade', name: 'Ade Bello', avatar: '' },
+          { did: 'did:key:mei', name: 'Mei Chen', avatar: '' },
+        ],
+      },
+    },
+  };
+};
+
+/**
  * WE's landing page in the window beside the rail, as Settings is above: the mount is the window, so
  * a 412px mount is a phone held upright and the headline's viewport units answer to it.
  */
@@ -6099,6 +6183,7 @@ export const scenarios: Record<string, (scale?: number) => Scenario> = {
   'shell:settings': shellSettings,
   'shell:space-settings': spaceSettingsPanelScenario,
   'shell:landing': shellLanding,
+  'rail:quick-looks': railQuickLooks,
   'coasys:tree-top': coasysTreeTop,
   'coasys:tree-section': coasysTreeSection,
   'flux:channels': fluxChannels,
