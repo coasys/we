@@ -87,12 +87,12 @@ const dot = text(['·'], { color: 'text-faint' });
 
 const header: SchemaNode = {
   type: 'Row',
-  props: { gap: '500', ay: 'center', wrap: true },
+  props: { gap: 'region', ay: 'center', wrap: true },
   children: [
     {
       type: 'Row',
       // Wide enough for the name to read; narrower than that, the actions go under it.
-      props: { gap: '400', ay: 'center', flex: '1', minWidth: '240px' },
+      props: { gap: 'surface', ay: 'center', flex: '1', minWidth: '240px' },
       children: [
         { type: 'Row', props: { flexShrink: 0 }, children: [tileIcon({ $: ICON }, { $: TONE }, 'lg')] },
         {
@@ -213,10 +213,10 @@ const list = (items: string, as: string, row: SchemaNode[], rowProps: Record<str
         {
           type: 'Row',
           props: {
-            gap: '400',
+            gap: 'surface',
             ay: 'center',
-            px: '400',
-            py: '300',
+            px: 'bar',
+            py: 'bar',
             minWidth: '0',
             borderTop: { $: "index > 0 ? '1px solid border' : 'none'" },
             ...rowProps,
@@ -262,7 +262,7 @@ const flowSteps: SchemaNode = {
     heading({ $: "'What’s inside · ' + count(item.states) + ' ' + plural(count(item.states), 'step', 'steps')" }),
     {
       type: 'Column',
-      props: { bg: 'surface', border: '1px solid border', r: '700', p: '500', gap: '400' },
+      props: { bg: 'surface', border: '1px solid border', r: '700', p: 'surface', gap: 'surface' },
       children: [
         {
           type: 'Row',
@@ -278,7 +278,7 @@ const flowSteps: SchemaNode = {
                   children: [
                     when('index > 0', {
                       type: 'Column',
-                      props: { ax: 'center', gap: '0', minWidth: '64px', pb: '200' },
+                      props: { ax: 'center', gap: '0', minWidth: '64px', pb: 'item' },
                       children: [
                         text(
                           [
@@ -294,8 +294,8 @@ const flowSteps: SchemaNode = {
                     {
                       type: 'Row',
                       props: {
-                        px: '400',
-                        py: '200',
+                        px: 'bar',
+                        py: 'item',
                         r: '500',
                         border: { $: "index == 0 ? '1px solid accent' : '1px solid border'" },
                         bg: { $: "index == 0 ? 'accent-soft' : 'chrome'" },
@@ -365,7 +365,7 @@ const lineBody = (entry: string): SchemaNode => ({
 });
 const packLines: SchemaNode = {
   type: 'Column',
-  props: { gap: '400' },
+  props: { gap: 'surface' },
   children: [
     when('count(item.lines) > 0', {
       type: 'Column',
@@ -414,10 +414,10 @@ const contribution = (
       props: {
         role: 'link',
         tabindex: 0,
-        gap: '400',
+        gap: 'surface',
         ay: 'center',
-        px: '400',
-        py: '300',
+        px: 'bar',
+        py: 'bar',
         cursor: 'pointer',
         borderTop: { $: `${ruled} ? '1px solid border' : 'none'` },
         hoverProps: { bg: 'surface-hover' },
@@ -462,7 +462,7 @@ const moduleContents: SchemaNode = {
 
 const inside: SchemaNode = {
   type: 'Column',
-  props: { gap: '500', minWidth: '0' },
+  props: { gap: 'region', minWidth: '0' },
   children: [
     when('item.description', text([{ $: 'item.description' }], { color: 'text-muted', lineHeight: 'relaxed' })),
     viewPicture,
@@ -481,7 +481,13 @@ const inside: SchemaNode = {
 const fact = (label: string, value: string, condition = 'true', first = false): SchemaNode =>
   when(condition, {
     type: 'Row',
-    props: { ax: 'between', gap: '400', py: '200', minWidth: '0', ...(!first && { borderTop: '1px solid border' }) },
+    props: {
+      ax: 'between',
+      gap: 'surface',
+      py: 'item',
+      minWidth: '0',
+      ...(!first && { borderTop: '1px solid border' }),
+    },
     children: [
       text([label], { variant: 'footnote', color: 'text-muted', flexShrink: 0 }),
       text([{ $: value }], { variant: 'footnote', textAlign: 'end', truncate: true }),
@@ -499,7 +505,7 @@ const about: SchemaNode = {
         bg: 'surface',
         border: '1px solid border',
         r: '700',
-        px: '400',
+        px: 'bar',
         py: '100',
         gap: '0',
         overflow: 'hidden',

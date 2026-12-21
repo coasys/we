@@ -29,12 +29,12 @@ function sampleCard(name: string, icon: string, tone: string, lift = false): Sch
     children: [
       {
         type: 'Column',
-        props: { height: '110px', gap: '200', p: '400', bg: 'chrome', borderBottom: '1px solid border' },
+        props: { height: '110px', gap: 'related', p: '400', bg: 'chrome', borderBottom: '1px solid border' },
         children: [bar('60%'), bar('85%'), bar('40%'), bar('70%')],
       },
       {
         type: 'Column',
-        props: { gap: '200', p: '400' },
+        props: { gap: 'related', p: '400' },
         children: [
           {
             type: 'Row',
@@ -70,7 +70,7 @@ const notConfiguredPrompt: SchemaNode = {
   children: [
     {
       type: 'Column',
-      props: { gap: '300', maxWidth: '380px', flex: 'none', width: '100%', mdUpProps: { width: '380px' } },
+      props: { gap: 'control', maxWidth: '380px', flex: 'none', width: '100%', mdUpProps: { width: '380px' } },
       children: [
         { type: 'Row', children: [tileIcon('globe-hemisphere-west', 'teal', 'lg')] },
         text(['The Commons'], { variant: 'heading-md', mt: '300' }),
@@ -110,7 +110,7 @@ const notConfiguredPrompt: SchemaNode = {
         },
         {
           type: 'Row',
-          props: { gap: '200', ay: 'start', mt: '400' },
+          props: { gap: 'related', ay: 'start', mt: '400' },
           children: [
             { type: 'we-icon', props: { name: 'info', size: '400', color: 'text-faint', mt: '50' } },
             text(
@@ -131,7 +131,8 @@ const notConfiguredPrompt: SchemaNode = {
         flex: '1',
         gap: 'peers',
         minWidth: '0',
-        opacity: 0.45,
+        // Faded as a control that can't be used is, by the theme's own measure.
+        opacity: 'var(--we-theme-disabled-opacity, 0.5)',
         pointerEvents: 'none',
         'aria-hidden': 'true',
         display: 'none',

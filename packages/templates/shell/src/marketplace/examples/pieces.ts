@@ -79,16 +79,16 @@ export function browserFrame(content: SchemaNode, props: Record<string, SchemaPr
   };
 }
 
-/** A phone holding a picture of a page. The bezel is hardware, the same in either mode. */
+/** A phone holding a picture of a page. The bezel is hardware: black in either mode, edged as the theme edges things. */
 export function phoneFrame(content: SchemaNode, props: Record<string, SchemaProp> = {}): SchemaNode {
   return {
     type: 'Column',
     props: {
-      bg: '#16181d',
+      bg: 'black',
       p: '100',
       r: '650',
       shadow: 'xl',
-      border: '1px solid #2c3038',
+      border: '1px solid border-strong',
       ...props,
     },
     children: [{ type: 'Column', props: { r: '550', overflow: 'hidden', bg: 'black' }, children: [content] }],

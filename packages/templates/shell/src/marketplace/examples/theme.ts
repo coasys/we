@@ -68,24 +68,24 @@ const stage = (children: SchemaNode[], props: Record<string, SchemaProp> = {}): 
 const navItem = (name: string, glyph: string, on = false, dot = false): SchemaNode =>
   row(
     {
-      gap: '300',
+      gap: 'control',
       ay: 'center',
-      px: '300',
-      py: '200',
+      px: 'item',
+      py: 'item',
       r: 'pill',
       bg: on ? 'selected' : 'transparent',
       color: on ? 'on-selected' : 'text-muted',
     },
     [
       icon(glyph, { size: 'sm' }),
-      text([name], { fontSize: '200', fontWeight: on ? 'medium' : 'normal', flex: '1' }),
+      text([name], { fontSize: '200', fontWeight: on ? 'medium' : 'regular', flex: '1' }),
       ...(dot ? [col({ width: '6px', height: '6px', r: 'full', bg: 'warning' }, [])] : []),
     ],
   );
 
 const post = (initials: string, name: string, meta: string, badge: [string, string], body: string, foot = false) =>
-  col({ bg: 'surface', border: '1px solid border', r: '600', p: '400', gap: '300' }, [
-    row({ gap: '300', ay: 'center' }, [
+  col({ bg: 'surface', border: '1px solid border', r: '600', p: '400', gap: 'control' }, [
+    row({ gap: 'control', ay: 'center' }, [
       { type: 'we-avatar', props: { fill: 'vivid', initials, hash: name, size: 'sm' } },
       col({ gap: '0', flex: '1', minWidth: '0' }, [
         text([name], { fontSize: '200', fontWeight: 'medium' }),
@@ -96,18 +96,21 @@ const post = (initials: string, name: string, meta: string, badge: [string, stri
     text([body], { fontSize: '200' }),
     ...(foot
       ? [
-          row({ gap: '400', ay: 'center', color: 'text-muted' }, [
+          row({ gap: 'surface', ay: 'center', color: 'text-muted' }, [
             text(['#harvest'], { fontSize: '100', color: 'accent-text', fontWeight: 'medium' }),
-            row({ gap: '100', ay: 'center' }, [icon('heart', { size: 'xs' }), text(['12'], { fontSize: '100' })]),
-            row({ gap: '100', ay: 'center' }, [icon('chat-circle', { size: 'xs' }), text(['4'], { fontSize: '100' })]),
+            row({ gap: 'tight', ay: 'center' }, [icon('heart', { size: 'xs' }), text(['12'], { fontSize: '100' })]),
+            row({ gap: 'tight', ay: 'center' }, [
+              icon('chat-circle', { size: 'xs' }),
+              text(['4'], { fontSize: '100' }),
+            ]),
           ]),
         ]
       : []),
   ]);
 
 const event = (day: string, name: string, where: string): SchemaNode =>
-  row({ gap: '300', ay: 'center' }, [
-    col({ width: '40px', py: '100', r: '400', bg: 'accent-soft', color: 'accent-text', ax: 'center', gap: '0' }, [
+  row({ gap: 'control', ay: 'center' }, [
+    col({ width: '40px', py: '100', r: 'control', bg: 'accent-soft', color: 'accent-text', ax: 'center', gap: '0' }, [
       text([day], { fontSize: '300', fontWeight: 'semibold', lineHeight: 'tight' }),
       text(['DEC'], { fontSize: '50', fontWeight: 'semibold' }),
     ]),
@@ -118,7 +121,7 @@ const event = (day: string, name: string, where: string): SchemaNode =>
   ]);
 
 const sideCard = (title: string, children: SchemaNode[]): SchemaNode =>
-  col({ bg: 'surface', border: '1px solid border', r: '600', p: '400', gap: '300' }, [
+  col({ bg: 'surface', border: '1px solid border', r: '600', p: '400', gap: 'control' }, [
     text([title], { variant: 'overline', color: 'text-muted' }),
     ...children,
   ]);
@@ -131,13 +134,13 @@ const sampleSpace: SchemaNode = row({ minHeight: '460px', ay: 'stretch' }, [
       bg: 'chrome',
       borderRight: '1px solid border',
       p: '300',
-      gap: '100',
+      gap: 'tight',
       display: 'none',
       smUpProps: { display: 'flex' },
     },
     [
-      row({ gap: '300', ay: 'center', p: '200', mb: '200' }, [
-        { type: 'we-avatar', props: { fill: 'vivid', initials: 'Elm Street', hash: 'elm', size: 'sm', r: '400' } },
+      row({ gap: 'control', ay: 'center', p: '200', mb: '200' }, [
+        { type: 'we-avatar', props: { fill: 'vivid', initials: 'Elm Street', hash: 'elm', size: 'sm', r: 'control' } },
         col({ gap: '0' }, [
           text(['Elm Street'], { fontSize: '200', fontWeight: 'medium' }),
           text(['128 members'], { variant: 'footnote', color: 'text-muted' }),
@@ -149,22 +152,25 @@ const sampleSpace: SchemaNode = row({ minHeight: '460px', ay: 'stretch' }, [
       navItem('Members', 'users'),
       navItem('Guides', 'book-open'),
       col({ flex: '1' }, []),
-      row({ gap: '300', ay: 'center', p: '200' }, [
+      row({ gap: 'control', ay: 'center', p: '200' }, [
         { type: 'we-avatar', props: { fill: 'vivid', initials: 'You', hash: 'you', size: 'xs' } },
         text(['You'], { fontSize: '200', color: 'text-muted' }),
       ]),
     ],
   ),
-  col({ flex: '1', minWidth: '0', p: '500', gap: '400' }, [
+  col({ flex: '1', minWidth: '0', p: 'surface', gap: 'surface' }, [
     col({ gap: 'tight' }, [
       text(['This week on Elm Street'], { variant: 'heading-md' }),
       text(['Seed swap on Saturday, and the new beds are in.'], { color: 'text-muted', fontSize: '200' }),
     ]),
-    row({ gap: '300', ay: 'center', bg: 'field', border: '1px solid field-border', r: 'pill', p: '100', pl: '200' }, [
-      { type: 'we-avatar', props: { fill: 'vivid', initials: 'JW', hash: 'jw', size: 'xs' } },
-      text(['Share something…'], { flex: '1', color: 'placeholder', fontSize: '200' }),
-      { type: 'we-button', props: { variant: 'solid', size: 'sm', r: 'pill' }, children: ['Post'] },
-    ]),
+    row(
+      { gap: 'control', ay: 'center', bg: 'field', border: '1px solid field-border', r: 'pill', p: '100', pl: '200' },
+      [
+        { type: 'we-avatar', props: { fill: 'vivid', initials: 'JW', hash: 'jw', size: 'xs' } },
+        text(['Share something…'], { flex: '1', color: 'placeholder', fontSize: '200' }),
+        { type: 'we-button', props: { variant: 'solid', size: 'sm', r: 'pill' }, children: ['Post'] },
+      ],
+    ),
     post(
       'MA',
       'Maya Adeyemi',
@@ -187,7 +193,7 @@ const sampleSpace: SchemaNode = row({ minHeight: '460px', ay: 'stretch' }, [
       flexShrink: 0,
       p: '400',
       pl: '0',
-      gap: '400',
+      gap: 'surface',
       display: 'none',
       lgUpProps: { display: 'flex' },
     },
@@ -235,27 +241,27 @@ const swatch = ({ name, role, ink, ground }: Swatch): SchemaNode =>
       },
       { width: '100%' },
     ),
-    col({ px: '300', py: '200', gap: '0' }, [
+    col({ px: 'item', py: 'item', gap: '0' }, [
       text([name], { fontSize: '200' }),
       text([role], { fontFamily: 'mono', fontSize: '50', color: 'accent-text', truncate: true }),
     ]),
   ]);
 
 const swatchGroup = (title: string, sub: string, swatches: Swatch[]): SchemaNode =>
-  col({ gap: '200' }, [
-    row({ gap: '300', ay: 'baseline' }, [
+  col({ gap: 'related' }, [
+    row({ gap: 'control', ay: 'baseline' }, [
       text([title], { fontSize: '200' }),
       text([sub], { variant: 'footnote', color: 'text-faint' }),
     ]),
     {
       type: 'Grid',
-      props: { columns: { $: "surface.tier == 'base' ? 2 : surface.tier == 'lg' ? 6 : 4" }, gap: '300' },
+      props: { columns: { $: "surface.tier == 'base' ? 2 : surface.tier == 'lg' ? 6 : 4" }, gap: 'control' },
       children: swatches.map(swatch),
     },
   ]);
 
 const section = (glyph: string, title: SchemaProp, sub: string, children: SchemaNode[]): SchemaNode =>
-  col({ gap: '400', minWidth: '0' }, [
+  col({ gap: 'surface', minWidth: '0' }, [
     col({ gap: 'tight' }, [
       row({ gap: 'related', ay: 'center' }, [
         icon(glyph, { color: 'text-muted' }),
@@ -303,7 +309,7 @@ const typeRow = (label: string, detail: SchemaProp, sample: SchemaNode, last = f
     {
       gap: '600',
       ay: 'start',
-      px: '500',
+      px: 'surface',
       py: '400',
       wrap: true,
       ...(last ? {} : { borderBottom: '1px solid border' }),
@@ -336,7 +342,7 @@ const type = section('text-aa', 'Type', 'Its faces, set the ways WE sets them.',
     ),
     typeRow('Label', BODY, text(['Coming up · 14 December'], { variant: 'overline', color: 'text-muted' })),
     row(
-      { gap: '500', ay: 'end', px: '500', py: '400', wrap: true },
+      { gap: 'region', ay: 'end', px: 'surface', py: '400', wrap: true },
       ['100', '200', '300', '400', '500', '600', '800', '900'].map((step) =>
         col({ gap: '0', ax: 'center' }, [
           text(['Ag'], { fontSize: step, fontWeight: 'semibold', lineHeight: 'tight' }),
@@ -365,32 +371,32 @@ const button = (
 const controls = section('squares-four', 'Controls', 'WE’s own pieces, as this theme draws them.', [
   stage(
     [
-      row({ gap: '300', ay: 'center', wrap: true }, [
+      row({ gap: 'control', ay: 'center', wrap: true }, [
         button('Join the space', 'solid'),
         button('Follow', 'soft'),
         button('Share', 'outline'),
         button('Cancel', 'ghost'),
         button('Remove', 'outline', { tone: 'danger' }, 'trash'),
       ]),
-      row({ gap: '500', ay: 'center', wrap: true }, [
+      row({ gap: 'region', ay: 'center', wrap: true }, [
         {
           type: 'we-input',
           props: { placeholder: 'Search posts…', width: '260px' },
           children: [icon('magnifying-glass', { slot: 'start' })],
         },
-        row({ gap: '200', ay: 'center' }, [
+        row({ gap: 'related', ay: 'center' }, [
           { type: 'we-switch', props: { checked: true, label: 'Notify me' } },
           text(['Notify me'], { fontSize: '200' }),
         ]),
         { type: 'we-checkbox', props: { checked: true }, children: ['Going'] },
       ]),
-      row({ gap: '500', ay: 'center', wrap: true }, [
-        row({ gap: '400', borderBottom: '1px solid border' }, [
-          text(['Posts'], { fontSize: '200', fontWeight: 'medium', pb: '200', borderBottom: '2px solid accent' }),
-          text(['Events'], { fontSize: '200', color: 'text-muted', pb: '200' }),
-          text(['Members'], { fontSize: '200', color: 'text-muted', pb: '200' }),
+      row({ gap: 'region', ay: 'center', wrap: true }, [
+        row({ gap: 'surface', borderBottom: '1px solid border' }, [
+          text(['Posts'], { fontSize: '200', fontWeight: 'medium', pb: 'item', borderBottom: '200 solid accent' }),
+          text(['Events'], { fontSize: '200', color: 'text-muted', pb: 'item' }),
+          text(['Members'], { fontSize: '200', color: 'text-muted', pb: 'item' }),
         ]),
-        row({ gap: '200', ay: 'center' }, [
+        row({ gap: 'related', ay: 'center' }, [
           { type: 'we-badge', props: { size: 'xs', tone: 'accent' }, children: ['3 new'] },
           { type: 'we-badge', props: { size: 'xs', tone: 'success' }, children: ['Done'] },
           { type: 'we-badge', props: { size: 'xs', tone: 'warning' }, children: ['Live'] },
@@ -400,17 +406,17 @@ const controls = section('squares-four', 'Controls', 'WE’s own pieces, as this
           { gap: '0', ay: 'center' },
           ['MA', 'TK', 'RS'].map((who) => ({
             type: 'we-avatar',
-            props: { fill: 'vivid', initials: who, hash: who, size: 'xs', ml: who === 'MA' ? '0' : '-6px' },
+            props: { fill: 'vivid', initials: who, hash: who, size: 'xs', ml: who === 'MA' ? '0' : '-150' },
           })),
         ),
       ]),
     ],
-    { p: '500', gap: '400' },
+    { p: 'surface', gap: 'surface' },
   ),
 ]);
 
 const shapeSample = (label: string, detail: string, drawn: SchemaNode): SchemaNode =>
-  col({ gap: '200', minWidth: '0' }, [
+  col({ gap: 'related', minWidth: '0' }, [
     col({ height: '64px', ay: 'center' }, [drawn]),
     col({ gap: '0' }, [
       text([label], { fontSize: '100', fontWeight: 'semibold' }),
@@ -423,7 +429,7 @@ const shape = section('circle-half', 'Shape and depth', 'Corners, shadows and ho
     [
       {
         type: 'Grid',
-        props: { columns: { $: "surface.tier == 'base' ? 2 : 5" }, gap: '500' },
+        props: { columns: { $: "surface.tier == 'base' ? 2 : 5" }, gap: 'region' },
         children: [
           shapeSample(
             'Cards',
@@ -440,7 +446,7 @@ const shape = section('circle-half', 'Shape and depth', 'Corners, shadows and ho
             'Shadows',
             'Small, medium, large',
             row(
-              { gap: '300' },
+              { gap: 'control' },
               ['sm', 'md', 'lg'].map((s) =>
                 col({ width: '36px', height: '36px', r: '500', bg: 'surface', shadow: s }, []),
               ),
@@ -449,7 +455,7 @@ const shape = section('circle-half', 'Shape and depth', 'Corners, shadows and ho
         ],
       },
     ],
-    { p: '500' },
+    { p: 'surface' },
   ),
 ]);
 
@@ -465,7 +471,7 @@ const SIBLINGS = 'lib.themes.filter(t, t.exampleId == look.exampleId && t.id != 
 const fact = (label: string, value: string, condition = 'true'): SchemaNode =>
   when(
     condition,
-    row({ ax: 'between', gap: '400', py: '200', borderTop: '1px solid border', minWidth: '0' }, [
+    row({ ax: 'between', gap: 'surface', py: 'item', borderTop: '1px solid border', minWidth: '0' }, [
       text([label], { fontSize: '200', color: 'text-muted', flexShrink: 0 }),
       text([{ $: value }], { fontSize: '200', textAlign: 'end', truncate: true }),
     ]),
@@ -474,7 +480,7 @@ const fact = (label: string, value: string, condition = 'true'): SchemaNode =>
 const labelRow = (label: string, values: string): SchemaNode =>
   when(
     `count(${values}) > 0`,
-    row({ gap: '400', ay: 'start', py: '100' }, [
+    row({ gap: 'surface', ay: 'start', py: '100' }, [
       text([label], { fontSize: '200', color: 'text-muted', width: '96px', flexShrink: 0 }),
       row({ gap: 'tight', wrap: true }, [
         { type: '$each', props: { items: { $: values }, as: 'value' }, children: [tag({ $: 'value' })] },
@@ -482,7 +488,7 @@ const labelRow = (label: string, values: string): SchemaNode =>
     ]),
   );
 
-const side: SchemaNode = col({ gap: '500', minWidth: '0' }, [
+const side: SchemaNode = col({ gap: 'region', minWidth: '0' }, [
   col({ gap: 'related' }, [
     row({ gap: 'related', ay: 'center', color: 'accent-text' }, [
       icon('palette', { size: 'sm' }),
@@ -494,7 +500,7 @@ const side: SchemaNode = col({ gap: '500', minWidth: '0' }, [
       lineHeight: 'relaxed',
     }),
   ]),
-  col({ bg: 'surface', border: '1px solid border', r: '700', p: '400', gap: '300' }, [
+  col({ bg: 'surface', border: '1px solid border', r: '700', p: '400', gap: 'control' }, [
     {
       type: 'we-button',
       props: {
@@ -521,7 +527,7 @@ const side: SchemaNode = col({ gap: '500', minWidth: '0' }, [
   ]),
   when(
     EXAMPLE,
-    col({ gap: '300' }, [
+    col({ gap: 'control' }, [
       row({ gap: 'related', ay: 'center', color: 'text-muted' }, [
         icon('package', { size: 'sm' }),
         text(['Included in'], { variant: 'overline' }),
@@ -568,7 +574,7 @@ const page: SchemaNode = col({ width: '100%', minHeight: '100%', bg: 'chrome' },
         },
         children: [
           col({ gap: '800', minWidth: '0' }, [
-            col({ gap: '300' }, [
+            col({ gap: 'control' }, [
               row({ gap: 'related', ay: 'center', color: 'text-muted' }, [
                 icon('eye', { size: 'sm' }),
                 text(['On a sample space'], { fontSize: '200', flex: '1' }),
@@ -583,7 +589,7 @@ const page: SchemaNode = col({ width: '100%', minHeight: '100%', bg: 'chrome' },
             shape,
             others,
           ]),
-          col({ gap: '500', minWidth: '0', lgUpProps: { position: 'sticky', top: '76px' } }, [side]),
+          col({ gap: 'region', minWidth: '0', lgUpProps: { position: 'sticky', top: '76px' } }, [side]),
         ],
       },
     ],

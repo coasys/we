@@ -180,7 +180,7 @@ const stageBar: SchemaNode = {
       type: 'Row',
       props: { gap: 'related', ay: 'start', minWidth: '0', flex: '1', ax: 'end' },
       children: [
-        text(['Theme'], { variant: 'overline', color: 'text-faint', mr: '100', flexShrink: 0, pt: '200' }),
+        text(['Theme'], { variant: 'overline', color: 'text-faint', mr: '100', flexShrink: 0, pt: 'item' }),
         { type: 'Row', props: { gap: 'related', wrap: true, ax: 'end', minWidth: '0' }, children: [themeSwatch] },
       ],
     },
@@ -316,8 +316,8 @@ const phoneRow: SchemaNode = {
                           type: 'Column',
                           props: {
                             width: '100%',
-                            p: '3px',
-                            r: '22px',
+                            p: '50',
+                            r: '700',
                             border: {
                               $: `phone.route == ${CURRENT}.route ? '200 solid accent' : '200 solid transparent'`,
                             },
@@ -379,7 +379,7 @@ const stageView: SchemaNode = {
               else: themedPage('view.theme', 'example.name', '16 / 10'),
             },
           },
-          { width: '100%', rb: '400' },
+          { width: '100%', rb: 'control' },
         ),
       },
     },
@@ -416,7 +416,7 @@ const thumbnails: SchemaNode = {
                     'aria-pressed': { $: `thumb.route == ${CURRENT}.route` },
                     gap: 'tight',
                     p: '100',
-                    r: '400',
+                    r: 'control',
                     flexShrink: 0,
                     width: '142px',
                     cursor: 'pointer',
@@ -636,7 +636,7 @@ const miniRow = (thumb: SchemaNode, title: string, sub: string, onClick: SchemaP
     onClick,
   },
   children: [
-    textureBox(thumb, { r: '300', flexShrink: 0 }),
+    textureBox(thumb, { r: 'input', flexShrink: 0 }),
     {
       type: 'Column',
       props: { gap: '0', flex: '1', minWidth: '0' },
@@ -671,7 +671,7 @@ const inside: SchemaNode = {
           props: {
             width: '56px',
             height: '44px',
-            r: '300',
+            r: 'input',
             bg: 'page',
             color: 'text',
             border: '1px solid border',
@@ -704,7 +704,7 @@ const inside: SchemaNode = {
                   props: {
                     width: '56px',
                     height: '44px',
-                    r: '300',
+                    r: 'input',
                     bg: 'page',
                     border: '1px solid border',
                     overflow: 'hidden',
