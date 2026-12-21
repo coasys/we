@@ -91,8 +91,12 @@ const FACE = '2rem';
  */
 const TILE = '2.625rem';
 const TILE_RADIUS = '30%';
-/** A person's face in a rail of tiles: smaller than a place's, so the two read as different things. */
-const PERSON = '1.875rem';
+/**
+ * A person's face in a rail of tiles. A circle is a different shape from the tiles around it, and
+ * that is enough to tell a person from a place: at 30px it also read as a smaller thing than the
+ * tiles. At 38px it lines up with a 42px rounded square, since a circle has no corners to fill.
+ */
+const PERSON = '2.375rem';
 
 /** What a row's label leaves clear at its end for the row's own control — see `RailItemOptions.action`. */
 const ACTION_ROOM = '2rem';
