@@ -17,6 +17,7 @@ export {
   CHROME_RAIL_WIDTH,
   chromeRail,
   profileTemplate,
+  weProfileTemplate,
   settingsTemplate,
   sidebar,
   templateEditor,

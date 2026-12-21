@@ -124,6 +124,8 @@ export function ShellViewBody(props: {
   */
   const resolved = resolveParts(reactiveSchema ?? untrack(() => props.view.schema));
   const schema = (Array.isArray(resolved) ? resolved[0] : resolved) as typeof props.view.schema;
+  // Read here: inside the router's root, `props` is the router's.
+  const bleed = untrack(() => props.view.bleed);
 
   return (
     <MemoryRouter
@@ -135,7 +137,7 @@ export function ShellViewBody(props: {
             view's root node, and it is the overlay's scroller too, at `height: 100%` (see
             `overlaySurfaceStyle` for why it must be both).
           */}
-          <div {...overlaySurface.outerAttrs} style={overlaySurfaceStyle()} ref={overlaySurface.outerRef}>
+          <div {...overlaySurface.outerAttrs} style={overlaySurfaceStyle(bleed)} ref={overlaySurface.outerRef}>
             <div {...overlaySurface.tierAttrs} ref={overlaySurface.tierRef} />
             {/* The overlay's routes measure against the overlay, as its own chrome does — see `RouteSurface`. */}
             <RouteSurface.Provider value={overlaySurface.surface}>

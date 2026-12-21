@@ -37,7 +37,7 @@ export { CHROME_RAIL_WIDTH, chromeRail } from './ChromeRail.schema';
 export { assistantHeader } from './AssistantHeader.schema';
 export { weApp } from './WeApp.schema';
 export { templateNameDialog, templatePicker, themeNameDialog, themePicker } from './DesignControls';
-export { profileTemplate } from './Profile.schema';
+export { profileTemplate, weProfileTemplate } from './Profile.schema';
 export { aiSection } from './AiSettings.schema';
 export { languagesLocalState, languagesSection } from './LanguageSettings.schema';
 export {
