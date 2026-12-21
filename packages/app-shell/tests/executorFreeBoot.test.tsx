@@ -3065,7 +3065,7 @@ describe('creating a shared space in stages', () => {
     const stores = mountShell();
     await ready(stores);
 
-    const server = 'https://link-staging.ad4m.dev';
+    const server = 'https://link-staging.coasys.app';
     await stores.spaces.createSpace('Orchard', 'x', 'shared', 'hidden', undefined, undefined, null, '', server);
     publish[0].reject(new Error('the network said no'));
     await vi.waitFor(() => expect(row(stores, 'Orchard').sharing).toBe('failed'));

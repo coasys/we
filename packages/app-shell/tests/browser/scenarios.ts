@@ -2632,7 +2632,7 @@ const createSpaceShared = (): Scenario => ({
           id: 'Qm-server',
           name: 'server-link-language',
           kind: 'server',
-          servers: ['https://link.ad4m.dev', 'https://link-staging.ad4m.dev'],
+          servers: ['https://links.example.org', 'https://link-staging.coasys.app'],
         },
         { id: 'Qm-p2p', name: 'perspective-diff-sync', kind: 'peer-to-peer' },
       ]),

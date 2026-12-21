@@ -258,7 +258,7 @@ const access: SchemaNode = {
 // ── More options ─────────────────────────────────────────────────────────────────────────────
 
 /** How it syncs, in a few words: the server it goes through, or peer to peer. */
-const SYNCS = `(count(${SHARING}.servers) > 0 ? 'Syncs through ' + (${SERVER_VALUE} == 'custom' ? (local.customServer ? local.customServer : 'your own server') : find(${SHARING}.servers, { value: ${SERVER_VALUE} }).label) : 'Syncs ' + lower(${SHARING}.label))`;
+const SYNCS = `(count(${SHARING}.servers) > 0 ? 'Syncs through ' + (${SERVER_VALUE} == 'custom' ? (local.customServer ? local.customServer : 'your own server') : (${SERVER_VALUE} == '' ? 'the default server' : find(${SHARING}.servers, { value: ${SERVER_VALUE} }).label)) : 'Syncs ' + lower(${SHARING}.label))`;
 
 /** What "More options" holds, in a line, so it never has to be opened to know. */
 const MORE_SUMMARY = `(${SHARED} ? (count(weApp.spaces.sharingOptions) > 0 ? ${SYNCS} : 'Shared') + ' · ' + (local.discovery == 'listed' ? 'On the globe' : 'Not on the globe') : 'Only on your devices') + ' · ' + (local.location ? (local.location.city ? local.location.city : 'Pinned on the map') : 'No location') + (local.coverImage ? ' · Cover picture' : '')`;
