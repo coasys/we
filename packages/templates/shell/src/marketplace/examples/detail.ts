@@ -174,10 +174,15 @@ const stageBar: SchemaNode = {
         label: 'Mobile',
       }),
     ]),
+    // The chips wrap onto a second line rather than scroll: a hidden sideways scroll gave no sign
+    // that more themes were there.
     {
       type: 'Row',
-      props: { gap: 'related', ay: 'center', minWidth: '0', overflowX: 'auto', scrollbarWidth: 'none' },
-      children: [text(['Theme'], { variant: 'overline', color: 'text-faint', mr: '100', flexShrink: 0 }), themeSwatch],
+      props: { gap: 'related', ay: 'start', minWidth: '0', flex: '1', ax: 'end' },
+      children: [
+        text(['Theme'], { variant: 'overline', color: 'text-faint', mr: '100', flexShrink: 0, pt: '200' }),
+        { type: 'Row', props: { gap: 'related', wrap: true, ax: 'end', minWidth: '0' }, children: [themeSwatch] },
+      ],
     },
   ],
 };
@@ -295,48 +300,52 @@ const thumbnails: SchemaNode = {
   type: '$if',
   props: {
     condition: { $: "local.device != 'mobile' && count(view.pages) > 1" },
+    /*
+      A row that steps: arrows at each end with more beyond it, and that edge faded. It scrolled
+      before, but with its bar hidden, and a mouse wheel cannot reach a sideways scroller, so with a
+      mouse there was no way along it and no sign there was more.
+    */
     then: {
-      type: 'Row',
-      props: {
-        gap: 'peers',
-        p: '400',
-        bg: 'surface',
-        borderTop: '1px solid border',
-        overflowX: 'auto',
-        scrollbarWidth: 'none',
-      },
+      type: 'we-scroll-area',
+      props: { step: 'x', bg: 'surface', borderTop: '1px solid border' },
       children: [
         {
-          type: '$each',
-          props: { items: { $: 'view.pages' }, as: 'thumb' },
+          type: 'Row',
+          props: { gap: 'peers', p: '400', width: 'max-content' },
           children: [
             {
-              type: 'Column',
-              props: {
-                role: 'button',
-                tabindex: 0,
-                'aria-pressed': { $: `thumb.route == ${CURRENT}.route` },
-                gap: 'tight',
-                p: '100',
-                r: '400',
-                flexShrink: 0,
-                width: '142px',
-                cursor: 'pointer',
-                bg: { $: `thumb.route == ${CURRENT}.route ? 'selected' : 'transparent'` },
-                border: { $: `thumb.route == ${CURRENT}.route ? '1px solid accent' : '1px solid transparent'` },
-                hoverProps: { borderColor: 'border-hover' },
-                onClick: { $setLocal: 'page', value: { $: 'thumb.route' } },
-              },
+              type: '$each',
+              props: { items: { $: 'view.pages' }, as: 'thumb' },
               children: [
-                shot('thumb.src', '16 / 10', {
-                  r: '200',
-                  border: '1px solid border',
-                }),
-                text([{ $: 'thumb.page' }], {
-                  variant: 'footnote',
-                  truncate: true,
-                  color: { $: `thumb.route == ${CURRENT}.route ? 'accent-text' : 'text-muted'` },
-                }),
+                {
+                  type: 'Column',
+                  props: {
+                    role: 'button',
+                    tabindex: 0,
+                    'aria-pressed': { $: `thumb.route == ${CURRENT}.route` },
+                    gap: 'tight',
+                    p: '100',
+                    r: '400',
+                    flexShrink: 0,
+                    width: '142px',
+                    cursor: 'pointer',
+                    bg: { $: `thumb.route == ${CURRENT}.route ? 'selected' : 'transparent'` },
+                    border: { $: `thumb.route == ${CURRENT}.route ? '1px solid accent' : '1px solid transparent'` },
+                    hoverProps: { borderColor: 'border-hover' },
+                    onClick: { $setLocal: 'page', value: { $: 'thumb.route' } },
+                  },
+                  children: [
+                    shot('thumb.src', '16 / 10', {
+                      r: '200',
+                      border: '1px solid border',
+                    }),
+                    text([{ $: 'thumb.page' }], {
+                      variant: 'footnote',
+                      truncate: true,
+                      color: { $: `thumb.route == ${CURRENT}.route ? 'accent-text' : 'text-muted'` },
+                    }),
+                  ],
+                },
               ],
             },
           ],
