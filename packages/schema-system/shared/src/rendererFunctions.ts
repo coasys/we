@@ -1,6 +1,6 @@
 /**
  * The renderer's own functions: the form-state readers — `error()`, `valid()`, `touched()`,
- * `formValid()` — `answered()`, `formatJson()` and `spanningForest()`, registered into the expression library by every
+ * `formValid()` — `answered()`, `formatJson()`, `themeSides()` and `spanningForest()`, registered into the expression library by every
  * renderer.
  *
  * They are not the expression language's core. The form readers answer the renderer's form state,
@@ -17,6 +17,9 @@
  * calls against the registry — each call `defineRendererFunctions()`, and the second call is a no-op.
  */
 import { defineFunction } from '@we/expressions';
+import type { ThemeOverrides } from '@we/themes/presets';
+// Not from `presets`, which would bring every preset (the showcase ones named after products) into each build.
+import { themeSides, withThemeSide } from '@we/themes/sides';
 
 import type { LocalMetaMap } from './propResolvers/local';
 import { spanningForest } from './spanningForest';
@@ -129,6 +132,15 @@ export function defineRendererFunctions(): void {
   });
 
   defineFunction({
+    name: 'themeSides',
+    category: 'display',
+    params: ['theme'],
+    doc: "A two-sided theme's sides, each as a theme of its own: { light, dark }, each the theme as worn on that side whichever side the person wears, for drawing both at once (a card cut between them). A theme that states one side has two, its base being the other. The theme as stored text or as parameters. A theme that states neither side, or anything that is not a theme: {}.",
+    example: 'themeSides(theme.overrides).dark ? themeSides(theme.overrides).light : theme.overrides',
+    impl: ([theme]) => sidesOf(theme),
+  });
+
+  defineFunction({
     name: 'spanningForest',
     category: 'list',
     params: ['cards', 'links'],
@@ -167,4 +179,21 @@ export function answered(status: unknown): boolean {
   if (status === null || typeof status !== 'object') return false;
   const state = (status as { state?: unknown }).state;
   return state === 'ready' || state === 'stale' || state === 'error';
+}
+
+/** See `themeSides` above: a theme's two sides, each worn whatever the person's side, or {} with one look. */
+export function sidesOf(theme: unknown): Record<string, ThemeOverrides> {
+  let parsed: unknown = theme;
+  if (typeof theme === 'string') {
+    try {
+      parsed = JSON.parse(theme);
+    } catch {
+      return {};
+    }
+  }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
+  const overrides = parsed as ThemeOverrides;
+  // One side stated is two: the base is the other (Slate states its light side over a dark base).
+  if (!themeSides(overrides).length) return {};
+  return { light: withThemeSide(overrides, 'light'), dark: withThemeSide(overrides, 'dark') };
 }
