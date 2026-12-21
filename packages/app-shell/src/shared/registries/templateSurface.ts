@@ -2175,6 +2175,10 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     assistantCentred: WIRING,
     assistantEdge: WIRING,
     openingQuestion: WIRING,
+    // The panel's header, chip and suggestions: where the person is, read by the host's own panel.
+    pagePath: WIRING,
+    spaceKinds: WIRING,
+    libraryAt: WIRING,
     // A developer's, and the panel's: copying what a reply did, in full.
     trace: WIRING,
     // The panel's switch into the layout editor: a template reaches the editor by its own members.

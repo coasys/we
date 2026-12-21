@@ -7,6 +7,7 @@
  * - A space in use: one suggestion about the page on screen, one about something it has no way to
  *   do yet, one to find something out, and one about how it feels.
  * - Their own conversations: what is waiting, catching up on a space, writing, their home page.
+ * - The library open over a space: what in it suits the space, and the thing on screen when one is.
  */
 
 export type OpenerPlace = 'new' | 'space' | 'personal';
@@ -21,6 +22,8 @@ export interface OpenerContext {
   kinds: readonly string[];
   /** Another space of theirs, to offer catching up on. */
   otherSpace?: string;
+  /** The library is open over the space, at a thing's own page (`true`) or a shelf (`false`). */
+  library?: { onItem: boolean };
 }
 
 export interface Suggestion {
@@ -79,6 +82,44 @@ export function openerFor(ctx: OpenerContext): Opener {
         },
       ],
     };
+  if (ctx.library) {
+    const here = ctx.name || 'this space';
+    return {
+      question: 'What are you looking for?',
+      line: `I can search everything in the library, open what fits, and put it into ${here} with an Undo.`,
+      placeholder: 'Something to track repairs, a warmer look…',
+      suggestions: [
+        ...(ctx.library.onItem
+          ? [
+              {
+                icon: 'question',
+                title: 'What is this for?',
+                sub: `And would it suit ${here}`,
+                ask: `What is this for, and would it suit ${here}?`,
+              },
+              {
+                icon: 'plus-circle',
+                title: `Use it in ${here}`,
+                sub: 'Say what changes first',
+                ask: `Use this in ${here}. Tell me what it will change first.`,
+              },
+            ]
+          : []),
+        {
+          icon: 'magnifying-glass',
+          title: `What would suit ${here}?`,
+          sub: 'Across Built in, Mine and the Commons',
+          ask: `What in the library would suit ${here}?`,
+        },
+        {
+          icon: 'palette',
+          title: 'Show me some looks',
+          sub: 'Themes to compare',
+          ask: `Show me two or three looks from the library that would suit ${here}.`,
+        },
+      ].slice(0, 4),
+    };
+  }
   const kind = ctx.kinds[0];
   const page = ctx.page;
   return {

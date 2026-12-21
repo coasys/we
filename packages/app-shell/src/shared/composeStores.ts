@@ -493,6 +493,7 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
       return themeStore.createTheme(name, 'paint-bucket', worn, 'personal');
     },
     now: () => Date.now(),
+    openPage: (path) => shellStore.openView('marketplace', path),
     examples: { summaries: () => [...exampleSummaries], load: loadExamples },
     // The bundle store is made below; it is asked only in a reply.
     packs: {
@@ -725,6 +726,8 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
     people: () => spaceStore.members().map((member) => ({ id: member.did, name: member.name || displayName(member) })),
     ui: assistantScreenActions({ shellStore, editorStore, spaceStore, layout: layoutEditing }),
     pointTargets: () => assistantPointTargets(),
+    // Where in the library the person is, while it is open over the space.
+    libraryAt: () => (shellStore.activeView() === 'marketplace' ? (shellStore.viewPath() ?? '/') : null),
     page: {
       path: () => `/${routeStore.templateSegments().join('/')}`,
       go: (path) => routeStore.navigate(`~/${path.replace(/^[~/]+/, '')}`),

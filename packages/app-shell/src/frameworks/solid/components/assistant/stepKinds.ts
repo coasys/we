@@ -87,6 +87,12 @@ const STEPS: Record<string, StepEntry> = {
   offer_choices: { icon: 'list-checks', kind: 'other', doing: 'Putting options to you', done: 'Put options to you' },
   point_at: { icon: 'hand-pointing', kind: 'other', doing: 'Pointing it out', done: 'Pointed it out' },
   show: { icon: 'eye', kind: 'other', doing: 'Showing you', done: 'Showed you' },
+  open_in_library: {
+    icon: 'books',
+    kind: 'other',
+    doing: 'Opening it in the library',
+    done: 'Opened it in the library',
+  },
   ui_invoke: { icon: 'cursor-click', kind: 'other', doing: 'Opening it', done: 'Opened it' },
   undo_last_change: { icon: 'arrow-u-up-left', kind: 'other', doing: 'Putting it back', done: 'Put it back' },
 };

@@ -568,6 +568,8 @@ function AssistantPanelBody(props: { chat: AgentConversationRef | null; centred?
   /* ── Opening ───────────────────────────────────────────────────────────── */
 
   const isPersonal = () => assistant.place() === PERSONAL;
+  /** Where in the library the person is, while it is open over the space (the new-space cover aside). */
+  const inLibrary = () => (props.centred ? null : (assistant.libraryAt?.() ?? null));
   const pageName = () => pageWords(assistant.pagePath?.() ?? '').replace(/^the | page$/g, '');
   const opener = createMemo(() =>
     openerFor({
@@ -576,6 +578,7 @@ function AssistantPanelBody(props: { chat: AgentConversationRef | null; centred?
       page: pageName(),
       kinds: assistant.spaceKinds?.() ?? [],
       otherSpace: assistant.places().find((p) => p.id !== PERSONAL && p.id !== assistant.place())?.name,
+      ...(inLibrary() !== null ? { library: { onItem: /^\/examples\/\w+/.test(inLibrary()!) } } : {}),
     }),
   );
   const recent = () =>
@@ -589,7 +592,7 @@ function AssistantPanelBody(props: { chat: AgentConversationRef | null; centred?
       <Column gap="300" ax="center" maxWidth="400px">
         <AssistantMark size="lg" />
         <we-text prop:fontSize={centred() ? '600' : '400'} fontWeight="medium" textAlign="center">
-          {assistant.openingQuestion()}
+          {inLibrary() !== null ? opener().question : assistant.openingQuestion()}
         </we-text>
         <we-text fontSize="200" color="text-muted" textAlign="center">
           {opener().line}
@@ -674,7 +677,7 @@ function AssistantPanelBody(props: { chat: AgentConversationRef | null; centred?
       data-testid="assistant-composer"
     >
       {/* What it is looking at: the page on screen, where there is one. */}
-      <Show when={!centred() && !isPersonal() && pageName()}>
+      <Show when={!centred() && !isPersonal() && (inLibrary() !== null || pageName())}>
         <Row>
           <Row
             ay="center"
@@ -686,9 +689,9 @@ function AssistantPanelBody(props: { chat: AgentConversationRef | null; centred?
             color="accent-text"
             data-testid="assistant-context"
           >
-            <we-icon name="layout" size="xs" />
+            <we-icon name={inLibrary() !== null ? 'books' : 'layout'} size="xs" />
             <we-text variant="footnote" color="accent-text">
-              {pageName()} page
+              {inLibrary() !== null ? 'Library' : `${pageName()} page`}
             </we-text>
           </Row>
         </Row>

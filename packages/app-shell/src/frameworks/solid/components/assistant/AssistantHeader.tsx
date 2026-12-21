@@ -122,6 +122,7 @@ export function AssistantHeader(props: {
   const shownId = () => assistant.chatInView()?.id ?? null;
   const title = () => assistant.chats().find((c) => c.ref.id === shownId())?.label;
   const where = () => {
+    if (assistant.libraryAt?.() != null && current()?.id !== PERSONAL) return 'Assistant · in the library';
     const page = pageWords(assistant.pagePath?.() ?? '');
     return current()?.id === PERSONAL ? 'Your own, wherever you are' : page ? `Assistant · on ${page}` : 'Assistant';
   };

@@ -110,6 +110,7 @@ import type { LayoutEditing } from '../assistant/screenActions';
 import { describeUndo, type ReplyChange, undoChanges } from '../assistant/undo';
 import type { Operations } from '../invokeOperation';
 import type { Library } from '../library/library';
+import { libraryWords } from '../library/libraryPages';
 import type { PlatformStorage, PlatformTimers } from '../platform/port';
 
 /**
@@ -215,6 +216,8 @@ export interface AssistantStore {
   pagePath?: Accessor<string>;
   /** The space's own kinds of record, in words ("Repair"), for the openers' suggestions. */
   spaceKinds?: Accessor<string[]>;
+  /** Where in the library the person is, while it is open: its address there, or null. */
+  libraryAt?: Accessor<string | null>;
   /** The edge the panel docks at, or null while it is closed or centred — the key its dock reads. */
   assistantEdge: Accessor<DockEdge | null>;
   openAssistant: () => void;
@@ -382,6 +385,8 @@ export interface AssistantStoreDeps {
   pointTargets?: () => PointTarget[];
   /** Where in the space the page on screen is, and going to another — what `look_at_page` is told. */
   page?: { path: () => string; go: (path: string) => void };
+  /** Where in the library the person is, while it is open over the space: its address there, or null. */
+  libraryAt?: () => string | null;
   /** The themes an option card may be — `offer_choices`. */
   themes?: () => ThemeOption[];
   /** Wear a theme while the person considers it, or go back to what was worn (null). */
@@ -1033,6 +1038,8 @@ export function createAssistantStore(deps: AssistantStoreDeps): AssistantStore {
       },
     };
     const templateRecordId = ds ? untrack(space.templateRecordId) : undefined;
+    // The library open over the space as the question was asked: the reply is told where in it they are.
+    const libraryNow = untrack(() => deps.libraryAt?.() ?? null);
     /*
       Steps are written as each one settles, not as each starts: a step's start is worth drawing on
       this screen and not worth a write that every other member replicates.
@@ -1084,7 +1091,10 @@ export function createAssistantStore(deps: AssistantStoreDeps): AssistantStore {
               ...(space.names ? { names: () => untrack(space.names!) } : {}),
             }
           : {}),
-        where: { personal: personalChat },
+        where: {
+          personal: personalChat,
+          ...(libraryNow ? { library: libraryWords(libraryNow) } : {}),
+        },
         turns,
         ...(createTheme ? { themes: { createTheme } } : {}),
         ...(flowHost ? { flows: whileHere(flowHost, away) } : {}),
@@ -1319,6 +1329,7 @@ export function createAssistantStore(deps: AssistantStoreDeps): AssistantStore {
     assistantCentred: centred,
     openingQuestion,
     pagePath: () => deps.page?.path() ?? '',
+    libraryAt: () => deps.libraryAt?.() ?? null,
     spaceKinds: () =>
       space
         .models()
