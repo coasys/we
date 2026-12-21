@@ -13,18 +13,6 @@ import type { Content } from '@we/template-kit';
 import type { SettingsPage } from '../Settings.schema.ts';
 import { words } from '../spaces/panelParts.ts';
 
-/** An area's title, at the top of what it draws, with the line under it that says what it is for. */
-export function areaTitle(title: string, sub?: Content): SchemaNode {
-  return {
-    type: 'Column',
-    props: { gap: 'lines', width: '100%' },
-    children: [
-      words([title], { variant: 'title', tag: 'h1', fontSize: '450', fontWeight: 'medium' }),
-      ...(sub ? [words([sub], { fontSize: '100', color: 'text-muted', lineHeight: '1.5' })] : []),
-    ],
-  };
-}
-
 /**
  * The line under an area's title. The panel draws the title itself (from the area's label), so an
  * area says only what it is for; drawn close under the title rather than a group's gap below it.
