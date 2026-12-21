@@ -19,13 +19,13 @@ import type { SchemaNode } from '@we/schema-shared';
 
 const card = (children: SchemaNode[]): SchemaNode => ({
   type: 'Column',
-  props: { gap: '300', p: '400', bg: 'surface', r: 'surface', border: '1px solid border' },
+  props: { gap: 'peers', p: '400', bg: 'surface', r: 'surface', border: '1px solid border' },
   children,
 });
 
 const title = (text: string, blurb: string): SchemaNode => ({
   type: 'Column',
-  props: { gap: '100' },
+  props: { gap: 'tight' },
   children: [
     { type: 'we-text', props: { variant: 'heading-sm', tag: 'h2' }, children: [text] },
     { type: 'we-text', props: { variant: 'body', color: 'text-muted' }, children: [blurb] },
@@ -47,15 +47,15 @@ const alert = (condition: string, tone: string, text: string): SchemaNode => ({
 
 const hostRow: SchemaNode = {
   type: 'Column',
-  props: { gap: '200', p: '300', bg: 'surface', r: 'control', border: '1px solid border' },
+  props: { gap: 'related', p: '300', bg: 'surface', r: 'control', border: '1px solid border' },
   children: [
     {
       type: 'Row',
-      props: { gap: '200', ay: 'center', ax: 'between', wrap: true },
+      props: { gap: 'related', ay: 'center', ax: 'between', wrap: true },
       children: [
         {
           type: 'Row',
-          props: { gap: '200', ay: 'center' },
+          props: { gap: 'related', ay: 'center' },
           children: [
             { type: 'we-text', props: { fontWeight: 'semibold' }, children: [{ $: 'host.name' }] },
             {
@@ -159,7 +159,7 @@ const chosenCard: SchemaNode = {
 /** The list of hosts, read when the person asks for it: reading it reaches the network. */
 export const findHostSection: SchemaNode = {
   type: 'Column',
-  props: { gap: '300' },
+  props: { gap: 'peers' },
   children: [
     title('Find a host', 'Coasys cloud, another host from the hosting index, or a host you add by its address.'),
     { type: 'we-text', props: { fontWeight: 'semibold' }, children: ['Another host'] },
@@ -170,11 +170,11 @@ export const findHostSection: SchemaNode = {
         then: muted(['This app is not set up to read the hosting index. "Add by its address" still works.']),
         else: {
           type: 'Column',
-          props: { gap: '300' },
+          props: { gap: 'peers' },
           children: [
             {
               type: 'Row',
-              props: { gap: '200', ay: 'center' },
+              props: { gap: 'related', ay: 'center' },
               children: [
                 {
                   type: 'we-button',
@@ -219,7 +219,7 @@ export const findHostSection: SchemaNode = {
             },
             {
               type: 'Column',
-              props: { gap: '200' },
+              props: { gap: 'related' },
               children: [
                 { type: '$each', props: { items: { $: 'weApp.hosting.hosts' }, as: 'host' }, children: [hostRow] },
               ],
@@ -259,7 +259,7 @@ const listingState: SchemaNode = {
     then: card([
       {
         type: 'Row',
-        props: { gap: '200', ay: 'center', wrap: true },
+        props: { gap: 'related', ay: 'center', wrap: true },
         children: [
           { type: 'we-text', props: { fontWeight: 'semibold' }, children: [{ $: 'weApp.hosting.listing.name' }] },
           {
@@ -301,7 +301,7 @@ export const earnWithItSection: SchemaNode = {
     condition: { $: 'weApp.hosting.available' },
     then: {
       type: 'Column',
-      props: { gap: '300' },
+      props: { gap: 'peers' },
       children: [
         title(
           'Earn with it',
@@ -324,7 +324,7 @@ export const earnWithItSection: SchemaNode = {
                 then: muted(['This identity cannot offer devices yet. The hosting index does not list it.']),
                 else: {
                   type: 'Column',
-                  props: { gap: '300' },
+                  props: { gap: 'peers' },
                   children: [
                     listingState,
                     field('Name', 'name', 'Riverbank'),
@@ -339,7 +339,7 @@ export const earnWithItSection: SchemaNode = {
                     alert("weApp.hosting.error != ''", 'danger', 'weApp.hosting.error'),
                     {
                       type: 'Row',
-                      props: { gap: '200', ax: 'end' },
+                      props: { gap: 'related', ax: 'end' },
                       children: [
                         {
                           type: '$if',
