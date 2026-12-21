@@ -542,6 +542,7 @@ export const contextData: ContextData = {
           optional: false,
           default: "'bottom'",
         },
+        { name: 'trigger', type: "'click' | 'hover'", optional: false, default: "'click'" },
         { name: 'popoverElement', type: 'HTMLElement', optional: false },
         { name: 'triggerElement', type: 'HTMLElement', optional: false },
       ],
