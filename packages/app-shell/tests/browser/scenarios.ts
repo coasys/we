@@ -23,6 +23,7 @@ import { solidReactivity } from '@we/reactivity-solid';
 import {
   cardFace,
   cardShell,
+  confirmModal,
   lineComposer,
   panelScroll,
   railGroup,
@@ -615,6 +616,36 @@ const markThemes = (): Scenario => ({
   },
   tables: {},
 });
+
+/**
+ * A destructive confirmation (discarding a draft) under one of two themes, the `scale` axis
+ * picking which: Slate and Light. For how its answer is drawn: the red outline beside Cancel.
+ */
+const DESTRUCTIVE_THEMES = ['slate', 'light'] as const;
+const destructiveConfirm = (index = 0): Scenario => {
+  const preset = { ...THEME_PRESETS, ...SHOWCASE_THEME_PRESETS }[DESTRUCTIVE_THEMES[index] ?? 'slate'];
+  const theme = preset.parameters as ThemeOverrides;
+  return {
+    node: {
+      type: 'Column',
+      // Slate as WE wears it: its dark side, where it has two.
+      theme: index === 0 && themeSides(theme).length ? withThemeSide(theme, 'dark') : theme,
+      props: { width: '100%', height: '100vh', bg: 'page' },
+      children: [
+        confirmModal({
+          open: true,
+          close: { $setLocal: 'unused', value: false },
+          title: 'Discard this space?',
+          body: 'Its name, picture and template choice will be lost.',
+          confirmLabel: 'Discard',
+          cancelLabel: 'Keep editing',
+          confirm: { $setLocal: 'unused', value: true },
+        }),
+      ],
+    },
+    tables: {},
+  };
+};
 
 /** The lab without its graphs, which need the graph module the harness does not register. */
 const withoutGraphs = (node: SchemaNode): SchemaNode => ({
@@ -6224,6 +6255,7 @@ export const scenarios: Record<string, (scale?: number) => Scenario> = {
   'theme:lab': themeLab,
   'theme:lab-bundle': bundleThemeLab,
   'theme:marks': markThemes,
+  'dialog:destructive': destructiveConfirm,
   'tone:held-accent': heldAccent,
   // Nothing of its own: for a case that mounts something else into the page, such as a panel.
   blank: () => ({ node: { type: 'Column' }, tables: {} }),

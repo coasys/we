@@ -76,7 +76,8 @@ const datasetCard: SchemaNode = {
         {
           type: 'we-button',
           props: {
-            variant: 'solid',
+            // Destructive: the red outline, as every destructive answer in a dialog or form is.
+            variant: 'outline',
             tone: 'danger',
             size: 'sm',
             onClick: { $setLocal: 'confirmDeleteOpen', value: true },
