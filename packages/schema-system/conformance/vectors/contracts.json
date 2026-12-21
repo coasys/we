@@ -18467,6 +18467,71 @@
       }
     },
     {
+      "id": "shell.open-app-settings",
+      "contract": "shell",
+      "note": "The person’s settings open as a panel beside the space, at a page.",
+      "world": "app",
+      "address": "/space/garden",
+      "observe": ["shell.appSettingsOpen", "shell.appSettingsPath"],
+      "action": "shell.openAppSettings",
+      "args": ["/appearance"],
+      "before": {
+        "shell.appSettingsOpen": false,
+        "shell.appSettingsPath": "/"
+      },
+      "after": {
+        "shell.appSettingsOpen": true,
+        "shell.appSettingsPath": "/"
+      },
+      "events": {
+        "shell": ["appSettings"]
+      }
+    },
+    {
+      "id": "shell.toggle-app-settings",
+      "contract": "shell",
+      "note": "A launcher opens the settings panel where it is closed.",
+      "world": "app",
+      "address": "/space/garden",
+      "observe": ["shell.appSettingsOpen"],
+      "action": "shell.toggleAppSettings",
+      "args": [],
+      "before": {
+        "shell.appSettingsOpen": false
+      },
+      "after": {
+        "shell.appSettingsOpen": true
+      },
+      "events": {
+        "shell": ["appSettings"]
+      }
+    },
+    {
+      "id": "shell.close-app-settings",
+      "contract": "shell",
+      "note": "Closing the settings panel.",
+      "world": "app",
+      "address": "/space/garden",
+      "setup": [
+        {
+          "action": "shell.openAppSettings",
+          "args": []
+        }
+      ],
+      "observe": ["shell.appSettingsOpen"],
+      "action": "shell.closeAppSettings",
+      "args": [],
+      "before": {
+        "shell.appSettingsOpen": true
+      },
+      "after": {
+        "shell.appSettingsOpen": false
+      },
+      "events": {
+        "shell": ["appSettings"]
+      }
+    },
+    {
       "id": "shell.open-assistant",
       "contract": "shell",
       "note": "Opening the assistant.",

@@ -109,6 +109,8 @@ const HostPartBodyOnDemand = onDemand(() => import('../components/HostPartBody')
 const AppSignInScreenOnDemand = onDemand(() => import('../components/AppSignInScreen'));
 // The space-settings dock's body: the app's own panel with its bag, or WE's. See `SpacePanel.tsx`.
 const SpacePanelOnDemand = onDemand(() => import('../components/SpacePanel'));
+// WE's settings dock's body, with a router of its own. See `AppSettingsPanel.tsx`.
+const AppSettingsPanelOnDemand = onDemand(() => import('../components/AppSettingsPanel'));
 // The dialog a space is made in: the app's own with its bag, or WE's. See `CreateSpaceDialog.tsx`.
 const CreateSpaceDialogOnDemand = onDemand(() => import('../components/CreateSpaceDialog'));
 /*
@@ -308,6 +310,7 @@ export const chromeComponentRegistry: ComponentRegistry = {
   WhileDrawn,
   AppSignInScreen: AppSignInScreenOnDemand,
   SpacePanel: SpacePanelOnDemand,
+  AppSettingsPanel: AppSettingsPanelOnDemand,
   CreateSpaceDialog: CreateSpaceDialogOnDemand,
 };
 

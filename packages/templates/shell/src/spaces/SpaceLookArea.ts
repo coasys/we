@@ -47,7 +47,7 @@ const TEMPLATE_SET = likely([SPACE_TEMPLATES, LIBRARY_TEMPLATES, BUILT_IN_TEMPLA
 const THEME_SET = `concat(${likely([SPACE_THEMES, LIBRARY_THEMES, BUILT_IN_THEMES], 'space.defaultThemeId', 7)}, weApp.themes.automaticThemes)`;
 
 /** A theme by its id or its slug (a template names one by the id it had where it was made). */
-function themeById(id: string): string {
+export function themeById(id: string): string {
   return `first(${ALL_THEMES}.filter(x, x.id == (${id}) || x.slug == (${id})))`;
 }
 
@@ -208,13 +208,14 @@ export function themeSwatch(overrides: string, props: Record<string, SchemaProp>
 }
 
 /** Two themes in one picture, the light one over the dark one, cut along the diagonal. */
-function splitPicture(light: string, dark: string): SchemaNode {
+export function splitPicture(light: string, dark: string, props: Record<string, SchemaProp> = {}): SchemaNode {
   return {
     type: 'Column',
-    props: { ...PICTURE, position: 'relative' },
+    props: { ...PICTURE, position: 'relative', ...props },
     children: [
-      themeSwatch(dark),
+      themeSwatch(dark, { height: '100%' }),
       themeSwatch(light, {
+        height: '100%',
         position: 'absolute',
         top: '0',
         left: '0',
@@ -230,19 +231,23 @@ function splitPicture(light: string, dark: string): SchemaNode {
  * below the grid). "Follow system" is no theme of its own: it is drawn the same way, as the two it
  * picks between.
  */
-function themePicture(t: string): SchemaNode {
+export function themePicture(t: string, props: Record<string, SchemaProp> = {}): SchemaNode {
   const sides = `themeSides(${t}.overrides)`;
   return {
     type: '$if',
     props: {
       condition: { $: `${t}.id == '${SYSTEM_THEME}'` },
-      then: splitPicture(`${themeById(SYSTEM_SIDE('light'))}.overrides`, `${themeById(SYSTEM_SIDE('dark'))}.overrides`),
+      then: splitPicture(
+        `${themeById(SYSTEM_SIDE('light'))}.overrides`,
+        `${themeById(SYSTEM_SIDE('dark'))}.overrides`,
+        props,
+      ),
       else: {
         type: '$if',
         props: {
           condition: { $: `${sides}.dark` },
-          then: splitPicture(`${sides}.light`, `${sides}.dark`),
-          else: themeSwatch(`${t}.overrides`),
+          then: splitPicture(`${sides}.light`, `${sides}.dark`, props),
+          else: themeSwatch(`${t}.overrides`, props),
         },
       },
     },

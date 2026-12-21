@@ -1247,6 +1247,9 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
         "string — the view open above everything: 'settings', 'profile', 'about', one of the app's own pages by its id, or another of the host's own; '' while none is. Light a rail item with shell.activeView == 'settings'",
       spaceSettingsOpen:
         "boolean — the panel of the space's settings is open. It is about the space on screen, so it needs no id; bind a gear's active state to it",
+      appSettingsOpen:
+        "boolean — the person's own settings are open as a panel beside the space (where the app in use places no Settings page of its own; there shell.activeView == 'settings' says it instead). Bind a settings gear's active state to it",
+      appSettingsPath: "string — where in that panel the person is, a settings path such as '/appearance'",
       assistantOpen:
         "boolean — the assistant is open: the agent that builds a space while somebody talks to it, one panel for the whole app. Bind a launcher's active state to it",
       assistantNotice:
@@ -1263,6 +1266,10 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       openSpaceSettings:
         "(section?: string, focus?: string): opens the space's settings at a section ('about' | 'people' | 'vocabulary' | 'appearance' | 'features' | 'workflows'; another opens the top one), about one thing in it where given — a vocabulary row's id, a workflow's name. For a toggle, a handler $if on shell.spaceSettingsOpen calls this or closeSpaceSettings. Needs a press",
       closeSpaceSettings: "(): closes the space's settings",
+      openAppSettings:
+        "(path?: string): opens the person's settings as a panel beside the space, at a settings path where given ('/appearance', '/devices'). Needs a press",
+      toggleAppSettings: '(): opens the settings panel where it is closed, closes it where it is open — for a launcher',
+      closeAppSettings: '(): closes the settings panel',
       openAssistant: "(): opens the assistant. Asks it nothing: what it is asked is the person's to say",
       closeAssistant: '(): closes the assistant; a reply it is writing carries on',
       toggleAssistant: '(): opens the assistant where it is closed, closes it where it is open — for a launcher',

@@ -2618,6 +2618,36 @@
     "shellStore.spaceSettingsEdge": {
       "wiring": true
     },
+    "shellStore.appSettingsOpen": {
+      "group": "navigation",
+      "kind": "state"
+    },
+    "shellStore.appSettingsPath": {
+      "group": "navigation",
+      "kind": "state"
+    },
+    "shellStore.openAppSettings": {
+      "group": "navigation",
+      "kind": "action"
+    },
+    "shellStore.toggleAppSettings": {
+      "group": "navigation",
+      "kind": "action"
+    },
+    "shellStore.closeAppSettings": {
+      "group": "navigation",
+      "kind": "action",
+      "ambient": true
+    },
+    "shellStore.appSettingsEdge": {
+      "wiring": true
+    },
+    "shellStore.appSettingsPaths": {
+      "wiring": true
+    },
+    "shellStore.provideSettingsPanel": {
+      "wiring": true
+    },
     "shellStore.scrollToId": {
       "group": "view-state",
       "kind": "action",
@@ -4509,6 +4539,11 @@
         "spaceSettingsOpen",
         "openSpaceSettings",
         "closeSpaceSettings",
+        "appSettingsOpen",
+        "appSettingsPath",
+        "openAppSettings",
+        "closeAppSettings",
+        "toggleAppSettings",
         "openCreateSpace",
         "openJoinSpace"
       ],

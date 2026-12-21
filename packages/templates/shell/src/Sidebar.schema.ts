@@ -444,11 +444,9 @@ const rail: SchemaNode = railShell({
           tooltip: 'Settings',
           icon: 'gear',
           label: 'Settings',
-          active: { $: "shell.activeView == 'settings'" },
-          onClick: andClose([
-            { $invoke: 'weApp.apps.deactivateApp' },
-            { $invoke: 'shell.openView', args: ['settings'] },
-          ]),
+          // A panel beside the space (`appSettingsPanel`): the gear puts it away again.
+          active: { $: 'shell.appSettingsOpen' },
+          onClick: andClose([{ $invoke: 'weApp.apps.deactivateApp' }, { $invoke: 'shell.toggleAppSettings' }]),
         }),
         // What the space's assistant points at it by (`point_at`'s `my_settings_button`).
         key: 'app-settings',

@@ -99,6 +99,7 @@ describe('slotRegistry — faithful generalisation of shellRegistry', () => {
       'dock:editor:ai',
       'dock:editor:theme',
       'dock:shell:space-settings',
+      'dock:shell:app-settings',
       'call',
     ]);
   });

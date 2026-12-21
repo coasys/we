@@ -251,6 +251,28 @@ export interface ShellStore {
    */
   spaceSettingsFocus: Accessor<string>;
   closeSpaceSettings: () => void;
+  /**
+   * Whether WE's settings panel is open. Settings is a panel beside the space where no app of its
+   * own is in use (`provideSettingsPanel`); an app keeps the Settings page it places.
+   */
+  appSettingsOpen: Accessor<boolean>;
+  /** Where that panel would like to open, or null while it is closed — the key its dock names. */
+  appSettingsEdge: Accessor<DockEdge | null>;
+  /** Where the panel's router stands (`/`, `/appearance`, `/spaces/space?id=…`), kept while it is closed. */
+  appSettingsPath: Accessor<string>;
+  /** Open the panel, on one of Settings' paths when given. `openView('settings', path)` comes here too. */
+  openAppSettings: (path?: string) => void;
+  closeAppSettings: () => void;
+  /** The rail's gear: open it, or put it away if it is up. */
+  toggleAppSettings: () => void;
+  /** Where the panel's router starts and what it reports — see `ShellPaths`. */
+  appSettingsPaths: {
+    take: () => string | null;
+    takeAsked: () => string | null;
+    remember: (at: string) => void;
+  };
+  /** Handed over by the composition: whether Settings opens as WE's panel rather than as a page. */
+  provideSettingsPanel: (answer: () => boolean) => void;
   /** Smooth-scroll the element with the given DOM id into view. */
   scrollToId: (id: string) => void;
 }

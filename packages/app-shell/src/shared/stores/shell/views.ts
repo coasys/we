@@ -139,6 +139,16 @@ export function createShellViews(deps: {
   // controlled value — see `spaceSettingsTab`.
   const [spaceSettingsTab, setSpaceSettingsTab] = distinctSignal(reactivity, SPACE_SETTINGS_SECTIONS[0]);
   const [spaceSettingsFocus, setSpaceSettingsFocus] = distinctSignal(reactivity, '');
+  /*
+    WE's settings panel: open or not, and where its own router stands. Its router lives in the panel
+    and is gone when the panel closes, so where it was is kept here, as the overlay's is in
+    `lastShellPath`. A path asked for is pending until the panel's router takes it.
+  */
+  const [appSettingsOpen, setAppSettingsOpen] = distinctSignal(reactivity, false);
+  const [appSettingsPending, setAppSettingsPending] = distinctSignal<string | null>(reactivity, null);
+  const [appSettingsPath, setAppSettingsPath] = distinctSignal<string>(reactivity, '/');
+  // Whether Settings opens as WE's panel: the composition's answer (no app of its own in use).
+  let settingsInPanel: () => boolean = () => false;
 
   /**
    * Scroll to an element once it exists. What is asked for is often drawn just after the press — a
@@ -152,6 +162,17 @@ export function createShellViews(deps: {
     platform.timers.clearTimeout(focusSearch);
     if (platform.document.reveal(id, { block })) return;
     if (tries > 0) focusSearch = platform.timers.setTimeout(() => scrollWhenDrawn(id, block, tries - 1), 100);
+  }
+
+  /** Open WE's settings panel, on `path` when one is given (Settings' own paths: `/ai`, `/devices`). */
+  function openAppSettings(path?: string): void {
+    reactivity.batch(() => {
+      // Only text is a path. A button wired without `args` hands an action the click.
+      if (typeof path === 'string' && path) setAppSettingsPending(path);
+      // The page is not up as well: the panel is where Settings is now.
+      if (activeView() === 'settings') setActiveView('');
+      setAppSettingsOpen(true);
+    });
   }
 
   const members: Pick<
@@ -174,6 +195,14 @@ export function createShellViews(deps: {
     | 'openSpaceSettings'
     | 'closeSpaceSettings'
     | 'spaceSettingsFocus'
+    | 'appSettingsOpen'
+    | 'appSettingsEdge'
+    | 'appSettingsPath'
+    | 'openAppSettings'
+    | 'closeAppSettings'
+    | 'toggleAppSettings'
+    | 'appSettingsPaths'
+    | 'provideSettingsPanel'
     | 'takePendingPath'
     | 'takeAskedPath'
     | 'rememberShellPath'
@@ -184,6 +213,11 @@ export function createShellViews(deps: {
     openView: (id: string, path?: string) => {
       // Only a view there is: an id nothing answers to opens nothing, rather than an empty overlay.
       if (typeof id !== 'string' || !(HOST_VIEWS.has(id) || isAppPage(id))) return;
+      // WE's Settings is a panel beside the space; an app's stays the page it places.
+      if (id === 'settings' && settingsInPanel()) {
+        openAppSettings(typeof path === 'string' ? path : undefined);
+        return;
+      }
       // An explicit path wins; otherwise the view reopens where it was last left, which is what a
       // person expects of somewhere they were half-way through configuring.
       // As one write: an overlay already up reads the path as it arrives, and has to see which view it is for.
@@ -236,6 +270,28 @@ export function createShellViews(deps: {
       setSpaceSettingsOpen(false);
     },
     spaceSettingsFocus,
+    appSettingsOpen,
+    appSettingsEdge: () => (appSettingsOpen() ? 'right' : null),
+    appSettingsPath,
+    openAppSettings,
+    closeAppSettings: () => setAppSettingsOpen(false),
+    toggleAppSettings: () => (appSettingsOpen() ? setAppSettingsOpen(false) : openAppSettings()),
+    appSettingsPaths: {
+      take: () => {
+        const asked = appSettingsPending();
+        setAppSettingsPending(null);
+        return asked ?? appSettingsPath();
+      },
+      takeAsked: () => {
+        const asked = appSettingsPending();
+        if (asked !== null) setAppSettingsPending(null);
+        return asked;
+      },
+      remember: (at: string) => setAppSettingsPath(at),
+    },
+    provideSettingsPanel: (answer) => {
+      settingsInPanel = answer;
+    },
     takePendingPath: () => {
       const path = pendingPath();
       setPendingPath(null);

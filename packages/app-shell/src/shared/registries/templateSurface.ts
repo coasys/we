@@ -1480,6 +1480,16 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     // Where the host should put that panel — read by the dock resolver in TypeScript, never by a
     // schema, which addresses a dock through `layoutStore.dockGeometry` instead.
     spaceSettingsEdge: WIRING,
+    // WE's settings panel, as space settings: open, opened (it takes room), closed.
+    appSettingsOpen: state('navigation'),
+    appSettingsPath: state('navigation'),
+    openAppSettings: action('navigation'),
+    toggleAppSettings: action('navigation'),
+    closeAppSettings: ambient('navigation'),
+    // The dock's key, the panel router's paths and the composition's answer: host wiring.
+    appSettingsEdge: WIRING,
+    appSettingsPaths: WIRING,
+    provideSettingsPanel: WIRING,
     scrollToId: ambient('view-state'),
 
     takePendingPath: WIRING,
@@ -2405,6 +2415,11 @@ export const CONTRACT_HOMES: Readonly<Record<string, Readonly<Record<string, rea
       'spaceSettingsOpen',
       'openSpaceSettings',
       'closeSpaceSettings',
+      'appSettingsOpen',
+      'appSettingsPath',
+      'openAppSettings',
+      'closeAppSettings',
+      'toggleAppSettings',
       'openCreateSpace',
       'openJoinSpace',
     ],

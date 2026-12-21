@@ -29,6 +29,8 @@ export const SHELL_DOCK_STORE_ID = 'shell';
 
 /** Unique across every dock, module-contributed ones included. */
 export const SPACE_SETTINGS_DOCK_ID = 'shell:space-settings';
+/** WE's own settings, as a panel. See `AppSettingsPanel.tsx`. */
+export const APP_SETTINGS_DOCK_ID = 'shell:app-settings';
 
 /**
  * Where the assistant comes along its edge: before every other dock, so it holds the edge and every
@@ -93,6 +95,36 @@ export function registerShellDocks(): void {
     order: 24,
     id: `dock:${SPACE_SETTINGS_DOCK_ID}`,
     node: dockFrame(dockRegistry.get(SPACE_SETTINGS_DOCK_ID)!, spacePanel),
+  });
+
+  /*
+    WE's settings, as space settings are: a panel beside the space rather than a page over it, in the
+    same format (its own top, widened to the app's page beside the rail). Only where no app of its
+    own is in use; an app keeps the Settings page it places (`provideSettingsPanel`).
+  */
+  const appSettingsNode: SchemaNode = { type: 'AppSettingsPanel' };
+  dockRegistry.register({
+    id: APP_SETTINGS_DOCK_ID,
+    moduleId: SHELL_DOCK_STORE_ID,
+    edge: 'appSettingsEdge',
+    title: 'Settings',
+    closeAction: { $invoke: 'shell.closeAppSettings' },
+    node: appSettingsNode,
+    // Beside space settings, just inboard of it: both open at once is rare, and the space's is the
+    // narrower question.
+    order: 25,
+    holdsEdge: 1,
+    frame: 'none',
+    fullScreen: 'app',
+    phone: 'sheet',
+    // About the whole app, as the assistant is: it opens beside Home, Messages or Activity too.
+    besideOverlays: true,
+  });
+  slotRegistry.register({
+    anchor: 'dock-right',
+    order: 25,
+    id: `dock:${APP_SETTINGS_DOCK_ID}`,
+    node: dockFrame(dockRegistry.get(APP_SETTINGS_DOCK_ID)!, appSettingsNode),
   });
 
   /*

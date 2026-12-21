@@ -2346,6 +2346,71 @@
           ]
         },
         {
+          "path": "shell.appSettingsOpen",
+          "kind": "state",
+          "group": "navigation",
+          "shape": "boolean",
+          "description": "The person’s own settings are open as a panel beside the space. Only where the app in use places no Settings page of its own; there `shell.openView` opens that page.",
+          "events": [
+            "appSettings"
+          ],
+          "freshness": {
+            "own": "held",
+            "peers": "on-visit"
+          }
+        },
+        {
+          "path": "shell.appSettingsPath",
+          "kind": "state",
+          "group": "navigation",
+          "shape": "string",
+          "description": "Where in that panel the person is — a settings path such as `/appearance` — kept while it is closed.",
+          "events": [
+            "appSettings"
+          ],
+          "freshness": {
+            "own": "held",
+            "peers": "on-visit"
+          }
+        },
+        {
+          "path": "shell.openAppSettings",
+          "kind": "action",
+          "group": "navigation",
+          "args": [
+            {
+              "name": "path",
+              "type": "string",
+              "optional": true
+            }
+          ],
+          "description": "Opens the person’s settings as a panel beside the space, at a settings path where given (`/appearance`, `/devices`). `shell.openView` with `settings` comes here too wherever the panel is what Settings is.",
+          "events": [
+            "appSettings"
+          ]
+        },
+        {
+          "path": "shell.toggleAppSettings",
+          "kind": "action",
+          "group": "navigation",
+          "args": [],
+          "description": "Opens the settings panel where it is closed and closes it where it is open — for a launcher.",
+          "events": [
+            "appSettings"
+          ]
+        },
+        {
+          "path": "shell.closeAppSettings",
+          "kind": "action",
+          "group": "navigation",
+          "ambient": true,
+          "args": [],
+          "description": "Closes the settings panel.",
+          "events": [
+            "appSettings"
+          ]
+        },
+        {
           "path": "shell.assistantOpen",
           "kind": "state",
           "group": "navigation",
@@ -2652,6 +2717,14 @@
             "shell.spaceSettingsOpen"
           ],
           "description": "The panel of the space’s settings was opened or closed."
+        },
+        {
+          "name": "appSettings",
+          "changes": [
+            "shell.appSettingsOpen",
+            "shell.appSettingsPath"
+          ],
+          "description": "The person’s settings panel was opened or closed, or moved to another of its pages."
         },
         {
           "name": "assistant",
