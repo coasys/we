@@ -313,7 +313,9 @@ export function BlockComposer(props: Props) {
       attributes: {
         class: props.compact
           ? 'we-block-composer-editor we-block-content we-block-composer--compact'
-          : 'we-block-composer-editor we-block-content',
+          : props.handles === false
+            ? 'we-block-composer-editor we-block-content we-block-composer--inline'
+            : 'we-block-composer-editor we-block-content',
       },
       dispatchTransaction(tr) {
         const next = v.state.apply(tr);
