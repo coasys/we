@@ -165,8 +165,41 @@ const HOST_ATTR_STATES: Partial<Record<ElementState, string>> = {
 const TIER_LAYERS = TIERS.slice(1).map((tier) => `we-tier-${tier}`);
 const STATE_LAYERS = ELEMENT_STATES.map((state) => `we-state-${state}`);
 
-/** Every cascade layer a primitive's shadow root is arranged in, lowest first. */
-export const DS_LAYERS = ['we-base', ...TIER_LAYERS, ...STATE_LAYERS, 'we-overlay'] as const;
+/**
+ * Every cascade layer a primitive's shadow root is arranged in, lowest first.
+ *
+ * `we-own` is below everything: the element's reset of its own variables, so a component of the
+ * same kind around it does not reach it. See {@link ownVarReset}.
+ */
+export const DS_LAYERS = ['we-own', 'we-base', ...TIER_LAYERS, ...STATE_LAYERS, 'we-overlay'] as const;
+
+/**
+ * A component's own variables, reset on its element: the values set on an element stop there.
+ *
+ * A DS prop reaches a component as a custom property on its element (`--we-modal-height`), read in
+ * its shadow root. Custom properties inherit, so a component of the same kind nested inside it read
+ * every one it had not set itself from the one around it: a confirmation opened inside a sized
+ * dialog took the dialog's height, width and padding, and stretched to fill it. Its shadow root still
+ * inherits from its own element, which is how its parts read the values; only the element itself is
+ * reset. `initial` is the guaranteed-invalid value, so `var(name, fallback)` falls back exactly as it
+ * does when nothing is written.
+ *
+ * Lowest of all the layers: the element's own value, written inline, beats it; so does a value its
+ * own CSS gives it (`--we-text-host-display`), and one an outer root's rule gives the element (an
+ * avatar sizing the icon inside it). Only what inherits in from above is cut.
+ *
+ * The names are those the generated sheet (`getStaticDSStyles`) reads under the component's own
+ * prefix: the DS props, written per element. Not the component's authored CSS, which also reads
+ * tokens under that prefix (`--we-avatar-size-md`) that are set once for the page and must inherit.
+ * The same rule `dsInterop.ts` keeps for the Solid components' `--we-ds-*`.
+ */
+export function ownVarReset(component: string, generated: string): string {
+  const own = new RegExp(String.raw`var\(\s*(--we-${component}-[a-z0-9-]+)`, 'g');
+  const names = new Set<string>();
+  for (const match of generated.matchAll(own)) names.add(match[1]);
+  if (names.size === 0) return '';
+  return `@layer we-own {\n  :host {\n${[...names].map((name) => `    ${name}: initial;`).join('\n')}\n  }\n}`;
+}
 
 /**
  * The layer order statement. Placed at the top of every sheet a primitive adopts: order is fixed by
