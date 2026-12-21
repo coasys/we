@@ -76,6 +76,26 @@ export function openConnections(page) {
 }
 
 /**
+ * What a page is sending on each of its open peer connections: per connection, its state and, per
+ * sender, the kind of its track and whether that track is enabled and live. A sender whose track is
+ * null sends nothing; one whose track is `enabled: false` sends silence or black.
+ */
+export function sentTracks(page) {
+  return page.evaluate(() =>
+    (window.__wePeerConnections ?? []).map((pc) => ({
+      state: pc.connectionState,
+      senders: pc
+        .getSenders()
+        .map((s) =>
+          s.track
+            ? { kind: s.track.kind, enabled: s.track.enabled, live: s.track.readyState === 'live' }
+            : { kind: null },
+        ),
+    })),
+  );
+}
+
+/**
  * The page's video elements showing a stream, each with how many frames it decoded over `ms`.
  * Shadow roots included: the call's tiles sit inside components.
  */
