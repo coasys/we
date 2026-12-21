@@ -262,6 +262,38 @@ A theme arrives from strangers, so:
   (`zodSchemas.ts` in `schema-shared`), and every stored theme is read through `parseOverrides`
   (`migrate.ts`), so one written in an older vocabulary still loads.
 
+## Writing a preset
+
+A preset is settings first and pins second. `slate` (`2-themes/src/presets.ts`) is the worked
+example: start from it.
+
+1. **State the settings.** The hues, `saturation` and `neutralSaturation`, the fill lightnesses
+   (`accentLightness`, …), `polarity` and the lightness range, even where they equal the defaults.
+   They are what the editor's controls show and move, and the pins below are stated against them.
+2. **Let the derivation draw what it can.** Ramp steps, fills, labels, hover and pressed states,
+   and tints are all derived, and the derivation keeps them legible. A role left unpinned is one
+   the contrast passes still correct.
+3. **Pin only what the settings cannot reach**: a surface stack a design drew a few points off the
+   ramp, an accent at a lightness and chroma of its own. Write each pin as arithmetic on the
+   settings, so it is exact at the settings it was drawn at and moves with every control from
+   there. `neutralAt` and `accentAt` in `presets.ts` write them: lightness at the same place between
+   the floor and the ceiling, chroma scaled by the saturation, the hue by name.
+4. **Never write a hue, chroma or lightness as a bare number in a pin.** `oklch(0.67 0.155 255)`
+   is exact and dead: no control reaches it. `controls.test.ts` moves each control on every
+   built-in theme and side and fails when a role does not follow.
+5. **Tints by setting, not by pin.** `tints: 'wash'` draws every family's tint, border and text as
+   a see-through wash of its fill (`tints.ts`). Pinning four families' tints by hand left the other
+   ten drawn the other way.
+6. **A side restates only what differs.** `light` and `dark` merge with the base one level down
+   (`sides.ts`): a side restyling `badge` keeps the base's `tree`. To take a base group entry back
+   on one side, state it empty (`switch: {}`).
+7. **A pin below a contrast floor is a decision, and says so** in a comment, as `slate`'s muted
+   text does. The theme list marks it, and recommended contrast replaces it.
+
+Chroma is scaled from the saturation setting rather than from the measured chroma ceiling: the
+ceiling is measured per display gamut, so a colour stated against it would differ between an sRGB
+screen and a P3 one.
+
 ## Extending the system
 
 **Add a palette hue.** One entry in `PALETTE_HUES` and one in `COLOR_FAMILIES`
