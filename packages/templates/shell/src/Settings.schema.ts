@@ -746,59 +746,41 @@ const themeScopeSection: SchemaNode = {
 };
 
 /**
- * Light, dark or the machine's choice — offered only while the theme on screen has both sides
- * (`themeStore.currentThemeSides`). A theme with one look has nothing to choose between, and a control
- * that changes nothing is worse than none.
- *
- * Drawn under the row of the theme it sets, indented, so it reads as that theme's option rather than
- * as a setting of the whole list. `where` says which row it sits under: the theme on screen's own,
- * or the top of the list when that theme is not one listed (a space's own theme, say).
+ * Light, dark or the machine's choice, for every theme that comes in both: the person's own, a
+ * space's and a card's alike. Always offered, since a space may wear a two-sided theme while the one
+ * on screen here has a single look.
  */
-const themeModeRow = (where: string): SchemaNode => ({
-  type: '$if',
-  props: {
-    condition: { $: `count(weApp.themes.currentThemeSides) && (${where})` },
-    then: {
-      type: 'Row',
-      props: {
-        gap: 'peers',
-        ay: 'center',
-        ax: 'between',
-        wrap: true,
-        pl: '600',
-        /* pinned: no family: inset aligned under the row above */ pr: '300',
-        /* pinned: no family: inset aligned under the row above */ pb: '200',
-      },
+const themeModeRow: SchemaNode = {
+  type: 'Row',
+  props: { gap: 'peers', ay: 'center', ax: 'between', wrap: true },
+  children: [
+    {
+      type: 'Column',
+      props: { gap: 'tight' },
       children: [
+        { type: 'we-text', props: { fontWeight: 'medium' }, children: ['Light or dark'] },
         {
-          type: 'Column',
-          props: { gap: 'tight' },
-          children: [
-            { type: 'we-text', props: { fontWeight: 'medium' }, children: ['Light or dark'] },
-            {
-              type: 'we-text',
-              props: { variant: 'footnote', color: 'text-muted' },
-              children: ['This theme has a light and a dark side.'],
-            },
-          ],
-        },
-        {
-          type: 'we-select',
-          props: {
-            fit: true,
-            value: { $: 'appearance.themeMode' },
-            options: [
-              { label: 'Follow system', value: 'system' },
-              { label: 'Light', value: 'light' },
-              { label: 'Dark', value: 'dark' },
-            ],
-            onChange: { $invoke: 'appearance.setThemeMode', args: [{ $: 'event.detail' }] },
-          },
+          type: 'we-text',
+          props: { variant: 'footnote', color: 'text-muted' },
+          children: ['For themes that come in a light and a dark side.'],
         },
       ],
     },
-  },
-});
+    {
+      type: 'we-select',
+      props: {
+        fit: true,
+        value: { $: 'appearance.themeMode' },
+        options: [
+          { label: 'Follow system', value: 'system' },
+          { label: 'Light', value: 'light' },
+          { label: 'Dark', value: 'dark' },
+        ],
+        onChange: { $invoke: 'appearance.setThemeMode', args: [{ $: 'event.detail' }] },
+      },
+    },
+  ],
+};
 
 /**
  * One of the person's display needs: a label, what it does, and a choice. See `displayPreferences`.
@@ -952,7 +934,7 @@ const themesSection: SchemaNode = {
   props: { gap: 'peers' },
   children: [
     { type: 'we-text', props: { fontWeight: 'semibold' }, children: ['Themes'] },
-    themeModeRow('!weApp.themes.themeManagementList.exists(t, t.id == weApp.themes.currentTheme.id)'),
+    themeModeRow,
     {
       type: 'Column',
       props: { gap: 'tight' },
@@ -1102,7 +1084,6 @@ const themesSection: SchemaNode = {
                     },
                   ],
                 },
-                themeModeRow('theme.id == weApp.themes.currentTheme.id'),
               ],
             },
           ],

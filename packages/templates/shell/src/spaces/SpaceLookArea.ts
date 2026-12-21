@@ -207,28 +207,43 @@ export function themeSwatch(overrides: string, props: Record<string, SchemaProp>
   );
 }
 
+/** Two themes in one picture, the light one over the dark one, cut along the diagonal. */
+function splitPicture(light: string, dark: string): SchemaNode {
+  return {
+    type: 'Column',
+    props: { ...PICTURE, position: 'relative' },
+    children: [
+      themeSwatch(dark),
+      themeSwatch(light, {
+        position: 'absolute',
+        top: '0',
+        left: '0',
+        clip: 'polygon(0 0, 83% 0, 17% 100%, 0 100%)',
+      }),
+    ],
+  };
+}
+
 /**
- * A theme's picture. "Follow system" is no theme of its own: it is drawn as the two it picks between,
- * the light one over the dark one, cut along the diagonal.
+ * A theme's picture. One with a light and a dark side is drawn as both, cut along the diagonal, so
+ * both can be seen before it is chosen; which one a person wears is theirs to say ("Light or dark",
+ * below the grid). "Follow system" is no theme of its own: it is drawn the same way, as the two it
+ * picks between.
  */
 function themePicture(t: string): SchemaNode {
+  const sides = `themeSides(${t}.overrides)`;
   return {
     type: '$if',
     props: {
-      condition: { $: `${t}.id != '${SYSTEM_THEME}'` },
-      then: themeSwatch(`${t}.overrides`),
+      condition: { $: `${t}.id == '${SYSTEM_THEME}'` },
+      then: splitPicture(`${themeById(SYSTEM_SIDE('light'))}.overrides`, `${themeById(SYSTEM_SIDE('dark'))}.overrides`),
       else: {
-        type: 'Column',
-        props: { ...PICTURE, position: 'relative' },
-        children: [
-          themeSwatch(`${themeById(SYSTEM_SIDE('dark'))}.overrides`),
-          themeSwatch(`${themeById(SYSTEM_SIDE('light'))}.overrides`, {
-            position: 'absolute',
-            top: '0',
-            left: '0',
-            clip: 'polygon(0 0, 83% 0, 17% 100%, 0 100%)',
-          }),
-        ],
+        type: '$if',
+        props: {
+          condition: { $: `${sides}.dark` },
+          then: splitPicture(`${sides}.light`, `${sides}.dark`),
+          else: themeSwatch(`${t}.overrides`),
+        },
       },
     },
   };
@@ -406,13 +421,59 @@ const templatesCard = panelCard({
   ],
 });
 
+/**
+ * Light or dark, under the grid while the space's theme comes in both. Each member's own, not the
+ * space's: it writes the same setting as App settings → Appearance, and every two-sided theme follows
+ * it, here and everywhere else.
+ */
+const sideSwitch: SchemaNode = {
+  type: '$if',
+  props: {
+    condition: { $: `themeSides(${themeById('space.defaultThemeId')}.overrides).dark` },
+    then: {
+      type: 'Row',
+      props: { gap: 'peers', ay: 'center', ax: 'between', wrap: true },
+      children: [
+        {
+          type: 'Column',
+          props: { gap: 'tight', flex: '1', minWidth: '0' },
+          children: [
+            words(['Light or dark'], { fontSize: '200', fontWeight: 'semibold' }),
+            words(['This theme comes in both. Your choice, for you alone.'], {
+              fontSize: '100',
+              color: 'text-muted',
+            }),
+          ],
+        },
+        {
+          type: 'we-select',
+          props: {
+            fit: true,
+            value: { $: 'appearance.themeMode' },
+            options: [
+              { label: 'Follow system', value: 'system' },
+              { label: 'Light', value: 'light' },
+              { label: 'Dark', value: 'dark' },
+            ],
+            onChange: { $invoke: 'appearance.setThemeMode', args: [{ $: 'event.detail' }] },
+          },
+        },
+      ],
+    },
+  },
+};
+
 const themesCard = panelCard({
   title: 'Theme',
   sub: 'Colours and type.',
   action: libraryButton('themes'),
   children: [
-    grid(THEME_SET, 'theme', themeCard(CHOOSE_THEME)),
-    hiddenThemeNote,
+    // The note and the switch read as their own groups, apart from the grid of cards above them.
+    {
+      type: 'Column',
+      props: { gap: 'group', width: '100%' },
+      children: [grid(THEME_SET, 'theme', themeCard(CHOOSE_THEME)), hiddenThemeNote, sideSwitch],
+    },
     libraryDialog('themes', 'Themes', [
       shelfGroup('In this space', SPACE_THEMES, 'theme', themeCard(SET_THEME)),
       shelfGroup('Built-in', BUILT_IN_THEMES, 'theme', themeCard(SET_THEME)),
