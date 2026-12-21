@@ -145,6 +145,8 @@ const AssistantCentredOnDemand = onDemand(() =>
   import('../components/assistant/AssistantPanel').then((m) => ({ default: m.AssistantCentred })),
 );
 const AssistantSpotlightOnDemand = onDemand(() => import('../components/assistant/AssistantSpotlight'));
+// The theme editor full screen, over the window while it is open. See `ThemeStudioMount.tsx`.
+const ThemeStudioMountOnDemand = onDemand(() => import('../components/ThemeStudioMount'));
 /*
   One entry per editor panel, because each is its own dock now.
 
@@ -301,6 +303,8 @@ export const chromeComponentRegistry: ComponentRegistry = {
   AssistantPanel: AssistantPanelOnDemand,
   AssistantCentred: AssistantCentredOnDemand,
   AssistantSpotlight: AssistantSpotlightOnDemand,
+  // Chrome only: it edits the person's theme with the host's grants.
+  ThemeStudioMount: ThemeStudioMountOnDemand,
   /*
     Chrome only. A template placing WE's part in a space would have it drawn with WE's grants; only
     an app places one, and `resolveParts` writes this for it.

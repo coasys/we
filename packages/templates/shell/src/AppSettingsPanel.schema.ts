@@ -657,6 +657,16 @@ const yourTheme: SchemaNode = panelCard({
                   type: 'Row',
                   props: { gap: 'related', wrap: true },
                   children: [
+                    // The theme editor full screen, on this theme: WE's own app opens the studio.
+                    {
+                      type: 'we-button',
+                      props: {
+                        variant: 'solid',
+                        size: 'sm',
+                        onClick: { $invoke: 'shell.enterThemeEditing', args: [{ $: 'myTheme.id' }] },
+                      },
+                      children: [{ type: 'we-icon', props: { name: 'sliders-horizontal' } }, 'Open theme studio'],
+                    },
                     {
                       type: 'we-button',
                       props: {
