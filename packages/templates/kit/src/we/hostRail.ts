@@ -9,7 +9,7 @@
  * sidebar and the Coasys rail both draw these rows, so neither app has a way out of host mode but
  * Stop hosting.
  */
-import { railItem } from '@we/schema-kit';
+import { RAIL_REVEAL, railItem } from '@we/schema-kit';
 import type { SchemaNode, SchemaProp } from '@we/schema-shared';
 
 /** True while the app is in host mode. */
@@ -64,49 +64,58 @@ export interface HostRailOptions {
   onChoose?: SchemaProp;
 }
 
-/** One mode's mark: a round face with the mode's icon, and its name beside it while the rail is open. */
+/**
+ * One mode's mark, laid out exactly as the rail's own rows (`railRow` in `@we/schema-kit`): the
+ * same inline padding from the rail's width (`local.railInset`), the same face square and gap, and
+ * the label mounted only while the rail is open, revealed the same way. One layout for both rail
+ * states, so the face never moves while the rail's width animates (Nico 12-22: it jumped, because
+ * the closed and open marks were two different rows).
+ */
 function modeMark(mode: (typeof HOST_MODES)['paid' | 'free']): SchemaNode {
   const name = `${mode.label} · ${mode.detail}`;
   const face: SchemaNode = {
     type: 'Row',
     props: {
-      width: '40px',
-      height: '40px',
+      width: '2rem',
+      height: '2rem',
       r: 'pill',
       ax: 'center',
       ay: 'center',
-      flex: '0 0 auto',
+      flexShrink: '0',
       bg: mode.bg,
       color: mode.color,
+      'aria-label': name,
+      role: 'img',
     },
-    children: [{ type: 'we-icon', props: { name: mode.icon, size: '550' } }],
+    children: [{ type: 'we-icon', props: { name: mode.icon, size: 'sm' } }],
   };
-  return {
-    type: 'Column',
-    props: { width: '100%' },
+  const row: SchemaNode = {
+    type: 'Row',
+    props: {
+      width: '100%',
+      ax: 'start',
+      ay: 'center',
+      gap: '200',
+      py: '300',
+      px: { $: 'local.railInset' },
+      minWidth: '0',
+      overflow: 'hidden',
+    },
     children: [
+      face,
       {
-        type: 'Row',
+        type: '$if',
         props: {
-          width: '100%',
-          gap: 'related',
-          ay: 'center',
-          px: 'item',
-          minWidth: '0',
-          overflow: 'hidden',
-          display: { $: "local.expanded ? 'flex' : 'none'" },
-        },
-        children: [
-          face,
-          {
-            // One line each, truncated as the rail's own labels are, so the marker keeps its height
-            // while the rail's width animates.
+          condition: { $: 'local.expanded' },
+          enterTransition: RAIL_REVEAL,
+          exitTransition: RAIL_REVEAL,
+          then: {
             type: 'Column',
             props: { flex: '1', minWidth: '0' },
             children: [
               {
                 type: 'we-text',
-                props: { truncate: true, fontWeight: 'semibold', color: mode.color },
+                props: { truncate: true, fontSize: '300', fontWeight: 'semibold', color: mode.color },
                 children: [mode.label],
               },
               {
@@ -116,21 +125,13 @@ function modeMark(mode: (typeof HOST_MODES)['paid' | 'free']): SchemaNode {
               },
             ],
           },
-        ],
-      },
-      {
-        type: 'Row',
-        props: { width: '100%', ax: 'center', display: { $: "local.expanded ? 'none' : 'flex'" } },
-        children: [
-          {
-            type: 'we-tooltip',
-            props: { content: name, placement: 'right' },
-            children: [{ ...face, props: { ...face.props, 'aria-label': name, role: 'img' } }],
-          },
-        ],
+        },
       },
     ],
   };
+  // One copy of the row, always in its tooltip, as the rail's rows do: swapping between a wrapped
+  // and an unwrapped copy would remount the row as the rail opens and restart the label's reveal.
+  return { type: 'we-tooltip', props: { content: name, placement: 'right' }, children: [row] };
 }
 
 /**
