@@ -749,14 +749,19 @@ describe('the identity window', () => {
 
   it('adds a cloud device in four screens, each naming the host and never the master key as leaving the person', () => {
     const host = 'cloud.example.org';
-    const invite = heading({ screen: 'cloud-invite', host, error: null });
+    const address = 'https://cloud.example.org';
+    const invite = heading({ screen: 'cloud-invite', host, address, error: null });
     expect(invite.title).toBe('cloud.example.org asks for an invite');
     expect(invite.lead).toContain('invite link, or its code');
+    // Every cloud screen shows the address the person opened, not only the name the host gives itself.
+    expect(invite.lead).toContain(address);
 
-    const joining = heading({ screen: 'cloud-joining', host });
+    const joining = heading({ screen: 'cloud-joining', host, address });
     expect(joining.title).toBe('Join cloud.example.org');
+    expect(joining.lead).toContain(address);
 
-    const match = heading({ screen: 'cloud-match', code: 'R7K Q2M', host });
+    const match = heading({ screen: 'cloud-match', code: 'R7K Q2M', host, address });
+    expect(match.lead).toContain(address);
     expect(match.title).toBe('Add cloud.example.org?');
     expect(match.lead).toContain('Your master key stays on your own devices');
 
@@ -772,9 +777,9 @@ describe('the identity window', () => {
     // Only the last of the four ends the step: the others wait for the host or for the person.
     expect(isLast({ screen: 'cloud-added', host, active: true })).toBe(true);
     for (const open of [
-      { screen: 'cloud-invite' as const, host, error: null },
-      { screen: 'cloud-joining' as const, host },
-      { screen: 'cloud-match' as const, code: '', host },
+      { screen: 'cloud-invite' as const, host, address, error: null },
+      { screen: 'cloud-joining' as const, host, address },
+      { screen: 'cloud-match' as const, code: '', host, address },
     ]) {
       expect(isLast(open), open.screen).toBe(false);
     }
