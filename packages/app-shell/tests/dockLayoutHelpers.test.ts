@@ -1538,6 +1538,17 @@ describe('grouping an edge into lanes', () => {
     expect(groups.map((group) => group.band)).toEqual([0, 1, null]);
   });
 
+  it('keeps the app’s own panels against the edge, outside any lane a template arranged', () => {
+    // The workshop's panels come arranged into named lanes, which rank before unnamed ones: ranked by
+    // that rule alone, they opened outside the assistant. The host's panels hold their edge first.
+    const assistant = { ...panel(), holdsEdge: 0 };
+    const settings = { ...panel(), holdsEdge: 1 };
+    const workshop = panel({ band: 0 });
+    const groups = edgeGroups([workshop, settings, assistant], 'left', desktop);
+
+    expect(groups.map((group) => group.members[0])).toEqual([assistant, settings, workshop]);
+  });
+
   it('orders a lane along the edge by order, and the lanes across it by band', () => {
     const groups = edgeGroups(
       [panel({ band: 1, order: 1 }), panel({ band: 0 }), panel({ band: 1, order: 0 })],

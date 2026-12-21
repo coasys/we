@@ -76,6 +76,8 @@ export function registerShellDocks(): void {
     closeAction: { $invoke: 'shell.closeSpaceSettings' },
     node: spacePanel,
     order: 24,
+    // Just inboard of the assistant, and outside every template's panel: see `DockRequest.holdsEdge`.
+    holdsEdge: 1,
     /*
       Unframed, as the assistant is: the hub brings its own top — the space, where in its settings,
       a way to widen it and a close — rather than a titlebar saying "Space settings" over it.
@@ -112,6 +114,9 @@ export function registerShellDocks(): void {
     closeAction: { $invoke: 'shell.closeAssistant' },
     node: assistantNode,
     order: ASSISTANT_DOCK_ORDER,
+    // Against the edge, outside every other panel, and on screen beside a shell page too.
+    holdsEdge: 0,
+    besideOverlays: true,
     title: 'Assistant',
     frame: 'none',
   });
