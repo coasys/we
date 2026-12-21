@@ -708,7 +708,7 @@ function createQuerySignal(
         Its refusal is not reported for the same reason; one still waiting is asked again when its
         models land, since that is read inside this effect.
       */
-      const quiet: RendererStores = Object.create(stores, { $onError: { value: undefined } });
+      const quiet = Object.create(stores, { $onError: { value: undefined } }) as RendererStores;
       const answered = new Map<string, readonly Record<string, unknown>[]>();
       const settle = (id: string, rows: readonly Record<string, unknown>[]) => {
         answered.set(id, rows);
@@ -2178,7 +2178,7 @@ function RenderNode(
  */
 function datasetsOf(value: unknown): { id: string; handle: unknown }[] | null {
   if (!Array.isArray(value)) return null;
-  return value.flatMap((entry, index) => {
+  return (value as unknown[]).flatMap((entry, index) => {
     if (!entry) return [];
     if (typeof entry === 'object' && 'handle' in entry) {
       const ref = entry as { id?: unknown; handle: unknown };
