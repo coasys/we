@@ -119,6 +119,8 @@ export function registerShellDocks(): void {
     besideOverlays: true,
     title: 'Assistant',
     frame: 'none',
+    // Full screen up to the app's rail, as settings: the way to everywhere else stays beside it.
+    fullScreen: 'app',
   });
   slotRegistry.register({
     anchor: 'dock-right',

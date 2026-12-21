@@ -151,8 +151,12 @@ function AssistantPanelBody(props: { chat: AgentConversationRef | null; centred?
   const assistant = useStore('assistantStore');
   const templateStore = useStore('templateStore');
   const layoutStore = useStore('layoutStore');
-  /** The panel over the whole window: places and conversations beside the thread. */
-  const fullScreen = () => !props.centred && !!layoutStore?.panelMaximised?.();
+  /**
+   * The panel full screen: places and conversations beside the thread. Its own placement, not
+   * `panelMaximised`, which answers only for a panel over the whole window — and this one's full
+   * screen stops at the app's rail (`fullScreen: 'app'`).
+   */
+  const fullScreen = () => !props.centred && !!layoutStore?.dockPlacement?.()[ASSISTANT_DOCK_ID]?.maximised;
   /** Laid out over the whole space, unless it is on its way into the panel. */
   const centred = () => !!props.centred && !moving();
   const port = assistant.conversations;
