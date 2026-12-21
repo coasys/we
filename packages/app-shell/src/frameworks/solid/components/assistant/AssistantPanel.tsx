@@ -1277,7 +1277,7 @@ function ChoiceWords(props: { choice: Choice }) {
         <Show when={props.choice.theme}>
           <we-icon name="palette" size="sm" />
         </Show>
-        <we-text fontSize="200" fontWeight={props.choice.description ? 'medium' : 'normal'}>
+        <we-text fontSize="200" prop:fontWeight={props.choice.description ? 'medium' : 'normal'}>
           {props.choice.label}
         </we-text>
         {/* Something found, not made: whose it is, so theirs is told apart from a stranger's. */}

@@ -4893,6 +4893,7 @@ export const contextData: ContextData = {
         'publishSpace',
         'installFromMarketplace',
         'installExample',
+        'createSpaceFrom',
       ],
       homes: {
         pendingInstall: 'bundleStore',
@@ -4931,6 +4932,7 @@ export const contextData: ContextData = {
         libraryModules: 'bundleStore',
         packs: 'bundleStore',
         installExample: 'bundleStore',
+        createSpaceFrom: 'bundleStore',
       },
       groups: {
         addHere: 'library',
@@ -4940,6 +4942,7 @@ export const contextData: ContextData = {
         closeSetUp: 'library',
         confirmInstall: 'library',
         confirmSetUp: 'library',
+        createSpaceFrom: 'space-admin',
         exampleDetails: 'library',
         examples: 'library',
         exportSpace: 'library',
