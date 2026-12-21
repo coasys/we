@@ -27,6 +27,7 @@ import { asFileField, BundleListing, decodeJsonFile, encodeJsonFileData } from '
 import { CORE_MANIFEST } from '@we/entities/manifest';
 import type { Accessor, ReactivityPort } from '@we/reactivity';
 import {
+  type ActionOutcome,
   type AuthorshipCheck,
   type Bundle,
   type BundleRecordType,
@@ -34,6 +35,7 @@ import {
   type ExampleEntry,
   type ExampleSummary,
   readBundle,
+  refused,
   signWork,
   type SpaceStarter,
   type StarterAdditions,
@@ -81,6 +83,7 @@ import type { PolicyStore } from './PolicyStore';
 import type { HostPrompts } from './prompts';
 import type { SessionStore } from './SessionStore';
 import type { ShapeStore } from './ShapeStore';
+import type { SpaceStore } from './SpaceStore';
 import type { TemplateStore } from './TemplateStore';
 import type { ThemeStore } from './ThemeStore';
 import type { WorkflowStore } from './WorkflowStore';
@@ -273,6 +276,31 @@ export interface BundleStore {
   addPack: (packId: string, spaceId: string) => Promise<string[]>;
   /** Raise the install prompt for an example's design, as for an app from a file. */
   installExample: (exampleId: string) => Promise<void>;
+  /**
+   * Make a space that starts as something picked from the library: the create dialog's Create. What
+   * is not installed yet — an example, a Commons listing — is brought in first, through the install
+   * prompt, and the space is made once it is in, starting as it; the rest of the arguments are
+   * `spaceStore.createSpace`'s, `socialDna` being the kits added beside it. Refused, with a sentence
+   * saying why, when the person turns the install down or it fails: nothing is made, and the dialog
+   * keeps what was typed. `start` null starts as nothing.
+   */
+  createSpaceFrom: (
+    start: SpaceStart | null,
+    ...form: Parameters<SpaceStore['createSpace']>
+  ) => Promise<string | ActionOutcome | undefined>;
+}
+
+/**
+ * What a new space starts as, as the create dialog names it: an entry of the social DNA registry
+ * (`dna`), one of WE's examples (`example`), or an app listed in the Commons (`listing`), each by its
+ * id there. `name` is what a refusal calls it; `bundleId`, a listing's app, lets one already installed
+ * go straight on.
+ */
+export interface SpaceStart {
+  kind: 'dna' | 'example' | 'listing';
+  id: string;
+  name?: string;
+  bundleId?: string;
 }
 
 /** What setting a space up needs to know of a bundle, wherever it came from. */
@@ -399,6 +427,8 @@ export interface BundleSpaces {
     options?: StarterAdditions,
   ) => Promise<SpaceStarter | null>;
   addKit: (starter: SpaceStarter, spaceUuid: string, options?: StarterAdditions) => Promise<void>;
+  /** Make a space, once what it starts as is installed: `createSpaceFrom`'s last step. */
+  createSpace: SpaceStore['createSpace'];
 }
 
 export interface BundleStoreDeps {
@@ -517,6 +547,8 @@ export function createBundleStore(deps: BundleStoreDeps): BundleStore {
 
   const [pending, setPending] = deps.prompts.cell('core:bundlePrompt');
   const [busy, setBusy] = distinctSignal(reactivity, false);
+  /** Set while the create dialog waits on an install it asked for (`createSpaceFrom`). */
+  let installingForNewSpace = false;
 
   const installedList = () => readInstalledBundles(datasetStore.agentSettings()?.installedBundles);
 
@@ -1116,6 +1148,8 @@ export function createBundleStore(deps: BundleStoreDeps): BundleStore {
     look: boolean,
   ): Promise<void> {
     if (target === 'new') {
+      // The create dialog asked for this install, and is making the new space itself.
+      if (installingForNewSpace) return;
       const entry = installedList().find((e) => e.id === bundleId);
       const dna = entry && socialDnaOf(entry);
       if (dna) deps.openCreateSpace(dna);
@@ -1575,6 +1609,72 @@ export function createBundleStore(deps: BundleStoreDeps): BundleStore {
     }
   }
 
+  /** Those waiting for the install prompt to be answered and whatever it started to finish. */
+  const waitingOnPrompt: (() => void)[] = [];
+  effect(() => {
+    if (pending() || busy()) return;
+    for (const resolve of waitingOnPrompt.splice(0)) resolve();
+  });
+  const promptAnswered = () =>
+    new Promise<void>((resolve) => {
+      if (!untrack(pending) && !untrack(busy)) resolve();
+      else waitingOnPrompt.push(resolve);
+    });
+
+  /**
+   * The registry entry a new space starts as, installing what it comes from first when it is not here:
+   * the entry's id, or the sentence saying why there is none.
+   */
+  async function bringIn(start: SpaceStart): Promise<{ dna: string } | { refusal: string }> {
+    if (start.kind === 'dna') return { dna: start.id };
+    let name = start.name ?? '';
+    let bundleId = start.bundleId ?? '';
+    if (start.kind === 'example') {
+      const example = (await loadExamples()).find((e) => e.id === start.id);
+      if (!example) return { refusal: 'That example is not in this version of the app.' };
+      name = example.name;
+      bundleId = example.bundle.id;
+    }
+    const called = name ? `“${name}”` : 'It';
+    if (!bundleId || !installedList().some((entry) => entry.id === bundleId)) {
+      installingForNewSpace = true;
+      try {
+        if (start.kind === 'example') await installExample(start.id);
+        else await installFromMarketplace(start.id);
+        const asked = untrack(pending);
+        // Refused before it was asked about; the toast said why.
+        if (!asked) return { refusal: `${called} could not be installed, so the space was not made.` };
+        bundleId = asked.bundle.id;
+        name = asked.view.name;
+        // Into the library: the space it goes into is the one being made.
+        setInstallTo('library');
+        await promptAnswered();
+      } finally {
+        installingForNewSpace = false;
+      }
+    }
+    const entry = installedList().find((e) => e.id === bundleId);
+    if (!entry)
+      return {
+        refusal: `“${name}” was not installed, so the space was not made. Create again to be asked again, or choose another start.`,
+      };
+    const dna = socialDnaOf(entry);
+    if (!dna) return { refusal: `“${name}” brings no space template, so a space cannot start as it.` };
+    return { dna };
+  }
+
+  async function createSpaceFrom(
+    start: SpaceStart | null,
+    ...[name, description, access, discovery, avatar, cover, location, sharing, server, socialDna]: Parameters<
+      SpaceStore['createSpace']
+    >
+  ): Promise<string | ActionOutcome | undefined> {
+    const brought = start ? await bringIn(start) : { dna: '' };
+    if ('refusal' in brought) return refused('not-installed', brought.refusal);
+    const ids = [...new Set([brought.dna, ...(socialDna ?? [])].filter(Boolean))];
+    return spaceStore.createSpace(name, description, access, discovery, avatar, cover, location, sharing, server, ids);
+  }
+
   const store: BundleStore = {
     pendingInstall: () => pending()?.view ?? null,
     installed,
@@ -1628,6 +1728,7 @@ export function createBundleStore(deps: BundleStoreDeps): BundleStore {
     packs,
     addPack,
     installExample,
+    createSpaceFrom,
   };
 
   return store;

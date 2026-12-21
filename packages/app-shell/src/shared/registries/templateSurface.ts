@@ -1785,6 +1785,8 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     packs: state('library'),
     addPack: WIRING,
     installExample: action('library'),
+    // Makes a space, as `createSpace` does, after installing what it starts as.
+    createSpaceFrom: action('space-admin'),
   },
 
   interpretationStore: {
@@ -2538,6 +2540,7 @@ export const WE_APP_HOMES: Readonly<Record<string, Readonly<Record<string, reado
       'libraryModules',
       'packs',
       'installExample',
+      'createSpaceFrom',
     ],
   },
   'weApp.chrome': {

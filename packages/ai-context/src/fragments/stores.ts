@@ -2714,6 +2714,8 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
         '(listingId: string): reads an app out of a BundleListing in the marketplace and raises the install prompt for it, exactly as installFromFile does for a file. Writes nothing',
       installExample:
         '(exampleId: string): raises the install prompt for an example’s design — its space template, views, themes, kinds of record and flows — exactly as installFromFile does for a file. Its sample content does not come with it. Writes nothing',
+      createSpaceFrom:
+        "(start: { kind: 'dna' | 'example' | 'listing', id, name?, bundleId? } | null, name, description, access, discovery, avatar?, coverImage?, location?, sharing?, server?, socialDna?: string[]): the create-space dialog's Create. Makes a space that starts as start: an entry of weApp.spaces.socialDna, one of the examples, or a BundleListing in the Commons, each by its id there, or null for nothing; with the kits in socialDna beside it. The other arguments are weApp.spaces.createSpace's. An example or listing not installed yet raises the install prompt first, and the space is made only once it is in. Turned down, or failed, it is refused with a message saying why and nothing is made, so the dialog stays open with what was typed: read result.message in onRefused. Resolves to the new space's id. Host chrome only",
       exportSpace:
         '(): saves the space on screen as an app file someone else can install: its own template and sections, its theme, its record types, its flows, and a starter for a space like it. Not its records, members or rules of its own (a preset travels). A toast says what was left out',
     },

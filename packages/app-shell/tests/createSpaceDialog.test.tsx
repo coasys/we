@@ -1,6 +1,6 @@
 /**
- * WE's create-space dialog: what a space starts as, what else it begins with, the line saying what it
- * will have, and the settings behind "More options".
+ * WE's create-space dialog: what a space starts as, what else it begins with, the library beside it,
+ * the line saying what it will have, and the settings behind "More options".
  *
  * Driven through the real schema and renderer, as `createSpaceServer.test.tsx` drives the form it
  * replaces, because what can go wrong is in the schema: which ids reach `createSpace`, and in which
@@ -8,6 +8,7 @@
  */
 import { componentRegistry } from '@solid/registries/componentRegistry';
 import { cleanup, render } from '@solidjs/testing-library';
+import { refused } from '@we/schema-shared';
 import { RenderSchema } from '@we/schema-solid';
 import { createSpaceDialog } from '@we/template-shell';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -37,8 +38,38 @@ const SOCIAL_DNA = [
   entry('reading', false),
 ];
 
-function renderDialog(opts: { defaults?: string[]; openedOn?: string; sharing?: typeof OPTIONS } = {}) {
-  const createSpace = vi.fn(async (..._args: unknown[]) => 'new-space');
+const example = (id: string, name: string, views: number) => ({
+  id,
+  name,
+  description: `${name}, one of the examples`,
+  icon: 'flower',
+  labels: { archetype: [], community: [], mood: [] },
+  contents: {
+    views: Array.from({ length: views }, (_, i) => `View ${i}`),
+    themes: [],
+    parts: [],
+    recordTypes: ['Note'],
+  },
+});
+const EXAMPLES = [
+  example('everyday', 'Everyday', 6),
+  example('hollyhock', 'Hollyhock', 5),
+  example('larch', 'Larch House', 4),
+];
+
+function renderDialog(
+  opts: {
+    defaults?: string[];
+    openedOn?: string;
+    sharing?: typeof OPTIONS;
+    /** What Create answers: the new space's id, or a refusal. */
+    answer?: unknown;
+    /** The examples read whole, with their pictures. */
+    details?: unknown[];
+  } = {},
+) {
+  const createSpaceFrom = vi.fn(async (..._args: unknown[]) => opts.answer ?? 'new-space');
+  const setCreateSpaceOpen = vi.fn();
   const stores = {
     weApp: {
       spaces: {
@@ -46,11 +77,12 @@ function renderDialog(opts: { defaults?: string[]; openedOn?: string; sharing?: 
         defaultSharing: 'Qm-server',
         socialDna: SOCIAL_DNA,
         defaultSocialDna: opts.defaults ?? ['workshop', 'projects'],
-        createSpace,
         globalDataset: null,
         globalSpaceConfigured: false,
+        marketplaceJoined: false,
       },
-      chrome: { setCreateSpaceOpen: vi.fn(), createSpaceDna: opts.openedOn ?? '' },
+      bundles: { examples: EXAMPLES, exampleDetails: opts.details ?? [], installed: [], createSpaceFrom },
+      chrome: { setCreateSpaceOpen, createSpaceDna: opts.openedOn ?? '' },
     },
     navigation: { navigateToSpace: vi.fn() },
     appearance: { brand: { name: 'WE' } },
@@ -58,7 +90,7 @@ function renderDialog(opts: { defaults?: string[]; openedOn?: string; sharing?: 
   const { container } = render(() => (
     <RenderSchema node={createSpaceDialog as never} stores={stores} registry={componentRegistry as never} />
   ));
-  return { container, createSpace };
+  return { container, createSpace: createSpaceFrom, setCreateSpaceOpen };
 }
 
 const fire = (el: Element, type: string, detail?: unknown) =>
@@ -71,13 +103,17 @@ const startCards = (container: HTMLElement) => [
 ];
 const startCard = (container: HTMLElement, name: string) =>
   startCards(container).find((card) => card.textContent?.includes(name))!;
+const cardName = (card: Element) => card.getAttribute('aria-label');
+const startNames = (container: HTMLElement) => startCards(container).map(cardName);
 const chosenStart = (container: HTMLElement) =>
   startCards(container)
     .filter((card) => card.getAttribute('aria-checked') === 'true')
-    .map((card) => card.querySelector('we-text')?.textContent);
+    .map(cardName);
 
 /** The "also add" cards, by the name they carry. */
-const alsoCards = (container: HTMLElement) => [...container.querySelectorAll('[role="checkbox"]')];
+const alsoCards = (container: HTMLElement) => [
+  ...container.querySelectorAll('[role="checkbox"]:not([role="complementary"] *)'),
+];
 const checkbox = (container: HTMLElement, name: string) =>
   alsoCards(container).find((el) => el.getAttribute('aria-label') === name)!;
 const ticked = (container: HTMLElement) =>
@@ -123,77 +159,176 @@ const willHave = (container: HTMLElement) => {
 
 afterEach(cleanup);
 
+/** The library beside the form, once it is open. */
+const pane = (container: HTMLElement) => container.querySelector('[role="complementary"][aria-label="Library"]')!;
+/** The templates the library lists, by name. */
+const paneTemplates = (container: HTMLElement) =>
+  [...pane(container).querySelectorAll('[role="button"]')].map((el) => el.getAttribute('aria-label'));
+const paneTemplate = (container: HTMLElement, name: string) =>
+  [...pane(container).querySelectorAll('[role="button"]')].find((el) => el.getAttribute('aria-label') === name)!;
+const search = (container: HTMLElement, words: string) =>
+  fire(pane(container).querySelector('we-input')!, 'input', words);
+
 describe('what a new space starts as', () => {
-  it('offers the entries that give a space its look as one choice, plus nothing, and the rest as checkboxes', () => {
+  it('offers Hollyhock and nothing, with the kits as checkboxes', () => {
     const { container } = renderDialog();
-    expect(startCards(container).map((card) => card.querySelector('we-text')?.textContent)).toEqual([
-      'Discussions',
-      'Workshop',
-      'Nothing to begin with',
-    ]);
+    expect(startNames(container)).toEqual(['Hollyhock', 'Nothing to begin with']);
     expect(alsoCards(container).map((el) => el.getAttribute('aria-label'))).toEqual(['Projects', 'Reading']);
   });
 
-  it('starts with the store’s default, split between the two', async () => {
+  it('starts as nothing until somebody chooses, with the default kits ticked', async () => {
     const { container, createSpace } = renderDialog();
-    expect(chosenStart(container)).toEqual(['Workshop']);
+    expect(chosenStart(container)).toEqual(['Nothing to begin with']);
     expect(ticked(container)).toEqual(['Projects']);
-    expect(footerLine(container)).toBe('Workshop + Projects');
+    expect(footerLine(container)).toBe('Projects');
 
     const args = await create(container, createSpace);
-    expect(args[9]).toEqual(['workshop', 'projects']);
+    expect(args[0]).toBeNull();
+    expect(args[1]).toBe('Garden');
+    expect(args[10]).toEqual(['projects']);
   });
 
-  it('passes the one it starts as first, then what else was ticked', async () => {
+  it('hands Create the card it starts as, and what else was ticked', async () => {
     const { container, createSpace } = renderDialog();
-    fire(startCard(container, 'Discussions'), 'click');
+    fire(startCard(container, 'Hollyhock'), 'click');
     fire(checkbox(container, 'Reading'), 'click');
     fire(checkbox(container, 'Projects'), 'click');
 
-    expect(chosenStart(container)).toEqual(['Discussions']);
+    expect(chosenStart(container)).toEqual(['Hollyhock']);
+    expect(footerLine(container)).toBe('Hollyhock + Reading');
     const args = await create(container, createSpace);
-    expect(args[9]).toEqual(['discussions', 'reading']);
+    expect(args[0]).toMatchObject({ kind: 'example', id: 'hollyhock', name: 'Hollyhock' });
+    expect(args[10]).toEqual(['reading']);
   });
 
-  it('makes an empty space with nothing chosen', async () => {
-    const { container, createSpace } = renderDialog();
-    fire(startCard(container, 'Nothing to begin with'), 'click');
-    fire(checkbox(container, 'Projects'), 'click');
-
-    expect(footerLine(container)).toBe('An empty space');
-    const args = await create(container, createSpace);
-    expect(args[9]).toEqual([]);
+  it('says on an example’s card that it is installed when the space is made', () => {
+    const { container } = renderDialog();
+    expect(startCard(container, 'Hollyhock').textContent).toContain(
+      '5 views · 1 record type · installed when you create',
+    );
   });
 
-  it('opened on one entry, starts as that one and adds nothing else', async () => {
+  it('draws an example’s card from its pictures, as the library does', () => {
+    const { container } = renderDialog({
+      details: [
+        {
+          ...EXAMPLES[1],
+          bundle: { themes: [] },
+          sample: { records: [] },
+          screens: [
+            {
+              route: '/',
+              page: 'Home',
+              device: 'desktop',
+              src: 'https://pictures.example/home.webp',
+              width: 1,
+              height: 1,
+            },
+          ],
+        },
+      ],
+    });
+    const pictures = [...startCard(container, 'Hollyhock').querySelectorAll('we-image')];
+    expect(pictures.map((el) => (el as unknown as { src: string }).src)).toContain(
+      'https://pictures.example/home.webp',
+    );
+  });
+
+  it('opened on one entry, starts as that one, beside Hollyhock, and adds nothing else', async () => {
     const { container, createSpace } = renderDialog({ openedOn: 'discussions' });
+    expect(startNames(container)).toEqual(['Hollyhock', 'Discussions', 'Nothing to begin with']);
     expect(chosenStart(container)).toEqual(['Discussions']);
     expect(ticked(container)).toEqual([]);
     const args = await create(container, createSpace);
-    expect(args[9]).toEqual(['discussions']);
+    expect(args[0]).toMatchObject({ kind: 'dna', id: 'discussions' });
+    expect(args[10]).toEqual([]);
   });
 
-  it('lists the library beside the form, and takes a kit off from what the space will have', async () => {
+  it('keeps the dialog open, with what was typed, and says why when the install is turned down', async () => {
+    const { container, createSpace, setCreateSpaceOpen } = renderDialog({
+      answer: refused('not-installed', '“Hollyhock” was not installed, so the space was not made.'),
+    });
+    fire(startCard(container, 'Hollyhock'), 'click');
+    await create(container, createSpace);
+    await settle();
+    expect(setCreateSpaceOpen).not.toHaveBeenCalled();
+    expect(container.querySelector('[role="alert"]')?.textContent).toBe(
+      '“Hollyhock” was not installed, so the space was not made.',
+    );
+    expect((container.querySelector('we-input') as unknown as { value: string }).value).toBe('Garden');
+    expect(chosenStart(container)).toEqual(['Hollyhock']);
+  });
+});
+
+describe('the library beside the form', () => {
+  it('lists the examples, then the designs here that start a space, then the kits', () => {
+    const { container } = renderDialog();
+    browse(container);
+    expect(paneTemplates(container)).toEqual(['Everyday', 'Hollyhock', 'Larch House', 'Discussions', 'Workshop']);
+    expect(
+      [...pane(container).querySelectorAll('[role="checkbox"]')].map((el) => el.getAttribute('aria-label')),
+    ).toEqual(['Projects', 'Reading']);
+  });
+
+  it('finds each template by its name', () => {
+    const { container } = renderDialog();
+    browse(container);
+    for (const name of ['Everyday', 'Hollyhock', 'Larch House', 'Discussions', 'Workshop']) {
+      search(container, name.toLowerCase());
+      expect(paneTemplates(container)).toEqual([name]);
+    }
+    search(container, 'nothing like it');
+    expect(paneTemplates(container)).toEqual([]);
+    expect(pane(container).textContent).toContain('Nothing in the library matches that.');
+  });
+
+  it('adds a template picked there as a card of its own, chosen, beside Hollyhock', async () => {
     const { container, createSpace } = renderDialog();
     browse(container);
-    expect(willHave(container)).toContain('Workshop');
+    fire(paneTemplate(container, 'Larch House'), 'click');
+    expect(startNames(container)).toEqual(['Hollyhock', 'Larch House', 'Nothing to begin with']);
+    expect(chosenStart(container)).toEqual(['Larch House']);
+    expect(paneTemplate(container, 'Larch House').getAttribute('aria-pressed')).toBe('true');
+
+    // Picked again, or another already a card, it is chosen rather than added twice.
+    fire(paneTemplate(container, 'Hollyhock'), 'click');
+    fire(paneTemplate(container, 'Larch House'), 'click');
+    fire(paneTemplate(container, 'Workshop'), 'click');
+    expect(startNames(container)).toEqual(['Hollyhock', 'Larch House', 'Workshop', 'Nothing to begin with']);
+    expect(chosenStart(container)).toEqual(['Workshop']);
+
+    const args = await create(container, createSpace);
+    expect(args[0]).toMatchObject({ kind: 'dna', id: 'workshop' });
+  });
+
+  it('ticks a kit picked there, and takes one off from what the space will have', async () => {
+    const { container, createSpace } = renderDialog();
+    browse(container);
+    fire(paneTemplate(container, 'Discussions'), 'click');
+    expect(willHave(container)).toContain('Discussions');
     expect(willHave(container)).toContain('Projects');
     // Added up while the library is open: 2 + 1 record types, 1 + 1 flows.
-    expect(footerLine(container)).toBe('Workshop + Projects · 3 record types, 2 flows');
+    expect(footerLine(container)).toBe('Discussions + Projects · 3 record types, 2 flows');
 
+    fire(
+      [...pane(container).querySelectorAll('[role="checkbox"]')].find(
+        (el) => el.getAttribute('aria-label') === 'Reading',
+      )!,
+      'click',
+    );
     const off = [...container.querySelectorAll('we-button')].find(
       (el) => (el as unknown as { label: string }).label === 'Take Projects off',
     )!;
     fire(off, 'click');
-    expect(ticked(container)).toEqual([]);
+    expect(ticked(container)).toEqual(['Reading']);
     // What it starts as is changed by choosing another, not taken off.
     expect(
       [...container.querySelectorAll('we-button')].some(
-        (el) => (el as unknown as { label: string }).label === 'Take Workshop off',
+        (el) => (el as unknown as { label: string }).label === 'Take Discussions off',
       ),
     ).toBe(false);
     const args = await create(container, createSpace);
-    expect(args[9]).toEqual(['workshop']);
+    expect(args[10]).toEqual(['reading']);
   });
 });
 
@@ -247,7 +382,7 @@ describe('more options', () => {
     fire(moreButton(container), 'click');
     fire(syncCards(container)[1], 'click');
     const args = await create(container, createSpace);
-    expect(args[2]).toBe('shared');
-    expect(args[7]).toBe('Qm-p2p');
+    expect(args[3]).toBe('shared');
+    expect(args[8]).toBe('Qm-p2p');
   });
 });
