@@ -289,6 +289,11 @@ async function main() {
           await page.mouse.click(x, y);
           await page.waitForTimeout(120);
         },
+        /** A real right-click at a point on the page: what opens a context menu. */
+        rightClickAt: async (x, y) => {
+          await page.mouse.click(x, y, { button: 'right' });
+          await page.waitForTimeout(120);
+        },
         measureControl: (label, sel) => page.evaluate((a) => window.__harness.measureControl(...a), [label, sel]),
         measureText: (text, sel) => page.evaluate((a) => window.__harness.measureText(...a), [text, sel]),
         pageColor: () => page.evaluate(() => window.__harness.pageColor()),

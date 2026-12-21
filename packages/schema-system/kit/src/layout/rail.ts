@@ -540,6 +540,19 @@ export interface RailItemOptions {
    * drawn while the rail is closed, which is when a cue that something happened elsewhere is worth
    * most. Unlike `live` it marks icon rows too: a destination can have news as well as a place.
    */
+  /**
+   * A context menu on the row: a right-click, a long press, Shift+F10 or the menu key open it, while
+   * a press still goes where the row goes. Things to do with the row's place without going there
+   * first (a space's settings, its invite link, leaving it). A `DropdownMenu` with `trigger:
+   * 'context'`: `items` and `onSelect` are its own, and `heading` names the row above the entries,
+   * since a menu opened on one of a column of tiles should say which.
+   */
+  menu?: {
+    items: SchemaProp;
+    onSelect: SchemaProp;
+    heading?: SchemaProp;
+    placement?: SchemaProp;
+  };
   notice?: {
     when: SchemaProp;
     urgent?: SchemaProp;
@@ -919,6 +932,26 @@ function railTile(opts: RailItemOptions): SchemaNode {
 }
 
 export function railItem(opts: RailItemOptions): SchemaNode {
+  if (opts.menu) {
+    // The menu round the row, and the reorder id round the menu: a sortable reads its items' ids.
+    const { menu, id, ...rest } = opts;
+    const menued: SchemaNode = {
+      type: 'DropdownMenu',
+      props: {
+        trigger: 'context',
+        placement: menu.placement ?? 'right-start',
+        // The rail's own scale: a md item's 32px glyph stands larger than the tile it was opened on.
+        itemSize: 'sm',
+        items: menu.items,
+        onSelect: menu.onSelect,
+        ...(menu.heading !== undefined && { heading: menu.heading }),
+      },
+      children: [railItem(rest)],
+    };
+    return id !== undefined
+      ? { type: 'div', props: { 'data-we-id': id, style: { width: '100%' } }, children: [menued] }
+      : menued;
+  }
   if (opts.face !== 'tile') return railRow(opts);
   /*
     The tile while the rail is shut, the labelled row while it is open — open, a rail of tiles is a

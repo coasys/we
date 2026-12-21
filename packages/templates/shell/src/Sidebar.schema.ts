@@ -1,6 +1,7 @@
 import type { SchemaNode, SchemaProp } from '@we/schema-shared';
 import {
   closeWhenCompact,
+  confirmModal,
   GUEST_LOGOUT_FLAG,
   railAccount,
   railAddSpace,
@@ -183,11 +184,124 @@ const menuSquare: SchemaNode = {
   ],
 };
 
+/** Which space's Leave is being asked about: `{ id, name, shared }`, or null. */
+const LEAVING = 'leavingSpace';
+/** A space nobody else holds is deleted rather than left: `spaceId` is the dataset's own id. */
+const SHARED = 'space.spaceId != space.id';
+/** The space is muted now, as its notification settings say. */
+const MUTED = 'weApp.activity.spaceLevels[space.id].muted == true';
+
+/*
+  A space's context menu: a right-click, a long press, Shift+F10 or the menu key on its tile. The
+  things to do with a space without going there first, named by the space at the top since the menu
+  opens on one tile of a column of them. Entries the person cannot use are hidden rather than
+  greyed: a personal space has no one to invite and no link, a space with nothing unread has
+  nothing to mark, and a space to join is not yet one to leave. Leave goes through the same
+  question the space's own settings ask.
+*/
+const spaceMenu: NonNullable<RailItemOptions['menu']> = {
+  heading: { $: '{ label: space.name, avatar: { image: space.avatar, hash: space.id, name: space.name } }' },
+  placement: { $: "weApp.layout.narrowWindow ? 'bottom-start' : 'right-start'" },
+  items: [
+    { id: 'settings', label: 'Space settings', icon: 'gear', hidden: { $: 'space.joinable' } },
+    { id: 'invite', label: 'Invite people', icon: 'user-plus', hidden: { $: `space.joinable || !(${SHARED})` } },
+    { id: 'link', label: 'Copy link', icon: 'link', hidden: { $: `space.joinable || !(${SHARED})` } },
+    {
+      id: 'read',
+      label: 'Mark all as read',
+      icon: 'checks',
+      hidden: { $: '!weApp.activity.available || !(space.id in weApp.activity.unseenSpaces)' },
+    },
+    {
+      id: 'mute',
+      label: { $: `${MUTED} ? 'Unmute' : 'Mute until tomorrow'` },
+      icon: { $: `${MUTED} ? 'bell' : 'bell-slash'` },
+      hidden: { $: '!weApp.activity.available || space.joinable' },
+    },
+    { type: 'divider', hidden: { $: 'space.joinable' } },
+    {
+      id: 'leave',
+      label: { $: `${SHARED} ? 'Leave space' : 'Delete space'` },
+      icon: { $: `${SHARED} ? 'sign-out' : 'trash'` },
+      tone: 'danger',
+      hidden: { $: 'space.joinable' },
+    },
+  ],
+  onSelect: [
+    {
+      $if: {
+        condition: { $: "arg.id == 'settings'" },
+        then: andClose([
+          { $invoke: 'navigation.navigateToSpace', args: [{ $: 'space.spaceId' }] },
+          { $invoke: 'shell.openSpaceSettings' },
+        ]),
+      },
+    },
+    // Inviting is done from the space's people, where its links are.
+    {
+      $if: {
+        condition: { $: "arg.id == 'invite'" },
+        then: andClose([
+          { $invoke: 'navigation.navigateToSpace', args: [{ $: 'space.spaceId' }] },
+          { $invoke: 'shell.openSpaceSettings', args: ['people'] },
+        ]),
+      },
+    },
+    {
+      $if: {
+        condition: { $: "arg.id == 'link'" },
+        then: { $invoke: 'weApp.spaces.copyShareLink', args: [{ $: 'space.id' }] },
+      },
+    },
+    {
+      $if: {
+        condition: { $: "arg.id == 'read'" },
+        then: { $invoke: 'weApp.activity.markSeen', args: [{ $: 'space.id' }] },
+      },
+    },
+    {
+      $if: {
+        condition: { $: "arg.id == 'mute'" },
+        then: { $invoke: 'weApp.activity.muteSpace', args: [{ $: 'space.id' }, { $: `${MUTED} ? '' : 'tomorrow'` }] },
+      },
+    },
+    {
+      $if: {
+        condition: { $: "arg.id == 'leave'" },
+        then: { $setLocal: LEAVING, value: { $: `{ id: space.id, name: space.name, shared: ${SHARED} }` } },
+      },
+    },
+  ],
+};
+
+/** The question Leave asks, as the space's own settings ask it, for whichever space it was chosen on. */
+const leaveQuestion: SchemaNode = confirmModal({
+  open: { $: `local.${LEAVING} != null` },
+  close: { $setLocal: LEAVING, value: null },
+  title: {
+    $: `local.${LEAVING}.shared ? 'Leave “' + local.${LEAVING}.name + '”?' : 'Delete “' + local.${LEAVING}.name + '”?'`,
+  },
+  body: {
+    $: `local.${LEAVING}.shared ? 'It goes from this device. The other members keep their copies, and you can come back with an invite.' : 'The space and everything in it are removed from this device. It cannot be undone.'`,
+  },
+  confirmLabel: { $: `local.${LEAVING}.shared ? 'Leave' : 'Delete'` },
+  busyLocal: 'leavingBusy',
+  confirm: [
+    { $invoke: 'weApp.spaces.removeSpace', args: [{ $: `local.${LEAVING}.id` }] },
+    { $setLocal: LEAVING, value: null },
+  ],
+});
+
 const rail: SchemaNode = railShell({
   collapsedWidth: COLLAPSED_WIDTH,
   // Declared here because the *button* that sets it is a rail item, and a flag declared only above
   // the dialog would leave that button clicking into nothing. See the logout control below.
-  localState: { [GUEST_LOGOUT_FLAG]: { type: 'boolean', initial: false } },
+  localState: {
+    [GUEST_LOGOUT_FLAG]: { type: 'boolean', initial: false },
+    // The space whose Leave was chosen from its menu, while the question is up: see `spaceMenu`.
+    [LEAVING]: { type: 'object', initial: null },
+    leavingBusy: { type: 'boolean', initial: false },
+  },
   position: 'fixed',
   /*
     Above a docked module panel, which is what `chrome` means — see the z-index tokens.
@@ -430,7 +544,7 @@ const rail: SchemaNode = railShell({
         Rows rather than a + on the heading, which is only there while the rail is open; see
         `railAddSpace`.
       */
-      after: railAddSpace({ ...tile, onChoose: closeOnPhone }),
+      after: [...railAddSpace({ ...tile, onChoose: closeOnPhone }), leaveQuestion],
       children: [
         {
           type: '$each',
@@ -440,6 +554,7 @@ const rail: SchemaNode = railShell({
               ...tile,
               tooltip: { $: 'space.name' },
               id: { $: 'space.id' },
+              menu: spaceMenu,
               // Seeded by id, not name: the generated colour is this space's identity, so it
               // must not change when somebody renames it.
               avatar: { src: { $: 'space.avatar' }, name: { $: 'space.name' }, hash: { $: 'space.id' } },

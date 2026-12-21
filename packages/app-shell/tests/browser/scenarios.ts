@@ -3433,7 +3433,8 @@ const railQuickLooks = (): Scenario => {
  * WE's shut rail with four spaces, the second on screen, under
  * one of three themes, the `scale` axis picking which: Slate's dark side, its light side, and
  * Garden. For how the rail picks out where the person is: the space on screen and the live one at
- * full, the rest dimmed until hovered, the tools faint until hovered.
+ * full, the rest dimmed until hovered, the tools faint until hovered. Each tile's context menu
+ * offers what can be done with its space without going there.
  */
 const RAIL_SPACE_THEMES = ['slate-dark', 'slate-light', 'garden'] as const;
 const railSpaces = (index = 0): Scenario => {
@@ -3444,8 +3445,26 @@ const railSpaces = (index = 0): Scenario => {
     choice === 'garden'
       ? markThemeList().find((t) => t.label.endsWith('-garden'))!.theme
       : withThemeSide(THEME_PRESETS.slate.parameters as ThemeOverrides, choice === 'slate-light' ? 'light' : 'dark');
-  const space = (n: number, name: string) => ({ id: `s${n}`, spaceId: `space-${n}`, name, avatar: '' });
-  const spaces = [space(1, 'Larch House'), space(2, 'Garden Club'), space(3, 'Harlow Street'), space(4, 'Book Swap')];
+  // The last is personal: nobody else holds it, so it is reached at its dataset's own id.
+  const space = (n: number, name: string, shared = true) => ({
+    id: `s${n}`,
+    spaceId: shared ? `space-${n}` : `s${n}`,
+    name,
+    avatar: '',
+    joinable: false,
+  });
+  const spaces = [
+    space(1, 'Larch House'),
+    space(2, 'Garden Club'),
+    space(3, 'Harlow Street'),
+    space(4, 'Book Swap', false),
+  ];
+  const mark =
+    (name: string) =>
+    (...args: unknown[]) => {
+      document.body.setAttribute(`data-${name}`, JSON.stringify(args));
+      return Promise.resolve();
+    };
   return {
     ...base,
     node: { ...base.node, theme },
@@ -3453,7 +3472,22 @@ const railSpaces = (index = 0): Scenario => {
       ...base.stores,
       shellStore: { ...(base.stores!.shellStore as object), spaces },
       routeStore: { params: {}, currentPath: '/space/space-2', segments: ['space', 'space-2'], templateSegments: [] },
-      spaceStore: { mutedDids: [], currentSpace: null, members: [], spaces },
+      spaceStore: {
+        mutedDids: [],
+        currentSpace: null,
+        members: [],
+        spaces,
+        copyShareLink: mark('copied'),
+        removeSpace: mark('removed'),
+      },
+      // Something unread in Larch House alone, and Harlow Street muted.
+      activityStore: {
+        ...(base.stores!.activityStore as object),
+        unseenSpaces: ['s1'],
+        spaceLevels: { s3: { level: 'mine', muted: true, mutedUntil: '2026-12-22T09:00:00Z' } },
+        markSeen: mark('seen'),
+        muteSpace: mark('muted'),
+      },
     },
   };
 };
