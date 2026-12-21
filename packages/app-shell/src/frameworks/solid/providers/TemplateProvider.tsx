@@ -46,6 +46,7 @@ import { withInterpretationDefaults } from '@we/entities';
 import { completeResponse, respondsThrough, threadSubject } from '@we/entities';
 import type { CallSite, FunctionHost } from '@we/module-shared';
 
+import { listenForRailToggleKey } from '../railToggleKey';
 import { installWindowCover } from '../windowCover';
 
 /** The part of a registered entity class a record write by name uses. */
@@ -166,6 +167,7 @@ export default function TemplateProvider() {
       templateStore.appTemplate().meta?.frame,
       layoutStore.narrowWindow(),
       layoutStore.chromeCovered(),
+      layoutStore.railOpen(),
     ),
   );
   // And how its edges frame the panels pushing the content aside there (`meta.edges`).
@@ -1086,6 +1088,8 @@ export default function TemplateProvider() {
   onMount(() => {
     if (appLayer) onCleanup(installWindowCover(appLayer, layoutStore.narrowWindow));
   });
+  // Ctrl/⌘+Shift+\ presses the app rail's own open-and-shut control. See `railToggleKey.ts`.
+  onMount(() => onCleanup(listenForRailToggleKey()));
   createEffect(() => {
     if (!asking() || !promptLayer) return;
     const release = holdTopLayer(promptLayer);

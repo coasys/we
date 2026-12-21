@@ -397,6 +397,12 @@ export type TemplateMeta = {
    * `narrow` is the frame below the `sm` breakpoint (`layoutStore.narrowWindow`), where a phone has no
    * width to give a sidebar: an app whose sidebar becomes a bar across the top there declares that
    * band, `{ top: 56 }`. Left out, the frame is the same at every width.
+   *
+   * `open` is the frame while somebody has pinned the app's rail open (`layoutStore.railOpen`) on a
+   * window wider than that: a sidebar opened on purpose takes its room, and the page and the panels
+   * docked beside it move over, rather than the sidebar covering them. Merged over the frame, so it
+   * names only the bands that change, `{ left: 240 }`. Never applied below the breakpoint, where the
+   * rail opens over the page instead.
    */
   frame?: {
     left?: number;
@@ -404,6 +410,7 @@ export type TemplateMeta = {
     top?: number;
     bottom?: number;
     narrow?: { left?: number; right?: number; top?: number; bottom?: number };
+    open?: { left?: number; right?: number; top?: number; bottom?: number };
   };
   /**
    * For an `'app'`: how a panel pushing the content aside at each window edge is framed, when the

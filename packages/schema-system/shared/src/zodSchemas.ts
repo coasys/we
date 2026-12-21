@@ -847,6 +847,16 @@ export const zTemplateMeta: z.ZodType<TemplateMeta> = z
           })
           .strict()
           .optional(),
+        // The rail pinned open on a wide window: see `TemplateMeta.frame.open`.
+        open: z
+          .object({
+            left: z.number().optional(),
+            right: z.number().optional(),
+            top: z.number().optional(),
+            bottom: z.number().optional(),
+          })
+          .strict()
+          .optional(),
       })
       .strict()
       .optional(),

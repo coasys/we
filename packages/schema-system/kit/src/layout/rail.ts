@@ -152,8 +152,11 @@ interface RailShellBase {
    * background with whatever sits beside it, where the seam only draws a line nothing else needs.
    */
   border?: string;
-  /** Start open. Defaults to false. */
-  defaultExpanded?: boolean;
+  /**
+   * Start open. Defaults to false. An expression is read once, as the rail mounts: an app keeping
+   * whether its rail is pinned somewhere of its own seeds the rail from there.
+   */
+  defaultExpanded?: boolean | SchemaProp;
   /** Between rows, a space token or a length. Defaults to '200'; a rail of tiles wants a little more air. */
   gap?: string;
   /**
@@ -575,9 +578,16 @@ export interface RailItemOptions {
    *
    * A tile has no label, so it is for a rail that does not open under the pointer, named by its
    * `tooltip`. While such a rail is open (a phone's menu, where it covers the window) the row is
-   * drawn as a row again, labelled.
+   * drawn as a row again, labelled — unless `besideWhenOpen` holds.
    */
   face?: 'row' | 'tile';
+  /**
+   * For a `tile`: while this holds and the rail is open, the tile stays as it is shut, with its
+   * label beside it, rather than turning into a row. For a rail pinned open on a wide window, which
+   * should read as the shut rail with names, not as another sidebar. Absent or false, the open rail
+   * draws the row (a phone's menu).
+   */
+  besideWhenOpen?: SchemaProp;
 }
 
 /**
@@ -959,21 +969,71 @@ export function railItem(opts: RailItemOptions): SchemaNode {
     `$if`, so neither copy loses what it holds as the rail opens and shuts.
   */
   const row = railRow({ ...opts, id: undefined });
+  /*
+    With `besideWhenOpen`, the one tile is drawn open and shut alike, its name shown beside it while
+    the rail is open; the labelled row is for an open rail where it does not hold (a phone's menu).
+  */
+  const beside = opts.besideWhenOpen;
+  const rowShown = beside === undefined ? 'local.expanded' : expr`local.expanded && !(${beside})`.$;
   const both: SchemaNode = {
     type: 'Column',
     props: { width: '100%' },
     children: [
-      { type: 'Column', props: { width: '100%', display: { $: "local.expanded ? 'flex' : 'none'" } }, children: [row] },
+      { type: 'Column', props: { width: '100%', display: { $: `(${rowShown}) ? 'flex' : 'none'` } }, children: [row] },
       {
         type: 'Column',
-        props: { width: '100%', display: { $: "local.expanded ? 'none' : 'flex'" } },
-        children: [railTile(opts)],
+        props: { width: '100%', display: { $: `(${rowShown}) ? 'none' : 'flex'` } },
+        children: [beside === undefined ? railTile(opts) : railTileBeside(opts, beside)],
       },
     ],
   };
   return opts.id !== undefined
     ? { type: 'div', props: { 'data-we-id': opts.id, style: { width: '100%' } }, children: [both] }
     : both;
+}
+
+/**
+ * A tile with its label beside it while the rail is open: the shut rail's tile, unchanged and where
+ * it stands shut, and its name, which presses the same thing. See `besideWhenOpen`.
+ */
+function railTileBeside(opts: RailItemOptions, beside: SchemaProp): SchemaNode {
+  const active = opts.active ?? false;
+  return {
+    type: 'Row',
+    props: { width: '100%', ay: 'center', gap: 'related', minWidth: '0' },
+    children: [
+      /*
+        As wide as the shut rail's row, so the tile is centred exactly where it stands while the rail
+        is shut and does not move as it opens (`railInset` is that row's inset either side of a face).
+      */
+      {
+        type: 'Row',
+        props: {
+          width: { $: `'calc(2 * (' + local.railInset + ') + ${FACE})'` },
+          ax: 'center',
+          flexShrink: '0',
+        },
+        children: [railTile(opts)],
+      },
+      {
+        type: 'we-button',
+        props: {
+          variant: 'bare',
+          display: expr`local.expanded && (${beside}) ? 'flex' : 'none'`,
+          flex: '1',
+          minWidth: '0',
+          alignSelf: 'stretch',
+          px: '0',
+          ax: 'start',
+          color: expr`(${active}) ? 'text' : 'text-muted'`,
+          hoverProps: { color: 'text' },
+          ...(opts.disabled !== undefined && { disabled: opts.disabled }),
+          ...(opts.onClick !== undefined && { onClick: opts.onClick }),
+        },
+        children: [{ type: 'we-text', props: { truncate: true, fontSize: '200' }, children: [opts.label] }],
+      },
+    ],
+  };
 }
 
 function railRow(opts: RailItemOptions): SchemaNode {

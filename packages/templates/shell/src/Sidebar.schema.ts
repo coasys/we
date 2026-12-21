@@ -40,6 +40,8 @@ import { messagesQuickLook } from './Messages.schema';
  * it from here rather than restating it.
  */
 export const RAIL_WIDTH_PX = 72;
+/** The sidebar's width pinned open, which a wide window's frame gives it (`meta.frame.open`). */
+export const RAIL_OPEN_WIDTH_PX = 240;
 const COLLAPSED_WIDTH = `${RAIL_WIDTH_PX}px`;
 
 /**
@@ -49,7 +51,7 @@ const COLLAPSED_WIDTH = `${RAIL_WIDTH_PX}px`;
 const TILE_GAP = '250';
 
 /** Every row of this rail is a tile, named by its tooltip — see `RailItemOptions.face`. */
-const tile = { face: 'tile' } as const;
+const tile = { face: 'tile', besideWhenOpen: { $: '!weApp.layout.narrowWindow' } } as const;
 
 /** The rail's height on a phone while shut — the band `weApp`'s narrow frame declares on top. */
 const PHONE_BAR = '56px';
@@ -95,18 +97,24 @@ function quickLookRow(opts: {
     key: opts.key,
     props: { width: '100%' },
     children: [
+      // The labelled row only in a phone's open menu; on a wide window the tile stays, named beside it.
       {
         type: 'Column',
-        props: { width: '100%', display: { $: "local.expanded ? 'flex' : 'none'" } },
+        props: { width: '100%', display: { $: "local.expanded && weApp.layout.narrowWindow ? 'flex' : 'none'" } },
         children: [railItem({ ...row, tooltip: opts.label })],
       },
       {
         type: 'Row',
-        props: { width: '100%', ax: 'center', display: { $: "local.expanded ? 'none' : 'flex'" } },
+        props: {
+          width: '100%',
+          ax: 'center',
+          display: { $: "local.expanded && weApp.layout.narrowWindow ? 'none' : 'flex'" },
+        },
         children: [
           {
             type: 'we-popover',
-            props: { placement: 'right-start', trigger: 'hover', 'data-quick-look': opts.key },
+            // Full width, so the tile is centred as every other is, and its name sits beside it when open.
+            props: { placement: 'right-start', trigger: 'hover', 'data-quick-look': opts.key, width: '100%' },
             // No tooltip on the tile: the look beside it is headed with the same name.
             children: [
               { ...railItem({ ...tile, ...row }), slot: 'trigger' },
@@ -294,6 +302,7 @@ const leaveQuestion: SchemaNode = confirmModal({
 
 const rail: SchemaNode = railShell({
   collapsedWidth: COLLAPSED_WIDTH,
+  expandedWidth: `${RAIL_OPEN_WIDTH_PX}px`,
   // Declared here because the *button* that sets it is a rail item, and a flag declared only above
   // the dialog would leave that button clicking into nothing. See the logout control below.
   localState: {
@@ -320,6 +329,8 @@ const rail: SchemaNode = railShell({
     the menu button opens it as before, where each row is drawn labelled.
   */
   hoverExpand: false,
+  // Pinned open on this device, on a window wide enough: see the toggle above Settings.
+  defaultExpanded: { $: '!weApp.layout.narrowWindow && weApp.layout.railOpen' },
   gap: TILE_GAP,
   align: 'start',
   // The app's own furniture, not the plane a template renders on — see the `chrome` role.
@@ -388,6 +399,43 @@ const rail: SchemaNode = railShell({
               { $invoke: 'shell.openView', args: ['schema-tests'] },
             ]),
           }),
+        },
+      },
+      /*
+        Opening the sidebar, and shutting it again: the names of everything in it, on a window wide
+        enough to give them room. Pinned rather than hovered, so it is remembered on this device
+        (`weApp.layout.railOpen`), and the page and the panels beside it move over rather than
+        being covered. Not on a phone, where the menu button opens it over the page.
+
+        Ctrl/⌘+Shift+\ presses it from anywhere (`railToggleKey`). Ctrl/⌘+\ alone is already
+        "every panel away".
+      */
+      {
+        type: '$if',
+        props: {
+          condition: { $: '!weApp.layout.narrowWindow' },
+          then: {
+            type: 'div',
+            props: { 'data-we-rail-toggle': '', style: { width: '100%' } },
+            children: [
+              railItem({
+                ...tile,
+                tooltip: { $: "local.expanded ? 'Close sidebar' : 'Open sidebar · Ctrl+Shift+\\\\'" },
+                icon: 'sidebar-simple',
+                label: 'Close sidebar',
+                /*
+                  Saved, then followed. `expanded` starts from `railOpen` (`defaultExpanded`) and
+                  takes it again when it changes, so flipping it as well undid the save: the page
+                  moved on the first press and the rail only on the second. Setting it to what was
+                  just saved is right either way.
+                */
+                onClick: [
+                  { $invoke: 'weApp.layout.setRailOpen', args: [{ $: '!local.expanded' }] },
+                  { $setLocal: 'expanded', value: { $: 'weApp.layout.railOpen' } },
+                ],
+              }),
+            ],
+          },
         },
       },
       {

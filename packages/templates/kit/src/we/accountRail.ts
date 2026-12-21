@@ -11,7 +11,7 @@
  * names every app's chrome is drawn with.
  */
 import { confirmModal, railItem } from '@we/schema-kit';
-import type { SchemaNode, SchemaProp } from '@we/schema-shared';
+import { expr, type SchemaNode, type SchemaProp } from '@we/schema-shared';
 
 /**
  * The flag the guest's question opens on. Declare it in the rail's `localState`: the menu sets it and
@@ -69,6 +69,8 @@ export interface RailRowOptions {
   onChoose?: SchemaProp;
   /** The rows' `face` — see `RailItemOptions.face`. Defaults to `row`. */
   face?: 'row' | 'tile';
+  /** For tiles: while this holds and the rail is open, each tile stays, its label beside it. See `RailItemOptions.besideWhenOpen`. */
+  besideWhenOpen?: SchemaProp;
 }
 
 /** The ways to a new space: a group's `after`, under the spaces. */
@@ -124,18 +126,64 @@ export function railAddSpace(opts: RailRowOptions = {}): SchemaNode[] {
       },
     ],
   });
+  /*
+    With `besideWhenOpen`, the one pair of tiles is drawn open and shut alike, each name shown beside
+    its tile while the rail is open (as `railItem`'s); the rows are for an open rail where it does not
+    hold (a phone's menu).
+  */
+  const shown = opts.besideWhenOpen;
+  const rowsShown = shown === undefined ? 'local.expanded' : expr`local.expanded && !(${shown})`.$;
+  const named = (square: SchemaNode, label: string, action: SchemaProp): SchemaNode =>
+    shown === undefined
+      ? square
+      : {
+          type: 'Row',
+          props: { width: '100%', ay: 'center', gap: 'related', minWidth: '0' },
+          children: [
+            {
+              type: 'Row',
+              // The shut rail's row width, so the tile stands where it does while the rail is shut.
+              props: { width: { $: "'calc(2 * (' + local.railInset + ') + 2rem)'" }, ax: 'center', flexShrink: '0' },
+              children: [square],
+            },
+            {
+              type: 'we-button',
+              props: {
+                variant: 'bare',
+                display: { $: `local.expanded && !(${rowsShown}) ? 'flex' : 'none'` },
+                flex: '1',
+                minWidth: '0',
+                alignSelf: 'stretch',
+                px: '0',
+                ax: 'start',
+                color: 'text-muted',
+                hoverProps: { color: 'text' },
+                onClick: chosen(opts.onChoose, action),
+              },
+              children: [{ type: 'we-text', props: { truncate: true, fontSize: '200' }, children: [label] }],
+            },
+          ],
+        };
   return [
     {
       type: 'Column',
-      props: { width: '100%', ax: 'center', gap: 'related', display: { $: "local.expanded ? 'none' : 'flex'" } },
+      props: { width: '100%', ax: 'center', gap: 'related', display: { $: `(${rowsShown}) ? 'none' : 'flex'` } },
       children: [
-        addTile('create-space', 'plus', 'Create a space', { $invoke: 'shell.openCreateSpace' }),
-        addTile('join-space', 'link', 'Join a space', { $invoke: 'shell.openJoinSpace' }),
+        named(
+          addTile('create-space', 'plus', 'Create a space', { $invoke: 'shell.openCreateSpace' }),
+          'Create a space',
+          {
+            $invoke: 'shell.openCreateSpace',
+          },
+        ),
+        named(addTile('join-space', 'link', 'Join a space', { $invoke: 'shell.openJoinSpace' }), 'Join a space', {
+          $invoke: 'shell.openJoinSpace',
+        }),
       ],
     },
     {
       type: 'Column',
-      props: { width: '100%', gap: 'related', display: { $: "local.expanded ? 'flex' : 'none'" } },
+      props: { width: '100%', gap: 'related', display: { $: `(${rowsShown}) ? 'flex' : 'none'` } },
       children: rows,
     },
   ];
@@ -197,6 +245,7 @@ export function railAccount(opts: RailAccountOptions = {}): SchemaNode[] {
         label: { $: 'identity.ownProfile.name' },
         active: { $: "shell.activeView == 'profile'" },
         ...(opts.face && { face: opts.face, tooltip: { $: 'identity.ownProfile.name' } }),
+        ...(opts.besideWhenOpen !== undefined && { besideWhenOpen: opts.besideWhenOpen }),
       }),
     ],
   };

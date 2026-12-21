@@ -1539,6 +1539,13 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     narrowWindow: state('view-state'),
     // Read by a compact rail, which draws no bar while a cover holds the whole window.
     chromeCovered: state('view-state'),
+    /*
+      Whether the app's rail is pinned open on this device, and pinning it: read by the rail as it
+      mounts and written by its toggle. A fact about the window, as `narrowWindow` is, and the
+      app's own chrome writes it, so an installed app's rail can be pinned the same way.
+    */
+    railOpen: state('view-state'),
+    setRailOpen: action('view-state'),
     dockGeometry: state('chrome-only'),
     contentInset: WIRING,
     coveredInset: WIRING,
@@ -2713,6 +2720,8 @@ export const WE_APP_HOMES: Readonly<Record<string, Readonly<Record<string, reado
     layoutStore: [
       'narrowWindow',
       'chromeCovered',
+      'railOpen',
+      'setRailOpen',
       'dockGeometry',
       'dockResizing',
       'panelMaximised',

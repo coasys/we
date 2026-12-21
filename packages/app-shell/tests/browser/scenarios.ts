@@ -3465,12 +3465,25 @@ const railSpaces = (index = 0): Scenario => {
       document.body.setAttribute(`data-${name}`, JSON.stringify(args));
       return Promise.resolve();
     };
+  const [railOpen, setRailOpen] = createSignal(false);
   return {
     ...base,
     node: { ...base.node, theme },
     stores: {
       ...base.stores,
       shellStore: { ...(base.stores!.shellStore as object), spaces },
+      // The real store remembers what it was told, and the toggle reads it back.
+      layoutStore: {
+        panelMaximised: false,
+        narrowWindow: false,
+        get railOpen() {
+          return railOpen();
+        },
+        setRailOpen: (open: boolean) => {
+          setRailOpen(open);
+          return mark('rail-open')(open);
+        },
+      },
       routeStore: { params: {}, currentPath: '/space/space-2', segments: ['space', 'space-2'], templateSegments: [] },
       spaceStore: {
         mutedDids: [],
