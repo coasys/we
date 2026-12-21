@@ -411,15 +411,11 @@ export function shelfTab(opts: { label: string; count?: string; selected: string
       text([opts.label], { fontSize: '200', whiteSpace: 'nowrap' }),
       ...(opts.count
         ? [
+            // A count badge: round for one or two figures, so the tabs' counts are one shape.
             {
-              type: 'Row',
-              props: {
-                px: '200',
-                r: 'pill',
-                bg: { $: `${selected} ? 'accent-soft' : 'item-hover'` },
-                color: { $: `${selected} ? 'accent-text' : 'text-faint'` },
-              },
-              children: [text([{ $: opts.count }], { fontSize: '100' })],
+              type: 'we-badge',
+              props: { size: 'xs', r: 'full', tone: { $: `${selected} ? 'accent' : 'neutral'` } },
+              children: [{ $: opts.count }],
             } as SchemaNode,
           ]
         : []),

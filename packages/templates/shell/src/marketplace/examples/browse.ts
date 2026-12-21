@@ -64,13 +64,18 @@ const header = libraryHeader({
    Filters
    ------------------------------------------------------------------------------------------------ */
 
+/**
+ * A filter's button: quiet until it is open or has something chosen, so a row of five reads as one
+ * line of choices rather than five boxes. A caret pointing on turns down while its chips are open.
+ */
 function facetButton(facet: (typeof FACETS)[number]): SchemaNode {
   const open = `local.facet == '${facet}'`;
   return {
     type: 'we-button',
     props: {
-      variant: { $: `${open} ? 'soft' : 'outline'` },
+      variant: { $: `${open} || count(local.${facet}) > 0 ? 'soft' : 'ghost'` },
       size: 'sm',
+      r: 'pill',
       flexShrink: 0,
       'aria-expanded': { $: open },
       onClick: { $setLocal: 'facet', value: { $: `${open} ? '' : '${facet}'` } },
@@ -88,7 +93,7 @@ function facetButton(facet: (typeof FACETS)[number]): SchemaNode {
           },
         },
       },
-      { type: 'we-icon', props: { name: { $: `${open} ? 'caret-up' : 'caret-down'` }, slot: 'end' } },
+      { type: 'we-icon', props: { name: { $: `${open} ? 'caret-down' : 'caret-right'` }, slot: 'end' } },
     ],
   };
 }
@@ -245,8 +250,11 @@ const filterBar: SchemaNode = {
       children: [
         {
           type: 'Row',
-          props: { gap: 'related', flex: '1', minWidth: '0', ...STRIP },
-          children: FACETS.map(facetButton),
+          props: { gap: 'related', ay: 'center', flex: '1', minWidth: '0', ...STRIP },
+          children: [
+            text(['Filter'], { variant: 'overline', color: 'text-faint', mr: '100', flexShrink: 0 }),
+            ...FACETS.map(facetButton),
+          ],
         },
         {
           type: 'Row',
@@ -909,7 +917,8 @@ export const examplesBrowseRoute: SchemaNode = {
   $localState: {
     show: { type: 'string', initial: 'all', syncParam: 'show' },
     q: { type: 'string', initial: '', syncParam: 'q' },
-    facet: { type: 'string', initial: 'mood' },
+    // Every filter closed until it is asked for: the chips are a choice, not the page's opening view.
+    facet: { type: 'string', initial: '' },
     hero: { type: 'number', initial: 0 },
     ...Object.fromEntries(FACETS.map((f) => [f, { type: 'array', initial: [], syncParam: f }])),
   },
