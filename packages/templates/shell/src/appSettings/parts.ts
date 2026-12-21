@@ -25,6 +25,14 @@ export function areaTitle(title: string, sub?: Content): SchemaNode {
   };
 }
 
+/**
+ * The line under an area's title. The panel draws the title itself (from the area's label), so an
+ * area says only what it is for; drawn close under the title rather than a group's gap below it.
+ */
+export function areaLine(line: Content): SchemaNode {
+  return words([line], { fontSize: '100', color: 'text-muted', lineHeight: '1.5', mt: '-300' });
+}
+
 /** A small heading over a group of cards: "PROFILE", "SECURITY". */
 export function groupHead(label: string): SchemaNode {
   return words([label], { variant: 'overline', color: 'text-muted', tag: 'h2' });
