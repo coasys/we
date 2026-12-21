@@ -15,7 +15,7 @@ import { SCOPED_FONT_SCALE_VAR, THEME_DERIVED_VARIABLES } from '@we/tokens';
 import { describe, expect, it } from 'vitest';
 
 import type { ThemeOverrides } from './overrides';
-import { SPECIAL_SETTINGS, THEME_SETTINGS } from './themeSettings';
+import { SETTING_DEFAULTS, SPECIAL_SETTINGS, THEME_SETTINGS } from './themeSettings';
 import { applyThemeVars, themeParametersToStyle } from './themeStyles';
 
 /** A value for every setting that differs from its default. */
@@ -145,6 +145,28 @@ describe('what the document works out from a setting is restated wherever a them
     const restated = new Set(Object.keys(themeParametersToStyle({ polarity: 'dark', accentHue: 300 })));
     const missing = [...new Set(dependent)].filter((name) => !restated.has(name));
     expect(missing).toEqual([]);
+  });
+});
+
+describe('a theme below the document starts from the defaults', () => {
+  const cssDir = join(dirname(fileURLToPath(import.meta.url)), '../../1-tokens/dist/css');
+  const declared = new Map(
+    readdirSync(cssDir)
+      .filter((file) => file.endsWith('.css'))
+      .flatMap((file) => [
+        ...readFileSync(join(cssDir, file), 'utf8')
+          // `:root` blocks only: a theme's own selector or a media query states something else.
+          .matchAll(/^:root\s*\{([^}]*)\}/gm),
+      ])
+      .flatMap(([, body]) =>
+        [...body.matchAll(/(--we-[\w-]+):\s*([^;]+);/g)].map(([, name, value]) => [name, value.trim()]),
+      ),
+  );
+
+  it('holds, for every setting, what the token CSS declares on `:root`, or `initial` where it declares nothing', () => {
+    for (const setting of Object.values(THEME_SETTINGS)) {
+      expect(SETTING_DEFAULTS[setting.variable], setting.variable).toBe(declared.get(setting.variable) ?? 'initial');
+    }
   });
 });
 

@@ -368,6 +368,35 @@ export const THEME_SETTING_VARIABLES = Object.fromEntries(
   Object.entries(THEME_SETTINGS).map(([key, setting]) => [key, setting.variable]),
 ) as Record<DirectSetting, string>;
 
+/**
+ * What each setting's variable holds where no theme sets it: the value the token CSS declares on
+ * `:root`, or `initial` for the many it leaves undeclared, which their readers give a fallback.
+ *
+ * A theme drawn below the document writes this for every setting it leaves unset, so it starts
+ * from WE's defaults rather than from the theme around it (see `applyThemeVars`). `scoping.test.ts`
+ * checks the table against the token CSS, so it cannot drift from it.
+ */
+export const SETTING_DEFAULTS: Record<string, string> = Object.fromEntries(
+  Object.values(THEME_SETTINGS).map((setting) => [setting.variable, 'initial']),
+);
+Object.assign(SETTING_DEFAULTS, {
+  '--we-color-accent-hue': '288',
+  '--we-color-success-hue': '145',
+  '--we-color-warning-hue': '90',
+  '--we-color-danger-hue': '17',
+  '--we-color-neutral-hue': 'var(--we-color-accent-hue)',
+  '--we-color-saturation': '60',
+  '--we-color-neutral-saturation': '10',
+  '--we-color-accent-saturation': 'var(--we-color-saturation)',
+  '--we-color-success-saturation': 'var(--we-color-saturation)',
+  '--we-color-warning-saturation': 'var(--we-color-saturation)',
+  '--we-color-danger-saturation': 'var(--we-color-saturation)',
+  '--we-color-lightness-floor': '0',
+  '--we-color-lightness-ceiling': '1',
+  '--we-font-family': 'var(--we-font-family-base)',
+  '--we-font-mono': 'var(--we-font-family-mono)',
+});
+
 /** Write a theme's direct settings as variables. */
 export function writeThemeSettings(theme: ThemeOverrides, into: Record<string, string>): void {
   for (const [key, setting] of Object.entries(THEME_SETTINGS) as [DirectSetting, ThemeSetting][]) {

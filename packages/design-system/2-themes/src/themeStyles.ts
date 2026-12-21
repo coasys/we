@@ -55,7 +55,7 @@ import { isThemeName, THEME_PRESETS } from './presets';
 import { clearRoleScope, writeRoleScope } from './roleScope';
 import { fetchesRemotely } from './sanitiseCss';
 import { isImageList, TEXTURE_ATTRIBUTE, TEXTURE_VARS, textureVars } from './texture';
-import { type DirectSetting, THEME_SETTING_VARIABLES, writeThemeSettings } from './themeSettings';
+import { type DirectSetting, SETTING_DEFAULTS, THEME_SETTING_VARIABLES, writeThemeSettings } from './themeSettings';
 
 /**
  * The chroma taper at step 500, as CSS rather than as a number computed here.
@@ -375,7 +375,11 @@ export function withoutUnpinned(theme: ThemeOverrides): ThemeOverrides {
   return { ...theme, roles };
 }
 
-export function themeParametersToStyle(overrides: ThemeOverrides): Record<string, string> {
+export function themeParametersToStyle(
+  overrides: ThemeOverrides,
+  /** Restate the lightness steps and every ramp whatever the theme sets: below the document, where they are otherwise inherited from the theme around it. */
+  scoped = false,
+): Record<string, string> {
   /*
     A named theme brings its own parameters.
 
@@ -537,6 +541,7 @@ export function themeParametersToStyle(overrides: ThemeOverrides): Record<string
   // 3. Re-declare lightness scale
   // A named theme may move the ramp from its own CSS, so always re-declare.
   const affectsLightness =
+    scoped ||
     hasNamedTheme ||
     theme.polarity !== undefined ||
     theme.lightnessFloor !== undefined ||
@@ -776,6 +781,36 @@ function reapplyAll(): void {
   }
 }
 
+/*
+  What a theme below the document leaves unset, reset to WE's defaults rather than inherited.
+
+  A theme writes only what it states, and a custom property it does not write is inherited. At the
+  document that inheritance is from the token CSS, which is the defaults. Below it, it is from the
+  theme around it: a card in the Look section drawn in a theme that does not state its saturation, a
+  shadow or a polarity took the space's, so choosing a theme for the space changed the other cards,
+  and a library preview looked different in every space. Each variable here is written only when the
+  theme has not written it.
+*/
+const SCOPED_RESETS: Record<string, string> = {
+  ...SETTING_DEFAULTS,
+  // `polarity`'s two numbers and the hover steps that follow it, at the light defaults the token CSS has.
+  '--we-color-ramp-offset': String(RAMP.light.offset),
+  '--we-color-ramp-direction': String(RAMP.light.direction),
+  '--we-state-hover': String(STATE_STEPS.light.hover),
+  '--we-state-active': String(STATE_STEPS.light.active),
+  'color-scheme': 'light',
+  // Shadow and glow strength, the palette and the font scale, none of them declared on `:root`.
+  ...Object.fromEntries(Object.keys(SHADOW_INTENSITY_VALUES.flat).map((name) => [name, 'initial'])),
+  ...Object.fromEntries(Object.keys(GLOW_INTENSITY_VALUES.none).map((name) => [name, 'initial'])),
+  '--we-color-palette-saturation': 'initial',
+  '--we-color-palette-lightness': 'initial',
+  [SCOPED_FONT_SCALE_VAR]: 'initial',
+};
+
+function startFromDefaults(styles: Record<string, string>): void {
+  for (const [name, value] of Object.entries(SCOPED_RESETS)) if (!(name in styles)) styles[name] = value;
+}
+
 export function applyThemeVars(root: HTMLElement, asked: ThemeOverrides, options?: ApplyThemeOptions): void {
   // The person's display needs over whatever was asked for — here, so no caller can leave them out.
   // See display.ts.
@@ -788,12 +823,14 @@ export function applyThemeVars(root: HTMLElement, asked: ThemeOverrides, options
   // reach — see MOTION_ATTRIBUTE in @we/tokens.
   if (root === root.ownerDocument?.documentElement) root.setAttribute?.(MOTION_ATTRIBUTE, display.motion);
   applyFontFaces(root, theme);
-  const styles = themeParametersToStyle(theme);
+  const scoped = root !== root.ownerDocument?.documentElement;
+  const styles = themeParametersToStyle(theme, scoped);
   // The layer the texture is drawn in exists only where a theme has one: see `texture.ts`.
   if (styles[TEXTURE_VARS.image]) root.setAttribute?.(TEXTURE_ATTRIBUTE, '');
   else root.removeAttribute?.(TEXTURE_ATTRIBUTE);
   // The font scale: the root font size at the document, the scoped variable anywhere below it.
   if (root === root.ownerDocument?.documentElement) delete styles[SCOPED_FONT_SCALE_VAR];
+  else startFromDefaults(styles);
   /*
     The body's size, at the document, on <body> rather than <html>. Every rem is the root's font
     size, so a body size written there moved every step a theme or template names: under a 17px body,
