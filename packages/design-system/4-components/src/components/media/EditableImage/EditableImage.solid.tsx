@@ -58,6 +58,10 @@ const componentKeys = [
   'maxSize',
   'affordance',
   'menuLabels',
+  'cropTitle',
+  'saveLabel',
+  'cropFrameRadius',
+  'cropPreviews',
 ] as const;
 
 /** @superclass DesignSystemElement */
@@ -437,25 +441,57 @@ export function EditableImage(allProps: EditableImageProps) {
         </DropdownMenu>
       </Show>
 
-      {/* Crop — the only step left in the modal. */}
+      {/*
+        The crop step. Everything to do with the picture is here: frame it, or replace or remove it,
+        beside cancel and save. Four buttons of one size: two that change which picture, two that
+        end the step. Remove is a red outline, as every destructive dialog button is.
+      */}
       <Show when={modalOpen()}>
         <we-modal close={() => closeModal()} size={modalSize()}>
-          <Column width="100%" ax="center" gap="500">
-            <we-text variant="heading-md">Crop image</we-text>
+          <Column width="100%" gap="400">
+            {/* The modal draws its own close button. */}
+            <we-text variant="heading-sm">{props.cropTitle ?? 'Adjust picture'}</we-text>
             <ImageCrop
               src={rawUrl()!}
               fileName={pendingFile()?.name}
               aspect={props.aspect}
               maxSize={props.maxSize}
+              frameRadius={props.cropFrameRadius}
+              previews={
+                props.cropPreviews ??
+                ((props.aspect ?? 1) > 1.5
+                  ? [{ width: 240, height: Math.round(240 / (props.aspect ?? 1)) }]
+                  : undefined)
+              }
               onReady={(ref) => {
                 cropRef = ref;
               }}
             />
-            <Row ax="end" gap="200">
-              <we-button variant="soft" onClick={changePhoto}>
-                Change photo
+            <Row width="100%" ay="center" gap="200" pt="400" borderTop="1px solid border">
+              <we-button variant="outline" onClick={changePhoto}>
+                <we-icon slot="start" name="upload-simple" size="sm" />
+                Replace
               </we-button>
-              <we-button onClick={() => void confirm().catch(console.error)}>Save</we-button>
+              <Show when={props.src && props.onImageRemove}>
+                <we-button
+                  variant="outline"
+                  tone="danger"
+                  onClick={() => {
+                    props.onImageRemove?.();
+                    closeModal();
+                  }}
+                >
+                  <we-icon slot="start" name="trash" size="sm" />
+                  Remove
+                </we-button>
+              </Show>
+              <Row flex="1" />
+              <we-button variant="outline" onClick={() => closeModal()}>
+                Cancel
+              </we-button>
+              <we-button onClick={() => void confirm().catch(console.error)}>
+                {props.saveLabel ?? 'Save picture'}
+              </we-button>
             </Row>
           </Column>
         </we-modal>

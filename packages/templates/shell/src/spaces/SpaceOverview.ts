@@ -93,6 +93,9 @@ const pictures: SchemaNode[] = [
           editLabel: 'Change picture',
           uploadLabel: 'Add a cover',
           onImageChange: spaceImageChange('coverImage'),
+          onImageRemove: spaceImageRemove('coverImage'),
+          cropTitle: 'Cover',
+          saveLabel: 'Save cover',
         },
       },
       else: {
@@ -132,6 +135,14 @@ const pictures: SchemaNode[] = [
               uploadLabel: 'Add a space picture',
               onImageChange: spaceImageChange('avatar'),
               onImageRemove: spaceImageRemove('avatar'),
+              // The crop step frames it in the tile's own shape, and shows it where it is drawn.
+              cropTitle: 'Space picture',
+              cropFrameRadius: 0.28,
+              cropPreviews: [
+                { width: 64, height: 64, label: 'Space panel' },
+                { width: 40, height: 40, label: 'Sidebar' },
+                { width: 24, height: 24, label: 'In a list' },
+              ],
             },
             // Its letters on its colour until it has a picture.
             children: [spaceTile],

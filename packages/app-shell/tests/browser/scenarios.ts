@@ -2505,7 +2505,7 @@ const spacePictureBadge = (): Scenario => {
     props: { width: '100%', height: '100%', ax: 'center', ay: 'center', bg: 'accent', color: 'on-accent' },
     children: [{ type: 'we-text', props: { fontSize: '500', fontWeight: 'semibold' }, children: ['CC'] }],
   };
-  const tile = (probe: string, src: string): SchemaNode => ({
+  const tile = (probe: string, src: string, cover = false): SchemaNode => ({
     type: 'Column',
     props: { 'data-probe': probe, p: '300' },
     children: [
@@ -2514,9 +2514,20 @@ const spacePictureBadge = (): Scenario => {
         props: {
           src,
           alt: 'Space picture',
-          width: '4rem',
-          height: '4rem',
-          r: '650',
+          ...(cover
+            ? { width: '16rem', height: '4rem', aspect: 4, r: '0', cropTitle: 'Cover', saveLabel: 'Save cover' }
+            : {
+                width: '4rem',
+                height: '4rem',
+                cropTitle: 'Space picture',
+                cropFrameRadius: 0.28,
+                cropPreviews: [
+                  { width: 64, height: 64, label: 'Space panel' },
+                  { width: 40, height: 40, label: 'Sidebar' },
+                  { width: 24, height: 24, label: 'In a list' },
+                ],
+              }),
+          r: cover ? '0' : '650',
           bg: 'transparent',
           ring: '0 0 0 4px var(--we-role-surface)',
           affordance: 'badge',
@@ -2535,7 +2546,7 @@ const spacePictureBadge = (): Scenario => {
     node: {
       type: 'Row',
       props: { gap: '600', p: '500', bg: 'surface', width: 'max-content' },
-      children: [tile('empty', ''), tile('pictured', picture)],
+      children: [tile('empty', ''), tile('pictured', picture), tile('cover', picture, true)],
     },
     tables: {},
   };

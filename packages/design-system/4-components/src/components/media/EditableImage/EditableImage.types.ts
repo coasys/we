@@ -2,6 +2,8 @@ import type { DesignSystemProps } from '@we/design-types';
 import type { FileToken } from '@we/design-utils';
 import type { JSX } from 'solid-js';
 
+import type { ImageCropPreview } from '../ImageCrop/ImageCrop.types';
+
 export interface EditableImageProps extends Partial<DesignSystemProps> {
   /** Current image source URL or data URI */
   src?: string;
@@ -81,4 +83,12 @@ export interface EditableImageProps extends Partial<DesignSystemProps> {
   aspect?: number;
   /** Maximum px on the longest output side. Default: unlimited. */
   maxSize?: number;
+  /** The crop step's title: what is being framed ("Space picture"). Default: "Adjust picture". */
+  cropTitle?: string;
+  /** The crop step's save button ("Save cover"). Default: "Save picture". */
+  saveLabel?: string;
+  /** The crop frame's corners, as `ImageCrop`'s `frameRadius`: the shape the picture is drawn in. */
+  cropFrameRadius?: number;
+  /** The crop step's live previews, as `ImageCrop`'s `previews`. */
+  cropPreviews?: ImageCropPreview[];
 }

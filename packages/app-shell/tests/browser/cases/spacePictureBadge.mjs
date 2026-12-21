@@ -5,7 +5,7 @@
  */
 export const name = 'a space tile changes its picture from a camera badge and a menu';
 export const scenario = 'space:picture-badge';
-export const widths = [480];
+export const widths = [1100];
 
 export async function check({ evaluate, hover, click, count, screenshot }) {
   const problems = [];
@@ -47,5 +47,20 @@ export async function check({ evaluate, hover, click, count, screenshot }) {
   const wanted = ['Upload a picture', 'Adjust this one', 'Remove picture'];
   if (JSON.stringify(entries) !== JSON.stringify(wanted))
     problems.push(`the menu offers ${JSON.stringify(entries)}, not ${JSON.stringify(wanted)}`);
+  await cropSteps({ click, screenshot, evaluate });
   return problems;
+}
+
+/** The crop step, as "Adjust this one" opens it on the picture there: a square tile's and a cover's. */
+async function cropSteps({ click, screenshot, evaluate }) {
+  for (const probe of ['pictured', 'cover']) {
+    // The pictured tile's menu is open already, from the check above.
+    if (probe !== 'pictured') await click(`[data-probe="${probe}"] .editable-image`);
+    await new Promise((r) => setTimeout(r, 300));
+    await click(`[data-probe="${probe}"] we-menu-item:has-text("Adjust this one")`);
+    await new Promise((r) => setTimeout(r, 900));
+    await screenshot(`crop-${probe}`);
+    await evaluate(() => document.querySelector('we-modal')?.close?.());
+    await new Promise((r) => setTimeout(r, 300));
+  }
 }
