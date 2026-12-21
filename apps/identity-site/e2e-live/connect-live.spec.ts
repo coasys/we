@@ -84,6 +84,17 @@ test.beforeAll(async ({ browser }: { browser: Browser }) => {
   });
 });
 
+// A failed step keeps what the executors said: the browser's trace does not hold it.
+test.afterEach(async ({}, testInfo) => {
+  if (testInfo.status === testInfo.expectedStatus) return;
+  for (const [name, executor] of [
+    ['host', host],
+    ['desktop', desktop],
+  ] as const) {
+    if (executor) await testInfo.attach(`${name} executor output`, { body: executor.log(), contentType: 'text/plain' });
+  }
+});
+
 test.afterAll(async () => {
   clearInterval(keepalive);
   await context?.close().catch(() => {});
