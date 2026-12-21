@@ -39,7 +39,7 @@ import { spaceGraphSection } from './SpaceGraph.ts';
 import { spaceHowSection } from './SpaceHow.ts';
 import { spaceLookArea } from './SpaceLookArea.ts';
 import { spaceOverview } from './SpaceOverview.ts';
-import { spacePeopleSection } from './SpacePeople.ts';
+import { spacePeopleArea } from './SpacePeopleArea.ts';
 import { notAWeSpaceNotice } from './SpaceSettings.ts';
 import { spaceViewsArea } from './SpaceViewsArea.ts';
 
@@ -286,7 +286,7 @@ const dangerZone: SchemaNode = {
 const AREA_BODIES: Record<string, SchemaNode[]> = {
   content: [spaceContentSection],
   graph: [spaceGraphSection],
-  people: [spacePeopleSection],
+  people: [spacePeopleArea],
   how: [spaceHowSection],
   views: [spaceViewsArea],
   look: [spaceLookArea],

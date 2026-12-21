@@ -4,7 +4,9 @@ import { confirmModal, field, formModal, MEMBERS } from '@we/template-kit';
 import { cardRow, foldCard, headButton, panelCard, pill, tileIcon, words } from './panelParts.ts';
 
 /**
- * Who is in this space, the standings they hold across it, and the rules those standings carry.
+ * Who is in this space, the standings they hold across it, and the rules those standings carry: the
+ * People area of WE's space panel (`SpaceHub.schema.ts`). The shared space settings, which other apps'
+ * panels draw, keep their own section (`SpacePeople.ts`).
  *
  * A role is a part in the space itself, where an involvement is a part in one record. Roles sit here
  * rather than under How it works because the question is about people — who looks after this space —
@@ -819,7 +821,7 @@ const rulesFolded: SchemaNode = {
   ],
 };
 
-export const spaceRulesSection: SchemaNode = {
+export const spaceRulesArea: SchemaNode = {
   type: 'Column',
   props: { width: '100%' },
   $localState: { rulesShown: { type: 'boolean', initial: false }, builderOpen: { type: 'boolean', initial: false } },
@@ -933,7 +935,7 @@ const slotsSection: SchemaNode = {
   },
 };
 
-export const spacePeopleSection: SchemaNode = {
+export const spacePeopleArea: SchemaNode = {
   type: '$if',
   props: {
     // The row being configured is the dataset currently open — see the docblock.
@@ -952,7 +954,7 @@ export const spacePeopleSection: SchemaNode = {
         roleRevocations: { entity: 'RoleRevocation' },
         involvementTypes: { entity: 'InvolvementType' },
       },
-      children: [membersCard, rolesCard, spaceRulesSection, slotsSection],
+      children: [membersCard, rolesCard, spaceRulesArea, slotsSection],
     },
     else: openSpaceFirst,
   },

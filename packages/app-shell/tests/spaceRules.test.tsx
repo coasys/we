@@ -12,7 +12,7 @@ import { RenderSchema } from '@we/schema-solid';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 // Drawn inside People, so the package exports no node of its own for it.
-import { spaceRulesSection } from '../../templates/shell/src/spaces/SpacePeople';
+import { spaceRulesArea } from '../../templates/shell/src/spaces/SpacePeopleArea';
 import { COMMUNITY_POLICY, policyView, withRule } from '../src/shared/spacePolicy';
 import { rolesView } from '../src/shared/spaceRoles';
 
@@ -31,7 +31,7 @@ function renderRules(options: { enforced: boolean; admin: boolean }) {
   const node = {
     type: 'Column',
     $localState: { roles: { type: 'array', initial: [] } },
-    children: [spaceRulesSection],
+    children: [spaceRulesArea],
   };
   const { container } = render(() => (
     <RenderSchema node={node as never} stores={stores} registry={chromeComponentRegistry as never} />

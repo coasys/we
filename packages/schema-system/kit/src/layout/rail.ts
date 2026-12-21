@@ -637,7 +637,18 @@ const isName = (label: Content): label is string | { $: string } =>
  * labelled rows: the tile alone, with every cue it carries shut. `menu`, `id` and `face` are
  * `railItem`'s and are ignored here.
  */
-export function railTile(opts: RailItemOptions): SchemaNode {
+/** How a tile sits in a larger entry that draws round it (WE's sidebar, a name beside the tile). */
+export interface RailTileLayout {
+  /**
+   * Whether the tile is its own hover group. Off when the entry round it is one, so the pointer
+   * anywhere on the entry brings the tile up and shows its badge: a member answers its nearest group.
+   */
+  hoverGroup?: boolean;
+  /** When the action's corner badge is drawn, where the entry puts the action somewhere else at times. Default always. */
+  badgeWhen?: SchemaProp;
+}
+
+export function railTile(opts: RailItemOptions, layout: RailTileLayout = {}): SchemaNode {
   const active = opts.active ?? false;
   const avatar = opts.avatar;
   const name = isName(opts.label) ? { label: opts.label } : {};
@@ -883,7 +894,7 @@ export function railTile(opts: RailItemOptions): SchemaNode {
         {
           type: '$if',
           props: {
-            condition: true,
+            condition: layout.badgeWhen ?? true,
             then: {
               type: 'Column',
               props: {
@@ -940,7 +951,7 @@ export function railTile(opts: RailItemOptions): SchemaNode {
   return {
     type: 'Row',
     // A hover group: the pointer or the keyboard on the tile brings it up to full and shows its badge.
-    props: { position: 'relative', width: '100%', ax: 'center', hoverGroup: true },
+    props: { position: 'relative', width: '100%', ax: 'center', hoverGroup: layout.hoverGroup ?? true },
     children: [...pill, faced],
   };
 }

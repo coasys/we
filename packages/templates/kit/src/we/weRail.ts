@@ -44,22 +44,81 @@ const TILE_COLUMN = { $: "'calc(2 * (' + local.railInset + ') + 2rem)'" };
 const isName = (label: RailItemOptions['label']): label is string | { $: string } =>
   typeof label === 'string' || (typeof label === 'object' && label !== null && '$' in label && !('type' in label));
 
-/** What the name beside a tile needs: the words, and the tile's own press. */
+/** What the name beside a tile needs: the words, the tile's own press, and the row's own control. */
 interface Named {
   label: RailItemOptions['label'];
   active?: SchemaProp;
   onClick?: SchemaProp;
   disabled?: SchemaProp;
+  action?: RailItemOptions['action'];
+}
+
+/**
+ * The row's own control at its end while the sidebar is open (a space's settings): a faint square,
+ * there while the pointer or the keyboard is on the row. Shut, the tile carries it as a corner badge.
+ * Hidden rather than absent, so it is in place the moment it is wanted; `visibility` keeps it out of
+ * the tab order while hidden.
+ */
+function endAction(action: NonNullable<RailItemOptions['action']>): SchemaNode {
+  return {
+    type: 'Row',
+    props: {
+      display: { $: "local.expanded ? 'flex' : 'none'" },
+      flexShrink: '0',
+      pr: '150',
+      opacity: 0,
+      visibility: 'hidden',
+      transition: 'opacity 150, visibility 150',
+      groupHoverProps: { opacity: 1, visibility: 'visible' },
+    },
+    children: [
+      {
+        type: 'we-tooltip',
+        props: { content: action.label, placement: 'right' },
+        children: [
+          {
+            type: 'we-button',
+            props: {
+              variant: 'bare',
+              size: 'xs',
+              square: true,
+              r: 'item',
+              ax: 'center',
+              ay: 'center',
+              bg: 'surface',
+              color: 'text-muted',
+              border: '1px solid border',
+              hoverProps: { color: 'text', borderColor: 'border-strong' },
+              label: action.label,
+              onClick: action.onClick,
+            },
+            children: [{ type: 'we-icon', props: { name: action.icon, size: '300' } }],
+          },
+        ],
+      },
+    ],
+  };
 }
 
 /**
  * A tile in the shut rail's column, and its name beside it while the sidebar is open. The name
- * presses what the tile presses, so the whole width answers as one entry.
+ * presses what the tile presses, so the whole width answers as one entry: the row is the tile's hover
+ * group, so the pointer on the name brings the tile up as the pointer on the tile does, and open, the
+ * row takes the hover fill.
  */
 function besideName(tile: SchemaNode, named: Named): SchemaNode {
   return {
     type: 'Row',
-    props: { width: '100%', ay: 'center', gap: 'related', minWidth: '0' },
+    props: {
+      width: '100%',
+      ay: 'center',
+      gap: 'related',
+      minWidth: '0',
+      r: 'item',
+      hoverGroup: true,
+      transition: 'background-color 150',
+      hoverProps: { $: "local.expanded ? { bg: 'item-hover' } : {}" },
+    },
     children: [
       { type: 'Row', props: { width: TILE_COLUMN, ax: 'center', flexShrink: '0' }, children: [tile] },
       {
@@ -80,6 +139,7 @@ function besideName(tile: SchemaNode, named: Named): SchemaNode {
         },
         children: [{ type: 'we-text', props: { truncate: true, fontSize: '200' }, children: [named.label] }],
       },
+      ...(named.action ? [endAction(named.action)] : []),
     ],
   };
 }
@@ -124,7 +184,11 @@ export function weRailItem(opts: WeRailItemOptions): SchemaNode {
   const { menu, id, look, ...item } = opts;
   const tooltip = item.tooltip ?? (isName(item.label) ? item.label : undefined);
   const phoneRow = railItem({ ...item, ...(tooltip !== undefined && { tooltip }) });
-  const tile = railTile({ ...item, tooltip: look ? undefined : tooltip });
+  // The row round it is the hover group, and open, the row's end carries the action instead of the tile's corner.
+  const tile = railTile(
+    { ...item, tooltip: look ? undefined : tooltip },
+    { hoverGroup: false, badgeWhen: { $: '!local.expanded' } },
+  );
   const named = besideName(tile, item);
   const tiled: SchemaNode = look
     ? {
