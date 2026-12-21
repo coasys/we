@@ -2224,6 +2224,8 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
         "boolean — some panel covers the whole window. The app's own chrome — sidebar, module rail — hides while it is true; a template's fixed chrome should too",
       narrowWindow:
         'boolean — the window is narrower than the sm breakpoint (640px): a phone held upright. For what stands outside every surface and so has no surface.tier to read — the app’s own chrome; while it is true the sidebar is a bar across the top whose Menu button switches between it and the page, and meta.frame.narrow replaces the app frame. A template answers to its own surface with smUpProps instead',
+      railOpen:
+        'boolean — somebody has pinned the app’s rail open, remembered on this device. Seed the rail’s open state from it as it mounts, on a window wider than narrowWindow; while it holds there the app frame takes its meta.frame.open bands, so the page and the docks move over',
       chromeCovered:
         'boolean — an element marked data-we-covers-window="window" is the cover in front: something (a phone’s thread) has the WHOLE window, the app’s own chrome with the page. Read beside narrowWindow — the app’s compact bar is not drawn while it is true, and the app frame holds no bands, so the cover has the window it asked for',
       panelFrames:
@@ -2250,6 +2252,8 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
         "boolean — every section's grip is showing, so the reader can see what can be moved. Off, a grip shows only on hover or focus",
     },
     actions: {
+      setRailOpen:
+        '(open: boolean): pins the app’s rail open, or lets it shut, and remembers that on this device — what the rail’s own open-and-shut control calls beside setting its local state',
       beginDockResize:
         "(id: string): remembers a panel's current size so the drag that follows is measured from it. Wire it to we-resize-handle's resizestart. For a divider between lane-mates it first makes every member's stored size what is on screen, so the boundary can then travel the whole lane",
       resizeDock:
@@ -2349,12 +2353,14 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
         "{ id, kind: 'step' | 'assigned', author, at, about, text, note, opens, entity?, isNew, spaceId, spaceName, spaceAvatar, involvement?, part?, partName?, workflow?, workflowLabel?, to?, toLabel?, stateLabel?, agree?, steps?: { label, stage: 'done' | 'current' | 'asked' | 'ahead' }[], replies?: { id, author, at, text }[] }[] — what is waiting on this person across every space, newest first. A `step` is a move in a workflow their agreement counts toward and that they have not answered: `about` is the record, `text` what it says, `note` how far the agreement has come ('Needs 7 before it moves on · 6 so far'), `agree` what agreeing is called, `steps` the workflow's states in order for a step line, `replies` what was said under the record. `assigned` is a part somebody else gave them (`author`), named `partName` ('Assigned'), on the record `about`",
       preferences:
         "{ inWe: Record<kind, boolean>, onComputer: Record<kind, boolean>, quietHours, whenClosed, whoCanMessage } — what the person wants to hear about, every answer filled in; kinds are 'messages', 'waiting', 'given', 'mention', 'reply', 'events', 'reaction'. A kind off `inWe` is left out of Activity and its counts. `onComputer`, `quietHours` and `whenClosed` are kept for a host that pops things up",
+      unseenSpaces:
+        'string[] — the dataset ids of the spaces with something not yet seen: where a space’s "Mark all as read" has work to do',
       spaceLevels:
         "Record<spaceId, { level: 'everything' | 'mine' | 'nothing', mutedUntil, muted }> — how much of each space the person hears, by its dataset id. A space at 'nothing', or `muted` for a while, keeps its rows without a dot or a count",
     },
     actions: {
       markSeen:
-        '(): says all of it has been seen, as of now, so `unread` goes to 0. Rows that were new keep `isNew` until it is called again. Call it from the press that opens Activity',
+        '(spaceId?: string): says all of it has been seen, as of now, so `unread` goes to 0. Rows that were new keep `isNew` until it is called again. Call it from the press that opens Activity. Given a space’s dataset id, only that space’s rows: its "Mark all as read", which reads them for good',
       openItem: '(id: string): goes to what a row of `items` or `needs` is about, in its space',
       accept: '(id: string): takes on a part somebody gave the person (an `assigned` row); it stops waiting',
       decline: '(id: string): comes off a part somebody gave the person (an `assigned` row) — the person\'s "can\'t"',

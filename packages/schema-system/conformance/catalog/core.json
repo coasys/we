@@ -1,6 +1,6 @@
 {
   "catalog": "core",
-  "version": "1.39.0",
+  "version": "1.40.0",
   "note": "The core catalog: every element a template may name and its props, the design-system props, token names, theme parameters and transitions. Generated from the design system’s declarations; the version is stepped by what changed. Do not edit.",
   "elements": {
     "AudioDisplay": {
@@ -282,6 +282,7 @@
       "props": {
         "children": { "type": "string" },
         "class": { "type": "string" },
+        "heading": { "type": "unknown" },
         "items": { "type": "string" },
         "itemSize": { "type": "string", "values": ["xs", "sm", "md", "lg", "xl"] },
         "onSelect": { "type": "function" },
@@ -290,6 +291,7 @@
         "searchPlaceholder": { "type": "string" },
         "size": { "type": "string", "values": ["xs", "sm", "md", "lg", "xl"] },
         "styles": { "type": "string" },
+        "trigger": { "type": "string", "values": ["click", "context"] },
         "triggerIcon": { "type": "string" },
         "triggerLabel": { "type": "string" },
         "triggerTitle": { "type": "string" },
@@ -976,7 +978,7 @@
           ]
         },
         "popoverElement": { "type": "string" },
-        "trigger": { "type": "string", "values": ["click", "hover"] },
+        "trigger": { "type": "string", "values": ["click", "hover", "context"] },
         "triggerElement": { "type": "string" }
       }
     },
