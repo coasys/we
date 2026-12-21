@@ -7,7 +7,7 @@
   "apps/we-preview/conversions/magazine/template.json": 5,
   "apps/we-preview/conversions/shop/template.json": 49,
   "packages/app-shell/src/shared/schemas/hostBuilt.ts": 2,
-  "packages/app-shell/src/shared/schemas/shell/index.ts": 59,
+  "packages/app-shell/src/shared/schemas/shell/index.ts": 54,
   "packages/module-system/feed/src/Feed.schema.ts": 6,
   "packages/module-system/notes/src/Panel.schema.ts": 2,
   "packages/module-system/pocket/src/Panel.schema.ts": 2,

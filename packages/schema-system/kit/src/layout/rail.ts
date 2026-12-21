@@ -90,13 +90,15 @@ const FACE = '2rem';
  * proportion, so an icon tile and a space's tile beside it are one shape.
  */
 const TILE = '2.625rem';
+// The same 42px as a scale step, for the `size` props that take one.
+const TILE_STEP = '1050';
 const TILE_RADIUS = '30%';
 /**
  * A person's face in a rail of tiles. A circle is a different shape from the tiles around it, and
  * that is enough to tell a person from a place: at 30px it also read as a smaller thing than the
  * tiles. At 38px it lines up with a 42px rounded square, since a circle has no corners to fill.
  */
-const PERSON = '2.375rem';
+const PERSON = '950'; // 38px
 
 /** What a row's label leaves clear at its end for the row's own control — see `RailItemOptions.action`. */
 const ACTION_ROOM = '2rem';
@@ -720,7 +722,7 @@ function railTile(opts: RailItemOptions): SchemaNode {
                 image: avatar.src,
                 initials: avatar.name,
                 ...(avatar.hash !== undefined && { hash: avatar.hash }),
-                size: TILE,
+                size: TILE_STEP,
                 shape: 'tile',
                 fill: 'vivid',
                 ...(opts.live && {
@@ -756,7 +758,7 @@ function railTile(opts: RailItemOptions): SchemaNode {
             focusProps: expr`${active} ? { color: 'on-accent' } : { bg: 'item-hover', color: 'text' }`,
             activeProps: expr`${active} ? { bg: 'accent-active', color: 'on-accent' } : { bg: 'surface-active', color: 'text' }`,
           },
-          children: [{ type: 'we-icon', props: { name: opts.icon ?? '', size: '1.25rem' } }],
+          children: [{ type: 'we-icon', props: { name: opts.icon ?? '', size: '500' } }],
         };
 
   const tooltipped: SchemaNode = opts.tooltip
@@ -900,8 +902,8 @@ function railTile(opts: RailItemOptions): SchemaNode {
                       type: 'we-button',
                       props: {
                         variant: 'bare',
-                        width: '20px',
-                        height: '20px',
+                        width: '1.25rem',
+                        height: '1.25rem',
                         p: '0',
                         r: 'pill',
                         ax: 'center',
@@ -916,7 +918,7 @@ function railTile(opts: RailItemOptions): SchemaNode {
                         label: action.label,
                         onClick: action.onClick,
                       },
-                      children: [{ type: 'we-icon', props: { name: action.icon, size: '0.75rem' } }],
+                      children: [{ type: 'we-icon', props: { name: action.icon, size: '300' } }],
                     },
                   ],
                 },
