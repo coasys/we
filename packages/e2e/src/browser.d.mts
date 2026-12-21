@@ -25,3 +25,12 @@ export function openConnections(page: Page): Promise<number>;
 
 /** Each shown video's width and the frames it decoded over `ms`. */
 export function videoFlow(page: Page, ms?: number): Promise<Array<{ width: number; frames: number }>>;
+
+export interface SentTrack {
+  kind: 'audio' | 'video' | null;
+  enabled?: boolean;
+  live?: boolean;
+}
+
+/** Per peer connection: its state and what each sender sends. */
+export function sentTracks(page: Page): Promise<Array<{ state: string; senders: SentTrack[] }>>;
