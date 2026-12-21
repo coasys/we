@@ -62,4 +62,5 @@ export { safeModeBanner } from './SafeModeBanner.schema';
 export { spaceGate, spaceGateInitialize, spaceGateJoin } from './spaceGate';
 export { screenSourcePrompt } from './ScreenSourcePrompt.schema.ts';
 export { spaceSettingsPanel } from './spaces/SpaceSettingsPanel.schema';
+export { themeSwatch } from './spaces/SpaceLookArea';
 export { PANEL_AREAS, spaceHubPanel, spacePanelBody } from './spaces/SpaceHub.schema';

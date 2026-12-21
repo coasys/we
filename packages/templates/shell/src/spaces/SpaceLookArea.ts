@@ -113,30 +113,94 @@ function templatePicture(t: string): SchemaNode {
 }
 
 /**
- * A theme's swatch, in the theme itself: its page, "Aa" in its type, its accent and its quieter ink.
- * In a box of its own (`textureBox`), so a grained theme's texture lies over the swatch alone.
+ * A theme's swatch, in the theme itself: a small window of it. A `chrome` sidebar with three items,
+ * the first the accent; "Aa" in its heading type on its page; and a `surface` card in its border and
+ * corners, holding two lines of text and an accent button. In a box of its own (`textureBox`), so a
+ * grained theme's texture lies over the swatch alone.
+ *
+ * Sized to show whole in the 70px picture in every built-in, pill corners included.
  */
-function swatch(overrides: string, props: Record<string, SchemaProp> = {}): SchemaNode {
-  const dot = (bg: string): SchemaNode => ({
+export function themeSwatch(overrides: string, props: Record<string, SchemaProp> = {}): SchemaNode {
+  const box = (boxProps: Record<string, SchemaProp>, children: SchemaNode[] = []): SchemaNode => ({
     type: 'Column',
-    props: { width: '14px', height: '14px', r: 'pill', bg, flexShrink: '0' },
+    props: boxProps,
+    children,
   });
+  const dot = (bg: string): SchemaNode => box({ width: '8px', height: '8px', r: 'pill', bg, flexShrink: '0' });
+  const line = (width: string, bg: string): SchemaNode => box({ width, height: '4px', r: 'pill', bg, flexShrink: '0' });
   return textureBox(
     {
       type: 'Row',
       theme: { $: overrides },
-      props: { width: '100%', height: '100%', bg: 'page', color: 'text', ay: 'end', gap: '150', p: '200' },
+      props: { width: '100%', height: '100%', bg: 'page', color: 'text' },
       children: [
-        words(['Aa'], {
-          variant: 'heading-sm',
-          fontSize: '500',
-          fontWeight: 'semibold',
-          lineHeight: '1',
-          color: 'text',
-          flex: '1',
-        }),
-        dot('accent'),
-        dot('text-faint'),
+        box(
+          {
+            width: '20px',
+            height: '100%',
+            bg: 'chrome',
+            borderRight: '1px solid border',
+            ax: 'center',
+            /* pinned: a miniature sized to fit its 70px picture, not the theme's spacing */
+            pt: '200',
+            gap: '150',
+            flexShrink: '0',
+          },
+          [dot('accent'), dot('text-faint'), dot('text-faint')],
+        ),
+        box(
+          {
+            flex: '1',
+            minWidth: '0',
+            px: '200',
+            py: '150',
+            /* pinned: a miniature sized to fit its 70px picture, not the theme's spacing */
+            gap: '100',
+            overflow: 'hidden',
+          },
+          [
+            words(['Aa'], {
+              variant: 'heading-sm',
+              fontSize: '350',
+              fontWeight: 'semibold',
+              lineHeight: '1',
+              color: 'text',
+            }),
+            box(
+              {
+                width: '100%',
+                p: '100',
+                px: '150',
+                /* pinned: a miniature sized to fit its 70px picture, not the theme's spacing */
+                gap: '100',
+                bg: 'surface',
+                border: '1px solid border',
+                r: 'surface',
+                // What the harness measures to see the card shows whole.
+                'data-swatch': 'card',
+              },
+              [
+                line('80%', 'text'),
+                line('55%', 'text-muted'),
+                {
+                  type: 'Row',
+                  props: { ax: 'end', width: '100%' },
+                  children: [
+                    box({
+                      width: '28px',
+                      height: '10px',
+                      r: 'control',
+                      bg: 'accent',
+                      flexShrink: '0',
+                      // A picture of a button, in the theme's control shape: nothing to press or announce.
+                      'aria-hidden': 'true',
+                    }),
+                  ],
+                },
+              ],
+            ),
+          ],
+        ),
       ],
     },
     { ...PICTURE, ...props },
@@ -152,13 +216,13 @@ function themePicture(t: string): SchemaNode {
     type: '$if',
     props: {
       condition: { $: `${t}.id != '${SYSTEM_THEME}'` },
-      then: swatch(`${t}.overrides`),
+      then: themeSwatch(`${t}.overrides`),
       else: {
         type: 'Column',
         props: { ...PICTURE, position: 'relative' },
         children: [
-          swatch(`${themeById(SYSTEM_SIDE('dark'))}.overrides`),
-          swatch(`${themeById(SYSTEM_SIDE('light'))}.overrides`, {
+          themeSwatch(`${themeById(SYSTEM_SIDE('dark'))}.overrides`),
+          themeSwatch(`${themeById(SYSTEM_SIDE('light'))}.overrides`, {
             position: 'absolute',
             top: '0',
             left: '0',

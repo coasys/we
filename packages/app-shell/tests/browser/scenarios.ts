@@ -59,6 +59,7 @@ import {
   sidebar,
   spaceGate,
   spaceSettingsPanel,
+  themeSwatch,
 } from '@we/template-shell';
 import { CALL_CHROME_BAND, themeLabTemplate, TREE_LOCALS, TREE_QUERIES, treeStrip } from '@we/template-showcase';
 import { boardsView } from '@we/template-views';
@@ -3892,6 +3893,42 @@ const borderWithHover = (): Scenario => ({
  * Cards drawn in a theme that styles `components.card`: its border, its words and its hover, with a
  * card inside a card to show a lit card does not light the one it holds, beside an unthemed card.
  */
+/**
+ * The Look section's theme swatch, the real one, drawn in every theme the mark case draws, at the narrowest and widest a card's picture gets: a small window of the theme, which
+ * must show whole in its 70px picture whatever the theme's corners and type.
+ */
+const lookThemeSwatches = (): Scenario => {
+  // Every theme the mark is drawn under, a two-sided one as each side.
+  const themes = markThemeList().flatMap(({ label, theme }) => sides(label, theme));
+  // The swatch names its theme by an expression; here each is the theme itself.
+  const inTheme = (node: SchemaNode, theme: ThemeOverrides): SchemaNode => ({
+    ...node,
+    ...(node.theme ? { theme } : {}),
+    children: node.children?.map((child) =>
+      typeof child === 'object' && child && 'type' in child ? inTheme(child as SchemaNode, theme) : child,
+    ),
+  });
+  return {
+    node: {
+      type: 'Column',
+      props: { p: '400', gap: '300', bg: 'page', width: 'max-content' },
+      children: ['104px', '160px'].map((width) => ({
+        type: 'Row',
+        props: { gap: '250', wrap: true, maxWidth: '1100px' },
+        children: themes.map(({ label: id, theme }) => ({
+          type: 'Column',
+          props: { width, gap: '100', flexShrink: '0', 'data-probe': `swatch:${id}:${width}` },
+          children: [
+            inTheme(themeSwatch('chosen'), theme),
+            { type: 'we-text', props: { variant: 'caption', truncate: true }, children: [id] },
+          ],
+        })),
+      })),
+    },
+    tables: {},
+  };
+};
+
 const cardTheme = (): Scenario => ({
   node: {
     type: 'Column',
@@ -6291,6 +6328,7 @@ export const scenarios: Record<string, (scale?: number) => Scenario> = {
   'border:with-hover': borderWithHover,
   'state:group-current': groupAndCurrent,
   'card:theme': cardTheme,
+  'look:theme-swatches': lookThemeSwatches,
   'grid:align': gridAlign,
   'library:part-previews': partPreviews,
   'library:previews-in-view': previewsInView,
