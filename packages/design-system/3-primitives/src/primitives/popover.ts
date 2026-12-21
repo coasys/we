@@ -23,10 +23,16 @@ const CSS_STYLES = css`
     display: var(--we-popover-host-display, contents);
   }
 
+  /*
+    The browser gives a popover overflow: auto, which clipped what it holds to its own box: a
+    rounded panel's shadow was cut off at its edges and showed as grey squares at its corners. The
+    panel scrolls its own list where it has one.
+  */
   [popover] {
     border: none;
     padding: 0;
     margin: 0;
+    overflow: visible;
   }
 
   /* Boxless too, or the box has only moved down a level. cursor still reaches the trigger, since
@@ -41,6 +47,11 @@ const CSS_STYLES = css`
   }
 `;
 
+/** How long the pointer rests on a hover trigger before its panel opens: long enough to pass over it. */
+export const HOVER_OPEN_MS = 250;
+/** How long a hover panel stays once the pointer has left it or its trigger: time to cross the gap. */
+export const HOVER_CLOSE_MS = 300;
+
 /**
  * Low-level floating panel anchored to a trigger element.
  * Use DropdownMenu component for dropdown menus.
@@ -51,11 +62,23 @@ export default class Popover extends LayoutElement {
 
   @property({ type: Boolean, reflect: true }) open = false;
   @property({ type: String }) placement: Placement = 'bottom';
+  /**
+   * What opens the panel.
+   *
+   * - `click` (the default): a press on the trigger opens it, and another press closes it.
+   * - `hover`: the pointer resting on the trigger opens it, and keyboard focus on the trigger opens
+   *   it too. A press is left to the trigger itself: a button that goes somewhere goes there, and the
+   *   panel closes. The panel is a quick look at what the press leads to. A touch has no hover, so on
+   *   a touch screen the trigger is a plain button. See `HOVER_OPEN_MS` and `HOVER_CLOSE_MS`.
+   */
+  @property({ type: String }) trigger: 'click' | 'hover' = 'click';
 
   @query('[popover]') popoverElement!: HTMLElement;
   @query('[part="trigger"]') triggerElement!: HTMLElement;
 
   private cleanup?: () => void;
+  private openTimer?: ReturnType<typeof setTimeout>;
+  private closeTimer?: ReturnType<typeof setTimeout>;
 
   /**
    * What the panel is positioned against: the first slotted thing that has a box.
@@ -69,12 +92,83 @@ export default class Popover extends LayoutElement {
   }
 
   firstUpdated() {
-    if (this.triggerElement) this.triggerElement.addEventListener('click', () => (this.open = !this.open));
+    const trigger = this.triggerElement;
+    if (trigger) {
+      trigger.addEventListener('click', () => {
+        if (this.trigger !== 'hover') {
+          this.open = !this.open;
+          return;
+        }
+        this.stopTimers();
+        this.open = false;
+      });
+      trigger.addEventListener('pointerenter', this._onHoverIn);
+      trigger.addEventListener('pointerleave', this._onHoverOut);
+      trigger.addEventListener('focusin', this._onFocusIn);
+    }
+    this.popoverElement?.addEventListener('pointerenter', this._onHoverIn);
+    this.popoverElement?.addEventListener('pointerleave', this._onHoverOut);
+    this.addEventListener('focusout', this._onFocusOut);
     this.addEventListener('keydown', this._onKeyDown);
     this.addEventListener(POPOVER_DISMISS, this._onDismiss);
     this.addEventListener('click', this._onPress);
     warnAboutBoxlessLayoutProps(this, 'we-popover');
   }
+
+  private stopTimers() {
+    clearTimeout(this.openTimer);
+    clearTimeout(this.closeTimer);
+    this.openTimer = this.closeTimer = undefined;
+  }
+
+  /*
+    The pointer arriving: on the trigger it opens the panel once it has rested there a moment, and
+    on the panel it keeps it open. A pointer passing over the trigger on its way somewhere else
+    opens nothing, and a pointer leaving gets a moment to reach the panel before it closes. That
+    moment is the grace area: the path from a rail button to a panel beside it crosses the gap
+    between them.
+  */
+  private _onHoverIn = (e: PointerEvent) => {
+    if (this.trigger !== 'hover' || e.pointerType === 'touch') return;
+    clearTimeout(this.closeTimer);
+    this.closeTimer = undefined;
+    if (this.open || this.openTimer) return;
+    this.openTimer = setTimeout(() => {
+      this.openTimer = undefined;
+      this.open = true;
+    }, HOVER_OPEN_MS);
+  };
+
+  private _onHoverOut = (e: PointerEvent) => {
+    if (this.trigger !== 'hover' || e.pointerType === 'touch') return;
+    clearTimeout(this.openTimer);
+    this.openTimer = undefined;
+    if (!this.open || this.closeTimer) return;
+    this.closeTimer = setTimeout(() => {
+      this.closeTimer = undefined;
+      // Not while focus is inside the panel: someone who tabbed in is still reading it.
+      if (!this.matches(':focus-within')) this.open = false;
+    }, HOVER_CLOSE_MS);
+  };
+
+  /** Keyboard focus on the trigger opens the panel at once: the keyboard has no hover to wait for. */
+  private _onFocusIn = (e: FocusEvent) => {
+    if (this.trigger !== 'hover') return;
+    const target = e.composedPath()[0];
+    if (target instanceof Element && target.matches(':focus-visible')) {
+      this.stopTimers();
+      this.open = true;
+    }
+  };
+
+  /** Focus leaving the trigger and the panel together closes a panel that hover or focus opened. */
+  private _onFocusOut = (e: FocusEvent) => {
+    if (this.trigger !== 'hover' || !this.open) return;
+    const next = e.relatedTarget;
+    if (next instanceof Node && (this.contains(next) || this.renderRoot.contains(next))) return;
+    if (this.matches(':hover') || this.popoverElement?.matches(':hover')) return;
+    this.open = false;
+  };
 
   /**
    * A press inside the panel on something marked `data-popover-dismiss` closes it, after the press
@@ -182,6 +276,7 @@ export default class Popover extends LayoutElement {
 
   disconnectedCallback() {
     super.disconnectedCallback();
+    this.stopTimers();
     this.cleanup?.();
   }
 
