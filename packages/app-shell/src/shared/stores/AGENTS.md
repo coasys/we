@@ -37,7 +37,7 @@ Every state member has its read status beside it, by its name with Status after 
 - recordTypes (record-types 0.6.0): displays, kinds, creatable, declared, spaceDefined, hintable, interpretable
 - workflows (workflows 0.6.0): workflowsAvailable, capabilities, list, runs, byRecord, details, active, moves, start, move, reject, abstain, withdraw, loadMoves, save, remove
 - history (history 0.1.0): of, undo, redo
-- shell (shell 0.7.0): spaces, activeView, openView, closeView, spaceSettingsOpen, openSpaceSettings, closeSpaceSettings, assistantOpen, assistantNotice, assistantNotices, openAssistant, closeAssistant, toggleAssistant, openCreateSpace, openJoinSpace, openRecordTypeEditor, openRecordTypeHints, deleteRecordType, reorderSpaces, openChat, startFork, startFresh, startView, editView, enterTemplateEditing, enterThemeEditing, startThemeFork, moduleLaunchers, launchModule
+- shell (shell 0.7.0): spaces, activeView, openView, closeView, spaceSettingsOpen, openSpaceSettings, closeSpaceSettings, appSettingsOpen, appSettingsPath, openAppSettings, toggleAppSettings, closeAppSettings, assistantOpen, assistantNotice, assistantNotices, openAssistant, closeAssistant, toggleAssistant, openCreateSpace, openJoinSpace, openRecordTypeEditor, openRecordTypeHints, deleteRecordType, reorderSpaces, openChat, startFork, startFresh, startView, editView, enterTemplateEditing, enterThemeEditing, startThemeFork, moduleLaunchers, launchModule
 
 navigation (the navigation contract, 0.5.0):
 - State:
@@ -211,6 +211,8 @@ shell (the shell contract, 0.7.0):
   - spaces: { id, spaceId, recordId, name, description, avatar, kind: 'personal' | 'shared' | 'foreign' | 'joinable', loading, canAdminister, discovery, location, defaultTemplateId, defaultThemeId }[] — the person's spaces in the order they keep them: what a sidebar, a home page or a list of spaces draws. canAdminister is null until that space's rules have been read. A row for joining a space everybody may join comes first while the person has not (kind 'joinable', known by its spaceId, no recordId). Filter it by kind — { $: "filter(shell.spaces, { kind: ['personal', 'shared'] })" } for the spaces themselves — or sort it again; never rebuild the order. kind 'foreign' is something held that is not a space yet, or one whose record is still `loading`. navigation.navigateToSpace takes a row's id or spaceId. No row carries a link into its space
   - activeView: string — the view open above everything: 'settings', 'profile', 'about', one of the app's own pages by its id, or another of the host's own; '' while none is. Light a rail item with shell.activeView == 'settings'
   - spaceSettingsOpen: boolean — the panel of the space's settings is open. It is about the space on screen, so it needs no id; bind a gear's active state to it
+  - appSettingsOpen: boolean — the person's own settings are open as a panel beside the space (where the app in use places no Settings page of its own; there shell.activeView == 'settings' says it instead). Bind a settings gear's active state to it
+  - appSettingsPath: string — where in that panel the person is, a settings path such as '/appearance'
   - assistantOpen: boolean — the assistant is open: the agent that builds a space while somebody talks to it, one panel for the whole app. Bind a launcher's active state to it
   - assistantNotice: 'unread' | 'waiting' | null — one of the assistant's conversations has a reply the person has not seen (unread), or waits on them (waiting, mark it more strongly). For a dot on the way into the assistant
   - assistantNotices: Record<string, 'unread' | 'waiting'> — the same by place: a space's dataset id (shell.spaces row id) or 'personal'. For a dot on a space's face: shell.assistantNotices[space.id]
@@ -220,6 +222,9 @@ shell (the shell contract, 0.7.0):
   - closeView(): closes the view above everything
   - openSpaceSettings(section?: string, focus?: string): opens the space's settings at a section ('about' | 'people' | 'vocabulary' | 'appearance' | 'features' | 'workflows'; another opens the top one), about one thing in it where given — a vocabulary row's id, a workflow's name. For a toggle, a handler $if on shell.spaceSettingsOpen calls this or closeSpaceSettings. Needs a press
   - closeSpaceSettings(): closes the space's settings
+  - openAppSettings(path?: string): opens the person's settings as a panel beside the space, at a settings path where given ('/appearance', '/devices'). Needs a press
+  - toggleAppSettings(): opens the settings panel where it is closed, closes it where it is open — for a launcher
+  - closeAppSettings(): closes the settings panel
   - openAssistant(): opens the assistant. Asks it nothing: what it is asked is the person's to say
   - closeAssistant(): closes the assistant; a reply it is writing carries on
   - toggleAssistant(): opens the assistant where it is closed, closes it where it is open — for a launcher
@@ -672,7 +677,6 @@ weApp.themes (WE's own we://app/themes contract, 0.1.0; needs WE):
   - useTemplateTheme: boolean — whether a template may bring the theme it was designed for (meta.themeId). Defaults on; one condition in the resolver rather than a setting to unwind, so turning it off restores whatever would otherwise apply immediately
   - spaceThemeHiddenBy: string — what keeps this agent from seeing the space on screen's own theme: 'pin' (they chose a theme for this space), 'agent-default' (they chose to follow their own default here), 'template' (a template other than the space's default brings its own theme), or '' when nothing does. Show it beside the space's default-theme picker, so an administrator who sets one and sees nothing change knows why. clearSpaceThemePin undoes the first two
   - displayPreferences: { colorScheme?, contrast?, textSize?, density?, motion? } — the agent's display needs, applied over every theme on screen, a space's included: colorScheme 'light' | 'dark' | 'system' (themeMode is this axis), contrast 'standard' | 'more' | 'system', textSize a multiplier (1 = the theme's own), density 'compact' | 'normal' | 'roomy', motion 'full' | 'reduced' | 'system'. An axis left out follows the system where it has a signal, and changes nothing otherwise
-  - currentThemeSides: ('light' | 'dark')[] — the sides the theme on screen carries. Offer a Light / Dark / System choice only when it is not empty
   - themeFork: { source, name, icon } | null — the theme-naming dialog while it is open (see startThemeFork): the theme being forked, empty for a new one
 - Actions:
   - setCurrentTheme(themeId: string): sets and persists the active theme
