@@ -35,5 +35,10 @@ export default defineConfig({
   },
   // Never pre-bundle local file: deps — hard links break on rebuild, causing
   // Vite's dep optimizer cache to serve stale content after restart.
-  optimizeDeps: { exclude: ['@coasys/ad4m'] },
+  //
+  // The scan starts from index.html only. By default it takes every .html in the folder, and
+  // identity/index.html imports virtual modules that only vite.identity.config.ts provides. That
+  // failed the whole scan, so nothing was pre-bundled up front and the window reloaded each time
+  // the optimizer met a new dependency (three, cesium…) while the app ran.
+  optimizeDeps: { entries: ['index.html'], exclude: ['@coasys/ad4m'] },
 });

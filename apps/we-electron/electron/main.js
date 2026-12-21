@@ -555,7 +555,7 @@ function startRefusal(code, lines, configFile, dataPath) {
   const name = app.getName();
   const last = lines.length ? `\n\n${lines.slice(-8).join('\n')}` : '';
   if (code === EXIT.CONFIG_REFUSED)
-    return `A setting in this file stops ${name} from starting:\n${configFile}\n\nFix it, then restart ${name}.${last}`;
+    return `A setting stops ${name} from starting, in its config file or its seed file:\n${configFile}\n${join(dataPath, 'mainnet_seed.seed')}\n\nThe executor's reason is below. Fix it, then restart ${name}.${last}`;
   if (code === EXIT.DATA_FOLDER_BUSY)
     return `Another app is using this data folder:\n${dataPath}\n\nQuit ADAM Launcher or any other copy of ${name}, then restart ${name}.${last}`;
   return null;

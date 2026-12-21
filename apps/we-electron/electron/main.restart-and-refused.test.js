@@ -206,7 +206,7 @@ describe.skipIf(process.platform === 'win32' || !existsSync(join(here, 'seed-csp
       // And the window is told, in words with no path in them: it draws this, with a way to try again.
       const last = state.executorStates.at(-1);
       expect(last.phase).toBe('failed');
-      expect(last.reason).toMatch(/Couldn't read the startup settings/);
+      expect(last.reason).toMatch(/The executor refused its startup settings/);
       expect(last.reason).not.toContain(state.root);
       expect(pids().every((pid) => !alive(pid))).toBe(true);
     }, 60_000);
