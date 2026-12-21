@@ -271,8 +271,14 @@ function cards(q: ShelfQuery, source: Source, limit: string): SchemaNode {
     children: [
       {
         type: 'TemplateCard',
-        // On their own things the card only shows it: what they kept is already theirs.
-        props: { template: { $: q.as }, ...(source === 'mine' ? { mode: 'preview' } : q.card) },
+        // The same card in each source; only the action differs. What they kept is already theirs, so
+        // on their own things it says so where the marketplace offers to install.
+        props: {
+          template: { $: q.as },
+          ...q.card,
+          // Taking a listing down is the marketplace's; a kept thing is not one.
+          ...(source === 'mine' && { mode: 'marketplace', installed: 1, installedLabel: 'Kept', deletable: false }),
+        },
         ...(q.preview ? { children: [q.preview] } : {}),
       },
     ],
