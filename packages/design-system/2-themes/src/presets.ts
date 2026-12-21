@@ -248,42 +248,46 @@ export const THEME_PRESETS = {
         badge: { size: { xs: '50' }, weight: 600 },
       },
       controlPaddingX: '0.75rem',
+      /*
+        The roles name the theme's hues rather than the numbers they were drawn at (258, 255, 155), so
+        the editor's hue controls move them. At these parameters they come out as drawn.
+      */
       roles: {
-        chrome: 'oklch(0.205 0.017 258)',
+        chrome: 'oklch(0.205 0.017 var(--we-color-neutral-hue))',
         page: 'oklch(from var(--we-role-chrome) calc(l + 0.025) c h)',
         surfaceRaised: 'oklch(from var(--we-role-surface) calc(l + 0.03) c h)',
         surfaceSunken: 'oklch(from var(--we-role-chrome) calc(l - 0.02) c h)',
         surfaceHover: 'oklch(from var(--we-role-surface) calc(l + 0.02) c h)',
         itemHover: 'color-mix(in srgb, var(--we-role-text) 7%, transparent)',
-        border: 'oklch(0.33 0.02 258)',
-        borderHover: 'oklch(0.42 0.025 258)',
-        borderStrong: 'oklch(0.5 0.025 258)',
-        text: 'oklch(0.95 0.008 258)',
+        border: 'oklch(0.33 0.02 var(--we-color-neutral-hue))',
+        borderHover: 'oklch(0.42 0.025 var(--we-color-neutral-hue))',
+        borderStrong: 'oklch(0.5 0.025 var(--we-color-neutral-hue))',
+        text: 'oklch(0.95 0.008 var(--we-color-neutral-hue))',
         /*
           Muted and faint text as the designs draw them, at L 0.74 and 0.58: Lc 54 and Lc 29 on a card,
           under the floors of 60 and 45. Measured below them, so the theme list says so and
           a person who turns on recommended contrast gets the ramp's values, the dimmest that clear.
         */
-        textMuted: 'oklch(0.74 0.018 258)',
-        textFaint: 'oklch(0.58 0.02 258)',
-        accent: 'oklch(0.67 0.155 255)',
-        accentHover: 'oklch(0.72 0.15 255)',
-        accentActive: 'oklch(0.62 0.15 255)',
-        accentSoft: 'oklch(0.67 0.155 255 / 0.16)',
-        accentBorder: 'oklch(0.67 0.155 255 / 0.45)',
-        accentText: 'oklch(0.8 0.11 255)',
-        onAccent: 'oklch(0.16 0.03 258)',
+        textMuted: 'oklch(0.74 0.018 var(--we-color-neutral-hue))',
+        textFaint: 'oklch(0.58 0.02 var(--we-color-neutral-hue))',
+        accent: 'oklch(0.67 0.155 var(--we-color-accent-hue))',
+        accentHover: 'oklch(0.72 0.15 var(--we-color-accent-hue))',
+        accentActive: 'oklch(0.62 0.15 var(--we-color-accent-hue))',
+        accentSoft: 'oklch(0.67 0.155 var(--we-color-accent-hue) / 0.16)',
+        accentBorder: 'oklch(0.67 0.155 var(--we-color-accent-hue) / 0.45)',
+        accentText: 'oklch(0.8 0.11 var(--we-color-accent-hue))',
+        onAccent: 'oklch(0.16 0.03 var(--we-color-neutral-hue))',
         selected: 'var(--we-role-accent-soft)',
         onSelected: 'var(--we-role-accent-text)',
-        overlay: 'oklch(0.12 0.02 258 / 0.72)',
-        shadowColor: 'oklch(0.08 0.02 258)',
+        overlay: 'oklch(0.12 0.02 var(--we-color-neutral-hue) / 0.72)',
+        shadowColor: 'oklch(0.08 0.02 var(--we-color-neutral-hue))',
         /*
           The families the panels tint with — a flow's done and waiting steps, a kind's tile, a role's
           chip — as translucent washes of the hue with text near the gamut's edge. Derived from the
           ramp, a dark theme's tints came out opaque a step off the surface and its text nearly grey.
         */
-        successSoft: 'oklch(0.7 0.14 155 / 0.16)',
-        successText: 'oklch(0.8 0.13 155)',
+        successSoft: 'oklch(0.7 0.14 var(--we-color-success-hue) / 0.16)',
+        successText: 'oklch(0.8 0.13 var(--we-color-success-hue))',
         orangeSoft: 'oklch(0.72 0.13 60 / 0.16)',
         orangeText: 'oklch(0.82 0.1 60)',
         purpleSoft: 'oklch(0.7 0.12 300 / 0.16)',

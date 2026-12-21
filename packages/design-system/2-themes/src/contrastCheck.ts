@@ -244,7 +244,11 @@ export function resolve(value: string, theme: ThemeOverrides): Rgba | null {
     return parseColor(`oklch(${l}% ${chroma.toFixed(4)} ${hue}${alpha ? ` / ${alpha}` : ''})`);
   }
 
-  return parseColor(value);
+  // A literal colour that names a family's hue rather than the number (`oklch(0.67 0.155 var(--we-color-accent-hue))`),
+  // so the theme's hue controls move it: the hue the theme sets, as the browser reads it.
+  return parseColor(
+    value.replace(/var\(--we-color-([a-z]+)-hue\)/g, (_, family: string) => String(hueOf(family, theme))),
+  );
 }
 
 /**
