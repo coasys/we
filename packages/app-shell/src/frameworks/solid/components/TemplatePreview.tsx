@@ -17,6 +17,10 @@
  *   template's root scope, as the page's do. Where the template it draws asks for something the page
  *   does not — a query a layout card adds at the root — that is asked for on the part itself, so a
  *   change that brings its own data is drawn with it.
+ * - **A component it cannot draw stands in quietly.** A view in the library may use a component its
+ *   module brings, and that module is not on here: the graph, the globe. A preview is a picture, so
+ *   such a component is drawn as a plain box with its name, not the page's "unknown component" error,
+ *   and nothing heavy is loaded for a card.
  * - **Drawn when it is about to be seen, a few a frame.** Until a card comes near the screen it holds
  *   a placeholder in its place, and then it takes its turn (`drawSoon`), so a grid of forty does not
  *   lock the page while all forty lay out.
@@ -47,6 +51,42 @@ const LOOKS_MS = [800, 2500, 6000];
 const DRAW_AHEAD = '300px';
 /** The placeholder's height where the drawing's own is not known yet, in pixels. */
 const PLACEHOLDER_HEIGHT = 160;
+
+/** A component no module here brings, drawn as a box with its name, where the real one would be. */
+function StandIn(props: { type: string }) {
+  return (
+    <div
+      data-stand-in={props.type}
+      style={{
+        height: '180px',
+        display: 'grid',
+        'place-items': 'center',
+        background: 'var(--we-role-surface-sunken)',
+        border: '1px dashed var(--we-role-border)',
+        'border-radius': 'var(--we-radius-400)',
+        color: 'var(--we-role-text-faint)',
+        font: 'inherit',
+      }}
+    >
+      {props.type.replace(/View$|Host$/, '').replace(/([a-z])([A-Z])/g, '$1 $2')}
+    </div>
+  );
+}
+
+/**
+ * The app's components, and for any capitalised name it does not have, a stand-in. Lower-case names
+ * are left to the renderer, which refuses an element a template may not mount.
+ */
+const previewRegistry = new Proxy(componentRegistry, {
+  get(target, key) {
+    const found = Reflect.get(target, key) as unknown;
+    if (found || typeof key !== 'string' || !/^[A-Z]/.test(key)) return found;
+    return (props: Record<string, unknown>) => StandIn({ ...props, type: key });
+  },
+  has(target, key) {
+    return Reflect.has(target, key) || (typeof key === 'string' && /^[A-Z]/.test(key));
+  },
+});
 
 export interface TemplatePreviewProps {
   /** The whole template the part is in, as it would be. */
@@ -168,7 +208,7 @@ export function TemplatePreview(props: TemplatePreviewProps) {
             children: [drawn],
           } as SchemaNode)
         : drawn;
-    return node ? RenderSchema({ node, stores: bag, registry: componentRegistry, scope: templateScope() }) : null;
+    return node ? RenderSchema({ node, stores: bag, registry: previewRegistry, scope: templateScope() }) : null;
   });
 
   return (

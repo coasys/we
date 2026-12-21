@@ -536,8 +536,11 @@ const fromLine = (icon: string, line: string): SchemaNode => ({
   ],
 });
 
-/** A card with no picture: its icon and name, what it is, and a foot. Opens `onClick` when given. */
-function plainCard(x: string, foot: SchemaNode[], onClick?: SchemaProp): SchemaNode {
+/**
+ * A card led by its icon and name, what it is, and a foot. Opens `onClick` when given. `picture`, where
+ * there is one, stands above it all, as a part's does.
+ */
+function plainCard(x: string, foot: SchemaNode[], onClick?: SchemaProp, picture?: SchemaNode): SchemaNode {
   const inner = body([
     {
       type: 'Row',
@@ -547,8 +550,9 @@ function plainCard(x: string, foot: SchemaNode[], onClick?: SchemaProp): SchemaN
     text([{ $: `${x}.description` }], { fontSize: '200', color: 'text-muted', lines: 3 }),
     ...foot,
   ]);
+  const children = picture ? [picture, inner] : [inner];
   return onClick
-    ? card(onClick, [inner], { height: '100%' })
+    ? card(onClick, children, { height: '100%' })
     : {
         type: 'Column',
         props: {
@@ -559,7 +563,7 @@ function plainCard(x: string, foot: SchemaNode[], onClick?: SchemaProp): SchemaN
           minWidth: '0',
           height: '100%',
         },
-        children: [inner],
+        children,
       };
 }
 
@@ -572,13 +576,23 @@ export function viewCard(v = 'view'): SchemaNode {
     type: '$if',
     props: {
       condition: { $: `${v}.exampleId` },
-      then: plainCard(v, [fromLine(`${v}.fromIcon`, `'From ' + ${v}.example`)], openExample(`${v}.exampleId`)),
-      else: plainCard(v, [
-        fromLine(
-          `${v}.module ? ${v}.module.icon : 'sparkle'`,
-          `${v}.module ? 'Uses ' + ${v}.module.name : 'Built into WE'`,
-        ),
-      ]),
+      then: plainCard(
+        v,
+        [fromLine(`${v}.fromIcon`, `'From ' + ${v}.example`)],
+        openExample(`${v}.exampleId`),
+        partPicture(v),
+      ),
+      else: plainCard(
+        v,
+        [
+          fromLine(
+            `${v}.module ? ${v}.module.icon : 'sparkle'`,
+            `${v}.module ? 'Uses ' + ${v}.module.name : 'Built into WE'`,
+          ),
+        ],
+        undefined,
+        partPicture(v),
+      ),
     },
   };
 }

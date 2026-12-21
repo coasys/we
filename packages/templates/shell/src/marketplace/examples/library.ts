@@ -65,7 +65,7 @@ const PACKS =
  * show it, or none. Examples' own views follow them, carrying their example's labels.
  */
 const BUILT_IN_VIEWS =
-  `weApp.bundles.libraryViews.map(v, { id: 'view:' + v.id, name: v.name, description: v.description, icon: v.icon, ` +
+  `weApp.bundles.libraryViews.map(v, { id: 'view:' + v.id, name: v.name, description: v.description, icon: v.icon, schema: v.schema, theme: null, people: [], ` +
   `module: v.module, example: '', exampleId: '', ${NO_LABELS}, from: v.module ? v.module.name : 'WE', fromIcon: v.module ? v.module.icon : 'sparkle' })`;
 
 /** The modules a space here can run, with what each publishes. */
@@ -107,7 +107,7 @@ const SHELF_ROWS: Record<ShelfKey, string> = {
   templates: `${DETAILS}`,
   views: `concat(${BUILT_IN_VIEWS}, flat(${DETAILS}.map(e, concat(e.bundle.templates).filter(t, t.meta.role == 'view').map(t, {
     id: e.id + '/view:' + t.id, name: t.meta.name ?? t.id, description: t.meta.description ?? '', icon: t.meta.icon ?? 'squares-four',
-    ${fromExample('e')}
+    schema: t, theme: ${firstThemeOf('e')}.overrides, ${fromExample('e')}
   }))))`,
   parts: `concat(flat(${DETAILS}.map(e, e.parts.map(p, {
     id: e.id + '/' + p.id, partId: p.id, name: p.meta.name, description: p.meta.description,
