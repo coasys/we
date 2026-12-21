@@ -705,7 +705,10 @@ interface Part {
 
 /** An area's route body: its pages' sections one after another, with the local state they need. */
 function area(parts: Part[]): Omit<RouteSchema, 'path'> {
-  const $localState = Object.assign({}, ...parts.map((p) => p.page.$localState ?? {}));
+  const $localState = parts.reduce<NonNullable<SettingsPage['$localState']>>(
+    (all, p) => ({ ...all, ...p.page.$localState }),
+    {},
+  );
   return {
     type: 'Column',
     props: { gap: '600', width: '100%' },

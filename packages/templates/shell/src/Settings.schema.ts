@@ -1831,7 +1831,7 @@ export const settingsPages = {
 
 /** A page at `path`, in Settings' frame. */
 function at(path: string, p: SettingsPage): RouteSchema {
-  return { path, ...(p.$localState ? { $localState: p.$localState } : {}), ...page(p.sections) } as RouteSchema;
+  return { path, ...(p.$localState ? { $localState: p.$localState } : {}), ...page(p.sections) };
 }
 
 /**
