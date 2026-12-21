@@ -669,7 +669,10 @@ export function createCallMesh(options: CallMeshOptions): CallMesh {
       if (!track) continue;
       const sender = slot.senders.get(kind);
       if (!sender) continue;
-      void sender.replaceTrack(track).catch((error) => fail(`sending ${kind} to ${peerId}`, error));
+      void sender
+        .replaceTrack(track)
+        .then(() => (kind === 'video' ? tuneVideoSender(pc, sender, track) : undefined))
+        .catch((error) => fail(`sending ${kind} to ${peerId}`, error));
     }
 
     return slot;
@@ -1144,6 +1147,7 @@ export function createCallMesh(options: CallMeshOptions): CallMesh {
             const sender = slot.senders.get(kind);
             if (sender) {
               await sender.replaceTrack(track);
+              if (kind === 'video') await tuneVideoSender(slot.pc, sender, track);
             } else if (track) {
               // Only reachable if `addTransceiver` failed above. Adding a sender here *does* fire
               // `negotiationneeded`, which perfect negotiation resolves.
@@ -1216,4 +1220,57 @@ export function createCallMesh(options: CallMeshOptions): CallMesh {
       emitStreams();
     },
   };
+}
+
+const SCREEN_MAX_FRAMERATE = 15;
+const SCREEN_MAX_BITRATE = 2_500_000;
+/** Codecs a screen share prefers, in order. VP8 and H264 decode on the widest range of receivers. */
+const SCREEN_CODECS = ['video/vp8', 'video/h264'];
+
+/**
+ * Keep a screen share's *resolution* stable on the wire. The video sender is shared with the camera
+ * (`replaceTrack`), so this runs on every video swap: a screen track (`contentHint === 'detail'`,
+ * set in `media.ts`) gets a frame-rate and bitrate cap, `maintain-resolution`, and VP8/H264
+ * preferred; anything else gets the defaults back. A receiver whose decoder is reconfigured every
+ * time the sender's resolution changes can crash its renderer, so resolution is what we hold fixed.
+ *
+ * Best effort throughout: every API here is feature-detected, and a failure only means the share
+ * goes out untuned, so it never reaches `onError`.
+ */
+async function tuneVideoSender(pc: RTCPeerConnection, sender: RTCRtpSender, track: MediaStreamTrack | null) {
+  const screen = track?.contentHint === 'detail';
+  try {
+    if (typeof sender.getParameters === 'function' && typeof sender.setParameters === 'function') {
+      const params = sender.getParameters();
+      const encodings = params.encodings?.length ? params.encodings : [{}];
+      for (const encoding of encodings) {
+        if (screen) {
+          encoding.maxFramerate = SCREEN_MAX_FRAMERATE;
+          encoding.maxBitrate = SCREEN_MAX_BITRATE;
+        } else {
+          delete encoding.maxFramerate;
+          delete encoding.maxBitrate;
+        }
+      }
+      params.encodings = encodings;
+      params.degradationPreference = screen ? 'maintain-resolution' : 'balanced';
+      await sender.setParameters(params);
+    }
+  } catch {
+    // Unsupported parameter on this browser: send untuned.
+  }
+  try {
+    const transceiver = pc.getTransceivers?.().find((t) => t.sender === sender);
+    const capabilities = typeof RTCRtpSender !== 'undefined' ? RTCRtpSender.getCapabilities?.('video') : null;
+    if (!transceiver || typeof transceiver.setCodecPreferences !== 'function' || !capabilities) return;
+    const rank = (codec: RTCRtpCodec) => {
+      const at = SCREEN_CODECS.indexOf(codec.mimeType.toLowerCase());
+      return at < 0 ? SCREEN_CODECS.length : at;
+    };
+    // Stable sort: preferred codecs first; RTX/RED/FEC and the rest keep their order after them.
+    // An empty list restores the browser default for the camera.
+    transceiver.setCodecPreferences(screen ? [...capabilities.codecs].sort((a, b) => rank(a) - rank(b)) : []);
+  } catch {
+    // Not supported (or refused mid-negotiation): the browser's own codec order stands.
+  }
 }

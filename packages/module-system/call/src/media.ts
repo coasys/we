@@ -680,7 +680,15 @@ export function createMediaController(options: MediaControllerOptions = {}): Med
     async startScreenShare() {
       if (state.screenShareEnabled) return 'started';
       try {
-        screenStream = await devices.getDisplayMedia({ video: true });
+        /*
+          Capped, because the receiver pays for whatever is sent. A raw display capture can be 4K and
+          its resolution keeps changing as windows resize; each change reconfigures the receiver's
+          video decoder, and on some Linux/NVIDIA setups that has taken the whole renderer down with
+          a Chromium CHECK on the media thread. `ideal` is not enough — `max` is the cap.
+        */
+        screenStream = await devices.getDisplayMedia({
+          video: { width: { max: 1920 }, height: { max: 1080 }, frameRate: { max: 15 } },
+        });
       } catch (error) {
         options.onError?.('starting screen share', error);
         /*
@@ -705,6 +713,8 @@ export function createMediaController(options: MediaControllerOptions = {}): Med
       // The browser's own "Stop sharing" bar ends the track without telling us. Without this the UI
       // would keep claiming to share a screen that is no longer being captured.
       const track = screenTrack();
+      // Text and UI, not motion: tells the encoder to keep the picture sharp and stable.
+      if (track && 'contentHint' in track) track.contentHint = 'detail';
       track?.addEventListener('ended', () => stopScreenShare());
 
       publishVideo();

@@ -11,7 +11,7 @@
  * mesh drives, and nothing about actual media. What is under test is the negotiation, not the browser.
  */
 import { createInMemoryEphemeralPort, InMemoryBus } from '@we/backend-shared';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
   createCallMesh,
@@ -44,7 +44,15 @@ class FakePeerConnection {
   ontrack: ((e: { track: unknown }) => void) | null = null;
   onconnectionstatechange: (() => void) | null = null;
 
-  senders: { track: MediaStreamTrack | null; replaceTrack(t: MediaStreamTrack | null): Promise<void> }[] = [];
+  senders: {
+    track: MediaStreamTrack | null;
+    replaceTrack(t: MediaStreamTrack | null): Promise<void>;
+    params: Record<string, unknown>;
+    getParameters(): Record<string, unknown>;
+    setParameters(p: Record<string, unknown>): Promise<void>;
+  }[] = [];
+  /** Codec preferences set per sender, for the screen-share tuning tests. */
+  codecPreferences = new Map<unknown, unknown[]>();
   addedTracks: unknown[] = [];
   /** The m-sections this connection has negotiated, which is the thing the fix is about. */
   transceivers: { kind: string; direction: string }[] = [];
@@ -82,6 +90,13 @@ class FakePeerConnection {
       async replaceTrack(next: MediaStreamTrack | null) {
         sender.track = next;
       },
+      params: {} as Record<string, unknown>,
+      getParameters() {
+        return structuredClone(sender.params);
+      },
+      async setParameters(p: Record<string, unknown>) {
+        sender.params = structuredClone(p);
+      },
     };
     this.senders.push(sender);
     return sender;
@@ -91,7 +106,20 @@ class FakePeerConnection {
     this.transceivers.push({ kind, direction: init?.direction ?? 'sendrecv' });
     // Declaring a section is a topology change, so it renegotiates — once, when the peer connects.
     this.queueNegotiation();
-    return { sender: this.makeSender(null) };
+    const sender = this.makeSender(null);
+    const transceiver = {
+      sender,
+      setCodecPreferences: (codecs: unknown[]) => {
+        this.codecPreferences.set(sender, codecs);
+      },
+    };
+    this.allTransceivers.push(transceiver);
+    return transceiver;
+  }
+
+  allTransceivers: { sender: unknown; setCodecPreferences(c: unknown[]): void }[] = [];
+  getTransceivers() {
+    return this.allTransceivers;
   }
 
   addTrack(track: MediaStreamTrack) {
@@ -350,6 +378,48 @@ describe('call mesh', () => {
     expect(alice.connections[0].addedTracks).toEqual([]);
     expect(alice.errors).toEqual([]);
     expect(bob.errors).toEqual([]);
+  });
+
+  it('tunes the video sender for a screen track and restores it for the camera', async () => {
+    vi.stubGlobal('RTCRtpSender', {
+      getCapabilities: () => ({
+        codecs: [
+          { mimeType: 'video/AV1' },
+          { mimeType: 'video/H264' },
+          { mimeType: 'video/rtx' },
+          { mimeType: 'video/VP8' },
+        ],
+      }),
+    });
+    try {
+      const alice = makeMesh(bus, dataset, 'did:alice', callId);
+      alice.mesh.setRoster(['did:alice', 'did:bob']);
+      await settle();
+      const pc = alice.connections[0];
+      const video = pc.allTransceivers[1]!;
+      const sender = video.sender as (typeof pc.senders)[number];
+
+      await alice.mesh.setOutboundTrack('video', { kind: 'video', contentHint: 'detail' } as MediaStreamTrack);
+      expect(sender.params).toMatchObject({
+        encodings: [{ maxFramerate: 15, maxBitrate: 2_500_000 }],
+        degradationPreference: 'maintain-resolution',
+      });
+      expect((pc.codecPreferences.get(sender) as { mimeType: string }[]).map((c) => c.mimeType)).toEqual([
+        'video/VP8',
+        'video/H264',
+        'video/AV1',
+        'video/rtx',
+      ]);
+
+      await alice.mesh.setOutboundTrack('video', { kind: 'video', contentHint: '' } as MediaStreamTrack);
+      const encoding = (sender.params as { encodings: Record<string, unknown>[] }).encodings[0]!;
+      expect(encoding.maxFramerate).toBeUndefined();
+      expect(encoding.maxBitrate).toBeUndefined();
+      expect(pc.codecPreferences.get(sender)).toEqual([]);
+      expect(alice.errors).toEqual([]);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it('negotiates a video section even when this agent has no camera', async () => {
