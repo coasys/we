@@ -12,11 +12,12 @@ import { Screen, TOO_OLD } from './ui.ts';
 const APP = 'https://app.test';
 const EXEC = world.executorAddress;
 const EXEC_ORIGIN = 'http://127.0.0.1:4403';
+const CAPS = [{ with: { domain: '*', pointers: ['*'] }, can: ['READ'] }];
 const request = (over: Record<string, unknown> = {}) => ({
   type: 'connect',
   app: { appId: 'app1', name: 'Notes', description: 'Notes' },
   origin: APP,
-  capabilities: [],
+  capabilities: CAPS,
   state: 'state-1',
   codeChallenge: 'pkce-challenge',
   ...over,
@@ -41,13 +42,14 @@ const NOW = world.now * 1000;
 async function setup(
   options: {
     supported?: boolean;
+    visible?: boolean;
     executorRefuses?: boolean;
     linked?: boolean;
     storeFor?: (store: FakeStore) => typeof fetch;
   } = {},
 ) {
   const store = new FakeStore('https://store.test');
-  const executor = new FakeExecutor(EXEC_ORIGIN, { app1: [APP] });
+  const executor = new FakeExecutor(EXEC_ORIGIN);
   const linked = options.linked
     ? { ...(await fixtureKey(NOW)), scid: world.scid, keyId: world.browser.keyId }
     : undefined;
@@ -80,11 +82,12 @@ async function setup(
       hint: 'Browser',
       vault,
       supported: async () => options.supported ?? true,
+      visible: async () => options.visible ?? true,
       now: () => clock.now,
       executor: () => ({
         sessionChallenge: async () => executor.sessionChallenge(),
-        loginWithKeyForWeb: async (proof, req) => {
-          const answer = options.executorRefuses ? 'origin' : executor.login(proof as never, req.app.appId);
+        loginWithKeyForWeb: async (proof) => {
+          const answer = options.executorRefuses ? 'origin' : executor.login(proof as never);
           if (typeof answer === 'string') throw new Error(answer);
           return answer;
         },
@@ -175,7 +178,10 @@ describe('the Connect frame', () => {
       executor: t.executor.did,
       codeChallenge: 'pkce-challenge',
       client: { kind: 'web', origin: APP },
+      // the app and what it asks are inside the signed bytes: the executor grants exactly these
+      app: { appId: 'app1', capabilities: CAPS },
     });
+    expect(t.executor.logins[0]).toMatchObject({ appId: 'app1', capabilities: CAPS });
     expect(t.posted()).toEqual([
       [
         { type: 'connected', state: 'state-1', executor: EXEC, code: 'code-1', did: `did:scid:coasys:1:${world.scid}` },
@@ -300,6 +306,34 @@ describe('the Connect frame', () => {
     await until(() => t.posted().length > 0, 'the denial');
     expect(t.posted()).toEqual([[{ type: 'denied', state: 'state-1', reason: expect.any(String) }, APP]]);
     expect(t.picker()).toBe(false);
+    expect(t.executor.logins).toEqual([]);
+  });
+
+  it('signs nothing and answers "denied" when its window is covered or hidden', async () => {
+    const t = await setup({ linked: true, visible: false });
+    await t.connect();
+    expect(t.executor.logins).toEqual([]);
+    expect(t.posted()).toEqual([
+      [{ type: 'denied', state: 'state-1', reason: 'This window is covered or hidden' }, APP],
+    ]);
+  });
+
+  it('signs only the capability fields it knows, and shows what the app asks for', async () => {
+    const t = await setup({ linked: true });
+    const asked = [{ with: { domain: '*', pointers: ['*'], extra: 1 }, can: ['READ'], sneaky: true }];
+    t.send(request({ capabilities: asked }));
+    await until(t.picker, 'the picker');
+    expect(t.text()).toContain('It asks for');
+    t.root.querySelector<HTMLButtonElement>('.devices button')!.click();
+    await until(() => t.posted().length > 0, 'the answer');
+    expect(t.executor.logins[0].capabilities).toEqual(CAPS);
+  });
+
+  it('answers "denied" when the app asks for no capability', async () => {
+    const t = await setup({ linked: true });
+    t.send(request({ capabilities: [] }));
+    await until(() => t.posted().length > 0, 'the denial');
+    expect(t.posted()).toEqual([[{ type: 'denied', state: 'state-1', reason: 'no-capabilities' }, APP]]);
     expect(t.executor.logins).toEqual([]);
   });
 

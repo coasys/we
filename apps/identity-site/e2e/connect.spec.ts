@@ -77,6 +77,31 @@ test('a linked browser goes straight to the device and connects', async ({ page 
   await connect(page, true);
 });
 
+// IntersectionObserver v2 exists in Chromium only: elsewhere the frame cannot tell, and signs.
+test('signs nothing and denies while the app page covers the frame', async ({ page, browserName }) => {
+  test.skip(browserName !== 'chromium', 'IntersectionObserver v2 (isVisible) is Chromium only');
+  const frame = await openApp(page, true);
+  await expect(frame.getByRole('button', { name: /MacBook Pro/ })).toBeVisible({ timeout: 20_000 });
+  // A transparent layer of the app's page over the frame: the person would click through it blind.
+  await page.evaluate(() => {
+    const cover = document.createElement('div');
+    cover.style.cssText = 'position:fixed;inset:0;z-index:2147483647;background:rgba(0,0,0,0.01)';
+    document.body.append(cover);
+  });
+  // The click is the person's pick; it is sent from inside the frame because the layer takes real clicks.
+  await page
+    .frames()
+    .find((f) => f.url().startsWith(SITE))!
+    .evaluate(() => document.querySelector<HTMLElement>('.devices button')!.click());
+  await expect
+    .poll(async () => (await log(page)).some((m) => m.data.type === 'denied'), { timeout: 20_000 })
+    .toBe(true);
+  expect((await log(page)).find((m) => m.data.type === 'denied')!.data).toMatchObject({
+    reason: 'This window is covered or hidden',
+  });
+  expect(world_.executor.logins).toEqual([]);
+});
+
 // The key is read back from IndexedDB here: the signing key as a CryptoKey and the X25519 secret
 // under an AES key. WebKit cannot read back an X25519 CryptoKey, which is why it is not stored as one.
 test('renews and signs out with the key kept in IndexedDB', async ({ page }) => {

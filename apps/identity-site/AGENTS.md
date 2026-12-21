@@ -21,6 +21,8 @@ This is `apps/identity-site` in the WE workspace. Its deploy is `.github/workflo
 - Nothing test-only goes in `src/`. Fakes live in `tests/` and `e2e/`, at the network edge (HTTP and WebSocket servers), not inside the code.
 - No crypto and no wire format is written here. Every one comes from `@coasys/identity-wasm`; the browser's WebCrypto only signs the bytes a `*Bytes` export returns. A failed check throws a plain `{code, reason, detail}`.
 - The signing key is non-extractable. The X25519 secret is only ever AES-GCM ciphertext at rest, and an `EncKey` is `free()`d after use (`withEnc`). Do not add a fallback or an exportable key.
+- The browser key signs `client: web` statements for the page's origin and nothing else (`signWebStatement`). The executor cannot tell it from a device key, and a native statement of it would be the operator's. A web statement carries the app id and the capabilities the app asked for (cleaned to the known fields, shown to the person), so the executor grants exactly those.
+- The frame signs only while it is fully visible: `pageVisibility` (`src/visibility.ts`) takes one IntersectionObserver v2 reading at signing time, and a covered, clipped or hidden frame answers `denied`. Chromium only: elsewhere the frame signs, and no other check can tell. Keep the observer short-lived: a tracking observer left on makes Chromium drop the frame's clicks (found in the e2e run).
 - The picker lists only the person's own devices from their private record, never a host or a platform list.
 - The frame answers only the exact `event.origin` the registry knows. Never post an answer to `'*'` (only `ready`, which has no secret).
 

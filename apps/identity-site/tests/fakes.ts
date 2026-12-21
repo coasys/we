@@ -243,16 +243,17 @@ export function fakeRegistry(apps: Record<string, { name: string; origins: strin
   };
 }
 
-/** The executor routes the frame calls: `user.sessionChallenge` and `user.loginWithKey`, with the checks the executor makes. */
+/**
+ * The executor routes the frame calls: `user.sessionChallenge` and `user.loginWithKey`, with the checks the executor makes.
+ * The executor reads no app registry: the app and its capabilities are the signed statement's.
+ */
 export class FakeExecutor {
   readonly did = 'did:key:z6MkFakeExecutorSigningKey';
-  logins: { proof: { statement: Record<string, unknown>; sig: string }; appId: string }[] = [];
+  logins: { proof: { statement: Record<string, unknown>; sig: string }; appId: string; capabilities: unknown[] }[] = [];
   /** The origin the executor is dialed at, as `http(s)`: what a statement's `audience` names. */
   readonly origin: string;
-  private readonly registry: Record<string, string[]>;
-  constructor(origin: string, registry: Record<string, string[]>) {
+  constructor(origin: string) {
     this.origin = origin;
-    this.registry = registry;
   }
 
   challenge = `challenge-${randomUUID()}`;
@@ -262,10 +263,7 @@ export class FakeExecutor {
     expiresAt: Math.floor(Date.now() / 1000) + 60,
   });
 
-  login(
-    proof: { statement: Record<string, unknown>; sig: string },
-    appId: string,
-  ): { code: string; expiresAt: number } | string {
+  login(proof: { statement: Record<string, unknown>; sig: string }): { code: string; expiresAt: number } | string {
     const s = proof.statement;
     // The executor takes the identity as its DID (`KeyStatement.scid` in ad4m's key login).
     if (s.scid !== `did:scid:coasys:1:${world.scid}`) return 'scid';
@@ -274,8 +272,10 @@ export class FakeExecutor {
     if (s.challenge !== this.challenge || s.executor !== this.did) return 'challenge';
     if (s.audience !== this.origin) return 'audience';
     const client = s.client as { kind?: string; origin?: string } | undefined;
-    if (client?.kind !== 'web' || !this.registry[appId]?.includes(client.origin ?? '')) return 'origin';
-    this.logins.push({ proof, appId });
+    if (client?.kind !== 'web' || !client.origin) return 'origin';
+    const app = s.app as { appId?: string; capabilities?: unknown[] } | undefined;
+    if (!app?.appId || !app.capabilities?.length) return 'app';
+    this.logins.push({ proof, appId: app.appId, capabilities: app.capabilities });
     return { code: 'code-' + this.logins.length, expiresAt: Math.floor(Date.now() / 1000) + 60 };
   }
 }

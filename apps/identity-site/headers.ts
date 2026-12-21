@@ -12,7 +12,7 @@ export interface SiteEndpoints {
   env: string;
   store: string;
   platform: string;
-  /** The origins that may embed `/connect`, from the registry's first-party and approved apps. */
+  /** The origins that may embed `/connect`, the registry's first-party and approved apps, one reviewed origin per environment. */
   frameOrigins: string[];
   /** Extra `connect-src` sources a local test build needs; empty in production and staging. */
   connectExtra: string[];

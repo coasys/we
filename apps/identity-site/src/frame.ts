@@ -1,3 +1,4 @@
+import type { CapabilityInput } from '@coasys/ad4m';
 import {
   type ConnectAnswer,
   type ConnectDenied,
@@ -15,6 +16,7 @@ import type { Registry } from './registry';
 import { ad4mExecutor, type ExecutorFactory, loginStatement, renewStatement } from './session';
 import type { StoreClient } from './store';
 import { Screen, TOO_OLD } from './ui';
+import { pageVisibility } from './visibility';
 
 /** Why a call failed, as words: an `Error`, or the `{code, reason}` the WASM throws. */
 const reasonOf = (failure: unknown): string =>
@@ -33,6 +35,8 @@ export interface FrameDeps {
   vault?: KeyVault;
   executor?: ExecutorFactory;
   supported?: () => Promise<boolean>;
+  /** Whether the person fully sees this window now; the frame signs only when it does. */
+  visible?: () => Promise<boolean>;
   now?: () => number;
 }
 
@@ -42,6 +46,31 @@ interface Session {
 }
 
 const isText = (v: unknown): v is string => typeof v === 'string' && v.length > 0;
+const isTexts = (v: unknown): v is string[] => Array.isArray(v) && v.every((t) => typeof t === 'string');
+
+/**
+ * The capabilities as the statement signs them: only the known members, so the bytes the executor
+ * checks the signature over are the bytes signed. `undefined` for a list that is empty or not shaped so.
+ */
+export function cleanCapabilities(value: unknown): CapabilityInput[] | undefined {
+  if (!Array.isArray(value) || !value.length) return undefined;
+  const clean: CapabilityInput[] = [];
+  for (const c of value as { with?: { domain?: unknown; pointers?: unknown }; can?: unknown }[]) {
+    if (typeof c?.with?.domain !== 'string' || !isTexts(c.with.pointers) || !isTexts(c.can)) return undefined;
+    clean.push({ with: { domain: c.with.domain, pointers: [...c.with.pointers] }, can: [...c.can] });
+  }
+  return clean;
+}
+
+/** What the capabilities allow, in a short line for the person: `read, write on everything`. */
+export function describeCapabilities(capabilities: CapabilityInput[]): string {
+  const shown = capabilities.slice(0, 4).map((c) => {
+    const can = c.can.map((w) => (w === '*' ? 'everything' : w)).join(', ');
+    return `${can} on ${c.with.domain === '*' ? 'everything' : c.with.domain}`;
+  });
+  const more = capabilities.length - shown.length;
+  return shown.join('; ') + (more > 0 ? `; and ${more} more` : '');
+}
 
 function isRequest(m: Record<string, unknown>): m is ConnectRequest {
   const app = m.app as Record<string, unknown> | undefined;
@@ -65,6 +94,7 @@ export function startFrame(deps: FrameDeps): () => void {
   const vault = deps.vault ?? indexedDbVault;
   const executorFor = deps.executor ?? ad4mExecutor;
   const now = deps.now ?? Date.now;
+  const visible = deps.visible ?? pageVisibility();
   const sessions = new Map<string, Session>();
 
   const post = (origin: string, message: ConnectAnswer | ConnectRenewed | ConnectDenied) =>
@@ -94,11 +124,13 @@ export function startFrame(deps: FrameDeps): () => void {
     return new Promise((resolve) => screen.picker(devices, resolve));
   }
 
-  async function connect(request: ConnectRequest, origin: string): Promise<void> {
+  async function connect(request: ConnectRequest, origin: string, capabilities: CapabilityInput[]): Promise<void> {
     const key = await ensureLinked();
     const devices = await pickerList(store, key, vault, key.keyId as string, key.scid as string);
     if (!devices.length) return screen.message('No device to connect to', 'None of your devices runs an executor.');
     const device = await pick(devices);
+    // The person must see what they are agreeing to: a page that covers or hides the frame gets no signature.
+    if (!(await visible())) throw new Error('This window is covered or hidden');
     const executor = executorFor(device.address);
     try {
       const challenge = await executor.sessionChallenge();
@@ -108,6 +140,7 @@ export function startFrame(deps: FrameDeps): () => void {
         challenge,
         origin,
         request.codeChallenge,
+        { appId: request.app.appId, capabilities },
         Math.floor(now() / 1000),
       );
       const { code } = await executor.loginWithKeyForWeb(proof, request);
@@ -131,10 +164,12 @@ export function startFrame(deps: FrameDeps): () => void {
     if (!app || !app.origins.includes(event.origin) || originOf(request.origin) !== event.origin) {
       return screen.refused();
     }
-    screen.askedBy(app.name, event.origin);
+    const capabilities = cleanCapabilities(request.capabilities);
+    if (!capabilities) return post(event.origin, { type: 'denied', state: request.state, reason: 'no-capabilities' });
+    screen.askedBy(app.name, event.origin, describeCapabilities(capabilities));
     if (!(await (deps.supported ?? keysSupported)())) return screen.message(TOO_OLD);
     try {
-      await connect(request, event.origin);
+      await connect(request, event.origin, capabilities);
     } catch (failure) {
       post(event.origin, { type: 'denied', state: request.state, reason: reasonOf(failure) });
       screen.message('Could not connect', reasonOf(failure));
