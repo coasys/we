@@ -23,6 +23,9 @@ function initialShellView(platform: Pick<PlatformPort, 'location'>): string {
   return platform.location().pathname === '/' ? 'about' : '';
 }
 
+/** A hue for a space not made yet: anywhere on the wheel, a whole degree. */
+const randomHue = (): number => Math.floor(Math.random() * 360);
+
 /**
  * The host's own views, by the id each opens at. `about` is WE's landing page, or the app's own About
  * page where its brand names one; `schema-tests` is drawn only in a build that has the harness. An
@@ -132,6 +135,12 @@ export function createShellViews(deps: {
   let isAppPage: (id: string) => boolean = () => false;
   const [createSpaceOpen, setCreateSpaceOpen] = distinctSignal(reactivity, false);
   const [createSpaceDna, setCreateSpaceDna] = distinctSignal(reactivity, '');
+  const [createSpaceHue, setCreateSpaceHue] = distinctSignal(reactivity, randomHue());
+  /** Open the create-space dialog: a new hue for it as it opens, none while it stays open. */
+  const openCreateSpaceDialog = () => {
+    if (!createSpaceOpen()) setCreateSpaceHue(randomHue());
+    setCreateSpaceOpen(true);
+  };
   const [joinSpaceOpen, setJoinSpaceOpen] = distinctSignal(reactivity, false);
   // The address the join dialog opens holding, from whoever opened it.
   const [joinSpaceLink, setJoinSpaceLink] = distinctSignal(reactivity, '');
@@ -184,6 +193,7 @@ export function createShellViews(deps: {
     | 'provideAppPages'
     | 'createSpaceOpen'
     | 'createSpaceDna'
+    | 'createSpaceHue'
     | 'setCreateSpaceOpen'
     | 'openCreateSpace'
     | 'joinSpaceOpen'
@@ -234,15 +244,17 @@ export function createShellViews(deps: {
     },
     createSpaceOpen,
     createSpaceDna,
+    createSpaceHue,
     setCreateSpaceOpen: (open: boolean) => {
       // Opened any other way, the dialog starts on the default: an entry passed once is not kept.
       setCreateSpaceDna('');
-      setCreateSpaceOpen(open);
+      if (open) openCreateSpaceDialog();
+      else setCreateSpaceOpen(false);
     },
     openCreateSpace: (socialDnaId?: string) => {
       // Only text is an entry. A button wired without `args` hands an action the click.
       setCreateSpaceDna(typeof socialDnaId === 'string' ? socialDnaId : '');
-      setCreateSpaceOpen(true);
+      openCreateSpaceDialog();
     },
     joinSpaceOpen,
     joinSpaceLink,

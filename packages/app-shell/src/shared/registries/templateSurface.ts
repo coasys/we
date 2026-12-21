@@ -1396,6 +1396,7 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     viewPath: WIRING,
     createSpaceOpen: state('space-admin'),
     createSpaceDna: state('space-admin'),
+    createSpaceHue: state('space-admin'),
     // The dialog's own open state, which the dialog closes itself by: chrome's.
     setCreateSpaceOpen: ambient('space-admin'),
     /*
@@ -2562,6 +2563,7 @@ export const WE_APP_HOMES: Readonly<Record<string, Readonly<Record<string, reado
     shellStore: [
       'createSpaceOpen',
       'createSpaceDna',
+      'createSpaceHue',
       'setCreateSpaceOpen',
       'joinSpaceOpen',
       'joinSpaceLink',

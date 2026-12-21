@@ -27,12 +27,13 @@ const SYNC_TONE = `${SYNC}.light == 'synced' ? 'success' : ${SYNC}.light == 'fai
 const SYNC_DOT = `${SYNC}.light == 'synced' ? 'success' : ${SYNC}.light == 'failed' ? 'danger' : ${SYNC}.light ? 'warning' : 'text-faint'`;
 
 /** A space's own tile: its picture, or its letters on its colour. */
-const spaceTile = (image: string, name: string, id: string): SchemaNode => ({
+const spaceTile = (image: string, name: string, id: string, hue: string): SchemaNode => ({
   type: 'we-avatar',
   props: {
     image: { $: image },
     initials: { $: name },
     hash: { $: id },
+    hue: { $: hue },
     size: '800',
     shape: 'tile',
     fill: 'vivid',
@@ -147,7 +148,7 @@ const spaceRow: SchemaNode = {
           type: 'Row',
           props: { gap: 'peers', ay: 'center', width: '100%', minWidth: '0' },
           children: [
-            spaceTile('space.avatar', 'space.name', 'space.id'),
+            spaceTile('space.avatar', 'space.name', 'space.id', 'space.hue'),
             {
               type: 'Column',
               props: { gap: '0', flex: '1', minWidth: '0', ax: 'start' },
@@ -273,7 +274,12 @@ const upgradeRow: SchemaNode = {
   ),
 };
 upgradeRow.children = [
-  spaceTile("find(shell.spaces, { id: found.id }).avatar ?? ''", 'found.name', 'found.id'),
+  spaceTile(
+    "find(shell.spaces, { id: found.id }).avatar ?? ''",
+    'found.name',
+    'found.id',
+    'find(shell.spaces, { id: found.id }).hue',
+  ),
   ...(upgradeRow.children ?? []),
 ];
 

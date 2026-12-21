@@ -119,6 +119,13 @@ export interface ShellStore {
    */
   createSpaceDna: Accessor<string>;
   /**
+   * The hue, a whole degree from 0 to 359, the space being made in the create-space dialog starts in:
+   * chosen at random each time the dialog opens, and the same while it stays open, so the new space's
+   * tile has a colour before it has a name. What the person keeps, unless they choose another, is
+   * passed to `createSpaceFrom` as its `hue`.
+   */
+  createSpaceHue: Accessor<number>;
+  /**
    * Open the create-space dialog, with one entry of `weApp.spaces.socialDna` ticked when one is given.
    * Asking for it makes nothing; the person fills it in.
    */

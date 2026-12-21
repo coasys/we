@@ -6866,6 +6866,9 @@
         "extractionTargets": {
           "type": "json"
         },
+        "hue": {
+          "type": "number"
+        },
         "moduleSettings": {
           "type": "json"
         },

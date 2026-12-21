@@ -34,6 +34,7 @@ const spaceTile = (size: string): SchemaNode => ({
     image: { $: 'space.avatar' },
     initials: { $: 'space.name' },
     hash: { $: 'space.id' },
+    hue: { $: 'space.hue' },
     size,
     shape: 'tile',
     fill: 'vivid',
@@ -269,7 +270,7 @@ const spaceCard: SchemaNode = {
       type: 'Column',
       props: {
         height: '56px',
-        bgImage: { $: 'space.coverImage ? space.coverImage : seededCover(space.id)' },
+        bgImage: { $: 'space.coverImage ? space.coverImage : seededCover(space.id, space.hue)' },
         bgFit: 'cover',
       },
     },

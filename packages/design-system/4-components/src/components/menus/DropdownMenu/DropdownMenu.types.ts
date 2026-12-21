@@ -130,11 +130,12 @@ export interface DropdownMenuProps {
   trigger?: 'click' | 'context';
   /**
    * A line at the top of the menu naming what it is about, with a face before it: a context menu
-   * opened on one of a row of like things says which one it was opened on. Not an entry.
+   * opened on one of a row of like things says which one it was opened on. Not an entry. The face's
+   * `hue` is one the thing chose for itself (a space's), drawn instead of the one `hash` gives.
    */
   heading?: {
     label: string;
-    avatar?: { image?: string; hash?: string; name?: string };
+    avatar?: { image?: string; hash?: string; hue?: number; name?: string };
   };
   triggerLabel?: string;
   triggerIcon?: string;

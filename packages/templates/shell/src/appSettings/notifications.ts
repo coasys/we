@@ -234,6 +234,7 @@ const withTile = (row: SchemaNode): SchemaNode => ({
         image: { $: 'space.avatar' },
         initials: { $: 'space.name' },
         hash: { $: 'space.id' },
+        hue: { $: 'space.hue' },
         size: '700',
         shape: 'tile',
         fill: 'vivid',

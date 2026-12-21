@@ -308,9 +308,15 @@ export default class Avatar extends LayoutVisualElement {
   @property({ type: String, reflect: true }) shape: '' | 'tile' | 'circle' = '';
   /**
    * `vivid`: a strong generated fill with white letters, for a mark to be seen at a glance (a
-   * space's tile). Empty for the tinted disc a person's letters sit on. Only drawn under letters.
+   * space's tile). Empty for the tinted disc a person's letters sit on. Drawn under letters, and
+   * under the glyph of a tile given a `hue` and nothing else to draw (a space not named yet).
    */
   @property({ type: String, reflect: true }) fill: '' | 'vivid' = '';
+  /**
+   * A hue, in degrees, for the generated fill instead of the one `hash` (or the letters) give: what a
+   * thing chose for itself, as a space's `hue`. Unset, or not a number, the seed's own hue.
+   */
+  @property({ type: Number }) hue?: number;
   @property({ type: Object }) styles?: Record<string, string | number | undefined>;
 
   // Before render rather than after, so the disc is already gone on the frame the picture first
@@ -356,23 +362,28 @@ export default class Avatar extends LayoutVisualElement {
   }
 
   /**
-   * The generated fill, when there are letters to sit on it.
+   * The vivid fill, when there are letters to sit on it, or a hued tile's glyph (`vividGlyph`).
    *
    * Seeded from `hash` where there is one and from the initials otherwise, so a caller that can
    * offer a stable id gets a colour that survives a rename, and one that cannot still gets a
-   * colour rather than the flat grey every avatar shared before.
+   * colour rather than the flat grey every avatar shared before. A `hue` outranks the seed's.
    *
    * Nothing when a picture is showing: an image covers the disc, and tinting behind it would only
    * show through a transparent PNG as a colour nobody chose.
    */
   private initialsFill(): Record<string, string> {
-    if (this.image || !this.derivedInitials) return {};
-    const seed = this.hash || this.initials;
-    if (this.fill === 'vivid') {
-      const { bg, fg } = seededVivid(seed);
-      return { '--we-avatar-bg-image': bg, color: fg };
-    }
-    return {};
+    if (this.image || this.fill !== 'vivid' || !(this.derivedInitials || this.vividGlyph)) return {};
+    const { bg, fg } = seededVivid(this.hash || this.initials, this.hue);
+    return { '--we-avatar-bg-image': bg, color: fg };
+  }
+
+  /*
+    A vivid tile with no letters and no pattern to draw, only a glyph, still wears its fill when it
+    was given a hue: a space being made has a hue before it has a name or an id. Only then, so a tile
+    given nothing to colour it by stays the plain disc it always was.
+  */
+  private get vividGlyph(): boolean {
+    return this.fill === 'vivid' && !this.derivedInitials && !this.hash && Number.isFinite(this.hue);
   }
 
   /*
@@ -387,7 +398,7 @@ export default class Avatar extends LayoutVisualElement {
     let look: Partial<DesignSystemProps> = { bg: 'surface-sunken', color: 'text' };
     if (this.image) look = { bg: 'transparent', color: 'text' };
     else if (this.derivedInitials && this.fill !== 'vivid') {
-      const { bg, fg } = seededFill(this.hash || this.initials);
+      const { bg, fg } = seededFill(this.hash || this.initials, this.hue);
       look = { bg, color: fg };
     }
     return mergeProps(usedProps, mergeProps(look, DEFAULT_PROPS)) as Partial<DesignSystemProps>;

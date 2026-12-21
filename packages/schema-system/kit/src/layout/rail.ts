@@ -486,6 +486,8 @@ export interface RailItemOptions {
     src: SchemaProp;
     name: SchemaProp;
     hash?: SchemaProp;
+    /** A hue the space chose for itself, drawn instead of the one `hash` gives. */
+    hue?: SchemaProp;
     /**
      * A person rather than a place, for a `tile` face: a smaller round face in the person's tint
      * rather than a vivid tile, and no current ring. A row face draws both kinds alike.
@@ -659,6 +661,7 @@ export function railTile(opts: RailItemOptions): SchemaNode {
               image: avatar.src,
               initials: avatar.name,
               ...(avatar.hash !== undefined && { hash: avatar.hash }),
+              ...(avatar.hue !== undefined && { hue: avatar.hue }),
               size: PERSON,
               shape: 'circle',
             },
@@ -720,6 +723,7 @@ export function railTile(opts: RailItemOptions): SchemaNode {
                 image: avatar.src,
                 initials: avatar.name,
                 ...(avatar.hash !== undefined && { hash: avatar.hash }),
+                ...(avatar.hue !== undefined && { hue: avatar.hue }),
                 size: TILE_STEP,
                 shape: 'tile',
                 fill: 'vivid',
@@ -1014,7 +1018,7 @@ function railRow(opts: RailItemOptions): SchemaNode {
   */
   const face: SchemaNode = unshrinking(
     avatar
-      ? badgedAvatar({ avatar: { src: avatar.src, name: avatar.name, hash: avatar.hash }, size: 'sm' })
+      ? badgedAvatar({ avatar: { src: avatar.src, name: avatar.name, hash: avatar.hash, hue: avatar.hue }, size: 'sm' })
       : {
           type: 'Row',
           props: { width: FACE, height: FACE, ax: 'center', ay: 'center' },

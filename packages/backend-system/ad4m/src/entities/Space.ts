@@ -45,6 +45,14 @@ export class Space extends WeNode {
   @Property({ through: 'we://thumbnail', resolveLanguage: FILE_STORAGE_LANGUAGE, transform: fileToDataUri })
   coverImage?: string;
 
+  /**
+   * The hue, 0–359, the space's generated tile and cover are drawn in, chosen by the community.
+   * Absent means the hue its id gives, which is what every space drew before this existed — so a
+   * space nobody has coloured looks exactly as it did. A picture, where there is one, still wins.
+   */
+  @Property({ through: 'we://hue', datatype: 'http://www.w3.org/2001/XMLSchema#decimal' })
+  hue?: number;
+
   @Property({ through: 'we://default_template_id' })
   defaultTemplateId: string = '';
 

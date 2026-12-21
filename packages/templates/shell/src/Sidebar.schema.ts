@@ -177,7 +177,9 @@ const MUTED = 'weApp.activity.spaceLevels[space.id].muted == true';
   question the space's own settings ask.
 */
 const spaceMenu: NonNullable<WeRailItemOptions['menu']> = {
-  heading: { $: '{ label: space.name, avatar: { image: space.avatar, hash: space.id, name: space.name } }' },
+  heading: {
+    $: '{ label: space.name, avatar: { image: space.avatar, hash: space.id, hue: space.hue, name: space.name } }',
+  },
   placement: { $: "weApp.layout.narrowWindow ? 'bottom-start' : 'right-start'" },
   items: [
     { id: 'settings', label: 'Space settings', icon: 'gear', hidden: { $: 'space.joinable' } },
@@ -569,7 +571,13 @@ const rail: SchemaNode = railShell({
               menu: spaceMenu,
               // Seeded by id, not name: the generated colour is this space's identity, so it
               // must not change when somebody renames it.
-              avatar: { src: { $: 'space.avatar' }, name: { $: 'space.name' }, hash: { $: 'space.id' } },
+              avatar: {
+                src: { $: 'space.avatar' },
+                name: { $: 'space.name' },
+                hash: { $: 'space.id' },
+                // The hue the space chose, where it chose one: its tile and its cover agree.
+                hue: { $: 'space.hue' },
+              },
               label: { $: 'space.name' },
               active: { $: 'space.spaceId == navigation.segments[1]' },
               onClick: andClose({ $invoke: 'navigation.navigateToSpace', args: [{ $: 'space.spaceId' }] }),
