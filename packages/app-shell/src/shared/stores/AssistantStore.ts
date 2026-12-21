@@ -120,7 +120,7 @@ import type { PlatformStorage, PlatformTimers } from '../platform/port';
  */
 const FIRST_QUESTION = "What's this space for?";
 /** What the question is once something has been built. */
-const LATER_QUESTION = 'What would you like to change?';
+const LATER_QUESTION = 'What would you like to do here?';
 /** What the person's own conversation opens on: it is about whatever they bring to it. */
 const PERSONAL_QUESTION = 'What can I help with?';
 
@@ -211,6 +211,10 @@ export interface AssistantStore {
    * shows it as its first line.
    */
   openingQuestion: Accessor<string>;
+  /** The address of the page on screen, which the panel's top names ("on the Repairs page"). Empty where there is none. */
+  pagePath?: Accessor<string>;
+  /** The space's own kinds of record, in words ("Repair"), for the openers' suggestions. */
+  spaceKinds?: Accessor<string[]>;
   /** The edge the panel docks at, or null while it is closed or centred — the key its dock reads. */
   assistantEdge: Accessor<DockEdge | null>;
   openAssistant: () => void;
@@ -547,8 +551,16 @@ export function createAssistantStore(deps: AssistantStoreDeps): AssistantStore {
   const place = () => (!here() || (personal() && !centred()) ? PERSONAL : here());
   const datasetOfPlace = (at: string): DatasetProxy | null =>
     at === PERSONAL ? space.library() : space.dataset()?.id === at ? space.dataset()!.handle : null;
-  const openingQuestion = () =>
-    place() === PERSONAL ? PERSONAL_QUESTION : space.isNew() ? FIRST_QUESTION : LATER_QUESTION;
+  /*
+    Said with the space's name where it has one: "What's Larch House for?", "What would you like to do
+    in Larch House?". "Do" rather than "change", because asking and finding are half of what it is for.
+  */
+  const openingQuestion = () => {
+    if (place() === PERSONAL) return PERSONAL_QUESTION;
+    const name = space.name();
+    if (space.isNew()) return name ? `What's ${name} for?` : FIRST_QUESTION;
+    return name ? `What would you like to do in ${name}?` : LATER_QUESTION;
+  };
 
   /** Which place each conversation this client has seen is of. */
   const placeOf = new Map<string, string>();
@@ -1306,6 +1318,12 @@ export function createAssistantStore(deps: AssistantStoreDeps): AssistantStore {
     assistantOpen: open,
     assistantCentred: centred,
     openingQuestion,
+    pagePath: () => deps.page?.path() ?? '',
+    spaceKinds: () =>
+      space
+        .models()
+        .map((model) => model.name.replace(/Block$/, '').replace(/([a-z])([A-Z])/g, '$1 $2'))
+        .filter(Boolean),
     assistantEdge: () => (open() && !centred() ? 'right' : null),
     openAssistant: () => setOpen(true),
     // Closing the panel puts the mic down too: nobody should be heard by something they cannot see.
