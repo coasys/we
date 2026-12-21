@@ -14,12 +14,14 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { sharingPickerOptions } from '../src/shared/sharingOptions';
 
-const PRODUCTION = 'https://link.ad4m.dev';
-const STAGING = 'https://link-staging.ad4m.dev';
+// The deployment's own server, then the link server of the universe the executor runs in. No
+// other universe's server is ever listed.
+const DEPLOYMENT = 'https://links.example.org';
+const UNIVERSE = 'https://link-staging.coasys.app';
 
 // As the AD4M backend lists them: the server link language first, as the default.
 const OPTIONS = sharingPickerOptions([
-  { id: 'Qm-server', name: 'server-link-language', kind: 'server', servers: [PRODUCTION, STAGING] },
+  { id: 'Qm-server', name: 'server-link-language', kind: 'server', servers: [DEPLOYMENT, UNIVERSE] },
   { id: 'Qm-p2p', name: 'perspectiveDiffSync', kind: 'peer-to-peer' },
 ]);
 
@@ -79,7 +81,7 @@ describe('a new space', () => {
 
     const sync = select(container, 'How this space syncs') as unknown as { value: string };
     expect(sync.value).toBe('Qm-server');
-    expect((select(container, 'Link server') as unknown as { value: string }).value).toBe(PRODUCTION);
+    expect((select(container, 'Link server') as unknown as { value: string }).value).toBe(DEPLOYMENT);
 
     fire(createButton(container), 'click');
     await settle();
@@ -103,14 +105,14 @@ describe('the link server of a new shared space', () => {
     shareThroughServer(container);
 
     const servers = select(container, 'Link server') as unknown as { value: string; options: { value: string }[] };
-    expect(servers.options.map((o) => o.value)).toEqual([PRODUCTION, STAGING, 'custom']);
-    expect(servers.value).toBe(PRODUCTION);
+    expect(servers.options.map((o) => o.value)).toEqual([DEPLOYMENT, UNIVERSE, 'custom']);
+    expect(servers.value).toBe(DEPLOYMENT);
     expect(customInput(container)).toBeUndefined();
   });
 
   it.each([
     ['the default, left as it is', undefined, undefined, ''],
-    ['staging', STAGING, undefined, STAGING],
+    ['the universe’s server', UNIVERSE, undefined, UNIVERSE],
     ['a custom server', 'custom', 'https://links.example.org:8443', 'https://links.example.org:8443'],
   ])('passes %s to createSpace', async (_name, choice, typed, expected) => {
     const { container, createSpace } = renderModal();

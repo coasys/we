@@ -12,8 +12,9 @@ export interface SharingPickerOption {
   description: string;
   /**
    * For a server option, the picker for which server: the backend's suggestions, its default first
-   * and named by host, then one for typing in another (value {@link CUSTOM_SERVER}). Empty for a
-   * peer-to-peer option.
+   * and named by host, then one for typing in another (value {@link CUSTOM_SERVER}). With no
+   * suggestion, "Default" (value `''`) comes first: the space then syncs through the server its
+   * language names by default. Empty for a peer-to-peer option.
    */
   servers: { label: string; value: string }[];
 }
@@ -59,7 +60,9 @@ export function sharingPickerOptions(templates: readonly SharingOption[]): Shari
       servers:
         t.kind === 'server'
           ? [
-              ...(t.servers ?? []).map((url) => ({ label: serverHost(url), value: url })),
+              ...(t.servers?.length
+                ? t.servers.map((url) => ({ label: serverHost(url), value: url }))
+                : [{ label: 'Default', value: '' }]),
               { label: 'Custom…', value: CUSTOM_SERVER },
             ]
           : [],

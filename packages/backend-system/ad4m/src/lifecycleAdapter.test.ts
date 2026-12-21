@@ -17,15 +17,21 @@ const OLD_SERVER = {
 };
 const UNDECLARED = { address: 'Qm-undeclared', name: 'legacy', params: null };
 
-const PRODUCTION = 'https://link.ad4m.dev';
-const STAGING = 'https://link-staging.ad4m.dev';
+// Two universes' link servers: the executor reports its own, and only that one is ever offered.
+const PRODUCTION = 'https://link.coasys.app';
+const STAGING = 'https://link-staging.coasys.app';
 
 type Template = { address: string; name: string; params: string[] | null };
 
-function mockClient(templates: Template[]) {
+function mockClient(templates: Template[], universeLinkServer: string | Error = PRODUCTION) {
   const known = templates.map((t) => t.address);
   const client = {
     runtime: {
+      // As the executor answers: the universe it runs in, with that universe's services.
+      info: vi.fn(async () => {
+        if (universeLinkServer instanceof Error) throw universeLinkServer;
+        return { universe: { name: 'test', linkServer: universeLinkServer } };
+      }),
       // As the executor answers: each known template with its meta, leaving out one it cannot read.
       knownLinkLanguageTemplates: vi.fn(async () =>
         known.flatMap((address) => {
@@ -95,14 +101,39 @@ describe('sharingOptions', () => {
     ]);
   });
 
-  it('offers a current server build with no link server configured, with AD4M’s servers', async () => {
+  it('offers a current server build with no link server configured, the universe’s server', async () => {
     const client = mockClient([HOLOCHAIN, SERVER]);
     const lifecycle = createAd4mDatasetLifecycle(client as unknown as Ad4mClient);
 
     expect(await lifecycle.sharingOptions?.()).toEqual([
-      { id: SERVER.address, name: SERVER.name, kind: 'server', servers: [PRODUCTION, STAGING] },
+      { id: SERVER.address, name: SERVER.name, kind: 'server', servers: [PRODUCTION] },
       { id: HOLOCHAIN.address, name: HOLOCHAIN.name, kind: 'peer-to-peer' },
     ]);
+  });
+
+  it('offers a staging executor’s space only staging’s server, never production’s', async () => {
+    const client = mockClient([SERVER], STAGING);
+    const lifecycle = createAd4mDatasetLifecycle(client as unknown as Ad4mClient);
+
+    expect((await lifecycle.sharingOptions?.())?.[0].servers).toEqual([STAGING]);
+  });
+
+  it('offers only the configured server when the executor’s universe cannot be read', async () => {
+    const client = mockClient([SERVER], new Error('runtime.info: unknown method'));
+    const lifecycle = createAd4mDatasetLifecycle(client as unknown as Ad4mClient, {
+      linkServerUrl: 'https://links.example.org',
+    });
+
+    expect((await lifecycle.sharingOptions?.())?.[0].servers).toEqual(['https://links.example.org']);
+  });
+
+  it('offers no server, and publishes with the language’s default, when nothing names one', async () => {
+    const client = mockClient([SERVER], new Error('no runtime.info'));
+    const lifecycle = createAd4mDatasetLifecycle(client as unknown as Ad4mClient);
+
+    expect((await lifecycle.sharingOptions?.())?.[0].servers).toEqual([]);
+    await lifecycle.publish?.('dataset-1', { sharing: SERVER.address });
+    expect(templateData(client)).not.toHaveProperty('SERVER_URL');
   });
 
   it('offers it once a link server is configured, before the peer-to-peer templates', async () => {
@@ -118,17 +149,50 @@ describe('sharingOptions', () => {
         id: SERVER.address,
         name: SERVER.name,
         kind: 'server',
-        servers: ['https://links.example.org', PRODUCTION, STAGING],
+        servers: ['https://links.example.org', PRODUCTION],
       },
       { id: HOLOCHAIN.address, name: HOLOCHAIN.name, kind: 'peer-to-peer' },
     ]);
   });
 
-  it('lists a configured server that is one of AD4M’s once, as the default', async () => {
-    const client = mockClient([SERVER]);
+  it('lists a configured server that is also the universe’s once, as the default', async () => {
+    const client = mockClient([SERVER], STAGING);
     const lifecycle = createAd4mDatasetLifecycle(client as unknown as Ad4mClient, { linkServerUrl: STAGING });
 
-    expect((await lifecycle.sharingOptions?.())?.[0].servers).toEqual([STAGING, PRODUCTION]);
+    expect((await lifecycle.sharingOptions?.())?.[0].servers).toEqual([STAGING]);
+  });
+
+  it('does not offer a universe server that is not an http(s) address', async () => {
+    const client = mockClient([SERVER], 'wss://link.example.org');
+    const lifecycle = createAd4mDatasetLifecycle(client as unknown as Ad4mClient, {
+      linkServerUrl: 'https://links.example.org',
+    });
+
+    expect((await lifecycle.sharingOptions?.())?.[0].servers).toEqual(['https://links.example.org']);
+  });
+
+  it('does not offer a server carrying a password', async () => {
+    const client = mockClient([SERVER], 'https://user:secret@link.example.org');
+    const lifecycle = createAd4mDatasetLifecycle(client as unknown as Ad4mClient);
+
+    expect((await lifecycle.sharingOptions?.())?.[0].servers).toEqual([]);
+  });
+
+  it('lists https://x/ and https://x once', async () => {
+    const client = mockClient([SERVER], 'https://links.example.org/');
+    const lifecycle = createAd4mDatasetLifecycle(client as unknown as Ad4mClient, {
+      linkServerUrl: 'https://links.example.org',
+    });
+
+    expect((await lifecycle.sharingOptions?.())?.[0].servers).toEqual(['https://links.example.org']);
+  });
+
+  it('sends no SERVER_URL for an empty server when none is offered, as the dialog’s default submits', async () => {
+    const client = mockClient([SERVER], new Error('no runtime.info'));
+    const lifecycle = createAd4mDatasetLifecycle(client as unknown as Ad4mClient);
+
+    await lifecycle.publish?.('dataset-1', { sharing: SERVER.address, server: '' });
+    expect(templateData(client)).not.toHaveProperty('SERVER_URL');
   });
 
   it('keeps a template that declares no parameters', async () => {
@@ -178,7 +242,7 @@ describe('publish', () => {
     expect(first.UID).not.toBe(second.UID);
   });
 
-  it('names the default server when none is configured or chosen', async () => {
+  it('names the universe’s server when none is configured or chosen', async () => {
     const client = mockClient([HOLOCHAIN, SERVER]);
     const lifecycle = createAd4mDatasetLifecycle(client as unknown as Ad4mClient);
 
@@ -190,7 +254,7 @@ describe('publish', () => {
   });
 
   it.each([
-    ['the default', PRODUCTION],
+    ['the universe’s', PRODUCTION],
     ['staging', STAGING],
     ['a custom server', 'https://links.example.org:8443/sync'],
   ])('gives a server template the server chosen: %s', async (_name, server) => {
