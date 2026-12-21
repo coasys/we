@@ -5344,6 +5344,7 @@ export const contextData: ContextData = {
       name: 'weApp.spaces',
       state: {
         datasets: { type: 'array', properties: ['id', 'name', 'sharedUri', 'sharedId', 'handle'] },
+        orderedDatasets: { type: 'array', properties: ['id', 'name', 'sharedUri', 'sharedId', 'handle'] },
         currentDataset: { type: 'object', properties: ['id', 'name', 'sharedUri', 'sharedId', 'handle'] },
         currentDatasetEntities: { type: 'array' },
         systemDatasetUuids: { type: 'array' },
@@ -5398,6 +5399,7 @@ export const contextData: ContextData = {
       ],
       homes: {
         datasets: 'datasetStore',
+        orderedDatasets: 'datasetStore',
         currentDataset: 'datasetStore',
         currentDatasetEntities: 'datasetStore',
         systemDatasetUuids: 'datasetStore',
@@ -5474,6 +5476,7 @@ export const contextData: ContextData = {
         marketplaceId: 'navigation',
         marketplaceJoined: 'spaces',
         moduleInstallSettings: 'space-admin',
+        orderedDatasets: 'spaces',
         personalDataset: 'agent',
         removeSpace: 'space-admin',
         rootDataset: 'agent',
@@ -6893,7 +6896,7 @@ export const contextData: ContextData = {
       requires: { kernels: ['agentData', 'records'] },
       capabilities: ['kernel:agentData', 'kernel:records', 'storage:agent', 'dock'],
       members: [],
-      parts: [{ name: 'toggleButton' }],
+      parts: [{ name: 'toggleButton' }, { name: 'quickNote' }],
       panels: [{ name: 'main', title: 'Notes', icon: 'note', hostOwned: true }],
       launchers: [],
       settings: [],
