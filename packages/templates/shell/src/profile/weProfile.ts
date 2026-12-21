@@ -5,15 +5,13 @@
  * what and how to reach them.
  *
  * WE's own. An app that draws a member's page (the kit's `profilePage`) keeps it as it is; this reads
- * the same profile and writes through the same actions (`identity.updateOwnProfile`,
- * `identity.updateOwnLocation`, `identity.setOwnProfileImage`).
+ * the same profile and writes the pictures through the same action (`identity.setOwnProfileImage`).
  *
  * ## Yours, and editing it
  *
- * Bound by `$agent` to the person the address names (`navigation.params.did`), else to you. On your
- * own, Edit profile turns the header into fields and the side into your picture's controls; what is
- * typed is held until Save, so Cancel leaves the profile as it was. Your place is set on the globe and
- * saved as it is picked, as the form in Settings does.
+ * Bound by `$agent` to the person the address names (`navigation.params.did`), else to you. Your
+ * name, handle, bio and place are edited in one place, the form in Settings → Account: Edit profile
+ * opens the settings panel there with the form open. Your cover and picture change where they are.
  */
 import type { SchemaNode, SchemaProp } from '@we/schema-shared';
 import type { Content } from '@we/template-kit';
@@ -25,8 +23,6 @@ const P = 'person';
 const p = (field: string) => `${P}.${field}`;
 /** It is yours. */
 const MINE = `${p('did')} == me.did || indexOf(identity.ownDids, ${p('did')}) >= 0`;
-/** Yours, and being edited. */
-const EDITING = `(${MINE}) && local.editingProfile`;
 
 /** The spaces you are in: theirs too, where it is somebody else's, is not something a profile says. */
 const SPACES = "filter(shell.spaces, { kind: ['shared'] })";
@@ -74,7 +70,7 @@ function reachRow(icon: string, label: Content, onClick: SchemaProp, tone?: stri
 
 const COVER_BG = { $: `${p('coverImage')} ? ${p('coverImage')} : seededCover(${p('did')})` };
 
-/** The cover: yours to change, with its chip in the corner; anyone else's to look at. */
+/** The cover: yours to change, the camera under the pointer; anyone else's to look at. */
 const cover: SchemaNode = {
   type: '$if',
   props: {
@@ -88,7 +84,7 @@ const cover: SchemaNode = {
         width: '100%',
         height: '220px',
         aspect: 4 / 1,
-        affordance: 'chip',
+        affordance: 'camera',
         uploadLabel: 'Change cover',
         editLabel: 'Change cover',
         bgImage: COVER_BG,
@@ -115,7 +111,7 @@ const disc: SchemaNode = {
 };
 
 /**
- * Their picture. Yours carries the camera badge, and until you add a photo, your initials stand in
+ * Their picture. Yours shows the camera under the pointer, and until you add a photo, your initials stand in
  * the control where its empty placeholder would.
  */
 const picture: SchemaNode = {
@@ -133,7 +129,7 @@ const picture: SchemaNode = {
         flexShrink: '0',
         r: 'avatar',
         bg: 'transparent',
-        affordance: 'badge',
+        affordance: 'camera',
         ring: '0 0 0 4px var(--we-role-page)',
         uploadLabel: 'Add photo',
         editLabel: 'Change photo',
@@ -159,150 +155,50 @@ const copyLink: SchemaNode = {
   children: [{ type: 'we-icon', props: { name: 'link', size: 'xs' } }, 'Copy link'],
 };
 
-/** What the header's end offers: yours, Copy link and Edit; editing, Cancel and Save; theirs, Message. */
+/** What the header's end offers: yours, Copy link and Edit profile (the form in Settings → Account); theirs, Message. */
 const headerActions: SchemaNode = {
   type: 'Row',
   props: { gap: 'related', ay: 'center', flexShrink: '0', wrap: true, ml: 'auto' },
   children: [
+    copyLink,
     {
       type: '$if',
       props: {
-        condition: { $: EDITING },
+        condition: { $: MINE },
         then: {
-          type: 'Row',
-          props: { gap: 'related' },
-          children: [
-            {
-              type: 'we-button',
-              props: { variant: 'outline', onClick: { $setLocal: 'editingProfile', value: false } },
-              children: ['Cancel'],
-            },
-            {
-              type: 'we-button',
-              props: {
-                variant: 'solid',
-                gap: '150',
-                onClick: [
-                  {
-                    $invoke: 'identity.updateOwnProfile',
-                    args: [
-                      {
-                        firstName: { $: 'local.draftFirst' },
-                        lastName: { $: 'local.draftLast' },
-                        handle: { $: 'local.draftHandle' },
-                        bio: { $: 'local.draftBio' },
-                      },
-                    ],
-                  },
-                  { $setLocal: 'editingProfile', value: false },
-                ],
-              },
-              children: [{ type: 'we-icon', props: { name: 'check', size: 'xs' } }, 'Save'],
-            },
-          ],
+          type: 'we-button',
+          props: {
+            variant: 'solid',
+            gap: '150',
+            onClick: { $invoke: 'shell.openAppSettings', args: ['/account?edit=profile'] },
+          },
+          children: [{ type: 'we-icon', props: { name: 'pencil-simple', size: 'xs' } }, 'Edit profile'],
         },
         else: {
-          type: 'Row',
-          props: { gap: 'related' },
-          children: [
-            copyLink,
-            {
-              type: '$if',
-              props: {
-                condition: { $: MINE },
-                then: {
-                  type: 'we-button',
-                  props: {
-                    variant: 'solid',
-                    gap: '150',
-                    onClick: [
-                      { $setLocal: 'draftFirst', value: { $: `${p('firstName')} ?? ''` } },
-                      { $setLocal: 'draftLast', value: { $: `${p('lastName')} ?? ''` } },
-                      { $setLocal: 'draftHandle', value: { $: `${p('handle')} ?? ''` } },
-                      { $setLocal: 'draftBio', value: { $: `${p('bio')} ?? ''` } },
-                      { $setLocal: 'editingProfile', value: true },
-                    ],
-                  },
-                  children: [{ type: 'we-icon', props: { name: 'pencil-simple', size: 'xs' } }, 'Edit profile'],
-                },
-                else: {
-                  type: 'we-button',
-                  props: {
-                    variant: 'solid',
-                    gap: '150',
-                    onClick: [
-                      { $invoke: 'weApp.messages.startDirect', args: [{ $: p('did') }] },
-                      { $invoke: 'shell.openView', args: ['messages'] },
-                    ],
-                  },
-                  children: [{ type: 'we-icon', props: { name: 'chat-circle', size: 'xs' } }, 'Message'],
-                },
-              },
-            },
-          ],
+          type: 'we-button',
+          props: {
+            variant: 'solid',
+            gap: '150',
+            onClick: [
+              { $invoke: 'weApp.messages.startDirect', args: [{ $: p('did') }] },
+              { $invoke: 'shell.openView', args: ['messages'] },
+            ],
+          },
+          children: [{ type: 'we-icon', props: { name: 'chat-circle', size: 'xs' } }, 'Message'],
         },
       },
     },
   ],
 };
 
-/** Their name and handle, or, editing yours, the fields for them. */
+/** Their name and handle. */
 const nameBlock: SchemaNode = {
-  type: '$if',
-  props: {
-    condition: { $: EDITING },
-    then: {
-      type: 'Column',
-      props: { gap: 'related', flex: '1 1 18rem', minWidth: '0', maxWidth: '26rem' },
-      children: [
-        {
-          type: 'Row',
-          props: { gap: 'related', width: '100%' },
-          children: [
-            {
-              type: 'we-input',
-              props: {
-                label: 'First name',
-                placeholder: 'First name',
-                value: { $: 'local.draftFirst' },
-                onInput: { $setLocal: 'draftFirst', value: { $: 'event.detail' } },
-                flex: '1',
-                minWidth: '0',
-              },
-            },
-            {
-              type: 'we-input',
-              props: {
-                label: 'Last name',
-                placeholder: 'Last name',
-                value: { $: 'local.draftLast' },
-                onInput: { $setLocal: 'draftLast', value: { $: 'event.detail' } },
-                flex: '1',
-                minWidth: '0',
-              },
-            },
-          ],
-        },
-        {
-          type: 'we-input',
-          props: {
-            label: 'Handle',
-            placeholder: 'yourhandle',
-            value: { $: 'local.draftHandle' },
-            onInput: { $setLocal: 'draftHandle', value: { $: 'event.detail' } },
-          },
-        },
-      ],
-    },
-    else: {
-      type: 'Column',
-      props: { gap: '0', flex: '1', minWidth: '0' },
-      children: [
-        words([{ $: p('name') }], { fontSize: '600', fontWeight: 'medium', truncate: true }),
-        words([{ $: `${p('handle')} ? '@' + ${p('handle')} : ''` }], { fontSize: '200', color: 'text-muted' }),
-      ],
-    },
-  },
+  type: 'Column',
+  props: { gap: '0', flex: '1', minWidth: '0' },
+  children: [
+    words([{ $: p('name') }], { fontSize: '600', fontWeight: 'medium', truncate: true }),
+    words([{ $: `${p('handle')} ? '@' + ${p('handle')} : ''` }], { fontSize: '200', color: 'text-muted' }),
+  ],
 };
 
 const header: SchemaNode = {
@@ -318,99 +214,38 @@ const header: SchemaNode = {
 const PLACE = `${p('location.city')} ? ${p('location.city')} + (${p('location.country')} ? ', ' + ${p('location.country')} : '') : (${p('location.country')} ?? '')`;
 
 const about: SchemaNode = {
-  type: '$if',
-  props: {
-    condition: { $: EDITING },
-    then: {
-      type: 'Column',
-      props: { gap: 'peers', width: '100%' },
-      children: [
-        {
-          type: 'Column',
-          props: { gap: 'lines', width: '100%' },
-          children: [
-            {
-              type: 'Row',
-              props: { ax: 'between', ay: 'center' },
-              children: [
-                words(['Bio'], { fontSize: '100', fontWeight: 'medium' }),
-                words([{ $: "count(split(local.draftBio, '')) + ' of 200'" }], { fontSize: '50', color: 'text-faint' }),
-              ],
-            },
-            {
-              type: 'we-textarea',
-              props: {
-                placeholder: 'Say something about yourself',
-                maxlength: 200,
-                value: { $: 'local.draftBio' },
-                onInput: { $setLocal: 'draftBio', value: { $: 'event.detail' } },
-              },
-            },
-          ],
-        },
-        {
-          type: 'we-form-field',
-          props: { label: 'Location', description: 'Saved as you pick it.' },
-          children: [
-            {
-              type: 'we-location-picker',
-              props: {
-                latitude: { $: 'identity.ownProfile.location.latitude' },
-                longitude: { $: 'identity.ownProfile.location.longitude' },
-                placeholder: 'Pin your place on the globe…',
-                onChange: {
-                  $invoke: 'identity.updateOwnLocation',
-                  args: [
-                    {
-                      latitude: { $: 'arg.detail.latitude' },
-                      longitude: { $: 'arg.detail.longitude' },
-                      city: { $: 'arg.detail.city' },
-                      country: { $: 'arg.detail.country' },
-                      countryCode: { $: 'arg.detail.countryCode' },
-                    },
-                  ],
-                },
-              },
-            },
-          ],
-        },
-      ],
-    },
-    else: {
-      type: 'Column',
-      props: { gap: 'related', width: '100%' },
-      children: [
-        {
+  type: 'Column',
+  props: { gap: 'related', width: '100%' },
+  children: [
+    {
+      type: '$if',
+      props: {
+        condition: { $: p('bio') },
+        then: words([{ $: p('bio') }], { fontSize: '300', lineHeight: '1.55' }),
+        else: {
           type: '$if',
           props: {
-            condition: { $: p('bio') },
-            then: words([{ $: p('bio') }], { fontSize: '300', lineHeight: '1.55' }),
-            else: {
-              type: '$if',
-              props: {
-                condition: { $: MINE },
-                then: words(['Nothing about you yet. Edit profile to say something.'], { color: 'text-muted' }),
-              },
-            },
+            condition: { $: MINE },
+            then: words(['Nothing about you yet. Edit profile to say something.'], { color: 'text-muted' }),
           },
         },
-        {
-          type: '$if',
-          props: {
-            condition: { $: `${p('location.city')} || ${p('location.country')}` },
-            then: {
-              type: 'Row',
-              props: { gap: 'tight', ay: 'center', color: 'text-muted' },
-              children: [
-                { type: 'we-icon', props: { name: 'map-pin', size: 'xs' } },
-                words([{ $: PLACE }], { fontSize: '100', color: 'text-muted' }),
-              ],
-            },
-          },
-        },
-      ],
+      },
     },
-  },
+    {
+      type: '$if',
+      props: {
+        condition: { $: `${p('location.city')} || ${p('location.country')}` },
+        then: {
+          type: 'Row',
+          props: { gap: 'tight', ay: 'center', color: 'text-muted' },
+          children: [
+            { type: 'we-icon', props: { name: 'map-pin', size: 'xs' } },
+            words([{ $: PLACE }], { fontSize: '100', color: 'text-muted' }),
+          ],
+        },
+      },
+    },
+  ],
 };
 
 /** A space as a card: its cover, its tile standing on the cover's edge, its name and your part in it. */
@@ -466,7 +301,7 @@ const spaceCard: SchemaNode = {
 const spacesSection: SchemaNode = {
   type: '$if',
   props: {
-    condition: { $: `(${MINE}) && count(${SPACES}) > 0 && !local.editingProfile` },
+    condition: { $: `(${MINE}) && count(${SPACES}) > 0` },
     then: {
       type: 'Column',
       props: { gap: 'related', width: '100%' },
@@ -546,85 +381,20 @@ const reachMe: SchemaNode = panelCard({
   ],
 });
 
-/** Editing yours: your picture, uploaded or your initials. */
-const photoCard: SchemaNode = panelCard({
-  children: [
-    sideHead('Photo'),
-    words(['Press your picture to change it.'], { fontSize: '100', color: 'text-muted' }),
-    {
-      type: '$if',
-      props: {
-        condition: { $: p('avatar') },
-        then: {
-          type: 'we-button',
-          props: {
-            variant: 'outline',
-            size: 'sm',
-            alignSelf: 'start',
-            onClick: { $invoke: 'identity.setOwnProfileImage', args: ['avatar', null] },
-          },
-          children: ['Use initials'],
-        },
-      },
-    },
-  ],
-});
-
 const side: SchemaNode = {
   type: 'Column',
   props: { gap: 'peers', flex: '1 1 16rem', minWidth: '0', maxWidth: '20rem' },
-  children: [
-    {
-      type: '$if',
-      props: {
-        condition: { $: EDITING },
-        then: photoCard,
-        else: {
-          type: 'Column',
-          props: { gap: 'peers', width: '100%' },
-          children: [{ type: '$if', props: { condition: { $: MINE }, then: whoSees } }, reachMe],
-        },
-      },
-    },
-  ],
+  children: [{ type: '$if', props: { condition: { $: MINE }, then: whoSees } }, reachMe],
 };
 
 // ─── The page ────────────────────────────────────────────────────────────────
 
-/** An "Editing your profile" tag over the cover, while it is. */
-const editingTag: SchemaNode = {
-  type: '$if',
-  props: {
-    condition: { $: EDITING },
-    then: {
-      type: 'Row',
-      props: { position: 'absolute', top: '200', width: '100%', ax: 'center', pointerEvents: 'none' },
-      children: [
-        {
-          type: 'Row',
-          props: { gap: 'related', ay: 'center', px: 'item', py: '150', r: 'pill', bg: 'overlay', color: 'text' },
-          children: [
-            { type: 'we-icon', props: { name: 'pencil-simple', size: 'xs' } },
-            words(['Editing your profile'], { fontSize: '100' }),
-          ],
-        },
-      ],
-    },
-  },
-};
-
 export const weProfileBody: SchemaNode = {
   type: 'Column',
   props: { width: '100%', minHeight: '100%', bg: 'page', ax: 'center', overflowY: 'auto' },
-  $localState: {
-    editingProfile: { type: 'boolean', initial: false },
-    draftFirst: { type: 'string', initial: '' },
-    draftLast: { type: 'string', initial: '' },
-    draftHandle: { type: 'string', initial: '' },
-    draftBio: { type: 'string', initial: '' },
-  },
+
   children: [
-    { type: 'Column', props: { position: 'relative', width: '100%' }, children: [cover, editingTag] },
+    { type: 'Column', props: { position: 'relative', width: '100%' }, children: [cover] },
     {
       type: 'Column',
       // Positioned, so the picture standing over the cover's lower edge is drawn above it.

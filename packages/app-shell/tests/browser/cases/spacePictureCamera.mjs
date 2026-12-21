@@ -1,39 +1,45 @@
 /**
- * A space's tile says it can be changed with a camera badge on its corner: the camera sits in the
- * middle of its disc, the veil under the pointer hides the letters rather than dimming them, a tile
- * with no picture goes straight to the picker, and one with a picture opens a menu of what to do.
+ * A space's tile says it can be changed by dimming to a camera under the pointer, with nothing on it
+ * at rest. The veil hides the letters rather than dimming them and keeps to the tile's rounded corners
+ * (a blurred veil drew as a dark square past them), a tile with no picture goes straight to the
+ * picker, and one with a picture opens a menu of what to do.
  */
-export const name = 'a space tile changes its picture from a camera badge and a menu';
-export const scenario = 'space:picture-badge';
+export const name = 'a space tile changes its picture from a camera under the pointer and a menu';
+export const scenario = 'space:picture-camera';
 export const widths = [1100];
 
 export async function check({ evaluate, hover, click, count, screenshot }) {
   const problems = [];
   await screenshot('rest', '[data-probe="empty"]');
 
-  // The glyph's own drawing, not its box, centred in the disc: within a pixel either way.
-  const off = await evaluate(() => {
-    const disc = document.querySelector('[data-probe="empty"] .editable-image__badge');
-    const svg = disc?.querySelector('we-icon')?.shadowRoot?.querySelector('svg');
-    if (!disc || !svg) return null;
-    const d = disc.getBoundingClientRect();
-    const g = svg.getBoundingClientRect();
-    return [g.left + g.width / 2 - (d.left + d.width / 2), g.top + g.height / 2 - (d.top + d.height / 2)];
+  // Nothing at rest: the old corner disc is gone, and the veil is out of sight.
+  const atRest = await evaluate(() => {
+    const el = document.querySelector('[data-probe="empty"] .editable-image__overlay--camera');
+    return el ? getComputedStyle(el).opacity : null;
   });
-  if (!off) problems.push('no camera badge on the tile');
-  else if (Math.abs(off[0]) > 1 || Math.abs(off[1]) > 1)
-    problems.push(`the camera sits ${off.map((n) => n.toFixed(1)).join(', ')}px off its disc's centre`);
+  if (atRest !== '0') problems.push(`the veil shows at rest: opacity ${atRest}`);
+  if ((await count('[data-probe="empty"] .editable-image__badge')) !== 0) problems.push('a disc on the tile at rest');
 
   await hover('[data-probe="empty"] .editable-image');
   await new Promise((r) => setTimeout(r, 400));
   await screenshot('hover', '[data-probe="empty"]');
   const veil = await evaluate(() => {
-    const el = document.querySelector('[data-probe="empty"] .editable-image__overlay--badge');
+    const el = document.querySelector('[data-probe="empty"] .editable-image__overlay--camera');
+    const tile = document.querySelector('[data-probe="empty"] .editable-image');
     const cs = el && getComputedStyle(el);
-    return cs ? { opacity: cs.opacity, blur: cs.backdropFilter } : null;
+    return cs && tile
+      ? {
+          opacity: cs.opacity,
+          blur: cs.backdropFilter,
+          radius: cs.borderTopLeftRadius,
+          tile: getComputedStyle(tile).borderTopLeftRadius,
+        }
+      : null;
   });
   if (!veil || veil.opacity !== '1' || !veil.blur.includes('blur'))
     problems.push(`the veil under the pointer does not hide the letters: ${JSON.stringify(veil)}`);
+  else if (veil.radius !== veil.tile || veil.radius === '0px')
+    problems.push(`the veil's corners (${veil.radius}) are not the tile's (${veil.tile})`);
 
   // No picture, no menu: nothing to adjust or remove.
   if ((await count('[data-probe="empty"] we-popover')) !== 0) problems.push('an empty tile offers a menu');

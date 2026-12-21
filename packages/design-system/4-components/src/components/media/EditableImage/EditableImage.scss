@@ -63,10 +63,9 @@
   pointer-events: none;
 }
 
-// ── The badge (`affordance: 'badge'`) ──────────────────────────────────────
-//
-// The picture is clipped here, inside the tile, rather than by the tile, so the camera disc can stand
-// over the tile's corner.
+// ── The camera (`affordance: 'camera'`) ──────────────────────────────────────
+
+// The picture and its veil, clipped together to the tile's corners.
 .editable-image__clip {
   position: absolute;
   inset: 0;
@@ -77,36 +76,13 @@
 }
 
 // Dim enough, and blurred, that what the tile shows (a space's letters) is gone under the camera
-// rather than showing through it beside the glyph.
-.editable-image__overlay--badge {
+// rather than showing through it beside the glyph. Rounded itself as well: a blurred backdrop is not
+// held by its parent's rounded clip in Chrome, and drew as a dark square past the corners.
+.editable-image__overlay--camera {
   position: absolute;
+  border-radius: inherit;
   display: flex;
   align-items: center;
   justify-content: center;
   backdrop-filter: blur(var(--we-space-150, 6px));
-}
-
-// A disc on the bottom corner, there at rest: it says the picture can be changed. Its glyph is
-// centred in the box the icon draws, which is the camera's body, not its bump, so it sits optically
-// in the middle.
-.editable-image__badge {
-  position: absolute;
-  right: calc(var(--we-space-100, 4px) * -1);
-  bottom: calc(var(--we-space-100, 4px) * -1);
-  width: 1.375rem;
-  height: 1.375rem;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 50%;
-  background: var(--we-role-surface-raised);
-  color: var(--we-role-text-muted);
-  box-shadow: 0 0 0 2px var(--we-role-surface);
-  pointer-events: none;
-  z-index: 1;
-}
-
-.editable-image--badge:hover .editable-image__badge,
-.editable-image--badge:focus-visible .editable-image__badge {
-  color: var(--we-role-text);
 }

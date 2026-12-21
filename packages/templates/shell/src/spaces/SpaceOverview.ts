@@ -71,7 +71,7 @@ const NO_COVER = 'seededCover(spaceSettings.currentSpace.id)';
 
 /**
  * The cover, and the picture standing on its lower edge. Whoever runs the space changes either by
- * pressing it: the cover says so on a chip, the picture under the pointer. Everyone else sees them.
+ * pressing it: each dims to a camera under the pointer. Everyone else sees them.
  */
 const pictures: SchemaNode[] = [
   {
@@ -89,7 +89,7 @@ const pictures: SchemaNode[] = [
           aspect: 4,
           r: '0',
           bgImage: { $: NO_COVER },
-          affordance: 'chip',
+          affordance: 'camera',
           editLabel: 'Change picture',
           uploadLabel: 'Add a cover',
           onImageChange: spaceImageChange('coverImage'),
@@ -129,8 +129,8 @@ const pictures: SchemaNode[] = [
               r: '650',
               bg: 'transparent',
               ring: '0 0 0 4px var(--we-role-surface)',
-              // A camera on the corner: "Add a picture" does not fit inside 64px. See `affordance`.
-              affordance: 'badge',
+              // The camera under the pointer: "Add a picture" does not fit inside 64px. See `affordance`.
+              affordance: 'camera',
               editLabel: 'Change the space picture',
               uploadLabel: 'Add a space picture',
               onImageChange: spaceImageChange('avatar'),

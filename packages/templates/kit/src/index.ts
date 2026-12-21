@@ -78,7 +78,7 @@ export type { AgentBylineOptions } from './we/agentByline.ts';
 export { installedList } from './we/installedList.ts';
 export type { InstalledListOptions } from './we/installedList.ts';
 export { RECORD_ROUTE_PATH, recordLink } from './we/recordLink.ts';
-export { profileEditor, profilePage } from './we/profile.ts';
+export { profileEditor, profileFields, profilePage } from './we/profile.ts';
 export { modelEditorModals } from './we/modelEditor.ts';
 export {
   ADDRESS_FLOW,
