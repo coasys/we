@@ -37,7 +37,7 @@ export const stepTone = (name: string, fallback: string) =>
   `(${stateNamed(name)} ? ${semanticTone(`${stateNamed(name)}.semantic`)} : (${fallback}))`;
 
 /** A stopped state (cancelled, withdrawn) is drawn hollow, with a dashed edge. */
-const stoppedOf = (name: string) => `${stateNamed(name)}.semantic == 'cancelled'`;
+export const stoppedOf = (name: string) => `${stateNamed(name)}.semantic == 'cancelled'`;
 
 /**
  * A state as a pill: a dot and its name, on its tone's tint. Hollow and dashed where it counts as

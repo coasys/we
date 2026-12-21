@@ -31,6 +31,7 @@ import {
   workflowPane,
 } from '@we/template-kit';
 
+import { openedFlow } from './flowOpen.ts';
 import { flowPath, SPACE_STATES, spaceStatePill, statesBox } from './flowParts.ts';
 import { onSpace } from './onSpace.ts';
 import { cardRow, foldCard, panelCard, words } from './panelParts.ts';
@@ -357,7 +358,7 @@ const flowCard: SchemaNode = flowBox([
         fontWeight: 'semibold',
         color: 'text',
         label: { $: "'Open ' + flow.label" },
-        onClick: LOCAL_FLOW.set({ $: 'flow.name' }),
+        onClick: [{ $setLocal: 'flowState', value: '' }, LOCAL_FLOW.set({ $: 'flow.name' })],
       },
       children: [{ $: 'flow.label' }],
     },
@@ -439,27 +440,51 @@ const tasksCard: SchemaNode = {
   },
 };
 
-/** The flows as boxes, or the one opened, with its editor, and the way back to them. */
+/** The flows as boxes, with the space's states above them. */
 const flowsCard: SchemaNode = panelCard({
   title: 'Flows',
   sub: 'The steps work moves through.',
   action: {
     type: '$if',
     props: {
-      condition: { $: `${CAN_EDIT_FLOWS} && !local.flow && !local.workflowEdit` },
+      condition: { $: CAN_EDIT_FLOWS },
       then: outlineAction('New', 'plus', { $setLocal: 'newWorkflowOpen', value: true }),
     },
   },
   children: [
     {
-      type: '$if',
-      props: {
-        condition: { $: 'local.flow || local.workflowEdit' },
-        then: {
-          type: 'Column',
-          props: { gap: 'peers', width: '100%', minWidth: '0' },
-          children: [
-            {
+      type: 'Column',
+      props: { gap: 'related', width: '100%' },
+      children: [
+        { type: '$if', props: { condition: { $: `count(${SPACE_STATES}) > 0` }, then: statesBox() } },
+        { type: '$each', props: { items: { $: FLOWS }, as: 'flow' }, children: [flowCard] },
+        tasksCard,
+        {
+          type: '$if',
+          props: {
+            condition: { $: `!count(${FLOWS}) && !(${HAS_TASKS})` },
+            then: nothingYet(
+              'No flows yet. A flow says what a record goes through — talked over, then agreed — and nothing can skip a step.',
+            ),
+          },
+        },
+      ],
+    },
+  ],
+});
+
+/** A flow opened, or being written: the panel to itself, as an opened record type has it. */
+const flowOpenCard: SchemaNode = panelCard({
+  children: [
+    {
+      type: 'Column',
+      props: { gap: 'peers', width: '100%', minWidth: '0' },
+      children: [
+        {
+          type: '$if',
+          props: {
+            condition: { $: 'local.workflowEdit' },
+            then: {
               type: 'we-button',
               props: {
                 variant: 'ghost',
@@ -469,30 +494,11 @@ const flowsCard: SchemaNode = panelCard({
               },
               children: [{ type: 'we-icon', props: { name: 'arrow-left', size: 'xs' } }, 'All flows'],
             },
-            workflowPane(LOCAL_FLOW),
-          ],
+          },
         },
-        else: {
-          type: 'Column',
-          props: { gap: 'related', width: '100%' },
-          children: [
-            { type: '$if', props: { condition: { $: `count(${SPACE_STATES}) > 0` }, then: statesBox() } },
-            { type: '$each', props: { items: { $: FLOWS }, as: 'flow' }, children: [flowCard] },
-            tasksCard,
-            {
-              type: '$if',
-              props: {
-                condition: { $: `!count(${FLOWS}) && !(${HAS_TASKS})` },
-                then: nothingYet(
-                  'No flows yet. A flow says what a record goes through — talked over, then agreed — and nothing can skip a step.',
-                ),
-              },
-            },
-          ],
-        },
-      },
+        workflowPane(LOCAL_FLOW, undefined, openedFlow()),
+      ],
     },
-    ...workflowModals,
   ],
 });
 
@@ -785,6 +791,8 @@ const HOW_QUERIES = {
   howConnectionKinds: { entity: 'RelationshipType', order: { createdAt: 'asc' }, subscribe: true },
 };
 
+const { flow: _opened, ...FLOWS_OF_AREA } = FLOWS_LOCALS;
+
 /** The How it works area. Draw it inside the panel's `space` row. */
 export const spaceHowSection: SchemaNode = {
   type: '$if',
@@ -795,7 +803,8 @@ export const spaceHowSection: SchemaNode = {
       props: { gap: 'peers', width: '100%' },
       $queries: HOW_QUERIES,
       $localState: {
-        ...FLOWS_LOCALS,
+        // The opened flow is the panel's (`spacePanelBody`), so widening keeps it.
+        ...FLOWS_OF_AREA,
         howPickerOpen: { type: 'boolean', initial: false },
         flowFork: { type: 'string', initial: '' },
         howTech: { type: 'boolean', initial: false },
@@ -806,7 +815,29 @@ export const spaceHowSection: SchemaNode = {
         createInvolvementTypeOpen: { type: 'boolean', initial: false },
         editInvolvementTypeSlug: { type: 'string', initial: '' },
       },
-      children: [intro, recordTypesCard, flowsCard, takingPartCard, reactionsCard, topicsCard, technicalDetails],
+      children: [
+        {
+          type: '$if',
+          props: {
+            condition: { $: 'local.flow || local.workflowEdit' },
+            then: flowOpenCard,
+            else: {
+              type: 'Column',
+              props: { gap: 'peers', width: '100%' },
+              children: [
+                intro,
+                recordTypesCard,
+                flowsCard,
+                takingPartCard,
+                reactionsCard,
+                topicsCard,
+                technicalDetails,
+              ],
+            },
+          },
+        },
+        ...workflowModals,
+      ],
     },
     else: openSpaceFirst,
   },

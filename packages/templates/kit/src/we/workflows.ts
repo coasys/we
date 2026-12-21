@@ -814,6 +814,97 @@ const recordRow = (f: FlowChoice, open = false): SchemaNode => ({
 
 // ─── The open workflow ─────────────────────────────────────────────────────────────
 
+/**
+ * What can be done to the shown workflow, as buttons for its header: edit it, archive or bring it
+ * back, delete it while nothing is going through it — and for the task states', where they are edited.
+ */
+export const workflowActions = (f: FlowChoice): SchemaNode[] => [
+  {
+    type: '$if',
+    props: {
+      // The task states are written in the host's space settings, where it has them (`shell`).
+      condition: { $: `shell && (${taskFlowShown(f)})` },
+      then: {
+        type: 'we-button',
+        props: {
+          size: 'sm',
+          variant: 'soft',
+          onClick: { $invoke: 'shell.openSpaceSettings', args: ['vocabulary'] },
+        },
+        children: [text('Edit in Task states')],
+      },
+    },
+  },
+  {
+    type: '$if',
+    props: {
+      condition: { $: `${CAN_EDIT} && !(${taskFlowShown(f)})` },
+      then: {
+        type: 'Row',
+        props: { gap: 'related' },
+        children: [
+          {
+            type: '$if',
+            props: {
+              // Only one that reads back as lanes is written as lanes.
+              condition: { $: `${shown(f)}.editable && ${shownLanes(f)}.fits` },
+              then: {
+                type: 'we-button',
+                props: {
+                  size: 'sm',
+                  variant: 'soft',
+                  onClick: {
+                    $setLocal: 'workflowEdit',
+                    value: { $: `workflowDraftOpen({ definition: ${shown(f)}.definition })` },
+                  },
+                },
+                children: [text('Edit')],
+              },
+            },
+          },
+          {
+            type: 'we-button',
+            props: {
+              size: 'sm',
+              variant: 'ghost',
+              onClick: {
+                $invoke: 'ops.core.setWorkflowArchived',
+                args: [
+                  {
+                    $: `{ space: spaceSettings.currentSpace.id, workflow: ${f.read}, archived: !${shown(f)}.archived }`,
+                  },
+                ],
+              },
+            },
+            children: [text({ $: `${shown(f)}.archived ? 'Bring back' : 'Archive'` })],
+          },
+          {
+            type: '$if',
+            props: {
+              // Only once the records are read: before then the count is 0 for every workflow,
+              // and Delete showed for a moment on one that had records.
+              condition: { $: `answered(${shown(f)}.recordsStatus) && !count(${shown(f)}.records)` },
+              then: {
+                type: 'we-button',
+                props: {
+                  size: 'sm',
+                  variant: 'ghost',
+                  onClick: {
+                    $invoke: 'workflows.remove',
+                    args: [{ $: f.read }],
+                    onSuccess: [f.set('')],
+                  },
+                },
+                children: [text('Delete')],
+              },
+            },
+          },
+        ],
+      },
+    },
+  },
+];
+
 const openHeader = (f: FlowChoice): SchemaNode => ({
   type: 'Column',
   props: { gap: 'related' },
@@ -825,90 +916,7 @@ const openHeader = (f: FlowChoice): SchemaNode => ({
         text({ $: `${shown(f)}.label` }, { variant: 'heading-sm' }),
         { type: '$if', props: { condition: { $: `${shown(f)}.archived` }, then: chip('Archived') } },
         { type: 'Row', props: { flex: '1' } },
-        {
-          type: '$if',
-          props: {
-            // The task states are written in the host's space settings, where it has them (`shell`).
-            condition: { $: `shell && (${taskFlowShown(f)})` },
-            then: {
-              type: 'we-button',
-              props: {
-                size: 'sm',
-                variant: 'soft',
-                onClick: { $invoke: 'shell.openSpaceSettings', args: ['vocabulary'] },
-              },
-              children: [text('Edit in Task states')],
-            },
-          },
-        },
-        {
-          type: '$if',
-          props: {
-            condition: { $: `${CAN_EDIT} && !(${taskFlowShown(f)})` },
-            then: {
-              type: 'Row',
-              props: { gap: 'related' },
-              children: [
-                {
-                  type: '$if',
-                  props: {
-                    // Only one that reads back as lanes is written as lanes.
-                    condition: { $: `${shown(f)}.editable && ${shownLanes(f)}.fits` },
-                    then: {
-                      type: 'we-button',
-                      props: {
-                        size: 'sm',
-                        variant: 'soft',
-                        onClick: {
-                          $setLocal: 'workflowEdit',
-                          value: { $: `workflowDraftOpen({ definition: ${shown(f)}.definition })` },
-                        },
-                      },
-                      children: [text('Edit')],
-                    },
-                  },
-                },
-                {
-                  type: 'we-button',
-                  props: {
-                    size: 'sm',
-                    variant: 'ghost',
-                    onClick: {
-                      $invoke: 'ops.core.setWorkflowArchived',
-                      args: [
-                        {
-                          $: `{ space: spaceSettings.currentSpace.id, workflow: ${f.read}, archived: !${shown(f)}.archived }`,
-                        },
-                      ],
-                    },
-                  },
-                  children: [text({ $: `${shown(f)}.archived ? 'Bring back' : 'Archive'` })],
-                },
-                {
-                  type: '$if',
-                  props: {
-                    // Only once the records are read: before then the count is 0 for every workflow,
-                    // and Delete showed for a moment on one that had records.
-                    condition: { $: `answered(${shown(f)}.recordsStatus) && !count(${shown(f)}.records)` },
-                    then: {
-                      type: 'we-button',
-                      props: {
-                        size: 'sm',
-                        variant: 'ghost',
-                        onClick: {
-                          $invoke: 'workflows.remove',
-                          args: [{ $: f.read }],
-                          onSuccess: [f.set('')],
-                        },
-                      },
-                      children: [text('Delete')],
-                    },
-                  },
-                },
-              ],
-            },
-          },
-        },
+        ...workflowActions(f),
       ],
     },
     {
@@ -981,6 +989,47 @@ const workflowGraph = (f: FlowChoice): SchemaNode => ({
   ],
 });
 
+/** The records going through the shown workflow, newest first, or what to do to start one. */
+export const workflowInUse = (f: FlowChoice): SchemaNode[] => [
+  {
+    type: 'Row',
+    props: { gap: 'related', ay: 'center', wrap: true },
+    children: [
+      text('In use', { variant: 'label' }),
+      chip({ $: `count(${shown(f)}.records)` }),
+      {
+        type: '$if',
+        props: {
+          condition: { $: `count(${shown(f)}.records) > 1` },
+          then: text('Newest first', { variant: 'footnote', color: 'text-faint' }),
+        },
+      },
+    ],
+  },
+  {
+    type: '$if',
+    props: {
+      condition: { $: `count(${shown(f)}.records)` },
+      then: {
+        type: 'Column',
+        props: { gap: 'related' },
+        children: [
+          { type: '$each', props: { items: { $: `${shown(f)}.records` }, as: 'rec' }, children: [recordRow(f)] },
+        ],
+      },
+      else: text(
+        {
+          $: `${taskFlowShown(f)} ? 'Tasks join this flow the first time somebody moves them on the board.' : 'Nothing yet. Start this flow on a record from its inspector.'`,
+        },
+        {
+          variant: 'footnote',
+          color: 'text-faint',
+        },
+      ),
+    },
+  },
+];
+
 const openWorkflow = (f: FlowChoice): SchemaNode => ({
   type: 'Column',
   props: { gap: 'region', width: '100%' },
@@ -1024,43 +1073,7 @@ const openWorkflow = (f: FlowChoice): SchemaNode => ({
       },
     },
     { type: 'we-divider' },
-    {
-      type: 'Row',
-      props: { gap: 'related', ay: 'center', wrap: true },
-      children: [
-        text('In use', { variant: 'label' }),
-        chip({ $: `count(${shown(f)}.records)` }),
-        {
-          type: '$if',
-          props: {
-            condition: { $: `count(${shown(f)}.records) > 1` },
-            then: text('Newest first', { variant: 'footnote', color: 'text-faint' }),
-          },
-        },
-      ],
-    },
-    {
-      type: '$if',
-      props: {
-        condition: { $: `count(${shown(f)}.records)` },
-        then: {
-          type: 'Column',
-          props: { gap: 'related' },
-          children: [
-            { type: '$each', props: { items: { $: `${shown(f)}.records` }, as: 'rec' }, children: [recordRow(f)] },
-          ],
-        },
-        else: text(
-          {
-            $: `${taskFlowShown(f)} ? 'Tasks join this flow the first time somebody moves them on the board.' : 'Nothing yet. Start this flow on a record from its inspector.'`,
-          },
-          {
-            variant: 'footnote',
-            color: 'text-faint',
-          },
-        ),
-      },
-    },
+    ...workflowInUse(f),
   ],
 });
 
@@ -1654,11 +1667,12 @@ const workflowList = (f: FlowChoice): SchemaNode => ({
 
 /**
  * The draft being written, or the record of the workflow `f` names that the address names (`card`), or
- * that workflow, or `otherwise` when there is none of them. The editor
+ * that workflow — drawn as `open` where the host draws it its own way, else as lanes — or `otherwise`
+ * when there is none of them. The editor
  * of one workflow, shared by the Workflows page and the Social DNA page: mount `workflowModals` beside
  * it, on a node declaring `FLOWS_LOCALS`.
  */
-export function workflowPane(f: FlowChoice, otherwise?: SchemaNode): SchemaNode {
+export function workflowPane(f: FlowChoice, otherwise?: SchemaNode, open?: SchemaNode): SchemaNode {
   return {
     type: '$if',
     props: {
@@ -1678,7 +1692,7 @@ export function workflowPane(f: FlowChoice, otherwise?: SchemaNode): SchemaNode 
                 props: { items: { $: OPEN_RECORD(f) }, as: 'rec' },
                 children: [recordRow(f, true)],
               },
-              else: openWorkflow(f),
+              else: open ?? openWorkflow(f),
             },
           },
           ...(otherwise ? { else: otherwise } : {}),
