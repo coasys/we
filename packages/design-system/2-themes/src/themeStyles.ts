@@ -56,6 +56,7 @@ import { clearRoleScope, writeRoleScope } from './roleScope';
 import { fetchesRemotely } from './sanitiseCss';
 import { isImageList, TEXTURE_ATTRIBUTE, TEXTURE_VARS, textureVars } from './texture';
 import { type DirectSetting, SETTING_DEFAULTS, THEME_SETTING_VARIABLES, writeThemeSettings } from './themeSettings';
+import { washRoles } from './tints';
 
 /**
  * The chroma taper at step 500, as CSS rather than as a number computed here.
@@ -421,6 +422,8 @@ export function themeParametersToStyle(
   // Role defaults first, so an explicit pin below overwrites its own default rather than sitting
   // beside it. See ROLE_DEFAULT_VARS for why they are re-declared at all.
   const style: Record<string, string> = { ...ROLE_DEFAULT_VARS };
+  // A theme drawn with washed tints: every family's, as defaults, so its pins below still win.
+  for (const [name, value] of Object.entries(washRoles(theme))) style[roleVar(name as ThemeRole)] = value;
   const hasNamedTheme = !!theme.themeName;
 
   /*
@@ -1227,6 +1230,18 @@ export function deriveLegible(fg: Rgba, bg: Rgba, minimum: number, wcagMinimum: 
 // Exported so the contrast suite can assert it is *covered* — every foreground corrected here has
 // to be measured by a pair there, or the correction could stop working and nothing would say so.
 // That check found `textFaint` and `accentText` unasserted the first time it ran.
+/**
+ * A background as text sees it: a translucent one (a family's tint as a wash of its fill) is whatever
+ * shows through it, and a tint is drawn on a card, so it is composited over `card` as the browser
+ * would. Measured as it stood, a 16% wash reads as the solid hue under it, and the text "corrected"
+ * against that comes out dark on a dark card.
+ */
+export function overCard(colour: Rgba, card: Rgba | undefined): Rgba {
+  if (colour.a >= 1 || !card) return colour;
+  const mix = (top: number, under: number) => top * colour.a + under * (1 - colour.a);
+  return { r: mix(colour.r, card.r), g: mix(colour.g, card.g), b: mix(colour.b, card.b), a: 1 };
+}
+
 export const LEGIBLE_FOREGROUNDS: { fg: ThemeRole; on: ThemeRole[]; level: ContrastLevel }[] = [
   { fg: 'textMuted', on: ['surface'], level: 'body' },
   { fg: 'textFaint', on: ['surface'], level: 'ui' },
@@ -1483,7 +1498,11 @@ export function deriveRoleVars(
     // A pin is the author overruling the derivation, which they are entitled to do.
     if (theme.roles?.[fg] !== undefined) continue;
     const text = resolved.get(fg);
-    const backgrounds = on.map((role) => resolved.get(role)).filter((c): c is Rgba => !!c);
+    const card = resolved.get('surface');
+    const backgrounds = on
+      .map((role) => resolved.get(role))
+      .filter((c): c is Rgba => !!c)
+      .map((c) => overCard(c, card));
     if (!text || !backgrounds.length) continue;
     /*
       The worst background wins, the same rule the fills use.
