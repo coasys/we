@@ -11,39 +11,14 @@
  * hue swapped, so it follows polarity, saturation and chroma exactly as `accent-soft` does.
  */
 
-/**
- * How many hues a generated colour may take, evenly spaced around the wheel.
- *
- * A *palette* rather than the whole circle, and that is the load-bearing decision. Hashing straight
- * to 0–359 reads as more choice and gives less: twelve random uuids put their closest pair **three
- * degrees** apart — measured — which at these chromas is one colour, and two things looking almost
- * the same reads as a rendering fault rather than as a coincidence. Quantising trades uniqueness for
- * separation. Two identities can now share a colour outright, which is honest and legible, and no two
- * can be nearly the same.
- *
- * Twelve because 30° is comfortably apart at the low chroma these fills carry, and because the
- * letters or the name are the identifier anyway — the colour is a second cue, not the first.
- */
-const HUE_STEPS = 12;
+import { seededHue } from '@we/design-utils';
 
-/**
- * A hue, from whatever identifies this thing.
- *
- * FNV-1a, because the requirements are "same input, same colour, everywhere, for ever" and "spread
- * evenly across the buckets" — not cryptographic strength. Eight lines, no dependency, and the same
- * answer in every browser and in a test.
- *
- * The point of a *hue* rather than a colour is that everything else stays the theme's. See
- * {@link seededFill}.
- */
-export function seededHue(seed: string): number {
-  let h = 0x811c9dc5;
-  for (let i = 0; i < seed.length; i++) {
-    h ^= seed.charCodeAt(i);
-    h = Math.imul(h, 0x01000193);
-  }
-  return (Math.abs(h) % HUE_STEPS) * (360 / HUE_STEPS);
-}
+/*
+  The hue itself, and the space's generated cover, live in `@we/design-utils` (`seeded.ts`): a
+  template draws the cover through the renderer, which cannot reach this package, and the tile here
+  and the cover there must agree on a space's hue. Re-exported so this stays the place to read.
+*/
+export { seededCover, seededHue } from '@we/design-utils';
 
 /** One step of the theme's own ramp at an arbitrary hue — the expression `--we-color-*` is built from. */
 function rampStep(lightness: string, hue: number): string {

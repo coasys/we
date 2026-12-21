@@ -1,6 +1,6 @@
 /**
  * The renderer's own functions: the form-state readers — `error()`, `valid()`, `touched()`,
- * `formValid()` — `answered()`, `formatJson()`, `themeSides()` and `spanningForest()`, registered into the expression library by every
+ * `formValid()` — `answered()`, `formatJson()`, `themeSides()`, `seededCover()` and `spanningForest()`, registered into the expression library by every
  * renderer.
  *
  * They are not the expression language's core. The form readers answer the renderer's form state,
@@ -16,6 +16,7 @@
  * that need the readers — the handlers that write the same state, and the validator that checks
  * calls against the registry — each call `defineRendererFunctions()`, and the second call is a no-op.
  */
+import { seededCover } from '@we/design-utils';
 import { defineFunction } from '@we/expressions';
 import type { ThemeOverrides } from '@we/themes/presets';
 // Not from `presets`, which would bring every preset (the showcase ones named after products) into each build.
@@ -138,6 +139,15 @@ export function defineRendererFunctions(): void {
     doc: "A two-sided theme's sides, each as a theme of its own: { light, dark }, each the theme as worn on that side whichever side the person wears, for drawing both at once (a card cut between them). A theme that states one side has two, its base being the other. The theme as stored text or as parameters. A theme that states neither side, or anything that is not a theme: {}.",
     example: 'themeSides(theme.overrides).dark ? themeSides(theme.overrides).light : theme.overrides',
     impl: ([theme]) => sidesOf(theme),
+  });
+
+  defineFunction({
+    name: 'seededCover',
+    category: 'display',
+    params: ['seed'],
+    doc: "A cover drawn from an id, for something that has not chosen one: two soft glows over a deep wash in the hue its tile wears (the same twelve hues `we-avatar` draws from an id) and the hue a quarter-turn on, placed by the id. The same everywhere, for ever; it keeps its lightness in light and dark themes and follows the theme's saturation. A CSS background, for `bgImage`. Anything but text: ''.",
+    example: 'space.coverImage ? space.coverImage : seededCover(space.id)',
+    impl: ([seed]) => (typeof seed === 'string' && seed ? seededCover(seed) : ''),
   });
 
   defineFunction({

@@ -66,8 +66,8 @@ const spaceTile: SchemaNode = {
   },
 };
 
-/** A quiet ground for a space with no cover: the card's own surfaces, not a colour nobody chose. */
-const NO_COVER = 'linear-gradient(135deg, surface-raised, surface-sunken)';
+/** A space with no cover wears one drawn from its id, in its tile's hue. See `seededCover`. */
+const NO_COVER = 'seededCover(spaceSettings.currentSpace.id)';
 
 /**
  * The cover, and the picture standing on its lower edge. Whoever runs the space changes either by
@@ -88,7 +88,7 @@ const pictures: SchemaNode[] = [
           height: '96px',
           aspect: 4,
           r: '0',
-          bgImage: NO_COVER,
+          bgImage: { $: NO_COVER },
           affordance: 'chip',
           editLabel: 'Change picture',
           uploadLabel: 'Add a cover',
@@ -100,7 +100,7 @@ const pictures: SchemaNode[] = [
         props: {
           height: '96px',
           bgImage: {
-            $: `spaceSettings.currentSpace.coverImage ? spaceSettings.currentSpace.coverImage : '${NO_COVER}'`,
+            $: `spaceSettings.currentSpace.coverImage ? spaceSettings.currentSpace.coverImage : ${NO_COVER}`,
           },
           bgFit: 'cover',
         },

@@ -482,9 +482,9 @@ const hero: SchemaNode = {
       type: 'Column',
       props: {
         height: '74px',
-        // Its cover; without one, a quiet band of the card's own ground rather than a colour nobody chose.
+        // Its cover; without one, a cover drawn from its id in its tile's hue (`seededCover`).
         bgImage: {
-          $: "spaceSettings.currentSpace.coverImage ? spaceSettings.currentSpace.coverImage : 'linear-gradient(135deg, surface-raised, surface-sunken)'",
+          $: 'spaceSettings.currentSpace.coverImage ? spaceSettings.currentSpace.coverImage : seededCover(spaceSettings.currentSpace.id)',
         },
         bgFit: 'cover',
       },
