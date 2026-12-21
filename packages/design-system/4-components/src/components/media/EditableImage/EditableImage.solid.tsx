@@ -79,7 +79,8 @@ export function EditableImage(allProps: EditableImageProps) {
   /** What the hover overlay says, and what its icon promises. */
   const label = () => (props.src ? (props.editLabel ?? 'Edit image') : (props.uploadLabel ?? 'Upload image'));
   const chip = () => props.affordance === 'chip';
-  const camera = () => props.affordance === 'camera';
+  // `badge` is the camera's earlier name; it draws the same.
+  const camera = () => props.affordance === 'camera' || props.affordance === 'badge';
 
   /*
     A wide crop zone needs a wide sheet, so the aspect picks the modal's size.

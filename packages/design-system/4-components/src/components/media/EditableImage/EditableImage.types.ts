@@ -70,8 +70,11 @@ export interface EditableImageProps extends Partial<DesignSystemProps> {
    * words to fit. With a picture, pressing opens a menu: upload another, adjust this one (the crop step
    * on the picture there), and remove it when `onImageRemove` is given. Without one, pressing goes
    * straight to the picker.
+   *
+   * `badge`: the camera's earlier name, drawn the same. Write `camera`; the catalog keeps a value it
+   * has published until it can deprecate one.
    */
-  affordance?: 'overlay' | 'chip' | 'camera';
+  affordance?: 'overlay' | 'chip' | 'camera' | 'badge';
   /** The menu's words, with `affordance: 'camera'`. Defaults: "Upload a picture", "Adjust this one", "Remove picture". */
   menuLabels?: { upload?: string; adjust?: string; remove?: string };
   /** Additional CSS class */
