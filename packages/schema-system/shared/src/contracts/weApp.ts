@@ -127,9 +127,14 @@ export const WE_APP_CONTRACTS: readonly WeAppContract[] = [
     'The spaces this person holds and the ones WE keeps for itself: making, joining, sharing and removing one, its status and log.',
   ),
   contract(
-    'inbox',
-    'Inbox',
+    'activity',
+    'Activity',
     'What happened to this person across the spaces they are in: answers, mentions and who is coming to their events, and how far they have read.',
+  ),
+  contract(
+    'messages',
+    'Messages',
+    'Conversations with people outside any space: the list, requests from people this person shares no space with, one conversation open, and saying, changing, taking back and reacting to its lines.',
   ),
   contract(
     'policy',

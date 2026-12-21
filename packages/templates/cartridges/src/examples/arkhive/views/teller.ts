@@ -36,7 +36,7 @@ const heading = (text: string, link?: { label: string; onClick: SchemaProp[] }):
           {
             type: 'we-button',
             props: { variant: 'bare', onClick: link.onClick },
-            children: [pencil([link.label], { tag: 'span', textDecoration: 'underline', fontSize: '15px' })],
+            children: [pencil([link.label], { tag: 'span', textDecoration: 'underline', fontSize: '250' })],
           } as SchemaNode,
         ]
       : []),
@@ -54,14 +54,14 @@ const row = (title: unknown[], meta: unknown[], right: SchemaNode, onClick: Sche
       children: [
         {
           type: 'Column',
-          props: { gap: '4px', flex: '1 1 0', minWidth: '0' },
+          props: { gap: '100', flex: '1 1 0', minWidth: '0' },
           children: [
             {
               type: 'we-text',
-              props: { fontSize: '16px', fontWeight: '700' },
+              props: { fontSize: '300', fontWeight: '700' },
               children: title as SchemaNode['children'],
             },
-            pencil(meta, { fontSize: '14px' }),
+            pencil(meta, { fontSize: '200' }),
           ],
         },
         right,
@@ -86,7 +86,7 @@ const list = (items: string, as: string, draw: (x: string) => SchemaNode, empty:
             type: '$if',
             props: {
               condition: { $: `count(${items}) == 0` },
-              then: pencil([empty], { fontSize: '16px', lineHeight: '1.55' }),
+              then: pencil([empty], { fontSize: '300', lineHeight: '1.55' }),
             },
           } as SchemaNode,
         ]
@@ -104,11 +104,11 @@ const page: SchemaNode = {
       children: [
         {
           type: 'we-text',
-          props: { variant: 'heading-xl', tag: 'h1', fontSize: '40px', fontStretch: '118%' },
+          props: { variant: 'heading-xl', tag: 'h1', fontSize: '800', fontStretch: '118%' },
           children: ['Teller'],
         },
         pencil(['Review what is offered to the tale, look at what came in on trust, ask, and look after its cards.'], {
-          fontSize: '16px',
+          fontSize: '300',
           maxWidth: '25rem',
           lineHeight: '1.55',
         }),
@@ -119,7 +119,7 @@ const page: SchemaNode = {
       [
         'Stands at the foot of the tale, for everyone, signed in or not. Say what it is in a paragraph or two: what is being gathered, over what span, and why.',
       ],
-      { fontSize: '16px', lineHeight: '1.55' },
+      { fontSize: '300', lineHeight: '1.55' },
     ),
     {
       type: 'we-textarea',
@@ -194,16 +194,16 @@ const page: SchemaNode = {
       type: '$if',
       props: {
         condition: { $: `count(${OFFERED}) + count(${EDITS}) == 0` },
-        then: pencil(['Nothing is waiting: everything offered has been taken in or returned.'], { fontSize: '16px' }),
+        then: pencil(['Nothing is waiting: everything offered has been taken in or returned.'], { fontSize: '300' }),
       },
     },
     heading('Cards earned by tending'),
     pencil(
       ['The box is empty. Make more cards, print them, sticker them, and mark them as reward stock on their own page.'],
-      { fontSize: '16px', lineHeight: '1.55' },
+      { fontSize: '300', lineHeight: '1.55' },
     ),
     heading('Came in on trust'),
-    pencil(['Nothing has come in on a card’s trust yet.'], { fontSize: '16px', lineHeight: '1.55' }),
+    pencil(['Nothing has come in on a card’s trust yet.'], { fontSize: '300', lineHeight: '1.55' }),
     heading('Asking now', { label: 'Ask something', onClick: goTo('~/record') }),
     list(
       ASKING,
@@ -273,14 +273,14 @@ export const tellerView: TemplateSchema & { id: string } = {
         {
           type: 'we-button',
           props: { variant: 'bare', onClick: goTo('~/mine'), alignSelf: 'start' },
-          children: [pencil(['‹ Mine'], { tag: 'span', fontSize: '17px', fontWeight: '700' })],
+          children: [pencil(['‹ Mine'], { tag: 'span', fontSize: '350', fontWeight: '700' })],
         },
         {
           type: '$if',
           props: {
             condition: { $: IS_TELLER },
             then: page,
-            else: pencil(['This page is for the tale’s tellers.'], { fontSize: '17px', pt: '500' }),
+            else: pencil(['This page is for the tale’s tellers.'], { fontSize: '350', pt: '500' }),
           },
         },
       ],

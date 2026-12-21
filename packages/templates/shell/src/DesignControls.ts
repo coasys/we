@@ -82,11 +82,16 @@ function section(label: SchemaProp, rows: SchemaProp, body: SchemaNode): SchemaN
       condition: expr`count(${rows})`,
       then: {
         type: 'Column',
-        props: { gap: '100' },
+        props: { gap: 'tight' },
         children: [
           {
             type: 'we-text',
-            props: { variant: 'footnote', color: 'text-faint', px: '200', pt: '200' },
+            props: {
+              variant: 'footnote',
+              color: 'text-faint',
+              px: '200',
+              /* pinned: no family: section label inset above a list */ pt: '200',
+            },
             children: [label],
           },
           body,
@@ -114,12 +119,12 @@ function destinationToggle(): SchemaNode {
 
   return {
     type: 'Column',
-    props: { gap: '100' },
+    props: { gap: 'tight' },
     children: [
       { type: 'we-text', props: { variant: 'footnote', color: 'text-muted' }, children: ['Save to'] },
       {
         type: 'Row',
-        props: { gap: '200' },
+        props: { gap: 'related' },
         children: [option('personal', 'Mine'), option('space', 'This space')],
       },
     ],
@@ -178,7 +183,7 @@ function nameDialog(opts: {
           { type: '$if', props: { condition: opts.showDestination, then: destinationToggle() } },
           {
             type: 'Row',
-            props: { ax: 'end', gap: '200' },
+            props: { ax: 'end', gap: 'related' },
             children: [
               {
                 type: 'we-button',
@@ -298,11 +303,16 @@ function layoutsSection(): SchemaNode {
       condition: { $: 'count(layoutStore.layoutNames) || layout.layoutDirty' },
       then: {
         type: 'Column',
-        props: { gap: '100' },
+        props: { gap: 'tight' },
         children: [
           {
             type: 'we-text',
-            props: { variant: 'footnote', color: 'text-faint', px: '200', pt: '200' },
+            props: {
+              variant: 'footnote',
+              color: 'text-faint',
+              px: '200',
+              /* pinned: no family: section label inset above a list */ pt: '200',
+            },
             children: ['Layouts'],
           },
           {
@@ -331,7 +341,7 @@ function layoutsSection(): SchemaNode {
               size: 'sm',
               width: '100%',
               ax: 'start',
-              gap: '200',
+              gap: 'related',
               onClick: { $setLocal: 'saveLayoutOpen', value: true },
             },
             children: [
@@ -361,7 +371,7 @@ function layoutsSection(): SchemaNode {
                   size: 'sm',
                   width: '100%',
                   ax: 'start',
-                  gap: '200',
+                  gap: 'related',
                   onClick: [{ $invoke: 'layoutStore.saveArrangementAsTemplate' }, closeTemplatePicker],
                 },
                 children: [
@@ -393,7 +403,7 @@ function saveLayoutDialog(): SchemaNode {
           field({ name: 'layoutName', label: 'Name', placeholder: 'Recording, reviewing, …' }),
           {
             type: 'Row',
-            props: { ax: 'end', gap: '200' },
+            props: { ax: 'end', gap: 'related' },
             children: [
               { type: 'we-button', props: { size: 'sm', variant: 'ghost', onClick: close }, children: ['Cancel'] },
               {
@@ -461,7 +471,7 @@ export function templatePicker(): SchemaNode {
             variant: 'ghost',
             width: '100%',
             ax: 'start',
-            gap: '200',
+            gap: 'related',
             onClick: [{ $invoke: 'shell.startFresh' }, closeTemplatePicker],
           },
           children: [
@@ -538,7 +548,7 @@ export function themePicker(): SchemaNode {
         searchPlaceholder: 'Search themes…',
         body: {
           type: 'Column',
-          props: { gap: '100' },
+          props: { gap: 'tight' },
           children: [
             themeSection('Space themes', 'appearance.spaceThemes'),
             themeSection('My themes', 'appearance.installedThemes'),
@@ -564,7 +574,7 @@ export function themePicker(): SchemaNode {
             */
             {
               type: 'Row',
-              props: { gap: '200', ay: 'center', px: '200' },
+              props: { gap: 'related', ay: 'center', px: '200' },
               children: [
                 {
                   type: 'we-form-field',
@@ -602,7 +612,7 @@ export function themePicker(): SchemaNode {
         },
         footer: {
           type: 'Column',
-          props: { gap: '200' },
+          props: { gap: 'related' },
           children: [
             {
               type: 'we-button',
@@ -610,7 +620,7 @@ export function themePicker(): SchemaNode {
                 variant: 'ghost',
                 width: '100%',
                 ax: 'start',
-                gap: '200',
+                gap: 'related',
                 onClick: [{ $invoke: 'shell.startThemeFork' }, closeThemePicker],
               },
               children: [
@@ -621,7 +631,7 @@ export function themePicker(): SchemaNode {
             { type: 'we-divider' },
             {
               type: 'Row',
-              props: { ay: 'center', ax: 'between', gap: '300', px: '200', pb: '100' },
+              props: { ay: 'center', ax: 'between', gap: 'peers', px: '200', pb: '100' },
               children: [
                 {
                   type: 'Column',

@@ -397,7 +397,8 @@ How the bundled executor is set up:
   [ad4m-and-deploys.md](../contributing/ad4m-and-deploys.md#the-executor-you-run-locally)).
 - `repoPath` — an ad4m source checkout, needed by the Tauri build only. `pnpm validate:seed` warns when
   it is not there.
-- `linkServerUrl` — the server a new shared space syncs through, offered before AD4M's own. Every member
+- `linkServerUrl` — the server a new shared space syncs through, offered first, then the server the executor reports for its universe; with neither, the
+  link language's built-in server for its universe is used. Every member
   must be able to reach it. Run it with `AUTO_ADMIT=true`, or only the space's creator gets in.
 - `ai`, `perspectives`, `languages`, `executor` — optional executor-side setup.
 

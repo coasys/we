@@ -155,6 +155,26 @@ export function signInBag(): Stores | null {
 }
 
 /*
+  The bag the app in use is drawn with, for its own pieces drawn outside the app's tree — its space
+  panel, in the space-settings dock (`SpacePanel.tsx`). Lent as an accessor, because the provider
+  rebuilds the bag when what the app was granted changes.
+*/
+let app: (() => Stores) | null = null;
+
+/** Publish the app's bag. Returns the take-back. */
+export function provideAppBag(bag: () => Stores): () => void {
+  app = bag;
+  return () => {
+    if (app === bag) app = null;
+  };
+}
+
+/** The app's bag, or `null` before the provider has built one. */
+export function appBag(): Stores | null {
+  return app?.() ?? null;
+}
+
+/*
   The bag WE's own built-in sections and templates are drawn with where they hold more than the space
   tier — see `builtInGrants.ts`. The Cards and Globe sections are drawn inside a template's routes, so
   `GrantedView` takes this one from here, the way a panel body takes the template's.

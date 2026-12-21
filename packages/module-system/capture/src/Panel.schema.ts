@@ -14,7 +14,7 @@ const STATUS =
  */
 export const panel: SchemaNode = {
   type: 'Column',
-  props: { gap: '300', p: '400' },
+  props: { gap: 'peers', p: '400' },
   children: [
     { type: 'we-text', props: { variant: 'heading-sm' }, children: ['Outbox'] },
     {
@@ -39,7 +39,7 @@ export const panel: SchemaNode = {
 /** One outbox item, bound as `row`: its name, where it is, and what can be done with it. */
 export const item: SchemaNode = {
   type: 'Row',
-  props: { gap: '300', ay: 'center', p: '300', bg: 'surface', r: 'surface', border: '1px solid border' },
+  props: { gap: 'peers', ay: 'center', p: '300', bg: 'surface', r: 'surface', border: '1px solid border' },
   children: [
     {
       type: 'we-icon',
@@ -51,7 +51,7 @@ export const item: SchemaNode = {
     },
     {
       type: 'Column',
-      props: { gap: '100', flex: '1', minWidth: '0' },
+      props: { gap: 'tight', flex: '1', minWidth: '0' },
       children: [
         { type: 'we-text', props: { truncate: true }, children: [{ $: 'row.name' }] },
         { type: 'we-text', props: { size: 'sm', color: 'text-muted' }, children: [{ $: STATUS }] },
@@ -63,7 +63,7 @@ export const item: SchemaNode = {
         condition: { $: "row.status == 'draft' || row.status == 'failed'" },
         then: {
           type: 'Row',
-          props: { gap: '200' },
+          props: { gap: 'related' },
           children: [
             {
               type: 'we-button',

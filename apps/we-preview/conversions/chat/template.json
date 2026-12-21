@@ -1,0 +1,1785 @@
+{
+  "id": "chat-conversion",
+  "schemaVersion": 1,
+  "meta": {
+    "name": "Relay chat",
+    "description": "A team chat channel: workspace rail, channel list, thread and composer.",
+    "icon": "chat"
+  },
+  "type": "Row",
+  "props": {
+    "width": "1440px",
+    "height": "900px",
+    "overflow": "hidden",
+    "bg": "page",
+    "color": "text"
+  },
+  "children": [
+    {
+      "type": "Column",
+      "props": {
+        "width": "64px",
+        "bg": "chrome",
+        "borderRight": "1px solid border",
+        "ax": "center",
+        "ay": "start",
+        "py": "350",
+        "gap": "250",
+        "flexShrink": 0
+      },
+      "children": [
+        {
+          "type": "we-button",
+          "props": {
+            "size": "lg",
+            "square": true,
+            "variant": "solid",
+            "pressed": true
+          },
+          "children": ["RL"]
+        },
+        {
+          "type": "we-button",
+          "props": {
+            "size": "lg",
+            "square": true,
+            "variant": "soft"
+          },
+          "children": ["OP"]
+        },
+        {
+          "type": "we-button",
+          "props": {
+            "size": "lg",
+            "square": true,
+            "variant": "soft"
+          },
+          "children": ["DS"]
+        },
+        {
+          "type": "we-button",
+          "props": {
+            "size": "lg",
+            "square": true,
+            "variant": "bare"
+          },
+          "children": ["+"]
+        }
+      ]
+    },
+    {
+      "type": "Column",
+      "props": {
+        "width": "268px",
+        "bg": "surface",
+        "borderRight": "1px solid border",
+        "flexShrink": 0
+      },
+      "children": [
+        {
+          "type": "Row",
+          "props": {
+            "height": "56px",
+            "ay": "center",
+            "ax": "between",
+            "px": "bar",
+            "borderBottom": "1px solid border"
+          },
+          "children": [
+            {
+              "type": "Column",
+              "props": {
+                "gap": "lines"
+              },
+              "children": [
+                {
+                  "type": "we-text",
+                  "props": {
+                    "variant": "heading-sm",
+                    "tag": "span"
+                  },
+                  "children": ["Relay Labs"]
+                },
+                {
+                  "type": "we-text",
+                  "props": {
+                    "variant": "footnote",
+                    "tag": "span"
+                  },
+                  "children": ["41 members online"]
+                }
+              ]
+            },
+            {
+              "type": "we-button",
+              "props": {
+                "variant": "ghost",
+                "size": "sm",
+                "square": true,
+                "label": "Compose"
+              },
+              "children": [
+                {
+                  "type": "we-shape",
+                  "props": {
+                    "viewBox": "0 0 20 20",
+                    "marks": [
+                      {
+                        "d": "M4 16l1-4 8.5-8.5a1.5 1.5 0 012 2L7 14zM11.5 5.5l2 2",
+                        "fill": "none",
+                        "stroke": "currentColor",
+                        "strokeWidth": 1.6,
+                        "cap": "round",
+                        "join": "round"
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "Column",
+          "props": {
+            "flex": "1",
+            "overflow": "hidden",
+            "py": "300",
+            "px": "200"
+          },
+          "children": [
+            {
+              "type": "Row",
+              "props": {
+                "ax": "between",
+                "mt": "350",
+                "mb": "150",
+                "mx": "250"
+              },
+              "children": [
+                {
+                  "type": "we-text",
+                  "props": {
+                    "variant": "overline",
+                    "tag": "span"
+                  },
+                  "children": ["Channels"]
+                },
+                {
+                  "type": "we-text",
+                  "props": {
+                    "variant": "overline",
+                    "tag": "span"
+                  },
+                  "children": ["+"]
+                }
+              ]
+            },
+            {
+              "type": "Row",
+              "props": {
+                "ay": "center",
+                "gap": "related",
+                "px": "item",
+                "py": "item",
+                "r": "control"
+              },
+              "children": [
+                {
+                  "type": "we-text",
+                  "props": {
+                    "variant": "hash",
+                    "tag": "span",
+                    "width": "12px"
+                  },
+                  "children": ["#"]
+                },
+                {
+                  "type": "we-text",
+                  "props": {
+                    "variant": "title",
+                    "tag": "span"
+                  },
+                  "children": ["general"]
+                },
+                {
+                  "type": "Column",
+                  "props": {
+                    "flex": "1"
+                  }
+                },
+                {
+                  "type": "we-badge",
+                  "props": {
+                    "variant": "solid",
+                    "size": "sm"
+                  },
+                  "children": ["3"]
+                }
+              ]
+            },
+            {
+              "type": "Row",
+              "props": {
+                "ay": "center",
+                "gap": "related",
+                "px": "item",
+                "py": "item",
+                "r": "control",
+                "current": true
+              },
+              "children": [
+                {
+                  "type": "we-text",
+                  "props": {
+                    "variant": "hash",
+                    "tag": "span",
+                    "color": "accent-text",
+                    "width": "12px"
+                  },
+                  "children": ["#"]
+                },
+                {
+                  "type": "we-text",
+                  "props": {
+                    "variant": "",
+                    "tag": "span",
+                    "fontWeight": "semibold"
+                  },
+                  "children": ["platform-eng"]
+                }
+              ]
+            },
+            {
+              "type": "Row",
+              "props": {
+                "ay": "center",
+                "gap": "related",
+                "px": "item",
+                "py": "item",
+                "r": "control"
+              },
+              "children": [
+                {
+                  "type": "we-text",
+                  "props": {
+                    "variant": "hash",
+                    "tag": "span",
+                    "width": "12px"
+                  },
+                  "children": ["#"]
+                },
+                {
+                  "type": "we-text",
+                  "props": {
+                    "variant": "title",
+                    "tag": "span"
+                  },
+                  "children": ["incidents"]
+                },
+                {
+                  "type": "Column",
+                  "props": {
+                    "flex": "1"
+                  }
+                },
+                {
+                  "type": "we-badge",
+                  "props": {
+                    "variant": "solid",
+                    "size": "sm"
+                  },
+                  "children": ["12"]
+                }
+              ]
+            },
+            {
+              "type": "Row",
+              "props": {
+                "ay": "center",
+                "gap": "related",
+                "px": "item",
+                "py": "item",
+                "r": "control"
+              },
+              "children": [
+                {
+                  "type": "we-text",
+                  "props": {
+                    "variant": "hash",
+                    "tag": "span",
+                    "width": "12px"
+                  },
+                  "children": ["#"]
+                },
+                {
+                  "type": "we-text",
+                  "props": {
+                    "variant": "body",
+                    "tag": "span",
+                    "color": "text-muted"
+                  },
+                  "children": ["design-crit"]
+                }
+              ]
+            },
+            {
+              "type": "Row",
+              "props": {
+                "ay": "center",
+                "gap": "related",
+                "px": "item",
+                "py": "item",
+                "r": "control"
+              },
+              "children": [
+                {
+                  "type": "we-text",
+                  "props": {
+                    "variant": "hash",
+                    "tag": "span",
+                    "width": "12px"
+                  },
+                  "children": ["#"]
+                },
+                {
+                  "type": "we-text",
+                  "props": {
+                    "variant": "title",
+                    "tag": "span"
+                  },
+                  "children": ["releases"]
+                },
+                {
+                  "type": "Column",
+                  "props": {
+                    "flex": "1"
+                  }
+                },
+                {
+                  "type": "we-badge",
+                  "props": {
+                    "variant": "soft",
+                    "size": "sm"
+                  },
+                  "children": ["1"]
+                }
+              ]
+            },
+            {
+              "type": "Row",
+              "props": {
+                "ay": "center",
+                "gap": "related",
+                "px": "item",
+                "py": "item",
+                "r": "control"
+              },
+              "children": [
+                {
+                  "type": "we-text",
+                  "props": {
+                    "variant": "hash",
+                    "tag": "span",
+                    "width": "12px"
+                  },
+                  "children": ["#"]
+                },
+                {
+                  "type": "we-text",
+                  "props": {
+                    "variant": "body",
+                    "tag": "span",
+                    "color": "text-muted"
+                  },
+                  "children": ["random"]
+                }
+              ]
+            },
+            {
+              "type": "Row",
+              "props": {
+                "ay": "center",
+                "gap": "related",
+                "px": "item",
+                "py": "item",
+                "r": "control"
+              },
+              "children": [
+                {
+                  "type": "we-text",
+                  "props": {
+                    "variant": "hash",
+                    "tag": "span",
+                    "width": "12px"
+                  },
+                  "children": ["#"]
+                },
+                {
+                  "type": "we-text",
+                  "props": {
+                    "variant": "body",
+                    "tag": "span",
+                    "color": "text-muted"
+                  },
+                  "children": ["coffee-roulette"]
+                }
+              ]
+            },
+            {
+              "type": "Row",
+              "props": {
+                "ax": "between",
+                "mt": "350",
+                "mb": "150",
+                "mx": "250"
+              },
+              "children": [
+                {
+                  "type": "we-text",
+                  "props": {
+                    "variant": "overline",
+                    "tag": "span"
+                  },
+                  "children": ["Direct messages"]
+                },
+                {
+                  "type": "we-text",
+                  "props": {
+                    "variant": "overline",
+                    "tag": "span"
+                  },
+                  "children": ["+"]
+                }
+              ]
+            },
+            {
+              "type": "Row",
+              "props": {
+                "ay": "center",
+                "gap": "related",
+                "px": "item",
+                "py": "item",
+                "r": "control"
+              },
+              "children": [
+                {
+                  "type": "we-shape",
+                  "props": {
+                    "viewBox": "0 0 8 8",
+                    "size": "8px",
+                    "marks": [
+                      {
+                        "cx": 4,
+                        "cy": 4,
+                        "r": 4,
+                        "fill": "success"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "type": "we-text",
+                  "props": {
+                    "variant": "title",
+                    "tag": "span"
+                  },
+                  "children": ["Priya Raman"]
+                },
+                {
+                  "type": "Column",
+                  "props": {
+                    "flex": "1"
+                  }
+                },
+                {
+                  "type": "we-badge",
+                  "props": {
+                    "variant": "solid",
+                    "size": "sm"
+                  },
+                  "children": ["2"]
+                }
+              ]
+            },
+            {
+              "type": "Row",
+              "props": {
+                "ay": "center",
+                "gap": "related",
+                "px": "item",
+                "py": "item",
+                "r": "control"
+              },
+              "children": [
+                {
+                  "type": "we-shape",
+                  "props": {
+                    "viewBox": "0 0 8 8",
+                    "size": "8px",
+                    "marks": [
+                      {
+                        "cx": 4,
+                        "cy": 4,
+                        "r": 4,
+                        "fill": "warning"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "type": "we-text",
+                  "props": {
+                    "variant": "body",
+                    "tag": "span",
+                    "color": "text-muted"
+                  },
+                  "children": ["Tomás Delgado"]
+                }
+              ]
+            },
+            {
+              "type": "Row",
+              "props": {
+                "ay": "center",
+                "gap": "related",
+                "px": "item",
+                "py": "item",
+                "r": "control"
+              },
+              "children": [
+                {
+                  "type": "we-shape",
+                  "props": {
+                    "viewBox": "0 0 8 8",
+                    "size": "8px",
+                    "marks": [
+                      {
+                        "cx": 4,
+                        "cy": 4,
+                        "r": 4,
+                        "fill": "success"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "type": "we-text",
+                  "props": {
+                    "variant": "body",
+                    "tag": "span",
+                    "color": "text-muted"
+                  },
+                  "children": ["Hana Kobayashi"]
+                }
+              ]
+            },
+            {
+              "type": "Row",
+              "props": {
+                "ay": "center",
+                "gap": "related",
+                "px": "item",
+                "py": "item",
+                "r": "control"
+              },
+              "children": [
+                {
+                  "type": "we-shape",
+                  "props": {
+                    "viewBox": "0 0 8 8",
+                    "size": "8px",
+                    "marks": [
+                      {
+                        "cx": 4,
+                        "cy": 4,
+                        "r": 4,
+                        "fill": "offline"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "type": "we-text",
+                  "props": {
+                    "variant": "body",
+                    "tag": "span",
+                    "color": "text-muted"
+                  },
+                  "children": ["Grace Whitlock"]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "Row",
+          "props": {
+            "height": "60px",
+            "ay": "center",
+            "gap": "250",
+            "px": "350",
+            "bg": "page",
+            "borderTop": "1px solid border"
+          },
+          "children": [
+            {
+              "type": "we-avatar",
+              "props": {
+                "initials": "JB",
+                "size": "sm",
+                "bg": "orange"
+              }
+            },
+            {
+              "type": "Column",
+              "children": [
+                {
+                  "type": "we-text",
+                  "props": {
+                    "variant": "member",
+                    "tag": "span"
+                  },
+                  "children": ["Jonah Bell"]
+                },
+                {
+                  "type": "we-text",
+                  "props": {
+                    "variant": "status",
+                    "tag": "span"
+                  },
+                  "children": ["Active"]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "Column",
+      "props": {
+        "flex": "1",
+        "minWidth": "0",
+        "bg": "page"
+      },
+      "children": [
+        {
+          "type": "Row",
+          "props": {
+            "height": "56px",
+            "ay": "center",
+            "gap": "region",
+            "px": "gutter",
+            "borderBottom": "1px solid border",
+            "flexShrink": 0
+          },
+          "children": [
+            {
+              "type": "we-text",
+              "props": {
+                "variant": "heading-md",
+                "tag": "h1"
+              },
+              "children": ["# platform-eng"]
+            },
+            {
+              "type": "we-text",
+              "props": {
+                "variant": "label",
+                "tag": "span",
+                "pl": "350",
+                "borderLeft": "1px solid border-strong"
+              },
+              "children": ["Deploys, infra and on-call handoffs for the platform team"]
+            },
+            {
+              "type": "Column",
+              "props": {
+                "flex": "1"
+              }
+            },
+            {
+              "type": "Row",
+              "props": {
+                "pl": "7px"
+              },
+              "children": [
+                {
+                  "type": "we-avatar",
+                  "props": {
+                    "initials": "PR",
+                    "size": "xs",
+                    "shape": "circle",
+                    "edgeColor": "page",
+                    "bg": "blue",
+                    "ml": "-7px"
+                  }
+                },
+                {
+                  "type": "we-avatar",
+                  "props": {
+                    "initials": "TD",
+                    "size": "xs",
+                    "shape": "circle",
+                    "edgeColor": "page",
+                    "bg": "pink",
+                    "ml": "-7px"
+                  }
+                },
+                {
+                  "type": "we-avatar",
+                  "props": {
+                    "initials": "HK",
+                    "size": "xs",
+                    "shape": "circle",
+                    "edgeColor": "page",
+                    "bg": "accent",
+                    "ml": "-7px"
+                  }
+                },
+                {
+                  "type": "we-avatar",
+                  "props": {
+                    "initials": "GW",
+                    "size": "xs",
+                    "shape": "circle",
+                    "edgeColor": "page",
+                    "bg": "yellow",
+                    "ml": "-7px"
+                  }
+                },
+                {
+                  "type": "we-avatar",
+                  "props": {
+                    "initials": "+9",
+                    "size": "xs",
+                    "shape": "circle",
+                    "edgeColor": "page",
+                    "bg": "control-surface",
+                    "color": "control-text",
+                    "ml": "-7px"
+                  }
+                }
+              ]
+            },
+            {
+              "type": "we-button",
+              "props": {
+                "variant": "ghost",
+                "size": "sm",
+                "square": true,
+                "label": "Search"
+              },
+              "children": [
+                {
+                  "type": "we-shape",
+                  "props": {
+                    "viewBox": "0 0 20 20",
+                    "marks": [
+                      {
+                        "cx": 9,
+                        "cy": 9,
+                        "r": 5.5,
+                        "fill": "none",
+                        "stroke": "currentColor",
+                        "strokeWidth": 1.6,
+                        "cap": "round",
+                        "join": "round"
+                      },
+                      {
+                        "d": "M13.5 13.5L17 17",
+                        "fill": "none",
+                        "stroke": "currentColor",
+                        "strokeWidth": 1.6,
+                        "cap": "round",
+                        "join": "round"
+                      }
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "type": "we-button",
+              "props": {
+                "variant": "ghost",
+                "size": "sm",
+                "square": true,
+                "label": "Pinned"
+              },
+              "children": [
+                {
+                  "type": "we-shape",
+                  "props": {
+                    "viewBox": "0 0 20 20",
+                    "marks": [
+                      {
+                        "d": "M12 3l5 5-3 1-2.5 3.5L12 15l-3-3-5 5M9 12L7 8l3-2",
+                        "fill": "none",
+                        "stroke": "currentColor",
+                        "strokeWidth": 1.6,
+                        "cap": "round",
+                        "join": "round"
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "Column",
+          "props": {
+            "flex": "1",
+            "overflow": "hidden",
+            "pt": "200",
+            "px": "gutter",
+            "pb": "150",
+            "ay": "end"
+          },
+          "children": [
+            {
+              "type": "Row",
+              "props": {
+                "ay": "center",
+                "gap": "group",
+                "mt": "350",
+                "mb": "150"
+              },
+              "children": [
+                {
+                  "type": "we-divider",
+                  "props": {
+                    "flex": "1"
+                  }
+                },
+                {
+                  "type": "we-tag",
+                  "children": ["Today · Sunday, Dec 20"]
+                },
+                {
+                  "type": "we-divider",
+                  "props": {
+                    "flex": "1"
+                  }
+                }
+              ]
+            },
+            {
+              "type": "Row",
+              "props": {
+                "gap": "group",
+                "px": "300",
+                "py": "5px",
+                "mx": "-300"
+              },
+              "children": [
+                {
+                  "type": "we-avatar",
+                  "props": {
+                    "initials": "TD",
+                    "size": "md",
+                    "bg": "pink",
+                    "flexShrink": 0
+                  }
+                },
+                {
+                  "type": "Column",
+                  "props": {
+                    "minWidth": "0"
+                  },
+                  "children": [
+                    {
+                      "type": "Row",
+                      "props": {
+                        "ay": "baseline",
+                        "gap": "related"
+                      },
+                      "children": [
+                        {
+                          "type": "we-text",
+                          "props": {
+                            "variant": "title",
+                            "tag": "span"
+                          },
+                          "children": ["Tomás Delgado"]
+                        },
+                        {
+                          "type": "we-text",
+                          "props": {
+                            "variant": "caption",
+                            "tag": "span"
+                          },
+                          "children": ["9:03 AM"]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "we-text",
+                      "props": {
+                        "variant": "body",
+                        "tag": "p",
+                        "mt": "1px"
+                      },
+                      "children": [
+                        "Morning all. Canary on eu-west-2 has been green for 14 hours, p99 is down from 410ms to 286ms."
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "Row",
+              "props": {
+                "gap": "group",
+                "px": "300",
+                "py": "5px",
+                "mx": "-300"
+              },
+              "children": [
+                {
+                  "type": "we-text",
+                  "props": {
+                    "variant": "stamp",
+                    "width": "36px",
+                    "textAlign": "right",
+                    "pt": "3px",
+                    "flexShrink": 0
+                  },
+                  "children": ["9:04"]
+                },
+                {
+                  "type": "Column",
+                  "props": {
+                    "minWidth": "0"
+                  },
+                  "children": [
+                    {
+                      "type": "we-text",
+                      "props": {
+                        "variant": "body",
+                        "tag": "p",
+                        "mt": "1px"
+                      },
+                      "children": ["Pulled a flame graph from the new pool config, attaching it below."]
+                    },
+                    {
+                      "type": "Column",
+                      "props": {
+                        "width": "380px",
+                        "height": "150px",
+                        "r": "surface",
+                        "mt": "150",
+                        "border": "1px solid border-strong",
+                        "overflow": "hidden",
+                        "position": "relative"
+                      },
+                      "children": [
+                        {
+                          "type": "we-image",
+                          "props": {
+                            "src": "data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20width%3D'378'%20height%3D'148'%20viewBox%3D'0%200%20378%20148'%3E%3Cdefs%3E%3ClinearGradient%20id%3D'g'%20x1%3D'0'%20y1%3D'0'%20x2%3D'0'%20y2%3D'1'%3E%3Cstop%20offset%3D'0'%20stop-color%3D'%2326324a'%2F%3E%3Cstop%20offset%3D'.45'%20stop-color%3D'%233b4a6b'%2F%3E%3Cstop%20offset%3D'.78'%20stop-color%3D'%23d99a6c'%2F%3E%3Cstop%20offset%3D'1'%20stop-color%3D'%236a4a43'%2F%3E%3C%2FlinearGradient%3E%3Cfilter%20id%3D'b'%20x%3D'-2'%20y%3D'-2'%20width%3D'5'%20height%3D'5'%3E%3CfeGaussianBlur%20stdDeviation%3D'15'%2F%3E%3C%2Ffilter%3E%3C%2Fdefs%3E%3Crect%20width%3D'378'%20height%3D'148'%20fill%3D'url(%23g)'%2F%3E%3Cpolygon%20fill%3D'%231b2434'%20points%3D'-20%2C116%2038.52%2C84%2092.86%2C112%20155.56%2C72%20230.8%2C108%20289.32%2C85.6%20347.84%2C112%20398%2C92%20398%2C148%20-20%2C148'%2F%3E%3Ccircle%20cx%3D'305'%20cy%3D'51'%20r%3D'27'%20fill%3D'rgba(255%2C200%2C130%2C.35)'%20filter%3D'url(%23b)'%2F%3E%3Ccircle%20cx%3D'305'%20cy%3D'51'%20r%3D'17'%20fill%3D'%23ffe3b3'%2F%3E%3C%2Fsvg%3E",
+                            "alt": "Flame graph screenshot",
+                            "fit": "cover",
+                            "width": "100%",
+                            "height": "100%"
+                          }
+                        },
+                        {
+                          "type": "Row",
+                          "props": {
+                            "position": "absolute",
+                            "left": "0",
+                            "right": "0",
+                            "bottom": "0",
+                            "ax": "between",
+                            "px": "300",
+                            "pt": "450",
+                            "pb": "200",
+                            "bg": "gradient-scrim"
+                          },
+                          "children": [
+                            {
+                              "type": "we-text",
+                              "props": {
+                                "variant": "caption",
+                                "tag": "span",
+                                "color": "on-inverse"
+                              },
+                              "children": ["flamegraph-euw2-canary.png"]
+                            },
+                            {
+                              "type": "we-text",
+                              "props": {
+                                "variant": "caption",
+                                "tag": "span",
+                                "color": "on-inverse"
+                              },
+                              "children": ["1.2 MB"]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "Row",
+                      "props": {
+                        "gap": "peers",
+                        "mt": "150"
+                      },
+                      "children": [
+                        {
+                          "type": "we-button",
+                          "props": {
+                            "variant": "outline",
+                            "size": "xs",
+                            "pressed": true
+                          },
+                          "children": ["🔥 4"]
+                        },
+                        {
+                          "type": "we-button",
+                          "props": {
+                            "variant": "outline",
+                            "size": "xs",
+                            "pressed": false
+                          },
+                          "children": ["👀 2"]
+                        },
+                        {
+                          "type": "we-button",
+                          "props": {
+                            "variant": "add",
+                            "size": "xs",
+                            "width": "30px"
+                          },
+                          "children": ["+"]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "Row",
+              "props": {
+                "gap": "group",
+                "px": "300",
+                "py": "5px",
+                "mx": "-300"
+              },
+              "children": [
+                {
+                  "type": "we-avatar",
+                  "props": {
+                    "initials": "HK",
+                    "size": "md",
+                    "bg": "accent",
+                    "flexShrink": 0
+                  }
+                },
+                {
+                  "type": "Column",
+                  "props": {
+                    "minWidth": "0"
+                  },
+                  "children": [
+                    {
+                      "type": "Row",
+                      "props": {
+                        "ay": "baseline",
+                        "gap": "related"
+                      },
+                      "children": [
+                        {
+                          "type": "we-text",
+                          "props": {
+                            "variant": "title",
+                            "tag": "span"
+                          },
+                          "children": ["Hana Kobayashi"]
+                        },
+                        {
+                          "type": "we-text",
+                          "props": {
+                            "variant": "caption",
+                            "tag": "span"
+                          },
+                          "children": ["9:21 AM"]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "we-blockquote",
+                      "props": {
+                        "maxWidth": "560px",
+                        "mt": "3px",
+                        "mb": "100"
+                      },
+                      "children": [
+                        {
+                          "type": "we-text",
+                          "props": {
+                            "variant": "",
+                            "tag": "span",
+                            "inline": true,
+                            "color": "accent-text",
+                            "fontWeight": "semibold",
+                            "mr": "150"
+                          },
+                          "children": ["Tomás Delgado"]
+                        },
+                        "p99 is down from 410ms to 286ms."
+                      ]
+                    },
+                    {
+                      "type": "we-text",
+                      "props": {
+                        "variant": "body",
+                        "tag": "p",
+                        "mt": "0"
+                      },
+                      "children": [
+                        "Nice. Is that the ",
+                        {
+                          "type": "we-code",
+                          "children": ["maxIdleConns"]
+                        },
+                        " change or the retry jitter?"
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "Row",
+              "props": {
+                "gap": "group",
+                "px": "300",
+                "py": "5px",
+                "mx": "-300"
+              },
+              "children": [
+                {
+                  "type": "we-avatar",
+                  "props": {
+                    "initials": "TD",
+                    "size": "md",
+                    "bg": "pink",
+                    "flexShrink": 0
+                  }
+                },
+                {
+                  "type": "Column",
+                  "props": {
+                    "minWidth": "0"
+                  },
+                  "children": [
+                    {
+                      "type": "Row",
+                      "props": {
+                        "ay": "baseline",
+                        "gap": "related"
+                      },
+                      "children": [
+                        {
+                          "type": "we-text",
+                          "props": {
+                            "variant": "title",
+                            "tag": "span"
+                          },
+                          "children": ["Tomás Delgado"]
+                        },
+                        {
+                          "type": "we-text",
+                          "props": {
+                            "variant": "caption",
+                            "tag": "span"
+                          },
+                          "children": ["9:24 AM"]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "we-text",
+                      "props": {
+                        "variant": "body",
+                        "tag": "p",
+                        "mt": "1px"
+                      },
+                      "children": ["Mostly the pool. Here's the diff, the jitter bit is the last two lines:"]
+                    },
+                    {
+                      "type": "Row",
+                      "props": {
+                        "ax": "between",
+                        "maxWidth": "640px",
+                        "mt": "150",
+                        "px": "100"
+                      },
+                      "children": [
+                        {
+                          "type": "we-text",
+                          "props": {
+                            "variant": "caption",
+                            "tag": "span"
+                          },
+                          "children": ["pool.go"]
+                        },
+                        {
+                          "type": "we-text",
+                          "props": {
+                            "variant": "caption",
+                            "tag": "span"
+                          },
+                          "children": ["Go · copy"]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "we-code",
+                      "props": {
+                        "block": true,
+                        "maxWidth": "640px",
+                        "mt": "150",
+                        "mb": "50"
+                      },
+                      "children": [
+                        {
+                          "type": "we-text",
+                          "props": {
+                            "variant": "code",
+                            "tag": "span",
+                            "inline": true,
+                            "color": "syntax-keyword"
+                          },
+                          "children": ["func"]
+                        },
+                        " ",
+                        {
+                          "type": "we-text",
+                          "props": {
+                            "variant": "code",
+                            "tag": "span",
+                            "inline": true,
+                            "color": "syntax-function"
+                          },
+                          "children": ["NewPool"]
+                        },
+                        "(cfg Config) *Pool {\n    p := &Pool{ maxIdle: ",
+                        {
+                          "type": "we-text",
+                          "props": {
+                            "variant": "code",
+                            "tag": "span",
+                            "inline": true,
+                            "color": "syntax-number"
+                          },
+                          "children": ["64"]
+                        },
+                        ", ttl: ",
+                        {
+                          "type": "we-text",
+                          "props": {
+                            "variant": "code",
+                            "tag": "span",
+                            "inline": true,
+                            "color": "syntax-number"
+                          },
+                          "children": ["90"]
+                        },
+                        " * time.Second }\n    p.backoff = ",
+                        {
+                          "type": "we-text",
+                          "props": {
+                            "variant": "code",
+                            "tag": "span",
+                            "inline": true,
+                            "color": "syntax-function"
+                          },
+                          "children": ["Jitter"]
+                        },
+                        "(",
+                        {
+                          "type": "we-text",
+                          "props": {
+                            "variant": "code",
+                            "tag": "span",
+                            "inline": true,
+                            "color": "syntax-string"
+                          },
+                          "children": ["\"decorrelated\""]
+                        },
+                        ", ",
+                        {
+                          "type": "we-text",
+                          "props": {
+                            "variant": "code",
+                            "tag": "span",
+                            "inline": true,
+                            "color": "syntax-number"
+                          },
+                          "children": ["25"]
+                        },
+                        "*time.Millisecond)\n    ",
+                        {
+                          "type": "we-text",
+                          "props": {
+                            "variant": "code",
+                            "tag": "span",
+                            "inline": true,
+                            "color": "syntax-keyword"
+                          },
+                          "children": ["return"]
+                        },
+                        " p\n}"
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "Row",
+              "props": {
+                "gap": "group",
+                "px": "300",
+                "py": "5px",
+                "mx": "-300"
+              },
+              "children": [
+                {
+                  "type": "we-avatar",
+                  "props": {
+                    "initials": "PR",
+                    "size": "md",
+                    "bg": "blue",
+                    "flexShrink": 0
+                  }
+                },
+                {
+                  "type": "Column",
+                  "props": {
+                    "minWidth": "0"
+                  },
+                  "children": [
+                    {
+                      "type": "Row",
+                      "props": {
+                        "ay": "baseline",
+                        "gap": "related"
+                      },
+                      "children": [
+                        {
+                          "type": "we-text",
+                          "props": {
+                            "variant": "title",
+                            "tag": "span"
+                          },
+                          "children": ["Priya Raman"]
+                        },
+                        {
+                          "type": "we-text",
+                          "props": {
+                            "variant": "caption",
+                            "tag": "span"
+                          },
+                          "children": ["9:40 AM"]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "we-text",
+                      "props": {
+                        "variant": "body",
+                        "tag": "p",
+                        "mt": "1px"
+                      },
+                      "children": [
+                        "That's a clean win. Promoting to 25% of traffic after standup unless anyone objects."
+                      ]
+                    },
+                    {
+                      "type": "Row",
+                      "props": {
+                        "gap": "peers",
+                        "mt": "150"
+                      },
+                      "children": [
+                        {
+                          "type": "we-button",
+                          "props": {
+                            "variant": "outline",
+                            "size": "xs",
+                            "pressed": true
+                          },
+                          "children": ["👍 6"]
+                        },
+                        {
+                          "type": "we-button",
+                          "props": {
+                            "variant": "outline",
+                            "size": "xs",
+                            "pressed": false
+                          },
+                          "children": ["🚀 3"]
+                        },
+                        {
+                          "type": "we-button",
+                          "props": {
+                            "variant": "add",
+                            "size": "xs",
+                            "width": "30px"
+                          },
+                          "children": ["+"]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "Row",
+          "props": {
+            "height": "22px",
+            "ay": "center",
+            "gap": "related",
+            "pl": "800",
+            "flexShrink": 0
+          },
+          "children": [
+            {
+              "type": "we-shape",
+              "props": {
+                "viewBox": "0 0 24 5",
+                "width": "24px",
+                "height": "5px",
+                "marks": [
+                  {
+                    "cx": 2.5,
+                    "cy": 2.5,
+                    "r": 2.5,
+                    "fill": "accent"
+                  },
+                  {
+                    "cx": 10.5,
+                    "cy": 2.5,
+                    "r": 2.5,
+                    "fill": "accent",
+                    "opacity": 0.6
+                  },
+                  {
+                    "cx": 18.5,
+                    "cy": 2.5,
+                    "r": 2.5,
+                    "fill": "accent",
+                    "opacity": 0.3
+                  }
+                ]
+              }
+            },
+            {
+              "type": "we-text",
+              "props": {
+                "variant": "typing",
+                "tag": "span"
+              },
+              "children": ["Hana Kobayashi and Priya Raman are typing…"]
+            }
+          ]
+        },
+        {
+          "type": "Column",
+          "props": {
+            "px": "gutter",
+            "pb": "450",
+            "flexShrink": 0
+          },
+          "children": [
+            {
+              "type": "Card",
+              "props": {
+                "variant": "composer"
+              },
+              "children": [
+                {
+                  "type": "we-textarea",
+                  "props": {
+                    "placeholder": "Message #platform-eng",
+                    "label": "Message",
+                    "resize": "none",
+                    "rows": 1
+                  }
+                },
+                {
+                  "type": "Row",
+                  "props": {
+                    "ay": "center",
+                    "gap": "50",
+                    "pt": "150",
+                    "px": "250",
+                    "pb": "200"
+                  },
+                  "children": [
+                    {
+                      "type": "we-button",
+                      "props": {
+                        "variant": "ghost",
+                        "size": "sm",
+                        "square": true,
+                        "label": "Bold"
+                      },
+                      "children": [
+                        {
+                          "type": "we-text",
+                          "props": {
+                            "variant": "strongmark",
+                            "tag": "span"
+                          },
+                          "children": ["B"]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "we-button",
+                      "props": {
+                        "variant": "ghost",
+                        "size": "sm",
+                        "square": true,
+                        "label": "Italic"
+                      },
+                      "children": [
+                        {
+                          "type": "we-text",
+                          "props": {
+                            "variant": "italicmark",
+                            "tag": "span"
+                          },
+                          "children": ["I"]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "we-button",
+                      "props": {
+                        "variant": "ghost",
+                        "size": "sm",
+                        "square": true,
+                        "label": "Code"
+                      },
+                      "children": [
+                        {
+                          "type": "we-shape",
+                          "props": {
+                            "viewBox": "0 0 20 20",
+                            "marks": [
+                              {
+                                "d": "M7 6l-4 4 4 4M13 6l4 4-4 4",
+                                "fill": "none",
+                                "stroke": "currentColor",
+                                "strokeWidth": 1.6,
+                                "cap": "round",
+                                "join": "round"
+                              }
+                            ]
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "we-button",
+                      "props": {
+                        "variant": "ghost",
+                        "size": "sm",
+                        "square": true,
+                        "label": "Link"
+                      },
+                      "children": [
+                        {
+                          "type": "we-shape",
+                          "props": {
+                            "viewBox": "0 0 20 20",
+                            "marks": [
+                              {
+                                "d": "M8.5 11.5a3 3 0 004 0l3-3a3 3 0 00-4-4l-1 1M11.5 8.5a3 3 0 00-4 0l-3 3a3 3 0 004 4l1-1",
+                                "fill": "none",
+                                "stroke": "currentColor",
+                                "strokeWidth": 1.6,
+                                "cap": "round",
+                                "join": "round"
+                              }
+                            ]
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "we-divider",
+                      "props": {
+                        "orientation": "vertical",
+                        "variant": "composer",
+                        "height": "18px",
+                        "mx": "150"
+                      }
+                    },
+                    {
+                      "type": "we-button",
+                      "props": {
+                        "variant": "ghost",
+                        "size": "sm",
+                        "square": true,
+                        "label": "Attach"
+                      },
+                      "children": [
+                        {
+                          "type": "we-shape",
+                          "props": {
+                            "viewBox": "0 0 20 20",
+                            "marks": [
+                              {
+                                "d": "M16 9.5l-6 6a4 4 0 01-5.6-5.6l6.5-6.5a2.6 2.6 0 013.7 3.7l-6.5 6.5a1.2 1.2 0 01-1.8-1.8l5.7-5.7",
+                                "fill": "none",
+                                "stroke": "currentColor",
+                                "strokeWidth": 1.6,
+                                "cap": "round",
+                                "join": "round"
+                              }
+                            ]
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "we-button",
+                      "props": {
+                        "variant": "ghost",
+                        "size": "sm",
+                        "square": true,
+                        "label": "Emoji"
+                      },
+                      "children": [
+                        {
+                          "type": "we-shape",
+                          "props": {
+                            "viewBox": "0 0 20 20",
+                            "marks": [
+                              {
+                                "cx": 10,
+                                "cy": 10,
+                                "r": 7,
+                                "fill": "none",
+                                "stroke": "currentColor",
+                                "strokeWidth": 1.6,
+                                "cap": "round",
+                                "join": "round"
+                              },
+                              {
+                                "d": "M7 11.5a3.5 3.5 0 006 0M7.5 8h.01M12.5 8h.01",
+                                "fill": "none",
+                                "stroke": "currentColor",
+                                "strokeWidth": 1.6,
+                                "cap": "round",
+                                "join": "round"
+                              }
+                            ]
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "we-button",
+                      "props": {
+                        "variant": "ghost",
+                        "size": "sm",
+                        "square": true,
+                        "label": "Mention"
+                      },
+                      "children": [
+                        {
+                          "type": "we-shape",
+                          "props": {
+                            "viewBox": "0 0 20 20",
+                            "marks": [
+                              {
+                                "cx": 10,
+                                "cy": 10,
+                                "r": 3,
+                                "fill": "none",
+                                "stroke": "currentColor",
+                                "strokeWidth": 1.6,
+                                "cap": "round",
+                                "join": "round"
+                              },
+                              {
+                                "d": "M13 10v1.5a2 2 0 004 0V10a7 7 0 10-3 5.7",
+                                "fill": "none",
+                                "stroke": "currentColor",
+                                "strokeWidth": 1.6,
+                                "cap": "round",
+                                "join": "round"
+                              }
+                            ]
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "Column",
+                      "props": {
+                        "flex": "1"
+                      }
+                    },
+                    {
+                      "type": "we-text",
+                      "props": {
+                        "variant": "hint",
+                        "tag": "span",
+                        "mr": "250"
+                      },
+                      "children": ["Shift + Enter for new line"]
+                    },
+                    {
+                      "type": "we-button",
+                      "props": {
+                        "variant": "solid",
+                        "size": "sm"
+                      },
+                      "children": [
+                        "Send",
+                        {
+                          "type": "we-shape",
+                          "props": {
+                            "viewBox": "0 0 20 20",
+                            "size": "14px",
+                            "marks": [
+                              {
+                                "d": "M3 10l14-6-5 14-2-6z",
+                                "fill": "none",
+                                "stroke": "currentColor",
+                                "strokeWidth": 2,
+                                "cap": "round",
+                                "join": "round"
+                              }
+                            ]
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

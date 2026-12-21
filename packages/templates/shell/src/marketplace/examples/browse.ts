@@ -1,7 +1,7 @@
 /**
  * The Examples source: WE's own designs, browsed by what they are, who they suit and how they feel.
  *
- * One page, six shelves (all, compositions, themes, parts, packs, kinds). Chips narrow every shelf at
+ * One page, the library's shelves (`../shelves.ts`) and All. Chips narrow every shelf at
  * once, because everything in an example carries the example's labels; within a facet any chip
  * matches, across facets all of them must. The shelf, the chips and the search are in the address,
  * so a filtered view can be linked to and Back undoes a chip.
@@ -10,7 +10,20 @@ import type { SchemaNode, SchemaProp } from '@we/schema-shared';
 import { gatePrompt } from '@we/template-kit';
 
 import { spaceChecklist } from '../../BundlePrompt.schema.ts';
-import { compositionCard, compositionStage, kindCard, openExample, packCard, partCard, themeCard } from './cards';
+import { shelfOf } from '../shelves';
+import {
+  flowCard,
+  moduleCard,
+  openExample,
+  packCard,
+  partCard,
+  recordTypeCard,
+  rulesCard,
+  templateCard,
+  templateStage,
+  themeCard,
+  viewCard,
+} from './cards';
 import {
   CONTROLS,
   FACET_LABEL,
@@ -18,12 +31,12 @@ import {
   facetValues,
   FILTERED,
   IN_VIEW,
-  LIBRARY,
   type Shelf,
   SHELVES,
   shown,
   SHOWN_COUNT,
   themesOf,
+  withLibrary,
 } from './library';
 import { libraryHeader, MEASURE, sectionHead, shelfTab, STRIP, tags } from './pieces';
 
@@ -35,16 +48,12 @@ const text = (children: SchemaNode['children'], props: Record<string, SchemaProp
 
 const SHELF_TABS: Array<[string, string, string]> = [
   ['all', 'All', ''],
-  ['compositions', 'Compositions', 'count(lib.compositions)'],
-  ['themes', 'Themes', 'count(lib.themes)'],
-  ['parts', 'Parts', 'count(lib.parts)'],
-  ['packs', 'Packs', 'count(lib.packs)'],
-  ['kinds', 'Kinds', 'count(lib.kinds)'],
+  ...SHELVES.map((key): [string, string, string] => [key, shelfOf(key).label, `count(lib.${key})`]),
 ];
 
 const header = libraryHeader({
   subtitle: 'Prebuilt designs to learn from, borrow, or start a space with.',
-  placeholder: 'Search examples, labels, kinds…',
+  placeholder: 'Search examples, labels, record types…',
   onExamples: true,
   tabs: SHELF_TABS.map(([key, label, count]) =>
     shelfTab({ label, count, selected: `local.show == '${key}'`, onClick: { $setLocal: 'show', value: key } }),
@@ -92,7 +101,7 @@ function chipTray(facet: (typeof FACETS)[number]): SchemaNode {
       condition: { $: `local.facet == '${facet}'` },
       then: {
         type: 'Row',
-        props: { gap: '200', ay: 'center', ...STRIP },
+        props: { gap: 'related', ay: 'center', ...STRIP },
         children: [
           text([FACET_LABEL[facet]], { variant: 'overline', color: 'text-faint', mr: '100', flexShrink: 0 }),
           {
@@ -109,10 +118,10 @@ function chipTray(facet: (typeof FACETS)[number]): SchemaNode {
                   role: 'button',
                   tabindex: 0,
                   'aria-pressed': { $: pressed },
-                  gap: '100',
+                  gap: 'tight',
                   ay: 'center',
                   height: '28px',
-                  px: '300',
+                  /* pinned: no family: pill chip inset */ px: '300',
                   r: 'pill',
                   flexShrink: 0,
                   cursor: 'pointer',
@@ -152,7 +161,7 @@ const activeFilters: SchemaNode = {
     condition: { $: FILTERED },
     then: {
       type: 'Row',
-      props: { gap: '200', ay: 'center', wrap: true },
+      props: { gap: 'related', ay: 'center', wrap: true },
       children: [
         ...FACETS.map((facet): SchemaNode => ({
           type: '$each',
@@ -163,10 +172,10 @@ const activeFilters: SchemaNode = {
               props: {
                 role: 'button',
                 tabindex: 0,
-                gap: '100',
+                gap: 'tight',
                 ay: 'center',
                 height: '28px',
-                pl: '300',
+                /* pinned: no family: pill chip inset */ pl: '300',
                 pr: '200',
                 r: 'pill',
                 cursor: 'pointer',
@@ -192,10 +201,10 @@ const activeFilters: SchemaNode = {
             then: {
               type: 'Row',
               props: {
-                gap: '100',
+                gap: 'tight',
                 ay: 'center',
                 height: '28px',
-                pl: '300',
+                /* pinned: no family: pill chip inset */ pl: '300',
                 pr: '200',
                 r: 'pill',
                 cursor: 'pointer',
@@ -228,21 +237,25 @@ const activeFilters: SchemaNode = {
 
 const filterBar: SchemaNode = {
   type: 'Column',
-  props: { gap: '300' },
+  props: { gap: 'peers' },
   children: [
     {
       type: 'Row',
-      props: { gap: '300', ay: 'center' },
+      props: { gap: 'peers', ay: 'center' },
       children: [
-        { type: 'Row', props: { gap: '200', flex: '1', minWidth: '0', ...STRIP }, children: FACETS.map(facetButton) },
         {
           type: 'Row',
-          props: { gap: '300', ay: 'center', flexShrink: 0, display: 'none', smUpProps: { display: 'flex' } },
+          props: { gap: 'related', flex: '1', minWidth: '0', ...STRIP },
+          children: FACETS.map(facetButton),
+        },
+        {
+          type: 'Row',
+          props: { gap: 'peers', ay: 'center', flexShrink: 0, display: 'none', smUpProps: { display: 'flex' } },
           children: [
             text(
               [
                 {
-                  $: `${FILTERED} ? ${SHOWN_COUNT} + ' of ' + count(${IN_VIEW}) : count(${IN_VIEW}) + ' ' + plural(count(${IN_VIEW}), 'example', 'examples')`,
+                  $: `${FILTERED} ? ${SHOWN_COUNT} + ' of ' + count(${IN_VIEW}) : count(${IN_VIEW}) + ' ' + plural(count(${IN_VIEW}), 'thing', 'things')`,
                 },
               ],
               {
@@ -260,12 +273,12 @@ const filterBar: SchemaNode = {
 };
 
 /* ------------------------------------------------------------------------------------------------
-   The featured composition
+   The featured template
    ------------------------------------------------------------------------------------------------ */
 
 const insideCount = (icon: string, count: string, one: string, many: string): SchemaNode => ({
   type: 'Row',
-  props: { gap: '100', ay: 'center' },
+  props: { gap: 'tight', ay: 'center' },
   children: [
     { type: 'we-icon', props: { name: icon, size: 'sm', color: 'text-muted' } },
     text([{ $: count }], { fontSize: '200', fontWeight: 'semibold' }),
@@ -273,10 +286,10 @@ const insideCount = (icon: string, count: string, one: string, many: string): Sc
   ],
 });
 
-const HERO_COUNT = 'count(lib.compositions)';
+const HERO_COUNT = 'count(lib.templates)';
 
 /**
- * A step through the featured compositions: a round button across the hero's edge, on a side that
+ * A step through the featured templates: a round button across the hero's edge, on a side that
  * has another to show.
  */
 const heroArrow = (side: 'left' | 'right'): SchemaNode => ({
@@ -288,7 +301,7 @@ const heroArrow = (side: 'left' | 'right'): SchemaNode => ({
       props: {
         role: 'button',
         tabindex: 0,
-        'aria-label': side === 'left' ? 'Previous composition' : 'Next composition',
+        'aria-label': side === 'left' ? 'Previous template' : 'Next template',
         position: 'absolute',
         top: 'calc(50% - 22px)',
         [side]: '-22px',
@@ -312,7 +325,7 @@ const heroArrow = (side: 'left' | 'right'): SchemaNode => ({
 });
 
 /**
- * Where the hero is among the featured compositions, centred under it: a dot for each to jump to,
+ * Where the hero is among the featured templates, centred under it: a dot for each to jump to,
  * and the count to read. Past ten the dots stop telling them apart, so only the count is left.
  */
 const heroPager: SchemaNode = {
@@ -322,15 +335,20 @@ const heroPager: SchemaNode = {
     then: {
       type: 'Row',
       // Positioned, as the grid above it is, so the grid's padding is not drawn over it.
-      props: { position: 'relative', ax: 'center', pb: '500', mt: '-200' },
+      props: {
+        position: 'relative',
+        ax: 'center',
+        /* pinned: no family: space under the pager */ pb: '500',
+        mt: '-200',
+      },
       children: [
         {
           type: 'Row',
           props: {
-            gap: '300',
+            gap: 'peers',
             ay: 'center',
-            px: '400',
-            py: '200',
+            /* pinned: no family: floating pill inset */ px: '400',
+            /* pinned: no family: floating pill inset */ py: '200',
             r: 'pill',
             bg: 'surface',
             border: '1px solid border',
@@ -347,7 +365,7 @@ const heroPager: SchemaNode = {
                   children: [
                     {
                       type: '$each',
-                      props: { items: { $: 'lib.compositions' }, as: 'pager' },
+                      props: { items: { $: 'lib.templates' }, as: 'pager' },
                       children: [
                         {
                           // The dot drawn inside a larger target, so a press needs no aim.
@@ -357,7 +375,7 @@ const heroPager: SchemaNode = {
                             tabindex: 0,
                             'aria-label': { $: "'Show ' + pager.name" },
                             'aria-current': { $: "pager.id == featured.id ? 'true' : 'false'" },
-                            p: '4px',
+                            p: '100',
                             cursor: 'pointer',
                             onClick: { $setLocal: 'hero', value: { $: 'index' } },
                           },
@@ -389,7 +407,7 @@ const heroPager: SchemaNode = {
             },
             {
               type: 'Row',
-              props: { gap: '100', ay: 'baseline', 'aria-live': 'polite' },
+              props: { gap: 'tight', ay: 'baseline', 'aria-live': 'polite' },
               children: [
                 text([{ $: 'local.hero + 1' }], {
                   fontSize: '200',
@@ -410,10 +428,10 @@ const heroPager: SchemaNode = {
   },
 };
 
-/** The composition the source opens on, larger, with what is inside it counted. */
+/** The template the source opens on, larger, with what is inside it counted. */
 const hero: SchemaNode = {
   type: '$single',
-  props: { item: { $: 'lib.compositions[local.hero] ?? first(lib.compositions)' }, as: 'featured' },
+  props: { item: { $: 'lib.templates[local.hero] ?? first(lib.templates)' }, as: 'featured' },
   children: [
     {
       // The card clips its own ground; the arrows sit across its edge, so they live outside it.
@@ -458,19 +476,19 @@ const hero: SchemaNode = {
               children: [
                 {
                   type: 'Column',
-                  props: { gap: '500' },
-                  children: [compositionStage('featured', { aspect: '16 / 10.5', ground: false })],
+                  props: { gap: 'region' },
+                  children: [templateStage('featured', { aspect: '16 / 10.5', ground: false })],
                 },
                 {
                   type: 'Column',
-                  props: { gap: '400', minWidth: '0' },
+                  props: { gap: 'group', minWidth: '0' },
                   children: [
                     {
                       type: 'Row',
-                      props: { gap: '200', ay: 'center', color: 'accent-text' },
+                      props: { gap: 'related', ay: 'center', color: 'accent-text' },
                       children: [
                         { type: 'we-icon', props: { name: 'sparkle', size: 'sm' } },
-                        text(['Featured composition'], { variant: 'overline' }),
+                        text(['Featured template'], { variant: 'overline' }),
                       ],
                     },
                     text([{ $: 'featured.name' }], {
@@ -500,11 +518,16 @@ const hero: SchemaNode = {
                     tags('concat(featured.labels.archetype, featured.labels.mood, [featured.labels.density])'),
                     {
                       type: 'Row',
-                      props: { gap: '500', wrap: true },
+                      props: { gap: 'region', wrap: true },
                       children: [
                         insideCount('palette', `count(${themesOf('featured')})`, 'theme', 'themes'),
                         insideCount('puzzle-piece', 'count(featured.parts)', 'part', 'parts'),
-                        insideCount('database', 'count(concat(featured.bundle.recordTypes))', 'kind', 'kinds'),
+                        insideCount(
+                          'database',
+                          'count(concat(featured.bundle.recordTypes))',
+                          'record type',
+                          'record types',
+                        ),
                         insideCount(
                           'browsers',
                           "count(distinct(featured.screens.filter(s, s.device == 'desktop').map(s, s.route)))",
@@ -515,7 +538,7 @@ const hero: SchemaNode = {
                     },
                     {
                       type: 'Row',
-                      props: { gap: '300', mt: '200', wrap: true },
+                      props: { gap: 'peers', mt: '200', wrap: true },
                       children: [
                         {
                           type: 'we-button',
@@ -551,62 +574,45 @@ const hero: SchemaNode = {
    Shelves
    ------------------------------------------------------------------------------------------------ */
 
-const SECTIONS: Record<
-  Shelf,
-  { icon: string; title: string; subtitle: string; card: SchemaNode; as: string; columns: string; preview: number }
-> = {
-  compositions: {
-    icon: 'layout',
-    title: 'Compositions',
-    subtitle: 'Whole spaces: a template, its theme, its kinds of record.',
-    card: compositionCard('composition'),
-    as: 'composition',
-    columns: "surface.tier == 'lg' ? 3 : surface.tier == 'base' ? 1 : 2",
-    preview: 3,
-  },
+const FOUR = "surface.tier == 'lg' ? 4 : surface.tier == 'md' ? 3 : 2";
+const THREE = "surface.tier == 'lg' ? 3 : surface.tier == 'base' ? 1 : 2";
+
+/** How each shelf is drawn here: its card and grid. Its name, icon and subtitle are the library's. */
+const DRAWN: Record<Shelf, { card: SchemaNode; as: string; columns: string; preview: number; subtitle?: string }> = {
+  templates: { card: templateCard('template'), as: 'template', columns: THREE, preview: 3 },
+  views: { card: viewCard('view'), as: 'view', columns: FOUR, preview: 4 },
+  parts: { card: partCard('part'), as: 'part', columns: FOUR, preview: 4 },
+  modules: { card: moduleCard('module'), as: 'module', columns: FOUR, preview: 4 },
   themes: {
-    icon: 'palette',
-    title: 'Themes',
-    subtitle: 'Fonts, colours and textures, drawn in themselves.',
     card: themeCard('theme'),
     as: 'theme',
-    columns: "surface.tier == 'lg' ? 4 : surface.tier == 'md' ? 3 : 2",
+    columns: FOUR,
     preview: 4,
+    subtitle: 'Fonts, colours and textures, drawn in themselves.',
   },
-  parts: {
-    icon: 'puzzle-piece',
-    title: 'Parts',
-    subtitle: 'Pieces of a layout to put into one of yours.',
-    card: partCard('part'),
-    as: 'part',
-    columns: "surface.tier == 'lg' ? 4 : surface.tier == 'md' ? 3 : 2",
-    preview: 4,
-  },
-  packs: {
-    icon: 'users-three',
-    title: 'Community packs',
-    subtitle: 'Reactions, roles and ways to decide, to add to a space you run.',
-    card: packCard('pack'),
-    as: 'pack',
-    columns: "surface.tier == 'lg' ? 3 : surface.tier == 'base' ? 1 : 2",
-    preview: 3,
-  },
-  kinds: {
-    icon: 'database',
-    title: 'Kinds of record',
-    subtitle: 'The shapes the examples read.',
-    card: kindCard('kind'),
-    as: 'kind',
+  recordTypes: {
+    card: recordTypeCard('recordType'),
+    as: 'recordType',
     columns: "surface.tier == 'lg' ? 4 : surface.tier == 'md' ? 3 : surface.tier == 'sm' ? 2 : 1",
     preview: 4,
   },
+  flows: { card: flowCard('flow'), as: 'flow', columns: THREE, preview: 3 },
+  rules: { card: rulesCard('rules'), as: 'rules', columns: FOUR, preview: 4 },
+  packs: { card: packCard('pack'), as: 'pack', columns: THREE, preview: 3 },
 };
+
+const SECTIONS = Object.fromEntries(
+  SHELVES.map((key) => {
+    const { icon, label, subtitle } = shelfOf(key);
+    return [key, { icon, title: label, ...DRAWN[key], subtitle: DRAWN[key].subtitle ?? subtitle }];
+  }),
+) as Record<Shelf, (typeof DRAWN)[Shelf] & { icon: string; title: string; subtitle: string }>;
 
 /** A shelf's cards in its grid. */
 function grid(s: (typeof SECTIONS)[Shelf], items: string): SchemaNode {
   return {
     type: 'Grid',
-    props: { columns: { $: s.columns }, gap: '400', smUpProps: { gap: '500' }, width: '100%' },
+    props: { columns: { $: s.columns }, gap: 'group', smUpProps: { gap: 'region' }, width: '100%' },
     children: [{ type: '$each', props: { items: { $: items }, as: s.as }, children: [s.card] }],
   };
 }
@@ -638,11 +644,11 @@ function partsBody(items: string): SchemaNode {
             children: [
               {
                 type: 'Column',
-                props: { gap: '400', width: '100%' },
+                props: { gap: 'group', width: '100%' },
                 children: [
                   {
                     type: 'Row',
-                    props: { gap: '200', ay: 'center' },
+                    props: { gap: 'related', ay: 'center' },
                     children: [
                       {
                         type: 'we-icon',
@@ -702,7 +708,7 @@ function packsBody(items: string): SchemaNode {
             children: [
               {
                 type: 'Column',
-                props: { gap: '400', width: '100%' },
+                props: { gap: 'group', width: '100%' },
                 children: [
                   text([{ $: 'group' }], { tag: 'h3', fontSize: '300', fontWeight: 'medium', color: 'text' }),
                   grid(s, `${items}.filter(x, x.group == group)`),
@@ -738,7 +744,7 @@ const packPicker: SchemaNode = {
         {
           type: 'Row',
           slot: 'footer',
-          props: { ax: 'end', gap: '200' },
+          props: { ax: 'end', gap: 'related' },
           children: [
             {
               type: 'we-button',
@@ -791,13 +797,39 @@ function section(shelf: Shelf): SchemaNode {
   };
 }
 
+/** What an open shelf says when this app's examples have nothing on it, before any chip is pressed. */
+const EMPTY_SHELF: Partial<Record<Shelf, string>> = {
+  modules: 'This app runs no modules a space can turn on.',
+  rules: 'None of the examples comes with rules yet. A space’s rules are set in its settings, under People.',
+  flows: 'None of the examples comes with a flow yet.',
+};
+
+function emptyShelf(shelf: Shelf): SchemaNode {
+  const { icon, title: label } = SECTIONS[shelf];
+  return {
+    type: '$if',
+    props: {
+      condition: { $: `local.show == '${shelf}' && count(lib.${shelf}) == 0 && !(${FILTERED})` },
+      then: gatePrompt({
+        icon,
+        iconColor: 'text-faint',
+        title: `No ${label.toLowerCase()} here yet`,
+        body: EMPTY_SHELF[shelf] ?? `None of the examples has ${label.toLowerCase()} yet.`,
+        fill: false,
+        gap: 'peers',
+        bodyWidth: '360px',
+      }),
+    },
+  };
+}
+
 const nothingMatches = gatePrompt({
   icon: 'magnifying-glass',
   iconColor: 'text-faint',
   title: 'Nothing here matches',
   body: 'Let go of a chip or two, or clear the search, to see more.',
   fill: false,
-  gap: '300',
+  gap: 'peers',
   bodyWidth: '360px',
   children: [
     {
@@ -817,13 +849,17 @@ const noExamples = gatePrompt({
   title: 'No examples here yet',
   body: 'This version of the app ships without examples.',
   fill: false,
-  gap: '300',
+  gap: 'peers',
   bodyWidth: '360px',
 });
 
 const content: SchemaNode = {
   type: 'Column',
-  props: { px: '400', py: '500', smUpProps: { px: '600', py: '600' } },
+  props: {
+    px: 'gutter',
+    /* pinned: no family: page body vertical inset */ py: '500',
+    smUpProps: { px: '600', py: '600' },
+  },
   children: [
     {
       type: 'Column',
@@ -840,14 +876,27 @@ const content: SchemaNode = {
         {
           type: '$if',
           props: {
-            condition: { $: "local.show == 'all' && !(" + FILTERED + ') && count(lib.compositions) > 0' },
+            condition: { $: "local.show == 'all' && !(" + FILTERED + ') && count(lib.templates) > 0' },
             then: hero,
           },
         },
         ...SHELVES.map(section),
         {
           type: '$if',
-          props: { condition: { $: `count(lib.compositions) > 0 && ${SHOWN_COUNT} == 0` }, then: nothingMatches },
+          props: {
+            condition: { $: `count(lib.templates) > 0 && ${SHOWN_COUNT} == 0 && (${FILTERED})` },
+            then: nothingMatches,
+          },
+        },
+        ...SHELVES.map(emptyShelf),
+        {
+          type: '$if',
+          props: {
+            condition: {
+              $: `local.show == 'all' && count(lib.templates) > 0 && ${SHOWN_COUNT} == 0 && !(${FILTERED})`,
+            },
+            then: nothingMatches,
+          },
         },
       ],
     },
@@ -865,21 +914,17 @@ export const examplesBrowseRoute: SchemaNode = {
     ...Object.fromEntries(FACETS.map((f) => [f, { type: 'array', initial: [], syncParam: f }])),
   },
   children: [
-    {
-      type: '$single',
-      props: { item: { $: LIBRARY }, as: 'lib' },
-      children: [
-        header,
-        {
-          type: '$if',
-          props: {
-            condition: { $: 'count(weApp.bundles.examples) == 0' },
-            then: { type: 'Column', props: { p: '700' }, children: [noExamples] },
-            else: content,
-          },
+    withLibrary([
+      header,
+      {
+        type: '$if',
+        props: {
+          condition: { $: 'count(weApp.bundles.examples) == 0' },
+          then: { type: 'Column', props: { p: '700' }, children: [noExamples] },
+          else: content,
         },
-        packPicker,
-      ],
-    },
+      },
+      packPicker,
+    ]),
   ],
 };

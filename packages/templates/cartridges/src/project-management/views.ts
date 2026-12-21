@@ -329,7 +329,7 @@ const leaf = (item: string): SchemaNode => ({
         // Under the title, not under the mark, on a phone.
         {
           type: 'Row',
-          props: { gap: '200', ay: 'center', wrap: true, pl: '24px', mdUpProps: { pl: '0' } },
+          props: { gap: '200', ay: 'center', wrap: true, pl: '500', mdUpProps: { pl: '0' } },
           children: [priorityBadge(item), stepBadge(item), owner(item, false), linkChip(item)],
         },
       ],
@@ -390,7 +390,7 @@ const goalLevel = (level: number, scope: string): SchemaNode => {
   };
   const body: SchemaNode = {
     type: 'Column',
-    props: { gap: '0', ml: '8px', pl: '12px', borderLeft: '1px solid border' },
+    props: { gap: '0', ml: '200', pl: '300', borderLeft: '1px solid border' },
     children: [
       each(`${ITEMS}.filter(w, w.partOf.id == ${goal}.id)`, `item${level}`, [leaf(`item${level}`)]),
       ...(level + 1 < DEPTH ? [goalLevel(level + 1, `${GOALS}.filter(g, g.partOf.id == ${goal}.id)`)] : []),

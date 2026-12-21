@@ -1,6 +1,6 @@
 import type { DesignSystemProps } from '@we/design-types';
 import { type DSLayer, filterProps, getKeysForLayers, mergeProps } from '@we/design-utils';
-import { FOCUS_OUTLINE_WIDTH } from '@we/tokens';
+import { FOCUS_OUTLINE_OFFSET, FOCUS_OUTLINE_WIDTH, partChain } from '@we/tokens';
 import { css, html, nothing, unsafeCSS } from 'lit';
 import { customElement, property } from 'lit/decorators.js';
 import { styleMap } from 'lit/directives/style-map.js';
@@ -34,6 +34,24 @@ const TRACK_SIZES: Record<ComponentSize, { width: string; height: string; thumb:
   xl: { width: '52px', height: '28px', thumb: '24px' },
 };
 
+/** A part's key ahead of its own value, for the theme's `switch.parts` (see COMPONENT_PARTS). */
+const part = (name: 'track' | 'thumb', key: string, fallback: string, selected = false) =>
+  unsafeCSS(partChain('switch', name, key, fallback, selected));
+
+/*
+  The geometry, from four lengths: the track's width and height, the thumb's size and the track's
+  border. The thumb sits centred in the track's height and travels to the far end, so a theme that
+  sets any of them — a long track, a small thumb, an outlined track — still draws a switch.
+*/
+const SIZE_VARS = unsafeCSS(
+  (Object.keys(TRACK_SIZES) as ComponentSize[])
+    .map((size) => {
+      const { width, height, thumb } = TRACK_SIZES[size];
+      return `:host([size='${size}']) { --_size-w: ${width}; --_size-h: ${height}; --_size-thumb: ${thumb}; }`;
+    })
+    .join('\n'),
+);
+
 const styles = css`
   /*
     A 44px tap target on a touchscreen, without changing what is drawn.
@@ -62,32 +80,57 @@ const styles = css`
     }
   }
 
+  ${SIZE_VARS}
+
+  :host {
+    --_track-w: ${part('track', 'width', 'var(--_size-w)')};
+    --_track-h: ${part('track', 'height', 'var(--_size-h)')};
+    --_track-border: ${part('track', 'borderWidth', '0px')};
+    --_thumb: ${part('thumb', 'width', 'var(--_size-thumb)')};
+    --_inset: calc((var(--_track-h) - 2 * var(--_track-border) - var(--_thumb)) / 2);
+  }
+
   [part='track'] {
     position: relative;
+    width: var(--_track-w);
+    height: var(--_track-h);
+    border: var(--_track-border) solid ${part('track', 'border', 'transparent')};
     /* A capsule by nature; a theme with square switches says so with components.switch.radius. */
-    border-radius: var(--we-theme-switch-radius, var(--we-radius-pill));
-    background: var(--we-role-control-surface);
-    transition: background var(--we-transition-200, 150ms) ease;
+    border-radius: ${part('track', 'radius', 'var(--we-theme-switch-radius, var(--we-radius-pill))')};
+    background: ${part('track', 'fill', 'var(--we-role-control-surface)')};
+    transition:
+      background var(--we-transition-200, 150ms) var(--we-ease-standard),
+      border-color var(--we-transition-200, 150ms) var(--we-ease-standard);
     flex-shrink: 0;
   }
 
   :host([checked]) [part='track'] {
-    background: var(--we-role-accent);
+    background: ${part('track', 'fill', 'var(--we-role-accent)', true)};
+    border-color: ${part('track', 'border', partChain('switch', 'track', 'border', 'transparent'), true)};
   }
 
   [part='thumb'] {
     position: absolute;
-    top: 2px;
-    left: 2px;
-    border-radius: var(--we-theme-switch-radius, var(--we-radius-full));
-    /* The label on the accent the track turns when on, so it is measured against that fill. */
-    background: var(--we-role-on-accent);
-    transition: transform var(--we-transition-200, 150ms) ease;
-    box-shadow: 0 1px 3px color-mix(in srgb, var(--we-role-shadow-color) 20%, transparent);
+    top: var(--_inset);
+    left: var(--_inset);
+    width: var(--_thumb);
+    height: var(--_thumb);
+    border-radius: ${part('thumb', 'radius', 'var(--we-theme-switch-radius, var(--we-radius-full))')};
+    /*
+      The label on the accent the track turns when on, so it is measured against that fill. A theme
+      whose label on the accent is dark, but which wants a light knob, says so with
+      components.switch.text: the thumb is the switch's one piece of "text".
+    */
+    background: ${part('thumb', 'fill', 'var(--we-theme-switch-text, var(--we-role-on-accent))')};
+    transition:
+      transform var(--we-transition-200, 150ms) var(--we-ease-standard),
+      background var(--we-transition-200, 150ms) var(--we-ease-standard);
+    box-shadow: ${part('thumb', 'shadow', '0 1px 3px color-mix(in srgb, var(--we-role-shadow-color) 20%, transparent)')};
   }
 
   :host([checked]) [part='thumb'] {
-    transform: translateX(100%);
+    background: ${part('thumb', 'fill', partChain('switch', 'thumb', 'fill', 'var(--we-theme-switch-text, var(--we-role-on-accent))'), true)};
+    transform: translateX(calc(var(--_track-w) - 2 * var(--_track-border) - var(--_thumb) - 2 * var(--_inset)));
   }
 
   :host([disabled]) {
@@ -128,12 +171,12 @@ const styles = css`
   */
   input[part='native']:focus-visible ~ [part='track'] {
     outline: ${unsafeCSS(FOCUS_OUTLINE_WIDTH)} solid var(--we-ring-color);
-    outline-offset: 2px;
+    outline-offset: ${unsafeCSS(FOCUS_OUTLINE_OFFSET)};
   }
 
   [part='off-label'],
   [part='on-label'] {
-    transition: opacity var(--we-transition-200, 150ms) ease;
+    transition: opacity var(--we-transition-200, 150ms) var(--we-ease-standard);
     cursor: pointer;
     user-select: none;
     font-size: var(--we-font-size-200);
@@ -180,6 +223,12 @@ export default class Switch extends DesignSystemElement {
 
   @property({ type: String }) value = '';
   @property({ type: String, reflect: true }) size: ComponentSize = 'md';
+  /**
+   * A kind of switch the theme names: `components.switch.variants.<name>` (`'compact'`, a settings
+   * row's small switch), its keys and its `parts` ahead of every switch's. A switch has no built-in
+   * variants; a name the theme does not give draws the plain switch.
+   */
+  @property({ type: String, reflect: true }) variant = '';
   @property({ type: String }) labelOff = '';
   @property({ type: String }) labelOn = '';
   @property({ type: Object }) styles?: Record<string, string | number | undefined>;
@@ -203,7 +252,6 @@ export default class Switch extends DesignSystemElement {
   }
 
   render() {
-    const sizes = TRACK_SIZES[this.size];
     return html`
       <div part="base" style=${styleMap(this.styles || {})} @click=${this._toggle}>
         <input
@@ -216,8 +264,8 @@ export default class Switch extends DesignSystemElement {
           aria-checked=${this.checked ? 'true' : 'false'}
         />
         ${this.labelOff ? html`<span part="off-label">${this.labelOff}</span>` : ''}
-        <div part="track" style=${styleMap({ width: sizes.width, height: sizes.height })}>
-          <div part="thumb" style=${styleMap({ width: sizes.thumb, height: sizes.thumb })}></div>
+        <div part="track">
+          <div part="thumb"></div>
         </div>
         ${this.labelOn ? html`<span part="on-label">${this.labelOn}</span>` : ''}
       </div>

@@ -85,6 +85,15 @@ const revealBlock = [
  */
 const FACE = '2rem';
 
+/**
+ * A tile's side and corner — see `RailItemOptions.face`. The corner is the avatar's own `tile`
+ * proportion, so an icon tile and a space's tile beside it are one shape.
+ */
+const TILE = '2.625rem';
+const TILE_RADIUS = '30%';
+/** A person's face in a rail of tiles: smaller than a place's, so the two read as different things. */
+const PERSON = '1.875rem';
+
 /** What a row's label leaves clear at its end for the row's own control — see `RailItemOptions.action`. */
 const ACTION_ROOM = '2rem';
 
@@ -141,6 +150,13 @@ interface RailShellBase {
   border?: string;
   /** Start open. Defaults to false. */
   defaultExpanded?: boolean;
+  /** Between rows, a space token or a length. Defaults to '200'; a rail of tiles wants a little more air. */
+  gap?: string;
+  /**
+   * Where the rows sit when there are fewer than fill the rail: `center` (the default) or `start`,
+   * under the header, for a rail of tiles that reads from its mark down.
+   */
+  align?: 'center' | 'start';
   /**
    * Extra `$localState` fields, declared on the rail's own node.
    *
@@ -327,7 +343,12 @@ export function railShell(opts: RailShellOptions): SchemaNode {
         children: [
           {
             type: 'Column',
-            props: { width: '100%', gap: '200', my: 'auto', flexShrink: '0' },
+            props: {
+              width: '100%',
+              gap: opts.gap ?? '200',
+              ...(opts.align === 'start' ? { mb: 'auto' } : { my: 'auto' }),
+              flexShrink: '0',
+            },
             children: opts.children,
           },
         ],
@@ -336,7 +357,7 @@ export function railShell(opts: RailShellOptions): SchemaNode {
         ? [
             {
               type: 'Column',
-              props: { width: '100%', gap: '200', px: EDGE, py: '300', ...hiddenWhileShut },
+              props: { width: '100%', gap: opts.gap ?? '200', px: EDGE, py: '300', ...hiddenWhileShut },
               children: [opts.footer],
             },
           ]
@@ -452,7 +473,18 @@ export interface RailItemOptions {
    * the initials, so the colour survives a rename; pass a name and it does not. A row without one
    * still gets a colour, seeded from the name it has.
    */
-  avatar?: { src: SchemaProp; name: SchemaProp; hash?: SchemaProp };
+  avatar?: {
+    src: SchemaProp;
+    name: SchemaProp;
+    hash?: SchemaProp;
+    /**
+     * A person rather than a place, for a `tile` face: a smaller round face in the person's tint
+     * rather than a vivid tile, and no current ring. A row face draws both kinds alike.
+     */
+    person?: boolean;
+    /** For a `person` tile: their availability, a green dot on the face's corner while it holds. */
+    present?: SchemaProp;
+  };
   /** A count beside the label. Only visible while the rail is open. */
   badge?: Content;
   /** Highlights the row. Usually a `$eq` against a route segment or a store's active id. */
@@ -504,7 +536,30 @@ export interface RailItemOptions {
    * drawn while the rail is closed, which is when a cue that something happened elsewhere is worth
    * most. Unlike `live` it marks icon rows too: a destination can have news as well as a place.
    */
-  notice?: { when: SchemaProp; urgent?: SchemaProp };
+  notice?: {
+    when: SchemaProp;
+    urgent?: SchemaProp;
+    /**
+     * How many, for a `tile` face: drawn as a number on the tile's corner in place of the dot while
+     * it is above 0. A row face has its label's `badge` for a count, and ignores this.
+     */
+    count?: SchemaProp;
+  };
+  /**
+   * How the row draws while the rail is shut.
+   *
+   * - `row` (the default): the face in a full-width row, whose label arrives as the rail opens.
+   * - `tile`: a square the rail centres. An icon sits on a filled square, the accent's fill while the
+   *   row is current, with a notice in the danger colour on its corner (`notice.count` as a number).
+   *   A place's avatar is a vivid rounded tile, ringed in the accent with a gap while current, its
+   *   notice a pill at the rail's edge and its `action` a small badge on the current tile's corner.
+   *   A person's (`avatar.person`) is a smaller round face.
+   *
+   * A tile has no label, so it is for a rail that does not open under the pointer, named by its
+   * `tooltip`. While such a rail is open (a phone's menu, where it covers the window) the row is
+   * drawn as a row again, labelled.
+   */
+  face?: 'row' | 'tile';
 }
 
 /**
@@ -548,7 +603,315 @@ function withNotice(face: SchemaNode, notice: NonNullable<RailItemOptions['notic
 const isName = (label: Content): label is string | { $: string } =>
   typeof label === 'string' || (typeof label === 'object' && label !== null && '$' in label && !('type' in label));
 
+/**
+ * A row drawn as a tile — see `RailItemOptions.face`. The square is centred in a full-width box, so a
+ * place's notice pill can sit at the rail's own edge, outside the tile.
+ */
+function railTile(opts: RailItemOptions): SchemaNode {
+  const active = opts.active ?? false;
+  const avatar = opts.avatar;
+  const name = isName(opts.label) ? { label: opts.label } : {};
+
+  const square: SchemaNode = avatar?.person
+    ? {
+        type: 'we-button',
+        props: {
+          variant: 'bare',
+          p: '0',
+          r: 'pill',
+          position: 'relative',
+          ...name,
+          ...(opts.disabled !== undefined && { disabled: opts.disabled }),
+          ...(opts.onClick !== undefined && { onClick: opts.onClick }),
+        },
+        children: [
+          {
+            type: 'we-avatar',
+            props: {
+              image: avatar.src,
+              initials: avatar.name,
+              ...(avatar.hash !== undefined && { hash: avatar.hash }),
+              size: PERSON,
+              shape: 'circle',
+            },
+          },
+          ...(avatar.present !== undefined
+            ? [
+                {
+                  type: '$if',
+                  props: {
+                    condition: avatar.present,
+                    then: {
+                      type: 'Column',
+                      props: {
+                        position: 'absolute',
+                        right: '-1px',
+                        bottom: '-1px',
+                        width: '11px',
+                        height: '11px',
+                        r: 'pill',
+                        bg: 'success',
+                        ring: '0 0 0 2px var(--we-role-chrome)',
+                        pointerEvents: 'none',
+                      },
+                    },
+                  },
+                },
+              ]
+            : []),
+        ],
+      }
+    : avatar
+      ? {
+          type: 'we-button',
+          props: {
+            variant: 'bare',
+            width: TILE,
+            height: TILE,
+            p: '0',
+            r: TILE_RADIUS,
+            /*
+            The current tile's ring stands off it by a band of the rail's own colour, so it reads as
+            a ring round the tile rather than a border on it.
+          */
+            ring: expr`${active} ? '0 0 0 2px var(--we-role-chrome), 0 0 0 4px var(--we-role-accent)' : ''`,
+            ...name,
+            ...(opts.disabled !== undefined && { disabled: opts.disabled }),
+            ...(opts.onClick !== undefined && { onClick: opts.onClick }),
+          },
+          children: [
+            {
+              type: 'we-avatar',
+              props: {
+                image: avatar.src,
+                initials: avatar.name,
+                ...(avatar.hash !== undefined && { hash: avatar.hash }),
+                size: TILE,
+                shape: 'tile',
+                fill: 'vivid',
+                ...(opts.live && {
+                  ringColor: expr`${opts.live.when} ? ${opts.live.tone ?? 'success'} : ''`,
+                  ringWidth: '2.5px',
+                }),
+              },
+            },
+          ],
+        }
+      : {
+          type: 'we-button',
+          props: {
+            variant: 'ghost',
+            width: TILE,
+            height: TILE,
+            p: '0',
+            r: TILE_RADIUS,
+            ax: 'center',
+            ay: 'center',
+            ...name,
+            ...(opts.disabled !== undefined && { disabled: opts.disabled }),
+            ...(opts.onClick !== undefined && { onClick: opts.onClick }),
+            // Filled at rest, and the accent's fill while current: a tile is a button, not a row.
+            bg: expr`${active} ? 'accent' : 'surface'`,
+            color: expr`${active} ? 'on-accent' : 'text-muted'`,
+            hoverProps: expr`${active} ? { bg: 'accent-hover', color: 'on-accent' } : { bg: 'surface-hover', color: 'text' }`,
+            activeProps: expr`${active} ? { bg: 'accent-active', color: 'on-accent' } : { bg: 'surface-active', color: 'text' }`,
+          },
+          children: [{ type: 'we-icon', props: { name: opts.icon ?? '', size: '1.25rem' } }],
+        };
+
+  const tooltipped: SchemaNode = opts.tooltip
+    ? { type: 'we-tooltip', props: { content: opts.tooltip, placement: 'right' }, children: [square] }
+    : square;
+
+  /*
+    The corner: a count while there is one to give, the dot otherwise. The pill is ringed in the rail's
+    colour, so it reads against the tile it overlaps.
+  */
+  const notice = opts.notice;
+  const count = notice?.count;
+  const urgent = notice?.urgent ?? false;
+  const dot: SchemaNode | undefined = notice && {
+    type: '$if',
+    props: {
+      condition: notice.when,
+      then: {
+        type: 'Column',
+        props: {
+          position: 'absolute',
+          top: '-2px',
+          right: '-2px',
+          width: expr`${urgent} ? '12px' : '10px'`,
+          height: expr`${urgent} ? '12px' : '10px'`,
+          r: 'pill',
+          bg: expr`${urgent} ? 'warning' : 'danger'`,
+          ring: '0 0 0 3px var(--we-role-chrome)',
+          pointerEvents: 'none',
+        },
+      },
+    },
+  };
+  const corner: SchemaNode[] = !dot
+    ? []
+    : count === undefined
+      ? [dot]
+      : [
+          {
+            type: '$if',
+            props: {
+              condition: expr`${count} > 0`,
+              then: {
+                type: 'Row',
+                props: {
+                  position: 'absolute',
+                  top: '-4px',
+                  right: '-6px',
+                  minWidth: '18px',
+                  height: '18px',
+                  px: '5px',
+                  r: 'pill',
+                  bg: 'danger',
+                  color: 'on-danger',
+                  ring: '0 0 0 3px var(--we-role-chrome)',
+                  ax: 'center',
+                  ay: 'center',
+                  pointerEvents: 'none',
+                },
+                children: [
+                  {
+                    type: 'we-text',
+                    props: { fontSize: '100', fontWeight: '600', lineHeight: '1' },
+                    children: [count],
+                  },
+                ],
+              },
+              else: dot,
+            },
+          },
+        ];
+
+  /*
+    A place's pip at the rail's own edge: there while it is the place on screen, and while it has
+    news. Not a dot on its corner: the corner is the vivid tile's colour, where a dot is lost, and the
+    edge is where a rail of places says which one you are in and which has news. The warning colour
+    when the news waits on the person.
+  */
+  const place = avatar && !avatar.person;
+  const pipWhen: SchemaProp | undefined = !place
+    ? undefined
+    : notice
+      ? expr`(${active}) || (${notice.when})`
+      : opts.active;
+  const pill: SchemaNode[] =
+    pipWhen !== undefined
+      ? [
+          {
+            type: '$if',
+            props: {
+              condition: pipWhen,
+              then: {
+                type: 'Column',
+                props: {
+                  position: 'absolute',
+                  left: `calc(-1 * var(--we-space-${EDGE}))`,
+                  top: '50%',
+                  y: '-50%',
+                  width: '5px',
+                  height: '10px',
+                  bg: notice ? expr`${urgent} && (${notice.when}) ? 'warning' : 'text'` : 'text',
+                  r: '0 4px 4px 0',
+                  pointerEvents: 'none',
+                },
+              },
+            },
+          },
+        ]
+      : [];
+
+  /*
+    The row's own control, as a badge on the current tile's corner: a space's settings, reachable
+    from the tile of the space on screen. Only there, since another space's settings are that space's.
+  */
+  const action = opts.action;
+  const badge: SchemaNode[] = action
+    ? [
+        {
+          type: '$if',
+          props: {
+            condition: active,
+            then: {
+              type: 'Column',
+              props: { position: 'absolute', right: '-5px', bottom: '-5px' },
+              children: [
+                {
+                  type: 'we-tooltip',
+                  props: { content: action.label, placement: 'right' },
+                  children: [
+                    {
+                      type: 'we-button',
+                      props: {
+                        variant: 'bare',
+                        width: '18px',
+                        height: '18px',
+                        p: '0',
+                        r: 'pill',
+                        ax: 'center',
+                        ay: 'center',
+                        bg: 'accent',
+                        color: 'on-accent',
+                        ring: '0 0 0 2px var(--we-role-chrome)',
+                        label: action.label,
+                        onClick: action.onClick,
+                      },
+                      children: [{ type: 'we-icon', props: { name: action.icon, size: '0.6875rem' } }],
+                    },
+                  ],
+                },
+              ],
+            },
+          },
+        },
+      ]
+    : [];
+
+  const faced: SchemaNode = {
+    type: 'Column',
+    props: { position: 'relative', flex: '0 0 auto' },
+    children: [tooltipped, ...badge, ...(place ? [] : corner)],
+  };
+
+  return {
+    type: 'Row',
+    props: { position: 'relative', width: '100%', ax: 'center' },
+    children: [...pill, faced],
+  };
+}
+
 export function railItem(opts: RailItemOptions): SchemaNode {
+  if (opts.face !== 'tile') return railRow(opts);
+  /*
+    The tile while the rail is shut, the labelled row while it is open — open, a rail of tiles is a
+    phone's menu over the window, where there is room for every row's name. `display` rather than an
+    `$if`, so neither copy loses what it holds as the rail opens and shuts.
+  */
+  const row = railRow({ ...opts, id: undefined });
+  const both: SchemaNode = {
+    type: 'Column',
+    props: { width: '100%' },
+    children: [
+      { type: 'Column', props: { width: '100%', display: { $: "local.expanded ? 'flex' : 'none'" } }, children: [row] },
+      {
+        type: 'Column',
+        props: { width: '100%', display: { $: "local.expanded ? 'none' : 'flex'" } },
+        children: [railTile(opts)],
+      },
+    ],
+  };
+  return opts.id !== undefined
+    ? { type: 'div', props: { 'data-we-id': opts.id, style: { width: '100%' } }, children: [both] }
+    : both;
+}
+
+function railRow(opts: RailItemOptions): SchemaNode {
   const active = opts.active ?? false;
 
   const live = opts.live;
@@ -847,6 +1210,24 @@ export interface RailGroupOptions {
    * ones not in use — and a long list is the rail's scrolling to handle, not a fold's.
    */
   foldable?: boolean;
+  /**
+   * What stands for the heading while the rail is shut. `'space'` (the default) keeps its room, empty,
+   * so nothing moves as the rail opens. `'divider'` draws a short rule there instead, for a rail of
+   * tiles that does not open under the pointer: there a heading's room is a gap that says nothing,
+   * and a rule says where one group ends.
+   */
+  whileShut?: 'space' | 'divider';
+  /** Between the group's rows, a space token or a length — the rail's own `gap`. Defaults to '200'. */
+  gap?: string;
+}
+
+/** A short rule across a shut rail, between groups of tiles. */
+export function railDivider(): SchemaNode {
+  return {
+    type: 'Row',
+    props: { width: '100%', ax: 'center' },
+    children: [{ type: 'Column', props: { width: '2rem', height: '1px', bg: 'border' } }],
+  };
 }
 
 /**
@@ -881,6 +1262,8 @@ export function railGroup(opts: RailGroupOptions): SchemaNode {
   const foldable = opts.foldable ?? true;
   const isCollapsed = expr`${opts.id} in local.collapsedGroups`;
   const isExpanded = { $: 'local.expanded' };
+  const gap = opts.gap ?? '200';
+  const gapLength = /^\d+$/.test(gap) ? `var(--we-space-${gap})` : gap;
 
   const words: SchemaNode[] = [
     ...(foldable
@@ -907,15 +1290,15 @@ export function railGroup(opts: RailGroupOptions): SchemaNode {
         type: 'we-sortable',
         props: {
           direction: 'vertical',
-          gap: 'var(--we-space-200)',
+          gap: gapLength,
           width: '100%',
           ...(opts.onReorder !== undefined && { onReorder: opts.onReorder }),
         },
         children: opts.children,
       }
-    : { type: 'Column', props: { width: '100%', gap: '200' }, children: opts.children };
+    : { type: 'Column', props: { width: '100%', gap }, children: opts.children };
   const body: SchemaNode = opts.after?.length
-    ? { type: 'Column', props: { width: '100%', gap: '200' }, children: [items, ...opts.after] }
+    ? { type: 'Column', props: { width: '100%', gap }, children: [items, ...opts.after] }
     : items;
 
   return {
@@ -923,8 +1306,17 @@ export function railGroup(opts: RailGroupOptions): SchemaNode {
     // The group's id says which it is, so its id holds if the rail's groups are reordered. Only a
     // literal one: an id computed per row is not known until render, and a key is fixed when written.
     ...(typeof opts.id === 'string' && { key: opts.id }),
-    props: { width: '100%', gap: '200' },
+    props: { width: '100%', gap },
     children: [
+      ...(opts.whileShut === 'divider'
+        ? [
+            {
+              type: 'Column',
+              props: { width: '100%', display: expr`${isExpanded} ? 'none' : 'flex'` },
+              children: [railDivider()],
+            },
+          ]
+        : []),
       /*
         The heading stays mounted at all times, fading in place rather than opening and closing with
         the rail. An $if here — as it once was — grows the heading from nothing on every expand,
@@ -937,6 +1329,8 @@ export function railGroup(opts: RailGroupOptions): SchemaNode {
           width: '100%',
           ay: 'center',
           gap: '100',
+          // Under a divider, the heading is not drawn at all while shut — see `whileShut`.
+          ...(opts.whileShut === 'divider' && { display: expr`${isExpanded} ? 'flex' : 'none'` }),
           opacity: expr`${isExpanded} ? 1 : 0`,
           pointerEvents: expr`${isExpanded} ? 'auto' : 'none'`,
           transition: 'opacity 300 ease-in-out',

@@ -196,7 +196,7 @@ const spaceSection: SchemaNode = {
     condition: IN_SPACE,
     then: {
       type: 'Column',
-      props: { gap: '100', ay: 'center', width: '100%' },
+      props: { gap: 'tight', ay: 'center', width: '100%' },
       children: [
         {
           type: '$each',
@@ -275,7 +275,7 @@ const designSection: SchemaNode = {
     condition: TEMPLATE_ON_SCREEN,
     then: {
       type: 'Column',
-      props: { gap: '100', ay: 'center', width: '100%' },
+      props: { gap: 'tight', ay: 'center', width: '100%' },
       // Both flags live here, above either picker, so opening one can close the other. Held by the
       // thing that knows they are a set — neither picker can see the other's state.
       $localState: {
@@ -343,7 +343,7 @@ export const chromeRail: SchemaNode = {
         */
         top: 'calc(16px + var(--we-panel-chrome-top, 0px) + var(--we-chrome-top, 0px))',
         width: CHROME_RAIL_WIDTH,
-        gap: '100',
+        gap: 'tight',
         p: '200',
         ay: 'center',
         /*

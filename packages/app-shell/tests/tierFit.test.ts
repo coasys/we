@@ -18,6 +18,7 @@
 import {
   consentPrompt,
   consentSecret,
+  createSpaceDialog,
   createSpaceModalMount,
   modelEditorMount,
   namePrompt,
@@ -172,6 +173,7 @@ describe('the chrome the shell renders', () => {
       judged here.
     */
     ['createSpaceModal', createSpaceModalMount],
+    ['createSpaceDialog', createSpaceDialog],
     ['modelEditor', modelEditorMount],
     ['consentPrompt', consentPrompt],
     ['consentSecret', consentSecret],

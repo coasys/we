@@ -61,7 +61,7 @@ const table = (items: string, label: SchemaNode): SchemaNode => ({
 const wheel = (w: number): SchemaNode =>
   table(
     `${ROWS}.filter(s, !s.rest && s.index > ${3 * (w - 1)} && s.index <= ${3 * w})`,
-    pencil([`Wheel ${w}`], { fontSize: '15px', fontWeight: '700' }),
+    pencil([`Wheel ${w}`], { fontSize: '250', fontWeight: '700' }),
   );
 
 export const gameView: TemplateSchema & { id: string } = {
@@ -127,7 +127,7 @@ export const gameView: TemplateSchema & { id: string } = {
                 },
                 table(`${ROWS}.filter(s, s.rest || s.index == 13)`, {
                   type: 'we-text',
-                  props: { fontSize: '15px', fontWeight: '700' },
+                  props: { fontSize: '250', fontWeight: '700' },
                   children: ['The Festival'],
                 }),
               ],

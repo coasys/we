@@ -2260,6 +2260,12 @@
     "templateStore.appSpaceGate": {
       "wiring": true
     },
+    "templateStore.appSpacePanel": {
+      "wiring": true
+    },
+    "templateStore.appCreateSpace": {
+      "wiring": true
+    },
     "templateStore.bundlePage": {
       "wiring": true
     },
@@ -2992,6 +2998,10 @@
       "group": "presence",
       "kind": "state"
     },
+    "presenceStore.availability": {
+      "group": "presence",
+      "kind": "state"
+    },
     "presenceStore.focusDepth": {
       "wiring": true
     },
@@ -3149,6 +3159,14 @@
       "group": "library",
       "kind": "state"
     },
+    "bundleStore.libraryViews": {
+      "group": "library",
+      "kind": "state"
+    },
+    "bundleStore.libraryModules": {
+      "group": "library",
+      "kind": "state"
+    },
     "bundleStore.packs": {
       "group": "library",
       "kind": "state"
@@ -3264,26 +3282,172 @@
       "kind": "action",
       "ambient": true
     },
-    "inboxStore.available": {
+    "activityStore.available": {
       "group": "chrome-only",
       "kind": "state"
     },
-    "inboxStore.loaded": {
+    "activityStore.loaded": {
       "wiring": true
     },
-    "inboxStore.items": {
+    "activityStore.items": {
       "group": "chrome-only",
       "kind": "state"
     },
-    "inboxStore.unread": {
+    "activityStore.unread": {
       "group": "chrome-only",
       "kind": "state"
     },
-    "inboxStore.markSeen": {
+    "activityStore.markSeen": {
       "group": "chrome-only",
       "kind": "action"
     },
-    "inboxStore.openItem": {
+    "activityStore.openItem": {
+      "group": "chrome-only",
+      "kind": "action"
+    },
+    "activityStore.needs": {
+      "group": "chrome-only",
+      "kind": "state"
+    },
+    "activityStore.accept": {
+      "group": "chrome-only",
+      "kind": "action"
+    },
+    "activityStore.decline": {
+      "group": "chrome-only",
+      "kind": "action"
+    },
+    "activityStore.later": {
+      "group": "chrome-only",
+      "kind": "action"
+    },
+    "activityStore.agree": {
+      "group": "chrome-only",
+      "kind": "action"
+    },
+    "activityStore.against": {
+      "group": "chrome-only",
+      "kind": "action"
+    },
+    "activityStore.reply": {
+      "group": "chrome-only",
+      "kind": "action"
+    },
+    "activityStore.preferences": {
+      "group": "chrome-only",
+      "kind": "state"
+    },
+    "activityStore.setPreference": {
+      "group": "chrome-only",
+      "kind": "action"
+    },
+    "activityStore.spaceLevels": {
+      "group": "chrome-only",
+      "kind": "state"
+    },
+    "activityStore.setSpaceLevel": {
+      "group": "chrome-only",
+      "kind": "action"
+    },
+    "activityStore.muteSpace": {
+      "group": "chrome-only",
+      "kind": "action"
+    },
+    "messagesStore.offered": {
+      "group": "chrome-only",
+      "kind": "state"
+    },
+    "messagesStore.available": {
+      "wiring": true
+    },
+    "messagesStore.supported": {
+      "group": "chrome-only",
+      "kind": "state"
+    },
+    "messagesStore.loaded": {
+      "wiring": true
+    },
+    "messagesStore.conversations": {
+      "group": "chrome-only",
+      "kind": "state"
+    },
+    "messagesStore.requests": {
+      "group": "chrome-only",
+      "kind": "state"
+    },
+    "messagesStore.unread": {
+      "group": "chrome-only",
+      "kind": "state"
+    },
+    "messagesStore.people": {
+      "group": "chrome-only",
+      "kind": "state"
+    },
+    "messagesStore.sharedSpaces": {
+      "group": "chrome-only",
+      "kind": "state"
+    },
+    "messagesStore.current": {
+      "group": "chrome-only",
+      "kind": "state"
+    },
+    "messagesStore.currentConversation": {
+      "group": "chrome-only",
+      "kind": "state"
+    },
+    "messagesStore.lines": {
+      "group": "chrome-only",
+      "kind": "state"
+    },
+    "messagesStore.open": {
+      "group": "chrome-only",
+      "kind": "action"
+    },
+    "messagesStore.close": {
+      "group": "chrome-only",
+      "kind": "action"
+    },
+    "messagesStore.startDirect": {
+      "group": "chrome-only",
+      "kind": "action"
+    },
+    "messagesStore.start": {
+      "group": "chrome-only",
+      "kind": "action"
+    },
+    "messagesStore.send": {
+      "group": "chrome-only",
+      "kind": "action"
+    },
+    "messagesStore.edit": {
+      "group": "chrome-only",
+      "kind": "action"
+    },
+    "messagesStore.remove": {
+      "group": "chrome-only",
+      "kind": "action"
+    },
+    "messagesStore.react": {
+      "group": "chrome-only",
+      "kind": "action"
+    },
+    "messagesStore.accept": {
+      "group": "chrome-only",
+      "kind": "action"
+    },
+    "messagesStore.decline": {
+      "group": "chrome-only",
+      "kind": "action"
+    },
+    "messagesStore.block": {
+      "group": "chrome-only",
+      "kind": "action"
+    },
+    "messagesStore.unblock": {
+      "group": "chrome-only",
+      "kind": "action"
+    },
+    "messagesStore.refreshPeople": {
       "group": "chrome-only",
       "kind": "action"
     },
@@ -4351,7 +4515,16 @@
       ]
     },
     "presence": {
-      "presenceStore": ["available", "peers", "online", "onlineHere", "setAvailability", "setActivity", "clearActivity"]
+      "presenceStore": [
+        "available",
+        "peers",
+        "online",
+        "onlineHere",
+        "availability",
+        "setAvailability",
+        "setActivity",
+        "clearActivity"
+      ]
     },
     "identity": {
       "profileStore": ["ownProfile", "profiles", "updateOwnProfile", "setOwnProfileImage", "updateOwnLocation"],

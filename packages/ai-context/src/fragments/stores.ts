@@ -520,7 +520,7 @@ export const storeEntries: StoreEntry[] = [
       spaceFeatures: { type: 'object' },
       spaceInvites: { type: 'object' },
       spaceSync: { type: 'object' },
-      spaceStatus: { type: 'object', properties: ['phase', 'state', 'light', 'groups'] },
+      spaceStatus: { type: 'object', properties: ['phase', 'state', 'light', 'summary', 'groups'] },
       spaceLog: { type: 'object', properties: ['available', 'level', 'following', 'dropped', 'text'] },
       memberDids: { type: 'array' },
       currentSpace: { type: 'object', model: 'Space' },
@@ -1105,6 +1105,8 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
         'PresentAgent[] — every peer known in the current space, offline included, each joined to its cached profile (did, name, avatar, tone, focus, activities, availability). Sorted by liveness',
       online: 'PresentAgent[] — peers in the current space who are not offline — the "who is here" list',
       onlineHere: "PresentAgent[] — peers at this agent's exact route path, for a per-page presence strip",
+      availability:
+        "'available' | 'busy' | 'away' | 'invisible' — what this agent publishes about itself, 'available' until they set otherwise. What a person's own presence dot reads",
     },
     actions: {
       setAvailability:
@@ -1929,7 +1931,7 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       firstScreenOpen:
         "boolean — the first screen after boot is up: the Feed's first page drawn, or the screen drawn with no Feed on it. True from then on. Put it as the `when` of a $queries read the opening screen does not draw (a sidebar's list) so the read starts after that screen rather than beside it — { when: { $: 'weApp.spaces.firstScreenOpen' } }",
       socialDna:
-        "{ id, name, description, icon, includes }[] — the social DNAs a space can install, from a registry (today the bundles this deployment builds in, then — when the app in use brings no starter of its own — the deployment's own starters and one for each design installed in this agent's library, whose space is given copies of the design's template, theme, views and modules): each the bundle's own name, description and icon, with what it brings counted (\"1 reaction · 3 task states · a canvas · 2 record types\"). Nothing filters it by what an entry holds. List one row per entry with a checkbox; pass the ticked ids to createSpace, none ticked being an empty space. An installed design is never ticked by default",
+        "{ id, name, description, icon, includes, startsAs, counts: { views, recordTypes, flows }, hue, origin: 'built-in' | 'installed' }[] — the social DNAs a space can install, from a registry (today the bundles this deployment builds in, then — when the app in use brings no starter of its own — the deployment's own starters and one for each design installed in this agent's library, whose space is given copies of the design's template, theme, views and modules): each the bundle's own name, description and icon, with what it brings counted (\"1 reaction · 3 task states · a canvas · 2 record types\"). Nothing filters it by what an entry holds. startsAs is true for an entry that gives a space a template of its own — what the space looks like — so a space takes one of those at most: offer them as one choice (plus none) and the rest as checkboxes, and pass the chosen ids to createSpace, the starting one first, none being an empty space. An installed design is never chosen by default. counts are what it brings as numbers, zero where it brings none of a kind (a deployment's own starter, whose words are in includes); hue is a palette hue taken from its id, for a card's cover or a tile's tint (bgImage: \"linear-gradient(135deg, \" + dna.hue + \"-text, \" + dna.hue + \")\")",
       defaultSocialDna:
         'string[] — the ids of socialDna ticked until somebody ticks otherwise: the app in use. Show them ticked while nothing has been chosen — { $: "local.touched ? local.ticked : weApp.spaces.defaultSocialDna" }',
       spaceModuleSettings:
@@ -1947,7 +1949,7 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       spaceSync:
         "Record<datasetId, { light: 'synced' | 'waiting' | 'failed', label }> — the sync light of each shared space, and what it is doing in words that agree with it ('Synced', 'Joining', \"Can't sync\"); none for a space that does not sync. 'failed' when sync could not start or the last sync failed; 'waiting' while changes wait to be sent, the sync language holds entries back, or the space has not caught up; 'synced' otherwise. From the state each dataset carries, and the queue of the one space whose status is read, only while it is read. WE's own chrome only. Read one with weApp.spaces.spaceSync[space.id].light",
       spaceStatus:
-        "{ phase: 'off' | 'unavailable' | 'loading' | 'failed' | 'ready', state, light, groups: { title, rows: { label, value }[] }[] } — the Status section of the space watchSpaceStatus names, formatted for people: `state` and `light` as spaceSync's `label` and `light`, and the groups Sync, Sending, Stored and Sync language. 'unavailable' on a backend whose spaces never sync; 'failed' when the last read failed, with the groups of an earlier one. WE's own chrome only",
+        "{ phase: 'off' | 'unavailable' | 'loading' | 'failed' | 'ready', state, light, summary: { lastSync, nextSync, waiting, lastReceived, stored } | null, groups: { title, rows: { label, value }[] }[] } — the Status section of the space watchSpaceStatus names, formatted for people: `state` and `light` as spaceSync's `label` and `light`; `summary` the few facts a short account leads with ('12 s ago', 'in 3 s', 'Nothing', '3 h ago', '6,021 links'; '' where the backend has not said), null before a read; and the groups Sync, Sending, Stored and Sync language. 'unavailable' on a backend whose spaces never sync; 'failed' when the last read failed, with the groups of an earlier one. WE's own chrome only",
       spaceLog:
         "{ available, level, following, dropped, text } — the log of the code that syncs the watched space: the level shown, whether it reads new lines every 2 seconds, whether lines were dropped (the log has a gap), and the lines as text, oldest first: the newest 2,000, up to 512 KiB of text, as the backend's own ring holds. Only the watched space's lines: never another's. `available` is false on a backend with no sync log, until the first read answers, and when the backend refuses the log to this agent. WE's own chrome only",
       spaceGate:
@@ -2019,7 +2021,7 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       wirings:
         "[{ bundle, slots: [{ slot, kind, hint, to, uses }] }] — which of the space's roles and kinds of involvement fill each installed app's slots, one entry per app that declares any. kind is 'role' (filled by a role's slug) or 'part' (by a kind of involvement's slug, the people holding that part in the record moved); to is absent while the slot is unwired, and a workflow step counting an unwired slot refuses every ask as 'unwired'; uses lists the { workflow, state } steps that count it. Change one with rewire",
       policy:
-        "{ loaded, enforced, preset, permissions, frozen, me, roles, sentences, rules } — the space's policy in force: who may do what to its records. To decide whether to offer a control, ask can() — or canAt({ record, entity }) for every action a record has, each open or closed with why — which judge under this policy without being passed it: { $: \"can({ action: 'CollectionBlock.delete', record: post })\" }; why() answers the reason it would be refused, or null. `preset` is 'open', 'community', or null for rules the community wrote itself; `sentences` is each permission in words, for a page that explains the rules; `enforced` is false where the backend does not hold people to them yet, when can() and canAt() allow everything; `rules` is each permission as { index, says, action }, for a page listing one rule per row; `roles` are the viewer's, admin included while they administer the space. Where `enforced` is false nobody is refused by the rules or the roles, and everybody counts as administering the space. Where it is true, a write the policy does not allow is refused when it is made whatever a template offered — its handler's onRefused receives the refusal as result, with result.why and result.message",
+        "{ loaded, enforced, preset, permissions, frozen, me, roles, sentences, rules, ruleGroups } — the space's policy in force: who may do what to its records. To decide whether to offer a control, ask can() — or canAt({ record, entity }) for every action a record has, each open or closed with why — which judge under this policy without being passed it: { $: \"can({ action: 'CollectionBlock.delete', record: post })\" }; why() answers the reason it would be refused, or null. `preset` is 'open', 'community', or null for rules the community wrote itself; `sentences` is each permission in words, for a page that explains the rules; `enforced` is false where the backend does not hold people to them yet, when can() and canAt() allow everything; `rules` is each permission as { index, says, action, about, governance, ifRemoved }, for a page listing one rule per row — `ifRemoved` says in a sentence what taking it out leaves; `ruleGroups` is the same rules as [{ key, label, rules }] grouped by who they are about (everyone, author, role:<slug>, governance last); `roles` are the viewer's, admin included while they administer the space. Where `enforced` is false nobody is refused by the rules or the roles, and everybody counts as administering the space. Where it is true, a write the policy does not allow is refused when it is made whatever a template offered — its handler's onRefused receives the refusal as result, with result.why and result.message",
     },
     actions: {
       createRole:
@@ -2374,18 +2376,75 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       delete: '(entity: string, id: string, options?: { dataset?: string }): deletes one record. Irreversible',
     },
   },
-  inboxStore: {
+  activityStore: {
     state: {
       available:
-        'boolean — the app in use has an inbox (its meta.offersInbox). Show the way into one only where it is true',
+        'boolean — the app in use has Activity (its meta.offersActivity). Show the way into one only where it is true',
       items:
-        "{ id, kind: 'reply' | 'mention' | 'going' | 'maybe', author, at, text, about, opens, spaceId, spaceName, spaceAvatar, isNew }[] — what happened to this person across every space they are in, newest first: an answer to something they wrote, a message naming them, somebody coming to their event. `author` is who did it, `text` what they said, `about` what it was about in a few words, `isNew` whether it had not been seen when the inbox was last opened. Empty where the app has no inbox",
-      unread: 'number — how many have come since the inbox was last opened, for a dot or a count on the way into it',
+        "{ id, kind: 'reply' | 'mention' | 'going' | 'maybe' | 'reaction', author, at, text, about, opens, others?, spaceId, spaceName, spaceAvatar, isNew, today }[] — what happened to this person across every space they are in, newest first: an answer to something they wrote, a message naming them, somebody coming to their event, people reacting to something they wrote (one row per thing reacted to: `author` the latest to react, `others` how many more). `author` is who did it, `text` what they said, `about` what it was about in a few words, `isNew` whether it had not been seen when Activity was last opened, `today` whether it happened today by the person's clock (for a Today group). Empty where the app has no Activity",
+      unread:
+        'number — how many have come since Activity was last opened, what is waiting on the person included, for a dot or a count on the way into it',
+      needs:
+        "{ id, kind: 'step' | 'assigned', author, at, about, text, note, opens, entity?, isNew, spaceId, spaceName, spaceAvatar, involvement?, part?, partName?, workflow?, workflowLabel?, to?, toLabel?, stateLabel?, agree?, steps?: { label, stage: 'done' | 'current' | 'asked' | 'ahead' }[], replies?: { id, author, at, text }[] }[] — what is waiting on this person across every space, newest first. A `step` is a move in a workflow their agreement counts toward and that they have not answered: `about` is the record, `text` what it says, `note` how far the agreement has come ('Needs 7 before it moves on · 6 so far'), `agree` what agreeing is called, `steps` the workflow's states in order for a step line, `replies` what was said under the record. `assigned` is a part somebody else gave them (`author`), named `partName` ('Assigned'), on the record `about`",
+      preferences:
+        "{ inWe: Record<kind, boolean>, onComputer: Record<kind, boolean>, quietHours, whenClosed, whoCanMessage } — what the person wants to hear about, every answer filled in; kinds are 'messages', 'waiting', 'given', 'mention', 'reply', 'events', 'reaction'. A kind off `inWe` is left out of Activity and its counts. `onComputer`, `quietHours` and `whenClosed` are kept for a host that pops things up",
+      spaceLevels:
+        "Record<spaceId, { level: 'everything' | 'mine' | 'nothing', mutedUntil, muted }> — how much of each space the person hears, by its dataset id. A space at 'nothing', or `muted` for a while, keeps its rows without a dot or a count",
     },
     actions: {
       markSeen:
-        '(): says all of it has been seen, as of now, so `unread` goes to 0. Rows that were new keep `isNew` until it is called again. Call it from the press that opens the inbox',
-      openItem: '(id: string): goes to what a row is about, in its space',
+        '(): says all of it has been seen, as of now, so `unread` goes to 0. Rows that were new keep `isNew` until it is called again. Call it from the press that opens Activity',
+      openItem: '(id: string): goes to what a row of `items` or `needs` is about, in its space',
+      accept: '(id: string): takes on a part somebody gave the person (an `assigned` row); it stops waiting',
+      decline: '(id: string): comes off a part somebody gave the person (an `assigned` row) — the person\'s "can\'t"',
+      later: '(id: string): puts a row of `needs` aside until the app is opened again',
+      agree: '(id: string, note?: string): agrees to the move a `step` row waits on, with a word if given',
+      against: '(id: string): votes against the move a `step` row waits on',
+      reply:
+        '(id: string, text: string): answers the record a row of `needs` is about, as a reply under it in its space',
+      setPreference:
+        "(key: string, value: boolean | string): changes one of `preferences`: 'inWe.<kind>', 'onComputer.<kind>', 'quietHours', 'whenClosed', 'whoCanMessage'",
+      setSpaceLevel:
+        "(spaceId: string, level: 'everything' | 'mine' | 'nothing'): how much of one space the person hears",
+      muteSpace:
+        "(spaceId: string, length: '1h' | 'tomorrow' | 'week' | ''): mutes one space for a while; '' ends the mute",
+    },
+  },
+  messagesStore: {
+    state: {
+      offered:
+        'boolean — the app in use has Messages (its meta.offersMessages), whether or not the backend can carry them. The way into Messages: where `supported` is false, Messages says why',
+      supported:
+        'boolean — the backend can carry messages at all, whatever the app says. Where the app offers Messages and this is false, say messages are not available on this node rather than showing an empty list',
+      conversations:
+        '{ key, title, members, others, state, lastAt, lastSentAt, lastText, lastFrom, lastFromMe, unread, unreadCount }[] — the conversations this person is in, the one with the latest line first. `others` is everybody in it but this person, by DID: a direct conversation (empty `title`) is drawn as `others[0]`. `lastSentAt` is when the last line was sent (the time to show beside the row; `lastAt` is when this copy heard it), `lastFrom` the DID of who sent it (in a group, the name to put before it). `unread` says a line came since it was last read, `unreadCount` how many (0 when read)',
+      requests:
+        '{ key, title, members, others, state, lastAt, lastSentAt, lastText, lastFrom, lastFromMe, unread, unreadCount }[] — conversations somebody this person shares no space with started, waiting for accept, decline or block; newest first. Keep them apart from `conversations`',
+      unread:
+        'number — how many conversations have a line this person has not read, for a count on the way into Messages',
+      people: 'string[] — DIDs of everybody this person shares a space with, for a new-message picker',
+      sharedSpaces:
+        'Record<did, string[]> — the spaces this person shares with each of `people`, as dataset ids (match them to shell.spaces rows by `id`): which spaces to name beside a person in a picker or a conversation',
+      current: "string — the key of the open conversation, or ''",
+      currentConversation: 'the open conversation, shaped as a row of `conversations`, or null',
+      lines:
+        '{ key, from, mine, text, sentAt, edited, deleted, failed, reactions: { emoji, count, mine }[], newDay, firstOfRun, lastOfRun }[] — the open conversation, oldest first. A deleted line has empty `text`: say it was deleted. `failed` says sending it to somebody failed. `newDay` marks the first line of a day (where a day heading goes); a run is lines from one person, one after another, a few minutes apart: `firstOfRun` is where to say who and when, `lastOfRun` where their face goes',
+    },
+    actions: {
+      open: '(key: string): opens a conversation; reading it marks it read',
+      close: '(): closes the open conversation',
+      startDirect: '(did: string): opens the one direct conversation with that person, starting it if there is none',
+      start:
+        '(dids: string[], title?: string): opens a conversation with everybody in dids — the direct one for one person, a new group for more, named title if given',
+      send: '(text: string): says something in the open conversation',
+      edit: '(key: string, text: string): changes a line this person sent',
+      remove: '(key: string): takes back a line this person sent; that something was said stays',
+      react: "(key: string, emoji: string): gives this person's reaction to a line, or takes it back",
+      accept: '(key: string): answers a request yes; it joins the conversations and opens',
+      decline: '(key: string): answers a request no, or leaves a conversation; what else arrives in it is dropped',
+      block: '(key: string): declines, and mutes everywhere the person it is with',
+      unblock: '(did: string): unmutes somebody blocked (one of `identity.mutedDids`), everywhere',
+      refreshPeople: '(): looks again at who this person shares a space with',
     },
   },
   identityStore: {
@@ -2691,13 +2750,17 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       marketplaceLoading:
         "string | null — what a marketplace action is doing: 'publish-marketplace', 'marketplace-install:<listing id>' for the row whose install prompt is being raised, or 'example-install:<example id>'. Compare to the row's own key so one spinner does not appear on every card",
       examples:
-        "{ id, name, description, icon, labels: { archetype[], community[], mood[], density }, contents: { views[], themes[], parts[], kinds[] } }[] — WE's examples this deployment offers: whole designs (a space template with its views, themes, parts and kinds of record) to learn from and take pieces of. `density` is 'airy', 'balanced' or 'dense'. Enough for a card; the rest is in exampleDetails",
+        "{ id, name, description, icon, labels: { archetype[], community[], mood[], density }, contents: { views[], themes[], parts[], recordTypes[] } }[] — WE's examples this deployment offers: whole designs (a space template with its views, themes, parts and record types) to learn from and take pieces of. `density` is 'airy', 'balanced' or 'dense'. Enough for a card; the rest is in exampleDetails",
       exampleDetails:
         "{ id, name, …everything in examples, note, credit, parts: TemplateSchema[], bundle: { templates, themes, recordTypes, … }, sample: { route, agents, records } }[] — the examples whole, empty until they have been read. Reading it is what asks for them (they are kept off the app's first load), so a list or detail page bound to it fills in a moment after it first draws. Find one with `find(weApp.bundles.exampleDetails, { id: … })`; a part's `meta.sample` rows draw it on a card (TemplateRecordPreview), and a theme's `overrides` draw anything in it (a node's `theme`)",
       socialDnaHere:
-        '{ id, name, description, icon, includes, installed }[] — the social DNAs the space on screen can have, from the same registry as weApp.spaces.socialDna, with installed true where the space is already set up for one. Empty where the space’s rules do not let this agent set it up. What the space settings’ Social DNA card lists',
+        '{ id, name, description, icon, includes, startsAs, counts, hue, origin, installed }[] — the social DNAs the space on screen can have, from the same registry as weApp.spaces.socialDna, with installed true where the space is already set up for one. Empty where the space’s rules do not let this agent set it up. What the space settings’ Social DNA card lists',
       moduleParts:
         "{ id, name, description, module: { id, name, icon }, inputs: { name, description }[], schema }[] — the parts the modules in this deployment publish, by module then name: what the editor's parts palette offers, and the library's Parts shelf beside the examples' parts. `id` is what a `$part` names (`vis.streamgraph`); `schema` is the part opened, its module's own node, to draw on a card with TemplateRecordPreview. A space needs `module` on to draw one where it is placed",
+      libraryViews:
+        "{ id, name, description, icon, module: { id, name, icon } | null }[] — the views this build ships: WE's own first, in the deployment's order, then each module's, with the module a space needs on to show it (null for WE's own). `id` is what a space's view list names it by. What the library's Views shelf lists",
+      libraryModules:
+        '{ id, name, description, icon, parts, views, perSpace }[] — the modules this app has, by name, with how many parts and views each publishes. `perSpace` is true for one a community turns on in a space’s settings, false for one that is there wherever a template asks for it. The build’s, so the same on every source: a bundle can name a module but not carry it. What the library’s Modules shelf lists',
       packs:
         "{ id, name, description, icon, group, lines: { icon, name, detail }[], steps: { icon, name, detail }[], otherwise }[] — the community packs: sets of reactions, parts people take, roles and ways to decide, to add to a space with `openSetUp(id)`. `lines` is its reactions, parts and roles; `steps` a way to decide's steps in order, with what entering each takes in words, and `otherwise` names its ways out. Adding one writes only what the space does not have, and a role it adds starts with nobody in it",
     },

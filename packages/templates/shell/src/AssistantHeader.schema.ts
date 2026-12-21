@@ -26,7 +26,7 @@ const callButton: SchemaNode = {
       props: {
         size: 'sm',
         variant: { $: `${CALL_HERE} ? 'primary' : 'ghost'` },
-        gap: '200',
+        gap: 'related',
         onClick: {
           $if: {
             condition: { $: CALL_HERE },
@@ -46,17 +46,17 @@ const callButton: SchemaNode = {
 
 export const assistantHeader: SchemaNode = {
   type: 'Row',
-  props: { ax: 'between', ay: 'center', gap: '300', width: '100%', minWidth: '0' },
+  props: { ax: 'between', ay: 'center', gap: 'peers', width: '100%', minWidth: '0' },
   children: [
     {
       type: 'Row',
-      props: { ay: 'center', gap: '300', flex: '1', minWidth: '0' },
+      props: { ay: 'center', gap: 'peers', flex: '1', minWidth: '0' },
       // A long description is cut short of the middle of a wide screen, not run across it.
       children: [...spaceFace({ grow: false, maxWidth: '28rem' }), spaceFaceEdit()],
     },
     {
       type: 'Row',
-      props: { ay: 'center', gap: '300', flexShrink: '0' },
+      props: { ay: 'center', gap: 'peers', flexShrink: '0' },
       children: [
         peopleRow({ items: { $: 'presence.onlineHere' }, dids: true, max: 5, noun: 'here', nounPlural: 'here' }),
         callButton,

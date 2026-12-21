@@ -88,11 +88,11 @@ export function suggestionShapeFilter(opts: ShapeFilterOptions): SchemaNode {
             children: [
               {
                 type: 'Column',
-                props: { bg: 'surface-raised', r: 'surface', p: '400', gap: '300', width: '280px', shadow: 'lg' },
+                props: { bg: 'surface-raised', r: 'surface', p: '400', gap: 'peers', width: '280px', shadow: 'lg' },
                 children: [
                   {
                     type: 'Row',
-                    props: { ay: 'center', gap: '200', width: '100%' },
+                    props: { ay: 'center', gap: 'related', width: '100%' },
                     children: [
                       { type: 'we-text', props: { variant: 'label', flex: '1' }, children: ['Suggested shapes'] },
                       {

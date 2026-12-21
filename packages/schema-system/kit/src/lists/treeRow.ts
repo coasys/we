@@ -1,5 +1,6 @@
 import type { SchemaNode, SchemaProp } from '@we/schema-shared';
 
+import { iconDisc } from '../layout/iconDisc.ts';
 import type { Content } from '../types.ts';
 import { defaultMark, type RowAction, rowActions } from './pickerRow.ts';
 
@@ -11,6 +12,11 @@ export interface TreeRowOptions {
   icon?: SchemaProp;
   /** The glyph's colour, a colour token: a kind's colour on a row that stands for a record. Faint by default. */
   iconColor?: SchemaProp;
+  /**
+   * The glyph on a tinted tile, as its ground — a kind's tint (`kindDisc`), where a row stands for a
+   * record and the tree lists several kinds. The glyph then takes `iconColor` at full strength.
+   */
+  iconDisc?: SchemaProp;
   /** A face before the label instead of a glyph — a person, a space. `hash` seeds its colour. */
   avatar?: { src: SchemaProp; name: SchemaProp; hash: SchemaProp };
   /** Something small after the label: a count, a "Live" tag. */
@@ -81,9 +87,20 @@ export function treeRow(opts: TreeRowOptions): SchemaNode {
           props: { size: 'xs', image: opts.avatar.src, initials: opts.avatar.name, hash: opts.avatar.hash },
         },
       ]
-    : opts.icon
-      ? [{ type: 'we-icon', props: { name: opts.icon, size: 'sm', color: opts.iconColor ?? 'text-faint' } }]
-      : [];
+    : opts.icon && opts.iconDisc !== undefined
+      ? [
+          iconDisc({
+            icon: opts.icon,
+            bg: opts.iconDisc,
+            color: opts.iconColor ?? 'text-muted',
+            size: TREE_LEAD,
+            r: '30%',
+            iconSize: 'xs',
+          }),
+        ]
+      : opts.icon
+        ? [{ type: 'we-icon', props: { name: opts.icon, size: 'sm', color: opts.iconColor ?? 'text-faint' } }]
+        : [];
   const nested = opts.children ?? [];
   // A native box, since `we-sortable` reads the attribute from the DOM and a component's props are properties.
   const grabbed = (content: SchemaNode[]): SchemaNode[] =>

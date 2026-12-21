@@ -231,9 +231,9 @@ export interface WeSeedFile {
     /**
      * The link server a shared space syncs through unless its creator picks another, e.g.
      * `https://links.example.org`. Creating a space that syncs through a server offers it first,
-     * then AD4M's own servers (`https://link.ad4m.dev`, `https://link-staging.ad4m.dev`) and an
-     * address typed in; unset, `https://link.ad4m.dev` is the default. Each space gets a fresh
-     * room on the server chosen.
+     * then the link server of the universe the executor runs in (as it reports it, never another
+     * universe's) and an address typed in; unset, that universe server is the default. Each space
+     * gets a fresh room on the server chosen.
      *
      * The server has to be reachable by every member, and should run with `AUTO_ADMIT=true`:
      * otherwise only the space's creator is admitted to its room, and nothing in WE can admit

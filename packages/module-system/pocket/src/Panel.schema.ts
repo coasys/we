@@ -127,7 +127,7 @@ const itemRow: SchemaNode = {
   children: [
     {
       type: 'Row',
-      props: { bg: 'surface', r: '300', p: '300', gap: '300', ay: 'center', width: '100%' },
+      props: { bg: 'surface', r: '300', p: '300', gap: 'peers', ay: 'center', width: '100%' },
       children: [
         {
           // The picture where the snapshot has one, the icon where it does not. The same choice the
@@ -144,12 +144,12 @@ const itemRow: SchemaNode = {
         },
         {
           type: 'Column',
-          props: { gap: '100', flex: '1', minWidth: '0' },
+          props: { gap: 'tight', flex: '1', minWidth: '0' },
           children: [
             { type: 'we-text', props: { truncate: true }, children: [itemLabel] },
             {
               type: 'Row',
-              props: { gap: '200', ay: 'center' },
+              props: { gap: 'related', ay: 'center' },
               children: [
                 {
                   type: 'we-text',
@@ -220,7 +220,7 @@ const folderRow: SchemaNode = {
         condition: { $: 'folder.id == local.renamingFolderId' },
         then: {
           type: 'Row',
-          props: { gap: '200', width: '100%' },
+          props: { gap: 'related', width: '100%' },
           children: [
             {
               type: 'we-input',
@@ -262,7 +262,7 @@ const folderRow: SchemaNode = {
         },
         else: {
           type: 'Row',
-          props: { gap: '100', width: '100%', ay: 'center' },
+          props: { gap: 'tight', width: '100%', ay: 'center' },
           children: [
             {
               type: 'we-button',
@@ -271,7 +271,7 @@ const folderRow: SchemaNode = {
                 flex: '1',
                 minWidth: '0',
                 ax: 'start',
-                gap: '300',
+                gap: 'peers',
                 onClick: { $invoke: 'modules.pocket.enter', args: [{ $: 'folder.id' }, { $: 'folder.name' }] },
               },
               children: [
@@ -338,7 +338,7 @@ const deleteFolderConfirm: SchemaNode = {
       children: [
         {
           type: 'Column',
-          props: { gap: '400' },
+          props: { gap: 'group' },
           children: [
             // `slot` is a node key, not a prop — it says which of the modal's slots this goes in.
             {
@@ -356,7 +356,7 @@ const deleteFolderConfirm: SchemaNode = {
             },
             {
               type: 'Row',
-              props: { gap: '200', ax: 'end' },
+              props: { gap: 'related', ax: 'end' },
               children: [
                 {
                   type: 'we-button',
@@ -471,7 +471,7 @@ const folderTile: SchemaNode = {
 /** What the panel says when there is nothing in it — which is most people's first sight of it. */
 const emptyPocket: SchemaNode = {
   type: 'Column',
-  props: { ax: 'center', ay: 'center', gap: '200', p: '600', width: '100%' },
+  props: { ax: 'center', ay: 'center', gap: 'related', p: '600', width: '100%' },
   children: [
     { type: 'we-icon', props: { name: 'bag-simple', size: 'lg', color: 'text-faint' } },
     {
@@ -517,7 +517,7 @@ const ITEMS_PAGE_FIELD = 'itemsPageSize';
 
 const folderContents: SchemaNode = {
   type: 'Column',
-  props: { gap: '200', width: '100%' },
+  props: { gap: 'related', width: '100%' },
   $queries: {
     folders: {
       entity: 'PocketFolder',
@@ -548,12 +548,12 @@ const folderContents: SchemaNode = {
         condition: { $: "local.pocketView == 'grid'" },
         then: {
           type: 'Grid',
-          props: { minChildWidth: '100px', gap: '300', width: '100%' },
+          props: { minChildWidth: '100px', gap: 'peers', width: '100%' },
           children: [eachFolder(folderTile), eachItem(itemTile)],
         },
         else: {
           type: 'Column',
-          props: { gap: '200', width: '100%' },
+          props: { gap: 'related', width: '100%' },
           children: [eachFolder(folderRow), eachItem(itemRow)],
         },
       },
@@ -624,7 +624,7 @@ const breadcrumb: SchemaNode = {
                   props: {
                     variant: 'ghost',
                     size: 'sm',
-                    gap: '100',
+                    gap: 'tight',
                     // `goToCrumb` refuses the last position, so pressing where you already are does
                     // nothing rather than reloading the folder you are looking at.
                     onClick: { $invoke: 'modules.pocket.goToCrumb', args: [{ $: 'index' }] },
@@ -665,7 +665,7 @@ const title: SchemaNode = panelHeader({
   title: 'Pocket',
   aside: {
     type: 'Row',
-    props: { ay: 'center', gap: '100' },
+    props: { ay: 'center', gap: 'tight' },
     children: [
       {
         type: 'we-tooltip',
@@ -713,7 +713,7 @@ const title: SchemaNode = panelHeader({
 /** Where in the Pocket you are, and the way back out of it. */
 const header: SchemaNode = {
   type: 'Row',
-  props: { ay: 'center', gap: '100', width: '100%' },
+  props: { ay: 'center', gap: 'tight', width: '100%' },
   children: [
     {
       type: '$if',
@@ -757,7 +757,7 @@ const newFolderForm: SchemaNode = {
     condition: { $: 'local.newFolderOpen' },
     then: {
       type: 'Row',
-      props: { gap: '200', width: '100%' },
+      props: { gap: 'related', width: '100%' },
       children: [
         {
           type: 'we-input',
@@ -873,7 +873,7 @@ const panel: SchemaNode = {
             */
             pocketView: { type: 'string', initial: 'list', persist: 'pocket.displayMode' },
           },
-          props: { width: '100%', height: '100%', p: '300', gap: '300', overflow: 'hidden' },
+          props: { width: '100%', height: '100%', p: '300', gap: 'peers', overflow: 'hidden' },
           children: [
             title,
             header,

@@ -123,17 +123,17 @@ const waiting: SchemaNode = withValue(
                     children: [
                       {
                         type: 'Column',
-                        props: { gap: '4px', minWidth: '0' },
+                        props: { gap: '100', minWidth: '0' },
                         children: [
                           {
                             type: 'we-text',
-                            props: { fontSize: '15px', fontWeight: '700' },
+                            props: { fontSize: '250', fontWeight: '700' },
                             children: [{ $: 'row.z.title' }],
                           },
-                          pencil([{ $: 'row.line' }], { fontSize: '13px' }),
+                          pencil([{ $: 'row.line' }], { fontSize: '150' }),
                         ],
                       },
-                      pencil(['›'], { fontSize: '20px' }),
+                      pencil(['›'], { fontSize: '500' }),
                     ],
                   },
                 ],
@@ -203,7 +203,7 @@ const pull: SchemaNode = {
     facedownPile('72px'),
     {
       type: 'Column',
-      props: { gap: '4px' },
+      props: { gap: '100' },
       children: [
         {
           type: '$if',
@@ -223,13 +223,11 @@ const pull: SchemaNode = {
                   },
                 },
               },
-              children: [
-                { type: 'we-text', props: { fontSize: '17px', fontWeight: '800' }, children: ['Pull a zome'] },
-              ],
+              children: [{ type: 'we-text', props: { fontSize: '350', fontWeight: '800' }, children: ['Pull a zome'] }],
             },
             else: {
               type: 'we-text',
-              props: { fontSize: '17px', fontWeight: '800', color: 'text-muted' },
+              props: { fontSize: '350', fontWeight: '800', color: 'text-muted' },
               children: ['No more today'],
             },
           },
@@ -240,7 +238,7 @@ const pull: SchemaNode = {
               $: `${PULLS_A_DAY} - count(local.pulled) == 1 ? 'One left today' : ${PULLS_A_DAY} - count(local.pulled) == 0 ? 'Three more tomorrow' : (${PULLS_A_DAY} - count(local.pulled)) + ' left today'`,
             },
           ],
-          { fontSize: '15px' },
+          { fontSize: '250' },
         ),
       ],
     },
@@ -259,12 +257,12 @@ const newLink: SchemaNode = {
       children: [
         {
           type: 'we-text',
-          props: { fontSize: '17px', fontWeight: '800', textDecoration: 'underline' },
+          props: { fontSize: '350', fontWeight: '800', textDecoration: 'underline' },
           children: ['Everything new in the tale'],
         },
       ],
     },
-    pencil([{ $: `' · ' + count(${NEW_THIS_WEEK}) + ' this week'` }], { fontSize: '17px' }),
+    pencil([{ $: `' · ' + count(${NEW_THIS_WEEK}) + ' this week'` }], { fontSize: '350' }),
   ],
 };
 
@@ -320,7 +318,7 @@ const todayPage: SchemaNode = page(
                     },
                   ],
                 },
-                { type: 'we-text', props: { fontSize: '20px', fontWeight: '800' }, children: ['Record a zome'] },
+                { type: 'we-text', props: { fontSize: '500', fontWeight: '800' }, children: ['Record a zome'] },
               ],
             },
           ],
@@ -366,7 +364,7 @@ const newPage: SchemaNode = page(
       children: [pencil(['‹ Today'], { fontWeight: '700' })],
     },
     heading(['New in the tale']),
-    pencil(['Newest first by when it arrived. The tale itself runs by when things happened.'], { fontSize: '17px' }),
+    pencil(['Newest first by when it arrived. The tale itself runs by when things happened.'], { fontSize: '350' }),
     {
       type: 'Grid',
       props: {

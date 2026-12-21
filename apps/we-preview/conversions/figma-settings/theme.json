@@ -1,0 +1,78 @@
+{
+  "polarity": "light",
+  "fontFamily": "system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif",
+  "controlRadius": "10px",
+  "inputRadius": "10px",
+  "surfaceRadius": "14px",
+  "roles": {
+    "page": "#f7f7fb",
+    "surface": "#ffffff",
+    "text": "#1c1b29",
+    "textMuted": "#6b6a80",
+    "accent": "#6c4cf5",
+    "accentText": "#6c4cf5",
+    "accentSoft": "#f0ecff",
+    "onAccent": "#ffffff",
+    "border": "#e6e5ef",
+    "fieldBorder": "#e6e5ef"
+  },
+  "typeStyles": {
+    "label": {
+      "size": "200",
+      "lineHeight": "20px",
+      "weight": 500
+    },
+    "caption": {
+      "size": "150",
+      "lineHeight": "18px"
+    },
+    "badge": {
+      "size": "100",
+      "lineHeight": "16px",
+      "weight": 600
+    },
+    "heading": {
+      "levels": {
+        "md": {
+          "size": "22px",
+          "weight": 600,
+          "lineHeight": "28px",
+          "letterSpacing": "0"
+        }
+      }
+    }
+  },
+  "components": {
+    "input": {
+      "height": "36px",
+      "padding": "0 12px",
+      "fontSize": "200",
+      "lineHeight": "20px",
+      "fill": "surface"
+    },
+    "badge": {
+      "padding": "4px 10px",
+      "height": "24px",
+      "radius": "pill"
+    },
+    "button": {
+      "height": "36px",
+      "padding": "0 16px",
+      "fontSize": "200",
+      "fontWeight": 600,
+      "lineHeight": "20px",
+      "variants": {
+        "outline": {
+          "fill": "surface",
+          "border": "border",
+          "text": "text"
+        },
+        "solid": {
+          "borderStyle": "solid",
+          "borderWidth": "1px",
+          "border": "accent"
+        }
+      }
+    }
+  }
+}

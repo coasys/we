@@ -127,7 +127,7 @@ const legend: SchemaNode = {
           type: 'Row',
           props: { gap: '200', ay: 'center' },
           children: [
-            { type: 'Row', props: { width: '28px', borderTop: '4px solid text-muted' } },
+            { type: 'Row', props: { width: '28px', borderTop: '400 solid text-muted' } },
             { type: 'we-text', props: { variant: 'footnote', whiteSpace: 'nowrap' }, children: ['between bundles'] },
           ],
         },

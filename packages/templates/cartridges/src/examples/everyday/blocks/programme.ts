@@ -54,14 +54,14 @@ const lineUp = list(
     LINE_UP,
     'slot',
     line(
-      { gap: '14px', py: '14px', ay: 'start' },
+      { gap: '350', py: '350', ay: 'start' },
       col(
-        { width: '52px', flex: '0 0 auto', pt: '2px' },
-        t({ fontSize: '16px', fontWeight: 'semibold', lineHeight: '1.2' }, $('slot.item.start')),
-        small({ fontSize: '13px' }, $('slot.item.end')),
+        { width: '52px', flex: '0 0 auto', pt: '50' },
+        t({ fontSize: '300', fontWeight: 'semibold', lineHeight: '1.2' }, $('slot.item.start')),
+        small({ fontSize: '150' }, $('slot.item.end')),
       ),
       col(
-        { flex: '1', minWidth: '0', gap: '6px', ax: 'start' },
+        { flex: '1', minWidth: '0', gap: '150', ax: 'start' },
         display('19px', { tag: 'h3', lineHeight: '1.2', letterSpacing: '-0.015em' }, $('slot.item.title')),
         when('slot.item.who', small({}, $('slot.item.who'))),
         tag(stageTone('slot.item.stage'), $('slot.item.stage')),
@@ -83,7 +83,7 @@ export const timetable: Block = {
       'Programme',
       undefined,
       row(
-        { gap: '6px', wrap: true },
+        { gap: '150', wrap: true },
         when(
           `count(${DAYS}) > 1`,
           each(
@@ -93,7 +93,7 @@ export const timetable: Block = {
               `pick == ${SHOWN_DAY}`,
               set('day', $('pick')),
               undefined,
-              date('pick', { weekday: 'long', fontSize: '14px', fontWeight: 'semibold', color: 'inherit' }),
+              date('pick', { weekday: 'long', fontSize: '200', fontWeight: 'semibold', color: 'inherit' }),
             ),
           ),
         ),
@@ -113,8 +113,8 @@ export const timetable: Block = {
           {
             width: '100%',
             minWidth: WIDTH,
-            pl: '64px',
-            gap: '8px',
+            pl: '900',
+            gap: '200',
             height: '40px',
           },
           each(OPEN_STAGES, 'stage', row({ flex: '1 1 0', minWidth: '0', ay: 'center' }, strong($('stage')))),
@@ -125,8 +125,8 @@ export const timetable: Block = {
             width: '100%',
             minWidth: WIDTH,
             height: $(`\`\${(${CLOSES} - ${OPENS}) * ${HOUR}}px\``),
-            pl: '64px',
-            gap: '8px',
+            pl: '900',
+            gap: '200',
           },
           each(
             HOURS,
@@ -140,7 +140,7 @@ export const timetable: Block = {
                 borderTop: '1px solid border',
                 pt: '3px',
               },
-              t({ fontSize: '13px', color: 'text-muted' }, $('`${hour % 24}:00`')),
+              t({ fontSize: '150', color: 'text-muted' }, $('`${hour % 24}:00`')),
             ),
           ),
           each(
@@ -159,9 +159,9 @@ export const timetable: Block = {
                     top: $(`\`\${(${starts('item')} - ${OPENS} * 60) / 60 * ${HOUR}}px\``),
                     height: $(`\`\${(${ends('item')} - ${starts('item')}) / 60 * ${HOUR} - 8}px\``),
                     overflow: 'hidden',
-                    px: '14px',
-                    py: '12px',
-                    gap: '2px',
+                    px: '350',
+                    py: '300',
+                    gap: '50',
                     r: 'min(var(--we-theme-surface-radius, var(--we-radius-400)), 14px)',
                     bg: $(`${stageTone('stage')} + '-soft'`),
                     color: $(`${stageTone('stage')} + '-text'`),
@@ -171,7 +171,7 @@ export const timetable: Block = {
                     { tag: 'h3', color: 'inherit', lineHeight: '1.12', letterSpacing: '-0.015em' },
                     $('item.title'),
                   ),
-                  t({ fontSize: '14px', color: 'inherit' }, $('item.who')),
+                  t({ fontSize: '200', color: 'inherit' }, $('item.who')),
                 ),
               ),
             ),
@@ -211,7 +211,7 @@ export const lessons: Block = {
         'local.lessons',
         'lesson',
         line(
-          { gap: '16px', py: '18px', mdUpProps: { gap: '20px' } },
+          { gap: '400', py: '18px', mdUpProps: { gap: '450' } },
           display(
             '34px',
             {
@@ -271,14 +271,14 @@ export const progress: Block = {
         "sortBy(distinct(concat(local.done.map(c, c.author), identity.memberDids)).map(d, { did: d, many: count(local.done.filter(c, c.author == d)) }), 'many', 'desc')",
         'member',
         line(
-          { gap: '10px', minHeight: '52px', ax: 'between' },
+          { gap: '250', minHeight: '52px', ax: 'between' },
           row(
-            { gap: '10px', ay: 'center', minWidth: '0', flex: '1' },
+            { gap: '250', ay: 'center', minWidth: '0', flex: '1' },
             avatar('member.did', '26px'),
             strong($(firstNameOf('member.did'))),
           ),
           row(
-            { gap: '6px', wrap: true, ax: 'end', maxWidth: '60%' },
+            { gap: '150', wrap: true, ax: 'end', maxWidth: '60%' },
             each(
               'local.lessons',
               'lesson',
@@ -300,7 +300,7 @@ export const progress: Block = {
                     weight: 'bold',
                     color: 'success-text',
                   }),
-                  t({ fontSize: '13px', color: 'text-muted', lineHeight: '1' }, $('index + 1')),
+                  t({ fontSize: '150', color: 'text-muted', lineHeight: '1' }, $('index + 1')),
                 ),
               ),
             ),
