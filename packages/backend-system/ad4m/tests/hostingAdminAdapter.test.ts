@@ -27,7 +27,7 @@ function stubRuntime() {
     unytWalletBalance: vi.fn(async () => ({ available: 7 })),
     unytWalletHistory: vi.fn(async () => [{ id: 1 }, { id: 2 }]),
     freeHostingEnabled: vi.fn(async () => true),
-    setFreeHostingEnabled: vi.fn(async () => true),
+    setFreeHostingEnabled: vi.fn(async (enabled: boolean) => enabled),
     hostRates: vi.fn(async () => [{ description: 'query', priceInHOT: 0.1 }]),
     setHostRates: vi.fn(async () => true),
     listUsers: vi.fn(async () => [
@@ -260,7 +260,7 @@ describe('which RPC each member calls', () => {
     const port = createAd4mHostingAdmin({ runtime });
     runtime.setUserCredits.mockResolvedValueOnce(false);
     runtime.setUserFreeAccess.mockResolvedValueOnce(false);
-    runtime.setFreeHostingEnabled.mockResolvedValueOnce(false);
+    runtime.setFreeHostingEnabled.mockResolvedValueOnce(false); // asked true, answered false
     runtime.setHostRates.mockResolvedValueOnce(false);
     await expect(port.setUserCredits('did:key:a', 10)).rejects.toThrow(/refused/);
     await expect(port.setUserFreeAccess('did:key:a', true)).rejects.toThrow(/refused/);
@@ -410,5 +410,13 @@ describe('automatic payout (ad4m#2274)', () => {
     await payout.log(20, 10);
     expect(runtime.hostingPayoutLog).toHaveBeenCalledWith({ offset: 20, limit: 10 });
     expect((await payout.payNow()).outcome).toBe('sent');
+  });
+
+  it('takes the new value setFreeHostingEnabled answers with: turning free access off is not a refusal', async () => {
+    const runtime = stubRuntime();
+    const port = createAd4mHostingAdmin({ runtime });
+    await expect(port.setFreeAccess(false)).resolves.toBeUndefined();
+    runtime.setFreeHostingEnabled.mockResolvedValueOnce(true); // asked false, still on
+    await expect(port.setFreeAccess(false)).rejects.toThrow(/refused/);
   });
 });

@@ -348,7 +348,11 @@ export function createAd4mHostingAdmin(backendClient: unknown): HostingAdminPort
     serverSettingsWrite,
     freeAccess: () => rpc.freeHostingEnabled(),
     async setFreeAccess(enabled) {
-      await confirm(rpc.setFreeHostingEnabled(enabled), 'free-access');
+      // `runtime.setFreeHostingEnabled` answers with the new value, not with success: turning free
+      // access off answers `false`, which `confirm` read as a refusal (Nico 12-21, "Paid with HoloFuel").
+      // The executor reports a real refusal as an RPC error.
+      const now = await rpc.setFreeHostingEnabled(enabled);
+      if (now !== enabled) throw new Error('The node refused the free-access change.');
     },
     async rates(): Promise<HostingRate[]> {
       return (await rpc.hostRates()).map((r) => ({ description: r.description, price: r.priceInHOT }));
