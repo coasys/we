@@ -17,7 +17,7 @@ type Content = NonNullable<SchemaNode['children']>[number];
 
 const row = (label: string, value: Content): SchemaNode => ({
   type: 'Row',
-  props: { gap: '300', ax: 'between', wrap: true },
+  props: { gap: 'peers', ax: 'between', wrap: true },
   children: [
     { type: 'we-text', props: { color: 'text-muted' }, children: [label] },
     { type: 'we-text', children: [value] },
@@ -51,7 +51,7 @@ const notice = (expression: string): SchemaNode => ({
 
 const usageRows: SchemaNode = {
   type: 'Column',
-  props: { gap: '200' },
+  props: { gap: 'related' },
   children: [
     row('Host', { $: 'weApp.host.usage.host' }),
     row('Cost', { $: 'weApp.host.usage.spend' }),
@@ -81,7 +81,7 @@ const heldNotice: SchemaNode = {
     condition: { $: 'weApp.host.held' },
     then: {
       type: 'Column',
-      props: { gap: '100' },
+      props: { gap: 'tight' },
       children: [
         { type: 'we-text', props: { fontWeight: 'semibold', color: 'warning-text' }, children: ['On hold'] },
         {
@@ -100,7 +100,7 @@ const welcome: SchemaNode = {
     condition: { $: 'weApp.host.isCoasysCloud' },
     then: {
       type: 'Column',
-      props: { gap: '100' },
+      props: { gap: 'tight' },
       children: [
         { type: 'we-text', props: { fontWeight: 'semibold' }, children: ['Welcome to Coasys cloud'] },
         {
@@ -171,7 +171,7 @@ export const cloudUsageCard: SchemaNode = comingSoon({
   preview: [
     {
       type: 'Row',
-      props: { gap: '200', wrap: true },
+      props: { gap: 'related', wrap: true },
       children: ['View usage', 'Export data', 'Leave'].map((label) => ({
         type: 'we-button',
         props: { variant: 'soft', size: 'sm' },
@@ -182,7 +182,7 @@ export const cloudUsageCard: SchemaNode = comingSoon({
   children: [
     {
       type: 'Column',
-      props: { gap: '300' },
+      props: { gap: 'peers' },
       $localState: {
         hostAddress: { type: 'string', initial: '' },
         leaveOpen: { type: 'boolean', initial: false },
@@ -200,7 +200,7 @@ export const cloudUsageCard: SchemaNode = comingSoon({
         },
         {
           type: 'Row',
-          props: { gap: '200', wrap: true },
+          props: { gap: 'related', wrap: true },
           children: [
             {
               type: 'we-button',
@@ -222,14 +222,14 @@ export const cloudUsageCard: SchemaNode = comingSoon({
             condition: { $: '!!weApp.host.usage' },
             then: {
               type: 'Column',
-              props: { gap: '300' },
+              props: { gap: 'peers' },
               children: [
                 welcome,
                 heldNotice,
                 usageRows,
                 {
                   type: 'Row',
-                  props: { gap: '200', wrap: true },
+                  props: { gap: 'related', wrap: true },
                   children: [
                     {
                       type: 'we-button',
@@ -294,7 +294,7 @@ const signupChoice: SchemaNode = {
 
 const inviteRow: SchemaNode = {
   type: 'Row',
-  props: { gap: '300', ax: 'between', ay: 'center', wrap: true },
+  props: { gap: 'peers', ax: 'between', ay: 'center', wrap: true },
   children: [
     {
       type: 'Column',
@@ -329,7 +329,7 @@ const inviteRow: SchemaNode = {
 
 const personRow: SchemaNode = {
   type: 'Row',
-  props: { gap: '300', ax: 'between', ay: 'center', wrap: true },
+  props: { gap: 'peers', ax: 'between', ay: 'center', wrap: true },
   children: [
     {
       type: 'Column',
@@ -370,7 +370,7 @@ export const signupsCard: SchemaNode = {
     condition: { $: 'weApp.host.canOperate' },
     then: {
       type: 'Card',
-      props: { bg: 'surface', gap: '300' },
+      props: { bg: 'surface', gap: 'peers' },
       $localState: { inviteNote: { type: 'string', initial: '' } },
       children: [
         { type: 'we-text', props: { fontWeight: 'semibold' }, children: ['Sign-ups'] },
@@ -425,7 +425,7 @@ export const signupsCard: SchemaNode = {
             condition: { $: "weApp.host.newInvite != ''" },
             then: {
               type: 'Column',
-              props: { gap: '100' },
+              props: { gap: 'tight' },
               children: [
                 { type: 'we-text', props: { fontWeight: 'semibold' }, children: ['Invite code'] },
                 { type: 'we-text', props: { variant: 'code' }, children: [{ $: 'weApp.host.newInvite' }] },
@@ -482,7 +482,7 @@ export const peopleCard: SchemaNode = {
     condition: { $: 'weApp.host.canOperate' },
     then: {
       type: 'Card',
-      props: { bg: 'surface', gap: '300' },
+      props: { bg: 'surface', gap: 'peers' },
       children: [
         { type: 'we-text', props: { fontWeight: 'semibold' }, children: ['People'] },
         {

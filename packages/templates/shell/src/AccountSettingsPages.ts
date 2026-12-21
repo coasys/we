@@ -440,7 +440,7 @@ export const devicesPage: SchemaNode = {
       children: [
         {
           type: 'Column',
-          props: { gap: '200' },
+          props: { gap: 'related' },
           $localState: { cloudAddress: { type: 'string', initial: '' } },
           children: [
             {
