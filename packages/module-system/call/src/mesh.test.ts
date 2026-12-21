@@ -422,6 +422,149 @@ describe('call mesh', () => {
     }
   });
 
+  it('renegotiates an established connection so new codec preferences take effect', async () => {
+    /*
+      `setCodecPreferences` never raises `negotiationneeded`: on an established pair the new order
+      is local until the next offer/answer, and nothing else was going to negotiate — so without an
+      explicit exchange the screen's codec order (and the restored default after) never reached the
+      wire. Both transitions must send a new offer through the ordinary negotiation path.
+    */
+    vi.stubGlobal('RTCRtpSender', {
+      getCapabilities: () => ({
+        codecs: [{ mimeType: 'video/VP8' }, { mimeType: 'video/H264' }, { mimeType: 'video/AV1' }],
+      }),
+    });
+    try {
+      const alice = makeMesh(bus, dataset, 'did:alice', callId);
+      const bob = makeMesh(bus, dataset, 'did:bob', callId);
+      alice.mesh.setRoster(['did:alice', 'did:bob']);
+      bob.mesh.setRoster(['did:alice', 'did:bob']);
+      await settle();
+      await settle();
+      await settle();
+      // A connected pair, its opening exchanges done — the state a share actually starts in.
+      alice.live().setConnectionState('connected');
+      bob.live().setConnectionState('connected');
+      await settle();
+      await settle();
+
+      const descriptions = () => alice.sent.filter((p) => (p as { kind?: string }).kind === 'description').length;
+      const before = descriptions();
+
+      await alice.mesh.setOutboundTrack('video', { kind: 'video', contentHint: 'detail' } as MediaStreamTrack);
+      await settle();
+      await settle();
+
+      expect(descriptions(), 'the codec change offered again').toBeGreaterThan(before);
+      expect(alice.live().signalingState).toBe('stable');
+      expect(bob.live().signalingState).toBe('stable');
+
+      const restored = descriptions();
+      await alice.mesh.setOutboundTrack('video', { kind: 'video', contentHint: '' } as MediaStreamTrack);
+      await settle();
+      await settle();
+
+      expect(descriptions(), 'restoring the defaults offered again too').toBeGreaterThan(restored);
+      expect(alice.live().signalingState).toBe('stable');
+      expect(bob.live().signalingState).toBe('stable');
+      expect(alice.errors).toEqual([]);
+      expect(bob.errors).toEqual([]);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('applies overlapping video swaps in order, so the camera cannot keep the screen tuning', async () => {
+    /*
+      The store fires `setOutboundTrack` without awaiting it, so a quick start-then-stop is two
+      calls in flight at once — each `replaceTrack` then a tune of the *same* sender. Held back on
+      the first write, the unserialised version let the screen tune resolve last and stamp its caps
+      and codec order onto the camera that had already resumed.
+    */
+    vi.stubGlobal('RTCRtpSender', {
+      getCapabilities: () => ({ codecs: [{ mimeType: 'video/VP8' }, { mimeType: 'video/H264' }] }),
+    });
+    try {
+      const alice = makeMesh(bus, dataset, 'did:alice', callId);
+      alice.mesh.setRoster(['did:alice', 'did:bob']);
+      await settle();
+      const pc = alice.connections[0];
+      const sender = pc.allTransceivers[1]!.sender as (typeof pc.senders)[number];
+
+      // Hold the screen tune's parameter write, so the camera swap catches up mid-tune.
+      let writes = 0;
+      let release!: () => void;
+      const gate = new Promise<void>((resolve) => (release = resolve));
+      const apply = sender.setParameters;
+      sender.setParameters = (p: Record<string, unknown>) => {
+        writes += 1;
+        return writes === 1 ? gate.then(() => apply(p)) : apply(p);
+      };
+
+      const sharing = alice.mesh.setOutboundTrack('video', {
+        kind: 'video',
+        contentHint: 'detail',
+      } as MediaStreamTrack);
+      const stopping = alice.mesh.setOutboundTrack('video', { kind: 'video', contentHint: '' } as MediaStreamTrack);
+      await settle();
+      release();
+      await Promise.all([sharing, stopping]);
+      await settle();
+
+      const encoding = (sender.params as { encodings: Record<string, unknown>[] }).encodings[0]!;
+      expect(encoding.maxFramerate).toBeUndefined();
+      expect(encoding.maxBitrate).toBeUndefined();
+      expect(pc.codecPreferences.get(sender)).toEqual([]);
+      expect(alice.errors).toEqual([]);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('retries a refused camera reset, and reports a refusal that persists', async () => {
+    /*
+      `setParameters` can refuse — the transceiver is mid-negotiation, or the browser just will not.
+      A single swallowed refusal leaves the resumed camera capped and ordered like a share, so the
+      write is tried once more; a sender that still refuses is reported rather than left.
+    */
+    vi.stubGlobal('RTCRtpSender', {
+      getCapabilities: () => ({ codecs: [{ mimeType: 'video/VP8' }, { mimeType: 'video/H264' }] }),
+    });
+    try {
+      const alice = makeMesh(bus, dataset, 'did:alice', callId);
+      alice.mesh.setRoster(['did:alice', 'did:bob']);
+      await settle();
+      const pc = alice.connections[0];
+      const sender = pc.allTransceivers[1]!.sender as (typeof pc.senders)[number];
+      const realSet = sender.setParameters;
+
+      await alice.mesh.setOutboundTrack('video', { kind: 'video', contentHint: 'detail' } as MediaStreamTrack);
+
+      // The camera reset is refused once — a transient refusal is reconciled by the retry.
+      let refused = false;
+      sender.setParameters = (p: Record<string, unknown>) => {
+        if (!refused) {
+          refused = true;
+          return Promise.reject(new Error('InvalidStateError'));
+        }
+        return realSet(p);
+      };
+
+      await alice.mesh.setOutboundTrack('video', { kind: 'video', contentHint: '' } as MediaStreamTrack);
+      const encoding = (sender.params as { encodings: Record<string, unknown>[] }).encodings[0]!;
+      expect(encoding.maxFramerate).toBeUndefined();
+      expect(encoding.maxBitrate).toBeUndefined();
+      expect(alice.errors, 'reconciled without reporting').toEqual([]);
+
+      // A refusal that persists is not silently left — the share goes out untuned and says so.
+      sender.setParameters = () => Promise.reject(new Error('still refused'));
+      await alice.mesh.setOutboundTrack('video', { kind: 'video', contentHint: 'detail' } as MediaStreamTrack);
+      expect(alice.errors.length, 'a persistent refusal is reported').toBeGreaterThan(0);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('negotiates a video section even when this agent has no camera', async () => {
     /*
       The bug this whole arrangement exists for, reported from two-agent testing: with the camera
