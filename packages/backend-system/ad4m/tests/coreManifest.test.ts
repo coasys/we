@@ -194,3 +194,45 @@ describe('a space made without a description', () => {
     }
   });
 });
+
+/**
+ * The library keeps a person's things in their root dataset, so every entity it reads or writes has
+ * to be registered there as well as in a space.
+ *
+ * `BundleListing` was registered for spaces only: the marketplace is a space, so the check above
+ * passed. The Mine shelf queries the root dataset, though, and every visit failed with "No SHACL
+ * shape stored for class 'we://BundleListing'", as did keeping a record type, flow or pack.
+ *
+ * Read from the library modules' own imports, so an entity they start using is checked without
+ * anyone remembering to list it here.
+ */
+describe('every entity the library keeps is registered in the root dataset', () => {
+  const LIBRARY_MODULES = [
+    '../../../app-shell/src/shared/library/library.ts',
+    '../../../app-shell/src/shared/stores/template/library.ts',
+    '../../../app-shell/src/shared/stores/theme/library.ts',
+  ];
+  const rootNames = new Set(ROOT_MODELS.map((model) => (model as { className?: string }).className ?? model.name));
+  const used = new Set<string>();
+  for (const path of LIBRARY_MODULES) {
+    const source = readFileSync(resolve(__dirname, path), 'utf8');
+    for (const [, names] of source.matchAll(/import\s+(?:type\s+)?\{([^}]*)\}\s+from\s+'@we\/entities'/g)) {
+      for (const raw of names.split(',')) {
+        const name = raw
+          .replace(/^\s*type\s+/, '')
+          .split(/\s+as\s+/)[0]
+          .trim();
+        if (entityNames.includes(name)) used.add(name);
+      }
+    }
+  }
+
+  it('finds the entities the library uses', () => {
+    // A guard on the scan itself: if the imports move, this says so instead of passing on nothing.
+    expect([...used]).toEqual(expect.arrayContaining(['BundleListing', 'Template', 'Theme']));
+  });
+
+  it.each([...used])('%s is in ROOT_MODELS', (name) => {
+    expect(rootNames.has(name)).toBe(true);
+  });
+});
