@@ -1,5 +1,5 @@
 /**
- * The cards on the Examples shelves, and the stage a template is shown on.
+ * The cards on the Built in shelves, and the stage a template is shown on.
  *
  * A template is shown by its pictures where it has them and drawn in its first theme where it
  * does not; a theme is drawn in itself; a part is drawn live from its template and the example rows

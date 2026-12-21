@@ -929,7 +929,7 @@ function ChoiceWords(props: { choice: Choice }) {
         {/* Something found, not made: whose it is, so theirs is told apart from a stranger's. */}
         <Show when={props.choice.from}>
           <we-badge size="xs" tone={props.choice.from === 'mine' ? 'accent' : 'neutral'}>
-            {props.choice.from === 'mine' ? 'Yours' : props.choice.from === 'examples' ? 'Example' : 'Marketplace'}
+            {props.choice.from === 'mine' ? 'Yours' : props.choice.from === 'examples' ? 'Built in' : 'Commons'}
           </we-badge>
         </Show>
       </Row>

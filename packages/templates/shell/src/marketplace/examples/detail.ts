@@ -90,7 +90,7 @@ export const pageBar = (back: { label: string; onClick: SchemaProp }, crumbs: Sc
               props: { gap: 'tight', ay: 'center', display: 'none', smUpProps: { display: 'flex' } },
               children: [crumb('Library', { $invoke: 'navigation.navigate', args: ['~/'] }), caret],
             },
-            crumb('Examples', { $invoke: 'navigation.navigate', args: ['~/examples'] }),
+            crumb('Built in', { $invoke: 'navigation.navigate', args: ['~/examples'] }),
             caret,
             ...crumbs,
           ],
@@ -910,7 +910,7 @@ const notFound = gatePrompt({
     {
       type: 'we-button',
       props: { variant: 'soft', onClick: { $invoke: 'navigation.navigate', args: ['~/examples'] } },
-      children: ['See the examples'],
+      children: ['See what is built in'],
     },
   ],
 });

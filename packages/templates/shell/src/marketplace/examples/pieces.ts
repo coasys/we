@@ -1,5 +1,5 @@
 /**
- * The small pieces the Examples source is built from: tags, frames a picture of a page sits in, a
+ * The small pieces the Built in source is built from: tags, frames a picture of a page sits in, a
  * theme's colours as a disc, a section's heading, and the switch between the library's sources.
  */
 import type { SchemaNode, SchemaProp } from '@we/schema-shared';
@@ -320,10 +320,12 @@ export function segmented(children: SchemaNode[], props: Record<string, SchemaPr
 }
 
 /**
- * Where the library's things come from: the person's own, the marketplace's, or WE's examples.
+ * Where the library's things come from: what the app is built with, the person's own, or what other
+ * communities share in the Commons. Built in comes first, since it is the one never empty.
  *
- * The first two are one browser reading two datasets (`local.shelf`); the examples are a catalog the
- * app ships, with pages of their own, so choosing one of the first two from there goes back to them.
+ * Mine and the Commons are one browser reading two datasets (`local.shelf`, whose Commons value is
+ * still `marketplace`); Built in is a catalog the app ships, with pages of its own (under
+ * `~/examples`), so choosing one of the other two from there goes back to them.
  */
 export function sourceSwitch(onExamples: boolean): SchemaNode {
   const fill = { flex: '1', smUpProps: { flex: 'none', /* pinned: no family: pill segment inset */ px: '400' } };
@@ -334,6 +336,14 @@ export function sourceSwitch(onExamples: boolean): SchemaNode {
   return segmented(
     [
       segment({
+        pressed: onExamples ? 'true' : 'false',
+        onClick: { $invoke: 'navigation.navigate', args: ['~/examples'] },
+        icon: 'sparkle',
+        label: 'Built in',
+        count: { $: EXAMPLES_TOTAL },
+        props: fill,
+      }),
+      segment({
         pressed: onExamples ? 'false' : "local.shelf == 'mine'",
         onClick: toShelf('mine'),
         icon: 'archive',
@@ -343,16 +353,8 @@ export function sourceSwitch(onExamples: boolean): SchemaNode {
       segment({
         pressed: onExamples ? 'false' : "local.shelf != 'mine'",
         onClick: toShelf('marketplace'),
-        icon: 'storefront',
-        label: 'Marketplace',
-        props: fill,
-      }),
-      segment({
-        pressed: onExamples ? 'true' : 'false',
-        onClick: { $invoke: 'navigation.navigate', args: ['~/examples'] },
-        icon: 'sparkle',
-        label: 'Examples',
-        count: { $: EXAMPLES_TOTAL },
+        icon: 'globe-hemisphere-west',
+        label: 'Commons',
         props: fill,
       }),
     ],

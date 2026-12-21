@@ -1703,7 +1703,8 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       personalDataset:
         "dataset handle | null — the agent's own things (we-personal): notes, the Pocket. Carries the ordinary space schema, so posts, blocks and files work there. Chrome tier only — a space's template cannot reach it. Null until its schema is installed",
       globalDataset: 'dataset handle | null — the seed-configured global discovery space, once joined',
-      marketplaceDataset: 'dataset handle | null — the seed-configured marketplace, once joined',
+      marketplaceDataset:
+        'dataset handle | null — the seed-configured marketplace, once joined. People see it as the Commons, the library’s third source; the stores keep the name marketplace',
       globalSpaceId:
         'string | null — the dataset id of the seed-configured global discovery space, or null when it is not configured or not joined. Compare a route segment against it to tell "the user is in the global space" from "the user is in a space of their own"',
       globalSpaceConfigured: 'boolean — the seed declares a global space',
@@ -2670,7 +2671,7 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       marketplaceLoading:
         "string | null — what a marketplace action is doing: 'publish-marketplace', 'marketplace-install:<listing id>' for the row whose install prompt is being raised, or 'example-install:<example id>'. Compare to the row's own key so one spinner does not appear on every card",
       examples:
-        "{ id, name, description, icon, labels: { archetype[], community[], mood[], density }, contents: { views[], themes[], parts[], recordTypes[] } }[] — WE's examples this deployment offers: whole designs (a space template with its views, themes, parts and record types) to learn from and take pieces of. `density` is 'airy', 'balanced' or 'dense'. Enough for a card; the rest is in exampleDetails",
+        "{ id, name, description, icon, labels: { archetype[], community[], mood[], density }, contents: { views[], themes[], parts[], recordTypes[] } }[] — WE's examples this deployment offers, which the library shows as Built in: whole designs (a space template with its views, themes, parts and record types) to learn from and take pieces of. `density` is 'airy', 'balanced' or 'dense'. Enough for a card; the rest is in exampleDetails",
       exampleDetails:
         "{ id, name, …everything in examples, note, credit, parts: TemplateSchema[], bundle: { templates, themes, recordTypes, … }, sample: { route, agents, records } }[] — the examples whole, empty until they have been read. Reading it is what asks for them (they are kept off the app's first load), so a list or detail page bound to it fills in a moment after it first draws. Find one with `find(weApp.bundles.exampleDetails, { id: … })`; a part's `meta.sample` rows draw it on a card (TemplateRecordPreview), and a theme's `overrides` draw anything in it (a node's `theme`)",
       socialDnaHere:

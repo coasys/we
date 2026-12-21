@@ -793,7 +793,7 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
         ? {
             publish: async (details: { name?: string; description?: string }) =>
               (await bundleStore.publishSpace(details))
-                ? 'Shared the space in the marketplace as an app; anybody can install it from the Apps tab there.'
+                ? 'Shared the space in the Commons as an app; anybody can install it from the library’s Commons.'
                 : 'Nothing was shared: the app could not be listed (the screen says why).',
           }
         : {}),

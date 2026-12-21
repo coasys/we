@@ -738,7 +738,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     expect(listings[0]).toMatchObject({ version: 2, description: 'Tools on our street.' });
 
     await store.installFromMarketplace(listing.id);
-    expect(store.pendingInstall()).toMatchObject({ name: 'Elm Road', fileName: 'Elm Road, from the marketplace' });
+    expect(store.pendingInstall()).toMatchObject({ name: 'Elm Road', fileName: 'Elm Road, from the Commons' });
     expect(store.pendingInstall()?.adds.join(' ')).toContain('Elm Road');
     await store.confirmInstall();
     expect(written).toEqual(['template:elm-road--space']);
@@ -774,7 +774,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     expect(await mount().publishSpace()).toBe(false);
     expect(toasts).toEqual(['Open a space to share it as an app']);
     await mount().installFromMarketplace('x');
-    expect(toasts.at(-1)).toBe('Marketplace not connected');
+    expect(toasts.at(-1)).toBe('This app isn’t linked to a Commons');
   });
 
   it('keeps the app for the next reload once the library has answered, and only when it changes', async () => {

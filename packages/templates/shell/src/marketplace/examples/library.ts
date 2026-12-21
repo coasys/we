@@ -1,5 +1,5 @@
 /**
- * What the Examples source reads, as expressions: the examples whole, and the views, parts, themes,
+ * What the Built in source reads, as expressions: the examples whole, and the views, parts, themes,
  * record types, flows and rules inside them, each carrying the labels of the example it came from;
  * and beside them what WE itself ships, which no example made: its views, its modules and their
  * parts, and the community packs.
@@ -221,7 +221,7 @@ export function facetValues(facet: Facet): string {
 export const FILTERED = `${FACETS.map((f) => `count(local.${f}) > 0`).join(' || ')} || local.q != ''`;
 
 /**
- * How many things the Examples source holds: counted the way the shelves count them once the
+ * How many things the Built in source holds: counted the way the shelves count them once the
  * examples are read whole, and from the summaries until then.
  */
 export const EXAMPLES_TOTAL =

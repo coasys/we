@@ -1480,7 +1480,7 @@ export function createBundleStore(deps: BundleStoreDeps): BundleStore {
     space: () => deps.datasetStore.currentDataset()?.handle,
     datasetOf: (id) => deps.datasetStore.datasets().find((d) => d.id === id)?.handle,
     me: () => deps.sessionStore.ownDids(),
-    judge: () => ({ refused: 'An app from the marketplace is installed through the app install prompt.' }),
+    judge: () => ({ refused: 'An app from the Commons is installed through the app install prompt.' }),
     apply: () => Promise.resolve(),
   });
 
@@ -1531,18 +1531,18 @@ export function createBundleStore(deps: BundleStoreDeps): BundleStore {
   async function installFromMarketplace(listingId: string): Promise<void> {
     const marketplace = untrack(() => deps.datasetStore.marketplaceDataset()?.handle);
     if (!marketplace) {
-      toasts.error('Marketplace not connected');
+      toasts.error('This app isn’t linked to a Commons');
       return;
     }
     flow.setOperationLoading(`marketplace-install:${listingId}`);
     try {
       const listing = await BundleListing.findOne(marketplace, { where: { id: listingId } });
       if (!listing) {
-        toasts.error('That app is no longer in the marketplace');
+        toasts.error('That app is no longer in the Commons');
         return;
       }
       const file = decodeJsonFile(listing.bundle) as { bundle?: unknown } | undefined;
-      await holdBundle(file?.bundle, `${listing.name}, from the marketplace`, `“${listing.name}”`);
+      await holdBundle(file?.bundle, `${listing.name}, from the Commons`, `“${listing.name}”`);
     } finally {
       flow.setOperationLoading(null);
     }

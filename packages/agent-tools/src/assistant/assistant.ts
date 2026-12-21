@@ -100,7 +100,7 @@ export interface AssistantToolsetOptions {
   flows?: FlowToolsetOptions;
   /** The space's rules, through the host. Absent, or not `may.policy`: not offered. */
   policy?: PolicyToolsetOptions;
-  /** Sharing the space as an app, as a file or in the marketplace. Absent: not offered. */
+  /** Sharing the space as an app, as a file or in the Commons. Absent: not offered. */
   share?: ShareToolsetOptions;
   /** Making a theme for the space — the host's work. Absent, or not `may.theme`: not offered. */
   themes?: ThemeCreateOptions;
@@ -118,7 +118,7 @@ export interface AssistantToolsetOptions {
   /** Taking back the last reply (`undo_last_change`). Absent: not offered. */
   undo?: UndoToolsetOptions;
   /**
-   * The person's library and the marketplace: keeping parts and things of the space, finding them,
+   * The person's library and the Commons: keeping parts and things of the space, finding them,
    * putting a part in. The template and the space's kinds are this conversation's own. Absent: not offered.
    */
   library?: Omit<LibraryHost, 'tree' | 'recordTypes'>;
@@ -365,7 +365,7 @@ export function assistantSystemPrompt(space: AssistantSpace | undefined, where: 
         'options in front of them with `offer_choices` rather than listing them in words.',
       '- When they ask to undo what you just did, use `undo_last_change`, then say what was put back.',
       '- Before making a part of the layout, a view or a look from nothing, look in their library, the ' +
-        'marketplace, the features here and the examples with `find_building_blocks`: theirs first, then whichever ' +
+        'Commons, the features here and what the app is built with (Built in) with `find_building_blocks`: theirs first, then whichever ' +
         'fits best, and make one only when nothing does. Search by what it does ("sign-up list", "progress", ' +
         '"booking"), not by what this space is about. When they want a whole new kind of space — a journal, a ' +
         'declaration, a social space — look for an example like it with `find_examples` and read its note with ' +
@@ -432,7 +432,7 @@ function outsideSpacePrompt(): string {
     '## What you can do from here',
     [
       '- Take them to one of their spaces (`ui_invoke` with `go_to_space`), start a new one or join one, or open ' +
-        'their settings, their library or the marketplace.',
+        'their settings or their library (Built in, Mine and the Commons).',
       '- A space is changed from inside it. When they ask for a change to a space, take them there, then say ' +
         'they can ask again here once it is open: this conversation goes with them.',
       '- When somebody asks where something is, light it up with `point_at` rather than describing the screen.',

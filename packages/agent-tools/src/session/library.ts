@@ -1,8 +1,8 @@
 /**
  * The person's library, to an assistant: keeping a part of the template being edited, finding what
- * they have kept (and what the marketplace and WE's examples have), and putting a part into a template.
+ * they have kept (and what the Commons and the app's Built in designs have), and putting a part into a template.
  *
- * The examples are whole designs — a space template with its views, themes, parts and record types,
+ * The Built in designs (WE's examples, `examples` in the tools) are whole designs — a space template with its views, themes, parts and record types,
  * each with a note on what it is for — offered to learn from and to take pieces of. `find_examples`
  * looks for one by what it is for and how it feels; `read_example` says what is in it; its pieces are
  * then used as any found block is, with `use_part` and `use_kept` and the source `examples`.
@@ -35,18 +35,22 @@ export const USE_KEPT = 'use_kept';
 export const FIND_EXAMPLES = 'find_examples';
 export const READ_EXAMPLE = 'read_example';
 
-/** What the library, the marketplace and the examples hold, by kind. */
+/** What the library's three sources (Built in, Mine and the Commons) hold, by kind. */
 export const BLOCK_KINDS = ['part', 'view', 'template', 'theme', 'recordType', 'flow', 'rules', 'pack'] as const;
 export type BlockKind = (typeof BLOCK_KINDS)[number];
-/** Where a block is from: the person's own library, the marketplace, the features here, or WE's examples. */
+/**
+ * Where a block is from: the person's own library (Mine), the Commons, the features here, or what the
+ * app is built with. The Commons and Built in keep their first names here, `marketplace` and
+ * `examples`, as the stores and the library's addresses do.
+ */
 export const BLOCK_SOURCES = ['mine', 'marketplace', 'features', 'examples'] as const;
 export type BlockSource = (typeof BLOCK_SOURCES)[number];
 
 const SOURCE_NAME: Record<BlockSource, string> = {
   mine: 'their library',
-  marketplace: 'the marketplace',
+  marketplace: 'the Commons',
   features: 'the features here',
-  examples: 'the examples',
+  examples: 'Built in',
 };
 const sourceOf = (value: unknown): BlockSource =>
   BLOCK_SOURCES.includes(value as BlockSource) ? (value as BlockSource) : 'mine';
@@ -88,7 +92,7 @@ export interface LibraryHost {
   sample?: (query: unknown, limit: number) => Promise<Record<string, unknown>[]>;
   /** Put a part into the person's library; answers the record's id. */
   keepPart(part: TemplateSchema): Promise<string>;
-  /** What the library and the marketplace hold, Mine first. */
+  /** What the library and the Commons hold, Mine first. */
   find(from: BlockSource[]): Promise<BuildingBlock[]>;
   /** A feature's part by its id, its feature turned on in the space first. Absent: features' parts are not offered. */
   featurePart?: (id: string) => Promise<FeaturePart | undefined>;
@@ -185,8 +189,9 @@ export function createLibraryToolset(host: LibraryHost): SessionToolset {
     {
       name: FIND_BUILDING_BLOCKS,
       description:
-        'Look through what the person has kept in their library ("mine"), what the marketplace offers, the parts ' +
-        'the features here bring (polls, charts, graphs, calls) and the pieces of WE’s examples, before making ' +
+        'Look through what the person has kept in their library ("mine"), what other communities share in the ' +
+        'Commons ("marketplace"), the parts the features here bring (polls, charts, graphs, calls) and the pieces ' +
+        'of the designs the app is built with (the library’s Built in, "examples"), before making ' +
         'something new: parts of layouts, views, templates, themes, record types, flows, rules. Answers id, ' +
         'name, kind and where each is from, theirs first and then the closest match. A theme says how it looks; a pack ' +
         'is reactions, roles or a way to decide (consent, a vote), added with use_kept. With nothing given, or nothing ' +
@@ -260,7 +265,7 @@ export function createLibraryToolset(host: LibraryHost): SessionToolset {
       {
         name: FIND_EXAMPLES,
         description:
-          'Look through WE’s examples: whole designs — a space template with its views, themes, parts and kinds of ' +
+          'Look through what the app is built with (the library’s Built in, WE’s examples): whole designs — a space template with its views, themes, parts and kinds of ' +
           'record — made to show what a space can look like. Find one by what it is (archetype: journal, ' +
           'declaration, social, …), who it is for (community), how it feels (mood) or how much it fits on a screen ' +
           '(density), before designing something like it from nothing. Answers each with its labels and contents.',

@@ -1,5 +1,5 @@
 /**
- * The Examples source: WE's own designs, browsed by what they are, who they suit and how they feel.
+ * The Built in source (still `examples` in its routes): WE's own designs, browsed by what they are, who they suit and how they feel.
  *
  * One page, the library's shelves (`../shelves.ts`) and All. Chips narrow every shelf at
  * once, because everything in an example carries the example's labels; within a facet any chip
@@ -52,8 +52,8 @@ const SHELF_TABS: Array<[string, string, string]> = [
 ];
 
 const header = libraryHeader({
-  subtitle: 'Prebuilt designs to learn from, borrow, or start a space with.',
-  placeholder: 'Search examples, labels, record types…',
+  subtitle: 'What this app is built with: designs to learn from, borrow, or start a space with.',
+  placeholder: 'Search built in, labels, record types…',
   onExamples: true,
   tabs: SHELF_TABS.map(([key, label, count]) =>
     shelfTab({ label, count, selected: `local.show == '${key}'`, onClick: { $setLocal: 'show', value: key } }),
@@ -854,8 +854,8 @@ const nothingMatches = gatePrompt({
 const noExamples = gatePrompt({
   icon: 'sparkle',
   iconColor: 'text-faint',
-  title: 'No examples here yet',
-  body: 'This version of the app ships without examples.',
+  title: 'Nothing built in here yet',
+  body: 'This version of the app ships without built-in designs.',
   fill: false,
   gap: 'peers',
   bodyWidth: '360px',

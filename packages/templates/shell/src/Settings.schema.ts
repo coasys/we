@@ -352,7 +352,7 @@ const appsSection: SchemaNode = {
           },
           children: [
             { type: 'we-icon', props: { name: 'storefront' } },
-            { type: 'we-text', children: ['Share it in the marketplace'] },
+            { type: 'we-text', children: ['Share it in the Commons'] },
           ],
         },
       ],
