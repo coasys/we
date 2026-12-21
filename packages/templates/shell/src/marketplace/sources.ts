@@ -1,9 +1,9 @@
 /**
- * Mine and the Marketplace: the Library's other two sources, laid out as the Examples are.
+ * Mine and the Commons: the Library's other two sources, laid out as Built in is.
  *
  * One page for both, and for every shelf: the same header, search, tabs, sections and cards. What
- * differs is where the rows are read from (the person's own dataset, or the marketplace's) and what
- * a card offers (install and delete on the marketplace; on their own things, only a look, since
+ * differs is where the rows are read from (the person's own dataset, or the Commons') and what
+ * a card offers (install and delete in the Commons; on their own things, only a look, since
  * using one of them is the assistant's to do, in a space).
  *
  * The shelf shown is the address's first segment (`/parts`), not a query field, because the
@@ -16,7 +16,10 @@ import { libraryHeader, MEASURE, sectionHead, shelfTab } from './examples/pieces
 import { marketplaceGate } from './MarketplaceGate';
 import { type Shelf, type ShelfKey, shelfOf } from './shelves';
 
-/** Which source the page shows: the marketplace's, or the person's own library. In the address as `?shelf=mine`. */
+/**
+ * Which source the page shows: the Commons, or the person's own library. In the address as
+ * `?shelf=mine`; the Commons keeps its first name, `marketplace`, in the address and the stores.
+ */
 export const SHELF_STATE = { shelf: { type: 'string', initial: 'marketplace', syncParam: 'shelf' } } as const;
 
 type Source = 'mine' | 'marketplace';
@@ -32,7 +35,7 @@ interface ShelfQuery {
   include?: Record<string, unknown>;
   /** A drawing of each row, given to its card in place of screenshots. */
   preview?: SchemaNode;
-  /** The card's props on the marketplace, beyond the row itself. */
+  /** The card's props in the Commons, beyond the row itself. */
   card: Record<string, SchemaProp>;
 }
 
@@ -48,7 +51,7 @@ interface ShelfSpec extends Shelf {
 /** Templates, views and parts are all `Template` records: install, delete and versions are theirs alike. */
 const templateCard: Record<string, SchemaProp> = {
   mode: 'marketplace',
-  // Slug *and* author: a marketplace is a shared space, so two agents can publish under the same
+  // Slug *and* author: the Commons is a shared space, so two agents can publish under the same
   // slug and only one of them is the one installed.
   installed: { $: 'find(weApp.templates.myTemplates, { id: template.slug, author: template.author }).templateVersion' },
   onInstall: { $invoke: 'weApp.templates.installFromMarketplace', args: [{ $: 'template.id' }] },
@@ -129,8 +132,8 @@ export const SOURCE_SHELVES: ShelfSpec[] = [
         card: templateCard,
       },
     ],
-    marketEmpty: 'Be the first to publish a view to the marketplace.',
-    mineEmpty: 'Views you make or install are kept here. The views built into WE are under Examples.',
+    marketEmpty: 'Be the first to share a view in the Commons.',
+    mineEmpty: 'Views you make or install are kept here. The views built into WE are under Built in.',
   }),
   spec('parts', {
     queries: [
@@ -143,7 +146,7 @@ export const SOURCE_SHELVES: ShelfSpec[] = [
         card: templateCard,
       },
     ],
-    marketEmpty: 'Be the first to share a part in the marketplace.',
+    marketEmpty: 'Be the first to share a part in the Commons.',
     mineEmpty: 'Ask the assistant to keep a part of a space’s layout, and it is kept here, to use in another.',
   }),
   spec('modules', {
@@ -152,7 +155,7 @@ export const SOURCE_SHELVES: ShelfSpec[] = [
     mineEmpty: '',
     // A bundle can name a module but can't carry its code: the modules there are are the app's own.
     elsewhere:
-      'Modules come with the app rather than from people: a template can ask for one, but can’t bring it. See the ones this app has under Examples.',
+      'Modules come with the app rather than from people: a template can ask for one, but can’t bring it. See the ones this app has under Built in.',
   }),
   spec('themes', {
     queries: [
@@ -170,31 +173,31 @@ export const SOURCE_SHELVES: ShelfSpec[] = [
         },
       },
     ],
-    marketEmpty: 'Be the first to publish a theme to the marketplace.',
+    marketEmpty: 'Be the first to share a look in the Commons.',
     mineEmpty: 'Looks you keep from a space, or make in settings, are kept here.',
   }),
   spec('recordTypes', {
     queries: [listing('recordTypesItems', 'recordType')],
-    marketEmpty: 'Nobody has shared a record type in the marketplace yet.',
+    marketEmpty: 'Nobody has shared a record type in the Commons yet.',
     mineEmpty: 'Ask the assistant to keep a record type from a space (books, events) and it is kept here.',
   }),
   spec('flows', {
     queries: [listing('flowsItems', 'workflow')],
-    marketEmpty: 'Nobody has shared a flow in the marketplace yet.',
+    marketEmpty: 'Nobody has shared a flow in the Commons yet.',
     mineEmpty: 'Ask the assistant to keep a flow from a space, and it is kept here with the record types it moves.',
   }),
   spec('rules', {
     // Rules are a space's to set, against the roles it has: the assistant puts them in, reading the
     // space's own first, rather than an install replacing them unseen.
     queries: [listing('rulesItems', 'policy', false)],
-    marketEmpty: 'Nobody has shared rules in the marketplace yet.',
+    marketEmpty: 'Nobody has shared rules in the Commons yet.',
     mineEmpty:
       'Ask the assistant to keep a space’s rules (who may post, who may change things) and they are kept here.',
   }),
   spec('packs', {
     queries: [listing('packsItems', 'pack')],
-    marketEmpty: 'Nobody has shared a pack yet. WE’s own community packs are under Examples.',
-    mineEmpty: 'Packs you keep are kept here. WE’s own community packs are under Examples.',
+    marketEmpty: 'Nobody has shared a pack in the Commons yet. WE’s own community packs are under Built in.',
+    mineEmpty: 'Packs you keep are kept here. WE’s own community packs are under Built in.',
   }),
 ];
 
@@ -235,31 +238,36 @@ const toShelf = (path: string): SchemaProp => ({
 
 const SUBTITLE: Record<Source, string> = {
   mine: 'What you have kept from your spaces, to use in another.',
-  marketplace: 'What people have shared, to install in your spaces.',
+  marketplace: 'What other communities share, to borrow for your spaces.',
 };
 
 const PLACEHOLDER: Record<Source, string> = {
   mine: 'Search what you have kept…',
-  marketplace: 'Search the marketplace…',
+  marketplace: 'Search the Commons…',
 };
 
-/** The header; without counts where the source cannot be read, rather than a row of noughts. */
-function header(source: Source, counted = true): SchemaNode {
+/**
+ * The header; without shelves where the source cannot be read yet, since every one of them would
+ * show the same thing (what the Commons is, and how to reach it), rather than a row of noughts.
+ */
+function header(source: Source, readable = true): SchemaNode {
   return libraryHeader({
     subtitle: SUBTITLE[source],
     placeholder: PLACEHOLDER[source],
     onExamples: false,
-    tabs: [
-      shelfTab({ label: 'All', selected: `${SHOWN} == 'all'`, onClick: toShelf('/') }),
-      ...SOURCE_SHELVES.map((spec) =>
-        shelfTab({
-          label: spec.label,
-          ...(counted && spec.queries.length && { count: heldCount(spec) }),
-          selected: isOpen(spec),
-          onClick: toShelf(`/${spec.path}`),
-        }),
-      ),
-    ],
+    tabs: readable
+      ? [
+          shelfTab({ label: 'All', selected: `${SHOWN} == 'all'`, onClick: toShelf('/') }),
+          ...SOURCE_SHELVES.map((spec) =>
+            shelfTab({
+              label: spec.label,
+              ...(spec.queries.length && { count: heldCount(spec) }),
+              selected: isOpen(spec),
+              onClick: toShelf(`/${spec.path}`),
+            }),
+          ),
+        ]
+      : [],
   });
 }
 
@@ -272,11 +280,11 @@ function cards(q: ShelfQuery, source: Source, limit: string): SchemaNode {
       {
         type: 'TemplateCard',
         // The same card in each source; only the action differs. What they kept is already theirs, so
-        // on their own things it says so where the marketplace offers to install.
+        // on their own things it says so where the Commons offers to install.
         props: {
           template: { $: q.as },
           ...q.card,
-          // Taking a listing down is the marketplace's; a kept thing is not one.
+          // Taking a listing down is the Commons'; a kept thing is not one.
           ...(source === 'mine' && { mode: 'marketplace', installed: 1, installedLabel: 'Kept', deletable: false }),
         },
         ...(q.preview ? { children: [q.preview] } : {}),
@@ -340,7 +348,7 @@ function elsewhere(spec: ShelfSpec): SchemaNode {
             variant: 'soft',
             onClick: { $invoke: 'navigation.navigate', args: ['~/examples', { query: { show: spec.key } }] },
           },
-          children: [`See ${spec.label.toLowerCase()} in Examples`],
+          children: [`See ${spec.label.toLowerCase()} under Built in`],
         },
       ]),
     },
@@ -471,7 +479,7 @@ function page(source: Source): SchemaNode {
   };
 }
 
-/** Their own things are theirs with or without a marketplace to share them in. */
+/** Their own things are theirs with or without a Commons to share them in. */
 export const sourceBrowseRoute: SchemaNode = {
   type: '$if',
   props: {
