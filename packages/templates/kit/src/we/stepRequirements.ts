@@ -63,7 +63,7 @@ export function stepRequirementFields(opts: StepRequirementOptions): SchemaNode[
     },
     {
       type: 'Column',
-      props: { gap: '100' },
+      props: { gap: 'tight' },
       children: [
         { type: 'we-text', props: { variant: 'label' }, children: ['What must be there first'] },
         {
@@ -72,7 +72,7 @@ export function stepRequirementFields(opts: StepRequirementOptions): SchemaNode[
           children: [
             {
               type: 'Row',
-              props: { gap: '200', ay: 'center' },
+              props: { gap: 'related', ay: 'center' },
               children: [
                 {
                   type: 'we-text',

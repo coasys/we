@@ -438,6 +438,68 @@ describe('expressions sitting directly in a children array', () => {
   });
 });
 
+describe("a glyph's size", () => {
+  it('takes the same steps on a shape and an icon, down to a dot', () => {
+    for (const type of ['we-shape', 'we-icon'])
+      for (const size of ['100', '200', '225', '450', 'sm', 'text', '8px'])
+        expect(messages({ type, props: { size } }, 'warning'), `${type} ${size}`).toEqual([]);
+  });
+});
+
+describe("a box's dividers", () => {
+  const dividerWarnings = (node: SchemaNode) => messages(node, 'warning').filter((m) => m.includes('dividers'));
+
+  it('take a line style or a divider variant a theme in reach names', () => {
+    expect(dividerWarnings({ type: 'Column', props: { dividers: true } })).toEqual([]);
+    expect(dividerWarnings({ type: 'Column', props: { dividers: 'dashed' } })).toEqual([]);
+    expect(
+      dividerWarnings({
+        type: 'Column',
+        theme: { components: { divider: { variants: { strong: { border: 'border-strong' } } } } },
+        props: { dividers: 'strong' },
+      } as SchemaNode),
+    ).toEqual([]);
+  });
+
+  it('warn at a name no theme in reach declares, saying where a theme names it', () => {
+    const [warning] = dividerWarnings({ type: 'Column', props: { dividers: 'strong' } });
+    expect(warning).toContain('components.divider.variants.strong');
+  });
+});
+
+describe('a toggle of a variant', () => {
+  it('takes a variant a theme in reach names, and warns at one none does', () => {
+    for (const type of ['we-checkbox', 'we-radio', 'we-switch']) {
+      const component = type.slice('we-'.length);
+      const named = {
+        type: 'Column',
+        theme: { components: { [component]: { variants: { task: { gap: '4px' } } } } },
+        children: [{ type, props: { variant: 'task' } }],
+      } as unknown as SchemaNode;
+      expect(messages(named, 'warning'), type).toEqual([]);
+      const [warning] = messages({ type, props: { variant: 'task' } }, 'warning');
+      expect(warning, type).toContain(`components.${component}.variants.task`);
+    }
+  });
+});
+
+describe('a node in a slot', () => {
+  it('takes slot beside its props, on any element', () => {
+    for (const type of ['we-shape', 'we-icon', 'Row']) {
+      expect(messages({ type: 'we-button', children: [{ type, slot: 'start', props: {} }] }, 'warning')).toEqual([]);
+    }
+  });
+
+  it('says where slot goes when it is written in props, on any element', () => {
+    for (const type of ['we-shape', 'we-icon', 'Row']) {
+      const warnings = messages({ type: 'we-button', children: [{ type, props: { slot: 'start' } }] }, 'warning');
+      expect(warnings).toEqual([
+        `"slot" is the node's, not a prop: write it beside "props", as { "type": "${type}", "slot": "start", "props": { … } }`,
+      ]);
+    }
+  });
+});
+
 describe('breakpoint tiers', () => {
   it('accepts the tier bags on any component, layout-only ones included', () => {
     // They are not a DS *layer* — a layer answers "which kinds of property does this element
@@ -563,7 +625,7 @@ describe('space values', () => {
     for (const props of [
       { gap: '050' },
       { p: '050' },
-      { mdUpProps: { px: '250' } },
+      { mdUpProps: { px: '275' } },
       { gap: { $: "local.open ? '400' : '050'" } },
     ]) {
       const errors = messages(
@@ -630,6 +692,91 @@ describe('radius values', () => {
       },
     };
     expect(messages(node, 'error')).toEqual([]);
+  });
+});
+
+/** `opacity: '50'` for half, or `'0.5'` as a string, faded nothing: neither is a step. */
+describe('opacity values', () => {
+  it('rejects a string that is not a step and a number outside 0–1, wherever it is written', () => {
+    for (const props of [{ opacity: '50%' }, { opacity: '0.5' }, { hoverProps: { opacity: 'half' } }, { opacity: 2 }]) {
+      const errors = messages({ type: 'Column', props }, 'error');
+      expect(errors, JSON.stringify(props)).toHaveLength(1);
+    }
+  });
+
+  it('accepts the ends, hidden and whole, written as strings, as an expression may answer them', () => {
+    const node: SchemaNode = {
+      type: 'Column',
+      $localState: { on: { type: 'boolean', initial: false } },
+      props: { opacity: { $: "local.on ? '1' : '0'" }, focusProps: { opacity: '1' } },
+    };
+    expect(messages(node, 'error')).toEqual([]);
+  });
+
+  it('accepts steps, numbers from 0 to 1 and variables, without a type warning', () => {
+    const node: SchemaNode = {
+      type: 'Column',
+      props: { opacity: '500', hoverProps: { opacity: 0.8 }, mdUpProps: { opacity: 'var(--we-x)' } },
+    };
+    expect(messages(node, 'error')).toEqual([]);
+    expect(messages(node, 'warning')).toEqual([]);
+  });
+});
+
+describe('group hover and current', () => {
+  it('takes a hover group, its members and the current item on layout elements and primitives alike', () => {
+    for (const node of [
+      { type: 'Column', props: { hoverGroup: true } },
+      { type: 'Row', props: { opacity: '0', groupHoverProps: { opacity: '1', bg: 'item-hover' } } },
+      { type: 'Row', props: { current: true } },
+      { type: 'Row', props: { current: true, currentProps: { bg: 'accent-soft' } } },
+      { type: 'we-button', props: { groupHoverProps: { opacity: '1' }, current: true } },
+    ] as SchemaNode[]) {
+      expect(messages(node, 'error'), JSON.stringify(node)).toEqual([]);
+      expect(messages(node, 'warning'), JSON.stringify(node)).toEqual([]);
+    }
+  });
+
+  it('judges what a group-hover or current bag holds, as it judges a hover bag', () => {
+    expect(messages({ type: 'Row', props: { groupHoverProps: { opacity: '0.5' } } }, 'error')).toHaveLength(1);
+    expect(messages({ type: 'Row', props: { currentProps: { p: '-200' } } }, 'error')).toHaveLength(1);
+  });
+});
+
+describe('negative space steps', () => {
+  it('lets a margin or an offset pull by a step, and refuses one on a padding or a gap', () => {
+    for (const props of [{ mt: '-200' }, { mx: '-50' }, { top: '-400' }, { hoverProps: { ml: '-150' } }])
+      expect(messages({ type: 'Column', props }, 'error'), JSON.stringify(props)).toEqual([]);
+    for (const props of [{ p: '-200' }, { gap: '-100' }, { mt: '-210' }])
+      expect(messages({ type: 'Column', props }, 'error'), JSON.stringify(props)).toHaveLength(1);
+  });
+});
+
+describe('border width steps', () => {
+  it('takes a step as a width, alone or in a border, and refuses a bare number that is not one', () => {
+    for (const props of [
+      { borderWidth: '200' },
+      { border: '150 solid accent' },
+      { hoverProps: { borderTop: '300 dashed border' } },
+      { border: '2px solid accent' },
+      { border: '0' },
+    ])
+      expect(messages({ type: 'Column', props }, 'error'), JSON.stringify(props)).toEqual([]);
+    for (const props of [
+      { borderWidth: '2' },
+      { border: '2 solid accent' },
+      { focusProps: { borderLeft: '350 solid x' } },
+    ])
+      expect(messages({ type: 'Column', props }, 'error'), JSON.stringify(props)).toHaveLength(1);
+  });
+});
+
+describe('size steps', () => {
+  it('lets an icon and an avatar take a step of the size scale, but not a step that is not one', () => {
+    expect(messages({ type: 'we-icon', props: { size: '450' } }, 'warning')).toEqual([]);
+    expect(messages({ type: 'we-avatar', props: { size: '850' } }, 'warning')).toEqual([]);
+    expect(messages({ type: 'we-icon', props: { size: 'text' } }, 'warning')).toEqual([]);
+    expect(messages({ type: 'we-icon', props: { size: '455' } }, 'warning').length).toBeGreaterThan(0);
   });
 });
 
@@ -1102,6 +1249,14 @@ describe('a box shaped as a control', () => {
   it('says nothing about a box in the surface family', () => {
     expect(warnings(box([{ type: 'we-text', children: ['Note'] }], 'surface'))).toEqual([]);
   });
+
+  it('points a row at the item family, which takes it without a word', () => {
+    const row = box([{ type: 'we-text', children: ['Inbox'] }]);
+    expect(warnings(row)[0]).toContain("r: 'item'");
+    const item = box([{ type: 'we-text', children: ['Inbox'] }], 'item');
+    expect(messages(item, 'warning')).toEqual([]);
+    expect(messages(item, 'error')).toEqual([]);
+  });
 });
 
 describe('children that are never drawn', () => {
@@ -1215,5 +1370,55 @@ describe('$page', () => {
   it('belongs in a panel: the template’s own flow draws its routes with $routes', () => {
     const node = { ...template([]), children: [{ type: '$page', props: { path: '/x' } }] } as SchemaNode;
     expect(pageErrors(node)).toEqual([expect.stringContaining('belongs in a panel')]);
+  });
+});
+
+describe('inset families', () => {
+  it('takes a family on each axis it has a length for', () => {
+    for (const props of [
+      { p: 'item' },
+      { px: 'gutter' },
+      { py: 'bar', px: 'item' },
+      { gap: 'group' },
+      { gap: 'lines' },
+    ])
+      expect(messages({ type: 'Column', props }, 'error'), JSON.stringify(props)).toEqual([]);
+    for (const props of [{ py: 'gutter' }, { p: 'gutter' }, { gap: 'item' }])
+      expect(messages({ type: 'Column', props }, 'error').length, JSON.stringify(props)).toBeGreaterThan(0);
+  });
+});
+
+describe('keyword props', () => {
+  it('takes the words a keyword prop knows, a CSS-wide keyword and a variable', () => {
+    for (const node of [
+      { type: 'Column', props: { display: 'table-cell', verticalAlign: 'middle' } },
+      { type: 'we-badge', props: { verticalAlign: 'text-bottom', position: 'inherit' } },
+      { type: 'Row', props: { hoverProps: { cursor: 'pointer' }, textAlign: 'var(--x)' } },
+    ] as SchemaNode[])
+      expect(messages(node, 'error'), JSON.stringify(node)).toEqual([]);
+  });
+
+  it('refuses a word it does not know, in a prop, a state bag or an expression', () => {
+    for (const node of [
+      { type: 'Column', props: { verticalAlign: 'center' } },
+      { type: 'we-badge', props: { position: 'nope' } },
+      { type: 'Row', props: { hoverProps: { cursor: 'hand' } } },
+      { type: 'Row', props: { textAlign: { $: "local.wide ? 'middle' : 'left'" } } },
+    ] as SchemaNode[])
+      expect(
+        messages(node, 'error').filter((m) => m.includes('is not a value of')),
+        JSON.stringify(node),
+      ).toHaveLength(1);
+  });
+});
+
+describe('keyword props that take more than their words', () => {
+  it('takes a variable weight, a logical alignment and an empty answer', () => {
+    for (const node of [
+      { type: 'we-text', props: { fontWeight: '480', textAlign: 'start' } },
+      { type: 'we-text', props: { fontWeight: { $: "local.on ? 'semibold' : ''" }, textAlign: 'end' } },
+    ] as SchemaNode[])
+      expect(messages(node, 'error'), JSON.stringify(node)).toEqual([]);
+    expect(messages({ type: 'we-text', props: { fontWeight: '1200' } }, 'error')).toHaveLength(1);
   });
 });

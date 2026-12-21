@@ -6,9 +6,11 @@ export { defaultTemplate } from '@we/template-default';
 export {
   bootScreen,
   hostModeTemplate,
-  inboxTemplate,
+  activityTemplate,
   landingPageTemplate,
   marketplaceTemplate,
+  messagesTemplate,
+  searchTemplate,
   CHROME_RAIL_WIDTH,
   chromeRail,
   profileTemplate,

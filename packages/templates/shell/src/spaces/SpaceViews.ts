@@ -49,11 +49,11 @@ const viewStatus: SchemaNode = {
 
 const viewRow: SchemaNode = {
   type: 'Row',
-  props: { ay: 'center', ax: 'between', gap: '300', py: '200' },
+  props: { ay: 'center', ax: 'between', gap: 'peers', py: 'item' },
   children: [
     {
       type: 'Row',
-      props: { gap: '300', ay: 'center' },
+      props: { gap: 'peers', ay: 'center' },
       children: [
         {
           type: '$if',
@@ -110,10 +110,10 @@ const viewRow: SchemaNode = {
             },
           },
         },
-        { type: 'we-icon', props: { name: { $: 'view.icon' }, size: '20px' } },
+        { type: 'we-icon', props: { name: { $: 'view.icon' }, size: '500' } },
         {
           type: 'Column',
-          props: { gap: '100' },
+          props: { gap: 'tight' },
           children: [
             { type: 'we-text', props: { variant: 'label' }, children: [{ $: 'view.name' }] },
             {
@@ -128,11 +128,11 @@ const viewRow: SchemaNode = {
     },
     {
       type: 'Row',
-      props: { gap: '400', ay: 'center' },
+      props: { gap: 'group', ay: 'center' },
       children: [
         {
           type: 'Column',
-          props: { gap: '100', ax: 'center' },
+          props: { gap: 'tight', ax: 'center' },
           children: [
             { type: 'we-text', props: { variant: 'footnote', color: 'text-faint' }, children: ['For me'] },
             {
@@ -155,7 +155,7 @@ const viewRow: SchemaNode = {
         },
         {
           type: 'Column',
-          props: { gap: '100', ax: 'center' },
+          props: { gap: 'tight', ax: 'center' },
           children: [
             { type: 'we-text', props: { variant: 'footnote', color: 'text-faint' }, children: ['For everyone'] },
             {
@@ -198,7 +198,7 @@ const draggableRow: SchemaNode = {
  */
 const noViewsNotice: SchemaNode = {
   type: 'Column',
-  props: { gap: '200', p: '400', bg: 'surface', r: '300', border: '1px solid border' },
+  props: { gap: 'related', p: '400', bg: 'surface', r: '300', border: '1px solid border' },
   children: [
     { type: 'we-text', props: { variant: 'label' }, children: ['Views'] },
     {
@@ -213,11 +213,11 @@ const noViewsNotice: SchemaNode = {
 
 const viewsCard: SchemaNode = {
   type: 'Column',
-  props: { gap: '200', p: '400', bg: 'surface', r: '300', border: '1px solid border' },
+  props: { gap: 'related', p: '400', bg: 'surface', r: '300', border: '1px solid border' },
   children: [
     {
       type: 'Column',
-      props: { gap: '100' },
+      props: { gap: 'tight' },
       children: [
         { type: 'we-text', props: { variant: 'label' }, children: ['Views'] },
         {
@@ -263,7 +263,12 @@ const viewsCard: SchemaNode = {
         condition: { $: 'count(filter(weApp.spaces.spaceFeatures[space.id].views, { enabled: false }))' },
         then: {
           type: 'Column',
-          props: { gap: '200', pt: '300', mt: '200', borderTop: '1px solid border' },
+          props: {
+            gap: 'related',
+            /* pinned: no family: space under a divider */ pt: '300',
+            mt: '200',
+            borderTop: '1px solid border',
+          },
           children: [
             sectionLabel({ label: 'Not in this space' }),
             {
@@ -281,6 +286,29 @@ const viewsCard: SchemaNode = {
   ],
 };
 
+/** The slots with a view to choose from, `s` each, for the space on screen. */
+export const CHOOSABLE_SLOTS = 'spaceSettings.viewSlots.filter(s, count(s.options) > 0)';
+
+/** Which view the slot `slot` shows here, for everyone. The panel's fold draws it too. */
+export const slotSelect: SchemaNode = {
+  type: 'we-select',
+  props: {
+    size: 'sm',
+    disabled: { $: '!space.canAdminister' },
+    value: { $: 'slot.chosen' },
+    options: {
+      $: "concat([{ label: 'The template’s own', value: '' }], slot.options.map(o, { label: o.name, value: o.id }))",
+    },
+    onChange: onSpace('setSlotView', 'slot: slot.id, view: event.detail'),
+  },
+};
+
+const slotRow: SchemaNode = {
+  type: 'Row',
+  props: { ay: 'center', ax: 'between', gap: 'peers', py: 'item' },
+  children: [{ type: 'we-text', children: [{ $: 'slot.label' }] }, slotSelect],
+};
+
 /**
  * Which view each of the space template's view slots shows here, for everyone.
  *
@@ -292,39 +320,19 @@ const viewsCard: SchemaNode = {
  * Listed only for the space on screen: the slots are its template's, and another space may be drawn
  * by another. Only slots with a view to choose from are listed.
  */
-const slotRow: SchemaNode = {
-  type: 'Row',
-  props: { ay: 'center', ax: 'between', gap: '300', py: '200' },
-  children: [
-    { type: 'we-text', children: [{ $: 'slot.label' }] },
-    {
-      type: 'we-select',
-      props: {
-        size: 'sm',
-        disabled: { $: '!space.canAdminister' },
-        value: { $: 'slot.chosen' },
-        options: {
-          $: "concat([{ label: 'The template’s own', value: '' }], slot.options.map(o, { label: o.name, value: o.id }))",
-        },
-        onChange: onSpace('setSlotView', 'slot: slot.id, view: event.detail'),
-      },
-    },
-  ],
-};
-
 const slotsCard: SchemaNode = {
   type: '$if',
   props: {
     condition: {
-      $: 'space.id == weApp.spaces.currentDataset.id && count(spaceSettings.viewSlots.filter(s, count(s.options) > 0))',
+      $: `space.id == weApp.spaces.currentDataset.id && count(${CHOOSABLE_SLOTS})`,
     },
     then: {
       type: 'Column',
-      props: { gap: '200', p: '400', bg: 'surface', r: '300', border: '1px solid border' },
+      props: { gap: 'related', p: '400', bg: 'surface', r: '300', border: '1px solid border' },
       children: [
         {
           type: 'Column',
-          props: { gap: '100' },
+          props: { gap: 'tight' },
           children: [
             { type: 'we-text', props: { variant: 'label' }, children: ['Default views'] },
             {
@@ -340,7 +348,7 @@ const slotsCard: SchemaNode = {
         },
         {
           type: '$each',
-          props: { items: { $: 'spaceSettings.viewSlots.filter(s, count(s.options) > 0)' }, as: 'slot' },
+          props: { items: { $: CHOOSABLE_SLOTS }, as: 'slot' },
           children: [slotRow],
         },
       ],
@@ -350,7 +358,7 @@ const slotsCard: SchemaNode = {
 
 export const spaceViewsSection: SchemaNode = {
   type: 'Column',
-  props: { gap: '400' },
+  props: { gap: 'group' },
   children: [
     {
       type: '$if',

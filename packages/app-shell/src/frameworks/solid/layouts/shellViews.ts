@@ -16,11 +16,13 @@
  * not do that, however true the boolean is — see `schemaTestsView`.
  */
 import {
+  activityTemplate,
   hostModeTemplate,
-  inboxTemplate,
   landingPageTemplate,
   marketplaceTemplate,
+  messagesTemplate,
   profileTemplate,
+  searchTemplate,
   settingsTemplate,
 } from '@shared/schemas';
 import type { RouteStore } from '@shared/stores/RouteStore';
@@ -39,8 +41,10 @@ export type ShellViewEntry = {
 const shellViews: Record<string, ShellViewEntry> = {
   about: { schema: landingPageTemplate },
   host: { schema: hostModeTemplate },
-  inbox: { schema: inboxTemplate },
+  activity: { schema: activityTemplate },
   marketplace: { schema: marketplaceTemplate },
+  messages: { schema: messagesTemplate },
+  search: { schema: searchTemplate },
   profile: { schema: profileTemplate },
   settings: { schema: settingsTemplate },
 };

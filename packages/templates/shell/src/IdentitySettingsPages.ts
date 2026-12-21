@@ -29,7 +29,7 @@ export const identityProblem: SchemaNode = {
     },
     then: {
       type: 'Column',
-      props: { gap: '200' },
+      props: { gap: 'related' },
       children: [
         {
           type: '$if',
@@ -83,11 +83,11 @@ export const encMismatchWarning: SchemaNode = {
 
 const heading = (title: string, blurb: string, action?: SchemaNode): SchemaNode => ({
   type: 'Row',
-  props: { gap: '400', ay: 'start', ax: 'between', wrap: true },
+  props: { gap: 'group', ay: 'start', ax: 'between', wrap: true },
   children: [
     {
       type: 'Column',
-      props: { gap: '100', flex: '1 1 320px', minWidth: '0' },
+      props: { gap: 'tight', flex: '1 1 320px', minWidth: '0' },
       children: [
         { type: 'we-text', props: { variant: 'heading-sm', tag: 'h2' }, children: [title] },
         { type: 'we-text', props: { variant: 'body', color: 'text-muted' }, children: [blurb] },
@@ -99,7 +99,7 @@ const heading = (title: string, blurb: string, action?: SchemaNode): SchemaNode 
 
 const footnote = (icon: string, text: string): SchemaNode => ({
   type: 'Row',
-  props: { gap: '200', ay: 'center' },
+  props: { gap: 'related', ay: 'center' },
   children: [
     { type: 'we-icon', props: { name: icon, color: 'text-faint' } },
     { type: 'we-text', props: { variant: 'footnote', color: 'text-muted' }, children: [text] },
@@ -133,17 +133,24 @@ function listRow(
 ): SchemaNode {
   return {
     type: 'Row',
-    props: { gap: '400', ay: 'center', wrap: true, px: '400', py: '300', borderBottom: '1px solid border' },
+    props: {
+      gap: 'group',
+      ay: 'center',
+      wrap: true,
+      /* pinned: no family: settings row inset */ px: '400',
+      /* pinned: no family: settings row inset */ py: '300',
+      borderBottom: '1px solid border',
+    },
     children: [
       icon,
       {
         type: 'Column',
-        props: { gap: '100', flex: '1 1 12rem', minWidth: '0' },
+        props: { gap: 'tight', flex: '1 1 12rem', minWidth: '0' },
         children: [title, ...(Array.isArray(detail) ? detail : [detail])],
       },
       {
         type: 'Row',
-        props: { gap: '400', ay: 'center', ax: 'end', wrap: true, ml: 'auto', flex: '0 1 auto', minWidth: '0' },
+        props: { gap: 'group', ay: 'center', ax: 'end', wrap: true, ml: 'auto', flex: '0 1 auto', minWidth: '0' },
         children: end,
       },
     ],
@@ -155,7 +162,7 @@ function listRow(
 const keyLogRow: SchemaNode = listRow(
   {
     type: 'Row',
-    props: { gap: '300', ay: 'center', flexShrink: '0' },
+    props: { gap: 'peers', ay: 'center', flexShrink: '0' },
     children: [
       {
         type: 'we-text',
@@ -211,7 +218,7 @@ export const keyLogList: SchemaNode = {
 
 export const keyLogPage: SchemaNode = {
   type: 'Column',
-  props: { gap: '400' },
+  props: { gap: 'group' },
   children: [
     back('Security', '/security'),
     heading('Key log', 'Every change to your devices and keys, in order. Anyone can check it. No one can rewrite it.'),
@@ -235,7 +242,7 @@ export const keyLogPage: SchemaNode = {
         condition: { $: 'weApp.keys.status.head' },
         then: {
           type: 'Row',
-          props: { gap: '200', ay: 'center', wrap: true },
+          props: { gap: 'related', ay: 'center', wrap: true },
           children: [
             { type: 'we-icon', props: { name: 'seal-check', color: 'success-text' } },
             {
@@ -255,7 +262,7 @@ export const keyLogPage: SchemaNode = {
 export const keyLogSummary: SchemaNode[] = [
   {
     type: 'Row',
-    props: { gap: '300', ay: 'center', ax: 'between', wrap: true },
+    props: { gap: 'peers', ay: 'center', ax: 'between', wrap: true },
     children: [
       {
         type: 'we-text',
@@ -286,11 +293,11 @@ export const makeIdentityCard: SchemaNode = {
     condition: { $: 'weApp.keys.canChange && answered(weApp.keys.statusStatus) && !weApp.keys.did' },
     then: {
       type: 'Card',
-      props: { bg: 'surface', gap: '300' },
+      props: { bg: 'surface', gap: 'peers' },
       children: [
         {
           type: 'Row',
-          props: { gap: '300', ay: 'center' },
+          props: { gap: 'peers', ay: 'center' },
           children: [
             { type: 'we-icon', props: { name: 'sparkle', color: 'accent-text' } },
             {
@@ -585,7 +592,7 @@ export const addDeviceButton: SchemaNode = {
     condition: { $: 'weApp.devices.canManage' },
     then: {
       type: 'Row',
-      props: { gap: '200', wrap: true },
+      props: { gap: 'related', wrap: true },
       children: [
         stepButton('Enter link', 'weApp.devices.scanDevice', runs('scan-device')),
         stepButton('Link a host or phone', 'weApp.devices.addDevice', runs('add-device'), 'soft'),
@@ -625,18 +632,18 @@ const naming = (sentence: string): Words => ({ $: `'${sentence}'` });
 /** A card with an icon, a title, a sentence and its buttons. */
 const stepCard = (icon: string, title: Words, text: Words, buttons: SchemaNode[]): SchemaNode => ({
   type: 'Card',
-  props: { bg: 'surface', gap: '300' },
+  props: { bg: 'surface', gap: 'peers' },
   children: [
     {
       type: 'Row',
-      props: { gap: '300', ay: 'center' },
+      props: { gap: 'peers', ay: 'center' },
       children: [
         { type: 'we-icon', props: { name: icon, color: 'accent-text' } },
         { type: 'we-text', props: { fontWeight: 'semibold' }, children: [title] },
       ],
     },
     { type: 'we-text', props: { variant: 'body', color: 'text-muted' }, children: [text] },
-    { type: 'Row', props: { gap: '200', wrap: true }, children: buttons },
+    { type: 'Row', props: { gap: 'related', wrap: true }, children: buttons },
   ],
 });
 
@@ -746,7 +753,7 @@ const requestRow: SchemaNode = listRow(
 /** What your other devices asked, while this computer keeps the master key. */
 export const requestList: SchemaNode = when('count(weApp.devices.requests)', {
   type: 'Column',
-  props: { gap: '200' },
+  props: { gap: 'related' },
   children: [
     { type: 'we-text', props: { fontWeight: 'semibold' }, children: ['Requests'] },
     {
@@ -795,7 +802,7 @@ const servingRow: SchemaNode = listRow(
         then: { type: 'we-badge', props: { tone: 'success', size: 'sm' }, children: ['In use'] },
         else: {
           type: 'Row',
-          props: { gap: '100', ay: 'center' },
+          props: { gap: 'tight', ay: 'center' },
           children: [
             {
               type: '$if',
@@ -840,11 +847,11 @@ export const servingList: SchemaNode = {
 /** An address, then a login there with this computer's key; the server is listed once it lets it in. */
 export const addServerForm: SchemaNode = {
   type: 'Column',
-  props: { gap: '200' },
+  props: { gap: 'related' },
   children: [
     {
       type: 'Row',
-      props: { gap: '200', ay: 'center' },
+      props: { gap: 'related', ay: 'center' },
       children: [
         {
           type: 'we-input',
@@ -904,7 +911,7 @@ export const sessionEndedNotice: SchemaNode = {
       children: [
         {
           type: 'Column',
-          props: { gap: '200' },
+          props: { gap: 'related' },
           children: [
             { type: 'we-text', children: [{ $: 'weApp.devices.sessionEnded.message' }] },
             {

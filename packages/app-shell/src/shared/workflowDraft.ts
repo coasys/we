@@ -77,9 +77,15 @@ export function stateNameOf(label: string): string {
     .replace(/^-+|-+$/g, '');
 }
 
-/** A state's name as a person reads it: "in-review" → "In review". */
+/**
+ * A state's name as a person reads it: "in-review" → "In review". A name a bundle wrote run together,
+ * as its workflow's own name is ("PutToTheHouse"), reads the same way: "Put to the house".
+ */
 export function stateLabelOf(name: string): string {
-  const words = name.replace(/[-_]+/g, ' ').trim();
+  const words = name
+    .replace(/([a-z0-9])([A-Z])/g, (_, before: string, capital: string) => `${before} ${capital.toLowerCase()}`)
+    .replace(/[-_]+/g, ' ')
+    .trim();
   return words ? words.charAt(0).toUpperCase() + words.slice(1) : name;
 }
 

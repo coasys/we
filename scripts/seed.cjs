@@ -81,8 +81,8 @@ function generatedPath(checkedIn, packageDir) {
 }
 
 /**
- * What each network adds to what a build is called and where it keeps things. Production keeps the
- * plain names; every other network is its own app, so copies on one machine share nothing.
+ * What each universe adds to what a build is called and where it keeps things. Production keeps the
+ * plain names; every other universe is its own app, so copies on one machine share nothing.
  *
  * - `name`: appended to the product name (` Staging`).
  * - `id`: appended to the application id (macOS, Windows, Android and iOS install by it).
@@ -90,18 +90,18 @@ function generatedPath(checkedIn, packageDir) {
  * - `port`: the Electron app's own address, `http://localhost:<port>`, which is also its
  *   localStorage origin. Production's is the one every earlier install already has.
  */
-const NETWORK_TABLE = {
+const UNIVERSE_TABLE = {
   production: { name: '', id: '', data: '', port: 9080 },
   staging: { name: ' Staging', id: '.staging', data: '-staging', port: 9081 },
   development: { name: ' Dev', id: '.dev', data: '-dev', port: 9082 },
 };
 
-const NETWORKS = ['development', 'staging', 'production'];
+const UNIVERSES = ['development', 'staging', 'production'];
 
 /**
- * The network this build belongs to, `WE_NETWORK`: `development`, `staging` or `production`. Unset
+ * The universe this build belongs to, `WE_UNIVERSE`: `development`, `staging` or `production`. Unset
  * means development, so a build nobody labelled (a developer's, a pull request's) is never taken for
- * a release. The release script (ad4m's scripts/build-we.sh) sets it from the network of the seed
+ * a release. The release script (ad4m's scripts/build-we.sh) sets it from the universe of the seed
  * the ad4m executor of the same release compiles in, so the app and the executor in it cannot disagree.
  *
  * A production app keeps the plain names. A staging or a development app is its own app: another
@@ -109,27 +109,27 @@ const NETWORKS = ['development', 'staging', 'production'];
  * development copy, the installed staging app and the installed production app on one machine share
  * nothing. There is no switch at run time.
  */
-function networkOf(env = process.env) {
-  const network = env.WE_NETWORK || 'development';
-  if (!NETWORKS.includes(network)) {
-    throw new Error(`WE_NETWORK is ${JSON.stringify(network)}: it is development, staging or production`);
+function universeOf(env = process.env) {
+  const universe = env.WE_UNIVERSE || 'development';
+  if (!UNIVERSES.includes(universe)) {
+    throw new Error(`WE_UNIVERSE is ${JSON.stringify(universe)}: it is development, staging or production`);
   }
-  return network;
+  return universe;
 }
 
-/** `value` with the network's suffix of `part` (`name`, `id` or `data`) on it. */
-function onNetwork(value, network, part) {
-  return `${value}${NETWORK_TABLE[network][part]}`;
+/** `value` with the universe's suffix of `part` (`name`, `id` or `data`) on it. */
+function onUniverse(value, universe, part) {
+  return `${value}${UNIVERSE_TABLE[universe][part]}`;
 }
 
-/** The port the Electron app serves its own UI on, per network. */
-function launcherPortOf(network = networkOf()) {
-  return NETWORK_TABLE[network].port;
+/** The port the Electron app serves its own UI on, per universe. */
+function launcherPortOf(universe = universeOf()) {
+  return UNIVERSE_TABLE[universe].port;
 }
 
 /** Where the executor of a desktop app keeps its data when `WE_AD4M_DATA_PATH` is not set. */
 function ad4mDataPathOf(seed) {
-  return onNetwork(seed.ad4m?.dataPath || '~/.ad4m', networkOf(), 'data');
+  return onUniverse(seed.ad4m?.dataPath || '~/.ad4m', universeOf(), 'data');
 }
 
 /**
@@ -138,10 +138,10 @@ function ad4mDataPathOf(seed) {
  */
 function desktopOf(seed) {
   const desktop = seed.desktop ?? {};
-  const network = networkOf();
+  const universe = universeOf();
   return {
-    productName: onNetwork(desktop.productName ?? 'WE', network, 'name'),
-    appId: onNetwork(desktop.appId ?? 'io.weco.we', network, 'id'),
+    productName: onUniverse(desktop.productName ?? 'WE', universe, 'name'),
+    appId: onUniverse(desktop.appId ?? 'io.weco.we', universe, 'id'),
     icon: desktop.icon ? path.resolve(REPO_ROOT, desktop.icon) : null,
   };
 }
@@ -153,10 +153,10 @@ function desktopOf(seed) {
  * `apps/we-tauri/src-tauri`); it is null otherwise.
  */
 function tauriOf(seed) {
-  const network = networkOf();
+  const universe = universeOf();
   const desktop = desktopOf(seed);
   const usual = `${desktop.appId}.tauri`;
-  const identifier = seed.desktop?.tauriId ? onNetwork(seed.desktop.tauriId, network, 'id') : usual;
+  const identifier = seed.desktop?.tauriId ? onUniverse(seed.desktop.tauriId, universe, 'id') : usual;
   return {
     productName: desktop.productName,
     identifier,
@@ -165,7 +165,7 @@ function tauriOf(seed) {
       .replace(/[^a-z0-9]+/g, '-')
       .replace(/^-|-$/g, ''),
     // Only production has an earlier identifier whose folders there is anything to move.
-    formerIdentifier: network === 'production' && identifier !== usual ? usual : null,
+    formerIdentifier: universe === 'production' && identifier !== usual ? usual : null,
   };
 }
 
@@ -175,11 +175,11 @@ function tauriOf(seed) {
  * `mobile.icon` fall back to the desktop's.
  */
 function mobileOf(seed) {
-  const network = networkOf();
+  const universe = universeOf();
   const icon = seed.mobile?.icon;
   return {
-    productName: onNetwork(seed.mobile?.productName ?? seed.desktop?.productName ?? 'WE', network, 'name'),
-    appId: onNetwork(seed.mobile?.appId ?? 'io.weco.we', network, 'id'),
+    productName: onUniverse(seed.mobile?.productName ?? seed.desktop?.productName ?? 'WE', universe, 'name'),
+    appId: onUniverse(seed.mobile?.appId ?? 'io.weco.we', universe, 'id'),
     icon: icon ? path.resolve(REPO_ROOT, icon) : desktopOf(seed).icon,
   };
 }
@@ -198,8 +198,8 @@ module.exports = {
   readSeed,
   generatedPath,
   generatedDir,
-  NETWORKS,
-  networkOf,
+  UNIVERSES,
+  universeOf,
   ad4mDataPathOf,
   launcherPortOf,
   desktopOf,

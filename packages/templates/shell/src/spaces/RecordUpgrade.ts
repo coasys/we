@@ -9,11 +9,11 @@ const busy = { $: "'checkRecordUpgrades' in weApp.runtime.pending || 'upgradeRec
 
 const upgradeRow: SchemaNode = {
   type: 'Row',
-  props: { gap: '300', p: '300', ay: 'center', bg: 'surface', r: '300', border: '1px solid border', wrap: true },
+  props: { gap: 'peers', p: '300', ay: 'center', bg: 'surface', r: '300', border: '1px solid border', wrap: true },
   children: [
     {
       type: 'Column',
-      props: { gap: '100', flex: '1', minWidth: '0' },
+      props: { gap: 'tight', flex: '1', minWidth: '0' },
       children: [
         { type: 'we-text', props: { variant: 'label' }, children: [{ $: 'found.name' }] },
         { type: 'we-text', props: { variant: 'footnote', color: 'text-muted' }, children: [{ $: 'found.summary' }] },
@@ -55,7 +55,7 @@ export const recordUpgradeSection: SchemaNode = {
     condition: { $: 'weApp.session.devTools && weApp.runtime.canUpgradeRecords' },
     then: {
       type: 'Column',
-      props: { gap: '300' },
+      props: { gap: 'peers' },
       children: [
         { type: 'we-text', props: { variant: 'label' }, children: ['Update old records'] },
         {
@@ -67,7 +67,7 @@ export const recordUpgradeSection: SchemaNode = {
         },
         {
           type: 'Row',
-          props: { gap: '200' },
+          props: { gap: 'related' },
           children: [
             {
               type: 'we-button',

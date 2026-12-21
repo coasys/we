@@ -27,6 +27,7 @@ The **backend contract** is the set of ports in `@we/backend-shared` that every 
 | `livePool`                                                                                                                                            | yes      | `LivePool`: one live subscription for each distinct question ([Data source](data-source.md))                                                                                                       |
 | `dataBindings`                                                                                                                                        | yes      | the bindings the schema renderer reads ([Data source](data-source.md))                                                                                                                             |
 | `transcription`                                                                                                                                       | no       | `TranscriptionPort`: lists the transcription models (`TranscriptionRecord`) and opens a stream that takes utterances and returns text                                                              |
+| `letterbox`                                                                                                                                           | no       | `LetterboxPort`: small letters for one person, held until they come online, with what it can do said in `capabilities`; what direct messages travel in                                             |
 | `runtime`, `models`, `languageModel`, `agents`, `interpretation`, `workflows`, `references`, `call`, `identity`, `persons`, `signer`, `recordUpgrade` | no       | runtime administration, AI models, text generation, agents, interpretation, workflows, referrers of a value, calls, identity, persons, signatures on published work and upgrades of stored records |
 
 The flag `enforcesSpaceRules` says that the backend holds a space to its [policy](../spaces/policy.md). The in-memory backend sets it, and the AD4M backend does not.
@@ -41,6 +42,7 @@ The flag `enforcesSpaceRules` says that the backend holds a space to its [policy
 - [packages/backend-system/shared/src/backendPorts.ts](../../../packages/backend-system/shared/src/backendPorts.ts): `BackendPorts`, `BackendPortsContext`, `SchemaPort`, `ProfileDirectoryPort`, `DataBindingDeps`.
 - [packages/backend-system/shared/src/livePool.ts](../../../packages/backend-system/shared/src/livePool.ts): `LivePool`, `createLivePool`.
 - [packages/backend-system/shared/src/transcription.ts](../../../packages/backend-system/shared/src/transcription.ts): `TranscriptionPort`.
+- [packages/backend-system/shared/src/letterbox.ts](../../../packages/backend-system/shared/src/letterbox.ts): `LetterboxPort`.
 - [packages/backend-system/shared/README.md](../../../packages/backend-system/shared/README.md): the contract overview.
 - [packages/backend-system/README.md](../../../packages/backend-system/README.md): why WE has a contract layer.
 

@@ -80,6 +80,8 @@ Names resolvable inside GraphView props: seed sources (seeds.source), expanders 
   - Example: `"expansion": { "expanders": ["entity"], "direction": "both", "defaultDepth": 1 }`
 - `collection` — Opens a container into its children through an untyped to-many relation — the drill-down the schema cannot describe. Recurses naturally into nested collections.
   - Example: `"expansion": { "expanders": ["collection"], "defaultDepth": 2, "direction": "out" }`
+- `links` — Follows the links every record carries whatever its type, both ways: what it holds (`children`) and what was made in answer to it (`responses`), and what it is part of and answers. Pair with `entity` and a `defaultDepth` to grow a map N steps out from one record — the neighbourhood, never the whole space.
+  - Example: `"seeds": { "source": "query", "options": { "entity": "Post", "where": { "id": "<id>" }, "limit": 1 } }, "expansion": { "expanders": ["entity", "links"], "direction": "both", "defaultDepth": 2 }`
 - `schema` — Opens an entity-type node from the schema seed into instances of that type — the step from "what kinds of thing are here" to "here they are". Paired with the schema seed it makes one map out of two.
   - Example: `"seeds": { "source": "schema" }, "expansion": { "expanders": ["schema", "entity"] }`
 - `schema-instances` — Opens the Records node a model was opened into (by `schema-properties`) into that model's instances. The `schema` expander's question asked one click later, so opening a model shows what it is before it shows everything there is of it.
@@ -147,7 +149,8 @@ Names resolvable inside GraphView props: seed sources (seeds.source), expanders 
   - Example: `{ "type": "matrix", "options": { "rows": { "field": "data.week", "labels": ["Nov 16", "Nov 23"] }, "columns": { "field": "data.day", "labels": ["M", "T", "W", "T", "F", "S", "S"] } } }`
 - `radial` — Concentric rings by hop distance from the roots — reads as distance from a centre.
   - ringGap: number — Distance between one ring and the next.
-  - Example: `{ "type": "radial" }`
+  - centre: string — The node to draw the rings round — its id or the record id it stands for. Rings then count steps from it along any line, and each neighbour's branch keeps to its own slice of the circle. For a neighbourhood grown from one record.
+  - Example: `{ "type": "radial", "options": { "centre": { "$": "local.chosen.id" } } }`
 - `grid` — Uniform grid, optionally ordered by a node data field. Honest default when edges say little.
   - columns: number — How many columns. Derived from the node count when omitted.
   - gap: number — Distance from one cell to the next, centre to centre. Default 140.

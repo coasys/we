@@ -258,11 +258,11 @@ describe.skipIf(process.platform === 'win32' || !existsSync(join(here, 'seed-csp
       const custody = JSON.parse(readFileSync(custodyFile(), 'utf8'));
       const port = await invoke('get-port');
       const token = await invoke('get-token');
-      // The build's network (the generated `seed-runtime.json`), which picks the custody folder.
+      // The build's universe (the generated `seed-runtime.json`), which picks the custody folder.
       expect(custody.argv).toEqual([
         '--executor-port',
         String(port),
-        '--network',
+        '--universe',
         expect.stringMatching(/^(development|staging|production)$/),
       ]);
       expect(custody.firstLine).toMatch(/^[0-9a-f-]{36}$/);

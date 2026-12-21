@@ -88,15 +88,16 @@ const CSS_STYLES = css`
     overflow-wrap: anywhere;
     font-size: var(--we-font-size-200, 14px);
     ${unsafeCSS(typeRoleDeclarations('label', { weight: '500' }, ['color', 'size']))}
-    padding: var(--we-space-300, 8px) var(--we-space-300, 8px);
+    padding: var(--we-theme-tooltip-padding, var(--we-space-300, 8px));
     /* The inverse pair. Not text/onInverse: those are scale positions, so they flip with the
        theme and a dark tooltip in light mode became a white one in dark. This pair is measured
        from the page instead, so the bubble stays a fixed distance off it in either polarity —
        see surfaceInverse in @we/tokens for the measurements that made that necessary. */
-    background: var(--we-role-surface-inverse);
-    color: var(--we-role-on-inverse);
+    background: var(--we-theme-tooltip-fill, var(--we-role-surface-inverse));
+    color: var(--we-theme-tooltip-text, var(--we-role-on-inverse));
+    border: var(--we-theme-tooltip-border-width, 0px) solid var(--we-theme-tooltip-border, transparent);
     /*
-      No border, deliberately — the fill is the whole separation.
+      No border unless a theme sets one (components.tooltip.borderWidth) — the fill is the whole separation.
 
       One was tried while the chip was being moved off the page, on the reasoning that the shadow
       below is built from shadow-color, which is pinned near-black and so invisible on a dark page.
@@ -117,7 +118,7 @@ const CSS_STYLES = css`
     border-radius: var(--we-theme-tooltip-radius, min(var(--we-theme-control-radius, 4px), var(--we-radius-500, 12px)));
     /* The floating panels' shadow (panel-style.ts); the inverse fill and the small corner are this
        bubble's own. */
-    box-shadow: ${unsafeCSS(FLOATING_PANEL_SHADOW)};
+    box-shadow: var(--we-theme-tooltip-shadow, ${unsafeCSS(FLOATING_PANEL_SHADOW)});
     /*
       Never takes the pointer, open or closed.
 
@@ -436,7 +437,8 @@ export default class Tooltip extends LayoutElement {
 
   /** Text, or anything slotted into `content` — the two ways a bubble is given something to show. */
   private _hasSomethingToSay(): boolean {
-    if (this.content.trim()) return true;
+    // A bound value that has not arrived reaches the property as undefined, whatever its declared type.
+    if ((this.content ?? '').trim()) return true;
     const slotted = this.querySelector('[slot="content"]');
     return Boolean(slotted && shownText(slotted).trim());
   }

@@ -2,11 +2,11 @@
 declare const seedFile: {
   /** The seed this run is for (`WE_SEED`, or `we-seed.json`), parsed. */
   readSeed(): unknown;
-  /** The network this build belongs to (`WE_NETWORK`; development when unset). */
-  networkOf(env?: Record<string, string | undefined>): 'development' | 'staging' | 'production';
+  /** The universe this build belongs to (`WE_UNIVERSE`; development when unset). */
+  universeOf(env?: Record<string, string | undefined>): 'development' | 'staging' | 'production';
   /** The port the Electron app serves its UI on: production 9080, staging 9081, development 9082. */
-  launcherPortOf(network?: 'development' | 'staging' | 'production'): number;
-  /** Where the desktop app's executor keeps its data, on this build's network. */
+  launcherPortOf(universe?: 'development' | 'staging' | 'production'): number;
+  /** Where the desktop app's executor keeps its data, on this build's universe. */
   ad4mDataPathOf(seed: unknown): string;
   /** What the desktop app is called and installed as. */
   desktopOf(seed: unknown): { productName: string; appId: string; icon: string | null };

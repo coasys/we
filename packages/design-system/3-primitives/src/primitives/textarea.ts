@@ -1,11 +1,13 @@
 import type { DesignSystemProps } from '@we/design-types';
 import { type DSLayer, filterProps, getKeysForLayers, mergeProps } from '@we/design-utils';
-import { FOCUS_RING_BEYOND_BORDER } from '@we/tokens';
-import { css, html, nothing } from 'lit';
+import { componentChain, type ComponentChosenState, FOCUS_RING_BEYOND_BORDER } from '@we/tokens';
+import { css, html, nothing, unsafeCSS } from 'lit';
 import { customElement, property } from 'lit/decorators.js';
 import { styleMap } from 'lit/directives/style-map.js';
 
 import { DesignSystemElement } from '../shared/design-system-element';
+import { fieldHeight } from '../shared/field-surface';
+import { INVALID_LOOK, isInvalid } from '../shared/invalid';
 import sharedStyles from '../shared/styles';
 import type { ComponentSize } from '../types';
 
@@ -17,13 +19,13 @@ const DEFAULT_PROPS: Partial<DesignSystemProps> = {
   // Recessed well with an outline, matching `we-input` and `we-select` — see the note on the
   // former. A textarea beside an input has to be the same kind of object.
   bg: 'field',
-  border: '1px solid border',
+  border: '1px solid field-border',
   r: '300',
   color: 'text',
   // Fill and outline on hover; on focus the outline becomes the ring's inner pixel. Every
   // one of those decisions, and the reason this carries no `transition` of its own, is argued on
   // `we-input` — which has the same states and has to look identical beside this.
-  hoverProps: { bg: 'field-hover', border: '1px solid border-hover' },
+  hoverProps: { bg: 'field-hover', border: '1px solid field-border-hover' },
   // No pressed state, deliberately — a field is clicked INTO, not pushed, so a distinct pressed step
   // is a flash that snaps back on release. States compose, so a press shows whatever hover and focus
   // already say; this once had to repeat hover's values, when a pressed state reset the rest.
@@ -42,6 +44,25 @@ const SIZE_DEFAULTS: Record<ComponentSize, Partial<DesignSystemProps>> = {
   xl: { px: '500', py: '400', fontSize: '400' },
 };
 
+/*
+  One row's height at each size — the floor, and what the vertical padding is worked out from — as a
+  select's or a picker's is: the theme's textarea height for the size, then the input's, then each
+  for every size, then the control height. So `components.textarea.height` is a one-row box's
+  height, and a textarea lines up with the inputs a theme resized.
+*/
+const CONTROL_HEIGHT = Object.fromEntries(
+  (['xs', 'sm', 'md', 'lg', 'xl'] as const).map((size) => [size, unsafeCSS(fieldHeight('textarea', size))]),
+) as Record<ComponentSize, ReturnType<typeof unsafeCSS>>;
+
+/*
+  The leading the text is set in: the node's own, the theme's for textareas (for the size, then for
+  every size), the body role's, then the theme's line height. The base reads the same chain, but this
+  box is the one the text is in, and it has to end at a number the row arithmetic can use.
+*/
+const LEADING = unsafeCSS(
+  `var(--we-textarea-line-height, ${componentChain('textarea', 'lineHeight', null, 'var(--we-type-body-line-height, var(--we-theme-line-height, var(--we-line-height-normal, 1.5)))')})`,
+);
+
 const styles = css`
   :host {
     /*
@@ -58,27 +79,27 @@ const styles = css`
   /* Provide icon sizing context for slotted we-icon children */
   :host([size='xs']) {
     --we-context-icon-size: var(--we-size-xxs);
-    --we-textarea-control-height: calc(var(--we-component-height-xs) + var(--we-theme-control-height-offset, 0px));
+    --we-textarea-control-height: ${CONTROL_HEIGHT.xs};
     --we-textarea-padding-x: var(--we-space-100);
   }
   :host([size='sm']) {
     --we-context-icon-size: var(--we-size-xs);
-    --we-textarea-control-height: calc(var(--we-component-height-sm) + var(--we-theme-control-height-offset, 0px));
+    --we-textarea-control-height: ${CONTROL_HEIGHT.sm};
     --we-textarea-padding-x: var(--we-space-200);
   }
   :host([size='md']) {
     --we-context-icon-size: var(--we-size-sm);
-    --we-textarea-control-height: calc(var(--we-component-height-md) + var(--we-theme-control-height-offset, 0px));
+    --we-textarea-control-height: ${CONTROL_HEIGHT.md};
     --we-textarea-padding-x: var(--we-space-300);
   }
   :host([size='lg']) {
     --we-context-icon-size: var(--we-size-md);
-    --we-textarea-control-height: calc(var(--we-component-height-lg) + var(--we-theme-control-height-offset, 0px));
+    --we-textarea-control-height: ${CONTROL_HEIGHT.lg};
     --we-textarea-padding-x: var(--we-space-400);
   }
   :host([size='xl']) {
     --we-context-icon-size: var(--we-size-lg);
-    --we-textarea-control-height: calc(var(--we-component-height-xl) + var(--we-theme-control-height-offset, 0px));
+    --we-textarea-control-height: ${CONTROL_HEIGHT.xl};
     --we-textarea-padding-x: var(--we-space-500);
   }
 
@@ -115,8 +136,9 @@ const styles = css`
       text; its padding is decorative. A textarea's height is its content, so the padding is load
       bearing, and it has to follow the size like everything else does.
 
-      The line box is 1em times the line-height ratio, which avoids the lh unit and its browser
-      support question. max() guards the case where a theme's type is taller than its controls,
+      The line box is 1lh, this box's own leading, so a theme's line height counts whether it is a
+      ratio or a length; it was 1em times the theme's ratio, which a length broke and which never
+      saw the textarea's own. max() guards the case where a theme's type is taller than its controls,
       where the honest answer is no padding rather than negative padding.
 
       The horizontal half follows the size for the same reason, and from the same place the rest of
@@ -138,8 +160,7 @@ const styles = css`
               calc(
                 (
                     var(--we-textarea-control-height, var(--we-component-height-md)) - 2 *
-                      var(--we-textarea-border-width) - 1em *
-                      var(--we-theme-line-height, var(--we-line-height-normal, 1.5))
+                      var(--we-textarea-border-width) - 1lh
                   ) /
                   2
               )
@@ -173,14 +194,15 @@ const styles = css`
       row and it never grew, while the cap being zero meant the overflow test was always true and
       painted a scrollbar over a single line. One wrong reading, both reported symptoms.
 
-      A theme with an opinion still wins. This only replaces the "normal" fallback with the token
-      that says the same thing as a ratio.
+      A theme with an opinion still wins: the node's own, the textarea's and the body role's are read
+      first (see LEADING). This only replaces the "normal" fallback with the token that says the same
+      thing as a ratio.
     */
-    line-height: var(--we-theme-line-height, var(--we-line-height-normal, 1.5));
+    line-height: ${LEADING};
   }
 
   [part='textarea']::placeholder {
-    color: var(--we-role-text-faint);
+    color: var(--we-role-placeholder);
   }
 `;
 
@@ -210,6 +232,15 @@ export default class Textarea extends DesignSystemElement {
   @property({ type: Number, reflect: true }) maxlength = Infinity;
   @property({ type: Number, reflect: true }) minlength = 0;
   @property({ type: Boolean, reflect: true }) disabled = false;
+  /**
+   * Whether the value is wrong. Drawn in the theme's `textarea.invalid` keys, and rendered as
+   * `aria-invalid` on the inner control, for anybody who cannot see it: a group's `aria-invalid` (as
+   * `we-form-field` sets) says nothing about the control inside it. `we-form-field` sets this while it
+   * has an error. `aria-invalid="true"` written on the field does the same.
+   */
+  @property({ type: Boolean, reflect: true }) invalid = false;
+  /** `aria-invalid` as written on the field, which marks it invalid as `invalid` does. */
+  @property({ attribute: 'aria-invalid' }) _ariaInvalid: string | null = null;
   @property({ type: Boolean, reflect: true }) required = false;
   @property({ type: Boolean, reflect: true }) readonly = false;
   @property({ type: String, reflect: true }) resize: 'none' | 'vertical' | 'horizontal' | 'both' = 'vertical';
@@ -264,6 +295,15 @@ export default class Textarea extends DesignSystemElement {
 
   static getDefaultProps() {
     return DEFAULT_PROPS;
+  }
+
+  /** An invalid field's look: the theme's `invalid` keys and nothing of its own (see `INVALID_LOOK`). */
+  getSelectedProps() {
+    return isInvalid(this) ? INVALID_LOOK : undefined;
+  }
+
+  getChosenState(): ComponentChosenState {
+    return 'invalid';
   }
 
   override getInstanceProps() {
@@ -396,6 +436,7 @@ export default class Textarea extends DesignSystemElement {
         <textarea
           part="textarea"
           aria-label=${this.label || nothing}
+          aria-invalid=${isInvalid(this) ? 'true' : nothing}
           .value=${
             // A missing value is an empty box. Handed to the native textarea as is, it becomes the
             // text "undefined" — a field added to a model after a record was made has no value yet.

@@ -173,6 +173,17 @@ export interface NodeStyle {
   borderColor?: string;
   borderWidth?: number;
   /**
+   * A ring round a dot, standing clear of it — the one node a map is drawn around, such as the record
+   * a neighbourhood was grown from. A colour (design token or CSS). Only on `shape: 'circle'`.
+   *
+   * Apart from `borderColor` because a border is the dot's own edge and reads as part of its colour;
+   * a ring with a gap reads as a mark *on* the node, so it can say "this one" in any tone the dot is.
+   * Apart from the selection, too, which is a state a press changes; this is what the data says.
+   */
+  ring?: string;
+  /** The ring's thickness, in world units. Default 2. The gap inside it is the same. */
+  ringWidth?: number;
+  /**
    * `dashed` for a node that stands for something not yet settled — a suggestion nobody has kept.
    * Default `solid`. A line style rather than a colour because the difference is a state, and a card
    * keeps whatever fill a key gives it either way.

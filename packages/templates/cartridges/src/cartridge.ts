@@ -62,6 +62,10 @@ export interface Cartridge {
   brand?: BundleBrand;
   /** Its own sign-in screen, around the host's password field. */
   bootScreen?: SchemaNode;
+  /** The panel a space's settings open in, in place of WE's. */
+  spacePanel?: SchemaNode;
+  /** The dialog a new space is made in, in place of WE's. */
+  createSpace?: SchemaNode;
   /**
    * The app before a session (`meta.role: 'base'`): the first run, the connection choice and the
    * offline state, drawn by the base host against `baseStore` before any backend is connected.
@@ -305,6 +309,8 @@ function bundleOf(cartridge: Cartridge, version: string): Bundle {
     display: cartridge.display === 'ours' ? { spaces: 'ours', template: shellId } : { spaces: 'theirs' },
     ...(cartridge.brand ? { brand: cartridge.brand } : {}),
     ...(cartridge.bootScreen ? { bootScreen: cartridge.bootScreen } : {}),
+    ...(cartridge.spacePanel ? { spacePanel: cartridge.spacePanel } : {}),
+    ...(cartridge.createSpace ? { createSpace: cartridge.createSpace } : {}),
     // In the app's theme, as the app is: the screens before a session are the same app.
     ...(cartridge.base
       ? {

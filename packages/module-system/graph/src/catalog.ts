@@ -281,6 +281,14 @@ export const GRAPH_PLUGIN_CATALOG: PluginCatalog = {
       example: `"expansion": { "expanders": ["collection"], "defaultDepth": 2, "direction": "out" }`,
     },
     {
+      id: 'links',
+      category: 'expander',
+      description:
+        'Follows the links every record carries whatever its type, both ways: what it holds (`children`) and what was made in answer to it (`responses`), and what it is part of and answers. Pair with `entity` and a `defaultDepth` to grow a map N steps out from one record — the neighbourhood, never the whole space.',
+      options: [],
+      example: `"seeds": { "source": "query", "options": { "entity": "Post", "where": { "id": "<id>" }, "limit": 1 } }, "expansion": { "expanders": ["entity", "links"], "direction": "both", "defaultDepth": 2 }`,
+    },
+    {
       id: 'schema',
       category: 'expander',
       description:
@@ -558,8 +566,16 @@ export const GRAPH_PLUGIN_CATALOG: PluginCatalog = {
       id: 'radial',
       category: 'layout',
       description: 'Concentric rings by hop distance from the roots — reads as distance from a centre.',
-      options: [{ name: 'ringGap', type: 'number', description: 'Distance between one ring and the next.' }],
-      example: `{ "type": "radial" }`,
+      options: [
+        { name: 'ringGap', type: 'number', description: 'Distance between one ring and the next.' },
+        {
+          name: 'centre',
+          type: 'string',
+          description:
+            "The node to draw the rings round — its id or the record id it stands for. Rings then count steps from it along any line, and each neighbour's branch keeps to its own slice of the circle. For a neighbourhood grown from one record.",
+        },
+      ],
+      example: `{ "type": "radial", "options": { "centre": { "$": "local.chosen.id" } } }`,
     },
     {
       id: 'grid',

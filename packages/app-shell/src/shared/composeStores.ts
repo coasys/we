@@ -54,6 +54,7 @@ import { decideSafeMode } from './safeMode';
 import { getSeed } from './seedRegistry';
 import { isSpaceSelf, relationId } from './spaceSync';
 import { createAccountStore } from './stores/AccountStore';
+import { activityOffered, createActivityStore } from './stores/ActivityStore';
 import { createAppearance } from './stores/appearance';
 import { createAppStore } from './stores/AppStore';
 import { assistantOffered, createAssistantStore } from './stores/AssistantStore';
@@ -66,9 +67,9 @@ import { createEditorStore } from './stores/EditorStore';
 import { createEditTarget } from './stores/editTarget';
 import { createHistoryStore } from './stores/HistoryStore';
 import { createIdentityStore } from './stores/IdentityStore';
-import { createInboxStore, inboxOffered } from './stores/InboxStore';
 import { createInterpretationStore } from './stores/InterpretationStore';
 import { createLayoutStore, type LayoutHostState } from './stores/LayoutStore';
+import { createMessagesStore, messagesOffered } from './stores/MessagesStore';
 import { createModelAdminStore } from './stores/ModelAdminStore';
 import { waivedErrors } from './stores/policy/context';
 import { createPolicyStore, type SpaceAdministration } from './stores/PolicyStore';
@@ -521,14 +522,15 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
     },
   });
   /*
-    What happened across every space, for an app that has an inbox. Off it reads and watches nothing,
+    What happened across every space, for an app that has Activity. Off it reads and watches nothing,
     whichever deployment this is: the app in use says whether it has one, and silence is no.
   */
-  const inboxStore = createInboxStore({
+  const activityStore = createActivityStore({
     reactivity,
-    offered: () => inboxOffered(templateStore.appTemplate().meta),
+    offered: () => activityOffered(templateStore.appTemplate().meta),
     whenOpen: () => firstScreen.whenOpen(),
     timers: platform.timers,
+    now: () => platform.now(),
     spaces: () => {
       if (sessionStore.bootState() === 'login') return [];
       const records = spaceStore.mySpaces();
@@ -543,8 +545,52 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
     mutedDids: () => spaceStore.mutedDids(),
     markRead: (node, space) =>
       operations.invoke('core.markRead', { node, space }, { dataset: datasetStore.rootDataset()?.handle }),
-    openRecord: (spaceId, recordId, kind) =>
-      spaceStore.navigateToSpace(spaceId, recordView('CollectionBlock', recordId, kind)),
+    openRecord: (spaceId, recordId, kind, entity) =>
+      spaceStore.navigateToSpace(spaceId, recordView(entity ?? 'CollectionBlock', recordId, kind)),
+    workflows: () => sessionStore.backendPorts()?.workflows,
+    run: (operation, args, handle) => operations.invoke(operation, args, { dataset: handle }),
+    // What the person wants to hear about is kept where their other settings are, in their own dataset.
+    agentSettings: () => datasetStore.agentSettings()?.moduleSettings,
+    setAgentSetting: (group, key, value) => spaceStore.setAgentModuleSetting(group, key, value),
+    setSpaceSetting: (space, group, key, value) =>
+      operations.invoke(
+        'core.setMyModuleSetting',
+        { space, group, key, ...(value === undefined ? {} : { value }) },
+        { dataset: datasetStore.rootDataset()?.handle },
+      ),
+  });
+  /*
+    Conversations with people outside any space, for an app that has Messages and a backend with a
+    letterbox. Each person's copy is kept in their personal space; the letters between copies travel
+    through the backend.
+  */
+  const messagesStore = createMessagesStore({
+    reactivity,
+    offered: () => messagesOffered(templateStore.appTemplate().meta),
+    letterbox: () => sessionStore.backendPorts()?.letterbox,
+    personal: () => {
+      const ds = datasetStore.personalDataset();
+      return ds ? { id: ds.id, handle: ds.handle } : null;
+    },
+    ownDataset: () => datasetStore.rootDataset()?.handle,
+    ownDids: () => sessionStore.ownDids(),
+    mutedDids: () => spaceStore.mutedDids(),
+    setAgentMuted: (did, muted) => spaceStore.setAgentMuted(did, muted),
+    spaces: () => {
+      const records = spaceStore.mySpaces();
+      return datasetStore
+        .datasets()
+        .filter((ds) => records.some((record) => isSpaceSelf(record, ds)))
+        .map((ds) => ds.id);
+    },
+    membersOf: async (space) => {
+      const lifecycle = sessionStore.lifecycle();
+      return lifecycle?.members ? lifecycle.members(space) : [];
+    },
+    markRead: (node, space) =>
+      operations.invoke('core.markRead', { node, space }, { dataset: datasetStore.rootDataset()?.handle }),
+    now: () => new Date().toISOString(),
+    newKey: () => globalThis.crypto.randomUUID(),
   });
   const assistantStore = createAssistantStore({
     reactivity,
@@ -898,7 +944,8 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
     files,
     historyStore,
     identityStore,
-    inboxStore,
+    activityStore,
+    messagesStore,
     interpretationStore,
     layoutStore,
     leaveGuards,

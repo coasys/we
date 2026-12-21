@@ -3,7 +3,7 @@ import { customElement, property } from 'lit/decorators.js';
 
 import { DesignSystemElement } from '../shared/design-system-element';
 import sharedStyles from '../shared/styles';
-import { formatDate, formatRelativeTime } from '../utils';
+import { formatDate, formatDayLabel, formatGlance, formatRelativeTime } from '../utils';
 
 /*
   A time is one atomic phrase, so it never gives up room and never breaks.
@@ -64,6 +64,8 @@ const styles = css`
  *
  * @attr {string}  value      - ISO 8601 date string or any value accepted by `new Date()`
  * @attr {boolean} relative   - Show relative time ("3 minutes ago") instead of absolute
+ * @attr {boolean} glance     - As a list row shows it: "now", "4m", "3h", "Tue", "12 Dec"
+ * @attr {boolean} dayLabel   - The day it falls on, as a heading: "Today", "Yesterday", "Tuesday", "12 December"
  * @attr {string}  relativeStyle - How wordy a relative time is: 'long' (default, "4 minutes ago"),
  *                                 'short' ("4 min. ago") or 'narrow' ("4m ago")
  * @attr {string}  locale     - BCP 47 locale (default: 'en')
@@ -95,6 +97,16 @@ export default class WeTimestamp extends DesignSystemElement {
    */
   @property({ type: String, reflect: true }) relativeStyle: Intl.RelativeTimeFormatStyle = 'long';
   @property({ type: String, reflect: true }) locale = 'en';
+  /**
+   * As a row of a list shows a time at a glance — "now", "4m", "3h", "Tue", "12 Dec" — where a
+   * conversation or a notification says when, in as little room as it can. Wins over `relative`.
+   */
+  @property({ type: Boolean, reflect: true }) glance = false;
+  /**
+   * The day the time falls on, as a heading over that day's part of a list — "Today", "Yesterday",
+   * "Tuesday", "12 December". Wins over `glance` and `relative`.
+   */
+  @property({ type: Boolean, reflect: true }) dayLabel = false;
 
   // Intl.DateTimeFormat options (mirrored as attributes)
   @property({ type: String, reflect: true }) dateStyle: Intl.DateTimeFormatOptions['dateStyle'] | null = null;
@@ -113,7 +125,7 @@ export default class WeTimestamp extends DesignSystemElement {
 
   override connectedCallback() {
     super.connectedCallback();
-    if (this.relative) this._startLoop();
+    if (this.relative || this.glance || this.dayLabel) this._startLoop();
   }
 
   override disconnectedCallback() {
@@ -123,8 +135,8 @@ export default class WeTimestamp extends DesignSystemElement {
 
   override updated(changed: Map<string, unknown>) {
     super.updated(changed);
-    if (changed.has('relative')) {
-      if (this.relative) this._startLoop();
+    if (changed.has('relative') || changed.has('glance') || changed.has('dayLabel')) {
+      if (this.relative || this.glance || this.dayLabel) this._startLoop();
       else this._stopLoop();
     }
   }
@@ -145,6 +157,8 @@ export default class WeTimestamp extends DesignSystemElement {
     const date = new Date(this.value);
     if (isNaN(date.getTime())) return this.value;
 
+    if (this.dayLabel) return formatDayLabel(date, new Date(), this.locale);
+    if (this.glance) return formatGlance(date, new Date(), this.locale);
     if (this.relative) {
       return formatRelativeTime(date, new Date(), this.locale, this.relativeStyle);
     }

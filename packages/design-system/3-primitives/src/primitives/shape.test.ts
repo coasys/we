@@ -48,7 +48,10 @@ describe('we-shape', () => {
       ],
     });
     const [plain, ring, scaled] = [...svgOf(el).children];
-    expect(plain.getAttribute('fill')).toBe('currentColor');
+    // Its own colour, else `text`: not currentColor, which is what it inherits now that it has no colour of its own.
+    expect(plain.getAttribute('fill')).toBe(
+      'var(--we-shape-color, var(--we-shape-sized-text, var(--we-theme-shape-text, var(--we-role-text))))',
+    );
     expect(ring.getAttribute('fill')).toBe('none');
     expect(ring.getAttribute('stroke')).toBe('var(--we-role-text)');
     expect(ring.getAttribute('stroke-width')).toBe('4');

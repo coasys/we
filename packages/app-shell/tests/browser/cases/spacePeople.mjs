@@ -6,7 +6,7 @@
  * than reading the store's view of it. Checked as a person reads it:
  *
  * - **who is listed** — the two members with a profile, and not the one whose profile has not arrived;
- * - **their badges** — Ann holds Admin and Moderator; Ben's moderator grant was revoked, so none;
+ * - **their role pills** — Ann holds Admin and Moderator; Ben's moderator grant was revoked, so none;
  * - **the roles** — Admin first whatever order the records came in, each counting who holds it.
  */
 export const name = 'the People page draws members and roles from records';
@@ -24,8 +24,12 @@ export async function check({ evaluate }) {
       while (box && !box.querySelector('we-avatar')) box = box.parentElement;
       return box;
     };
+    // A member's roles are the role names among their row's words and badges (the pills under or beside the name).
+    const ROLE_NAMES = ['Admin', 'Moderator'];
     const badges = (label) =>
-      [...(rowOf(label)?.querySelectorAll('we-badge') ?? [])].map((b) => b.textContent?.trim() ?? '');
+      [...(rowOf(label)?.querySelectorAll('we-text, we-badge') ?? [])]
+        .map((t) => t.textContent?.trim() ?? '')
+        .filter((t) => ROLE_NAMES.includes(t));
     return {
       texts,
       ann: badges('Ann Okafor'),
