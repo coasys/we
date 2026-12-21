@@ -61,6 +61,8 @@ function renderDialog(
   opts: {
     defaults?: string[];
     openedOn?: string;
+    /** The hue the shell rolled for this opening. */
+    hue?: number;
     sharing?: typeof OPTIONS;
     /** What Create answers: the new space's id, or a refusal. */
     answer?: unknown;
@@ -82,7 +84,7 @@ function renderDialog(
         marketplaceJoined: false,
       },
       bundles: { examples: EXAMPLES, exampleDetails: opts.details ?? [], installed: [], createSpaceFrom },
-      chrome: { setCreateSpaceOpen, createSpaceDna: opts.openedOn ?? '' },
+      chrome: { setCreateSpaceOpen, createSpaceDna: opts.openedOn ?? '', createSpaceHue: opts.hue ?? 0 },
     },
     navigation: { navigateToSpace: vi.fn() },
     appearance: { brand: { name: 'WE' } },
@@ -112,7 +114,7 @@ const chosenStart = (container: HTMLElement) =>
 
 /** The "also add" cards, by the name they carry. */
 const alsoCards = (container: HTMLElement) => [
-  ...container.querySelectorAll('[role="checkbox"]:not([role="complementary"] *)'),
+  ...container.querySelectorAll('[role="checkbox"]:not([role="region"][aria-label="Library"] *)'),
 ];
 const checkbox = (container: HTMLElement, name: string) =>
   alsoCards(container).find((el) => el.getAttribute('aria-label') === name)!;
@@ -141,7 +143,7 @@ const footerLine = (container: HTMLElement) => {
   return footer.querySelector('we-text')!.textContent;
 };
 
-/** Opens the library beside the form. */
+/** Opens the library, in place of the line that offers it. */
 const browse = (container: HTMLElement) =>
   fire(
     [...container.querySelectorAll('we-button')].find((el) => el.textContent?.includes('Browse the library'))!,
@@ -159,8 +161,8 @@ const willHave = (container: HTMLElement) => {
 
 afterEach(cleanup);
 
-/** The library beside the form, once it is open. */
-const pane = (container: HTMLElement) => container.querySelector('[role="complementary"][aria-label="Library"]')!;
+/** The library under the cards, once it is open. */
+const pane = (container: HTMLElement) => container.querySelector('[role="region"][aria-label="Library"]')!;
 /** The templates the library lists, by name. */
 const paneTemplates = (container: HTMLElement) =>
   [...pane(container).querySelectorAll('[role="button"]')].map((el) => el.getAttribute('aria-label'));
@@ -260,7 +262,7 @@ describe('what a new space starts as', () => {
   });
 });
 
-describe('the library beside the form', () => {
+describe('the library under the cards', () => {
   it('lists the examples, then the designs here that start a space, then the kits', () => {
     const { container } = renderDialog();
     browse(container);
@@ -332,57 +334,78 @@ describe('the library beside the form', () => {
   });
 });
 
-describe('more options', () => {
-  const moreButton = (container: HTMLElement) =>
-    [...container.querySelectorAll('we-button')].find((el) => el.textContent === 'More options')!;
-  const summary = (container: HTMLElement) => {
-    let row: Element = moreButton(container);
-    while (!row.querySelector('we-text')) row = row.parentElement!;
-    return row.querySelector('we-text')!.textContent;
-  };
+describe('who it is for, and how it syncs', () => {
   const syncCards = (container: HTMLElement) => [
     ...container.querySelectorAll('[role="radiogroup"][aria-label="How it syncs"] [role="radio"]'),
   ];
-  const justMe = (container: HTMLElement) =>
+  const accessCard = (container: HTMLElement, name: string) =>
     [...container.querySelectorAll('[role="radiogroup"][aria-label="Who it is for"] [role="radio"]')].find((el) =>
-      el.textContent?.includes('Just me'),
+      el.textContent?.includes(name),
     )!;
 
-  it('stays closed behind a line saying what will happen', () => {
-    const { container } = renderDialog();
+  it('starts as just for me, with nothing to sync', async () => {
+    const { container, createSpace } = renderDialog();
+    expect(accessCard(container, 'Just me').getAttribute('aria-checked')).toBe('true');
     expect(syncCards(container)).toEqual([]);
-    expect(summary(container)).toBe('Syncs through link.example.org · Not on the globe · No location');
+    const args = await create(container, createSpace);
+    expect(args[3]).toBe('personal');
   });
 
-  it('names the default server when no server is offered', () => {
-    const { container } = renderDialog({
-      sharing: sharingPickerOptions([{ id: 'Qm-server', name: 'server-link-language', kind: 'server' }]),
-    });
-    expect(summary(container)).toBe('Syncs through the default server · Not on the globe · No location');
-  });
-
-  it('opens on how it syncs, said to be fixed once made, for a shared space only', () => {
+  it('asks how a shared space syncs, right under Shared, said to be fixed once made', () => {
     const { container } = renderDialog();
-    fire(moreButton(container), 'click');
+    fire(accessCard(container, 'Shared'), 'click');
     expect(syncCards(container).map((el) => el.getAttribute('aria-checked'))).toEqual(['true', 'false']);
     expect(container.textContent).toContain('how a space syncs can’t be changed after it’s made');
 
-    fire(justMe(container), 'click');
+    fire(accessCard(container, 'Just me'), 'click');
     expect(syncCards(container)).toEqual([]);
-  });
-
-  it('says only on your devices for a space that is just for me', () => {
-    const { container } = renderDialog();
-    fire(justMe(container), 'click');
-    expect(summary(container)).toBe('Only on your devices · No location');
   });
 
   it('passes the sync chosen there to createSpace', async () => {
     const { container, createSpace } = renderDialog();
-    fire(moreButton(container), 'click');
+    fire(accessCard(container, 'Shared'), 'click');
     fire(syncCards(container)[1], 'click');
     const args = await create(container, createSpace);
     expect(args[3]).toBe('shared');
     expect(args[8]).toBe('Qm-p2p');
+  });
+});
+
+describe('its colour', () => {
+  it('opens on the hue the shell rolled, and hands Create the one picked', async () => {
+    const { container, createSpace } = renderDialog({ hue: 40 });
+    const picker = container.querySelector('we-color-picker') as unknown as { value: string };
+    expect(picker.value).toBe('oklch(0.62 0.16 40)');
+    fire(picker as unknown as Element, 'change', 'oklch(0.62 0.16 190)');
+    expect(picker.value).toBe('oklch(0.62 0.16 190)');
+    const args = await create(container, createSpace);
+    expect(args.at(-1)).toBeCloseTo(190);
+  });
+});
+
+describe('more options', () => {
+  const toggle = (container: HTMLElement) =>
+    [...container.querySelectorAll('we-button')].find((el) => /^(More|Fewer) options$/.test(el.textContent ?? ''))!;
+  const summary = (container: HTMLElement) => {
+    let row: Element = toggle(container);
+    while (!row.querySelector('we-text')) row = row.parentElement!;
+    return row.querySelector('we-text')!.textContent;
+  };
+  const cityField = (container: HTMLElement) =>
+    [...container.querySelectorAll('we-input')].find((el) => (el as unknown as { label: string }).label === 'City');
+
+  it('stays closed behind a line saying where the space is', () => {
+    const { container } = renderDialog();
+    expect(cityField(container)).toBeUndefined();
+    expect(summary(container)).toBe('No location · Not on the globe');
+  });
+
+  it('opens on the location, and closes again as Fewer options', () => {
+    const { container } = renderDialog();
+    fire(toggle(container), 'click');
+    expect(cityField(container)).toBeDefined();
+    expect(toggle(container).textContent).toBe('Fewer options');
+    fire(toggle(container), 'click');
+    expect(cityField(container)).toBeUndefined();
   });
 });

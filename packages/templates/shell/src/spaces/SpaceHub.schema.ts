@@ -54,16 +54,19 @@ const plural = (n: string, one: string, many: string) => `${n} + (${n} == 1 ? ' 
 const TEMPLATE_NAME = `find(concat(weApp.templates.spaceTemplates, weApp.templates.builtInTemplates), { id: space.defaultTemplateId }).meta.name`;
 const THEME_NAME = `find(concat(appearance.spaceThemes, appearance.builtInThemes, appearance.installedThemes), { id: space.defaultThemeId }).name`;
 
-/** The areas, in the order the hub's tiles and the list down the side name them, after the overview. */
+/**
+ * The areas, in the order the hub's tiles and the list down the side name them, after the overview:
+ * what the space is (its look, its people), then how it is built (how it works, its views and
+ * modules), then what is in it (content, graph), and Advanced last.
+ */
 export const PANEL_AREAS: PanelArea[] = [
   {
-    key: 'content',
-    label: 'Content',
-    icon: 'tree-structure',
-    sum: 'Everything in it, as a tree',
-    live: `${plural(CONTENT_COUNT, 'record', 'records')}`,
+    key: 'look',
+    label: 'Look',
+    icon: 'palette',
+    sum: 'Its template and theme',
+    live: `(${TEMPLATE_NAME} ?? 'Its template') + ' · ' + (${THEME_NAME} ?? 'its theme')`,
   },
-  { key: 'graph', label: 'Graph', icon: 'graph', sum: 'How it connects', live: "'How it connects'" },
   {
     key: 'people',
     label: 'People',
@@ -86,12 +89,13 @@ export const PANEL_AREAS: PanelArea[] = [
     live: `${plural(`count(${VIEWS_ON})`, 'view', 'views')} + ' · ' + ${plural(`count(${MODULES_ON})`, 'module', 'modules')}`,
   },
   {
-    key: 'look',
-    label: 'Look',
-    icon: 'palette',
-    sum: 'Its template and theme',
-    live: `(${TEMPLATE_NAME} ?? 'Its template') + ' · ' + (${THEME_NAME} ?? 'its theme')`,
+    key: 'content',
+    label: 'Content',
+    icon: 'tree-structure',
+    sum: 'Everything in it, as a tree',
+    live: `${plural(CONTENT_COUNT, 'record', 'records')}`,
   },
+  { key: 'graph', label: 'Graph', icon: 'graph', sum: 'How it connects', live: "'How it connects'" },
   {
     key: 'advanced',
     label: 'Advanced',
@@ -175,6 +179,7 @@ const spaceTile = (size: string, extra: Record<string, SchemaProp> = {}): Schema
     image: { $: 'space.avatar' },
     initials: { $: 'space.name' },
     hash: { $: 'space.id' },
+    hue: { $: 'space.hue' },
     size,
     shape: 'tile',
     fill: 'vivid',
@@ -312,7 +317,7 @@ const hero: SchemaNode = {
         height: '74px',
         // Its cover; without one, a cover drawn from its id in its tile's hue (`seededCover`).
         bgImage: {
-          $: 'spaceSettings.currentSpace.coverImage ? spaceSettings.currentSpace.coverImage : seededCover(spaceSettings.currentSpace.id)',
+          $: 'spaceSettings.currentSpace.coverImage ? spaceSettings.currentSpace.coverImage : seededCover(spaceSettings.currentSpace.id, spaceSettings.currentSpace.hue)',
         },
         bgFit: 'cover',
       },
