@@ -51,48 +51,53 @@ interface Named {
   onClick?: SchemaProp;
   disabled?: SchemaProp;
   action?: RailItemOptions['action'];
+  /**
+   * Whether the open sidebar fills the row under the pointer. Off for the dashed ways to a new space,
+   * whose faint outline and glyph would be lost on the fill; their tiles answer the pointer themselves.
+   */
+  fill?: boolean;
 }
 
 /**
  * The row's own control at its end while the sidebar is open (a space's settings): a faint square,
  * there while the pointer or the keyboard is on the row. Shut, the tile carries it as a corner badge.
- * Hidden rather than absent, so it is in place the moment it is wanted; `visibility` keeps it out of
- * the tab order while hidden.
+ * It takes no room until then, so a long name runs to the row's end at rest and gives way to the
+ * cog only on the row under the pointer. The keyboard on the row's name lights the group as the
+ * pointer does, so the cog is there to tab to next.
  */
 function endAction(action: NonNullable<RailItemOptions['action']>): SchemaNode {
+  // Open only, as the name beside it is; inside, the part the row's hover shows.
   return {
     type: 'Row',
-    props: {
-      display: { $: "local.expanded ? 'flex' : 'none'" },
-      flexShrink: '0',
-      pr: '150',
-      opacity: 0,
-      visibility: 'hidden',
-      transition: 'opacity 150, visibility 150',
-      groupHoverProps: { opacity: 1, visibility: 'visible' },
-    },
+    props: { display: { $: "local.expanded ? 'flex' : 'none'" }, flexShrink: '0' },
     children: [
       {
-        type: 'we-tooltip',
-        props: { content: action.label, placement: 'right' },
+        type: 'Row',
+        props: { display: 'none', pr: '150', groupHoverProps: { display: 'flex' } },
         children: [
           {
-            type: 'we-button',
-            props: {
-              variant: 'bare',
-              size: 'sm',
-              square: true,
-              r: 'item',
-              ax: 'center',
-              ay: 'center',
-              bg: 'surface',
-              color: 'text-muted',
-              border: '1px solid border',
-              hoverProps: { color: 'text', borderColor: 'border-strong' },
-              label: action.label,
-              onClick: action.onClick,
-            },
-            children: [{ type: 'we-icon', props: { name: action.icon, size: '300' } }],
+            type: 'we-tooltip',
+            props: { content: action.label, placement: 'right' },
+            children: [
+              {
+                type: 'we-button',
+                props: {
+                  variant: 'bare',
+                  size: 'sm',
+                  square: true,
+                  r: 'item',
+                  ax: 'center',
+                  ay: 'center',
+                  bg: 'surface',
+                  color: 'text-muted',
+                  border: '1px solid border',
+                  hoverProps: { color: 'text', borderColor: 'border-strong' },
+                  label: action.label,
+                  onClick: action.onClick,
+                },
+                children: [{ type: 'we-icon', props: { name: action.icon, size: '300' } }],
+              },
+            ],
           },
         ],
       },
@@ -121,7 +126,7 @@ function besideName(tile: SchemaNode, named: Named): SchemaNode {
       my: '-150',
       hoverGroup: true,
       transition: 'background-color 150',
-      hoverProps: { $: "local.expanded ? { bg: 'item-hover' } : {}" },
+      ...(named.fill !== false && { hoverProps: { $: "local.expanded ? { bg: 'item-hover' } : {}" } }),
     },
     children: [
       { type: 'Row', props: { width: TILE_COLUMN, ax: 'center', flexShrink: '0' }, children: [tile] },
@@ -308,7 +313,10 @@ export function weRailAddSpace(opts: RailRowOptions = {}): SchemaNode[] {
         },
       ],
     };
-    return { ...onePerLayout(railItem({ icon, label, onClick }), besideName(tile, { label, onClick })), key };
+    return {
+      ...onePerLayout(railItem({ icon, label, onClick }), besideName(tile, { label, onClick, fill: false })),
+      key,
+    };
   };
   return [
     way('create-space', 'plus', 'Create a space', { $invoke: 'shell.openCreateSpace' }),
