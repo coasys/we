@@ -204,10 +204,11 @@ export function pilotFixture(base: Fixture, me: string): Fixture {
       author: call.lines[0][0],
       createdAt: ago(call.hoursAgo),
     },
+    // A line said in a call is what the recogniser writes: a `TextBlock`, `spoken`.
     ...call.lines.map(([author, minutes, text], i) => ({
-      entity: 'CollectionBlock',
+      entity: 'TextBlock',
       id: `${call.id}-line-${i}`,
-      fields: { kind: 'message', mode: 'document', textContent: text },
+      fields: { text, source: 'spoken' },
       author,
       createdAt: ago(call.hoursAgo - minutes / 60),
     })),
@@ -244,47 +245,50 @@ export function pilotFixture(base: Fixture, me: string): Fixture {
       : []),
   ]);
 
-  // The Feed's talk: the space collection's own messages, newest last.
+  /*
+    The Feed's talk: the space collection's own messages, newest last. A message is what the composer
+    writes — a `TextBlock`, `typed` — and a reply is one too, a response to the line it answers and in
+    that line's thread, as `feed.reply` links it.
+  */
+  const replies: FixtureRecord[] = (
+    [
+      ['pilot-reply-riverside-0', me, 'I’ll take it.', 0.8],
+      ['pilot-reply-riverside-1', mara, 'Thanks Jo!', 0.7],
+    ] as const
+  ).map(([id, author, text, hours]) => ({
+    entity: 'TextBlock',
+    id,
+    fields: { text, source: 'typed' },
+    author,
+    createdAt: ago(hours),
+  }));
   const messages: FixtureRecord[] = [
+    ...replies,
     {
-      entity: 'CollectionBlock',
+      entity: 'TextBlock',
       id: 'pilot-msg-runsheet',
       fields: {
-        kind: 'message',
-        mode: 'document',
-        textContent:
-          'Draft run sheet for the day is on the canvas — moved the welcome to 10:30 so people coming by train make it.',
+        text: 'Draft run sheet for the day is on the canvas — moved the welcome to 10:30 so people coming by train make it.',
+        source: 'typed',
       },
       relations: { signals: ['pilot-sig-runsheet-0', 'pilot-sig-runsheet-1'] },
       author: devon,
       createdAt: ago(24 + 2),
     },
     {
-      entity: 'CollectionBlock',
+      entity: 'TextBlock',
       id: 'pilot-msg-riverside',
       fields: {
-        kind: 'message',
-        mode: 'document',
-        textContent:
-          'Riverside confirmed the 14th 🎉 We still need someone to get an AV quote — projector and two mics.',
+        text: 'Riverside confirmed the 14th 🎉 We still need someone to get an AV quote — projector and two mics.',
+        source: 'typed',
       },
-      relations: { signals: ['pilot-sig-riverside-0', 'pilot-sig-riverside-1', 'pilot-sig-riverside-2'] },
+      relations: {
+        signals: ['pilot-sig-riverside-0', 'pilot-sig-riverside-1', 'pilot-sig-riverside-2'],
+        responses: replies.map((reply) => reply.id),
+        thread: replies.map((reply) => reply.id),
+      },
       author: mara,
       createdAt: ago(1),
-    },
-    {
-      entity: 'CollectionBlock',
-      id: 'pilot-reply-riverside-0',
-      fields: { kind: 'reply', mode: 'document', textContent: 'I’ll take it.', respondsTo: 'pilot-msg-riverside' },
-      author: me,
-      createdAt: ago(0.8),
-    },
-    {
-      entity: 'CollectionBlock',
-      id: 'pilot-reply-riverside-1',
-      fields: { kind: 'reply', mode: 'document', textContent: 'Thanks Jo!', respondsTo: 'pilot-msg-riverside' },
-      author: mara,
-      createdAt: ago(0.7),
     },
     ...[me, devon, tomas].map((author, i) => ({
       entity: 'Signal',
@@ -336,9 +340,8 @@ export function pilotFixture(base: Fixture, me: string): Fixture {
             children: [
               ...((record.relations?.children as string[] | undefined) ?? []),
               ...calls.map((call) => call.id),
-              ...messages
-                .filter((m) => m.entity === 'CollectionBlock' && m.fields?.kind === 'message')
-                .map((m) => m.id),
+              'pilot-msg-runsheet',
+              'pilot-msg-riverside',
             ],
           },
           createdAt: ago(24 * 21),
