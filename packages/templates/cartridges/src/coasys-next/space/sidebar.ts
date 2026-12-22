@@ -9,21 +9,14 @@ import {
   landmarkNamed,
   LANDMARKS_LOADED,
   landmarksQuery,
+  peopleTooltip,
   TREE_LEAD,
   treeRow,
 } from '@we/template-kit';
 
-import { countPill, liveDot } from '../../coasys/space/marks.ts';
+import { liveDot } from '../../coasys/space/marks.ts';
 import { ROW_ID, SELECTED_EXPR } from '../../coasys/space/paths.ts';
-import {
-  callPeople,
-  feedRow,
-  LATEST_CALLS,
-  LIVE,
-  onRowDrag,
-  onSelect,
-  placedViewList,
-} from '../../coasys/space/tree.ts';
+import { LATEST_CALLS, LIVE, onRowDrag, onSelect, placedViewList } from '../../coasys/space/tree.ts';
 
 /**
  * The Coasys space's sidebar, as the redesign has it: the space's card, one field to find or ask,
@@ -58,8 +51,11 @@ const coverTool = (label: string, icon: string, onClick: SchemaProp): SchemaNode
   ],
 });
 
-/** Who is here now, counted as WE's space panel counts them, so the card and the panel agree. */
-const HERE = 'count(presence.online ?? [])';
+/**
+ * Who else is here now. Presence may list the viewer among the peers, and "3 here now" is said to
+ * them, about the others, as the space's other strips of faces count (`peopleAtPath`).
+ */
+const HERE = 'count((presence.online ?? []).filter(p, !(p.did in identity.ownDids)))';
 const MEMBERS = 'count(identity.memberDids)';
 
 /** The small dot before "here now": somebody is, without the live mark's motion. */
@@ -78,7 +74,8 @@ const standing: SchemaNode = {
   children: [
     {
       type: '$if',
-      props: { condition: { $: `${HERE} > 0` }, then: hereDot },
+      // Somebody is here: another member, or the viewer in a space only they have joined.
+      props: { condition: { $: `${HERE} > 0 || ${MEMBERS} <= 1` }, then: hereDot },
     },
     {
       type: 'we-text',
@@ -180,6 +177,73 @@ const findOrAsk: SchemaNode = {
   ],
 };
 
+/**
+ * A count at a row's end: how many there are, quiet, or in the accent where they wait on the viewer
+ * (`accent`, always or while an expression holds). Nothing while there is nothing to count. A quiet
+ * count is a step up from the row it ends, whichever row that is: the raised surface.
+ */
+const rowCount = (expr: string, accent: boolean | string = false): SchemaNode => {
+  const count = (lit: boolean): SchemaNode => ({
+    type: 'we-badge',
+    props: { variant: 'soft', size: 'xs', ...(lit ? { tone: 'accent' } : { bg: 'surface-raised' }) },
+    children: [{ $: expr }],
+  });
+  return {
+    type: '$if',
+    props: {
+      condition: { $: `(${expr}) > 0` },
+      then:
+        typeof accent === 'boolean'
+          ? count(accent)
+          : { type: '$if', props: { condition: { $: accent }, then: count(true), else: count(false) } },
+    },
+  };
+};
+
+/** The space's own collection, which the Feed draws. */
+const ROOT = `${SPACE}.root`;
+
+/**
+ * What came to the Feed since the viewer last looked: the space collection's own things (a message,
+ * a post, a call) that somebody else put there after the viewer's marker on it. Never opened, all of
+ * them. Its replies are a thread's, and not counted here.
+ */
+const FEED_ITEMS = {
+  entity: 'CollectionBlock',
+  scope: { anchor: 'CollectionBlock', via: 'children', anchorId: { $: ROOT } },
+  order: { createdAt: 'desc' },
+  limit: 50,
+  select: ['createdAt'],
+  when: { $: `weApp.spaces.firstScreenOpen && ${ROOT}` },
+};
+const FEED_MARK = `find(identity.readMarkers, { nodeId: ${ROOT} }).lastReadAt`;
+const FEED_UNREAD = `count(local.feedItems.filter(i, !(i.author in identity.ownDids) && (!${FEED_MARK} || i.createdAt > ${FEED_MARK})))`;
+
+/** The Feed, with how much is new in it. */
+const feedRow = treeRow({
+  value: { $: `'channel|' + ${ROOT}` },
+  label: 'Feed',
+  icon: 'chat-circle-dots',
+  badge: rowCount(FEED_UNREAD, true),
+});
+
+/** Pressing the Feed is reading it: its count goes, as a channel's dot does when it is opened. */
+const FEED_PRESSED = `event.detail.value == 'channel|' + ${ROOT}`;
+const markFeedRead: SchemaProp = {
+  $if: { condition: { $: FEED_PRESSED }, then: { $invoke: 'identity.markRead', args: [{ $: ROOT }] } },
+};
+
+/** The faces of who is in a call, lettered and overlapping, the chrome between them. */
+const faces = (list: string): SchemaNode => ({
+  type: 'AvatarStack',
+  props: {
+    avatars: { $: `${list}.map(f, { image: f.image, hash: f.hash, initials: f.initials })` },
+    max: 3,
+    size: 'xs',
+    edge: 'var(--we-role-chrome)',
+  },
+});
+
 /** The Live tag a row carries while a call is running. */
 const liveTag: SchemaNode = { type: 'we-badge', props: { tone: 'success', size: 'xs' }, children: [liveDot, 'Live'] };
 
@@ -212,19 +276,29 @@ const WORK_FLOWS =
 const FLOW_ICON =
   "count(flow.entities) == 1 ? (recordTypes.displays[flow.entities[0]].icon ?? 'flow-arrow') : 'flow-arrow'";
 
+/**
+ * A flow's row is named for what moves through it, as many of them ("Topics", "Action items"): the
+ * flow is how they move, and the row opens on them. A flow any record may go through keeps its name.
+ */
+const FLOW_LABEL =
+  'count(flow.entities) == 1 && recordTypes.displays[flow.entities[0]] ? recordTypes.displays[flow.entities[0]].plural : flow.label';
+
+/** The records the viewer holds a part in: assigned, or any part a space's kinds of involvement name. */
+const MY_PARTS = 'local.myParts.map(i, i.node)';
+
+/** What of a flow waits on the viewer: records they hold a part in that have not reached its end. */
+const WAITS_ON_ME = `count((workflows.runs[flow.name] ?? []).filter(r, r.record in ${MY_PARTS} && !(r.state in flow.steps.filter(s, s.final).map(s, s.name))))`;
+
 const flowRows: SchemaNode = {
   type: '$each',
   props: { items: { $: WORK_FLOWS }, as: 'flow' },
   children: [
     treeRow({
       value: { $: "'workflow|' + flow.name" },
-      label: { $: 'flow.label' },
+      label: { $: FLOW_LABEL },
       icon: { $: FLOW_ICON },
-      // What is still going through it; nothing once everything has reached the end.
-      badge: {
-        type: '$if',
-        props: { condition: { $: 'flow.running > 0' }, then: countPill('flow.running') },
-      },
+      // What waits on the viewer, in the accent; where nothing does, how many there are.
+      badge: rowCount(`${WAITS_ON_ME} > 0 ? ${WAITS_ON_ME} : flow.records`, `${WAITS_ON_ME} > 0`),
     }),
   ],
 };
@@ -261,6 +335,8 @@ const addView: SchemaNode = {
             size: 'xs',
             variant: 'ghost',
             square: true,
+            width: 'var(--we-size-550)',
+            height: 'var(--we-size-550)',
             label: 'Add a view',
             onClick: { $setLocal: 'addingView', value: true },
           },
@@ -270,6 +346,20 @@ const addView: SchemaNode = {
     },
   },
 };
+
+/**
+ * Who is in a running call, on its row: their faces, lettered, and on hover everyone in it with a
+ * name. Whether or not the viewer is in it: it answers "who is there", which matters most before joining.
+ */
+const livePeople: SchemaNode = peopleTooltip({
+  items: { $: `${LIVE}.faces` },
+  as: 'person',
+  image: { $: 'person.image' },
+  hash: { $: 'person.hash' },
+  name: { $: 'person.initials' },
+  placement: 'right',
+  children: [faces(`${LIVE}.faces`)],
+});
 
 /** The latest calls, a row each: who is in a running one, or when an ended one was. */
 const RECENT_CALLS = 'slice(local.calls, 0, 3)';
@@ -285,16 +375,10 @@ const recentCallRows: SchemaNode = {
         type: '$if',
         props: {
           condition: { $: LIVE },
-          then: callPeople,
+          then: livePeople,
           else: {
             type: 'we-timestamp',
-            props: {
-              value: { $: 'call.createdAt' },
-              relative: true,
-              relativeStyle: 'narrow',
-              color: 'text-faint',
-              fontSize: '100',
-            },
+            props: { value: { $: 'call.createdAt' }, glance: true, color: 'text-faint', fontSize: '100' },
           },
         },
       },
@@ -314,7 +398,16 @@ const section = (rows: SchemaNode[], heading?: { title: string; action?: SchemaN
       ? [
           {
             type: 'Row',
-            props: { gap: 'tight', ay: 'center', pt: '100', pb: '150', px: '250' },
+            // A head with an action keeps the action's room (its 22px and the head's 4px and 6px), so the
+            // rows under it hold still as it comes and goes.
+            props: {
+              gap: 'tight',
+              ay: 'center',
+              pt: '100',
+              pb: '150',
+              px: '250',
+              ...(heading.action ? { minHeight: 'var(--we-size-800)' } : {}),
+            },
             children: [
               { type: 'we-text', props: { variant: 'overline', flex: '1' }, children: [heading.title] },
               ...(heading.action ? [heading.action] : []),
@@ -329,7 +422,7 @@ const section = (rows: SchemaNode[], heading?: { title: string; action?: SchemaN
         selected: { $: SELECTED },
         presence: { $: 'modules.live.peopleAt' },
         onSelectedChange: { $invoke: 'modules.live.setWhere', args: [{ $: 'event.detail.value' }] },
-        onSelect: [makeFlowBoard, ...(onSelect as SchemaProp[])],
+        onSelect: [makeFlowBoard, markFeedRead, ...(onSelect as SchemaProp[])],
         onRowDrag,
         caret: 'end',
         lead: TREE_LEAD,
@@ -342,6 +435,77 @@ const section = (rows: SchemaNode[], heading?: { title: string; action?: SchemaN
 /** The call this agent is in, a call running without it, or none. */
 const MINE = 'find(modules.call.liveCalls, { mine: true })';
 const RUNNING = 'first(modules.call.liveCalls)';
+/** The running call's record, among the latest calls: what it is called and when it began. */
+const RUNNING_RECORD = `find(local.calls, { id: ${RUNNING}.recordId })`;
+
+/** A call that is on, as a still mark: the success dot, haloed. Beside words, where motion would pull the eye. */
+const onDot: SchemaNode = {
+  type: 'Row',
+  props: {
+    width: '7px',
+    height: '7px',
+    r: 'full',
+    bg: 'success',
+    flexShrink: '0',
+    ring: '0 0 0 3px success-soft, 0 0 10px success',
+  },
+};
+
+/** The card for a call running without the viewer: what it is, how long it has gone on, who is in it, Join. */
+const runningCard: SchemaNode = {
+  type: 'Column',
+  props: { gap: 'related', py: '250', px: 'item', r: 'surface', bg: 'surface', shadow: 'glow' },
+  children: [
+    {
+      type: 'Row',
+      props: { gap: 'related', ay: 'center', minWidth: '0' },
+      children: [
+        onDot,
+        {
+          type: 'we-text',
+          props: { fontWeight: 'semibold', flex: '1', truncate: true },
+          children: [{ $: `${RUNNING_RECORD}.title ? ${RUNNING_RECORD}.title : 'A call'` }],
+        },
+        {
+          type: '$if',
+          props: {
+            condition: { $: `${RUNNING_RECORD}.createdAt` },
+            then: {
+              type: 'we-timestamp',
+              props: {
+                value: { $: `${RUNNING_RECORD}.createdAt` },
+                elapsed: true,
+                color: 'text-faint',
+                fontSize: '100',
+              },
+            },
+          },
+        },
+      ],
+    },
+    {
+      type: 'Row',
+      props: { gap: 'related', ay: 'center', minWidth: '0' },
+      children: [
+        faces(`${RUNNING}.faces`),
+        {
+          type: 'we-text',
+          props: { fontSize: '100', color: 'text-muted', flex: '1', truncate: true },
+          children: [{ $: `${RUNNING}.label` }],
+        },
+        {
+          type: 'we-button',
+          props: {
+            size: 'sm',
+            variant: 'solid',
+            onClick: { $invoke: 'modules.call.joinCall', args: [{ $: `${RUNNING}.id` }] },
+          },
+          children: ['Join'],
+        },
+      ],
+    },
+  ],
+};
 
 /**
  * The foot: the one thing the sidebar invites. In a call, where you are and Leave; with a call
@@ -359,15 +523,22 @@ const callFoot: SchemaNode = {
           type: 'Row',
           props: { gap: 'related', ay: 'center' },
           children: [
-            liveDot,
+            onDot,
             {
               type: 'we-text',
-              props: { fontSize: '200', flex: '1', truncate: true },
-              children: [{ $: `'You’re in ' + ${MINE}.label` }],
+              props: { fontSize: '150', flex: '1', truncate: true },
+              children: [
+                'You’re in ',
+                {
+                  type: 'we-text',
+                  props: { inline: true, fontWeight: 'semibold' },
+                  children: [{ $: `find(local.calls, { id: ${MINE}.recordId }).title ?? ${MINE}.label` }],
+                },
+              ],
             },
             {
               type: 'we-button',
-              props: { size: 'sm', variant: 'soft', tone: 'danger', onClick: { $invoke: 'modules.call.leave' } },
+              props: { size: 'sm', variant: 'solid', tone: 'danger', onClick: { $invoke: 'modules.call.leave' } },
               children: [{ type: 'we-icon', props: { name: 'sign-out' } }, 'Leave'],
             },
           ],
@@ -376,59 +547,7 @@ const callFoot: SchemaNode = {
           type: '$if',
           props: {
             condition: { $: RUNNING },
-            then: {
-              type: 'Column',
-              props: {
-                gap: 'related',
-                p: '300',
-                r: 'surface',
-                bg: 'surface',
-                border: '1px solid success',
-                shadow: 'glow',
-              },
-              children: [
-                {
-                  type: 'Row',
-                  props: { gap: 'related', ay: 'center' },
-                  children: [
-                    liveDot,
-                    {
-                      type: 'we-text',
-                      props: { fontSize: '200', fontWeight: 'semibold', flex: '1', truncate: true },
-                      children: ['A call is on'],
-                    },
-                  ],
-                },
-                {
-                  type: 'Row',
-                  props: { gap: 'related', ay: 'center' },
-                  children: [
-                    {
-                      type: 'AvatarStack',
-                      props: {
-                        avatars: { $: `${RUNNING}.faces.map(f, { image: f.image, hash: f.hash })` },
-                        max: 3,
-                        size: 'xs',
-                      },
-                    },
-                    {
-                      type: 'we-text',
-                      props: { fontSize: '100', color: 'text-muted', flex: '1', truncate: true },
-                      children: [{ $: `${RUNNING}.label` }],
-                    },
-                    {
-                      type: 'we-button',
-                      props: {
-                        size: 'sm',
-                        variant: 'solid',
-                        onClick: { $invoke: 'modules.call.joinCall', args: [{ $: `${RUNNING}.id` }] },
-                      },
-                      children: ['Join'],
-                    },
-                  ],
-                },
-              ],
-            },
+            then: runningCard,
             else: {
               type: '$if',
               props: {
@@ -456,7 +575,18 @@ export const sidebar: SchemaNode = {
     openRows: { type: 'array', initial: [], persist: 'coasys.tree.open' },
     addingView: { type: 'boolean', initial: false },
   },
-  $queries: { calls: LATEST_CALLS, typeStyles: KIND_STYLES_QUERY, ...landmarksQuery() },
+  $queries: {
+    calls: LATEST_CALLS,
+    typeStyles: KIND_STYLES_QUERY,
+    feedItems: FEED_ITEMS,
+    // The viewer's parts in the space's records, for what of each flow waits on them.
+    myParts: {
+      entity: 'Involvement',
+      where: { agent: { $: 'identity.ownDids' } },
+      when: { $: 'weApp.spaces.firstScreenOpen' },
+    },
+    ...landmarksQuery(),
+  },
   children: [
     { type: 'Column', props: { px: INSET, pt: INSET }, children: [spaceCard] },
     findOrAsk,

@@ -25,10 +25,12 @@ export const glowNextTheme: BundleTheme = {
       ...glowTypeStyles,
       body: { ...glowTypeStyles.body, size: '200', lineHeight: '1.45' },
       heading: { ...glowTypeStyles.heading, lineHeight: '1.45' },
-      overline: { ...glowTypeStyles.overline, size: '150' },
+      overline: { ...glowTypeStyles.overline, size: '150', lineHeight: '1.2' },
     },
     // A space's tile at the mock's 14px corners; the badge's danger the site's orange.
     tileRadius: '14px',
+    // A small face, in a call's row and its card, is 22px.
+    scales: { avatarSize: { xs: '22px' } },
     roles: { ...(glowTheme.overrides.roles as Record<string, string>), danger: '#ff7a3d' },
     components: {
       ...glowComponents,
@@ -42,6 +44,8 @@ export const glowNextTheme: BundleTheme = {
         icon: 'textFaint',
         selected: { fill: 'surfaceRaised', text: 'text', icon: 'accent' },
       },
+      // 10px between a row's glyph, its words and its count.
+      'tree-item': { gap: '10px' },
       // The rail: 6px between tiles, a tool's 42px square at 12px corners with a 23px glyph in the
       // muted text, and the space on screen ringed in the accent a gap off its edge.
       rail: {
@@ -50,11 +54,22 @@ export const glowNextTheme: BundleTheme = {
         iconSize: '23px',
         text: 'textMuted',
         selected: { shadow: '0 0 0 2px var(--we-role-chrome), 0 0 0 4px var(--we-role-accent)' },
+        // The pip beside the space on screen is a 4x20 bar; the other spaces stand at full strength.
+        parts: { pip: { width: '4px', height: '20px' }, place: { opacity: '1', saturation: '1' } },
       },
       input: { iconSize: '400', sizes: { md: { height: '36px', padding: '0 10px' } } },
+      // A count at a row's end, and the Live tag: a 20px pill with 7px sides, in 11.5px words.
+      badge: {
+        sizes: { xs: { height: '20px', padding: '0 8px 0 6px', fontSize: '11.5px', gap: '5px', iconSize: '9px' } },
+      },
+      // Faces in a stack tuck 7px under the one before.
+      'avatar-stack': { gap: '-7px' },
       button: {
         ...(glowComponents.button as Record<string, unknown>),
-        sizes: { md: { height: '34px', padding: '0 14px', gap: '7px', fontSize: '150' } },
+        sizes: {
+          md: { height: '34px', padding: '0 14px', gap: '7px', fontSize: '150', iconSize: '15px' },
+          sm: { height: '28px', padding: '0 11px', gap: '6px', fontSize: '12.5px', iconSize: '14px' },
+        },
         variants: {
           ...((glowComponents.button as { variants?: Record<string, unknown> }).variants ?? {}),
           scrim: { height: '28px', iconSize: '17px' },

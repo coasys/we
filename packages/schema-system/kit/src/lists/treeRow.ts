@@ -79,6 +79,9 @@ export interface TreeRowOptions {
  */
 export const TREE_LEAD = '24px';
 
+/** The room between the things a row holds, which a theme sets for every tree as `components.tree-item.gap`. */
+const ROW_CONTENT_GAP = 'var(--we-theme-tree-item-gap, var(--we-space-200))';
+
 export function treeRow(opts: TreeRowOptions): SchemaNode {
   const lead: SchemaNode[] = opts.avatar
     ? [
@@ -116,7 +119,7 @@ export function treeRow(opts: TreeRowOptions): SchemaNode {
             type: 'div',
             props: {
               'data-we-handle': '',
-              style: { display: 'flex', alignItems: 'center', gap: 'var(--we-space-200)', flex: '1', minWidth: '0' },
+              style: { display: 'flex', alignItems: 'center', gap: ROW_CONTENT_GAP, flex: '1', minWidth: '0' },
             },
             children: content,
           },
@@ -142,7 +145,9 @@ export function treeRow(opts: TreeRowOptions): SchemaNode {
     children: [
       {
         type: 'Row',
-        props: { gap: '200', ay: 'center', minWidth: '0', width: '100%' },
+        // Between the glyph, the label and the badge: the theme's for a tree's rows
+        // (`components.tree-item.gap`), else the 8px step.
+        props: { gap: ROW_CONTENT_GAP, ay: 'center', minWidth: '0', width: '100%' },
         children: [
           ...grabbed([
             ...lead,
