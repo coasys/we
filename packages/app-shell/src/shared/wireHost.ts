@@ -122,6 +122,8 @@ export function wireHost({ reactivity, toasts, appearance, stores, lends, operat
   // arrangement as a template": the template store's to lend.
   // Which ids are the app's own pages, so a template opening one by id opens it and nothing else.
   shellStore.provideAppPages((id) => !!templateStore.bundlePage(id));
+  // Settings opens as WE's panel unless the app in use is an app of its own, which keeps its page.
+  shellStore.provideSettingsPanel(() => !templateStore.appTemplate().source?.bundle);
   layoutStore.provideTemplateSaver({
     current: () => templateStore.currentTemplate,
     save: (schema) => templateStore.saveTemplateAs(schema, 'root'),

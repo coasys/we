@@ -130,6 +130,8 @@ export function createEditorSession(host: EditorSessionHost, reactivity: Reactiv
   const [contentMode, setContentModeSignal] = flag<'preview' | 'visual'>('preview');
   const [codePanelOpen, setCodePanelOpen] = flag(false);
   const [themePanelOpen, setThemePanelOpen] = flag(false);
+  // The full-screen studio: the theme editor's other form, where the host prefers it to the panel.
+  const [themeStudioFlag, setThemeStudioFlag] = flag(false);
   // Open by default when entering visual mode.
   const [visualPanelOpen, setVisualPanelOpen] = flag(true);
   /*
@@ -520,6 +522,10 @@ export function createEditorSession(host: EditorSessionHost, reactivity: Reactiv
    * way a list of themes opens one — and otherwise keeps a draft already open.
    */
   function enterThemeEditing(themeId?: string) {
+    if (themeStudioPreferred()) {
+      openThemeStudio(themeId);
+      return;
+    }
     // Only a name is a theme: a button wired without `args` may hand an action its click.
     if (typeof themeId === 'string' && themeId) theme.startEditing(themeId);
     else if (!untrack(theme.editingTheme)) theme.startEditing();
@@ -534,10 +540,34 @@ export function createEditorSession(host: EditorSessionHost, reactivity: Reactiv
   function exitThemeEditing() {
     // Close panel first so the panel's cleanup fires and saves any pending debounced changes before
     // the draft is cleared (which would make the save bail early). Not batched with it for that
-    // reason: the write's effects have run by the time it returns.
+    // reason: the write's effects have run by the time it returns. The studio the same.
     setThemePanelOpen(false);
+    setThemeStudioFlag(false);
     theme.cancelEditing();
   }
+
+  /** Whether the host wants theme editing full screen. Asked each time: the app in use can change. */
+  const themeStudioPreferred: Accessor<boolean> = () => !!host.themeStudio?.();
+
+  /**
+   * The studio, over the same draft the panel edits: a theme named is started afresh, as the panel
+   * starts one, and otherwise a draft already open is kept. The panel is put away, since the two are
+   * one editor in two forms and the studio covers the screen.
+   */
+  function openThemeStudio(themeId?: string) {
+    if (typeof themeId === 'string' && themeId) theme.startEditing(themeId);
+    else if (!untrack(theme.editingTheme)) theme.startEditing();
+    batch(() => {
+      setThemePanelOpen(false);
+      setThemeStudioFlag(true);
+      setIsOpen(false);
+      setCodePanelOpen(false);
+      setContentModeSignal('preview');
+    });
+  }
+
+  /** Up only over a draft, as the panel docks only over one — see `dockedWhen`. */
+  const themeStudioOpen = memo(() => isEditingTheme() && themeStudioFlag());
 
   // Template-authoring warnings ($setLocal on an undeclared field, …) surface as
   // toasts only while an editing surface is open. Installing this for every viewer
@@ -561,7 +591,7 @@ export function createEditorSession(host: EditorSessionHost, reactivity: Reactiv
    * which is whether they can see the thing.
    */
   function toggleThemeEditing() {
-    if (untrack(themeDockEdge)) {
+    if (untrack(themeDockEdge) || untrack(themeStudioOpen)) {
       exitThemeEditing();
     } else {
       enterThemeEditing();
@@ -1318,6 +1348,9 @@ export function createEditorSession(host: EditorSessionHost, reactivity: Reactiv
     enterThemeEditing,
     exitThemeEditing,
     toggleThemeEditing,
+    themeStudioPreferred,
+    themeStudioOpen,
+    openThemeStudio,
     editingTheme: theme.editingTheme,
     startEditing: theme.startEditing,
     focusedRole: theme.focusedRole,

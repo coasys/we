@@ -182,6 +182,14 @@ describe('its instructions', () => {
     expect(own).toContain('They are in "Allotment" now');
   });
 
+  it('say where in the library they are while it is open, and how to help there', () => {
+    const space = { name: 'Allotment', may: all };
+    expect(assistantSystemPrompt(space)).not.toContain('## The library');
+    const there = assistantSystemPrompt(space, { library: 'the page of the Seed swap template' });
+    expect(there).toContain('at the page of the Seed swap template');
+    expect(there).toContain('open_in_library');
+  });
+
   it('outside any space, offer the way to one rather than a space’s tools', () => {
     const prompt = assistantSystemPrompt(undefined);
     expect(prompt).toContain('They are not in a space right now');

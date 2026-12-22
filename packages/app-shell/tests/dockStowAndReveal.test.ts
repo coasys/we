@@ -252,6 +252,18 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       expect(shell.panelMaximised()).toBe(true);
     });
 
+    it('takes the window and gives it back as one move, held at the side it docks on', () => {
+      openBoth('left');
+      const shell = mountShellStore();
+      shell.toggleMaximiseDock(A);
+      expect(shell.panelMaximised()).toBe(true);
+      // The write happened inside the move, and the move named the panel's own frame.
+      expect(platform.asked.morphed).toEqual([[{ selector: `[data-we-dock-frame="${A}"]`, anchor: 'left' }]]);
+      shell.toggleMaximiseDock(A);
+      expect(shell.panelMaximised()).toBe(false);
+      expect(platform.asked.morphed).toHaveLength(2);
+    });
+
     it('comes back when one panel is asked for, closing the overlay in front of them', () => {
       openBoth('left');
       const shell = mountShellStore();

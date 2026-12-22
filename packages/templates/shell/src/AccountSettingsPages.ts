@@ -170,6 +170,9 @@ const advancedIdentifier: SchemaNode = {
   ],
 };
 
+/** The picture you change, as Profile draws it: WE's own Account area draws it too. */
+export { avatar as profilePicture };
+
 export const profilePage: SchemaNode = {
   type: 'Column',
   props: { gap: 'group' },

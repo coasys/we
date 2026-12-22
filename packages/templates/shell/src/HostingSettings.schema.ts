@@ -329,7 +329,7 @@ const enableRow: SchemaNode = {
   ],
 };
 /** The host owner's own identity and custody while hosting: a safety fact, kept out of the way. */
-const custodyHelp: SchemaNode = disclosure('Custody on a host', 'hostingHelpCustody', [
+export const custodyHelp: SchemaNode = disclosure('Custody on a host', 'hostingHelpCustody', [
   body(
     'Supported nodes let you, the host owner, use your main identity’s custody while hosting. Managed users and tenants must never use custody on this host.',
   ),
@@ -339,8 +339,8 @@ const custodyHelp: SchemaNode = disclosure('Custody on a host', 'hostingHelpCust
   hint('Don’t turn off your own identity protection to enable hosting, and never share custody credentials.'),
 ]);
 
-const enableCard: SchemaNode = card('', [
-  enableRow,
+/** Under the switch: why it would not turn on and what to do, or how turning it off went. */
+export const hostingSwitchNotes: SchemaNode[] = [
   when('!weApp.runtime.hostingWizard.blockReason', inlineStatus('off')),
   when('weApp.runtime.hostingWizard.blockReason', {
     type: 'we-alert',
@@ -354,8 +354,9 @@ const enableCard: SchemaNode = card('', [
       ]),
     ],
   }),
-  custodyHelp,
-]);
+];
+
+const enableCard: SchemaNode = card('', [enableRow, ...hostingSwitchNotes, custodyHelp]);
 
 /** Which decisions are made, each with a way back. Buttons keep the "✓ … · edit" labels. */
 const summary: SchemaNode = {
@@ -1093,6 +1094,49 @@ const paidDashboard: SchemaNode = when(
   ]),
 );
 
+/** Once hosting is on: the decisions made, each with a way back, and the one being made. */
+export const hostingWizard: SchemaNode = when(
+  'weApp.runtime.hostingEnabled',
+  stack(
+    [
+      listRow([
+        hint({
+          $: "weApp.runtime.hostingFreeAccess ? 'Current mode: Free for everyone' : 'Current mode: Paid with ' + (weApp.runtime.hostingLedger.currency ?? 'the ledger')",
+        }),
+      ]),
+      // Completed decisions stay compact, with an explicit way back.
+      summary,
+      reachabilityStep,
+      when(
+        "weApp.runtime.hostingWizard.step == 'dashboard'",
+        row([
+          // The runtime owns the displayed URL and verification together, including after a restart.
+          {
+            type: 'we-button',
+            props: {
+              variant: 'soft',
+              size: 'sm',
+              disabled: value('hostingWizard.busy'),
+              onClick: [
+                {
+                  $invoke: 'weApp.runtime.hostingPublicUrlChanged',
+                  args: [{ $: 'weApp.runtime.hostingReachability.publicUrl' }],
+                },
+                { $invoke: 'weApp.runtime.hostingWizardEdit', args: ['reachability'] },
+              ],
+            },
+            children: ['Public URL · edit'],
+          },
+        ]),
+      ),
+      modeStep,
+      freeDashboard,
+      when('!weApp.runtime.hostingFreeAccess', stack([accountStep, verifyStep, joinStep, pricesStep, paidDashboard])),
+    ],
+    '400',
+  ),
+);
+
 /** Operator-only wizard: only the current decision is expanded. Settings are the node’s. */
 export const hostingSection: SchemaNode = when(
   'weApp.runtime.canManageHosting',
@@ -1103,50 +1147,7 @@ export const hostingSection: SchemaNode = when(
         ledgerText('Share this computer with other people for free, or earn {currency} for the resources they use.'),
       ),
       enableCard,
-      when(
-        'weApp.runtime.hostingEnabled',
-        stack(
-          [
-            listRow([
-              hint({
-                $: "weApp.runtime.hostingFreeAccess ? 'Current mode: Free for everyone' : 'Current mode: Paid with ' + (weApp.runtime.hostingLedger.currency ?? 'the ledger')",
-              }),
-            ]),
-            // Completed decisions stay compact, with an explicit way back.
-            summary,
-            reachabilityStep,
-            when(
-              "weApp.runtime.hostingWizard.step == 'dashboard'",
-              row([
-                // The runtime owns the displayed URL and verification together, including after a restart.
-                {
-                  type: 'we-button',
-                  props: {
-                    variant: 'soft',
-                    size: 'sm',
-                    disabled: value('hostingWizard.busy'),
-                    onClick: [
-                      {
-                        $invoke: 'weApp.runtime.hostingPublicUrlChanged',
-                        args: [{ $: 'weApp.runtime.hostingReachability.publicUrl' }],
-                      },
-                      { $invoke: 'weApp.runtime.hostingWizardEdit', args: ['reachability'] },
-                    ],
-                  },
-                  children: ['Public URL · edit'],
-                },
-              ]),
-            ),
-            modeStep,
-            freeDashboard,
-            when(
-              '!weApp.runtime.hostingFreeAccess',
-              stack([accountStep, verifyStep, joinStep, pricesStep, paidDashboard]),
-            ),
-          ],
-          '400',
-        ),
-      ),
+      hostingWizard,
     ],
     '400',
   ),

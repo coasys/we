@@ -87,6 +87,14 @@ export interface PlatformRect {
  * Where nothing is drawn every lookup answers null and every write is kept by the implementation
  * (the test one records them), so a store needs no "is there a document" branch of its own.
  */
+/** One element a `morph` carries from its old box to its new one. */
+export interface MorphSubject {
+  /** Finds it, before the change and after: a new element where it lands is the same subject. */
+  selector: string;
+  /** The side its contents are held at while its box grows or shrinks. */
+  anchor: 'left' | 'right';
+}
+
 export interface PlatformDocument {
   /**
    * Set a custom property on the document's root, or remove it with null — the chrome insets and
@@ -102,6 +110,18 @@ export interface PlatformDocument {
   applyTheme(theme: ThemeOverrides, options?: { crossFade?: boolean }): void;
   /** The text of a `<style>` element by id in the document's head, made when it is missing. */
   setStyleSheet(id: string, css: string): void;
+  /**
+   * Make `update`'s change to the page as one move: the page as it was gives way to the page as it is
+   * after, and each subject (the elements `selector` finds, before and after) travels from its old
+   * box to its new one, its contents drawn at their own size and clipped by the box rather than
+   * stretched to fit it, held at its `anchor` side.
+   *
+   * What a panel taking the whole window, and giving it back, is drawn with: the template beside it
+   * no longer re-lays itself out at every width on the way. Where the document cannot (no View
+   * Transitions, or a reader who asked for less motion) the change happens at once. `update` runs
+   * either way, exactly once.
+   */
+  morph(update: () => void, subjects: readonly MorphSubject[]): void;
   /**
    * Read the computed style of the root, or of a hidden element wearing `properties` when given:
    * what a theme's settings come back as. `read` runs while the element is in the document.

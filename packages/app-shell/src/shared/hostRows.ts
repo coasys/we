@@ -5,10 +5,20 @@
  *
  * Times from the host are Unix seconds, as every other time the executor serves.
  */
-import type { HostInviteView, HostSignup, HostTenantView, TenantUsageView } from '@we/backend-shared';
+import {
+  type HostImportView,
+  type HostInviteView,
+  type HostSignup,
+  type HostTenantView,
+  readHostRefusal,
+  type TenantUsageView,
+} from '@we/backend-shared';
 
 export interface UsageLines {
+  /** The name the host gives itself. */
   host: string;
+  /** The host's address as this computer dialled it, which the host's own name cannot change. */
+  address: string;
   /** "Free during the closed beta", or what the host charges. */
   spend: string;
   storage: string;
@@ -56,10 +66,54 @@ export function formatDay(seconds: number): string {
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
-export function usageLines(usage: TenantUsageView): UsageLines {
+/**
+ * Why a call on the host at `host` failed, in words: the refusal the host gave, or `otherwise` when it
+ * gave none (it did not answer, or its refusal has no words here).
+ */
+export function hostFailure(error: unknown, host: string, otherwise: string): string {
+  const refusal = readHostRefusal(error);
+  switch (refusal?.code) {
+    case 'too-large':
+      return refusal.limitBytes
+        ? `This is over ${host}'s limit of ${formatBytes(refusal.limitBytes)}.`
+        : `This is over ${host}'s size limit.`;
+    case 'busy':
+      return `Another export or import is running on ${host}. Try again when it ends.`;
+    case 'rate-limited':
+      return refusal.retryAfterSecs
+        ? `${host} is busy. Try again in ${plural(refusal.retryAfterSecs, 'second', 'seconds')}.`
+        : `${host} is busy. Try again in a minute.`;
+    case 'invalid':
+      return `${host} can't read that file. Choose a file exported from Coasys.`;
+    case 'keep-data-unavailable':
+      return `${host} can't keep your data for this account. Export it, then leave and delete it.`;
+    default:
+      return otherwise;
+  }
+}
+
+/**
+ * What an import did. It writes into new private spaces and joins nothing: a space that was shared
+ * comes in as a private copy, and the person joins it again to share it.
+ */
+export function importNotice({ linksWritten, linksInvalid, neighbourhoodUrls }: HostImportView): string {
+  const imported = `Imported ${plural(linksWritten, 'item', 'items')}`;
+  const more: string[] = [];
+  if (linksInvalid > 0) more.push(`${linksInvalid} did not pass the signature check.`);
+  if (neighbourhoodUrls.length > 0) {
+    more.push(
+      `${plural(neighbourhoodUrls.length, 'shared space', 'shared spaces')} came in as private copies. Ask for a new invite to join again.`,
+    );
+  }
+  return more.length ? `${imported}. ${more.join(' ')}` : imported;
+}
+
+/** `address` is the host as dialled: the name in the usage is what the host says it is called. */
+export function usageLines(usage: TenantUsageView, address: string): UsageLines {
   const { spend } = usage;
   return {
     host: usage.host.name,
+    address,
     spend: spend.freeAccess
       ? 'Free during the closed beta'
       : spend.credits !== null

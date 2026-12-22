@@ -326,6 +326,12 @@ export type ThemeOverrides = {
    */
   polarity?: 'light' | 'dark';
   /**
+   * How each colour family's tint, border and coloured text are drawn: `ramp` (the default) as
+   * steps on its ramp; `wash` as its fill at a share of its opacity, with its text near the far end
+   * of the lightness range. See `tints.ts`.
+   */
+  tints?: 'ramp' | 'wash';
+  /**
    * The darkest and lightest lightness this theme uses, as percentages.
    *
    * Together they are also the contrast control the old model had by accident and could not reach:

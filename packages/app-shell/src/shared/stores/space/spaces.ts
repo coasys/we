@@ -68,6 +68,7 @@ import { type SharingPickerOption, sharingPickerOptions } from '../../sharingOpt
 import { writeSpaceLandmark } from '../../spaceLandmarks';
 import {
   giveSpaceAddress,
+  isHue,
   isSpaceAwaitingRecord,
   isSpaceSelf,
   type LocationData,
@@ -543,6 +544,7 @@ export function createSpaceList(deps: SpaceListDeps) {
         name: space?.name || ds.name,
         description: space?.description ?? '',
         avatar: typeof space?.avatar === 'string' ? space.avatar : '',
+        ...(space && isHue(space.hue) && { hue: space.hue }),
         kind: !space ? 'foreign' : space.url ? 'shared' : 'personal',
         loading: !space && !answered(ds.id),
         ...details(id, space),
@@ -864,6 +866,7 @@ export function createSpaceList(deps: SpaceListDeps) {
     sharing?: string,
     server?: string,
     socialDnaIds?: string[],
+    hue?: number,
   ): Promise<string | undefined> {
     const lifecycle = session.lifecycle();
     if (!lifecycle) return undefined;
@@ -917,6 +920,8 @@ export function createSpaceList(deps: SpaceListDeps) {
         ...(starterSettings(starter) as Partial<SpaceInput>),
         ...(avatarData && { avatar: avatarData }),
         ...(coverImageData && { coverImage: coverImageData }),
+        // Only a whole degree is a hue: anything else leaves the space in the hue its id gives.
+        ...(isHue(hue) && { hue }),
       };
       const locationData = location ?? undefined;
 

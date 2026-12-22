@@ -114,6 +114,8 @@ export interface TestPlatform extends PlatformPort {
     revealed: { id: string; block?: string }[];
     posted: { message: unknown; origin: string }[];
     focused: unknown[];
+    /** What each change made as one move was said to carry (`morph`), in order. */
+    morphed: { selector: string; anchor: string }[][];
   };
 }
 
@@ -131,7 +133,7 @@ export function createTestPlatform(options: TestPlatformOptions = {}): TestPlatf
   const drawnIds = new Set<string>();
   const focusable = new Set<unknown>();
   let frameOrigins: readonly string[] = [];
-  const asked: TestPlatform['asked'] = { themes: [], revealed: [], posted: [], focused: [] };
+  const asked: TestPlatform['asked'] = { themes: [], revealed: [], posted: [], focused: [], morphed: [] };
   const copied: string[] = [];
   let pickedFile: Uint8Array | null = null;
   const drawn: TestPlatform['drawn'] = {
@@ -217,6 +219,11 @@ export function createTestPlatform(options: TestPlatformOptions = {}): TestPlatf
       applyTheme: (theme, opts) => void asked.themes.push({ theme, ...(opts ?? {}) }),
       setStyleSheet: (id, css) => void drawn.styleSheets.set(id, css),
       pickFileBytes: () => Promise.resolve(pickedFile),
+      // Nothing is drawn, so there is nothing to move: the change happens at once, and is recorded.
+      morph: (update, subjects) => {
+        asked.morphed.push(subjects.map((subject) => ({ ...subject })));
+        update();
+      },
       readComputedStyle: () => null,
       reveal: (id, opts) => {
         if (!drawnIds.has(id)) return false;

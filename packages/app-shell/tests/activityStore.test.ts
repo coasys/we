@@ -306,6 +306,32 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     expect(activity.items().map((i) => i.isNew)).toEqual([true, false]);
   });
 
+  it('marks one space read from its menu in the rail, and leaves the others alone', async () => {
+    const t = await build();
+    const inA = await CollectionBlock.create(t.a, { kind: 'post', textContent: 'Who has a ladder?' });
+    const inB = await CollectionBlock.create(t.b, { kind: 'post', textContent: 'Bread on Friday?' });
+    await reply(t.h, ROSA, t.a, inA.id, 'I do');
+    await reply(t.h, ROSA, t.b, inB.id, 'Yes please');
+    const activity = await t.start();
+    expect([...activity.unseenSpaces()].sort()).toEqual(['ds-a', 'ds-b']);
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    await activity.markSeen('ds-a');
+    await flush();
+    expect(activity.unseenSpaces()).toEqual(['ds-b']);
+    expect(activity.unread()).toBe(1);
+    expect((await ReadMarker.findAll(t.root)).map((m) => m.spaceUuid)).toEqual(['ds-a']);
+    // Read is read: the page stops marking that space's row as new, and goes on marking the other's.
+    expect(
+      activity
+        .items()
+        .map((i) => [i.spaceId, i.isNew])
+        .sort(),
+    ).toEqual([
+      ['ds-a', false],
+      ['ds-b', true],
+    ]);
+  });
+
   it('says what somebody else gave the person, and stops once they take it on or come off it', async () => {
     const t = await build();
     await InvolvementType.create(t.a, { name: 'Assigned', slug: 'assignee', semantic: 'responsible' });

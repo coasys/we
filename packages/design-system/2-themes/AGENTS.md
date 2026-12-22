@@ -253,6 +253,7 @@ but which mode is worn is the person's, and it applies over every theme, a space
 - `surfaceOpacity` — 0–1, how opaque surfaces are — below 1 for glass.
 - `surfaceBlur` — Pixels of backdrop blur behind a translucent surface.
 - `polarity` — `light` or `dark`: which end of the ramp the scale starts from.
+- `tints` — `ramp` or `wash`: each colour family's tint, border and coloured text as ramp steps, or as see-through washes of its fill.
 - `shadowIntensity` — How strong shadows are, and which one a surface rests at: flat, subtle, elevated, dramatic.
 - `glowIntensity` — How bright and wide `shadow: 'glow'` is: none, subtle, medium, strong.
 - `animationSpeed` — Every transition at once: none, fast, normal, slow.

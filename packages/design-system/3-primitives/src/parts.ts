@@ -110,6 +110,8 @@ export const INTERNAL_PARTS: Record<string, string> = {
   ticks: 'the slider’s tick layer, laid out from the marks',
   'jump-start': 'a scroll area’s jump control, drawn by the area',
   'jump-end': 'a scroll area’s jump control, drawn by the area',
+  'step-back': 'a sideways scroll area’s arrow back, drawn by the area',
+  'step-on': 'a sideways scroll area’s arrow on, drawn by the area',
   'area-thumb': 'a colour picker’s drag handle, positioned by the picker',
   'slider-thumb': 'a colour picker’s drag handle, positioned by the picker',
   apply: 'a colour picker’s footer control',

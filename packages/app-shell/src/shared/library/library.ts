@@ -53,6 +53,7 @@ import {
 import { inlineAssets } from '../bundles/assets';
 import type { PackView } from '../packs/spacePacks';
 import type { CatalogPart } from '../registries/partCatalog';
+import { libraryPagePath, libraryWords } from './libraryPages';
 
 /** What a listing brings, as its `kind` field says it and as a shelf asks for it. */
 export const LISTING_KINDS: Record<Exclude<Keepable, 'theme'>, string> = {
@@ -91,6 +92,8 @@ export interface LibraryDeps {
   /** Read the library again once something is kept in it, so its lists show it. */
   changed?: () => void;
   now: () => number;
+  /** Open the library at one of its pages, over whatever is on screen. Absent: `open_in_library` is not offered. */
+  openPage?: (path: string) => void;
   /** The community packs, and adding one to the space on screen, answering what went wrong. Absent: none are offered. */
   packs?: { list: () => readonly PackView[]; add: (id: string) => Promise<string[]> };
   /** Add a starter's records to the space on screen, those it lacks; answers the ones added. */
@@ -378,6 +381,15 @@ export function createLibrary(deps: LibraryDeps) {
         ...(bundle.policy ? { policy: bundle.policy } : {}),
       };
     },
+
+    /** Open the library at what was found: its own page, or the shelf it is on. */
+    open: deps.openPage
+      ? (block: { id: string; kind: BlockKind | 'example'; source: BlockSource }) => {
+          const path = libraryPagePath(block);
+          deps.openPage!(path);
+          return `Opened the library at ${libraryWords(path)}, on their screen.`;
+        }
+      : undefined,
 
     /** WE's examples, as their cards show them. */
     examples: deps.examples ? () => Promise.resolve(deps.examples!.summaries()) : undefined,
