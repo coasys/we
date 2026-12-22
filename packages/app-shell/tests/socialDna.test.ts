@@ -220,6 +220,7 @@ describe('the social DNA registry', () => {
     expect(seen).not.toHaveProperty('starter');
     expect(seen).not.toHaveProperty('bundleId');
     expect(Object.keys(seen).sort()).toEqual([
+      'contents',
       'counts',
       'description',
       'fromApp',
@@ -230,6 +231,33 @@ describe('the social DNA registry', () => {
       'name',
       'origin',
       'startsAs',
+    ]);
+  });
+
+  it('lists what an entry brings: its record types, and its flows with their steps toned by where they sit', () => {
+    const [first] = socialDnaList({ app: inApp(), builtIn, seed: undefined });
+    expect(first.contents.recordTypes.length).toBe(first.counts.recordTypes);
+    expect(first.contents.flows.length).toBe(first.counts.flows);
+    const moving = {
+      ...builtIn[0],
+      workflows: [
+        {
+          name: 'DesignReview',
+          entities: [],
+          states: [{ name: 'asked' }, { name: 'in-review' }, { name: 'agreed' }],
+          transitions: [
+            { from: 'asked', to: 'in-review' },
+            { from: 'in-review', to: 'agreed' },
+          ],
+        },
+      ],
+    };
+    const [flow] = socialDnaList({ app: inApp(), builtIn: [moving], seed: undefined })[0].contents.flows;
+    expect(flow.label).toBe('Design review');
+    expect(flow.steps).toEqual([
+      { label: 'Asked', tone: 'start' },
+      { label: 'In review', tone: 'mid' },
+      { label: 'Agreed', tone: 'done' },
     ]);
   });
 
