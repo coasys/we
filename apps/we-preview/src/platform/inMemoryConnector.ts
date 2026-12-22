@@ -70,11 +70,17 @@ export function requestedFixture(): Fixture {
  * finds none of them. A fixture's own route is no use here; it names a page of the fixture's
  * template. A path that already names a space is taken as it is.
  *
- * Otherwise the fixture's route, or a `?route=` in its place, exactly as before.
+ * Otherwise a `?route=` as it is, or the fixture's own route. That one names a page of the fixture's
+ * template too, so it opens inside the fixture's space: `/board?id=…` at the root is no page of the
+ * app's, and the kanban fixture landed on "Page not found".
  */
 export function startRoute(fixture: Fixture): string {
   const requested = new URLSearchParams(window.location.search).get('route');
-  if (!(window as unknown as Record<string, unknown>).__externalTemplateId) return requested ?? pathFor(fixture);
+  if (!(window as unknown as Record<string, unknown>).__externalTemplateId) {
+    if (requested) return requested;
+    const own = pathFor(fixture);
+    return own === '/' || own.startsWith('/space/') ? own : `/space/${datasetIdFor(fixture)}${own}`;
+  }
   const path = requested ?? '/';
   if (path.startsWith('/space/')) return path;
   return `/space/${datasetIdFor(fixture)}${path === '/' ? '' : path}`;
