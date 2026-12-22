@@ -124,6 +124,7 @@ export {
   workflowsPage,
   workflowsSection,
 } from './we/workflows.ts';
+export { classicFlowEditor } from './we/workflowsClassic.ts';
 export { WORKFLOW, WORKFLOW_LANES, WORKFLOW_MOVES } from './we/workflowView.ts';
 export {
   canvasDelete,
