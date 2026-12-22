@@ -227,6 +227,17 @@ const BAR_RADIUS = 'var(--we-theme-control-radius, var(--we-radius-400))';
 const BAR_SURFACE = { bg: 'page', border: '1px solid border', shadow: 'md' } as const;
 
 /**
+ * The size of the bar's square controls and of their glyphs: the theme's (`components['call-bar']`:
+ * its `height` and `iconSize`, and Leave's width as its `leave` variant's `minWidth`), so an app's own look can draw a call's controls at
+ * the size its design calls for. A theme that says nothing keeps a `md` square and its usual glyph.
+ */
+const BAR_CONTROL = {
+  height:
+    'var(--we-theme-call-bar-height, calc(var(--we-component-height-md) + var(--we-theme-control-height-offset, 0px)))',
+} as const;
+const BAR_ICON_SIZE = 'var(--we-theme-call-bar-icon-size, var(--we-context-icon-size, var(--we-size-md)))';
+
+/**
  * The bar's extension point, for chrome that belongs *in a call* rather than at a screen edge.
  *
  * Exported so a contributing module names the same string this one renders, without either importing
@@ -965,11 +976,12 @@ function mediaToggle(opts: {
         type: 'we-button',
         props: {
           square: true,
+          ...BAR_CONTROL,
           label: toggled(opts.tip.on, opts.tip.off),
           variant: toggled('soft', 'ghost'),
           onClick: { $invoke: opts.action },
         },
-        children: [{ type: 'we-icon', props: { name: toggled(opts.on, opts.off) } }],
+        children: [{ type: 'we-icon', props: { name: toggled(opts.on, opts.off), size: BAR_ICON_SIZE } }],
       },
     ],
   };
@@ -1176,8 +1188,8 @@ const moreMenu: SchemaNode = {
         {
           type: 'we-button',
           // Named for a screen reader, having no visible word to do it.
-          props: { square: true, variant: 'ghost', label: 'More controls' },
-          children: [{ type: 'we-icon', props: { name: 'dots-three' } }],
+          props: { square: true, ...BAR_CONTROL, variant: 'ghost', label: 'More controls' },
+          children: [{ type: 'we-icon', props: { name: 'dots-three', size: BAR_ICON_SIZE } }],
         },
       ],
     },
@@ -1440,12 +1452,14 @@ const controls: SchemaNode = {
               type: 'we-button',
               props: {
                 square: true,
+                ...BAR_CONTROL,
+                width: 'var(--we-theme-call-bar--leave-min-width, var(--we-button-height))',
                 label: 'Leave the call',
                 variant: 'solid',
                 tone: 'danger',
                 onClick: { $invoke: 'modules.call.leave' },
               },
-              children: [{ type: 'we-icon', props: { name: 'phone-x' } }],
+              children: [{ type: 'we-icon', props: { name: 'phone-x', size: BAR_ICON_SIZE } }],
             },
           ],
         },

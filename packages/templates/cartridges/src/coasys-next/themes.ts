@@ -154,6 +154,8 @@ export const glowNextTheme: BundleTheme = {
       },
       // A view's bar, 60px tall, its parts 10px apart, its glyph 22px in the faint words' colour.
       'view-bar': { height: '60px', gap: '10px', iconSize: '22px', icon: 'textFaint' },
+      // A call's controls at the mock's size: 46px rounds, glyphs drawn as large as its 20px type, Leave 64px wide.
+      'call-bar': { height: '46px', iconSize: '24px', variants: { leave: { minWidth: '64px' } } },
       // Faces in a stack tuck 7px under the one before.
       'avatar-stack': { gap: '-7px' },
       /*
