@@ -260,3 +260,43 @@ describe('the bands layout', () => {
     expect(framed.frame!.minZoom).toBe(0.5);
   });
 });
+
+describe('columns named by their heads', () => {
+  const COLUMNS = {
+    bands: [
+      { id: 'top', label: 'Flows' },
+      { id: 'middle', label: 'Shapes' },
+    ],
+    anchor: 'middle',
+    direction: 'columns' as const,
+  };
+
+  it('names each column alone, uncounted, with no room across it for a box', () => {
+    const { regions, positions } = bandsLayout({ ...COLUMNS, captions: 'heads' }).init(
+      input([node('f', 'top'), node('a', 'middle'), node('b', 'middle')]),
+    );
+    expect(regions?.map((region) => [region.label, region.caption])).toEqual([
+      ['Flows', 'head'],
+      ['Shapes', 'head'],
+    ]);
+    // The column is as wide as its cards: the box's inset is gone.
+    const flows = regions![0].bounds;
+    expect(flows.maxX - flows.minX).toBe(100);
+    expect(positions.get('f')!.x).toBe(flows.minX + 50);
+  });
+
+  it('spaces a column’s cards by the gap it is given', () => {
+    const { positions } = bandsLayout({ ...COLUMNS, gap: 10 }).init(input([node('a', 'middle'), node('b', 'middle')]));
+    expect(positions.get('b')!.y - positions.get('a')!.y).toBe(60);
+  });
+
+  it('sets a node level with what it has lines to, where it follows', () => {
+    // A flow moving two shapes: packed, it starts the column; following, it sits between them.
+    const nodes = [node('f', 'top'), node('a', 'middle'), node('b', 'middle'), node('c', 'middle')];
+    const lines = [edge('f', 'a'), edge('f', 'b')];
+    const packed = bandsLayout(COLUMNS).init(input(nodes, lines)).positions;
+    const followed = bandsLayout({ ...COLUMNS, follow: true }).init(input(nodes, lines)).positions;
+    expect(packed.get('f')!.y).toBe(packed.get('a')!.y);
+    expect(followed.get('f')!.y).toBe((followed.get('a')!.y + followed.get('b')!.y) / 2);
+  });
+});

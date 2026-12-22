@@ -43,3 +43,13 @@ describe('a chip', () => {
     expect(textWidth('MMMM', 11)).toBeGreaterThan(textWidth('iiii', 11));
   });
 });
+
+describe('a chip led by an icon', () => {
+  it('makes room for the glyph before the label', () => {
+    const plain = nodeVisual(node('New flow'), { shape: 'chip' }, NONE);
+    const led = nodeVisual(node('New flow'), { shape: 'chip', lead: 'icon', icon: 'plus' }, NONE);
+    expect(led.lead).toBe('icon');
+    expect(led.icon).toBe('plus');
+    expect(led.width).toBeGreaterThan(plain.width!);
+  });
+});

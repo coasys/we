@@ -180,6 +180,12 @@ export interface GraphViewProps {
    * thumbnail wants. A module contributing its own control makes it nameable here.
    */
   controls?: string[];
+  /**
+   * The controls as one bar along the bottom — side by side in a pill on the surface, each a quiet
+   * square — rather than a stack of filled squares up the corner. For a map in a framed panel, where
+   * a column of buttons would stand over the cards.
+   */
+  controlsBar?: boolean;
 
   /**
    * A click on a node, with its scalars flattened into a list.

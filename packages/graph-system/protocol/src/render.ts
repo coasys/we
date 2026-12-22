@@ -25,7 +25,7 @@ export interface NodeVisual {
   width?: number;
   height?: number;
   /** What a chip draws before its label. See `NodeStyle.lead`. Absent is nothing. */
-  lead?: 'dot' | 'initials' | 'mark';
+  lead?: 'dot' | 'initials' | 'mark' | 'icon';
   /** The letters a chip's `initials` lead shows. */
   initials?: string;
   /** The glyph a `mark` lead draws. See `NodeStyle.mark`. */
@@ -59,6 +59,8 @@ export interface NodeVisual {
   /** False pins the label to a constant on-screen size. See `NodeStyle.scaleLabelWithZoom`. */
   scaleLabelWithZoom?: boolean;
   icon?: string;
+  /** See `NodeStyle.iconColor`. */
+  iconColor?: string;
   image?: string;
   /** Drawn, never picked. See `NodeStyle.passive`. */
   passive?: boolean;

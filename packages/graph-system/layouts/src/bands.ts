@@ -48,6 +48,20 @@ export interface BandsLayoutOptions {
   nodeSize?: { width: number; height: number };
   /** Clear space between bands, where the lines run. 80 unless set. */
   bandGap?: number;
+  /** Clear space between the nodes of a band, along it. 40 unless set. */
+  gap?: number;
+  /**
+   * How a band is named. `regions` (the default): a box behind it, captioned with its label and how
+   * many things are in it. `heads`: its label alone over it, with no box and no count — a map whose
+   * columns are read by where they stand.
+   */
+  captions?: 'regions' | 'heads';
+  /**
+   * Each node of a band other than the anchor set level with the anchor nodes it has lines to, rather
+   * than packed from the band's start: a flow beside the shapes it moves. Where two would overlap the
+   * later moves along; a band that wraps onto more rows is packed as before.
+   */
+  follow?: boolean;
   /**
    * The least zoom a fit goes to (0.92 unless set): below it the graph starts at its top left and is
    * panned. Lower for marks whose labels keep their size on screen.
@@ -78,13 +92,13 @@ const widthOf = (node: GraphNode) => Number(node.data?.width) || SIZE.width;
 const heightOf = (node: GraphNode) => Number(node.data?.height) || SIZE.height;
 
 /** Nodes in rows no wider than `maxWidth`; a node wider than that has a row to itself. */
-function wrap(nodes: GraphNode[], maxWidth: number) {
+function wrap(nodes: GraphNode[], maxWidth: number, gap = GAP) {
   const rows: { nodes: GraphNode[]; width: number }[] = [];
   for (const node of nodes) {
     const row = rows.at(-1);
-    if (row && row.width + GAP + widthOf(node) <= maxWidth) {
+    if (row && row.width + gap + widthOf(node) <= maxWidth) {
       row.nodes.push(node);
-      row.width += GAP + widthOf(node);
+      row.width += gap + widthOf(node);
     } else rows.push({ nodes: [node], width: widthOf(node) });
   }
   return rows;
@@ -231,6 +245,10 @@ function resized(layout: Layout, size: { width: number; height: number }): Layou
 /** `align`: each row centred on the middle line, or started from the widest row's left edge. */
 function rowsLayout(options: BandsLayoutOptions & { maxWidth: number }, align: 'centre' | 'start'): Layout {
   const bandGap = options.bandGap ?? BAND_GAP;
+  const gap = options.gap ?? GAP;
+  const heads = options.captions === 'heads';
+  // Room inside a band's box, across it. A band named by a head has no box, so none.
+  const across = heads ? 0 : INSET;
   return {
     id: 'bands',
     description: 'Horizontal bands, one per kind of thing, each named and counted.',
@@ -267,11 +285,11 @@ function rowsLayout(options: BandsLayoutOptions & { maxWidth: number }, align: '
       // Where each anchor node falls along its band, for the other bands to line up under or over.
       const along = new Map<string, number>();
       let x = 0;
-      for (const row of wrap(placeholdersLast(anchored), options.maxWidth)) {
+      for (const row of wrap(placeholdersLast(anchored), options.maxWidth, gap)) {
         x = -row.width / 2;
         for (const node of row.nodes) {
           along.set(node.id, x + widthOf(node) / 2);
-          x += widthOf(node) + GAP;
+          x += widthOf(node) + gap;
         }
       }
       const pull = (node: GraphNode): number => {
@@ -283,7 +301,7 @@ function rowsLayout(options: BandsLayoutOptions & { maxWidth: number }, align: '
       const rows = bands.map((band) => {
         const nodes = members.get(band.id) ?? [];
         const ordered = band.id === options.anchor ? anchored : [...nodes].sort((a, b) => pull(a) - pull(b));
-        return { band, nodes, rows: wrap(placeholdersLast(ordered), options.maxWidth) };
+        return { band, nodes, rows: wrap(placeholdersLast(ordered), options.maxWidth, gap) };
       });
       const widest = Math.max(0, ...rows.flatMap((band) => band.rows.map((row) => row.width)));
 
@@ -296,26 +314,30 @@ function rowsLayout(options: BandsLayoutOptions & { maxWidth: number }, align: '
       let top = 0;
       for (const [bandIndex, { band, nodes, rows: lines }] of rows.entries()) {
         if (!nodes.length) continue;
-        let y = top + INSET;
+        let y = top + across;
         for (const row of lines) {
           const height = Math.max(...row.nodes.map(heightOf));
           const spans: Row['spans'] = [];
           let left = align === 'start' ? -widest / 2 : -row.width / 2;
+          const following = options.follow && band.id !== options.anchor && lines.length === 1;
           for (const [at, node] of row.nodes.entries()) {
+            const wanted = following && !node.data?.placeholder ? pull(node) : Number.MAX_SAFE_INTEGER;
+            if (wanted !== Number.MAX_SAFE_INTEGER) left = Math.max(left, wanted - widthOf(node) / 2);
             // Tops level, so the cards of a row read as a row whatever each holds.
             positions.set(node.id, { x: left + widthOf(node) / 2, y: y + heightOf(node) / 2 });
             slots.set(node.id, { band: bandIndex, row: placed.length, at });
             spans.push({ left, right: left + widthOf(node) });
-            left += widthOf(node) + GAP;
+            left += widthOf(node) + gap;
           }
           placed.push({ top: y, bottom: y + height, spans });
           y += height + ROW_GAP;
         }
-        const bottom = y - ROW_GAP + INSET;
+        const bottom = y - ROW_GAP + across;
         const counted = nodes.filter((node) => !node.data?.placeholder).length;
         regions.push({
           id: band.id,
-          ...(band.label ? { label: `${band.label} ${counted}` } : {}),
+          ...(band.label ? { label: heads ? band.label : `${band.label} ${counted}` } : {}),
+          ...(heads ? { caption: 'head' as const } : {}),
           bounds: { minX: -widest / 2 - INSET, minY: top, maxX: widest / 2 + INSET, maxY: bottom },
         });
         top = bottom + bandGap;

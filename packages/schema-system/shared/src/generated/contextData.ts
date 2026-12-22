@@ -1543,6 +1543,7 @@ export const contextData: ContextData = {
         { name: 'pressableCards', type: 'boolean', optional: true },
         { name: 'showControls', type: 'boolean', optional: true },
         { name: 'controls', type: 'string[]', optional: true },
+        { name: 'controlsBar', type: 'boolean', optional: true },
         {
           name: 'onNodeClick',
           type: '((node: GraphNode & { recordId?: string; recordType?: string; fields: { name: string; value: string; }[]; }) => void)',

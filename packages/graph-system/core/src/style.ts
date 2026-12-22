@@ -270,7 +270,7 @@ const DEFAULT_NODE: Required<Pick<NodeVisual, 'shape' | 'size' | 'color' | 'labe
 };
 
 /** A chip's measures: half its height, its label size, and the room either side of the label. */
-const CHIP = { size: 11, labelSize: 11, pad: 10, dotPad: 19, markPad: 32 };
+const CHIP = { size: 11, labelSize: 11, pad: 10, dotPad: 19, markPad: 32, iconPad: 26 };
 
 /**
  * Advance widths of a sans-serif face, in ems, by character class — enough to size a box to its text
@@ -378,7 +378,9 @@ export function nodeVisual(node: GraphNode, style: NodeStyle, metrics: MetricVal
           ? CHIP.dotPad
           : style.lead === 'mark'
             ? CHIP.markPad
-            : CHIP.pad;
+            : style.lead === 'icon'
+              ? CHIP.iconPad
+              : CHIP.pad;
     const detail = resolveName(style.detail, node);
     if (detail) visual.detail = detail;
     const meta = resolveCaption(style.meta, node);
@@ -413,6 +415,7 @@ export function nodeVisual(node: GraphNode, style: NodeStyle, metrics: MetricVal
     const icon = resolveName(style.icon, node);
     if (icon) visual.icon = icon;
   }
+  if (style.iconColor !== undefined) visual.iconColor = style.iconColor;
   if (style.image !== undefined) visual.image = style.image;
   if (style.passive) visual.passive = true;
   if (style.labelAlign === 'center') visual.labelAlign = 'center';
@@ -437,6 +440,8 @@ export interface EdgeVisual {
   curve: EdgeCurve;
   arrow: 'none' | 'target' | 'both';
   dashed?: boolean;
+  /** See `EdgeStyle.dotted`. */
+  dotted?: boolean;
   /** False keeps stroke width constant on screen. See `EdgeStyle.scaleWithZoom`. */
   scaleWithZoom: boolean;
   label?: string;
@@ -458,6 +463,7 @@ export function edgeVisual(edge: GraphEdge, style: EdgeStyle, metrics: MetricVal
   };
   if (style.opacity !== undefined) visual.opacity = style.opacity;
   if (style.dashed !== undefined) visual.dashed = style.dashed;
+  if (style.dotted) visual.dotted = true;
   if (style.showLabel) visual.label = edge.label ?? edge.type;
   if (style.labelColor !== undefined) visual.labelColor = style.labelColor;
   if (style.labelPlate) visual.labelPlate = true;

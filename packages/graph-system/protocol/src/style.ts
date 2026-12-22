@@ -206,7 +206,7 @@ export interface NodeStyle {
    * in the page, so a layout knows how much room every chip takes before anything is drawn, and the
    * box that is picked, the box lines end on and the box that is painted are one box.
    */
-  lead?: 'dot' | 'initials' | 'mark';
+  lead?: 'dot' | 'initials' | 'mark' | 'icon';
   /** The letters for `lead: 'initials'`. Absent, the first letters of the label's first two words. */
   initials?: StyleValue<string>;
   /**
@@ -323,6 +323,11 @@ export interface NodeStyle {
    * (`{ from: 'data.icon' }`) lets each node carry its own, as a colour can.
    */
   icon?: StyleValue<string>;
+  /**
+   * The colour the icon is drawn in, where it is not the border's: a mark in a quiet ring whose glyph
+   * says what kind of thing it is. A design token or CSS colour. Absent, the glyph takes the border's.
+   */
+  iconColor?: string;
   image?: string;
   /**
    * Drawn, never picked: a press over it lands on what is beneath, the canvas included, so it pans.
@@ -356,6 +361,8 @@ export interface EdgeStyle {
   curve?: EdgeCurve | 'bezier' | 'orthogonal';
   arrow?: 'none' | 'target' | 'both';
   dashed?: boolean;
+  /** Drawn as round dots rather than dashes: a third kind of line beside solid and dashed. Wins over `dashed`. */
+  dotted?: boolean;
   /**
    * Whether stroke width grows with the camera. Default `true`.
    *

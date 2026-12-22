@@ -147,9 +147,10 @@ export interface LayoutRegion {
   outline?: Point[];
   /**
    * Where the caption sits: `above` the area (the default), or `inside` its top-left corner — for
-   * areas stacked edge to edge, like the rows of a grid, where there is no room above.
+   * areas stacked edge to edge, like the rows of a grid, where there is no room above. `head`: the
+   * name alone, centred over the area in small capitals, with no box drawn round it.
    */
-  caption?: 'above' | 'inside' | 'header';
+  caption?: 'above' | 'inside' | 'header' | 'head';
   /**
    * A colour that says which group this is — a design token or CSS colour, like a node's. Absent,
    * the region is drawn in the page's quiet tones. Present where the members are coloured by the same
