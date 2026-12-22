@@ -88,8 +88,8 @@ export async function check(ctx, width) {
           const d = dash.getBoundingClientRect();
           return Math.round(m.left + m.width / 2 - (d.left + d.width / 2));
         });
-      // The row is found from its icon, which is there closed and open. The label's box is that
-      // same row. The icon does not say the rail opened: that is the caption check below.
+      // The face is found from its icon, which is there closed and open, and its height must not
+      // change as the rail opens. The icon does not say the rail opened: that is the caption check below.
       const markerHeight = () =>
         evaluate(() => {
           const icons = [...document.querySelectorAll('we-icon')];
@@ -113,17 +113,15 @@ export async function check(ctx, width) {
       await screenshot(`${want.shot}-opening`);
       // The same wait the other rail cases use, past the 250ms reveal.
       await sleep(450);
-      // The face's aria-label is present while the rail is closed. The caption is the detail
-      // we-text, mounted only once the rail is open (hostRail modeMark, on local.expanded).
-      const caption = await evaluate((name) => {
-        const detail = String(name).split(' · ')[1] ?? '';
-        const icons = [...document.querySelectorAll('we-icon')];
-        const mark = icons.find((i) => ['coins', 'hand-heart'].includes(i.getAttribute('name') ?? i.name));
-        const row = mark?.parentElement?.parentElement;
-        const text = [...(row?.querySelectorAll('we-text') ?? [])].find((t) => (t.textContent ?? '').trim() === detail);
-        return text ? text.textContent.trim() : '';
-      }, want.has[0]);
-      if (!caption) problems.push(`${scenario}: mode marker caption not mounted after the rail opened`);
+      // "Paid hosting · HoloFuel" is the face's aria-label while the rail is closed, so the
+      // combined string cannot show that the hover opened it. The detail is a leaf only once the
+      // caption is mounted (hostRail modeMark, on local.expanded). It is not a we-text under
+      // icon.parentElement.parentElement: that node is the face. Each schema node sits in a
+      // display:contents wrapper, and the caption is on the row two wrappers further up.
+      const detail = want.has[0].split(' · ')[1] ?? '';
+      const openLabels = await labels(evaluate);
+      if (!detail || !openLabels.includes(detail))
+        problems.push(`${scenario}: mode marker caption not mounted after the rail opened`);
       heights.push(await markerHeight());
       await screenshot(`${want.shot}-open`);
       offsets.push(await faceOffset());
