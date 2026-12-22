@@ -8,6 +8,7 @@
  */
 export {
   bootScreen,
+  hostModeTemplate,
   activityTemplate,
   homeTemplate,
   landingPageTemplate,

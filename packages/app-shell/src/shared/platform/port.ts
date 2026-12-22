@@ -147,6 +147,12 @@ export interface PlatformDocument {
   measure(selector: string): PlatformRect | null;
   /** A value written so a selector matches it exactly, as `CSS.escape`. */
   escape(value: string): string;
+  /**
+   * Asks the person for one file and hands back what it holds, `accept` being the input's `accept`
+   * list. A browser opens its file dialog only from a click it is still handling, so call this straight
+   * from the click that asked. Resolves `null` when the dialog is closed without a choice.
+   */
+  pickFileBytes(accept: string): Promise<Uint8Array | null>;
   /** The window's title. */
   title(): string;
   setTitle(title: string): void;

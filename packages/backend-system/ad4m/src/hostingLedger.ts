@@ -124,12 +124,15 @@ export function ledgerDate(v: unknown): string | null {
   return d.toISOString();
 }
 
+/** A bare decimal the RPC answered as text — one `JSON.parse` would round through a double first. */
+const DECIMAL_TOKEN = /^-?\d+(\.\d+)?([eE][+-]?\d+)?$/;
+
 /** The text the RPC answered, parsed when it is JSON (the runtime may hand back either). */
 function parsed(v: unknown): unknown {
   if (typeof v !== 'string') return v;
-  // A bare decimal is the amount itself: keep its text rather than rounding through a float —
-  // `JSON.parse('1.0000000000000001')` loses the tail `amountText` was keeping.
-  if (/^-?\d+(\.\d+)?$/.test(v.trim())) return v.trim();
+  // A bare decimal token is itself the answer: parsing it as JSON rounds digits a double cannot hold.
+  const token = v.trim();
+  if (DECIMAL_TOKEN.test(token)) return token;
   try {
     return JSON.parse(v);
   } catch {
@@ -231,13 +234,33 @@ export function toLedgerEntry(entry: unknown): HostingLedgerEntry {
 }
 
 /**
+ * `"1.5e-7"` → `"0.00000015"`, `"-2E+2"` → `"-200"`: the same amount written as a plain decimal,
+ * the digits and the point moved exactly. `send` takes no exponent, and `String(Number(x))` would
+ * only hand the exponent form back — or round a long mantissa.
+ */
+function plainDecimal(token: string): string {
+  const m = /^(-?)(\d+)(?:\.(\d+))?[eE]([+-]?\d+)$/.exec(token);
+  if (!m) return token;
+  const digits = m[2] + (m[3] ?? '');
+  const point = m[2].length + Number(m[4]);
+  const text =
+    point <= 0
+      ? `0.${'0'.repeat(-point)}${digits}`
+      : point >= digits.length
+        ? `${digits}${'0'.repeat(point - digits.length)}`
+        : `${digits.slice(0, point)}.${digits.slice(point)}`;
+  return m[1] + text.replace(/^0+(?=\d)/, '');
+}
+
+/**
  * A validated amount as it came: a finite decimal string stays itself (`"1.0000000000000001"`
  * keeps its tail rather than rounding through a float), a number becomes one.
  */
 function amountText(v: unknown): string | null {
-  if (typeof v === 'string' && v.trim() !== '' && Number.isFinite(Number(v))) return v.trim();
+  // An exponent (`1.5e-7`) is written out: `send` takes a plain decimal. Other digits stay as typed.
+  if (typeof v === 'string' && v.trim() !== '' && Number.isFinite(Number(v))) return plainDecimal(v.trim());
   const n = toNumber(v);
-  return n === null ? null : String(n);
+  return n === null ? null : plainDecimal(String(n));
 }
 
 /** A non-empty Unyt amount map (or plain amount) as a decimal string, with the index it sat under. */
@@ -277,6 +300,30 @@ export function toHostingBalance(ledger: unknown): HostingBalance | null {
     ...(proposed !== null ? { proposed } : {}),
     ...(feesOwed !== null ? { feesOwed } : {}),
     readable: toReadableJson(value),
+  };
+}
+
+/**
+ * Two reads of the same wallet folded into one: `wallet`'s spendable amount is kept and whatever
+ * its answer did not carry — the unit, a promised balance, fees owed — stays as `ledger` read it,
+ * the ledger's whole payload beside it. Either read path ends here, since callers merge nothing.
+ */
+export function mergeHostingBalance(
+  wallet: HostingBalance | null,
+  ledger: HostingBalance | null,
+): HostingBalance | null {
+  if (!wallet) return ledger;
+  if (!ledger) return wallet;
+  const proposed = wallet.proposed ?? ledger.proposed;
+  const feesOwed = wallet.feesOwed ?? ledger.feesOwed;
+  return {
+    amount: wallet.amount ?? ledger.amount,
+    // The unit comes from the reading the amount came from — a unit falling back independently
+    // would label one read's number with the other's scale.
+    unit: wallet.amount != null ? wallet.unit : ledger.unit,
+    ...(proposed != null ? { proposed } : {}),
+    ...(feesOwed != null ? { feesOwed } : {}),
+    readable: ledger.readable,
   };
 }
 

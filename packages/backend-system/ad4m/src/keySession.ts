@@ -249,13 +249,21 @@ export function normalizeServerAddress(address: string): string {
   if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
     throw new KeySessionError('address', 'A host address starts with https://.');
   }
-  if (parsed.protocol === 'http:' && !isLoopbackHost(parsed.hostname)) {
-    throw new KeySessionError(
-      'insecure',
-      `${parsed.host} uses http://, which isn't encrypted. Use its https:// address.`,
-    );
-  }
+  requireEncrypted(parsed);
   return parsed.origin;
+}
+
+/**
+ * Throws unless `url` is encrypted (`https:`, `wss:`) or stays on this computer (`http:`, `ws:` to a
+ * loopback host). A challenge, a signed proof and a session token must never cross the network in clear.
+ */
+export function requireEncrypted(url: URL): void {
+  if (url.protocol === 'https:' || url.protocol === 'wss:') return;
+  if ((url.protocol === 'http:' || url.protocol === 'ws:') && isLoopbackHost(url.hostname)) return;
+  throw new KeySessionError(
+    'insecure',
+    `${url.host} uses ${url.protocol}//, which isn't encrypted. Use its https:// address.`,
+  );
 }
 
 /** `localhost`, 127.0.0.0/8 and ::1: the addresses that never leave this computer. */

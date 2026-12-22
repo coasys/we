@@ -6,6 +6,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { createTestPlatform, type TestPlatform } from '../src/shared/platform/testPlatform';
+import { settingsPageSpace, settingsShown } from '../src/shared/stores/shell/views';
 import { reactivityPorts } from './support/engines';
 import { buildParts } from './support/shellPorts';
 
@@ -109,6 +110,34 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     expect(members.activeView()).toBe('guide--intro');
     members.closeView();
     expect(members.activeView()).toBe('');
+  });
+
+  it('counts Settings as on screen in WE’s panel as on its page, and names the space it stands at', () => {
+    const { members } = build();
+    members.provideSettingsPanel(() => true);
+    expect(settingsShown(members)).toBe(false);
+    members.openView('settings', '/spaces/space?id=ds-b');
+    expect(members.activeView()).toBe('');
+    members.appSettingsPaths.remember('/spaces/space?id=ds-b');
+    expect(settingsShown(members)).toBe(true);
+    expect(settingsPageSpace(members)).toBe('ds-b');
+    members.closeAppSettings();
+    expect(settingsShown(members)).toBe(false);
+    expect(settingsPageSpace(members)).toBeNull();
+  });
+
+  it('answers the page’s path without its query — the route the host reads keeps it', () => {
+    const { members } = build();
+    members.openView('settings', '/spaces/space?id=ds-b');
+    // Asking for a path is not standing there: the route commits on the router's own report
+    // (`rememberShellPath`), so a move that never lands — a leave guard's Stay — cannot lie.
+    expect(members.viewRoute()).toBeNull();
+    members.rememberShellPath('/spaces/space?id=ds-b');
+    expect(members.viewRoute()).toBe('/spaces/space?id=ds-b');
+    expect(members.viewPath()).toBe('/spaces/space');
+    members.rememberShellPath('/users?tab=recent');
+    expect(members.viewRoute()).toBe('/users?tab=recent');
+    expect(members.viewPath()).toBe('/users');
   });
 
   it('picks a hue for the space being made each time the create dialog opens, and keeps it while open', () => {

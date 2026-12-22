@@ -35,11 +35,13 @@ import type { BackendConnector } from './backend/types';
 import { liveHostNames, spaceFlowNames, spaceTypeNames } from './bundles/hostNames';
 import { spaceFactsOf } from './bundles/spaceFacts';
 import { createAppClocks, provideAppClocks } from './clocks';
+import { readHostDirectory } from './connect/hostDirectory';
 import type { Credential } from './credential';
 import { editorSessionHost } from './editorSessionHost';
 import { createFileTable, isFileToken } from './fileTable';
 import type { FirstScreen } from './firstScreen';
 import { consumeGuestBootTarget } from './guestLink';
+import { defaultHostingIndex } from './hosting/indexClient';
 import { createOperations } from './invokeOperation';
 import { createLeaveGuards } from './leaveGuards';
 import { createLibrary } from './library/library';
@@ -66,6 +68,7 @@ import { createDeviceStore } from './stores/DeviceStore';
 import { createEditorStore } from './stores/EditorStore';
 import { createEditTarget } from './stores/editTarget';
 import { createHistoryStore } from './stores/HistoryStore';
+import { createHostStore } from './stores/HostStore';
 import { createIdentityStore } from './stores/IdentityStore';
 import { createInterpretationStore } from './stores/InterpretationStore';
 import { createLayoutStore, type LayoutHostState } from './stores/LayoutStore';
@@ -81,7 +84,7 @@ import { createRouteStore } from './stores/RouteStore';
 import { createRuntimeStore } from './stores/RuntimeStore';
 import { createSessionStore } from './stores/SessionStore';
 import { createShapeStore } from './stores/ShapeStore';
-import { spaceSettingsPageFor } from './stores/shell/views';
+import { settingsPageSpace } from './stores/shell/views';
 import { createShellStore } from './stores/ShellStore';
 import { createSpaceStore, type SpaceHostState } from './stores/SpaceStore';
 import type { StoreRegistry } from './stores/storeRegistry';
@@ -220,6 +223,7 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
     platform,
     sessionStore,
     shellStore,
+    chatStore,
     prompts,
     credential,
     smtpCredential: deps.smtpCredential,
@@ -231,7 +235,16 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
   // Beside Runtime and for the same reason: they read only the port bundle and the host's custody.
   // Identity before devices, whose changes it opens.
   const identityStore = createIdentityStore({ reactivity, platform, sessionStore });
-  const deviceStore = createDeviceStore({ reactivity, toasts, sessionStore, identityStore });
+  const deviceStore = createDeviceStore({
+    reactivity,
+    toasts,
+    sessionStore,
+    identityStore,
+    // The hosting index, read when Settings asks, with the page's own `fetch` and the platform's timers.
+    readHosts: () =>
+      readHostDirectory(defaultHostingIndex(), { fetch: (input, init) => fetch(input, init), timers: platform.timers }),
+  });
+  const hostStore = createHostStore({ reactivity, platform, sessionStore, identityStore });
   const { store: datasetStore, lends: datasetLends } = createDatasetStore({
     reactivity,
     firstScreen,
@@ -415,7 +428,7 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
     datasetStore,
     mySpaces: spaceStore.mySpaces,
     currentSpace: spaceStore.currentSpace,
-    settingsOpenFor: () => spaceSettingsPageFor(shellStore.activeView(), shellStore.viewPath()),
+    settingsOpenFor: () => settingsPageSpace(shellStore),
   });
   provideAdministration(policyStore);
 
@@ -727,7 +740,9 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
     ui: assistantScreenActions({ shellStore, editorStore, spaceStore, layout: layoutEditing }),
     pointTargets: () => assistantPointTargets(),
     // Where in the library the person is, while it is open over the space.
-    libraryAt: () => (shellStore.activeView() === 'marketplace' ? (shellStore.viewPath() ?? '/') : null),
+    libraryAt: () => (shellStore.activeView() === 'marketplace' ? (shellStore.viewRoute() ?? '/') : null),
+    // Host mode is the whole app, with no assistant in it: `keepHostView`.
+    hosting: () => runtimeStore.hostMode(),
     page: {
       path: () => `/${routeStore.templateSegments().join('/')}`,
       go: (path) => routeStore.navigate(`~/${path.replace(/^[~/]+/, '')}`),
@@ -959,6 +974,7 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
     editTarget,
     files,
     historyStore,
+    hostStore,
     identityStore,
     activityStore,
     messagesStore,

@@ -218,12 +218,61 @@ for (const [topology, mode] of [
       await waitVideos(tabB, 2, 'two tiles with moving video on the first device');
     });
 
+    /** What the open connections of `page` send of `kind`, as `[enabled, live]` pairs. */
+    const sending = async (page, kind) =>
+      (await h.sentTracks(page))
+        .filter((pc) => pc.state !== 'closed')
+        .flatMap((pc) => pc.senders.filter((s) => s.kind === kind))
+        .map((s) => s.enabled && s.live);
+
+    step('mute stops the microphone being sent, and camera off the picture, to the other device', async () => {
+      // A call starts muted, as it starts with the camera off (`cameraOn` above): the microphone is
+      // turned on the way a person does, and is then heard before it is silenced.
+      await tabB.getByRole('button', { name: 'Unmute', exact: true }).first().click({ timeout: 30_000 });
+      await h.until(
+        () => sending(tabB, 'audio'),
+        (sent) => sent.some(Boolean),
+        { what: 'the microphone to be sent after unmuting' },
+      );
+      assert.ok((await sending(tabB, 'video')).some(Boolean), 'the camera is sent before turning it off');
+
+      await tabB.getByRole('button', { name: 'Mute', exact: true }).first().click({ timeout: 30_000 });
+      await tabB.getByRole('button', { name: 'Unmute', exact: true }).first().waitFor({ timeout: 30_000 });
+      await h.until(
+        () => sending(tabB, 'audio'),
+        (sent) => !sent.some(Boolean),
+        { timeout: 15_000, what: 'no open connection to send an enabled microphone after muting' },
+      );
+
+      await tabB.getByRole('button', { name: 'Turn camera off', exact: true }).first().click({ timeout: 30_000 });
+      await tabB.getByRole('button', { name: 'Turn camera on', exact: true }).first().waitFor({ timeout: 30_000 });
+      await h.until(
+        () => sending(tabB, 'video'),
+        (sent) => !sent.some(Boolean),
+        { timeout: 15_000, what: 'no open connection to send an enabled camera after turning it off' },
+      );
+
+      // The camera back on, so the steps after this find the call as they left it.
+      await tabB.getByRole('button', { name: 'Turn camera on', exact: true }).first().click({ timeout: 30_000 });
+    });
+
     step('the second device hanging up leaves the first in the call', async () => {
+      assert.ok((await h.openConnections(phoneTab)) > 0, 'the second device holds a connection while in the call');
       await leaveCall(phoneTab);
       await h.until(
         () => inTheCall(phoneTab),
         (n) => n === null,
         { what: 'the second device out of the call' },
+      );
+      await h.until(
+        () => h.openConnections(phoneTab),
+        (n) => n === 0,
+        { timeout: 30_000, what: 'the second device to close every peer connection' },
+      );
+      await h.until(
+        () => sending(phoneTab, 'audio'),
+        (sent) => sent.length === 0,
+        { timeout: 30_000, what: 'the second device to send nothing' },
       );
       await waitInCall(tabB, 1, 'the first device counting only itself');
       // Long enough for a teardown that was going to follow the other device out to have done so.
