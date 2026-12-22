@@ -15,7 +15,7 @@ export const SITE = `http://127.0.0.1:${PORTS.site}`;
 export const APP_ORIGIN = `http://localhost:${PORTS.app}`;
 export const STRANGER_ORIGIN = `http://localhost:${PORTS.stranger}`;
 
-function listen(port: number, handler: http.RequestListener): Promise<http.Server> {
+export function listen(port: number, handler: http.RequestListener): Promise<http.Server> {
   return new Promise((resolve) => {
     const server = http.createServer(handler);
     server.listen(port, '127.0.0.1', () => resolve(server));
@@ -23,7 +23,7 @@ function listen(port: number, handler: http.RequestListener): Promise<http.Serve
 }
 
 /** Serves `dist` the way Cloudflare Pages does: `/connect` is `connect/index.html`, and `_headers` rules apply. */
-function siteListener(dist: string): http.RequestListener {
+export function siteListener(dist: string): http.RequestListener {
   const rules = parseHeaders(readFileSync(path.join(dist, '_headers'), 'utf8'));
   const matches = (rule: string, url: string) =>
     rule.endsWith('/*') ? url.startsWith(rule.slice(0, -1)) : rule === url;
@@ -47,16 +47,16 @@ function siteListener(dist: string): http.RequestListener {
 /**
  * The app's page: a button-less page that opens `/connect` in a popup when the test says so
  * (`openConnect`), logs every message it receives, and sends its request when the test says so
- * (`sendRequest`).
+ * (`sendRequest`, whose argument replaces fields of it).
  */
-const embedder = `<!doctype html><title>app</title>
+export const embedder = `<!doctype html><title>app</title>
 <script>
   window.log = [];
   addEventListener('message', (e) => window.log.push({ origin: e.origin, data: e.data }));
   window.openConnect = () => { window.popup = window.open('${SITE}/connect', 'coasys-connect', 'popup,width=420,height=560'); };
-  window.sendRequest = () => window.popup.postMessage({ type: 'connect', app: { appId: 'app1', name: 'Page-chosen name' },
+  window.sendRequest = (over = {}) => window.popup.postMessage({ type: 'connect', app: { appId: 'app1', name: 'Page-chosen name', description: 'A test app' },
     origin: location.origin, capabilities: [{ with: { domain: '*', pointers: ['*'] }, can: ['READ'] }], state: 'state-1',
-    codeChallenge: 'pkce-challenge', host: 'http://127.0.0.1:4003' }, '${SITE}');
+    codeChallenge: 'pkce-challenge', host: 'http://127.0.0.1:4003', ...over }, '${SITE}');
 </script>`;
 
 export interface World {
