@@ -98,6 +98,25 @@ export {
   openKeySession,
   tryKeyLogin,
 } from './keySession';
+export { createAd4mHostPort, type HostPortDeps } from './hostPort';
+// The device key's own session on a host: the key signs on this computer's executor, the host checks it.
+export {
+  executorSigner,
+  KEY_SESSION_APP,
+  keepRenewed,
+  type KeySession as DeviceKeySession,
+  type KeySessionAgent,
+  type KeySessionApp as DeviceKeySessionApp,
+  type KeySigner,
+  loginWithDeviceKey,
+  originOf,
+  RENEW_BEFORE_MS,
+  type Renewal,
+  type RenewalClock,
+  RETRY_MS,
+  type SessionSignRequest,
+  type SignedKeyStatement,
+} from './deviceKeySession';
 export { createAd4mPersonPort } from './personPort';
 export {
   connectToLocalExecutor,

@@ -24,6 +24,7 @@ import type { DatasetStore } from './DatasetStore';
 import type { DeviceStore } from './DeviceStore';
 import type { EditorStore } from './EditorStore';
 import type { HistoryStore } from './HistoryStore';
+import type { HostStore } from './HostStore';
 import type { IdentityStore } from './IdentityStore';
 import type { InterpretationStore } from './InterpretationStore';
 import type { LayoutStore } from './LayoutStore';
@@ -74,6 +75,7 @@ export interface StoreRegistry {
    */
   files: FileTable;
   historyStore: HistoryStore;
+  hostStore: HostStore;
   identityStore: IdentityStore;
   activityStore: ActivityStore;
   messagesStore: MessagesStore;

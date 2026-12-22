@@ -9,6 +9,7 @@ import { applyThemeVars } from '@we/schema-shared';
 
 import { focusableWithin } from '../focusable';
 import { originOf } from '../originOf';
+import { pickFile } from '../pickFile';
 import type {
   MorphSubject,
   PlatformChannel,
@@ -143,6 +144,10 @@ function browserDocument(): PlatformDocument {
   const root = () => document.documentElement;
   const iconLink = () => document.querySelector<HTMLLinkElement>('link[rel~="icon"]');
   return {
+    pickFileBytes: async (accept) => {
+      const file = await pickFile(accept);
+      return file ? new Uint8Array(await file.arrayBuffer()) : null;
+    },
     setRootProperty: (name, value) => {
       if (value === null) root().style.removeProperty(name);
       else root().style.setProperty(name, value);

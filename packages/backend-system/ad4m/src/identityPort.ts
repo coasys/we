@@ -90,6 +90,20 @@ export interface Ad4mCustodyHost {
    * whose device never leaves the identity from WE: a phone, which cannot unlink itself here.
    */
   forgetUnlinked?(): Promise<void>;
+  /**
+   * Whether the host adds a host as a device (`add-cloud-device`). Absent means it does, as the
+   * desktop custody service does; a phone says `false`.
+   */
+  addsHost?: boolean;
+}
+
+/**
+ * Whether this computer adds a host as a device: it runs custody, and the custody does not say
+ * otherwise (a phone says `addsHost: false`). The one rule for the `cloudDevice` capability and the
+ * host port.
+ */
+export function custodyAddsHost(custody: Ad4mCustodyHost | undefined): boolean {
+  return !!custody && custody.addsHost !== false;
 }
 
 /** The custody service's public state, as it answers `publicState`. */
@@ -136,6 +150,8 @@ export interface Ad4mCustodyState {
   unsent?: boolean;
   /** An unlinked identity's master key is still on this computer. */
   masterLeft?: boolean;
+  /** Coasys cloud's address; empty when its setting is not an address. */
+  cloudUrl?: string;
 }
 
 /**
@@ -266,6 +282,7 @@ export function readCustody(value: Ad4mCustodyState): IdentityCustodyView {
     pending: text(value.pending),
     unsent: value.unsent === true,
     masterLeft: value.masterLeft === true,
+    cloudUrl: text(value.cloudUrl) || null,
   };
 }
 
@@ -391,6 +408,7 @@ export function createAd4mIdentityPort(
         // A server lets this computer in by its device key speaking for an identity: a key that
         // speaks for nobody yet logs in nowhere.
         switchDevice: !!serving && status.did !== null,
+        cloudDevice: custodyAddsHost(custody),
       };
     },
 
