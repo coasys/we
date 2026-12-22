@@ -1466,10 +1466,11 @@ const controls: SchemaNode = {
  * Not shown while the call is open in another tab (`elsewhere`), where this tab is not the one
  * being heard.
  *
- * It takes the place of the pictures, and only while there is no picture worth showing: you are
- * alone and your camera and screen share are off, so your own tile would be your initials. A row
- * of its own beside the tiles took its height from the pictures, and in the small floating window
- * your tile shrank to a sliver. With your camera on you keep your picture and no hint.
+ * It lies over the foot of the pictures, and only while you are alone with your camera and screen
+ * share off. It used to take the place of your tile, which left the window with no picture of you at
+ * all (your tile, its gradient and initials, is how the call shows you are in it); and a row of its
+ * own beside the tiles took its height from the pictures, so in the small floating window your tile
+ * shrank to a sliver. Over the tile it takes no room. With your camera on you keep no hint.
  *
  * Only in the floating window. The call's own page (`stageOnPage`) has room for your tile, and the
  * hint alone there left the page empty.
@@ -1479,8 +1480,19 @@ export const SOLO_HINT_WHEN =
 export const INVITE_LINK = 'weApp.spaces.spaceInvites[weApp.spaces.currentDataset.id].shareLink';
 
 export const soloHint: SchemaNode = {
-  type: 'Column',
-  props: { flex: '1', minHeight: '0', width: '100%', gap: 'related', ay: 'center', ax: 'center' },
+  type: 'Row',
+  props: {
+    position: 'absolute',
+    left: '0',
+    right: '0',
+    bottom: '300',
+    gap: 'related',
+    ay: 'center',
+    ax: 'center',
+    flexWrap: 'wrap',
+    // The tile under it keeps its own presses; only the button takes one.
+    pointerEvents: 'none',
+  },
   children: [
     {
       type: 'we-text',
@@ -1496,6 +1508,7 @@ export const soloHint: SchemaNode = {
           props: {
             size: 'sm',
             variant: 'soft',
+            pointerEvents: 'auto',
             onClick: { $invoke: 'weApp.spaces.copyShareLink', args: [{ $: 'weApp.spaces.currentDataset.id' }] },
           },
           children: [{ type: 'we-icon', props: { name: 'user-plus', slot: 'start' } }, 'Copy invite link'],
@@ -1576,24 +1589,29 @@ const stage: SchemaNode = {
               */
           type: '$if',
           props: {
-            condition: { $: `!modules.call.tilesHidden && !(${SOLO_HINT_WHEN})` },
+            condition: { $: '!modules.call.tilesHidden' },
             then: {
-              type: 'Grid',
-              props: {
-                width: '100%',
-                /*
+              // The pictures, and over their foot the hint for a call with only you in it (`soloHint`).
+              type: 'Column',
+              props: { flex: '1', minHeight: '0', width: '100%', position: 'relative' },
+              children: [
+                {
+                  type: 'Grid',
+                  props: {
+                    width: '100%',
+                    /*
                   Shares the column with the controls now, so it takes what is left rather than the
                   whole height. `minHeight: 0` is the usual flex concession — without it the grid
                   refuses to shrink below its content and pushes the bar out of the panel.
                 */
-                flex: '1',
-                minHeight: '0',
-                // `300` is 12px — `STAGE_GAP_PX`, which `stageBid`'s aspect subtracts alongside the
-                // wrapper's padding so that "fit to content" lands on a height that fits the pictures
-                // rather than one that squeezes them. The *solver* needs no telling: the grid reads
-                // its own gap.
-                gap: 'peers',
-                /*
+                    flex: '1',
+                    minHeight: '0',
+                    // `300` is 12px — `STAGE_GAP_PX`, which `stageBid`'s aspect subtracts alongside the
+                    // wrapper's padding so that "fit to content" lands on a height that fits the pictures
+                    // rather than one that squeezes them. The *solver* needs no telling: the grid reads
+                    // its own gap.
+                    gap: 'peers',
+                    /*
                   Scrolls along the strip's axis, and only when the strip is scrolling — see
                   `stageOverflow`.
 
@@ -1603,49 +1621,50 @@ const stage: SchemaNode = {
                   holding more people than fit at a size worth looking at, which is a list rather
                   than a layout and behaves like one.
                 */
-                styles: { $: 'modules.call.stageOverflow' },
-                /**
-                 * The arrangement, solved against the box rather than guessed from the head count.
-                 *
-                 * The panel's shape is the one thing the user controls directly, so it is an
-                 * input, not only the head count. `childAspect` measures the box and picks the arrangement that makes 16:9 pictures
-                 * largest, which for two people in a square panel is one column at 523px rather than
-                 * two at 294px.
-                 *
-                 * Only CSS changes when it re-solves. That matters more here than anywhere: the tiles
-                 * are a reference-keyed `$each`, and moving one to a different DOM parent would drop
-                 * its `srcObject` — somebody's video would go black every time the panel crossed a
-                 * threshold.
-                 */
-                childAspect: '16 / 9',
-                /*
+                    styles: { $: 'modules.call.stageOverflow' },
+                    /**
+                     * The arrangement, solved against the box rather than guessed from the head count.
+                     *
+                     * The panel's shape is the one thing the user controls directly, so it is an
+                     * input, not only the head count. `childAspect` measures the box and picks the arrangement that makes 16:9 pictures
+                     * largest, which for two people in a square panel is one column at 523px rather than
+                     * two at 294px.
+                     *
+                     * Only CSS changes when it re-solves. That matters more here than anywhere: the tiles
+                     * are a reference-keyed `$each`, and moving one to a different DOM parent would drop
+                     * its `srcObject` — somebody's video would go black every time the panel crossed a
+                     * threshold.
+                     */
+                    childAspect: '16 / 9',
+                    /*
                   The spotlight's own tracks, and nothing at all the rest of the time.
 
                   `template` takes precedence over `childAspect`, so this is the whole mode switch:
                   written, the equal-tile solve stands down and the spotlight layout takes over;
                   absent, it comes back. See `stageTemplate` in the store.
                 */
-                template: { $: 'modules.call.stageTemplate' },
-                rows: { $: 'modules.call.stageRows' },
-                // What the stage settled on, back to the store — see `setArrangement`. The host needs
-                // it to answer "fit to content".
-                onArrange: { $invoke: 'modules.call.setArrangement', args: [{ $: 'arg' }] },
-                // The box itself, for the one decision the grid cannot make: which edge the strip
-                // runs along.
-                onMeasure: { $invoke: 'modules.call.setStageBox', args: [{ $: 'arg' }] },
-              },
-              // Placed rather than pasted, so a template that arranges the stage keeps the tile
-              // the module's. The row binds `tile`, which is the name the part declares it needs.
-              children: [
-                {
-                  type: '$each',
-                  props: { items: { $: 'modules.call.tiles' }, as: 'tile' },
-                  children: [{ type: '$part', props: { id: 'call.tile' } }],
+                    template: { $: 'modules.call.stageTemplate' },
+                    rows: { $: 'modules.call.stageRows' },
+                    // What the stage settled on, back to the store — see `setArrangement`. The host needs
+                    // it to answer "fit to content".
+                    onArrange: { $invoke: 'modules.call.setArrangement', args: [{ $: 'arg' }] },
+                    // The box itself, for the one decision the grid cannot make: which edge the strip
+                    // runs along.
+                    onMeasure: { $invoke: 'modules.call.setStageBox', args: [{ $: 'arg' }] },
+                  },
+                  // Placed rather than pasted, so a template that arranges the stage keeps the tile
+                  // the module's. The row binds `tile`, which is the name the part declares it needs.
+                  children: [
+                    {
+                      type: '$each',
+                      props: { items: { $: 'modules.call.tiles' }, as: 'tile' },
+                      children: [{ type: '$part', props: { id: 'call.tile' } }],
+                    },
+                  ],
                 },
+                { type: '$if', props: { condition: { $: SOLO_HINT_WHEN }, then: soloHint } },
               ],
             },
-            // Alone with no picture to show: the hint stands where your own initials would be.
-            else: { type: '$if', props: { condition: { $: SOLO_HINT_WHEN }, then: soloHint } },
           },
         },
         /*
