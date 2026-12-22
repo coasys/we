@@ -173,6 +173,7 @@ export function createTemplateApp(deps: TemplateAppDeps) {
       wordmark: svgDataUrl(own?.wordmark),
       about: own?.about ?? '',
       aboutPage: own?.aboutPage ?? '',
+      words: own?.words ?? {},
     };
   });
   /*

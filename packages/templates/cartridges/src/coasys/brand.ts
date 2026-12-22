@@ -30,4 +30,6 @@ export const coasysBrand: BundleBrand = {
   // that cannot open pages.
   aboutPage: 'about',
   about: ABOUT,
+  // What Coasys has always called the record types, flows and templates a space is built from.
+  words: { how: 'Social DNA' },
 };

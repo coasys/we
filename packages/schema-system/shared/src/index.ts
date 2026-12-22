@@ -343,6 +343,8 @@ export {
 export {
   type Bundle,
   type BundleBrand,
+  BRAND_WORDS,
+  type BrandWords,
   BUNDLE_FORMAT,
   BUNDLE_FORMAT_VERSION,
   BUNDLE_FORMAT_VERSIONS,

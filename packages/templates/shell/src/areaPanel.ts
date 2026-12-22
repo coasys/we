@@ -17,6 +17,8 @@ import { when } from './appSettings/parts.ts';
 export interface PanelArea {
   key: string;
   label: string;
+  /** Its name as an expression, where the app in use may call it something else. Absent, `label`. */
+  named?: string;
   icon: string;
   /** What is in it: the line under it in the list, and under its tile where there is nothing live to say. */
   sum: string;
@@ -97,12 +99,15 @@ export const areaChip = (icon: string, size: string): SchemaNode => ({
   children: [{ type: 'we-icon', props: { name: icon, size: '450' } }],
 });
 
+/** An area's name as an expression. */
+const nameOf = (area: PanelArea): string => area.named ?? `'${area.label}'`;
+
 /** An area's words: its name, and what it holds. */
 const areaWords = (area: PanelArea): SchemaNode => ({
   type: 'Column',
   props: { gap: '0', flex: '1', minWidth: '0', width: '100%' },
   children: [
-    text([area.label], { fontSize: '200', fontWeight: 'medium', truncate: true }),
+    text([area.named ? { $: area.named } : area.label], { fontSize: '200', fontWeight: 'medium', truncate: true }),
     text([area.live ? { $: area.live } : area.sum], { fontSize: '100', color: 'text-muted', truncate: true }),
   ],
 });
@@ -178,7 +183,7 @@ const windowButton = (icon: SchemaProp, label: SchemaProp, onClick: SchemaProp):
 const openLabel = (opts: AreaPanelOptions): string =>
   opts.areas
     .slice(1)
-    .reduceRight((rest, area) => `(${opts.isOpen(area)}) ? '${area.label}' : (${rest})`, `'${opts.areas[0].label}'`);
+    .reduceRight((rest, area) => `(${opts.isOpen(area)}) ? (${nameOf(area)}) : (${rest})`, nameOf(opts.areas[0]));
 
 /** The measure as an expression, to choose between it and the whole panel. */
 const measureOf = (opts: AreaPanelOptions): string => {

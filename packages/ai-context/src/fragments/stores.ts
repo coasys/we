@@ -1160,7 +1160,7 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       spaceThemePinned:
         'boolean — this agent has pinned a theme for the space on screen that differs from what would otherwise apply, so there is something for a reset to undo. False outside a space, and false for a pin that happens to name what the space resolves to anyway. Gate a "pinned here / reset" affordance on it rather than on the pin merely existing',
       brand:
-        "{ active, name, mark, wordmark, about, aboutPage } — the app in use, as it names and draws itself: `active` while an app brings a brand, its name (the host's own otherwise), its mark and wordmark as image addresses, a sentence about it and its own About page's id. Say the app's name with appearance.brand.name, never a literal",
+        "{ active, name, mark, wordmark, about, aboutPage, words } — the app in use, as it names and draws itself: `active` while an app brings a brand, its name (the host's own otherwise), its mark and wordmark as image addresses, a sentence about it, its own About page's id, and `words`, what it calls some of the host's own things (`words.how`, the space panel's How it works; absent when it keeps the host's). Say the app's name with appearance.brand.name, never a literal",
       themeMode:
         "'light' | 'dark' | 'system' — whether this person sees themes' light side, the dark one, or the system's",
     },

@@ -113,7 +113,21 @@ export interface BundleBrand {
    * over `about` when both are given; `about` is then what a build that cannot open pages shows.
    */
   aboutPage?: string;
+  /** What the app calls some of the host's own things, where its people know them by another name. */
+  words?: BrandWords;
 }
+
+/**
+ * The host's own things an app may name for itself. Each is drawn in place of the host's word for it;
+ * one left out keeps the host's.
+ */
+export interface BrandWords {
+  /** How it works: the area of a space's panel that shows its record types, flows and templates. */
+  how?: string;
+}
+
+/** The names {@link BrandWords} holds, for a reader that checks a brand. */
+export const BRAND_WORDS = ['how'] as const satisfies ReadonlyArray<keyof BrandWords>;
 
 /** A kind of record the app is about, as the model wizard would save it: one entity, by name. */
 export interface BundleRecordType {
@@ -466,6 +480,15 @@ export function readBundle(
       if (brand.about !== undefined && typeof brand.about !== 'string') problem('brand.about', 'about must be text');
       if (brand.aboutPage !== undefined && !(typeof brand.aboutPage === 'string' && pageIds.has(brand.aboutPage)))
         problem('brand.aboutPage', `Names ${JSON.stringify(brand.aboutPage)}, which is not one of this bundle's pages`);
+      if (brand.words !== undefined) {
+        if (!isObject(brand.words)) problem('brand.words', 'words must name the host’s things the app calls otherwise');
+        else
+          for (const [key, word] of Object.entries(brand.words)) {
+            if (!(BRAND_WORDS as readonly string[]).includes(key))
+              problem(`brand.words.${key}`, `Not one of the host’s words an app can name: ${BRAND_WORDS.join(', ')}`);
+            else if (typeof word !== 'string' || !word.trim()) problem(`brand.words.${key}`, 'A word must be text');
+          }
+      }
     }
   }
 

@@ -34,6 +34,7 @@ import { confirmModal } from '@we/template-kit';
 
 import { type AreaNav, areaPanel, areaTile, type PanelArea } from '../areaPanel.ts';
 import { COVER_CARD_PICTURE, COVER_CARD_RING, coverCard } from '../coverCard.ts';
+import { HOW_NAME } from './howName.ts';
 import { spaceAdvancedArea } from './SpaceAdvancedArea.ts';
 import { CONTENT_COUNT, CONTENT_QUERIES, spaceContentSection } from './SpaceContent.ts';
 import { spaceGraphSection } from './SpaceGraph.ts';
@@ -78,6 +79,7 @@ export const PANEL_AREAS: PanelArea[] = [
   {
     key: 'how',
     label: 'How it works',
+    named: HOW_NAME,
     icon: 'flow-arrow',
     sum: 'Record types, flows, words',
     live: `${plural('count(recordTypes.spaceDefined)', 'record type', 'record types')} + ' · ' + ${plural(`count(${FLOWS})`, 'flow', 'flows')}`,
