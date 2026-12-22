@@ -446,7 +446,8 @@ export const devicesPage: SchemaNode = {
             {
               type: 'we-input',
               props: {
-                placeholder: 'Host address (optional)',
+                label: 'Host address',
+                placeholder: 'Empty for Coasys cloud',
                 value: { $: 'local.cloudAddress' },
                 onInput: { $setLocal: 'cloudAddress', value: { $: 'event.detail' } },
               },

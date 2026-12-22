@@ -72,6 +72,17 @@ describe('leaving a host', () => {
   });
 });
 
+describe('the people and invites of a host', () => {
+  it('says removing a person deletes the data they kept, and what revoking an invite stops', () => {
+    const removed = describeDestructive('weApp.host.removePerson', ['t9']);
+    expect(removed.title).toBe('Remove this person?');
+    expect(removed.body).toMatch(/deletes the data they kept/);
+    const revoked = describeDestructive('weApp.host.revokeInvite', ['i1']);
+    expect(revoked.title).toBe('Revoke this invite?');
+    expect(revoked.body).toMatch(/No one can join with it/);
+  });
+});
+
 describe('deleting a shape', () => {
   it('says the records made with it stay', () => {
     const { title, body } = describeDestructive('shell.deleteRecordType', ['shape-1']);

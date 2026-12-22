@@ -222,6 +222,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       expect(store.isCoasysCloud()).toBe(true);
       expect(store.usage()).toEqual({
         host: 'Coasys cloud',
+        address: 'cloud.example.org',
         spend: 'Free during the closed beta',
         storage: '1.5 MB stored',
         aiRuns: '1 AI run today',
@@ -275,6 +276,28 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       expect(store.error()).toBe("Can't reach cloud.example.org. Try again.");
       expect(store.held()).toBe(false);
       expect(store.usage()).toBeNull();
+    });
+
+    it("says the host's refusal in words, not that it cannot be reached", async () => {
+      const f = fakeHosts();
+      const tenant = f.hosts.tenant;
+      f.hosts.tenant = (url) => ({
+        ...tenant(url),
+        exportFile: async () => {
+          throw new Error('RPC error 429: rate-limited: retry in 30 s');
+        },
+        importFile: async () => {
+          throw new Error('RPC error 400: too-large: 2000 bytes is over the limit of 1000');
+        },
+      });
+      setPorts({ hosts: f.hosts });
+      const store = mount();
+      await store.openHost();
+      expect(await store.exportData()).toBe(false);
+      expect(store.error()).toBe('cloud.example.org is busy. Try again in a minute.');
+      platform.setPickedFile(new Uint8Array(3));
+      expect(await store.importData()).toBe(false);
+      expect(store.error()).toBe("This is over cloud.example.org's limit of 1 KB.");
     });
 
     it('saves the export to a gzip file named for the host', async () => {

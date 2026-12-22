@@ -472,7 +472,7 @@ export type {
   ServingSessionEnded,
   ServingView,
 } from './identity';
-export { isNotAdmitted } from './host';
+export { isNotAdmitted, readHostRefusal } from './host';
 export type {
   HostImportView,
   HostInfoView,
@@ -482,6 +482,7 @@ export type {
   HostPolicyPatch,
   HostPolicyView,
   HostPort,
+  HostRefusal,
   HostSignup,
   HostTenantView,
   OperatorHostPort,

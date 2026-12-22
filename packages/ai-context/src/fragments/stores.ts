@@ -2671,9 +2671,10 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
         'boolean — the person can look at their own place on a host from here: this computer signs in to one as them. Gate the Cloud usage card on this',
       isCoasysCloud: 'boolean — the host being looked at is Coasys cloud: show its welcome text',
       usage:
-        "{ host, spend, storage, aiRuns, spaces, privateSpaces } | null — what the person uses on the host, worded: `spend` is 'Free during the closed beta' while the host takes no payment; `spaces` is { name, shared }[]. Null until read, and after leaving",
+        "{ host, address, spend, storage, aiRuns, spaces, privateSpaces } | null — what the person uses on the host, worded: `host` is the name the host gives itself, `address` the host as this computer dialled it (name both where the person confirms leaving); `spend` is 'Free during the closed beta' while the host takes no payment; `spaces` is { name, shared }[]. Null until read, and after leaving",
       held: 'boolean — the host holds this person: only reading, exporting, usage and leaving work, and every other call is refused. Show that, and offer Export and Leave only',
-      error: 'string — why the last call to the host failed, or empty',
+      error:
+        "string — why the last call to the host failed, or empty: the host's refusal in words (over its size limit, another export or import running, too many requests), else that it cannot be reached",
       notice: 'string — what the last export, import or leave did, or empty',
       busy: 'boolean — a call to the host is running',
       canOperate: 'boolean — this computer runs a host that takes people: Sign-ups and People can be offered',
@@ -2698,7 +2699,7 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       exportData:
         '(): saves everything the host keeps for the person to a gzip file they choose. Resolves true once saved, or once a browser download started (not proof the file reached disk)',
       importData:
-        '(): asks for a file made by exportData and loads it into new private spaces. Resolves true once loaded',
+        '(): asks for a file made by exportData and loads it into new private spaces. It joins no shared space: the notice says how many came in as private copies. Resolves true once loaded',
       setSignup: "(signup: 'anyone' | 'by_invite' | 'no_one'): sets who may join this host",
       createInvite: '(note: string): makes an invite that lasts a week; its code is in newInvite',
       revokeInvite: '(id: string): cancels an open invite',
