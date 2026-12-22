@@ -119,6 +119,10 @@ const ADD_PILL = {
     borderStyle: 'dashed',
     labelSize: 11.5,
     labelColor: 'text-faint',
+    labelWeight: 400,
+    // A pill as wide as its words, whatever the cards beside it are.
+    radius: 14,
+    width: 0,
   },
 };
 
@@ -166,32 +170,54 @@ const graphProps = (opts: DnaMapOptions): Record<string, SchemaProp> => ({
   behaviours: ['select', 'pan-zoom'],
   onNodeClick: onPress(opts),
   pressableCards: true,
+  // The card picked and what it joins stay; the rest step back.
+  emphasis: { on: 'select', depth: 1 },
   showStatus: true,
   flex: '1',
   minHeight: '0',
 });
 
-/** The cards themselves, with their fields and steps: the map with room. */
+/**
+ * With room: each card a glyph, its name and a line under it, at the same corners as the map's well,
+ * in the same captioned columns as the docked map, wider apart.
+ */
 const cardsGraph = (opts: DnaMapOptions): SchemaNode => ({
   type: 'GraphView',
   props: {
     ...graphProps(opts),
-    // Far enough out that the three columns fit across an expanded panel; a long column scrolls.
+    fitMargin: 12,
     layout: {
       type: 'bands',
-      options: { bands: COLUMNS, anchor: 'models', direction: 'columns', follow: true, minZoom: 0.7 },
+      options: {
+        bands: COLUMNS,
+        anchor: 'models',
+        direction: 'columns',
+        nodeSize: { width: 152, height: 48 },
+        gap: 25,
+        bandGap: 83,
+        captions: 'heads',
+        follow: true,
+        minZoom: 0.7,
+      },
     },
     nodeStyle: [
       {
         style: {
-          shape: 'card',
-          width: { from: 'data.width' },
-          height: { from: 'data.height' },
-          color: 'surface',
-          content: 'definition',
-          contentMinZoom: 0.3,
+          shape: 'chip',
+          fill: 'surface',
+          // Half its height: a 48px card.
+          size: 24,
+          width: 152,
+          radius: 13,
+          lead: 'icon',
+          icon: { from: 'data.icon' },
+          detail: { from: 'data.note' },
+          labelSize: 13,
+          labelWeight: 600,
         },
       },
+      { when: { type: 'dna-flow' }, style: { icon: 'flow-arrow' } },
+      { when: { type: 'dna-template' }, style: { icon: 'squares-four' } },
       ...KIND_GLYPHS,
       ADD_PILL,
     ],
@@ -259,7 +285,10 @@ const legend: SchemaNode = {
     type: 'Row',
     props: { gap: '150', ay: 'center' },
     children: [
-      { type: 'Row', props: { width: '450', borderTop: `200 ${edge.pattern} border-strong` } },
+      {
+        type: 'Row',
+        props: { width: 'var(--we-size-450)', flexShrink: '0', borderTop: `200 ${edge.pattern} border-strong` },
+      },
       {
         type: 'we-text',
         props: { fontSize: '50', color: 'text-faint', whiteSpace: 'nowrap' },
@@ -280,15 +309,14 @@ const text = (content: Words, props: Record<string, SchemaProp> = {}): SchemaNod
   children: [content],
 });
 
-const button = (label: string, icon: string, onClick: SchemaProp): SchemaNode => ({
+const button = (label: string, icon: string, onClick: SchemaProp, color = 'text'): SchemaNode => ({
   type: 'we-button',
-  props: { size: 'sm', variant: 'ghost', onClick, gap: '150' },
+  props: { size: 'sm', variant: 'ghost', onClick, gap: '150', flex: '1', color },
   children: [{ type: 'we-icon', props: { name: icon, size: 'xs' } }, label],
 });
 
-/** A small heading in the pane: FIELDS, CONNECTED. */
-const caption = (label: string): SchemaNode =>
-  text(label, { fontSize: '50', color: 'text-faint', textTransform: 'uppercase', letterSpacing: 'wide' });
+/** A small heading in the pane: FIELDS, CONNECTED, in the theme's overline. */
+const caption = (label: string): SchemaNode => text(label, { variant: 'overline' });
 
 function pane(opts: DnaMapOptions): SchemaNode {
   const kind = `split(local.${opts.picked}, '|')[0]`;
@@ -309,8 +337,8 @@ function pane(opts: DnaMapOptions): SchemaNode {
     type: 'Row',
     props: { gap: 'related', ay: 'center', width: '100%' },
     children: [
-      { type: 'we-icon', props: { name: icon, color: 'text-muted' } },
-      text(title, { fontSize: '300', fontWeight: 'medium', flex: '1', truncate: true }),
+      { type: 'we-icon', props: { name: icon, size: '500', color: 'accent-text' } },
+      text(title, { fontSize: '250', fontWeight: 'semibold', flex: '1', truncate: true }),
       close,
     ],
   });
@@ -321,22 +349,30 @@ function pane(opts: DnaMapOptions): SchemaNode {
       condition: { $: `count(${items}) > 0` },
       then: {
         type: 'Row',
-        props: { gap: '150', ay: 'center', wrap: true },
+        props: { gap: 'related', ay: 'center', wrap: true },
         children: [
-          { type: 'we-icon', props: { name: icon, size: 'xs', color: 'text-muted' } },
-          text(verb, { fontSize: '100', color: 'text-muted' }),
-          text({ $: `join(${items}, ', ')` }, { fontSize: '100' }),
+          { type: 'we-icon', props: { name: icon, size: '400', color: 'text-muted' } },
+          text(verb, { fontSize: '150', color: 'text-muted' }),
+          text({ $: `join(${items}, ', ')` }, { fontSize: '150', fontWeight: 'semibold' }),
         ],
       },
     },
   });
   const shape: SchemaNode = {
     type: 'Column',
-    props: { gap: 'peers', width: '100%' },
+    // The pane's height, so its buttons sit at the foot.
+    props: { gap: 'peers', width: '100%', flex: '1' },
     children: [
       head(
         { $: `recordTypes.displays[${name}].icon ?? 'cube'` },
         { $: `recordTypes.displays[${name}].label ?? ${name}` },
+      ),
+      // Where it comes from, under its name.
+      text(
+        {
+          $: `${BUNDLES}.exists(b, ${name} in b.shapes) ? first(${BUNDLES}.filter(b, ${name} in b.shapes).map(b, b.name)) : 'This space'`,
+        },
+        { fontSize: '100', color: 'text-faint', mt: 'calc(-1 * var(--we-space-150))' },
       ),
       {
         type: '$if',
@@ -344,22 +380,29 @@ function pane(opts: DnaMapOptions): SchemaNode {
           condition: { $: `count(${fields}) > 0` },
           then: {
             type: 'Column',
-            props: { gap: '150', width: '100%' },
+            props: { gap: 'related', width: '100%' },
             children: [
               caption('Fields'),
               {
-                type: '$each',
-                props: { items: { $: fields }, as: 'field' },
+                // One line a field, ruled off from the next.
+                type: 'Column',
+                props: { width: '100%', dividers: true },
                 children: [
                   {
-                    type: 'Row',
-                    props: { ax: 'between', gap: 'related', width: '100%' },
+                    type: '$each',
+                    props: { items: { $: fields }, as: 'field' },
                     children: [
-                      text({ $: 'field.label' }, { fontSize: '200', truncate: true }),
-                      text(
-                        { $: "field.kind == 'relation' && field.target ? field.target : field.kind" },
-                        { fontSize: '100', color: 'text-faint', flexShrink: '0' },
-                      ),
+                      {
+                        type: 'Row',
+                        props: { ax: 'between', gap: 'related', width: '100%', py: '150' },
+                        children: [
+                          text({ $: 'field.label' }, { fontSize: '150', truncate: true }),
+                          text(
+                            { $: "field.kind == 'relation' && field.target ? field.target : field.kind" },
+                            { fontSize: '150', color: 'text-faint', flexShrink: '0', textTransform: 'capitalize' },
+                          ),
+                        ],
+                      },
                     ],
                   },
                 ],
@@ -376,7 +419,7 @@ function pane(opts: DnaMapOptions): SchemaNode {
       },
       {
         type: 'Column',
-        props: { gap: '150', width: '100%' },
+        props: { gap: 'related', width: '100%' },
         children: [
           caption('Connected'),
           connected(
@@ -392,8 +435,9 @@ function pane(opts: DnaMapOptions): SchemaNode {
         ],
       },
       {
+        // At the foot of the pane, sharing its width.
         type: 'Row',
-        props: { gap: 'related', wrap: true },
+        props: { gap: 'related', mt: 'auto', width: '100%' },
         children: [
           {
             type: '$if',
@@ -401,13 +445,18 @@ function pane(opts: DnaMapOptions): SchemaNode {
               condition: {
                 $: `count(recordTypes.spaceDefined.filter(s, s.name == ${name})) > 0 && spaceSettings.canAdministerCurrentSpace`,
               },
-              then: button('Edit shape', 'pencil-simple', {
-                $invoke: 'shell.openRecordTypeEditor',
-                args: [{ $: `first(recordTypes.spaceDefined.filter(s, s.name == ${name})).id` }],
-              }),
+              then: button(
+                'Edit shape',
+                'pencil-simple',
+                {
+                  $invoke: 'shell.openRecordTypeEditor',
+                  args: [{ $: `first(recordTypes.spaceDefined.filter(s, s.name == ${name})).id` }],
+                },
+                'text',
+              ),
             },
           },
-          ...(opts.openRecords ? [button('Its records', 'list', opts.openRecords(name))] : []),
+          ...(opts.openRecords ? [button('Its records', 'rows', opts.openRecords(name), 'text-muted')] : []),
         ],
       },
     ],
@@ -444,14 +493,15 @@ function pane(opts: DnaMapOptions): SchemaNode {
         type: 'Column',
         props: {
           gap: 'peers',
-          p: '400',
+          py: '400',
+          px: '450',
           bg: 'surface',
           border: '1px solid border',
           r: 'surface',
           overflowY: 'auto',
           minHeight: '0',
           // Beside the map with room, under it in a docked panel.
-          width: { $: `${opts.compact} ? '100%' : 'min(340px, 40%)'` },
+          width: { $: `${opts.compact} ? '100%' : 'min(300px, 40%)'` },
           maxHeight: { $: `${opts.compact} ? '45%' : 'none'` },
           flexShrink: '0',
         },
