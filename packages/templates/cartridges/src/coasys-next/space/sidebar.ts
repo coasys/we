@@ -279,9 +279,11 @@ const FLOW_ICON =
 /**
  * A flow's row is named for what moves through it, as many of them ("Topics", "Action items"): the
  * flow is how they move, and the row opens on them. A flow any record may go through keeps its name.
+ * The flow's page is headed the same way, so the row and the page it opens say the same thing.
  */
-const FLOW_LABEL =
-  'count(flow.entities) == 1 && recordTypes.displays[flow.entities[0]] ? recordTypes.displays[flow.entities[0]].plural : flow.label';
+export const flowLabel = (flow: string): string =>
+  `count(${flow}.entities) == 1 && recordTypes.displays[${flow}.entities[0]] ? recordTypes.displays[${flow}.entities[0]].plural : ${flow}.label`;
+const FLOW_LABEL = flowLabel('flow');
 
 /** The records the viewer holds a part in: assigned, or any part a space's kinds of involvement name. */
 const MY_PARTS = 'local.myParts.map(i, i.node)';

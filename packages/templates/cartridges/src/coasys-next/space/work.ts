@@ -20,6 +20,7 @@ import {
 
 import { viewBar } from '../../coasys/space/bar.ts';
 import { inspect, SPACE_SUBJECT, viewSlot } from '../../coasys/space/paths.ts';
+import { flowLabel } from './sidebar.ts';
 import { sourceQueries, workCard, workList } from './workCard.ts';
 
 /**
@@ -219,7 +220,7 @@ export const workRoute: RouteSchema = {
     ...sourceQueries(),
   },
   children: [
-    viewBar([{ label: { $: `${FLOW} ? ${FLOW}.label : 'Work'` } }], { $: FLOW_ICON }, [barActions]),
+    viewBar([{ label: { $: `${FLOW} ? (${flowLabel(FLOW)}) : 'Work'` } }], { $: FLOW_ICON }, [barActions]),
     {
       type: '$if',
       props: {
