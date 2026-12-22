@@ -325,7 +325,9 @@ test.describe('the people, one after the other', () => {
     const surface = await openConnect(page, shots);
     await shots.take(page, 'connect-window');
     // The sealed master key signs a web login for the host that already knows the identity: no new device.
-    await surface.getByLabel('Host address').fill(host.url);
+    // The host is in the person's list since the first sign-in, so nothing is typed.
+    await expect(surface.getByRole('radio')).toBeChecked({ timeout: 20_000 });
+    await expect(surface.getByText(host.url.replace(/^https:\/\//, ''))).toBeVisible();
     await surface.getByRole('button', { name: 'Connect', exact: true }).click();
 
     await until('a new session with the host', () => hostTokens().length > tokens, 120_000);

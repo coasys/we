@@ -60,6 +60,7 @@ export async function startHost(
   binary: string,
   port: number,
   store: { url: string; key: string },
+  displayName = 'Test Host',
 ): Promise<Program & { log(): string }> {
   const dir = mkdtempSync(path.join(tmpdir(), 'identity-site-host-'));
   const data = path.join(dir, 'data');
@@ -103,7 +104,7 @@ export async function startHost(
         new Promise<never>((_, reject) => setTimeout(() => reject(new Error('no answer')), 3000)),
       ]);
       if (!status.isInitialized) await client.agent.generate('link-test');
-      await client.host.setPolicy({ signup: 'anyone', displayName: 'Test Host' } as never);
+      await client.host.setPolicy({ signup: 'anyone', displayName } as never);
       client.close();
       return { url, stop, log: () => output.join('') };
     } catch (failure) {

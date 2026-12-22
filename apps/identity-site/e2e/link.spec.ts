@@ -6,19 +6,18 @@
  *
  * `LINK_SHOTS` names a folder for a picture of every new screen, at phone and at desktop size.
  */
-import { execFileSync } from 'node:child_process';
-import { createHash, randomBytes } from 'node:crypto';
+import { randomBytes } from 'node:crypto';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import http from 'node:http';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
-import { Ad4mClient } from '@coasys/ad4m';
 import { createLog, masterWords } from '@coasys/identity-wasm';
 import { type Browser, type BrowserContext, expect, type Page, test } from '@playwright/test';
 import decodeQR from 'qr/decode.js';
 
 import { loadWasm } from '../tests/wasm.ts';
+import { buildSite, openConnect, picture, redeem } from './pages.ts';
 import { type Program, startHost, startStore } from './programs.ts';
 import { APP_ORIGIN, embedder, listen, PORTS, SITE, siteListener } from './servers.ts';
 
@@ -59,14 +58,7 @@ test.beforeAll(async ({ browser }, info) => {
   store = await startStore(AD4M_IDENTITY_STORE!, 4402, SITE);
   host = await startHost(AD4M_EXECUTOR!, 4403, store);
   const dist = path.join(dir, 'dist');
-  execFileSync('npx', ['vite', 'build', '--outDir', dist, '--emptyOutDir'], {
-    env: {
-      ...process.env,
-      COASYS_ENV: 'e2e',
-      COASYS_E2E_ENDPOINTS: JSON.stringify({ store: store.url, storeKey: `did:key:${store.key}` }),
-    },
-    stdio: 'pipe',
-  });
+  buildSite(dist, store);
   servers = [
     await listen(PORTS.site, siteListener(dist)),
     await listen(PORTS.app, (_req, res) => void res.writeHead(200, { 'content-type': 'text/html' }).end(embedder)),
@@ -138,26 +130,6 @@ async function showCode(page: Page): Promise<void> {
   await expect(page.locator('img.qr')).toBeVisible();
 }
 
-/** What a camera in front of the computer sees: the pixels of the QR code on its screen. */
-async function picture(page: Page): Promise<{ size: number; data: Uint8ClampedArray }> {
-  const png = (await page.locator('img.qr').screenshot()).toString('base64');
-  const canvas = await computer.newPage();
-  const { size, data } = await canvas.evaluate(async (base64) => {
-    const image = new Image();
-    image.src = `data:image/png;base64,${base64}`;
-    await image.decode();
-    const element = document.createElement('canvas');
-    element.width = element.height = 720;
-    const context = element.getContext('2d')!;
-    context.fillStyle = '#ccc';
-    context.fillRect(0, 0, 720, 720);
-    context.drawImage(image, 60, 60, 600, 600);
-    return { size: 720, data: [...context.getImageData(0, 0, 720, 720).data] };
-  }, png);
-  await canvas.close();
-  return { size, data: Uint8ClampedArray.from(data) };
-}
-
 /** Puts `seen` in front of the phone's camera, as a raw video of one frame. */
 function showCamera({ size, data }: { size: number; data: Uint8ClampedArray }): void {
   const luma = Buffer.alloc(size * size);
@@ -221,54 +193,6 @@ async function link(): Promise<void> {
   await mobile.close();
 }
 
-type Answer = { type: string; code: string; executor: string; did: string; reason?: string };
-
-/** Signs in to the app's page in `context` through the `/connect` popup; the answer the app gets. */
-async function connect(
-  context: BrowserContext,
-  { typed, name }: { typed?: string; name?: string } = {},
-): Promise<{ answer: Answer; popup: Page; app: Page; verifier: string }> {
-  const app = await context.newPage();
-  await app.goto(`${APP_ORIGIN}/`);
-  const [popup] = await Promise.all([
-    app.waitForEvent('popup'),
-    app.evaluate(() => (window as unknown as { openConnect(): void }).openConnect()),
-  ]);
-  const messages = () =>
-    app.evaluate(() => (window as unknown as { log: { data: Answer }[] }).log.map(({ data }) => data));
-  await expect.poll(async () => (await messages()).some((m) => m.type === 'ready')).toBe(true);
-  const verifier = randomBytes(32).toString('base64url');
-  const codeChallenge = createHash('sha256').update(verifier).digest('base64url');
-  // The app names no host, as coasys.app does today.
-  await app.evaluate(
-    (codeChallenge) =>
-      (window as unknown as { sendRequest(o: object): void }).sendRequest({ codeChallenge, host: undefined }),
-    codeChallenge,
-  );
-  const field = popup.getByLabel('Host address');
-  await expect(field).toBeVisible();
-  if (typed) await field.fill(typed);
-  if (name) await shot(popup, name);
-  await popup.getByRole('button', { name: 'Connect', exact: true }).click();
-  await expect
-    .poll(async () => (await messages()).some((m) => m.type === 'connected' || m.type === 'denied'), {
-      timeout: 60_000,
-    })
-    .toBe(true);
-  return { answer: (await messages()).at(-1)!, popup, app, verifier };
-}
-
-/** The session the app gets for its code, as the host describes it. The app's page only ever holds this. */
-async function redeem(answer: Answer, verifier: string) {
-  const anonymous = new Ad4mClient(answer.executor);
-  const session = await anonymous.agent.redeemCode(answer.code, verifier);
-  anonymous.close();
-  const client = new Ad4mClient(answer.executor, session.token);
-  const info = await client.agent.currentSession();
-  client.close();
-  return { session, info };
-}
-
 test('an app on a computer that is not linked leads to the link page', async () => {
   const app = await computer.newPage();
   await app.goto(`${APP_ORIGIN}/`);
@@ -288,7 +212,7 @@ test('an app on a computer that is not linked leads to the link page', async () 
 test('the phone’s start page leads to the scan page and the list', async () => {
   const page = await phone.newPage();
   await page.goto(`${SITE}/`);
-  await expect(page.getByRole('link', { name: 'Linked browsers' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Your devices' })).toBeVisible();
   await shot(page, '10c-phone-start');
   await page.getByRole('link', { name: 'Link a computer' }).click();
   await expect(page.getByText('ANOTHER computer')).toBeVisible();
@@ -298,33 +222,35 @@ test('the phone’s start page leads to the scan page and the list', async () =>
 test('a new host needs the phone: the linked computer says so, and signs in once the phone has', async () => {
   await link();
   const before = (await log()).length;
-  const refused = await connect(computer, { typed: host.url });
-  expect(refused.answer.type).toBe('denied');
-  expect(refused.answer.reason).toContain('Sign in to it once on your phone');
+  const early = await openConnect(computer);
+  await expect(early.popup.getByText('You have no host yet')).toBeVisible();
+  await early.type(host.url);
+  const refused = await early.connect();
+  expect(refused.type).toBe('denied');
+  expect(refused.reason).toContain('Sign in to it once on your phone');
   expect(await log()).toHaveLength(before);
-  await shot(refused.popup, '03-connect-new-host');
-  await refused.popup.close();
+  await shot(early.popup, '03-connect-new-host');
+  await early.close();
 
-  const onPhone = await connect(phone, { typed: host.url });
-  expect(onPhone.answer.type, onPhone.answer.reason).toBe('connected');
-  await onPhone.app.close();
-  await onPhone.popup.close();
+  const onPhone = await openConnect(phone);
+  await onPhone.type(host.url);
+  const joined = await onPhone.connect();
+  expect(joined.type, joined.reason).toBe('connected');
+  await onPhone.close();
 
-  const first = await connect(computer, { typed: host.url });
-  expect(first.answer, first.answer.reason).toMatchObject({ type: 'connected', did: `did:scid:coasys:1:${scid}` });
-  const { info, session } = await redeem(first.answer, first.verifier);
+  // The computer now offers the host by itself.
+  const first = await openConnect(computer);
+  await expect(first.popup.getByRole('radio', { name: 'Test Host' })).toBeChecked();
+  const answer = await first.connect();
+  expect(answer, answer.reason).toMatchObject({ type: 'connected', did: `did:scid:coasys:1:${scid}` });
+  const { info, session } = await redeem(answer, first.verifier);
   // A person on someone else's host is a tenant, never its operator.
   expect(session.role).toBe('tenant');
   expect(info.scid).toBe(`did:scid:coasys:1:${scid}`);
   expect(info.keyId).toMatch(/^d\d+$/);
-  await first.popup.close();
-
-  // The next time the host is filled in.
-  const again = await connect(computer, { name: '04-connect-host-filled' });
-  expect(again.answer.type).toBe('connected');
   // The app's own origin has nothing of the key.
-  expect(await again.app.evaluate(async () => (await indexedDB.databases()).map((d) => d.name))).toEqual([]);
-  await again.popup.close();
+  expect(await first.app.evaluate(async () => (await indexedDB.databases()).map((d) => d.name))).toEqual([]);
+  await first.close();
 });
 
 test('the key on the computer cannot be exported', async () => {
@@ -354,10 +280,7 @@ test('the key on the computer cannot be exported', async () => {
 test('the phone removes the computer: it cannot sign in, and is asked to link again', async () => {
   const page = await phone.newPage();
   await page.goto(`${SITE}/browsers`);
-  const entry = page
-    .locator('.keys')
-    .first()
-    .getByRole('button', { name: /^Remove .* on / });
+  const entry = page.getByRole('button', { name: /^Remove .* on / });
   await expect(entry).toBeVisible();
   await shot(page, '20-phone-browsers');
   await entry.click();
@@ -369,11 +292,11 @@ test('the phone removes the computer: it cannot sign in, and is asked to link ag
   await page.close();
   expect((await log()).at(-1)!.op).toBe('revoke');
 
-  const { answer, popup } = await connect(computer);
-  expect(answer).toMatchObject({ type: 'denied' });
-  expect(answer.reason).toContain('removed from your identity');
-  await shot(popup, '05-connect-removed');
-  await popup.close();
+  const removed = await openConnect(computer);
+  await expect(removed.popup.getByText('removed from your identity')).toBeVisible({ timeout: 20_000 });
+  await expect(removed.popup.getByRole('link', { name: 'Link this computer' })).toBeVisible();
+  await shot(removed.popup, '05-connect-removed');
+  await removed.close();
 });
 
 test('every screen of a link, both sides', async () => {
