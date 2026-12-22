@@ -5,7 +5,8 @@
  * of every rule that matches a path and cannot remove one, and an nginx `add_header` in a `location`
  * replaces every one from the levels above.
  *
- * `'wasm-unsafe-eval'` is in `script-src` of `/connect`, `/create` and `/restore`, the pages that run
+ * `'wasm-unsafe-eval'` is in `script-src` of `/connect`, `/create`, `/restore`, `/link`, `/d` and
+ * `/browsers`, the pages that run
  * `@coasys/identity-wasm`; no other page has it. `/connect` is a top-level page the app opens in a
  * popup: nothing may frame it, and its opener link is kept (`Cross-Origin-Opener-Policy: unsafe-none`).
  */
@@ -21,7 +22,9 @@ export interface SiteEndpoints {
 
 type Rule = { path: string; headers: Record<string, string> };
 
-const PERMISSIONS = 'camera=(self), microphone=(), geolocation=(), clipboard-read=(), payment=(), usb=()';
+/** Only `/d` scans a QR code; no other page may ask for the camera. */
+const permissions = (camera: boolean) =>
+  `camera=${camera ? '(self)' : '()'}, microphone=(), geolocation=(), clipboard-read=(), payment=(), usb=()`;
 
 type Route = 'locked' | 'wasm' | 'connect' | 'asset';
 
@@ -55,7 +58,7 @@ function rule(path: string, e: SiteEndpoints, route: Route): Rule {
     'Cross-Origin-Opener-Policy': route === 'connect' ? 'unsafe-none' : 'same-origin',
     'Cross-Origin-Resource-Policy': 'same-origin',
     'Referrer-Policy': 'no-referrer',
-    'Permissions-Policy': PERMISSIONS,
+    'Permissions-Policy': permissions(path === '/d'),
     'X-Content-Type-Options': 'nosniff',
     'Cache-Control': route === 'asset' ? 'public, max-age=31536000, immutable' : 'no-store',
   };
@@ -73,6 +76,9 @@ function headerRules(e: SiteEndpoints): Rule[] {
     rule('/connect', e, 'connect'),
     rule('/create', e, 'wasm'),
     rule('/restore', e, 'wasm'),
+    rule('/link', e, 'wasm'),
+    rule('/d', e, 'wasm'),
+    rule('/browsers', e, 'wasm'),
     rule('/assets/*', e, 'asset'),
     rule('/.well-known/*', e, 'locked'),
   ];

@@ -65,6 +65,9 @@ describe('dist/_headers', () => {
       '/connect',
       '/create',
       '/restore',
+      '/link',
+      '/d',
+      '/browsers',
       '/assets/*',
       '/.well-known/*',
     ]);
@@ -81,7 +84,7 @@ describe('dist/_headers', () => {
   });
 
   it('forbids framing of every route', () => {
-    for (const p of ['/', '/o', '/create', '/restore', '/assets/*', '/.well-known/*']) {
+    for (const p of ['/', '/o', '/create', '/restore', '/link', '/d', '/browsers', '/assets/*', '/.well-known/*']) {
       const headers = rule(stagingDist, p);
       expect(directive(headers['Content-Security-Policy'], 'frame-ancestors'), p).toBe("'none'");
       expect(headers['X-Frame-Options'], p).toBe('DENY');
@@ -91,11 +94,17 @@ describe('dist/_headers', () => {
   });
 
   it('gives wasm to the pages that run it and to no other', () => {
-    const withWasm = ['/connect', '/create', '/restore'];
+    const withWasm = ['/connect', '/create', '/restore', '/link', '/d', '/browsers'];
     for (const { path: p, headers } of rules(productionDist)) {
       expect(directive(headers['Content-Security-Policy'], 'script-src'), p).toBe(
         withWasm.includes(p) ? "'self' 'wasm-unsafe-eval'" : "'self'",
       );
+    }
+  });
+
+  it('lets only the scan page ask for the camera', () => {
+    for (const { path: p, headers } of rules(productionDist)) {
+      expect(headers['Permissions-Policy'], p).toContain(p === '/d' ? 'camera=(self)' : 'camera=()');
     }
   });
 
@@ -179,6 +188,9 @@ describe('dist/nginx-headers.conf', () => {
       ['~ ^/connect/?$', '/connect/index.html'],
       ['~ ^/create/?$', '/create/index.html'],
       ['~ ^/restore/?$', '/restore/index.html'],
+      ['~ ^/link/?$', '/link/index.html'],
+      ['~ ^/d/?$', '/d/index.html'],
+      ['~ ^/browsers/?$', '/browsers/index.html'],
       ['^~ /assets/', '$uri'],
       ['^~ /.well-known/', '$uri'],
     ]);
@@ -218,6 +230,9 @@ describe('the built site', () => {
         'connect/index.html',
         'create/index.html',
         'restore/index.html',
+        'link/index.html',
+        'd/index.html',
+        'browsers/index.html',
         'o/index.html',
         '_headers',
         'nginx-headers.conf',
