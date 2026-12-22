@@ -174,6 +174,13 @@ const SORT_FIELD = `(local.order == 'manual' ? 'canvasRank' : (${BY_SIGNAL} ? 'w
 const SORT_DIRECTION = `((${BY_SIGNAL} || local.order == 'newest') ? 'desc' : 'asc')`;
 
 /**
+ * Where the order ties, the canvas's own: equal agreement — two topics, say, when topics carry no
+ * reactions at all — keeps the cards in the order they are arranged in, rather than by id, which no
+ * reader can see. The forest falls back to the node's address after this, so it still cannot tie.
+ */
+const TIEBREAK_FIELD = `'canvasRank'`;
+
+/**
  * A box as the expression grammar spells an object literal — bare keys, not JSON.
  *
  * `JSON.stringify` would emit `{"width":180}`, and a quoted key is not the grammar's spelling of one.
@@ -466,7 +473,7 @@ export function treeLayout(
   return {
     $:
       `${TREE_ON} ? { type: 'forest', options: { spine: ${SPINE_SELECTOR}, sortBy: ${SORT_FIELD},` +
-      ` sortDirection: ${SORT_DIRECTION}, card: ${cardBox(opts.treeCard)}, unattachedLabel: 'Unconnected'${treeFrame} } }` +
+      ` sortDirection: ${SORT_DIRECTION}, tiebreakBy: ${TIEBREAK_FIELD}, card: ${cardBox(opts.treeCard)}, unattachedLabel: 'Unconnected'${treeFrame} } }` +
       ` : { type: 'manual', options: { size: ${box(card)}, kindSizes: { property: ${box(FIELD_BOX)} },` +
       ` widthField: 'canvasWidth', heightField: 'canvasHeight', unplacedLabel: 'Not placed yet'${frame} } }`,
   };
