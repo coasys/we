@@ -14,10 +14,14 @@ import {
   adminSection,
   agentByline,
   attributeRow,
+  callSummaryCard,
+  callSummaryLine,
   cardFace,
   cardList,
   cardShell,
+  composerCard,
   composerModal,
+  composerTool,
   confirmModal,
   discardGuard,
   discussionSection,
@@ -26,6 +30,8 @@ import {
   field,
   formModal,
   gatePrompt,
+  glanceCard,
+  glanceRow,
   heldRecordForm,
   marketplaceList,
   OTHER_APP_CLASS_NAMES,
@@ -40,6 +46,7 @@ import {
   sectionCard,
   signalDisplay,
   stampFrame,
+  startCard,
   statChip,
   taskBoard,
   TREE_LOCALS,
@@ -223,6 +230,37 @@ const portable: Record<string, SchemaNode> = {
 };
 
 const weDomain: Record<string, SchemaNode> = {
+  callSummaryCard: callSummaryCard({
+    title: { $: 'call.title' },
+    detail: 'Ended 2h ago',
+    faces: { $: '[]' },
+    lines: [
+      {
+        type: '$each',
+        props: { items: { $: 'call.found' }, as: 'found' },
+        children: callSummaryLine({ tag: 'Topic', tone: 'cyan', lead: 'Devon', text: { $: 'found.title' } }),
+      },
+    ],
+    actions: [{ type: 'we-button', props: { label: 'Open call' }, children: ['Open call'] }],
+  }),
+  composerCard: composerCard({
+    placeholder: 'Write to the space…',
+    onSubmit: { $invoke: 'modules.feed.sendToFeed', args: [{ $: 'event.text' }] },
+    tools: [composerTool('image', 'Add a picture')],
+  }),
+  glanceCard: glanceCard({
+    title: 'Needs you',
+    lit: 'true',
+    end: { type: 'we-badge', children: ['2'] },
+    rows: [glanceRow({ title: 'Chase the AV quote', detail: 'Yours' })],
+  }),
+  startCard: startCard({
+    icon: 'phone',
+    title: 'Start a call',
+    body: 'Everyone can join.',
+    onClick: { $invoke: 'modules.call.goToCall' },
+    lit: true,
+  }),
   agentByline: agentByline({ did: { $: 'post.author' }, timestamp: { $: 'post.createdAt' } }),
   'agentByline (stacked)': agentByline({ did: { $: 'u.author' }, as: 'speaker', stacked: true }),
   'agentByline (compact)': agentByline({
