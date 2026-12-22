@@ -247,6 +247,13 @@ export interface ProposalView {
   fields: ProposalField[];
   /** All of it on one line, for a card with no model to draw from. */
   summary: string;
+  /**
+   * When this reader first saw it, in milliseconds: what a list sorts on to lead with the newest.
+   * The interpretation port says nothing of when a suggestion was staged, so this stands in for it:
+   * exact for what arrives while the pane is open, and for what was there already the backend's own
+   * order, read as oldest first.
+   */
+  seenAt: number;
 }
 
 /**
@@ -593,6 +600,8 @@ export function createTranscribeStore(deps: ModuleStoreDeps) {
    * way to learn. `$agent` demand-fetches a profile from a DID for exactly this reason.
    */
   const [proposalsByCall, setProposalsByCall] = signal<Record<string, ProposalView[]>>({});
+  /** When each suggestion was first read here — see `ProposalView.seenAt`. */
+  const firstSeen = new Map<string, number>();
   /** Keys already asked about, so a read in a render loop is one fetch and not one per frame. */
   const proposalsRequested = new Set<string>();
   /**
@@ -1085,9 +1094,13 @@ export function createTranscribeStore(deps: ModuleStoreDeps) {
         key === SPACE_KEY
           ? await interpretation.proposals(undefined, undefined)
           : await interpretation.proposals(callTarget(), key);
-      const rows = staged.map((p) => {
+      const at = Date.now();
+      const rows = staged.map((p, i) => {
         const fields = fieldsOf(p.values);
-        return { id: p.id, kind: p.kind, entity: p.entity ?? '', fields, summary: summarise(fields) };
+        // A millisecond apart in the backend's order, so what was already there keeps that order.
+        if (!firstSeen.has(p.id)) firstSeen.set(p.id, at + i);
+        const seenAt = firstSeen.get(p.id)!;
+        return { id: p.id, kind: p.kind, entity: p.entity ?? '', fields, summary: summarise(fields), seenAt };
       });
       setProposalsByCall({ ...proposalsByCall(), [key]: rows });
     } catch {
