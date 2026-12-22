@@ -13,6 +13,7 @@ import { applyFixture, datasetIdFor, type Fixture, type FixtureId, FIXTURES, pat
 import { larchFixture } from './larchFixture';
 import { pilotFixture } from './pilotFixture';
 import { answerAs, seedSampleMessages, STRANGERS } from './sampleMessages';
+import { stagedInterpretation } from './stagedInterpretation';
 
 /** The agent this host signs in as. */
 const ME = 'did:preview:me';
@@ -241,6 +242,11 @@ export const inMemoryConnector: BackendConnector = {
     };
 
     const languageModel = pageModel();
-    return { client: {}, ports: languageModel ? { ...ports, languageModel } : ports };
+    // What the fixture says a pass left for somebody to review, where it says anything.
+    const interpretation = stagedInterpretation(fixture, getEntity);
+    return {
+      client: {},
+      ports: { ...ports, ...(languageModel ? { languageModel } : {}), ...(interpretation ? { interpretation } : {}) },
+    };
   },
 };

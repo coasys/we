@@ -8,7 +8,7 @@
  * follows the cartridge's record types, flows and canvas as they change. Times are counted back from
  * when the preview opens, so the Feed has a Today and a Yesterday whenever it is drawn.
  */
-import type { Fixture, FixtureAgent, FixtureRecord, FixtureRun } from '@we/template-fixtures';
+import type { Fixture, FixtureAgent, FixtureRecord, FixtureRun, FixtureShape } from '@we/template-fixtures';
 
 const ROOT = 'coasys-root';
 
@@ -158,6 +158,29 @@ function newPilot(base: Fixture): Fixture {
   };
 }
 
+/** The call page: a kind of record the pilot made for what a call settles, which Coasys's own DNA does not have. */
+const DECISION: FixtureShape = {
+  name: 'Decision',
+  icon: 'lightbulb',
+  description: 'Something the group settled',
+  manifest: {
+    version: '1',
+    entities: {
+      Decision: {
+        namespace: 'conv://',
+        typed: false,
+        description: 'Something the group settled',
+        interpretationHint: 'Something the people on the call agreed to do or not do, said as settled.',
+        extractable: true,
+        properties: {
+          title: { type: 'string', predicate: 'conv://decision_title', required: true, identity: true },
+        },
+        relations: {},
+      },
+    },
+  },
+};
+
 /** The Coasys (new) sample (`base`, as the dev server builds it), filled out; `me` is the viewer. */
 export function pilotFixture(base: Fixture, me: string): Fixture {
   if (new URLSearchParams(window.location.search).get('pilot') === 'new') return newPilot(base);
@@ -277,7 +300,33 @@ export function pilotFixture(base: Fixture, me: string): Fixture {
     })),
   ];
 
-  const added = [...callRecords, ...topics, ...actions, ...messages];
+  /*
+    The call page: what Design review's interpretation has read so far. A decision, a kind the pilot
+    defined for itself, and a topic somebody has already kept; the signage topic and action, with the
+    decision, are still suggestions, waiting on Keep or Drop.
+  */
+  const review: FixtureRecord[] = [
+    {
+      entity: 'Decision',
+      id: 'pilot-decision-print',
+      fields: { title: 'Print, not screens, for the agenda' },
+      author: me,
+      createdAt: ago(0.3),
+    },
+    {
+      entity: 'DiscussionTopic',
+      id: 'pilot-topic-walkthrough-notes',
+      fields: { title: 'Venue walkthrough notes', summary: 'What the walkthrough found, for the run sheet.' },
+      author: mara,
+      createdAt: ago(0.35),
+    },
+  ];
+  const proposals = ['pilot-topic-signage', 'pilot-decision-print', 'pilot-action-signage'];
+  for (const record of callRecords)
+    if (record.id === 'pilot-call-design')
+      record.relations = { ...record.relations, extracted: [...proposals, 'pilot-topic-walkthrough-notes'] };
+
+  const added = [...callRecords, ...topics, ...actions, ...messages, ...review];
   const records = (base.records ?? []).map((record) =>
     record.id === ROOT
       ? {
@@ -310,6 +359,8 @@ export function pilotFixture(base: Fixture, me: string): Fixture {
       name: 'October pilot',
       description: 'Planning the October pilot with the Riverside team',
       enabledModules: ['call', 'transcribe', 'feed', 'graph', 'live'],
+      // The call page: the colours the pilot gave the kinds a call is read into, as the mock draws them.
+      typeStyles: { ...base.space.typeStyles, DiscussionTopic: 'cyan', Decision: 'purple', ActionItem: 'orange' },
     },
     agents: PEOPLE,
     modules: [...new Set([...(base.modules ?? []), 'live'])],
@@ -319,7 +370,9 @@ export function pilotFixture(base: Fixture, me: string): Fixture {
       did,
       activities: [{ type: 'call', id: 'pilot-live-design', record: 'pilot-call-design' }],
     })),
+    shapes: [...(base.shapes ?? []), DECISION],
     records: [...records, ...added],
     runs,
+    proposals,
   };
 }

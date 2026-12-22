@@ -248,6 +248,13 @@ export interface Fixture {
    * has been running for a while would hold them. Needs {@link workflows} to name the workflow.
    */
   runs?: FixtureRun[];
+  /**
+   * Records an interpretation pass made that nobody has kept or dropped yet, by id: the suggestions a
+   * call's review lists. Each is one of {@link records}, and belongs to the conversation that names it
+   * in its `extracted` relation. A host with no model of its own serves them as staged suggestions, so
+   * a review surface can be drawn without running a pass.
+   */
+  proposals?: string[];
 }
 
 /** A record standing in a workflow — the workflow port's `start(workflow, record, { at })`. */
