@@ -228,6 +228,7 @@ but which mode is worn is the person's, and it applies over every theme, a space
 - `surfaceRadius` — Cards, modals, drawers, alerts, inset media.
 - `inputRadius` — Fields, selects, pickers.
 - `avatarRadius` — Avatars. `50%` (a circle) unless set.
+- `tileRadius` — Tiles: a space's picture, the rail's icon tiles. `30%` unless set; `0` sharp, `50%` a circle.
 - `itemRadius` — A list row's or menu entry's corners, `r: 'item'`. Step 300 unless set.
 - `spacingScale` — Multiplies the spacing tokens, apart from type.
 - `radiusScale` — Multiplies every corner step a theme doesn't state itself: 0 is square, 2 is twice as round.
