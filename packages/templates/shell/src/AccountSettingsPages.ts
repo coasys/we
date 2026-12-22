@@ -121,6 +121,26 @@ const hostPicker: SchemaNode = {
       type: '$if',
       props: {
         condition: {
+          $: "weApp.devices.hostDirectory.state == 'listed' && weApp.devices.hostDirectory.hosts.length == 0",
+        },
+        then: {
+          type: 'Row',
+          props: { gap: 'related', ay: 'center', wrap: true },
+          children: [
+            { type: 'we-text', props: { color: 'text-muted' }, children: ['No hosts are listed yet.'] },
+            {
+              type: 'we-button',
+              props: { variant: 'ghost', size: 'sm', onClick: { $invoke: 'weApp.devices.findHosts' } },
+              children: ['Try again'],
+            },
+          ],
+        },
+      },
+    },
+    {
+      type: '$if',
+      props: {
+        condition: {
           $: "weApp.devices.hostDirectory.state == 'listed' && weApp.devices.hostDirectory.hosts.length > 0",
         },
         then: {
@@ -144,10 +164,22 @@ const hostPicker: SchemaNode = {
                           props: { overflowWrap: 'anywhere' },
                           children: [{ $: 'listed.label' }],
                         },
+                        // A host picks its own name, so its address always shows.
                         {
                           type: 'we-text',
                           props: { variant: 'footnote', color: 'text-muted', truncate: true },
-                          children: [{ $: "listed.detail != '' ? listed.detail : listed.address" }],
+                          children: [{ $: 'listed.address' }],
+                        },
+                        {
+                          type: '$if',
+                          props: {
+                            condition: { $: "listed.detail != ''" },
+                            then: {
+                              type: 'we-text',
+                              props: { variant: 'footnote', color: 'text-muted', truncate: true },
+                              children: [{ $: 'listed.detail' }],
+                            },
+                          },
                         },
                       ],
                     },

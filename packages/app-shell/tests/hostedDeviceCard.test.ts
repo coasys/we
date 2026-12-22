@@ -65,6 +65,24 @@ describe('Add a hosted device card', () => {
     expect(holding('Coasys cloud')).toBeDefined();
   });
 
+  it('says so, with Try again, when the index lists no hosts', () => {
+    const drawn = (hostDirectory: unknown) =>
+      nodes
+        .filter((n) => n.type === '$if' && JSON.stringify(n.props?.condition).includes('hostDirectory.state'))
+        .filter((n) => evaluate(n.props?.condition, { devices: { hostDirectory } }, {}) === true)
+        .flatMap((n) => all(n.props?.then));
+    const empty = drawn({ state: 'listed', hosts: [] });
+    expect(empty.map(text).join(' ')).toContain('No hosts are listed yet.');
+    expect(empty.some((n) => n.type === 'we-button' && text(n).includes('Try again'))).toBe(true);
+    const listed = drawn({ state: 'listed', hosts: [{ address: 'https://host-a.example.com' }] });
+    expect(listed.map(text).join(' ')).not.toContain('No hosts are listed yet.');
+  });
+
+  it('shows each listed host its address, because a host picks its own name', () => {
+    const footnotes = nodes.filter((n) => n.type === 'we-text' && n.props?.variant === 'footnote');
+    expect(footnotes.some((n) => JSON.stringify(n.children) === JSON.stringify([{ $: 'listed.address' }]))).toBe(true);
+  });
+
   it('keeps the add button disabled while the trimmed address is empty', () => {
     const add = nodes.find((n) => n.type === 'we-button' && text(n).includes('Add a hosted device'))!;
     const disabled = (address: string, busy = false) =>
