@@ -79,7 +79,7 @@ export function vouchMessage(failure: VouchFailure): string {
     case 'expired':
       return 'That code ran out. Ask for a new code.';
     case 'already-vouched':
-      return 'This email address already has an identity.';
+      return 'This email address belongs to another ID.';
     case 'unavailable':
       return 'The email check is not available right now. Try again in a moment.';
   }

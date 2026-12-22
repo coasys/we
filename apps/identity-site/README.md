@@ -97,6 +97,7 @@ The key log says which keys an identity has, but not what they are called or whe
 
 The email check (`POST {identityServices}/api/vouch/email/start` and `/verify`, which answer a token), then the words, then the check of the person's paper, then the key log is published with the token (`vouch`, with event #0), then the master key is sealed.
 
+- The email step says three things, each true of the identity services: one address has one ID; the address is no login and brings nothing back; only a keyed hash of it is stored (`email_hmac`). Change the text when one of them changes.
 - The email comes first so that a used address shows up before anybody writes 12 words. The token is for one DID, so the key is made when the page opens; nobody sees its words and nothing is published before the check is done.
 - The paper is checked by tapping: three places, each with three of the person's own 12 words. A wrong tap asks for other places.
 - A token that ran out while the person was writing (`403 vouch`) asks for the email once more. The words stay the same and are not shown again.

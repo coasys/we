@@ -99,7 +99,7 @@ test('an address that has an ID already is said so before any word is shown', as
   await page.getByRole('button', { name: 'Send me a code' }).click();
   await page.getByLabel('Code').fill('123456');
   await page.keyboard.press('Enter');
-  await expect(page.getByRole('heading', { name: 'This address has an ID already' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'This address belongs to another ID' })).toBeVisible();
   await expect(page.locator('.words')).toHaveCount(0);
   await shot(page, '06-create-used-address');
   await page.close();

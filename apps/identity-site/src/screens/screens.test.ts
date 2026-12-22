@@ -117,11 +117,14 @@ describe('the create page', () => {
   it('says that an address is used before anybody writes a word', async () => {
     const w = await start({ vouch: refuses({ kind: 'already-vouched' }) });
     await w.toCode();
-    await w.page.sees('This address has an ID already');
+    await w.page.sees('This address belongs to another ID');
     expect(w.shown()).toEqual([]);
     expect(w.net.calls).toEqual([]);
+    expect([...w.root.querySelectorAll('a')].map((a) => [a.textContent, a.getAttribute('href')])).toEqual([
+      ['I already have an ID', '/restore'],
+    ]);
     await w.page.press('Use another address');
-    await w.page.sees('What’s your email?');
+    await w.page.sees('One email address, one Coasys ID.');
   });
 
   it('keeps the person at the code step when the code is wrong, and sends a new one to the same address', async () => {

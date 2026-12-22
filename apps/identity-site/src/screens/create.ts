@@ -105,7 +105,9 @@ export async function runCreate(deps: CreateDeps): Promise<void> {
     stage.show(
       'What’s your email?',
       step(1, 3, 'email'),
-      quiet('It stops one person from making thousands of IDs. It is not a login.'),
+      paragraph('One email address, one Coasys ID.'),
+      quiet('It only checks that a person is here. It is not your login and can’t bring your ID back.'),
+      quiet('We keep a fingerprint of the address, not the address itself.'),
       ...(error ? [problem(error)] : []),
       form('Send me a code', send, email.label),
       ...(written
@@ -161,13 +163,13 @@ export async function runCreate(deps: CreateDeps): Promise<void> {
 
   const showUsed = (address: string): void =>
     stage.show(
-      'This address has an ID already',
+      'This address belongs to another ID',
       step(1, 3, 'email'),
-      paragraph(bold(address)),
+      paragraph(bold(address), ' already has its one Coasys ID.'),
       actions(
         deps.onRestore
-          ? button('Bring my ID back', deps.onRestore, 'main')
-          : linkTo('Bring my ID back', '/restore', 'main'),
+          ? button('I already have an ID', deps.onRestore, 'main')
+          : linkTo('I already have an ID', '/restore', 'main'),
         button('Use another address', () => showEmail()),
       ),
     );
