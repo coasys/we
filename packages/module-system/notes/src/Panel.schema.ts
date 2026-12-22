@@ -445,6 +445,8 @@ export const quickNote: SchemaNode = {
     latest: {
       entity: 'CollectionBlock',
       where: { kind: NOTE_KIND },
+      // What the rows show, and not every block id in each note.
+      select: ['textContent', 'createdAt'],
       order: { createdAt: 'desc' },
       limit: QUICK_LATEST,
       dataset: PERSONAL,
