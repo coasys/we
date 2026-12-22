@@ -148,6 +148,8 @@ const ACTIONS: [string, string, string, string, string, string][] = [
 function newPilot(base: Fixture): Fixture {
   return {
     ...base,
+    // Opened on the space's home, the Feed, as the mockup's space is; the sample opens on its canvas.
+    route: base.route?.replace(/\/canvas$/, ''),
     space: { ...base.space, name: 'October pilot', enabledModules: ['call', 'transcribe', 'feed', 'graph', 'live'] },
     agents: [],
     modules: [...new Set([...(base.modules ?? []), 'live'])],
@@ -585,6 +587,8 @@ export function pilotFixture(base: Fixture, me: string): Fixture {
 
   return {
     ...base,
+    // Opened on the space's home, the Feed, as the mockup's space is; the sample opens on its canvas.
+    route: base.route?.replace(/\/canvas$/, ''),
     space: {
       ...base.space,
       name: 'October pilot',
