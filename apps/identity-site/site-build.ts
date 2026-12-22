@@ -29,7 +29,7 @@ function commit(): string {
  * `_headers` and `nginx-headers.conf` (the same rules), then the build manifest with the hash of every file, so the deploy and any visitor
  * can compare the live site with the build.
  */
-export function siteOutputs(endpoints: SiteEndpoints): Plugin {
+export function siteOutputs(endpoints: SiteEndpoints & { authDomain: string }): Plugin {
   let dist = '';
   return {
     name: 'site-outputs',
@@ -40,7 +40,12 @@ export function siteOutputs(endpoints: SiteEndpoints): Plugin {
     closeBundle() {
       for (const file of filesUnder(dist).filter((f) => f.endsWith('.html'))) {
         const html = path.join(dist, file);
-        const text = readFileSync(html, 'utf8').replace(/<(script|link)\b[^>]*>/g, (tag) => {
+        // A share image needs an address with its origin: whoever shows the link does not know the page's.
+        const shared = readFileSync(html, 'utf8').replace(
+          /(<meta property="og:image" content=")(?=\/)/g,
+          `$1${endpoints.authDomain}`,
+        );
+        const text = shared.replace(/<(script|link)\b[^>]*>/g, (tag) => {
           const href = /(?:src|href)="(\/[^"]+)"/.exec(tag)?.[1];
           if (!href || (!/type="module"/.test(tag) && !/rel="stylesheet"/.test(tag))) return tag;
           const hash = integrity(readFileSync(path.join(dist, href)));

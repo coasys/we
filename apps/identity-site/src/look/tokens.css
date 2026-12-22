@@ -1,0 +1,88 @@
+/*
+  The look of coasys.id as variables: colours, type and shapes. Dark is navy and mint, as on
+  coasys.org; light is paper and green, as in the Coasys app. The device's setting picks one.
+
+  The first group has the names the identity window's rules read (`@coasys/identity-portal/style`),
+  so a page that wears the window's rules takes this look by importing this file after them. The
+  `--we-*` names at the end are the few the window's rules read directly.
+*/
+@font-face {
+  font-family: 'Bricolage Grotesque';
+  src: url('./fonts/BricolageGrotesque-latin.woff2') format('woff2');
+  font-weight: 300 800;
+  font-display: swap;
+}
+
+:root {
+  color-scheme: dark;
+  --page: #131533;
+  --surface: #1b1e45;
+  --sunken: #1b1e45;
+  --border: #8489b8;
+  --text: #fff;
+  --muted: #c7c9dc;
+  --accent: #88f3b4;
+  --on-accent: #131533;
+  --danger: #ff8b9c;
+  --on-danger: #131533;
+  --mono: ui-monospace, 'JetBrains Mono', 'SF Mono', menlo, consolas, monospace;
+  --control-radius: 35px;
+  --input-radius: 12px;
+  --surface-radius: 18px;
+
+  /* A hairline between parts; `--border` is the stronger line around a field. */
+  --line: #373b63;
+  --accent-hover: #c1ffdf;
+
+  /* The key log's drawing: a key that counts, and one that no longer does. */
+  --key: #88f3b4;
+  --key-off: #9499c4;
+  --warn: #ffba94;
+  --wash:
+    radial-gradient(70% 62% at 68% -4%, rgb(117 255 190 / 13%), transparent),
+    linear-gradient(200deg, rgb(92 74 168 / 5%), rgb(92 74 168 / 26%));
+  --heading-weight: 300;
+
+  /* Paper with the 12 words, and the frame of a film: the same in both schemes. */
+  --paper: #f6f2e8;
+  --paper-line: #cfc8b6;
+  --paper-ink: #1b1d2a;
+  --paper-muted: #6a6557;
+  --film: #0d0f26;
+  --we-role-focus: var(--accent);
+  --we-role-accent-hover: var(--accent-hover);
+  --we-role-surface-hover: color-mix(in srgb, var(--accent) 14%, transparent);
+  --we-role-field-hover: var(--sunken);
+  --we-role-danger-text: var(--danger);
+  --we-role-danger-hover: var(--danger);
+  /* stylelint-disable-next-line custom-property-pattern -- the design system names one variant's token `--we-theme-<component>--<variant>-<key>`. */
+  --we-theme-button--outline-border: var(--accent);
+  --we-type-heading-weight: var(--heading-weight);
+
+  background: var(--page);
+  color: var(--text);
+  font-family: 'Bricolage Grotesque', system-ui, sans-serif;
+}
+
+@media (prefers-color-scheme: light) {
+  :root {
+    color-scheme: light;
+    --page: #faf9f6;
+    --surface: #fff;
+    --sunken: #fff;
+    --border: #80838f;
+    --text: #1b1d2a;
+    --muted: #555a6b;
+    --accent: #0b7a4b;
+    --on-accent: #fff;
+    --danger: #b3263c;
+    --on-danger: #fff;
+    --line: #d9d7d1;
+    --accent-hover: #096a41;
+    --key: #0b7a4b;
+    --key-off: #767a8a;
+    --warn: #9a4a1c;
+    --wash: linear-gradient(200deg, rgb(11 122 75 / 7%), rgb(74 79 138 / 5%));
+    --heading-weight: 400;
+  }
+}

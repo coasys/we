@@ -61,6 +61,7 @@ describe('dist/_headers', () => {
   it('has one rule for each page, the assets and .well-known', () => {
     expect(rules(stagingDist).map((r) => r.path)).toEqual([
       '/',
+      '/how-it-works',
       '/o',
       '/connect',
       '/create',
@@ -84,7 +85,18 @@ describe('dist/_headers', () => {
   });
 
   it('forbids framing of every route', () => {
-    for (const p of ['/', '/o', '/create', '/restore', '/link', '/d', '/browsers', '/assets/*', '/.well-known/*']) {
+    for (const p of [
+      '/',
+      '/how-it-works',
+      '/o',
+      '/create',
+      '/restore',
+      '/link',
+      '/d',
+      '/browsers',
+      '/assets/*',
+      '/.well-known/*',
+    ]) {
       const headers = rule(stagingDist, p);
       expect(directive(headers['Content-Security-Policy'], 'frame-ancestors'), p).toBe("'none'");
       expect(headers['X-Frame-Options'], p).toBe('DENY');
@@ -105,6 +117,14 @@ describe('dist/_headers', () => {
   it('lets only the scan page ask for the camera', () => {
     for (const { path: p, headers } of rules(productionDist)) {
       expect(headers['Permissions-Policy'], p).toContain(p === '/d' ? 'camera=(self)' : 'camera=()');
+    }
+  });
+
+  it('lets the two visitor pages, and a film opened as a file, play films of this site, and gives media to no other route', () => {
+    for (const { path: p, headers } of rules(productionDist)) {
+      expect(directive(headers['Content-Security-Policy'], 'media-src'), p).toBe(
+        ['/', '/how-it-works', '/assets/*'].includes(p) ? "'self'" : undefined,
+      );
     }
   });
 
@@ -184,6 +204,7 @@ describe('dist/nginx-headers.conf', () => {
     const locations = parseNginx(readFileSync(path.join(stagingDist, 'nginx-headers.conf'), 'utf8'));
     expect(locations.map(({ match, tryFiles }) => [match, tryFiles])).toEqual([
       ['= /', '/index.html'],
+      ['~ ^/how-it-works/?$', '/how-it-works/index.html'],
       ['~ ^/o/?$', '/o/index.html'],
       ['~ ^/connect/?$', '/connect/index.html'],
       ['~ ^/create/?$', '/create/index.html'],
@@ -197,7 +218,7 @@ describe('dist/nginx-headers.conf', () => {
   });
 
   it('has the same policy text as the Pages file, for the whole policy of each page', () => {
-    const csp = parseNginx(readFileSync(path.join(productionDist, 'nginx-headers.conf'), 'utf8'))[2].headers[
+    const csp = parseNginx(readFileSync(path.join(productionDist, 'nginx-headers.conf'), 'utf8'))[3].headers[
       'Content-Security-Policy'
     ];
     expect(csp).toBe(rule(productionDist, '/connect')['Content-Security-Policy']);
@@ -227,6 +248,7 @@ describe('the built site', () => {
     expect(files).toEqual(
       expect.arrayContaining([
         'index.html',
+        'how-it-works/index.html',
         'connect/index.html',
         'create/index.html',
         'restore/index.html',
@@ -246,8 +268,9 @@ describe('the built site', () => {
       const html = readFileSync(path.join(stagingDist, file), 'utf8');
       expect(html, file).not.toMatch(/<style|\son[a-z]+=|style=|<script(?![^>]*\ssrc=)/);
       for (const tag of html.match(/<(?:script|link)\b[^>]*>/g) ?? []) {
+        // Integrity covers scripts and stylesheets; a browser ignores it on an icon or a font.
         const href = /(?:src|href)="(\/[^"]+)"/.exec(tag)?.[1];
-        if (!href) continue;
+        if (!href || /rel="(icon|apple-touch-icon|preload)"/.test(tag)) continue;
         const sri = /integrity="sha384-([^"]+)"/.exec(tag)?.[1];
         expect(sri, `${file} ${href}`).toBe(
           createHash('sha384')
@@ -259,7 +282,15 @@ describe('the built site', () => {
   });
 
   it('names no origin of a third party', () => {
-    const allowed = [staging.store, staging.identityServices, ...Object.keys(staging.apps), 'http://www.w3.org'];
+    // Two sites a person can follow a link to; nothing is loaded from them (checked below).
+    const linked = ['https://github.com', 'https://coasys.org'];
+    const allowed = [
+      staging.store,
+      staging.identityServices,
+      ...Object.keys(staging.apps),
+      'http://www.w3.org',
+      ...linked,
+    ];
     for (const file of filesUnder(stagingDist).filter((f) => /\.(js|css|html)$/.test(f))) {
       for (const url of readFileSync(path.join(stagingDist, file), 'utf8').match(/https?:\/\/[a-z0-9.-]+/gi) ?? []) {
         expect(
@@ -268,6 +299,53 @@ describe('the built site', () => {
         ).toBe(true);
       }
     }
+  });
+
+  it('loads every file of a page from the site itself', () => {
+    for (const file of filesUnder(stagingDist).filter((f) => f.endsWith('.html'))) {
+      const html = readFileSync(path.join(stagingDist, file), 'utf8');
+      for (const [tag, address] of html.matchAll(/<(?!a\b)[a-z]+\b[^>]*?\s(?:src|href|poster)="([^"]+)"[^>]*>/g)) {
+        expect(address, `${file}: ${tag}`).toMatch(/^\/(?!\/)/);
+      }
+    }
+  });
+
+  it('keeps the visitor pages readable without a script, and each film and licence link on a real file', () => {
+    for (const [file, text] of [
+      ['index.html', 'likely Holochain'],
+      ['how-it-works/index.html', 'One host today. Many peers later.'],
+    ]) {
+      const html = readFileSync(path.join(stagingDist, file), 'utf8');
+      expect(html, file).toContain(text);
+      const links = [...html.matchAll(/<a\b[^>]*\sdata-(?:film|file)\b[^>]*>/g)].map(
+        ([tag]) => /href="([^"]+)"/.exec(tag)![1],
+      );
+      expect(links.length, file).toBeGreaterThan(1);
+      for (const link of links) expect(filesUnder(stagingDist), link).toContain(link.slice(1));
+      expect(html, file).toMatch(/og:image" content="https:\/\/staging\.coasys\.id\/assets\/share-[^"]+\.jpg"/);
+    }
+  });
+
+  it('keeps a visitor page light: HTML, script, style and font under 150 kB, all films under 6 MB', () => {
+    const size = (f: string) => statSync(path.join(stagingDist, f)).size;
+    for (const file of ['index.html', 'how-it-works/index.html']) {
+      const html = readFileSync(path.join(stagingDist, file), 'utf8');
+      const loaded = [...html.matchAll(/<(?:script|link)\b[^>]*?(?:src|href)="\/([^"]+\.(?:js|css|woff2))"/g)].map(
+        (m) => m[1],
+      );
+      expect(loaded.length, file).toBeGreaterThan(2);
+      const scripts = loaded.filter((f) => f.endsWith('.js'));
+      const imported = scripts.flatMap((f) =>
+        [...readFileSync(path.join(stagingDist, f), 'utf8').matchAll(/from\s*["'`]\.\/([^"'`]+)/g)].map(
+          (m) => `assets/${m[1]}`,
+        ),
+      );
+      const total = [file, ...new Set([...loaded, ...imported])].reduce((sum, f) => sum + size(f), 0);
+      expect(total, file).toBeLessThan(150_000);
+    }
+    const films = filesUnder(stagingDist).filter((f) => f.endsWith('.mp4'));
+    expect(films).toHaveLength(6);
+    expect(films.reduce((sum, f) => sum + size(f), 0)).toBeLessThan(6_000_000);
   });
 
   it('writes a manifest with the commit, both package versions and the hash of each file', () => {

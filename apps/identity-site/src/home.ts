@@ -1,28 +1,24 @@
-import '@coasys/identity-portal/style';
-import './page.css';
+import './look/tokens.css';
+import './look/base.css';
+import './site/site.css';
 
-import { runsHere } from './gate';
+import { indexedDbBrowserKeyVault } from './browserKey';
 import { indexedDbMasterVault } from './masterVault';
-import { paragraph, row, show } from './screens/form';
-import { linkTo } from './ui';
+import { startDrawings } from './site/drawings';
+import { startFilms } from './site/films';
+import { showHome } from './site/home';
+import { startLogDemo } from './site/logDemo';
 
-const root = document.getElementById('app');
-if (!root) throw new Error('the page has no #app');
-// On a phone: what there is to do here, with or without an identity. On a computer: `runsHere` shows the guidance.
-if (runsHere(root)) {
-  if (await indexedDbMasterVault.load().catch(() => undefined)) {
-    show(
-      root,
-      'Coasys',
-      paragraph('This phone holds your identity. Use it to sign in on a computer.'),
-      row(linkTo('Link a computer', '/d', true), linkTo('Your devices', '/browsers')),
-    );
-  } else {
-    show(
-      root,
-      'Coasys',
-      paragraph('Make a new identity on this phone, or put one you already have back on it.'),
-      row(linkTo('Create an identity', '/create', true), linkTo('Restore an identity', '/restore')),
-    );
-  }
+declare const __ENDPOINTS__: { apps: Record<string, string> };
+
+// A page the browser kept from before (the Back button) may be the visitor's page from before `/create`.
+addEventListener('pageshow', (event) => event.persisted && location.reload());
+
+if (
+  (await showHome({ master: indexedDbMasterVault, linked: indexedDbBrowserKeyVault }, __ENDPOINTS__.apps)) === 'visitor'
+) {
+  const example = document.querySelector<HTMLElement>('.example');
+  if (example) startLogDemo(example);
+  startDrawings();
+  startFilms();
 }

@@ -9,13 +9,14 @@ The static site behind the Coasys identity domain. It serves these routes:
 - `/d`: on the phone, scans that code and approves the link. The code's own address.
 - `/browsers`: on the phone, "Your devices": the person's hosts and browsers by name, with Remove, and the address of each host.
 - `/o`: hands an offer link to the `coasys://link` handler of the Coasys app. It does nothing else.
-- `/`: on a phone, "Create an identity" and "Restore an identity". On a phone that holds an identity, linking a computer and "Your devices". On a computer, the first screen below.
+- `/`: for a visitor, what Coasys ID is, on a computer and a phone. For a person whose identity this browser holds a key of (the sealed master key, or a linked browser's own), their own page (their ID and the apps), never the visitor's.
+- `/how-it-works`: the longer explanation, with a chain the visitor can break.
 
 ## Phone and computer
 
 Identities are made on a phone. A computer creates and restores nothing:
 
-- **A computer** (`/`, `/create`, `/restore`, and `/connect` when this browser holds neither the master key nor a key of its own) shows "Open Coasys on your phone" with a QR code of the page's address (no query or fragment) and the address in words. Under it, "Already have an identity?" and a "Link this computer" action that goes to `/link`.
+- **A computer** (`/create`, `/restore`, and `/connect` when this browser holds neither the master key nor a key of its own) shows "Open Coasys on your phone" with a QR code of the page's address (no query or fragment) and the address in words. Under it, "Already have an identity?" and a "Link this computer" action that goes to `/link`.
 - **A phone** sees the pages as built. Sign-in in the phone's own browser (`/connect`) works as before.
 
 The check is guidance only (`src/device.ts`, `looksLikePhone`): the browser's own mobile flag, else the user agent, else a touch Mac (an iPad), else a coarse pointer that cannot hover. It is not a security rule: a person can still reach the pages from a computer by changing what the browser reports, and nothing here relies on that being impossible. The QR code is drawn here (`src/qr.ts`, `qrcode-generator`, an SVG as a `data:` image).
@@ -23,6 +24,25 @@ The check is guidance only (`src/device.ts`, `looksLikePhone`): the browser's ow
 **Development switch.** The `development` and `e2e` builds show create and restore on any device: open any page with `?coasys-any-device=1` (kept in `localStorage`; `?coasys-any-device=0` clears it). The `production` and `staging` builds do not contain the switch: its code and its name are removed at build time (`__DEV_SWITCH__` in `vite.config.ts`), and `tests/build.test.ts` checks that the name is in no file of those two builds and is in the other two.
 
 The site has no backend. It talks to the identity store, the identity services (the email check) and the executor, all over HTTP or WebSocket from the browser.
+
+## The visitor pages and the look
+
+`index.html` and `how-it-works/index.html` hold all their text, so they can be read without a script. The scripts draw the rings (`src/look/strand.ts`), run the example log and the chain, and open the films in the page. `/` asks the browser for the sealed master key first and stays blank until it knows whose page to show (`src/site/home.ts`, `data-who` in `src/site/site.css`); without a script, or after 2 s, the visitor's page shows.
+
+Every claim on these pages is checked against what is built. Three limits must stay in the text until they change: today's store can be offline or hold back the newest line; saving a key log is being built and restoring from the file is not; shutting out a lost device is not on this site yet.
+
+`src/look/` is for every page:
+
+| File         | What it is                                                                                                                                      |
+| ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `tokens.css` | Colours (dark and light, by the device's setting), the typeface and the shapes, under the names the identity window's rules read.               |
+| `base.css`   | Type, the header with the logo, `btn`, `txt`, `pill`, `paper` (the 12 words) and `strand` (the key log).                                        |
+| `strand.ts`  | Draws a key log from an `<ol class="strand">`; `ring` draws one ring.                                                                           |
+| `fonts/`     | Bricolage Grotesque (latin, variable) with its licence, the SIL Open Font License 1.1. The build ships the licence, and the footer links to it. |
+
+**To give a flow page this look:** import `./look/tokens.css` as its last stylesheet, after `@coasys/identity-portal/style` and `./page.css`. The window's rules then draw it in these colours, type and shapes; nothing else has to change. For the header, copy the `<header class="wrap head">` of `index.html` and the two `<link rel="icon">` / `apple-touch-icon` lines, and import `./look/base.css` before `./page.css`: `base.css` sets `h1`, `p` and `main` too, so compare the screens when you do.
+
+The films (`src/site/media/`, H.264, 1280x720 and 720x1280, no sound) have their captions in the picture and as WebVTT. The page never loads a film before the person opens it.
 
 ## Keys
 
@@ -109,6 +129,8 @@ There is no sign-out message: the page keeps no session.
 | `scripts/check-live.ts`                                                                                                                   | Compares a live site with its build (used by the deploy).                                                       |
 | `e2e/`                                                                                                                                    | Playwright tests: the real pages, with an HTTP server for the embedding app.                                    |
 | `/.github/workflows/identity-site-deploy.yaml`                                                                                            | The deploy (at the WE root).                                                                                    |
+| `src/how.ts`, `src/site/`                                                                                                                 | The visitor pages' script, layout, films and drawings; `chain.ts` is the example chain.                         |
+| `src/look/`                                                                                                                               | The look: tokens, base parts, the font, the strand.                                                             |
 
 ## Build and test
 

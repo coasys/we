@@ -1,0 +1,482 @@
+/*
+  The parts every page of coasys.id can use, from the variables of `tokens.css`: type, the header
+  with the logo, buttons, text links, the "Beta" mark, the 12 words on paper, the strand of the key
+  log. Classes only, except for the elements at the top, which set the type.
+*/
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  margin: 0;
+  font-size: 18px;
+  line-height: 1.5;
+}
+
+main {
+  flex: 1;
+}
+
+h1,
+h2,
+h3,
+p,
+ul,
+ol,
+dl,
+dd {
+  margin: 0;
+  padding: 0;
+}
+
+h1,
+h2 {
+  font-weight: var(--heading-weight);
+  letter-spacing: -0.018em;
+  line-height: 1.08;
+  text-wrap: balance;
+}
+
+h1 {
+  font-size: clamp(38px, 5.2vw, 72px);
+}
+
+h2 {
+  font-size: clamp(30px, 3.6vw, 48px);
+}
+
+h3 {
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+p {
+  text-wrap: pretty;
+}
+
+a {
+  color: inherit;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.22em;
+}
+
+:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 3px;
+  border-radius: 6px;
+}
+
+.muted {
+  color: var(--muted);
+}
+
+.small {
+  font-size: 16px;
+}
+
+.mono {
+  font-family: var(--mono);
+  font-size: 0.86em;
+}
+
+.wrap {
+  width: 100%;
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 0 40px;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  align-items: center;
+}
+
+.skip {
+  position: absolute;
+  left: -999px;
+}
+
+.skip:focus {
+  left: 12px;
+  top: 12px;
+  z-index: 1;
+  padding: 12px 18px;
+  border-radius: 8px;
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+/* Text for a screen reader only. */
+.unseen {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* The header: the Coasys logo and word, unchanged, with a small "ID" after it. */
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  height: 104px;
+}
+
+.logo {
+  display: flex;
+  align-items: center;
+  min-height: 48px;
+  font-size: 32px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  text-decoration: none;
+}
+
+.logo svg {
+  width: 54px;
+  height: 54px;
+  margin-right: 13px;
+}
+
+.logo b {
+  margin-left: 0.42em;
+  font-size: 0.62em;
+  font-weight: 700;
+  color: var(--accent);
+  transform: translateY(0.22em);
+}
+
+.head nav a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 48px;
+  padding: 0 14px;
+  color: var(--muted);
+  font-size: 17px;
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.head nav a:hover {
+  color: var(--text);
+  text-decoration: underline;
+}
+
+.pill {
+  display: inline-flex;
+  padding: 3px 11px;
+  border: 1.5px solid var(--accent);
+  border-radius: 99px;
+  color: var(--accent);
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.pill.soon {
+  border-color: var(--border);
+  border-style: dashed;
+  color: var(--muted);
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 54px;
+  padding: 14px 32px;
+  border: 2px solid var(--accent);
+  border-radius: var(--control-radius);
+  background: transparent;
+  color: var(--text);
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.15;
+  font-family: inherit;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    background-color 0.2s,
+    border-color 0.2s;
+}
+
+.btn:hover {
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+}
+
+.btn.main {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.btn.main:hover {
+  border-color: var(--accent-hover);
+  background: var(--accent-hover);
+}
+
+.btn:focus-visible {
+  border-radius: var(--control-radius);
+}
+
+/* A button or link drawn as text, still 48 px high for a finger. */
+.txt {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 48px;
+  padding: 10px 4px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font-family: inherit;
+  font-size: 17px;
+  font-weight: 500;
+  line-height: 1.3;
+  text-align: left;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.25em;
+  cursor: pointer;
+}
+
+/* The 12 words on paper. */
+.paper {
+  max-width: 430px;
+  margin: 0 auto;
+  padding: 30px 32px 32px;
+  border-radius: 4px;
+  background: var(--paper);
+  color: var(--paper-ink);
+  box-shadow: 0 18px 50px rgb(0 0 0 / 28%);
+  transform: rotate(-1.4deg);
+}
+
+.paper ol {
+  columns: 2;
+  column-gap: 32px;
+  counter-reset: word;
+  list-style: none;
+}
+
+.paper li {
+  display: flex;
+  align-items: flex-end;
+  height: 42px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--paper-line);
+  font-size: 20px;
+  break-inside: avoid;
+  counter-increment: word;
+}
+
+.paper li::before {
+  width: 28px;
+  color: var(--paper-muted);
+  font-size: 14px;
+  content: counter(word);
+}
+
+/*
+  The key log as a strand: a list with one line of the log in each item. `strand.ts` draws one ring
+  beside each line, and the petal where two rings meet. Without the script it is the plain list.
+*/
+.strand {
+  position: relative;
+  padding: 16px 0 18px;
+  list-style: none;
+  --ring: 43px;
+  --step: 69px;
+}
+
+.strand > svg {
+  position: absolute;
+  top: 16px;
+  left: 0;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.strand li {
+  display: flex;
+  height: var(--step);
+}
+
+.strand .line {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  width: 100%;
+  padding: 0 10px 0 116px;
+  border: 0;
+  border-radius: 12px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  line-height: 1.25;
+  text-align: left;
+  transition: opacity 0.25s;
+}
+
+.strand strong {
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.strand .line span {
+  color: var(--muted);
+  font-size: 16.5px;
+}
+
+.strand .line[aria-current] {
+  background: linear-gradient(90deg, transparent 60px, color-mix(in srgb, var(--key) 13%, transparent) 104px);
+}
+
+.strand .later .line {
+  opacity: 0.7;
+}
+
+.strand .later strong {
+  font-weight: 400;
+}
+
+.strand .bad strong,
+.strand .bad .line span {
+  color: var(--danger);
+}
+
+.strand button.line {
+  cursor: pointer;
+}
+
+.strand button.line:hover strong {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
+}
+
+@media (width < 900px) {
+  .wrap {
+    padding: 0 24px;
+  }
+
+  .head {
+    height: 76px;
+  }
+
+  .head nav a {
+    padding: 0 0 0 12px;
+    font-size: 16.5px;
+  }
+
+  .logo {
+    font-size: 25px;
+  }
+
+  .logo svg {
+    width: 44px;
+    height: 44px;
+    margin-right: 10px;
+  }
+
+  .strand {
+    --ring: 36px;
+    --step: 58px;
+  }
+
+  .strand .line {
+    padding: 0 0 0 92px;
+  }
+
+  .strand .line[aria-current] {
+    background: linear-gradient(90deg, transparent 40px, color-mix(in srgb, var(--key) 13%, transparent) 84px);
+  }
+
+  .strand strong {
+    font-size: 18px;
+  }
+
+  .strand .line span {
+    font-size: 15.5px;
+  }
+}
+
+/* What a page says only when no script can show it. */
+@media (scripting: enabled) {
+  .without-script {
+    display: none;
+  }
+}
+
+/* Without a script there are no rings, and what only a script can do is not offered. */
+@media (scripting: none) {
+  .strand .line {
+    padding-left: 0 !important;
+  }
+
+  .needs-script {
+    display: none !important;
+  }
+}
+
+@media (width < 360px) {
+  .wrap {
+    padding: 0 18px;
+  }
+
+  .logo {
+    font-size: 21px;
+  }
+
+  .logo svg {
+    width: 36px;
+    height: 36px;
+  }
+
+  .strand {
+    --ring: 30px;
+    --step: 50px;
+  }
+
+  .strand .line {
+    padding-left: 76px;
+  }
+
+  .strand strong {
+    font-size: 16.5px;
+  }
+
+  .strand .line span {
+    font-size: 14.5px;
+  }
+
+  .paper {
+    padding: 22px 18px;
+  }
+
+  .paper ol {
+    column-gap: 18px;
+  }
+
+  .paper li {
+    font-size: 18px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+  }
+}
