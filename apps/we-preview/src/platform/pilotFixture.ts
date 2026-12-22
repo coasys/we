@@ -663,5 +663,8 @@ export function pilotFixture(base: Fixture, me: string): Fixture {
     records: [...records, ...added],
     runs,
     proposals,
+    // A change a pass heard in Design review to a record already there: the hall can't do the day it
+    // was due, so the due date moves.
+    changes: [{ id: 'pilot-action-hall', values: { dueDate: inDays(5) }, from: 'pilot-call-design' }],
   };
 }

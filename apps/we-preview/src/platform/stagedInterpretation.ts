@@ -1,9 +1,10 @@
 import type { DatasetHandle, InterpretationPort, InterpretationProposal } from '@we/backend-shared';
 import type { Fixture } from '@we/template-fixtures';
 
-/** A record's statics, as far as dropping a suggestion needs them. */
+/** A record's statics, as far as settling a suggestion needs them. */
 interface Statics {
   findOne(dataset: unknown, query: { where: { id: string } }): Promise<{ delete(): Promise<unknown> } | null>;
+  update(dataset: unknown, id: string, data: Record<string, unknown>): Promise<unknown>;
 }
 
 /**
@@ -12,16 +13,18 @@ interface Statics {
  *
  * This host has no model, so it makes nothing: `interpret` refuses, as a backend with no model does.
  * Keeping a suggestion stops it being one; dropping it removes the record, as rejecting a whole
- * record a pass made does. Undefined for a fixture with nothing staged, so every other fixture keeps
+ * record a pass made does. A suggested change (`Fixture.changes`) writes its values when kept and is
+ * forgotten when dropped. Undefined for a fixture with nothing staged, so every other fixture keeps
  * the host it had, with no interpretation at all.
  */
 export function stagedInterpretation(
   fixture: Fixture,
   getEntity: (name: string, dataset: unknown) => unknown,
 ): InterpretationPort | undefined {
-  if (!fixture.proposals?.length) return undefined;
+  if (!fixture.proposals?.length && !fixture.changes?.length) return undefined;
   const records = new Map((fixture.records ?? []).map((record) => [record.id, record]));
-  const staged = new Set(fixture.proposals.filter((id) => records.has(id)));
+  const staged = new Set((fixture.proposals ?? []).filter((id) => records.has(id)));
+  const changes = new Map((fixture.changes ?? []).filter((c) => records.has(c.id)).map((c) => [c.id, c]));
   // The conversation each came out of: whichever record names it in its `extracted` relation.
   const from = new Map<string, string>();
   for (const record of fixture.records ?? []) {
@@ -32,6 +35,13 @@ export function stagedInterpretation(
   const changed = () => listeners.forEach((listener) => listener());
 
   const settle = async (dataset: DatasetHandle, id: string, drop: boolean): Promise<boolean> => {
+    const change = changes.get(id);
+    if (change) {
+      changes.delete(id);
+      if (!drop) await (getEntity(records.get(id)!.entity, dataset) as Statics).update(dataset, id, change.values);
+      changed();
+      return true;
+    }
     if (!staged.delete(id)) return false;
     const record = records.get(id)!;
     if (drop) {
@@ -53,7 +63,12 @@ export function stagedInterpretation(
           .map((id): InterpretationProposal => {
             const record = records.get(id)!;
             return { id, kind: 'create', entity: record.entity, values: { ...record.fields } };
-          }),
+          })
+          .concat(
+            [...changes.values()]
+              .filter((c) => !about || c.from === about)
+              .map((c) => ({ id: c.id, kind: 'update', entity: records.get(c.id)!.entity, values: { ...c.values } })),
+          ),
       );
     },
     accept: (dataset, id) => settle(dataset, id, false),
