@@ -59,6 +59,16 @@ const softStep = (percent: number) =>
   The other styles have a neutral entry as well, because an untoned `soft`, `outline` or `ghost` is
   a quiet grey control rather than an accent one, and every screen that has one depends on that.
 */
+/** Light words on the shadow colour at a fraction, deeper as it is hovered and pressed. */
+const scrimFill = (percent: number) => `color-mix(in srgb, var(--we-role-shadow-color) ${percent}%, transparent)`;
+const SCRIM_TEXT = 'oklch(98% 0 0)';
+const SCRIM: Partial<DesignSystemProps> = {
+  bg: scrimFill(28),
+  color: SCRIM_TEXT,
+  hoverProps: { bg: scrimFill(42), color: SCRIM_TEXT },
+  activeProps: { bg: scrimFill(54), color: SCRIM_TEXT },
+};
+
 export const VARIANT_DEFAULTS: Record<
   ButtonVariant,
   { neutral: Partial<DesignSystemProps>; toned: Partial<DesignSystemProps> }
@@ -140,6 +150,16 @@ export const VARIANT_DEFAULTS: Record<
       hoverProps: { bg: 'accent-soft', color: 'accent-text' },
       activeProps: { bg: softStep(84), color: 'accent-text' },
     },
+  },
+  /*
+    Over a picture. The fill is the shadow colour at a fraction, so whatever the cover is, the light
+    words sit on something dark; and the words are fixed light rather than a role, because the roles
+    follow the surface behind the picture, not the picture. A tone does not change it: a cover's tools
+    are not the accent's.
+  */
+  scrim: {
+    neutral: SCRIM,
+    toned: SCRIM,
   },
   // The appearance-free member of the scale: button semantics, no chrome. For wrapping arbitrary
   // content in a real <button> — the styling then lives on the wrapped Column/Card, which is

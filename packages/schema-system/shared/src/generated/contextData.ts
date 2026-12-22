@@ -86,7 +86,7 @@ export const contextData: ContextData = {
       ownProps: [
         {
           name: 'variant',
-          type: "'solid' | 'soft' | 'outline' | 'ghost' | 'bare'",
+          type: "'solid' | 'soft' | 'outline' | 'ghost' | 'bare' | 'scrim'",
           optional: false,
           default: "'solid'",
         },
