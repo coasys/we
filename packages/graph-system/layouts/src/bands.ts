@@ -195,10 +195,13 @@ export function bandsLayout(rawOptions?: Record<string, unknown>): Layout {
   const declared = rawOptions as BandsLayoutOptions | undefined;
   const options = { maxWidth: 1200, ...declared };
   const sized = options.nodeSize;
-  const base = rowsLayout(options);
+  const base = rowsLayout(options, 'centre');
   if (options.direction !== 'columns') return sized ? resized(base, sized) : base;
   // On its side, as every card is below.
-  const rows = sized ? resized(base, { width: sized.height, height: sized.width }) : base;
+  // Each column's cards from its top rather than centred down it, so a short column reads from where
+  // the captions are.
+  const start = rowsLayout(options, 'start');
+  const rows = sized ? resized(start, { width: sized.height, height: sized.width }) : start;
   return {
     id: 'bands',
     description: 'Bands side by side, one column per kind of thing, each named and counted.',
@@ -225,7 +228,8 @@ function resized(layout: Layout, size: { width: number; height: number }): Layou
   };
 }
 
-function rowsLayout(options: BandsLayoutOptions & { maxWidth: number }): Layout {
+/** `align`: each row centred on the middle line, or started from the widest row's left edge. */
+function rowsLayout(options: BandsLayoutOptions & { maxWidth: number }, align: 'centre' | 'start'): Layout {
   const bandGap = options.bandGap ?? BAND_GAP;
   return {
     id: 'bands',
@@ -296,7 +300,7 @@ function rowsLayout(options: BandsLayoutOptions & { maxWidth: number }): Layout 
         for (const row of lines) {
           const height = Math.max(...row.nodes.map(heightOf));
           const spans: Row['spans'] = [];
-          let left = -row.width / 2;
+          let left = align === 'start' ? -widest / 2 : -row.width / 2;
           for (const [at, node] of row.nodes.entries()) {
             // Tops level, so the cards of a row read as a row whatever each holds.
             positions.set(node.id, { x: left + widthOf(node) / 2, y: y + heightOf(node) / 2 });

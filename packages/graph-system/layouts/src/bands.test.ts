@@ -227,6 +227,12 @@ describe('the bands layout', () => {
       expect(positions.get('s2')!.y - positions.get('s1')!.y).toBeLessThan(180);
     });
 
+    it('starts a short column at the top, level with the first card of a long one', () => {
+      const { positions } = bandsLayout(COLUMNS).init(input(nodes, edges));
+      expect(positions.get('f1')!.y).toBe(positions.get('s1')!.y);
+      expect(positions.get('t1')!.y).toBe(positions.get('s1')!.y);
+    });
+
     it('runs a line between columns off the facing sides of the two cards', () => {
       const { routes } = bandsLayout(COLUMNS).init(input(nodes, edges));
       const route = routes!.get('f1>s1')!;
