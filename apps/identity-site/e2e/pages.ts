@@ -213,8 +213,8 @@ export async function picture(page: Page): Promise<{ size: number; data: Uint8Cl
 
 export type Answer = { type: string; code: string; executor: string; did: string; reason?: string };
 
-/** An app's page that has opened `/connect` and sent its request, naming no host, as coasys.app does today. */
-export async function openConnect(context: BrowserContext) {
+/** An app's page that has opened `/connect` and sent its request, naming no host unless `host` says so, as coasys.app does today. */
+export async function openConnect(context: BrowserContext, host?: string) {
   const app = await context.newPage();
   await app.goto(`${APP_ORIGIN}/`);
   const [popup] = await Promise.all([
@@ -227,19 +227,35 @@ export async function openConnect(context: BrowserContext) {
   const verifier = randomBytes(32).toString('base64url');
   const codeChallenge = createHash('sha256').update(verifier).digest('base64url');
   await app.evaluate(
-    (codeChallenge) =>
-      (window as unknown as { sendRequest(o: object): void }).sendRequest({ codeChallenge, host: undefined }),
-    codeChallenge,
+    ([codeChallenge, host]) =>
+      (window as unknown as { sendRequest(o: object): void }).sendRequest({ codeChallenge, host }),
+    [codeChallenge, host] as const,
   );
-  /** Presses Sign in; the answer the app gets. */
-  const connect = async (): Promise<Answer> => {
+  /**
+   * Presses Sign in, says yes to a new host where the page asks, and reads why it did not work before it goes back to the
+   * app. The answer the app gets, with what the person read.
+   */
+  const connect = async (): Promise<Answer & { said: string }> => {
     await popup.getByRole('button', { name: 'Sign in', exact: true }).click();
+    const back = popup.getByRole('button', { name: 'Back to the app' });
+    const add = popup.getByRole('checkbox', { name: 'I know this address' });
+    let said = '';
     await expect
-      .poll(async () => (await messages()).some((m) => m.type === 'connected' || m.type === 'denied'), {
-        timeout: 60_000,
-      })
+      .poll(
+        async () => {
+          if (await add.isVisible()) {
+            await add.check();
+            await popup.getByRole('button', { name: /^(Add this host|Go on)$/ }).click();
+          } else if (await back.isVisible()) {
+            said = (await popup.locator('main').textContent())!;
+            await back.click();
+          }
+          return (await messages()).some((m) => m.type === 'connected' || m.type === 'denied');
+        },
+        { timeout: 60_000 },
+      )
       .toBe(true);
-    return (await messages()).at(-1)!;
+    return { ...(await messages()).at(-1)!, said };
   };
   /** Goes on with a typed address, whatever the window offers. */
   const type = async (address: string): Promise<void> => {

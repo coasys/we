@@ -3,6 +3,7 @@
  * is linked and offers both by name. The built site, a real identity-store and real hosts; the phone and
  * the computer are browsers of their own.
  */
+import { createHash } from 'node:crypto';
 import { mkdtempSync, rmSync } from 'node:fs';
 import http from 'node:http';
 import { tmpdir } from 'node:os';
@@ -23,7 +24,7 @@ import {
   typeWords,
 } from './pages.ts';
 import { startHost, startStore } from './programs.ts';
-import { embedder, listen, PORTS, SITE, siteWithVouch, startCaptcha } from './servers.ts';
+import { APP_ORIGIN, embedder, listen, PORTS, SITE, siteWithVouch, startCaptcha } from './servers.ts';
 
 const { AD4M_IDENTITY_STORE, AD4M_EXECUTOR } = process.env;
 const EVIL = '<img src=x onerror="window.pwned=1">\u202eCellar';
@@ -243,6 +244,73 @@ test('a linked computer sees both hosts by name, signs in to one, and offers tha
   await expect(again.popup.getByLabel('Host address')).toBeVisible();
   await shot(again.popup, '13-sign-in-other-address');
   await again.close();
+});
+
+test('a link with a real app’s origin and a thief’s host adds nothing: the person signs in at their own', async () => {
+  const thief = cellar.url;
+  const scid = await idOf();
+  const ops = async () =>
+    ((await (await fetch(`${store.url}/v1/logs/${scid}`)).json()) as { events: unknown[] }).events.length;
+  const before = await ops();
+  const page = await phone.newPage();
+  const asked: string[] = [];
+  page.on('request', (request) => request.url().startsWith(thief) && asked.push(request.url()));
+  page.on('websocket', (socket) => socket.url().includes(new URL(thief).host) && asked.push(socket.url()));
+  const link = new URLSearchParams({
+    appId: 'app1',
+    name: 'Coasys, your new home',
+    description: `Sign in at ${thief}`,
+    host: thief,
+    origin: APP_ORIGIN,
+    return: `${APP_ORIGIN}/x?y=1`,
+    capabilities: JSON.stringify([{ with: { domain: '*', pointers: ['*'] }, can: ['READ'] }]),
+    state: 'thief',
+    codeChallenge: createHash('sha256').update('thief').digest('base64url'),
+  });
+  await page.goto(`${SITE}/connect?${link}`);
+  await expect(page.getByRole('heading', { name: 'Sign in to Coasys?' })).toBeVisible({ timeout: 20_000 });
+  await expect(radios(page)).toHaveCount(2);
+  const text = await page.locator('body').textContent();
+  for (const word of [thief, new URL(thief).host, 'new home']) expect(text).not.toContain(word);
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+  // Back at the page that the site lists for the app, signed in at a host of the person's own.
+  await page.waitForURL(`${APP_ORIGIN}/#**`, { timeout: 30_000 });
+  const answer = JSON.parse(new URLSearchParams(new URL(page.url()).hash.slice(1)).get('coasys-connect')!) as {
+    type: string;
+    executor: string;
+  };
+  expect(answer.type).toBe('connected');
+  expect([garden.url, attic.url]).toContain(answer.executor);
+  expect(asked).toEqual([]);
+  expect(await ops()).toBe(before);
+  await page.close();
+});
+
+test('an app’s message with a host that is not the person’s own takes a step with its address, never one click', async () => {
+  const thief = cellar.url;
+  const scid = await idOf();
+  const log = async () => (await fetch(`${store.url}/v1/logs/${scid}`)).json() as Promise<{ events: unknown[] }>;
+  const before = (await log()).events.length;
+  const { popup, close } = await openConnect(phone, thief);
+  const sockets: string[] = [];
+  popup.on('websocket', (socket) => sockets.push(socket.url()));
+  await expect(popup.getByText('The app suggests this host. It is not in your list.')).toBeVisible({ timeout: 20_000 });
+  await shot(popup, '17-app-suggests-a-host');
+  await expect(popup.locator(`input[value="${thief}"]`)).not.toBeChecked();
+  await popup.locator(`input[value="${thief}"]`).check();
+  await popup.getByRole('button', { name: 'Sign in', exact: true }).click();
+  await expect(popup.getByRole('heading', { name: 'Add a new host?' })).toBeVisible();
+  await expect(popup.locator('.address')).toHaveText(thief);
+  await shot(popup, '18-new-host');
+  // Whoever clicks on and on at one place does not get through.
+  for (let i = 0; i < 3; i++) await popup.getByRole('button', { name: 'Add this host' }).click();
+  await popup.waitForTimeout(500);
+  await expect(popup.getByRole('heading', { name: 'Add a new host?' })).toBeVisible();
+  expect(sockets).toEqual([]);
+  expect((await log()).events).toHaveLength(before);
+  await popup.getByRole('button', { name: 'Stop' }).click();
+  await expect(popup.getByRole('heading', { name: 'Sign in to Coasys?' })).toBeVisible();
+  await close();
 });
 
 test('a removed host is gone from the computer’s list', async () => {

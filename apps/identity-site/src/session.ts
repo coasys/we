@@ -1,6 +1,6 @@
 import { Ad4mClient, type CapabilityInput, type SessionChallenge, type SignedKeyStatement } from '@coasys/ad4m';
 
-import type { SiteRequest } from './request';
+import type { RegisteredApp } from './registry';
 
 /** The parts of `host.info` this site reads. `name` is the host's own word. */
 export interface HostInfo {
@@ -22,7 +22,8 @@ export interface Executor {
   /** `pending`, `active`, `expired` or `failed` (`host.joinStatus`). */
   hostJoinStatus(joinHandle: string): Promise<{ state: string; reason: string | null }>;
   sessionChallenge(): Promise<SessionChallenge>;
-  loginWithKeyForWeb(proof: SignedKeyStatement, request: SiteRequest): Promise<{ code: string }>;
+  /** `app` is this site's entry: the host shows its name, never one that the app chose. */
+  loginWithKeyForWeb(proof: SignedKeyStatement, app: RegisteredApp): Promise<{ code: string }>;
   close(): void;
 }
 
@@ -36,13 +37,8 @@ export const ad4mExecutor: ExecutorFactory = (address) => {
     hostJoin: (did, offerString) => client.host.join(did, offerString),
     hostJoinStatus: (joinHandle) => client.host.joinStatus(joinHandle),
     sessionChallenge: () => client.agent.sessionChallenge(),
-    loginWithKeyForWeb: (proof, request) =>
-      client.agent.loginWithKeyForWeb(proof, {
-        appName: request.app.name,
-        appDesc: request.app.description,
-        appDomain: new URL(request.origin).host,
-        appIconPath: request.app.iconPath,
-      }),
+    loginWithKeyForWeb: (proof, { name, origin }) =>
+      client.agent.loginWithKeyForWeb(proof, { appName: name, appDesc: '', appDomain: new URL(origin).host }),
     close: () => client.close(),
   };
 };

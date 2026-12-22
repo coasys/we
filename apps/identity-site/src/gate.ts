@@ -4,7 +4,7 @@ import { showComputerGuidance } from './screens/computer';
 
 /** The address of a page without its query or fragment: what a phone is sent to open. */
 export function pageAddress(location: Pick<Location, 'origin' | 'pathname'>): string {
-  return `${location.origin}${location.pathname}`;
+  return `${location.origin}${location.pathname}`.replace(/\/$/, '');
 }
 
 /**

@@ -429,11 +429,12 @@ describe('a person’s own page', () => {
 
   describe('signing in with the linked key', () => {
     const ask = (): LoginAsk => ({
-      request: { codeChallenge: 'pkce', app: { appId: 'we', name: 'Coasys' } } as never,
-      app: { origin: 'https://coasys.app', name: 'Coasys' },
+      request: { codeChallenge: 'pkce', app: { appId: 'we' } } as never,
+      app: { origin: 'https://coasys.app', name: 'Coasys', callbacks: ['https://coasys.app/'] },
       origin: 'https://coasys.app',
       capabilities: [],
       host: 'host.example',
+      mayAdd: true,
       screen: new Screen(new Stage(document.createElement('div'))),
       nowSeconds: 1_700_000_000,
     });

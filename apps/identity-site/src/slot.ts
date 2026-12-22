@@ -31,9 +31,12 @@ export function indexedDbSlot<T>(name: string): Slot<T> {
     const db = await open(name);
     try {
       return await new Promise<R>((resolve, reject) => {
-        const request = act(db.transaction(STORE, mode).objectStore(STORE));
-        request.onsuccess = () => resolve(request.result);
-        request.onerror = () => reject(request.error ?? new Error('IndexedDB request failed'));
+        // A write counts when its transaction is through, not when the request is.
+        const transaction = db.transaction(STORE, mode);
+        const request = act(transaction.objectStore(STORE));
+        transaction.oncomplete = () => resolve(request.result);
+        transaction.onerror = transaction.onabort = () =>
+          reject(transaction.error ?? new Error('IndexedDB request failed'));
       });
     } finally {
       db.close();

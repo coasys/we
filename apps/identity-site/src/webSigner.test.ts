@@ -2,14 +2,15 @@ import { createLog } from '@coasys/identity-wasm';
 import { describe, expect, it, vi } from 'vitest';
 
 import { memoryMasterVault } from '../tests/vault.ts';
-import { type LoginAsk, NeedsLink } from './frame.ts';
+import { HostIsNew, type LoginAsk, NeedsLink } from './frame.ts';
 import { addHostedDevice, HostJoinError, type JoinOps } from './hostJoin.ts';
+import { hostUrl } from './hostUrl.ts';
 import { Stage } from './look/parts.ts';
 import { sealMaster } from './masterVault.ts';
 import { Screen } from './screens/connect.ts';
 import type { Executor } from './session.ts';
 import { offersPath, StoreClient } from './store.ts';
-import { hostUrl, isNotKnown, masterSigner } from './webSigner.ts';
+import { isNotKnown, masterSigner } from './webSigner.ts';
 
 describe('hostUrl', () => {
   it('makes an https origin of what the person typed', () => {
@@ -65,12 +66,13 @@ function fakeExecutor(refusals: string[] = []) {
   return { executor, calls };
 }
 
-const ask = (host = 'host.example'): LoginAsk => ({
-  request: { codeChallenge: 'pkce', app: { appId: 'notes', name: 'Notes' } } as never,
-  app: { origin: 'https://notes.example', name: 'Notes' },
+const ask = (mayAdd = false): LoginAsk => ({
+  request: { codeChallenge: 'pkce', app: { appId: 'notes' } } as never,
+  app: { origin: 'https://notes.example', name: 'Notes', callbacks: ['https://notes.example/'] },
   origin: 'https://notes.example',
   capabilities: [],
-  host,
+  host: 'https://host.example',
+  mayAdd,
   screen: new Screen(new Stage(document.createElement('div'))),
   nowSeconds: 1_700_000_000,
 });
@@ -97,13 +99,15 @@ describe('the master signer', () => {
     expect(calls).toEqual(['login']);
     const [proof, app] = vi.mocked(executor.loginWithKeyForWeb).mock.calls[0];
     expect((proof as { sig: string }).sig).toEqual(expect.any(String));
-    expect(app).toMatchObject({ app: { appId: 'notes' } });
+    // The host is told this site's name for the app, never one of the app's own.
+    expect(app).toMatchObject({ name: 'Notes', origin: 'https://notes.example' });
     expect(executor.close).toHaveBeenCalled();
   });
 
-  it('on not-known adds the host’s device, then signs in again', async () => {
+  it('on not-known adds the host’s device only when the person agreed to a new host, then signs in again', async () => {
     const { kept, store } = await sealedWithLog();
-    const { executor, calls } = fakeExecutor(['login refused: not-known']);
+    const refusals = ['login refused: not-known'];
+    const { executor, calls } = fakeExecutor(refusals);
     const offer = { offer: { offerId: 'o1' } };
     // The store also serves the one offer, already claimed by the host.
     const claimed = new StoreClient('https://store.test', 'did:key:zStore', (async (
@@ -126,7 +130,12 @@ describe('the master signer', () => {
         signStoreRequest: (() => 'hdr') as never,
       },
     });
-    const answer = await signer.login(ask());
+    // Not without the person's own yes to a new host.
+    await expect(signer.login(ask())).rejects.toBeInstanceOf(HostIsNew);
+    expect(calls).toEqual(['login']);
+    calls.length = 0;
+    refusals.push('login refused: not-known');
+    const answer = await signer.login(ask(true));
     expect(answer.code).toBe('code-1');
     expect(calls).toEqual(['login', 'join', 'login']);
   });

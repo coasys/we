@@ -96,6 +96,8 @@ export async function runRestore(deps: RestoreDeps): Promise<void> {
 
   const take = async (input: HTMLInputElement | HTMLTextAreaElement): Promise<void> => {
     const typed = wordsOf(input.value);
+    // Every answer below shows a new field; the words do not stay in the old one.
+    input.value = '';
     if (typed.length !== 12)
       return askWords(`That is ${typed.length} ${typed.length === 1 ? 'word' : 'words'}. You need all 12.`);
     let entropy: Uint8Array;
@@ -104,7 +106,6 @@ export async function runRestore(deps: RestoreDeps): Promise<void> {
     } catch {
       return askWords('These words don’t fit together. Check the spelling and the order.');
     }
-    input.value = '';
     // From here on the limit wipes what the words became.
     limit ??= new TimeLimit();
     limit.then(() => undefined);

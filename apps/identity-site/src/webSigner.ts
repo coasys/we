@@ -1,9 +1,11 @@
 import type { SignedKeyStatement } from '@coasys/ad4m';
 import { KelChain, signWebLogin as wasmSignWebLogin } from '@coasys/identity-wasm';
 
-import { type LoginAnswer, type LoginAsk, NeedsLink, type RenewAsk, type WebSigner } from './frame';
+import { HostIsNew, type LoginAnswer, type LoginAsk, NeedsLink, type RenewAsk, type WebSigner } from './frame';
 import { type AddedHost, addHostedDevice, type JoinOps, wasmJoinOps } from './hostJoin';
+import { hostUrl } from './hostUrl';
 import { type MasterKey, type MasterVault, withMaster } from './masterVault';
+import { Refused } from './request';
 import {
   type ExecutorFactory,
   type HostInfo,
@@ -19,22 +21,6 @@ import { ready } from './wasm';
 /** `signWebLogin` with the result shape the package documents (its generated type says `any`). */
 const signWebLogin = (master: MasterKey, statement: unknown): SignedKeyStatement =>
   wasmSignWebLogin(master, statement) as SignedKeyStatement;
-
-/**
- * The address a person's text names, as the origin the executor is dialed at: `https://host[:port]`.
- * A bare `host:port` is https; `wss:` is `https:`; plain `http:` and `ws:` are for this machine only,
- * because the statement and the executor's code travel in the clear on them.
- */
-export function hostUrl(text: string): string {
-  const typed = text.trim();
-  if (!typed) throw new Error('Enter the address of a host.');
-  const url = new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(typed) ? typed : `https://${typed}`);
-  const secure = url.protocol === 'https:' || url.protocol === 'wss:';
-  const plain = url.protocol === 'http:' || url.protocol === 'ws:';
-  const loopback = ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname) || url.hostname.endsWith('.localhost');
-  if (!secure && !(plain && loopback)) throw new Error('Enter a secure host address.');
-  return `${secure ? 'https:' : 'http:'}//${url.host}`;
-}
 
 /** Whether the executor refused a login because it holds no device of this identity yet. */
 export const isNotKnown = (failure: unknown): boolean =>
@@ -63,7 +49,7 @@ export async function signInAt(
       { appId: ask.request.app.appId, capabilities: ask.capabilities },
       ask.nowSeconds,
     );
-    const { code } = await executor.loginWithKeyForWeb(await sign(statement), ask.request);
+    const { code } = await executor.loginWithKeyForWeb(await sign(statement), ask.app);
     return { executor: address, code, did: `did:scid:coasys:1:${who.scid}` };
   } finally {
     executor.close();
@@ -104,7 +90,7 @@ async function currentKey(
   if (!events) throw new Error('The identity store has no log for this identity.');
   const masters = (KelChain.fold(events).state() as { masters: { sign: string }[] }).masters;
   if (masters.length - 1 !== index) {
-    throw new Error('This browser holds an old key. Bring your ID back with your 12 words.');
+    throw new Refused('old-key', 'This browser holds an old key. Bring your ID back with your 12 words.');
   }
   return { events, key: masters[index].sign };
 }
@@ -115,8 +101,8 @@ async function currentKey(
  * current master key.
  *
  * The first time the person signs in to a host, the executor knows no device of this identity and
- * refuses with `not-known`. Then the site adds the host's own device key (`addHostedDevice`) and
- * signs in again. Every later sign-in is the one statement.
+ * refuses with `not-known`. Only when the person agreed to a new host (`mayAdd`) does the site then add the host's own
+ * device key (`addHostedDevice`) and sign in again. Every later sign-in is the one statement.
  */
 export function masterSigner(deps: MasterSignerDeps): WebSigner {
   const sealedOrThrow = async () => {
@@ -150,6 +136,7 @@ export function masterSigner(deps: MasterSignerDeps): WebSigner {
       } catch (failure) {
         if (!isNotKnown(failure)) throw failure;
       }
+      if (!ask.mayAdd) throw new HostIsNew();
       // The host holds no device of this identity: add the one it makes, then sign in again.
       ask.screen.message('Setting up', 'This host becomes one of your devices. This takes a moment.');
       await deps.hosts?.idle();

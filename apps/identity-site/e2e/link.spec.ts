@@ -207,7 +207,7 @@ test('an app on a computer that is not linked: the computer is linked in the app
 test('a person’s own page leads to the scan page, on the phone and not on the computer', async () => {
   const page = await phone.newPage();
   await page.goto(`${SITE}/`);
-  await page.waitForURL(`${SITE}/me`);
+  await page.waitForURL(`${SITE}/me/`);
   await page.getByRole('link', { name: 'Add a computer' }).click();
   await expect(page.getByText('ANOTHER computer')).toBeVisible();
   await page.close();
@@ -215,7 +215,7 @@ test('a person’s own page leads to the scan page, on the phone and not on the 
   // A linked computer has the same page, which only reads.
   const pc = await computer.newPage();
   await pc.goto(`${SITE}/`);
-  await pc.waitForURL(`${SITE}/me`);
+  await pc.waitForURL(`${SITE}/me/`);
   await expect(pc.getByText('This computer', { exact: true })).toBeVisible({ timeout: 20_000 });
   await expect(pc.getByRole('link', { name: 'Add a computer' })).toHaveCount(0);
   await expect(pc.getByText('To add or remove a device, use your phone.')).toBeVisible();
@@ -237,7 +237,8 @@ test('a new host needs the phone: the linked computer says so, and signs in once
   await early.type(host.url);
   const refused = await early.connect();
   expect(refused.type).toBe('denied');
-  expect(refused.reason).toContain('Sign in to it once on your phone');
+  expect(refused.reason).toBe('host-unknown');
+  expect(refused.said).toContain('Sign in to it once on your phone');
   expect(await log()).toHaveLength(before);
   await shot(early.popup, '24-sign-in-computer-new-host');
   await early.close();
@@ -389,7 +390,7 @@ test('a link the phone’s own camera opened waits for the person, and is not in
   await page.goto(decodeQR({ width: seen.size, height: seen.size, data: seen.data }));
   await expect(page.getByText('Is the computer in front of you?')).toBeVisible();
   await expect(page.getByText('ANOTHER computer')).toBeVisible();
-  expect(page.url()).toBe(`${SITE}/d`);
+  expect(page.url()).toBe(`${SITE}/d/`);
   await shot(page, '32-phone-opened-by-camera-app');
   await page.waitForTimeout(500);
   expect(offers).toEqual([]);

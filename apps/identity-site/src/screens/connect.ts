@@ -1,14 +1,16 @@
 import type { HostList, HostOption, NoHosts } from '../hosts';
+import { hostUrl } from '../hostUrl';
 import {
   actions,
   appCard,
+  bold,
   button,
   caution,
   choices,
   field,
   form,
-  items,
   linkTo,
+  node,
   paragraph,
   problem,
   quiet,
@@ -50,8 +52,13 @@ export class Screen {
     this.stage.show(title, ...(text ? [paragraph(text)] : []));
   }
 
-  failed(text: string): void {
-    this.stage.show('Could not sign in', problem(text), paragraph('Go back to the app and try again.'));
+  /** Why it did not work. `onBack` tells the app, once the person has read it. */
+  failed(text: string, onBack: () => void): void {
+    const back = (): void => {
+      onBack();
+      this.message('You can close this window');
+    };
+    this.stage.show('Could not sign in', problem(text), actions(button('Back to the app', back, 'main')));
   }
 
   /** This browser cannot sign in any more. `onLink` links it in this window; without it the way is a link. */
@@ -89,76 +96,104 @@ export class Screen {
   }
 
   /**
-   * The person's go-ahead: one button under who asks and what for. With no `host`, a field for the host's
-   * address comes first, filled with `suggested` if there is one; the answer is the address the person confirmed.
+   * The person's go-ahead, with their own hosts to pick from; the first is picked already. One host is shown too, so
+   * the person sees where they sign in. A typed address is the way out. `named` is the host an app's message
+   * names: one of their own is picked already, and any other one is shown as what it is, and never picked for them. The
+   * answer is what `hostUrl` made of the address, which is also what the person read.
    */
-  approve(onApprove: (host: string) => void, host?: string, suggested = ''): void {
-    if (!host) return this.typed(onApprove, suggested);
+  pick(
+    list: HostList,
+    onPick: (host: string) => void,
+    { named, suggested = '' }: { named?: string; suggested?: string } = {},
+  ): void {
+    const typed = (text = '') => this.typed(onPick, suggested, text);
+    const other = button('Use another address', () => typed(), 'txt');
+    const own = list.options.map((option) => ({ ...option, url: hostUrl(option.url) }));
+    const foreign = named !== undefined && !own.some(({ url }) => url === named) ? named : undefined;
+    if (!own.length && !foreign) {
+      const text = NO_HOSTS[list.why ?? 'none'][list.canAdd ? 'phone' : 'computer'];
+      // On the phone, and where nothing better is known, the address is the next step.
+      if (list.canAdd || list.why === 'failed') typed(text);
+      else this.ask(caution(text), actions(other));
+      return;
+    }
+    const first = own.some(({ url }) => url === named) ? named : own[0]?.url;
+    const picker = choices('radio', own.length ? 'Your hosts' : 'Hosts', [
+      ...own.map((option) => ({
+        value: option.url,
+        title: option.name,
+        details: detailsOf(option),
+        chosen: option.url === first,
+      })),
+      ...(foreign
+        ? [{ value: foreign, title: foreign, details: ['The app suggests this host. It is not in your list.'] }]
+        : []),
+    ]);
+    const go = button(
+      'Sign in',
+      () => {
+        const [chosen] = picker.chosen();
+        if (!chosen) return picker.element.querySelector('input')?.focus();
+        go.disabled = true;
+        onPick(chosen);
+      },
+      'main',
+    );
     this.ask(
-      items({ icon: 'server', title: host, details: ['You sign in at this host'] }),
-      actions(once('Sign in', () => onApprove(host))),
+      quiet(own.length === 1 && !foreign ? 'You sign in at this host:' : 'Pick the host to sign in at.'),
+      picker.element,
+      actions(go, other),
     );
   }
 
   /**
-   * The same go-ahead with the person's own hosts to pick from; the first is picked already. One host is
-   * shown too, so the person sees where they sign in. A typed address is the way out.
+   * The step before a host that is not in the person's list: its whole address, what it means, and a tick, so that no
+   * run of clicks at one place gets through. Answers whether the person goes on.
    */
-  pick(list: HostList, onApprove: (host: string) => void, suggested = ''): void {
-    const other = button('Use another address', () => this.typed(onApprove, suggested), 'txt');
-    if (!list.options.length) {
-      const text = NO_HOSTS[list.why ?? 'none'][list.canAdd ? 'phone' : 'computer'];
-      // On the phone, and where nothing better is known, the address is the next step.
-      if (list.canAdd || list.why === 'failed') this.typed(onApprove, suggested, text);
-      else this.ask(caution(text), actions(other));
-      return;
-    }
-    const picker = choices(
-      'radio',
-      'Your hosts',
-      list.options.map((option, i) => ({
-        value: option.url,
-        title: option.name,
-        details: detailsOf(option),
-        chosen: i === 0,
-      })),
-    );
-    this.ask(
-      quiet(list.options.length > 1 ? 'Pick the host to sign in at.' : 'You sign in at this host:'),
-      picker.element,
-      actions(
-        once('Sign in', () => onApprove(picker.chosen()[0])),
-        other,
-      ),
-    );
+  newHost(host: string, canAdd: boolean): Promise<boolean> {
+    return new Promise((resolve) => {
+      const sure = choices('checkbox', 'Before you go on', [
+        { value: 'known', title: 'I know this address and who runs it' },
+      ]);
+      const go = (): void => {
+        if (sure.chosen().length) return resolve(true);
+        sure.element.querySelector('input')?.focus();
+      };
+      this.stage.show(
+        canAdd ? 'Add a new host?' : 'This host is not in your list',
+        node('p', host, 'address host'),
+        canAdd
+          ? caution(bold('It becomes one of your devices.'), ' It can act as you until you remove it.')
+          : caution('Only your phone can add a host. This one learns who you are if you go on.'),
+        paragraph('Did an app or a link bring you to this address? Then stop, unless you know it.'),
+        sure.element,
+        actions(
+          button(canAdd ? 'Add this host' : 'Go on', go, 'danger'),
+          button('Stop', () => resolve(false)),
+        ),
+      );
+    });
   }
 
   /** The go-ahead with a field for the host's address. */
-  private typed(onApprove: (host: string) => void, suggested: string, text = ''): void {
+  private typed(onPick: (host: string) => void, suggested: string, text = '', error = ''): void {
     const where = field('Host address', { inputMode: 'url', value: suggested });
     where.input.placeholder = 'host.example';
     let gone = false;
     const go = (): void => {
       if (gone) return;
       if (!where.input.value.trim()) return where.input.focus();
+      let host: string;
+      try {
+        host = hostUrl(where.input.value);
+      } catch {
+        return this.typed(onPick, where.input.value, text, 'That is not a host address. It looks like host.example.');
+      }
       gone = true;
-      onApprove(where.input.value);
+      onPick(host);
     };
-    this.ask(...(text ? [caution(text)] : []), form('Sign in', go, where.label));
+    this.ask(...(text ? [caution(text)] : []), ...(error ? [problem(error)] : []), form('Sign in', go, where.label));
   }
-}
-
-/** A step that can be taken once. */
-function once(text: string, go: () => void): HTMLButtonElement {
-  const element = button(
-    text,
-    () => {
-      element.disabled = true;
-      go();
-    },
-    'main',
-  );
-  return element;
 }
 
 const detailsOf = ({ address, onlyThere }: HostOption): string[] => [

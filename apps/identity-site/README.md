@@ -146,12 +146,14 @@ The strand shows the real entries. The log holds no names: they come from the pr
    - **One request for one window.** After the first `connect` of a listed app, no message is read any more. A second one would take the place of what the person is reading, or of their 12 words.
    - **Before the click** nothing is signed for the app, no host is asked and the app gets no answer. The page only finishes what the person began on an earlier visit and could not end: a key change, or a name that is not in the list of devices yet.
    - **An app sent the person here with no key in this browser** (`onboard`): they get one in this window first, `/create`, `/restore` or `/link` on the same page. The request stays in memory and the app's window stays the opener, so they go straight on. No address carries the way back.
-2. The page shows who asks, everything the app asks for, and one "Sign in" button, with the person's hosts to pick from when the app names none (above). It asks the signer only after the click.
-   Where the browser has IntersectionObserver v2 (Chromium), the page asks the signer only while no page covers it, and otherwise answers `denied`. A browser without it (Firefox, Safari) cannot tell, so the page goes on there and the screen says that it could not check.
-3. The signer (`masterSigner` in `src/webSigner.ts`, or `browserSigner` in `src/browserSigner.ts` on a linked browser) signs a `client: web` login statement with its key (`signWebLogin`, or `statementBytes` and the browser's own signature: the page's origin, the app id and the capabilities; the builders are in `src/session.ts`), takes it to the host and returns the one-time code. The page posts `connected` (or `denied`, with a reason) to the app's exact origin, and the app redeems the code with its PKCE verifier.
+2. The page shows who asks, everything the app asks for, the person's hosts to pick from (above), and one "Sign in" button. It asks the signer only after the click.
+   - **A host that is not in the person's list takes a step of its own** (`Screen.newHost`), whoever named it: its whole address, what it means, and a tick. Without that yes (`mayAdd`) the signer adds no device key, also when a host of the list says that it does not know the person. A host that an app's message names is shown as the app's suggestion and never picked for the person.
+   - **What the person reads is what is used:** `hostUrl` makes the address before it is shown, and the signer dials that.
+     Where the browser has IntersectionObserver v2 (Chromium), the page asks the signer only while no page covers it, and otherwise answers `denied`. A browser without it (Firefox, Safari) cannot tell, so the page goes on there and the screen says that it could not check.
+3. The signer (`masterSigner` in `src/webSigner.ts`, or `browserSigner` in `src/browserSigner.ts` on a linked browser) signs a `client: web` login statement with its key (`signWebLogin`, or `statementBytes` and the browser's own signature: the page's origin, the app id and the capabilities; the builders are in `src/session.ts`), takes it to the host and returns the one-time code. The page posts `connected` (or `denied`, with one of the codes of `src/request.ts`; the person reads the reason on the page first) to the app's exact origin, and the app redeems the code with its PKCE verifier.
    - **First time on a host**: the host answers `not-known`. With the master key, the site then adds a device key the host makes (`src/hostJoin.ts`: `host.info`, `host.join`, `host.joinStatus`; `openNodeOffer`, `checkClaim`, `signAdd`, and an append to the store with a `signStoreRequest` header), and signs in again.
-4. A renewal (`renew`) arrives in a freshly opened popup: the page holds no state of it and signs from the sealed master key or the linked browser's key. This needs no click, so a browser may block the popup that carries it; the app's library handles that.
-5. If the browser blocked the popup, the app sends the person to `/connect?appId&name&description&origin&capabilities&state&codeChallenge&return=` top level instead. The page answers the same way and goes back to `return` with `#coasys-connect=<JSON of the connected or denied message>`. `return` must be on the origin the build lists for the app, and the request's `origin` must be it.
+4. A renewal (`renew`) arrives in a freshly opened popup: the page holds no state of it and signs from the sealed master key or the linked browser's key. It signs only for a host that the person signed in to for this app in this browser (`approvedHosts` in `src/usedHosts.ts`). This needs no click, so a browser may block the popup that carries it; the app's library handles that.
+5. If the browser blocked the popup, the app sends the person to `/connect?appId&origin&capabilities&state&codeChallenge&return=` top level instead. **Anybody can write such a link** with a real app's origin in it. So a host, a name, a description or an icon in it is never read. The answer goes to an address that this site lists for the app (`callbacks` in `config/<env>.json`), with `#coasys-connect=<JSON of the connected or denied message>`: `return` only picks among them. Its origin must be a listed one, and the request's `origin` must be it.
 
 There is no sign-out message: the page keeps no session.
 
@@ -203,7 +205,7 @@ The unit tests of `/connect` (`src/frame.test.ts`) run it over two fake windows 
 
 For `e2e`, `COASYS_E2E_ENDPOINTS` (JSON, the fields below) is merged over `config/e2e.json`: the live Connect suite in `apps/we-web/e2e-live` builds the site for ports it picks at run time.
 
-Each environment file holds: `authDomain`, `captchaPage` (the origin of the captcha's page, never the site's own), `store`, `apps`, `pagesProject`, `pagesBranch`, and optionally `identityServices` (the origin of the identity services' `/api/vouch`; it defaults to `authDomain`). `apps` is a reviewed map from an app's origin to the name the consent line shows; only these origins are answered. The environments:
+Each environment file holds: `authDomain`, `captchaPage` (the origin of the captcha's page, never the site's own), `store`, `apps`, `pagesProject`, `pagesBranch`, and optionally `identityServices` (the origin of the identity services' `/api/vouch`; it defaults to `authDomain`). `apps` is a reviewed map from an app's origin to the name the consent line shows, or to `{ "name", "callbacks" }` with the paths an answer may go to without a popup (the start page by default). Only these origins are answered. The environments:
 
 | Environment   | Site                        | Store                              | App                          |
 | ------------- | --------------------------- | ---------------------------------- | ---------------------------- |
@@ -213,11 +215,13 @@ Each environment file holds: `authDomain`, `captchaPage` (the origin of the capt
 
 The build writes `dist/_headers`, `dist/nginx-headers.conf` and `dist/.well-known/identity-site-build.json` (commit, the versions of `@coasys/connect` and `@coasys/identity-wasm`, and the sha256 of every file). The same sources give the same files.
 
-`dist/nginx-headers.conf` is the same header set as `_headers`, rendered by `renderNginxHeaders` in `headers.ts`, for a deployment behind nginx instead of Cloudflare Pages: one `location` block per route, every header with `always`, and `try_files` for the page. Include it in the `server` block that serves `dist/` (`include /path/to/dist/nginx-headers.conf;`). `tests/build.test.ts` checks it rule for rule against `_headers`.
+`dist/nginx-headers.conf` is the same header set as `_headers`, rendered by `renderNginxHeaders` in `headers.ts`, for a deployment behind nginx instead of Cloudflare Pages: one `location` block per spelling of a route (`/d`, `/d/`, `/d/index.html`), every header with `always`, and `try_files` for the page. Include it in the `server` block that serves `dist/` (`include /path/to/dist/nginx-headers.conf;`). `tests/build.test.ts` checks it rule for rule against `_headers`.
 
 ## Deploy
 
 Push a tag `site-vX.Y.Z`. The workflow builds in a container pinned by digest, deploys the staging build to the Pages branch `staging`, compares the live staging site with the build (every file hash and every header), then does the same for production. If the production check fails, production returns to the deployment it replaced.
+
+Cloudflare Pages serves a page at its address with a slash (`/connect/`) and sends the other spellings there. A rule of `_headers` counts for its exact path only, so `headers.ts` writes one for each spelling. `404.html` keeps Pages from answering any other address with the home page, which would come without a policy. `scripts/check-live.ts` checks both.
 
 ## Dependencies
 

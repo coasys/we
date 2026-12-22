@@ -23,16 +23,25 @@ export function listen(port: number, handler: http.RequestListener): Promise<htt
   });
 }
 
-/** Serves `dist` the way Cloudflare Pages does: `/connect` is `connect/index.html`, and `_headers` rules apply. */
+/**
+ * Serves `dist` the way Cloudflare Pages does (seen in its emulator): `connect/index.html` is at `/connect/`, the other
+ * spellings lead there, a rule of `_headers` applies to its exact path only, and another address is a 404.
+ */
 export function siteListener(dist: string): http.RequestListener {
   const rules = parseHeaders(readFileSync(path.join(dist, '_headers'), 'utf8'));
   const matches = (rule: string, url: string) =>
     rule.endsWith('/*') ? url.startsWith(rule.slice(0, -1)) : rule === url;
   return (req, res) => {
-    const url = new URL(req.url ?? '/', SITE).pathname;
-    let file = path.join(dist, url);
-    if (!existsSync(file) || statSync(file).isDirectory()) file = path.join(dist, url, 'index.html');
-    if (!existsSync(file)) return void res.writeHead(404).end();
+    const { pathname: url, search } = new URL(req.url ?? '/', SITE);
+    const own = Object.assign({}, ...rules.filter((r) => matches(r.path, url)).map((r) => r.headers)) as object;
+    const page = url.replace(/\/(index\.html)?$/, '');
+    if (url !== `${page}/` && existsSync(path.join(dist, page, 'index.html'))) {
+      return void res.writeHead(308, { ...own, location: `${page}/${search}` }).end();
+    }
+    const file = path.join(dist, url.endsWith('/') ? `${url}index.html` : url);
+    if (!existsSync(file) || statSync(file).isDirectory()) {
+      return void res.writeHead(404, { 'content-type': 'text/html' }).end(readFileSync(path.join(dist, '404.html')));
+    }
     const type =
       {
         '.html': 'text/html',
@@ -47,11 +56,7 @@ export function siteListener(dist: string): http.RequestListener {
         '.vtt': 'text/vtt',
         '.txt': 'text/plain; charset=utf-8',
       }[path.extname(file)] ?? 'application/octet-stream';
-    const headers = Object.assign(
-      { 'content-type': type },
-      ...rules.filter((r) => matches(r.path, url.replace(/\/$/, '') || '/')).map((r) => r.headers),
-    );
-    res.writeHead(200, headers).end(readFileSync(file));
+    res.writeHead(200, { 'content-type': type, ...own }).end(readFileSync(file));
   };
 }
 

@@ -33,9 +33,13 @@ export interface MasterTx {
   /** Takes the place of the key that is here, and of a change on its way. */
   save(sealed: SealedMaster): Promise<void>;
   saveNext(next: SealedNext): Promise<void>;
-  /** The new key replaces the old one, in one step of the database. */
-  keepNext(): Promise<void>;
-  dropNext(): Promise<void>;
+  /**
+   * The new key `settled` replaces the old one, in one step of the database. False, and nothing changes, when another
+   * tab has put another one in its place since it was read.
+   */
+  keepNext(settled: SealedNext): Promise<boolean>;
+  /** Forgets the change `refused`, unless another one has taken its place. */
+  dropNext(refused: SealedNext): Promise<void>;
   clear(): Promise<void>;
 }
 
@@ -61,6 +65,10 @@ function open(): Promise<IDBDatabase> {
     request.onerror = () => reject(request.error ?? new Error('IndexedDB open failed'));
   });
 }
+
+/** Whether two reads are of the same sealed key: each seal has a random `iv` of its own. */
+export const sameSeal = (a: SealedMaster, b: SealedMaster): boolean =>
+  a.scid === b.scid && a.index === b.index && a.wrapped.iv.join() === b.wrapped.iv.join();
 
 /** One transaction: all of `act` lands, or nothing. */
 async function run<T>(mode: IDBTransactionMode, act: (s: IDBObjectStore) => IDBRequest<T> | void): Promise<T> {
@@ -96,17 +104,27 @@ export const indexedDbMasterVault: MasterVault = {
             s.delete(NEXT);
           }),
         saveNext: (sealed) => run<void>('readwrite', (s) => void s.put(sealed, NEXT)),
-        keepNext: () =>
-          run<void>('readwrite', (s) => {
+        keepNext: async (settled) => {
+          let kept = false;
+          await run<void>('readwrite', (s) => {
             const found = s.get(NEXT) as IDBRequest<SealedNext | undefined>;
             found.onsuccess = () => {
-              if (!found.result) return;
+              if (!found.result || !sameSeal(found.result, settled)) return;
+              kept = true;
               const { pending: _done, ...sealed } = found.result;
               s.put(sealed, SLOT);
               s.delete(NEXT);
             };
+          });
+          return kept;
+        },
+        dropNext: (refused) =>
+          run<void>('readwrite', (s) => {
+            const found = s.get(NEXT) as IDBRequest<SealedNext | undefined>;
+            found.onsuccess = () => {
+              if (found.result && sameSeal(found.result, refused)) s.delete(NEXT);
+            };
           }),
-        dropNext: () => run<void>('readwrite', (s) => void s.delete(NEXT)),
         clear: () =>
           run<void>('readwrite', (s) => {
             s.delete(SLOT);

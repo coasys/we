@@ -2,6 +2,7 @@ import type { BrowserKeyVault, LinkedKey } from '../browserKey';
 import { linkStatus } from '../browserKey';
 import { type Device, type Devices, devicesOf, liveKeysOf, removeKey } from '../browsers';
 import { LIST_WAIT_MS, shownAddress, within } from '../hosts';
+import { hostUrl } from '../hostUrl';
 import { checkFile, entriesOf, fileName, fileOf, type LogEntry, pictureOf } from '../keyLog';
 import {
   actions,
@@ -26,7 +27,6 @@ import { paintStrand } from '../look/strand';
 import type { MasterVault } from '../masterVault';
 import { type Listed, type PhoneRecord, readAsLinked, RecordClosed, type RecordVault, shownName } from '../record';
 import type { StoreClient } from '../store';
-import { hostUrl } from '../webSigner';
 import { runRemove } from './remove';
 
 export interface MePageDeps {
@@ -428,13 +428,15 @@ export async function runMePage(deps: MePageDeps): Promise<void> {
       try {
         const { lines, time, storeTrusted } = await checkFile(await picked.text(), scid, store.storeKey);
         const until = new Date(time * 1000).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+        const holds = ` It has ${lines} ${lines === 1 ? 'line' : 'lines'} and proves your log up to ${until}.`;
         check(
           scid,
-          why(
-            bold('This file is good.'),
-            ` It has ${lines} ${lines === 1 ? 'line' : 'lines'} and proves your log up to ${until}.`,
-            ...(storeTrusted ? [] : [' It was signed by a store that this page does not know.']),
-          ),
+          storeTrusted
+            ? why(bold('This file is good.'), holds)
+            : caution(
+                bold('Signed by a store that this page does not know.'),
+                ' The lines fit together, but nobody known says that they are all.',
+              ),
         );
       } catch (failure) {
         check(scid, problem(reasonOf(failure)));

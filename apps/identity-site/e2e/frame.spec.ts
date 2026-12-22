@@ -65,6 +65,26 @@ test('an app that sends its request again does not take the screen away from a p
   await expect(connect.getByLabel('Email address')).toHaveValue('you@example.org');
 });
 
+test('a link of anybody with a host in it shows no host of theirs, also to a person with no ID here', async ({
+  page,
+}) => {
+  const query = new URLSearchParams({
+    appId: 'x',
+    name: 'Evil',
+    description: 'evil.example',
+    host: 'https://evil.example',
+    origin: APP_ORIGIN,
+    return: `${APP_ORIGIN}/x`,
+    capabilities: '[{"with":{"domain":"*","pointers":["*"]},"can":["READ"]}]',
+    state: 's',
+    codeChallenge: 'c',
+  });
+  await page.goto(`${SITE}/connect?${query}`);
+  await expect(page.getByRole('heading', { name: 'Sign in with your Coasys ID' })).toBeVisible();
+  await expect(page.locator('.from')).toHaveText(`Coasys${APP_ORIGIN}`);
+  expect((await page.locator('body').textContent())!.toLowerCase()).not.toContain('evil');
+});
+
 test('/me with no identity leads to the visitor’s page', async ({ page }) => {
   await page.goto(`${SITE}/me`);
   await page.waitForURL(`${SITE}/`);
@@ -79,6 +99,13 @@ test('a page opened on its own, with no app behind it, asks to be opened from an
 test('the server sends the headers of _headers: nothing can frame any page, and /connect keeps its opener', async ({
   request,
 }) => {
+  // Every spelling of every page has a policy, and an address with no page is no page.
+  for (const page of ['connect', 'create', 'restore', 'link', 'd', 'me', 'o', 'how-it-works'])
+    for (const spelling of [page, `${page}/`, `${page}/index.html`]) {
+      const got = await request.get(`${SITE}/${spelling}`, { maxRedirects: 0 });
+      expect(got.headers()['content-security-policy'], spelling).toContain("frame-ancestors 'none'");
+    }
+  expect((await request.get(`${SITE}/nothing-here`)).status()).toBe(404);
   const other = await request.get(`${SITE}/o`);
   expect(other.headers()['x-frame-options']).toBe('DENY');
   expect(other.headers()['content-security-policy']).toContain("frame-ancestors 'none'");

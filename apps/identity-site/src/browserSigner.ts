@@ -2,10 +2,12 @@ import { signedStatement, statementBytes } from '@coasys/identity-wasm';
 
 import { type BrowserKeyVault, type LinkedKey, linkStatus, sign } from './browserKey';
 import { NeedsLink, type WebSigner } from './frame';
+import { hostUrl } from './hostUrl';
 import type { MasterVault } from './masterVault';
+import { Refused } from './request';
 import { type ExecutorFactory, renewStatement, type SignedStatement, type Statement } from './session';
 import type { StoreClient } from './store';
-import { hostUrl, isNotKnown, signInAt } from './webSigner';
+import { isNotKnown, signInAt } from './webSigner';
 
 export interface BrowserSignerDeps {
   vault: BrowserKeyVault;
@@ -51,7 +53,10 @@ export function browserSigner(deps: BrowserSignerDeps): WebSigner {
         );
       } catch (failure) {
         if (!isNotKnown(failure)) throw failure;
-        throw new Error('This host does not know you yet. Sign in to it once on your phone, then try again here.');
+        throw new Refused(
+          'host-unknown',
+          'This host does not know you yet. Sign in to it once on your phone, then try again here.',
+        );
       }
     },
     async renew(ask) {

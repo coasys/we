@@ -6,10 +6,11 @@ import { tellRemoved } from './erase';
 import { holds } from './holder';
 import { Stage } from './look/parts';
 import { followRemoval, kept, record, store, words } from './page';
+import { type AppEntry, nameOf } from './registry';
 import { runMePage } from './screens/me';
 import { resumeChange } from './screens/resume';
 
-declare const __ENDPOINTS__: { apps: Record<string, string> };
+declare const __ENDPOINTS__: { apps: Record<string, AppEntry> };
 
 // A page the browser kept from before (the Back button) may be older than what the person just did.
 addEventListener('pageshow', (event) => event.persisted && location.reload());
@@ -33,6 +34,6 @@ else {
     // A page that came straight to the removal has not looked for an unfinished key change yet.
     onKeep: removing ? () => location.reload() : undefined,
     onRemoved: tellRemoved,
-    apps: __ENDPOINTS__.apps,
+    apps: Object.fromEntries(Object.entries(__ENDPOINTS__.apps).map(([origin, entry]) => [origin, nameOf(entry)])),
   });
 }

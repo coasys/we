@@ -104,6 +104,7 @@ export function field(
   if (input instanceof HTMLInputElement) input.type = options.type ?? 'text';
   input.setAttribute('autocomplete', options.autocomplete ?? 'off');
   input.setAttribute('autocapitalize', 'none');
+  input.setAttribute('autocorrect', 'off');
   input.spellcheck = false;
   if (options.inputMode) input.inputMode = options.inputMode;
   if (options.code) input.className = 'code';

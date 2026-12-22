@@ -17,11 +17,12 @@ import type { Executor } from './session.ts';
 import { masterSigner } from './webSigner.ts';
 
 const ask = (host: string): LoginAsk => ({
-  request: { codeChallenge: 'pkce', app: { appId: 'we', name: 'Coasys' } } as never,
-  app: { origin: 'https://coasys.app', name: 'Coasys' },
+  request: { codeChallenge: 'pkce', app: { appId: 'we' } } as never,
+  app: { origin: 'https://coasys.app', name: 'Coasys', callbacks: ['https://coasys.app/'] },
   origin: 'https://coasys.app',
   capabilities: [],
   host,
+  mayAdd: true,
   screen: new Screen(new Stage(document.createElement('div'))),
   nowSeconds: 1_700_000_000,
 });

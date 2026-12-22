@@ -3,10 +3,11 @@ import { liveKeys } from './browsers';
 import { ENDED } from './browserSigner';
 import { NeedsLink } from './frame';
 import type { AddedHost } from './hostJoin';
+import { hostUrl } from './hostUrl';
 import { type Listed, type NoList, type PhoneRecord, readAsLinked, RecordClosed, type RecordVault } from './record';
 import type { HostInfo } from './session';
 import type { StoreClient } from './store';
-import { type HostKeeper, hostUrl } from './webSigner';
+import type { HostKeeper } from './webSigner';
 
 /** One of the person's hosts, as the sign-in window offers it. */
 export interface HostOption {
@@ -130,11 +131,10 @@ export class PhoneHosts implements HostKeeper {
 
   /**
    * A host that knew the person before their list did. Nothing at a host says which key of the log is its
-   * own, so this names a key only when just one is without a name; `/browsers` asks for the others.
+   * own, so this names a key only when just one is without a name; `/me` asks for the others.
    */
   async signedIn(address: string, info: () => Promise<HostInfo>): Promise<void> {
     try {
-      // An app that names its host asks for no list, so this may be the visit's first look at it.
       const listed = await within(SAVE_WAIT_MS, this.latest ?? this.sync());
       if (!listed.unlisted.length || listed.hosts.some((host) => hostUrl(host.url) === address)) return;
       const scid = await this.scid();

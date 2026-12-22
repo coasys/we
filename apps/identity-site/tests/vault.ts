@@ -1,5 +1,5 @@
 import type { BrowserKeyVault, LinkedKey } from '../src/browserKey.ts';
-import type { MasterVault, SealedMaster, SealedNext } from '../src/masterVault.ts';
+import { type MasterVault, sameSeal, type SealedMaster, type SealedNext } from '../src/masterVault.ts';
 import type { RecordState } from '../src/record.ts';
 
 interface Tx<T> {
@@ -64,13 +64,16 @@ export function memoryMasterVault(initial?: SealedMaster) {
             next = undefined;
           },
           saveNext: async (sealed) => void (next = sealed),
-          keepNext: async () => {
-            if (!next) return;
+          keepNext: async (settled) => {
+            if (!next || !sameSeal(next, settled)) return false;
             const { pending: _done, ...sealed } = next;
             await tx.save(sealed);
             next = undefined;
+            return true;
           },
-          dropNext: async () => void (next = undefined),
+          dropNext: async (refused) => {
+            if (next && sameSeal(next, refused)) next = undefined;
+          },
           clear: async () => {
             await tx.clear();
             next = undefined;

@@ -17,7 +17,7 @@ import type { CaptchaAnswer, CaptchaBox } from '../captcha.ts';
 import { PhoneHosts } from '../hosts.ts';
 import { checkFile } from '../keyLog.ts';
 import { Stage } from '../look/parts.ts';
-import { sealMaster, withMaster } from '../masterVault.ts';
+import { sealMaster, sealNext, withMaster } from '../masterVault.ts';
 import type { PhoneRecord } from '../record.ts';
 import { finishChange, Words } from '../rotation.ts';
 import { StoreClient } from '../store.ts';
@@ -137,8 +137,9 @@ describe('the create page', () => {
     await w.page.sees('This address belongs to another ID');
     expect(w.shown()).toEqual([]);
     expect(w.net.calls).toEqual([]);
-    expect([...w.root.querySelectorAll('a')].map((a) => [a.textContent, a.getAttribute('href')])).toEqual([
-      ['I already have an ID', '/restore'],
+    expect([...w.root.querySelectorAll('button')].map((b) => b.textContent)).toEqual([
+      'I already have an ID',
+      'Use another address',
     ]);
     await w.page.press('Use another address');
     await w.page.sees('One email address, one Coasys ID.');
@@ -245,6 +246,38 @@ describe('the create page', () => {
     expect(w.kept.saved()).toBeDefined();
   });
 
+  it.each([
+    ['"I already have an ID"', async (page: ReturnType<typeof person>) => page.press('I already have an ID')],
+    ['leaving the page', async () => void window.dispatchEvent(new Event('pagehide'))],
+  ] as const)('wipes the new key and its words on %s', async (_name, leave) => {
+    const onRestore = vi.fn();
+    const w = await start({ onRestore });
+    const fill = vi.spyOn(Uint8Array.prototype, 'fill');
+    await leave(w.page);
+    const zeroed = fill.mock.contexts
+      .filter((_, i) => fill.mock.calls[i][0] === 0)
+      .map((bytes) => (bytes as Uint8Array).length);
+    fill.mockRestore();
+    // The 16 bytes behind the words, and the 32 of the key.
+    expect(zeroed).toEqual(expect.arrayContaining([16, 32]));
+  });
+
+  it('seals nothing that was wiped when the page was left during the publish', async () => {
+    const w = await start();
+    await w.toCode();
+    await w.page.sees('Write these');
+    const words = w.shown();
+    const append = w.net.store.appendEvents.bind(w.net.store);
+    vi.spyOn(w.net.store, 'appendEvents').mockImplementation(async (...args) => {
+      window.dispatchEvent(new Event('pagehide'));
+      await append(...args);
+    });
+    await w.page.press('I wrote them down');
+    await w.tap(words);
+    await w.page.sees('Your ID exists, but not here');
+    expect(w.kept.saved()).toBeUndefined();
+  });
+
   it('leads back to the app that sent the person', async () => {
     const go = vi.fn();
     const w = await start({ goOn: { text: 'Go on to Coasys', go } });
@@ -302,11 +335,12 @@ async function twoPhones() {
       executor: () => garden.executor,
       hosts: new PhoneHosts(phone.record, net.store, async () => old.scid),
     }).login({
-      request: { codeChallenge: 'pkce', app: { appId: 'we', name: 'Coasys' } } as never,
-      app: { origin: 'https://coasys.app', name: 'Coasys' },
+      request: { codeChallenge: 'pkce', app: { appId: 'we' } } as never,
+      app: { origin: 'https://coasys.app', name: 'Coasys', callbacks: ['https://coasys.app/'] },
       origin: 'https://coasys.app',
       capabilities: [],
       host: 'garden.example',
+      mayAdd: true,
       screen: new Screen(new Stage(document.createElement('div'))),
       nowSeconds: 1_700_000_000,
     });
@@ -483,6 +517,22 @@ describe('the restore page', () => {
     // One key further than the first try: the store has noted a fork for that one.
     expect(fresh.saved()).toMatchObject({ index: 2 });
     expect((await liveKeys(net.store, old.scid)).map((k) => k.id)).toEqual(['d3']);
+  });
+
+  it('keeps the change that settled and no other, when a second tab has sealed a newer one', async () => {
+    const { old } = await twoPhones();
+    const seal = (index: number) =>
+      sealNext(old.vault, old.scid, { index, secret: new Uint8Array(32).fill(index) }, { events: [index] });
+    await seal(1);
+    const settled = (await old.vault.next())!;
+    await seal(1);
+    expect(await old.vault.exclusive((tx) => tx.keepNext(settled))).toBe(false);
+    await old.vault.exclusive((tx) => tx.dropNext(settled));
+    expect((await old.vault.load())!.index).toBe(0);
+    const newer = (await old.vault.next())!;
+    expect(newer.wrapped.iv).not.toEqual(settled.wrapped.iv);
+    expect(await old.vault.exclusive((tx) => tx.keepNext(newer))).toBe(true);
+    expect((await old.vault.load())!.index).toBe(1);
   });
 
   it('leaves nothing waiting when the store refuses the change for good', async () => {

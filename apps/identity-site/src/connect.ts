@@ -12,15 +12,15 @@ import { Stage } from './look/parts';
 import { indexedDbMasterVault } from './masterVault';
 import { createOn, followRemoval, linkOn, record, restoreOn, store, words } from './page';
 import { indexedDbRecordVault } from './record';
-import { type RegisteredApp, staticRegistry } from './registry';
+import { type AppEntry, type RegisteredApp, staticRegistry } from './registry';
 import { arrive } from './screens/arrive';
 import { Screen } from './screens/connect';
 import { resumeChange } from './screens/resume';
 import { ad4mExecutor } from './session';
-import { lastHost, rememberHost, usedHosts } from './usedHosts';
+import { approvedHosts, lastHost, rememberHost, usedHosts } from './usedHosts';
 import { masterSigner } from './webSigner';
 
-declare const __ENDPOINTS__: { apps: Record<string, string> };
+declare const __ENDPOINTS__: { apps: Record<string, AppEntry> };
 
 const stage = Stage.ofPage();
 const screen = new Screen(stage);
@@ -80,6 +80,7 @@ const deps = {
     await followRemoval(removed);
   },
   lastHost: lastHost(window.localStorage),
+  approved: approvedHosts(window.localStorage),
 };
 const redirect = window.opener ? undefined : requestFromQuery(window.location.search);
 const nobody = () => screen.message('Open this from an app', 'Go back to the app and start there.');

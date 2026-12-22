@@ -27,6 +27,37 @@ export function rememberHost(storage: Storage | undefined, address: string, now 
   }
 }
 
+const APPROVED = 'coasys-approved-hosts';
+
+/** The hosts the person signed in to for an app in this browser, by the app's origin: only for them is a renewal signed. */
+export function approvedHosts(storage: Storage | undefined) {
+  const read = (): Record<string, string[]> => {
+    try {
+      const kept: unknown = JSON.parse(storage?.getItem(APPROVED) ?? '{}');
+      return kept && typeof kept === 'object' ? (kept as Record<string, string[]>) : {};
+    } catch {
+      return {};
+    }
+  };
+  const of = (all: Record<string, string[]>, origin: string): string[] => {
+    const hosts = Object.hasOwn(all, origin) ? all[origin] : [];
+    return Array.isArray(hosts) ? hosts : [];
+  };
+  return {
+    has: (origin: string, host: string): boolean => of(read(), origin).includes(host),
+    add: (origin: string, host: string): void => {
+      const all = read();
+      const hosts = [host, ...of(all, origin).filter((other) => other !== host)].slice(0, MOST);
+      try {
+        storage?.setItem(APPROVED, JSON.stringify({ ...all, [origin]: hosts }));
+      } catch {
+        // The app then asks the person to sign in again.
+      }
+    },
+  };
+}
+
 export function forgetHosts(storage: Storage | undefined): void {
   storage?.removeItem(KEY);
+  storage?.removeItem(APPROVED);
 }

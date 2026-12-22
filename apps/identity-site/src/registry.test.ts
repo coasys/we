@@ -6,7 +6,16 @@ describe('staticRegistry', () => {
   const registry = staticRegistry({ 'https://dev.coasys.app': 'Coasys' });
 
   it("knows an app by its exact origin and says the build's name for it", () => {
-    expect(registry('https://dev.coasys.app')).toEqual({ origin: 'https://dev.coasys.app', name: 'Coasys' });
+    expect(registry('https://dev.coasys.app')).toEqual({
+      origin: 'https://dev.coasys.app',
+      name: 'Coasys',
+      callbacks: ['https://dev.coasys.app/'],
+    });
+  });
+
+  it('makes whole addresses on the app’s own origin of the paths an answer may go to', () => {
+    const listed = staticRegistry({ 'https://a.test': { name: 'A', callbacks: ['/signed-in', '/'] } });
+    expect(listed('https://a.test')?.callbacks).toEqual(['https://a.test/signed-in', 'https://a.test/']);
   });
 
   it('knows no other origin: not a sibling host, a port, a scheme or a lookalike suffix', () => {

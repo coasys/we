@@ -9,7 +9,15 @@ import {
 } from '@coasys/identity-wasm';
 
 import { within } from './hosts';
-import { type MasterKey, type MasterVault, sealMaster, sealNext, unsealed, withMaster } from './masterVault';
+import {
+  type MasterKey,
+  type MasterVault,
+  type SealedNext,
+  sealMaster,
+  sealNext,
+  unsealed,
+  withMaster,
+} from './masterVault';
 import type { HostKind, Listed, PhoneRecord, RecordVault } from './record';
 import { type StoreClient, StoreRefused } from './store';
 import { ready } from './wasm';
@@ -252,24 +260,25 @@ export async function finishChange(deps: Pick<WordsDeps, 'vault' | 'state' | 'st
       continue;
     }
     if (end.state === 'done') {
-      await vault.exclusive((tx) => tx.keepNext());
-      return 'done';
+      // Another tab may have sealed a newer change since `next` was read: then that one is to be finished.
+      if (await vault.exclusive((tx) => tx.keepNext(next))) return 'done';
+      return finishChange(deps);
     }
     if (end.state === 'again') return 'again';
-    await publish(deps, next.scid, end.events);
+    await publish(deps, next, end.events);
   }
   throw new Error('The identity store did not confirm the change yet.');
 }
 
 /** One try to publish. Only a refusal for good (400) is a failure here; the log says what became of the rest. */
-async function publish(deps: Pick<WordsDeps, 'vault' | 'store'>, scid: string, events: unknown[]): Promise<void> {
+async function publish(deps: Pick<WordsDeps, 'vault' | 'store'>, next: SealedNext, events: unknown[]): Promise<void> {
   try {
-    await within(PUBLISH_MS, deps.store.appendEvents(scid, events));
+    await within(PUBLISH_MS, deps.store.appendEvents(next.scid, events));
   } catch (failure) {
     if (!(failure instanceof StoreRefused) || failure.status !== 400) return;
     // The change of the key alone still fits in a full log, and stops the devices without a `revoke`.
-    if (failure.error === 'log-too-large' && events.length > 1) return publish(deps, scid, events.slice(0, 1));
-    await deps.vault.exclusive((tx) => tx.dropNext());
+    if (failure.error === 'log-too-large' && events.length > 1) return publish(deps, next, events.slice(0, 1));
+    await deps.vault.exclusive((tx) => tx.dropNext(next));
     throw new ChangeRefused(failure.error || String(failure.status));
   }
 }

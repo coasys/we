@@ -5,15 +5,13 @@ import './look/flow.css';
 import { actions, linkTo, paragraph, Stage } from './look/parts';
 
 /**
- * `/o`: an offer link. The page hands the whole link to the Coasys app through `coasys://link` and
- * shows, posts and stores nothing of it.
+ * `/o`: an offer link. The page hands its fragment to the Coasys app through `coasys://link` and
+ * shows, posts and stores nothing of it. An offer is in the fragment only, which no server gets; a query is dropped.
  */
-export function appLink(search: string, hash: string): string {
-  return `coasys://link${search}${hash}`;
-}
+export const appLink = (hash: string): string => `coasys://link${hash}`;
 
 if (typeof document !== 'undefined' && document.getElementById('app')) {
-  location.replace(appLink(location.search, location.hash));
+  location.replace(appLink(location.hash));
   Stage.ofPage().show(
     'Opening the Coasys app',
     paragraph('Nothing happened? This link needs the Coasys app on this device.'),

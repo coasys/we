@@ -438,6 +438,11 @@ button.item:hover strong {
   background: #fff;
 }
 
+.address.host {
+  font-size: 20px;
+  font-weight: 600;
+}
+
 .address,
 .identity {
   font-family: var(--mono);

@@ -95,13 +95,13 @@ test('a person who wants a new ID where there is one gets to it, or to its remov
   await expect(page.getByRole('heading', { name: 'You already have an ID here' })).toBeVisible();
   await shot(page, '09-create-already-here');
   await page.getByRole('link', { name: 'Open it' }).click();
-  await page.waitForURL(`${SITE}/me`);
+  await page.waitForURL(`${SITE}/me/`);
   scid = (await page.locator('.identity').textContent({ timeout: 20_000 }))!.replaceAll(' ', '');
   await page.goto(`${SITE}/create`);
   await page.getByRole('link', { name: 'Use a different ID' }).click();
   await expect(page.getByRole('heading', { name: 'Remove this ID from this phone?' })).toBeVisible();
   // The address does not stay on the removal: a reload shows the page.
-  expect(page.url()).toBe(`${SITE}/me`);
+  expect(page.url()).toBe(`${SITE}/me/`);
   await page.getByRole('button', { name: 'Keep it' }).click();
   await expect(page.getByRole('heading', { name: 'These count as you' })).toBeVisible({ timeout: 20_000 });
   await page.close();

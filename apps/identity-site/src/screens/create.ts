@@ -8,6 +8,7 @@ import {
   actions,
   bold,
   button,
+  type ButtonKind,
   field,
   form,
   linkTo,
@@ -90,6 +91,29 @@ export async function runCreate(deps: CreateDeps): Promise<void> {
   };
   /** The person's paper is right: from here on the words are gone from the page. */
   let written = false;
+  /** The person left, or got another ID: nothing of this one is kept, and nothing of it may be sealed. */
+  let over = false;
+  const wipe = (): void => {
+    over = true;
+    made.entropy.fill(0);
+    log.master.secret.fill(0);
+    words.fill('');
+    window.removeEventListener('pagehide', wipe);
+  };
+  // A page the browser keeps for the Back button starts again.
+  window.addEventListener('pagehide', wipe);
+  window.addEventListener('pageshow', (event) => over && event.persisted && window.location.reload());
+  /** Every way to `/restore` from here. */
+  const toRestore = (text: string, kind: ButtonKind): HTMLElement =>
+    button(
+      text,
+      () => {
+        wipe();
+        if (deps.onRestore) deps.onRestore();
+        else window.location.assign('/restore');
+      },
+      kind,
+    );
 
   /** Every way to a code mail leads here: each mail takes a new captcha. */
   const showEmail = (error?: string, typed = '', note?: string): void => {
@@ -116,15 +140,7 @@ export async function runCreate(deps: CreateDeps): Promise<void> {
       ...(note ? [why(note)] : []),
       ...(error ? [problem(error)] : []),
       form('Send me a code', send, email.label, human.element),
-      ...(written
-        ? []
-        : [
-            actions(
-              deps.onRestore
-                ? button('I already have an ID', deps.onRestore, 'txt')
-                : linkTo('I already have an ID', '/restore', 'txt'),
-            ),
-          ]),
+      ...(written ? [] : [actions(toRestore('I already have an ID', 'txt'))]),
     );
     if (error) email.input.focus();
   };
@@ -171,9 +187,7 @@ export async function runCreate(deps: CreateDeps): Promise<void> {
       step(1, 3, 'email'),
       paragraph(bold(address), ' already has its one Coasys ID.'),
       actions(
-        deps.onRestore
-          ? button('I already have an ID', deps.onRestore, 'main')
-          : linkTo('I already have an ID', '/restore', 'main'),
+        toRestore('I already have an ID', 'main'),
         button('Use another address', () => showEmail()),
       ),
     );
@@ -237,7 +251,7 @@ export async function runCreate(deps: CreateDeps): Promise<void> {
 
   const publish = async (token: string): Promise<void> => {
     // Another tab may have got one meanwhile: a second ID could not be kept here.
-    if (await already()) return;
+    if (await already()) return wipe();
     stage.wait('Creating your ID');
     try {
       await store.appendEvents(log.scid, log.events, token);
@@ -254,6 +268,7 @@ export async function runCreate(deps: CreateDeps): Promise<void> {
       return;
     }
     try {
+      if (over) throw new Error('the page was left');
       await sealMaster(vault, log.scid, log.master);
     } catch {
       stage.show(
@@ -263,6 +278,7 @@ export async function runCreate(deps: CreateDeps): Promise<void> {
       );
       return;
     }
+    window.removeEventListener('pagehide', wipe);
     // The identity stands without the list. What fails here is done on the next visit.
     const listed = await within(LIST_WAIT_MS, record.begin(recovery)).then(
       () => true,
