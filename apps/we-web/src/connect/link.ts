@@ -5,21 +5,32 @@ import { type BrowserKey, type KeyVault, withEnc } from './browserKey';
 import type { OfferTicket, StoreClient } from './store';
 import { ready } from './wasm';
 
-const OFFER_LIFE_SECONDS = 300;
+/** How long a link code is good for, from when it is shown. */
+export const OFFER_LIFE_SECONDS = 300;
 /** One long poll of the store: the store refuses a `wait` over 8 s (`MAX_WAIT_S` in ad4m's identity-store). */
 export const POLL_SECONDS = 8;
 
-/** The device string the holder opens or scans: this browser's public keys, its nonce, and the store to write to. */
-export async function deviceLink(key: BrowserKey, store: string, hint: string, nowSeconds: number): Promise<string> {
+/**
+ * The device string the holder opens or scans: this browser's public keys, its nonce, the store to
+ * write to, and `expiresAt` (Unix seconds), the end of the code.
+ */
+export async function deviceLink(key: BrowserKey, store: string, hint: string, expiresAt: number): Promise<string> {
   await ready();
-  return deviceString(
-    key.signMultikey,
-    key.encMultikey,
-    key.r,
-    nowSeconds + OFFER_LIFE_SECONDS,
-    hint.slice(0, 64),
-    store,
-  );
+  return deviceString(key.signMultikey, key.encMultikey, key.r, expiresAt, hint.slice(0, 64), store);
+}
+
+/**
+ * Whether the identity's log, replayed now, still lists `key` under its key id and has not revoked
+ * it. A browser the person removed on another device is not linked any more, and must link a new key.
+ */
+export async function stillLinked(store: StoreClient, key: BrowserKey): Promise<boolean> {
+  if (!key.scid || !key.keyId) return false;
+  const chain = await store.log(key.scid);
+  try {
+    return chain.deviceKeyId(key.signMultikey) === key.keyId;
+  } finally {
+    chain.free();
+  }
 }
 
 export function qrSvg(text: string): string {
@@ -37,7 +48,24 @@ export interface LinkRun {
   now: () => number;
   /** Called with the match code once the offer is claimed; the person compares it on the holder. */
   onMatch: (code: string) => void;
+  /** The end of the code shown, in Unix seconds (`deviceLink`'s `expiresAt`). */
+  expiresAt: number;
   signal: AbortSignal;
+}
+
+const cancelled = () => new Error('Linking was cancelled');
+const expired = () => new Error('The code expired. Try again.');
+
+/** Stops the link when the person cancelled or the code ran out. */
+function check(run: LinkRun): void {
+  if (run.signal.aborted) throw cancelled();
+  if (run.now() >= run.expiresAt * 1000) throw expired();
+}
+
+/** A store call failed: say why the link stopped, if that is why, else let the call's error go up. */
+function stop(run: LinkRun, failure: unknown): never {
+  check(run);
+  throw failure;
 }
 
 /**
@@ -75,8 +103,10 @@ async function ticketIn(run: LinkRun, address: string, sealed: string): Promise<
 export async function runLink(run: LinkRun): Promise<BrowserKey> {
   const { key, store, signal } = run;
   const address = await store.address(key);
-  while (!signal.aborted) {
-    for (const message of await store.readInbox(key, POLL_SECONDS)) {
+  for (;;) {
+    check(run);
+    const messages = await store.readInbox(key, POLL_SECONDS, signal).catch((failure: unknown) => stop(run, failure));
+    for (const message of messages) {
       const ticket = await ticketIn(run, address, message.sealed);
       await store.ackInbox(key, message.id);
       if (!ticket) continue;
@@ -85,16 +115,17 @@ export async function runLink(run: LinkRun): Promise<BrowserKey> {
       return finish(run, ticket);
     }
   }
-  throw new Error('Linking was cancelled');
 }
 
 async function finish(run: LinkRun, ticket: OfferTicket): Promise<BrowserKey> {
   const { key, store, signal } = run;
   for (;;) {
-    if (signal.aborted) throw new Error('Linking was cancelled');
-    const state = await store.offerState(ticket.scid, ticket.offerId, key.signMultikey, POLL_SECONDS);
+    check(run);
+    const state = await store
+      .offerState(ticket.scid, ticket.offerId, key.signMultikey, POLL_SECONDS, signal)
+      .catch((failure: unknown) => stop(run, failure));
     if (state?.state === 'spent') break;
-    if (!state || state.state === 'expired') throw new Error('The code expired. Try again.');
+    if (!state || state.state === 'expired') throw expired();
   }
   const chain = await store.log(ticket.scid);
   const keyId = chain.deviceKeyId(key.signMultikey);

@@ -117,6 +117,8 @@ export class FakeStore {
    * appends the browser's key first and seals the record to it afterwards.
    */
   recordLag = 0;
+  /** How long an empty inbox read waits before it answers, as the store's long poll does. */
+  pollMs = 100;
   private readonly browserCache = new Map<string, unknown>();
 
   readonly base: string;
@@ -190,7 +192,16 @@ export class FakeStore {
         if (id === 'm1') this.inbox = undefined;
         return json({});
       }
-      if (!this.inbox) await new Promise((r) => setTimeout(r, 100));
+      if (!this.inbox) {
+        // Like `fetch`, an aborted signal ends the wait at once.
+        await new Promise<void>((resolve, reject) => {
+          const timer = setTimeout(resolve, this.pollMs);
+          init?.signal?.addEventListener('abort', () => {
+            clearTimeout(timer);
+            reject(new DOMException('The operation was aborted.', 'AbortError'));
+          });
+        });
+      }
       return json(this.inbox ? [{ id: 'm1', sealed: this.inbox }] : []);
     }
     if (path.endsWith('/claim') && request.method === 'POST') {

@@ -12,7 +12,7 @@ import weSeed from '@we/seed-file';
 
 import { ConnectStopped } from '../platform/webBaseHost';
 import { type BrowserKey, currentKey, indexedDbVault, keysSupported, makeKey } from './browserKey';
-import { deviceLink, runLink } from './link';
+import { deviceLink, OFFER_LIFE_SECONDS, runLink, stillLinked } from './link';
 import { type ConnectPrompts, createConnectPrompts } from './prompts';
 import { pickerList } from './record';
 import { createBrowserSigner } from './signer';
@@ -73,13 +73,22 @@ export function createConnectConnector(deps: ConnectConnectorDeps): BackendConne
   const store = new StoreClient(deps.config.store, deps.config.storeKey);
   const vault = indexedDbVault;
 
-  /** The key of this browser once it is linked to an identity: made and linked now if it is not yet. */
+  /**
+   * The key of this browser once it is linked to an identity: made and linked now if it is not yet.
+   * A linked key that the identity's log no longer lists (the person removed this browser) is
+   * dropped, and a new key is linked in its place.
+   */
   async function linkedKey(prompts: ConnectPrompts, linking: AbortController): Promise<BrowserKey> {
-    const kept = await currentKey(vault);
-    if (kept?.scid && kept.keyId) return kept;
+    let kept = await currentKey(vault);
+    if (kept?.scid && kept.keyId) {
+      if (await stillLinked(store, kept)) return kept;
+      await vault.clear();
+      kept = undefined;
+    }
     const key = kept ?? (await makeKey());
     const cancel = () => linking.abort();
-    prompts.offer(await deviceLink(key, store.base, browserHint(), Math.floor(Date.now() / 1000)), cancel);
+    const expiresAt = Math.floor(Date.now() / 1000) + OFFER_LIFE_SECONDS;
+    prompts.offer(await deviceLink(key, store.base, browserHint(), expiresAt), cancel);
     return runLink({
       key,
       store,
@@ -87,6 +96,7 @@ export function createConnectConnector(deps: ConnectConnectorDeps): BackendConne
       hint: browserHint(),
       now: Date.now,
       onMatch: (code) => prompts.match(code, cancel),
+      expiresAt,
       signal: linking.signal,
     });
   }

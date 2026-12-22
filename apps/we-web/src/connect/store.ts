@@ -73,7 +73,13 @@ export class StoreClient {
   }
 
   /** A pre-join inbox call: the path, signed by this browser's key under the `PreInboxAuth` the WASM defines. */
-  private async preInbox(key: BrowserKey, method: 'GET' | 'DELETE', path: string, query = ''): Promise<Response> {
+  private async preInbox(
+    key: BrowserKey,
+    method: 'GET' | 'DELETE',
+    path: string,
+    query = '',
+    signal?: AbortSignal,
+  ): Promise<Response> {
     await ready();
     const auth = {
       address: preInboxAddress(key.signMultikey, key.r),
@@ -85,7 +91,7 @@ export class StoreClient {
       expires: this.expires(),
     };
     const header = preInboxHeader(auth, await sign(key, preInboxBytes(auth)));
-    return this.http(`${this.base}${path}${query}`, { method, headers: { 'X-Coasys-Inbox': header } });
+    return this.http(`${this.base}${path}${query}`, { method, headers: { 'X-Coasys-Inbox': header }, signal });
   }
 
   /** The address of this browser's pre-join inbox. */
@@ -94,13 +100,14 @@ export class StoreClient {
     return preInboxAddress(key.signMultikey, key.r);
   }
 
-  /** Waits up to `waitSeconds` for a message in the pre-join inbox of `key`. */
-  async readInbox(key: BrowserKey, waitSeconds: number): Promise<InboxMessage[]> {
+  /** Waits up to `waitSeconds` for a message in the pre-join inbox of `key`; `signal` ends the wait at once. */
+  async readInbox(key: BrowserKey, waitSeconds: number, signal: AbortSignal): Promise<InboxMessage[]> {
     const response = await this.preInbox(
       key,
       'GET',
       `/v1/inbox/pre/${await this.address(key)}`,
       `?wait=${waitSeconds}`,
+      signal,
     );
     return (await json<InboxMessage[]>(response)) ?? [];
   }
@@ -127,10 +134,12 @@ export class StoreClient {
     offerId: string,
     deviceKey: string,
     waitSeconds: number,
+    signal: AbortSignal,
   ): Promise<{ state: string } | undefined> {
     return json(
       await this.http(
         `${this.base}/v1/offers/${seg(scid)}/${seg(offerId)}/state?key=${encodeURIComponent(deviceKey)}&wait=${waitSeconds}`,
+        { signal },
       ),
     );
   }

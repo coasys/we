@@ -5,6 +5,11 @@ const created = vi.hoisted(() => ({
   connect: [] as { appId: string; capabilities: unknown; signer?: unknown }[],
   /** When set, the sign-in fails with this error. */
   failWith: undefined as Error | undefined,
+  /** Whether the identity's log still lists the kept key. */
+  stillLinked: true,
+  /** The keys the link flow was run with, and the vault clears. */
+  linked: [] as unknown[],
+  cleared: 0,
 }));
 
 vi.mock('@we/backend-ad4m', async (importActual) => ({
@@ -35,6 +40,21 @@ vi.mock('./browserKey', async (importActual) => ({
   ...(await importActual<typeof import('./browserKey')>()),
   keysSupported: async () => true,
   currentKey: async () => ({ scid: 'scid', keyId: 'k1' }),
+  makeKey: async () => ({ fresh: true }),
+  indexedDbVault: {
+    load: async () => undefined,
+    save: async () => {},
+    clear: async () => void created.cleared++,
+  },
+}));
+vi.mock('./link', async (importActual) => ({
+  ...(await importActual<typeof import('./link')>()),
+  stillLinked: async () => created.stillLinked,
+  deviceLink: async () => 'device-string',
+  runLink: async (run: { key: unknown }) => {
+    created.linked.push(run.key);
+    return { scid: 'scid', keyId: 'k2' };
+  },
 }));
 
 import { ConnectStopped } from '../platform/webBaseHost';
@@ -60,6 +80,21 @@ describe('the Connect connector', () => {
     expect(prompts.offer).not.toHaveBeenCalled();
     expect(prompts.close).toHaveBeenCalled();
     await result.disconnect!();
+  });
+
+  it('links a new key when the identity no longer lists this browser’s key', async () => {
+    created.stillLinked = false;
+    const prompts = { offer: vi.fn(), match: vi.fn(), pick: vi.fn(), close: vi.fn() };
+    const connector = createConnectConnector({
+      config: { store: 'https://store.example', storeKey: 'did:key:z6Mk' },
+      prompts,
+    });
+    await connector.initialize({} as never);
+    // The dead key is dropped, and the person is shown a code for a new one.
+    expect(created.cleared).toBe(1);
+    expect(created.linked).toEqual([{ fresh: true }]);
+    expect(prompts.offer).toHaveBeenCalledWith('device-string', expect.any(Function));
+    created.stillLinked = true;
   });
 
   it('ends a sign-in that fails as stopped, with its reason, so the person is back at the choice', async () => {
