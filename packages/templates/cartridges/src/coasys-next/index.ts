@@ -42,9 +42,26 @@ const coasysNextApp = {
   },
 };
 
+/** What the redesign calls each kind on a card and in a list: the short word, where the class name is long. */
+const LABELS: Record<string, string> = { DiscussionTopic: 'Topic', ActionItem: 'Action' };
+
 const sharedShapes: Cartridge['shapes'] = coasys.shapes.map((shape) => ({
   ...shape,
-  manifest: { ...shape.manifest, namespace: bundleNamespace(coasys.id) },
+  manifest: {
+    ...shape.manifest,
+    namespace: bundleNamespace(coasys.id),
+    entities: Object.fromEntries(
+      Object.entries(shape.manifest.entities).map(([name, entity]) => [
+        name,
+        LABELS[name]
+          ? {
+              ...(entity as Record<string, unknown>),
+              display: { ...((entity as { display?: object }).display ?? {}), label: LABELS[name] },
+            }
+          : entity,
+      ]),
+    ),
+  },
 }));
 
 export const coasysNext: Cartridge = {

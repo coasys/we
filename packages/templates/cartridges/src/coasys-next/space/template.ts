@@ -4,6 +4,7 @@ import { CLOSE_INSPECTOR, INSPECTOR_PANEL } from '../../coasys/space/paths.ts';
 import { coasysSpace } from '../../coasys/space/template.ts';
 import { spaceRoutes } from '../../coasys/space/views.ts';
 import { callNextPage } from './call.ts';
+import { canvasRoute } from './canvas.ts';
 import { feedRoute } from './feed.ts';
 import { sidebar } from './sidebar.ts';
 import { workRoute } from './work.ts';
@@ -49,7 +50,7 @@ function withWorkInspector(node: SchemaNode): SchemaNode {
 /**
  * The Coasys space, redesigned: the same space as `coasysSpace` — the view beside the sidebar, the
  * inspector and WE's space panel taking turns on the right, every page and the call's — with the
- * sidebar the redesign drew and a flow's page that is its board.
+ * sidebar the redesign drew, a flow's page that is its board, and the canvas as the redesign draws it.
  *
  * Built from the old template rather than beside it, so the two Coasys apps draw a space's pages the
  * same way and differ where the redesign does: the left lane, and Work.
@@ -82,9 +83,9 @@ export const coasysNextSpace: TemplateSchema & { id: string } = {
           : panel,
     ),
   },
-  // The redesign's own Feed and Work, in place of the old template's.
-  routes: spaceRoutes.map((route) =>
-    route.path === workRoute.path ? workRoute : route.path === feedRoute.path ? feedRoute : route,
+  // The redesign's own Feed, Work and canvas, in place of the old template's.
+  routes: spaceRoutes.map(
+    (route) => [workRoute, feedRoute, canvasRoute].find((own) => own.path === route.path) ?? route,
   ),
   // The lanes at the redesign's widths.
   children: coasysSpace.children?.map((child) =>

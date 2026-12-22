@@ -7,6 +7,51 @@ const glowComponents = glowTheme.overrides.components as { tree: Record<string, 
 /** Glow's type roles, which the variant sizes to the mock. */
 const glowTypeStyles = glowTheme.overrides.typeStyles as Record<string, Record<string, unknown>>;
 
+/** A half of a two-way switch, in either theme: quiet words, and the raised surface on the one chosen. */
+const SEGMENT = {
+  height: '26px',
+  padding: '0 11px',
+  gap: '6px',
+  fontSize: '12.5px',
+  fontWeight: 600,
+  fill: 'transparent',
+  text: 'textMuted',
+  hover: { fill: 'surfaceHover', text: 'text' },
+  selected: { fill: 'surfaceRaised', text: 'text' },
+};
+
+/** An action with an edge and no fill, in either theme. */
+const BORDERED = {
+  height: '28px',
+  padding: '0 11px',
+  gap: '7px',
+  fontSize: '12.5px',
+  fontWeight: 600,
+  fill: 'transparent',
+  text: 'text',
+  border: 'borderStrong',
+  borderWidth: '1px',
+  hover: { fill: 'surfaceHover' },
+};
+
+/**
+ * A card on a canvas, as the redesign draws one: 13px words on the surface, rounded to seven tenths of
+ * a surface's corner, its kind small, bold and upper case over a bold title, lines 6px apart, no shadow,
+ * and a 1px ring (with the theme's glow) round the one selected.
+ */
+const GRAPH_CARD = {
+  'graph-card': {
+    radius: '15px',
+    padding: '11px 13px',
+    fontSize: '13px',
+    gap: '6px',
+    shadow: 'none',
+    selected: { borderWidth: '1px' },
+  },
+  'graph-card-kind': { fontSize: '11px', fontWeight: 700, letterSpacing: '0.04em', textTransform: 'uppercase' },
+  'graph-card-title': { fontWeight: 700 },
+};
+
 /**
  * Glow as the redesign wears it, to the signed-off mockup's measures:
  *
@@ -144,6 +189,7 @@ export const glowNextTheme: BundleTheme = {
         },
         selected: { fill: 'surfaceRaised', text: 'text', shadow: 'none' },
       },
+      ...GRAPH_CARD,
       button: {
         ...(glowComponents.button as Record<string, unknown>),
         // A small button — a card's Transcript, a composer's Send — at the mock's 28px and 12.5px.
@@ -154,6 +200,10 @@ export const glowNextTheme: BundleTheme = {
         variants: {
           ...((glowComponents.button as { variants?: Record<string, unknown> }).variants ?? {}),
           scrim: { height: '28px', iconSize: '17px' },
+          // A half of a two-way switch (Freeform | Tree): quiet words, and the raised surface on the one chosen.
+          segment: SEGMENT,
+          // An action with an edge and no fill: the canvas's From a call.
+          bordered: BORDERED,
           // The mock's chip: a filter, quiet until it is the one on, which is the words' colour.
           outline: {
             height: '30px',
@@ -172,5 +222,27 @@ export const glowNextTheme: BundleTheme = {
   },
 };
 
-/** Josh's theme, offered beside Glow as in the old app, under this bundle's own id. */
-export const coasysNextTheme = { ...coasysTheme, id: 'coasys-next-theme' };
+const coasysComponents = (coasysTheme.overrides.components ?? {}) as Record<string, Record<string, unknown>>;
+
+/**
+ * Josh's theme, offered beside Glow as in the old app, under this bundle's own id — with the canvas's
+ * switch and its bordered action, which the redesign's canvas names and the old app never drew.
+ */
+export const coasysNextTheme: BundleTheme = {
+  ...coasysTheme,
+  id: 'coasys-next-theme',
+  overrides: {
+    ...coasysTheme.overrides,
+    components: {
+      ...coasysComponents,
+      button: {
+        ...coasysComponents.button,
+        variants: {
+          ...((coasysComponents.button as { variants?: Record<string, unknown> } | undefined)?.variants ?? {}),
+          segment: { ...SEGMENT, height: undefined, padding: undefined, fontSize: undefined },
+          bordered: { ...BORDERED, height: undefined, padding: undefined, fontSize: undefined },
+        },
+      },
+    },
+  },
+};
