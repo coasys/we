@@ -138,9 +138,10 @@ h2 {
 
 .keys li {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: var(--we-space-400);
+  gap: var(--we-space-300) var(--we-space-400);
   padding: var(--we-space-300) 0;
 }
 
@@ -190,10 +191,15 @@ h2 {
 }
 
 /* A name in the list is somebody else's text: it never makes the page wider. */
+h1,
 .choices span,
 .keys li > div:first-child {
   min-width: 0;
   overflow-wrap: anywhere;
+}
+
+.keys li > div:first-child {
+  flex: 1 1 11rem;
 }
 
 button.small {

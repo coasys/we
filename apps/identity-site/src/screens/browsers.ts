@@ -125,26 +125,27 @@ export async function runBrowsersPage(deps: BrowsersPageDeps): Promise<void> {
     return row(edit, remove);
   };
 
-  const address = (device: Device, error?: string): void => {
+  const address = (device: Device, error?: string, typed = { url: device.url, name: device.name }): void => {
     const where = field('Address', { inputMode: 'url' });
-    where.input.value = device.url ?? '';
+    where.input.value = typed.url ?? '';
     const called = field('Name');
     called.input.maxLength = 64;
-    called.input.value = device.name ?? '';
+    called.input.value = typed.name ?? '';
     const save = async (): Promise<void> => {
+      const again = { url: where.input.value, name: called.input.value };
       let url: string;
       try {
         url = hostUrl(where.input.value);
       } catch {
-        address(device, 'That is not a host address. It looks like host.example.');
+        address(device, 'That is not a host address. It looks like host.example.', again);
         return;
       }
       show(root, 'Saving', paragraph('This takes a moment.'));
       const name = shownName(called.input.value) || new URL(url).host;
       try {
-        await record.note(device.sign, { type: 'host', name, kind: 'server', address: url });
+        await record.note(device.sign, { type: 'host', name, kind: device.kind ?? 'server', address: url });
       } catch (failure) {
-        address(device, reasonOf(failure));
+        address(device, reasonOf(failure), again);
         return;
       }
       await list();

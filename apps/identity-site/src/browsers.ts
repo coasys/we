@@ -1,7 +1,7 @@
 import { KelChain, signRevoke, signStoreRequest } from '@coasys/identity-wasm';
 
 import { type MasterVault, withMaster } from './masterVault';
-import { type Listed, shownName } from './record';
+import { type HostKind, type Listed, shownName } from './record';
 import { appendBody, appendPath, type StoreClient } from './store';
 import { ready } from './wasm';
 
@@ -46,6 +46,8 @@ export interface Device extends ListedKey {
   name?: string;
   /** A host's address, checked. */
   url?: string;
+  /** What sort of host it is, where the list says so. */
+  kind?: HostKind;
   /** The list does not say where this host is: the person can. */
   needsAddress: boolean;
   /** This browser itself. */
@@ -67,7 +69,7 @@ export function devicesOf(keys: ListedKey[], listed: Listed | undefined, ownSign
     const name = shownName(host?.name ?? listed?.record.devices[key.id]?.name ?? '') || undefined;
     const needsAddress = !key.browser && !host && !!listed?.unlisted.includes(key.id);
     const group = host ? groups.hosts : key.browser ? groups.browsers : groups.others;
-    group.push({ ...key, name, url: host?.url, needsAddress, own: key.sign === ownSign });
+    group.push({ ...key, name, url: host?.url, kind: host?.kind, needsAddress, own: key.sign === ownSign });
   }
   return groups;
 }

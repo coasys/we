@@ -88,7 +88,7 @@ export interface FrameDeps {
   registry: Registry;
   /** The signer. Absent: the frame checks and shows the request, then answers `denied` (`no-signer`). */
   signer?: WebSigner;
-  /** The person's hosts, to pick from when the app names none. It never throws. Absent: the person types an address. */
+  /** The person's hosts, to pick from when the app names none. It throws only `NeedsLink`. Absent: the person types an address. */
   hosts?: () => Promise<HostList>;
   /** The host to fill in where the person types an address. */
   lastHost?: string;
@@ -160,13 +160,22 @@ export function startFrame(deps: FrameDeps): () => void {
   const post = (origin: string, message: ConnectAnswer | ConnectRenewed | ConnectDenied) =>
     deps.host?.postMessage(message, origin);
 
-  /** The person's click on the consent line, with the host they chose: the signer is asked only after it. */
-  const approved = async (host?: string): Promise<string> => {
-    // Asked also when the app names the host: the page with the master key finishes its list with it.
-    const list = deps.hosts?.();
-    if (host || !list) return new Promise((resolve) => screen.approve(resolve, host, deps.lastHost));
+  /**
+   * The person's click on the consent line, with the host they chose: the signer is asked only after it.
+   * `undefined`: this browser's link is over, and the screen says so. The app is told nothing, because it
+   * closes this window at an answer, before the person has read it.
+   */
+  const approved = async (host?: string): Promise<string | undefined> => {
+    if (host || !deps.hosts) return new Promise((resolve) => screen.approve(resolve, host, deps.lastHost));
     screen.message('Connect your Coasys', 'Looking for your hosts…');
-    const hosts = await list;
+    let hosts: HostList;
+    try {
+      hosts = await deps.hosts();
+    } catch (failure) {
+      if (!(failure instanceof NeedsLink)) throw failure;
+      screen.needsLink(failure.message);
+      return undefined;
+    }
     return new Promise((resolve) => screen.pick(hosts, resolve, deps.lastHost));
   };
 
@@ -179,6 +188,7 @@ export function startFrame(deps: FrameDeps): () => void {
   ): Promise<void> {
     if (!deps.signer) throw new Error('no-signer');
     const host = await approved(request.host);
+    if (host === undefined) return;
     // The person must see what they are agreeing to: a page that covers or hides the frame gets no signature.
     if (visible && !(await visible())) throw new Error('This window is covered or hidden');
     const answer = await deps.signer.login({

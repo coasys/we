@@ -1,5 +1,7 @@
 import { type BrowserKeyVault, linkStatus } from './browserKey';
 import { liveKeys } from './browsers';
+import { ENDED } from './browserSigner';
+import { NeedsLink } from './frame';
 import type { AddedHost } from './hostJoin';
 import { type Listed, type NoList, type PhoneRecord, readAsLinked, RecordClosed, type RecordVault } from './record';
 import type { HostInfo } from './session';
@@ -77,17 +79,18 @@ const failed = (failure: unknown, canAdd: boolean): HostList => ({
   canAdd,
 });
 
-/** The hosts of a linked browser: the record as the phone last sealed it. Never throws. */
+/** The hosts of a linked browser: the record as the phone last sealed it. Throws only `NeedsLink`, for a link that is over. */
 export async function linkedHosts(
   deps: { vault: BrowserKeyVault; state: RecordVault; store: StoreClient },
   used: Record<string, number>,
 ): Promise<HostList> {
   try {
     const status = await linkStatus(deps.vault, deps.store);
-    // An ended link is the signer's to say, with the way back to the link page.
-    if (status.state !== 'linked') return { options: [], why: 'failed', canAdd: false };
+    // Said here: reading the status erases a removed key, so the signer could not tell why any more.
+    if (status.state !== 'linked') throw new NeedsLink(ENDED[status.state]);
     return listOf(await within(LIST_WAIT_MS, readAsLinked(deps, status.key)), used, false);
   } catch (failure) {
+    if (failure instanceof NeedsLink) throw failure;
     return failed(failure, false);
   }
 }
@@ -131,8 +134,8 @@ export class PhoneHosts implements HostKeeper {
    */
   async signedIn(address: string, info: () => Promise<HostInfo>): Promise<void> {
     try {
-      if (!this.latest) return;
-      const listed = await within(SAVE_WAIT_MS, this.latest);
+      // An app that names its host asks for no list, so this may be the visit's first look at it.
+      const listed = await within(SAVE_WAIT_MS, this.latest ?? this.sync());
       if (!listed.unlisted.length || listed.hosts.some((host) => hostUrl(host.url) === address)) return;
       const scid = await this.scid();
       const unnamed = scid

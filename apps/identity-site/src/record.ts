@@ -31,7 +31,7 @@ import { ready } from './wasm';
 export interface RecordHost {
   keyId: string;
   name: string;
-  kind: string;
+  kind: HostKind;
   url: string;
   /** Works only in a browser on the computer that runs the host. */
   loopback: boolean;
@@ -48,7 +48,7 @@ export interface Listed {
   recoverable: boolean;
 }
 
-export type HostKind = 'server' | 'coasys-cloud';
+export type HostKind = 'server' | 'community-host' | 'coasys-cloud' | 'desktop-app';
 /** What the record should say of a key. */
 export type DeviceName =
   { type: 'host'; name: string; kind: HostKind; address: string } | { type: 'browser'; name: string };

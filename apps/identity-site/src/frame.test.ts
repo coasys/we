@@ -4,6 +4,7 @@ import {
   cleanCapabilities,
   describeCapabilities,
   type LoginAsk,
+  NeedsLink,
   requestFromQuery,
   startFrame,
   type WebSigner,
@@ -163,6 +164,17 @@ describe('the Connect frame', () => {
       expect(f.root.querySelector('input')).toBeNull();
       await f.press('Connect');
       expect(f.host()).toBe(HOST);
+    });
+
+    it('sends a browser whose link is over to the link page, and keeps the window open for it', async () => {
+      const s = signer();
+      const f = setup({ signer: s, hosts: () => Promise.reject(new NeedsLink('This browser was removed.')) });
+      f.send(request({ host: undefined }));
+      await f.settle();
+      expect(f.root.querySelector('a[href="/link"]')).not.toBeNull();
+      expect(f.root.textContent).toContain('This browser was removed.');
+      expect(f.answers()).toEqual([]);
+      expect(s.login).not.toHaveBeenCalled();
     });
 
     it('shows the text of a host’s name as text', async () => {

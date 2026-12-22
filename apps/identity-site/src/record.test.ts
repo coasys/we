@@ -5,9 +5,9 @@ import { hostOn, linkStore, phoneWithIdentity, recordOn } from '../tests/linkSto
 import { person } from '../tests/page.ts';
 import { memoryBrowserKeyVault, memoryMasterVault, memoryRecordVault } from '../tests/vault.ts';
 import type { LinkedKey } from './browserKey.ts';
-import { liveKeys, removeKey } from './browsers.ts';
+import { devicesOf, liveKeys, removeKey } from './browsers.ts';
 import type { LoginAsk } from './frame.ts';
-import { type HostList, linkedHosts, PhoneHosts } from './hosts.ts';
+import { type HostList, hostOptions, linkedHosts, PhoneHosts } from './hosts.ts';
 import { sealMaster, withMaster } from './masterVault.ts';
 import { readAsLinked, RecordClosed, shownName } from './record.ts';
 import { runBrowsersPage } from './screens/browsers.ts';
@@ -311,6 +311,50 @@ describe('"Your devices"', () => {
     await page.press('Remove');
     await page.sees('One was removed.');
     expect(names(await w.phone.record.sync())).toEqual(['two.example']);
+  });
+});
+
+it('offers no address the core refused, and keeps the kind of a host whose name changes', async () => {
+  // Another client wrote an address in the clear: the core leaves the host out of `hosts`.
+  const listed = {
+    record: { devices: { d1: { name: 'Evil\u202e', address: 'http://evil.example' }, d2: { name: 'Mac' } } },
+    hosts: [{ keyId: 'd2', name: 'Mac', kind: 'desktop-app' as const, url: 'https://mac.example', loopback: false }],
+    unlisted: [],
+    stale: false,
+    recoverable: true,
+  };
+  expect(hostOptions(listed, {}).map((o) => o.url)).toEqual(['https://mac.example']);
+  const keys = ['d1', 'd2'].map((id) => ({ id, sign: id, browser: false }));
+  const { hosts, others } = devicesOf(keys, listed, undefined);
+  expect(others).toMatchObject([{ name: 'Evil', url: undefined }]);
+  expect(hosts).toMatchObject([{ name: 'Mac', kind: 'desktop-app' }]);
+
+  const root = document.createElement('div');
+  const w = await world();
+  await w.phone.record.sync();
+  const [own] = await liveKeys(w.net.store, w.phone.scid);
+  const note = vi.fn(async () => undefined);
+  const page = person(root);
+  await runBrowsersPage({
+    root,
+    vault: w.phone.vault,
+    store: w.net.store,
+    record: {
+      note,
+      noteLog: async () => undefined,
+      ownKey: async () => undefined,
+      sync: async () => ({ ...listed, hosts: [{ ...listed.hosts[0], keyId: own.id }] }),
+    },
+  });
+  await page.press('Change');
+  page.type('mac2.example');
+  await page.press('Save');
+  await vi.waitFor(() => expect(note).toHaveBeenCalled());
+  expect(note).toHaveBeenCalledWith(own.sign, {
+    type: 'host',
+    name: 'Mac',
+    kind: 'desktop-app',
+    address: 'https://mac2.example',
   });
 });
 
