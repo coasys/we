@@ -158,7 +158,15 @@ function newPilot(base: Fixture): Fixture {
   };
 }
 
-/** The call page: a kind of record the pilot made for what a call settles, which Coasys's own DNA does not have. */
+// ── canvas: the space canvas as the redesign draws it ──────────────────────────────────────────
+
+/** The base sample's own canvas cards, which the pilot's take the place of. */
+const BASE_CANVAS = ['card-brief', 'card-pilot', 'card-venue', 'card-invites'];
+
+/**
+ * A decision: a kind of record the pilot defined for itself, which Coasys's own kinds do not have. The
+ * call page reads one out of a call; the canvas has one on it.
+ */
 const DECISION: FixtureShape = {
   name: 'Decision',
   icon: 'lightbulb',
@@ -174,6 +182,7 @@ const DECISION: FixtureShape = {
         extractable: true,
         properties: {
           title: { type: 'string', predicate: 'conv://decision_title', required: true, identity: true },
+          summary: { type: 'string', predicate: 'conv://decision_summary' },
         },
         relations: {},
       },
@@ -224,6 +233,121 @@ function workBoard(fixtureId: string, ago: (hours: number) => string): FixtureRe
       relations: { node: board },
     },
   ];
+}
+
+/**
+ * A card on the space canvas: `[id, where its centre is, height]`. The canvas opens on its origin at
+ * actual size, 16px in from its top left, so a card's place is the mock's less that inset. The last
+ * four sit past the right edge: on the canvas, and in the Outline, but not on screen.
+ */
+const CANVAS_CARDS: [string, number, number, number][] = [
+  ['pilot-topic-venue', 209, 160.5, 93],
+  ['pilot-decision-riverside', 529, 289.5, 111],
+  ['pilot-action-hall', 849, 200.5, 93],
+  ['pilot-action-av', 489, 480.5, 93],
+  ['pilot-note-entrance', 849, 426, 84],
+  ['pilot-question-halfterm', 1300, 160, 93],
+  ['pilot-note-halfterm', 1300, 300, 84],
+  ['pilot-topic-access', 1560, 160, 93],
+  ['pilot-action-access', 1560, 300, 93],
+];
+
+/**
+ * What led to what, as the Tree and the Outline read the canvas: `[from, to]`. The AV quote came out
+ * of the decision and is wanted for access too, so the Outline lists it under the first and refers
+ * to it under the second.
+ */
+const LED_TO: [string, string][] = [
+  ['pilot-topic-venue', 'pilot-decision-riverside'],
+  ['pilot-decision-riverside', 'pilot-action-hall'],
+  ['pilot-decision-riverside', 'pilot-action-av'],
+  ['pilot-decision-riverside', 'pilot-note-entrance'],
+  ['pilot-topic-venue', 'pilot-question-halfterm'],
+  ['pilot-question-halfterm', 'pilot-note-halfterm'],
+  ['pilot-topic-access', 'pilot-action-access'],
+  ['pilot-topic-access', 'pilot-action-av'],
+];
+
+/** How many agreed with each card, for the Tree's "Most agreed". */
+const AGREED: Record<string, number> = {
+  'pilot-decision-riverside': 5,
+  'pilot-question-halfterm': 2,
+  'pilot-note-entrance': 1,
+};
+
+function pilotCanvas(base: Fixture, voices: string[]): { records: FixtureRecord[]; remove: Set<string> } {
+  const entity = (id: string) =>
+    id.startsWith('pilot-topic-')
+      ? 'DiscussionTopic'
+      : id.startsWith('pilot-action-')
+        ? 'ActionItem'
+        : id.startsWith('pilot-decision-')
+          ? 'Decision'
+          : id.startsWith('pilot-question-')
+            ? 'Question'
+            : 'CollectionBlock';
+  const signals = (id: string) => Array.from({ length: AGREED[id] ?? 0 }, (_, i) => `${id}-agree-${i}`);
+  // The base sample's cards, their placements, the lines between them and who agreed with them.
+  const remove = new Set(
+    (base.records ?? [])
+      .filter(
+        (record) =>
+          BASE_CANVAS.includes(record.id) ||
+          (record.entity === 'Placement' && BASE_CANVAS.includes(String(record.relations?.node))) ||
+          (record.entity === 'Relationship' && BASE_CANVAS.includes(String(record.relations?.source))) ||
+          /^sig-(brief|pilot)-/.test(record.id),
+      )
+      .map((record) => record.id),
+  );
+  const records: FixtureRecord[] = [
+    {
+      entity: 'Decision',
+      id: 'pilot-decision-riverside',
+      fields: { title: 'Riverside hall on the 14th', summary: 'If AV comes in under budget' },
+      relations: { signals: signals('pilot-decision-riverside') },
+      author: devon,
+    },
+    {
+      entity: 'Question',
+      id: 'pilot-question-halfterm',
+      fields: { text: 'Is the 14th too close to half-term?', askedBy: 'Priya' },
+      author: priya,
+    },
+    {
+      entity: 'CollectionBlock',
+      id: 'pilot-note-entrance',
+      fields: { kind: 'card', mode: 'feed', textContent: 'Side entrance is hard to find — signs at the bus stop?' },
+      relations: { signals: signals('pilot-note-entrance') },
+      author: mara,
+    },
+    {
+      entity: 'CollectionBlock',
+      id: 'pilot-note-halfterm',
+      fields: { kind: 'card', mode: 'feed', textContent: 'Half-term starts on the 20th.' },
+      author: priya,
+    },
+    ...Object.keys(AGREED).flatMap((id) =>
+      signals(id).map((signal, i) => ({
+        entity: 'Signal',
+        id: signal,
+        fields: { signalTypeId: 'coasys-next-signal-agree', value: 1 },
+        author: voices[i % voices.length],
+      })),
+    ),
+    ...CANVAS_CARDS.map(([id, x, y, height], i) => ({
+      entity: 'Placement',
+      id: `pilot-pl-${id}`,
+      fields: { nodeType: entity(id), x, y, width: 210, height, rank: i + 1 },
+      relations: { node: id },
+    })),
+    ...LED_TO.map(([from, to], i) => ({
+      entity: 'Relationship',
+      id: `pilot-led-to-${i}`,
+      fields: { relationshipTypeId: 'rel-leads-to', sourceType: entity(from), targetType: entity(to) },
+      relations: { source: from, target: to },
+    })),
+  ];
+  return { records, remove };
 }
 
 /** The Coasys (new) sample (`base`, as the dev server builds it), filled out; `me` is the viewer. */
@@ -403,26 +527,47 @@ export function pilotFixture(base: Fixture, me: string): Fixture {
     };
   });
 
-  const added = [...feedCallRecords, ...topics, ...actions, ...messages, ...review, ...workBoard(base.id, ago)];
-  const records = (base.records ?? []).map((record) =>
-    record.id === ROOT
-      ? {
-          ...record,
-          relations: {
-            ...record.relations,
-            children: [
-              ...((record.relations?.children as string[] | undefined) ?? []),
-              ...calls.map((call) => call.id),
-              'pilot-msg-runsheet',
-              'pilot-msg-riverside',
-            ],
-            // Work: the dietary form was read out of the Feed's talk, for its card's "Feed · Mara".
-            extracted: ['pilot-action-dietary'],
-          },
-          createdAt: ago(24 * 21),
-        }
-      : record,
-  );
+  const canvas = pilotCanvas(base, [me, ...PEOPLE.map((person) => person.did)]);
+  const added = [
+    ...feedCallRecords,
+    ...topics,
+    ...actions,
+    ...messages,
+    ...review,
+    ...workBoard(base.id, ago),
+    ...canvas.records,
+  ];
+  const records = (base.records ?? [])
+    .filter((record) => !canvas.remove.has(record.id))
+    .map((record) =>
+      // The pilot's word for the canvas's one kind of connection, as its Tree reads it.
+      record.id === 'rel-leads-to'
+        ? { ...record, fields: { ...record.fields, name: 'Led to', slug: 'led-to' } }
+        : record.id === 'coasys-canvas'
+          ? { ...record, relations: { ...record.relations, children: CANVAS_CARDS.map(([id]) => `pilot-pl-${id}`) } }
+          : record.id === ROOT
+            ? {
+                ...record,
+                relations: {
+                  ...record.relations,
+                  children: [
+                    ...((record.relations?.children as string[] | undefined) ?? []).filter(
+                      (id) => !canvas.remove.has(id),
+                    ),
+                    // The canvas's notes, filed in the space as a note made on the canvas is.
+                    'pilot-note-entrance',
+                    'pilot-note-halfterm',
+                    ...calls.map((call) => call.id),
+                    'pilot-msg-runsheet',
+                    'pilot-msg-riverside',
+                  ],
+                  // Work: the dietary form was read out of the Feed's talk, for its card's "Feed · Mara".
+                  extracted: ['pilot-action-dietary'],
+                },
+                createdAt: ago(24 * 21),
+              }
+            : record,
+    );
 
   const runs: FixtureRun[] = [
     ...(base.runs ?? []),
@@ -437,18 +582,31 @@ export function pilotFixture(base: Fixture, me: string): Fixture {
       name: 'October pilot',
       description: 'Planning the October pilot with the Riverside team',
       enabledModules: ['call', 'transcribe', 'feed', 'graph', 'live'],
-      // The call page: the colours the pilot gave the kinds a call is read into, as the mock draws them.
-      typeStyles: { ...base.space.typeStyles, DiscussionTopic: 'cyan', Decision: 'purple', ActionItem: 'orange' },
+      // The colours the pilot gave its kinds, as the mock draws them: topics and questions teal,
+      // decisions purple, action items orange.
+      typeStyles: {
+        ...base.space.typeStyles,
+        DiscussionTopic: 'teal',
+        Question: 'teal',
+        Decision: 'purple',
+        ActionItem: 'orange',
+      },
     },
+    // The Decision kind the pilot defined, and the colour each kind's cards are drawn in.
+    shapes: [...(base.shapes ?? []), DECISION],
     agents: PEOPLE,
     modules: [...new Set([...(base.modules ?? []), 'live'])],
-    // Sidebar: three here now, all in the call that is on, Design review, which their presence names
-    // as its record — so the call's rows and the sidebar's foot draw it running.
-    presence: [mara, devon, priya].map((did) => ({
-      did,
+    // Three here now, all in the call that is on, Design review, which their presence names as its
+    // record — so the call's rows and the sidebar's foot draw it running. Mara and Devon are on the
+    // canvas, which its bar's faces say.
+    presence: [
+      { did: mara, path: '/space/preview-coasys-next/canvas' },
+      { did: devon, path: '/space/preview-coasys-next/canvas' },
+      { did: priya },
+    ].map((peer) => ({
+      ...peer,
       activities: [{ type: 'call', id: 'pilot-live-design', record: 'pilot-call-design' }],
     })),
-    shapes: [...(base.shapes ?? []), DECISION],
     records: [...records, ...added],
     runs,
     proposals,
