@@ -94,6 +94,25 @@ export function formatGlance(date: Date, now = new Date(), locale = 'en'): strin
 }
 
 /**
+ * How long it has been since a time, as something still going is timed: "24 min", "1 hr 5 min",
+ * "0 min" in its first minute. In `Intl`'s own short units, so translated rather than spelt here.
+ * A time to come reads as no time at all.
+ *
+ * @param date   When it began
+ * @param now    Reference point (default: current time)
+ * @param locale BCP 47 locale string (default: 'en')
+ */
+export function formatElapsed(date: Date, now = new Date(), locale = 'en'): string {
+  const minutes = Math.max(0, Math.floor((now.getTime() - date.getTime()) / 60_000));
+  const unit = (value: number, of: 'minute' | 'hour') =>
+    new Intl.NumberFormat(locale, { style: 'unit', unit: of, unitDisplay: 'short' }).format(value);
+  if (minutes < 60) return unit(minutes, 'minute');
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+  return rest ? `${unit(hours, 'hour')} ${unit(rest, 'minute')}` : unit(hours, 'hour');
+}
+
+/**
  * The day a time falls on, as a heading over that day's part of a conversation: "Today",
  * "Yesterday", the weekday within the week ("Tuesday"), then the date ("12 December", with the year
  * when it is another year's).

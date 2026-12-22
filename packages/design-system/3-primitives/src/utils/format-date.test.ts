@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { formatDayLabel, formatGlance, formatRelativeTime } from './format-date';
+import { formatDayLabel, formatElapsed, formatGlance, formatRelativeTime } from './format-date';
 
 /** A fixed reference point, so these assert on formatting rather than on when they ran. */
 const NOW = new Date('2026-08-24T12:00:00Z');
@@ -91,5 +91,18 @@ describe('formatDayLabel', () => {
     expect(formatDayLabel(new Date(2026, 7, 20, 9, 0), MONDAY_NOON)).toBe('Thursday');
     expect(formatDayLabel(new Date(2026, 6, 14, 9, 0), MONDAY_NOON, 'en-GB')).toBe('14 July');
     expect(formatDayLabel(new Date(2025, 6, 14, 9, 0), MONDAY_NOON, 'en-GB')).toBe('14 July 2025');
+  });
+});
+
+describe('formatElapsed', () => {
+  it('times something still going in minutes, then hours and minutes', () => {
+    expect(formatElapsed(before(20 * SECOND), MONDAY_NOON)).toBe('0 min');
+    expect(formatElapsed(before(24 * MINUTE + 30 * SECOND), MONDAY_NOON)).toBe('24 min');
+    expect(formatElapsed(before(HOUR + 5 * MINUTE), MONDAY_NOON)).toBe('1 hr 5 min');
+    expect(formatElapsed(before(2 * HOUR), MONDAY_NOON)).toBe('2 hr');
+  });
+
+  it('reads a time to come as no time', () => {
+    expect(formatElapsed(new Date(MONDAY_NOON.getTime() + HOUR), MONDAY_NOON)).toBe('0 min');
   });
 });
