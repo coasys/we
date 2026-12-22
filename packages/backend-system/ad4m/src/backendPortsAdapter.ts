@@ -43,7 +43,8 @@ import { createAd4mCallPort } from './callPort';
 import { installContainmentPredicate } from './containment';
 import { createAd4mCreditsPort } from './creditsPort';
 import { Space } from './entities';
-import { type Ad4mCustodyHost, type Ad4mServing, createAd4mIdentityPort } from './identityPort';
+import { createAd4mHostPort } from './hostPort';
+import { type Ad4mCustodyHost, type Ad4mServing, createAd4mIdentityPort, custodyAddsHost } from './identityPort';
 import { createAd4mInterpretationPort } from './interpretationAdapter';
 import { readInterpretationHints, resetInterpretationHints, writeInterpretationHints } from './interpretationHints';
 import { installJsonValues } from './jsonValues';
@@ -352,6 +353,20 @@ export function createAd4mBackendPorts(
     persons: createAd4mPersonPort(backendClient),
     // The agent's own key, so what this person exports is signed and checks on any host.
     signer: createAd4mSignerPort(backendClient as Ad4mClient),
+    // The tenant half signs in to a host with this computer's own executor, which only the desktop
+    // (the custody service's computer) may ask. A phone's custody says `addsHost: false`: it has no such
+    // executor to sign with, so it gets no host port.
+    ...(custodyAddsHost(options.custody)
+      ? {
+          // The operator half administers the executor that serves this page (`backendClient`), which this
+          // computer operates unless a host serves it as a tenant (`administersNode`). The tenant half signs
+          // with this computer's own executor, which holds the key (`identityClient`).
+          hosts: createAd4mHostPort(backendClient as Ad4mClient, {
+            signerClient: (options.identityClient ?? backendClient) as Ad4mClient,
+            operates: options.administersNode ?? true,
+          }),
+        }
+      : {}),
     // Letters between people through the executor's direct-message language, where its seed has one;
     // `available` asks the executor, and Messages says it is not here where it answers no. Only where
     // switched on for now: see `directMessagesSwitchedOn`.

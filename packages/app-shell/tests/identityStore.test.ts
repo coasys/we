@@ -194,6 +194,9 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
   let reactivity: ReactivityPort;
   let setPorts: Setter<{ identity?: IdentityPort } | null>;
   let setBootState: Setter<string>;
+  /** Whether the backend can sign this identity in to a host as a device: the desktop can, the phone cannot. */
+  let cloudDevice: Accessor<boolean>;
+  let setCloudDevice: Setter<boolean>;
   let me: Accessor<{ did: string }>;
   let setMe: Setter<{ did: string }>;
   let sessionStub: IdentitySession;
@@ -225,6 +228,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     [me, setMe] = reactivity.signal<{ did: string }>({ did: RETIRED_DID });
     setPorts = writePorts;
     setBootState = writeBootState;
+    [cloudDevice, setCloudDevice] = reactivity.signal(false);
     /*
       The session's half, as `SessionStore` does it: the status is read with `me` (boot's `refreshMe`,
       before anything is drawn, and every `refreshMe` after), kept, and forgotten on another backend.
@@ -273,6 +277,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
         linkDevice: !!ports()?.identity?.change,
         recoveryWords: !!ports()?.identity?.change,
         switchDevice: !!ports()?.identity?.serving,
+        cloudDevice: !!ports()?.identity?.change && cloudDevice(),
       }),
     };
     toasts = recordToasts();
@@ -1268,6 +1273,41 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       await flush();
       expect(identity.did()).toBe(DID);
       expect(identity.keyId()).toBe('d1');
+    });
+
+    it('offers a cloud device only with the master key here and a backend that can sign in to a host', async () => {
+      const b = backend({ did: DID, events: [incept], devices: [devices[1]] });
+      setPorts({ identity: custody(b.port, () => {}, true).identity });
+      let stores = mount();
+      await flush();
+      await flush();
+      // The master key is here, the backend cannot sign in to a host.
+      expect(stores.devices.canManage()).toBe(true);
+      expect(stores.devices.canAddCloudDevice()).toBe(false);
+
+      setCloudDevice(true);
+      expect(stores.devices.canAddCloudDevice()).toBe(true);
+
+      // A backend that can, with no master key here.
+      setPorts({ identity: custody(b.port, () => {}, false).identity });
+      stores = mount();
+      await flush();
+      await flush();
+      expect(stores.devices.canAddCloudDevice()).toBe(false);
+    });
+
+    it('adds Coasys cloud when no address is typed, and the host at the address when one is', async () => {
+      setCloudDevice(true);
+      const c = custody(backend({ did: DID, events: [incept], devices: [devices[1]] }).port, () => {}, true);
+      setPorts({ identity: c.identity });
+      const { devices: deviceStore } = mount();
+      await flush();
+      await deviceStore.addCloudDevice();
+      await deviceStore.addCloudDevice('  cloud.example.org ');
+      expect(c.changes).toEqual([
+        { kind: 'add-cloud-device', host: { kind: 'coasys' } },
+        { kind: 'add-cloud-device', host: { kind: 'address', url: 'cloud.example.org' } },
+      ]);
     });
 
     it('names each device from the private record, says who keeps the master key, and lists requests', async () => {

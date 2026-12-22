@@ -100,6 +100,8 @@ export interface DeviceStore {
    * key of the identity.
    */
   canManage: Accessor<boolean>;
+  /** "Add cloud device" can be offered: this computer manages the identity and its custody can join a host. */
+  canAddCloudDevice: Accessor<boolean>;
   /** "Show code" can be offered: this computer can join an identity, and speaks for none yet. */
   canShowCode: Accessor<boolean>;
   /**
@@ -157,6 +159,11 @@ export interface DeviceStore {
   refresh: () => Promise<void>;
   /** Adds a server to the identity, by an offer link it is given. */
   addDevice: () => Promise<IdentityChangeOutcome>;
+  /**
+   * Adds a cloud device: a host this computer joins under the person's own identity, Coasys cloud when
+   * `address` is empty, or the host at `address`.
+   */
+  addCloudDevice: (address?: string) => Promise<IdentityChangeOutcome>;
   /** Adds a bot to the identity, by an offer link it is given: `addDevice` with the bot mark. */
   addBot: () => Promise<IdentityChangeOutcome>;
   /** Adds a device by the code it shows ("Enter code"). */
@@ -536,6 +543,7 @@ export function createDeviceStore({
     serving: memo(() => servingDevice(raw(), names(), here())),
     deviceNoun: () => deviceNoun(here()),
     canManage,
+    canAddCloudDevice: () => canManage() && session.identityCapabilities().cloudDevice,
     canShowCode: () => linking() && identity.statusLoaded() && !identity.did() && !identity.custody()?.holdsMaster,
     canAskMaster: () =>
       linking() &&
@@ -567,6 +575,15 @@ export function createDeviceStore({
     refresh,
     addDevice: () => step(() => identity.open({ kind: 'add-device' })),
     addBot: () => step(() => identity.open({ kind: 'add-bot' })),
+    addCloudDevice: (address?: string) => {
+      const typed = address?.trim();
+      return step(() =>
+        identity.open({
+          kind: 'add-cloud-device',
+          host: typed ? { kind: 'address', url: typed } : { kind: 'coasys' },
+        }),
+      );
+    },
     scanDevice: () => step(() => identity.open({ kind: 'scan-device' })),
     showCode: () => step(() => identity.open({ kind: 'show-code' })),
     takeMaster: () => step(() => identity.open({ kind: 'take-master' })),
