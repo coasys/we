@@ -444,6 +444,7 @@ export default [
       '**/tests/**',
       'packages/e2e/**',
       'apps/*/e2e/**',
+      'apps/*/e2e-live/**',
       // Modules whose manifest declares `requires: { backends: ['ad4m'] }`, named one by one.
       'packages/module-system/flux/**',
       // The Connect frame on coasys.id: a page that is itself an AD4M client (`@coasys/connect`,

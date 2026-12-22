@@ -158,7 +158,13 @@ export function seedSources(seed = {}) {
  *   production build needs neither, which is why the two are written apart, so the strict one ships.
  * - `meta` — for a `<meta>` tag, which ignores `frame-ancestors` and has the browser warn about it.
  */
-export function buildContentSecurityPolicy({ host = 'web', dev = false, seed = {}, meta = false } = {}) {
+export function buildContentSecurityPolicy({
+  host = 'web',
+  dev = false,
+  seed = {},
+  meta = false,
+  authDomains = AUTH_DOMAINS,
+} = {}) {
   const extra = seedSources(seed);
   const desktop = host === 'electron' || host === 'tauri';
   const list = (...parts) => [...new Set(parts.flat())].join(' ');
@@ -209,7 +215,7 @@ export function buildContentSecurityPolicy({ host = 'web', dev = false, seed = {
       dev ? ['ws:', 'http:'] : [],
     )}`,
     // The web app signs in through Connect's frame on the auth domain, in production and in staging.
-    `frame-src ${list("'self'", DEFAULT_SOURCES.frames, extra.frames, desktop ? 'http://localhost:*' : [], host === 'web' ? AUTH_DOMAINS : [])}`,
+    `frame-src ${list("'self'", DEFAULT_SOURCES.frames, extra.frames, desktop ? 'http://localhost:*' : [], host === 'web' ? authDomains : [])}`,
     "object-src 'none'",
     "base-uri 'self'",
     // A form posts only to us: one that submitted to another site would carry its fields there.

@@ -17,7 +17,7 @@ import { buildContentSecurityPolicy, webHeadersFile } from './index.js';
  * `seedFile` is read when the config resolves, so a change to the seed's content sources needs a
  * restart of the dev server, like any other seed change.
  */
-export function contentSecurityPolicy({ host, seedFile }) {
+export function contentSecurityPolicy({ host, seedFile, authDomains }) {
   let dev = false;
   let seed = {};
 
@@ -27,7 +27,7 @@ export function contentSecurityPolicy({ host, seedFile }) {
       dev = config.command === 'serve';
       seed = JSON.parse(readFileSync(seedFile, 'utf8'));
       // Built once here so an invalid seed fails the build at the start, not halfway through.
-      buildContentSecurityPolicy({ host, dev, seed });
+      buildContentSecurityPolicy({ host, dev, seed, authDomains });
     },
     transformIndexHtml() {
       return [
@@ -35,7 +35,7 @@ export function contentSecurityPolicy({ host, seedFile }) {
           tag: 'meta',
           attrs: {
             'http-equiv': 'Content-Security-Policy',
-            content: buildContentSecurityPolicy({ host, dev, seed, meta: true }),
+            content: buildContentSecurityPolicy({ host, dev, seed, authDomains, meta: true }),
           },
           injectTo: 'head-prepend',
         },
@@ -46,7 +46,7 @@ export function contentSecurityPolicy({ host, seedFile }) {
       this.emitFile({
         type: 'asset',
         fileName: '_headers',
-        source: webHeadersFile(buildContentSecurityPolicy({ host, dev: false, seed })),
+        source: webHeadersFile(buildContentSecurityPolicy({ host, dev: false, seed, authDomains })),
       });
     },
   };

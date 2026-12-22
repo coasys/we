@@ -37,3 +37,9 @@ LLM by default, `--tier real` for a real model. Its Feed checks are `it.todo`, p
 aria snapshot and the executor log in `WE_E2E_ARTIFACTS` (a temp dir otherwise). Selectors are roles
 and accessible names: when one is missing, add a `label` to the product node rather than reaching for
 a CSS selector.
+
+A fourth suite is Playwright's: Coasys Connect, signing in to a host (`apps/we-web/e2e-live/*.live.ts`,
+`pnpm --filter @we/app-web test:connect`, CI `ad4m-live.yaml` `connect`). It starts every service as the
+real program (identity services, identity store with vouching, identity site, a host, a person's own
+executor with the custody service, a link server, the app under Vite) and leaves a screenshot of every
+step in `apps/we-web/e2e-live/screenshots/`; `docs/testing/e2e.md` has the programs it needs.

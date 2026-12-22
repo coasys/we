@@ -55,6 +55,8 @@ The frame's unit tests (`src/frame.test.ts`) run it over two fake windows with a
 
 `COASYS_ENV` is `production`, `staging` (default) or `e2e`. `COASYS_STORE_KEY` is the identity store's head key as a `did:key`; it is deployment data and is required except for `e2e`. The `build` script fills in a placeholder only when the variable is not set at all, so the workspace's `pnpm build` runs; that `dist/` is never deployed. The deploy workflow runs `vite build` itself and passes the real key, and a build with an empty key is refused.
 
+For `e2e`, `COASYS_E2E_ENDPOINTS` (JSON, the fields below) is merged over `config/e2e.json`: the live Connect suite in `apps/we-web/e2e-live` builds the site for ports it picks at run time.
+
 Each environment file holds one value for each of: `authDomain`, `platform`, `store`, `frameOrigins`, `pagesProject`, `pagesBranch`. `frameOrigins` is a reviewed list of the origins that may embed `/connect`; it becomes `frame-ancestors`.
 
 The build writes `dist/_headers` and `dist/.well-known/identity-site-build.json` (commit, the versions of the identity portal and `@coasys/connect`, and the sha256 of every file). The same sources give the same files.

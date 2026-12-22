@@ -517,6 +517,12 @@ importers:
         specifier: ^1.9.18
         version: 1.9.18
     devDependencies:
+      '@coasys/identity-wasm':
+        specifier: https://pkg.pr.new/coasys/ad4m/@coasys/identity-wasm@5d01e8bd3c9aa80ac85a1fd64cdf18f4bd1fe885
+        version: https://pkg.pr.new/coasys/ad4m/@coasys/identity-wasm@5d01e8bd3c9aa80ac85a1fd64cdf18f4bd1fe885
+      '@playwright/test':
+        specifier: ^1.56.0
+        version: 1.66.1
       '@we/brand':
         specifier: workspace:*
         version: link:../../packages/brand
@@ -3086,16 +3092,16 @@ packages:
     engines: {node: '>=22.0.0'}
 
   '@coasys/ad4m@https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@5d01e8bd3c9aa80ac85a1fd64cdf18f4bd1fe885':
-    resolution: {integrity: sha512-sd7seSYlO2fcXgUR6Z2vL8dgtmJ+hWTpENyIBNoOAZgfxaZhgEGFCkC3syFYF5VOpgHKKPMnOFJtR6o3oGc1MA==, tarball: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@5d01e8bd3c9aa80ac85a1fd64cdf18f4bd1fe885}
+    resolution: {tarball: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@5d01e8bd3c9aa80ac85a1fd64cdf18f4bd1fe885}
     version: 0.13.1-staging.31
     engines: {node: '>=22'}
 
   '@coasys/connect@https://pkg.pr.new/coasys/ad4m/@coasys/connect@5d01e8bd3c9aa80ac85a1fd64cdf18f4bd1fe885':
-    resolution: {integrity: sha512-CDuff1L+reJN5bikmAmTzX2wyjH1elx+EJ+ED+OcPSRIA5FhI7GAaLMuWDH7BsA5mUQ9cEKmwB1/h6xoi+FWHA==, tarball: https://pkg.pr.new/coasys/ad4m/@coasys/connect@5d01e8bd3c9aa80ac85a1fd64cdf18f4bd1fe885}
+    resolution: {tarball: https://pkg.pr.new/coasys/ad4m/@coasys/connect@5d01e8bd3c9aa80ac85a1fd64cdf18f4bd1fe885}
     version: 0.13.1-staging.31
 
   '@coasys/identity-wasm@https://pkg.pr.new/coasys/ad4m/@coasys/identity-wasm@5d01e8bd3c9aa80ac85a1fd64cdf18f4bd1fe885':
-    resolution: {integrity: sha512-wVdsOx5cglr0y2tnU+lDN93HctJuo1xct4WwcmC7hSvQHijM8SZ4tThXgDevSBEr5DLWFT/Y/k6ZkDv2030iOQ==, tarball: https://pkg.pr.new/coasys/ad4m/@coasys/identity-wasm@5d01e8bd3c9aa80ac85a1fd64cdf18f4bd1fe885}
+    resolution: {tarball: https://pkg.pr.new/coasys/ad4m/@coasys/identity-wasm@5d01e8bd3c9aa80ac85a1fd64cdf18f4bd1fe885}
     version: 0.13.1-staging.31
 
   '@codemirror/autocomplete@6.20.3':
@@ -9250,7 +9256,7 @@ snapshots:
       obug: 3.0.0
       std-env: 4.3.0
       tinyrainbow: 3.2.0
-      vitest: 5.0.5(@types/node@26.6.6)(@vitest/coverage-v8@5.0.5)(happy-dom@20.14.6)(jsdom@30.0.1(@noble/hashes@2.3.0))(vite@8.3.5(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(sass@1.107.1)(tsx@4.23.15)(yaml@2.9.1))
+      vitest: 5.0.5(@types/node@26.6.6)(@vitest/coverage-v8@5.0.5)(happy-dom@21.0.4)(jsdom@30.0.1(@noble/hashes@2.3.0))(vite@8.3.5(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(sass@1.107.1)(tsx@4.23.15)(yaml@2.9.1))
 
   '@vitest/istanbul-lib-coverage@1.0.2': {}
 

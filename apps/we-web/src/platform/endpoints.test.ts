@@ -30,4 +30,14 @@ describe('the build endpoints', () => {
     }
     expect(() => parseEndpoints(undefined)).toThrow(/endpoints\.appOrigin/);
   });
+
+  it('takes an http origin only on this computer, for the live suite', () => {
+    const good = config('production');
+    for (const ok of ['http://localhost:3000', 'http://127.0.0.1:4400']) {
+      expect(parseEndpoints({ ...good, identityOrigin: ok }).identityOrigin).toBe(ok);
+    }
+    for (const bad of ['http://coasys.id', 'http://localhost.evil.example', 'http://localhost:3000/x']) {
+      expect(() => parseEndpoints({ ...good, identityOrigin: bad }), bad).toThrow(/endpoints\.identityOrigin/);
+    }
+  });
 });

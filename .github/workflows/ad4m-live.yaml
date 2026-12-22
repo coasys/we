@@ -45,6 +45,8 @@ on:
       - '.github/workflows/ad4m-live.yaml'
       - '.github/actions/ad4m-executor/**'
       - '.github/actions/ad4m-link-server/**'
+      - '.github/actions/ad4m-identity-tools/**'
+      - 'apps/identity-site/**'
       - 'scripts/ad4m-executor*'
       # And what the journeys exercise: the modules, the shell, the web app and the Coasys app's
       # seed and bundle, through the helpers they share and the runner.
@@ -66,6 +68,8 @@ on:
       - '.github/workflows/ad4m-live.yaml'
       - '.github/actions/ad4m-executor/**'
       - '.github/actions/ad4m-link-server/**'
+      - '.github/actions/ad4m-identity-tools/**'
+      - 'apps/identity-site/**'
       - 'scripts/ad4m-executor*'
       # And what the journeys exercise: the modules, the shell, the web app and the Coasys app's
       # seed and bundle, through the helpers they share and the runner.
@@ -258,6 +262,88 @@ jobs:
         with:
           name: calls-artifacts
           path: ${{ runner.temp }}/calls-artifacts
+          if-no-files-found: ignore
+
+  # Coasys Connect with nothing under test faked: the identity services (a Worker run by `wrangler dev`,
+  # its mail written to its log), a real identity-store with vouching on, the identity site, a
+  # multi-user host, a person's own executor with the desktop's custody service, a link server and the
+  # web app under Vite, driven by Playwright in Chrome (`apps/we-web/e2e-live`). The web app's Connect
+  # opens the site in a window; the person makes an identity or signs in there. Screenshots of every
+  # step are in the artifact. Its own job, for the same reason as the calls: a break says so by name.
+  # `IDENTITY_SERVICES_TOKEN` reads coasys/identity-services, which is private.
+  connect:
+    name: Connect, signing in to a host
+    needs: [resolve, build]
+    if: ${{ !cancelled() && needs.resolve.result == 'success' && (needs.build.result == 'success' || needs.build.result == 'skipped') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    concurrency:
+      group: ad4m-live-connect-${{ github.event.pull_request.number || github.ref }}
+      cancel-in-progress: true
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+
+      - name: Restore the executor
+        id: executor
+        uses: ./.github/actions/ad4m-executor
+        with:
+          ref: ${{ needs.resolve.outputs.commit }}
+          mode: restore
+
+      - name: The identity store, the custody service and the holder
+        id: tools
+        uses: ./.github/actions/ad4m-identity-tools
+        with:
+          ref: ${{ steps.executor.outputs.sha }}
+
+      - name: Check out the identity services
+        uses: actions/checkout@v7
+        with:
+          repository: coasys/identity-services
+          path: identity-services
+          token: ${{ secrets.IDENTITY_SERVICES_TOKEN }}
+      - name: Install the identity services
+        working-directory: identity-services
+        run: npm install -g pnpm@10 && pnpm install --frozen-lockfile
+
+      - name: Run a link server
+        id: link-server
+        uses: ./.github/actions/ad4m-link-server
+        with:
+          ref: ${{ needs.resolve.outputs.commit }}
+          seed: we-seed.json
+          log: ${{ runner.temp }}/connect-artifacts/link-server.log
+
+      # The suite starts the app and builds the site itself, for the ports and keys it starts: Vite needs
+      # what they import built.
+      - name: Build what the web app and the site import
+        run: pnpm --filter '@we/app-web^...' --filter '@we/identity-site^...' run build
+
+      # Chrome is on the runner image: nothing to install.
+      - name: Connect
+        env:
+          AD4M_EXECUTOR: ${{ steps.executor.outputs.path }}
+          AD4M_IDENTITY_STORE: ${{ steps.tools.outputs.store }}
+          AD4M_CUSTODY: ${{ steps.tools.outputs.custody }}
+          AD4M_HOLDER: ${{ steps.tools.outputs.holder }}
+          IDENTITY_SERVICES_DIR: ${{ github.workspace }}/identity-services
+          WE_SEED: ${{ steps.link-server.outputs.seed }}
+          WE_CHROME: /usr/bin/google-chrome
+        run: |
+          chmod +x "$AD4M_EXECUTOR" "$AD4M_IDENTITY_STORE" "$AD4M_CUSTODY" "$AD4M_HOLDER"
+          pnpm --filter @we/app-web test:connect
+
+      - name: Keep the screenshots and what the failing test saw
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: connect-artifacts
+          path: |
+            apps/we-web/e2e-live/screenshots
+            apps/we-web/e2e-live/report
+            apps/we-web/test-results
+            ${{ runner.temp }}/connect-artifacts
           if-no-files-found: ignore
 
   # The Coasys app, vertical by vertical, in the stub tier: a scripted model and typed call lines,

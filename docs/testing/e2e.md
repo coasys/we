@@ -161,6 +161,52 @@ journey wraps every step this way, and the spaces suite captures every page of t
 | `COASYS_SPACES_*`                                       | `spaces`               | Tier, verticals, model and artifacts: see the suite's README. `COASYS_SPACES_ARTIFACTS` overrides `WE_E2E_ARTIFACTS`.                                                  |
 | `GITHUB_TOKEN` / `GH_TOKEN`                             | `pnpm ad4m:executor`   | Raises GitHub's rate limit for the executor download.                                                                                                                  |
 
+## Connect: signing in to a host (`apps/we-web/e2e-live`)
+
+A Playwright suite (`pnpm --filter @we/app-web test:connect`, CI `ad4m-live.yaml`, `connect` job) for
+the whole of Coasys Connect with nothing under test faked. Every service is the real program; the
+suite starts and stops them:
+
+- the **identity services** (`wrangler dev`, with `EMAIL_SENDER=log`: the code is read from its log) from a
+  checkout of `coasys/identity-services` (`IDENTITY_SERVICES_DIR`; pnpm installed in it);
+- the **identity store** with `VOUCH_REQUIRED=true`, pointed at those services;
+- the **identity site**, built by the suite for its ports (`COASYS_ENV=e2e` with `COASYS_E2E_ENDPOINTS`, see
+  `apps/identity-site/README.md`), served with its own `_headers`, with `/api` going to the services;
+- a multi-user **host** and a person's own **desktop executor** with its custody channel, and
+  `ad4m-custody`, the desktop's custody service, beside it;
+- ad4m's **link server** (Docker `ad4m-test-link-server` on `:3456`, or `WE_LINK_SERVER`; the suite
+  checks it answers and does not start it) and the **web app** under Vite (`COASYS_ENV=e2e`).
+
+The one stand-in is the **Connect registry** that lists which origins may use Connect: the real one
+lists https origins only, so a page on this computer cannot be in it. The suite serves a registry of its
+own with the app's origin (`startRegistry` in `stack.ts`). The real fix is an e2e list in the identity
+services.
+
+| Scenario | What it proves                                                                                                                                                                                                                                                                                 |
+| -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| c1       | The desktop person's first run through `ad4m-custody` asks for the email and its code, and the store admits the log with a vouching note.                                                                                                                                                      |
+| a        | The app opens the identity site in a window; a web-only person makes an identity (12 words, confirm, email, code), the store admits the log with a note, the host adds a device key it holds, the app is signed in (its socket carries a host session token), and she makes a space and posts. |
+| b        | A returning web person signs in again with the sealed master key; no device is added.                                                                                                                                                                                                          |
+| c2       | The desktop person joins her space; each sees the other's messages.                                                                                                                                                                                                                            |
+| d        | The store refuses a new log with no token (`403 vouch-required`); the host refuses `user.create` and `user.login`; a native login signed by the master key is refused; a second identity for one email gets `409 already-vouched`.                                                             |
+
+Each step leaves a full-page screenshot in `apps/we-web/e2e-live/screenshots/<scenario>/<nn>-<step>.png`
+(gitignored; the identity site's window is shot with it as `-popup`) and in the Playwright report
+(`apps/we-web/e2e-live/report`). A failed step also keeps what each process said.
+
+| Variable                                                              | Use                                                                                                                   |
+| --------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| `AD4M_TARGET_DIR`                                                     | A Cargo `target/<profile>` directory holding `ad4m-executor`, `identity-store`, `ad4m-custody` and `examples/holder`. |
+| `AD4M_EXECUTOR`, `AD4M_IDENTITY_STORE`, `AD4M_CUSTODY`, `AD4M_HOLDER` | One program each; they win over `AD4M_TARGET_DIR`.                                                                    |
+| `IDENTITY_SERVICES_DIR`                                               | The identity services checkout (default: a sibling `identity-services-vouch`).                                        |
+| `WE_LINK_SERVER`                                                      | The link server's address (default `http://127.0.0.1:3456`).                                                          |
+| `WE_SEED`                                                             | The seed to copy for the app (the suite writes a copy that names the link server).                                    |
+| `AD4M_CUSTODY_UNIVERSE`                                               | The universe `ad4m-custody` runs in (default `development`).                                                          |
+| `WE_CHROME`                                                           | The Chrome to drive.                                                                                                  |
+
+The custody service runs with no D-Bus session, so its vault is a file in a temporary folder: a run
+neither waits for nor writes to the keyring of whoever runs it.
+
 ## Adding a test
 
 - **A question about layout or the cascade** goes in the browser layout tests: a case in

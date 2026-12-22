@@ -147,9 +147,15 @@ pnpm acceptance       # the built page in Chrome, with no executor
 pnpm test:live        # calls, against a real executor
 pnpm test:spaces      # the Coasys app's spaces, against a real executor
 pnpm test:feed-scale  # the Feed of a very large space
+pnpm test:connect     # Coasys Connect, signing in to a host, with every service real (Playwright)
 ```
 
-What the last three need, and how to run them with their builds, is in
+`COASYS_ENV=e2e` is that last suite's: a build for origins that exist only while it runs. It takes the four
+endpoints (`appOrigin`, `identityOrigin`, `apiOrigin`, `storeOrigin`) as JSON in `COASYS_E2E_ENDPOINTS`, takes
+`http` for `localhost` and `127.0.0.1` only, and lets the Content-Security-Policy frame that identity origin.
+Its screenshots land in `e2e-live/screenshots/`.
+
+What the last four need, and how to run them with their builds, is in
 [`docs/testing/e2e.md`](../../docs/testing/e2e.md).
 
 ## Building

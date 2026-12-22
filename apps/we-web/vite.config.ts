@@ -10,6 +10,9 @@ import { endpointsDefine } from './config/endpoints.mjs';
 
 // The endpoints this build serves: `config/<COASYS_ENV>.json`, see `config/endpoints.mjs`.
 const endpoints = endpointsDefine();
+// The identity site the CSP lets the app frame: coasys.id and staging, unless this build names its own
+// (the live suite's site is on this computer: `COASYS_ENV=e2e`).
+const authDomains = process.env.COASYS_ENV === 'e2e' ? [JSON.parse(endpoints).identityOrigin as string] : undefined;
 
 export default defineConfig({
   define: { __APP_ENDPOINTS__: endpoints },
@@ -22,7 +25,7 @@ export default defineConfig({
   plugins: [
     weSeed(),
     solidPlugin(),
-    contentSecurityPolicy({ host: 'web', seedFile: seedPath() }),
+    contentSecurityPolicy({ host: 'web', seedFile: seedPath(), authDomains }),
     rewriteKnockoutGlobalEval(),
     cesiumAssets(),
     globeLayerAssets(),

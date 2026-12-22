@@ -27,6 +27,8 @@ export function buildContentSecurityPolicy(options?: {
   dev?: boolean;
   seed?: SeedLike;
   meta?: boolean;
+  /** The origins of the identity site the web app frames or opens: coasys.id and staging by default; the live suite's is on this computer. */
+  authDomains?: readonly string[];
 }): string;
 
 /** The `_headers` file of the web host: the policy and the host's other headers. */

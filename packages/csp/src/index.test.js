@@ -206,3 +206,24 @@ describe('Tauri', () => {
     );
   });
 });
+
+describe('the identity site the web app may frame', () => {
+  const frames = (policy) =>
+    policy
+      .split('; ')
+      .find((directive) => directive.startsWith('frame-src '))
+      .split(' ')
+      .slice(1);
+
+  it("is the build's own when it names one (the live suite's, on this computer), not coasys.id", () => {
+    const own = buildContentSecurityPolicy({ host: 'web', authDomains: ['http://127.0.0.1:4410'] });
+    expect(frames(own)).toContain('http://127.0.0.1:4410');
+    expect(frames(own)).not.toContain('https://coasys.id');
+  });
+
+  it('is coasys.id and staging when it names none', () => {
+    expect(frames(buildContentSecurityPolicy({ host: 'web' }))).toEqual(
+      expect.arrayContaining(['https://coasys.id', 'https://staging.coasys.id']),
+    );
+  });
+});
