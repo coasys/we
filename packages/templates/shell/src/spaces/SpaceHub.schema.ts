@@ -80,7 +80,8 @@ export const PANEL_AREAS: PanelArea[] = [
     key: 'how',
     label: 'How it works',
     named: HOW_NAME,
-    icon: 'flow-arrow',
+    // The DNA mark, as the area is Social DNA wherever an app names it so; a flow is only part of it.
+    icon: 'dna',
     sum: 'Record types, flows, words',
     live: `${plural('count(recordTypes.spaceDefined)', 'record type', 'record types')} + ' · ' + ${plural(`count(${FLOWS})`, 'flow', 'flows')}`,
   },
