@@ -39,6 +39,8 @@ export default defineConfig({
     rollupOptions: {
       input: {
         index: path.resolve('index.html'),
+        // Without it Pages answers any address with the home page, and no rule gives that one a policy.
+        notFound: path.resolve('404.html'),
         how: path.resolve('how-it-works/index.html'),
         connect: path.resolve('connect/index.html'),
         create: path.resolve('create/index.html'),

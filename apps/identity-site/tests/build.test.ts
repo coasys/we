@@ -49,6 +49,8 @@ const scriptsOf = (dist: string) =>
     .map((f) => readFileSync(path.join(dist, f), 'utf8'))
     .join('\n');
 
+/** The page a rule is for, whatever its spelling. */
+const pageOf = (p: string) => p.replace(/\/(index\.html)?$/, '') || '/';
 const rules = (dist: string) => parseHeaders(readFileSync(path.join(dist, '_headers'), 'utf8'));
 const rule = (dist: string, p: string) => rules(dist).find((r) => r.path === p)!.headers;
 const directive = (csp: string, name: string) =>
@@ -58,17 +60,12 @@ const directive = (csp: string, name: string) =>
     ?.slice(name.length + 1);
 
 describe('dist/_headers', () => {
-  it('has one rule for each page, the assets and .well-known', () => {
+  it('has one rule for each spelling of each page, the assets and .well-known', () => {
+    const pages = ['/how-it-works', '/o', '/connect', '/create', '/restore', '/link', '/d', '/me'];
     expect(rules(stagingDist).map((r) => r.path)).toEqual([
       '/',
-      '/how-it-works',
-      '/o',
-      '/connect',
-      '/create',
-      '/restore',
-      '/link',
-      '/d',
-      '/me',
+      '/index.html',
+      ...pages.flatMap((page) => [page, `${page}/`, `${page}/index.html`]),
       '/assets/*',
       '/.well-known/*',
     ]);
@@ -107,7 +104,8 @@ describe('dist/_headers', () => {
 
   it('gives wasm to the pages that run it and to no other', () => {
     const withWasm = ['/connect', '/create', '/restore', '/link', '/d', '/me'];
-    for (const { path: p, headers } of rules(productionDist)) {
+    for (const { path, headers } of rules(productionDist)) {
+      const p = pageOf(path);
       expect(directive(headers['Content-Security-Policy'], 'script-src'), p).toBe(
         withWasm.includes(p) ? "'self' 'wasm-unsafe-eval'" : "'self'",
       );
@@ -115,13 +113,15 @@ describe('dist/_headers', () => {
   });
 
   it('lets only the scan page ask for the camera', () => {
-    for (const { path: p, headers } of rules(productionDist)) {
+    for (const { path, headers } of rules(productionDist)) {
+      const p = pageOf(path);
       expect(headers['Permissions-Policy'], p).toContain(p === '/d' ? 'camera=(self)' : 'camera=()');
     }
   });
 
   it('lets the two visitor pages, and a film opened as a file, play films of this site, and gives media to no other route', () => {
-    for (const { path: p, headers } of rules(productionDist)) {
+    for (const { path, headers } of rules(productionDist)) {
+      const p = pageOf(path);
       expect(directive(headers['Content-Security-Policy'], 'media-src'), p).toBe(
         ['/', '/how-it-works', '/assets/*'].includes(p) ? "'self'" : undefined,
       );
@@ -133,7 +133,8 @@ describe('dist/_headers', () => {
       [productionDist, 'https://check.coasys.id'],
       [stagingDist, 'https://staging-check.coasys.id'],
     ]) {
-      for (const { path: p, headers } of rules(dist)) {
+      for (const { path, headers } of rules(dist)) {
+        const p = pageOf(path);
         const csp = headers['Content-Security-Policy'];
         expect(directive(csp, 'frame-src'), p).toBe(['/create', '/connect', '/d'].includes(p) ? page : "'none'");
         expect(directive(csp, 'script-src'), p).not.toContain('check.coasys.id');
@@ -143,7 +144,8 @@ describe('dist/_headers', () => {
   });
 
   it('sends no referrer, no sniffing and HSTS on every route', () => {
-    for (const { path: p, headers } of rules(productionDist)) {
+    for (const { path, headers } of rules(productionDist)) {
+      const p = pageOf(path);
       expect(headers['Referrer-Policy'], p).toBe('no-referrer');
       expect(headers['X-Content-Type-Options'], p).toBe('nosniff');
       expect(headers['Strict-Transport-Security'], p).toContain('max-age=');
@@ -157,7 +159,8 @@ describe('dist/_headers', () => {
   });
 
   it('has a policy with no inline code, no eval and no third party', () => {
-    for (const { path: p, headers } of rules(productionDist)) {
+    for (const { path, headers } of rules(productionDist)) {
+      const p = pageOf(path);
       const csp = headers['Content-Security-Policy'];
       expect(csp, p).toContain("default-src 'none'");
       expect(directive(csp, 'style-src'), p).toBe("'self'");
@@ -214,27 +217,20 @@ describe('dist/nginx-headers.conf', () => {
     });
   });
 
-  it('serves each page from its own folder and each prefix from the file it names', () => {
+  it('serves each spelling of a page from its own folder and each prefix from the file it names', () => {
     const locations = parseNginx(readFileSync(path.join(stagingDist, 'nginx-headers.conf'), 'utf8'));
-    expect(locations.map(({ match, tryFiles }) => [match, tryFiles])).toEqual([
-      ['= /', '/index.html'],
-      ['~ ^/how-it-works/?$', '/how-it-works/index.html'],
-      ['~ ^/o/?$', '/o/index.html'],
-      ['~ ^/connect/?$', '/connect/index.html'],
-      ['~ ^/create/?$', '/create/index.html'],
-      ['~ ^/restore/?$', '/restore/index.html'],
-      ['~ ^/link/?$', '/link/index.html'],
-      ['~ ^/d/?$', '/d/index.html'],
-      ['~ ^/me/?$', '/me/index.html'],
-      ['^~ /assets/', '$uri'],
-      ['^~ /.well-known/', '$uri'],
-    ]);
+    const served = Object.fromEntries(locations.map(({ match, tryFiles }) => [match, tryFiles]));
+    expect(served['= /']).toBe('/index.html');
+    expect(served['= /index.html']).toBe('/index.html');
+    for (const spelling of ['/me', '/me/', '/me/index.html']) expect(served[`= ${spelling}`]).toBe('/me/index.html');
+    expect(served['^~ /assets/']).toBe('$uri');
+    expect(locations).toHaveLength(rules(stagingDist).length);
   });
 
   it('has the same policy text as the Pages file, for the whole policy of each page', () => {
-    const csp = parseNginx(readFileSync(path.join(productionDist, 'nginx-headers.conf'), 'utf8'))[3].headers[
-      'Content-Security-Policy'
-    ];
+    const csp = parseNginx(readFileSync(path.join(productionDist, 'nginx-headers.conf'), 'utf8')).find(
+      (l) => l.match === '= /connect/',
+    )!.headers['Content-Security-Policy'];
     expect(csp).toBe(rule(productionDist, '/connect')['Content-Security-Policy']);
     expect(csp).toContain("frame-ancestors 'none'");
   });
@@ -262,6 +258,7 @@ describe('the built site', () => {
     expect(files).toEqual(
       expect.arrayContaining([
         'index.html',
+        '404.html',
         'how-it-works/index.html',
         'connect/index.html',
         'create/index.html',
@@ -419,11 +416,13 @@ describe('the live check of the deploy', () => {
     (dist: string, tamper?: string) =>
     async (url: string): Promise<Response> => {
       const { pathname } = new URL(url);
-      const file = filesUnder(dist).find((f) => urlOf(f) === pathname);
-      if (!file) return new Response('', { status: 404 });
       const rule = rules(dist).find(
         (r) => r.path === pathname || (r.path.endsWith('/*') && pathname.startsWith(r.path.slice(0, -1))),
       );
+      const file = filesUnder(dist).find((f) => urlOf(f) === pathname);
+      // Pages sends the other spellings of a page to the one it serves, with the headers of the spelling.
+      if (!file && rule) return new Response(null, { status: 308, headers: rule.headers });
+      if (!file) return new Response('', { status: 404 });
       const body = readFileSync(path.join(dist, file));
       return new Response(file === tamper ? Buffer.concat([body, Buffer.from(' ')]) : body, { headers: rule?.headers });
     };
@@ -432,19 +431,27 @@ describe('the live check of the deploy', () => {
     expect(await checkLive(stagingDist, 'https://site.test', serve(stagingDist))).toEqual([]);
   });
 
+  it('names a page that comes without a policy at an address nobody listed', async () => {
+    const fallback = async (url: string) =>
+      url.endsWith('/no-such-page') ? new Response('home') : serve(stagingDist)(url);
+    expect(await checkLive(stagingDist, 'https://site.test', fallback)).toEqual([
+      '/no-such-page: answered with a page',
+    ]);
+  });
+
   it('names a file whose bytes differ and a route that lost a header', async () => {
     expect(await checkLive(stagingDist, 'https://site.test', serve(stagingDist, 'connect/index.html'))).toEqual([
-      '/connect: hash differs',
+      '/connect/: hash differs',
     ]);
     const lost = async (url: string) => {
       const response = await serve(stagingDist)(url);
       const headers = new Headers(response.headers);
-      if (new URL(url).pathname === '/o') headers.delete('Content-Security-Policy');
+      if (new URL(url).pathname === '/o/') headers.delete('Content-Security-Policy');
       return new Response(await response.arrayBuffer(), { status: response.status, headers });
     };
     const problems = await checkLive(stagingDist, 'https://site.test', lost);
     expect(problems).toHaveLength(1);
-    expect(problems[0]).toMatch(/^\/o: header Content-Security-Policy is "null"/);
+    expect(problems[0]).toMatch(/^\/o\/: header Content-Security-Policy is "null"/);
   });
 });
 

@@ -80,6 +80,17 @@ function rule(path: string, e: SiteEndpoints, route: Route): Rule {
 
 /** Every rule of the site, in the order of the file. */
 function headerRules(e: SiteEndpoints): Rule[] {
+  return pageRules(e).flatMap((page) => spellings(page.path).map((path) => ({ ...page, path })));
+}
+
+/**
+ * Every address a host may serve a page at: `/d`, `/d/` and `/d/index.html`. A path that no rule matches would come with no
+ * policy at all, on the page that unseals the key.
+ */
+const spellings = (path: string): string[] =>
+  path.endsWith('*') ? [path] : path === '/' ? ['/', '/index.html'] : [path, `${path}/`, `${path}/index.html`];
+
+function pageRules(e: SiteEndpoints): Rule[] {
   return [
     rule('/', e, 'public'),
     rule('/how-it-works', e, 'public'),
@@ -113,9 +124,8 @@ const quoted = (value: string): string => `"${value.replace(/[\\"$]/g, (c) => `\
 
 /** The nginx `location` that serves a rule's path, and what it serves. */
 function nginxLocation(path: string): { match: string; serve: string } {
-  if (path === '/') return { match: '= /', serve: '/index.html' };
   if (path.endsWith('/*')) return { match: `^~ ${path.slice(0, -1)}`, serve: '$uri' };
-  return { match: `~ ^${path}/?$`, serve: `${path}/index.html` };
+  return { match: `= ${path}`, serve: `${path.replace(/\/(index\.html)?$/, '')}/index.html` };
 }
 
 /**
