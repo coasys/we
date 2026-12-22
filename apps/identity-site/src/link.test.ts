@@ -114,11 +114,11 @@ describe('linking a browser', () => {
   it('links the computer when the person types its code on the phone', async () => {
     const w = await world();
     const pc = await w.computer();
-    await pc.sees('Link this computer');
+    await pc.sees('Use your ID in this browser');
     expect(pc.root.querySelector('img.qr')).not.toBeNull();
     const mobile = await w.phonePage();
     // The warning is there before the scan.
-    expect(mobile.text()).toContain('ANOTHER computer');
+    expect(mobile.text()).toContain('ANOTHER browser');
     await mobile.press('Scan the code');
 
     // The computer names the identity first; until the person agrees it claims nothing and shows no code.
@@ -136,9 +136,9 @@ describe('linking a browser', () => {
     expect(mobile.text()).not.toContain(code);
     expect(w.kept.saved()).toBeUndefined();
     mobile.type(code.toLowerCase());
-    await mobile.press('Add this computer');
-    await mobile.sees('Computer added');
-    await pc.sees('This computer is linked');
+    await mobile.press('Add this browser');
+    await mobile.sees('Browser added');
+    await pc.sees('This browser is linked');
     expect(w.kept.saved()).toMatchObject({ scid: w.phone.scid, keyId: 'd2' });
     expect((await linkStatus(w.kept.vault, w.net.store)).state).toBe('linked');
   });
@@ -147,7 +147,7 @@ describe('linking a browser', () => {
     const w = await world();
     const { pc, mobile, code } = await w.toCode();
     mobile.type(code === 'AAA AAA' ? 'BBB BBB' : 'AAA AAA');
-    await mobile.press('Add this computer');
+    await mobile.press('Add this browser');
     await mobile.sees('That was not the code on the computer');
     expect(mobile.root.querySelector('input')).toBeNull();
     await pc.sees('Your phone did not approve');
@@ -210,11 +210,11 @@ describe('linking a browser', () => {
     const { pc, mobile, code } = await w.toCode();
     w.net.fail(`POST /v1/logs/${w.phone.scid}/events`);
     mobile.type(code);
-    await mobile.press('Add this computer');
+    await mobile.press('Add this browser');
     await mobile.sees('Could not save the link');
     await mobile.press('Try again');
-    await mobile.sees('Computer added');
-    await pc.sees('This computer is linked');
+    await mobile.sees('Browser added');
+    await pc.sees('This browser is linked');
     expect(w.net.logs.get(w.phone.scid)).toHaveLength(3);
   });
 });
@@ -296,7 +296,7 @@ describe('the phone page', () => {
     await vi.waitFor(() => expect(w.codes).toHaveLength(1));
     const before = w.net.calls.filter((c) => c.includes('/offers')).length;
     const mobile = await w.phonePage(w.codes[0]);
-    expect(mobile.text()).toContain('ANOTHER computer');
+    expect(mobile.text()).toContain('ANOTHER browser');
     expect(mobile.text()).toContain('in front of you');
     await new Promise((r) => setTimeout(r, 20));
     expect(w.net.calls.filter((c) => c.includes('/offers'))).toHaveLength(before);
@@ -371,9 +371,9 @@ describe('a person’s own page', () => {
     const w = await world();
     const { mobile, pc, code } = await w.toCode();
     mobile.type(code);
-    await mobile.press('Add this computer');
-    await pc.sees('This computer is linked');
-    await mobile.sees('Computer added');
+    await mobile.press('Add this browser');
+    await pc.sees('This browser is linked');
+    await mobile.sees('Browser added');
     expect(mobile.root.querySelector('[role=alert]')).toBeNull();
     return w;
   }
@@ -422,8 +422,8 @@ describe('a person’s own page', () => {
   it('unlinks on the computer itself', async () => {
     const w = await linkedWorld();
     const pc = await w.computer();
-    await pc.press('Unlink this computer');
-    await pc.sees('This computer is unlinked');
+    await pc.press('Unlink this browser');
+    await pc.sees('This browser is unlinked');
     expect(w.kept.saved()).toBeUndefined();
   });
 

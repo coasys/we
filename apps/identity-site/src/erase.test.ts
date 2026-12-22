@@ -151,9 +151,9 @@ describe('"Remove this ID from this phone"', () => {
     const w = await world();
     const none = memoryMasterVault().vault;
     const page = await open({ ...w, kept: { ...w.kept, vault: none } });
-    expect(page.text()).toContain('Unlink this computer?');
+    expect(page.text()).toContain('Unlink this browser?');
     await page.press('Unlink it');
-    await page.sees('This computer is unlinked');
+    await page.sees('This browser is unlinked');
     expect(w.linked.saved()).toBeUndefined();
     expect(w.phone.state.saved()).toBeUndefined();
   });

@@ -20,7 +20,7 @@ test.describe('on a computer', () => {
     await expect(qr).toBeVisible();
     // The image is drawn: a data: SVG the policy allows, and it has loaded.
     expect(await qr.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true);
-    await expect(page.getByRole('link', { name: 'Link this computer' })).toHaveAttribute('href', '/link');
+    await expect(page.getByRole('link', { name: 'Use my ID here' })).toHaveAttribute('href', '/link');
     await expect(page.getByText('What’s your email?')).toHaveCount(0);
     await shot(page, '20-computer-open-on-phone');
   });

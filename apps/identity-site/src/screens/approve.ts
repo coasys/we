@@ -27,7 +27,7 @@ export interface ApprovePageDeps {
   stage: Stage;
   vault: MasterVault;
   store: StoreClient;
-  /** The person's list of devices, which the linked computer reads. */
+  /** The person's list of devices, which the linked browser reads. */
   record: Pick<PhoneRecord, 'sync' | 'note'>;
   /** The device link this page was opened with (by the phone's camera), taken out of the address. */
   opened?: string;
@@ -38,7 +38,7 @@ export interface ApprovePageDeps {
 /** What the person must know before anything is sent. The same words for both ways of scanning. */
 const warning = () =>
   caution(
-    'This signs in ANOTHER computer as you until you remove it, on web pages only. ',
+    'This signs in ANOTHER browser as you until you remove it, on web pages only. ',
     bold('Did someone send you this code or link? Then stop.'),
   );
 
@@ -49,7 +49,7 @@ const reasons: Record<string, string> = {
   OtherStore: 'That code is from another Coasys site.',
   Malformed: 'That is not a Coasys link code.',
   Gone: 'The link ended.',
-  AsksForMaster: 'That computer asked for more than a link.',
+  AsksForMaster: 'That browser asked for more than a link.',
   MasterNotAllowed: 'A web page cannot keep the key that controls your ID.',
   NotABrowser:
     'That code is from an app, and this page links only browsers. On the computer, open coasys.id in a browser and scan the code there.',
@@ -80,7 +80,7 @@ export async function runApprovePage(deps: ApprovePageDeps): Promise<void> {
   const intro = (): void =>
     stage.show(
       'Is the computer in front of you?',
-      paragraph('Open ', bold('coasys.id/link'), ' on it and scan the code.'),
+      paragraph('Open ', bold('coasys.id/link'), ' in its browser and scan the code.'),
       warning(),
       actions(
         button('Scan the code', () => void camera(), 'main'),
@@ -203,8 +203,8 @@ export async function runApprovePage(deps: ApprovePageDeps): Promise<void> {
     };
     stage.show(
       'Type the code from the computer',
-      items({ icon: 'laptop', title: name, details: ['That is what the computer calls itself'] }),
-      form('Add this computer', approve, code.label, quiet('For sign-in on web pages only. You have one try.')),
+      items({ icon: 'laptop', title: name, details: ['That is what the browser calls itself'] }),
+      form('Add this browser', approve, code.label, quiet('For sign-in on web pages only. You have one try.')),
       actions(cancel),
     );
     code.input.focus();
@@ -232,7 +232,7 @@ export async function runApprovePage(deps: ApprovePageDeps): Promise<void> {
     await share(deviceKey, name);
   };
 
-  /** Seals the list again, so that the linked computer reads it. The link stands without it. */
+  /** Seals the list again, so that the linked browser reads it. The link stands without it. */
   const share = async (deviceKey: string, name: string): Promise<void> => {
     let shared = true;
     try {
@@ -242,8 +242,8 @@ export async function runApprovePage(deps: ApprovePageDeps): Promise<void> {
       shared = false;
     }
     stage.show(
-      'Computer added',
-      paragraph('If you lose it, remove it on this phone.'),
+      'Browser added',
+      paragraph('If you lose that computer, remove the browser on this phone.'),
       ...(shared ? [] : [problem('Your list of devices did not reach it yet.')]),
       actions(
         ...(shared ? [] : [button('Send the list again', () => share(deviceKey, name), 'main')]),

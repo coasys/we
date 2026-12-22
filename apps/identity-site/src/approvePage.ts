@@ -25,10 +25,10 @@ if (!(await vault.load()) && offersIdentityPages()) {
   await arrive({
     stage,
     title: 'First you need an ID',
-    text: 'There is none on this phone yet. After this you add the computer.',
+    text: 'There is none on this phone yet. After this you add the browser.',
     create: (goOn, onRestore) => void createOn(stage, goOn, onRestore),
     restore: (goOn) => void restoreOn(stage, goOn),
-    back: 'Go on with the computer',
+    back: 'Go on with the browser',
   });
 }
 await followRemoval();

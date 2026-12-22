@@ -18,7 +18,7 @@ export interface BrowserSignerDeps {
 /** Why a browser has no link to sign with. */
 export const ENDED = {
   none: 'There is no ID in this browser.',
-  removed: 'This browser was removed from your ID. Link it again.',
+  removed: 'This browser was removed from your ID.',
 };
 
 /**

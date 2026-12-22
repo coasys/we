@@ -7,9 +7,9 @@ The static site behind the Coasys identity domain. It serves these routes:
 - `/email`: the email check for the Coasys app on this device, which cannot show the captcha. It holds no key and opens no vault.
 - `/email/done`: the address that a phone hands to the Coasys app with the answer of `/email`. The page itself shows only when no app took it.
 - `/restore`: puts an existing identity's master key in this browser with its 12 words. A lost phone is locked out on the way. `#change` changes the key on a phone that is still there; `#list` only opens the list of devices. **Phone only.**
-- `/link`: on a computer, links this browser to the person's identity with a QR code.
+- `/link`: on a computer, gives this browser a key of its own for the person's identity, with a QR code ("Use your ID in this browser"). It needs the person's phone, and no app on the computer.
 - `/d`: on the phone, scans that code and approves the link. The code's own address.
-- `/me`: a person's own page: what counts as them, by name, with Remove; their key log; saving the log. A linked computer has the same page and only reads.
+- `/me`: a person's own page: what counts as them, by name, with Remove; their key log; saving the log. A linked browser has the same page and only reads.
 - `/o`: hands an offer link to the `coasys://link` handler of the Coasys app. It does nothing else.
 - `/`: for a visitor, what Coasys ID is. A person whose identity this browser holds a key of (the sealed master key, or a linked browser's own) goes on to `/me`.
 - `/how-it-works`: the longer explanation, with a chain the visitor can break.
@@ -18,9 +18,9 @@ The static site behind the Coasys identity domain. It serves these routes:
 
 Identities are made on a phone. A computer creates and restores nothing:
 
-- **A computer** (`/create`, `/restore`) shows "Do this on your phone" with a QR code of the page's address (no query or fragment) and the address in words. Under it, "Link this computer" goes to `/link`.
+- **A computer** (`/create`, `/restore`) shows "Do this on your phone" with a QR code of the page's address (no query or fragment) and the address in words. Under it, "Use my ID here" goes to `/link`.
 - **A phone** sees the pages as built.
-- **`/connect`** in a browser with no key gives it one first, in the same window: a phone creates an identity or brings one back, a computer is linked ("An app sent the person here", below).
+- **`/connect`** in a browser with no key gives it one first, in the same window: a phone creates an identity or brings one back, a browser on a computer is linked ("An app sent the person here", below).
 
 The check is guidance only (`src/device.ts`, `looksLikePhone`): the browser's own mobile flag, else the user agent, else a touch Mac (an iPad), else a coarse pointer that cannot hover. It is not a security rule: a person can still reach the pages from a computer by changing what the browser reports, and nothing here relies on that being impossible. The QR code is drawn here (`src/qr.ts`, `qrcode-generator`, an SVG as a `data:` image).
 
@@ -63,25 +63,27 @@ The share image is a picture of the first screen (1200x630). Take it again when 
 1. **A device key lives in an executor or in a linked browser.** An executor is the desktop app, the phone app or a host. A linked browser has a key of its own on this origin (`src/browserKey.ts`): a WebCrypto key that cannot be exported. The page with the master key has one too, only to read the private record (below). An app's page never gets one.
 2. **The master key lives on the person's own devices:** the desktop app, the phone app and this site. Whether a copy may be held anywhere else is a product decision that may change, so no code or text here rules it out. Here it is sealed in the browser (`src/masterVault.ts`) as the derived `{index, secret}` only, never the 16-byte entropy. The words are shown once, at creation; a restore asks for them again. It signs key-log events and web sign-ins.
 
-## Linking a computer (`/link`, `/d`)
+## A browser on a computer (`/link`, `/d`)
 
-A computer without the master key gets a key of its own from the phone that holds it:
+A browser without the master key gets a key of its own from the phone that holds it:
 
 1. `/link` on the computer makes a key and shows its device link as a QR code, good for 5 minutes.
-2. `/d` on the phone warns that this signs in another computer, scans the code with the camera and sends an offer that only that key can take. The phone's own camera app opens the same page with the link in the fragment; the page takes it out of the address, shows the same warning and waits for the person's yes. A phone with no identity creates one or brings one back first, on this page.
-3. The computer shows which identity it would join. After the person's yes it claims the offer and shows a match code. This yes is a step of its own on purpose: without it, somebody else's phone that scans the code could join this computer to an identity that is not the person's, with no act of the person at the computer.
+2. `/d` on the phone warns that this signs in another browser, scans the code with the camera and sends an offer that only that key can take. The phone's own camera app opens the same page with the link in the fragment; the page takes it out of the address, shows the same warning and waits for the person's yes. A phone with no identity creates one or brings one back first, on this page.
+3. The computer shows which identity it would join. After the person's yes it claims the offer and shows a match code. This yes is a step of its own on purpose: without it, somebody else's phone that scans the code could join this browser to an identity that is not the person's, with no act of the person at the computer.
 4. The person types that code on the phone: one try, within 3 minutes. The master key then signs the `add`. A wrong code, a late one or Cancel deletes the offer.
-5. The computer replays the key log, finds its key there and saves it.
+5. The browser replays the key log, finds its key there and saves it.
 
 The QR code commits to a value that only the claim reveals, and the match code covers it, so nobody who swaps the QR code can search for an offer that gives the same code (`src/linkCode.ts`). The code also says that a browser shows it: the phone's page refuses the code of an app (`NotABrowser`), and the computer refuses the offer of an app's key (`NotABrowserOffer`).
 
-From then on `/connect` on the computer signs web sign-ins with that key. It ends when the phone removes it (`/me`, a `revoke` in the key log) or when the person unlinks it on that computer. The key only signs in on web pages: it is marked as a browser's in the key log, and a host takes no app sign-in from it.
+From then on `/connect` in that browser signs web sign-ins with that key. It ends when the phone removes it (`/me`, a `revoke` in the key log) or when the person unlinks it there. The key only signs in on web pages: it is marked as a browser's in the key log, and a host takes no app sign-in from it.
 
-**Hosts.** A linked computer signs in only to a host that already knows the person, because a new host needs an `add` by the master key: the page then says to sign in there on the phone first. It learns the person's hosts from the private record.
+**Hosts.** A linked browser signs in only to a host that already knows the person, because a new host needs an `add` by the master key: the page then says to sign in there on the phone first. It learns the person's hosts from the private record.
 
-**How long a link lasts.** Until the phone removes it, or the person unlinks that computer. There is no time limit. Unlink erases the key on the computer only: its entry in the key log stays until the phone removes it.
+**How long a link lasts.** Until the phone removes it, or the person unlinks that browser. There is no time limit. Unlink erases the key in the browser only: its entry in the key log stays until the phone removes it.
 
-The way in is `/link` on the computer, and "Add a computer" on `/me` of the phone.
+**Words.** What gets the key is "this browser", never "this computer": a person who reads "computer" looks for an app to install. "Computer" is only the machine that stands in front of the person.
+
+The way in is `/link` on the computer, and "Add a browser" on `/me` of the phone.
 
 ## The person's hosts (the private record)
 
@@ -155,7 +157,7 @@ One browser holds one identity. A page that finds one where the person wants ano
 - **Two steps:** what it means, then a tick about the 12 words. A person without the words can go on too: they may not want the ID any more.
 - **This browser's entry:** the page can end it in the key log first (`revoke`), while it still holds the key. If the store does not answer in time, the removal goes on and says that the phone stays in the list.
 - **Other tabs:** the erase takes the locks they write under, so nothing is written back. A `BroadcastChannel` then tells them, and each page that had the identity starts again; `/connect` says to go back to the app. A tab that is making a new identity is left alone.
-- **A linked computer** has one step, Unlink, which erases the same things.
+- **A linked browser** has one step, Unlink, which erases the same things.
 
 ## The key log on `/me` (`src/keyLog.ts`)
 
@@ -221,7 +223,7 @@ pnpm --filter @we/identity-site test        # vitest: unit tests and the build c
 pnpm --filter @we/identity-site test:e2e    # builds dist-e2e and runs Playwright in Chromium, Firefox and WebKit
 ```
 
-The unit tests of `/connect` (`src/frame.test.ts`) run it over two fake windows with a fake signer; the `/create` and `/restore` tests (`src/screens/screens.test.ts`) run the real wasm over a fake store; the browser tests (`e2e/frame.spec.ts`) load the built pages from the site and the embedding app from another origin. `e2e/link.spec.ts` links a computer from a phone against a real identity store and host, `e2e/hosts.spec.ts` follows the list of hosts from a new identity to a removed computer, and `e2e/words.spec.ts` creates an identity from an app, loses the phone and locks it out: set `AD4M_IDENTITY_STORE` and `AD4M_EXECUTOR` to the binaries of an ad4m build, or they are skipped.
+The unit tests of `/connect` (`src/frame.test.ts`) run it over two fake windows with a fake signer; the `/create` and `/restore` tests (`src/screens/screens.test.ts`) run the real wasm over a fake store; the browser tests (`e2e/frame.spec.ts`) load the built pages from the site and the embedding app from another origin. `e2e/link.spec.ts` links a browser from a phone against a real identity store and host, `e2e/hosts.spec.ts` follows the list of hosts from a new identity to a removed computer, and `e2e/words.spec.ts` creates an identity from an app, loses the phone and locks it out: set `AD4M_IDENTITY_STORE` and `AD4M_EXECUTOR` to the binaries of an ad4m build, or they are skipped.
 
 `COASYS_ENV` is `production`, `staging` (default), `development` or `e2e`. `COASYS_STORE_KEY` is the identity store's head key as a `did:key`; it is deployment data and is required except for `e2e`. The `build` script fills in a placeholder only when the variable is not set at all, so the workspace's `pnpm build` runs; that `dist/` is never deployed. The deploy workflow runs `vite build` itself and passes the real key, and a build with an empty key is refused.
 
