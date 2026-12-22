@@ -234,7 +234,12 @@ function library(opts: AddViewSheetOptions): SchemaNode {
 }
 
 /** The slot a blank view goes in: the one chosen, or the first. */
-const BLANK_SLOT = 'find(spaceSettings.viewSlots, { id: local.addViewSlot }) ?? first(spaceSettings.viewSlots)';
+/**
+ * The slot a blank view goes in: the one chosen; else where the space's listed views already go; else
+ * the first slot that shows the space itself, rather than one for a single record.
+ */
+const BLANK_SLOT =
+  "find(spaceSettings.viewSlots, { id: local.addViewSlot }) ?? find(spaceSettings.viewSlots, { id: split(first(spaceSettings.currentSpace.placedViews ?? []) ?? '', '|')[0] }) ?? first(spaceSettings.viewSlots.filter(s, s.accepts.subject == 'space')) ?? first(spaceSettings.viewSlots)";
 
 /** Start blank: the new view's name and, where there is more than one, the part of the space it goes in. */
 const blank: SchemaNode = {

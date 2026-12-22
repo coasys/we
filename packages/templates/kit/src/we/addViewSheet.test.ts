@@ -35,7 +35,7 @@ describe('the Add a view sheet', () => {
   it('starts a blank view under the name given, in the slot chosen, in the editor', () => {
     expect(json).toContain('"$invoke":"shell.startView"');
     expect(json).toContain(
-      '{ id: (find(spaceSettings.viewSlots, { id: local.addViewSlot }) ?? first(spaceSettings.viewSlots)).id',
+      '{ id: (find(spaceSettings.viewSlots, { id: local.addViewSlot }) ?? find(spaceSettings.viewSlots, { id: split(first(spaceSettings.currentSpace.placedViews',
     );
     expect(json).toContain('{"$":"trim(local.addViewName)"}]');
     expect(json).toContain('"disabled":{"$":"!trim(local.addViewName)');
