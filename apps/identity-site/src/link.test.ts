@@ -5,7 +5,7 @@ import { person } from '../tests/page.ts';
 import { memoryBrowserKeyVault, memoryMasterVault } from '../tests/vault.ts';
 import { isDeviceLink, openBrowserLink } from './approveLink.ts';
 import { linkStatus } from './browserKey.ts';
-import { listKeys } from './browsers.ts';
+import { liveKeys } from './browsers.ts';
 import { browserSigner, pageSigner } from './browserSigner.ts';
 import { CameraError } from './camera.ts';
 import { type LoginAsk, NeedsLink, type WebSigner } from './frame.ts';
@@ -23,8 +23,6 @@ async function world() {
   const net = linkStore();
   const phone = await phoneWithIdentity(net);
   const kept = memoryBrowserKeyVault();
-  const storage = window.localStorage;
-  storage.clear();
   const codes: string[] = [];
   const clock = { offset: 0 };
 
@@ -61,7 +59,7 @@ async function world() {
     },
   ) => {
     const root = document.createElement('div');
-    await runApprovePage({ root, vault: phone.vault, store: net.store, opened, storage, scan });
+    await runApprovePage({ root, vault: phone.vault, store: net.store, record: phone.record, opened, scan });
     return { root, ...person(root) };
   };
   /** Both pages, up to the point where the phone asks for the code. */
@@ -75,7 +73,7 @@ async function world() {
     await vi.waitFor(() => expect(pc.root.querySelector('.match')).not.toBeNull());
     return { pc, mobile, code: pc.root.querySelector('.match')!.textContent };
   };
-  return { net, phone, kept, storage, codes, clock, computer, phonePage, toCode };
+  return { net, phone, kept, codes, clock, computer, phonePage, toCode };
 }
 
 describe('linking a browser', () => {
@@ -95,7 +93,7 @@ describe('linking a browser', () => {
     expect(pc.text()).toContain(idGroups(w.phone.scid));
     expect(mobile.text()).toContain(idGroups(w.phone.scid));
     expect(pc.root.querySelector('.match')).toBeNull();
-    expect(w.net.calls.some((c) => c.endsWith('/claim'))).toBe(false);
+    expect([...w.net.offers.values()].some((o) => o.state === 'claimed')).toBe(false);
     await pc.press('Yes, it is mine');
 
     await mobile.sees('Firefox on Linux');
@@ -107,7 +105,7 @@ describe('linking a browser', () => {
     await mobile.press('Link this computer');
     await mobile.sees('Computer linked');
     await pc.sees('This browser is linked');
-    expect(w.kept.saved()).toMatchObject({ scid: w.phone.scid, keyId: 'd1' });
+    expect(w.kept.saved()).toMatchObject({ scid: w.phone.scid, keyId: 'd2' });
     expect((await linkStatus(w.kept.vault, w.net.store)).state).toBe('linked');
   });
 
@@ -119,8 +117,10 @@ describe('linking a browser', () => {
     await mobile.sees('That was not the code on the computer');
     expect(mobile.root.querySelector('input')).toBeNull();
     await pc.sees('Your phone did not approve');
-    expect(w.net.logs.get(w.phone.scid)).toHaveLength(1);
-    expect([...w.net.offers.values()].map((o) => o.state)).toEqual(['cancelled']);
+    // Event 0 and the phone's own key.
+    expect(w.net.logs.get(w.phone.scid)).toHaveLength(2);
+    // The first offer was for the phone's own key.
+    expect([...w.net.offers.values()].map((o) => o.state)).toEqual(['spent', 'cancelled']);
     expect(w.kept.saved()).toBeUndefined();
   });
 
@@ -130,7 +130,8 @@ describe('linking a browser', () => {
     await mobile.press('Cancel');
     await mobile.sees('Linking cancelled');
     await pc.sees('Your phone did not approve');
-    expect(w.net.logs.get(w.phone.scid)).toHaveLength(1);
+    // Event 0 and the phone's own key.
+    expect(w.net.logs.get(w.phone.scid)).toHaveLength(2);
   });
 
   it('claims nothing when the person says on the computer that the identity is not theirs', async () => {
@@ -142,7 +143,7 @@ describe('linking a browser', () => {
     await pc.press('No');
     await pc.sees('Linking cancelled');
     await new Promise((r) => setTimeout(r, 20));
-    expect(w.net.calls.some((c) => c.endsWith('/claim'))).toBe(false);
+    expect([...w.net.offers.values()].some((o) => o.state === 'claimed')).toBe(false);
     await mobile.press('Cancel');
   });
 
@@ -180,7 +181,7 @@ describe('linking a browser', () => {
     await mobile.press('Try again');
     await mobile.sees('Computer linked');
     await pc.sees('This browser is linked');
-    expect(w.net.logs.get(w.phone.scid)).toHaveLength(2);
+    expect(w.net.logs.get(w.phone.scid)).toHaveLength(3);
   });
 });
 
@@ -238,7 +239,13 @@ describe('the phone page', () => {
   it('sends a device with no identity away', async () => {
     const w = await world();
     const root = document.createElement('div');
-    await runApprovePage({ root, vault: memoryMasterVault().vault, store: w.net.store, opened: 'x' });
+    await runApprovePage({
+      root,
+      vault: memoryMasterVault().vault,
+      store: w.net.store,
+      record: w.phone.record,
+      opened: 'x',
+    });
     expect(root.textContent).toContain('No identity on this device');
     expect(w.net.calls).toEqual([]);
   });
@@ -262,21 +269,24 @@ describe('the list of linked browsers', () => {
     mobile.type(code);
     await mobile.press('Link this computer');
     await pc.sees('This browser is linked');
+    await mobile.sees('sees your hosts by name');
     return w;
   }
 
   it('names the browsers this phone linked, and Remove ends the computer’s link', async () => {
     const w = await linkedWorld();
     const root = document.createElement('div');
-    await runBrowsersPage({ root, vault: w.phone.vault, store: w.net.store, storage: w.storage });
+    await runBrowsersPage({ root, vault: w.phone.vault, store: w.net.store, record: w.phone.record });
     const list = person(root);
     expect(list.text()).toContain('Firefox on Linux');
-    expect(list.text()).not.toContain('Other keys');
+    // The phone's own key is in the list, and has no Remove.
+    expect(list.text()).toContain('Safari on iOS');
+    expect(root.querySelectorAll('.keys button')).toHaveLength(1);
     await list.press('Remove');
     await list.sees('Remove Firefox on Linux?');
     await list.press('Remove');
     await list.sees('Firefox on Linux was removed.');
-    expect(await listKeys(w.net.store, w.phone.scid)).toEqual([]);
+    expect(await liveKeys(w.net.store, w.phone.scid)).toMatchObject([{ id: 'd1' }]);
 
     const pc = await w.computer();
     await pc.sees('This browser was removed from your identity.');
@@ -285,19 +295,18 @@ describe('the list of linked browsers', () => {
     await pc.press('Cancel');
   });
 
-  it('knows a browser by its mark in the key log when this phone has no name for it', async () => {
+  it('lists the browser without its name, and can still remove it, when the record does not load', async () => {
     const w = await linkedWorld();
-    w.storage.clear();
+    w.net.fail('GET /v1/private');
     const root = document.createElement('div');
-    await runBrowsersPage({ root, vault: w.phone.vault, store: w.net.store, storage: w.storage });
+    await runBrowsersPage({ root, vault: w.phone.vault, store: w.net.store, record: w.phone.record });
     const list = person(root);
-    expect(list.text()).toContain('Browser d1');
-    expect(list.text()).not.toContain('Other keys');
+    expect(list.text()).toContain('The names did not load');
+    expect(list.text()).toContain('Browser d2');
     await list.press('Remove');
-    await list.sees('Remove Browser d1?');
+    await list.sees('Remove Browser d2?');
     await list.press('Keep');
-    await list.sees('Linked browsers');
-    expect(await listKeys(w.net.store, w.phone.scid)).toMatchObject([{ id: 'd1', browser: true }]);
+    await list.sees('Firefox on Linux');
   });
 
   it('unlinks on the computer itself', async () => {

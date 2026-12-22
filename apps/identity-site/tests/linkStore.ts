@@ -1,10 +1,68 @@
-import { createLog } from '@coasys/identity-wasm';
+import {
+  bodyHash,
+  claim,
+  claimBytes,
+  CodeChain,
+  createLog,
+  ed25519Multikey,
+  KelChain,
+  proofValue,
+} from '@coasys/identity-wasm';
 
-import { type MasterKey, sealMaster } from '../src/masterVault.ts';
+import { makeKey, sign } from '../src/browserKey.ts';
+import { type MasterKey, type MasterVault, sealMaster } from '../src/masterVault.ts';
+import { PhoneRecord } from '../src/record.ts';
+import type { Executor, HostInfo } from '../src/session.ts';
 import { StoreClient } from '../src/store.ts';
-import { memoryMasterVault } from './vault.ts';
+import { memoryMasterVault, memoryRecordVault } from './vault.ts';
 
 type Offer = { signed: { offer: { offerId: string; expires: number } }; state: string; claim?: unknown };
+
+interface Sealed {
+  version: number;
+  wrapped: Record<string, string>;
+  recoveryKey?: string;
+}
+
+/** Canonical JSON of the plain values a record holds. */
+const canonical = (value: unknown): string =>
+  JSON.stringify(value, (_key, v: unknown) =>
+    v && typeof v === 'object' && !Array.isArray(v)
+      ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1)))
+      : v,
+  );
+const bytes = (text: string) => new TextEncoder().encode(text);
+
+/** The store's signing key, so that its receipts pass the checks of the wasm. */
+const head = await crypto.subtle.generateKey({ name: 'Ed25519' }, true, ['sign', 'verify']);
+const storeKey = `did:key:${ed25519Multikey(new Uint8Array(await crypto.subtle.exportKey('raw', head.publicKey)))}`;
+
+async function receiptOf(scid: string, sealed: Sealed, events: unknown[]) {
+  const chain = KelChain.fold(events);
+  const { seq, hash } = chain.head() as { seq: number; hash: string };
+  chain.free();
+  const envelope = bodyHash(bytes(canonical({ recoveryKey: null, recoveryAttestation: null, ...sealed, scid })));
+  const receipt = {
+    scid,
+    version: sealed.version,
+    envelope,
+    seq,
+    kelHash: hash,
+    time: Math.floor(Date.now() / 1000),
+    store: storeKey,
+  };
+  const signed = bytes(canonical({ ...receipt, domain: 'coasys:record-receipt' }));
+  return { ...receipt, sig: proofValue(new Uint8Array(await crypto.subtle.sign('Ed25519', head.privateKey, signed))) };
+}
+
+/** The ids a record must be sealed to: the live keys, and the recovery key where it has one. */
+function readersOf(events: unknown[], sealed: Sealed): string {
+  const chain = KelChain.fold(events);
+  const { keys } = chain.state() as { keys: Record<string, { id: string; revoked: number | null }> };
+  chain.free();
+  const live = Object.values(keys).filter((key) => key.revoked == null);
+  return [...live.map((key) => key.id), ...(sealed.recoveryKey ? ['recovery'] : [])].sort().join();
+}
 
 /**
  * The store routes a link uses, in memory and with no checks: what the store refuses is tested against the
@@ -15,6 +73,7 @@ export function linkStore() {
   const logs = new Map<string, unknown[]>();
   const offers = new Map<string, Offer>();
   const inbox = new Map<string, { id: string; sealed: string }[]>();
+  const records = new Map<string, { record: Sealed; receipt: unknown }>();
   const calls: string[] = [];
   const failures: string[] = [];
   const answer = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
@@ -29,6 +88,20 @@ export function linkStore() {
     if (failure >= 0) {
       failures.splice(failure, 1);
       throw new TypeError('Failed to fetch');
+    }
+    if (path.startsWith('/v1/private/')) {
+      const scid = decodeURIComponent(path.split('/')[3]);
+      const held = records.get(scid);
+      if (method === 'GET') return held ? answer(held) : answer({}, 404);
+      const record = JSON.parse(init!.body as string) as Sealed;
+      const events = logs.get(scid)!;
+      if (Object.keys(record.wrapped).sort().join() !== readersOf(events, record))
+        return answer({ error: 'wrapped' }, 400);
+      const receipt = await receiptOf(scid, record, events);
+      // Read now: another write may have come in, as at the real store.
+      if (record.version !== (records.get(scid)?.record.version ?? 0) + 1) return answer({ error: 'version' }, 409);
+      records.set(scid, { record, receipt });
+      return answer({ version: record.version, receipt });
     }
     const body = init?.body ? JSON.parse(init.body as string) : undefined;
     const [, , kind, id, offerId, action] = path.split('/').map(decodeURIComponent);
@@ -67,9 +140,10 @@ export function linkStore() {
   }) as typeof fetch;
 
   return {
-    store: new StoreClient('https://store.test', 'did:key:z6Mkp4kx9jBay2TaFCXjmk9ocNv91pJyU8P1xznvGRFCxmux', http),
+    store: new StoreClient('https://store.test', storeKey, http),
     logs,
     offers,
+    records,
     calls,
     fail: (match: string) => void failures.push(match),
   };
@@ -77,9 +151,62 @@ export function linkStore() {
 
 /** A phone: an identity in the store, with its master key sealed in the phone's vault. */
 export async function phoneWithIdentity(net: ReturnType<typeof linkStore>, seed = 3) {
-  const made = createLog(new Uint8Array(16).fill(seed)) as { scid: string; events: unknown[]; master: MasterKey };
+  const entropy = new Uint8Array(16).fill(seed);
+  const made = createLog(entropy) as { scid: string; events: unknown[]; master: MasterKey };
   net.logs.set(made.scid, made.events);
   const kept = memoryMasterVault();
   await sealMaster(kept.vault, made.scid, made.master);
-  return { vault: kept.vault, scid: made.scid };
+  return { vault: kept.vault, scid: made.scid, entropy, ...recordOn(net, kept.vault) };
+}
+
+/** The record of a page with the master key in `vault`, on storage of its own. */
+export function recordOn(net: ReturnType<typeof linkStore>, vault: MasterVault, state = memoryRecordVault()) {
+  const record = new PhoneRecord({
+    vault,
+    state: state.vault,
+    store: net.store,
+    name: 'Safari on iOS',
+    sleep: async () => undefined,
+  });
+  return { record, state };
+}
+
+const BASE58 = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
+/** What an offer string holds: base58 of JSON. */
+function openOfferString(text: string): { scid: string; offerId: string; s: string } {
+  let number = 0n;
+  for (const char of text.split(':').at(-1)!) number = number * 58n + BigInt(BASE58.indexOf(char));
+  const hex = number.toString(16);
+  return JSON.parse(Buffer.from(hex.padStart(hex.length + (hex.length % 2), '0'), 'hex').toString()) as never;
+}
+
+/**
+ * A host: it knows nobody until a join, which claims the person's offer with a key it makes, as the real one
+ * does. `keys` are the signing keys it made.
+ */
+export function hostOn(net: ReturnType<typeof linkStore>, info: Partial<HostInfo> = {}) {
+  const keys: string[] = [];
+  const executor: Executor = {
+    hostInfo: async () => ({ multiUser: true, name: 'Garden', full: false, runByCoasys: false, ...info }),
+    hostJoin: async (_did, offerString) => {
+      const { scid, offerId, s } = openOfferString(offerString);
+      const signedOffer = net.offers.get(offerId)!.signed;
+      const ticket = { store: net.store.base, scid, offerId, s, signedOffer };
+      const key = await makeKey();
+      const coSig = await sign(key, claimBytes(ticket, key.signMultikey, key.encMultikey, false));
+      const reveal = new CodeChain().revealFor(offerId)!;
+      const body = claim(ticket, key.signMultikey, key.encMultikey, false, 'host', coSig, reveal) as object;
+      await net.store.claim(scid, offerId, { ...body, reveal: undefined });
+      keys.push(key.signMultikey);
+      return { joinHandle: 'j1' };
+    },
+    hostJoinStatus: async () => ({ state: 'active', reason: null }),
+    sessionChallenge: async () => ({ challenge: 'ch', executor: 'did:key:zExec' }) as never,
+    loginWithKeyForWeb: async () => {
+      if (!keys.length) throw new Error('login refused: not-known');
+      return { code: 'code-1' };
+    },
+    close: () => undefined,
+  };
+  return { executor, keys };
 }

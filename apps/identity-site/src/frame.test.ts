@@ -8,6 +8,7 @@ import {
   startFrame,
   type WebSigner,
 } from './frame.ts';
+import type { HostList } from './hosts.ts';
 import { type RegisteredApp, staticRegistry } from './registry.ts';
 import { Screen } from './ui.ts';
 
@@ -27,7 +28,14 @@ const request = (over: Record<string, unknown> = {}) => ({
 });
 
 /** A frame over two fake windows; `send` delivers a message the way the browser would. */
-function setup(opts: { signer?: WebSigner; visible?: (() => Promise<boolean>) | null; apps?: RegisteredApp[] } = {}) {
+function setup(
+  opts: {
+    signer?: WebSigner;
+    visible?: (() => Promise<boolean>) | null;
+    apps?: RegisteredApp[];
+    hosts?: () => Promise<HostList>;
+  } = {},
+) {
   let listener: ((event: MessageEvent) => void) | undefined;
   const host = { postMessage: vi.fn() };
   const self = {
@@ -41,6 +49,7 @@ function setup(opts: { signer?: WebSigner; visible?: (() => Promise<boolean>) | 
     screen: new Screen(root),
     registry: staticRegistry(Object.fromEntries((opts.apps ?? [APP]).map((a) => [a.origin, a.name]))),
     signer: opts.signer,
+    hosts: opts.hosts,
     visible: opts.visible === undefined ? async () => true : opts.visible,
     now: () => 1_700_000_000_000,
   });
@@ -99,6 +108,82 @@ describe('the Connect frame', () => {
     await settle();
     expect((s.login.mock.calls[0][0] as LoginAsk).host).toBe('typed.example');
     expect(answers()).toHaveLength(1);
+  });
+
+  describe('with the person’s own hosts', () => {
+    const option = (name: string) => ({
+      name,
+      url: `https://${name}.example`,
+      address: `${name}.example`,
+      onlyThere: false,
+    });
+    const open = async (list: HostList, over: Record<string, unknown> = { host: undefined }) => {
+      const s = signer();
+      const frame = setup({ signer: s, hosts: async () => list });
+      frame.send(request(over));
+      await frame.settle();
+      const press = async (text: string) => {
+        [...frame.root.querySelectorAll('button')].find((b) => b.textContent === text)!.click();
+        await frame.settle();
+      };
+      return { ...frame, press, host: () => (s.login.mock.calls[0]?.[0] as LoginAsk | undefined)?.host };
+    };
+
+    it('picks the first and lets the person take another; no address is typed', async () => {
+      const f = await open({ options: [option('garden'), option('attic')], canAdd: false });
+      expect(f.root.querySelector('.origin')).not.toBeNull();
+      expect(f.root.querySelector('input[type=text]')).toBeNull();
+      const radios = [...f.root.querySelectorAll<HTMLInputElement>('input[type=radio]')];
+      expect(radios.map((r) => r.checked)).toEqual([true, false]);
+      radios[1].click();
+      radios[1].dispatchEvent(new Event('change'));
+      expect(f.host()).toBeUndefined();
+      await f.press('Connect');
+      expect(f.host()).toBe('https://attic.example');
+    });
+
+    it('shows the only host there is and waits for the click', async () => {
+      const f = await open({ options: [option('garden')], canAdd: false });
+      expect(f.root.textContent).toContain('garden.example');
+      expect(f.host()).toBeUndefined();
+      await f.press('Connect');
+      expect(f.host()).toBe('https://garden.example');
+    });
+
+    it('takes a typed address instead', async () => {
+      const f = await open({ options: [option('garden')], canAdd: false });
+      await f.press('Use another address');
+      f.root.querySelector('input')!.value = 'other.example';
+      await f.press('Connect');
+      expect(f.host()).toBe('other.example');
+    });
+
+    it('uses the host the app names, and offers no other', async () => {
+      const f = await open({ options: [option('garden')], canAdd: false }, {});
+      expect(f.root.querySelector('input')).toBeNull();
+      await f.press('Connect');
+      expect(f.host()).toBe(HOST);
+    });
+
+    it('shows the text of a host’s name as text', async () => {
+      const f = await open({ options: [{ ...option('x'), name: '<b>coasys.id</b>' }], canAdd: false });
+      expect(f.root.querySelector('b')).toBeNull();
+      expect(f.root.querySelector('.choices')?.textContent).toBe('<b>coasys.id</b>x.example');
+    });
+
+    it.each([
+      ['none', false, 'connect to a host there once', false],
+      ['none', true, 'Enter the address of one', true],
+      ['unnamed', false, 'Your devices', false],
+      ['not-shared', false, 'open coasys.id', false],
+      ['failed', false, 'did not load', true],
+    ] as const)('says what to do when the list is empty: %s, master key here: %s', async (why, canAdd, text, field) => {
+      const f = await open({ options: [], why, canAdd });
+      expect(f.root.textContent).toContain(text);
+      expect(f.root.querySelector('input') !== null).toBe(field);
+      if (!field) await f.press('Use another address');
+      expect(f.root.querySelector('input')).not.toBeNull();
+    });
   });
 
   it('denies a request with no usable capabilities', async () => {

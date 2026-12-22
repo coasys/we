@@ -1,5 +1,6 @@
 import type { BrowserKeyVault, LinkedKey } from '../src/browserKey.ts';
 import type { MasterVault, SealedMaster } from '../src/masterVault.ts';
+import type { RecordState } from '../src/record.ts';
 
 interface Tx<T> {
   load(): Promise<T | undefined>;
@@ -59,3 +60,8 @@ export function memoryBrowserKeyVault(initial?: LinkedKey) {
   const vault: BrowserKeyVault = { load: slot.load, exclusive: slot.exclusive };
   return { vault, state: slot.state, saved: slot.saved, set: slot.set };
 }
+
+export const memoryRecordVault = (initial?: RecordState) => {
+  const slot = memorySlot<RecordState>(initial);
+  return { vault: { load: slot.load, exclusive: slot.exclusive }, state: slot.state, saved: slot.saved, set: slot.set };
+};

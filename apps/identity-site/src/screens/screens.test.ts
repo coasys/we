@@ -3,12 +3,13 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { memoryMasterVault } from '../../tests/vault.ts';
 import { sealMaster, withMaster } from '../masterVault.ts';
+import type { PhoneRecord } from '../record.ts';
 import { StoreClient } from '../store.ts';
 import { VouchError } from '../vouch.ts';
 import { runCreate } from './create.ts';
 import { runRestore, wordsOf } from './restore.ts';
 
-const settle = () => new Promise((r) => setTimeout(r, 5));
+const settle = () => new Promise((r) => setTimeout(r, 30));
 const click = async (root: HTMLElement, text: string) => {
   const button = [...root.querySelectorAll('button')].find((b) => b.textContent === text);
   if (!button) throw new Error(`no "${text}" button; the page says: ${root.textContent}`);
@@ -40,6 +41,12 @@ function fakeStore() {
   return { store: new StoreClient('https://store.test', 'did:key:zStore', http as typeof fetch), posts, logs };
 }
 
+/** The person's list; what goes in it is tested in `record.test.ts`. */
+const recordFake = (work: () => Promise<unknown> = async () => ({})) => ({
+  begin: vi.fn(work) as unknown as PhoneRecord['begin'],
+  restore: vi.fn(work) as unknown as PhoneRecord['restore'],
+});
+
 const vouchFake = (verify: () => Promise<string> = async () => 'tok-1') => ({
   start: vi.fn(async (_email: string, _did: string): Promise<void> => undefined),
   verify: vi.fn(async (_email: string, _did: string, _code: string) => verify()),
@@ -62,7 +69,15 @@ describe('the create page', () => {
     const kept = memoryMasterVault();
     const net = fakeStore();
     const vouch = vouchFake();
-    await runCreate({ root, vault: kept.vault, vouch, pickPositions: () => [0, 5, 11], ...net, ...over });
+    await runCreate({
+      root,
+      vault: kept.vault,
+      vouch,
+      record: recordFake(),
+      pickPositions: () => [0, 5, 11],
+      ...net,
+      ...over,
+    });
     return { root, kept, vouch, ...net };
   };
 
@@ -102,6 +117,7 @@ describe('the create page', () => {
     expect(posts[0].body.events).toHaveLength(1);
     expect(posts[0].headers['X-Coasys-Request']).toBeUndefined();
 
+    await vi.waitFor(() => expect(kept.saved()).toBeDefined());
     const sealed = kept.saved()!;
     expect(`did:scid:coasys:1:${sealed.scid}`).toBe(did);
     expect(Object.keys(sealed).sort()).toEqual(['createdAt', 'index', 'scid', 'wrapKey', 'wrapped']);
@@ -113,6 +129,16 @@ describe('the create page', () => {
     expect(sealed.index).toBe(derived.index);
     expect(await withMaster(kept.vault, (m) => Array.from(m.secret))).toEqual(Array.from(derived.secret));
     expect(root.textContent).toContain('You are all set');
+  });
+
+  it('keeps the identity when the list of devices cannot be saved, and says that it comes later', async () => {
+    const { root, kept } = await start({ record: recordFake(() => Promise.reject(new TypeError('Failed to fetch'))) });
+    await toCodeStep(root);
+    fill(root, 'Code', '1');
+    await click(root, 'Verify');
+    expect(root.textContent).toContain('You are all set');
+    expect(root.textContent).toContain('not saved yet');
+    expect(kept.saved()).toBeDefined();
   });
 
   it('keeps the person at the code step, publishing nothing, when the code is wrong', async () => {
@@ -144,7 +170,14 @@ describe('the create page', () => {
       'did:key:zStore',
       (async () => new Response('{"error":"vouch"}', { status: 403 })) as typeof fetch,
     );
-    await runCreate({ root, vault: kept.vault, store, vouch: vouchFake(), pickPositions: () => [0, 5, 11] });
+    await runCreate({
+      root,
+      vault: kept.vault,
+      store,
+      record: recordFake(),
+      vouch: vouchFake(),
+      pickPositions: () => [0, 5, 11],
+    });
     await toCodeStep(root);
     fill(root, 'Code', '1');
     await click(root, 'Verify');
@@ -156,7 +189,7 @@ describe('the create page', () => {
     const root = document.createElement('div');
     const kept = memoryMasterVault();
     await sealMaster(kept.vault, 'old', { index: 0, secret: new Uint8Array(32).fill(7) });
-    await runCreate({ root, vault: kept.vault, ...fakeStore(), vouch: vouchFake() });
+    await runCreate({ root, vault: kept.vault, ...fakeStore(), record: recordFake(), vouch: vouchFake() });
     expect(root.textContent).toContain('Already set up');
     expect(root.querySelectorAll('li')).toHaveLength(0);
   });
@@ -167,7 +200,14 @@ describe('the restore page', () => {
     const net = fakeStore();
     const root = document.createElement('div');
     const kept = memoryMasterVault();
-    await runCreate({ root, vault: kept.vault, vouch: vouchFake(), pickPositions: () => [0, 5, 11], ...net });
+    await runCreate({
+      root,
+      vault: kept.vault,
+      record: recordFake(),
+      vouch: vouchFake(),
+      pickPositions: () => [0, 5, 11],
+      ...net,
+    });
     const words = await toCodeStep(root);
     fill(root, 'Code', '1');
     await click(root, 'Verify');
@@ -179,7 +219,7 @@ describe('the restore page', () => {
     const root = document.createElement('div');
     const kept = memoryMasterVault();
     await sealMaster(kept.vault, 'stale', { index: 0, secret: new Uint8Array(32).fill(9) });
-    await runRestore({ root, vault: kept.vault, store });
+    await runRestore({ root, vault: kept.vault, record: recordFake(), store });
     fill(root, 'Recovery phrase', `  ${words.join('  ').toUpperCase()}\n`);
     await click(root, 'Restore');
     expect(root.textContent).toContain('Identity restored');
@@ -188,11 +228,29 @@ describe('the restore page', () => {
     expect(await withMaster(kept.vault, (m) => Array.from(m.secret))).toEqual(Array.from(expected));
   });
 
+  it('restores the identity when the list does not open, and offers the phrase again', async () => {
+    const { store, words, scid } = await publishedIdentity();
+    const root = document.createElement('div');
+    const kept = memoryMasterVault();
+    const record = recordFake(() => Promise.reject(new TypeError('Failed to fetch')));
+    await runRestore({ root, vault: kept.vault, record, store });
+    fill(root, 'Recovery phrase', words.join(' '));
+    await click(root, 'Restore');
+    expect(root.textContent).toContain('Identity restored');
+    expect(root.querySelector('[role=alert]')?.textContent).toContain('did not open');
+    expect(kept.saved()).toMatchObject({ scid });
+    // The words are not kept for the retry.
+    expect((vi.mocked(record.restore).mock.calls[0][0] as Uint8Array).every((b) => b === 0)).toBe(true);
+    await click(root, 'Enter the phrase');
+    expect(root.querySelector('textarea')?.value).toBe('');
+  });
+
   it('refuses words that are not a recovery phrase, and fetches nothing', async () => {
     const http = vi.fn();
     const root = document.createElement('div');
     await runRestore({
       root,
+      record: recordFake(),
       vault: memoryMasterVault().vault,
       store: new StoreClient('https://s.test', 'did:key:z', http),
     });
@@ -206,7 +264,7 @@ describe('the restore page', () => {
     const { words } = await publishedIdentity();
     const root = document.createElement('div');
     const kept = memoryMasterVault();
-    await runRestore({ root, vault: kept.vault, store: fakeStore().store });
+    await runRestore({ root, vault: kept.vault, record: recordFake(), store: fakeStore().store });
     fill(root, 'Recovery phrase', words.join(' '));
     await click(root, 'Restore');
     expect(root.querySelector('[role=alert]')?.textContent).toContain('No identity was found');
