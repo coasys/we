@@ -18,6 +18,7 @@ import type { Requirement, WorkflowCapabilities, WorkflowDefinition } from '@we/
 import { validateWorkflowDefinition } from '@we/backend-shared';
 
 import { evidenceSubjectOf } from '../evidenceSubjects';
+import { flowShape } from '../kernels/workflowLanes';
 import * as edits from '../workflowDraft';
 import {
   definitionOf,
@@ -76,7 +77,12 @@ export interface WorkflowDraftView extends WorkflowEditorView {
    * Every move the draft makes, from its lanes, its rule and its exceptions — what saving it writes
    * — each with the two steps' names as a person reads them, for drawing it as a diagram.
    */
-  moves: { id: string; from: string; to: string; fromLabel: string; toLabel: string }[];
+  moves: { id: string; from: string; to: string; fromLabel: string; toLabel: string; name: string }[];
+  /**
+   * The states every step of the main path can reach and come back from (Blocked, Deferred), as the
+   * space panel says them once rather than drawing a line from every step (`flowShape`).
+   */
+  side: { name: string; label: string }[];
 }
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
@@ -287,6 +293,26 @@ export function workflowDefinition(options: { edit?: unknown }): WorkflowDefinit
  * backend's `capabilities` cannot hold. `labels` are the space's involvement kinds, whose names an
  * approval rule's kind reads as. Null when `edit` is not an edit.
  */
+/**
+ * A definition as text that two of the same meaning share: keys in order, and the moves in order of
+ * where they go from and to, since which order they are listed in says nothing. A flow opened and not
+ * touched is not changed because the lanes list its moves in another order than it was saved in.
+ */
+function canonical(definition: WorkflowDefinition): string {
+  const sorted = (value: unknown): unknown =>
+    Array.isArray(value)
+      ? value.map(sorted)
+      : isObject(value)
+        ? Object.fromEntries(
+            Object.keys(value)
+              .sort()
+              .map((key) => [key, sorted(value[key])]),
+          )
+        : value;
+  const moves = [...definition.transitions].sort((a, b) => `${a.from}>${a.to}`.localeCompare(`${b.from}>${b.to}`));
+  return JSON.stringify(sorted({ ...definition, transitions: moves }));
+}
+
 export function workflowDraftView(options: {
   edit?: unknown;
   workflows?: unknown;
@@ -329,7 +355,7 @@ export function workflowDraftView(options: {
     steps: view.steps.map((step, at) => ({ ...step, id: `step:${at}` })),
     label: workflowLabelOf(edit.draft.name),
     isNew: !edit.saved,
-    dirty: !edit.saved || JSON.stringify(edit.saved) !== JSON.stringify(definition),
+    dirty: !edit.saved || canonical(edit.saved) !== canonical(definition),
     problems: [
       ...(taken ? [`There is already a workflow called "${workflowLabelOf(edit.draft.name)}".`] : []),
       ...validateWorkflowDefinition(definition, capabilities),
@@ -341,6 +367,9 @@ export function workflowDraftView(options: {
       to: t.to,
       fromLabel: stateLabelOf(t.from),
       toLabel: stateLabelOf(t.to),
+      // What the move is called, where it is named ("Commit", "Hand over"); empty where it is not.
+      name: t.name ?? '',
     })),
+    side: flowShape(definition).side.map((name) => ({ name, label: stateLabelOf(name) })),
   };
 }

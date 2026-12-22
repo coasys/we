@@ -139,3 +139,27 @@ describe('the draft, drawn', () => {
     expect(done.approverLabel).toBe('Reviewers');
   });
 });
+
+describe('a saved flow, opened', () => {
+  const saved: WorkflowDefinition = {
+    name: 'Delivery',
+    entities: ['ActionItem'],
+    hint: 'Who does what.',
+    states: [{ name: 'identified' }, { name: 'committed' }, { name: 'done' }],
+    transitions: [
+      { from: 'committed', to: 'done', name: 'Finish' },
+      { from: 'identified', to: 'committed', name: 'Commit' },
+    ],
+  };
+
+  it('is not changed until something is, whatever order its moves were saved in', () => {
+    const view = workflowDraftView({ edit: workflowDraftOpen({ definition: saved }) })!;
+    expect(view.dirty).toBe(false);
+  });
+
+  it('keeps what its moves are called, drawn and saved', () => {
+    const edit = workflowDraftOpen({ definition: saved })!;
+    expect(workflowDraftView({ edit })!.moves.map((m) => m.name)).toEqual(['Commit', 'Finish']);
+    expect(workflowDefinition({ edit })!.transitions.find((t) => t.to === 'done')?.name).toBe('Finish');
+  });
+});
