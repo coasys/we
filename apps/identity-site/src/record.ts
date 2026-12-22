@@ -46,6 +46,8 @@ export interface Listed {
   unlisted: string[];
   stale: boolean;
   recoverable: boolean;
+  /** The key id that wrote it. */
+  writer?: string;
 }
 
 export type HostKind = 'server' | 'community-host' | 'coasys-cloud' | 'desktop-app';
@@ -129,7 +131,7 @@ async function settled<T>(deps: RecordDeps, attempt: () => Promise<T | 'again'>)
       const done = await attempt();
       if (done !== 'again') return done;
     } catch (failure) {
-      if (reasonIs(failure, 'NotAReader', 'NotListed')) throw new RecordClosed('not-shared');
+      if (reasonIs(failure, 'NotAReader', 'NotListed', 'open')) throw new RecordClosed('not-shared');
       if (!reasonIs(failure, 'OlderLog')) throw failure;
     }
     if (tries < TRIES) await sleep(RETRY_MS * tries);
@@ -160,16 +162,19 @@ export class PhoneRecord {
    * After a restore, while the words' `entropy` is there: only the words open a record that other devices
    * wrote. This browser gets a key, and the record is sealed to it. The caller zeroes `entropy`; this works
    * on a copy, because a zeroed one in the middle of a write would put the recovery key of all-zero words in.
+   *
+   * `startOver` begins an empty list where the words do not open the one that is there: every name and
+   * address in it is lost, so the person agrees first.
    */
-  async restore(entropy: Uint8Array): Promise<Listed> {
+  async restore(entropy: Uint8Array, { startOver = false }: { startOver?: boolean } = {}): Promise<Listed> {
     const words = Uint8Array.from(entropy);
     try {
       await ready();
       const recovery = recoveryKey(words);
       await this.locked((tx, state) => tx.save({ ...state, recovery }));
-      return await this.locked((tx, state) => this.write(tx, state, words));
+      return await this.locked((tx, state) => this.write(tx, state, words, startOver));
     } catch (failure) {
-      if (!(failure instanceof RecordClosed)) throw failure;
+      if (!(failure instanceof RecordClosed) || startOver) throw failure;
     } finally {
       words.fill(0);
     }
@@ -251,6 +256,7 @@ export class PhoneRecord {
     tx: { save(state: RecordState): Promise<void> },
     kept: RecordState,
     entropy?: Uint8Array,
+    startOver = false,
   ): Promise<Listed> {
     const { store, vault, name } = this.deps;
     let state = kept;
@@ -283,14 +289,15 @@ export class PhoneRecord {
           await save({ marks: record.marks() });
         } catch (failure) {
           // A revoke took the last writer's word back: the write below starts the record again.
-          if (!reasonIs(failure, 'Distrusted')) throw failure;
+          if (!reasonIs(failure, 'Distrusted') && !(startOver && !(failure instanceof Error))) throw failure;
         }
 
         const live = (state.pending ?? []).flatMap(({ sign: signKey, device }) => {
           const { id } = keyIn(events, signKey);
           return id ? [{ keyId: id, ...device }] : [];
         });
-        if (listed && !listed.stale && !live.length) {
+        // With the words there is always a write: it puts this browser and the words' key in.
+        if (listed && !listed.stale && !live.length && !entropy) {
           if (state.pending?.length) await save({ pending: [] });
           return listed;
         }
@@ -299,7 +306,9 @@ export class PhoneRecord {
           ? [{ type: 'browser', keyId: keyIn(events, key.signMultikey).id, name }, ...live]
           : live;
         const write = await withMaster(vault, (master) =>
-          record.write(master, events, stored, changes, this.seconds()),
+          startOver
+            ? record.startOver(master, events, stored, changes, this.seconds())
+            : record.write(master, events, stored, changes, this.seconds()),
         );
         try {
           const { status, body } = await store.putRecord(write.path, write.body, write.header);

@@ -11,8 +11,8 @@ export interface LogLine {
   icon?: IconName;
   /** The device this line adds. */
   adds?: string;
-  /** The device this line removes. */
-  ends?: string;
+  /** The devices this line removes. */
+  ends?: string[];
 }
 
 const KEY = 'var(--key)';
@@ -28,7 +28,7 @@ export function devicesAfter(lines: LogLine[], last: number): string[] {
   const devices = new Set<string>();
   for (const { adds, ends } of lines.slice(0, last + 1)) {
     if (adds) devices.add(adds);
-    if (ends) devices.delete(ends);
+    for (const id of ends ?? []) devices.delete(id);
   }
   return [...devices];
 }
@@ -127,13 +127,15 @@ export interface StrandState {
   brokenAt?: number;
   /** How much of the ring at `at` is drawn, 0 to 1. */
   drawn?: number;
+  /** The last line stands on top. */
+  newestFirst?: boolean;
 }
 
 /** Draws the rings of `lines` beside the items of `list` (`.strand` in `base.css`), in place of what was there. */
 export function paintStrand(
   list: HTMLElement,
   lines: LogLine[],
-  { at = lines.length - 1, brokenAt = -1, drawn = 1 }: StrandState = {},
+  { at = lines.length - 1, brokenAt = -1, drawn = 1, newestFirst = false }: StrandState = {},
 ): void {
   const style = getComputedStyle(list);
   const size = parseFloat(style.getPropertyValue('--ring')) || 43;
@@ -141,7 +143,7 @@ export function paintStrand(
   const r = round(size * 0.945);
   const broken = (i: number) => brokenAt >= 0 && i >= brokenAt;
   const x = (i: number) => round(size * (broken(i) ? 1.46 : 1.12));
-  const y = (i: number) => (i + 0.5) * step;
+  const y = (i: number) => ((newestFirst ? lines.length - 1 - i : i) + 0.5) * step;
   const counting = new Set(devicesAfter(lines, at));
 
   const drawRing = (line: LogLine, i: number) =>
@@ -182,6 +184,6 @@ export function readLines(list: HTMLElement): LogLine[] {
     kind: dataset.kind as LogLine['kind'],
     icon: dataset.icon as IconName | undefined,
     adds: dataset.adds,
-    ends: dataset.ends,
+    ends: dataset.ends?.split(' '),
   }));
 }

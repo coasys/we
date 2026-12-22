@@ -6,7 +6,7 @@ const LINES: LogLine[] = [
   { kind: 'start', adds: 'phone' },
   { kind: 'add', adds: 'laptop', icon: 'laptop' },
   { kind: 'words' },
-  { kind: 'remove', ends: 'phone', icon: 'phone' },
+  { kind: 'remove', ends: ['phone'], icon: 'phone' },
   { kind: 'add', adds: 'new-phone', icon: 'phone' },
 ];
 

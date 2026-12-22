@@ -57,7 +57,7 @@ describe('reading the log', () => {
       'https://store.test/v1/logs/abc?from=0',
       'https://store.test/v1/logs/abc?from=256',
     ]);
-    expect(http.mock.calls[0][1]?.cache).toBe('no-cache');
+    expect(http.mock.calls[0][1]?.cache).toBe('no-store');
   });
 
   it('answers undefined for a log the store does not have', async () => {

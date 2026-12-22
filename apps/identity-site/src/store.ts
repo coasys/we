@@ -15,6 +15,25 @@ const RECORD_TIMEOUT_MS = 15_000;
 /** One path segment, encoded: a value with `/` or `?` in it stays one segment and cannot change the route. */
 const seg = encodeURIComponent;
 
+/** The store took a call and refused it. `error` is its short reason, such as `vouch` or `forked`. */
+export class StoreRefused extends Error {
+  constructor(
+    what: string,
+    readonly status: number,
+    readonly error = '',
+  ) {
+    super(`the store refused ${what} (${status}${error ? ` ${error}` : ''})`);
+    this.name = 'StoreRefused';
+  }
+}
+
+/** A page of a key log, as the store answered it: its events, when it took them, and its signed head. */
+export interface LogPage {
+  events: unknown[];
+  appendedAt?: number[];
+  head?: { seq: number };
+}
+
 async function json<T>(response: Response): Promise<T | undefined> {
   if (response.status === 404) return undefined;
   if (!response.ok) throw new Error(`store answered ${response.status}`);
@@ -36,36 +55,41 @@ export class StoreClient {
 
   /**
    * The identity's key log as events, from event 0, or `undefined` when the store has none. The store
-   * lets a browser keep the head page for 10 s; every read here revalidates it, so a key the holder
-   * just added or revoked counts at once.
+   * lets a browser keep the head page for 10 s; no read here takes a kept one, so a key the holder just
+   * added or revoked counts at once.
    */
   async events(scid: string): Promise<unknown[] | undefined> {
-    return (await this.pages(scid))?.events;
+    return (await this.pages(scid))?.flatMap((page) => page.events);
   }
 
   /** The key log with the unix second at which the store took each event (the store's word, not in the log). */
-  async datedEvents(scid: string): Promise<{ events: unknown[]; appendedAt: number[] }> {
-    const log = await this.pages(scid);
-    if (!log) throw new Error('the store has no log for this identity');
-    return log;
+  async datedEvents(scid: string): Promise<{ events: unknown[]; appendedAt: number[]; pages: LogPage[] }> {
+    const pages = await this.pages(scid);
+    if (!pages) throw new Error('the store has no log for this identity');
+    return {
+      pages,
+      events: pages.flatMap((page) => page.events),
+      appendedAt: pages.flatMap((page) => page.appendedAt ?? []),
+    };
   }
 
-  private async pages(scid: string): Promise<{ events: unknown[]; appendedAt: number[] } | undefined> {
-    const events: unknown[] = [];
-    const appendedAt: number[] = [];
-    for (;;) {
-      const page = await json<{ events: unknown[]; appendedAt?: number[] }>(
-        await this.http(`${this.base}/v1/logs/${seg(scid)}?from=${events.length}`, { cache: 'no-cache' }),
+  /** The store's answers for the whole log, unchanged: a saved key log is made of these. */
+  private async pages(scid: string): Promise<LogPage[] | undefined> {
+    const pages: LogPage[] = [];
+    for (let from = 0; ;) {
+      const page = await json<LogPage>(
+        await this.http(`${this.base}/v1/logs/${seg(scid)}?from=${from}`, { cache: 'no-store' }),
       );
-      if (!page) {
-        if (events.length) break;
-        return undefined;
-      }
-      events.push(...page.events);
-      appendedAt.push(...(page.appendedAt ?? []));
-      if (page.events.length < LOG_PAGE_EVENTS) break;
+      if (!page) return pages.length ? pages : undefined;
+      pages.push(page);
+      from += page.events.length;
+      if (page.events.length < LOG_PAGE_EVENTS) return pages;
     }
-    return { events, appendedAt };
+  }
+
+  /** The identity whose log has the key `multikey`, or `undefined`: the store's word, which the log then proves. */
+  async keyOwner(multikey: string): Promise<{ did: string } | undefined> {
+    return json<{ did: string }>(await this.http(`${this.base}/v1/keys/${seg(multikey)}`, { cache: 'no-store' }));
   }
 
   /** The identity's key log, replayed from event 0. A log that does not replay throws. */
@@ -94,9 +118,7 @@ export class StoreClient {
     });
     if (!response.ok) {
       const body = (await response.json().catch(() => ({}))) as { error?: unknown };
-      throw new Error(
-        `the store refused the log (${response.status}${typeof body.error === 'string' ? ` ${body.error}` : ''})`,
-      );
+      throw new StoreRefused('the log', response.status, typeof body.error === 'string' ? body.error : undefined);
     }
   }
 
@@ -129,8 +151,8 @@ export class StoreClient {
     if (!response.ok && response.status !== 404) throw new Error(`the store refused to cancel (${response.status})`);
   }
 
-  /** Puts the sealed ticket of `BrowserLink.requests()` in the other browser's inbox: these exact bytes. */
-  async putTicket(path: string, body: string, requestHeader: string): Promise<void> {
+  /** Puts a message that the core sealed in another device's inbox: these exact bytes. */
+  async putMessage(path: string, body: string, requestHeader: string): Promise<void> {
     const response = await this.http(`${this.base}${path}`, {
       method: 'PUT',
       headers: { 'content-type': 'application/json', [REQUEST_HEADER]: requestHeader },

@@ -27,20 +27,30 @@ interface KeyRecord {
 
 /** The identity's live device keys, newest first. */
 export async function liveKeys(store: StoreClient, scid: string): Promise<ListedKey[]> {
-  await ready();
   const { events, appendedAt } = await store.datedEvents(scid);
+  return (await liveKeysOf(events, appendedAt)).keys;
+}
+
+/** The live device keys of a log, newest first, and how many master keys it has had. */
+export async function liveKeysOf(
+  events: unknown[],
+  appendedAt: number[],
+): Promise<{ keys: ListedKey[]; masters: number }> {
+  await ready();
   const chain = KelChain.fold(events);
-  const { keys } = chain.state() as {
+  const { keys, masters } = chain.state() as {
     keys: Record<string, KeyRecord>;
+    masters: unknown[];
   };
   chain.free();
-  return Object.values(keys)
+  const live = Object.values(keys)
     .filter((key) => key.revoked == null && key.unlinked == null)
     .sort((a, b) => b.added - a.added || b.id.localeCompare(a.id, undefined, { numeric: true }))
     .map(({ id, sign, added, browser }) => ({ id, sign, addedAt: appendedAt[added], browser }));
+  return { keys: live, masters: masters.length };
 }
 
-/** One line of "Your devices". */
+/** One device on a person's own page. */
 export interface Device extends ListedKey {
   /** Somebody's word: text only. Absent where the list has none. */
   name?: string;

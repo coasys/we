@@ -1,5 +1,5 @@
 import type { BrowserKeyVault, LinkedKey } from '../src/browserKey.ts';
-import type { MasterVault, SealedMaster } from '../src/masterVault.ts';
+import type { MasterVault, SealedMaster, SealedNext } from '../src/masterVault.ts';
 import type { RecordState } from '../src/record.ts';
 
 interface Tx<T> {
@@ -51,8 +51,34 @@ function memorySlot<T>(initial?: T) {
 
 export function memoryMasterVault(initial?: SealedMaster) {
   const slot = memorySlot<SealedMaster>(initial);
-  const vault: MasterVault = { load: slot.load, exclusive: slot.exclusive };
-  return { vault, state: slot.state, saved: slot.saved, set: slot.set };
+  let next: SealedNext | undefined;
+  const vault: MasterVault = {
+    load: slot.load,
+    next: async () => next,
+    exclusive: (work) =>
+      slot.exclusive((tx) =>
+        work({
+          load: tx.load,
+          save: async (sealed) => {
+            await tx.save(sealed);
+            next = undefined;
+          },
+          saveNext: async (sealed) => void (next = sealed),
+          keepNext: async () => {
+            if (!next) return;
+            const { pending: _done, ...sealed } = next;
+            await tx.save(sealed);
+            next = undefined;
+          },
+          dropNext: async () => void (next = undefined),
+          clear: async () => {
+            await tx.clear();
+            next = undefined;
+          },
+        }),
+      ),
+  };
+  return { vault, state: slot.state, saved: slot.saved, set: slot.set, waiting: () => next };
 }
 
 export function memoryBrowserKeyVault(initial?: LinkedKey) {

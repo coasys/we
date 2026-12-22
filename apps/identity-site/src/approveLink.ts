@@ -87,7 +87,7 @@ export async function openBrowserLink(deps: ApproveDeps, scanned: string): Promi
   };
   await store.openOffer(scid, signedOffer);
   try {
-    await store.putTicket(inboxPath, inboxBody, inboxHeader);
+    await store.putMessage(inboxPath, inboxBody, inboxHeader);
   } catch (failure) {
     await cancel().catch(() => undefined);
     throw failure;
