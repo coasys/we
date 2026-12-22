@@ -1153,8 +1153,12 @@ const refusalOf = (c: Editing): SchemaNode => ({
 /** The kind of record the flow is for, as `recordTypes.kinds` names it. */
 const kindOf = (c: Editing) => `find(recordTypes.kinds, { value: ${c.draft}.entities[0] ?? '' })`;
 
-/** The kit that brought the flow, by name, where one did. */
-const kitOf = (c: Editing) => `first(weApp.bundles.installed.filter(b, ${c.f.read} in (b.flows ?? []))).name`;
+/**
+ * The kit that brought the flow, by name, where one did. Only where the host lists its kits (the
+ * `we://app/bundles` contract, optional to a template drawing this editor): elsewhere nothing.
+ */
+const kitOf = (c: Editing) =>
+  `(weApp.bundles ? first(weApp.bundles.installed.filter(b, ${c.f.read} in (b.flows ?? []))).name : '')`;
 
 /** What the flow moves, and the kit it came with: "For action items · Discussions". */
 const forWhat = (c: Editing) =>
