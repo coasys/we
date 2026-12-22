@@ -422,7 +422,13 @@ const tile: SchemaNode = {
             // It shows only where a picture cannot fill 16:9, which is a screen share letterboxed inside
             // its own frame rather than a grey box around every camera.
             bg: 'surface-sunken',
-            r: '400',
+            // The theme's surface corners, as every card in the panel around it has.
+            r: 'surface',
+            /*
+              With the camera off, a glow in the person's own colour behind their picture — the hue
+              their avatar wears — so a grid of cameras-off tiles still tells people apart at a glance.
+            */
+            bgImage: expr`${hasVideo} ? '' : 'radial-gradient(circle at 50% 45%, hsl(' + seededHue(${faceOf('hash')}) + ' 55% 50% / 0.45), transparent 70%)'`,
             overflow: 'hidden',
             ax: 'center',
             ay: 'center',
@@ -433,9 +439,10 @@ const tile: SchemaNode = {
              * side dock and a bottom dock are constrained by different axes.
              */
             styles: { $: 'modules.call.pictureStyle' },
-            // A ring on whoever has the stage, so clicking a tile has a visible result even in the moment
-            // before the layout settles. On the picture rather than the cell, so it frames the video.
-            border: expr`${stateOf('focused')} ? '2px solid accent-500' : '2px solid transparent'`,
+            // Whoever has the stage glows, as everything selected does, so clicking a tile has a visible
+            // result even in the moment before the layout settles. On the picture rather than the cell,
+            // so it frames the video.
+            shadow: expr`${stateOf('focused')} ? 'glow' : 'none'`,
           },
           children: [
             {

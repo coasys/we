@@ -13,7 +13,6 @@
   "apps/we-preview/conversions/playful/template.json": 1,
   "apps/we-preview/conversions/settings/template.json": 5,
   "apps/we-preview/conversions/shop/template.json": 7,
-  "packages/module-system/call/src/index.ts": 1,
   "packages/module-system/graph/src/library.ts": 1,
   "packages/module-system/notes/src/Panel.schema.ts": 2,
   "packages/module-system/pocket/src/Panel.schema.ts": 1,
