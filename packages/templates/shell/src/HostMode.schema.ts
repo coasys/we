@@ -492,7 +492,7 @@ const autoPayoutCard: SchemaNode = card(
       [
         { type: 'we-text', props: { variant: 'label' }, children: ['Schedule'] },
         hint({
-          $: "'Every day at ' + (weApp.runtime.hostingPayout.timesLocal ? weApp.runtime.hostingPayout.timesLocal : '—') + ' (your time). Keeps ' + weApp.runtime.hostingPayout.keepBalance + ' on the node, skips payouts under ' + weApp.runtime.hostingPayout.minAmount + (weApp.runtime.hostingPayout.maxAmount ? ', and waits for you above ' + weApp.runtime.hostingPayout.maxAmount : '') + '.'",
+          $: "'Every day at ' + (weApp.runtime.hostingPayout.timesLocal ? weApp.runtime.hostingPayout.timesLocal : '—') + ' (your time). Keeps ' + weApp.runtime.hostingPayout.keepBalance + ' on the node, skips a payout smaller than ' + weApp.runtime.hostingPayout.minAmount + (weApp.runtime.hostingPayout.maxAmount ? ', and waits for you above ' + weApp.runtime.hostingPayout.maxAmount : '') + '.'",
         }),
         when(
           '!local.hostPayoutScheduling',
@@ -528,9 +528,9 @@ const autoPayoutCard: SchemaNode = card(
           'local.hostPayoutScheduling',
           stack([
             localField('Times, your time (one to four, e.g. 02:00, 14:00)', 'hostPayoutTimes'),
-            localField('Keep on the node', 'hostPayoutKeep'),
-            localField('Only pay out above', 'hostPayoutMin'),
-            localField('Wait for me above', 'hostPayoutMax'),
+            localField('Always keep on the node', 'hostPayoutKeep'),
+            localField('Smallest payout (skip if less is left to send)', 'hostPayoutMin'),
+            localField('Largest payout (wait for me above this)', 'hostPayoutMax'),
             row([
               payoutButton(
                 'Save schedule',

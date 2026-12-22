@@ -13,7 +13,7 @@ const PAGES = [
   ['dashboard', ['Host mode', '12.50 HF', 'out-of-credits@example.org is out of credits.', '2026-12-14 19:05'], []],
   ['users', ['tenant@example.org', 'out-of-credits@example.org'], []],
   ['prices', ['Local LLM'], []],
-  ['wallet', ['Pay out automatically', 'skips payouts under 5.00.'], ['above .']],
+  ['wallet', ['Pay out automatically', 'skips a payout smaller than 5.00.'], ['above .']],
   ['wallet-no-payout', ['Automatic payout is not supported by this node.'], ['Pay out automatically']],
   ['node', ['Hosting'], []],
   ['stop', ['Stop hosting on this computer?', 'Cancel'], []],
