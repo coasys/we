@@ -263,6 +263,10 @@ test.describe('the people, one after the other', () => {
     await shots.take(page, 'connect-window');
     await surface.getByLabel('Host address').fill(host.url);
     await surface.getByRole('button', { name: 'Sign in', exact: true }).click();
+    // A host that is not in the person's list takes a step of its own.
+    await expect(surface.getByText(host.url)).toBeVisible();
+    await surface.getByRole('checkbox', { name: 'I know this address and who runs it' }).check();
+    await surface.getByRole('button', { name: 'Add this host' }).click();
     await shots.take(page, 'host-picked');
 
     // The host's device is in the key log, and the host's executor holds that key.
