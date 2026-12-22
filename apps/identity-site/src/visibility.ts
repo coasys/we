@@ -11,16 +11,18 @@ export type VisibilityWindow = Pick<Window, 'setTimeout' | 'clearTimeout'> & {
  * Whether this window is fully visible to the person right now: not covered, clipped, transparent
  * or moved by the page that embeds it. It reads IntersectionObserver v2 (`trackVisibility`,
  * Chromium), which judges the frame the way the browser draws it. A browser without it gives no
- * answer, and the frame signs there: nothing else can tell a cover-up from the inside, and this
- * site tries no guess.
+ * answer: this is then `null`, the frame signs there and says on the consent screen that it could
+ * not check. Nothing else can tell a cover-up from the inside, and this site tries no guess.
  *
  * Each call takes one reading and stops watching: a tracking observer left on makes Chromium drop
  * the frame's clicks.
  */
-export function pageVisibility(doc: Document = document, win: VisibilityWindow = window): () => Promise<boolean> {
+export function pageVisibility(
+  doc: Document = document,
+  win: VisibilityWindow = window,
+): (() => Promise<boolean>) | null {
   const Observer = win.IntersectionObserver;
-  if (!Observer || !('isVisible' in (win.IntersectionObserverEntry?.prototype ?? {})))
-    return () => Promise.resolve(true);
+  if (!Observer || !('isVisible' in (win.IntersectionObserverEntry?.prototype ?? {}))) return null;
   return () =>
     new Promise<boolean>((resolve) => {
       // An empty element over this window's whole viewport (`.probe`, in page.css). Its ratio is the

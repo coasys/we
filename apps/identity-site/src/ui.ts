@@ -12,6 +12,15 @@ function node<K extends keyof HTMLElementTagNameMap>(tag: K, text = '', classNam
   return element;
 }
 
+/** The host (and port) of an executor address, or the address as it is when it does not parse. */
+function hostOf(address: string): string {
+  try {
+    return new URL(address).host;
+  } catch {
+    return address;
+  }
+}
+
 /** The one screen of the frame. Each call replaces what the person sees. */
 export class Screen {
   private originLine?: HTMLElement;
@@ -27,10 +36,11 @@ export class Screen {
   }
 
   /** The line that names who is asking: the exact origin the browser reported, never a name the app chose. It stays on every screen after this call. */
-  askedBy(appName: string, origin: string, asks: string): void {
+  askedBy(appName: string, origin: string, asks: string, uncheckedCover = false): void {
+    const cover = uncheckedCover ? " This browser can't check that no other page covers this window." : '';
     this.originLine = node(
       'p',
-      `${appName} at ${origin} wants to connect to your Coasys. It asks for ${asks}.`,
+      `${appName} at ${origin} wants to connect to your Coasys. It asks for ${asks}.${cover}`,
       'origin',
     );
   }
@@ -59,7 +69,11 @@ export class Screen {
   picker(devices: PickerDevice[], onPick: (device: PickerDevice) => void): void {
     const list = node('div', '', 'devices');
     for (const device of devices) {
-      const button = node('button', `${device.name} · ${KIND_WORDS[device.kind] ?? device.kind}`);
+      // The address is what the login is signed for: the record's name alone could label any executor.
+      const button = node(
+        'button',
+        `${device.name} · ${KIND_WORDS[device.kind] ?? device.kind} · ${hostOf(device.address)}`,
+      );
       button.type = 'button';
       button.addEventListener('click', () => onPick(device));
       list.append(button);
