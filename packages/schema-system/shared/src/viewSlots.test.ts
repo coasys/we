@@ -12,6 +12,7 @@ import {
   type SlotView,
   slotViewId,
   slotViewStarter,
+  viewBody,
 } from './viewSlots';
 
 const view = (id: string, draws: unknown, body: SchemaNode = { type: 'we-text', children: [id] }): SlotView => ({
@@ -47,6 +48,20 @@ function chain(node: SchemaNode): [string | null, unknown][] {
   out.push([null, at]);
   return out;
 }
+
+describe('a view as a node', () => {
+  it('sheds the template\u2019s bookkeeping, a bundle\u2019s provenance included, and keeps its root', () => {
+    const body = viewBody({
+      id: 'project-management--goals',
+      schemaVersion: 1,
+      meta: { name: 'Goals' },
+      source: { bundle: 'project-management', version: '1.0.0', piece: 'goals' },
+      type: 'Column',
+      children: [],
+    } as unknown as TemplateSchema);
+    expect(body).toEqual({ type: 'Column', children: [] });
+  });
+});
 
 describe('what fits a slot', () => {
   it('matches the subject type, and the entity and kind where both name one', () => {

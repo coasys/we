@@ -171,6 +171,8 @@ const TEMPLATE_ONLY = [
   'schemaVersion',
   '_fromSpace',
   '_fromStranger',
+  // Where a bundle's view came from: provenance for the template, and a key no node has.
+  'source',
 ] as const;
 
 /** A view template as a node to draw: its own root, without the template's bookkeeping. */
