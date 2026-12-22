@@ -6,11 +6,15 @@
  * reaches it — every list on the board reads from the one call — and that the three subscriptions it
  * feeds are the ones the function documents, with no limit on the pool.
  */
+import type { SchemaNode } from '@we/schema-shared';
 import { describe, expect, it } from 'vitest';
 
 import { taskBoard } from './taskBoard.ts';
 
-const board = taskBoard({ boardId: { $: 'local.boardId' }, empty: { type: 'Column' } });
+/** The board under the `$single` that binds what its columns stand for (`boardStates`). */
+const inner = (node: SchemaNode): SchemaNode => (node.children as SchemaNode[])[0];
+
+const board = inner(taskBoard({ boardId: { $: 'local.boardId' }, empty: { type: 'Column' } }));
 const json = JSON.stringify(board);
 
 describe('the task board', () => {
@@ -93,7 +97,7 @@ describe('the task board', () => {
       where: { kind: 'post' },
       lanesOnly: true,
     });
-    const queries = (posts as { $queries: Record<string, Record<string, unknown>> }).$queries;
+    const queries = (inner(posts) as { $queries: Record<string, Record<string, unknown>> }).$queries;
     expect(queries.pool.entity).toBe('CollectionBlock');
     expect(queries.pool.where).toEqual({ kind: 'post' });
     // No Unplaced column and no state picker on a board where nothing binds.
@@ -125,8 +129,8 @@ describe('a task card’s fill', () => {
 describe('a board read by who is on the work', () => {
   const people = taskBoard({ boardId: { $: 'local.boardId' }, empty: { type: 'Column' }, people: true });
   const text = JSON.stringify(people);
-  const locals = (people as { $localState: Record<string, Record<string, unknown>> }).$localState;
-  const queries = (people as { $queries: Record<string, Record<string, unknown>> }).$queries;
+  const locals = (inner(people) as { $localState: Record<string, Record<string, unknown>> }).$localState;
+  const queries = (inner(people) as { $queries: Record<string, Record<string, unknown>> }).$queries;
 
   it('asks who is on what, and carries the chosen people in the address but the mode on the device', () => {
     expect(queries.involvements.when).toBeUndefined();
@@ -256,7 +260,7 @@ describe('selecting a card, and adding a column', () => {
     };
     walk(board);
     const named = (name: string) => calls.filter((call) => call.$invoke === `ops.core.${name}`);
-    const states = { $: 'vocabulary.offeredTaskStates.map(s, { slug: s.slug, name: s.name })' };
+    const states = { $: 'boardStates.offered' };
 
     // From Unplaced, a column bound to the state whose work turned up there; from the form, a lane
     // unless a state was picked — an empty pick is sent as no slug, not stored as an empty one.
@@ -297,11 +301,11 @@ describe('a task board in a space that asks for agreement', () => {
     expect(json).toContain('.workflow[card.id]].filter(w, w)');
     // Agreeing is asking for the same move; withdrawing takes this agent's vote back.
     expect(json).toContain(
-      '"$invoke":"workflows.move","args":[{"$":"vocabulary.taskFlow"},{"$":"card.id"},{"$":"wait.to"}]',
+      '"$invoke":"workflows.move","args":[{"$":"boardStates.flow"},{"$":"card.id"},{"$":"wait.to"}]',
     );
-    expect(json).toContain('"$invoke":"workflows.withdraw","args":[{"$":"vocabulary.taskFlow"},{"$":"card.id"}]');
+    expect(json).toContain('"$invoke":"workflows.withdraw","args":[{"$":"boardStates.flow"},{"$":"card.id"}]');
     // The runs the board reads its waiting moves from are the task workflow's, through the contract.
-    expect(json).toContain('runs: workflows.runs[vocabulary.taskFlow]');
+    expect(json).toContain('runs: workflows.runs[boardStates.flow], start: boardStates.start');
     expect(json).not.toContain('spaceStore.taskRuns');
   });
 
@@ -309,19 +313,50 @@ describe('a task board in a space that asks for agreement', () => {
     // Where the space's states ask for agreement: the task workflow is asked, and the card placed once
     // the move is done — a move waiting for agreement ends pending, so nothing is placed.
     expect(json).toContain(
-      '"$invoke":"workflows.move","args":[{"$":"vocabulary.taskFlow"},{"$":"arg.detail.id"},{"$":"find(local.columns, { id: arg.detail.to }).slug"}]',
+      '"$invoke":"workflows.move","args":[{"$":"boardStates.flow"},{"$":"arg.detail.id"},{"$":"find(local.columns, { id: arg.detail.to }).slug"}]',
     );
     expect(json).toContain('"onSuccess":[{"$invoke":"ops.core.moveCard"');
     // Where they ask for none, and into a lane, the drop is the card's move alone.
-    expect(json).toContain(
-      '"condition":{"$":"find(local.columns, { id: arg.detail.to }).slug && vocabulary.taskFlow"}',
-    );
+    expect(json).toContain('"condition":{"$":"find(local.columns, { id: arg.detail.to }).slug && boardStates.flow"}');
     expect(json).toContain('"condition":{"$":"wait.canApprove"}');
     expect(json).toContain('"condition":{"$":"wait.mine"}');
   });
 
   it('can draw only the cards waiting on the viewer, and offers that only in a space with a workflow', () => {
     expect(json).toContain('awaitingMe: local.boardAwaiting');
-    expect(json).toContain('vocabulary.taskFlow && (count(');
+    expect(json).toContain('boardStates.flow && (count(');
+  });
+});
+
+describe('what a board’s columns stand for', () => {
+  const states = (node: SchemaNode) => (node.props as { item: { $: string } }).item.$;
+
+  it('is the space’s task states and task flow, unless told otherwise', () => {
+    const plain = taskBoard({ boardId: { $: 'local.boardId' }, empty: { type: 'Column' } });
+    expect(plain.type).toBe('$single');
+    expect((plain.props as { as: string }).as).toBe('boardStates');
+    expect(states(plain)).toContain('list: vocabulary.taskStates');
+    expect(states(plain)).toContain('flow: vocabulary.taskFlow');
+    expect(states(plain)).toContain('tasks: true');
+  });
+
+  it('is one flow’s states for a board of what that flow moves, starting a record where the flow would', () => {
+    const delivery = taskBoard({
+      boardId: { $: 'local.boardId' },
+      empty: { type: 'Column' },
+      entity: 'ActionItem',
+      flow: 'Delivery',
+    });
+    const bound = states(delivery);
+    expect(bound).toContain("(workflows.details['Delivery'].steps ?? []).map(s, { slug: s.name, name: s.label");
+    expect(bound).toContain("flow: 'Delivery'");
+    expect(bound).toContain("start: first((workflows.details['Delivery'].steps ?? [])).name ?? ''");
+    // Not tasks: the add modal brings in action items that exist rather than making a task.
+    expect(bound).toContain('tasks: false');
+    const queries = (inner(delivery) as { $queries: Record<string, Record<string, unknown>> }).$queries;
+    expect(queries.pool.entity).toBe('ActionItem');
+    // A flow's states may ask for agreement, so whose approval counts is always read.
+    expect(queries.involvements.when).toBeUndefined();
+    expect(JSON.stringify(delivery)).toContain('"condition":{"$":"boardStates.tasks"}');
   });
 });

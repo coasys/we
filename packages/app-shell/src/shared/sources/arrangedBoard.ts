@@ -133,6 +133,12 @@ export interface ArrangedBoardOptions {
    * read from `states`, which carry them.
    */
   runs?: WorkflowItem[] | null;
+  /**
+   * Where a record stands that neither `runs` nor its own `status` places: a flow's first state, for
+   * a board whose columns are one flow's states. A flow has a record it has not seen start there, so
+   * the board draws it there rather than in Unplaced. Absent: such a record has no state.
+   */
+  start?: string | null;
   /** Draw only the cards waiting on the viewer's approval. */
   awaitingMe?: boolean | null;
 }
@@ -304,7 +310,7 @@ export function arrangedBoard(
   */
   const statuses: Record<string, string> = {};
   for (const record of records) {
-    const drawn = workflowStateOf(workflow, record.id) ?? record.status;
+    const drawn = workflowStateOf(workflow, record.id) ?? record.status ?? (options?.start || undefined);
     if (drawn !== record.status && drawn !== undefined) statuses[record.id] = drawn;
   }
 

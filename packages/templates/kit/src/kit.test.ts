@@ -802,13 +802,15 @@ describe('contracts call sites depend on', () => {
     // The failure this guards against is the quiet one: the reads resolve to nothing, every count
     // reads zero, and the only sign is a line in the console. The board hoists the subscription and
     // hydrates the relation itself rather than asking the route to remember.
-    const board = weDomain['taskBoard (social)'] as SchemaNode & {
+    // Under the `$single` that binds what the board's columns stand for.
+    const boardOf = (node: SchemaNode) => (node.children as SchemaNode[])[0];
+    const board = boardOf(weDomain['taskBoard (social)']) as SchemaNode & {
       $queries?: Record<string, { entity?: string; include?: Record<string, unknown> }>;
     };
     expect(board.$queries?.signalTypes?.entity).toBe('SignalType');
     expect(board.$queries?.pool?.include).toEqual({ signals: true });
     // And a board that does not draw them pays for neither.
-    const plain = weDomain['taskBoard (people)'] as SchemaNode & {
+    const plain = boardOf(weDomain['taskBoard (people)']) as SchemaNode & {
       $queries?: Record<string, { include?: unknown }>;
     };
     expect(plain.$queries?.signalTypes).toBeUndefined();
