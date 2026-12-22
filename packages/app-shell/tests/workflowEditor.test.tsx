@@ -113,11 +113,11 @@ describe('the workflow editor, on a draft the page holds', () => {
       flowView: { type: 'string', initial: 'diagram' },
       flowStep: { type: 'string', initial: first },
     });
-    expect(container.textContent).toContain('Ways on from Draft');
-    expect(container.textContent).toContain('main path');
-    await click(button(container, 'Remove'));
+    expect(container.textContent).toContain('Step 1 of 4');
+    expect(container.textContent).toContain('Ways on from it');
+    await click(button(container, 'Delete step'));
     // Removed from the draft, and the pane closes on the flow's own settings.
-    expect(container.textContent).not.toContain('Ways on from Draft');
+    expect(container.textContent).not.toContain('Step 1 of');
     expect(container.textContent).toContain('This flow');
   });
 });
