@@ -45,7 +45,7 @@ interface HostPart {
   node?: SchemaNode;
   label: string;
   description: string;
-  /** Words a placement may change, each with WE's own as the default. */
+  /** Words (and a glyph or two) a placement may change, each with WE's own as the default. */
   inputs?: Record<string, { description: string; default: string }>;
 }
 
@@ -54,6 +54,12 @@ export const HOST_PARTS: Readonly<Record<string, HostPart>> = {
     slot: 'core:sidebar',
     label: 'Sidebar',
     description: 'Your spaces, and the way to everything else in WE.',
+    inputs: {
+      spaceSettingsIcon: {
+        description: "The icon beside each space, and in its menu, that opens the space's settings",
+        default: 'gear',
+      },
+    },
   },
   'host.rail': {
     slot: 'core:chromeRail',

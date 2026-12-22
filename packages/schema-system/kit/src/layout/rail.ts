@@ -561,7 +561,7 @@ export interface RailItemOptions {
    * Beside the row's own button rather than inside it, since a button cannot hold another, and drawn
    * only while the rail is open: closed there is no room for it, and the row is a face to press.
    */
-  action?: { icon: string; label: string; onClick: SchemaProp };
+  action?: { icon: SchemaProp; label: string; onClick: SchemaProp };
   /**
    * A dot on the row's face: something new is there that the person has not seen — a reply that came
    * back while they were elsewhere. `urgent` is something there waits on them (a question to answer),
