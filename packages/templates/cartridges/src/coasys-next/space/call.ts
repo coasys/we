@@ -420,7 +420,10 @@ const interpretationPane: SchemaNode[] = [
 
 /** The redesign's page for a call's record: see the module comment. */
 export const callNextPage: SchemaNode = callPageWith({
-  bar: viewBar([{ label: { $: CALL_TITLE } }], 'phone-call', barAside),
+  bar: viewBar([{ label: { $: CALL_TITLE } }], 'phone-call', barAside, [
+    // Renaming is the call module's, so it is the same here as anywhere a call's name is drawn.
+    { type: '$part', props: { id: 'call.renameCallButton', subject: { $: CALL_ID } } },
+  ]),
   interpretation: interpretationPane,
   paneLook: { bg: 'chrome' },
   paneWidth: 340,
