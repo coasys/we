@@ -104,11 +104,12 @@ export async function addHostedDevice(deps: JoinDeps): Promise<void> {
   const claim = await waitForClaim();
   async function waitForClaim(): Promise<unknown> {
     const until = now() + timeoutMs;
-    while (now() < until) {
+    // A `wait` answers only at the next change, and a host claims before `host.join` answers: look first.
+    for (let wait = 0; now() < until; wait = LIST_WAIT_SECONDS) {
       const header = await withMaster(vault, (master) =>
         ops.signStoreRequest(master, events!, store.storeKey, 'GET', offersPath(scid), new Uint8Array(), seconds()),
       );
-      const listed = await store.offers(scid, header, LIST_WAIT_SECONDS);
+      const listed = await store.offers(scid, header, wait);
       const mine = listed.find((entry) => entry.offer.offer.offerId === offerId);
       if (mine?.state.state === 'claimed') return mine.state.claim;
       if (mine && mine.state.state !== 'open') throw new HostJoinError('The host did not take the offer.');

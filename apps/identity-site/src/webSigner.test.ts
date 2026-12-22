@@ -219,6 +219,20 @@ describe('adding a host’s device', () => {
     expect(executor.hostJoinStatus).toHaveBeenCalledWith('j1');
   });
 
+  it('takes a claim that is already there at once, and only then asks the store to wait for a change', async () => {
+    const lists = (seen: { method: string; url: string }[]) =>
+      seen.filter((r) => r.method === 'GET' && r.url.includes('/v1/offers/')).map((r) => new URL(r.url).search);
+    const there = claimingStore({ state: 'claimed', claim: {} });
+    await addHostedDevice(await deps(there.store, fakeExecutor().executor, ops()));
+    expect(lists(there.seen)).toEqual(['']);
+
+    let t = 0;
+    const open = claimingStore({ state: 'open' });
+    const late = { ...(await deps(open.store, fakeExecutor().executor, ops())), now: () => (t += 10_000) };
+    await expect(addHostedDevice({ ...late, timeoutMs: 60_000 })).rejects.toThrow('did not answer in time');
+    expect(lists(open.seen).slice(0, 3)).toEqual(['', '?wait=8', '?wait=8']);
+  });
+
   it('does not give the master key to the host: the join call carries the offer string only', async () => {
     const { store } = claimingStore({ state: 'claimed', claim: {} });
     const { executor } = fakeExecutor();
