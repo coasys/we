@@ -965,7 +965,18 @@ export function getRadiusValues(props: DesignSystemProps, rest = '0') {
     Written to all four corners whole, that was sixteen values where CSS takes four, so the
     declaration was dropped and the box was square.
   */
-  const [tl, tr = tl, br = tl, bl = tr] = props['r'] ? topLevelParts(props['r']) : [];
+  const parts = props['r'] ? topLevelParts(props['r']) : [];
+  /*
+    One `var()` and no corner named on its own is written once, as the shorthand: its value may itself
+    name the corners (the rail's pip falls back to `0 4px 4px 0`), and written to each corner it was a
+    corner's value of four lengths, dropped, so the box was square.
+  */
+  // A corner holding that same `var()` is not one named apart: merging spreads `r` into each corner.
+  const cornerNamed = ['rt', 'rr', 'rb', 'rl', 'rtl', 'rtr', 'rbr', 'rbl'].some(
+    (key) => props[key as 'r'] && props[key as 'r'] !== props['r'],
+  );
+  if (parts.length === 1 && parts[0].startsWith('var(') && !cornerNamed) return parts[0];
+  const [tl, tr = tl, br = tl, bl = tr] = parts;
   return [
     tokenVar('radius', props['rtl'] || props['rt'] || props['rl'] || tl, rest),
     tokenVar('radius', props['rtr'] || props['rt'] || props['rr'] || tr, rest),
