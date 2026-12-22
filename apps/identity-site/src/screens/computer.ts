@@ -1,8 +1,10 @@
 import { actions, beside, linkTo, node, paragraph, quiet, type Stage } from '../look/parts';
 import { qrDataUri } from '../qr';
 
-/** Where "Link this computer" leads. */
+/** Where "Use my ID here" leads. */
 export const LINK_ROUTE = '/link';
+/** The way to a key for this browser: the same words wherever a person meets it. */
+export const USE_HERE = 'Use my ID here';
 
 /** A QR code as a picture. `level` L makes larger cells, for a long text. */
 export function qrImage(text: string, alt: string, level: 'L' | 'M' = 'M'): HTMLImageElement {
@@ -14,7 +16,7 @@ export function qrImage(text: string, alt: string, level: 'L' | 'M' = 'M'): HTML
 
 /**
  * What a computer sees where a phone would create or restore an identity: open the page on the phone (with
- * the page's address as a QR code), or, with an identity already, link this computer from it. It is
+ * the page's address as a QR code), or, with an identity already, use it in this browser. It is
  * guidance, not a lock (`device.ts`).
  */
 export function showComputerGuidance(stage: Stage, address: string): void {
@@ -26,7 +28,8 @@ export function showComputerGuidance(stage: Stage, address: string): void {
       node('p', address.replace(/^https:\/\//, ''), 'address'),
       quiet('No phone? Use the Coasys desktop app.'),
       node('h2', 'Already have an ID?'),
-      actions(linkTo('Link this computer', LINK_ROUTE)),
+      paragraph('Use it in this browser. You need your phone, and no app on this computer.'),
+      actions(linkTo(USE_HERE, LINK_ROUTE)),
     ),
   );
 }

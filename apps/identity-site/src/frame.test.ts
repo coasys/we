@@ -295,7 +295,7 @@ describe('the Connect frame', () => {
       f.send(request({ host: undefined }));
       await f.settle();
       expect(steps).toEqual(['Notes false']);
-      const link = [...f.root.querySelectorAll('button')].find((b) => b.textContent === 'Link this computer')!;
+      const link = [...f.root.querySelectorAll('button')].find((b) => b.textContent === 'Use my ID here')!;
       link.click();
       await f.settle();
       expect(steps).toEqual(['Notes false', 'Notes true']);

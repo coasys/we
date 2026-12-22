@@ -50,6 +50,7 @@ This is `apps/identity-site` in the WE workspace. Its deploy is `.github/workflo
 - Names in the record and from `host.info` are somebody else's text: `shownName`, then `textContent`, always with the address beside a host. Use a host's address only from `Listed.hosts`, which the core checked, never from `record.devices`.
 - `PhoneRecord.sync` does not put this browser's key back after another device revoked it; only the words do (`restore`). It never writes over a record it cannot open.
 - What a browser keeps of an identity is erased in one place, `eraseIdentity` (`erase.ts`). New storage of anything about an identity goes in there, and in the test that nothing is left (`e2e/remove.spec.ts`). Look for the identity inside the lock you write under, never before it, or a removal in another tab is undone.
+- On every screen, what gets a key at `/link` is "this browser", and the button to it is `USE_HERE`. Write "computer" only for the machine in front of the person.
 - No screen about an identity in this browser is a dead end: it leads to `/me` or to `/me#remove`.
 - The restore's 12 words are not kept for a retry: when the list does not open, the page asks for them again.
 - Screens get plain values (`HostList`, `Devices`, `LogEntry`) and decide nothing. The logic is in `hosts.ts`, `browsers.ts`, `rotation.ts` and `keyLog.ts`.

@@ -112,7 +112,7 @@ export async function runRemove(deps: RemoveDeps): Promise<void> {
 
   if (phone) return meaning();
   stage.show(
-    'Unlink this computer?',
+    'Unlink this browser?',
     paragraph('It can no longer sign in as you.'),
     actions(
       button('Unlink it', () => erase('left'), 'danger'),

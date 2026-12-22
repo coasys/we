@@ -31,11 +31,11 @@ describe('showComputerGuidance', () => {
     expect(root.querySelector('.address')?.textContent).toBe('coasys.id/');
   });
 
-  it('offers Link this computer, which leads to the link route', () => {
+  it('offers to use the ID here, which leads to the link route', () => {
     const root = document.createElement('main');
     showComputerGuidance(new Stage(root), 'https://coasys.id/');
     const link = root.querySelector('a');
-    expect(link?.textContent).toBe('Link this computer');
+    expect(link?.textContent).toBe('Use my ID here');
     expect(link?.getAttribute('href')).toBe(LINK_ROUTE);
   });
 

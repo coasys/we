@@ -27,6 +27,7 @@ import { paintStrand } from '../look/strand';
 import type { MasterVault } from '../masterVault';
 import { type Listed, type PhoneRecord, readAsLinked, RecordClosed, type RecordVault, shownName } from '../record';
 import type { StoreClient } from '../store';
+import { LINK_ROUTE, USE_HERE } from './computer';
 import { runRemove } from './remove';
 
 export interface MePageDeps {
@@ -73,7 +74,7 @@ const nameOf = (device: Device): string => device.name ?? `${device.browser ? 'A
 
 /**
  * `/me`, a person's own page: what counts as them, by name, and their key log. On the phone, which holds the
- * master key, they add and remove devices here. A linked computer shows the same and changes nothing but its
+ * master key, they add and remove devices here. A linked browser shows the same and changes nothing but its
  * own link. The key log says which keys there are, the private record says what they are called: when that
  * cannot be read the keys are listed without names, because Remove must always work.
  */
@@ -91,9 +92,9 @@ export async function runMePage(deps: MePageDeps): Promise<void> {
       const link = await linkStatus(deps.linked, store);
       if (link.state === 'linked') return show(await seenAsLinked(link.key), note);
       stage.show(
-        'This computer no longer counts as you',
+        'This browser no longer counts as you',
         paragraph('It was removed from your ID.'),
-        actions(linkTo('Link it again', '/link', 'main')),
+        actions(linkTo(USE_HERE, LINK_ROUTE, 'main')),
       );
     } catch (failure) {
       if (failure instanceof LockedOut) return lockedOut();
@@ -169,7 +170,7 @@ export async function runMePage(deps: MePageDeps): Promise<void> {
     const names = new Map(
       [...devices.hosts, ...devices.browsers, ...devices.others].map((device) => [
         device.id,
-        device.own ? (phone ? 'this phone' : 'this computer') : device.name,
+        device.own ? (phone ? 'this phone' : 'this browser') : device.name,
       ]),
     );
     const entries = entriesOf(
@@ -193,7 +194,7 @@ export async function runMePage(deps: MePageDeps): Promise<void> {
           : ('laptop' as const)
         : pictureOf(device.name ?? '', device.browser),
       counts: true,
-      title: device.own ? (phone ? 'This phone' : 'This computer') : nameOf(device),
+      title: device.own ? (phone ? 'This phone' : 'This browser') : nameOf(device),
       details: device.own
         ? [phone ? 'Holds your key' : 'Can sign in to apps']
         : [device.url ? shownAddress(device.url) : device.needsAddress ? 'Its address is missing' : ''],
@@ -212,7 +213,7 @@ export async function runMePage(deps: MePageDeps): Promise<void> {
     left.append(
       node('h2', 'These count as you'),
       items(...lines),
-      phone ? actions(linkTo('Add a computer', '/d', 'main')) : quiet('To add or remove a device, use your phone.'),
+      phone ? actions(linkTo('Add a browser', '/d', 'main')) : quiet('To add or remove a device, use your phone.'),
       node('h2', 'Keep it safe'),
       items(
         phone

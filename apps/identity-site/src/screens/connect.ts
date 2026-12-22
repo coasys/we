@@ -16,6 +16,7 @@ import {
   quiet,
   type Stage,
 } from '../look/parts';
+import { LINK_ROUTE, USE_HERE } from './computer';
 
 /** What to do when there is no host to pick, on the phone and on a computer. */
 const NO_HOSTS: Record<NoHosts, { phone: string; computer: string }> = {
@@ -29,11 +30,11 @@ const NO_HOSTS: Record<NoHosts, { phone: string; computer: string }> = {
   },
   'not-shared': {
     phone: 'This phone cannot open your list of hosts. Type your 12 words at coasys.id/restore to open it.',
-    computer: 'Your hosts are not on this computer yet. Open coasys.id on your phone, then try again.',
+    computer: 'Your hosts are not in this browser yet. Open coasys.id on your phone, then try again.',
   },
   removed: {
     phone: 'This phone was removed from your list. Bring your ID back with your 12 words to see it.',
-    computer: 'This computer was removed from your list.',
+    computer: 'This browser was removed from your list.',
   },
   failed: {
     phone: 'Your hosts did not load. Enter the address of one.',
@@ -64,10 +65,10 @@ export class Screen {
   /** This browser cannot sign in any more. `onLink` links it in this window; without it the way is a link. */
   needsLink(text: string, onLink?: () => void): void {
     this.stage.show(
-      'Link this computer',
+      'Use your ID in this browser',
       paragraph(text),
-      ...(onLink ? [] : [paragraph('After you link it, go back to the app and sign in again.')]),
-      actions(onLink ? button('Link this computer', onLink, 'main') : linkTo('Link this computer', '/link', 'main')),
+      ...(onLink ? [] : [paragraph('After that, go back to the app and sign in again.')]),
+      actions(onLink ? button(USE_HERE, onLink, 'main') : linkTo(USE_HERE, LINK_ROUTE, 'main')),
     );
   }
 

@@ -19,7 +19,7 @@ import {
 } from '../look/parts';
 import type { MasterVault } from '../masterVault';
 import type { StoreClient } from '../store';
-import { qrImage } from './computer';
+import { qrImage, USE_HERE } from './computer';
 import { DIFFERENT, REMOVE } from './resume';
 
 export interface LinkPageDeps {
@@ -50,7 +50,7 @@ export async function runLinkPage(deps: LinkPageDeps): Promise<void> {
     stage.show(
       'Your ID is already here',
       paragraph('This browser needs no link.'),
-      actions(linkTo('Add a computer', '/d', 'main'), linkTo('My ID', '/me'), linkTo(DIFFERENT, REMOVE, 'txt')),
+      actions(linkTo('Add a browser', '/d', 'main'), linkTo('My ID', '/me'), linkTo(DIFFERENT, REMOVE, 'txt')),
     );
     return;
   }
@@ -78,12 +78,12 @@ export async function runLinkPage(deps: LinkPageDeps): Promise<void> {
   const showLinked = (key: LinkedKey, fresh = false): void => {
     if (fresh && deps.onLinked) return deps.onLinked();
     stage.show(
-      'This computer is linked',
-      paragraph('If you lose it, remove it on your phone.'),
+      'This browser is linked',
+      paragraph('If you lose this computer, remove the browser on your phone.'),
       identity(key.scid),
       actions(
         linkTo('My ID', '/me', 'main'),
-        button('Unlink this computer', () => unlink(key), 'txt'),
+        button('Unlink this browser', () => unlink(key), 'txt'),
       ),
     );
   };
@@ -115,16 +115,18 @@ export async function runLinkPage(deps: LinkPageDeps): Promise<void> {
           const ways = node('ol');
           ways.append(
             line('Open ', bold('coasys.id'), ' on your phone.'),
-            line('Tap ', bold('Add a computer'), '.'),
+            line('Tap ', bold('Add a browser'), '.'),
             line('Scan this code.'),
           );
           stage.show(
-            'Link this computer',
+            'Use your ID in this browser',
             beside(
               qrImage(link, 'QR code to scan with your phone', 'L'),
               ...(note ? [problem(note)] : []),
               ways,
-              why('It can then sign in as you. It can’t add devices or change your ID.'),
+              why(
+                'This browser gets a key of its own to sign in as you. Your main key stays on your phone. You can remove the browser there at any time.',
+              ),
               ...(deps.onLinked ? [quiet('No ID yet? Scan the same code.')] : []),
               status('Waiting for your phone…'),
               actions(cancel),
@@ -176,12 +178,12 @@ export async function runLinkPage(deps: LinkPageDeps): Promise<void> {
     const [title, text] = {
       expired: ['This code ran out', 'A code works for a few minutes.'],
       refused: ['Your phone did not approve', 'The code was wrong, or you cancelled there.'],
-      cancelled: ['Linking cancelled', 'This computer was not linked.'],
+      cancelled: ['Linking cancelled', 'This browser was not linked.'],
       'app-offer': [
         'This link is for an app',
-        'A web page must not have the rights of an app. This computer was not linked. Open coasys.id on your phone and scan a new code.',
+        'A web page must not have the rights of an app. This browser was not linked. Open coasys.id on your phone and scan a new code.',
       ],
-      ended: ['The link ended', 'This computer was not linked.'],
+      ended: ['The link ended', 'This browser was not linked.'],
     }[end];
     stage.show(title, paragraph(text), actions(button('Show a new code', () => void start(), 'main')));
   };
@@ -195,11 +197,11 @@ const line = (...pieces: Piece[]): HTMLLIElement => {
   return element;
 };
 
-/** After the person unlinked this computer. */
+/** After the person unlinked this browser. */
 export function showUnlinked(stage: Stage, again: () => void): void {
   stage.show(
-    'This computer is unlinked',
+    'This browser is unlinked',
     paragraph('Remove it on your phone too.'),
-    actions(button('Link again', again), linkTo(DIFFERENT, '/', 'txt')),
+    actions(button(USE_HERE, again), linkTo(DIFFERENT, '/', 'txt')),
   );
 }
