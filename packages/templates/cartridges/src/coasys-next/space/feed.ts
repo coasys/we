@@ -8,6 +8,8 @@ import {
   glanceRow,
   heldRecordForm,
   openRecordForm,
+  PAINT_ROOM,
+  PAINT_ROOM_OUTSET,
   recordFormLocals,
   RECORDS_WORD,
   signalDisplay,
@@ -464,7 +466,12 @@ const stream: SchemaNode = {
       props: {
         flex: '1',
         minHeight: '0',
+        // Its rows line up with the chips and the box: the paint room is handed back into the gutters
+        // either side, which are empty. Not up or down, where the chips and the box are.
+        mx: PAINT_ROOM_OUTSET,
         pin: { $: `${RECENT_TOP} ? '' : 'end'` },
+        // A quiet stream rests on the box, not at the top with a gap beneath it.
+        settle: 'end',
         jump: { $: `${RECENT_TOP} ? 'start' : 'end'` },
       },
       children: [streamRows],
@@ -668,7 +675,9 @@ const hereNow = glanceCard({
 // Its own scroll beside the stream's, so a long list of topics never moves the box to write in.
 const aside: SchemaNode = {
   type: 'we-scroll-area',
-  props: { height: '100%', minHeight: '0' },
+  // The room handed back on every side, so its cards line up with the stream's: the gutters beside it
+  // and the page's margin above and below are empty (see the grid's padding).
+  props: { height: '100%', minHeight: '0', m: PAINT_ROOM_OUTSET },
   children: [{ type: 'Column', props: { gap: '350', minWidth: '0' }, children: [needsYou, openTopics, hereNow] }],
 };
 
@@ -809,8 +818,9 @@ export const feedRoute: RouteSchema = {
                 height: '100%',
                 minHeight: '0',
                 px: 'gutter',
-                /* pinned: the mock's room under the bar */ pt: '450',
-                pb: '450',
+                // At least the paint room above and below, which the column beside the stream reaches into.
+                /* pinned: the mock's room under the bar */ pt: `max(var(--we-space-450), ${PAINT_ROOM})`,
+                pb: `max(var(--we-space-450), ${PAINT_ROOM})`,
               },
               children: [stream, aside],
             },
