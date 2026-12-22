@@ -55,7 +55,7 @@ Sources, from the repository root:
 | `@we/drag` | design-system/drag | The drag session and its payload — references, never DOM — plus the ghost, the zone registry and the press-to-drag threshold | Agnostic |
 | `@we/entities` | packages/entities | WE's domain models: the authored neutral manifest (src/manifest, the source of truth), the neutral type contract, and the entity proxies backends register into | **Agnostic** |
 | `@we/app-shell` | packages/app-shell | App shell, stores, registries, built-in template schemas | Solid |
-| `@coasys/identity-portal` | packages/identity-portal | The identity screens (make an identity, add, unlink or revoke a device, link a browser) over an `IdentityTransport`; each desktop app supplies the transport to its custody service (ad4m's `ad4m-custody`), and the Connect frame on coasys.id draws the same screens | Vanilla DOM |
+| `@coasys/identity-portal` | packages/identity-portal | The identity screens (make an identity, add, unlink or revoke a device, link a browser) over an `IdentityTransport`; each desktop app supplies the transport to its custody service (ad4m's `ad4m-custody`), and the phone app its own; Coasys ID on coasys.id (`apps/identity-site`) has screens of its own | Vanilla DOM |
 | `@we/brand` | packages/brand | WE's mark, and the generator that makes every app icon from it | Build tool |
 | `@we/csp` | packages/csp | The Content-Security-Policy every host serves | Agnostic |
 | `@we/cli` | packages/cli | The build and repository command-line tools | Build tool |

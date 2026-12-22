@@ -3,8 +3,8 @@
 The screens that ask a person about their identity: making one, showing and entering the 12 words,
 linking a device, revoking one, the list of their devices, and "Link this browser". It is a page of its
 own, apart from the app, so no template, module or store can read what is typed there. The Electron and
-Tauri apps open it as a window, the phone app as a page, and the Connect frame on coasys.id
-(`apps/identity-site`) draws the same screens.
+Tauri apps open it as a window, and the phone app as a page. Coasys ID on coasys.id
+(`apps/identity-site`) has screens of its own and does not use this package.
 
 The package draws screens and sends back what the person typed. The host's custody service decides every
 step, holds every secret and does the signing.
@@ -64,5 +64,5 @@ pnpm --filter @coasys/identity-portal test
 ```
 
 All the hosts use these screens, so a changed `Screen` or `IdentityTransport` needs each of them checked:
-[Electron](../../apps/we-electron/README.md), [Tauri](../../apps/we-tauri/README.md),
-[phone](../../apps/we-mobile/README.md) and the [Connect frame](../../apps/identity-site/README.md).
+[Electron](../../apps/we-electron/README.md), [Tauri](../../apps/we-tauri/README.md) and
+[phone](../../apps/we-mobile/README.md).
