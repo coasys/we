@@ -147,7 +147,7 @@ export function createSpaceList(deps: SpaceListDeps) {
   */
   const viewSwitch = hostSlot<(viewId: string, spaceId: string) => Promise<void>>();
   /** The same, for recording what the space was set up for: `modules.noteBundle`. */
-  const bundleNote = hostSlot<(bundleId: string, spaceId: string) => Promise<void>>();
+  const bundleNote = hostSlot<(bundleId: string, spaceId: string, viewIds: readonly string[]) => Promise<void>>();
 
   /*
     Setting a new space up for a design this agent installed, answering with what did not go in. The
@@ -439,7 +439,11 @@ export function createSpaceList(deps: SpaceListDeps) {
     // Set up whole: the space lists it as its own (`Space.bundles`).
     else
       await bundleNote
-        .need('SpaceStore: the bundle note (provideBundleNote)')(bundleId, spaceId)
+        .need('SpaceStore: the bundle note (provideBundleNote)')(
+          bundleId,
+          spaceId,
+          pieces.views.map((view) => view.id),
+        )
         .catch((error) => console.warn('SpaceStore: not noted as set up', error));
   }
   const [creatingSpace, setCreatingSpace] = distinctSignal(reactivity, false);

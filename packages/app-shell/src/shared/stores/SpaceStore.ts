@@ -426,8 +426,11 @@ export interface SpaceStore {
   setViewEnabled: (viewId: string, enabled: boolean, spaceUuid?: string) => Promise<void>;
   /** Turn on for a whole space the modules an app put into it needs, by dataset id — host code only. */
   enableModules: (moduleIds: readonly string[], spaceUuid: string) => Promise<void>;
-  /** Record that a space was set up for an app or kit (`Space.bundles`), by dataset id — host code only. */
-  noteBundle: (bundleId: string, spaceUuid: string) => Promise<void>;
+  /**
+   * Record that a space was set up for an app or kit (`Space.bundles`), by dataset id, and list its views
+   * that fill a part of the space in the space's list — host code only.
+   */
+  noteBundle: (bundleId: string, spaceUuid: string, viewIds?: readonly string[]) => Promise<void>;
   /**
    * The records of an app's starting kit a space does not have, and adding them, by dataset id — host
    * code only. Never its settings, rules or roles, which are the community's once a space exists.
@@ -656,7 +659,7 @@ export function createSpaceStore(deps: SpaceStoreDeps): SpaceStoreWithLends {
     writes,
   });
   spaces.provideViewSwitch((viewId, spaceId) => modules.members.setViewEnabled(viewId, true, spaceId));
-  spaces.provideBundleNote((bundleId, spaceId) => modules.members.noteBundle(bundleId, spaceId));
+  spaces.provideBundleNote((bundleId, spaceId, viewIds) => modules.members.noteBundle(bundleId, spaceId, viewIds));
 
   /*
     Who administers each space is the policy store's answer, and it is built after this store, over

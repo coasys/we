@@ -421,7 +421,7 @@ export interface BundleSpaces {
   setViewEnabled: (viewId: string, enabled: boolean, spaceUuid?: string) => Promise<void>;
   /** Its modules turned on for the space, and what everybody opens the space to. */
   enableModules: (moduleIds: readonly string[], spaceUuid: string) => Promise<void>;
-  noteBundle: (bundleId: string, spaceUuid: string) => Promise<void>;
+  noteBundle: (bundleId: string, spaceUuid: string, viewIds?: readonly string[]) => Promise<void>;
   setSpaceLook: (look: { template?: string; theme?: string; views?: string[] }, spaceUuid: string) => Promise<void>;
   navigateToSpace: (spaceId: string, view?: string) => Promise<void>;
   /** The records of an app's starting kit the space does not have, and adding them. */
@@ -1330,7 +1330,10 @@ export function createBundleStore(deps: BundleStoreDeps): BundleStore {
       await deps.workflowStore.refreshWorkflows();
     if (problems.length) console.warn(`Not setting a space up for “${source.name}”:`, problems);
     // Set up whole: the space now lists it as its own.
-    else await spaceStore.noteBundle(source.id, spaceId).catch((error) => console.warn('Not noted as set up:', error));
+    else
+      await spaceStore
+        .noteBundle(source.id, spaceId, source.views)
+        .catch((error) => console.warn('Not noted as set up:', error));
     return { problems, unwired };
   }
 

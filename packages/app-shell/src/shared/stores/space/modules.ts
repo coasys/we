@@ -87,7 +87,7 @@ export function createSpaceModules(deps: SpaceModulesDeps) {
     targetDataset,
     heldDataset,
   } = deps;
-  const { memo, effect } = reactivity;
+  const { memo, effect, untrack } = reactivity;
   const { heldSpace, spaceForUuid } = spaces;
   const { currentSpace } = onScreen;
   const { reportSpaceSave } = writes;
@@ -896,12 +896,26 @@ export function createSpaceModules(deps: SpaceModulesDeps) {
   /**
    * Record that a space was set up for an app or kit, by dataset id: what its Social DNA lists as its
    * own (`Space.bundles`). Once each; host code only, at set-up.
+   *
+   * Its views that fill a part of the space (`draws: [{ subject: 'space', slot }]`) go in the space's
+   * list too (`placedViews`), so a kit's boards and pages are in reach once it is set up. One already
+   * listed stays where it is.
    */
-  async function noteBundle(bundleId: string, spaceUuid: string) {
+  async function noteBundle(bundleId: string, spaceUuid: string, viewIds: readonly string[] = []) {
     const ds = targetDataset(spaceUuid);
     const space = ds ? await spaces.spaceRecord(ds) : undefined;
     if (!ds || !space) return;
     await runCore('noteSpaceBundle', { space: space.id, bundle: bundleId }, ds.handle);
+    const placed = new Set(Array.isArray(space.placedViews) ? (space.placedViews as string[]) : []);
+    const views = untrack(availableViews);
+    for (const viewId of viewIds) {
+      const draws = views.get(viewId)?.meta?.draws ?? [];
+      const slot = draws.find((d) => d.subject === 'space' && d.slot)?.slot;
+      const row = slot ? `${slot}|${viewId}` : '';
+      if (!row || placed.has(row)) continue;
+      await runCore('placeView', { space: space.id, view: row }, ds.handle);
+      placed.add(row);
+    }
   }
 
   /**
