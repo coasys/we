@@ -242,6 +242,11 @@ export interface NodeStyle {
   accent?: 'edge';
   /** A chip's label weight: 600 sets a card's title. Default 400 (600 on a solid chip). */
   labelWeight?: number;
+  /**
+   * A chip's corner radius in pixels. Absent, a one-line chip is a pill and a two-line one (with a
+   * `detail`) has small corners: set it for a chip that is a card in a map rather than a tag.
+   */
+  radius?: number;
   /** Card width in world units. Only meaningful for `shape: 'card'`; defaults to a readable box. */
   width?: StyleValue<number>;
   /** Card height. Defaults to `width` × 0.75, roughly a post-it. */

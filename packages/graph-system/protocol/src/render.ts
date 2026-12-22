@@ -44,6 +44,8 @@ export interface NodeVisual {
   accent?: 'edge';
   /** See `NodeStyle.labelWeight`. */
   labelWeight?: number;
+  /** See `NodeStyle.radius`. */
+  radius?: number;
   color: string;
   borderColor?: string;
   borderWidth?: number;

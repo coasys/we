@@ -270,7 +270,9 @@ const DEFAULT_NODE: Required<Pick<NodeVisual, 'shape' | 'size' | 'color' | 'labe
 };
 
 /** A chip's measures: half its height, its label size, and the room either side of the label. */
-const CHIP = { size: 11, labelSize: 11, pad: 10, dotPad: 19, markPad: 32, iconPad: 26 };
+const CHIP = { size: 11, labelSize: 11, pad: 10, dotPad: 19, markPad: 32 };
+/** A chip's icon against its label: a glyph a line's height, or larger beside two lines. */
+const CHIP_ICON = { line: 1.15, lines: 1.45 };
 
 /**
  * Advance widths of a sans-serif face, in ems, by character class — enough to size a box to its text
@@ -366,6 +368,7 @@ export function nodeVisual(node: GraphNode, style: NodeStyle, metrics: MetricVal
     const weight = style.labelWeight ?? (style.fill === 'solid' ? 600 : 400);
     if (style.labelWeight) visual.labelWeight = style.labelWeight;
     if (style.accent === 'edge') visual.accent = 'edge';
+    if (style.radius !== undefined) visual.radius = style.radius;
     const people = isFieldRef(style.avatars) ? readField(node, style.avatars.from) : style.avatars;
     const avatars = (Array.isArray(people) ? people : typeof people === 'string' && people ? [people] : [])
       .filter((p): p is string => typeof p === 'string' && p.length > 0)
@@ -379,7 +382,9 @@ export function nodeVisual(node: GraphNode, style: NodeStyle, metrics: MetricVal
           : style.lead === 'mark'
             ? CHIP.markPad
             : style.lead === 'icon'
-              ? CHIP.iconPad
+              ? // The padding, the glyph, and the room after it.
+                CHIP.pad +
+                (style.detail === undefined ? labelSize * CHIP_ICON.line + 5 : labelSize * CHIP_ICON.lines + 10)
               : CHIP.pad;
     const detail = resolveName(style.detail, node);
     if (detail) visual.detail = detail;

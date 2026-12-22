@@ -53,3 +53,17 @@ describe('a chip led by an icon', () => {
     expect(led.width).toBeGreaterThan(plain.width!);
   });
 });
+
+describe('a chip as a card', () => {
+  it('keeps the corners it is given and leaves a larger glyph room beside two lines', () => {
+    const card = nodeVisual(
+      node('Proposal', { note: 'shape' }),
+      { shape: 'chip', lead: 'icon', icon: 'scales', detail: { from: 'data.note' }, radius: 13 },
+      NONE,
+    );
+    const line = nodeVisual(node('Proposal'), { shape: 'chip', lead: 'icon', icon: 'scales' }, NONE);
+    expect(card.radius).toBe(13);
+    expect(line.radius).toBeUndefined();
+    expect(card.width).toBeGreaterThan(line.width!);
+  });
+});

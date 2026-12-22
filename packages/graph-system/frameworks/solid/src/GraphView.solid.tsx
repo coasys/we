@@ -4542,11 +4542,12 @@ export function GraphView(props: GraphViewProps) {
                       */}
                       <div
                         class="we-graph__chip"
-                        style={
-                          entry.visual.labelWeight
+                        style={{
+                          ...(entry.visual.labelWeight
                             ? { '--chip-label-weight': String(entry.visual.labelWeight) }
-                            : undefined
-                        }
+                            : {}),
+                          ...(entry.visual.radius !== undefined ? { '--node-radius': `${entry.visual.radius}px` } : {}),
+                        }}
                         classList={{
                           'we-graph__chip--solid': entry.visual.fill === 'solid',
                           'we-graph__chip--surface': entry.visual.fill === 'surface',

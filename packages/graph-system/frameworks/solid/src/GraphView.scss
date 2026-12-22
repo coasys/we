@@ -549,7 +549,7 @@
   width: var(--node-width);
   height: var(--node-height);
   padding: 0 10px;
-  border-radius: calc(var(--node-height) / 2);
+  border-radius: var(--node-radius, calc(var(--node-height) / 2));
 
   // A wash of the node's colour over the surface, edged in a stronger one: the colour names the kind
   // of thing, the label carries the meaning, and both stay legible in either theme.
@@ -568,7 +568,14 @@
 
 // A two-line chip is a small card, not a pill.
 .we-graph__chip:has(.we-graph__chip-text) {
-  border-radius: 8px;
+  border-radius: var(--node-radius, 8px);
+}
+
+// Beside two lines the glyph stands larger, as the engine sized the chip for (see CHIP_ICON in core).
+.we-graph__chip:has(.we-graph__chip-text) .we-graph__chip-icon {
+  --icon-size: calc(var(--node-label-size) * 1.45);
+
+  margin-inline-end: 10px;
 }
 
 .we-graph__chip--solid {
@@ -579,10 +586,10 @@
 }
 
 .we-graph__chip-icon {
-  --icon-size: calc(var(--node-label-size) + 2px);
+  --icon-size: calc(var(--node-label-size) * 1.15);
 
   flex: none;
-  margin: 0 5px 0 -2px;
+  margin: 0 5px 0 0;
   color: var(--node-icon-color, currentColor);
 }
 
