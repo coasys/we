@@ -148,7 +148,9 @@ syncs takes `holochain: false`.
 That needs ad4m's `identity-store` and the holder example. Set `AD4M_TARGET_DIR` to the `target/debug`
 or `target/release` folder of an ad4m build that has both, or `AD4M_IDENTITY_STORE` and `AD4M_HOLDER`
 to the programs. Nothing is built or fetched for you, and a live suite fails at start, naming the
-variable, when they are missing.
+variable, when they are missing. In CI, the `tools` job of `ad4m-live.yaml` builds them once from the
+pinned ad4m commit (`.github/actions/ad4m-identity-tools`), and every live job restores them from the
+cache.
 
 `until` polls until the value is accepted, and on timeout says what it was waiting for and what it
 last saw. A wait longer than a minute prints one line each minute, so a CI no-output timeout does not
