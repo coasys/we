@@ -274,7 +274,7 @@ export async function runMePage(deps: MePageDeps): Promise<void> {
           ),
         );
       }
-      const draw = () => paintStrand(list, shown, { newestFirst: true });
+      const draw = () => paintStrand(list, shown);
       draw();
       // The rings have another size on a narrow screen.
       const narrow = matchMedia('(width < 900px)');

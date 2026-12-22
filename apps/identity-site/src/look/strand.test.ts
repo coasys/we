@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { devicesAfter, type LogLine, paintStrand, readLines } from './strand';
+import { devicesAfter, type LogLine, paintStrand } from './strand';
 
 const LINES: LogLine[] = [
   { kind: 'start', adds: 'phone' },
@@ -21,21 +21,12 @@ describe('the strand', () => {
     ]);
   });
 
-  it('reads its lines from the list, draws one ring for each and replaces the drawing', () => {
+  it('draws one ring for each line and replaces the drawing', () => {
     const list = document.createElement('ol');
-    for (const { kind, icon } of LINES) {
-      const item = document.createElement('li');
-      item.dataset.kind = kind;
-      if (icon) item.dataset.icon = icon;
-      list.append(item);
-    }
-    const lines = readLines(list);
-    expect(lines.map((l) => l.kind)).toEqual(LINES.map((l) => l.kind));
-    paintStrand(list, lines);
-    paintStrand(list, lines, { at: 1 });
+    paintStrand(list, LINES.slice(0, 2));
+    paintStrand(list, LINES);
     expect(list.querySelectorAll(':scope > svg')).toHaveLength(1);
-    // Five rings and the one petal between line 0 and line 1; the later rings are dotted.
-    expect(list.querySelectorAll(':scope > svg > g')).toHaveLength(6);
-    expect(list.querySelectorAll('circle[opacity="0.55"]')).toHaveLength(3);
+    // Five rings, and a petal between two of them wherever no ring of the 12 words is.
+    expect(list.querySelectorAll(':scope > svg > g')).toHaveLength(7);
   });
 });

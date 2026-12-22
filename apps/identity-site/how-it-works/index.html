@@ -1,247 +1,278 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" class="how">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>How Coasys ID works</title>
     <meta
       name="description"
-      content="A key log is a list that nobody can quietly change. Try it: change a line and watch the chain break."
+      content="Your ID is a list that nobody can change unseen. Try it: change a line and watch it break."
     />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="Coasys ID" />
     <meta property="og:title" content="How Coasys ID works" />
     <meta
       property="og:description"
-      content="A key log is a list that nobody can quietly change. Try it: change a line and watch the chain break."
+      content="Your ID is a list that nobody can change unseen. Try it: change a line and watch it break."
     />
     <meta property="og:image" content="../src/site/media/share.jpg" />
-    <meta property="og:image:alt" content="One identity. You hold the keys." />
+    <meta property="og:image:alt" content="You own your identity. One ID, all your devices." />
     <meta name="twitter:card" content="summary_large_image" />
     <!-- site:head -->
   </head>
   <body>
+    <svg class="sprite" aria-hidden="true">
+      <defs>
+        <symbol id="i-phone" viewBox="0 0 24 24">
+          <rect x="7" y="2.5" width="10" height="19" rx="2.6" />
+          <path d="M11 18.400h2" />
+        </symbol>
+        <symbol id="i-laptop" viewBox="0 0 24 24">
+          <rect x="4.5" y="5" width="15" height="10.5" rx="1.6" />
+          <path d="M2.5 19h19" />
+        </symbol>
+        <symbol id="i-words" viewBox="0 0 24 24">
+          <path d="M5 3h14v18H5zM8.5 7.500h7M8.5 11h7M8.5 14.500h7M8.5 18h3" />
+        </symbol>
+        <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" /></symbol>
+        <symbol id="i-ok" viewBox="0 0 24 24"><path d="M4.5 12.500l5 5L20 7" /></symbol>
+        <symbol id="i-no" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" /></symbol>
+      </defs>
+    </svg>
     <a class="skip" href="#main">Skip to the content</a>
     <header class="wrap head">
       <!-- site:logo-link -->
       <nav aria-label="Main"><a href="/">Home</a></nav>
     </header>
-
     <main id="main">
-      <section class="wrap try">
-        <h1>Try to rewrite someone’s identity.</h1>
-        <div class="two top">
+      <section class="try">
+        <div class="wrap two">
           <div class="prose">
+            <h1>Try to change this list.</h1>
             <p>
-              This is a key log with four lines. Each line has a fingerprint: a short code worked out from everything in
-              it. Each line also carries the fingerprint of the line before.
+              Your ID is a list like this one. Each line carries the fingerprint of the line before. In a real list your
+              key also signs every line.
             </p>
-            <p class="muted needs-script">
-              Say you want your own laptop in Mira’s identity. Change line 1 and watch what happens. The fingerprints
-              are real, and your browser works them out as you click.
+            <p class="without-script">
+              If somebody changes a line, its fingerprint changes. The next line still names the old one, so every
+              reader refuses the list.
             </p>
-            <p class="muted without-script">
-              If somebody changes a line, its fingerprint changes. The next line still names the old one, so the chain
-              breaks and every reader refuses the log.
-            </p>
-            <div class="row needs-script">
-              <button type="button" class="btn main" id="change">Change line 1</button>
-            </div>
+            <button type="button" class="btn needs-script" id="change">Change line 2</button>
           </div>
-          <div class="ledger">
-            <ol class="strand">
-              <li data-kind="start">
-                <div class="line"><strong>0 · Mira creates her ID</strong></div>
+          <div class="sheet">
+            <p class="tag">Practice list</p>
+            <ol class="log chain">
+              <li class="k1">
+                <b>1</b><svg class="i sg" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-plus" /></svg
+                ><svg class="i kind" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-phone" /></svg>
+                <div class="line"><strong>Your phone starts it</strong></div>
               </li>
-              <li data-kind="add" data-icon="laptop">
-                <div class="line"><strong>1 · Adds her laptop</strong></div>
+              <li class="k2">
+                <b>2</b><svg class="i sg" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-plus" /></svg
+                ><svg class="i kind" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-laptop" /></svg>
+                <div class="line"><strong>Your laptop joins</strong></div>
               </li>
-              <li data-kind="words">
-                <div class="line"><strong>2 · Changes the lock</strong></div>
+              <li class="kw">
+                <b>3</b><svg class="i sg" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-plus" /></svg
+                ><svg class="i kind" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-words" /></svg>
+                <div class="line"><strong>12 words change the lock</strong></div>
               </li>
-              <li data-kind="remove" data-icon="phone">
-                <div class="line"><strong>3 · Removes the lost phone</strong></div>
+              <li class="old">
+                <b>4</b><svg class="i sg" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-no" /></svg
+                ><svg class="i kind" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-phone" /></svg>
+                <div class="line"><strong>The lost phone is out</strong></div>
               </li>
             </ol>
-            <div class="verdict needs-script" aria-live="polite"></div>
-            <a class="txt film-link" data-film="3" href="../src/site/media/film-3.mp4"
-              >The same in pictures (32 s film)</a
-            >
+            <p class="verdict needs-script" aria-live="polite"></p>
           </div>
         </div>
       </section>
-      <section class="sec">
-        <div class="wrap two top">
+      <section class="lock">
+        <div class="wrap two">
           <div class="prose">
             <h2>The next key is already chosen.</h2>
             <p>
-              Your 12 words make a whole row of master keys, one after the other. Only one is in use. It signs the lines
-              of your log.
+              Your 12 words make a row of master keys. One is in use: it signs your list. If a thief gets it, your words
+              open the next one, and the stolen key stops counting.
             </p>
-            <p>
-              The log also holds a sealed promise of the next one. Only your words can open it. So if a thief copies the
-              key in use, you type your words, the next key takes over, and the stolen one stops counting.
-            </p>
-            <p class="muted">
-              The limit: a thief who has your 12 words has every key in the row. That is why the paper matters.
-            </p>
+            <p class="muted">Whoever has your 12 words has every key. Keep the paper safe.</p>
           </div>
-          <figure class="drawing keys" data-drawing="master-keys">
-            <ol>
-              <li>Key 1: stopped, the stolen one.</li>
-              <li>Key 2: in use, it signs the lines of your log.</li>
-              <li>Key 3: sealed, the log knows it only by its seal.</li>
-            </ol>
-          </figure>
+          <ol class="row-of-keys">
+            <li class="stolen">
+              <svg viewBox="0 0 64 64" aria-hidden="true">
+                <circle cx="20" cy="32" r="13" />
+                <path d="M33 32H58M50 32V43M58 32V40" />
+              </svg>
+              <div><strong>Stolen</strong><span>stopped</span></div>
+            </li>
+            <li class="used">
+              <svg viewBox="0 0 64 64" aria-hidden="true">
+                <circle cx="20" cy="32" r="13" />
+                <path d="M33 32H58M50 32V43M58 32V40" />
+              </svg>
+              <div><strong>In use</strong><span>signs your list</span></div>
+            </li>
+            <li class="sealed">
+              <svg viewBox="0 0 64 64" aria-hidden="true">
+                <circle cx="20" cy="32" r="13" />
+                <path d="M33 32H58M50 32V43M58 32V40" />
+              </svg>
+              <div><strong>Sealed</strong><span>only your words open it</span></div>
+            </li>
+          </ol>
         </div>
       </section>
-      <section class="sec" id="host">
-        <div class="wrap">
+      <section class="host" id="host">
+        <figure class="now">
+          <svg class="scene" viewBox="0 0 320 226" aria-hidden="true">
+            <g class="paper-sheet">
+              <g transform="translate(115 6) scale(1.5)">
+                <rect width="60" height="76" rx="7" />
+                <path d="M12 20H48M12 34H48M12 48H48M12 62H34" />
+              </g>
+            </g>
+            <path class="plate" d="M40 126H280V206Q280 222 264 222H56Q40 222 40 206Z" />
+            <path
+              class="mark"
+              transform="translate(130 146)"
+              d="M60.8132 26.4402C60.8132 17.8176 54.0842 10.7408 45.5898 10.1311C43.1321 4.19363 37.2563 0 30.42 0C23.5837 0 17.7133 4.18829 15.2503 10.1257C6.73973 10.7248 0 17.8123 0 26.4402C0 31.7999 2.59716 36.5606 6.60022 39.5507C8.69297 50.9281 18.604 59.2832 30.42 59.2832C42.236 59.2832 52.1524 50.9067 54.2398 39.5293C58.2268 36.5445 60.8132 31.7892 60.8132 26.4402ZM41.9999 16.3573C41.9999 21.8829 38.0881 26.5098 32.883 27.6384C32.8401 27.2426 32.8186 26.8468 32.8186 26.4402C32.8186 20.9147 36.7305 16.2878 41.9355 15.1591C41.9784 15.555 41.9999 15.9508 41.9999 16.3573ZM30.4039 50.6553C28.4882 48.5477 27.4204 45.8144 27.4204 42.9206C27.4204 40.0267 28.5526 37.2399 30.4039 35.1912C32.2606 37.2399 33.3874 39.9519 33.3874 42.9206C33.3874 45.8893 32.3196 48.5531 30.4039 50.6553ZM18.8992 15.1698C24.0935 16.3092 27.9892 20.9307 27.9892 26.4456C27.9892 26.8468 27.9677 27.2426 27.9302 27.6384C22.7359 26.4991 18.8401 21.8775 18.8401 16.3627C18.8401 15.9615 18.8616 15.5657 18.8992 15.1698ZM21.8075 31.3774C23.4281 31.3774 24.9735 31.7144 26.374 32.3135C24.3564 35.7047 20.6431 37.9834 16.4093 37.9834C14.7834 37.9834 13.238 37.6464 11.8321 37.042C13.8873 33.5812 17.6596 31.372 21.8075 31.372V31.3774ZM34.4338 32.3135C35.8343 31.7144 37.3798 31.3774 39.0003 31.3774C43.1482 31.3774 46.9206 33.5865 48.9757 37.0473C47.5698 37.6518 46.0244 37.9888 44.4039 37.9888C40.1701 37.9888 36.4568 35.7101 34.4392 32.3135H34.4338ZM30.4146 4.81412C34.686 4.81412 38.4208 7.13025 40.4277 10.5697C36.2046 11.6181 32.6201 14.3033 30.3986 17.9085C28.1824 14.3086 24.6086 11.6288 20.3963 10.575C22.4032 7.1356 26.1379 4.81412 30.4146 4.81412ZM14.0536 15.1377C14.0214 15.5443 14.0053 15.9508 14.0053 16.3627C14.0053 20.4279 15.5078 24.1508 17.9762 27.0179C13.7961 28.0182 10.1633 30.6232 7.8827 34.2551C5.98312 32.1958 4.81869 29.4571 4.81869 26.4456C4.81869 20.8826 8.78419 16.2236 14.0483 15.1377H14.0536ZM12.3848 42.3054C13.6726 42.6317 15.0195 42.8029 16.4039 42.8029C18.6148 42.8029 20.7182 42.3643 22.6446 41.5726C22.6071 42.0219 22.5856 42.4712 22.5856 42.9259C22.5856 47.173 24.2115 51.1634 27.0984 54.1856C20.3963 53.0463 14.8478 48.5049 12.3848 42.3054ZM33.704 54.191C36.5963 51.1741 38.2169 47.1891 38.2169 42.9259C38.2169 42.4712 38.1954 42.0166 38.1578 41.5726C40.0842 42.3643 42.1931 42.8082 44.4039 42.8082C45.7991 42.8082 47.1513 42.6317 48.4445 42.3054C45.9761 48.5103 40.4062 53.057 33.7094 54.1963L33.704 54.191ZM52.9144 34.2605C50.6392 30.6339 47.0171 28.0289 42.8477 27.0233C45.3215 24.1562 46.824 20.4333 46.824 16.3627C46.824 15.9508 46.8025 15.5496 46.7757 15.1484C52.0236 16.245 55.9784 20.8933 55.9784 26.4456C55.9784 29.4571 54.814 32.2011 52.9144 34.2551V34.2605Z"
+            />
+          </svg>
+          <figcaption><span class="pill">Beta</span> Coasys hosts it.</figcaption>
+          <div class="pair">
+            <div>
+              <h3>We can’t</h3>
+              <ul>
+                <li>write or change a line</li>
+                <li>see your 12 words</li>
+                <li>read the names of your devices</li>
+              </ul>
+            </div>
+            <div>
+              <h3>We could</h3>
+              <ul>
+                <li>be offline</li>
+                <li>hold back your newest line</li>
+                <li>refuse a new ID</li>
+              </ul>
+            </div>
+          </div>
+        </figure>
+        <figure class="then">
+          <svg class="scene" viewBox="0 0 320 226" aria-hidden="true">
+            <ellipse cx="160" cy="118" rx="112" ry="80" />
+            <g transform="translate(160 38) scale(0.72)">
+              <circle cy="-26" r="15" />
+              <path d="M-40 26C-20 26-24-4 0-4S20 26 40 26Z" />
+            </g>
+            <g transform="translate(267 93) scale(0.72)">
+              <circle cy="-26" r="15" />
+              <path d="M-40 26C-20 26-24-4 0-4S20 26 40 26Z" />
+            </g>
+            <g transform="translate(226 183) scale(0.72)">
+              <circle cy="-26" r="15" />
+              <path d="M-40 26C-20 26-24-4 0-4S20 26 40 26Z" />
+            </g>
+            <g transform="translate(94 183) scale(0.72)">
+              <circle cy="-26" r="15" />
+              <path d="M-40 26C-20 26-24-4 0-4S20 26 40 26Z" />
+            </g>
+            <g transform="translate(53 93) scale(0.72)">
+              <circle cy="-26" r="15" />
+              <path d="M-40 26C-20 26-24-4 0-4S20 26 40 26Z" />
+            </g>
+            <g transform="translate(136 82) scale(0.8)">
+              <rect width="60" height="76" rx="7" />
+              <path d="M12 20H48M12 34H48M12 48H48M12 62H34" />
+            </g>
+          </svg>
+          <figcaption><span class="pill soon">Later</span> Holochain. <small>Not built yet.</small></figcaption>
+          <p class="muted">Then there is no central place. Your ID, its keys and its signatures stay the same.</p>
+        </figure>
+      </section>
+      <section class="return">
+        <div class="wrap two">
           <div class="prose">
-            <h2>One host today. Many peers later.</h2>
+            <h2>To come back you need your words and the list.</h2>
             <p>
-              Today Coasys hosts your key log, so that others can find it and check it. That is one central point. It
-              can be offline, or hold back your newest line. It can’t write or change a line, because that takes your
-              keys.
+              Today the list comes from Coasys. AD4M executors also keep each list they have checked, so if you run your
+              own, a copy is there.
             </p>
             <p>
-              Later the log moves to peer-to-peer infrastructure, likely Holochain. Then many peers keep it, and the
-              central point goes away.
+              <b>Keep a copy yourself.</b> Your page on this site saves the list as a file and checks every signature.
+              Coming back from that file is not built yet, so don’t rely on it alone.
             </p>
-            <p>
-              Your ID is self-sovereign before and after. The keys, the signatures and the checks stay the same. Only
-              the place where the log is kept changes.
-            </p>
-            <p class="muted">The move is planned. It is not built yet.</p>
+          </div>
+          <div class="state">
+            <div>
+              <h3><span class="pill">Beta</span> Built</h3>
+              <ul class="built">
+                <li>Create an ID, add and remove devices</li>
+                <li>
+                  Come back with 12 words, and shut out a lost phone. Apps on it can take several minutes to sign out
+                </li>
+                <li>Save your list as a file, and check it</li>
+                <li>See your list in the Coasys app</li>
+                <li>Android app, not in a store yet</li>
+              </ul>
+            </div>
+            <div>
+              <h3><span class="pill soon">Later</span> Not built yet</h3>
+              <ul class="open">
+                <li>Come back from a saved file</li>
+                <li>Lists on Holochain</li>
+                <li>Systems other than AD4M</li>
+                <li>Change your email address</li>
+              </ul>
+              <p class="muted">More ways to show that you are a person can come after the beta.</p>
+            </div>
           </div>
         </div>
       </section>
-      <section class="sec">
+      <section class="spec">
         <div class="wrap">
-          <div class="prose">
-            <h2>Words and log belong together.</h2>
-            <p>
-              The words are the key. The log is the history they unlock. To bring your ID back, a new device needs both:
-              your words, and a copy of the log.
-            </p>
-            <p>
-              Today that copy comes from the store that Coasys hosts. AD4M executors also keep the logs they have
-              checked, so if you run your own, a copy is already there.
-            </p>
-            <h3>Keep your own copy</h3>
-            <p>
-              Do this so that you can carry your identity through new releases of our infrastructure, above all the move
-              to peer-to-peer.
-            </p>
-            <p class="muted">
-              Your own page on this site saves the log as a file and checks every signature in it. Bringing your ID back
-              from that file is not built yet, so keep the file, but don’t rely on it alone.
-            </p>
-          </div>
-          <table class="status">
-            <caption class="unseen">
-              What works today
-            </caption>
-            <tbody>
-              <tr>
-                <th scope="row">Create an ID, add and remove devices, restore with 12 words</th>
-                <td>Built, in beta</td>
-              </tr>
-              <tr>
-                <th scope="row">Shut out a lost phone while you restore</th>
-                <td>Built, in beta: here, and in the desktop and Android apps</td>
-              </tr>
-              <tr>
-                <th scope="row">Android app</th>
-                <td>Built, not in a store yet</td>
-              </tr>
-              <tr>
-                <th scope="row">See your key log in the Coasys app</th>
-                <td>Built, in beta</td>
-              </tr>
-              <tr>
-                <th scope="row">Save your key log as a file, and check it</th>
-                <td>Built, in beta, on this site</td>
-              </tr>
-              <tr>
-                <th scope="row">Bring your ID back from a saved file</th>
-                <td><span class="pill soon">Not built yet</span></td>
-              </tr>
-              <tr>
-                <th scope="row">Key logs on a peer-to-peer network, without a central store</th>
-                <td><span class="pill soon">Planned</span></td>
-              </tr>
-              <tr>
-                <th scope="row">Change the email address you signed up with</th>
-                <td><span class="pill soon">Coming</span></td>
-              </tr>
-              <tr>
-                <th scope="row">More ways than email to show that you are a person</th>
-                <td><span class="pill soon">Can come after the beta</span></td>
-              </tr>
-              <tr>
-                <th scope="row">Join keys from systems other than AD4M</th>
-                <td><span class="pill soon">Planned</span></td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-      </section>
-      <section class="sec">
-        <div class="wrap">
-          <div class="prose">
-            <h2>For those who want the details: did:scid</h2>
-            <p>
-              A DID is a web standard for an identifier that no company hands out. Ours uses the did:scid method, with a
-              log format of our own, <span class="mono">coasys:1</span>. It takes its rules from KERI and its encodings
-              from did:webvh.
-            </p>
-          </div>
+          <h2>For the details: did:scid</h2>
           <p class="did">did:scid:<b>coasys:1</b>:QmRr6vq8rZSbrmxT9tpkFVuB3j4zt4vZTuJWMRbRNCPi2c</p>
           <p class="muted small">From our published test data.</p>
           <dl class="facts">
             <dt>did:scid</dt>
             <dd>
-              The identifier certifies itself. It names no server, so your log can move and your ID stays the same.
+              A web standard for an identifier that names no server. The list can move, and your ID stays the same.
             </dd>
             <dt>coasys:1</dt>
-            <dd>Version 1 of our log format. The specification is a draft for review.</dd>
+            <dd>Our list format, a draft for review. Its rules come from KERI, its encodings from did:webvh.</dd>
             <dt>QmRr6v…</dt>
-            <dd>The fingerprint of the first line of the log. Nobody can swap that line without changing the ID.</dd>
-            <dt>Five kinds of line</dt>
+            <dd>The fingerprint of the first line. Nobody can swap that line without changing the ID.</dd>
+            <dt>In the list</dt>
             <dd>
-              Create, add a device, revoke it, unlink it, change the master key. Nothing else fits in a log: no names,
-              no emails.
+              Five kinds of line: create, add a device, revoke it, unlink it, change the master key. No names and no
+              emails.
             </dd>
-            <dt>Who can read it</dt>
+            <dt>Who reads it</dt>
             <dd>
-              Anyone who knows your ID. That is how others can check it. They see keys and when lines were added, not
-              who or what is behind them.
+              Anyone who knows your ID sees the keys and when lines were added. Each executor checks every signature
+              itself.
             </dd>
-            <dt>Who checks</dt>
-            <dd>Everyone who reads it. Each executor replays the whole log and checks every signature itself.</dd>
             <dt>What you trust us with</dt>
             <dd>
-              That the store answers with your newest line. And, when you create your ID here, the page we send you. The
-              code is open source.
+              That we send your newest line, and, when you create your ID here, the page itself. The code is open
+              source.
             </dd>
           </dl>
-          <div class="row">
-            <a class="btn" href="https://github.com/coasys/ad4m/blob/dev/docs-src/identity/did-scid-coasys-1.md"
-              >Read the specification</a
-            ><a class="btn main" href="/create">Create my ID</a>
-          </div>
         </div>
       </section>
+      <div class="go">
+        <div class="wrap row">
+          <a class="btn main" href="/create">Create my ID</a><a class="btn" href="/restore">I have one</a>
+        </div>
+      </div>
     </main>
     <footer class="foot">
       <div class="wrap">
-        <div>
-          <a href="/how-it-works">How it works</a
-          ><a href="https://github.com/coasys/ad4m/blob/dev/docs-src/identity/did-scid-coasys-1.md">Specification</a
-          ><a href="https://coasys.org">coasys.org</a
-          ><a href="../src/look/fonts/BricolageGrotesque-OFL.txt" data-file>Font licence</a>
-        </div>
+        <a class="by" href="https://coasys.org">Built by Coasys</a>
+        <a href="/">Home</a
+        ><a href="https://github.com/coasys/ad4m/blob/dev/docs-src/identity/did-scid-coasys-1.md">Specification</a
+        ><a href="../src/look/fonts/BricolageGrotesque-OFL.txt" data-file>Font licence</a>
         <span>© 2026 Coasys DAO LLC</span>
       </div>
     </footer>

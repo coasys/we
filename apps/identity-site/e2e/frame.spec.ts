@@ -88,7 +88,7 @@ test('a link of anybody with a host in it shows no host of theirs, also to a per
 test('/me with no identity leads to the visitor’s page', async ({ page }) => {
   await page.goto(`${SITE}/me`);
   await page.waitForURL(`${SITE}/`);
-  await expect(page.getByRole('heading', { level: 1 })).toContainText('You hold the keys');
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('You own your identity');
 });
 
 test('a page opened on its own, with no app behind it, asks to be opened from an app', async ({ page }) => {

@@ -5,9 +5,6 @@
  * of every rule that matches a path and cannot remove one, and an nginx `add_header` in a `location`
  * replaces every one from the levels above.
  *
- * `media-src 'self'` is on the two visitor pages (`/`, `/how-it-works`), which play the site's own films, and on `/assets/*`, for a
- * film opened as a file, which is what its link does without a script.
- *
  * `'wasm-unsafe-eval'` is in `script-src` of `/connect`, `/create`, `/restore`, `/link`, `/d` and
  * `/me`, the pages that run
  * `@coasys/identity-wasm`; no other page has it. `/connect` is a top-level page the app opens in a
@@ -34,7 +31,7 @@ const permissions = (camera: boolean) =>
 /** Where a person can create an ID, whose email step frames the captcha: `/create`, and in its place `/connect` and `/d`. */
 const CREATES = ['/create', '/connect', '/d'];
 
-type Route = 'locked' | 'public' | 'wasm' | 'connect' | 'asset';
+type Route = 'locked' | 'wasm' | 'connect' | 'asset';
 
 function rule(path: string, e: SiteEndpoints, route: Route): Rule {
   const local = e.env === 'e2e';
@@ -49,8 +46,6 @@ function rule(path: string, e: SiteEndpoints, route: Route): Rule {
     "style-src 'self'",
     "img-src 'self' data:",
     "font-src 'self'",
-    // The films of the visitor pages and their caption tracks; on an asset, a film opened on its own (Chromium applies the file's own policy to it).
-    ...(route === 'public' || route === 'asset' ? ["media-src 'self'"] : []),
     `connect-src ${connect.join(' ')}`,
     `frame-src ${CREATES.includes(path) ? e.captchaPage : "'none'"}`,
     "worker-src 'self'",
@@ -92,8 +87,8 @@ const spellings = (path: string): string[] =>
 
 function pageRules(e: SiteEndpoints): Rule[] {
   return [
-    rule('/', e, 'public'),
-    rule('/how-it-works', e, 'public'),
+    rule('/', e, 'locked'),
+    rule('/how-it-works', e, 'locked'),
     rule('/o', e, 'locked'),
     rule('/connect', e, 'connect'),
     rule('/create', e, 'wasm'),

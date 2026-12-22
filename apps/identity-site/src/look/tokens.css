@@ -1,6 +1,6 @@
 /*
-  The look of coasys.id as variables: colours, type and shapes. Lavender, in a dark and a light
-  scheme; the device's setting picks one. Green is for the key log only: a key that counts.
+  The look of coasys.id as variables: colours, type and shapes. Lavender on violet, in a dark and
+  a light scheme; the device's setting picks one. Green is for the key log only: a key that counts.
 */
 @font-face {
   font-family: 'Bricolage Grotesque';
@@ -11,35 +11,33 @@
 
 :root {
   color-scheme: dark;
-  --page: #131533;
-  --surface: #1b1e45;
-  --border: #8489b8;
+  --page: #17122f;
+  --surface: #241c4b;
+  --border: #8f85bd;
   --text: #fff;
-  --muted: #c7c9dc;
-  --accent: #b8c3ff;
-  --on-accent: #131533;
+  --muted: #bcb5d8;
+  --accent: #c2b5ff;
+  --on-accent: #191338;
   --danger: #ff8b9c;
   --mono: ui-monospace, 'JetBrains Mono', 'SF Mono', menlo, consolas, monospace;
   --control-radius: 35px;
   --surface-radius: 18px;
 
   /* A hairline between parts; `--border` is the stronger line around a field. */
-  --line: #373b63;
-  --accent-hover: #dce1ff;
+  --line: #3b3263;
+  --accent-hover: #d9d0ff;
 
   /* The key log's drawing: a key that counts, and one that no longer does. */
   --key: #88f3b4;
-  --key-off: #9499c4;
+  --key-off: #9d95c0;
   --warn: #ffba94;
-  --wash: linear-gradient(200deg, rgb(184 195 255 / 10%), rgb(92 74 168 / 16%));
   --heading-weight: 300;
 
-  /* Paper with the 12 words, and the frame of a film: the same in both schemes. */
+  /* Paper with the 12 words: the same in both schemes. */
   --paper: #f6f2e8;
   --paper-line: #cfc8b6;
   --paper-ink: #1b1d2a;
   --paper-muted: #6a6557;
-  --film: #0d0f26;
 
   background: var(--page);
   color: var(--text);
@@ -49,20 +47,19 @@
 @media (prefers-color-scheme: light) {
   :root {
     color-scheme: light;
-    --page: #faf9f6;
+    --page: #f8f6ff;
     --surface: #fff;
-    --border: #80838f;
-    --text: #1b1d2a;
-    --muted: #555a6b;
-    --accent: #4a4f8a;
+    --border: #817a9c;
+    --text: #191338;
+    --muted: #57507a;
+    --accent: #5a45c4;
     --on-accent: #fff;
     --danger: #b3263c;
-    --line: #d9d7d1;
-    --accent-hover: #3b4076;
+    --line: #d5ccf3;
+    --accent-hover: #4735a6;
     --key: #0b7a4b;
-    --key-off: #767a8a;
+    --key-off: #7b7494;
     --warn: #9a4a1c;
-    --wash: linear-gradient(200deg, rgb(74 79 138 / 10%), rgb(74 79 138 / 2%));
     --heading-weight: 400;
   }
 }

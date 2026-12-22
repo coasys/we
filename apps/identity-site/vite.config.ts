@@ -10,12 +10,12 @@ const site = endpoints();
 export default defineConfig({
   base: '/',
   plugins: [sharedParts(), siteOutputs(site)],
-  // A film's link and the font's licence point at files of the build, so they work without a script.
+  // The link to the font's licence points at a file of the build.
   html: {
     additionalAssetSources: {
       a: {
         srcAttributes: ['href'],
-        filter: ({ attributes }) => 'data-film' in attributes || 'data-file' in attributes,
+        filter: ({ attributes }) => 'data-file' in attributes,
       },
     },
   },

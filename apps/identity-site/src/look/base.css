@@ -80,11 +80,6 @@ a {
   font-size: 16px;
 }
 
-.mono {
-  font-family: var(--mono);
-  font-size: 0.86em;
-}
-
 .wrap {
   width: 100%;
   max-width: 1200px;
@@ -252,43 +247,6 @@ a {
   cursor: pointer;
 }
 
-/* The 12 words on paper. */
-.paper {
-  max-width: 430px;
-  margin: 0 auto;
-  padding: 30px 32px 32px;
-  border-radius: 4px;
-  background: var(--paper);
-  color: var(--paper-ink);
-  box-shadow: 0 18px 50px rgb(0 0 0 / 28%);
-  transform: rotate(-1.4deg);
-}
-
-.paper ol {
-  columns: 2;
-  column-gap: 32px;
-  counter-reset: word;
-  list-style: none;
-}
-
-.paper li {
-  display: flex;
-  align-items: flex-end;
-  height: 42px;
-  padding-bottom: 6px;
-  border-bottom: 1px solid var(--paper-line);
-  font-size: 20px;
-  break-inside: avoid;
-  counter-increment: word;
-}
-
-.paper li::before {
-  width: 28px;
-  color: var(--paper-muted);
-  font-size: 14px;
-  content: counter(word);
-}
-
 /*
   The key log as a strand: a list with one line of the log in each item. `strand.ts` draws one ring
   beside each line, and the petal where two rings meet. Without the script it is the plain list.
@@ -340,33 +298,6 @@ a {
   font-size: 16.5px;
 }
 
-.strand .line[aria-current] {
-  background: linear-gradient(90deg, transparent 60px, color-mix(in srgb, var(--key) 13%, transparent) 104px);
-}
-
-.strand .later .line {
-  opacity: 0.7;
-}
-
-.strand .later strong {
-  font-weight: 400;
-}
-
-.strand .bad strong,
-.strand .bad .line span {
-  color: var(--danger);
-}
-
-.strand button.line {
-  cursor: pointer;
-}
-
-.strand button.line:hover strong {
-  text-decoration: underline;
-  text-decoration-thickness: 1px;
-  text-underline-offset: 0.2em;
-}
-
 @media (width < 900px) {
   .wrap {
     padding: 0 24px;
@@ -398,10 +329,6 @@ a {
 
   .strand .line {
     padding: 0 0 0 92px;
-  }
-
-  .strand .line[aria-current] {
-    background: linear-gradient(90deg, transparent 40px, color-mix(in srgb, var(--key) 13%, transparent) 84px);
   }
 
   .strand strong {
@@ -460,18 +387,6 @@ a {
 
   .strand .line span {
     font-size: 14.5px;
-  }
-
-  .paper {
-    padding: 22px 18px;
-  }
-
-  .paper ol {
-    column-gap: 18px;
-  }
-
-  .paper li {
-    font-size: 18px;
   }
 }
 

@@ -1,636 +1,447 @@
-/* The visitor pages (`/` and `/how-it-works`): their layout. */
-
 /*
-  A person whose identity is in this browser goes on to their own page (`/me`), and the browser says so
-  only to a script. Until it has, the page stays blank, so nobody sees the wrong one for a moment. Without a script, or if it fails to load, the visitor's page shows.
+  What the two visitor pages share: the colours they add to `tokens.css`, the drawings of you and your devices, the practice
+  list and the footer. Lavender is you. Each key has a hue of its own, which shows on its device and
+  inside you. Grey no longer counts, or is not there yet. Warm is loss, and nothing else. Paper is what
+  you keep yourself.
 */
-@media (scripting: enabled) {
-  .home:not([data-who]) body {
-    animation: show-anyway 1ms 2s both;
+:root {
+  --deep: #2c1f6b;
+  --glow: #4a36a8;
+  --you: #c2b5ff;
+  --edge: #c2b5ff;
+  --off: #8d87a8;
+  --loss: #ff9b61;
+  --ember: #43201f;
+  --k1: #f57fdc;
+  --k2: #6c97ff;
+  --k3: #46cbee;
+  --k4: #8a5cff;
+  --k5: #cf6bff;
+  --ink: #191338;
+  --on-key: #191338;
+  --screen: #17122f;
+  --paper: #f7f2e6;
+  --flying: #f7f2e6;
+  --paper-loss: #b1400b;
+}
+
+@media (prefers-color-scheme: light) {
+  :root {
+    --deep: #e3dbff;
+    --glow: #fff;
+    --you: #b3a2ff;
+    --edge: #6b57d6;
+    --off: #7b7494;
+    --loss: #ad3b06;
+    --ember: #ffe0cd;
+    --k1: #dd3fbd;
+    --k2: #3a69f2;
+    --k3: #079cc6;
+    --k4: #6a2fe6;
+    --k5: #a41fdc;
+    --on-key: #fff;
+    --screen: #fff;
+    --paper: #fffaec;
+    --flying: #3b2f8f;
   }
 }
 
-[data-who='own'] body {
-  visibility: hidden;
+.k1 {
+  --k: var(--k1);
 }
 
-@keyframes show-anyway {
-  from {
-    visibility: hidden;
-  }
+.k2 {
+  --k: var(--k2);
+}
 
-  to {
-    visibility: visible;
-  }
+.k3 {
+  --k: var(--k3);
+}
+
+.k4 {
+  --k: var(--k4);
+}
+
+.k5 {
+  --k: var(--k5);
+}
+
+/* The 12 words are paper. */
+.kw {
+  --k: var(--paper);
+  --on-key: #191338;
+}
+
+.off {
+  --k: var(--off);
+  --me: 0;
 }
 
 [hidden] {
   display: none !important;
 }
 
-/* The wash starts at the top of the page, behind the header. */
-.hero {
-  margin-top: -104px;
-  padding-top: 104px;
-  background: var(--wash);
-}
-
-.home .head {
-  position: relative;
-}
-
-.first {
-  display: grid;
-  grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr);
-  gap: 72px;
-  align-items: start;
-  padding-top: 34px;
-  padding-bottom: 84px;
-}
-
-h1 em {
-  display: block;
-  color: var(--accent);
-  font-style: normal;
-}
-
-.lead {
-  max-width: 33em;
-  margin: 26px 0 30px;
-  font-size: 21px;
-  line-height: 1.48;
-}
-
-.now {
-  max-width: 33em;
-  margin-top: 26px;
-  padding-top: 20px;
-  border-top: 1px solid var(--line);
-  color: var(--muted);
-  font-size: 17px;
-}
-
-.now b {
-  color: var(--text);
-  font-weight: 600;
-}
-
-.example > header {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 12px;
-}
-
-.example h2 {
-  font-size: 22px;
-  font-weight: 600;
-  letter-spacing: 0;
-}
-
-.time {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  margin-bottom: 14px;
-  color: var(--muted);
-  font-size: 16px;
-}
-
-.time label {
-  white-space: nowrap;
-}
-
-.time input {
-  flex: 1;
-  min-width: 0;
-  height: 48px;
-  margin: 0;
-  accent-color: var(--key);
-  cursor: pointer;
-}
-
-.counts {
-  min-height: 142px;
-  padding-top: 16px;
-  border-top: 1px solid var(--line);
-  color: var(--muted);
-  font-size: 16px;
-}
-
-.devices {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 20px;
-  min-height: 32px;
-  margin: 7px 0 9px;
-  color: var(--text);
-  font-size: 17px;
-  font-weight: 600;
-  list-style: none;
-}
-
-.devices li {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.devices svg {
-  color: var(--key);
-}
-
-.sec {
-  padding: 104px 0;
-  border-top: 1px solid var(--line);
-}
-
-.two {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 72px;
-  align-items: center;
-}
-
-.two.top {
-  align-items: start;
-}
-
-.prose {
-  max-width: 34em;
-}
-
-.prose p {
-  margin-top: 16px;
-}
-
-.own-copy p {
-  margin-top: 8px;
-}
-
-.prose h2 + p {
-  margin-top: 22px;
-}
-
-.prose h3 {
-  margin-top: 32px;
-}
-
-.prose h3 + p {
-  margin-top: 8px;
-}
-
-.prose .row {
-  margin-top: 28px;
-}
-
-.sec .row {
-  margin-top: 28px;
-}
-
-/* A film: a picture with a play mark that opens it. */
-.film {
-  position: relative;
-  display: block;
-  overflow: hidden;
-  border-radius: var(--surface-radius);
-  background: var(--film);
-  color: #fff;
-  line-height: 1.25;
-  text-decoration: none;
-}
-
-.film:focus-visible {
-  border-radius: var(--surface-radius);
-}
-
-.film img {
-  display: block;
-  width: 100%;
-  height: auto;
-}
-
-.film > span {
+.sprite {
   position: absolute;
-  inset: auto 0 0;
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  padding: 44px 22px 18px;
-  background: linear-gradient(transparent, rgb(13 15 38 / 94%) 60%);
-  font-weight: 600;
-}
-
-.film small {
-  display: block;
-  color: #c7c9dc;
-  font-size: 15px;
-  font-weight: 400;
-}
-
-.play {
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 52px;
-  height: 52px;
-  border-radius: 50%;
-  background: #b8c3ff;
-}
-
-.play::before,
-.film-link::before {
-  border: solid transparent;
-  border-width: 10px 0 10px 16px;
-  border-left-color: #131533;
-  margin-left: 4px;
-  content: '';
-}
-
-.film-link::before {
-  flex: none;
-  border-width: 8px 0 8px 13px;
-  border-left-color: var(--accent);
-  margin-left: 0;
-}
-
-.film-window {
-  width: fit-content;
-  max-width: min(1100px, 94vw);
-  max-height: 94vh;
-  margin: auto;
-  padding: 0;
-  overflow: hidden;
-  border: 0;
-  border-radius: var(--surface-radius);
-  background: var(--film);
-  color: #fff;
-}
-
-.film-window::backdrop {
-  background: rgb(9 10 26 / 84%);
-}
-
-.film-window video {
-  display: block;
-  max-width: 100%;
-  max-height: calc(94vh - 118px);
-  margin: 0 auto;
-  background: #131533;
-  cursor: pointer;
-}
-
-.film-window .bar {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  height: 56px;
-  padding: 0 20px;
-  font-weight: 600;
-}
-
-.film-window .bar span + span,
-.film-window .bar button + span {
-  color: #c7c9dc;
-  font-size: 16px;
-  font-weight: 400;
-}
-
-.film-window :focus-visible {
-  outline-color: #b8c3ff;
-}
-
-.film-window .progress {
-  height: 4px;
-  background: #373b63;
-}
-
-.film-window .progress i {
-  display: block;
   width: 0;
-  height: 4px;
-  background: #b8c3ff;
+  height: 0;
 }
 
-.pair {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 0 72px;
-  margin-top: 40px;
-}
-
-.pair h3 {
-  padding-bottom: 14px;
-  border-bottom: 3px solid var(--accent);
-}
-
-.pair div + div h3 {
-  border-color: var(--warn);
-}
-
-.pair ul {
-  list-style: none;
-}
-
-.pair li {
-  padding: 16px 0;
-  border-bottom: 1px solid var(--line);
-}
-
-.own-copy {
-  max-width: 38em;
-  margin-top: 44px;
-}
-
-.now p + p {
-  margin-top: 12px;
-}
-
-h3 .pill {
-  margin-left: 8px;
-  vertical-align: 3px;
-}
-
-.now .pill {
-  margin-right: 8px;
-}
-
-/* A drawing made by the script: the list under it says the same in words. */
-.drawing {
-  margin: 52px 0 0;
-}
-
-.drawing.keys {
-  width: 100%;
-  max-width: 460px;
-  margin: 0 auto;
-}
-
-.drawing svg {
+/* A device: its case has the hue of its key, and you are in it while the key counts. */
+.dev {
+  position: relative;
   display: block;
-  width: 100%;
-  height: auto;
+  flex: none;
   overflow: visible;
 }
 
-.drawing svg text {
-  fill: var(--text);
+.case {
+  fill: var(--k);
 }
 
-.drawing svg .on-key {
-  fill: var(--page);
+.screen,
+.led {
+  fill: var(--screen);
 }
 
-.drawing svg .key-text {
-  fill: var(--key);
+.slit {
+  stroke: var(--screen);
+  stroke-width: 4;
+  stroke-linecap: round;
 }
 
-.drawing svg .quiet {
-  fill: var(--muted);
+/* (`--me` goes through the `use` of a drawing; a selector would not.) */
+.me {
+  fill: var(--you);
+  opacity: var(--me, 1);
 }
 
-.drawing .tall {
-  display: none;
+.i {
+  display: block;
+  width: 24px;
+  height: 24px;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 2.1;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
-.drawing ul,
-.drawing ol {
-  padding-left: 1.2em;
+/* The practice list: one signed line for each change, on paper. */
+.sheet {
+  padding: 14px 30px 24px;
+  border-radius: 4px;
+  background: var(--paper);
+  color: var(--paper-ink);
 }
 
-.end {
+.tag {
+  color: var(--paper-muted);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.log {
+  list-style: none;
+}
+
+.log li {
+  display: grid;
+  grid-template-columns: 26px 26px 52px 1fr 34px;
+  align-items: center;
+  height: 66px;
+  border-top: 1px solid var(--paper-line);
+}
+
+.log b {
+  color: var(--paper-muted);
+  font-size: 15px;
+  font-weight: 500;
+}
+
+.log .sg {
+  width: 19px;
+  height: 19px;
+}
+
+.log .kind {
+  width: 42px;
+  height: 42px;
+  padding: 8px;
+  border-radius: 50%;
+  background: var(--k);
+  color: var(--on-key);
+}
+
+.sig {
+  justify-self: end;
+  width: min(160px, 100%);
+  height: 42px;
+  margin-right: 20px;
+  fill: none;
+  stroke: #5a45c4;
+  stroke-width: 2.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.ok {
+  color: #5a45c4;
+  stroke-width: 3.2;
+}
+
+/* On paper, the paper is dark. */
+.log .kw .kind {
+  background: var(--ink);
+  color: #fff;
+}
+
+/* A line about a key that no longer counts. */
+.log .old .kind {
+  background: none;
+  box-shadow: inset 0 0 0 2px #8f8878;
+  color: var(--paper-muted);
+}
+
+.log .forged .ok,
+.log .forged .kind {
+  color: var(--paper-loss);
+}
+
+.log .forged .kind {
+  background: none;
+  box-shadow: inset 0 0 0 2px var(--paper-loss);
+}
+
+.log .forged .sig {
+  stroke: var(--paper-loss);
+}
+
+/* The 12 words, written by hand on paper. */
+.slip {
+  position: relative;
+  z-index: 2;
+  width: 420px;
+  padding: 30px 32px 28px;
+  border-radius: 3px;
+  background: var(--paper);
+  box-shadow: 0 18px 44px rgb(12 6 40 / 34%);
+  color: var(--ink);
+  transform: rotate(-2.2deg);
+}
+
+.words {
+  columns: 2;
+  column-gap: 30px;
+  counter-reset: word;
+  list-style: none;
+}
+
+.words li {
+  display: flex;
+  align-items: center;
+  height: 42px;
+  border-bottom: 1px solid var(--paper-line);
+  counter-increment: word;
+  break-inside: avoid;
+}
+
+.words li::before {
+  width: 26px;
+  color: var(--paper-muted);
+  font-size: 14px;
+  content: counter(word);
+}
+
+.word {
+  height: 24px;
+  fill: none;
+  stroke: #3b2f8f;
+  stroke-width: 2.3;
+  stroke-linecap: round;
+}
+
+.slip .btn {
+  width: 100%;
+  margin-top: 24px;
+  border-color: var(--ink);
+  background: var(--ink);
+  color: #fff;
+}
+
+.slip .btn:active {
+  border-color: var(--paper-loss);
+  background: var(--paper-loss);
+}
+
+/* A finger leaves no hover behind. */
+@media (hover: hover) {
+  .slip .btn:hover {
+    border-color: var(--paper-loss);
+    background: var(--paper-loss);
+  }
+}
+
+/* Where the list is kept: today on one side, what comes later on the other. */
+.host {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
   text-align: center;
 }
 
-.end h2 {
-  margin-bottom: 14px;
+.host figure {
+  margin: 0;
+  padding: 84px 24px 72px;
 }
 
-.end .row {
-  justify-content: center;
+.host .now {
+  background: #5a3fd0;
+  color: #fff;
 }
 
-.foot {
-  border-top: 1px solid var(--line);
+.host .then {
+  background: var(--page);
+}
+
+.scene {
+  width: 100%;
+  max-width: 380px;
+}
+
+.host figcaption {
+  margin-top: 26px;
+  font-size: 30px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+}
+
+.host .pill {
+  margin-right: 6px;
+  font-size: 17px;
+  letter-spacing: 0;
+  vertical-align: 5px;
+}
+
+.host .now .pill {
+  border-color: #fff;
+  background: #fff;
+  color: #3b2796;
+}
+
+.host small {
+  display: block;
   color: var(--muted);
+  font-size: 19px;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+
+.paper-sheet {
+  fill: var(--paper);
+  stroke: #5a45c4;
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+
+.plate {
+  fill: var(--ink);
+}
+
+.mark {
+  fill: #fff;
+}
+
+.then .scene {
+  fill: none;
+  stroke: var(--off);
+  stroke-width: 2.4;
+  stroke-dasharray: 5 5;
+  stroke-linejoin: round;
+}
+
+.then g {
+  fill: var(--page);
+}
+
+/* The footer stands on you. */
+.foot {
+  background: var(--you);
+  color: var(--ink);
   font-size: 16px;
 }
 
 .foot .wrap {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 24px;
+  gap: 4px 28px;
   align-items: center;
-  justify-content: space-between;
-  padding-top: 22px;
-  padding-bottom: 22px;
+  padding-top: 18px;
+  padding-bottom: 26px;
 }
 
 .foot a {
   display: inline-flex;
   align-items: center;
   min-height: 48px;
-  margin-right: 20px;
 }
 
-/* How it works. */
-.try {
-  padding-top: 34px;
-  padding-bottom: 84px;
+.foot .by {
+  margin-right: auto;
+  font-size: 21px;
+  font-weight: 700;
 }
 
-.try h1 {
-  max-width: 14em;
-  margin-bottom: 44px;
+.foot :focus-visible {
+  outline-color: var(--ink);
 }
 
-.ledger .strand .line {
-  padding-left: 132px;
-}
-
-.ledger .strand .line span {
-  font-family: var(--mono);
-  font-size: 14px;
-}
-
-.did b {
-  color: var(--accent);
-  font-weight: 600;
-}
-
-.verdict {
-  min-height: 84px;
-  padding-top: 16px;
-  border-top: 1px solid var(--line);
-  color: var(--muted);
-  scroll-margin-bottom: 24px;
-}
-
-.verdict b {
-  color: var(--accent);
-}
-
-.verdict.bad b {
-  color: var(--danger);
-}
-
-.status {
-  width: 100%;
-  margin-top: 40px;
-  border-collapse: collapse;
-}
-
-.status th,
-.status td {
-  padding: 16px 16px 16px 0;
-  border-bottom: 1px solid var(--line);
-  font-weight: 400;
-  text-align: left;
-  vertical-align: top;
-}
-
-.status th {
-  width: 62%;
-  font-weight: 600;
-}
-
-.did {
-  font-family: var(--mono);
-  font-size: clamp(15px, 1.75vw, 22px);
-  line-height: 1.7;
-  overflow-wrap: anywhere;
-}
-
-.prose + .did {
-  margin: 30px 0 8px;
-}
-
-.facts {
-  display: grid;
-  grid-template-columns: 200px 1fr;
-  margin-top: 30px;
-  border-top: 1px solid var(--line);
-}
-
-.facts dt,
-.facts dd {
-  padding: 17px 0;
-  border-bottom: 1px solid var(--line);
-}
-
-.facts dt {
-  padding-right: 16px;
-  color: var(--accent);
-  font-family: var(--mono);
-  font-size: 17px;
-  overflow-wrap: anywhere;
-}
-
-@media (width < 900px) {
-  .hero {
-    margin-top: -76px;
-    padding-top: 76px;
+@media (width < 800px) {
+  .sheet {
+    padding: 12px 18px 18px;
   }
 
-  .first,
-  .two {
+  .log li {
+    grid-template-columns: 22px 24px 48px 1fr 30px;
+    height: 58px;
+  }
+
+  .log .kind {
+    width: 38px;
+    height: 38px;
+    padding: 7px;
+  }
+
+  .sig {
+    margin-right: 12px;
+  }
+
+  .slip {
+    width: min(330px, 84vw);
+    padding: 18px 24px 22px;
+  }
+
+  .words li {
+    height: 33px;
+  }
+
+  .slip .btn {
+    margin-top: 18px;
+  }
+
+  .host {
     grid-template-columns: minmax(0, 1fr);
-    gap: 40px;
   }
 
-  .first {
-    padding-top: 12px;
-    padding-bottom: 56px;
+  .host figure {
+    padding: 56px 20px 48px;
   }
 
-  .lead {
-    margin: 18px 0 22px;
-    font-size: 18.5px;
+  .scene {
+    max-width: 270px;
   }
 
-  .first .btn {
+  .foot .by {
     width: 100%;
-  }
-
-  .now {
-    margin-top: 20px;
-    padding-top: 16px;
-    font-size: 16.5px;
-  }
-
-  .sec {
-    padding: 68px 0;
-  }
-
-  .pair {
-    grid-template-columns: 1fr;
-    gap: 36px;
-  }
-
-  .drawing .flat {
-    display: none;
-  }
-
-  .drawing .tall {
-    display: block;
-  }
-
-  .film > span {
-    position: static;
-    padding: 14px 16px 16px;
-    background: none;
-  }
-
-  .try {
-    padding-top: 12px;
-    padding-bottom: 56px;
-  }
-
-  .ledger .strand .line {
-    padding-left: 102px;
-  }
-
-  .ledger .strand .line span {
-    font-size: 13px;
-    letter-spacing: -0.03em;
-  }
-
-  .facts {
-    grid-template-columns: 1fr;
-  }
-
-  .facts dt {
-    padding-bottom: 0;
-    border: 0;
-  }
-
-  .facts dd {
-    padding-top: 4px;
-  }
-
-  .status th,
-  .status td {
-    display: block;
-    width: auto;
-    padding: 0 0 16px;
-  }
-
-  .status th {
-    padding: 16px 0 4px;
-    border: 0;
-  }
-}
-
-@media (width < 360px) {
-  .ledger .strand .line {
-    padding-left: 84px;
-  }
-
-  .ledger .strand strong {
-    font-size: 15px;
-  }
-
-  .ledger .strand .line span {
-    font-size: 11.5px;
   }
 }

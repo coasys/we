@@ -70,7 +70,7 @@ export const lowContrast = (page: Page): Promise<string[]> =>
     const out: string[] = [];
     for (const e of document.querySelectorAll<HTMLElement>('body *')) {
       const text = [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent?.trim());
-      if (!text || !e.getClientRects().length || e.closest('.film, .unseen, .skip, svg')) continue;
+      if (!text || !e.getClientRects().length || e.closest('.unseen, .skip, svg')) continue;
       let under = page;
       let opacity = 1;
       const parents: Element[] = [];

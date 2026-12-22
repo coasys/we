@@ -22,11 +22,12 @@ This is `apps/identity-site` in the WE workspace. Its deploy is `.github/workflo
 - The development switch (`coasys-any-device`) exists only where `__DEV_SWITCH__` is true (the `development` and `e2e` builds); production and staging must not contain it, and `tests/build.test.ts` checks that. It is the one build-time branch in `src/`; do not add another.
 - Nothing test-only goes in `src/`. Fakes live in `tests/` and `e2e/`, at the network edge (HTTP servers), not inside the code.
 - The popup's message types come from `@coasys/connect` (`src/request.ts` adds the one field it lacks); do not copy them back.
-- The visitor pages (`/`, `/how-it-works`) import `src/look/tokens.css`, `src/look/base.css` and `src/site/site.css`. Their text is in the HTML, so they can be read without a script; keep it true to what is built (README, "The visitor pages and the look").
+- The visitor pages (`/`, `/how-it-works`) import `src/look/tokens.css`, `src/look/base.css`, `src/site/site.css` and their own `home.css` or `how.css`. Their text is in the HTML, so they can be read without a script; keep it true to what is built (README, "The visitor pages and the look").
 - `/` sends a person whose master key is sealed in this browser, or who linked it, on to `/me`, and never shows them the visitor's page; `/connect` shows no visitor text.
-- `media-src 'self'` is on `/`, `/how-it-works` and `/assets/*` only (the films). Bundle no font without its licence file.
+- The practice list of `/` (`src/site/practice.ts`) must never look like a key log or an identity: keep its label on the page, its note in the file, and keep it away from the vault, the store and every storage.
+- Bundle no font without its licence file.
 - Every other page imports `src/look/tokens.css`, `base.css` and `flow.css`, in that order, and shows its screens through `Stage`. One main button on a screen (`'main'`). A new screen gets a `shot(page, name)` in `e2e/`, which checks its width, sizes and contrast.
-- Lavender is the only accent; green (`--key`) means "this key counts" and nothing else. Keep a screen's text to its one step; a warning may get shorter, never go away.
+- Lavender is the only accent; green (`--key`) means "this key counts" and nothing else. The visitor pages have more hues, each with one meaning (README). Keep a screen's text to its one step; a warning may get shorter, never go away.
 - The logo and the shared `<head>` are in `src/look/` and get into the HTML at build time (`sharedParts`). On `/connect` and `/create` the logo is no link: a tap on it would lose what the person is doing.
 - The captcha's provider never gets a script, a style or a request on this origin: only a frame of `captchaPage`, without an `allow` attribute, and only the hash of `captchaBinding` goes to it. Never send it the address, the DID or the nonce.
 - No crypto and no wire format is written here, except the SHA-256 of `captchaBinding`. Every one comes from `@coasys/identity-wasm`; A failed check throws a plain `{code, reason, detail}`.

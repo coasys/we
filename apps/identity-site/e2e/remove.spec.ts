@@ -139,7 +139,7 @@ test('removing it offline erases this browser’s copy, and every open tab react
   await shot(page, '49c-removed');
 
   await other.waitForURL(`${SITE}/`);
-  await expect(other.getByRole('heading', { level: 1 })).toContainText('You hold the keys');
+  await expect(other.getByRole('heading', { level: 1 })).toContainText('You own your identity');
   await expect(scan.getByRole('heading', { name: 'First you need an ID' })).toBeVisible();
   await expect(app.popup.getByRole('heading', { name: 'This ID was removed' })).toBeVisible();
   // Nothing came back from any of the tabs.
