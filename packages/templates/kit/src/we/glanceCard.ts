@@ -122,9 +122,23 @@ export function startCard(opts: StartCardOptions): SchemaNode {
       ...(opts.onClick ? { hoverProps: { border: LIT_BORDER, shadow: 'glow' } } : {}),
     },
     children: [
-      { type: 'we-icon', props: { name: opts.icon, color: 'accent-text', size: 'md' } },
-      { type: 'we-text', props: { fontWeight: 'semibold' }, children: [opts.title] },
-      { type: 'we-text', props: { fontSize: '150', color: 'text-muted' }, children: [opts.body] },
+      {
+        type: 'Row',
+        // The mark sits in a line of its own height, a touch taller than the glyph, as an icon font's does.
+        props: { /* pinned: that line's leading */ py: '50' },
+        children: [
+          {
+            type: 'we-icon',
+            props: { name: opts.icon, color: 'accent-text', /* pinned: a way to begin's mark */ size: '550' },
+          },
+        ],
+      },
+      { type: 'we-text', props: { fontSize: '200', fontWeight: 'bold' }, children: [opts.title] },
+      {
+        type: 'we-text',
+        props: { fontSize: '150', fontWeight: 'regular', color: 'text-muted' },
+        children: [opts.body],
+      },
     ],
   };
   if (!opts.onClick) return { type: 'Column', props: { minWidth: '0' }, children: [card] };

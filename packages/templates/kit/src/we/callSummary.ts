@@ -67,10 +67,16 @@ export function callSummaryCard(opts: CallSummaryCardOptions): SchemaNode {
     },
     ...(opts.faces ? [{ type: 'AvatarStack', props: { avatars: opts.faces, max: 5, size: 'xs' } } as SchemaNode] : []),
   ]);
-  // Tag, words, end mark: the tags as wide as the widest, the words taking the rest.
+  // Tag, words, end mark: the tags as wide as the widest, and never narrower than "Decision" needs, so
+  // two cards' words line up whichever tags each has; the words take the rest.
   const grid: SchemaNode = {
     type: 'Grid',
-    props: { template: 'max-content minmax(0, 1fr) auto', rowGap: '200', columnGap: '250', ay: 'baseline' },
+    props: {
+      template: 'minmax(4.625rem, max-content) minmax(0, 1fr) auto',
+      rowGap: '200',
+      columnGap: '250',
+      ay: 'baseline',
+    },
     children: opts.lines ?? [],
   };
   const lines: SchemaNode[] = opts.lines?.length
@@ -119,7 +125,7 @@ export function callSummaryLine(opts: CallSummaryLineOptions): SchemaNode[] {
   return [
     {
       type: 'we-badge',
-      props: { tone: opts.tone, size: 'xs', variant: 'soft' },
+      props: { tone: opts.tone, size: 'xs', variant: 'soft', width: '100%' },
       children: [opts.tag],
     },
     {

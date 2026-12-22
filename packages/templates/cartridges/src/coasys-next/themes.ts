@@ -26,6 +26,8 @@ export const glowNextTheme: BundleTheme = {
       body: { ...glowTypeStyles.body, size: '200', lineHeight: '1.45' },
       heading: { ...glowTypeStyles.heading, lineHeight: '1.45' },
       overline: { ...glowTypeStyles.overline, size: '150', lineHeight: '1.2' },
+      // A pill's words at 600, as the mock's are: Glow's 700 is the site's, for its larger badges.
+      badge: { ...glowTypeStyles.badge, weight: 600 },
     },
     // A space's tile at the mock's 14px corners; the badge's danger the site's orange.
     tileRadius: '14px',
@@ -84,6 +86,8 @@ export const glowNextTheme: BundleTheme = {
           start: { padding: '16px', gap: '6px' },
         },
       },
+      // The mock's pill: a tag or a state, 22px tall in 11.5px words, 9px either side.
+      badge: { sizes: { xs: { height: '22px', padding: '0 9px', fontSize: '11.5px' } } },
       // A tile leading a card is 38px at 12px corners, one leading a row 32px at 10px.
       'icon-tile': {
         sizes: {
@@ -93,9 +97,10 @@ export const glowNextTheme: BundleTheme = {
       },
       button: {
         ...(glowComponents.button as Record<string, unknown>),
+        // A small button — a card's Transcript, a composer's Send — at the mock's 28px and 12.5px.
         sizes: {
           md: { height: '34px', padding: '0 14px', gap: '7px', fontSize: '150', iconSize: '15px' },
-          sm: { height: '28px', padding: '0 11px', gap: '6px', fontSize: '12.5px', iconSize: '14px' },
+          sm: { height: '28px', padding: '0 11px', gap: '7px', fontSize: '12.5px', iconSize: '14px' },
         },
         variants: {
           ...((glowComponents.button as { variants?: Record<string, unknown> }).variants ?? {}),
