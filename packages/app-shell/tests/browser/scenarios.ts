@@ -5521,7 +5521,7 @@ const executorLogSettings = (overflow = false, liveOnly = false): Scenario => {
   const [tail, setTail] = createSignal(
     overflow
       ? Array.from({ length: 250 }, (_, n) => line(n)).join('\n')
-      : '[2026-12-11T13:00:00.123Z INFO rust_executor] Executor ready\n[2026-12-11T13:00:02.123Z DEBUG kitsune2] Network peer connected\n[2026-12-11T13:00:03.123Z WARN holochain_p2p] Retrying sync with peer',
+      : '[2026-12-11T13:00:00.123Z INFO rust_executor] Executor ready\n[2026-12-11T13:00:02.123Z DEBUG kitsune2] Network peer connected\n[2026-12-11T13:00:03.123Z WARN holochain_p2p] Retrying sync with peer\n[2026-12-11T13:00:04.123Z ERROR rust_executor] Connection timed out\n[2026-12-11T13:00:05.123Z TRACE runtime] Checking retry queue',
   );
   let polls = 0;
   const [filterError, setFilterError] = createSignal('');

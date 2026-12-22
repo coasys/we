@@ -1,8 +1,31 @@
 /** Host-only runtime diagnostics. Mounting the open panel owns its visibility-aware poller. */
 import { Column, Row } from '@we/components/solid';
-import { createEffect, createMemo, createSignal, onCleanup, onMount } from 'solid-js';
+import { createEffect, createMemo, createSignal, For, onCleanup, onMount } from 'solid-js';
 
-import { filterExecutorLog, pollExecutorLog } from './executorLogPolling';
+import { executorLogHeader, filterExecutorLog, pollExecutorLog } from './executorLogPolling';
+
+const levelColors: Record<string, string> = {
+  ERROR: 'var(--we-color-danger-700)',
+  WARN: 'var(--we-color-warning-700)',
+  INFO: 'var(--we-color-success-700)',
+  DEBUG: 'var(--we-color-blue-700)',
+  TRACE: 'var(--we-color-purple-700)',
+};
+
+function renderLine(line: string) {
+  const match = executorLogHeader.exec(line);
+  if (!match) return line;
+  const [, prefix, level] = match;
+  return (
+    <>
+      {prefix}
+      <span data-level={level} style={{ color: levelColors[level], 'font-weight': 600 }}>
+        {level}
+      </span>
+      {line.slice(prefix.length + level.length)}
+    </>
+  );
+}
 
 export interface ExecutorLogViewerProps {
   code: string;
@@ -88,7 +111,14 @@ export default function ExecutorLogViewer(props: ExecutorLogViewerProps) {
           tabindex="0"
           style={{ margin: 0, 'white-space': 'pre-wrap', 'overflow-wrap': 'anywhere' }}
         >
-          {shown() || 'No matching log lines.'}
+          <For each={shown() ? shown().split('\n') : []} fallback="No matching log lines.">
+            {(line, index) => (
+              <>
+                {index() ? '\n' : ''}
+                {renderLine(line)}
+              </>
+            )}
+          </For>
         </pre>
       </we-scroll-area>
     </Column>
