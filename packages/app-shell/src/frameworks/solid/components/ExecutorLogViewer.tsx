@@ -14,16 +14,24 @@ const levelColors: Record<string, string> = {
 
 function renderLine(line: string) {
   const match = executorLogHeader.exec(line);
-  if (!match) return line;
-  const [, prefix, level] = match;
+  const [header, prefix, level] = match ?? ['', '', ''];
+  const gap = line.slice(header.length).startsWith(' ') ? ' ' : '';
   return (
-    <>
-      {prefix}
-      <span data-level={level} style={{ color: levelColors[level], 'font-weight': 600 }}>
-        {level}
+    <span style={{ display: 'flex', 'flex-wrap': 'wrap', 'white-space': 'pre-wrap', 'min-height': '1lh' }}>
+      <span style={{ flex: '0 1 54ch', 'min-width': 0 }}>
+        <span style={{ opacity: 0.72 }}>{prefix}</span>
+        {level && (
+          <span data-level={level} style={{ color: levelColors[level], 'font-weight': 600 }}>
+            {level}
+          </span>
+        )}
+        {header.slice(prefix.length + level.length)}
+        {gap}
       </span>
-      {line.slice(prefix.length + level.length)}
-    </>
+      <span data-log-message="" style={{ flex: '1 1 30ch', 'min-width': 0 }}>
+        {line.slice(header.length + gap.length)}
+      </span>
+    </span>
   );
 }
 
@@ -109,7 +117,13 @@ export default function ExecutorLogViewer(props: ExecutorLogViewerProps) {
         <pre
           aria-label="Executor log"
           tabindex="0"
-          style={{ margin: 0, 'white-space': 'pre-wrap', 'overflow-wrap': 'anywhere' }}
+          style={{
+            margin: 0,
+            display: 'grid',
+            'grid-template-columns': 'minmax(0, 1fr)',
+            'white-space': 'normal',
+            'overflow-wrap': 'anywhere',
+          }}
         >
           <For each={shown() ? shown().split('\n') : []} fallback="No matching log lines.">
             {(line, index) => (
