@@ -1033,9 +1033,11 @@ function updateCustomVars(
   // Only set the instance gap var when explicitly passed — not from SIZE_DEFAULTS or DEFAULT_PROPS.
   // When not explicit, the static CSS fallback chain handles it via --we-theme-control-gap.
   const gapExplicit = !rawExplicitProps || rawExplicitProps['gap'] !== undefined;
-  setProperty(el, `${prefix}gap`, props.gap && gapExplicit ? tokenVar('space', props.gap) : undefined);
-  setProperty(el, `${prefix}row-gap`, props.rowGap ? tokenVar('space', props.rowGap) : undefined);
-  setProperty(el, `${prefix}column-gap`, props.columnGap ? tokenVar('space', props.columnGap) : undefined);
+  // A gap names a theme family (`gap: 'tight'`) as it does on the Solid components, so it passes
+  // its axis: without one, `tight` resolved to `--we-space-tight`, which nothing declares.
+  setProperty(el, `${prefix}gap`, props.gap && gapExplicit ? tokenVar('space', props.gap, '0', 'gap') : undefined);
+  setProperty(el, `${prefix}row-gap`, props.rowGap ? tokenVar('space', props.rowGap, '0', 'gap') : undefined);
+  setProperty(el, `${prefix}column-gap`, props.columnGap ? tokenVar('space', props.columnGap, '0', 'gap') : undefined);
   setProperty(el, `${prefix}grid-columns`, gridColumnsValue(props.gridColumns));
   setProperty(el, `${prefix}grid-rows`, props.gridRows);
   setProperty(el, `${prefix}grid-areas`, gridAreasValue(props.gridAreas));
@@ -2126,7 +2128,8 @@ export function getStaticDSStyles(
       ? getPaddingValues(defaultProps as DesignSystemProps)
       : undefined);
   const gapDefault =
-    cascade?.gapDefault ?? (dp && dp['gap'] !== undefined ? tokenVar('space', dp['gap'] as string) : undefined);
+    cascade?.gapDefault ??
+    (dp && dp['gap'] !== undefined ? tokenVar('space', dp['gap'] as string, '0', 'gap') : undefined);
 
   // Build per-component visual and flex specs with cascade fallbacks where applicable.
   // The component tier for the keys a theme can set per component: its own value, then its role.
