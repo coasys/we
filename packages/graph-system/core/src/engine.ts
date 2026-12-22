@@ -380,6 +380,8 @@ export class GraphEngine {
    * contract — and a request the *user* made should not be something a plugin can forget.
    */
   private pinnedIds = new Set<string>();
+  /** The expansion spec the graph on screen was reached with — see `start`. */
+  private loadedReach: string | undefined;
   /**
    * Keep framing until a running layout stops moving.
    *
@@ -686,18 +688,33 @@ export class GraphEngine {
         newer data behind it, which is exactly what `refresh` is for — so it takes that path, and
         every hold survives. No survivors is a different graph, and it starts clean with a fit.
       */
-      if (fragment.nodes.some((node) => this.store.hasNode(node.id))) {
+      /*
+        Unless how far it reaches has changed. The reconcile path only opens what newly *arrived*, and
+        never lets go of what an expansion opened, so a graph asked for one step instead of two kept
+        both rings, and asked for three never grew one. Same for a spec that says the graph is exactly
+        what its seeds reach (`expansion.exact`): a different centre must re-derive its rings rather
+        than leave the old centre's on screen. Either way it is re-reached from scratch, and the cards
+        that are still on it keep where they were, their pins and the selection.
+      */
+      const reach = JSON.stringify(this.spec.expansion ?? null);
+      const sameReach = reach === this.loadedReach;
+      this.loadedReach = reach;
+      const overlaps = fragment.nodes.some((node) => this.store.hasNode(node.id));
+      if (overlaps && sameReach && !this.spec.expansion?.exact) {
         await this.reconcile(fragment);
         return;
       }
+      const kept = overlaps
+        ? { positions: this.positions, pinned: this.pinnedIds, selected: this.selected }
+        : undefined;
 
       this.store.clear();
       this.expansion.reset();
       this.positions = new Map();
       // A different graph cannot inherit holds on nodes it does not contain.
-      this.pinnedIds.clear();
+      this.pinnedIds = new Set();
       this.droppedPins.clear();
-      this.selected.clear();
+      this.selected = new Set();
       /*
         A fold in mid-travel is abandoned, and the fold *set* is not.
 
@@ -719,6 +736,12 @@ export class GraphEngine {
       );
 
       await this.runAutoExpansion();
+      // What it still holds of the graph it was re-reached from, as the reader left it.
+      if (kept) {
+        for (const [id, placement] of kept.positions) if (this.store.hasNode(id)) this.positions.set(id, placement);
+        for (const id of kept.pinned) if (this.store.hasNode(id)) this.pinnedIds.add(id);
+        for (const id of kept.selected) if (this.store.hasNode(id)) this.selected.add(id);
+      }
       this.recomputeMetrics();
       this.relayout({ fit: true });
       // Before the count is released, so the nodes are on screen by the time the load reports itself
