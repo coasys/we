@@ -12,7 +12,7 @@ policy as [Policy](../policy/README.md) does.
 
 | Catalog | Version | Functions |
 | --- | --- | --- |
-| [Calendar](#calendar) `calendar` | 0.3.1 | `calendarMonth`, `today`, `calendarWeek`, `calendarMonths`, `monthLabel`, `yearLabel`, `calendarFile`, `calendarPlace`, `calendarBoundaries`, `calendarSpan`, `calendarLabel`, `calendarGloss`, `calendarProblems`, `calendarExamples` |
+| [Calendar](#calendar) `calendar` | 0.3.2 | `calendarMonth`, `today`, `dayOf`, `calendarWeek`, `calendarMonths`, `monthLabel`, `yearLabel`, `calendarFile`, `calendarPlace`, `calendarBoundaries`, `calendarSpan`, `calendarLabel`, `calendarGloss`, `calendarProblems`, `calendarExamples` |
 | [Reactions](#reactions) `reactions` | 0.1.0 | `signalTally`, `reactors`, `signalTypesByUse` |
 | [Involvements](#involvements) `involvements` | 0.1.0 | `involvement`, `involvementMenu` |
 | [Boards](#boards) `boards` | 0.1.0 | `arrangedBoard`, `entryFor` |
@@ -24,7 +24,7 @@ policy as [Policy](../policy/README.md) does.
 
 ## calendar
 
-**Calendar, version 0.3.1.** A month as rows a template draws, and its labels; and a community’s own calendars — where a moment falls in one, its boundaries over a range, and the words for each.
+**Calendar, version 0.3.2.** A month as rows a template draws, and its labels; and a community’s own calendars — where a moment falls in one, its boundaries over a range, and the words for each.
 
 ### calendarMonth
 
@@ -48,6 +48,16 @@ Answers `string`. For example, `today({ days: 7 })`.
 | Option | Type | Optional | What it is |
 | --- | --- | --- | --- |
 | `days` | `number` | yes | Days from today: negative for back. Defaults to 0. |
+
+### dayOf
+
+The day a moment falls on where the viewer is, as YYYY-MM-DD — the form `today` answers in, so `dayOf({ at: row.createdAt }) == today()` is "today" and a list can name a day where it begins (`prev` in an `$each`). Empty for anything that is not a moment.
+
+Answers `string`. For example, `dayOf({ at: row.createdAt }) != dayOf({ at: prev.createdAt })`.
+
+| Option | Type | Optional | What it is |
+| --- | --- | --- | --- |
+| `at` | `number \| string` | no | The moment. Milliseconds since 1970, or an ISO date. |
 
 ### calendarWeek
 
