@@ -366,7 +366,7 @@ errors are discarded; diagnostic errors cannot erase foreground settings failure
 local, not backend queries: severity comes only from actual Rust record headers, with continuation
 lines kept together and a mid-record tail classified as unknown.
 
-**Open log folder** and **Export logs ZIP** are available here and on the Electron tray menu.
+**Open log folder** and **Export logs ZIP** are available here, in the Electron app's **Help** menu and on its tray menu.
 The main process owns both paths: the account path bound to the managed executor launch supplies regular
 `logs/*.log` and `ad4m*.log` files, and a native Save dialog supplies the destination.
 Symlink files/directories are not traversed; a file removed by normal rotation is skipped. Export
@@ -406,7 +406,7 @@ The global debug level does not bypass backend privacy guards: rmcp remains warn
 session IDs, and a configured startup message regex remains in force. Debug logs can still contain
 private data: enable them only for the diagnostic period you need.
 
-Support was checked against WE's pinned `@coasys/ad4m` 0.13.1-staging.28, executor commit
+Support was checked against `@coasys/ad4m` 0.13.1-staging.28, executor commit
 `7f1531c6fe5a926aec7a7ef2ae51df96c2b7b9ce`: SDK `RuntimeClient.setLogFilter`/`logFilter`,
 operator-only RPC registration and Rust `log_filter` bare-level parsing. The protocol default TTL
 is 1800 seconds, maximum 14400; this UI deliberately uses the bounded 1800-second option.
