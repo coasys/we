@@ -259,6 +259,19 @@ export interface Fixture {
    * a review surface can be drawn without running a pass.
    */
   proposals?: string[];
+  /**
+   * Changes a pass suggested to records that already exist, nobody has applied or dismissed yet: a
+   * review's suggested updates. `id` is one of {@link records}, `values` the fields it would change,
+   * and `from` the conversation it came out of. Served beside {@link proposals} as staged updates.
+   */
+  changes?: FixtureChange[];
+}
+
+/** A suggested change to a record already there — see `Fixture.changes`. */
+export interface FixtureChange {
+  id: string;
+  values: Record<string, unknown>;
+  from: string;
 }
 
 /** A record standing in a workflow — the workflow port's `start(workflow, record, { at })`. */
