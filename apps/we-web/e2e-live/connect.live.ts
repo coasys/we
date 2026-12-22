@@ -215,39 +215,35 @@ test.describe('the people, one after the other', () => {
     const page = await webContext.newPage();
     watch(page);
 
-    // The identity is made on the site's own page (`/create`), top-level: the site shows the 12 words
-    // once, asks for three of them back, checks the email and publishes the log with the vouching token.
+    // The identity is made on the site's own page (`/create`), top-level: the site checks the
+    // email, shows the 12 words once, asks for three of them back and publishes the log with the vouching token.
     const maker = await webContext.newPage();
     watch(maker);
     // A desktop browser is told to use a phone; the site's e2e build has a switch that shows the page on any device.
     await maker.goto(`${site.origin}/create?coasys-any-device=1`);
-    await expect(maker.getByText('Write down your recovery phrase')).toBeVisible();
-    const words = (await maker.locator('ol li').allInnerTexts()).map((text) =>
-      text.replace(/^\s*\d+[.)]?\s*/, '').trim(),
-    );
-    expect(words, 'twelve words').toHaveLength(12);
+    // The email check comes first: the address, then the code the services mailed (to their log).
+    await maker.getByLabel('Email address').fill(WEB_EMAIL);
+    // The services run without a captcha here, and there is no captcha page: the site says so, then sends without one.
+    await expect(maker.getByText('The check could not load.')).toBeVisible({ timeout: 20_000 });
+    await shots.take(maker, 'email');
+    await maker.getByRole('button', { name: 'Send me a code' }).click();
+    await maker.getByLabel('Code').fill(await services.codeFor(WEB_EMAIL));
+    await shots.take(maker, 'email-code');
+    await maker.getByRole('button', { name: 'Continue' }).click();
+
+    await expect(maker.locator('ol.words li')).toHaveCount(12);
+    const words = await maker.locator('ol.words li').allTextContents();
     expect(new Set(words).size, 'twelve words, not one repeated').toBeGreaterThan(8);
     state.words = words;
     await shots.take(maker, 'twelve-words');
-    await maker.getByRole('button', { name: 'Continue' }).click();
-
-    const asked = maker.getByLabel(/^Word \d+$/);
-    await expect(asked.first()).toBeVisible();
-    for (let i = 0; i < (await asked.count()); i++) {
-      const label = await asked.nth(i).evaluate((el) => (el as HTMLInputElement).labels?.[0]?.textContent ?? '');
-      await asked.nth(i).fill(words[Number(label.match(/(\d+)/)![1]) - 1]);
+    await maker.getByRole('button', { name: 'I wrote them down' }).click();
+    for (const group of await maker.locator('.pick').all()) {
+      const place = Number(/\d+/.exec((await group.getAttribute('aria-label')) ?? '')![0]);
+      await group.getByRole('button', { name: words[place - 1], exact: true }).click();
     }
     await shots.take(maker, 'confirm-words');
-    await maker.getByRole('button', { name: 'Check' }).click();
-
-    // The email check: the address, then the code the services mailed (to their log).
-    await maker.getByLabel('Email').fill(WEB_EMAIL);
-    await shots.take(maker, 'email');
-    await maker.getByRole('button', { name: 'Send code' }).click();
-    await maker.getByLabel('Code').fill(await services.codeFor(WEB_EMAIL));
-    await shots.take(maker, 'email-code');
-    await maker.getByRole('button', { name: 'Verify' }).click();
-    await expect(maker.getByText('You are all set')).toBeVisible({ timeout: 60_000 });
+    await maker.getByRole('button', { name: 'Done' }).click();
+    await expect(maker.getByText('Your ID is ready')).toBeVisible({ timeout: 60_000 });
     await shots.take(maker, 'identity-made');
 
     // The identity is published: the store admitted the new log, with the vouching note.
@@ -263,10 +259,10 @@ test.describe('the people, one after the other', () => {
     await page.goto(app.origin);
     await shots.take(page, 'app-start');
     const surface = await openConnect(page, shots);
-    await expect(surface.getByText(/wants to connect to your Coasys/)).toBeVisible();
+    await expect(surface.getByRole('heading', { name: /^Sign in to / })).toBeVisible();
     await shots.take(page, 'connect-window');
     await surface.getByLabel('Host address').fill(host.url);
-    await surface.getByRole('button', { name: 'Connect', exact: true }).click();
+    await surface.getByRole('button', { name: 'Sign in', exact: true }).click();
     await shots.take(page, 'host-picked');
 
     // The host's device is in the key log, and the host's executor holds that key.
@@ -328,7 +324,7 @@ test.describe('the people, one after the other', () => {
     // The host is in the person's list since the first sign-in, so nothing is typed.
     await expect(surface.getByRole('radio')).toBeChecked({ timeout: 20_000 });
     await expect(surface.getByText(host.url.replace(/^https:\/\//, ''))).toBeVisible();
-    await surface.getByRole('button', { name: 'Connect', exact: true }).click();
+    await surface.getByRole('button', { name: 'Sign in', exact: true }).click();
 
     await until('a new session with the host', () => hostTokens().length > tokens, 120_000);
     await expect(page.getByText(/What should we call you\?|Feed/).first()).toBeVisible({ timeout: 60_000 });
