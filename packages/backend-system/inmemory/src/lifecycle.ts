@@ -31,6 +31,7 @@ import {
   CORE_RECORD_NAMESPACE,
   createInMemoryEphemeralPort,
   createLivePool,
+  CredentialsRefusedError,
   didKeyFromPublicKey,
   fieldIri,
   frozenInDev,
@@ -221,7 +222,7 @@ export function createInMemoryAgentSession(opts: InMemoryAgentOptions = {}): Age
     },
 
     signIn(credentials) {
-      if (credentials.password !== password) return Promise.reject(new Error('invalid password'));
+      if (credentials.password !== password) return Promise.reject(new CredentialsRefusedError('invalid password'));
       unlocked = true;
       signedInHere = true;
       return Promise.resolve();

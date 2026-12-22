@@ -1451,9 +1451,9 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
         "{ step, title, message, fields, actions, error, busy, part } — the current sign-in step described as data, for a sign-in screen drawn in the template's own style: fields are record form rows (control 'text', 'image', or 'credential' — the host's password field, placed with its purpose 'current' or 'new' as { type: 'CredentialField', props: { purpose: field.purpose } }), actions are { id, label, primary }, error says why the last attempt failed, part names a host part to place for what is not fields. Answer it with session.submitSignIn(action.id, values)",
       bootError: "string — why the boot failed, when bootState is 'error'. Empty otherwise",
       passwordError:
-        'boolean — true after an unlock the backend refused. Not set when it merely timed out; see loginError',
+        'boolean — true after the backend refused the password itself. Not set for any other failure; see loginError',
       loginError:
-        'string — why the last sign-in failed when the password was not the problem (the backend took too long to finish), ready to display. Empty otherwise, and never set together with passwordError. Show it where passwordError’s message goes: { $: "weApp.session.passwordError ? \'Incorrect password\' : weApp.session.loginError" }',
+        'string — why the last sign-in failed when the password was not the problem (the backend took too long, the connection dropped, or the backend failed, with its reason), ready to display. Empty otherwise, and never set together with passwordError. Show it where passwordError’s message goes: { $: "weApp.session.passwordError ? \'Incorrect password\' : weApp.session.loginError" }',
       loginLoading: 'boolean',
       createAgentLoading: 'boolean',
       host: 'BackendHostInfo | undefined — the node this session runs against when it is somebody\'s hosting rather than this machine (id, name, description, imageUrl, location, url, computeSpecs, aiModels, rates). Undefined on desktop and on a local executor, so its presence is also the answer to "am I a guest here?" — gate any "connected to" UI on it. `aiModels` comes from the host directory and needs no capability, so it answers "can this node transcribe?" even where the executor refuses to list its models',
