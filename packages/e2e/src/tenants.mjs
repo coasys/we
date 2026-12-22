@@ -72,7 +72,8 @@ export async function mintTenant(host, label) {
       env: store.executorEnv(),
     });
     holder = new Holder();
-    await holder.send({ cmd: 'connect', url: person.url, token: '' });
+    // `startExecutor` always sets an admin credential, so a call without it is not the operator.
+    await holder.send({ cmd: 'connect', url: person.url, token: person.adminCredential });
     const didScid = (await holder.send({ cmd: 'create' })).did;
     const offer = await holder.send({ cmd: 'open', did: didScid, store: store.url });
     const joined = await within(new Ad4mClient(host.url).host.join(didScid, offer.offerString), 60_000, 'host.join');

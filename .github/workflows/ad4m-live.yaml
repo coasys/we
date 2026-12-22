@@ -162,15 +162,36 @@ jobs:
         with:
           ref: ${{ needs.resolve.outputs.commit }}
 
+  # A host has no email sign-up: every live job makes its tenants with a key (`mintTenant` in
+  # `@we/e2e`), which needs ad4m's identity-store and test holder. Built once here, from the pinned
+  # commit, so the jobs below restore them from the cache instead of each building them.
+  tools:
+    name: Build the identity tools
+    needs: resolve
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    concurrency:
+      group: ad4m-identity-tools-${{ needs.resolve.outputs.commit }}
+      cancel-in-progress: false
+      queue: max
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: .github/actions/ad4m-identity-tools
+          sparse-checkout-cone-mode: false
+      - uses: ./.github/actions/ad4m-identity-tools
+        with:
+          ref: ${{ needs.resolve.outputs.commit }}
+
   # In three parts, each on its own runner with its own executor: the suite runs one file at a time
   # against one executor, and the two operation-vector groups of `conformance.live.ts` take about
   # four minutes each. `tests` is a test name pattern (vitest `-t`); the three cover every live
   # test once, the third by leaving out the other two.
   live:
     name: Live tests (${{ matrix.part.name }})
-    needs: [resolve, build]
+    needs: [resolve, build, tools]
     # Runs after a build, and also when the build was skipped because the binary was cached.
-    if: ${{ !cancelled() && needs.resolve.result == 'success' && (needs.build.result == 'success' || needs.build.result == 'skipped') }}
+    if: ${{ !cancelled() && needs.resolve.result == 'success' && needs.tools.result == 'success' && (needs.build.result == 'success' || needs.build.result == 'skipped') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     strategy:
@@ -195,6 +216,12 @@ jobs:
           ref: ${{ needs.resolve.outputs.commit }}
           mode: restore
 
+      - name: The identity store and the holder
+        id: tools
+        uses: ./.github/actions/ad4m-identity-tools
+        with:
+          ref: ${{ needs.resolve.outputs.commit }}
+
       # The live tests import these by package name, which resolves to their built output. Only
       # the adapter's own dependencies and the suite — not the monorepo.
       - name: Build what the tests import
@@ -203,11 +230,13 @@ jobs:
       - name: Live tests
         env:
           AD4M_EXECUTOR: ${{ steps.executor.outputs.path }}
+          AD4M_IDENTITY_STORE: ${{ steps.tools.outputs.store }}
+          AD4M_HOLDER: ${{ steps.tools.outputs.holder }}
           # What the executor was built from, for the banner: the binary itself does not say yet.
           AD4M_COMMIT: ${{ needs.resolve.outputs.commit }}
           TESTS: ${{ matrix.part.tests }}
         run: |
-          chmod +x "$AD4M_EXECUTOR"
+          chmod +x "$AD4M_EXECUTOR" "$AD4M_IDENTITY_STORE" "$AD4M_HOLDER"
           pnpm verify:ad4m -t "$TESTS"
 
   # One account calling from two tabs and two devices, in the built web app against the same
@@ -215,8 +244,8 @@ jobs:
   # Its own job, so a call failing says so by name and does not hide the backend suite's result.
   calls:
     name: Calls across tabs and devices
-    needs: [resolve, build]
-    if: ${{ !cancelled() && needs.resolve.result == 'success' && (needs.build.result == 'success' || needs.build.result == 'skipped') }}
+    needs: [resolve, build, tools]
+    if: ${{ !cancelled() && needs.resolve.result == 'success' && needs.tools.result == 'success' && (needs.build.result == 'success' || needs.build.result == 'skipped') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     concurrency:
@@ -232,6 +261,12 @@ jobs:
         with:
           ref: ${{ needs.resolve.outputs.commit }}
           mode: restore
+
+      - name: The identity store and the holder
+        id: tools
+        uses: ./.github/actions/ad4m-identity-tools
+        with:
+          ref: ${{ needs.resolve.outputs.commit }}
 
       - name: Run a link server
         id: link-server
@@ -251,9 +286,11 @@ jobs:
       - name: Calls
         env:
           AD4M_EXECUTOR: ${{ steps.executor.outputs.path }}
+          AD4M_IDENTITY_STORE: ${{ steps.tools.outputs.store }}
+          AD4M_HOLDER: ${{ steps.tools.outputs.holder }}
           WE_E2E_ARTIFACTS: ${{ runner.temp }}/calls-artifacts
         run: |
-          chmod +x "$AD4M_EXECUTOR"
+          chmod +x "$AD4M_EXECUTOR" "$AD4M_IDENTITY_STORE" "$AD4M_HOLDER"
           pnpm --filter @we/app-web test:live
 
       - name: Keep what the failing step saw
@@ -273,8 +310,8 @@ jobs:
   # `IDENTITY_SERVICES_TOKEN` reads coasys/identity-services, which is private.
   connect:
     name: Connect, signing in to a host
-    needs: [resolve, build]
-    if: ${{ !cancelled() && needs.resolve.result == 'success' && (needs.build.result == 'success' || needs.build.result == 'skipped') }}
+    needs: [resolve, build, tools]
+    if: ${{ !cancelled() && needs.resolve.result == 'success' && needs.tools.result == 'success' && (needs.build.result == 'success' || needs.build.result == 'skipped') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     concurrency:
@@ -295,7 +332,7 @@ jobs:
         id: tools
         uses: ./.github/actions/ad4m-identity-tools
         with:
-          ref: ${{ steps.executor.outputs.sha }}
+          ref: ${{ needs.resolve.outputs.commit }}
 
       - name: Check out the identity services
         uses: actions/checkout@v7
@@ -352,8 +389,8 @@ jobs:
   # runs in ad4m's nightly against ad4m `dev` (`scripts/coasys-spaces.sh` there), not here.
   spaces:
     name: Coasys spaces (stub tier)
-    needs: [resolve, build]
-    if: ${{ !cancelled() && needs.resolve.result == 'success' && (needs.build.result == 'success' || needs.build.result == 'skipped') }}
+    needs: [resolve, build, tools]
+    if: ${{ !cancelled() && needs.resolve.result == 'success' && needs.tools.result == 'success' && (needs.build.result == 'success' || needs.build.result == 'skipped') }}
     runs-on: ubuntu-24.04
     # Many accounts and spaces, each waiting on sync between them: long, and a hang says so at the
     # suite's own per-wait timeouts well before this one.
@@ -372,6 +409,12 @@ jobs:
           ref: ${{ needs.resolve.outputs.commit }}
           mode: restore
 
+      - name: The identity store and the holder
+        id: tools
+        uses: ./.github/actions/ad4m-identity-tools
+        with:
+          ref: ${{ needs.resolve.outputs.commit }}
+
       - name: Run a link server
         id: link-server
         uses: ./.github/actions/ad4m-link-server
@@ -388,10 +431,12 @@ jobs:
       - name: Coasys spaces
         env:
           AD4M_EXECUTOR: ${{ steps.executor.outputs.path }}
+          AD4M_IDENTITY_STORE: ${{ steps.tools.outputs.store }}
+          AD4M_HOLDER: ${{ steps.tools.outputs.holder }}
           COASYS_SPACES_TIER: stub
           COASYS_SPACES_ARTIFACTS: ${{ runner.temp }}/spaces-artifacts
         run: |
-          chmod +x "$AD4M_EXECUTOR"
+          chmod +x "$AD4M_EXECUTOR" "$AD4M_IDENTITY_STORE" "$AD4M_HOLDER"
           pnpm --filter @we/app-web test:spaces
 
       - name: Keep what the failing step saw

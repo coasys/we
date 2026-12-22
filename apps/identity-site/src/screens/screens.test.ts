@@ -10,6 +10,13 @@ import { runCreate } from './create.ts';
 import { runRestore, wordsOf } from './restore.ts';
 
 const settle = () => new Promise((r) => setTimeout(r, 30));
+/** The sealed key, once the page has sealed it: sealing runs after the store and WebCrypto answer, which a slow runner takes longer than `settle` for. */
+const sealedIn = (kept: ReturnType<typeof memoryMasterVault>) =>
+  vi.waitFor(() => {
+    const sealed = kept.saved();
+    if (!sealed) throw new Error('not sealed yet');
+    return sealed;
+  });
 const click = async (root: HTMLElement, text: string) => {
   const button = [...root.querySelectorAll('button')].find((b) => b.textContent === text);
   if (!button) throw new Error(`no "${text}" button; the page says: ${root.textContent}`);
@@ -117,8 +124,7 @@ describe('the create page', () => {
     expect(posts[0].body.events).toHaveLength(1);
     expect(posts[0].headers['X-Coasys-Request']).toBeUndefined();
 
-    await vi.waitFor(() => expect(kept.saved()).toBeDefined());
-    const sealed = kept.saved()!;
+    const sealed = await sealedIn(kept);
     expect(`did:scid:coasys:1:${sealed.scid}`).toBe(did);
     expect(Object.keys(sealed).sort()).toEqual(['createdAt', 'index', 'scid', 'wrapKey', 'wrapped']);
     // The words are the real way back: the sealed key is the one they derive.
@@ -211,7 +217,7 @@ describe('the restore page', () => {
     const words = await toCodeStep(root);
     fill(root, 'Code', '1');
     await click(root, 'Verify');
-    return { ...net, words, scid: kept.saved()!.scid };
+    return { ...net, words, scid: (await sealedIn(kept)).scid };
   }
 
   it('turns the words and the store’s log back into the sealed master key, replacing an older one', async () => {
@@ -222,7 +228,7 @@ describe('the restore page', () => {
     await runRestore({ root, vault: kept.vault, record: recordFake(), store });
     fill(root, 'Recovery phrase', `  ${words.join('  ').toUpperCase()}\n`);
     await click(root, 'Restore');
-    expect(root.textContent).toContain('Identity restored');
+    await vi.waitFor(() => expect(root.textContent).toContain('Identity restored'));
     expect(kept.saved()).toMatchObject({ scid, index: 0 });
     const expected = (createLog(masterEntropyFromWords(words)) as { master: { secret: Uint8Array } }).master.secret;
     expect(await withMaster(kept.vault, (m) => Array.from(m.secret))).toEqual(Array.from(expected));
