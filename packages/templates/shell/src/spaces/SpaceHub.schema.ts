@@ -38,7 +38,7 @@ import { listCard, listRow } from './panelParts.ts';
 import { spaceAdvancedArea } from './SpaceAdvancedArea.ts';
 import { CONTENT_COUNT, CONTENT_QUERIES, spaceContentSection } from './SpaceContent.ts';
 import { spaceGraphSection } from './SpaceGraph.ts';
-import { spaceHowSection } from './SpaceHow.ts';
+import { FLOW_AS_EDITOR, spaceHowSection } from './SpaceHow.ts';
 import { spaceLookArea } from './SpaceLookArea.ts';
 import { spaceOverview } from './SpaceOverview.ts';
 import { spacePeopleArea } from './SpacePeopleArea.ts';
@@ -301,7 +301,9 @@ const AREA_BODIES: Record<string, SchemaNode[]> = {
  * The areas that are a picture to explore, not a page to read: they take the whole panel, wide and
  * high, so a graph of a busy space has the room to be read. See `fill` on `areaPanel`.
  */
-const FILLS = "local.area == 'graph' || (local.area == 'how' && (local.howView == 'map' || local.workflowEdit))";
+const FILLS = `local.area == 'graph' || (local.area == 'how' && (local.howView == 'map' || ${FLOW_AS_EDITOR}))`;
+/** An open flow says where it is in a trail of its own, so the area's heading gives way to it. */
+const TITLED = `!(local.area == 'how' && (${FLOW_AS_EDITOR}))`;
 /** A column that fills the panel's height while a filling area is open, and grows to its content otherwise. */
 const filling = { flex: { $: `(${FILLS}) ? '1' : 'none'` }, minHeight: '0' };
 
@@ -454,7 +456,11 @@ export function spacePanelBody(id: SchemaProp): SchemaNode {
     $localState: {
       area: { type: 'string', initial: { $: OPENS_AT } },
       chosen: { type: 'object', initial: null },
-      flow: { type: 'string', initial: '' },
+      // Opened on one flow where the panel was asked to (`shell.openSpaceSettings('workflows', name)`).
+      flow: {
+        type: 'string',
+        initial: { $: "weApp.chrome.spaceSettingsTab == 'workflows' ? weApp.chrome.spaceSettingsFocus : ''" },
+      },
       flowState: { type: 'string', initial: '' },
       flowView: { type: 'string', initial: 'diagram' },
       // How it works as its lists or as the map, here because the map fills the panel (`FILLS`).
@@ -497,6 +503,7 @@ export function spacePanelBody(id: SchemaProp): SchemaNode {
             // A sentence's measure, but Content sets its tree beside the record it chose, which wants more.
             measure: { $: "local.area == 'content' ? '1036px' : '696px'" },
             fill: FILLS,
+            titled: TITLED,
             // A row still loading is a space the boot has not read yet, not another app's dataset.
             unavailable: {
               when: "space.kind == 'foreign'",
