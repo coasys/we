@@ -3765,6 +3765,22 @@ export function createTranscribeStore(deps: ModuleStoreDeps) {
       if (tied) return void setTiedDecision(tied);
       await keep(id);
     }, 'Keeps a suggestion, as proposed or as edited.'),
+    /**
+     * Keep several suggestions, in order — a review's "Keep all".
+     *
+     * Each is kept as `acceptProposal` keeps one, and stops at the first that is tied to others, which
+     * then asks as it would alone: the rest wait for another press rather than being decided past a
+     * question somebody has not answered.
+     */
+    acceptProposals: action(async (ids: string[]) => {
+      if (!interpretation || !Array.isArray(ids)) return;
+      for (const id of ids) {
+        if (!allProposals().some((p) => p.id === id)) continue;
+        const tied = await tiesOf(id, 'accept');
+        if (tied) return void setTiedDecision(tied);
+        await keep(id);
+      }
+    }, 'Keeps several suggestions in order, stopping to ask at the first tied to others.'),
     /** Open one suggestion for editing, seeded with what the model proposed. */
     editProposal: action(
       (id: string) => {
