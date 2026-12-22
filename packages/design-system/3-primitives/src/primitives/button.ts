@@ -370,8 +370,16 @@ const CSS_STYLES = css`
      host, and was then never consulted. Reading the var with 0 as the fallback keeps the default
      identical — the instance var is only set for an explicitly passed padding prop — while
      letting an explicit one through. */
+  /* A bare button is a wrapper the size of what it wraps, so the theme's height for a size is not
+     its to read: a theme that set sizes.md.height clamped every card drawn as a bare button to a
+     control's height. Unsetting the size's alias here falls through to the variant's own auto,
+     while a theme's height for the bare variant itself, or an explicit height, still wins. The size
+     attribute is in the selector to outrank the size's own alias rule, which comes in a later sheet. */
   :host([variant='bare']) {
     white-space: normal;
+  }
+  :host([variant='bare'][size]) {
+    --we-button-sized-height: initial;
   }
   :host([variant='bare']) [part='base'] {
     padding: var(--we-button-padding, 0);
