@@ -3,7 +3,15 @@ import { customElement, property } from 'lit/decorators.js';
 
 import { DesignSystemElement } from '../shared/design-system-element';
 import sharedStyles from '../shared/styles';
-import { formatClock, formatDate, formatDayLabel, formatElapsed, formatGlance, formatRelativeTime } from '../utils';
+import {
+  formatClock,
+  formatDate,
+  formatDayLabel,
+  formatElapsed,
+  formatGlance,
+  formatNearDay,
+  formatRelativeTime,
+} from '../utils';
 
 /*
   A time is one atomic phrase, so it never gives up room and never breaks.
@@ -68,6 +76,7 @@ const styles = css`
  * @attr {boolean} dayLabel   - The day it falls on, as a heading: "Today", "Yesterday", "Tuesday", "12 December"
  * @attr {boolean} elapsed    - How long since it, as something still going is timed: "24 min", "1 hr 5 min"
  * @attr {boolean} clock      - How long since, as a running clock: "24:10", "1:02:05". Ticks each second
+ * @attr {boolean} nearDay    - The day it fell on, at a line's end: "today", "Mon", "last week", "12 Dec"
  * @attr {string}  relativeStyle - How wordy a relative time is: 'long' (default, "4 minutes ago"),
  *                                 'short' ("4 min. ago") or 'narrow' ("4m ago")
  * @attr {string}  locale     - BCP 47 locale (default: 'en')
@@ -119,6 +128,11 @@ export default class WeTimestamp extends DesignSystemElement {
    * such as a call. Ticks each second. Wins over every other form.
    */
   @property({ type: Boolean, reflect: true }) clock = false;
+  /**
+   * The day it fell on, as the end of a line says it — "today", "yesterday", "Mon", "last week",
+   * "12 Dec". Wins over `glance` and `relative`; `dayLabel` wins over it.
+   */
+  @property({ type: Boolean, reflect: true }) nearDay = false;
 
   // Intl.DateTimeFormat options (mirrored as attributes)
   @property({ type: String, reflect: true }) dateStyle: Intl.DateTimeFormatOptions['dateStyle'] | null = null;
@@ -137,7 +151,7 @@ export default class WeTimestamp extends DesignSystemElement {
 
   /** Whether the words change as time passes, and so need redrawing. */
   private get _ticks(): boolean {
-    return this.clock || this.elapsed || this.relative || this.glance || this.dayLabel;
+    return this.clock || this.elapsed || this.relative || this.glance || this.dayLabel || this.nearDay;
   }
 
   override connectedCallback() {
@@ -157,7 +171,8 @@ export default class WeTimestamp extends DesignSystemElement {
       changed.has('glance') ||
       changed.has('dayLabel') ||
       changed.has('elapsed') ||
-      changed.has('clock')
+      changed.has('clock') ||
+      changed.has('nearDay')
     ) {
       // A running clock ticks each second; the rest change no faster than a minute.
       this._stopLoop();
@@ -184,6 +199,7 @@ export default class WeTimestamp extends DesignSystemElement {
     if (this.clock) return formatClock(date);
     if (this.elapsed) return formatElapsed(date, new Date(), this.locale);
     if (this.dayLabel) return formatDayLabel(date, new Date(), this.locale);
+    if (this.nearDay) return formatNearDay(date, new Date(), this.locale);
     if (this.glance) return formatGlance(date, new Date(), this.locale);
     if (this.relative) {
       return formatRelativeTime(date, new Date(), this.locale, this.relativeStyle);

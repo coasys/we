@@ -5,5 +5,6 @@ export {
   formatDayLabel,
   formatElapsed,
   formatGlance,
+  formatNearDay,
   formatRelativeTime,
 } from './format-date';

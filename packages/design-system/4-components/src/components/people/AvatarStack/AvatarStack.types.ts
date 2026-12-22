@@ -31,6 +31,8 @@ export interface AvatarInfo {
   bg?: string;
   /** The colour of this person's letters, in any colour a template can write. Unset, the avatar's own. */
   color?: string;
+  /** `vivid`: letters in white on a strong generated fill, as `we-avatar`'s `fill` draws them. */
+  fill?: '' | 'vivid';
 }
 
 export interface AvatarStackProps {

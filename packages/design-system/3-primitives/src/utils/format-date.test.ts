@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
-import { formatClock, formatDayLabel, formatElapsed, formatGlance, formatRelativeTime } from './format-date';
+import {
+  formatClock,
+  formatDayLabel,
+  formatElapsed,
+  formatGlance,
+  formatNearDay,
+  formatRelativeTime,
+} from './format-date';
 
 /** A fixed reference point, so these assert on formatting rather than on when they ran. */
 const NOW = new Date('2026-08-24T12:00:00Z');
@@ -122,5 +129,15 @@ describe('formatClock', () => {
 
   it('reads a time still to come as nothing elapsed', () => {
     expect(formatClock(new Date(NOW.getTime() + MINUTE), NOW)).toBe('0:00');
+  });
+});
+
+describe('formatNearDay', () => {
+  it('says today and yesterday, the weekday within the week, last week, then the date', () => {
+    expect(formatNearDay(new Date(2026, 7, 24, 8, 0), MONDAY_NOON)).toBe('today');
+    expect(formatNearDay(new Date(2026, 7, 23, 23, 30), MONDAY_NOON)).toBe('yesterday');
+    expect(formatNearDay(new Date(2026, 7, 20, 9, 0), MONDAY_NOON)).toBe('Thu');
+    expect(formatNearDay(new Date(2026, 7, 15, 9, 0), MONDAY_NOON)).toBe('last week');
+    expect(formatNearDay(new Date(2026, 6, 14, 9, 0), MONDAY_NOON, 'en-GB')).toBe('14 Jul');
   });
 });

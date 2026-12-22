@@ -127,6 +127,29 @@ export function formatClock(date: Date, now = new Date()): string {
 }
 
 /**
+ * The day a time fell on, as a line under something says where it came from — "Standup · today":
+ * "today", "yesterday", the weekday within the week ("Mon"), "last week", then the date ("12 Dec",
+ * with the year when it is another year's). Lower case where the words are the language's own, since
+ * it is the end of a line rather than a heading.
+ *
+ * @param date   The time whose day it is
+ * @param now    Reference point (default: current time)
+ * @param locale BCP 47 locale string (default: 'en')
+ */
+export function formatNearDay(date: Date, now = new Date(), locale = 'en'): string {
+  const days = calendarDays(now, date);
+  const relative = new Intl.RelativeTimeFormat(locale, { numeric: 'auto' });
+  if (days === 0 || days === -1) return relative.format(days, 'day');
+  if (days < 0 && days > -7) return formatDate(date, { weekday: 'short' }, locale);
+  if (days <= -7 && days > -14) return relative.format(-1, 'week');
+  return formatDate(
+    date,
+    { day: 'numeric', month: 'short', ...(date.getFullYear() !== now.getFullYear() && { year: 'numeric' }) },
+    locale,
+  );
+}
+
+/**
  * The day a time falls on, as a heading over that day's part of a conversation: "Today",
  * "Yesterday", the weekday within the week ("Tuesday"), then the date ("12 December", with the year
  * when it is another year's).

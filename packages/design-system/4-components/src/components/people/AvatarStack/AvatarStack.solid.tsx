@@ -83,7 +83,7 @@ export function AvatarStack(props: AvatarStackProps) {
               initials={avatar().initials ?? ''}
               icon={avatar().icon ?? ''}
               size={props.size ?? 'xs'}
-              fill={props.fill || undefined}
+              fill={avatar().fill || props.fill || undefined}
               prop:ringColor={avatar().tone || ''}
               bg={avatar().bg || undefined}
               color={avatar().color || undefined}
