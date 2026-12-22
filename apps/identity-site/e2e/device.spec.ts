@@ -32,11 +32,9 @@ test.describe('on a computer', () => {
     await shot(page, 'computer-first-screen');
   });
 
-  test('/restore and / say the same', async ({ page }) => {
-    for (const route of ['/restore', '/']) {
-      await page.goto(`${SITE}${route}`);
-      await expect(page.getByRole('heading', { name: 'Open Coasys on your phone' })).toBeVisible();
-    }
+  test('/restore says the same', async ({ page }) => {
+    await page.goto(`${SITE}/restore`);
+    await expect(page.getByRole('heading', { name: 'Open Coasys on your phone' })).toBeVisible();
   });
 
   test('/connect with no sealed master key shows the same guidance, not a failure', async ({ page }) => {
@@ -65,12 +63,5 @@ test.describe('on a phone', () => {
     await expect(page.getByText('Write down your recovery phrase')).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Open Coasys on your phone' })).toHaveCount(0);
     await shot(page, 'phone-create');
-  });
-
-  test('/ offers create and restore', async ({ page }) => {
-    await page.goto(`${SITE}/`);
-    await expect(page.getByRole('link', { name: 'Create an identity' })).toHaveAttribute('href', '/create');
-    await expect(page.getByRole('link', { name: 'Restore an identity' })).toHaveAttribute('href', '/restore');
-    await shot(page, 'phone-home');
   });
 });

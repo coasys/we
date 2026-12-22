@@ -33,9 +33,19 @@ function siteListener(dist: string): http.RequestListener {
     if (!existsSync(file) || statSync(file).isDirectory()) file = path.join(dist, url, 'index.html');
     if (!existsSync(file)) return void res.writeHead(404).end();
     const type =
-      { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json' }[
-        path.extname(file)
-      ] ?? 'application/octet-stream';
+      {
+        '.html': 'text/html',
+        '.js': 'text/javascript',
+        '.css': 'text/css',
+        '.json': 'application/json',
+        '.svg': 'image/svg+xml',
+        '.jpg': 'image/jpeg',
+        '.png': 'image/png',
+        '.woff2': 'font/woff2',
+        '.mp4': 'video/mp4',
+        '.vtt': 'text/vtt',
+        '.txt': 'text/plain; charset=utf-8',
+      }[path.extname(file)] ?? 'application/octet-stream';
     const headers = Object.assign(
       { 'content-type': type },
       ...rules.filter((r) => matches(r.path, url.replace(/\/$/, '') || '/')).map((r) => r.headers),

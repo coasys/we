@@ -1,0 +1,655 @@
+/* The visitor pages (`/` and `/how-it-works`) and a person's own page at `/`: their layout. */
+
+/*
+  The home page is for a visitor or for a person whose identity is in this browser, and the browser
+  answers which one only to a script. Until it has, the page stays blank, so nobody sees the wrong
+  one for a moment. Without a script, or if it fails to load, the visitor's page shows.
+*/
+@media (scripting: enabled) {
+  .home:not([data-who]) body {
+    animation: show-anyway 1ms 2s both;
+  }
+}
+
+@keyframes show-anyway {
+  from {
+    visibility: hidden;
+  }
+
+  to {
+    visibility: visible;
+  }
+}
+
+[hidden] {
+  display: none !important;
+}
+
+/* The wash starts at the top of the page, behind the header. */
+.hero {
+  margin-top: -104px;
+  padding-top: 104px;
+  background: var(--wash);
+}
+
+.home .head {
+  position: relative;
+}
+
+.first {
+  display: grid;
+  grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr);
+  gap: 72px;
+  align-items: start;
+  padding-top: 34px;
+  padding-bottom: 84px;
+}
+
+h1 em {
+  display: block;
+  color: var(--accent);
+  font-style: normal;
+}
+
+.lead {
+  max-width: 33em;
+  margin: 26px 0 30px;
+  font-size: 21px;
+  line-height: 1.48;
+}
+
+.now {
+  max-width: 33em;
+  margin-top: 26px;
+  padding-top: 20px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 17px;
+}
+
+.now b {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.example > header {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+}
+
+.example h2 {
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+
+.time {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 14px;
+  color: var(--muted);
+  font-size: 16px;
+}
+
+.time label {
+  white-space: nowrap;
+}
+
+.time input {
+  flex: 1;
+  min-width: 0;
+  height: 48px;
+  margin: 0;
+  accent-color: var(--key);
+  cursor: pointer;
+}
+
+.counts {
+  min-height: 142px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 16px;
+}
+
+.devices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  min-height: 32px;
+  margin: 7px 0 9px;
+  color: var(--text);
+  font-size: 17px;
+  font-weight: 600;
+  list-style: none;
+}
+
+.devices li {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.devices svg {
+  color: var(--key);
+}
+
+.sec {
+  padding: 104px 0;
+  border-top: 1px solid var(--line);
+}
+
+.two {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 72px;
+  align-items: center;
+}
+
+.two.top {
+  align-items: start;
+}
+
+.prose {
+  max-width: 34em;
+}
+
+.prose p {
+  margin-top: 16px;
+}
+
+.own-copy p {
+  margin-top: 8px;
+}
+
+.prose h2 + p {
+  margin-top: 22px;
+}
+
+.prose h3 {
+  margin-top: 32px;
+}
+
+.prose h3 + p {
+  margin-top: 8px;
+}
+
+.prose .row {
+  margin-top: 28px;
+}
+
+.sec .row {
+  margin-top: 28px;
+}
+
+/* A film: a picture with a play mark that opens it. */
+.film {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  border-radius: var(--surface-radius);
+  background: var(--film);
+  color: #fff;
+  line-height: 1.25;
+  text-decoration: none;
+}
+
+.film:focus-visible {
+  border-radius: var(--surface-radius);
+}
+
+.film img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.film > span {
+  position: absolute;
+  inset: auto 0 0;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 44px 22px 18px;
+  background: linear-gradient(transparent, rgb(13 15 38 / 94%) 60%);
+  font-weight: 600;
+}
+
+.film small {
+  display: block;
+  color: #c7c9dc;
+  font-size: 15px;
+  font-weight: 400;
+}
+
+.play {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background: #88f3b4;
+}
+
+.play::before,
+.film-link::before {
+  border: solid transparent;
+  border-width: 10px 0 10px 16px;
+  border-left-color: #131533;
+  margin-left: 4px;
+  content: '';
+}
+
+.film-link::before {
+  flex: none;
+  border-width: 8px 0 8px 13px;
+  border-left-color: var(--accent);
+  margin-left: 0;
+}
+
+.film-window {
+  width: fit-content;
+  max-width: min(1100px, 94vw);
+  max-height: 94vh;
+  margin: auto;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: var(--surface-radius);
+  background: var(--film);
+  color: #fff;
+}
+
+.film-window::backdrop {
+  background: rgb(9 10 26 / 84%);
+}
+
+.film-window video {
+  display: block;
+  max-width: 100%;
+  max-height: calc(94vh - 118px);
+  margin: 0 auto;
+  background: #131533;
+  cursor: pointer;
+}
+
+.film-window .bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  height: 56px;
+  padding: 0 20px;
+  font-weight: 600;
+}
+
+.film-window .bar span + span,
+.film-window .bar button + span {
+  color: #c7c9dc;
+  font-size: 16px;
+  font-weight: 400;
+}
+
+.film-window :focus-visible {
+  outline-color: #88f3b4;
+}
+
+.film-window .progress {
+  height: 4px;
+  background: #373b63;
+}
+
+.film-window .progress i {
+  display: block;
+  width: 0;
+  height: 4px;
+  background: #88f3b4;
+}
+
+.pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 72px;
+  margin-top: 40px;
+}
+
+.pair h3 {
+  padding-bottom: 14px;
+  border-bottom: 3px solid var(--accent);
+}
+
+.pair div + div h3 {
+  border-color: var(--warn);
+}
+
+.pair ul {
+  list-style: none;
+}
+
+.pair li {
+  padding: 16px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.own-copy {
+  max-width: 38em;
+  margin-top: 44px;
+}
+
+.now p + p {
+  margin-top: 12px;
+}
+
+h3 .pill {
+  margin-left: 8px;
+  vertical-align: 3px;
+}
+
+.now .pill {
+  margin-right: 8px;
+}
+
+/* A drawing made by the script: the list under it says the same in words. */
+.drawing {
+  margin: 52px 0 0;
+}
+
+.drawing.keys {
+  width: 100%;
+  max-width: 460px;
+  margin: 0 auto;
+}
+
+.drawing svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.drawing svg text {
+  fill: var(--text);
+}
+
+.drawing svg .on-key {
+  fill: var(--page);
+}
+
+.drawing svg .key-text {
+  fill: var(--key);
+}
+
+.drawing svg .quiet {
+  fill: var(--muted);
+}
+
+.drawing .tall {
+  display: none;
+}
+
+.drawing ul,
+.drawing ol {
+  padding-left: 1.2em;
+}
+
+.end {
+  text-align: center;
+}
+
+.end h2 {
+  margin-bottom: 14px;
+}
+
+.end .row {
+  justify-content: center;
+}
+
+.foot {
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 16px;
+}
+
+.foot .wrap {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 24px;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: 22px;
+  padding-bottom: 22px;
+}
+
+.foot a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 48px;
+  margin-right: 20px;
+}
+
+/* How it works. */
+.try {
+  padding-top: 34px;
+  padding-bottom: 84px;
+}
+
+.try h1 {
+  max-width: 14em;
+  margin-bottom: 44px;
+}
+
+.ledger .strand .line {
+  padding-left: 132px;
+}
+
+.ledger .strand .line span {
+  font-family: var(--mono);
+  font-size: 14px;
+}
+
+.did b {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.verdict {
+  min-height: 84px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  scroll-margin-bottom: 24px;
+}
+
+.verdict b {
+  color: var(--accent);
+}
+
+.verdict.bad b {
+  color: var(--danger);
+}
+
+.status {
+  width: 100%;
+  margin-top: 40px;
+  border-collapse: collapse;
+}
+
+.status th,
+.status td {
+  padding: 16px 16px 16px 0;
+  border-bottom: 1px solid var(--line);
+  font-weight: 400;
+  text-align: left;
+  vertical-align: top;
+}
+
+.status th {
+  width: 62%;
+  font-weight: 600;
+}
+
+.did {
+  font-family: var(--mono);
+  font-size: clamp(15px, 1.75vw, 22px);
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+
+.prose + .did {
+  margin: 30px 0 8px;
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: 200px 1fr;
+  margin-top: 30px;
+  border-top: 1px solid var(--line);
+}
+
+.facts dt,
+.facts dd {
+  padding: 17px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.facts dt {
+  padding-right: 16px;
+  color: var(--accent);
+  font-family: var(--mono);
+  font-size: 17px;
+  overflow-wrap: anywhere;
+}
+
+/* A person's own page. */
+.own {
+  max-width: 760px;
+  padding-top: 34px;
+  padding-bottom: 84px;
+}
+
+.own .did {
+  margin: 24px 0;
+  color: var(--muted);
+  font-size: 16px;
+}
+
+.own p + p {
+  margin-top: 16px;
+}
+
+.own .row {
+  margin-top: 30px;
+}
+
+@media (width < 900px) {
+  .hero {
+    margin-top: -76px;
+    padding-top: 76px;
+  }
+
+  .first,
+  .two {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 40px;
+  }
+
+  .first {
+    padding-top: 12px;
+    padding-bottom: 56px;
+  }
+
+  .lead {
+    margin: 18px 0 22px;
+    font-size: 18.5px;
+  }
+
+  .first .btn,
+  .own .btn {
+    width: 100%;
+  }
+
+  .now {
+    margin-top: 20px;
+    padding-top: 16px;
+    font-size: 16.5px;
+  }
+
+  .sec {
+    padding: 68px 0;
+  }
+
+  .pair {
+    grid-template-columns: 1fr;
+    gap: 36px;
+  }
+
+  .drawing .flat {
+    display: none;
+  }
+
+  .drawing .tall {
+    display: block;
+  }
+
+  .film > span {
+    position: static;
+    padding: 14px 16px 16px;
+    background: none;
+  }
+
+  .try {
+    padding-top: 12px;
+    padding-bottom: 56px;
+  }
+
+  .ledger .strand .line {
+    padding-left: 102px;
+  }
+
+  .ledger .strand .line span {
+    font-size: 13px;
+    letter-spacing: -0.03em;
+  }
+
+  .facts {
+    grid-template-columns: 1fr;
+  }
+
+  .facts dt {
+    padding-bottom: 0;
+    border: 0;
+  }
+
+  .facts dd {
+    padding-top: 4px;
+  }
+
+  .status th,
+  .status td {
+    display: block;
+    width: auto;
+    padding: 0 0 16px;
+  }
+
+  .status th {
+    padding: 16px 0 4px;
+    border: 0;
+  }
+}
+
+@media (width < 360px) {
+  .ledger .strand .line {
+    padding-left: 84px;
+  }
+
+  .ledger .strand strong {
+    font-size: 15px;
+  }
+
+  .ledger .strand .line span {
+    font-size: 11.5px;
+  }
+}

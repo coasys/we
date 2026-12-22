@@ -1,22 +1,21 @@
-import '@coasys/identity-portal/style';
-import './page.css';
+import './look/tokens.css';
+import './look/base.css';
+import './site/site.css';
 
-import { runsHere } from './gate';
-import { paragraph, row, show } from './screens/form';
-import { node } from './ui';
+import { indexedDbMasterVault } from './masterVault';
+import { startDrawings } from './site/drawings';
+import { startFilms } from './site/films';
+import { showHome } from './site/home';
+import { startLogDemo } from './site/logDemo';
 
-const root = document.getElementById('app');
-if (!root) throw new Error('the page has no #app');
-// On a phone: the two things to do here. On a computer: `runsHere` shows the guidance.
-if (runsHere(root)) {
-  const create = node('a', 'Create an identity', 'action primary');
-  create.href = '/create';
-  const restore = node('a', 'Restore an identity', 'action');
-  restore.href = '/restore';
-  show(
-    root,
-    'Coasys',
-    paragraph('Make a new identity on this phone, or put one you already have back on it.'),
-    row(create, restore),
-  );
+declare const __ENDPOINTS__: { apps: Record<string, string> };
+
+// A page the browser kept from before (the Back button) may be the visitor's page from before `/create`.
+addEventListener('pageshow', (event) => event.persisted && location.reload());
+
+if ((await showHome(indexedDbMasterVault, __ENDPOINTS__.apps)) === 'visitor') {
+  const example = document.querySelector<HTMLElement>('.example');
+  if (example) startLogDemo(example);
+  startDrawings();
+  startFilms();
 }
