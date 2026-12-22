@@ -243,4 +243,10 @@ export { signInStepLocals, signInSteps, type SignInStepsOptions } from './we/sig
 export { viewSwitcher } from './we/viewSwitcher.ts';
 export { addViewSheet } from './we/addViewSheet.ts';
 export type { AddViewSheetOptions } from './we/addViewSheet.ts';
-export { COVER_CARD_PICTURE, COVER_CARD_RING, coverCard } from './we/coverCard.ts';
+export {
+  COVER_CARD_COMPACT_PICTURE,
+  COVER_CARD_COMPACT_RING,
+  COVER_CARD_PICTURE,
+  COVER_CARD_RING,
+  coverCard,
+} from './we/coverCard.ts';

@@ -1,8 +1,8 @@
 import type { SchemaNode, SchemaProp } from '@we/schema-shared';
 import {
   addViewSheet,
-  COVER_CARD_PICTURE,
-  COVER_CARD_RING,
+  COVER_CARD_COMPACT_PICTURE,
+  COVER_CARD_COMPACT_RING,
   coverCard,
   flowBoardArgs,
   KIND_STYLES_QUERY,
@@ -45,14 +45,14 @@ const INSET = '300';
 /** The space on screen. */
 const SPACE = 'spaceSettings.currentSpace';
 
-/** A quiet square button on the card's cover. */
+/** A square button on the card's cover, in the variant for a button over a picture. */
 const coverTool = (label: string, icon: string, onClick: SchemaProp): SchemaNode => ({
   type: 'we-tooltip',
   props: { content: label, placement: 'bottom' },
   children: [
     {
       type: 'we-button',
-      props: { variant: 'ghost', size: 'sm', square: true, label, onClick },
+      props: { variant: 'scrim', size: 'sm', square: true, label, onClick },
       children: [{ type: 'we-icon', props: { name: icon } }],
     },
   ],
@@ -61,6 +61,12 @@ const coverTool = (label: string, icon: string, onClick: SchemaProp): SchemaNode
 /** Who is here now, counted as WE's space panel counts them, so the card and the panel agree. */
 const HERE = 'count(presence.online ?? [])';
 const MEMBERS = 'count(identity.memberDids)';
+
+/** The small dot before "here now": somebody is, without the live mark's motion. */
+const hereDot: SchemaNode = {
+  type: 'Row',
+  props: { width: '7px', height: '7px', r: 'full', bg: 'success', flexShrink: '0' },
+};
 
 /**
  * Who is here and how many belong: "3 here now · 8 members", or "Just you so far" in a space nobody
@@ -72,7 +78,7 @@ const standing: SchemaNode = {
   children: [
     {
       type: '$if',
-      props: { condition: { $: `${HERE} > 0` }, then: liveDot },
+      props: { condition: { $: `${HERE} > 0` }, then: hereDot },
     },
     {
       type: 'we-text',
@@ -94,6 +100,7 @@ const spaceCard: SchemaNode = {
   type: 'Column',
   children: [
     coverCard({
+      compact: true,
       cover: {
         $: `${SPACE}.coverImage ? ${SPACE}.coverImage : seededCover(${SPACE}.id, ${SPACE}.hue)`,
       },
@@ -105,10 +112,10 @@ const spaceCard: SchemaNode = {
           // Coloured by its uuid, as everywhere a space template draws the space (`spaceFace`).
           hash: { $: `${SPACE}.uuid` },
           hue: { $: `${SPACE}.hue` },
-          size: COVER_CARD_PICTURE,
+          size: COVER_CARD_COMPACT_PICTURE,
           shape: 'tile',
           fill: 'vivid',
-          ring: COVER_CARD_RING,
+          ring: COVER_CARD_COMPACT_RING,
         },
       },
       tools: [
@@ -124,11 +131,11 @@ const spaceCard: SchemaNode = {
       body: [
         {
           type: 'Column',
-          props: { gap: 'tight', minWidth: '0', width: '100%' },
+          props: { gap: 'lines', minWidth: '0', width: '100%' },
           children: [
             {
               type: 'we-text',
-              props: { tag: 'h2', fontSize: '500', fontWeight: 'medium', truncate: true },
+              props: { tag: 'h2', variant: 'heading', fontSize: '400', truncate: true },
               children: [{ $: `${SPACE}.name` }],
             },
             standing,
@@ -145,7 +152,7 @@ const spaceCard: SchemaNode = {
  */
 const findOrAsk: SchemaNode = {
   type: 'Column',
-  props: { px: INSET, pt: 'bar', pb: 'bar' },
+  props: { px: INSET, pt: '250', pb: '100' },
   $localState: { findQuery: { type: 'string', initial: '' } },
   children: [
     {
@@ -166,7 +173,7 @@ const findOrAsk: SchemaNode = {
         },
       },
       children: [
-        { type: 'we-icon', slot: 'start', props: { name: 'magnifying-glass', color: 'text-muted', mr: '200' } },
+        { type: 'we-icon', slot: 'start', props: { name: 'magnifying-glass', color: 'text-faint', mr: '200' } },
         { type: 'we-icon', slot: 'end', props: { name: 'sparkle', color: 'text-faint', ml: '200' } },
       ],
     },
@@ -301,13 +308,13 @@ const recentCallRows: SchemaNode = {
  */
 const section = (rows: SchemaNode[], heading?: { title: string; action?: SchemaNode }): SchemaNode => ({
   type: 'Column',
-  props: { gap: 'tight' },
+  props: { gap: '0' },
   children: [
     ...(heading
       ? [
           {
             type: 'Row',
-            props: { gap: 'tight', ay: 'center', px: '200', minHeight: '1.75rem' },
+            props: { gap: 'tight', ay: 'center', pt: '100', pb: '150', px: '250' },
             children: [
               { type: 'we-text', props: { variant: 'overline', flex: '1' }, children: [heading.title] },
               ...(heading.action ? [heading.action] : []),
@@ -342,7 +349,7 @@ const RUNNING = 'first(modules.call.liveCalls)';
  */
 const callFoot: SchemaNode = {
   type: 'Column',
-  props: { p: INSET, borderTop: '1px solid border' },
+  props: { pt: '250', px: INSET, pb: INSET, borderTop: '1px solid border' },
   children: [
     {
       type: '$if',
@@ -455,7 +462,7 @@ export const sidebar: SchemaNode = {
     findOrAsk,
     {
       type: 'Column',
-      props: { flex: '1', minHeight: '0', overflowY: 'auto', px: '200', pb: 'bar', gap: 'group' },
+      props: { flex: '1', minHeight: '0', overflowY: 'auto', pt: '150', px: '200', pb: 'item', gap: '350' },
       children: [
         section([feedRow, callsRow, canvasRow]),
         section([flowRows, placedViewList], { title: 'Work', action: addView }),

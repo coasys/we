@@ -18,35 +18,56 @@ export const COVER_CARD_PICTURE = '1600';
  */
 export const COVER_CARD_RING = '0 0 0 4px var(--we-role-surface)';
 
+/** The compact card's picture: a sidebar's, where the card sits above rows rather than heads a panel. */
+export const COVER_CARD_COMPACT_PICTURE = '1100';
+/** Its ring, a step thinner for the smaller picture. */
+export const COVER_CARD_COMPACT_RING = '0 0 0 3px var(--we-role-surface)';
+
 export function coverCard(opts: {
   /** The cover: an image, or a gradient drawn from an id. */
   cover: SchemaProp;
-  /** The picture, already sized `COVER_CARD_PICTURE` and ringed with `COVER_CARD_RING`. */
+  /**
+   * The picture, already sized and ringed: `COVER_CARD_PICTURE` and `COVER_CARD_RING`, or the compact
+   * ones for a compact card.
+   */
   picture: SchemaNode;
   /** What is said under the picture. */
   body: SchemaNode[];
   /** Buttons on the cover, at its top right: a sidebar's way to the space's settings and to fold itself. */
   tools?: SchemaNode[];
+  /**
+   * A sidebar's card, smaller all through: a 52px cover, a 44px picture, the surface's own corners and
+   * the row inset, and the words closer under the picture.
+   */
+  compact?: boolean;
 }): SchemaNode {
+  const compact = !!opts.compact;
+  const picture = compact ? COVER_CARD_COMPACT_PICTURE : COVER_CARD_PICTURE;
   return {
     type: 'Column',
-    props: { bg: 'surface', border: '1px solid border', r: '600', overflow: 'hidden' },
+    props: { bg: 'surface', border: '1px solid border', r: compact ? 'surface' : '600', overflow: 'hidden' },
     children: [
       {
         type: 'Column',
-        props: { height: '74px', bgImage: opts.cover, bgFit: 'cover', flexShrink: '0' },
+        props: { height: compact ? '52px' : '74px', bgImage: opts.cover, bgFit: 'cover', flexShrink: '0' },
         children: opts.tools?.length
-          ? [{ type: 'Row', props: { ax: 'end', gap: 'tight', p: '150' }, children: opts.tools }]
+          ? [
+              {
+                type: 'Row',
+                props: { ax: 'end', gap: compact ? '50' : 'tight', p: compact ? '200' : '150' },
+                children: opts.tools,
+              },
+            ]
           : [],
       },
       {
         type: 'Column',
         // Pulled up by half the picture, so it stands half over the cover's lower edge at any size a theme gives it.
         props: {
-          gap: '250',
-          px: 'gutter',
-          pb: '400',
-          mt: `calc(var(--we-size-${COVER_CARD_PICTURE}) / -2)`,
+          gap: compact ? 'related' : '250',
+          px: compact ? 'item' : 'gutter',
+          pb: compact ? 'bar' : '400',
+          mt: `calc(var(--we-size-${picture}) / -2)`,
           ax: 'start',
         },
         children: [opts.picture, ...opts.body],

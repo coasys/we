@@ -1,9 +1,23 @@
-import type { TemplateSchema } from '@we/schema-shared';
+import type { SchemaNode, TemplateSchema } from '@we/schema-shared';
 
 import { coasysSpace } from '../../coasys/space/template.ts';
 import { spaceRoutes } from '../../coasys/space/views.ts';
 import { sidebar } from './sidebar.ts';
 import { workRoute } from './work.ts';
+
+/** The tree lane's `$panels`, wherever it sits in the frame, at 272px. */
+function narrowSidebarLane(node: SchemaNode): SchemaNode {
+  if (node.type === '$panels' && node.props?.lane === 'tree')
+    return { ...node, props: { ...node.props, width: '272px' } };
+  return Array.isArray(node.children)
+    ? {
+        ...node,
+        children: node.children.map((child) =>
+          typeof child === 'object' && child && 'type' in child ? narrowSidebarLane(child as SchemaNode) : child,
+        ),
+      }
+    : node;
+}
 
 /**
  * The Coasys space, redesigned: the same space as `coasysSpace` — the view beside the sidebar, the
@@ -35,4 +49,6 @@ export const coasysNextSpace: TemplateSchema & { id: string } = {
     ),
   },
   routes: spaceRoutes.map((route) => (route.path === workRoute.path ? workRoute : route)),
+  // The sidebar lane at the redesign's 272px, where the old tree took 280.
+  children: coasysSpace.children?.map(narrowSidebarLane),
 };

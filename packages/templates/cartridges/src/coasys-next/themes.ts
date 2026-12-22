@@ -4,24 +4,62 @@ import { coasysTheme, glowTheme } from '../coasys/themes.ts';
 
 /** Glow's own component looks, which the variant keeps but for the tree's selected row. */
 const glowComponents = glowTheme.overrides.components as { tree: Record<string, unknown> } & Record<string, unknown>;
+/** Glow's type roles, which the variant sizes to the mock. */
+const glowTypeStyles = glowTheme.overrides.typeStyles as Record<string, Record<string, unknown>>;
 
 /**
- * Glow as the redesign wears it. Two changes from the old app's:
+ * Glow as the redesign wears it, to the signed-off mockup's measures:
  *
+ * - Words are 14px (the mock's `--fs-200`), and an overline 13px.
+ * - A sidebar row is 34px with 10px rounding and 10px either side, rows touching; its glyph 18px and
+ *   faint, and accent on the row you are on.
  * - The row you are on is lifted, with no bar on its leading edge. The redesign's one "selected" look
  *   is a fill (and, on a card, the theme's glow); the 3px mint bar was a second.
- * - Tiles are round: the rail's spaces and icons, and the space's picture on its card, as Nico's
- *   mockups draw them.
  */
 export const glowNextTheme: BundleTheme = {
   ...glowTheme,
   id: 'coasys-next-glow',
   overrides: {
     ...glowTheme.overrides,
-    tileRadius: '50%',
+    typeStyles: {
+      ...glowTypeStyles,
+      body: { ...glowTypeStyles.body, size: '200', lineHeight: '1.45' },
+      heading: { ...glowTypeStyles.heading, lineHeight: '1.45' },
+      overline: { ...glowTypeStyles.overline, size: '150' },
+    },
+    // A space's tile at the mock's 14px corners; the badge's danger the site's orange.
+    tileRadius: '14px',
+    roles: { ...(glowTheme.overrides.roles as Record<string, string>), danger: '#ff7a3d' },
     components: {
       ...glowComponents,
-      tree: { ...glowComponents.tree, selected: { fill: 'surfaceRaised', text: 'text' } },
+      tree: {
+        ...glowComponents.tree,
+        height: '34px',
+        padding: '0 10px',
+        paddingX: '10px',
+        gap: '0',
+        iconSize: '21px',
+        icon: 'textFaint',
+        selected: { fill: 'surfaceRaised', text: 'text', icon: 'accent' },
+      },
+      // The rail: 6px between tiles, a tool's 42px square at 12px corners with a 23px glyph in the
+      // muted text, and the space on screen ringed in the accent a gap off its edge.
+      rail: {
+        gap: '6px',
+        radius: '12px',
+        iconSize: '23px',
+        text: 'textMuted',
+        selected: { shadow: '0 0 0 2px var(--we-role-chrome), 0 0 0 4px var(--we-role-accent)' },
+      },
+      input: { iconSize: '400', sizes: { md: { height: '36px', padding: '0 10px' } } },
+      button: {
+        ...(glowComponents.button as Record<string, unknown>),
+        sizes: { md: { height: '34px', padding: '0 14px', gap: '7px', fontSize: '150' } },
+        variants: {
+          ...((glowComponents.button as { variants?: Record<string, unknown> }).variants ?? {}),
+          scrim: { height: '28px', iconSize: '17px' },
+        },
+      },
     },
   },
 };
