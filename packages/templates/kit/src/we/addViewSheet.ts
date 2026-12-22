@@ -21,6 +21,7 @@
 import type { SchemaNode, SchemaProp } from '@we/schema-shared';
 
 import { askLine } from './askLine.ts';
+import { openLibrary } from './openLibrary.ts';
 import { pressCard } from './pressCard.ts';
 
 export interface AddViewSheetOptions {
@@ -211,7 +212,7 @@ function library(opts: AddViewSheetOptions): SchemaNode {
               chip('Suggested', '!local.addViewMine', { $setLocal: 'addViewMine', value: false }),
               chip('All views', 'false', [
                 { $setLocal: opts.open, value: false },
-                { $invoke: 'navigation.navigate', args: ['~/examples', { query: { show: opts.library ?? 'views' } }] },
+                ...openLibrary(opts.library ?? 'views'),
               ]),
               chip('Mine', 'local.addViewMine', { $setLocal: 'addViewMine', value: true }),
             ],

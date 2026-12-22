@@ -21,6 +21,7 @@
  * (`personalAppearanceSection`'s). Only how they are drawn is this file's.
  */
 import type { SchemaNode, SchemaProp } from '@we/schema-shared';
+import { openLibrary } from '@we/template-kit';
 
 import { textureBox } from '../marketplace/examples/pieces.ts';
 import { cardRow, headButton, panelCard, pill, words } from './panelParts.ts';
@@ -407,7 +408,7 @@ const libraryDialog = (shelf: 'templates' | 'themes', title: string, groups: Sch
                 onClick: [
                   { $setLocal: 'lookLibrary', value: '' },
                   { $invoke: 'shell.closeSpaceSettings' },
-                  { $invoke: 'navigation.navigate', args: ['~/examples', { query: { show: shelf } }] },
+                  ...openLibrary(shelf),
                 ],
               },
               children: [

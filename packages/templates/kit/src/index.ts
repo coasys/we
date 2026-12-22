@@ -290,6 +290,7 @@ export type { HeldRecordFormOptions, RecordFormTarget } from './we/heldRecordFor
 export { signInStepLocals, signInSteps, type SignInStepsOptions } from './we/signInSteps.ts';
 export { viewSwitcher } from './we/viewSwitcher.ts';
 export { addViewSheet } from './we/addViewSheet.ts';
+export { openLibrary } from './we/openLibrary.ts';
 export { PAINT_ROOM, PAINT_ROOM_OUTSET } from './we/paintRoom.ts';
 export type { AddViewSheetOptions } from './we/addViewSheet.ts';
 export {
