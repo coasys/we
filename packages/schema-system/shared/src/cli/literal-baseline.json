@@ -69,7 +69,7 @@
   "packages/templates/shell/src/spaces/SpacePeopleArea.ts": 4,
   "packages/templates/shell/src/spaces/SpaceViewsArea.ts": 8,
   "packages/templates/showcase/src/ScrapbookTemplate.schema.ts": 1,
-  "packages/templates/showcase/src/WorkshopTemplate.schema.ts": 32,
+  "packages/templates/showcase/src/WorkshopTemplate.schema.ts": 28,
   "packages/templates/views/src/views/CalendarView/index.ts": 1,
   "packages/templates/views/src/views/CardsView/PostsList.ts": 5,
   "packages/templates/views/src/views/GlobeView/SpaceModal.ts": 2,

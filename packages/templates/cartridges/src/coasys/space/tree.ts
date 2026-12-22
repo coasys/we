@@ -136,7 +136,7 @@ const group = (
  * space starts as one integrated conversation, and channels of its own come later, each a whole
  * space in miniature. Nothing here makes one yet.
  */
-const feedRow = treeRow({
+export const feedRow = treeRow({
   value: { $: "'channel|' + spaceSettings.currentSpace.root" },
   label: 'Feed',
   icon: 'chats-circle',
@@ -346,7 +346,7 @@ export const LIVE = 'find(modules.call.liveCalls, { recordId: call.id })';
  * per line with a picture and a name. Shown whether or not this agent is in the call — it is the
  * row's answer to "who is there", which matters most before joining.
  */
-const callPeople: SchemaNode = peopleTooltip({
+export const callPeople: SchemaNode = peopleTooltip({
   items: { $: `${LIVE}.faces` },
   as: 'person',
   image: { $: 'person.image' },
@@ -655,7 +655,7 @@ const viewList = (entries: string, under: boolean, bare = false): SchemaNode => 
 };
 
 /** The Space list: the views the space placed under the Feed and the calls. */
-const placedViewList: SchemaNode = viewList(PLACED_VIEWS, false);
+export const placedViewList: SchemaNode = viewList(PLACED_VIEWS, false);
 
 /** The + on "This space"'s Views: the host's editor, making a view for the part on screen. */
 const newView: RowAction = {
@@ -891,7 +891,7 @@ const DEF_ID = "split(event.detail.value, '|')[2]";
  * The phone is read as the surface at `base`, not `layoutStore.narrowWindow`: the window's width is
  * chrome's to know, a template answers to the surface it is drawn in — the same `sm` breakpoint.
  */
-const shutOnPhone = closeWhenCompact(
+export const shutOnPhone = closeWhenCompact(
   { $: "surface.tier == 'base'" },
   {
     $invoke: 'layout.setLaneCollapsed',
@@ -968,7 +968,7 @@ const dnaRow = (focus: string): SchemaProp => ({
  * but closing only on the caret read as two rules for one row, so a press folds as well. Social DNA's
  * page is the vocabulary map (`showDna`).
  */
-const onSelect: SchemaProp = [
+export const onSelect: SchemaProp = [
   // A call opens on a press, to show what it holds; it never closes on one, for its page is where the press goes.
   {
     $if: {
@@ -1069,7 +1069,7 @@ const MAIN_AFTER_DOCKING = [
  * twice. If the row is the page the main view shows, the main view then goes elsewhere
  * (`MAIN_AFTER_DOCKING`). The press that began the drag is what allows it.
  */
-const onRowDrag: SchemaProp = {
+export const onRowDrag: SchemaProp = {
   $if: {
     condition: { $: `(${ROW_PAGE}) != ''` },
     then: {

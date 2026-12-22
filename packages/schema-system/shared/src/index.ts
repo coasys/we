@@ -351,6 +351,7 @@ export {
   type BundleDisplay,
   bundleFormatVersionFor,
   bundleNameSources,
+  bundleNamespace,
   bundleTypeIri,
   type BundleFormatVersion,
   bundlePieceId,

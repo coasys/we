@@ -320,7 +320,8 @@ function showChoice(show: string): SchemaNode {
             At the size's own height the border took it to 34px, the tallest thing in the header — so
             choosing somebody made the header 2px taller and moved the whole board down with it.
           */
-          height: 'calc(var(--we-component-height-sm) + var(--we-theme-control-height-offset, 0px) - 2px)',
+          height:
+            'calc(var(--we-component-height-sm) + var(--we-theme-control-height-offset, 0px) - 2 * var(--we-border-width))',
           gap: '0',
           label,
           variant: {

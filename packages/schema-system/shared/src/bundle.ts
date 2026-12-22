@@ -47,6 +47,12 @@ import {
 } from '@we/backend-shared';
 
 import { assetProblems, type BundleAssets } from './assets';
+
+/**
+ * The namespace a bundle's own record types, workflows and operations are named under — what a second
+ * bundle names explicitly to share the first's types rather than bring its own of the same names.
+ */
+export { bundleNamespace };
 import type { Authorship } from './authorship';
 import type { NameSources } from './contracts/recordTypes';
 import { type SpaceStarter, STARTER_KEYS } from './spaceStarter';

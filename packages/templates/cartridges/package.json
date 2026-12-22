@@ -23,7 +23,8 @@
     "@we/calendar": "workspace:*",
     "@we/schema-shared": "workspace:*",
     "@we/template-fixtures": "workspace:*",
-    "@we/template-kit": "workspace:*"
+    "@we/template-kit": "workspace:*",
+    "@we/template-shell": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "^26.6.6",

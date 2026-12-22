@@ -1722,8 +1722,10 @@ describe('dataset lifecycle through the real stores', () => {
     try {
       // The registry: every built-in bundle in the bundle's own words, whatever it holds.
       const list = stores.spaces.socialDna();
-      expect(list.map((entry) => entry.id)).toEqual(['coasys', 'project-management']);
-      const [kit, pm] = list;
+      expect(list.map((entry) => entry.id)).toEqual(['coasys', 'coasys-next', 'project-management']);
+      const [kit, next, pm] = list;
+      // Coasys redesigned sits beside Coasys as it is, holding the same record types.
+      expect(next).toMatchObject({ name: 'Discussions (new)' });
       expect(kit).toMatchObject({ name: 'Discussions', icon: 'tree-structure' });
       expect(kit.description).toContain('conversations');
       expect(kit.includes).toBe(
