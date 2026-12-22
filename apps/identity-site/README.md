@@ -7,9 +7,9 @@ The static site behind the Coasys identity domain. It serves these routes:
 - `/restore`: puts an existing identity's master key back in this browser from its 12 words. **Phone only.**
 - `/link`: on a computer, links this browser to the person's identity with a QR code.
 - `/d`: on the phone, scans that code and approves the link. The code's own address.
-- `/browsers`: on the phone, lists the linked browsers and removes them.
+- `/browsers`: on the phone, "Your devices": the person's hosts and browsers by name, with Remove, and the address of each host.
 - `/o`: hands an offer link to the `coasys://link` handler of the Coasys app. It does nothing else.
-- `/`: on a phone, "Create an identity" and "Restore an identity". On a phone that holds an identity, linking a computer and the linked browsers. On a computer, the first screen below.
+- `/`: on a phone, "Create an identity" and "Restore an identity". On a phone that holds an identity, linking a computer and "Your devices". On a computer, the first screen below.
 
 ## Phone and computer
 
@@ -26,7 +26,7 @@ The site has no backend. It talks to the identity store, the identity services (
 
 ## Keys
 
-1. **A device key lives in an executor or in a linked browser.** An executor is the desktop app, the phone app or a host. A linked browser has a key of its own on this origin (`src/browserKey.ts`): a WebCrypto key that cannot be exported. An app's page never gets one.
+1. **A device key lives in an executor or in a linked browser.** An executor is the desktop app, the phone app or a host. A linked browser has a key of its own on this origin (`src/browserKey.ts`): a WebCrypto key that cannot be exported. The page with the master key has one too, only to read the private record (below). An app's page never gets one.
 2. **The master key lives on the person's own devices:** the desktop app, the phone app and this site. Whether a copy may be held anywhere else is a product decision that may change, so no code or text here rules it out. Here it is sealed in the browser (`src/masterVault.ts`) as the derived `{index, secret}` only, never the 16-byte entropy. The words are shown once, at creation; a restore asks for them again. It signs key-log events and web sign-ins.
 
 ## Linking a computer (`/link`, `/d`, `/browsers`)
@@ -43,22 +43,36 @@ The QR code commits to a value that only the claim reveals, and the match code c
 
 From then on `/connect` on the computer signs web sign-ins with that key. It ends when the phone removes it (`/browsers`, a `revoke` in the key log), when the person presses Unlink on `/link`, or after 30 days without a signature.
 
-**Hosts.** A linked computer signs in only to a host that already knows the person, because a new host needs an `add` by the master key: the page then says to sign in there on the phone first. It does not learn the person's hosts from the phone: the app names the host, or the person types it once and this browser fills it in the next time (`src/lastHost.ts`). The phone shows its own last host when a link is done.
-
-**The list.** The key log marks a browser's key (`kind: "browser"`) and holds no names. `/browsers` lists the marked keys, with the names of those this phone linked (a note in `localStorage`), and every other key apart.
+**Hosts.** A linked computer signs in only to a host that already knows the person, because a new host needs an `add` by the master key: the page then says to sign in there on the phone first. It learns the person's hosts from the private record.
 
 **How long a link lasts.** As long as the browser is used. Each signature starts 30 days again: a host's session lasts an hour, and each renewal is a signature here. After 30 days without one, the page erases the key and asks to link again. The key log has no expiry, so the entry stays until the phone removes it.
 
 The way in is "Link this computer" on the computer's first screen, and "Link a computer" on `/` of a phone that holds an identity.
 
+## The person's hosts (the private record)
+
+The key log says which keys an identity has, but not what they are called or where they are. That is in the private record: a list sealed to the identity's device keys, which the store keeps and cannot open (`SiteRecord` of `@coasys/identity-wasm`).
+
+- **Who writes:** only the page with the master key (`PhoneRecord` in `src/record.ts`). It has a device key of its own, because the record is sealed to device keys. `/create` makes that key and the record. `/restore` opens the record with the words and seals it to the new browser.
+- **Who reads:** that page, and every linked browser (`readAsLinked`).
+- **What is saved when:** a host's name (`host.info`) and address, right after its key is in the log; a browser's name, when it is linked. A removal seals the record again without the removed key.
+- **When a save fails:** nothing else fails with it. The name waits in IndexedDB (`pending`), and the next `/connect`, `/d` or `/browsers` finishes it. `sync()` is that one step: own key, waiting names, a new seal when the log's keys changed. A write that another device overtook is read and written again.
+- **What the page keeps:** `marks`, so that an older record or key log than the one it saw is refused, and the public recovery key of the words.
+
+**The sign-in window.** When the app names a host, that host is used. Otherwise `/connect` shows the person's hosts, the last one used in this browser first (`src/usedHosts.ts`), and "Use another address". An empty list says what to do next: on the phone, enter an address; on a computer, use the phone.
+
+**Hosts from before the record.** They have a key in the log and no name. If exactly one is without a name, the next sign-in to it from the phone names it. Nothing at a host says which key of the log is its own, so with several the person enters each address on `/browsers`.
+
+**A record without the words' key.** An identity that was made before the record has no recovery key in it until the person enters the 12 words once more on `/restore`. Until then a lost phone loses the list, and `/browsers` says so.
+
 ## A new identity (`/create`, `src/screens/create.ts`)
 
-Words, then three of them back, then an email check (`POST {identityServices}/api/vouch/email/start` and `/verify`, which answer a token), then the key log is published with the token (`vouch`, with event #0), then the master key is sealed. A failed publish leaves nothing sealed, and the page offers to try again. `/restore` (`src/screens/restore.ts`) turns the words into the identity, reads its key log from the store, checks that the words are the current master and seals it.
+Words, then three of them back, then an email check (`POST {identityServices}/api/vouch/email/start` and `/verify`, which answer a token), then the key log is published with the token (`vouch`, with event #0), then the master key is sealed. A failed publish leaves nothing sealed, and the page offers to try again. The private record comes last and may fail: the identity stands without it. `/restore` (`src/screens/restore.ts`) turns the words into the identity, reads its key log from the store, checks that the words are the current master and seals it.
 
 ## What `/connect` does
 
 1. The app opens `/connect`, the page posts `{type: 'ready'}`, and the app posts `connect` (`app`, `origin`, `capabilities`, `state`, `codeChallenge`). The page checks `event.origin` against this build's list of apps (`apps` in `config/<env>.json`, origin to name) and shows the listed name and the exact origin on every screen.
-2. The page shows the consent line (the listed name, the origin, what the app asks for) and one "Connect" button, with a field for the host's address when the app names none. It asks the signer only after the click.
+2. The page shows the consent line (the listed name, the origin, what the app asks for) and one "Connect" button, with the person's hosts to pick from when the app names none (above). It asks the signer only after the click.
    Where the browser has IntersectionObserver v2 (Chromium), the page asks the signer only while no page covers it, and otherwise answers `denied`. A browser without it (Firefox, Safari) cannot tell, so the page goes on there and the consent line says that it could not check.
 3. The signer (`masterSigner` in `src/webSigner.ts`, or `browserSigner` in `src/browserSigner.ts` on a linked browser) signs a `client: web` login statement with its key (`signWebLogin`, or `statementBytes` and the browser's own signature: the page's origin, the app id and the capabilities; the builders are in `src/session.ts`), takes it to the host and returns the one-time code. The page posts `connected` (or `denied`, with a reason) to the app's exact origin, and the app redeems the code with its PKCE verifier.
    - **First time on a host**: the host answers `not-known`. With the master key, the site then adds a device key the host makes (`src/hostJoin.ts`: `host.info`, `host.join`, `host.joinStatus`; `openNodeOffer`, `checkClaim`, `signAdd`, and an append to the store with a `signStoreRequest` header), and signs in again.
@@ -79,6 +93,8 @@ There is no sign-out message: the page keeps no session.
 | `src/webSigner.ts`, `src/hostJoin.ts`                                                                                                     | The master-key signer, and the first-time device add on a host.                                                 |
 | `src/browserKey.ts`, `src/browserSigner.ts`                                                                                               | A linked browser's key and its state, and the signer that uses it.                                              |
 | `src/link.ts`, `src/approveLink.ts`, `src/browsers.ts`                                                                                    | The computer's side of a link, the phone's side, and the list with Remove.                                      |
+| `src/record.ts`, `src/slot.ts`                                                                                                            | The private record: the phone's reads and writes, a linked browser's read, and what is kept in between.         |
+| `src/hosts.ts`, `src/usedHosts.ts`                                                                                                        | The list the sign-in window offers, saving a host after a sign-in, and the order of use.                        |
 | `src/linkCode.ts`                                                                                                                         | The device string and the match code of one QR code.                                                            |
 | `src/camera.ts`                                                                                                                           | Reading a QR code from the camera.                                                                              |
 | `src/request.ts`                                                                                                                          | `SiteRequest`: the popup's request, from `@coasys/connect`, plus the `host` field it does not declare yet.      |
@@ -112,7 +128,7 @@ pnpm --filter @we/identity-site test        # vitest: unit tests and the build c
 pnpm --filter @we/identity-site test:e2e    # builds dist-e2e and runs Playwright in Chromium, Firefox and WebKit
 ```
 
-The unit tests of `/connect` (`src/frame.test.ts`) run it over two fake windows with a fake signer; the `/create` and `/restore` tests (`src/screens/screens.test.ts`) run the real wasm over a fake store; the browser tests (`e2e/frame.spec.ts`) load the built pages from the site and the embedding app from another origin. `e2e/link.spec.ts` links a computer from a phone against a real identity store and host: set `AD4M_IDENTITY_STORE` and `AD4M_EXECUTOR` to the binaries of an ad4m build, or it is skipped.
+The unit tests of `/connect` (`src/frame.test.ts`) run it over two fake windows with a fake signer; the `/create` and `/restore` tests (`src/screens/screens.test.ts`) run the real wasm over a fake store; the browser tests (`e2e/frame.spec.ts`) load the built pages from the site and the embedding app from another origin. `e2e/link.spec.ts` links a computer from a phone against a real identity store and host, and `e2e/hosts.spec.ts` follows the list of hosts from a new identity to a removed computer: set `AD4M_IDENTITY_STORE` and `AD4M_EXECUTOR` to the binaries of an ad4m build, or they are skipped.
 
 `COASYS_ENV` is `production`, `staging` (default), `development` or `e2e`. `COASYS_STORE_KEY` is the identity store's head key as a `did:key`; it is deployment data and is required except for `e2e`. The `build` script fills in a placeholder only when the variable is not set at all, so the workspace's `pnpm build` runs; that `dist/` is never deployed. The deploy workflow runs `vite build` itself and passes the real key, and a build with an empty key is refused.
 
@@ -136,4 +152,4 @@ Push a tag `site-vX.Y.Z`. The workflow builds in a container pinned by digest, d
 
 ## Dependencies
 
-`@coasys/identity-portal` supplies the theme and the screens' look (`workspace:*`; each page imports `@coasys/identity-portal/style` before `src/page.css`). The popup's message types come from `@coasys/connect`; the pinned version's `ConnectRequest` has no `host` field, which the page reads, so `src/request.ts` adds it until `@coasys/connect` declares it. `qrcode-generator` draws QR codes and `qr` (MIT or Apache-2.0, no dependencies, exact version) reads them from the camera: iOS Safari has no `BarcodeDetector`. `@coasys/identity-wasm` and `@coasys/connect` are pinned in the root `pnpm.overrides` with `@coasys/ad4m`, and `scripts/bump-ad4m.mjs` moves the three together. The pages call the master-key and browser-link functions of the wasm (`newMaster`, `createLog`, `currentMaster`, `signWebLogin`, the device-add functions, `BrowserLink`, `CodeChain`, `signRevoke`): the pin must be a build that exports them.
+`@coasys/identity-portal` supplies the theme and the screens' look (`workspace:*`; each page imports `@coasys/identity-portal/style` before `src/page.css`). The popup's message types come from `@coasys/connect`; the pinned version's `ConnectRequest` has no `host` field, which the page reads, so `src/request.ts` adds it until `@coasys/connect` declares it. `qrcode-generator` draws QR codes and `qr` (MIT or Apache-2.0, no dependencies, exact version) reads them from the camera: iOS Safari has no `BarcodeDetector`. `@coasys/identity-wasm` and `@coasys/connect` are pinned in the root `pnpm.overrides` with `@coasys/ad4m`, and `scripts/bump-ad4m.mjs` moves the three together. The pages call the master-key and browser-link functions of the wasm (`newMaster`, `createLog`, `currentMaster`, `signWebLogin`, the device-add functions, `BrowserLink`, `CodeChain`, `signRevoke`, `SiteRecord`, `OwnKeyLink`): the pin must be a build that exports them.
