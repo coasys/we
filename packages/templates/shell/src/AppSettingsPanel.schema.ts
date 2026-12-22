@@ -176,7 +176,12 @@ const youCard: SchemaNode = coverCard({
             },
             {
               type: 'we-button',
-              props: { variant: 'outline', size: 'sm', onClick: goTo('account') },
+              // Straight into the form, as the profile page's Edit profile opens it, not the page then a second press.
+              props: {
+                variant: 'outline',
+                size: 'sm',
+                onClick: { $invoke: 'navigation.navigate', args: ['/account', { query: { edit: 'profile' } }] },
+              },
               children: [{ type: 'we-icon', props: { name: 'pencil-simple' } }, 'Edit'],
             },
           ],
