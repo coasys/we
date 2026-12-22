@@ -72,6 +72,11 @@ export interface WorkflowDraftView extends WorkflowEditorView {
   problems: string[];
   /** Why the last change was not made; empty when it was. */
   refused: string;
+  /**
+   * Every move the draft makes, from its lanes, its rule and its exceptions — what saving it writes
+   * — each with the two steps' names as a person reads them, for drawing it as a diagram.
+   */
+  moves: { id: string; from: string; to: string; fromLabel: string; toLabel: string }[];
 }
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
@@ -330,5 +335,12 @@ export function workflowDraftView(options: {
       ...validateWorkflowDefinition(definition, capabilities),
     ],
     refused: edit.refused,
+    moves: definition.transitions.map((t) => ({
+      id: `${t.from}>${t.to}`,
+      from: t.from,
+      to: t.to,
+      fromLabel: stateLabelOf(t.from),
+      toLabel: stateLabelOf(t.to),
+    })),
   };
 }

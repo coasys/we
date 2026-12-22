@@ -112,6 +112,16 @@ describe('the draft, drawn', () => {
     expect(view.problems).toEqual(['There is already a workflow called "Design review".']);
   });
 
+  it('lists every move saving it writes, for a diagram', () => {
+    const edit = opened();
+    const view = workflowDraftView({ edit })!;
+    const written = workflowDefinition({ edit })!.transitions;
+    expect(view.moves.map((m) => [m.from, m.to])).toEqual(written.map((t) => [t.from, t.to]));
+    expect(view.moves.length).toBeGreaterThan(0);
+    expect(view.moves[0]).toMatchObject({ id: `${written[0].from}>${written[0].to}` });
+    expect(view.moves[0].fromLabel).toBeTruthy();
+  });
+
   it('gives every lane and step an id, so drawn rows keep their place', () => {
     const view = workflowDraftView({ edit: run(opened(), { op: 'addBranch', from: 'start', label: 'Side' }) })!;
     expect(view.lanes.map((l) => (l as unknown as { id: string }).id)).toEqual(['lane:0', 'lane:1']);

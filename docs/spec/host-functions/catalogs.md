@@ -350,9 +350,9 @@ Answers `{ draft, saved, refused } \| null`. For example, `workflowDraftApply({ 
 
 ### workflowDraftView
 
-The workflow being written, drawn as `workflows.details` draws a saved one — lanes of steps, each step with what entering it takes in words, the moves nothing else covers — with every lane and step carrying an `id` by its place, so a list drawn with `$each` keeps every row while one changes, renaming one included. `isNew` says it was never saved; `dirty` that it differs from what was (always, for a new one), for a guard on leaving; `problems` what a backend would refuse, as sentences, saving being refused while there are any; `refused` why the last change was not made. Null when `edit` is not an edit.
+The workflow being written, drawn as `workflows.details` draws a saved one — lanes of steps, each step with what entering it takes in words, the moves nothing else covers — with every lane and step carrying an `id` by its place, so a list drawn with `$each` keeps every row while one changes, renaming one included. `isNew` says it was never saved; `dirty` that it differs from what was (always, for a new one), for a guard on leaving; `problems` what a backend would refuse, as sentences, saving being refused while there are any; `refused` why the last change was not made; `moves` every move saving it writes (`{ id, from, to, fromLabel, toLabel }`), for drawing it as a diagram. Null when `edit` is not an edit.
 
-Answers `{ name, label, hint, entities, rule, fits, lanes, exceptions, steps, isNew, dirty, problems, refused } \| null`. For example, `workflowDraftView({ edit: local.workflowEdit, workflows: workflows.list, capabilities: workflows.capabilities, labels: vocabulary.involvementKinds }).lanes`.
+Answers `{ name, label, hint, entities, rule, fits, lanes, exceptions, steps, moves, isNew, dirty, problems, refused } \| null`. For example, `workflowDraftView({ edit: local.workflowEdit, workflows: workflows.list, capabilities: workflows.capabilities, labels: vocabulary.involvementKinds }).lanes`.
 
 | Option | Type | Optional | What it is |
 | --- | --- | --- | --- |
