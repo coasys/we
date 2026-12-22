@@ -10,7 +10,7 @@
  *   pressed opens in a pane under the map;
  * - otherwise (the panel expanded, a page): the cards themselves, and the pane beside the map.
  *
- * Which app's shapes and flows it draws is `bundle`: one installed app's (`weApp.bundles.installed`),
+ * Which app's shapes and flows it draws is `bundle`: one of the apps the space was set up for,
  * the space's own (`space`: what no app brings), or every one (`all`). A shape or flow that links to
  * one outside the app on screen still draws that one, as a locked reference.
  *
@@ -22,8 +22,13 @@ import type { SchemaNode, SchemaProp } from '@we/schema-shared';
 import { chooseTemplate, SPACE_TEMPLATE_CHOICES } from './designChoices.ts';
 import { OTHER_APP_CLASS_NAMES } from './vocabularyMap.ts';
 
-/** The installed apps, and the flows a space runs. */
-const BUNDLES = 'weApp.bundles.installed';
+/** The bundles the space was set up for, by id (`Space.bundles`); empty in a space from before they were kept. */
+const SET_UP_FOR = '(spaceSettings.currentSpace.bundles ?? [])';
+/**
+ * The apps the space was set up for, of those installed here, and the flows a space runs. A space from
+ * before that was kept is told by what it holds: an app any of whose record types or flows it has.
+ */
+const BUNDLES = `weApp.bundles.installed.filter(b, count(${SET_UP_FOR}) > 0 ? b.id in ${SET_UP_FOR} : (b.shapes.exists(s, s in recordTypes.creatable.map(k, k.value)) || b.flows.exists(f, !!find(workflows.list, { name: f }))))`;
 const FLOW_DEFINITIONS = 'workflows.list.filter(f, !f.archived)';
 const CAN_EDIT_FLOWS = 'workflows.workflowsAvailable && spaceSettings.canAdministerCurrentSpace';
 

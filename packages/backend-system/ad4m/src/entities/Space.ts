@@ -123,6 +123,10 @@ export class Space extends WeNode {
   @Property({ through: 'we://placed_views' })
   placedViews?: unknown;
 
+  /** The apps and kits the space was set up for, by bundle id. Empty means not recorded. */
+  @Property({ through: 'we://bundles' })
+  bundles?: unknown;
+
   /**
    * Which candidate models a new collection here starts out interpreting — a call, a channel, the
    * space's own collection — as a list of entity names.

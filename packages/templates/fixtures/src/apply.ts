@@ -129,6 +129,7 @@ export async function applyFixture(deps: ApplyDeps, fixture: Fixture): Promise<A
       defaultTemplateId: fixture.templateId,
       ...(fixture.themeId || fixture.theme ? { defaultThemeId: fixture.themeId ?? fixture.theme!.id } : {}),
       ...(fixture.space.enabledViews ? { enabledViews: fixture.space.enabledViews } : {}),
+      ...(fixture.space.bundles ? { bundles: fixture.space.bundles } : {}),
       ...(fixture.space.enabledModules ? { enabledModules: fixture.space.enabledModules } : {}),
       ...(fixture.space.calendars ? { calendars: fixture.space.calendars } : {}),
     },

@@ -108,7 +108,12 @@ export function toFixture(cartridge: Cartridge): Fixture {
   return {
     id: cartridge.id,
     templateId: cartridge.spaceTemplate.id,
-    space: { ...cartridge.sample.space, enabledViews: cartridge.views.map((section) => section.id) },
+    // Set up for the cartridge's own bundle, as a space started in it is.
+    space: {
+      bundles: [cartridge.id],
+      ...cartridge.sample.space,
+      enabledViews: cartridge.views.map((section) => section.id),
+    },
     agents: cartridge.sample.agents,
     signalTypes: cartridge.sample.signalTypes,
     content: [],

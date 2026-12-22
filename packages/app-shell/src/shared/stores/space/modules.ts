@@ -894,6 +894,17 @@ export function createSpaceModules(deps: SpaceModulesDeps) {
   }
 
   /**
+   * Record that a space was set up for an app or kit, by dataset id: what its Social DNA lists as its
+   * own (`Space.bundles`). Once each; host code only, at set-up.
+   */
+  async function noteBundle(bundleId: string, spaceUuid: string) {
+    const ds = targetDataset(spaceUuid);
+    const space = ds ? await spaces.spaceRecord(ds) : undefined;
+    if (!ds || !space) return;
+    await runCore('noteSpaceBundle', { space: space.id, bundle: bundleId }, ds.handle);
+  }
+
+  /**
    * What everybody opens a space to, by dataset id: the template and theme it opens in, and the
    * sections it shows, in order — each left as it is when not given. Any other section is switched
    * off rather than removed, so whoever runs the space can switch it back on in its settings.
@@ -1007,6 +1018,7 @@ export function createSpaceModules(deps: SpaceModulesDeps) {
     | 'setModuleVisible'
     | 'setViewEnabled'
     | 'enableModules'
+    | 'noteBundle'
     | 'setSpaceLook'
     | 'setViewVisible'
     | 'reorderViews'
@@ -1033,6 +1045,7 @@ export function createSpaceModules(deps: SpaceModulesDeps) {
     setModuleVisible,
     setViewEnabled,
     enableModules,
+    noteBundle,
     setSpaceLook,
     setViewVisible,
     reorderViews,

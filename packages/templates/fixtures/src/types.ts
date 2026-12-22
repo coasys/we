@@ -187,6 +187,8 @@ export interface Fixture {
     coverImage?: string;
     /** The sections the community has on, in order — `Space.enabledViews`. Absent means the default. */
     enabledViews?: string[];
+    /** The apps and kits the space was set up for, by bundle id — `Space.bundles`. Absent means not recorded. */
+    bundles?: string[];
     /** The modules the community has on — `Space.enabledModules`. Absent means the default. */
     enabledModules?: string[];
     /**

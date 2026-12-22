@@ -981,6 +981,7 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     reorderViews: WIRING,
     // Setting a space up for an app: its modules turned on, and what everybody opens the space to.
     enableModules: WIRING,
+    noteBundle: WIRING,
     setSpaceLook: WIRING,
 
     // ── agent: this agent's own preferences, private to them ──
