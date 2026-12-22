@@ -39,13 +39,17 @@ A computer without the master key gets a key of its own from the phone that hold
 4. The person types that code on the phone: one try, within 3 minutes. The master key then signs the `add`. A wrong code, a late one or Cancel deletes the offer.
 5. The computer replays the key log, finds its key there and saves it.
 
+The QR code commits to a value that only the claim reveals, and the match code covers it, so nobody who swaps the QR code can search for an offer that gives the same code (`src/linkCode.ts`).
+
 From then on `/connect` on the computer signs web sign-ins with that key. It ends when the phone removes it (`/browsers`, a `revoke` in the key log), when the person presses Unlink on `/link`, or after 30 days without a signature.
 
 **Hosts.** A linked computer signs in only to a host that already knows the person, because a new host needs an `add` by the master key: the page then says to sign in there on the phone first. It does not learn the person's hosts from the phone: the app names the host, or the person types it once and this browser fills it in the next time (`src/lastHost.ts`). The phone shows its own last host when a link is done.
 
-**The list.** The key log holds no names and does not mark a browser's key. `/browsers` names the browsers that this phone linked, from a note in `localStorage`, and lists every other key apart.
+**The list.** The key log marks a browser's key (`kind: "browser"`) and holds no names. `/browsers` lists the marked keys, with the names of those this phone linked (a note in `localStorage`), and every other key apart.
 
-To enter from another page: link to `/link` on a computer, and to `/d` and `/browsers` on the phone.
+**How long a link lasts.** As long as the browser is used. Each signature starts 30 days again: a host's session lasts an hour, and each renewal is a signature here. After 30 days without one, the page erases the key and asks to link again. The key log has no expiry, so the entry stays until the phone removes it.
+
+The way in is "Link this computer" on the computer's first screen, and "Link a computer" on `/` of a phone that holds an identity.
 
 ## A new identity (`/create`, `src/screens/create.ts`)
 
@@ -95,7 +99,7 @@ There is no sign-out message: the page keeps no session.
 A fresh checkout cannot build the site after `pnpm install` alone: the packages it imports, such as `@we/themes`, have no `dist` yet. Build them first, then the site:
 
 ```sh
-pnpm --filter "@we/identity-site^..." --filter @coasys/identity-portal build   # what the site depends on
+pnpm --filter "@we/identity-site^..." build   # what the site depends on
 COASYS_STORE_KEY=did:key:... pnpm --filter @we/identity-site build
 ```
 
