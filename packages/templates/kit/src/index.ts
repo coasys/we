@@ -203,6 +203,19 @@ export {
   kindGlyph,
   withKindStyles,
 } from './we/kindColour.ts';
+export {
+  contentAll,
+  contentKindLabel,
+  contentKindOf,
+  contentLevels,
+  contentMeta,
+  contentQueries,
+  contentRoots,
+  contentRow,
+  contentTitle,
+  contentUnder,
+} from './we/contentTree.ts';
+export type { ContentTreeOptions } from './we/contentTree.ts';
 export type { ProfilePageOptions } from './we/profile.ts';
 export { marketplaceList } from './we/marketplaceList.ts';
 export type { MarketplaceListOptions } from './we/marketplaceList.ts';
