@@ -15,7 +15,8 @@
  *
  * ## The pane beside the form
  *
- * The whole time the dialog is open, a pane beside the form says what is included: the start's
+ * Shut until asked for: a start card's See what's inside, or Browse the library, opens a pane beside
+ * the form (and widens the dialog for it), which its close button shuts again. It says what is included: the start's
  * template and theme, then for the start and each kit switched on, its record types, its flows with
  * their steps, and its views (each entry's `contents`). Its search field is the library's: typing, or
  * Browse the library for more, turns the pane to the library, searched by name: the examples, the
@@ -667,6 +668,30 @@ function startCover(c: string): SchemaNode {
   };
 }
 
+/**
+ * Opens the pane on what is in a start. Inside the card, so pressing it picks the card too (the card's
+ * own press runs as well): the pane then says what that start brings.
+ */
+const seeInside: SchemaNode = {
+  type: 'we-button',
+  props: {
+    variant: 'bare',
+    gap: '150',
+    ax: 'start',
+    ay: 'center',
+    color: 'accent-text',
+    fontSize: '100',
+    alignSelf: 'start',
+    mt: '150',
+    onClick: [
+      { $setLocal: 'paneOpen', value: true },
+      { $setLocal: 'browsing', value: false },
+      { $setLocal: 'librarySearch', value: '' },
+    ],
+  },
+  children: [{ type: 'we-icon', props: { name: 'eye', size: 'xs' } }, 'See what’s inside'],
+};
+
 /** One "starts as" choice as a card: its cover, name, line and what it brings. */
 function startCard(options: {
   key: string;
@@ -674,6 +699,8 @@ function startCard(options: {
   description: string;
   counts: string;
   cover: SchemaNode;
+  /** Whether it has a "See what's inside": not the card for nothing at all. */
+  inside?: boolean;
 }): SchemaNode {
   const chosen = `${START} == ${options.key}`;
   return {
@@ -712,6 +739,7 @@ function startCard(options: {
           text([{ $: options.name }], { fontWeight: 'medium', truncate: true }),
           text([{ $: options.description }], { fontSize: '100', color: 'text-muted', lines: 2 }),
           text([{ $: options.counts }], { fontSize: '100', color: 'text-faint', mt: '150', truncate: true }),
+          ...(options.inside === false ? [] : [seeInside]),
         ],
       },
       {
@@ -743,7 +771,10 @@ const browseButton: SchemaNode = {
     color: 'accent-text',
     fontSize: '150',
     alignSelf: 'start',
-    onClick: { $setLocal: 'browsing', value: true },
+    onClick: [
+      { $setLocal: 'browsing', value: true },
+      { $setLocal: 'paneOpen', value: true },
+    ],
   },
   children: [{ type: 'we-icon', props: { name: 'book-open', size: 'xs' } }, 'Browse the library for more'],
 };
@@ -780,6 +811,7 @@ const startsAs: SchemaNode = {
           name: "'Nothing to begin with'",
           description: "'No template, records or rules: add views, record types and flows as you need them.'",
           counts: "'Nothing yet'",
+          inside: false,
           cover: {
             type: 'Column',
             props: {
@@ -1039,7 +1071,7 @@ const commonsShelf: SchemaNode = {
 // ── The pane beside the form ─────────────────────────────────────────────────────────────────
 
 /*
-  Beside the form, the whole time: what the space will have, and the library. "What's included" reads
+  Beside the form, once opened: what the space will have, and the library. "What's included" reads
   what the start and each kit ticked under Also add bring (their `contents`), so the choice can be
   made on what is in it rather than on a name. Typing in the search, or Browse the library, turns the
   pane to the library; Back to what's included turns it back and keeps what was picked.
@@ -1240,7 +1272,8 @@ const includedGroup: SchemaNode = {
         },
         then: {
           type: 'Column',
-          props: { gap: '0' },
+          // Each kit its own card, so two ticked read as two things rather than one long list.
+          props: { gap: '0', r: '500', bg: 'surface', border: '1px solid border', pt: '250', px: '300', pb: '200' },
           children: [
             {
               type: 'Row',
@@ -1280,20 +1313,35 @@ const includedGroup: SchemaNode = {
 };
 
 /** The pane's small heading, with a word at its end. */
-const paneHeading = (label: string, end: string): SchemaNode => ({
+const paneHeading = (label: string, end: string, closable = false): SchemaNode => ({
   type: 'Row',
-  props: { gap: '200', ay: 'baseline', mt: '100' },
+  props: { gap: '200', ay: closable ? 'center' : 'baseline', mt: '100' },
   children: [
     text([label], { variant: 'overline', flex: '1' }),
     text([{ $: end }], { fontSize: '100', color: 'text-muted', flexShrink: '0' }),
+    ...(closable ? [closePane] : []),
   ],
 });
+
+/** Shuts the pane: the form alone again, at its own width. */
+const closePane: SchemaNode = {
+  type: 'we-button',
+  props: {
+    variant: 'ghost',
+    size: 'xs',
+    square: true,
+    label: 'Close what’s included',
+    color: 'text-muted',
+    onClick: { $setLocal: 'paneOpen', value: false },
+  },
+  children: [{ type: 'we-icon', props: { name: 'x' } }],
+};
 
 const whatsIncluded: SchemaNode = {
   type: 'Column',
   props: { gap: '400' },
   children: [
-    paneHeading('What’s included', `count(${STARTS}) > 0 ? 'in ' + first(${STARTS}).name : ''`),
+    paneHeading('What’s included', `count(${STARTS}) > 0 ? 'in ' + first(${STARTS}).name : ''`, true),
     {
       type: '$if',
       props: {
@@ -1531,10 +1579,10 @@ export const createSpaceDialog: SchemaNode = {
     bg: 'page',
     border: '1px solid border',
     shadow: 'xl',
-    // The form's width and the pane's beside it.
-    maxWidth: 'min(1192px, calc(100dvw - 48px))',
+    // The form's width, and the pane's beside it while it is open. As tall as what it holds, up to the
+    // window: the form and the pane scroll on their own past that.
+    maxWidth: { $: "local.paneOpen ? 'min(1192px, calc(100dvw - 48px))' : 'min(760px, calc(100dvw - 48px))'" },
     maxHeight: 'calc(100dvh - 80px)',
-    height: 'calc(100dvh - 80px)',
   },
   $localState: {
     name: { type: 'string', initial: '', validate: [{ rule: 'required', message: 'Name is required' }] },
@@ -1588,6 +1636,8 @@ export const createSpaceDialog: SchemaNode = {
     createError: { type: 'string', initial: '' },
     moreOpen: { type: 'boolean', initial: false },
     browsing: { type: 'boolean', initial: false },
+    /** Whether the pane beside the form is open: shut until somebody asks what is inside, or browses. */
+    paneOpen: { type: 'boolean', initial: false },
     librarySearch: { type: 'string', initial: '' },
     submitting: { type: 'boolean', initial: false },
     ...guard.localState,
@@ -1615,8 +1665,8 @@ export const createSpaceDialog: SchemaNode = {
     },
     {
       type: 'Row',
-      props: { gap: '0', ay: 'stretch', flex: '1', minHeight: '0', height: '100%' },
-      children: [form, pane],
+      props: { gap: '0', ay: 'stretch', flex: '1', minHeight: '0' },
+      children: [form, { type: '$if', props: { condition: { $: 'local.paneOpen' }, then: pane } }],
     },
     footer,
     guard.node,

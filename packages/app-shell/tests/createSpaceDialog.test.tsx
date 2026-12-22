@@ -317,6 +317,13 @@ describe('the pane beside the form', () => {
 
   it('says what the start and each kit switched on bring, and switches a kit picked in the library on', async () => {
     const { container, createSpace } = renderDialog();
+    // The pane is shut until asked for: the library opens it, and Back turns it to what is included.
+    expect(pane(container)).toBeFalsy();
+    browse(container);
+    fire(
+      [...container.querySelectorAll('we-button')].find((el) => el.textContent?.includes('Back to what'))!,
+      'click',
+    );
     // Starting as nothing: the kit switched on by default, its record types and its flow.
     expect(included(container)).toContain('projects note');
     expect(included(container)).toContain('projects flow');
