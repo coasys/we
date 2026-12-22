@@ -97,7 +97,9 @@ export function parseHostAddress(input: string): ParsedAddress {
   } catch {
     return { problem: 'not-an-address' };
   }
-  if (!url.hostname || url.username || url.password) return { problem: 'not-an-address' };
+  // 253 characters is the longest name DNS allows. A longer one is never a real host, and it can hide
+  // its registrable domain behind a trusted-looking start.
+  if (!url.hostname || url.hostname.length > 253 || url.username || url.password) return { problem: 'not-an-address' };
   let secure: boolean;
   if (url.protocol === 'https:' || url.protocol === 'wss:') secure = true;
   else if (url.protocol === 'http:' || url.protocol === 'ws:') secure = false;
@@ -202,6 +204,13 @@ export function readDirectoryHost(value: unknown, index: string): DirectoryHost 
     aiModels: (Array.isArray(raw.aiModels) ? raw.aiModels : []).flatMap((m) => (typeof m === 'string' && m ? [m] : [])),
     rates,
   };
+}
+
+/** The line under a listed host's name: where it is, what it costs, and that only a private network reaches it. */
+export function hostDetail(host: Pick<DirectoryHost, 'location' | 'price' | 'privateNetwork'>): string {
+  return [host.location, host.price, host.privateNetwork ? 'Private network only' : '']
+    .filter((p) => p !== '')
+    .join(' · ');
 }
 
 /** The index's own hosts first, then named hosts by name, then the ones with no name by address. */

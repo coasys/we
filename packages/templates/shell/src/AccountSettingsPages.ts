@@ -36,6 +36,176 @@ import {
 import { profileEditor } from './Profile.schema.ts';
 import { mcpServer } from './RuntimeSettings.schema.ts';
 
+/**
+ * The hosting index's hosts, to pick one instead of typing its address. Nothing is read until the
+ * person asks; when the index does not answer, one line says so and the address field below stays.
+ */
+const hostPicker: SchemaNode = {
+  type: 'Column',
+  props: { gap: 'related' },
+  children: [
+    // The one deliberate fixed entry: a notice, not a host (no button, nothing fills the address).
+    // It goes when the Coasys platform lists itself in the hosting index.
+    {
+      type: 'Row',
+      props: { gap: 'related', ay: 'center', p: '300', bg: 'surface', r: 'surface', border: '1px solid border' },
+      children: [
+        {
+          type: 'Column',
+          props: { flex: '1', minWidth: '0' },
+          children: [
+            { type: 'we-text', children: ['Coasys cloud'] },
+            {
+              type: 'we-text',
+              props: { variant: 'footnote', color: 'text-muted' },
+              children: ['Hosting run by Coasys.'],
+            },
+          ],
+        },
+        { type: 'we-badge', props: { tone: 'neutral', size: 'sm' }, children: ['Coming soon'] },
+      ],
+    },
+    {
+      type: '$if',
+      props: {
+        condition: { $: "weApp.devices.hostDirectory.state == 'idle'" },
+        then: {
+          type: 'Row',
+          children: [
+            {
+              type: 'we-button',
+              props: { variant: 'soft', size: 'sm', onClick: { $invoke: 'weApp.devices.findHosts' } },
+              children: ['Find a host'],
+            },
+          ],
+        },
+      },
+    },
+    {
+      type: '$if',
+      props: {
+        condition: { $: "weApp.devices.hostDirectory.state == 'loading'" },
+        then: {
+          type: 'Row',
+          props: { gap: 'related', ay: 'center' },
+          children: [
+            { type: 'we-animated-icon', props: { name: 'spinner', size: 'sm' } },
+            { type: 'we-text', props: { color: 'text-muted' }, children: ['Looking for hosts…'] },
+          ],
+        },
+      },
+    },
+    {
+      type: '$if',
+      props: {
+        condition: { $: "weApp.devices.hostDirectory.state == 'offline'" },
+        then: {
+          type: 'Row',
+          props: { gap: 'related', ay: 'center', wrap: true },
+          children: [
+            {
+              type: 'we-text',
+              props: { color: 'text-muted' },
+              children: ["Can't reach the host list. Type an address instead."],
+            },
+            {
+              type: 'we-button',
+              props: { variant: 'ghost', size: 'sm', onClick: { $invoke: 'weApp.devices.findHosts' } },
+              children: ['Try again'],
+            },
+          ],
+        },
+      },
+    },
+    {
+      type: '$if',
+      props: {
+        condition: {
+          $: "weApp.devices.hostDirectory.state == 'listed' && weApp.devices.hostDirectory.hosts.length == 0",
+        },
+        then: {
+          type: 'Row',
+          props: { gap: 'related', ay: 'center', wrap: true },
+          children: [
+            { type: 'we-text', props: { color: 'text-muted' }, children: ['No hosts are listed yet.'] },
+            {
+              type: 'we-button',
+              props: { variant: 'ghost', size: 'sm', onClick: { $invoke: 'weApp.devices.findHosts' } },
+              children: ['Try again'],
+            },
+          ],
+        },
+      },
+    },
+    {
+      type: '$if',
+      props: {
+        condition: {
+          $: "weApp.devices.hostDirectory.state == 'listed' && weApp.devices.hostDirectory.hosts.length > 0",
+        },
+        then: {
+          type: 'Column',
+          props: { bg: 'surface', r: 'surface', border: '1px solid border', overflow: 'hidden' },
+          children: [
+            {
+              type: '$each',
+              props: { items: { $: 'weApp.devices.hostDirectory.hosts' }, as: 'listed' },
+              children: [
+                {
+                  type: 'Row',
+                  props: { gap: 'related', ay: 'center', p: '300' },
+                  children: [
+                    {
+                      type: 'Column',
+                      props: { flex: '1', minWidth: '0' },
+                      children: [
+                        {
+                          type: 'we-text',
+                          props: { overflowWrap: 'anywhere' },
+                          children: [{ $: 'listed.label' }],
+                        },
+                        // A host picks its own name, so its address always shows, wrapped and never cut:
+                        // a cut address could show a trusted start and hide the real domain.
+                        {
+                          type: 'we-text',
+                          props: { variant: 'footnote', color: 'text-muted', overflowWrap: 'anywhere' },
+                          children: [{ $: 'listed.address' }],
+                        },
+                        {
+                          type: '$if',
+                          props: {
+                            condition: { $: "listed.detail != ''" },
+                            then: {
+                              type: 'we-text',
+                              props: { variant: 'footnote', color: 'text-muted', truncate: true },
+                              children: [{ $: 'listed.detail' }],
+                            },
+                          },
+                        },
+                      ],
+                    },
+                    {
+                      type: 'we-button',
+                      props: {
+                        variant: 'soft',
+                        size: 'sm',
+                        loading: { $: 'weApp.keys.busy' },
+                        disabled: { $: 'weApp.keys.busy' },
+                        onClick: { $invoke: 'weApp.devices.addCloudDevice', args: [{ $: 'listed.address' }] },
+                      },
+                      children: ['Add'],
+                    },
+                  ],
+                },
+              ],
+            },
+          ],
+        },
+      },
+    },
+  ],
+};
+
 /** A capability of the identity backend, as `comingSoon` reads it. */
 const can = (name: string) => ({ $: `weApp.session.identityCapabilities.${name}` });
 
@@ -436,21 +606,21 @@ export const devicesPage: SchemaNode = {
     comingSoon({
       available: { $: 'weApp.devices.canAddCloudDevice' },
       icon: 'cloud',
-      title: 'Add a cloud device',
-      description:
-        'Keep a copy of your identity on Coasys cloud, or on a host you name. Leave the address empty for Coasys cloud.',
-      preview: [actions('Add a cloud device')],
+      title: 'Add a hosted device',
+      description: 'Keep a copy of your identity on a host you pick or name.',
+      preview: [actions('Add a hosted device')],
       children: [
         {
           type: 'Column',
           props: { gap: 'related' },
           $localState: { cloudAddress: { type: 'string', initial: '' } },
           children: [
+            hostPicker,
             {
               type: 'we-input',
               props: {
                 label: 'Host address',
-                placeholder: 'Empty for Coasys cloud',
+                placeholder: 'host.example.com',
                 value: { $: 'local.cloudAddress' },
                 onInput: { $setLocal: 'cloudAddress', value: { $: 'event.detail' } },
               },
@@ -463,10 +633,10 @@ export const devicesPage: SchemaNode = {
                   props: {
                     size: 'sm',
                     loading: { $: 'weApp.keys.busy' },
-                    disabled: { $: 'weApp.keys.busy' },
+                    disabled: { $: "weApp.keys.busy || trim(local.cloudAddress) == ''" },
                     onClick: { $invoke: 'weApp.devices.addCloudDevice', args: [{ $: 'local.cloudAddress' }] },
                   },
-                  children: ['Add a cloud device'],
+                  children: ['Add a hosted device'],
                 },
               ],
             },

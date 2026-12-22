@@ -942,6 +942,7 @@ export const storeEntries: StoreEntry[] = [
       deviceNoun: { type: 'string' },
       canManage: { type: 'boolean' },
       canAddCloudDevice: { type: 'boolean' },
+      hostDirectory: { type: 'object', properties: ['state', 'hosts'] },
       canShowCode: { type: 'boolean' },
       canAskMaster: { type: 'boolean' },
       canRotateMaster: { type: 'boolean' },
@@ -971,6 +972,7 @@ export const storeEntries: StoreEntry[] = [
       'addDevice',
       'addBot',
       'addCloudDevice',
+      'findHosts',
       'scanDevice',
       'showCode',
       'takeMaster',
@@ -2666,7 +2668,9 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       deviceNoun:
         "'phone' | 'computer' — what this device is, for the sentences about it: 'This ' + weApp.devices.deviceNoun + ' does not keep your master key'",
       canAddCloudDevice:
-        'boolean — a cloud device can be added: canManage, and the backend can sign in to a host. Gate the Add a cloud device card on this',
+        'boolean — a cloud device can be added: canManage, and the backend can sign in to a host. Gate the Add a hosted device card on this',
+      hostDirectory:
+        "{ state, hosts } — the hosting index's hosts, for picking one in Add a hosted device instead of typing its address. `state` is 'idle' (not asked yet: show a 'Find a host' button that calls findHosts, because findHosts runs only on a press), 'loading', 'listed' (with no hosts: say 'No hosts are listed yet.' and offer findHosts as 'Try again') or 'offline' (the index does not answer: say so in one line, offer 'Try again' and keep the address field). A row shows `address` under `label`, because a host picks its own name. `hosts` is { address, label, detail }[], in the start screen's order, and nothing the index does not list; `detail` is location, price and a private-network note on one line, and `address` is what addCloudDevice takes",
       canManage:
         'boolean — Link a device (scanDevice, addDevice, addBot), Rename, Unlink, Revoke and answering requests can be offered: this computer keeps the master key of the identity',
       canShowCode: 'boolean — "Show code" can be offered: this computer can join an identity and speaks for none yet',
@@ -2725,7 +2729,9 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       addBot:
         '(): "Add a bot" — addDevice for a bot: it claims the offer link itself, and its key joins the key log marked as a bot. Resolves with the outcome',
       addCloudDevice:
-        '(address?): adds a cloud device: Coasys cloud, or the host at `address` when one is typed. The backend asks for an invite code where the host wants one, shows the match code, and signs the new device into the key log. Resolves with the outcome; the list is read again',
+        '(address?): adds a cloud device: the host at `address`, or Coasys cloud when it is empty (the Settings card sends no empty address on the beta: its add button waits for one; the empty path stays here until the custody follow-up removes it). The backend asks for an invite code where the host wants one, shows the match code, and signs the new device into the key log. Resolves with the outcome; the list is read again',
+      findHosts:
+        '(): "Find a host" / "Try again" — reads the hosting index\'s list into hostDirectory. Runs only on a press. Does nothing while a read runs',
       scanDevice:
         '(): "Enter link" — adds a device by the link it shows: the person pastes it, both show a match code, and the confirmation names the device and may let it keep the master key',
       showCode:

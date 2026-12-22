@@ -18,6 +18,34 @@ person holds the master key. `addCloudDevice(address?)` opens the identity windo
 leaves the person's devices. The custody README ("Cloud devices and hosts") says what the service
 does on the way.
 
+### Picking a host from the index
+
+The card lists the hosts of the hosting index (`coasys/adam-executor-index`), and only those: a host
+the index does not list is not shown, Coasys cloud included, which appears when it lists itself.
+It lists them so a person picks one instead of typing an address.
+`deviceStore.hostDirectory` holds the list and `findHosts()` reads it, nothing before the person
+presses "Find a host". It reads through `readHostDirectory` (`shared/connect/hostDirectory.ts`), the
+reader the start screen uses, so the list has one reader and one order. The card marks no host as run by Coasys:
+adam-executor-index serves no such field, and a host picks its own name. Each row (`address`,
+`label`, `detail`) has
+an Add button that calls `addCloudDevice(address)`. `hostDirectory.state` is `idle`, `loading`,
+`listed` or `offline`. When the index does not answer the card says so in one line and offers Try
+again; the address field and its button stay. When the index answers with no hosts, the card says
+"No hosts are listed yet." (the start screen's words) and offers Try again. A row shows the host's
+address under its name, wrapped and never cut. `parseHostAddress` refuses a host name longer than
+the 253 characters DNS allows.
+
+A fixed notice row, "Coasys cloud — Coming soon — Hosting run by Coasys.", sits at the top of the
+picker in every state. It is static schema in the template, not a host: it has no button and fills
+nothing. It is the one deliberate fixed entry and goes when the Coasys platform lists itself in the
+index.
+
+On the beta there is no Coasys cloud to reach, so the Settings card needs an address: its add button
+is disabled while the trimmed address is empty. The "Look at a host" card (`CloudSettingsPages.ts`)
+does the same with its View usage button. The empty-address path (`addCloudDevice('')` means
+Coasys cloud, resolved by the executor's custody) stays in the store until the custody follow-up
+removes it; only the UI stops sending it.
+
 ## Where Coasys cloud is
 
 One value: `DEFAULT_CLOUD_URL` in `ad4m-custody/src/cloud.rs` (ad4m repo), replaced by `WE_COASYS_CLOUD_URL`.
