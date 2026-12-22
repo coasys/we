@@ -129,7 +129,7 @@ import { derivePayoutView } from '../../src/shared/stores/runtime/hostingPayout'
 import { meteredRateRows } from '../../src/shared/stores/runtime/hostingRates';
 import { describeTransfer, reviewTransfer } from '../../src/shared/stores/runtime/hostingTransfer';
 import { hostingUserRows, hostingUsersSummary } from '../../src/shared/stores/runtime/hostingUsersView';
-import { hostingWalletView } from '../../src/shared/stores/runtime/hostingWalletView';
+import { type HostingReadStatus, hostingWalletView } from '../../src/shared/stores/runtime/hostingWalletView';
 
 export interface Scenario {
   /** The schema to mount, exactly as the app would render it. */
@@ -3733,6 +3733,15 @@ const signInScenario = (
 /** WE's sign-in screen — see `signInScenario`. */
 const signInScreen = (): Scenario => signInScenario(bootScreen, { active: false, name: 'WE', mark: '' });
 
+/** WE's sign-in screen after a sign-in that failed for a reason that is not the password. */
+const signInFailed = (): Scenario => {
+  const scenario = signInScreen();
+  const session = scenario.stores?.sessionStore as Record<string, unknown>;
+  session.loginError =
+    'Could not sign in. This does not mean your password is wrong. Reason: RPC error 503: WebSocket connection closed';
+  return scenario;
+};
+
 /** The Coasys sign-in screen as its bundle carries it, in Glow, with Coasys's own mark. */
 const coasysSignIn = (): Scenario => {
   const glow = BUNDLE_LAB_THEMES.find((t) => t.label === 'coasys-glow')?.theme ?? {};
@@ -5801,6 +5810,7 @@ const hostingSettings = (
       joined ? HOSTING_FIXTURE_HISTORY : null,
       fixtureUsers,
       LEDGER_UNIT,
+      { balance: 'ok', history: 'ok' },
     ),
     get hostingPayoutAddress() {
       return payoutAddress();
@@ -5924,9 +5934,17 @@ const HOST_REACH: Record<HostReach, object> = {
   },
 };
 
+interface HostModeOptions {
+  payout?: boolean;
+  reach?: HostReach;
+  free?: boolean;
+  /** Where the wallet reads stand; anything but 'ok' has answered nothing yet, as right after a start. */
+  wallet?: HostingReadStatus;
+}
+
 const hostMode = (
   path: '/' | '/users' | '/prices' | '/wallet' | '/node' | '/stop',
-  { payout = true, reach, free = false }: { payout?: boolean; reach?: HostReach; free?: boolean } = {},
+  { payout = true, reach, free = false, wallet = 'ok' }: HostModeOptions = {},
 ): Scenario => {
   const base = hostingSettings('dashboard', { free });
   const source = base.stores!.runtimeStore as Record<string, unknown>;
@@ -5938,6 +5956,7 @@ const hostMode = (
       document.body.setAttribute(`data-hosting-${name}`, JSON.stringify(args));
   const runtimeStore = Object.create(Object.getPrototypeOf(source), Object.getOwnPropertyDescriptors(source));
   if (reach) Object.defineProperty(runtimeStore, 'hostingReachability', { value: HOST_REACH[reach] });
+  const walletRead = wallet === 'ok';
   Object.assign(runtimeStore, {
     hostMode: true,
     hostFree: free,
@@ -5951,12 +5970,21 @@ const hostMode = (
       free,
       rates,
       reachable: true,
-      earnings,
-      balance: { amount: '12.50', unit: null, readable: '12.50 HF' },
+      earnings: walletRead ? earnings : null,
+      balance: walletRead ? { amount: '12.50', unit: null, readable: '12.50 HF' } : null,
+      balanceStatus: wallet,
       unit: LEDGER_UNIT,
       now: HOST_MODE_NOW,
       usersRead: true,
     }),
+    ...(walletRead
+      ? {}
+      : {
+          hostingWalletView: hostingWalletView(null, null, HOST_MODE_USERS, LEDGER_UNIT, {
+            balance: wallet,
+            history: wallet,
+          }),
+        }),
     hostingPayoutSupported: payout,
     hostingPayout: derivePayoutView({
       supported: payout,
@@ -6048,11 +6076,11 @@ const hostModeApp = (
   rail: 'coasys' | 'we',
   path: '/' | '/users' | '/prices' | '/wallet' | '/node' | '/stop',
   scale?: number,
-  { payout = true, reach, free }: { payout?: boolean; reach?: HostReach; free?: boolean } = {},
+  { payout = true, reach, free, wallet }: HostModeOptions = {},
 ): Scenario => {
   const windowWidth = scale ?? 1280;
   const narrow = windowWidth < 640;
-  const inner = hostMode(path, { payout, reach, free });
+  const inner = hostMode(path, { payout, reach, free, wallet });
   const view = ((inner.node.children![0] as SchemaNode).children as SchemaNode[])[0];
   const railNode =
     rail === 'coasys' ? (coasysBundle.app.children[0].props.then.children[0] as unknown as SchemaNode) : sidebar;
@@ -6632,6 +6660,10 @@ export const scenarios: Record<string, (scale?: number) => Scenario> = {
   'host-mode-app:prices': (scale) => hostModeApp('coasys', '/prices', scale),
   'host-mode-app:wallet': (scale) => hostModeApp('coasys', '/wallet', scale),
   'host-mode-app:wallet-no-payout': (scale) => hostModeApp('coasys', '/wallet', scale, { payout: false }),
+  'host-mode-app:dashboard-wallet-loading': (scale) => hostModeApp('coasys', '/', scale, { wallet: 'idle' }),
+  'host-mode-app:wallet-loading': (scale) => hostModeApp('coasys', '/wallet', scale, { payout: false, wallet: 'idle' }),
+  'host-mode-app:wallet-failed': (scale) =>
+    hostModeApp('coasys', '/wallet', scale, { payout: false, wallet: 'failed' }),
   'host-mode-app:node': (scale) => hostModeApp('coasys', '/node', scale),
   'host-mode-app:stop': (scale) => hostModeApp('coasys', '/stop', scale),
   'host-mode-app:node-no-address': (scale) => hostModeApp('coasys', '/node', scale, { reach: 'none' }),
@@ -6680,6 +6712,7 @@ export const scenarios: Record<string, (scale?: number) => Scenario> = {
   'coasys:lockup': coasysLockup,
   'signIn:coasys': coasysSignIn,
   'signIn:we': signInScreen,
+  'signIn:failed': signInFailed,
   'spaceGate:join': () => spaceGateScenario('join'),
   'spaceGate:initialize': () => spaceGateScenario('initialize'),
   'spaceGate:coasys': () =>

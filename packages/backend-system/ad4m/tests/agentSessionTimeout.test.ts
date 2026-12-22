@@ -7,7 +7,7 @@
  * "Incorrect password" about a password that had been accepted.
  */
 import { RpcError } from '@coasys/ad4m';
-import { isAgentExists, isSessionTimeout } from '@we/backend-shared';
+import { isAgentExists, isCredentialsRefused, isSessionTimeout } from '@we/backend-shared';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { createAd4mAgentSession } from '../src/lifecycleAdapter';
@@ -98,11 +98,29 @@ describe('AD4M agent session — unlock that outlasts the RPC timeout', () => {
     await expect(unlocking).resolves.toBeUndefined();
   });
 
-  it('rethrows a refusal as it came, without waiting', async () => {
-    const refusal = new RpcError(500, 'aead::Error');
-    const { client } = fakeClient(() => Promise.reject(refusal));
+  it("answers the executor's wrong passphrase with a CredentialsRefusedError, without waiting", async () => {
+    // `wallet.rs` words, sent as a 500 like any internal fault.
+    const { client } = fakeClient(() => Promise.reject(new RpcError(500, 'wrong passphrase or corrupt keystore')));
 
-    await expect(createAd4mAgentSession(client).signIn({ kind: 'password', password: 'wrong' })).rejects.toBe(refusal);
+    const err = await createAd4mAgentSession(client)
+      .signIn({ kind: 'password', password: 'wrong' })
+      .catch((e: unknown) => e);
+    expect(isCredentialsRefused(err)).toBe(true);
+  });
+
+  it.each([
+    ['a dropped connection', new RpcError(503, 'WebSocket connection closed')],
+    ['a poisoned agent service', new RpcError(500, 'Agent service unavailable')],
+    ['an agent that is not ready', new RpcError(500, 'Agent not initialized')],
+    ['a keystore of a format it cannot read', new RpcError(500, 'unsupported keystore format: version 3, KDF x')],
+  ])('rethrows %s as it came, never as refused credentials', async (_what, failure) => {
+    const { client } = fakeClient(() => Promise.reject(failure));
+
+    const err = await createAd4mAgentSession(client)
+      .signIn({ kind: 'password', password: 'right' })
+      .catch((e: unknown) => e);
+    expect(err).toBe(failure);
+    expect(isCredentialsRefused(err)).toBe(false);
   });
 });
 

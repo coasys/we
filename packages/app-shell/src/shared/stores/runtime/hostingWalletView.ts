@@ -11,6 +11,9 @@ import type { HostingHistory, HostingLedgerEntry, HostingUser, HostingWallet } f
 import { historyScope, readEntries, type ReadEntry, shortKey } from './hostingEarnings';
 import { formatAmount, formatLocalDate } from './hostingLedgerFormat';
 
+/** Where a read of the node stands: not answered yet, answered, or its latest attempt failed. */
+export type HostingReadStatus = 'idle' | 'ok' | 'failed';
+
 export interface HostingWalletEntry {
   /** Stable within the page, for opening one row's details. */
   key: string;
@@ -34,8 +37,10 @@ export interface HostingWalletEntry {
 }
 
 export interface HostingWalletView {
-  /** `1,020.00 HF`, or `` when the ledger gave no amount. */
+  /** `1,020.00 HF`, or `` when the ledger gave no amount. Stays the last known one while a re-read is out or failed. */
   balance: string;
+  /** The balance read: only on 'ok' does an empty `balance` mean there is none. */
+  balanceStatus: HostingReadStatus;
   /** `Proposed balance: 5.00 HF`, or `` when the ledger names none. */
   proposed: string;
   /** `Fees owed: 0.10 HF`, or `` when the ledger names none. */
@@ -47,6 +52,8 @@ export interface HostingWalletView {
   entries: HostingWalletEntry[];
   /** The history was read at least once: only then does an empty `entries` mean no transactions. */
   historyRead: boolean;
+  /** The history read, as `balanceStatus`. */
+  historyStatus: HostingReadStatus;
   /** Says the totals cover the loaded history page only. */
   scope: string;
 }
@@ -95,6 +102,7 @@ export function hostingWalletView(
   history: HostingHistory | null,
   users: HostingUser[],
   unit: string,
+  status: { balance: HostingReadStatus; history: HostingReadStatus },
 ): HostingWalletView {
   const byWallet = new Map<string, HostingUser>();
   for (const u of users) if (u.walletAddress) byWallet.set(u.walletAddress, u);
@@ -149,6 +157,7 @@ export function hostingWalletView(
   const balanceUnit = balance?.unit ?? unit;
   return {
     balance: balance?.amount != null ? formatAmount(balance.amount, balanceUnit) : '',
+    balanceStatus: status.balance,
     // `proposed` and `feesOwed` are read in the ledger's own unit (the adapter keeps only HF
     // amounts for them) — the balance's unit may be a different index and must not label them.
     proposed: balance?.proposed != null ? `Proposed balance: ${formatAmount(balance.proposed, unit)}` : '',
@@ -158,6 +167,7 @@ export function hostingWalletView(
     outgoing: { total: formatAmount(outSum, unit), count: outCount },
     entries,
     historyRead: history != null,
+    historyStatus: status.history,
     scope: history ? historyScope(history) : 'No wallet history loaded yet.',
   };
 }
