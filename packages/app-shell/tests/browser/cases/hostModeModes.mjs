@@ -75,6 +75,18 @@ export async function check(ctx, width) {
       // Open the rail as a pointer does, and measure the marker mid-animation and fully open: it
       // keeps one line per text, as the other rows do, so its height does not change.
       const heights = [];
+      // The marker's face sits at the same x as the rows' icons, closed, opening and open.
+      const faceOffset = () =>
+        evaluate(() => {
+          const icons = [...document.querySelectorAll('we-icon')];
+          const mark = icons.find((i) => ['coins', 'hand-heart'].includes(i.getAttribute('name') ?? i.name));
+          const dash = icons.find((i) => (i.getAttribute('name') ?? i.name) === 'gauge');
+          if (!mark || !dash) return null;
+          const m = mark.getBoundingClientRect();
+          const d = dash.getBoundingClientRect();
+          return Math.round(m.left + m.width / 2 - (d.left + d.width / 2));
+        });
+      const offsets = [await faceOffset()];
       const markerHeight = () =>
         evaluate(() => {
           const label = [...document.querySelectorAll('we-text')].find((t) => /hosting$/.test(t.textContent.trim()));
@@ -90,10 +102,14 @@ export async function check(ctx, width) {
       });
       await evaluate(() => new Promise((resolve) => setTimeout(resolve, 60)));
       heights.push(await markerHeight());
+      offsets.push(await faceOffset());
       await screenshot(`${want.shot}-opening`);
       await evaluate(() => new Promise((resolve) => setTimeout(resolve, 600)));
       heights.push(await markerHeight());
       await screenshot(`${want.shot}-open`);
+      offsets.push(await faceOffset());
+      if (offsets.some((o) => o === null || Math.abs(o) > 1))
+        problems.push(`${scenario}: mode marker face off the icon column (closed, opening, open: ${offsets})`);
       if (heights.some((h) => h <= 0))
         problems.push(`${scenario}: mode marker label not found while open (${heights})`);
       else if (heights[0] !== heights[1])
