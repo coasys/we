@@ -58,6 +58,18 @@ export const glowNextTheme: BundleTheme = {
         variants: {
           ...((glowComponents.button as { variants?: Record<string, unknown> }).variants ?? {}),
           scrim: { height: '28px', iconSize: '17px' },
+          // The mock's chip: a filter, quiet until it is the one on, which is the words' colour.
+          outline: {
+            height: '30px',
+            padding: '0 13px',
+            gap: '6px',
+            fontSize: '150',
+            fontWeight: 500,
+            borderWidth: '1px',
+            border: 'border',
+            text: 'textMuted',
+            selected: { fill: 'text', text: 'page', border: 'text' },
+          },
         },
       },
     },

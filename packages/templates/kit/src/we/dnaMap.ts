@@ -78,13 +78,17 @@ export function dnaSeedOptions(bundle: string): Record<string, SchemaProp> {
   };
 }
 
-/** The line each kind of edge is drawn with: its colour role, whether it is dashed, and what it says. */
+/**
+ * The line each kind of edge is drawn with, and what it says. A flow's lines are its own colour and
+ * heavier, since they are what moves; the rest are the border's ink, told apart by their pattern:
+ * a shape's link dashed, a template's drawing dotted.
+ */
 const EDGES = [
-  { type: 'applies', label: 'moves it', color: 'warning-text', dashed: false },
-  { type: 'changes', label: 'changes', color: 'warning-text', dashed: true },
-  { type: 'refers', label: 'links to', color: 'success-text', dashed: false },
-  { type: 'renders', label: 'draws it', color: 'accent-text', dashed: false },
-];
+  { type: 'applies', label: 'moves it', color: 'warning-text', pattern: 'solid', width: 2, opacity: 0.85 },
+  { type: 'changes', label: 'changes', color: 'warning-text', pattern: 'dashed', width: 2, opacity: 0.85 },
+  { type: 'refers', label: 'links to', color: 'border-strong', pattern: 'dashed', width: 1.4, opacity: 1 },
+  { type: 'renders', label: 'draws it', color: 'border-strong', pattern: 'dotted', width: 1.4, opacity: 1 },
+] as const;
 
 const COLUMNS = [
   { id: 'flows', label: 'Flows' },
@@ -92,22 +96,45 @@ const COLUMNS = [
   { id: 'templates', label: 'Templates' },
 ];
 
-/** The cards' borders, by kind: the same colours as the lines that leave them. */
-const KIND_BORDERS = [
-  { when: { type: 'dna-flow' }, style: { borderColor: 'warning-text' } },
-  { when: { type: 'dna-model' }, style: { borderColor: 'success-text' } },
-  { when: { type: 'dna-template' }, style: { borderColor: 'accent-text' } },
-  { when: { type: 'dna-add' }, style: { borderColor: 'border', borderStyle: 'dashed' } },
-  { when: { 'data.builtIn': true }, style: { borderColor: 'border' } },
+/**
+ * Each card in the border's quiet ring, its glyph in its kind's colour: a flow the colour of its
+ * lines, a shape the accent's, a template the cyan. One built in, which nothing here made, is faint.
+ */
+const KIND_GLYPHS = [
+  { style: { borderColor: 'border', borderWidth: 1 } },
+  { when: { type: 'dna-flow' }, style: { iconColor: 'warning-text' } },
+  { when: { type: 'dna-model' }, style: { iconColor: 'accent-text' } },
+  { when: { type: 'dna-template' }, style: { iconColor: 'cyan' } },
+  { when: { 'data.builtIn': true }, style: { iconColor: 'text-faint' } },
 ];
 
+/** "New flow", "New shape": a dashed pill with a plus, under its column, as quiet as the map behind it. */
+const ADD_PILL = {
+  when: { type: 'dna-add' },
+  style: {
+    shape: 'chip',
+    size: 14,
+    lead: 'icon',
+    icon: 'plus',
+    borderStyle: 'dashed',
+    labelSize: 11.5,
+    labelColor: 'text-faint',
+  },
+};
+
 const EDGE_STYLE = [
+  { style: { curve: 'bezier', arrow: 'none', scaleWithZoom: false } },
   ...EDGES.map((edge) => ({
     when: { type: edge.type },
-    style: { color: edge.color, ...(edge.dashed ? { dashed: true } : {}) },
+    style: {
+      color: edge.color,
+      width: edge.width,
+      opacity: edge.opacity,
+      ...(edge.pattern === 'dashed' ? { dashed: true } : edge.pattern === 'dotted' ? { dotted: true } : {}),
+    },
   })),
   // A line from one app to another, last so it keeps its kind's colour and only gets heavier.
-  { when: { 'data.across': true }, style: { width: 4 } },
+  { when: { 'data.across': true }, style: { width: 3 } },
 ];
 
 function onPress(opts: DnaMapOptions): SchemaProp[] {
@@ -130,7 +157,11 @@ function onPress(opts: DnaMapOptions): SchemaProp[] {
 const graphProps = (opts: DnaMapOptions): Record<string, SchemaProp> => ({
   seeds: { source: 'social-dna', options: dnaSeedOptions(opts.bundle) },
   edgeStyle: EDGE_STYLE,
-  controls: ['zoom-in', 'zoom-out', 'fit'],
+  controls: ['zoom-out', 'zoom-in', 'fit'],
+  controlsBar: true,
+  // The map's own ground: the sunken well behind it, under a grid of the border's dots.
+  bg: 'transparent',
+  backdrop: { pattern: 'dots', gap: 18, size: 1, color: 'color-mix(in srgb, var(--we-role-border) 70%, transparent)' },
   // `pan-zoom` last: it claims a press on the background, which `select` needs to clear the selection.
   behaviours: ['select', 'pan-zoom'],
   onNodeClick: onPress(opts),
@@ -146,7 +177,10 @@ const cardsGraph = (opts: DnaMapOptions): SchemaNode => ({
   props: {
     ...graphProps(opts),
     // Far enough out that the three columns fit across an expanded panel; a long column scrolls.
-    layout: { type: 'bands', options: { bands: COLUMNS, anchor: 'models', direction: 'columns', minZoom: 0.7 } },
+    layout: {
+      type: 'bands',
+      options: { bands: COLUMNS, anchor: 'models', direction: 'columns', follow: true, minZoom: 0.7 },
+    },
     nodeStyle: [
       {
         style: {
@@ -154,12 +188,12 @@ const cardsGraph = (opts: DnaMapOptions): SchemaNode => ({
           width: { from: 'data.width' },
           height: { from: 'data.height' },
           color: 'surface',
-          borderWidth: 2,
           content: 'definition',
           contentMinZoom: 0.3,
         },
       },
-      ...KIND_BORDERS,
+      ...KIND_GLYPHS,
+      ADD_PILL,
     ],
   },
 });
@@ -169,14 +203,21 @@ const marksGraph = (opts: DnaMapOptions): SchemaNode => ({
   type: 'GraphView',
   props: {
     ...graphProps(opts),
+    // Framed close, so a docked panel's map is drawn at its own size rather than shrunk to clear a margin.
+    fitMargin: 12,
     layout: {
       type: 'bands',
       options: {
         bands: COLUMNS,
         anchor: 'models',
         direction: 'columns',
-        nodeSize: { width: 96, height: 68 },
-        bandGap: 24,
+        // A 34px round glyph and its name under it, 77px from the next down a column, the columns'
+        // middles 135px apart, each named over it with no box: drawn at its own size in a docked panel.
+        nodeSize: { width: 84, height: 52 },
+        gap: 25,
+        bandGap: 51,
+        captions: 'heads',
+        follow: true,
         minZoom: 0.5,
       },
     },
@@ -184,36 +225,44 @@ const marksGraph = (opts: DnaMapOptions): SchemaNode => ({
       {
         style: {
           shape: 'circle',
-          size: 34,
+          // A radius: a 34px mark.
+          size: 17,
           color: 'surface',
-          borderWidth: 1.5,
           icon: { from: 'data.icon' },
-          labelSize: 11,
+          labelSize: 11.5,
           labelColor: 'text-muted',
           // A name read at the size it is written, however far the map is zoomed out to fit.
           scaleLabelWithZoom: false,
         },
       },
       { when: { type: 'dna-flow' }, style: { icon: 'flow-arrow' } },
-      { when: { type: 'dna-template' }, style: { icon: 'layout' } },
-      { when: { type: 'dna-add' }, style: { icon: 'plus' } },
-      ...KIND_BORDERS,
+      { when: { type: 'dna-template' }, style: { icon: 'squares-four' } },
+      ...KIND_GLYPHS,
+      ADD_PILL,
     ],
   },
 });
 
-/** What it says each kind of line means, under the map. */
+/** What each kind of line means, in the map's lower corner, in the ink every line shares at rest. */
 const legend: SchemaNode = {
   type: 'Row',
-  props: { gap: 'group', wrap: true, ay: 'center' },
+  props: {
+    position: 'absolute',
+    left: '350',
+    bottom: '300',
+    height: '500',
+    gap: '350',
+    ay: 'center',
+    pointerEvents: 'none',
+  },
   children: EDGES.filter((edge) => edge.type !== 'changes').map((edge): SchemaNode => ({
     type: 'Row',
     props: { gap: '150', ay: 'center' },
     children: [
-      { type: 'Row', props: { width: '20px', borderTop: `200 ${edge.dashed ? 'dashed' : 'solid'} ${edge.color}` } },
+      { type: 'Row', props: { width: '450', borderTop: `200 ${edge.pattern} border-strong` } },
       {
         type: 'we-text',
-        props: { fontSize: '100', color: 'text-muted', whiteSpace: 'nowrap' },
+        props: { fontSize: '50', color: 'text-faint', whiteSpace: 'nowrap' },
         children: [edge.label],
       },
     ],
@@ -433,7 +482,6 @@ export function dnaMap(opts: DnaMapOptions): SchemaNode {
           else: { type: 'Row', props: STAGE, children: stage },
         },
       },
-      legend,
     ],
   };
 }
@@ -448,7 +496,10 @@ function stageOf(opts: DnaMapOptions): SchemaNode[] {
         flex: '1',
         minWidth: '0',
         minHeight: '0',
-        r: 'surface',
+        position: 'relative',
+        // A well a step into the panel, its corners a little tighter than the panel's own.
+        r: 'calc(var(--we-theme-surface-radius, var(--we-radius-400)) * 0.6)',
+        bg: 'surface-sunken',
         border: '1px solid border',
         overflow: 'hidden',
       },
@@ -469,6 +520,7 @@ function stageOf(opts: DnaMapOptions): SchemaNode[] {
             },
           },
         },
+        legend,
       ],
     },
     pane(opts),
@@ -485,7 +537,9 @@ export function dnaAppFilter(bundle: string, picked?: string): SchemaNode {
     type: 'we-button',
     props: {
       size: 'sm',
-      variant: { $: `${selected} ? 'solid' : 'outline'` },
+      // A filter chip: on while its app is the one shown, in the theme's look for a toggle that is on.
+      variant: 'outline',
+      pressed: { $: selected },
       r: 'pill',
       gap: '150',
       // A card picked under another app may not be drawn under this one, so its pane closes.
