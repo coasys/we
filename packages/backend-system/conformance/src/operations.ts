@@ -3020,6 +3020,31 @@ const CORE_CASES: OperationCase[] = [
     ],
   },
   {
+    id: 'core-make-space-board-landmark',
+    note: 'core.makeSpaceBoard with a landmark makes a board named by that landmark, beside the space’s own board',
+    operations: CORE_OPERATIONS,
+    dataset: [
+      { entity: 'Space', id: 'urn:example:space', fields: { name: 'Ours' } },
+      { entity: 'CollectionBlock', id: 'urn:example:root', fields: { kind: 'space', title: 'Ours' } },
+      { entity: 'CollectionBlock', id: 'urn:example:board', fields: { kind: 'board', title: 'Everything' } },
+      { entity: 'SpaceLandmark', id: 'urn:example:landmark', fields: { name: 'board', node: 'urn:example:board' } },
+    ],
+    operation: 'makeSpaceBoard',
+    args: {
+      space: 'urn:example:space',
+      root: 'urn:example:root',
+      title: 'Delivery',
+      states: ['identified', 'done'],
+      landmark: 'flow:Delivery',
+    },
+    invocationId: '00000000-0000-4000-8000-000000000103',
+    invokedAt: AT,
+    observe: [
+      { entity: 'CollectionBlock', fields: ['kind', 'title', 'slug'], relations: ['children', 'gathers'] },
+      { entity: 'SpaceLandmark', fields: ['name'], relations: ['node'] },
+    ],
+  },
+  {
     id: 'core-make-space-board-existing',
     note: 'core.makeSpaceBoard answers the board the space’s board landmark names, and makes nothing, when there is one',
     operations: CORE_OPERATIONS,

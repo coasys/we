@@ -700,8 +700,8 @@ An app installed at runtime brings its own, which this list does not show.
   Returns: a value, read in onSuccess as result
   Writes: adds to CollectionBlock.children; creates a CollectionBlock; edits a CollectionBlock (may write many records in one call)
 
-- ops.core.makeSpaceBoard — The space’s own board — its board landmark — made when the space has none: gathering from the space collection, or from the space where it has none, and named the space’s board landmark. Answers the board either way.
-  Params: space: string (required) — The Space record’s id.; root: string — The space collection’s id, where the space has one.; title: string — What the board is called; "Everything" when omitted.; states: list (required) — The slugs to make a column for, in order.
+- ops.core.makeSpaceBoard — The space’s own board — its board landmark — made when the space has none: gathering from the space collection, or from the space where it has none, and named the space’s board landmark. Answers the board either way. A board of the space’s under another landmark (one per flow, say) is found or made the same way.
+  Params: space: string (required) — The Space record’s id.; root: string — The space collection’s id, where the space has one.; title: string — What the board is called; "Everything" when omitted.; states: list (required) — The slugs to make a column for, in order.; landmark: string — The landmark naming the board; "board", the space’s own, when omitted. A flow’s board is "flow:" and its name.
   Returns: a value, read in onSuccess as result
   Writes: adds to CollectionBlock.children; creates a CollectionBlock; adds to Space.landmarks; creates a SpaceLandmark (may write many records in one call)
 
