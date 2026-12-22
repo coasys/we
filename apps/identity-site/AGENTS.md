@@ -22,7 +22,10 @@ This is `apps/identity-site` in the WE workspace. Its deploy is `.github/workflo
 - The development switch (`coasys-any-device`) exists only where `__DEV_SWITCH__` is true (the `development` and `e2e` builds); production and staging must not contain it, and `tests/build.test.ts` checks that. It is the one build-time branch in `src/`; do not add another.
 - Nothing test-only goes in `src/`. Fakes live in `tests/` and `e2e/`, at the network edge (HTTP servers), not inside the code.
 - The popup's message types come from `@coasys/connect` (`src/request.ts` adds the one field it lacks); do not copy them back.
-- Every page imports `@coasys/identity-portal/style` first, then `./page.css`, so screens match the identity window. Style with its variables and classes (`primary`, `row`, `word`, `link`, `qr`, `error`).
+- The visitor pages (`/`, `/how-it-works`) import `src/look/tokens.css`, `src/look/base.css` and `src/site/site.css`, and not the portal's style. Their text is in the HTML, so they can be read without a script; keep it true to what is built (README, "The visitor pages and the look").
+- `/` shows a person whose master key is sealed in this browser their own page, never the visitor's; `/connect` shows no visitor text.
+- `media-src 'self'` is on `/`, `/how-it-works` and `/assets/*` only (the films). Bundle no font without its licence file.
+- Every other page imports `@coasys/identity-portal/style` first, then `./page.css`, so screens match the identity window. Style with its variables and classes (`primary`, `row`, `word`, `link`, `qr`, `error`).
 - No crypto and no wire format is written here. Every one comes from `@coasys/identity-wasm`; A failed check throws a plain `{code, reason, detail}`.
 - **Rule 1: device keys live only in executors** (the desktop app, the phone app, a host). This site must not make, keep or use a device key of its own: no key in IndexedDB or anywhere else, no link flow that adds this browser to a key log as a device, no signed read keyed by a browser key.
 - **Rule 2: the master key lives on the person's own devices:** the desktop app, the phone app and this site (sealed: `masterVault.ts`). Whether a copy may be held elsewhere is a product decision that may change, so write no code or text that says it never can. It signs key-log events and web sign-ins. Nothing else signs here.
