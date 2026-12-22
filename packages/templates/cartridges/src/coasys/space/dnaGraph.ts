@@ -1,6 +1,7 @@
 import type { SchemaNode, SchemaProp } from '@we/schema-shared';
 import {
   chooseTemplate,
+  classicFlowEditor,
   LOCAL_FLOW,
   OTHER_APP_CLASS_NAMES,
   SPACE_TEMPLATE_CHOICES,
@@ -427,7 +428,8 @@ const panel: SchemaNode = {
                     },
                   },
                 },
-                workflowPane(LOCAL_FLOW),
+                // Coasys keeps the flow editor as it first drew it, while the kit's moves on.
+                workflowPane({ ...LOCAL_FLOW, editor: classicFlowEditor }),
               ],
             },
             else: forKind(

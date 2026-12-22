@@ -1,6 +1,7 @@
 import type { RouteSchema, SchemaNode, SchemaProp } from '@we/schema-shared';
 import {
   ADDRESS_FLOW,
+  classicFlowEditor,
   emptyNote,
   FLOWS_LOCALS,
   lineComposer,
@@ -362,7 +363,10 @@ const workflowsRoute: RouteSchema = {
         {
           type: 'Column',
           props: { width: '100%', maxWidth: 'var(--we-layout-lg)', gap: '400', pt: '500', pb: '600' },
-          children: [workflowPane(ADDRESS_FLOW, emptyNote('Choose a flow in the sidebar.'))],
+          // Coasys keeps the flow editor as it first drew it, while the kit's moves on.
+          children: [
+            workflowPane({ ...ADDRESS_FLOW, editor: classicFlowEditor }, emptyNote('Choose a flow in the sidebar.')),
+          ],
         },
         ...workflowModals,
       ],
