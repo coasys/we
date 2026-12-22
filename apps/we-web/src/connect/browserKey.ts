@@ -73,14 +73,24 @@ async function run<T>(mode: IDBTransactionMode, act: (s: IDBObjectStore) => IDBR
   const db = await open();
   try {
     return await new Promise<T>((resolve, reject) => {
-      const request = act(db.transaction(STORE, mode).objectStore(STORE));
-      request.onsuccess = () => resolve(request.result);
-      request.onerror = () => reject(request.error ?? new Error('IndexedDB request failed'));
+      const transaction = db.transaction(STORE, mode);
+      const request = act(transaction.objectStore(STORE));
+      // A request can succeed and its transaction still fail to commit: only the commit is a result.
+      transaction.oncomplete = () => resolve(request.result);
+      transaction.onabort = () => reject(transaction.error ?? request.error ?? new Error('IndexedDB write failed'));
+      transaction.onerror = () => reject(transaction.error ?? request.error ?? new Error('IndexedDB request failed'));
     });
   } finally {
     db.close();
   }
 }
+
+/**
+ * Runs `work` while no other tab of this origin does. A change to the key that reads it first
+ * (the `seen` marks, the remembered device) is made under this, so two tabs cannot save over each
+ * other's marks.
+ */
+export const underVaultLock = <T>(work: () => Promise<T>): Promise<T> => navigator.locks.request(DB, work);
 
 /** The vault in IndexedDB. CryptoKey objects are stored by structured clone, never exported. */
 export const indexedDbVault: KeyVault = {

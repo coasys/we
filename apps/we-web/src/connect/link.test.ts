@@ -65,6 +65,38 @@ describe('linking this browser', () => {
   });
 });
 
+describe('a link that stops while a store request is pending', () => {
+  it('ends at the code’s expiry even when a request is still waiting', async () => {
+    // The clock is fixed; the code ends 50 ms from now, and the poll would wait a minute.
+    const { fake, run } = await setup({ expiresAt: world.now + 0.05 });
+    fake.pollMs = 60_000;
+    await expect(runLink(run)).rejects.toThrow('The code expired. Try again.');
+  });
+
+  it('keeps the key when the person cancels during the last read of the log', async () => {
+    const { fake, abort, vault, run } = await setup();
+    fake.offer();
+    // After the claim, the log read never answers: only the abort can end it.
+    const answer = fake.fetch;
+    run.store = new StoreClient(
+      BASE,
+      fake.storeKey,
+      async (input, init) => {
+        if (fake.claimed && String(input).includes('/v1/logs/')) {
+          setTimeout(() => abort.abort(), 10);
+          return new Promise<Response>((_, reject) =>
+            init?.signal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError'))),
+          );
+        }
+        return answer(input, init);
+      },
+      run.now,
+    );
+    await expect(runLink(run)).rejects.toThrow('Linking was cancelled');
+    expect(vault.kept).toBeUndefined();
+  });
+});
+
 describe('whether this browser is still linked', () => {
   it('is linked while the log lists its key, and not once the log no longer does', async () => {
     const { fake, store } = await setup();

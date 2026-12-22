@@ -1,7 +1,7 @@
 import { ed25519Multikey } from '@coasys/identity-wasm';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { currentKey, KEY_MAX_AGE_MS, type KeyVault, makeKey, sign, withEnc } from './browserKey';
+import { currentKey, indexedDbVault, KEY_MAX_AGE_MS, type KeyVault, makeKey, sign, withEnc } from './browserKey';
 import { loadWasm } from './wasm.testing';
 
 loadWasm();
@@ -63,5 +63,70 @@ describe('the browser key', () => {
     expect(await currentKey(vault, KEY_MAX_AGE_MS)).toBe(key);
     expect(await currentKey(vault, KEY_MAX_AGE_MS + 1)).toBeUndefined();
     expect(saved).toBeUndefined();
+  });
+});
+
+/** An IndexedDB whose one request succeeds, and whose transaction then ends as `end` says. */
+function stubIndexedDb(end: 'complete' | 'abort') {
+  const events: string[] = [];
+  type Handler = (() => void) | undefined;
+  const transaction: {
+    error: Error | null;
+    request?: { result: unknown; onsuccess?: Handler };
+    oncomplete?: Handler;
+    onabort?: Handler;
+    onerror?: Handler;
+  } = { error: end === 'abort' ? new Error('quota') : null };
+  const db = {
+    close: () => events.push('close'),
+    transaction: () => {
+      queueMicrotask(() => {
+        transaction.request?.onsuccess?.();
+        events.push('request-ok');
+        queueMicrotask(() => (end === 'complete' ? transaction.oncomplete?.() : transaction.onabort?.()));
+      });
+      return {
+        ...transaction,
+        set oncomplete(f: () => void) {
+          transaction.oncomplete = f;
+        },
+        set onabort(f: () => void) {
+          transaction.onabort = f;
+        },
+        set onerror(f: () => void) {
+          transaction.onerror = f;
+        },
+        get error() {
+          return transaction.error;
+        },
+        objectStore: () => ({
+          put: () => (transaction.request = { result: 'slot' }),
+          delete: () => (transaction.request = { result: undefined }),
+        }),
+      };
+    },
+  };
+  vi.stubGlobal('indexedDB', {
+    open: () => {
+      const request: { result: unknown; onsuccess?: Handler } = { result: db };
+      queueMicrotask(() => request.onsuccess?.());
+      return request;
+    },
+  });
+  return events;
+}
+
+describe('the IndexedDB vault', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('saves only once the transaction has committed', async () => {
+    stubIndexedDb('complete');
+    await expect(indexedDbVault.save({} as never)).resolves.toBeUndefined();
+  });
+
+  it('fails a save and a clear whose transaction aborts after the request succeeded', async () => {
+    stubIndexedDb('abort');
+    await expect(indexedDbVault.save({} as never)).rejects.toThrow('quota');
+    await expect(indexedDbVault.clear()).rejects.toThrow('quota');
   });
 });

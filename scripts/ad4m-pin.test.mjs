@@ -18,6 +18,7 @@ import {
   lockfileSnapshots,
   PACKAGES,
   parsePin,
+  readPin,
   PinError,
   ROOT,
   rustCommit,
@@ -43,6 +44,15 @@ describe('what the pin reads as', () => {
 
   it('a snapshot, by its full commit', () => {
     assert.deepEqual(parsePin(snapshots(SHA)), { kind: 'snapshot', commit: SHA });
+  });
+
+  it('the SDK alone, for a branch that pins only that (the gate reads the base branch this way)', () => {
+    const sdkOnly = { [PACKAGES[0]]: snapshotUrl(PACKAGES[0], SHA) };
+    assert.deepEqual(readPin(JSON.stringify({ pnpm: { overrides: sdkOnly } }), [PACKAGES[0]]), {
+      kind: 'snapshot',
+      commit: SHA,
+    });
+    assert.throws(() => readPin(JSON.stringify({ pnpm: { overrides: sdkOnly } })), PinError);
   });
 });
 

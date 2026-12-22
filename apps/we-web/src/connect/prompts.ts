@@ -46,6 +46,11 @@ function qrNode(doc: Document, text: string): Node | undefined {
 
 export function createConnectPrompts(doc: Document = document): ConnectPrompts {
   let dialog: HTMLElement | undefined;
+  /** What had the focus before the dialog, and the page content the dialog made inert. */
+  let opener: HTMLElement | undefined;
+  let behind: Element[] = [];
+
+  const focusable = (root: HTMLElement) => [...root.querySelectorAll<HTMLElement>('button, [href], input, [tabindex]')];
 
   function show(...content: Node[]): HTMLElement {
     const next = element(doc, 'div', undefined, {
@@ -57,15 +62,42 @@ export function createConnectPrompts(doc: Document = document): ConnectPrompts {
         'justify-content:center;gap:12px;padding:24px;background:rgba(0,0,0,.6);color:#fff;font-family:system-ui,sans-serif;text-align:center',
     });
     next.append(...content);
+    // Tab stays inside the dialog.
+    next.addEventListener('keydown', (event) => {
+      if (event.key !== 'Tab') return;
+      const items = focusable(next);
+      const first = items[0];
+      const last = items[items.length - 1];
+      if (!first || !last) return;
+      if (event.shiftKey && doc.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && doc.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    });
     if (dialog) dialog.replaceWith(next);
-    else doc.body.append(next);
+    else {
+      opener = doc.activeElement instanceof HTMLElement ? doc.activeElement : undefined;
+      behind = [...doc.body.children].filter((el) => !el.hasAttribute('inert'));
+      for (const el of behind) el.setAttribute('inert', '');
+      doc.body.append(next);
+    }
     dialog = next;
+    // The focus goes to the dialog's first control, also when a new screen replaces the old one.
+    focusable(next)[0]?.focus();
     return next;
   }
 
   function close(): void {
-    dialog?.remove();
+    if (!dialog) return;
+    dialog.remove();
     dialog = undefined;
+    for (const el of behind) el.removeAttribute('inert');
+    behind = [];
+    opener?.focus();
+    opener = undefined;
   }
 
   /** A Cancel button that takes the dialog away and runs `cancel`. */

@@ -23,6 +23,8 @@ import { App, BaseBoot, PlatformProvider } from '@we/app-shell/solid';
 import weSeed from '@we/seed-file';
 import { render } from 'solid-js/web';
 
+import { connectConfig } from './connect/config';
+import { isLinkedBrowser } from './connect/linkedBrowser';
 import { chooseHost } from './platform/chooseBaseHost';
 import { deviceKeyPlugin } from './platform/deviceKey';
 import { createGuestConnector, hasStoredSession, parseGuestParams } from './platform/guestConnector';
@@ -41,11 +43,10 @@ const guestTarget = parseGuestParams();
   already has a session keeps their own connector; the link then behaves as the ordinary share link
   does, taking them to the space's join gate to decide for themselves.
 */
-const storedSession = hasStoredSession();
-
-// The boot controller reads this to reach the target space once auth completes. Stored on the
-// global rather than in a store because it must survive the entire provider tree mounting.
-if (guestTarget) writeGuestBootTarget({ spaceId: guestTarget.spaceId, autoJoin: !storedSession });
+// A browser linked through Connect has an identity too, though no hosted session: its key is in
+// IndexedDB, so telling is asynchronous.
+const hasOwnIdentity = async (): Promise<boolean> =>
+  hasStoredSession() || (guestTarget !== null && (await isLinkedBrowser(connectConfig())));
 
 const root = document.getElementById('root');
 
@@ -68,25 +69,34 @@ if (import.meta.env.DEV && !(root instanceof HTMLElement)) {
   console.error('Root element not found. Did you forget to add it to your index.html?');
 }
 
-if (guestTarget && !storedSession) {
-  // A guest has nothing to be asked first: straight to the session.
-  const guest = createGuestConnector(guestTarget.hostUrl);
-  render(
-    () => (
-      <PlatformProvider seed={weSeed} platform={webPlatform} backend={guest}>
-        <App />
-      </PlatformProvider>
-    ),
-    root!,
-  );
-} else {
-  const plugin = deviceKeyPlugin();
-  chooseHost({ plugin }).then(
-    (host) => render(() => <BaseBoot host={host} platform={webPlatform} seed={weSeed} />, root!),
-    // The host did not start: say so, and offer a reload.
-    (error) => {
-      console.error('[WE] Could not load the sign-in:', error);
-      showLoadFailure(root);
-    },
-  );
+async function start(): Promise<void> {
+  const storedSession = await hasOwnIdentity();
+  // The boot controller reads this to reach the target space once auth completes. Stored on the
+  // global rather than in a store because it must survive the entire provider tree mounting.
+  if (guestTarget) writeGuestBootTarget({ spaceId: guestTarget.spaceId, autoJoin: !storedSession });
+
+  if (guestTarget && !storedSession) {
+    // A guest has nothing to be asked first: straight to the session.
+    const guest = createGuestConnector(guestTarget.hostUrl);
+    render(
+      () => (
+        <PlatformProvider seed={weSeed} platform={webPlatform} backend={guest}>
+          <App />
+        </PlatformProvider>
+      ),
+      root!,
+    );
+  } else {
+    const plugin = deviceKeyPlugin();
+    chooseHost({ plugin }).then(
+      (host) => render(() => <BaseBoot host={host} platform={webPlatform} seed={weSeed} />, root!),
+      // The host did not start: say so, and offer a reload.
+      (error) => {
+        console.error('[WE] Could not load the sign-in:', error);
+        showLoadFailure(root);
+      },
+    );
+  }
 }
+
+void start();

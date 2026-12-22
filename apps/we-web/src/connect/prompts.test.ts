@@ -68,3 +68,35 @@ describe('the connect prompts', () => {
     prompts.close();
   });
 });
+
+describe('the connect prompts: keyboard focus', () => {
+  it('moves the focus into the dialog, keeps it there on the next screen, and gives it back on close', () => {
+    const page = document.createElement('button');
+    document.body.append(page);
+    page.focus();
+    const prompts = createConnectPrompts();
+    prompts.offer('device-string', () => {});
+    const dialog = document.querySelector('[data-we-connect]')!;
+    expect(dialog.contains(document.activeElement)).toBe(true);
+    // The page behind cannot be reached by keyboard while the dialog is up.
+    expect(page.hasAttribute('inert')).toBe(true);
+    prompts.match('123456', () => {});
+    expect(document.querySelector('[data-we-connect]')!.contains(document.activeElement)).toBe(true);
+    prompts.close();
+    expect(page.hasAttribute('inert')).toBe(false);
+    expect(document.activeElement).toBe(page);
+    page.remove();
+  });
+
+  it('wraps Tab from the last control to the first', () => {
+    const prompts = createConnectPrompts();
+    void prompts.pick([device('1', 'Laptop')], new AbortController().signal).catch(() => {});
+    const buttons = document.querySelectorAll<HTMLButtonElement>('[data-we-connect] button');
+    buttons[buttons.length - 1].focus();
+    const tab = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true });
+    buttons[buttons.length - 1].dispatchEvent(tab);
+    expect(tab.defaultPrevented).toBe(true);
+    expect(document.activeElement).toBe(buttons[0]);
+    prompts.close();
+  });
+});

@@ -71,11 +71,15 @@ function parseOne(name, spec) {
   );
 }
 
-/** The pin the root `pnpm.overrides` hold: `{ kind: 'snapshot', commit }` or `{ kind: 'version', version }`. */
-export function parsePin(overrides) {
-  const [first, ...rest] = PACKAGES.map((name) => parseOne(name, overrides?.[name]));
+/**
+ * The pin the root `pnpm.overrides` hold: `{ kind: 'snapshot', commit }` or `{ kind: 'version', version }`.
+ * `packages` are the ones read; all three, unless a caller needs only the first (the gate reads the
+ * base branch's SDK pin, whether or not that branch pins the other two yet).
+ */
+export function parsePin(overrides, packages = PACKAGES) {
+  const [first, ...rest] = packages.map((name) => parseOne(name, overrides?.[name]));
   for (const [i, other] of rest.entries()) {
-    const name = PACKAGES[i + 1];
+    const name = packages[i + 1];
     if (first.kind !== other.kind) {
       throw new PinError(
         `${PACKAGES[0]} is pinned by ${first.kind} and ${name} by ${other.kind}. Pin all of them the same way.`,
@@ -96,8 +100,8 @@ export function parsePin(overrides) {
 }
 
 /** The pin in a package.json's text, or in the repository's own. */
-export function readPin(text = readFileSync(join(ROOT, 'package.json'), 'utf8')) {
-  return parsePin(JSON.parse(text).pnpm?.overrides);
+export function readPin(text = readFileSync(join(ROOT, 'package.json'), 'utf8'), packages = PACKAGES) {
+  return parsePin(JSON.parse(text).pnpm?.overrides, packages);
 }
 
 /** The commit npm recorded a version as published from, or undefined. */

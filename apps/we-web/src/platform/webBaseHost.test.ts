@@ -131,6 +131,10 @@ describe('the browser host', () => {
     expect(host.isUnreachable?.(new TypeError('Failed to fetch'))).toBe(true);
     expect(host.isUnreachable?.(new Error('The token was refused'))).toBe(false);
     expect(make({ online: () => false }).host.isUnreachable?.(new Error('x'))).toBe(true);
+    // A cancelled sign-in is a refusal with a reason, even while the browser is offline.
+    expect(
+      make({ online: () => false }).host.isUnreachable?.(new ConnectStopped(new Error('Sign-in was cancelled'))),
+    ).toBe(false);
   });
 
   it('sends a session the host turned down back to the choice', () => {

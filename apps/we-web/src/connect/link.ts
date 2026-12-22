@@ -55,10 +55,12 @@ export interface LinkRun {
 
 const cancelled = () => new Error('Linking was cancelled');
 const expired = () => new Error('The code expired. Try again.');
+/** Why the link's own signal aborted when the code ran out, as against the person cancelling. */
+const DEADLINE = Symbol('deadline');
 
 /** Stops the link when the person cancelled or the code ran out. */
 function check(run: LinkRun): void {
-  if (run.signal.aborted) throw cancelled();
+  if (run.signal.aborted) throw run.signal.reason === DEADLINE ? expired() : cancelled();
   if (run.now() >= run.expiresAt * 1000) throw expired();
 }
 
@@ -79,7 +81,7 @@ async function ticketIn(run: LinkRun, address: string, sealed: string): Promise<
     const payload = await withEnc<unknown>(run.key, (enc) => openMessage(enc, address, run.key.r, sealed));
     const scid = ticketScid(payload);
     if (!scid) return undefined;
-    const chain = await run.store.log(scid);
+    const chain = await run.store.log(scid, run.signal);
     try {
       const checked = checkMessage(payload, run.key.signMultikey, chain, Math.floor(run.now() / 1000)) as {
         kind: string;
@@ -100,17 +102,30 @@ async function ticketIn(run: LinkRun, address: string, sealed: string): Promise<
  * show the match code, wait until the holder spends the offer, then replay the log again and keep
  * the key id it gives this browser. The browser trusts its own key only through that log.
  */
-export async function runLink(run: LinkRun): Promise<BrowserKey> {
+export async function runLink(supplied: LinkRun): Promise<BrowserKey> {
+  // Every store request of the flow ends at the code's expiry, or when the person cancels.
+  const deadline = new AbortController();
+  const timer = setTimeout(() => deadline.abort(DEADLINE), Math.max(0, supplied.expiresAt * 1000 - supplied.now()));
+  try {
+    return await link({ ...supplied, signal: AbortSignal.any([supplied.signal, deadline.signal]) });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function link(run: LinkRun): Promise<BrowserKey> {
   const { key, store, signal } = run;
   const address = await store.address(key);
   for (;;) {
     check(run);
     const messages = await store.readInbox(key, POLL_SECONDS, signal).catch((failure: unknown) => stop(run, failure));
     for (const message of messages) {
-      const ticket = await ticketIn(run, address, message.sealed);
-      await store.ackInbox(key, message.id);
+      const ticket = await ticketIn(run, address, message.sealed).catch((failure: unknown) => stop(run, failure));
+      await store.ackInbox(key, message.id, signal).catch((failure: unknown) => stop(run, failure));
       if (!ticket) continue;
-      await store.claim(key, ticket, run.hint);
+      check(run);
+      await store.claim(key, ticket, run.hint, signal).catch((failure: unknown) => stop(run, failure));
+      check(run);
       run.onMatch(matchCode(ticket.scid, ticket.offerId, key.signMultikey, key.r));
       return finish(run, ticket);
     }
@@ -127,10 +142,12 @@ async function finish(run: LinkRun, ticket: OfferTicket): Promise<BrowserKey> {
     if (state?.state === 'spent') break;
     if (!state || state.state === 'expired') throw expired();
   }
-  const chain = await store.log(ticket.scid);
+  const chain = await store.log(ticket.scid, signal).catch((failure: unknown) => stop(run, failure));
   const keyId = chain.deviceKeyId(key.signMultikey);
   chain.free();
   if (!keyId) throw new Error('the key log does not list this browser');
+  // Cancelled or expired during that read: the key is not kept.
+  check(run);
   const linked = { ...key, scid: ticket.scid, keyId };
   await run.vault.save(linked);
   return linked;
