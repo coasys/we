@@ -161,6 +161,11 @@ export interface ConformanceSubject {
   /** The id the ports' context answers `selfId()` with. */
   agent: string;
   /**
+   * The identity that `agent` speaks for, where the host has one: a host that counts a person once
+   * names them by it (a workflow's approvers), so the cases read it as the invoker too.
+   */
+  person?: string;
+  /**
    * Run `work` as another agent: the ports' context answers `selfId()` with `agent` until it settles.
    * Absent where a backend speaks for one agent only; the cases needing several voters are then skipped.
    */
