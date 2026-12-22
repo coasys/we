@@ -3200,6 +3200,7 @@ export const contextData: ContextData = {
         'toggleAppSettings',
         'closeAppSettings',
         'openAssistant',
+        'openAssistantWith',
         'closeAssistant',
         'toggleAssistant',
         'openCreateSpace',
@@ -3235,6 +3236,7 @@ export const contextData: ContextData = {
         assistantNotice: 'assistantStore',
         assistantNotices: 'assistantStore',
         openAssistant: 'assistantStore',
+        openAssistantWith: 'assistantStore',
         closeAssistant: 'assistantStore',
         toggleAssistant: 'assistantStore',
         openCreateSpace: 'shellStore',
@@ -3271,6 +3273,7 @@ export const contextData: ContextData = {
       destructive: ['deleteRecordType'],
       needsArgs: [
         'openView',
+        'openAssistantWith',
         'openRecordTypeHints',
         'deleteRecordType',
         'reorderSpaces',

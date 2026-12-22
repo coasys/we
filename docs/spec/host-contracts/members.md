@@ -22,7 +22,7 @@ tooling, is [`contracts.json`](contracts.json).
 | [Record types](#record-types) | `recordTypes` | 0.6.0 | 7 |
 | [Workflows](#workflows) | `workflows` | 0.6.0 | 16 |
 | [History](#history) | `history` | 0.1.0 | 3 |
-| [Shell](#shell) | `shell` | 0.7.0 | 34 |
+| [Shell](#shell) | `shell` | 0.7.0 | 35 |
 
 ## navigation
 
@@ -435,6 +435,7 @@ Defined by [workflows/README.md](../workflows/README.md): each member names its 
 | `shell.toggleAppSettings` | none | `navigation` | no | `appSettings` | Opens the settings panel where it is closed and closes it where it is open — for a launcher. |
 | `shell.closeAppSettings` | none | `navigation` | yes | `appSettings` | Closes the settings panel. |
 | `shell.openAssistant` | none | `navigation` | yes | `assistant` | Opens the assistant. Opening it asks it nothing: what it is asked is the person’s to type or say. |
+| `shell.openAssistantWith` | `draft: string` | `navigation` | no | `assistant` | Opens the assistant on a new conversation with `draft` in its field, for the person to read and send: a search box’s question, carried over. Never sent from here, and only on a press: a template offers the words, the person asks. |
 | `shell.closeAssistant` | none | `navigation` | yes | `assistant` | Closes the assistant. A reply it is writing carries on. |
 | `shell.toggleAssistant` | none | `navigation` | yes | `assistant` | Opens the assistant where it is closed, and closes it where it is open. |
 | `shell.openCreateSpace` | none | `navigation` | no | — | Opens the host’s own dialog for making a space. Opening it makes nothing: the person fills it in and presses its button. |

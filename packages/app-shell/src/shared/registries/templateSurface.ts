@@ -2197,6 +2197,11 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     // The panel's switch into the layout editor: a template reaches the editor by its own members.
     layoutEditing: WIRING,
     openAssistant: ambient('navigation'),
+    // Words in the field are the person's to send, but putting them there is still a press's.
+    openAssistantWith: action('navigation'),
+    // The panel's: the field takes what was offered, once.
+    draftOffered: WIRING,
+    takeDraft: WIRING,
     closeAssistant: ambient('navigation'),
     toggleAssistant: ambient('navigation'),
     assistantAvailable: WIRING,
@@ -2434,6 +2439,7 @@ export const CONTRACT_HOMES: Readonly<Record<string, Readonly<Record<string, rea
       'assistantNotices',
       'toggleAssistant',
       'openAssistant',
+      'openAssistantWith',
       'closeAssistant',
     ],
     editorStore: ['startFork', 'startFresh', 'startView', 'editView', 'enterTemplateEditing', 'enterThemeEditing'],

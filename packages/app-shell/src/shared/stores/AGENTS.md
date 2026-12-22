@@ -37,7 +37,7 @@ Every state member has its read status beside it, by its name with Status after 
 - recordTypes (record-types 0.6.0): displays, kinds, creatable, declared, spaceDefined, hintable, interpretable
 - workflows (workflows 0.6.0): workflowsAvailable, capabilities, list, runs, byRecord, details, active, moves, start, move, reject, abstain, withdraw, loadMoves, save, remove
 - history (history 0.1.0): of, undo, redo
-- shell (shell 0.7.0): spaces, activeView, openView, closeView, spaceSettingsOpen, openSpaceSettings, closeSpaceSettings, appSettingsOpen, appSettingsPath, openAppSettings, toggleAppSettings, closeAppSettings, assistantOpen, assistantNotice, assistantNotices, openAssistant, closeAssistant, toggleAssistant, openCreateSpace, openJoinSpace, openRecordTypeEditor, openRecordTypeHints, deleteRecordType, reorderSpaces, openChat, startFork, startFresh, startView, editView, enterTemplateEditing, enterThemeEditing, startThemeFork, moduleLaunchers, launchModule
+- shell (shell 0.7.0): spaces, activeView, openView, closeView, spaceSettingsOpen, openSpaceSettings, closeSpaceSettings, appSettingsOpen, appSettingsPath, openAppSettings, toggleAppSettings, closeAppSettings, assistantOpen, assistantNotice, assistantNotices, openAssistant, openAssistantWith, closeAssistant, toggleAssistant, openCreateSpace, openJoinSpace, openRecordTypeEditor, openRecordTypeHints, deleteRecordType, reorderSpaces, openChat, startFork, startFresh, startView, editView, enterTemplateEditing, enterThemeEditing, startThemeFork, moduleLaunchers, launchModule
 
 navigation (the navigation contract, 0.5.0):
 - State:
@@ -226,6 +226,7 @@ shell (the shell contract, 0.7.0):
   - toggleAppSettings(): opens the settings panel where it is closed, closes it where it is open — for a launcher
   - closeAppSettings(): closes the settings panel
   - openAssistant(): opens the assistant. Asks it nothing: what it is asked is the person's to say
+  - openAssistantWith(draft: string): opens the assistant on a new conversation with draft in its field, for the person to read and send — a search box's question carried over. Never sends it. Needs a press
   - closeAssistant(): closes the assistant; a reply it is writing carries on
   - toggleAssistant(): opens the assistant where it is closed, closes it where it is open — for a launcher
   - openCreateSpace(socialDnaId?: string): opens the host's dialog for making a space, with that one entry of weApp.spaces.socialDna ticked when one is given; the person fills it in. Needs a press

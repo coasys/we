@@ -165,6 +165,13 @@ function AssistantPanelBody(props: { chat: AgentConversationRef | null; centred?
   const [messages, setMessages] = createSignal<AgentConversationMessage[]>((ref && lastSeen.get(ref.id)) ?? []);
   const [draft, setDraft] = createSignal('');
   const [failed, setFailed] = createSignal<string | null>(null);
+  let input: HTMLElement | undefined;
+  // Words a template offered (`shell.openAssistantWith`), put in the field to read and send.
+  createEffect(() => {
+    if (!assistant.draftOffered()) return;
+    setDraft(assistant.takeDraft());
+    requestAnimationFrame(() => input?.focus());
+  });
   let stop: (() => void) | undefined;
   let end: HTMLDivElement | undefined;
   let disposed = false;
@@ -701,6 +708,7 @@ function AssistantPanelBody(props: { chat: AgentConversationRef | null; centred?
         </Row>
       </Show>
       <we-input
+        ref={input}
         data-testid="assistant-input"
         style={{ flex: '1' }}
         bg="transparent"

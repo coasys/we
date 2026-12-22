@@ -1286,6 +1286,8 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       toggleAppSettings: '(): opens the settings panel where it is closed, closes it where it is open — for a launcher',
       closeAppSettings: '(): closes the settings panel',
       openAssistant: "(): opens the assistant. Asks it nothing: what it is asked is the person's to say",
+      openAssistantWith:
+        "(draft: string): opens the assistant on a new conversation with draft in its field, for the person to read and send — a search box's question carried over. Never sends it. Needs a press",
       closeAssistant: '(): closes the assistant; a reply it is writing carries on',
       toggleAssistant: '(): opens the assistant where it is closed, closes it where it is open — for a launcher',
       openRecordTypeEditor:

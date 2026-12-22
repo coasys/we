@@ -1849,6 +1849,15 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
         events: ['assistant'],
       },
       {
+        path: 'shell.openAssistantWith',
+        kind: 'action',
+        group: 'navigation',
+        args: [{ name: 'draft', type: 'string' }],
+        description:
+          'Opens the assistant on a new conversation with `draft` in its field, for the person to read and send: a search box’s question, carried over. Never sent from here, and only on a press: a template offers the words, the person asks.',
+        events: ['assistant'],
+      },
+      {
         path: 'shell.closeAssistant',
         kind: 'action',
         group: 'navigation',

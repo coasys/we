@@ -221,6 +221,15 @@ export interface AssistantStore {
   /** The edge the panel docks at, or null while it is closed or centred — the key its dock reads. */
   assistantEdge: Accessor<DockEdge | null>;
   openAssistant: () => void;
+  /**
+   * Open the assistant on a new conversation with `draft` in its composer, for the person to read and
+   * send. Never sent from here: a template may offer the words, only the person asks.
+   */
+  openAssistantWith: (draft: string) => void;
+  /** Words {@link openAssistantWith} offered that the composer has not taken yet; empty for none. */
+  draftOffered: Accessor<string>;
+  /** Take {@link draftOffered} into a composer: answers it and clears it, so it is taken once. */
+  takeDraft: () => string;
   closeAssistant: () => void;
   toggleAssistant: () => void;
   /** Whether the node has a model the assistant can talk through. */
@@ -1323,6 +1332,7 @@ export function createAssistantStore(deps: AssistantStoreDeps): AssistantStore {
   };
 
   const inView = () => chatInViewId() ?? '';
+  const [draftOffered, setDraftOffered] = signal('');
 
   return {
     assistantOpen: open,
@@ -1337,6 +1347,18 @@ export function createAssistantStore(deps: AssistantStoreDeps): AssistantStore {
         .filter(Boolean),
     assistantEdge: () => (open() && !centred() ? 'right' : null),
     openAssistant: () => setOpen(true),
+    openAssistantWith: (draft) => {
+      // A new conversation: the words are a question of their own, not a reply in whatever was open.
+      remember(untrack(place), '');
+      setDraftOffered(String(draft ?? '').trim());
+      setOpen(true);
+    },
+    draftOffered,
+    takeDraft: () => {
+      const draft = untrack(draftOffered);
+      setDraftOffered('');
+      return draft;
+    },
     // Closing the panel puts the mic down too: nobody should be heard by something they cannot see.
     closeAssistant: () => {
       setOpen(false);
