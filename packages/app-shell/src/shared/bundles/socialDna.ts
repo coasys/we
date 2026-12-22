@@ -106,9 +106,12 @@ export function socialDnaList(facts: SocialDnaFacts): SocialDna[] {
   const bundles = facts.builtIn.map((bundle): SocialDna => {
     // A bundle's starters are a list, the first being the one that applies.
     const starter = bundle.starters?.[0];
+    const fromApp = bundle.bundleId === appBundleId;
     return {
       id: bundle.bundleId,
-      name: bundle.name,
+      // The app's own start is named for what a space starts as ("Coasys"), not for the kit that
+      // brings it, which keeps its name wherever kits are listed.
+      name: fromApp && starter?.name ? starter.name : bundle.name,
       description: bundle.description,
       icon: bundle.icon ?? 'package',
       includes: [
@@ -121,7 +124,7 @@ export function socialDnaList(facts: SocialDnaFacts): SocialDna[] {
       counts: counts(bundle.views?.length ?? 0, bundle.recordTypes.length, bundle.workflows.length),
       hue: nameHue(bundle.bundleId),
       origin: 'built-in',
-      fromApp: bundle.bundleId === appBundleId,
+      fromApp,
       bundleId: bundle.bundleId,
       ...(starter ? { starter } : {}),
     };
