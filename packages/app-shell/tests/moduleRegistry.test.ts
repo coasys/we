@@ -79,6 +79,7 @@ describe('slotRegistry — faithful generalisation of shellRegistry', () => {
       'core:modelEditor',
       'core:templateNameDialog',
       'core:themeNameDialog',
+      'core:themeStudio',
       'core:screenSource',
       'core:namePrompt',
       'core:bundlePrompt',
@@ -99,6 +100,7 @@ describe('slotRegistry — faithful generalisation of shellRegistry', () => {
       'dock:editor:ai',
       'dock:editor:theme',
       'dock:shell:space-settings',
+      'dock:shell:app-settings',
       'call',
     ]);
   });

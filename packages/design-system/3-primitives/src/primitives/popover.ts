@@ -23,10 +23,16 @@ const CSS_STYLES = css`
     display: var(--we-popover-host-display, contents);
   }
 
+  /*
+    The browser gives a popover overflow: auto, which clipped what it holds to its own box: a
+    rounded panel's shadow was cut off at its edges and showed as grey squares at its corners. The
+    panel scrolls its own list where it has one.
+  */
   [popover] {
     border: none;
     padding: 0;
     margin: 0;
+    overflow: visible;
   }
 
   /* Boxless too, or the box has only moved down a level. cursor still reaches the trigger, since
@@ -41,6 +47,15 @@ const CSS_STYLES = css`
   }
 `;
 
+/** How long the pointer rests on a hover trigger before its panel opens: long enough to pass over it. */
+export const HOVER_OPEN_MS = 250;
+/** How long a finger rests on a `context` trigger before its menu opens: the platforms' long press. */
+export const LONG_PRESS_MS = 500;
+/** How far a finger may drift during a long press before it counts as a scroll instead. */
+const LONG_PRESS_SLOP = 10;
+/** How long a hover panel stays once the pointer has left it or its trigger: time to cross the gap. */
+export const HOVER_CLOSE_MS = 300;
+
 /**
  * Low-level floating panel anchored to a trigger element.
  * Use DropdownMenu component for dropdown menus.
@@ -51,11 +66,26 @@ export default class Popover extends LayoutElement {
 
   @property({ type: Boolean, reflect: true }) open = false;
   @property({ type: String }) placement: Placement = 'bottom';
+  /**
+   * What opens the panel.
+   *
+   * - `click` (the default): a press on the trigger opens it, and another press closes it.
+   * - `hover`: the pointer resting on the trigger opens it, and keyboard focus on the trigger opens
+   *   it too. A press is left to the trigger itself: a button that goes somewhere goes there, and the
+   *   panel closes. The panel is a quick look at what the press leads to. A touch has no hover, so on
+   *   a touch screen the trigger is a plain button. See `HOVER_OPEN_MS` and `HOVER_CLOSE_MS`.
+   * - `context`: the trigger's context menu. A right-click, a long press on a touch screen
+   *   (`LONG_PRESS_MS`), Shift+F10 or the keyboard's menu key open the panel; a press is left to the
+   *   trigger, as with `hover`. Opened from the keyboard, focus moves into the panel.
+   */
+  @property({ type: String }) trigger: 'click' | 'hover' | 'context' = 'click';
 
   @query('[popover]') popoverElement!: HTMLElement;
   @query('[part="trigger"]') triggerElement!: HTMLElement;
 
   private cleanup?: () => void;
+  private openTimer?: ReturnType<typeof setTimeout>;
+  private closeTimer?: ReturnType<typeof setTimeout>;
 
   /**
    * What the panel is positioned against: the first slotted thing that has a box.
@@ -69,12 +99,206 @@ export default class Popover extends LayoutElement {
   }
 
   firstUpdated() {
-    if (this.triggerElement) this.triggerElement.addEventListener('click', () => (this.open = !this.open));
+    const trigger = this.triggerElement;
+    if (trigger) {
+      trigger.addEventListener(
+        'click',
+        (e) => {
+          // The press that ended a long press opened the menu, and is not also a press on the trigger.
+          if (this.longPressed) {
+            this.longPressed = false;
+            e.preventDefault();
+            e.stopPropagation();
+            return;
+          }
+          if (this.trigger === 'click') {
+            this.open = !this.open;
+            return;
+          }
+          this.stopTimers();
+          this.open = false;
+        },
+        true,
+      );
+      trigger.addEventListener('contextmenu', this._onContextMenu);
+      trigger.addEventListener('keydown', this._onContextKey);
+      trigger.addEventListener('pointerdown', this._onPressStart);
+      trigger.addEventListener('pointermove', this._onPressMove);
+      trigger.addEventListener('pointerup', this._onPressEnd);
+      trigger.addEventListener('pointercancel', this._onPressEnd);
+      trigger.addEventListener('pointerenter', this._onHoverIn);
+      trigger.addEventListener('pointerleave', this._onHoverOut);
+      trigger.addEventListener('focusin', this._onFocusIn);
+    }
+    this.popoverElement?.addEventListener('pointerenter', this._onHoverIn);
+    this.popoverElement?.addEventListener('pointerleave', this._onHoverOut);
+    this.addEventListener('focusout', this._onFocusOut);
     this.addEventListener('keydown', this._onKeyDown);
     this.addEventListener(POPOVER_DISMISS, this._onDismiss);
     this.addEventListener('click', this._onPress);
     warnAboutBoxlessLayoutProps(this, 'we-popover');
   }
+
+  /*
+    The context trigger. A right-click opens the menu in place of the browser's own; so does the
+    keyboard's menu key, which the browser raises as the same event. Shift+F10 is the other key the
+    platforms give a context menu, and it opens it too.
+
+    A long press is timed here rather than left to the browser's contextmenu, which only some touch
+    browsers raise for one. Whichever arrives first opens the menu; the other finds it open. The press
+    that ends a long press is swallowed (`longPressed`), so lifting the finger does not also go
+    wherever the trigger goes.
+  */
+  private pressTimer?: ReturnType<typeof setTimeout>;
+  private pressX = 0;
+  private pressY = 0;
+  private longPressed = false;
+
+  private openAsMenu(fromKeyboard: boolean) {
+    this.stopTimers();
+    if (fromKeyboard) {
+      /*
+        Once the panel is showing: before then its rows have no box and cannot take focus. Tried as
+        the update lands, and again when the browser says the panel opened, if that was later.
+      */
+      const panel = this.popoverElement;
+      const land = (e: Event) => {
+        if (e.target !== panel || (e as ToggleEvent).newState !== 'open') return;
+        panel.removeEventListener('toggle', land);
+        this.focusFirstInPanel();
+      };
+      panel?.addEventListener('toggle', land);
+      void this.updateComplete.then(() => {
+        if (this.focusFirstInPanel()) panel?.removeEventListener('toggle', land);
+      });
+    }
+    this.open = true;
+  }
+
+  /**
+   * The first thing in the panel that takes focus, so the keyboard lands in the menu it opened.
+   * Whether focus is now in the panel.
+   */
+  private focusFirstInPanel(): boolean {
+    const slot = this.renderRoot.querySelector('slot[name="content"]') as HTMLSlotElement | null;
+    for (const el of slot?.assignedElements({ flatten: true }) ?? []) {
+      // A menu knows its own rows, which sit inside each item's shadow root.
+      const menu = el.matches('we-menu') ? el : el.querySelector('we-menu');
+      if (menu && (menu as HTMLElement & { focusFirst?: () => boolean }).focusFirst?.()) return true;
+      const first =
+        (el.matches('we-menu-item, button, [tabindex]') ? el : null) ??
+        el.querySelector('we-menu-item:not([disabled]), button, [tabindex]:not([tabindex="-1"])');
+      if (first instanceof HTMLElement) {
+        first.focus();
+        return first.matches(':focus-within');
+      }
+    }
+    return false;
+  }
+
+  private _onContextMenu = (e: MouseEvent) => {
+    if (this.trigger !== 'context') return;
+    e.preventDefault();
+    // Already open when the menu key raised this: its keydown opened it, focus and all.
+    if (this.open) return;
+    /*
+      Where the event comes on the button going down (Linux, macOS) the button is still held, and its
+      release would land outside the panel just opened and light-dismiss it. So the panel opens once
+      the button is up. Where it comes on the release (Windows) there is nothing held, and it opens now.
+    */
+    if (e.buttons) {
+      window.addEventListener('pointerup', () => setTimeout(() => this.openAsMenu(false)), {
+        once: true,
+        capture: true,
+      });
+    } else this.openAsMenu(false);
+  };
+
+  private _onContextKey = (e: KeyboardEvent) => {
+    if (this.trigger !== 'context') return;
+    if ((e.key === 'F10' && e.shiftKey) || e.key === 'ContextMenu') {
+      e.preventDefault();
+      this.openAsMenu(true);
+    }
+  };
+
+  private _onPressStart = (e: PointerEvent) => {
+    if (this.trigger !== 'context' || e.pointerType !== 'touch') return;
+    this.longPressed = false;
+    this.pressX = e.clientX;
+    this.pressY = e.clientY;
+    clearTimeout(this.pressTimer);
+    this.pressTimer = setTimeout(() => {
+      this.pressTimer = undefined;
+      this.longPressed = true;
+      this.openAsMenu(false);
+    }, LONG_PRESS_MS);
+  };
+
+  private _onPressMove = (e: PointerEvent) => {
+    if (!this.pressTimer) return;
+    if (Math.hypot(e.clientX - this.pressX, e.clientY - this.pressY) > LONG_PRESS_SLOP) this._onPressEnd();
+  };
+
+  private _onPressEnd = () => {
+    clearTimeout(this.pressTimer);
+    this.pressTimer = undefined;
+  };
+
+  private stopTimers() {
+    clearTimeout(this.openTimer);
+    clearTimeout(this.closeTimer);
+    this.openTimer = this.closeTimer = undefined;
+  }
+
+  /*
+    The pointer arriving: on the trigger it opens the panel once it has rested there a moment, and
+    on the panel it keeps it open. A pointer passing over the trigger on its way somewhere else
+    opens nothing, and a pointer leaving gets a moment to reach the panel before it closes. That
+    moment is the grace area: the path from a rail button to a panel beside it crosses the gap
+    between them.
+  */
+  private _onHoverIn = (e: PointerEvent) => {
+    if (this.trigger !== 'hover' || e.pointerType === 'touch') return;
+    clearTimeout(this.closeTimer);
+    this.closeTimer = undefined;
+    if (this.open || this.openTimer) return;
+    this.openTimer = setTimeout(() => {
+      this.openTimer = undefined;
+      this.open = true;
+    }, HOVER_OPEN_MS);
+  };
+
+  private _onHoverOut = (e: PointerEvent) => {
+    if (this.trigger !== 'hover' || e.pointerType === 'touch') return;
+    clearTimeout(this.openTimer);
+    this.openTimer = undefined;
+    if (!this.open || this.closeTimer) return;
+    this.closeTimer = setTimeout(() => {
+      this.closeTimer = undefined;
+      // Not while focus is inside the panel: someone who tabbed in is still reading it.
+      if (!this.matches(':focus-within')) this.open = false;
+    }, HOVER_CLOSE_MS);
+  };
+
+  /** Keyboard focus on the trigger opens the panel at once: the keyboard has no hover to wait for. */
+  private _onFocusIn = (e: FocusEvent) => {
+    if (this.trigger !== 'hover') return;
+    const target = e.composedPath()[0];
+    if (target instanceof Element && target.matches(':focus-visible')) {
+      this.stopTimers();
+      this.open = true;
+    }
+  };
+
+  /** Focus leaving the trigger and the panel together closes a panel that hover or focus opened. */
+  private _onFocusOut = (e: FocusEvent) => {
+    if (this.trigger !== 'hover' || !this.open) return;
+    const next = e.relatedTarget;
+    if (next instanceof Node && (this.contains(next) || this.renderRoot.contains(next))) return;
+    if (this.matches(':hover') || this.popoverElement?.matches(':hover')) return;
+    this.open = false;
+  };
 
   /**
    * A press inside the panel on something marked `data-popover-dismiss` closes it, after the press
@@ -182,6 +406,8 @@ export default class Popover extends LayoutElement {
 
   disconnectedCallback() {
     super.disconnectedCallback();
+    this.stopTimers();
+    clearTimeout(this.pressTimer);
     this.cleanup?.();
   }
 

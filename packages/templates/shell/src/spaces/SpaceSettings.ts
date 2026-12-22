@@ -231,7 +231,8 @@ const locationRow: SchemaNode = attributeRow({
             type: 'we-button',
             props: {
               size: 'sm',
-              variant: 'solid',
+              // Destructive: the red outline, as every destructive answer in a dialog or form is.
+              variant: 'outline',
               tone: 'danger',
               onClick: [{ $setLocal: 'location', value: null }, onSpace('updateSpaceMeta', 'clearLocation: true')],
             },

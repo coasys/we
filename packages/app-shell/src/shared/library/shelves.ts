@@ -19,6 +19,8 @@ export interface LibraryView {
   icon: string;
   /** The module that contributes it, which a space needs on to show it. Null for WE's own. */
   module: { id: string; name: string; icon: string } | null;
+  /** The view itself, for a card to draw small. */
+  schema: TemplateSchema;
 }
 
 export interface LibraryModule {
@@ -42,6 +44,7 @@ const viewOf = (id: string, view: TemplateSchema, module: LibraryView['module'])
   description: view.meta?.description ?? '',
   icon: view.meta?.icon ?? 'squares-four',
   module,
+  schema: view,
 });
 
 let cachedViews: { key: string; views: LibraryView[] } | undefined;

@@ -55,7 +55,7 @@ turn rather than rise, and the spinner keeps turning, since a still spinner look
 - we-audio (LayoutVisualElement)
   Props: src: string = '', controls: boolean = false, preload: 'none' | 'metadata' | 'auto' = 'metadata', autoplay: boolean = false, loop: boolean = false, muted: boolean = false, stream?: MediaStream | null | undefined
 - we-avatar (LayoutVisualElement)
-  Props: image: string = '', hash: string = '', initials: string = '', icon: string = '', size?: 'xxs' | 'xs' | 'sm' | 'md' | 'lg' | 'xl' | 'xxl' | '{size-step}' | '{css-length}' | undefined, clickable: boolean = false, ringColor: string = '', ringWidth: string = '', edgeColor: string = '', edgeWidth: string = '', shape: '' | 'tile' | 'circle' = '', fill: '' | 'vivid' = ''
+  Props: image: string = '', hash: string = '', initials: string = '', icon: string = '', size?: 'xxs' | 'xs' | 'sm' | 'md' | 'lg' | 'xl' | 'xxl' | '{size-step}' | '{css-length}' | undefined, clickable: boolean = false, ringColor: string = '', ringWidth: string = '', edgeColor: string = '', edgeWidth: string = '', shape: '' | 'tile' | 'circle' = '', fill: '' | 'vivid' = '', hue?: number | undefined
 - we-badge (DesignSystemElement)
   Props: variant: 'soft' | 'solid' = 'soft', size: 'xs' | 'sm' | 'md' | 'lg' | 'xl' = 'md'
 - we-blockquote (DesignSystemElement)
@@ -274,7 +274,7 @@ Supports selected and active states; `tone: 'danger'` marks a destructive item.
   Props: page: number = 1, total: number = 1, siblings: number = 1, size: 'xs' | 'sm' | 'md' | 'lg' | 'xl' = 'md'
 - we-popover (LayoutElement) — Low-level floating panel anchored to a trigger element.
 Use DropdownMenu component for dropdown menus.
-  Props: open: boolean = false, placement: 'top' | 'bottom' | 'left' | 'right' | 'top-start' | 'top-end' | 'bottom-start' | 'bottom-end' | 'left-start' | 'left-end' | 'right-start' | 'right-end' = 'bottom', popoverElement: HTMLElement, triggerElement: HTMLElement
+  Props: open: boolean = false, placement: 'top' | 'bottom' | 'left' | 'right' | 'top-start' | 'top-end' | 'bottom-start' | 'bottom-end' | 'left-start' | 'left-end' | 'right-start' | 'right-end' = 'bottom', trigger: 'click' | 'hover' | 'context' = 'click', popoverElement: HTMLElement, triggerElement: HTMLElement
 - we-progress-bar (DesignSystemElement)
   Props: value: number = 0, max: number = 100, size: 'xs' | 'sm' | 'md' | 'lg' | 'xl' = 'md', label: string = ''
 - we-radio (DesignSystemElement)
@@ -303,7 +303,7 @@ div — not focusable, so there is no way to resize a panel from the keyboard. P
 `separator` role fix both once, for every consumer, in the layer where imperative DOM work belongs.
   Props: orientation: 'vertical' | 'horizontal' = 'vertical', align: 'start' | 'center' | 'end' = 'center', line: 'auto' | 'none' = 'auto', step: number = 16, dragging: boolean = false
 - we-scroll-area (DesignSystemElement)
-  Props: maxHeight: string = '', maxWidth: string = '', pin: '' | 'end' = '', jump: '' | 'start' | 'end' | 'both' = '', nearStart: number = 0, nearEnd: number = 0
+  Props: maxHeight: string = '', maxWidth: string = '', pin: '' | 'end' = '', jump: '' | 'start' | 'end' | 'both' = '', step: '' | 'x' = '', nearStart: number = 0, nearEnd: number = 0
 - we-select (DesignSystemElement) — Pick a single value from a list of options. Custom-rendered dropdown.
 Use for form fields, settings, filters. Set searchable=true for type-to-filter.
   Props: options: SelectOption[] = [], value: string = '', placeholder: string = '', disabled: boolean = false, invalid: boolean = false, searchable: boolean = false, fit: boolean = false, variant: '' | 'token' = '', name: string = '', label: string = '', size: 'xs' | 'sm' | 'md' | 'lg' | 'xl' = 'md'
@@ -547,12 +547,13 @@ The first phrase is drawn in full before anything types, so the line reads right
 - Deck
   Props: children?: JSX.Element, view?: DeckView, onViewChange?: ((view: DeckView) => void), showViewToggle?: boolean, spreadLabel?: string, stackLabel?: string, index?: number, onMove?: ((move: DeckMove) => void), onEnd?: ((move: DeckMove) => void), endText?: string, label?: string, minItemWidth?: string, stackWidth?: string, gap?: string, class?: string, styles?: Record<string, string | number>
 - DropdownMenu — Flexible dropdown menu for actions, toggles, and grouped items. Use for context menus, settings panels, layer controls, and command palettes.
-  Props: styles?: Record<string, string | number>, class?: string, onSelect?: ((item: DropdownMenuAction | DropdownMenuToggle) => void), searchable?: boolean, searchPlaceholder?: string, placement?: Placement, triggerLabel?: string, triggerIcon?: string, triggerVariant?: "solid" | "soft" | "outline" | "ghost" | "bare", triggerTone?: ToneName, triggerTitle?: string, size?: "xs" | "sm" | "md" | "lg" | "xl", itemSize?: "xs" | "sm" | "md" | "lg" | "xl", items: SolidDropdownMenuEntry[], children?: JSX.Element
+  Props: styles?: Record<string, string | number>, class?: string, onSelect?: ((item: DropdownMenuAction | DropdownMenuToggle) => void), heading?: { label: string; avatar?: { image?: string; hash?: string; hue?: number; name?: string; }; }, searchable?: boolean, searchPlaceholder?: string, placement?: Placement, trigger?: "click" | "context", triggerLabel?: string, triggerIcon?: string, triggerVariant?: "solid" | "soft" | "outline" | "ghost" | "bare", triggerTone?: ToneName, triggerTitle?: string, size?: "xs" | "sm" | "md" | "lg" | "xl", itemSize?: "xs" | "sm" | "md" | "lg" | "xl", items: SolidDropdownMenuEntry[], children?: JSX.Element
   SolidDropdownMenuEntry: DropdownMenuAction | SolidDropdownMenuToggle | Omit<DropdownMenuGroup, "items"> & { items: SolidDropdownMenuEntry[]; } | { type: "divider"; }
   DropdownMenuAction: { type?: "action", tone?: ToneName, selected?: boolean, id: string, label: string, icon?: string, avatar?: { image?: string; hash?: string; tone?: AvatarTone | ""; }, disabled?: boolean, hidden?: boolean }
   SolidDropdownMenuToggle: { hidden?: boolean, id: string, avatar?: { image?: string; hash?: string; tone?: AvatarTone | ""; }, type: "toggle", label: string, icon?: string, disabled?: boolean, checked: boolean | Accessor<boolean> }
 - EditableImage (DesignSystemElement)
-  Props: src?: string, alt?: string, fit?: "none" | "cover" | "contain" | "fill" | "scale-down", children?: JSX.Element, placeholderIcon?: string, placeholderIconSize?: string, placeholderLabel?: string, onImageChange?: ((file: File) => void), onImageHeld?: ((token: FileToken) => void), onImageRemove?: (() => void), uploadLabel?: string, editLabel?: string, affordance?: "overlay" | "chip", class?: string, aspect?: number, maxSize?: number
+  Props: src?: string, alt?: string, fit?: "none" | "cover" | "contain" | "fill" | "scale-down", children?: JSX.Element, placeholderIcon?: string, placeholderIconSize?: string, placeholderLabel?: string, onImageChange?: ((file: File) => void), onImageHeld?: ((token: FileToken) => void), onImageRemove?: (() => void), uploadLabel?: string, editLabel?: string, affordance?: "overlay" | "chip" | "camera" | "badge", menuLabels?: { upload?: string; adjust?: string; remove?: string; }, class?: string, aspect?: number, maxSize?: number, cropTitle?: string, saveLabel?: string, cropFrameRadius?: number, cropPreviews?: ImageCropPreview[]
+  ImageCropPreview: { width: number, height: number, radius?: number, label?: string }
 - FlipCard
   Props: front?: JSX.Element, back?: JSX.Element, width?: string, height?: string, flipOnHover?: boolean, flipDuration?: string, wobbleOnHover?: boolean, wobbleDegree?: number, class?: string, styles?: Record<string, string | number>
 - Grid (DesignSystemElement)

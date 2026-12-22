@@ -35,6 +35,7 @@ export * from './record';
 export * from './safeHref';
 export * from './saveFile';
 export * from './scaleSteps';
+export * from './seeded';
 export * from './surface';
 export * from './tiling';
 

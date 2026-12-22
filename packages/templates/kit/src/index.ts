@@ -50,7 +50,7 @@ export { ANCHOR_ID, ANCHOR_PARAM, anchorBanner, anchorParent, anchorScope } from
 export type { AnchorBannerOptions } from './we/anchor.ts';
 export { landmark, LANDMARKS, LANDMARKS_LOADED, landmarksQuery } from './we/landmarks.ts';
 export { MEMBERS } from './we/members.ts';
-export { spaceImageChange } from './we/spaceImage.ts';
+export { spaceImageChange, spaceImageRemove } from './we/spaceImage.ts';
 export {
   answerButton,
   CHANGED,
@@ -78,7 +78,7 @@ export type { AgentBylineOptions } from './we/agentByline.ts';
 export { installedList } from './we/installedList.ts';
 export type { InstalledListOptions } from './we/installedList.ts';
 export { RECORD_ROUTE_PATH, recordLink } from './we/recordLink.ts';
-export { profileEditor, profilePage } from './we/profile.ts';
+export { profileEditor, profileFields, profilePage } from './we/profile.ts';
 export { modelEditorModals } from './we/modelEditor.ts';
 export {
   ADDRESS_FLOW,
@@ -184,6 +184,8 @@ export {
   railAccount,
   railAddSpace,
 } from './we/accountRail.ts';
+export { weRailAccount, weRailAddSpace, weRailGroup, weRailItem } from './we/weRail.ts';
+export type { WeRailGroupOptions, WeRailItemOptions } from './we/weRail.ts';
 export { spaceFace, spaceFaceEdit } from './we/spaceFace.ts';
 export type { SpaceFaceOptions } from './we/spaceFace.ts';
 export type { RailAccountOptions } from './we/accountRail.ts';

@@ -199,6 +199,7 @@ const themeParameterShape = {
   successLightness: z.number().optional(),
   warningLightness: z.number().optional(),
   polarity: z.enum(['light', 'dark']).optional(),
+  tints: z.enum(['ramp', 'wash']).optional(),
   lightnessFloor: z.string().optional(),
   lightnessCeiling: z.string().optional(),
   roles: zThemeRoles.optional(),
@@ -839,6 +840,16 @@ export const zTemplateMeta: z.ZodType<TemplateMeta> = z
         top: z.number().optional(),
         bottom: z.number().optional(),
         narrow: z
+          .object({
+            left: z.number().optional(),
+            right: z.number().optional(),
+            top: z.number().optional(),
+            bottom: z.number().optional(),
+          })
+          .strict()
+          .optional(),
+        // The rail pinned open on a wide window: see `TemplateMeta.frame.open`.
+        open: z
           .object({
             left: z.number().optional(),
             right: z.number().optional(),

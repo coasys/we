@@ -47,7 +47,7 @@ const TEMPLATE_SET = likely([SPACE_TEMPLATES, LIBRARY_TEMPLATES, BUILT_IN_TEMPLA
 const THEME_SET = `concat(${likely([SPACE_THEMES, LIBRARY_THEMES, BUILT_IN_THEMES], 'space.defaultThemeId', 7)}, weApp.themes.automaticThemes)`;
 
 /** A theme by its id or its slug (a template names one by the id it had where it was made). */
-function themeById(id: string): string {
+export function themeById(id: string): string {
   return `first(${ALL_THEMES}.filter(x, x.id == (${id}) || x.slug == (${id})))`;
 }
 
@@ -113,58 +113,142 @@ function templatePicture(t: string): SchemaNode {
 }
 
 /**
- * A theme's swatch, in the theme itself: its page, "Aa" in its type, its accent and its quieter ink.
- * In a box of its own (`textureBox`), so a grained theme's texture lies over the swatch alone.
+ * A theme's swatch, in the theme itself: a small window of it. A `chrome` sidebar with three items,
+ * the first the accent; "Aa" in its heading type on its page; and a `surface` card in its border and
+ * corners, holding two lines of text and an accent button. In a box of its own (`textureBox`), so a
+ * grained theme's texture lies over the swatch alone.
+ *
+ * Sized to show whole in the 70px picture in every built-in, pill corners included.
  */
-function swatch(overrides: string, props: Record<string, SchemaProp> = {}): SchemaNode {
-  const dot = (bg: string): SchemaNode => ({
+export function themeSwatch(overrides: string, props: Record<string, SchemaProp> = {}): SchemaNode {
+  const box = (boxProps: Record<string, SchemaProp>, children: SchemaNode[] = []): SchemaNode => ({
     type: 'Column',
-    props: { width: '14px', height: '14px', r: 'pill', bg, flexShrink: '0' },
+    props: boxProps,
+    children,
   });
+  const dot = (bg: string): SchemaNode => box({ width: '8px', height: '8px', r: 'pill', bg, flexShrink: '0' });
+  const line = (width: string, bg: string): SchemaNode => box({ width, height: '4px', r: 'pill', bg, flexShrink: '0' });
   return textureBox(
     {
       type: 'Row',
       theme: { $: overrides },
-      props: { width: '100%', height: '100%', bg: 'page', color: 'text', ay: 'end', gap: '150', p: '200' },
+      props: { width: '100%', height: '100%', bg: 'page', color: 'text' },
       children: [
-        words(['Aa'], {
-          variant: 'heading-sm',
-          fontSize: '500',
-          fontWeight: 'semibold',
-          lineHeight: '1',
-          color: 'text',
-          flex: '1',
-        }),
-        dot('accent'),
-        dot('text-faint'),
+        box(
+          {
+            width: '20px',
+            height: '100%',
+            bg: 'chrome',
+            borderRight: '1px solid border',
+            ax: 'center',
+            /* pinned: a miniature sized to fit its 70px picture, not the theme's spacing */
+            pt: '200',
+            gap: '150',
+            flexShrink: '0',
+          },
+          [dot('accent'), dot('text-faint'), dot('text-faint')],
+        ),
+        box(
+          {
+            flex: '1',
+            minWidth: '0',
+            px: '200',
+            py: '150',
+            /* pinned: a miniature sized to fit its 70px picture, not the theme's spacing */
+            gap: '100',
+            overflow: 'hidden',
+          },
+          [
+            words(['Aa'], {
+              variant: 'heading-sm',
+              fontSize: '350',
+              fontWeight: 'semibold',
+              lineHeight: '1',
+              color: 'text',
+            }),
+            box(
+              {
+                width: '100%',
+                p: '100',
+                px: '150',
+                /* pinned: a miniature sized to fit its 70px picture, not the theme's spacing */
+                gap: '100',
+                bg: 'surface',
+                border: '1px solid border',
+                r: 'surface',
+                // What the harness measures to see the card shows whole.
+                'data-swatch': 'card',
+              },
+              [
+                line('80%', 'text'),
+                line('55%', 'text-muted'),
+                {
+                  type: 'Row',
+                  props: { ax: 'end', width: '100%' },
+                  children: [
+                    box({
+                      width: '28px',
+                      height: '10px',
+                      r: 'control',
+                      bg: 'accent',
+                      flexShrink: '0',
+                      // A picture of a button, in the theme's control shape: nothing to press or announce.
+                      'aria-hidden': 'true',
+                    }),
+                  ],
+                },
+              ],
+            ),
+          ],
+        ),
       ],
     },
     { ...PICTURE, ...props },
   );
 }
 
+/** Two themes in one picture, the light one over the dark one, cut along the diagonal. */
+export function splitPicture(light: string, dark: string, props: Record<string, SchemaProp> = {}): SchemaNode {
+  return {
+    type: 'Column',
+    props: { ...PICTURE, position: 'relative', ...props },
+    children: [
+      themeSwatch(dark, { height: '100%' }),
+      themeSwatch(light, {
+        height: '100%',
+        position: 'absolute',
+        top: '0',
+        left: '0',
+        clip: 'polygon(0 0, 83% 0, 17% 100%, 0 100%)',
+      }),
+    ],
+  };
+}
+
 /**
- * A theme's picture. "Follow system" is no theme of its own: it is drawn as the two it picks between,
- * the light one over the dark one, cut along the diagonal.
+ * A theme's picture. One with a light and a dark side is drawn as both, cut along the diagonal, so
+ * both can be seen before it is chosen; which one a person wears is theirs to say ("Light or dark",
+ * below the grid). "Follow system" is no theme of its own: it is drawn the same way, as the two it
+ * picks between.
  */
-function themePicture(t: string): SchemaNode {
+export function themePicture(t: string, props: Record<string, SchemaProp> = {}): SchemaNode {
+  const sides = `themeSides(${t}.overrides)`;
   return {
     type: '$if',
     props: {
-      condition: { $: `${t}.id != '${SYSTEM_THEME}'` },
-      then: swatch(`${t}.overrides`),
+      condition: { $: `${t}.id == '${SYSTEM_THEME}'` },
+      then: splitPicture(
+        `${themeById(SYSTEM_SIDE('light'))}.overrides`,
+        `${themeById(SYSTEM_SIDE('dark'))}.overrides`,
+        props,
+      ),
       else: {
-        type: 'Column',
-        props: { ...PICTURE, position: 'relative' },
-        children: [
-          swatch(`${themeById(SYSTEM_SIDE('dark'))}.overrides`),
-          swatch(`${themeById(SYSTEM_SIDE('light'))}.overrides`, {
-            position: 'absolute',
-            top: '0',
-            left: '0',
-            clip: 'polygon(0 0, 83% 0, 17% 100%, 0 100%)',
-          }),
-        ],
+        type: '$if',
+        props: {
+          condition: { $: `${sides}.dark` },
+          then: splitPicture(`${sides}.light`, `${sides}.dark`, props),
+          else: themeSwatch(`${t}.overrides`, props),
+        },
       },
     },
   };
@@ -342,13 +426,59 @@ const templatesCard = panelCard({
   ],
 });
 
+/**
+ * Light or dark, under the grid while the space's theme comes in both. Each member's own, not the
+ * space's: it writes the same setting as App settings → Appearance, and every two-sided theme follows
+ * it, here and everywhere else.
+ */
+const sideSwitch: SchemaNode = {
+  type: '$if',
+  props: {
+    condition: { $: `themeSides(${themeById('space.defaultThemeId')}.overrides).dark` },
+    then: {
+      type: 'Row',
+      props: { gap: 'peers', ay: 'center', ax: 'between', wrap: true },
+      children: [
+        {
+          type: 'Column',
+          props: { gap: 'tight', flex: '1', minWidth: '0' },
+          children: [
+            words(['Light or dark'], { fontSize: '200', fontWeight: 'semibold' }),
+            words(['This theme comes in both. Your choice, for you alone.'], {
+              fontSize: '100',
+              color: 'text-muted',
+            }),
+          ],
+        },
+        {
+          type: 'we-select',
+          props: {
+            fit: true,
+            value: { $: 'appearance.themeMode' },
+            options: [
+              { label: 'Follow system', value: 'system' },
+              { label: 'Light', value: 'light' },
+              { label: 'Dark', value: 'dark' },
+            ],
+            onChange: { $invoke: 'appearance.setThemeMode', args: [{ $: 'event.detail' }] },
+          },
+        },
+      ],
+    },
+  },
+};
+
 const themesCard = panelCard({
   title: 'Theme',
   sub: 'Colours and type.',
   action: libraryButton('themes'),
   children: [
-    grid(THEME_SET, 'theme', themeCard(CHOOSE_THEME)),
-    hiddenThemeNote,
+    // The note and the switch read as their own groups, apart from the grid of cards above them.
+    {
+      type: 'Column',
+      props: { gap: 'group', width: '100%' },
+      children: [grid(THEME_SET, 'theme', themeCard(CHOOSE_THEME)), hiddenThemeNote, sideSwitch],
+    },
     libraryDialog('themes', 'Themes', [
       shelfGroup('In this space', SPACE_THEMES, 'theme', themeCard(SET_THEME)),
       shelfGroup('Built-in', BUILT_IN_THEMES, 'theme', themeCard(SET_THEME)),

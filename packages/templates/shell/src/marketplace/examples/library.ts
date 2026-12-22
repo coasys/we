@@ -1,5 +1,5 @@
 /**
- * What the Examples source reads, as expressions: the examples whole, and the views, parts, themes,
+ * What the Built in source reads, as expressions: the examples whole, and the views, parts, themes,
  * record types, flows and rules inside them, each carrying the labels of the example it came from;
  * and beside them what WE itself ships, which no example made: its views, its modules and their
  * parts, and the community packs.
@@ -65,12 +65,12 @@ const PACKS =
  * show it, or none. Examples' own views follow them, carrying their example's labels.
  */
 const BUILT_IN_VIEWS =
-  `weApp.bundles.libraryViews.map(v, { id: 'view:' + v.id, name: v.name, description: v.description, icon: v.icon, ` +
+  `weApp.bundles.libraryViews.map(v, { id: 'view:' + v.id, name: v.name, description: v.description, icon: v.icon, schema: v.schema, theme: null, people: [], ` +
   `module: v.module, example: '', exampleId: '', ${NO_LABELS}, from: v.module ? v.module.name : 'WE', fromIcon: v.module ? v.module.icon : 'sparkle' })`;
 
 /** The modules a space here can run, with what each publishes. */
 const MODULES =
-  `weApp.bundles.libraryModules.map(m, { id: 'module:' + m.id, name: m.name, description: m.description, icon: m.icon, ` +
+  `weApp.bundles.libraryModules.map(m, { id: 'module:' + m.id, moduleId: m.id, name: m.name, description: m.description, icon: m.icon, ` +
   `parts: m.parts, views: m.views, perSpace: m.perSpace, ${NO_LABELS}, from: 'WE', fromIcon: 'sparkle' })`;
 
 /**
@@ -107,7 +107,7 @@ const SHELF_ROWS: Record<ShelfKey, string> = {
   templates: `${DETAILS}`,
   views: `concat(${BUILT_IN_VIEWS}, flat(${DETAILS}.map(e, concat(e.bundle.templates).filter(t, t.meta.role == 'view').map(t, {
     id: e.id + '/view:' + t.id, name: t.meta.name ?? t.id, description: t.meta.description ?? '', icon: t.meta.icon ?? 'squares-four',
-    ${fromExample('e')}
+    schema: t, theme: ${firstThemeOf('e')}.overrides, ${fromExample('e')}
   }))))`,
   parts: `concat(flat(${DETAILS}.map(e, e.parts.map(p, {
     id: e.id + '/' + p.id, partId: p.id, name: p.meta.name, description: p.meta.description,
@@ -124,17 +124,18 @@ const SHELF_ROWS: Record<ShelfKey, string> = {
   recordTypes: `flat(${DETAILS}.map(e, concat(e.bundle.recordTypes).map(k, {
     id: e.id + '/' + k.name, name: k.name, icon: k.icon ?? 'database', description: k.description ?? '',
     fields: keys(k.manifest.entities[k.name].properties).map(f, {
-      name: f, type: k.manifest.entities[k.name].properties[f].type ?? 'text'
+      name: f, type: k.manifest.entities[k.name].properties[f].type ?? 'text', about: k.manifest.entities[k.name].properties[f].description ?? ''
     }),
     ${fromExample('e')}
   })))`,
   flows: `flat(${DETAILS}.map(e, concat(e.bundle.workflows).map(w, {
     id: e.id + '/flow:' + w.name, name: w.name, description: w.hint ?? '', steps: w.states.map(st, st.name ?? st.id),
+    states: w.states.map(st, { name: st.name, hint: st.hint ?? '' }), moves: w.transitions ?? [],
     recordTypes: w.entities, ${fromExample('e')}
   })))`,
   rules: `${DETAILS}.filter(e, e.bundle.policy).map(e, {
     id: e.id + '/rules', name: e.name, description: count(e.bundle.policy.permissions) + ' ' + plural(count(e.bundle.policy.permissions), 'rule', 'rules') + ' about who may do what',
-    count: count(e.bundle.policy.permissions), ${fromExample('e')}
+    count: count(e.bundle.policy.permissions), permissions: e.bundle.policy.permissions, ${fromExample('e')}
   })`,
   packs: `${PACKS}`,
 };
@@ -221,7 +222,7 @@ export function facetValues(facet: Facet): string {
 export const FILTERED = `${FACETS.map((f) => `count(local.${f}) > 0`).join(' || ')} || local.q != ''`;
 
 /**
- * How many things the Examples source holds: counted the way the shelves count them once the
+ * How many things the Built in source holds: counted the way the shelves count them once the
  * examples are read whole, and from the summaries until then.
  */
 export const EXAMPLES_TOTAL =

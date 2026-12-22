@@ -17,12 +17,14 @@
  */
 import {
   activityTemplate,
+  homeTemplate,
   landingPageTemplate,
   marketplaceTemplate,
   messagesTemplate,
   profileTemplate,
   searchTemplate,
   settingsTemplate,
+  weProfileTemplate,
 } from '@shared/schemas';
 import type { RouteStore } from '@shared/stores/RouteStore';
 import type { Stores } from '@shared/stores/storeBag';
@@ -33,6 +35,8 @@ export type ShellViewEntry = {
   schema: TemplateSchema;
   /** A bundle's page rather than WE's own view: drawn with that bundle's grants, not chrome's. */
   page?: true;
+  /** Runs edge to edge, so its scroller reserves no gutter: see `overlaySurfaceStyle`. */
+  bleed?: boolean;
   stores?: (base: Stores, shellRouteStore: RouteStore) => Partial<Stores> & { $schema?: TemplateSchema };
 };
 
@@ -40,11 +44,20 @@ export type ShellViewEntry = {
 const shellViews: Record<string, ShellViewEntry> = {
   about: { schema: landingPageTemplate },
   activity: { schema: activityTemplate },
+  home: { schema: homeTemplate },
   marketplace: { schema: marketplaceTemplate },
   messages: { schema: messagesTemplate },
   search: { schema: searchTemplate },
   profile: { schema: profileTemplate },
   settings: { schema: settingsTemplate },
+};
+
+/**
+ * WE's own drawing of a view, used in its place where no app bundle is in use — so an app keeps the
+ * view it has always opened (`BundlePages.ownApp`).
+ */
+const ownAppViews: Record<string, ShellViewEntry> = {
+  profile: { schema: weProfileTemplate, bleed: true },
 };
 
 /**
@@ -67,6 +80,8 @@ const lazyShellViews: Record<string, () => Promise<ShellViewEntry>> = {
 export interface BundlePages {
   page?: (id: string) => TemplateSchema | undefined;
   aboutPage?: string;
+  /** No app bundle is in use: WE is drawing its own app, so a view WE redrew opens as WE's. */
+  ownApp?: boolean;
 }
 
 /**
@@ -89,7 +104,7 @@ export function resolveShellView(id: string, bundles: BundlePages = {}): Accesso
   const page =
     id === 'about' && bundles.aboutPage ? bundles.page?.(bundles.aboutPage) : hostView ? undefined : bundles.page?.(id);
   if (page) return () => ({ schema: page, page: true });
-  const eager = shellViews[id];
+  const eager = (bundles.ownApp ? ownAppViews[id] : undefined) ?? shellViews[id];
   if (eager) return () => eager;
   const load = lazyShellViews[id];
   if (!load) return null;

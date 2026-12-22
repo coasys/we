@@ -2,6 +2,8 @@ import type { DesignSystemProps } from '@we/design-types';
 import type { FileToken } from '@we/design-utils';
 import type { JSX } from 'solid-js';
 
+import type { ImageCropPreview } from '../ImageCrop/ImageCrop.types';
+
 export interface EditableImageProps extends Partial<DesignSystemProps> {
   /** Current image source URL or data URI */
   src?: string;
@@ -62,8 +64,19 @@ export interface EditableImageProps extends Partial<DesignSystemProps> {
    * picture that is mostly looked at (a cover) where a veil on every pass of the pointer is noise. The
    * whole picture is pressable either way, and an empty one shows its background rather than a
    * placeholder glyph, since the chip already says what goes there.
+   *
+   * `camera`: under the pointer the picture dims to a camera, and what it shows (a space's letters)
+   * fades out; nothing at rest. For a picture whose whole box is the way to change it, at any size: no
+   * words to fit. With a picture, pressing opens a menu: upload another, adjust this one (the crop step
+   * on the picture there), and remove it when `onImageRemove` is given. Without one, pressing goes
+   * straight to the picker.
+   *
+   * `badge`: the camera's earlier name, drawn the same. Write `camera`; the catalog keeps a value it
+   * has published until it can deprecate one.
    */
-  affordance?: 'overlay' | 'chip';
+  affordance?: 'overlay' | 'chip' | 'camera' | 'badge';
+  /** The menu's words, with `affordance: 'camera'`. Defaults: "Upload a picture", "Adjust this one", "Remove picture". */
+  menuLabels?: { upload?: string; adjust?: string; remove?: string };
   /** Additional CSS class */
   class?: string;
   /**
@@ -73,4 +86,12 @@ export interface EditableImageProps extends Partial<DesignSystemProps> {
   aspect?: number;
   /** Maximum px on the longest output side. Default: unlimited. */
   maxSize?: number;
+  /** The crop step's title: what is being framed ("Space picture"). Default: "Adjust picture". */
+  cropTitle?: string;
+  /** The crop step's save button ("Save cover"). Default: "Save picture". */
+  saveLabel?: string;
+  /** The crop frame's corners, as `ImageCrop`'s `frameRadius`: the shape the picture is drawn in. */
+  cropFrameRadius?: number;
+  /** The crop step's live previews, as `ImageCrop`'s `previews`. */
+  cropPreviews?: ImageCropPreview[];
 }

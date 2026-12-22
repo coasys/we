@@ -14,7 +14,6 @@ import {
   // Aliased: the store has a `templateThemeId` of its own, the id the template surface is asking for.
   templateThemeId as themeOfTemplate,
   themeParametersToStyle,
-  themeSides,
 } from '@we/schema-shared';
 import type { SanitiseCssOptions } from '@we/themes/sanitiseCss';
 import { sanitiseCss } from '@we/themes/sanitiseCss';
@@ -146,8 +145,6 @@ export interface ThemeStore {
    * theme that has both sides (`ThemeOverrides.light`/`dark`); a theme with one look ignores it.
    */
   themeMode: Accessor<ThemeMode>;
-  /** The sides the theme on screen carries — what decides whether a Light / Dark / System choice is offered. */
-  currentThemeSides: Accessor<('light' | 'dark')[]>;
   /** Choose the side, for this agent everywhere. */
   setThemeMode: (mode: ThemeMode) => Promise<boolean>;
   /**
@@ -783,9 +780,6 @@ export function createThemeStore(deps: ThemeStoreDeps): { store: ThemeStore; edi
   const documentTheme = memo<ThemeData>(() =>
     themeScope() === 'scoped' ? personalTheme() : (previewTheme() ?? currentTheme()),
   );
-
-  /** The sides the theme on screen carries. See `ThemeStore.currentThemeSides`. */
-  const currentThemeSides = memo(() => themeSides(parseOverrides((previewTheme() ?? currentTheme()).overrides)));
 
   // The display needs, cached for the next first paint.
   effect(() => {
@@ -1593,7 +1587,6 @@ export function createThemeStore(deps: ThemeStoreDeps): { store: ThemeStore; edi
     themeMode,
     displayPreferences,
     setDisplayPreference,
-    currentThemeSides,
     setThemeMode,
     systemThemes,
     systemThemeOptions,

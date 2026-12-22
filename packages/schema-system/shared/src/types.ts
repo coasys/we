@@ -329,8 +329,11 @@ export type TemplateMeta = {
    * connected — making or linking an identity, choosing where to connect, the device being offline.
    * Only a bundle brings one, in its `base`, and only the base host draws it, against the session-less
    * `baseStore`; see `Bundle.base`.
+   *
+   * A `'dashboard'` is a person's own page across every space they are in — Home, where WE opens. Its
+   * cards read across spaces (a `$query` whose `dataset` is `weApp.spaces.orderedDatasets`).
    */
-  role?: 'space' | 'view' | 'app' | 'page' | 'part' | 'base';
+  role?: 'space' | 'view' | 'app' | 'page' | 'part' | 'base' | 'dashboard';
   /**
    * For a `'part'`: up to six rows of each query it reads, as they were where it was kept, holding only
    * the fields it reads. What it is drawn against where it is not in a space — its card in the person's
@@ -397,6 +400,12 @@ export type TemplateMeta = {
    * `narrow` is the frame below the `sm` breakpoint (`layoutStore.narrowWindow`), where a phone has no
    * width to give a sidebar: an app whose sidebar becomes a bar across the top there declares that
    * band, `{ top: 56 }`. Left out, the frame is the same at every width.
+   *
+   * `open` is the frame while somebody has pinned the app's rail open (`layoutStore.railOpen`) on a
+   * window wider than that: a sidebar opened on purpose takes its room, and the page and the panels
+   * docked beside it move over, rather than the sidebar covering them. Merged over the frame, so it
+   * names only the bands that change, `{ left: 240 }`. Never applied below the breakpoint, where the
+   * rail opens over the page instead.
    */
   frame?: {
     left?: number;
@@ -404,6 +413,7 @@ export type TemplateMeta = {
     top?: number;
     bottom?: number;
     narrow?: { left?: number; right?: number; top?: number; bottom?: number };
+    open?: { left?: number; right?: number; top?: number; bottom?: number };
   };
   /**
    * For an `'app'`: how a panel pushing the content aside at each window edge is framed, when the
@@ -815,7 +825,13 @@ export type QueryToken = {
      * Changing it re-asks the query, which is what tears the subscription down when a call ends.
      */
     subscribe?: SchemaProp;
-    /** Store path to the dataset handle (e.g. '$currentDataset', 'testStore.dataset'). */
+    /**
+     * Store path to the dataset handle (e.g. '$currentDataset', 'testStore.dataset'). A path to a
+     * list of datasets (`weApp.spaces.orderedDatasets`, every space the person is in) asks each the
+     * same question and answers with one list, ordered and limited as a whole, every row carrying the
+     * id of the dataset it came from as `$dataset`. A dataset that does not hold the record type
+     * answers with no rows.
+     */
     dataset?: string;
     /**
      * Run only while this expression is truthy. Until then the result is empty and `<name>Status`

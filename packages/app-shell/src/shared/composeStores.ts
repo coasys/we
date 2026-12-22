@@ -493,6 +493,7 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
       return themeStore.createTheme(name, 'paint-bucket', worn, 'personal');
     },
     now: () => Date.now(),
+    openPage: (path) => shellStore.openView('marketplace', path),
     examples: { summaries: () => [...exampleSummaries], load: loadExamples },
     // The bundle store is made below; it is asked only in a reply.
     packs: {
@@ -595,6 +596,7 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
     reactivity,
     // The app in use decides first (Coasys's says no), then the deployment; WE's says nothing, and so offers it.
     offered: () => assistantOffered(templateStore.appTemplate().meta, getSeed().host?.ui?.assistant),
+    overlayUp: () => shellStore.activeView() !== '',
     timers: platform.timers,
     space: {
       dataset: () => {
@@ -724,6 +726,8 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
     people: () => spaceStore.members().map((member) => ({ id: member.did, name: member.name || displayName(member) })),
     ui: assistantScreenActions({ shellStore, editorStore, spaceStore, layout: layoutEditing }),
     pointTargets: () => assistantPointTargets(),
+    // Where in the library the person is, while it is open over the space.
+    libraryAt: () => (shellStore.activeView() === 'marketplace' ? (shellStore.viewPath() ?? '/') : null),
     page: {
       path: () => `/${routeStore.templateSegments().join('/')}`,
       go: (path) => routeStore.navigate(`~/${path.replace(/^[~/]+/, '')}`),
@@ -792,7 +796,7 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
         ? {
             publish: async (details: { name?: string; description?: string }) =>
               (await bundleStore.publishSpace(details))
-                ? 'Shared the space in the marketplace as an app; anybody can install it from the Apps tab there.'
+                ? 'Shared the space in the Commons as an app; anybody can install it from the library’s Commons.'
                 : 'Nothing was shared: the app could not be listed (the screen says why).',
           }
         : {}),
@@ -820,7 +824,20 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
 
   // Registered before the stores below are built, as it always has been: they follow the dataset
   // the sequence opens, so they are composed after it is set up.
-  startBoot({ platform, firstScreen, sessionStore, datasetStore, profileStore, spaceStore, routeStore });
+  startBoot({
+    platform,
+    firstScreen,
+    sessionStore,
+    datasetStore,
+    profileStore,
+    spaceStore,
+    routeStore,
+    // WE opens on Home; an app of its own keeps its landing (its About page).
+    openHome: () => {
+      if (shellStore.activeView() === 'about' && !templateStore.appTemplate().source?.bundle)
+        shellStore.openView('home');
+    },
+  });
 
   // Presence follows the current dataset and the route. App-lifetime, not view-lifetime: it must
   // outlive navigation rather than being torn down with a view.
@@ -975,9 +992,12 @@ export function startBoot({
   profileStore,
   spaceStore,
   routeStore,
+  openHome,
 }: Pick<StoreRegistry, 'sessionStore' | 'datasetStore' | 'profileStore' | 'spaceStore' | 'routeStore'> & {
   platform: Pick<PlatformPort, 'location'>;
   firstScreen: Pick<FirstScreen, 'whenOpen'>;
+  /** Puts Home up in place of the landing page, for a boot that opened at the start. */
+  openHome?: () => void;
 }): void {
   /*
     The URL the user landed on, captured before any boot-time navigation and spent once.
@@ -1097,5 +1117,10 @@ export function startBoot({
     const target = pendingDeepLink ?? here();
     pendingDeepLink = null;
     routeStore.navigate(target || '/');
+    /*
+      Opened at the start rather than at a link: WE opens on Home, the person's page across their
+      spaces, where it opened on its landing page. An app of its own keeps its landing (its About).
+    */
+    if (!target || target === '/') openHome?.();
   });
 }

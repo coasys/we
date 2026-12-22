@@ -111,6 +111,26 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     expect(members.activeView()).toBe('');
   });
 
+  it('picks a hue for the space being made each time the create dialog opens, and keeps it while open', () => {
+    const { members } = build();
+    const random = vi.spyOn(Math, 'random').mockReturnValue(0.5);
+    members.openCreateSpace();
+    expect(members.createSpaceHue()).toBe(180);
+
+    // Opened again while open, by either way in: the same hue, so the tile does not change colour.
+    random.mockReturnValue(0.1);
+    members.openCreateSpace('dna');
+    members.setCreateSpaceOpen(true);
+    expect(members.createSpaceHue()).toBe(180);
+
+    // Closed and opened again: a new one, a whole degree on the wheel.
+    members.setCreateSpaceOpen(false);
+    random.mockReturnValue(0.9999);
+    members.setCreateSpaceOpen(true);
+    expect(members.createSpaceHue()).toBe(359);
+    random.mockRestore();
+  });
+
   it('opens the join dialog holding the address it was given', () => {
     const { members } = build();
     members.openJoinSpace('neighbourhood://abc');
