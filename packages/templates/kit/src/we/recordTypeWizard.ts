@@ -240,19 +240,23 @@ const defaultValueControl: SchemaNode = {
 const RT = 'weApp.recordTypes';
 const DRAFT = `${RT}.draft`;
 
-/** The kinds a field may be, in the order they are offered: `[kind, icon, label]`. */
-const KINDS: [string, string, string][] = [
-  ['text', 'text-aa', 'Text'],
-  ['paragraph', 'text-align-left', 'Paragraph'],
-  ['number', 'hash', 'Number'],
-  ['date', 'calendar-blank', 'Date'],
-  ['boolean', 'toggle-left', 'Yes / no'],
-  ['select', 'list-bullets', 'Choice'],
-  ['link', 'link-simple', 'Web link'],
-  ['place', 'map-pin', 'Place'],
-  ['image', 'image', 'Image'],
-  ['file', 'paperclip', 'File'],
-  ['record', 'arrow-bend-down-right', 'Another record'],
+/**
+ * The kinds a field may be, in the order they are offered: `[kind, icon, label, hue]`. The hue is a
+ * palette name, so a theme decides how each looks: words in teal, numbers and places in orange,
+ * dates and choices in purple. A file or image has none, and a link to a record takes the accent.
+ */
+const KINDS: [string, string, string, string][] = [
+  ['text', 'text-aa', 'Text', 'teal'],
+  ['paragraph', 'text-align-left', 'Paragraph', 'teal'],
+  ['number', 'hash', 'Number', 'orange'],
+  ['date', 'calendar-blank', 'Date', 'purple'],
+  ['boolean', 'toggle-left', 'Yes / no', 'green'],
+  ['select', 'list-bullets', 'Choice', 'purple'],
+  ['link', 'link-simple', 'Web link', 'teal'],
+  ['place', 'map-pin', 'Place', 'orange'],
+  ['image', 'image', 'Image', ''],
+  ['file', 'paperclip', 'File', ''],
+  ['record', 'arrow-bend-down-right', 'Another record', 'accent'],
 ];
 
 /**
@@ -294,23 +298,61 @@ const kindMark = (icon: SchemaProp, size = '1.75rem'): SchemaNode => ({
   children: [{ type: 'we-icon', props: { name: icon, size: 'sm' } }],
 });
 
-/** One kind, as a button that picks it. */
-const kindButton = ([kind, icon, label]: [string, string, string], action: string): SchemaNode => ({
-  type: 'we-button',
-  props: { variant: 'outline', size: 'sm', ax: 'start', onClick: { $invoke: `${RT}.${action}`, args: [kind] } },
-  children: [kindMark(icon, '1.25rem'), text([label])],
+/** A kind's badge: its icon in its hue, on a tint of it. */
+const kindBadge = (icon: string, hue: string, size: string): SchemaNode => ({
+  type: 'Column',
+  props: {
+    width: size,
+    height: size,
+    /* pinned: no family: the mock's type badge */ r: '400',
+    ax: 'center',
+    ay: 'center',
+    flexShrink: '0',
+    bg: hue ? `${hue}-soft` : 'surface-raised',
+    color: hue ? `${hue}-text` : 'text-muted',
+  },
+  children: [{ type: 'we-icon', props: { name: icon, size: '375' } }],
 });
 
-/** The kind buttons: a grid on the start, where they are the choice; a wrapping row under the fields. */
+/** One kind, as a tile that picks it: its badge and its name. `height` is the tile's, as a size var. */
+const kindButton = (
+  [kind, icon, label, hue]: [string, string, string, string],
+  action: string,
+  height: string,
+): SchemaNode => ({
+  type: 'Row',
+  props: {
+    role: 'button',
+    tabindex: 0,
+    cursor: 'pointer',
+    /* pinned: no family: the mock's type chip */ gap: '150',
+    ay: 'center',
+    height,
+    pl: '100',
+    /* pinned: no family: the mock's type chip */ pr: '300',
+    r: '450',
+    border: '1px solid border',
+    bg: 'surface',
+    minWidth: '0',
+    hoverProps: { borderColor: 'accent-border' },
+    onClick: { $invoke: `${RT}.${action}`, args: [kind] },
+  },
+  children: [
+    kindBadge(icon, hue, 'var(--we-size-650)'),
+    text([label], { fontSize: '100', fontWeight: 'medium', truncate: true }),
+  ],
+});
+
+/** The kind tiles: a grid of four on the start, where they are the choice; a wrapping row under the fields. */
 const kindGrid = (action: string): SchemaNode => ({
   type: 'Grid',
-  props: { minChildWidth: '9.5rem', gap: 'tight' },
-  children: KINDS.map((k) => kindButton(k, action)),
+  props: { columns: 4, /* pinned: no family: the mock's type grid */ gap: '200' },
+  children: KINDS.map((k) => kindButton(k, action, 'var(--we-size-1000)')),
 });
 const kindRow = (action: string): SchemaNode => ({
   type: 'Row',
-  props: { gap: 'tight', wrap: true },
-  children: KINDS.map((k) => kindButton(k, action)),
+  props: { gap: '150', wrap: true },
+  children: KINDS.map((k) => kindButton(k, action, 'var(--we-size-850)')),
 });
 
 /** What the reader calls one of these: its plain-words name, else its stored one. */
@@ -331,7 +373,7 @@ const EDITING = `${RT}.editingId`;
 */
 const nameHead: SchemaNode = {
   type: 'Row',
-  props: { gap: 'related', ay: 'start' },
+  props: { /* pinned: no family: the mock's name line */ gap: '350', ay: 'center' },
   children: [
     {
       type: 'we-icon-picker',
@@ -348,10 +390,18 @@ const nameHead: SchemaNode = {
       props: { gap: 'tight', flex: '1', minWidth: '0' },
       children: [
         {
+          // The name as a heading being written: no box, a line under it that lights once there is a name.
           type: 'we-input',
           props: {
             size: 'lg',
             placeholder: 'What do you want to keep track of?',
+            bg: 'transparent',
+            border: 'none',
+            borderBottom: { $: `${DRAFT}.label || ${DRAFT}.name ? '1.5px solid accent' : '1px solid border'` },
+            r: '0',
+            px: '0',
+            variant: 'heading',
+            fontSize: '600',
             value: { $: `${DRAFT}.label ? ${DRAFT}.label : ${DRAFT}.name` },
             onInput: { $invoke: `${RT}.setDraftLabel`, args: [{ $: 'arg.detail' }] },
           },
@@ -360,7 +410,7 @@ const nameHead: SchemaNode = {
           type: '$if',
           props: {
             condition: { $: `${RT}.draftStage == 'start'` },
-            then: text(['A name in plain words: “Venue”, “Book recommendation”.'], {
+            then: text(['A name in plain words — “Venue”, “Book recommendation”'], {
               variant: 'footnote',
               color: 'text-faint',
             }),
@@ -422,17 +472,26 @@ const SUGGEST_DISABLED = `!${RT}.aiAvailable || ${RT}.generating || ${RT}.genera
 /** Describe it, and have the fields suggested. */
 const describeCard: SchemaNode = {
   type: 'Column',
-  props: { gap: 'related', p: '400', r: 'surface', border: '1px solid border', bg: 'surface' },
+  // Lit, as the way in most people will take: a wash of the accent, its border, and the glow.
+  props: {
+    /* pinned: no family: the mock's describe card */ gap: '250',
+    py: '350',
+    /* pinned: no family: the mock's describe card */ px: '400',
+    r: 'surface',
+    border: '1px solid accent-border',
+    bg: 'color-mix(in oklab, var(--we-role-accent-soft) 50%, var(--we-role-surface))',
+    shadow: 'glow',
+  },
   children: [
     {
       type: 'Row',
-      props: { gap: 'peers', ay: 'center', wrap: true },
+      props: { /* pinned: no family: the mock's describe card */ gap: '200', ay: 'center', wrap: true },
       children: [
         { type: 'we-icon', props: { name: 'sparkle', color: 'accent-text' } },
-        text(['Describe it'], { fontWeight: 'medium' }),
-        text(['and the fields are suggested. You can change all of them.'], {
-          variant: 'footnote',
-          color: 'text-muted',
+        text(['Describe it'], { variant: 'title' }),
+        text(['and the fields are suggested — you can change all of them'], {
+          fontSize: '100',
+          color: 'text-faint',
         }),
       ],
     },
@@ -454,10 +513,10 @@ const describeCard: SchemaNode = {
         text(
           [
             {
-              $: `${RT}.aiAvailable ? 'Uses this space’s AI. Nothing is saved until you press Create.' : 'Set up a language model in Settings → AI to have fields suggested.'`,
+              $: `${RT}.aiAvailable ? 'Uses this space’s AI · nothing is saved until you press Create' : 'Set up a language model in Settings → AI to have fields suggested.'`,
             },
           ],
-          { variant: 'footnote', color: 'text-faint', flex: '1' },
+          { fontSize: '100', color: 'text-faint', flex: '1' },
         ),
         {
           type: 'we-button',
@@ -494,7 +553,7 @@ const fromHere: SchemaNode = {
         overline('Or start from one already here'),
         {
           type: 'Grid',
-          props: { minChildWidth: '14rem', gap: 'related' },
+          props: { columns: 2, /* pinned: no family: the mock's library grid */ gap: '200' },
           children: [
             {
               type: '$each',
@@ -503,17 +562,22 @@ const fromHere: SchemaNode = {
                 pressCard('false', { $invoke: `${RT}.startDraftFrom`, args: [{ $: 'shape.id' }] }, [
                   {
                     type: 'Row',
-                    props: { gap: 'peers', ay: 'start', p: '300' },
+                    props: {
+                      /* pinned: no family: the mock's library card */ gap: '250',
+                      ay: 'center',
+                      py: '250',
+                      /* pinned: no family: the mock's library card */ px: '300',
+                    },
                     children: [
-                      kindMark({ $: "shape.icon ? shape.icon : 'cube'" }, '2rem'),
+                      kindMark({ $: "shape.icon ? shape.icon : 'cube'" }, 'var(--we-size-700)'),
                       {
                         type: 'Column',
-                        props: { gap: '0', minWidth: '0' },
+                        props: { gap: '0', minWidth: '0', flex: '1' },
                         children: [
-                          text([{ $: 'shape.name' }], { fontWeight: 'medium' }),
+                          text([{ $: 'shape.name' }], { variant: 'title', fontSize: '150', truncate: true }),
                           text([{ $: 'shape.description' }], {
-                            variant: 'footnote',
-                            color: 'text-muted',
+                            fontSize: '100',
+                            color: 'text-faint',
                             truncate: true,
                           }),
                         ],
@@ -533,7 +597,7 @@ const fromHere: SchemaNode = {
 /** The start: name it, then one of three ways in. */
 const startBody: SchemaNode = {
   type: 'Column',
-  props: { gap: 'group' },
+  props: { /* pinned: no family: the mock's sheet measure */ gap: '350' },
   children: [
     nameHead,
     describeCard,
@@ -1225,7 +1289,8 @@ const START = `${RT}.draftStage == 'start'`;
 const footer: SchemaNode = {
   type: 'Row',
   slot: 'footer',
-  props: { gap: 'related', ay: 'center', width: '100%' },
+  // Ruled off from the form, as a sheet's footer that says something is.
+  props: { gap: 'related', ay: 'center', width: '100%', pt: '350', borderTop: '1px solid border' },
   children: [
     text([{ $: `${START} ? '' : 'Fields can be added later.'` }], {
       variant: 'footnote',
@@ -1275,14 +1340,44 @@ const footer: SchemaNode = {
 export const recordTypeWizard: SchemaNode = {
   type: 'we-modal',
   // Backdrop and close button both go through the guard: that click was how half-written kinds were lost.
-  props: { size: 'lg', close: { $invoke: `${RT}.requestCloseWizard` } },
+  props: {
+    size: 'lg',
+    // Narrow while it asks how to start; wide once the record is drawn beside its fields.
+    maxWidth: { $: `${START} ? 'min(760px, calc(100dvw - 2rem))' : 'min(1120px, calc(100dvw - 2rem))'` },
+    close: { $invoke: `${RT}.requestCloseWizard` },
+  },
   $localState: {
     rtPreview: { type: 'string', initial: 'card' },
     rtNameEdit: { type: 'boolean', initial: false },
     rtOption: { type: 'string', initial: '' },
   },
   children: [
-    text([{ $: `${EDITING} ? 'Edit record type' : 'New record type'` }], { variant: 'heading-md' }),
+    {
+      // As tall as the close button at its end, with the words at its foot, as a form's sheet has it.
+      type: 'Row',
+      slot: 'header',
+      props: { ay: 'end', minWidth: '0', minHeight: 'var(--we-size-850)' },
+      children: [
+        {
+          type: 'Row',
+          props: {
+            /* pinned: no family: the title and where it acts, a word apart */ gap: '250',
+            ay: 'baseline',
+            wrap: true,
+          },
+          children: [
+            text([{ $: `${EDITING} ? 'Edit record type' : 'New record type'` }], {
+              variant: 'heading',
+              fontSize: '500',
+            }),
+            text([{ $: "'in ' + spaceSettings.currentSpace.name + ' · This space'" }], {
+              fontSize: '150',
+              color: 'text-muted',
+            }),
+          ],
+        },
+      ],
+    },
     { type: '$if', props: { condition: { $: START }, then: startBody, else: fillBody } },
     footer,
   ],
