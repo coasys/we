@@ -1231,7 +1231,7 @@ const includedGroup: SchemaNode = {
               props: { gap: '200', ay: 'center', pb: '150' },
               children: [
                 { type: 'we-icon', props: { name: { $: 'group.icon' }, size: '400', color: 'text-faint' } },
-                text([{ $: 'group.name' }], {
+                text([{ $: 'group.contents.kit ?? group.name' }], {
                   fontWeight: 'semibold',
                   fontSize: '150',
                   flex: '1',

@@ -94,6 +94,8 @@ export interface SocialDnaEntry {
 
 /** What an entry brings, as a list of it can draw it. */
 export interface SocialDnaContents {
+  /** The kit's own name, where the entry is named for what a space starts as ("Discussions" in "Coasys"). */
+  kit?: string;
   /** The space template it opens a space in, and its theme; absent for one that brings no look. */
   look?: { template: string; theme: string };
   /** Each in the hue a kind with no colour of its own is drawn in (`nameHue`). */
@@ -146,9 +148,13 @@ export function socialDnaList(facts: SocialDnaFacts): SocialDna[] {
       origin: 'built-in',
       fromApp,
       contents: contentsOf({
+        kit: bundle.name,
         recordTypes: bundle.recordTypes,
         workflows: bundle.workflows,
-        views: (bundle.views ?? []).map((view) => ({ id: view.id, name: view.meta?.name ?? view.id })),
+        // The views a space shows as such; a page for one record (a goal's, a work item's) is not one to list.
+        views: (bundle.views ?? [])
+          .filter((view) => (view.meta?.draws ?? []).some((draws) => draws.subject === 'space'))
+          .map((view) => ({ id: view.id, name: view.meta?.name ?? view.id })),
         look:
           starter && givesLook(starter) && bundle.spaceTemplates?.[0]
             ? {
@@ -224,8 +230,10 @@ function contentsOf(from: {
   workflows?: readonly WorkflowDefinition[];
   views?: SocialDnaContents['views'];
   look?: SocialDnaContents['look'];
+  kit?: string;
 }): SocialDnaContents {
   return {
+    ...(from.kit ? { kit: from.kit } : {}),
     ...(from.look ? { look: from.look } : {}),
     recordTypes: (from.recordTypes ?? []).map((type) => {
       const display = (
