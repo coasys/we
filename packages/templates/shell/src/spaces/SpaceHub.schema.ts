@@ -33,7 +33,7 @@ import { expr } from '@we/schema-shared';
 import { confirmModal, COVER_CARD_PICTURE, COVER_CARD_RING, coverCard } from '@we/template-kit';
 
 import { type AreaNav, areaPanel, areaTile, type PanelArea } from '../areaPanel.ts';
-import { HOW_NAME } from './howName.ts';
+import { HOW_NAME, RECORD_TYPE_WORD, RECORD_TYPES_WORD, RECORD_WORD, RECORDS_WORD } from './howName.ts';
 import { listCard, listRow } from './panelParts.ts';
 import { spaceAdvancedArea } from './SpaceAdvancedArea.ts';
 import { CONTENT_COUNT, CONTENT_QUERIES, spaceContentSection } from './SpaceContent.ts';
@@ -53,6 +53,8 @@ const FLOWS = 'filter(workflows.list, { archived: false })';
 const VIEWS_ON = 'filter(weApp.spaces.spaceFeatures[space.id].views, { enabled: true })';
 const MODULES_ON = 'filter(weApp.spaces.spaceFeatures[space.id].modules, { enabled: true })';
 const plural = (n: string, one: string, many: string) => `${n} + (${n} == 1 ? ' ${one}' : ' ${many}')`;
+/** As `plural`, with the words as expressions: the app's own words for the host's things. */
+const wordCount = (n: string, one: string, many: string) => `${n} + ' ' + (${n} == 1 ? ${one} : ${many})`;
 const TEMPLATE_NAME = `find(concat(weApp.templates.spaceTemplates, weApp.templates.builtInTemplates), { id: space.defaultTemplateId }).meta.name`;
 const THEME_NAME = `find(concat(appearance.spaceThemes, appearance.builtInThemes, appearance.installedThemes), { id: space.defaultThemeId }).name`;
 
@@ -82,7 +84,7 @@ export const PANEL_AREAS: PanelArea[] = [
     named: HOW_NAME,
     icon: 'flow-arrow',
     sum: 'Record types, flows, words',
-    live: `${plural('count(recordTypes.spaceDefined)', 'record type', 'record types')} + ' · ' + ${plural(`count(${FLOWS})`, 'flow', 'flows')}`,
+    live: `${wordCount('count(recordTypes.spaceDefined)', RECORD_TYPE_WORD, `lower(${RECORD_TYPES_WORD})`)} + ' · ' + ${plural(`count(${FLOWS})`, 'flow', 'flows')}`,
   },
   {
     key: 'views',
@@ -96,7 +98,7 @@ export const PANEL_AREAS: PanelArea[] = [
     label: 'Content',
     icon: 'tree-structure',
     sum: 'Everything in it, as a tree',
-    live: `${plural(CONTENT_COUNT, 'record', 'records')}`,
+    live: wordCount(CONTENT_COUNT, `lower(${RECORD_WORD})`, `lower(${RECORDS_WORD})`),
   },
   { key: 'graph', label: 'Graph', icon: 'graph', sum: 'How it connects', live: "'How it connects'" },
   {

@@ -116,8 +116,13 @@ describe('the social-dna seed', () => {
     expect(find(nodes, DNA_MODEL_TYPE, 'Person').data).not.toHaveProperty('rows');
     expect(find(nodes, DNA_MODEL_TYPE, 'Task').data).not.toHaveProperty('builtIn');
     expect(edges.map((e) => [e.source, e.target])).toEqual([[model('Task'), model('Person')]]);
-    // The space's own shape says it is a shape, with the cube a shape display falls back to as well.
-    expect(find(nodes, DNA_MODEL_TYPE, 'Task').data).toMatchObject({ note: 'shape', icon: 'cube' });
+    // The space's own model says it is a record type, with the cube a display falls back to as well.
+    expect(find(nodes, DNA_MODEL_TYPE, 'Task').data).toMatchObject({ note: 'record type', icon: 'cube' });
+  });
+
+  it("says what a model is in the app's own word, where it has one", async () => {
+    const { nodes } = await seed({ models: [{ name: 'Task' }], modelNote: 'shape type' });
+    expect(find(nodes, DNA_MODEL_TYPE, 'Task').data?.note).toBe('shape type');
   });
 
   it('lists eight fields of a long model, the related and flow-written ones among them, and counts the rest', async () => {
@@ -258,8 +263,8 @@ describe('the social-dna seed', () => {
         models: [{ name: 'Task', bundle: 'Project management' }, { name: 'Person' }],
       });
       expect(find(nodes, DNA_FLOW_TYPE, 'board').data?.note).toBe('0 steps · Coasys');
-      expect(find(nodes, DNA_MODEL_TYPE, 'Task').data?.note).toBe('shape · Project management');
-      expect(find(nodes, DNA_MODEL_TYPE, 'Person').data?.note).toBe('shape');
+      expect(find(nodes, DNA_MODEL_TYPE, 'Task').data?.note).toBe('record type · Project management');
+      expect(find(nodes, DNA_MODEL_TYPE, 'Person').data?.note).toBe('record type');
     });
   });
 

@@ -43,7 +43,7 @@ import { type Content, discardGuard, field, iconDisc } from '@we/template-kit';
 
 import { templateStage } from './marketplace/examples/cards.ts';
 import { browserFrame, shot } from './marketplace/examples/pieces.ts';
-import { RECORD_TYPE_WORD, RECORD_TYPES_WORD } from './spaces/howName.ts';
+import { RECORD_TYPE_WORD, RECORD_TYPES_WORD, RECORDS_WORD } from './spaces/howName.ts';
 import { tileIcon } from './spaces/panelParts.ts';
 
 const ENTRIES = 'weApp.spaces.socialDna';
@@ -95,9 +95,10 @@ const BROWSING = 'local.browsing';
  * none of those (a deployment's own starter), what its starter writes.
  */
 function countsLine(dna: string): string {
+  // The words are expressions, so record types read as the app calls them ("shape types").
   const part = (key: string, one: string, many: string) =>
-    `(${dna}.counts.${key} ? ${dna}.counts.${key} + plural(${dna}.counts.${key}, ' ${one}', ' ${many}') : '')`;
-  const counted = `join([${part('views', 'view', 'views')}, ${part('recordTypes', 'record type', 'record types')}, ${part('flows', 'flow', 'flows')}].filter(s, s), ' · ')`;
+    `(${dna}.counts.${key} ? ${dna}.counts.${key} + ' ' + (${dna}.counts.${key} == 1 ? ${one} : ${many}) : '')`;
+  const counted = `join([${part('views', "'view'", "'views'")}, ${part('recordTypes', RECORD_TYPE_WORD, `lower(${RECORD_TYPES_WORD})`)}, ${part('flows', "'flow'", "'flows'")}].filter(s, s), ' · ')`;
   return `(${counted} ? ${counted} : ${dna}.includes)`;
 }
 
@@ -809,7 +810,7 @@ const startsAs: SchemaNode = {
         startCard({
           key: "''",
           name: "'Nothing to begin with'",
-          description: "'No template, records or rules: add views, record types and flows as you need them.'",
+          description: `'No template, ' + lower(${RECORDS_WORD}) + ' or rules: add views, ' + lower(${RECORD_TYPES_WORD}) + ' and flows as you need them.'`,
           counts: "'Nothing yet'",
           inside: false,
           cover: {
@@ -1440,8 +1441,8 @@ const REST =
   "(count(made) == 2 ? ' + ' + last(made).name : count(made) > 2 ? ' + ' + (count(made) - 1) + ' more' : '')";
 /** While the library is open, what it all comes to. */
 const TOTAL = (key: string, one: string, many: string) =>
-  `sum(made.map(d, d.counts.${key})) + plural(sum(made.map(d, d.counts.${key})), ' ${one}', ' ${many}')`;
-const TOTALS = `(${BROWSING} && sum(made.map(d, d.counts.recordTypes + d.counts.flows)) > 0 ? ' · ' + ${TOTAL('recordTypes', 'record type', 'record types')} + ', ' + ${TOTAL('flows', 'flow', 'flows')} : '')`;
+  `sum(made.map(d, d.counts.${key})) + ' ' + (sum(made.map(d, d.counts.${key})) == 1 ? ${one} : ${many})`;
+const TOTALS = `(${BROWSING} && sum(made.map(d, d.counts.recordTypes + d.counts.flows)) > 0 ? ' · ' + ${TOTAL('recordTypes', RECORD_TYPE_WORD, `lower(${RECORD_TYPES_WORD})`)} + ', ' + ${TOTAL('flows', "'flow'", "'flows'")} : '')`;
 
 const guard = discardGuard({
   dirty: {

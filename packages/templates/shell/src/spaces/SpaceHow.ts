@@ -39,7 +39,7 @@ import {
 import { WIDE } from '../areaPanel.ts';
 import { openedFlow } from './flowOpen.ts';
 import { SPACE_STATES, spaceStatePill, statesBox } from './flowParts.ts';
-import { HOW_NAME, RECORD_TYPE_WORD, RECORD_TYPES_WORD } from './howName.ts';
+import { HOW_NAME, RECORD_TYPE_WORD, RECORD_TYPES_WORD, RECORD_WORD } from './howName.ts';
 import { onSpace } from './onSpace.ts';
 import { cardRow, listCard, listRow, panelCard, words } from './panelParts.ts';
 import { ADDABLE, libraryPickerModal } from './spacePicker.ts';
@@ -193,7 +193,7 @@ function settingRow(name: string, sub: Content, control: SchemaNode, divided: bo
 }
 
 /** A note where a card has nothing to list yet. */
-const nothingYet = (text: string): SchemaNode =>
+const nothingYet = (text: Content): SchemaNode =>
   words([text], {
     fontSize: '100',
     color: 'text-muted',
@@ -353,7 +353,7 @@ const tasksCard: SchemaNode = {
 /** The space's states, and the tasks' own, where they are named and changed. */
 const statesCard: SchemaNode = panelCard({
   title: 'States',
-  sub: 'The steps a record can be at, and the stages a task moves through.',
+  sub: { $: `'The steps a ' + lower(${RECORD_WORD}) + ' can be at, and the stages a task moves through.'` },
   children: [
     {
       type: 'Column',
@@ -798,9 +798,9 @@ const flowsList: SchemaNode = {
       props: {
         condition: { $: `count(${FLOWS})` },
         then: listCard([{ type: '$each', props: { items: { $: FLOWS }, as: 'flow' }, children: [flowListRow] }]),
-        else: nothingYet(
-          'No flows yet. A flow says what a record goes through — talked over, then agreed — and nothing can skip a step.',
-        ),
+        else: nothingYet({
+          $: `'No flows yet. A flow says what a ' + lower(${RECORD_WORD}) + ' goes through — talked over, then agreed — and nothing can skip a step.'`,
+        }),
       },
     },
   ],

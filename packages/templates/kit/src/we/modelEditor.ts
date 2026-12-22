@@ -1,6 +1,7 @@
 import { confirmModal, discardGuard } from '@we/schema-kit';
 import type { SchemaNode } from '@we/schema-shared';
 
+import { RECORD_TYPE_WORD } from './brand.ts';
 import { recordTypeWizard } from './recordTypeWizard.ts';
 
 /**
@@ -174,7 +175,7 @@ const hintEditorModal: SchemaNode = {
 const discardConfirmModal: SchemaNode = confirmModal({
   open: { $: 'weApp.recordTypes.confirmDiscard' },
   close: { $invoke: 'weApp.recordTypes.cancelDiscard' },
-  title: 'Discard this shape?',
+  title: { $: `'Discard this ' + ${RECORD_TYPE_WORD} + '?'` },
   body: 'What you have filled in will be lost. Nothing has been saved to the space yet.',
   cancelLabel: 'Keep editing',
   confirmLabel: 'Discard',

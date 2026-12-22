@@ -5,7 +5,7 @@
  * first-run screens, its themes, what a call is read into and how topics and action items move — and
  * different where the redesign is. Its chrome is WE's own app, and it pins no settings panel or
  * create-space dialog of its own, so WE's rail, WE's space panel and WE's dialog come through; a space's settings, Social DNA and look live in that panel,
- * where Coasys calls How it works "Social DNA" (`brand.words`). The space itself is the redesign's
+ * where Coasys calls How it works "Social DNA" and a record a shape (`brand.words`). The space itself is the redesign's
  * (`space/template.ts`).
  *
  * Both are built into one deployment, `coasys` first so it stays the default, and somebody moves
@@ -75,8 +75,7 @@ export const coasysNext: Cartridge = {
   pages: coasys.pages,
   theme: glowNextTheme,
   themes: [coasysNextTheme],
-  // Coasys's words, and what the redesign calls a record type: a shape, as Coasys's DNA always has.
-  brand: { ...coasysBrand, words: { ...coasysBrand.words, recordType: 'shape', recordTypes: 'Shapes' } },
+  brand: coasysBrand,
   bootScreen: coasys.bootScreen,
   base: coasys.base,
   shapes: sharedShapes,
