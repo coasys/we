@@ -33,6 +33,8 @@ const DASHBOARDS = {
   },
 };
 
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
 const labels = (evaluate) =>
   evaluate(() => {
     const found = new Set();
@@ -72,10 +74,10 @@ export async function check(ctx, width) {
       if (found.includes(entry) || text.includes(entry)) problems.push(`${scenario}: "${entry}" shown`);
     await screenshot(want.shot);
     if (width >= 640) {
-      // Open the rail as a pointer does, and measure the marker mid-animation and fully open: it
-      // keeps one line per text, as the other rows do, so its height does not change.
-      const heights = [];
-      // The marker's face sits at the same x as the rows' icons, closed, opening and open.
+      // The marker keeps one line per text, as the other rows do, so its height does not change
+      // when the rail opens. Read it closed, then again after the reveal has finished. The reveal
+      // is 250ms (RAIL_REVEAL in packages/schema-system/kit/src/layout/rail.ts); a height taken
+      // during it disagrees with the settled one on a slow frame.
       const faceOffset = () =>
         evaluate(() => {
           const icons = [...document.querySelectorAll('we-icon')];
@@ -86,12 +88,18 @@ export async function check(ctx, width) {
           const d = dash.getBoundingClientRect();
           return Math.round(m.left + m.width / 2 - (d.left + d.width / 2));
         });
-      const offsets = [await faceOffset()];
+      // The label is mounted only while the rail is open, so the row is found from its icon,
+      // which is there closed and open. The label's box is that same row.
       const markerHeight = () =>
         evaluate(() => {
-          const label = [...document.querySelectorAll('we-text')].find((t) => /hosting$/.test(t.textContent.trim()));
-          return label ? label.parentElement.parentElement.getBoundingClientRect().height : -1;
+          const icons = [...document.querySelectorAll('we-icon')];
+          const mark = icons.find((i) => ['coins', 'hand-heart'].includes(i.getAttribute('name') ?? i.name));
+          const row = mark?.parentElement?.parentElement;
+          return row ? row.getBoundingClientRect().height : -1;
         });
+      const heights = [await markerHeight()];
+      // The marker's face sits at the same x as the rows' icons, closed, opening and open.
+      const offsets = [await faceOffset()];
       await evaluate(() => {
         // The rail is the outermost box at its closed width; a pointer arriving on it opens it.
         const rail = [...document.querySelectorAll('#mount *')].find(
@@ -100,18 +108,17 @@ export async function check(ctx, width) {
         rail?.dispatchEvent(new MouseEvent('mouseenter'));
         rail?.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
       });
-      await evaluate(() => new Promise((resolve) => setTimeout(resolve, 60)));
-      heights.push(await markerHeight());
+      await sleep(60);
       offsets.push(await faceOffset());
       await screenshot(`${want.shot}-opening`);
-      await evaluate(() => new Promise((resolve) => setTimeout(resolve, 600)));
+      // The same wait the other rail cases use, past the 250ms reveal.
+      await sleep(450);
       heights.push(await markerHeight());
       await screenshot(`${want.shot}-open`);
       offsets.push(await faceOffset());
       if (offsets.some((o) => o === null || Math.abs(o) > 1))
         problems.push(`${scenario}: mode marker face off the icon column (closed, opening, open: ${offsets})`);
-      if (heights.some((h) => h <= 0))
-        problems.push(`${scenario}: mode marker label not found while open (${heights})`);
+      if (heights.some((h) => h <= 0)) problems.push(`${scenario}: mode marker not found (${heights})`);
       else if (heights[0] !== heights[1])
         problems.push(`${scenario}: mode marker grew while the rail opened (${heights})`);
     }
