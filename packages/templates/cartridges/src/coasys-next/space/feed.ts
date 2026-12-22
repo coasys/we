@@ -533,7 +533,10 @@ const openTopics = glanceCard({
   ],
 });
 
-/** The call a person is in, among the calls running here. */
+/**
+ * The call a person is in, among the calls running here. Its `label` is who is in it; what it is called
+ * is on its record, among the Feed's calls.
+ */
 const CALL_OF = (did: string) => `first((modules.call.liveCalls ?? []).filter(c, ${did} in c.peers))`;
 
 /** The people here now but this one. */
@@ -589,7 +592,11 @@ const hereNow = glanceCard({
               then: {
                 type: 'we-text',
                 props: { fontSize: '100', color: 'text-faint', truncate: true },
-                children: [{ $: `'In ' + ${CALL_OF('here.did')}.label` }],
+                children: [
+                  {
+                    $: `'In ' + (find(local.feedCalls, { id: ${CALL_OF('here.did')}.recordId }).title ?? ${CALL_OF('here.did')}.label)`,
+                  },
+                ],
               },
             },
           },
