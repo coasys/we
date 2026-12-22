@@ -20,7 +20,6 @@ export { type WorkflowStore, createWorkflowStore } from './WorkflowStore';
 export { type IdentityStore, createIdentityStore } from './IdentityStore';
 export { type DeviceStore, createDeviceStore } from './DeviceStore';
 export { type HostStore, createHostStore } from './HostStore';
-export { type HostingStore, createHostingStore } from './HostingStore';
 export {
   type InterpretationActivityView,
   type InterpretationStore,

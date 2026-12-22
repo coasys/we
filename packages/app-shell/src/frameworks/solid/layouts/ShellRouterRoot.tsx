@@ -72,10 +72,8 @@ export function ShellRouterRoot(
     inside the overlay only: closing the overlay is not a navigation of this router, and is not
     asked about.
   */
-  askBeforeLeaving(
-    untrack(() => props.leaveGuards),
-    (message) => shell.requestLeave(message),
-  );
+  const leaveGuards = untrack(() => props.leaveGuards);
+  askBeforeLeaving(leaveGuards, (message) => shell.requestLeave(message));
   createEffect(() => {
     store.setCurrentPath(location.pathname);
     // Reported upwards on every move, because this store does not outlive the overlay and the
@@ -108,8 +106,10 @@ export function ShellRouterRoot(
   createEffect(() => {
     const asked = paths.takeAsked();
     if (!asked || asked === untrack(() => location.pathname + location.search)) return;
-    // Remembered at once: a rebuild that lands before the move is reported puts it back here.
-    untrack(() => paths.remember(asked));
+    // Remembered at once: a rebuild that lands before the move is reported puts it back here. Not
+    // while a guard holds the page: the person is asked first, and on Stay the move never happens,
+    // so remembering it would name a page nobody is on and a remount would open it.
+    if (!untrack(() => leaveGuards.blocking())) untrack(() => paths.remember(asked));
     navigate(asked);
   });
 

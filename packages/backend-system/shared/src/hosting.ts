@@ -239,6 +239,11 @@ export interface HostingAdminPort {
    */
   ledger?: HostingLedgerPort;
   /**
+   * Automatic payout of the node's earnings to the operator's own address. Absent, or `supported()`
+   * false: the node does not offer it, and the app says so and offers a transfer by hand.
+   */
+  payout?: HostingPayoutPort;
+  /**
    * The listener and mail settings, as this backend's config file holds them (read with
    * `RuntimeAdminPort.executorConfig`); defaults where it says nothing. Absent with the next member:
    * the operator sets these outside the app.
@@ -298,92 +303,71 @@ export interface HostingLedgerPort {
   send(recipient: string, amount: string): Promise<string>;
 }
 
-// ── This device's listing in the platform's hosting index ────────────────────────────────────────
-//
-// A second concern from the administration above, and a different service: the platform API's
-// index (`<platformApiUrl>/v1/index`), where an operator lists a device so people can find it. The
-// administration above is about the ledger's index (the seed's `hostingIndex`: sign-up, provision,
-// credits); this is the directory of hosts that people read to find one to join.
-//
-// A device's operator lists it ("Earn with it") with a name, a place and a description; what the
-// host runs — its AI models and their rates — the backend adds from its own state, so the operator
-// never types them. The backend signs in to the index on the operator's behalf; this port never
-// sees a credential. Reading the directory is not here. It is a public read of the platform API by
-// the app, and needs no backend: see `hostIndex` in `@we/app-shell`.
+/** The node's automatic-payout settings. Amounts are decimal strings in the ledger's unit. */
+export interface HostingPayoutConfig {
+  enabled: boolean;
+  /** The operator's own ledger address; null until set. */
+  address: string | null;
+  /** Daily payout times, `HH:MM` in UTC. */
+  timesUtc: string[];
+  /** Left on the node after a payout. */
+  keepBalance: string;
+  /** A scheduled payout smaller than this is skipped. */
+  minAmount: string;
+  /** A scheduled payout larger than this waits for a payout by hand. */
+  maxAmount: string;
+  /** False after the address changed, until one payout by hand to it succeeded. */
+  addressConfirmed: boolean;
+}
+
+/** What `setConfig` changes; an omitted field keeps its value, an empty address clears it. */
+export type HostingPayoutConfigPatch = Partial<Omit<HostingPayoutConfig, 'addressConfirmed' | 'address'>> & {
+  address?: string;
+};
+
+export type HostingPayoutPhase = 'disabled' | 'noAddress' | 'awaitingConfirmation' | 'armed' | 'running' | 'failed';
+
+/** One payout attempt. */
+export interface HostingPayoutRun {
+  id: string;
+  /** Unix seconds. */
+  at: number;
+  /** What started it, as the node says (`schedule`, `manual`, …). */
+  trigger: string;
+  outcome: 'sent' | 'skipped' | 'failed' | 'interrupted';
+  amount: string | null;
+  address: string | null;
+  /** The transfer's id on the ledger, for a sent payout. */
+  tx: string | null;
+  /** Why it failed or was skipped. */
+  reason: string | null;
+}
+
+export interface HostingPayoutStatus {
+  phase: HostingPayoutPhase;
+  /** Unix seconds of the next automatic attempt; null when none is planned. */
+  nextRunAt: number | null;
+  consecutiveFailures: number;
+  pausedReason: string | null;
+  lastRun: HostingPayoutRun | null;
+}
 
 /**
- * Where a listing stands. `delisted` carries a {@link DelistReason}. `publishing` is a publish the
- * index has not confirmed yet: the device counts as listed until it does.
+ * Automatic payout of a host's earnings to the operator's own address, run by the node on a daily
+ * schedule (it has to run with the app closed). Writes need the node's admin credential and are
+ * refused from anywhere but this computer. Nothing is pushed: read `status` again to follow it.
  */
-export type ListingState = 'publishing' | 'listed' | 'unreachable' | 'delisted' | 'withdrawing' | 'withdrawn';
-
-/** Why the index took a listing down, as it names it. A reason this build does not know stays text. */
-export type DelistReason =
-  'unreachable-7-days' | 'executor-mismatch' | 'operator-mismatch' | 'key-refused' | 'charging' | 'not-allowed';
-
-/** What the operator types. */
-export interface ListingText {
-  name: string;
-  description: string;
-  location: string;
-  /** Where the index reaches this device: an `https` address on the public internet. */
-  url: string;
-}
-
-/** One thing the host charges for. Free during the closed beta; the rate is still listed. */
-export interface ListedRate {
-  /** What it is for: "link write", or an AI model's name. */
-  description: string;
-  credits: number;
-}
-
-export interface ListedModel {
-  name: string;
-  kind: 'llm' | 'embedding' | 'transcription';
-}
-
-/** The listing as the index shows it. */
-export interface OwnListingView extends ListingText {
-  listingId: string;
-  state: ListingState;
-  /** Set while `state` is `delisted`. */
-  reason: string | null;
-  aiModels: ListedModel[];
-  rates: ListedRate[];
-}
-
-/** Where the index is and whether this device may call it. Off until the operator sets one. */
-export interface HostingIndexConfig {
-  url: string;
-  enabled: boolean;
-}
-
-export interface HostingStatusView {
-  config: HostingIndexConfig;
-  /** The operator identity this device lists for; `false` without an operator record. */
-  hasOperator: boolean;
-  /** Whether the index admits the operator; `null` while the index is off or did not answer. */
-  allowed: boolean | null;
-  /** The listing as the index shows it; `null` when there is none or the index did not answer. */
-  listing: OwnListingView | null;
-  /** What the device remembers of its listing, for when the index is down; `null` before the first. */
-  remembered: OwnListingView | null;
-  /** Why the index could not be asked; `null` when it answered or is off. */
-  indexError: string | null;
-}
-
-export interface HostingPort {
-  status(): Promise<HostingStatusView>;
-  /** Sets the index and turns it on or off. Returns the config as kept. */
-  configure(config: HostingIndexConfig): Promise<HostingIndexConfig>;
-  /** Lists this device, or updates its listing. */
-  publish(text: ListingText): Promise<OwnListingView>;
+export interface HostingPayoutPort {
   /**
-   * Asks the index to take the listing down. It returns when the request was answered, not when the
-   * removal was confirmed: `status` says which (`withdrawn`, or `withdrawing` while the index has not
-   * confirmed).
+   * Whether the node offers it. False is a definitive answer, kept; a rejection means the check
+   * itself could not be answered and is worth trying again.
    */
-  withdraw(): Promise<void>;
-  /** Called each time the listing's state changes. Returns the way to stop. */
-  onListingChanged(handler: (listing: OwnListingView) => void): () => void;
+  supported(): Promise<boolean>;
+  config(): Promise<HostingPayoutConfig>;
+  setConfig(patch: HostingPayoutConfigPatch): Promise<HostingPayoutConfig>;
+  status(): Promise<HostingPayoutStatus>;
+  /** Attempts, newest first. */
+  log(offset?: number, limit?: number): Promise<HostingPayoutRun[]>;
+  /** Pays out now, past the threshold and the cap; confirms a new address when it succeeds. */
+  payNow(): Promise<HostingPayoutRun>;
 }

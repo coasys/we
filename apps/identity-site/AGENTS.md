@@ -36,3 +36,5 @@ This is `apps/identity-site` in the WE workspace. Its deploy is `.github/workflo
 - The store lets a browser keep a log's head page for 10 s (`cache-control: public, max-age=10`). `StoreClient.log` reads with `cache: 'no-cache'`, else the replay after a link misses the new key. The fake store in `tests/fakes.ts` keeps pages the same way.
 - A link reaches the store in two writes: the holder appends the browser's key (this spends the offer), then seals the private record to it. `pickerList` waits for a record that wraps this browser's key id.
 - Fixtures (`tests/fixtures/world.json`) are of one moment; tests set the clock to `world.now`. Regenerate them with `world-generator.rs.txt` from an ad4m checkout when the wire formats change.
+- The sealed master key (`masterVault.ts`) is written only inside `withLock` (`locks.ts`, Web Locks, no fallback): two tabs never interleave a create or a remove. Its AES-GCM wrap key is non-extractable. Nothing in WE makes or reads the key's bytes; they come from `@coasys/identity-wasm`.
+- `vouch.ts` talks to `/api/vouch/email/*` on this host; its token goes with event #0 to the store as `vouch` (`VOUCH_FIELD` in `store.ts`).

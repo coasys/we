@@ -32,4 +32,8 @@ describe('hosting incoming totals never guess ledger semantics', () => {
     );
     expect(summarizeEarnings(history, [], 'CR')).toMatchObject({ total: '1.00 CR', count: 1 });
   });
+  it('calls an answered page of no entries loaded, not missing', () => {
+    // A read that came back empty is still a read: the scope says what it covered.
+    expect(summarizeEarnings(page(), [], 'CR').scope).toBe('Loaded wallet entries: 0.');
+  });
 });

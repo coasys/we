@@ -101,7 +101,6 @@ export const CAPABILITY_GROUPS = {
   keys: 'See your identity and its key log, and ask to make or change it — you confirm every change yourself',
   devices: 'See the devices that act as you, and ask to add or remove one — you confirm every change yourself',
   spaces: "See which spaces you're in",
-  hosting: 'Read the hosting index to find a host, and list or withdraw this device in it',
 } as const;
 
 export type CapabilityGroup = keyof typeof CAPABILITY_GROUPS;
@@ -181,13 +180,6 @@ export const CHROME_TIER: readonly CapabilityGroup[] = [
     the Default template's home page hold it as WE's own; a copy of one does not, and asks.
   */
   'spaces',
-  /*
-    Chrome and installed apps only, an app only where the person agreed at install. Listing a device
-    tells the hosting index where it is and who runs it, and reading the index is a request to the
-    platform that a community's template could make on every page view, so no space template names it.
-    Choosing a host to join is not in it: that opens the custody flow, which is `devices`.
-  */
-  'hosting',
 ];
 
 /**
@@ -497,7 +489,27 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     hostingDelete: destructive('chrome-only'),
     hostingJoin: destructive('chrome-only'),
     hostingEarnings: state('runtime-admin'),
+    // `navigation`, not `runtime-admin`: it decides what an app's rail holds (host mode's pages in
+    // place of the spaces), and an app a deployment builds in is drawn at `APP_TIER`, which has no
+    // `runtime-admin`. Whether this node hosts is no administration of it.
+    hostMode: state('navigation'),
+    // `navigation` for the same reason: the rail marks free or paid hosting and drops Prices and
+    // Wallet while hosting is free.
+    hostFree: state('navigation'),
+    hostingReadEnabled: WIRING,
+    // Read as the host view's first-page choice comes, never by name.
+    hostingEnabledFromSettings: WIRING,
+    hostingPayoutSupported: state('runtime-admin'),
+    hostingPayout: state('runtime-admin'),
+    hostingPayoutLoad: WIRING,
+    hostingPayoutSetAddress: action('runtime-admin'),
+    hostingPayoutSetEnabled: action('runtime-admin'),
+    hostingPayoutSetSchedule: action('runtime-admin'),
+    // Sends the node's money: confirmed in the page before it is invoked.
+    hostingPayoutNow: destructive('runtime-admin'),
+    hostingDashboard: state('runtime-admin'),
     hostingTransferReview: state('runtime-admin'),
+    hostingTransferRecipient: state('runtime-admin'),
     hostingSaveSuggestedRates: action('runtime-admin'),
     hostingReviewTransfer: action('runtime-admin'),
     hostingCancelTransfer: action('runtime-admin'),
@@ -1401,8 +1413,17 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
       surface's remembered location would be a way to redirect somebody else's page.
     */
     rememberShellPath: WIRING,
-    // Where the view up stands, which the policy store reads to know whose settings page is open.
-    viewPath: WIRING,
+    // Where the view up stands: which page of it a rail entry marks as the one open (host mode's
+    // rail). The store answers it with the query stripped, so whose settings page is open — a space's
+    // id, the host's to know — is not something this member hands a template. The full route, query
+    // included, is `viewRoute`, which the host reads itself.
+    viewPath: state('navigation'),
+    /*
+      The router's own answer, query included, for the host's wiring — the policy store reads it to
+      know whose settings page is open. A template reading it would learn the id of a space it is not
+      in, so it stays the host's, as `rememberShellPath` does.
+    */
+    viewRoute: WIRING,
     createSpaceOpen: state('space-admin'),
     createSpaceDna: state('space-admin'),
     createSpaceHue: state('space-admin'),
@@ -1934,6 +1955,9 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     // Read as its members' status (`STATUS_OF`), never by name.
     statusLoaded: WIRING,
     did: state('keys'),
+    // `canCheckEmail` is what a template reads; `vouched` is read by the host, in the status.
+    vouched: WIRING,
+    canCheckEmail: state('keys'),
     keyId: WIRING,
     // The device store reads these two; no schema names them.
     thisDeviceRevoked: WIRING,
@@ -1955,6 +1979,7 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     refresh: WIRING,
     open: WIRING,
     makeIdentity: action('keys'),
+    checkEmail: action('keys'),
     linkToDevice: action('keys'),
     restoreIdentity: action('keys'),
     startWithoutIdentity: action('keys'),
@@ -2047,6 +2072,8 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     addDevice: action('devices'),
     addBot: action('devices'),
     addCloudDevice: action('devices'),
+    hostDirectory: state('devices'),
+    findHosts: action('devices'),
     scanDevice: action('devices'),
     showCode: action('devices'),
     takeMaster: action('devices'),
@@ -2109,50 +2136,6 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     dismissInvite: action('runtime-admin'),
     revokeInvite: destructive('runtime-admin'),
     removePerson: destructive('runtime-admin'),
-  },
-
-  /*
-    Reading the index is a request to the platform, so `loadHosts` is not ambient: it runs from a
-    press ("Add a cloud device", "Try again"), never because a screen mounted. Choosing a host records
-    the choice and starts "Add a cloud device" with it, so `choose` and `chooseAddress` are actions too:
-    only a person's request may open that flow. They open the custody flow `devices.addCloudDevice`
-    does, so they need the `devices` grant, as it does: an app granted `hosting` alone reads the
-    index and lists the device, and cannot start an enrolment. Editing the address and the draft stays ambient.
-  */
-  hostingStore: {
-    hosts: state('hosting'),
-    hostListState: state('hosting'),
-    hostListError: state('hosting'),
-    // Read as the list's status (`STATUS_OF`), never by name.
-    hostsRead: WIRING,
-    // Read as the listing's status (`STATUS_OF`), never by name.
-    listingRead: WIRING,
-    address: state('hosting'),
-    addressProblem: state('hosting'),
-    chosen: state('hosting'),
-    available: state('hosting'),
-    loaded: WIRING,
-    error: state('hosting'),
-    // Read by the store's own tests and other hosts; the page gates on `noOperator` and `notAllowed`.
-    canOffer: WIRING,
-    notAllowed: state('hosting'),
-    noOperator: state('hosting'),
-    indexError: state('hosting'),
-    listing: state('hosting'),
-    isListed: state('hosting'),
-    draft: state('hosting'),
-    problem: state('hosting'),
-    publishing: state('hosting'),
-    withdrawing: state('hosting'),
-    loadHosts: action('hosting'),
-    setAddress: ambient('hosting'),
-    choose: action('devices'),
-    chooseAddress: action('devices'),
-    clearChoice: ambient('hosting'),
-    setDraftField: ambient('hosting'),
-    refresh: WIRING,
-    publish: action('hosting'),
-    withdraw: action('hosting'),
   },
 
   /*
@@ -2498,6 +2481,7 @@ export const CONTRACT_HOMES: Readonly<Record<string, Readonly<Record<string, rea
   shell: {
     shellStore: [
       'activeView',
+      'viewPath',
       'openView',
       'closeView',
       'spaceSettingsOpen',
@@ -2711,6 +2695,8 @@ export const WE_APP_HOMES: Readonly<Record<string, Readonly<Record<string, reado
       'addDevice',
       'addBot',
       'addCloudDevice',
+      'hostDirectory',
+      'findHosts',
       'scanDevice',
       'showCode',
       'takeMaster',
@@ -2771,35 +2757,6 @@ export const WE_APP_HOMES: Readonly<Record<string, Readonly<Record<string, reado
       'removePerson',
       'refreshOperator',
       'dismissInvite',
-    ],
-  },
-  'weApp.hosting': {
-    hostingStore: [
-      'hosts',
-      'hostListState',
-      'hostListError',
-      'address',
-      'addressProblem',
-      'chosen',
-      'available',
-      'error',
-      'notAllowed',
-      'noOperator',
-      'indexError',
-      'listing',
-      'isListed',
-      'draft',
-      'problem',
-      'publishing',
-      'withdrawing',
-      'loadHosts',
-      'setAddress',
-      'choose',
-      'chooseAddress',
-      'clearChoice',
-      'setDraftField',
-      'publish',
-      'withdraw',
     ],
   },
   'weApp.editor': {
@@ -2874,6 +2831,7 @@ export const WE_APP_HOMES: Readonly<Record<string, Readonly<Record<string, reado
       'changeBlocked',
       'status',
       'did',
+      'canCheckEmail',
       'keyLog',
       'forked',
       'newerFormat',
@@ -2885,6 +2843,7 @@ export const WE_APP_HOMES: Readonly<Record<string, Readonly<Record<string, reado
       'lastOutcome',
       'error',
       'makeIdentity',
+      'checkEmail',
       'linkToDevice',
       'restoreIdentity',
       'startWithoutIdentity',
@@ -3039,7 +2998,17 @@ export const WE_APP_HOMES: Readonly<Record<string, Readonly<Record<string, reado
       'hostingDelete',
       'hostingJoin',
       'hostingEarnings',
+      'hostMode',
+      'hostFree',
+      'hostingPayoutSupported',
+      'hostingPayout',
+      'hostingPayoutSetAddress',
+      'hostingPayoutSetEnabled',
+      'hostingPayoutSetSchedule',
+      'hostingPayoutNow',
+      'hostingDashboard',
       'hostingTransferReview',
+      'hostingTransferRecipient',
       'hostingSaveSuggestedRates',
       'hostingReviewTransfer',
       'hostingCancelTransfer',
@@ -3397,8 +3366,6 @@ export const STATUS_OF: ReadonlyMap<string, readonly [store: string, flag: strin
       [['weApp.keys.status'], 'identityStore', 'statusLoaded'],
       [['weApp.keys.keyLog'], 'identityStore', 'keyLogLoaded'],
       [['weApp.devices.devices'], 'deviceStore', 'devicesLoaded'],
-      [['weApp.hosting.hosts'], 'hostingStore', 'hostsRead'],
-      [['weApp.hosting.listing'], 'hostingStore', 'listingRead'],
       [['weApp.recordTypes.spaceDefined'], 'shapeStore', 'shapesLoaded'],
     ] as const
   ).flatMap(([paths, store, flag]) => paths.map((path) => [path, [store, flag]] as const)),

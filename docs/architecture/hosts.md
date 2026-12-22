@@ -18,6 +18,34 @@ person holds the master key. `addCloudDevice(address?)` opens the identity windo
 leaves the person's devices. The custody README ("Cloud devices and hosts") says what the service
 does on the way.
 
+### Picking a host from the index
+
+The card lists the hosts of the hosting index (`coasys/adam-executor-index`), and only those: a host
+the index does not list is not shown, Coasys cloud included, which appears when it lists itself.
+It lists them so a person picks one instead of typing an address.
+`deviceStore.hostDirectory` holds the list and `findHosts()` reads it, nothing before the person
+presses "Find a host". It reads through `readHostDirectory` (`shared/connect/hostDirectory.ts`), the
+reader the start screen uses, so the list has one reader and one order. The card marks no host as run by Coasys:
+adam-executor-index serves no such field, and a host picks its own name. Each row (`address`,
+`label`, `detail`) has
+an Add button that calls `addCloudDevice(address)`. `hostDirectory.state` is `idle`, `loading`,
+`listed` or `offline`. When the index does not answer the card says so in one line and offers Try
+again; the address field and its button stay. When the index answers with no hosts, the card says
+"No hosts are listed yet." (the start screen's words) and offers Try again. A row shows the host's
+address under its name, wrapped and never cut. `parseHostAddress` refuses a host name longer than
+the 253 characters DNS allows.
+
+A fixed notice row, "Coasys cloud — Coming soon — Hosting run by Coasys.", sits at the top of the
+picker in every state. It is static schema in the template, not a host: it has no button and fills
+nothing. It is the one deliberate fixed entry and goes when the Coasys platform lists itself in the
+index.
+
+On the beta there is no Coasys cloud to reach, so the Settings card needs an address: its add button
+is disabled while the trimmed address is empty. The "Look at a host" card (`CloudSettingsPages.ts`)
+does the same with its View usage button. The empty-address path (`addCloudDevice('')` means
+Coasys cloud, resolved by the executor's custody) stays in the store until the custody follow-up
+removes it; only the UI stops sending it.
+
 ## Where Coasys cloud is
 
 One value: `DEFAULT_CLOUD_URL` in `ad4m-custody/src/cloud.rs` (ad4m repo), replaced by `WE_COASYS_CLOUD_URL`.
@@ -81,33 +109,13 @@ installed app never reaches them. A failed read keeps the controls and shows Try
 through but whose list refresh failed says so, and Try again reads without repeating the change. While the operator has never chosen who may join, `choiceNeeded` is true and the
 view says so.
 
-## The hosting index
-
-A person finds a host in Settings > Devices > Find a host: Coasys cloud first, then the hosts the
-hosting index lists, then an address typed in. The list is a public read of
-`<platformApiUrl>/v1/index/hosts` (`platformApiUrl` in the seed) that runs only when the person
-presses a button, never because a screen mounted. The index is a convenience: with it down, or no
-`platformApiUrl`, the typed address still works. Choosing an entry records it and starts "Add a
-cloud device" with that host.
-
-An operator lists their own device from Settings > This device > Earn with it. The backend's
-`hosting` port starts the executor's `index.*` calls; the executor signs in to the index with its
-device key and adds the AI models and rates to the listing from its own tables. The listing follows
-the backend's `index-listing-changed` event (waiting, listed, can't be reached, removed and why).
-A publish the index has not confirmed is `publishing` and counts as listed. A withdrawal is done
-only when a fresh `status` shows the listing gone, `withdrawn` or `delisted`: until then the listing
-says "Removing" and Withdraw stays on offer. Both halves are chrome only (`hosting` in `templateSurface.ts`).
-
 ## Where it lives
 
-| Piece                       | Path                                                                       |
-| --------------------------- | -------------------------------------------------------------------------- |
-| Port types, `isNotAdmitted` | `packages/backend-system/shared/src/host.ts`                               |
-| AD4M implementation         | `packages/backend-system/ad4m/src/hostPort.ts`, `deviceKeySession.ts`      |
-| Store                       | `packages/app-shell/src/shared/stores/HostStore.ts`                        |
-| Wording of rows             | `packages/app-shell/src/shared/hostRows.ts`                                |
-| Settings cards              | `packages/templates/shell/src/CloudSettingsPages.ts`                       |
-| Hosting index port          | `packages/backend-system/shared/src/hosting.ts`, `ad4m/src/hostingPort.ts` |
-| Hosting index store         | `packages/app-shell/src/shared/stores/HostingStore.ts`, `hostIndex.ts`     |
-| Hosting settings cards      | `packages/templates/shell/src/HostingSettingsPages.ts`                     |
-| Custody step and address    | `ad4m-custody/src/cloud.rs` (ad4m repo)                                    |
+| Piece                       | Path                                                                  |
+| --------------------------- | --------------------------------------------------------------------- |
+| Port types, `isNotAdmitted` | `packages/backend-system/shared/src/host.ts`                          |
+| AD4M implementation         | `packages/backend-system/ad4m/src/hostPort.ts`, `deviceKeySession.ts` |
+| Store                       | `packages/app-shell/src/shared/stores/HostStore.ts`                   |
+| Wording of rows             | `packages/app-shell/src/shared/hostRows.ts`                           |
+| Settings cards              | `packages/templates/shell/src/CloudSettingsPages.ts`                  |
+| Custody step and address    | `ad4m-custody/src/cloud.rs` (ad4m repo)                               |

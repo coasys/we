@@ -83,9 +83,11 @@ export function hostingUserRows(
       const at = seenAt(user);
       const online = at !== null && now - at <= ONLINE_WINDOW_MS;
       const count = user.perspectiveCount;
-      // The switch draws the write in flight until a fresh read replaces the account flag.
+      // The switch draws the write in flight until a fresh read replaces the account flag, while
+      // the billing label follows only what the node confirmed — a write not yet read back has not
+      // stopped the account being metered.
       const accountFree = options.pending?.get(user.id) ?? user.freeAccess;
-      const metered = !(options.hostFree || accountFree);
+      const metered = !(options.hostFree || user.freeAccess);
       const row: HostingUserRow = {
         id: user.id,
         name: user.email ?? shortDid(user.id),

@@ -35,7 +35,7 @@
 import type { IdentityChangeOutcome, IdentityCustodyView } from '@we/backend-shared';
 import type { Accessor, ReactivityPort } from '@we/reactivity';
 
-import type { DirectoryHost } from '../connect/hostDirectory';
+import { type DirectoryHost, hostDetail } from '../connect/hostDirectory';
 import { problemWords, type SignInView } from '../connect/hostedSignIn';
 import type { Credential } from '../credential';
 import { custodyDevice, DEVICE_ICONS, THIS_COMPUTER, THIS_PHONE, UNNAMED_DEVICE } from '../identityRows';
@@ -395,9 +395,7 @@ export function createBaseStore(host: BaseHost, options: BaseStoreDeps): BaseSto
   const listedRow = (h: DirectoryHost): BaseListedRow => ({
     address: h.address,
     label: h.label,
-    detail: [h.location, h.price, h.privateNetwork ? 'Private network only' : '']
-      .filter((part) => part !== '')
-      .join(' · '),
+    detail: hostDetail(h),
     imageUrl: h.imageUrl ?? '',
   });
 

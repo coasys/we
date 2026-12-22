@@ -271,7 +271,8 @@ export function phoneTransport(start: PhoneStart, deps: PhoneTransportDeps): Pho
       case 'make-stopped':
         return { screen: 'make-stopped', reason: screen.reason, pending: screen.pending };
       case 'identity-ready':
-        return { screen: 'identity-ready', did: screen.did, keyId: screen.keyId, note: screen.note };
+        // The phone runs no email check, so its identity is never vouched here.
+        return { screen: 'identity-ready', did: screen.did, keyId: screen.keyId, vouched: false, note: screen.note };
       default:
         return screen;
     }

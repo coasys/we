@@ -196,7 +196,7 @@ export const cloudUsageCard: SchemaNode = comingSoon({
           type: 'we-input',
           props: {
             label: 'Host address',
-            placeholder: 'Empty for Coasys cloud',
+            placeholder: 'host.example.com',
             value: { $: 'local.hostAddress' },
             onInput: { $setLocal: 'hostAddress', value: { $: 'event.detail' } },
           },
@@ -210,7 +210,8 @@ export const cloudUsageCard: SchemaNode = comingSoon({
               props: {
                 size: 'sm',
                 loading: { $: 'weApp.host.busy' },
-                disabled: { $: 'weApp.host.busy' },
+                // No Coasys cloud to reach on the beta: an empty address opens nothing.
+                disabled: { $: "weApp.host.busy || trim(local.hostAddress) == ''" },
                 onClick: { $invoke: 'weApp.host.openHost', args: [{ $: 'local.hostAddress' }] },
               },
               children: ['View usage'],

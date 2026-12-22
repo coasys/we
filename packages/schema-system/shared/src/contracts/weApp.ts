@@ -71,11 +71,6 @@ export const WE_APP_CONTRACTS: readonly WeAppContract[] = [
     'A host the person’s identity lives on: what they use there, leaving it, exporting and importing their data, and, on a host this computer runs, who may join, the invites and the people.',
   ),
   contract(
-    'hosting',
-    'Hosting',
-    'The hosting index: the list of hosts a person can join, and, for an operator, listing this device in it and withdrawing it.',
-  ),
-  contract(
     'runtime',
     'Runtime',
     'The node WE runs on: its languages, trusted agents, authorised apps, network, logs, backups and configuration.',

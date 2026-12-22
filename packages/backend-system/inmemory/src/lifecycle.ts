@@ -52,7 +52,6 @@ import { CORE_MANIFEST } from '@we/entities/manifest';
 import { type QueryOptions } from '@we/query';
 
 import { compileEntities, type EntityRuntime, runInMemoryTransaction } from './entities';
-import { createInMemoryHostingPort, type InMemoryHostingOptions } from './hosting';
 import { createInMemoryLetterNetwork, type InMemoryLetterNetwork } from './letterbox';
 import { inMemoryQueryAdapter } from './queryAdapter';
 import { createInMemoryReferencePort } from './references';
@@ -442,13 +441,6 @@ export interface InMemoryBackendPortsOptions {
    */
   presence?: readonly SeededPeer[];
   /**
-   * Offer the `hosting` port: this device's listing in the hosting index, kept in memory (see
-   * {@link createInMemoryHostingPort}). Off unless asked, like the other optional ports a backend
-   * may leave out: with it on, Settings offers "Earn with it", which a test that never asked for a
-   * listing should not find. `true` starts with nothing listed; an object may start with a listing.
-   */
-  hosting?: boolean | InMemoryHostingOptions;
-  /**
    * The letter network this backend's letterbox is on. Give several backends the same one and their
    * people can message each other; absent, the backend has a network of its own, where only letters
    * handed in with `deliver` arrive.
@@ -673,7 +665,6 @@ export function createInMemoryBackendPorts(
     */
     signer: createInMemorySigner(),
     references: createInMemoryReferencePort(CORE_MANIFEST),
-    ...(opts.hosting ? { hosting: createInMemoryHostingPort(opts.hosting === true ? {} : opts.hosting) } : {}),
     letterbox: (opts.letters ?? createInMemoryLetterNetwork()).port(ctx.selfId),
     ephemeral,
     dataBindings: (deps) => ({

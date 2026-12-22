@@ -148,7 +148,6 @@ export default function TemplateProvider() {
   const messagesStore = useStore('messagesStore');
   const deviceStore = useStore('deviceStore');
   const hostStore = useStore('hostStore');
-  const hostingStore = useStore('hostingStore');
 
   // Set CSS custom properties on :root so position:fixed elements (e.g. CesiumGlobe canvas)
   // can consume the shell's own furniture without hard-coding it.
@@ -545,7 +544,6 @@ export default function TemplateProvider() {
     messagesStore,
     deviceStore,
     hostStore,
-    hostingStore,
     // Always present, even with no modules registered: a read of `modules.x` resolves through the
     // single-segment path, which indexes the store object without a guard and would throw on a
     // missing `modules` key rather than returning undefined.

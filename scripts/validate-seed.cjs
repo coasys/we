@@ -369,18 +369,7 @@ function main() {
     fresh install (CI's) cannot build anything.
   */
   return import(require('url').pathToFileURL(path.join(WORKSPACE_ROOT, 'packages/csp/src/index.js')).href)
-    .then(async ({ seedSources }) => {
-      // The host list reads `<platformApiUrl>/v1/index/hosts`, so the value is an origin and nothing more:
-      // the rule for a hosting index address, which the app applies to it too.
-      if (seed.platformApiUrl !== undefined) {
-        const { hostingIndexProblem } = await import(
-          require('url').pathToFileURL(path.join(WORKSPACE_ROOT, 'packages/csp/src/hostingIndex.js')).href
-        );
-        const problem = hostingIndexProblem(seed.platformApiUrl);
-        if (problem)
-          error(`platformApiUrl must be an https origin with no path (${problem}), got: ${seed.platformApiUrl}`);
-        else success(`platformApiUrl is ${seed.platformApiUrl} (the host list reads the hosting index there)`);
-      }
+    .then(({ seedSources }) => {
       try {
         seedSources(seed);
         if (seed.contentSecurity) success('contentSecurity sources are valid origins');

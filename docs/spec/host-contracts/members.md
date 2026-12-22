@@ -22,7 +22,7 @@ tooling, is [`contracts.json`](contracts.json).
 | [Record types](#record-types) | `recordTypes` | 0.6.0 | 7 |
 | [Workflows](#workflows) | `workflows` | 0.6.0 | 16 |
 | [History](#history) | `history` | 0.1.0 | 3 |
-| [Shell](#shell) | `shell` | 0.7.0 | 34 |
+| [Shell](#shell) | `shell` | 0.8.0 | 35 |
 
 ## navigation
 
@@ -407,7 +407,7 @@ Defined by [workflows/README.md](../workflows/README.md): each member names its 
 
 ## shell
 
-**Shell, version 0.7.0, written under `shell`.** The app’s own chrome, for an app that draws it: the person’s spaces in their order, the host’s conversation with the assistant and its editor’s ways in, the views the host opens above everything (its settings, the person’s profile, its About, and the app’s own pages), the panel of the space’s settings, the host’s dialogs for making and joining a space and for editing a model, and the launchers of the modules available here. A host that draws no app chrome — one that only draws spaces — does not provide it, so a template drawing a button from here gates it on `{ $: "shell" }`, which reads true only where the host provides the contract. Opening anything needs somebody asking; closing does not, since it takes nothing away.
+**Shell, version 0.8.0, written under `shell`.** The app’s own chrome, for an app that draws it: the person’s spaces in their order, the host’s conversation with the assistant and its editor’s ways in, the views the host opens above everything (its settings, the person’s profile, its About, and the app’s own pages), the panel of the space’s settings, the host’s dialogs for making and joining a space and for editing a model, and the launchers of the modules available here. A host that draws no app chrome — one that only draws spaces — does not provide it, so a template drawing a button from here gates it on `{ $: "shell" }`, which reads true only where the host provides the contract. Opening anything needs somebody asking; closing does not, since it takes nothing away.
 
 ### State
 
@@ -415,6 +415,7 @@ Defined by [workflows/README.md](../workflows/README.md): each member names its 
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | `shell.spaces` | `{ id: string, spaceId: string, recordId: string, name: string, description: string, avatar: string, hue?: number, kind: 'personal' \| 'shared' \| 'foreign' \| 'joinable', loading: boolean, canAdminister: boolean \| null, discovery: 'listed' \| 'hidden', location: { latitude?: number, longitude?: number, city?: string, country?: string, countryCode?: string } \| null, defaultTemplateId: string, defaultThemeId: string }[]` | `spaces` | `spaces` | `landed` | `on-visit` | — | The person’s spaces, in the order they keep them: every space they hold, a row each, then the ones their order does not name yet in the order the host came to hold them. Where the host offers a space everybody may join and the person has not, a row for joining it comes first (`kind` `joinable`, known by its `spaceId`, with no `recordId`). `id` is the person’s own id for the space, `spaceId` the one it is reached at — `navigation.navigateToSpace` takes either. `kind` is `shared` or `personal` for a space, and `foreign` for something held that is not one yet, which includes a space whose own record has not been read, while `loading` says so. `hue` is the hue, 0 to 359, the space chose for its generated tile and cover, absent where it chose none: `seededCover(space.id, space.hue)` draws its cover. `canAdminister` says the person administers the space, as `spaceSettings.canAdministerCurrentSpace` defines it, and is `null` while the host has not yet read that space’s rules; a host reads them when something offers that space’s settings, never all at once. A row carries no link for reaching the space from outside. A template filters the rows (by `kind`) or sorts them again; the order itself is the host’s to keep. Which spaces there are, and this person’s own changes to one, arrive live; a change somebody else makes to a space arrives at the latest when that space is next on screen. Granted as `spaces`, apart from the rest of `shell`: a space template sees only the space it is in, so it is held by the app’s own chrome, and by an app or a built-in that the person or the host let see which spaces they are in. |
 | `shell.activeView` | `string` | `navigation` | `view` | `held` | `on-visit` | — | The view open above everything: `settings`, `profile`, `about`, one of the app’s own pages by its id, or another view of the host’s own. Empty while none is. |
+| `shell.viewPath` | `string \| null` | `navigation` | `view` | `held` | `on-visit` | — | Where inside the open view it stands, as a path without its query (`/users`, `/spaces/space`); null before the view has said. What the page answers as parameters stays the host’s. A rail lights the entry for one page of a view with it. |
 | `shell.spaceSettingsOpen` | `boolean` | `navigation` | `spaceSettings` | `held` | `on-visit` | — | The panel of the space’s settings is open. |
 | `shell.appSettingsOpen` | `boolean` | `navigation` | `appSettings` | `held` | `on-visit` | — | The person’s own settings are open as a panel beside the space. Only where the app in use places no Settings page of its own; there `shell.openView` opens that page. |
 | `shell.appSettingsPath` | `string` | `navigation` | `appSettings` | `held` | `on-visit` | — | Where in that panel the person is — a settings path such as `/appearance` — kept while it is closed. |
@@ -427,7 +428,7 @@ Defined by [workflows/README.md](../workflows/README.md): each member names its 
 
 | Member | Arguments | Group | Ambient | Events | Does |
 | --- | --- | --- | --- | --- | --- |
-| `shell.openView` | `view: string` | `navigation` | no | `view` | Opens a view above everything: `settings`, `profile`, `about` (the app’s own About page where it has one), or one of the app’s own pages by its id. Any other id opens nothing. |
+| `shell.openView` | `view: string`, `path?: string` | `navigation` | no | `view` | Opens a view above everything: `settings`, `profile`, `about` (the app’s own About page where it has one), or one of the app’s own pages by its id. Any other id opens nothing. `path`, where given, opens it at that page inside the view (`/users`); without it the view opens where it last stood. |
 | `shell.closeView` | none | `navigation` | yes | `view` | Closes the view open above everything, if one is. |
 | `shell.openSpaceSettings` | `section?: string`, `focus?: string` | `navigation` | no | `spaceSettings` | Opens the panel of the space’s settings at a section — `about`, `people`, `vocabulary`, `features` or `workflows` — and, where given, at one thing in it: a word of the vocabulary by its id, a workflow by its name. A section the host does not have opens the top one. What the panel then lets the person change is decided inside it, not by whoever opened it. |
 | `shell.closeSpaceSettings` | none | `navigation` | yes | `spaceSettings` | Closes the panel of the space’s settings. |
@@ -458,7 +459,7 @@ Defined by [workflows/README.md](../workflows/README.md): each member names its 
 | Event | Changes | When |
 | --- | --- | --- |
 | `spaces` | `shell.spaces` | A space was made, joined, left or put in another place in the person’s order, what a space says of itself was read or changed, or whether the person administers it was read. |
-| `view` | `shell.activeView` | A view above everything was opened or closed. |
+| `view` | `shell.activeView`, `shell.viewPath` | A view above everything was opened or closed, or moved to another of its pages. |
 | `spaceSettings` | `shell.spaceSettingsOpen` | The panel of the space’s settings was opened or closed. |
 | `appSettings` | `shell.appSettingsOpen`, `shell.appSettingsPath` | The person’s settings panel was opened or closed, or moved to another of its pages. |
 | `assistant` | `shell.assistantOpen`, `shell.assistantNotice`, `shell.assistantNotices` | The assistant was opened or closed, or one of its conversations came to have, or stopped having, something the person has not seen. |

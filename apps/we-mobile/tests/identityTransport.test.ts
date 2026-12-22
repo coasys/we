@@ -861,6 +861,7 @@ describe('making an identity on the phone', () => {
       screen: 'identity-ready',
       did: MADE,
       keyId: 'd0',
+      vouched: false,
       note: null,
     });
     expect(calls.filter(([m]) => m === 'identityStep').map(([, o]) => o)).toEqual([

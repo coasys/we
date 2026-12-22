@@ -27,6 +27,9 @@ export interface OfferTicket {
   [field: string]: unknown;
 }
 
+/** The field of the append request that carries the vouching token with event #0. */
+export const VOUCH_FIELD = 'vouch';
+
 /** The most events a log page carries; a shorter page is the last. */
 const LOG_PAGE_EVENTS = 256;
 /** How long a signed read or claim stays good. */
@@ -120,6 +123,25 @@ export class StoreClient {
       body: JSON.stringify(body),
     });
     if (!response.ok) throw new Error(`the offer was refused (${response.status})`);
+  }
+
+  /**
+   * Appends signed events to a key log. A new log's event #0 goes with the one-use token of the email
+   * check (`vouchToken`, from the vouching service); the store redeems it and admits the log. The events
+   * are built and signed by `@coasys/identity-wasm`; this only carries them.
+   */
+  async appendEvents(scid: string, events: unknown[], vouchToken?: string): Promise<void> {
+    const response = await this.http(`${this.base}/v1/logs/${seg(scid)}/events`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(vouchToken === undefined ? { events } : { events, [VOUCH_FIELD]: vouchToken }),
+    });
+    if (!response.ok) {
+      const body = (await response.json().catch(() => ({}))) as { error?: unknown };
+      throw new Error(
+        `the store refused the log (${response.status}${typeof body.error === 'string' ? ` ${body.error}` : ''})`,
+      );
+    }
   }
 
   async offerState(

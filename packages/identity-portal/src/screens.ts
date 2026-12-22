@@ -21,8 +21,16 @@ export type Screen =
   | { screen: 'confirm-words'; positions: [number, number]; error: string | null }
   | { screen: 'set-passphrase'; error: string | null }
   | { screen: 'enter-passphrase'; error: string | null }
-  /** The identity is made: the one screen that shows its DID. `note`: a later step that did not pass. */
-  | { screen: 'identity-ready'; did: string; keyId: string; note?: string | null }
+  /** The identity is made: the one screen that shows its DID. `note`: a later step that did not pass.
+   *  `vouched`: the identity store keeps a vouch note for it. When it does not, the email check is
+   *  offered (the `check-email` step). */
+  | { screen: 'identity-ready'; did: string; keyId: string; vouched: boolean; note?: string | null }
+  /** The email check: the address to send a code to, and why the last one did not go. */
+  | { screen: 'enter-email'; error: string | null }
+  /** The code sent to `email`, and why the last code was refused. */
+  | { screen: 'enter-email-code'; email: string; error: string | null }
+  /** The identity store keeps a vouch note for `did` now. */
+  | { screen: 'email-checked'; did: string }
   /** The phone's make: the words are confirmed, and the person names this device (`name-device`). */
   | { screen: 'name-device'; name: string }
   /**
@@ -197,6 +205,12 @@ export type StepInput =
   | { kind: 'wait-claim' }
   /** On `cloud-invite`: the invite link, or its code alone. */
   | { kind: 'invite'; code: string }
+  | { kind: 'email'; email: string }
+  | { kind: 'email-code'; code: string }
+  /** On `enter-email-code`: send a new code to the same address. */
+  | { kind: 'new-code' }
+  /** On `enter-email-code`: go back and type another address. */
+  | { kind: 'change-email' }
   | { kind: 'confirm'; name?: string; keepMaster?: boolean; thisName?: string }
   | { kind: 'code'; code: string }
   /** The offer link or `coasys:offer:1:` string `enter-offer` was given. Not a custody step: only
@@ -222,6 +236,13 @@ export type StepInput =
 export function remaining(expires: number, nowSeconds: number): string {
   const left = Math.max(0, Math.floor(expires - nowSeconds));
   return `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
+}
+
+/** What the identity's state says of the email check, where the window shows the identity. */
+export function vouchedLine(vouched: boolean): string {
+  return vouched
+    ? 'Email checked: the identity store records that a person made this identity.'
+    : 'Email not checked. You can check it later in Settings → Security.';
 }
 
 /**
@@ -305,6 +326,21 @@ export function heading(screen: Screen, noun: DeviceNoun = 'computer'): { title:
         title: 'Identity created',
         // Only a warning the later steps left (the device list was not saved) leads; nothing else to say.
         lead: screen.note ?? '',
+      };
+    case 'enter-email':
+      return {
+        title: 'Check your email',
+        lead: 'Type your email address. We send a code to it. The check tells the identity store that a person made this identity.',
+      };
+    case 'enter-email-code':
+      return {
+        title: `Enter the code we sent to ${screen.email}`,
+        lead: 'The code has 6 digits. It can take a minute to arrive.',
+      };
+    case 'email-checked':
+      return {
+        title: 'Your email is checked',
+        lead: 'The identity store now records that a person made this identity.',
       };
     case 'name-device':
       return {
@@ -635,6 +671,7 @@ export function isLast(screen: Screen): boolean {
   return [
     'identity-ready',
     'cloud-added',
+    'email-checked',
     'linked',
     'unlinked',
     'revoked',

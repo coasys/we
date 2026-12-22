@@ -38,7 +38,7 @@ import type { SpaceAdministration } from './PolicyStore';
 import type { ProfileStore } from './ProfileStore';
 import type { ContentHomes } from './RecordStore';
 import type { ShapeStore } from './ShapeStore';
-import { spaceSettingsPageFor } from './shell/views';
+import { settingsPageSpace, settingsShown } from './shell/views';
 import type { ShellStore } from './ShellStore';
 import { createSpaceContent } from './space/content';
 import { createSpaceContext, type SpaceContext, type SpaceDatasets, type SpaceSession } from './space/context';
@@ -524,7 +524,7 @@ export interface SpaceStoreDeps {
     Partial<Pick<ShapeStore, 'spaceDefined'>>;
   /** The kinds an interpretation pass may write here, which extraction offers. */
   recordStore: SpaceExtractionDeps['recordStore'];
-  shellStore: SpaceNavigationDeps['shellStore'] & Pick<ShellStore, 'spaceSettingsOpen' | 'viewPath'>;
+  shellStore: SpaceNavigationDeps['shellStore'] & Pick<ShellStore, 'spaceSettingsOpen' | 'viewRoute'>;
   layoutStore: SpaceModulesDeps['layoutStore'];
   templateStore: SpaceListDeps['templateStore'] &
     SpaceNavigationDeps['templateStore'] &
@@ -759,7 +759,7 @@ export function createSpaceStore(deps: SpaceStoreDeps): SpaceStoreWithLends {
   const status = createSpaceStatus({
     ...ctx,
     settingsOpenFor: (surface) => {
-      if (surface === 'page') return spaceSettingsPageFor(shellStore.activeView(), shellStore.viewPath());
+      if (surface === 'page') return settingsPageSpace(shellStore);
       return shellStore.spaceSettingsOpen() ? (datasetStore.currentDataset()?.id ?? null) : null;
     },
     // The docked panel stays mounted while it is folded, put away, behind another tab or under an
@@ -769,7 +769,7 @@ export function createSpaceStore(deps: SpaceStoreDeps): SpaceStoreWithLends {
       if (shellStore.activeView() || !panel?.edge) return false;
       return !panel.hidden && !panel.collapsed && !panel.stowed && !panel.awayFaded;
     },
-    settingsViewOpen: () => shellStore.activeView() === 'settings',
+    settingsViewOpen: () => settingsShown(shellStore),
   });
 
   /*

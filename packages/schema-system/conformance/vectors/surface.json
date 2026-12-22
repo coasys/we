@@ -19,8 +19,7 @@
     "clipboard": "Put text on your clipboard when you ask it to",
     "keys": "See your identity and its key log, and ask to make or change it — you confirm every change yourself",
     "devices": "See the devices that act as you, and ask to add or remove one — you confirm every change yourself",
-    "spaces": "See which spaces you're in",
-    "hosting": "Read the hosting index to find a host, and list or withdraw this device in it"
+    "spaces": "See which spaces you're in"
   },
   "tiers": {
     "space": ["content", "navigation", "view-state", "signals", "presence", "identity", "space-settings", "appearance"],
@@ -40,8 +39,7 @@
       "clipboard",
       "keys",
       "devices",
-      "spaces",
-      "hosting"
+      "spaces"
     ],
     "preSignIn": ["session", "appearance", "navigation"],
     "chrome": [
@@ -63,8 +61,7 @@
       "clipboard",
       "keys",
       "devices",
-      "spaces",
-      "hosting"
+      "spaces"
     ]
   },
   "members": {
@@ -493,7 +490,57 @@
       "group": "runtime-admin",
       "kind": "state"
     },
+    "runtimeStore.hostMode": {
+      "group": "navigation",
+      "kind": "state"
+    },
+    "runtimeStore.hostFree": {
+      "group": "navigation",
+      "kind": "state"
+    },
+    "runtimeStore.hostingReadEnabled": {
+      "wiring": true
+    },
+    "runtimeStore.hostingEnabledFromSettings": {
+      "wiring": true
+    },
+    "runtimeStore.hostingPayoutSupported": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
+    "runtimeStore.hostingPayout": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
+    "runtimeStore.hostingPayoutLoad": {
+      "wiring": true
+    },
+    "runtimeStore.hostingPayoutSetAddress": {
+      "group": "runtime-admin",
+      "kind": "action"
+    },
+    "runtimeStore.hostingPayoutSetEnabled": {
+      "group": "runtime-admin",
+      "kind": "action"
+    },
+    "runtimeStore.hostingPayoutSetSchedule": {
+      "group": "runtime-admin",
+      "kind": "action"
+    },
+    "runtimeStore.hostingPayoutNow": {
+      "group": "runtime-admin",
+      "kind": "action",
+      "destructive": true
+    },
+    "runtimeStore.hostingDashboard": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
     "runtimeStore.hostingTransferReview": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
+    "runtimeStore.hostingTransferRecipient": {
       "group": "runtime-admin",
       "kind": "state"
     },
@@ -2507,6 +2554,10 @@
       "wiring": true
     },
     "shellStore.viewPath": {
+      "group": "navigation",
+      "kind": "state"
+    },
+    "shellStore.viewRoute": {
       "wiring": true
     },
     "shellStore.createSpaceOpen": {
@@ -3913,6 +3964,14 @@
       "group": "devices",
       "kind": "action"
     },
+    "deviceStore.hostDirectory": {
+      "group": "devices",
+      "kind": "state"
+    },
+    "deviceStore.findHosts": {
+      "group": "devices",
+      "kind": "action"
+    },
     "deviceStore.scanDevice": {
       "group": "devices",
       "kind": "action"
@@ -4147,124 +4206,6 @@
       "group": "runtime-admin",
       "kind": "action",
       "destructive": true
-    },
-    "hostingStore.hosts": {
-      "group": "hosting",
-      "kind": "state"
-    },
-    "hostingStore.hostListState": {
-      "group": "hosting",
-      "kind": "state"
-    },
-    "hostingStore.hostListError": {
-      "group": "hosting",
-      "kind": "state"
-    },
-    "hostingStore.hostsRead": {
-      "wiring": true
-    },
-    "hostingStore.listingRead": {
-      "wiring": true
-    },
-    "hostingStore.address": {
-      "group": "hosting",
-      "kind": "state"
-    },
-    "hostingStore.addressProblem": {
-      "group": "hosting",
-      "kind": "state"
-    },
-    "hostingStore.chosen": {
-      "group": "hosting",
-      "kind": "state"
-    },
-    "hostingStore.available": {
-      "group": "hosting",
-      "kind": "state"
-    },
-    "hostingStore.loaded": {
-      "wiring": true
-    },
-    "hostingStore.error": {
-      "group": "hosting",
-      "kind": "state"
-    },
-    "hostingStore.canOffer": {
-      "wiring": true
-    },
-    "hostingStore.notAllowed": {
-      "group": "hosting",
-      "kind": "state"
-    },
-    "hostingStore.noOperator": {
-      "group": "hosting",
-      "kind": "state"
-    },
-    "hostingStore.indexError": {
-      "group": "hosting",
-      "kind": "state"
-    },
-    "hostingStore.listing": {
-      "group": "hosting",
-      "kind": "state"
-    },
-    "hostingStore.isListed": {
-      "group": "hosting",
-      "kind": "state"
-    },
-    "hostingStore.draft": {
-      "group": "hosting",
-      "kind": "state"
-    },
-    "hostingStore.problem": {
-      "group": "hosting",
-      "kind": "state"
-    },
-    "hostingStore.publishing": {
-      "group": "hosting",
-      "kind": "state"
-    },
-    "hostingStore.withdrawing": {
-      "group": "hosting",
-      "kind": "state"
-    },
-    "hostingStore.loadHosts": {
-      "group": "hosting",
-      "kind": "action"
-    },
-    "hostingStore.setAddress": {
-      "group": "hosting",
-      "kind": "action",
-      "ambient": true
-    },
-    "hostingStore.choose": {
-      "group": "devices",
-      "kind": "action"
-    },
-    "hostingStore.chooseAddress": {
-      "group": "devices",
-      "kind": "action"
-    },
-    "hostingStore.clearChoice": {
-      "group": "hosting",
-      "kind": "action",
-      "ambient": true
-    },
-    "hostingStore.setDraftField": {
-      "group": "hosting",
-      "kind": "action",
-      "ambient": true
-    },
-    "hostingStore.refresh": {
-      "wiring": true
-    },
-    "hostingStore.publish": {
-      "group": "hosting",
-      "kind": "action"
-    },
-    "hostingStore.withdraw": {
-      "group": "hosting",
-      "kind": "action"
     },
     "workflowStore.workflowsAvailable": {
       "group": "content",
@@ -4779,6 +4720,7 @@
     "shell": {
       "shellStore": [
         "activeView",
+        "viewPath",
         "openView",
         "closeView",
         "spaceSettingsOpen",

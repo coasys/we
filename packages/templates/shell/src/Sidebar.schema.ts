@@ -3,7 +3,10 @@ import {
   closeWhenCompact,
   confirmModal,
   GUEST_LOGOUT_FLAG,
+  hostRailFooter,
+  hostRailPages,
   railShell,
+  unlessHosting,
   weRailAccount,
   weRailAddSpace,
   weRailGroup,
@@ -107,7 +110,12 @@ const brandSquare: SchemaNode = {
   // No box of its own — `we-tooltip` is `display: contents`, so the Column below is the flex
   // child the rail sizes, exactly as it was before the tooltip was wrapped around it.
   type: 'we-tooltip',
-  props: { content: { $: '`About ${appearance.brand.name}`' }, placement: 'right' },
+  // While hosting, About does not exist — host mode replaces it with the host view — so the mark
+  // then says the name and nothing opens.
+  props: {
+    content: { $: 'weApp.runtime.hostMode ? appearance.brand.name : `About ${appearance.brand.name}`' },
+    placement: 'right',
+  },
   children: [
     {
       type: 'Column',
@@ -117,11 +125,28 @@ const brandSquare: SchemaNode = {
         flex: '0 0 auto',
         ax: 'center',
         ay: 'end',
-        cursor: 'pointer',
-        onClick: { $invoke: 'shell.openView', args: ['about'] },
       },
       // WE's mark, a little under a tile's width, so it heads the column of tiles without reading as one.
-      children: [brandMark({ width: '36px', height: '36px', gradient: 'var(--we-gradient-accent)' })],
+      children: [
+        {
+          // In host mode the mark is static — About does not exist then; in personal mode it is a
+          // labeled button so keyboard focus and activation reach it.
+          type: '$if',
+          props: {
+            condition: { $: 'weApp.runtime.hostMode' },
+            then: brandMark({ width: '36px', height: '36px', gradient: 'var(--we-gradient-accent)' }),
+            else: {
+              type: 'we-button',
+              props: {
+                variant: 'bare',
+                label: 'About',
+                onClick: [{ $invoke: 'shell.openView', args: ['about'] }],
+              },
+              children: [brandMark({ width: '36px', height: '36px', gradient: 'var(--we-gradient-accent)' })],
+            },
+          },
+        },
+      ],
     },
   ],
 };
@@ -271,6 +296,43 @@ const leaveQuestion: SchemaNode = confirmModal({
   ],
 });
 
+/**
+ * Opening the sidebar, and shutting it again: the names of everything in it, on a window wide
+ * enough to give them room. Pinned rather than hovered, so it is remembered on this device
+ * (`weApp.layout.railOpen`), and the page and the panels beside it move over rather than
+ * being covered. Not on a phone, where the menu button opens it over the page.
+ *
+ * Ctrl/⌘+Shift+\ presses it from anywhere (`railToggleKey`). Ctrl/⌘+\ alone is already
+ * "every panel away".
+ */
+const sidebarToggle: SchemaNode = {
+  type: '$if',
+  props: {
+    condition: { $: '!weApp.layout.narrowWindow' },
+    then: {
+      type: 'div',
+      props: { 'data-we-rail-toggle': '', style: { width: '100%' } },
+      children: [
+        weRailItem({
+          tooltip: { $: "local.expanded ? 'Close sidebar' : 'Open sidebar · Ctrl+Shift+\\\\'" },
+          icon: 'sidebar-simple',
+          label: 'Close sidebar',
+          /*
+                  Saved, then followed. `expanded` starts from `railOpen` (`defaultExpanded`) and
+                  takes it again when it changes, so flipping it as well undid the save: the page
+                  moved on the first press and the rail only on the second. Setting it to what was
+                  just saved is right either way.
+                */
+          onClick: [
+            { $invoke: 'weApp.layout.setRailOpen', args: [{ $: '!local.expanded' }] },
+            { $setLocal: 'expanded', value: { $: 'weApp.layout.railOpen' } },
+          ],
+        }),
+      ],
+    },
+  },
+};
+
 const rail: SchemaNode = railShell({
   collapsedWidth: COLLAPSED_WIDTH,
   expandedWidth: `${RAIL_OPEN_WIDTH_PX}px`,
@@ -340,11 +402,12 @@ const rail: SchemaNode = railShell({
     type: '$if',
     props: { condition: { $: 'weApp.layout.narrowWindow' }, then: menuSquare, else: brandSquare },
   },
-  footer: {
-    type: 'Column',
-    props: { width: '100%', gap: TILE_GAP },
-    children: [
-      /*
+  footer: unlessHosting(
+    {
+      type: 'Column',
+      props: { width: '100%', gap: TILE_GAP },
+      children: [
+        /*
         A developer's page, so it is in the rail only where developer affordances are.
 
         `sessionStore.devTools` rather than `isDevelopment`: the first is "should this be visible",
@@ -355,202 +418,182 @@ const rail: SchemaNode = railShell({
         still found by find-in-page — and the rail is chrome, so an invisible entry in it is a
         control somebody can reach by keyboard and cannot see.
       */
-      {
-        type: '$if',
-        props: {
-          condition: { $: 'weApp.session.devTools' },
-          then: weRailItem({
-            icon: 'flask',
-            label: 'Schema Tests',
-            active: { $: "shell.activeView == 'schema-tests'" },
-            onClick: andClose([
-              { $invoke: 'weApp.apps.deactivateApp' },
-              { $invoke: 'shell.openView', args: ['schema-tests'] },
-            ]),
-          }),
-        },
-      },
-      /*
-        Opening the sidebar, and shutting it again: the names of everything in it, on a window wide
-        enough to give them room. Pinned rather than hovered, so it is remembered on this device
-        (`weApp.layout.railOpen`), and the page and the panels beside it move over rather than
-        being covered. Not on a phone, where the menu button opens it over the page.
-
-        Ctrl/⌘+Shift+\ presses it from anywhere (`railToggleKey`). Ctrl/⌘+\ alone is already
-        "every panel away".
-      */
-      {
-        type: '$if',
-        props: {
-          condition: { $: '!weApp.layout.narrowWindow' },
-          then: {
-            type: 'div',
-            props: { 'data-we-rail-toggle': '', style: { width: '100%' } },
-            children: [
-              weRailItem({
-                tooltip: { $: "local.expanded ? 'Close sidebar' : 'Open sidebar · Ctrl+Shift+\\\\'" },
-                icon: 'sidebar-simple',
-                label: 'Close sidebar',
-                /*
-                  Saved, then followed. `expanded` starts from `railOpen` (`defaultExpanded`) and
-                  takes it again when it changes, so flipping it as well undid the save: the page
-                  moved on the first press and the rail only on the second. Setting it to what was
-                  just saved is right either way.
-                */
-                onClick: [
-                  { $invoke: 'weApp.layout.setRailOpen', args: [{ $: '!local.expanded' }] },
-                  { $setLocal: 'expanded', value: { $: 'weApp.layout.railOpen' } },
-                ],
-              }),
-            ],
+        {
+          type: '$if',
+          props: {
+            condition: { $: 'weApp.session.devTools' },
+            then: weRailItem({
+              icon: 'flask',
+              label: 'Schema Tests',
+              active: { $: "shell.activeView == 'schema-tests'" },
+              onClick: andClose([
+                { $invoke: 'weApp.apps.deactivateApp' },
+                { $invoke: 'shell.openView', args: ['schema-tests'] },
+              ]),
+            }),
           },
         },
-      },
-      {
-        ...weRailItem({
-          icon: 'gear',
-          label: 'Settings',
-          // A panel beside the space (`appSettingsPanel`): the gear puts it away again.
-          active: { $: 'shell.appSettingsOpen' },
-          onClick: andClose([{ $invoke: 'weApp.apps.deactivateApp' }, { $invoke: 'shell.toggleAppSettings' }]),
-        }),
-        // What the space's assistant points at it by (`point_at`'s `my_settings_button`).
-        key: 'app-settings',
-      },
-      /*
+        sidebarToggle,
+        {
+          ...weRailItem({
+            icon: 'gear',
+            label: 'Settings',
+            // A panel beside the space (`appSettingsPanel`): the gear puts it away again.
+            active: { $: 'shell.appSettingsOpen' },
+            onClick: andClose([{ $invoke: 'weApp.apps.deactivateApp' }, { $invoke: 'shell.toggleAppSettings' }]),
+          }),
+          // What the space's assistant points at it by (`point_at`'s `my_settings_button`).
+          key: 'app-settings',
+        },
+        /*
         The person, a menu behind their own face: their profile and logging out, with the question
         a guest is asked first, since logging out ends a guest's account for good. No About in it:
         the mark at the top of the rail is the way to About.
       */
-      ...weRailAccount({
-        // Their own availability: a green dot while they are available to others.
-        present: { $: "presence.availability == 'available'" },
-        onChoose: closeOnPhone,
-        // Above the person on a phone, where the rail is the window's width and there is no right of it.
-        placement: { $: "weApp.layout.narrowWindow ? 'top-start' : 'right-end'" },
-      }),
-    ],
-  },
+        ...weRailAccount({
+          // Their own availability: a green dot while they are available to others.
+          present: { $: "presence.availability == 'available'" },
+          onChoose: closeOnPhone,
+          // Above the person on a phone, where the rail is the window's width and there is no right of it.
+          placement: { $: "weApp.layout.narrowWindow ? 'top-start' : 'right-end'" },
+        }),
+      ],
+    },
+    {
+      type: 'Column',
+      props: { width: '100%', gap: TILE_GAP },
+      children: [sidebarToggle, hostRailFooter({ onChoose: closeOnPhone })],
+    },
+  ),
   children: [
-    /*
+    // While this computer hosts, the rail holds the host's pages instead: see `hostRailPages`.
+    unlessHosting(
+      {
+        type: 'Column',
+        props: { styles: { display: 'contents' } },
+        children: [
+          /*
       Messages first, then Activity: the two places something waits on the person. Then the assistant
       and the library, then the spaces below a rule.
 
       Conversations with people outside any space, where the app in use has Messages: offered even where
       the backend cannot carry them, so the person learns why rather than finding nothing.
     */
-    /*
+          /*
       Each one a page, with a quick look at it beside the rail: the pointer resting on the button
       opens the look, and a press goes to the page. Looking reads nothing; opening the page is what
       says it has been seen. In a phone's open menu, where there is no hover, the row goes to the
       page, as every other row goes somewhere.
     */
-    // Home: the person's page across every space, where WE opens. Above the places things wait.
-    {
-      ...weRailItem({
-        icon: 'house',
-        label: 'Home',
-        active: { $: "shell.activeView == 'home'" },
-        onClick: andClose([{ $invoke: 'weApp.apps.deactivateApp' }, { $invoke: 'shell.openView', args: ['home'] }]),
-      }),
-      key: 'home',
-    },
-    {
-      type: '$if',
-      props: {
-        condition: { $: 'weApp.messages.offered' },
-        then: quickLookRow({
-          key: 'messages',
-          icon: 'chat-circle-dots',
-          label: 'Messages',
-          active: { $: "shell.activeView == 'messages'" },
-          go: [{ $invoke: 'weApp.apps.deactivateApp' }, { $invoke: 'shell.openView', args: ['messages'] }],
-          // How many conversations wait on the person, counting requests from people they don't know.
-          notice: {
-            // None where the person turned Messages off in their notifications.
-            when: {
-              $: 'weApp.activity.preferences.inWe.messages != false && (weApp.messages.unread > 0 || count(weApp.messages.requests) > 0)',
-            },
-            count: { $: 'weApp.messages.unread + count(weApp.messages.requests)' },
+          // Home: the person's page across every space, where WE opens. Above the places things wait.
+          {
+            ...weRailItem({
+              icon: 'house',
+              label: 'Home',
+              active: { $: "shell.activeView == 'home'" },
+              onClick: andClose([
+                { $invoke: 'weApp.apps.deactivateApp' },
+                { $invoke: 'shell.openView', args: ['home'] },
+              ]),
+            }),
+            key: 'home',
           },
-          look: messagesQuickLook([closeOnPhone]),
-        }),
-      },
-    },
-    {
-      type: '$if',
-      props: {
-        condition: { $: 'weApp.activity.available' },
-        then: quickLookRow({
-          key: 'activity',
-          icon: 'bell',
-          label: 'Activity',
-          active: { $: "shell.activeView == 'activity'" },
-          // Opening it is what says it has been seen, so the dot goes.
-          go: [
-            { $invoke: 'weApp.apps.deactivateApp' },
-            { $invoke: 'weApp.activity.markSeen' },
-            { $invoke: 'shell.openView', args: ['activity'] },
-          ],
-          notice: { when: { $: 'weApp.activity.unread > 0' } },
-          look: activityQuickLook([closeOnPhone]),
-        }),
-      },
-    },
-    /*
+          {
+            type: '$if',
+            props: {
+              condition: { $: 'weApp.messages.offered' },
+              then: quickLookRow({
+                key: 'messages',
+                icon: 'chat-circle-dots',
+                label: 'Messages',
+                active: { $: "shell.activeView == 'messages'" },
+                go: [{ $invoke: 'weApp.apps.deactivateApp' }, { $invoke: 'shell.openView', args: ['messages'] }],
+                // How many conversations wait on the person, counting requests from people they don't know.
+                notice: {
+                  // None where the person turned Messages off in their notifications.
+                  when: {
+                    $: 'weApp.activity.preferences.inWe.messages != false && (weApp.messages.unread > 0 || count(weApp.messages.requests) > 0)',
+                  },
+                  count: { $: 'weApp.messages.unread + count(weApp.messages.requests)' },
+                },
+                look: messagesQuickLook([closeOnPhone]),
+              }),
+            },
+          },
+          {
+            type: '$if',
+            props: {
+              condition: { $: 'weApp.activity.available' },
+              then: quickLookRow({
+                key: 'activity',
+                icon: 'bell',
+                label: 'Activity',
+                active: { $: "shell.activeView == 'activity'" },
+                // Opening it is what says it has been seen, so the dot goes.
+                go: [
+                  { $invoke: 'weApp.apps.deactivateApp' },
+                  { $invoke: 'weApp.activity.markSeen' },
+                  { $invoke: 'shell.openView', args: ['activity'] },
+                ],
+                notice: { when: { $: 'weApp.activity.unread > 0' } },
+                look: activityQuickLook([closeOnPhone]),
+              }),
+            },
+          },
+          /*
       The assistant: one conversation panel for the whole app, opened from here wherever the person
       is, as the Coasys rail opens it. A dot on it says a reply came back somewhere the person
       was not looking — the warning colour when one waits on them — and the space it came back in
       carries the same dot on its face below.
     */
-    {
-      ...weRailItem({
-        icon: 'sparkle',
-        label: 'Assistant',
-        active: { $: 'shell.assistantOpen' },
-        onClick: andClose({ $invoke: 'shell.toggleAssistant' }),
-        notice: { when: { $: 'shell.assistantNotice' }, urgent: { $: "shell.assistantNotice == 'waiting'" } },
-      }),
-      // What the assistant points at it by (`point_at`'s `assistant_button`).
-      key: 'assistant',
-    },
-    /*
+          {
+            ...weRailItem({
+              icon: 'sparkle',
+              label: 'Assistant',
+              active: { $: 'shell.assistantOpen' },
+              onClick: andClose({ $invoke: 'shell.toggleAssistant' }),
+              notice: { when: { $: 'shell.assistantNotice' }, urgent: { $: "shell.assistantNotice == 'waiting'" } },
+            }),
+            // What the assistant points at it by (`point_at`'s `assistant_button`).
+            key: 'assistant',
+          },
+          /*
       The library: the marketplace where the seed names one, the person's own things, and the
       examples the app ships. Where there is neither a marketplace nor an example, the overlay is a
       dead end saying so, and it is not offered. Without a marketplace it opens on the examples.
     */
-    {
-      type: '$if',
-      props: {
-        condition: { $: 'weApp.spaces.marketplaceConfigured || count(weApp.bundles.examples) > 0' },
-        then: {
-          ...weRailItem({
-            icon: 'book-open',
-            label: 'Library',
-            active: { $: "shell.activeView == 'marketplace'" },
-            onClick: andClose([
-              { $invoke: 'weApp.apps.deactivateApp' },
-              {
-                $invoke: 'shell.openView',
-                args: ['marketplace', { $: "weApp.spaces.marketplaceConfigured ? '/templates' : '/examples'" }],
+          {
+            type: '$if',
+            props: {
+              condition: { $: 'weApp.spaces.marketplaceConfigured || count(weApp.bundles.examples) > 0' },
+              then: {
+                ...weRailItem({
+                  icon: 'book-open',
+                  label: 'Library',
+                  active: { $: "shell.activeView == 'marketplace'" },
+                  onClick: andClose([
+                    { $invoke: 'weApp.apps.deactivateApp' },
+                    {
+                      $invoke: 'shell.openView',
+                      args: ['marketplace', { $: "weApp.spaces.marketplaceConfigured ? '/templates' : '/examples'" }],
+                    },
+                  ]),
+                }),
+                key: 'marketplace',
               },
-            ]),
-          }),
-          key: 'marketplace',
-        },
-      },
-    },
+            },
+          },
 
-    // A rule above the spaces, open or shut, and no heading: the tiles say what they are.
-    weRailGroup({
-      key: 'spaces',
-      rule: true,
-      reorderable: true,
-      gap: TILE_GAP,
-      // `$arg.detail` is where we-sortable puts the reordered ids. The event is `reorder`, which
-      // Solid reaches from `onReorder` by lowercasing — a listener named `we-reorder` never fires.
-      onReorder: { $invoke: 'shell.reorderSpaces', args: [{ $: 'arg.detail' }] },
-      /*
+          // A rule above the spaces, open or shut, and no heading: the tiles say what they are.
+          weRailGroup({
+            key: 'spaces',
+            rule: true,
+            reorderable: true,
+            gap: TILE_GAP,
+            // `$arg.detail` is where we-sortable puts the reordered ids. The event is `reorder`, which
+            // Solid reaches from `onReorder` by lowercasing — a listener named `we-reorder` never fires.
+            onReorder: { $invoke: 'shell.reorderSpaces', args: [{ $: 'arg.detail' }] },
+            /*
         The two ways a space gets into this list, as tiles beneath it.
 
         Creating one used to mean going to Settings first, which is a long way round for the thing
@@ -560,41 +603,41 @@ const rail: SchemaNode = railShell({
         Tiles rather than a + on a heading, so they are there whether the sidebar is open or shut;
         see `weRailAddSpace`.
       */
-      after: [...weRailAddSpace({ onChoose: closeOnPhone }), leaveQuestion],
-      children: [
-        {
-          type: '$each',
-          props: { items: { $: 'shell.spaces' }, as: 'space' },
-          children: [
-            weRailItem({
-              id: { $: 'space.id' },
-              menu: spaceMenu,
-              // Seeded by id, not name: the generated colour is this space's identity, so it
-              // must not change when somebody renames it.
-              avatar: {
-                src: { $: 'space.avatar' },
-                name: { $: 'space.name' },
-                hash: { $: 'space.id' },
-                // The hue the space chose, where it chose one: its tile and its cover agree.
-                hue: { $: 'space.hue' },
-              },
-              label: { $: 'space.name' },
-              active: { $: 'space.spaceId == navigation.segments[1]' },
-              onClick: andClose({ $invoke: 'navigation.navigateToSpace', args: [{ $: 'space.spaceId' }] }),
-              /*
+            after: [...weRailAddSpace({ onChoose: closeOnPhone }), leaveQuestion],
+            children: [
+              {
+                type: '$each',
+                props: { items: { $: 'shell.spaces' }, as: 'space' },
+                children: [
+                  weRailItem({
+                    id: { $: 'space.id' },
+                    menu: spaceMenu,
+                    // Seeded by id, not name: the generated colour is this space's identity, so it
+                    // must not change when somebody renames it.
+                    avatar: {
+                      src: { $: 'space.avatar' },
+                      name: { $: 'space.name' },
+                      hash: { $: 'space.id' },
+                      // The hue the space chose, where it chose one: its tile and its cover agree.
+                      hue: { $: 'space.hue' },
+                    },
+                    label: { $: 'space.name' },
+                    active: { $: 'space.spaceId == navigation.segments[1]' },
+                    onClick: andClose({ $invoke: 'navigation.navigateToSpace', args: [{ $: 'space.spaceId' }] }),
+                    /*
                 The space's settings, from beside it rather than from inside it. They are the
                 settings of the space on screen, so another space's cog goes to that space first;
                 nothing closes the panel on the way, so it opens there.
               */
-              action: {
-                icon: 'gear',
-                label: 'Space settings',
-                onClick: andClose([
-                  { $invoke: 'navigation.navigateToSpace', args: [{ $: 'space.spaceId' }] },
-                  { $invoke: 'shell.openSpaceSettings' },
-                ]),
-              },
-              /*
+                    action: {
+                      icon: 'gear',
+                      label: 'Space settings',
+                      onClick: andClose([
+                        { $invoke: 'navigation.navigateToSpace', args: [{ $: 'space.spaceId' }] },
+                        { $invoke: 'shell.openSpaceSettings' },
+                      ]),
+                    },
+                    /*
                 Which space the call is in — now that a call outlives leaving its space, that is a
                 question the rail has to be able to answer.
 
@@ -607,22 +650,24 @@ const rail: SchemaNode = railShell({
                 it marks the way back rather than being a second one. `modules.call.*` resolves to
                 nothing when the module is not installed, so the ring simply never appears.
               */
-              live: {
-                when: { $: 'modules.call.active && `neighbourhood://${space.spaceId}` == modules.call.callSpace.uri' },
-                icon: 'phone-call',
+                    live: {
+                      when: {
+                        $: 'modules.call.active && `neighbourhood://${space.spaceId}` == modules.call.callSpace.uri',
+                      },
+                      icon: 'phone-call',
+                    },
+                    // The assistant's news in this space: a reply that came back, or one waiting on the person.
+                    notice: {
+                      when: { $: 'shell.assistantNotices[space.id]' },
+                      urgent: { $: "shell.assistantNotices[space.id] == 'waiting'" },
+                    },
+                  }),
+                ],
               },
-              // The assistant's news in this space: a reply that came back, or one waiting on the person.
-              notice: {
-                when: { $: 'shell.assistantNotices[space.id]' },
-                urgent: { $: "shell.assistantNotices[space.id] == 'waiting'" },
-              },
-            }),
-          ],
-        },
-      ],
-    }),
+            ],
+          }),
 
-    /*
+          /*
       Apps — embedded external apps, with WE itself as the first entry.
 
       ## Why the guard counts `apps` while the list iterates `appsWithWe`
@@ -648,40 +693,44 @@ const rail: SchemaNode = railShell({
       iframe loading its `src` — so hiding this group alone would have left a remote request at
       every boot for something nobody could reach.
     */
-    {
-      type: '$if',
-      props: {
-        condition: { $: 'count(weApp.apps.apps)' },
-        then: weRailGroup({
-          key: 'apps',
-          rule: true,
-          gap: TILE_GAP,
-          children: [
-            {
-              type: '$each',
-              props: { items: { $: 'weApp.apps.appsWithWe' }, as: 'app' },
-              children: [
-                weRailItem({
-                  avatar: { src: { $: 'app.image' }, name: { $: 'app.name' }, hash: { $: 'app.id' } },
-                  label: { $: 'app.name' },
-                  active: { $: "app.id == 'we' ? !weApp.apps.activeAppId : app.id == weApp.apps.activeAppId" },
-                  onClick: andClose({
-                    $if: {
-                      condition: { $: "app.id == 'we'" },
-                      then: [{ $invoke: 'weApp.apps.deactivateApp' }, { $invoke: 'shell.closeView' }],
-                      else: [
-                        { $invoke: 'shell.closeView' },
-                        { $invoke: 'weApp.apps.activateApp', args: [{ $: 'app.id' }] },
-                      ],
-                    },
-                  }),
-                }),
-              ],
+          {
+            type: '$if',
+            props: {
+              condition: { $: 'count(weApp.apps.apps)' },
+              then: weRailGroup({
+                key: 'apps',
+                rule: true,
+                gap: TILE_GAP,
+                children: [
+                  {
+                    type: '$each',
+                    props: { items: { $: 'weApp.apps.appsWithWe' }, as: 'app' },
+                    children: [
+                      weRailItem({
+                        avatar: { src: { $: 'app.image' }, name: { $: 'app.name' }, hash: { $: 'app.id' } },
+                        label: { $: 'app.name' },
+                        active: { $: "app.id == 'we' ? !weApp.apps.activeAppId : app.id == weApp.apps.activeAppId" },
+                        onClick: andClose({
+                          $if: {
+                            condition: { $: "app.id == 'we'" },
+                            then: [{ $invoke: 'weApp.apps.deactivateApp' }, { $invoke: 'shell.closeView' }],
+                            else: [
+                              { $invoke: 'shell.closeView' },
+                              { $invoke: 'weApp.apps.activateApp', args: [{ $: 'app.id' }] },
+                            ],
+                          },
+                        }),
+                      }),
+                    ],
+                  },
+                ],
+              }),
             },
-          ],
-        }),
+          },
+        ],
       },
-    },
+      hostRailPages({ onChoose: closeOnPhone }),
+    ),
   ],
 });
 

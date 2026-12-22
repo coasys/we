@@ -318,24 +318,27 @@ async function main() {
           // mount for the shot, then put it back.
           const before = page.viewportSize();
           const height = await page.evaluate(() => document.getElementById('mount').scrollHeight);
-          if (selector) {
-            await page.setViewportSize({ width: before.width, height: Math.max(before.height, Math.ceil(height)) });
+          // Whatever the shot does — a rejection mid-capture included — the viewport goes back.
+          try {
+            if (selector) {
+              await page.setViewportSize({ width: before.width, height: Math.max(before.height, Math.ceil(height)) });
+              await page.waitForTimeout(150);
+              await page
+                .locator(selector)
+                .first()
+                .screenshot({ path: join(dir, `${label}-${width}.png`) });
+              return;
+            }
+            await page.setViewportSize({ width: Math.max(before.width, width), height: Math.ceil(height) });
+            await page.evaluate(() => document.fonts.ready);
             await page.waitForTimeout(150);
-            await page
-              .locator(selector)
-              .first()
-              .screenshot({ path: join(dir, `${label}-${width}.png`) });
+            await page.screenshot({
+              path: join(dir, `${label}-${width}.png`),
+              clip: { x: 0, y: 0, width, height: Math.ceil(height) },
+            });
+          } finally {
             await page.setViewportSize(before);
-            return;
           }
-          await page.setViewportSize({ width: Math.max(before.width, width), height: Math.ceil(height) });
-          await page.evaluate(() => document.fonts.ready);
-          await page.waitForTimeout(150);
-          await page.screenshot({
-            path: join(dir, `${label}-${width}.png`),
-            clip: { x: 0, y: 0, width, height: Math.ceil(height) },
-          });
-          await page.setViewportSize(before);
         },
         // A state a case can put the page into. `hoverProps` is a whole code path — the values move
         // out of the inline style into custom properties for a stylesheet to resolve — so a case

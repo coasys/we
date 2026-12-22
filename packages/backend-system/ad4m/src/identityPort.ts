@@ -85,6 +85,11 @@ export interface Ad4mCustodyHost {
    */
   takesWords?: boolean;
   /**
+   * Whether the host runs the email check (`check-email`). Absent means it does, as the desktop
+   * custody service does; a phone says `false`, and Settings then does not offer it.
+   */
+  checksEmail?: boolean;
+  /**
    * While this computer speaks for an identity, notes its key; deletes the master key of an
    * identity that a noted key has since left. Rejects when it cannot do either. Absent on a host
    * whose device never leaves the identity from WE: a phone, which cannot unlink itself here.
@@ -305,6 +310,7 @@ export function readIdentityStatus(value: unknown): IdentityStatusView {
     fork: readFork(status.fork),
     storeBehind: readStoreBehind(status.storeBehind),
     newerFormat: readNewerFormat(status.newerFormat),
+    vouched: status.vouched === true,
   };
 }
 
@@ -404,6 +410,7 @@ export function createAd4mIdentityPort(
         devices: true,
         masterKey: !!custody,
         recoveryWords: !!custody && custody.takesWords !== false,
+        emailCheck: !!custody && custody.checksEmail !== false,
         linkDevice: !!custody,
         // A server lets this computer in by its device key speaking for an identity: a key that
         // speaks for nobody yet logs in nowhere.

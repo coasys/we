@@ -288,6 +288,12 @@ export type {
   HostingSnapshot,
   HostingUser,
   HostingModel,
+  HostingPayoutConfig,
+  HostingPayoutConfigPatch,
+  HostingPayoutPhase,
+  HostingPayoutPort,
+  HostingPayoutRun,
+  HostingPayoutStatus,
   HostingProbeOptions,
   HostingRefusal,
   HostingSetupFacts,
@@ -472,17 +478,6 @@ export type {
   ServingSessionEnded,
   ServingView,
 } from './identity';
-export type {
-  DelistReason,
-  HostingIndexConfig,
-  HostingPort,
-  HostingStatusView,
-  ListedModel,
-  ListedRate,
-  ListingState,
-  ListingText,
-  OwnListingView,
-} from './hosting';
 export { isNotAdmitted, readHostRefusal } from './host';
 export type {
   HostImportView,
