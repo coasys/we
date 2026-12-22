@@ -220,7 +220,7 @@ export function weRailItem(opts: WeRailItemOptions): SchemaNode {
   const tiled: SchemaNode = look
     ? {
         type: 'we-popover',
-        props: { placement: 'right-start', trigger: 'hover', 'data-quick-look': look.key, width: '100%' },
+        props: { placement: 'right-start', trigger: 'hover', 'data-quick-look': look.key },
         children: [
           { ...named, slot: 'trigger' },
           { type: 'div', slot: 'content', children: [look.content] },

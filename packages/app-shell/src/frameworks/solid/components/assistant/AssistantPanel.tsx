@@ -674,7 +674,7 @@ function AssistantPanelBody(props: { chat: AgentConversationRef | null; centred?
       p="300"
       r="500"
       bg="surface"
-      shadow={centred() ? '200' : undefined}
+      shadow={centred() ? 'md' : undefined}
       flexShrink="0"
       border={`1px solid ${tokenVar('color', 'border')}`}
       focusProps={{ border: '1px solid var(--we-ring-color)' }}
