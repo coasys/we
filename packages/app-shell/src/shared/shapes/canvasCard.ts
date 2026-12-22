@@ -224,7 +224,19 @@ const CAPTION = "line.label ? 'opacity: 0.65; margin-inline-end: 0.35em;' : 'dis
  */
 export const CANVAS_RECORD_CARD: SchemaNode = {
   type: 'div',
-  children: [
+  children: [...cardHead(), ...cardBody()],
+};
+
+/**
+ * The card in two halves, for a host that draws something between its name and the rest — a record's
+ * places in its flows (`content: 'record-states'`). Together they are {@link CANVAS_RECORD_CARD}.
+ */
+export const CANVAS_RECORD_HEAD: SchemaNode = { type: 'div', children: cardHead() };
+export const CANVAS_RECORD_BODY: SchemaNode = { type: 'div', children: cardBody() };
+
+/** What kind of thing the card is and what it is called — the card's first two lines. */
+function cardHead(): SchemaNode[] {
+  return [
     /*
       What kind of thing this is, above what it is called. Small and quiet — the heading is what a
       card is read by, and this is what tells a task from an event at a glance when no lens is
@@ -232,7 +244,15 @@ export const CANVAS_RECORD_CARD: SchemaNode = {
     */
     {
       type: 'div',
-      props: { style: 'font-size: 0.8em; letter-spacing: 0.02em; margin-bottom: 0.15em;' },
+      /*
+        Set as the theme sets a card's kind (`components.graph-card-kind`: its size, weight, tracking
+        and case), in the ink a style rule gave the card's glyph (`iconColor`, `--node-icon-color`),
+        and as far below it as the theme spaces a card's lines (`components.graph-card`, `gap`).
+      */
+      props: {
+        style:
+          'font-size: var(--we-theme-graph-card-kind-font-size, 0.8em); font-weight: var(--we-theme-graph-card-kind-font-weight, inherit); letter-spacing: var(--we-theme-graph-card-kind-letter-spacing, 0.02em); text-transform: var(--we-theme-graph-card-kind-text-transform, none); color: var(--node-icon-color, inherit); margin-bottom: var(--we-theme-graph-card-gap, 0.15em);',
+      },
       children: [
         /*
           "suggested", at the header's right end — the badge a draft carries on a board and in the
@@ -260,10 +280,13 @@ export const CANVAS_RECORD_CARD: SchemaNode = {
         },
         {
           type: 'span',
-          props: { style: 'display: inline-flex; vertical-align: -0.15em; margin-inline-end: 0.3em; opacity: 0.7;' },
+          props: {
+            style:
+              'display: inline-flex; vertical-align: -0.15em; margin-inline-end: 0.3em; opacity: var(--node-kind-opacity, 0.7);',
+          },
           children: [{ type: 'we-icon', props: { name: { $: 'card.icon' }, size: '1.1em' } }],
         },
-        { type: 'span', props: { style: 'opacity: 0.7;' }, children: [{ $: 'card.kind' }] },
+        { type: 'span', props: { style: 'opacity: var(--node-kind-opacity, 0.7);' }, children: [{ $: 'card.kind' }] },
         /*
           Made by a model, after the kind — the board's sparkle, with its words beside it rather than
           behind a hover the card cannot take.
@@ -279,14 +302,25 @@ export const CANVAS_RECORD_CARD: SchemaNode = {
         },
       ],
     },
-    { type: 'div', props: { style: 'font-weight: 600;' }, children: [{ $: 'card.title' }] },
+    // As heavy as the theme sets a card's title (`components.graph-card-title`, `fontWeight`).
+    {
+      type: 'div',
+      props: { style: 'font-weight: var(--we-theme-graph-card-title-font-weight, 600);' },
+      children: [{ $: 'card.title' }],
+    },
+  ];
+}
+
+/** Everything after its name: its values, its prose, and what people have made of it. */
+function cardBody(): SchemaNode[] {
+  return [
     {
       type: '$each',
       props: { items: { $: 'card.lines' }, as: 'line' },
       children: [
         {
           type: 'div',
-          props: { style: 'margin-top: 0.2em;' },
+          props: { style: 'margin-top: var(--we-theme-graph-card-gap, 0.2em);' },
           children: [
             { type: 'span', props: { style: { $: CAPTION } }, children: [{ $: 'line.label' }] },
             {
@@ -309,7 +343,7 @@ export const CANVAS_RECORD_CARD: SchemaNode = {
       children: [
         {
           type: 'div',
-          props: { style: 'margin-top: 0.35em; white-space: pre-line;' },
+          props: { style: 'margin-top: var(--we-theme-graph-card-gap, 0.35em); white-space: pre-line;' },
           children: [
             { type: 'span', props: { style: { $: CAPTION } }, children: [{ $: 'line.label' }] },
             { type: 'span', children: [{ $: 'line.text' }] },
@@ -364,8 +398,8 @@ export const CANVAS_RECORD_CARD: SchemaNode = {
         },
       ],
     },
-  ],
-};
+  ];
+}
 
 /** A record drawn closed, standing for the cards it holds — the canvas seed's `group`. */
 export interface CanvasGroup {
