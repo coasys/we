@@ -799,7 +799,11 @@ export type QueryToken = {
        * each per parent. An expression answering with a list works — `local.replies.map(r, r.id)`.
        */
       anchorId: string | number | Array<string | number> | Record<string, unknown>;
-      anchor?: string;
+      /**
+       * The anchor's kind. An expression resolving to one works, as `anchorId` does, for a part drawn
+       * for whichever record is chosen.
+       */
+      anchor?: string | Record<string, unknown>;
       /**
        * Follow `via` all the way down rather than one step. The result is flat: it says which rows
        * are under the anchor, never where, so include the inverse relation to rebuild a tree.
