@@ -19,6 +19,7 @@ import {
   PACKAGES,
   parsePin,
   PinError,
+  readBasePin,
   ROOT,
   rustCommit,
   RUST_MANIFESTS,
@@ -96,6 +97,22 @@ describe('what the pin refuses', () => {
   it('a missing override', () => {
     refuses({ [PACKAGES[0]]: '0.13.1-staging.2', [PACKAGES[1]]: '0.13.1-staging.2' }, /has no override/);
   });
+});
+
+describe("what a base branch's pin reads as", () => {
+  const text = (overrides) => JSON.stringify({ pnpm: { overrides } });
+
+  it('the @coasys/ad4m override alone, so a base that pins only it still reads', () =>
+    assert.deepEqual(readBasePin(text({ [PACKAGES[0]]: snapshotUrl(PACKAGES[0], SHA) })), {
+      kind: 'snapshot',
+      commit: SHA,
+    }));
+
+  it('refuses a base with no @coasys/ad4m override', () =>
+    assert.throws(
+      () => readBasePin(text({})),
+      (e) => e instanceof PinError && /has no override/.test(e.message),
+    ));
 });
 
 describe('integrity in the lockfile', () => {
