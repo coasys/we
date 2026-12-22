@@ -221,7 +221,11 @@ export const radius = {
   '950': '2.25rem', // 36px
   '1000': '2.5rem', // 40px
   pill: '9999px',
-  full: '50%',
+  /*
+    As round as the box allows: a circle on a square, a pill on anything wider or taller. Not 50%, which
+    is an ellipse on any box that is not square, so a step or a tag given it drew as an oval.
+  */
+  full: '9999px',
 } satisfies Record<RadiusToken, string>;
 
 /** Avatar sizes by name. Each is its step's length (see AVATAR_SIZE_ALIASES). */
