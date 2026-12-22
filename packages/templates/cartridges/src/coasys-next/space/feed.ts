@@ -51,16 +51,20 @@ const IS_ME = (did: string) => `(${did}) in identity.ownDids`;
  * so a link elsewhere (the sidebar's Show all under its calls) opens the Feed on one of them.
  */
 const SHOW = "(navigation.params.show ?? '')";
-/** Which end the stream starts from: newest, or oldest first (`?order=oldest`). */
-const OLDEST = "navigation.params.order == 'oldest'";
+/**
+ * Which way round the stream is drawn: as a chat reads, newest at the bottom beside the box you write
+ * in, or newest at the top (`?order=recent`), the way back through the calls.
+ */
+const RECENT_TOP = "navigation.params.order == 'recent'";
 
 /*
-  The stream: the messages and the calls, newest first, one list so the day dividers fall where they
-  should. A call is drawn once it has said something; a message by its own record.
+  The stream: the messages and the calls, oldest first so the newest lands at the bottom, one list so
+  the day dividers fall where they should. A call is drawn once it has said something; a message by
+  its own record.
 */
 const LINES = `local.feedLines.map(l, put(l, 'feedKind', 'line'))`;
 const CALLS = `local.feedCalls.map(c, put(c, 'feedKind', 'call'))`;
-const STREAM = `sortBy(${SHOW} == 'messages' ? ${LINES} : (${SHOW} == '' ? concat(${LINES}, ${CALLS}) : ${CALLS}), 'createdAt', ${OLDEST} ? 'asc' : 'desc')`;
+const STREAM = `sortBy(${SHOW} == 'messages' ? ${LINES} : (${SHOW} == '' ? concat(${LINES}, ${CALLS}) : ${CALLS}), 'createdAt', ${RECENT_TOP} ? 'desc' : 'asc')`;
 
 /** The records a call was read into, of one kind. */
 const FOUND = (list: string, call: string) => `${list}.filter(r, r.extractedFrom == ${call}.id)`;
@@ -107,11 +111,11 @@ const chips: SchemaNode = {
             variant: 'ghost',
             ml: 'auto',
             label: 'Order',
-            onClick: { $invoke: 'navigation.setParam', args: ['order', { $: `${OLDEST} ? '' : 'oldest'` }] },
+            onClick: { $invoke: 'navigation.setParam', args: ['order', { $: `${RECENT_TOP} ? '' : 'recent'` }] },
           },
           children: [
-            { type: 'we-icon', props: { name: { $: `${OLDEST} ? 'sort-ascending' : 'sort-descending'` } } },
-            { $: `${OLDEST} ? 'Oldest first' : 'Recent first'` },
+            { type: 'we-icon', props: { name: { $: `${RECENT_TOP} ? 'sort-descending' : 'sort-ascending'` } } },
+            { $: `${RECENT_TOP} ? 'Recent first' : 'Oldest first'` },
           ],
         },
       },
@@ -390,7 +394,10 @@ const messageRow = (line: string): SchemaNode => ({
   ],
 });
 
-/** Where a day begins, named — "Yesterday", "Tuesday" — across a rule. Not above today's first row. */
+/**
+ * Where a day begins, named — "Yesterday", "Today" — across a rule: wherever the day changes from the
+ * row above, and above the first row unless it is today's.
+ */
 const dayDivider = (row: string): SchemaNode => ({
   type: '$if',
   props: {
@@ -412,12 +419,10 @@ const dayDivider = (row: string): SchemaNode => ({
   },
 });
 
-const stream: SchemaNode = {
+const streamRows: SchemaNode = {
   type: 'Column',
   props: { gap: '350', minWidth: '0' },
   children: [
-    chips,
-    composer({ $: "'Write to ' + spaceSettings.currentSpace.name + '…'" }, true),
     {
       type: '$each',
       props: { items: { $: STREAM }, as: 'row' },
@@ -440,6 +445,30 @@ const stream: SchemaNode = {
         },
       },
     },
+  ],
+};
+
+/*
+  The stream reads as a chat: the chips stay at the top, the box to write in at the bottom, and the
+  rows scroll between them, held at the newest end so what arrives comes in above the box and pushes
+  the older rows up. Turned round (newest at the top) it holds still instead.
+*/
+const stream: SchemaNode = {
+  type: 'Column',
+  props: { gap: '350', minWidth: '0', minHeight: '0', height: '100%' },
+  children: [
+    chips,
+    {
+      type: 'we-scroll-area',
+      props: {
+        flex: '1',
+        minHeight: '0',
+        pin: { $: `${RECENT_TOP} ? '' : 'end'` },
+        jump: { $: `${RECENT_TOP} ? 'start' : 'end'` },
+      },
+      children: [streamRows],
+    },
+    composer({ $: "'Write to ' + spaceSettings.currentSpace.name + '…'" }, true),
   ],
 };
 
@@ -635,10 +664,11 @@ const hereNow = glanceCard({
   ],
 });
 
+// Its own scroll beside the stream's, so a long list of topics never moves the box to write in.
 const aside: SchemaNode = {
-  type: 'Column',
-  props: { gap: '350', minWidth: '0' },
-  children: [needsYou, openTopics, hereNow],
+  type: 'we-scroll-area',
+  props: { height: '100%', minHeight: '0' },
+  children: [{ type: 'Column', props: { gap: '350', minWidth: '0' }, children: [needsYou, openTopics, hereNow] }],
 };
 
 /*
@@ -774,10 +804,12 @@ export const feedRoute: RouteSchema = {
                 template: 'minmax(0, 660px) 300px',
                 columnGap: '550',
                 ax: 'center',
-                ay: 'start',
+                // The page holds still: the stream and the column beside it each scroll inside it.
+                height: '100%',
+                minHeight: '0',
                 px: 'gutter',
                 /* pinned: the mock's room under the bar */ pt: '450',
-                pb: '700',
+                pb: '450',
               },
               children: [stream, aside],
             },
