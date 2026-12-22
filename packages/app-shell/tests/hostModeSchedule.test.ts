@@ -37,7 +37,9 @@ describe('host mode payout schedule sentence', () => {
     );
   });
   it('leaves the clause out when no maximum is set', () => {
-    expect(sentence('')).toBe('Every day at 02:00 (your time). Keeps 2.00 on the node, skips a payout smaller than 5.00.');
+    expect(sentence('')).toBe(
+      'Every day at 02:00 (your time). Keeps 2.00 on the node, skips a payout smaller than 5.00.',
+    );
   });
 });
 
