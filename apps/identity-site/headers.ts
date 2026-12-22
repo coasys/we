@@ -19,6 +19,8 @@ export interface SiteEndpoints {
   store: string;
   /** The origin of the identity services (the email check at `/api/vouch`). */
   identityServices: string;
+  /** The origin of the captcha's page: the only page this site ever frames. */
+  captchaPage: string;
   /** Extra `connect-src` sources a local test build needs; empty in production and staging. */
   connectExtra: string[];
 }
@@ -28,6 +30,9 @@ type Rule = { path: string; headers: Record<string, string> };
 /** Only `/d` scans a QR code; no other page may ask for the camera. */
 const permissions = (camera: boolean) =>
   `camera=${camera ? '(self)' : '()'}, microphone=(), geolocation=(), clipboard-read=(), payment=(), usb=()`;
+
+/** Where a person can create an ID, whose email step frames the captcha: `/create`, and in its place `/connect` and `/d`. */
+const CREATES = ['/create', '/connect', '/d'];
 
 type Route = 'locked' | 'public' | 'wasm' | 'connect' | 'asset';
 
@@ -47,7 +52,7 @@ function rule(path: string, e: SiteEndpoints, route: Route): Rule {
     // The films of the visitor pages and their caption tracks; on an asset, a film opened on its own (Chromium applies the file's own policy to it).
     ...(route === 'public' || route === 'asset' ? ["media-src 'self'"] : []),
     `connect-src ${connect.join(' ')}`,
-    "frame-src 'none'",
+    `frame-src ${CREATES.includes(path) ? e.captchaPage : "'none'"}`,
     "worker-src 'self'",
     "manifest-src 'self'",
     "frame-ancestors 'none'",

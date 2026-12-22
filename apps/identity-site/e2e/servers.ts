@@ -4,13 +4,14 @@
  * The app opens `/connect` as a popup; the list of apps that may connect is the build's, so no
  * registry runs.
  */
+import { createHash, randomUUID } from 'node:crypto';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 
 import { parseHeaders } from '../headers.ts';
 
-export const PORTS = { site: 4400, app: 4410, stranger: 4411 };
+export const PORTS = { site: 4400, app: 4410, stranger: 4411, captcha: 4412 };
 export const SITE = `http://127.0.0.1:${PORTS.site}`;
 export const APP_ORIGIN = `http://localhost:${PORTS.app}`;
 export const STRANGER_ORIGIN = `http://localhost:${PORTS.stranger}`;
@@ -57,7 +58,56 @@ export function siteListener(dist: string): http.RequestListener {
 /** An address that the email check says is used. */
 export const USED_EMAIL = 'used@example.org';
 
-/** The site, with the email check at `/api/vouch`: it takes any code, except for `USED_EMAIL`. */
+/** How the captcha's page behaves: `blocked` is a page that never answers. */
+export const captcha: { mode: 'token' | 'interactive' | 'blocked' } = { mode: 'token' };
+/** The tokens it gave and nobody used, with what each was made for. */
+const tokens = new Map<string, string>();
+
+/** The widget page of the identity services on its own origin, after the contract, with a button for a captcha. */
+const captchaPage = `<!doctype html><title>captcha</title><style>:root{color-scheme:light dark}body{margin:0;font:14px system-ui}button{font:inherit;height:40px}</style>
+<button hidden>I am human (test)</button><p>Test captcha</p><script>
+  const button = document.querySelector('button');
+  addEventListener('message', ({ data, origin, source }) => {
+    if (source !== parent || origin !== '${SITE}' || data.source !== 'coasys-captcha' || data.type !== 'init') return;
+    const post = (type, more) => parent.postMessage({ source: 'coasys-captcha', v: 1, type, binding: data.binding, ...more }, origin);
+    const solve = async () => post('token', { token: await (await fetch('/token?' + data.binding)).text() });
+    post('ready');
+    if (document.title === 'token') return void solve();
+    post('interactive');
+    button.hidden = false;
+    button.onclick = solve;
+  });
+</script>`;
+
+const captchaListener: http.RequestListener = (req, res) => {
+  if (captcha.mode === 'blocked') return void req.socket.destroy();
+  const url = new URL(req.url ?? '/', 'http://captcha');
+  if (url.pathname === '/token') {
+    const token = randomUUID();
+    tokens.set(token, url.search.slice(1));
+    return void res.writeHead(200, { 'content-type': 'text/plain' }).end(token);
+  }
+  res
+    .writeHead(200, {
+      'content-type': 'text/html',
+      'content-security-policy': `frame-ancestors ${SITE}`,
+      'cross-origin-embedder-policy': 'require-corp',
+      'cross-origin-resource-policy': 'cross-origin',
+    })
+    .end(captchaPage.replace('<title>captcha', `<title>${captcha.mode}`));
+};
+export const startCaptcha = (): Promise<http.Server> => listen(PORTS.captcha, captchaListener);
+
+/** Spends a token as the identity services do: once, and only for the DID and the nonce it was made with. */
+function spend(did: string, answer?: { token: string; nonce: string }): string | undefined {
+  if (!answer) return 'captcha-required';
+  const made = tokens.get(answer.token);
+  tokens.delete(answer.token);
+  const binding = createHash('sha256').update(`coasys:captcha:v1\n${answer.nonce}\n${did}`).digest('base64url');
+  return made === binding ? undefined : 'captcha-invalid';
+}
+
+/** The site, with the email check at `/api/vouch`: a mail takes a captcha, and any code is right, except for `USED_EMAIL`. */
 export function siteWithVouch(dist: string): http.RequestListener {
   const site = siteListener(dist);
   return (req, res) => {
@@ -65,12 +115,19 @@ export function siteWithVouch(dist: string): http.RequestListener {
     let text = '';
     req.on('data', (part) => (text += String(part)));
     req.on('end', () => {
-      const { email } = JSON.parse(text) as { email: string };
-      const [status, body] = req.url!.endsWith('/start')
-        ? [202, {}]
-        : email === USED_EMAIL
-          ? [409, { error: 'already-vouched' }]
-          : [200, { token: 'e2e' }];
+      const { email, did, captcha } = JSON.parse(text) as {
+        email: string;
+        did: string;
+        captcha?: { token: string; nonce: string };
+      };
+      const refused = req.url!.endsWith('/start') ? spend(did, captcha) : undefined;
+      const [status, body] = refused
+        ? [refused === 'captcha-required' ? 400 : 403, { error: refused }]
+        : req.url!.endsWith('/start')
+          ? [202, {}]
+          : email === USED_EMAIL
+            ? [409, { error: 'already-vouched' }]
+            : [200, { token: 'e2e' }];
       res.writeHead(status, { 'content-type': 'application/json' }).end(JSON.stringify(body));
     });
   };
@@ -97,6 +154,7 @@ export interface World {
 
 export async function startWorld(dist: string): Promise<World> {
   const servers = await Promise.all([
+    startCaptcha(),
     listen(PORTS.site, siteWithVouch(dist)),
     listen(PORTS.app, (_req, res) => void res.writeHead(200, { 'content-type': 'text/html' }).end(embedder)),
     listen(PORTS.stranger, (_req, res) => void res.writeHead(200, { 'content-type': 'text/html' }).end(embedder)),

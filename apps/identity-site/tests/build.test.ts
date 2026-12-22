@@ -128,6 +128,20 @@ describe('dist/_headers', () => {
     }
   });
 
+  it('frames the captcha’s own origin where a person can create an ID, and nothing anywhere else', () => {
+    for (const [dist, page] of [
+      [productionDist, 'https://check.coasys.id'],
+      [stagingDist, 'https://staging-check.coasys.id'],
+    ]) {
+      for (const { path: p, headers } of rules(dist)) {
+        const csp = headers['Content-Security-Policy'];
+        expect(directive(csp, 'frame-src'), p).toBe(['/create', '/connect', '/d'].includes(p) ? page : "'none'");
+        expect(directive(csp, 'script-src'), p).not.toContain('check.coasys.id');
+        expect(directive(csp, 'connect-src'), p).not.toContain('check.coasys.id');
+      }
+    }
+  });
+
   it('sends no referrer, no sniffing and HSTS on every route', () => {
     for (const { path: p, headers } of rules(productionDist)) {
       expect(headers['Referrer-Policy'], p).toBe('no-referrer');
@@ -299,6 +313,7 @@ describe('the built site', () => {
     const allowed = [
       staging.store,
       staging.identityServices,
+      staging.captchaPage,
       ...Object.keys(staging.apps),
       'http://www.w3.org',
       ...linked,

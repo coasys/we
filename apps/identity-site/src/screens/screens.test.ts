@@ -12,6 +12,7 @@ import { hostOn, linkStore, mePage, phoneWithIdentity, recordOn } from '../../te
 import { person } from '../../tests/page.ts';
 import { memoryMasterVault, memoryRecordVault } from '../../tests/vault.ts';
 import { liveKeys } from '../browsers.ts';
+import type { CaptchaAnswer, CaptchaBox } from '../captcha.ts';
 import { PhoneHosts } from '../hosts.ts';
 import { checkFile } from '../keyLog.ts';
 import { Stage } from '../look/parts.ts';
@@ -33,7 +34,7 @@ const secretOf = (vault: ReturnType<typeof memoryMasterVault>['vault']) =>
 
 describe('the create page', () => {
   const vouching = (verify: () => Promise<string> = async () => 'tok-1') => ({
-    start: vi.fn(async (_email: string, _did: string): Promise<void> => undefined),
+    start: vi.fn(async (_email: string, _did: string, _captcha?: CaptchaAnswer): Promise<void> => undefined),
     verify: vi.fn(async (_email: string, _did: string, _code: string) => verify()),
   });
   const refuses = (failure: VouchFailure) => vouching(() => Promise.reject(new VouchError(failure)));
@@ -44,12 +45,25 @@ describe('the create page', () => {
     const net = linkStore();
     const vouch = vouching();
     const record = { begin: vi.fn(async () => ({})) as unknown as PhoneRecord['begin'] };
+    let checks = 0;
+    /** A captcha that is solved at once; each box has a token of its own. */
+    const captcha = (did: string): CaptchaBox => {
+      expect(did).toMatch(/^did:scid:coasys:1:/);
+      const answer = { token: `t${++checks}`, nonce: 'n' };
+      return {
+        element: document.createElement('div'),
+        answer: () => answer,
+        failed: () => false,
+        ask: () => undefined,
+      };
+    };
     await runCreate({
       stage: new Stage(root),
       vault: kept.vault,
       vouch,
       store: net.store,
       record,
+      captcha,
       pickPositions: () => [0, 5, 11],
       ...over,
     });
@@ -87,7 +101,8 @@ describe('the create page', () => {
     await w.page.sees('Write these 12 words on paper');
     const words = w.shown();
     expect(words).toHaveLength(12);
-    const [email, did] = w.vouch.start.mock.calls[0];
+    const [email, did, captcha] = w.vouch.start.mock.calls[0];
+    expect(captcha).toEqual({ token: 't1', nonce: 'n' });
     expect([email, did]).toEqual(['a@example.org', expect.stringMatching(/^did:scid:coasys:1:/)]);
     expect(w.vouch.verify).toHaveBeenCalledWith('a@example.org', did, '123456');
     expect(w.net.calls).toEqual([]);
@@ -133,9 +148,29 @@ describe('the create page', () => {
     await w.toCode();
     await w.page.sees('That code is not right. 2 tries left.');
     expect(w.shown()).toEqual([]);
-    await w.page.press('Send a new code');
-    await w.page.sees('A new code is on its way.');
-    expect(vouch.start.mock.calls[1]).toEqual(vouch.start.mock.calls[0]);
+    await w.page.press('I got no code');
+    await w.page.sees('Look in your spam folder');
+    await w.page.press('Send me a code');
+    await w.page.sees('Enter the code');
+    const [first, second] = vouch.start.mock.calls;
+    expect(second.slice(0, 2)).toEqual(first.slice(0, 2));
+    // Each mail takes a captcha of its own.
+    expect([first[2]?.token, second[2]?.token]).toEqual(['t1', 't2']);
+  });
+
+  it('leads back to the address when the code is over, and sends nothing before the captcha is done', async () => {
+    const ask = vi.fn();
+    const w = await start({
+      captcha: () => ({ element: document.createElement('div'), answer: () => undefined, failed: () => false, ask }),
+    });
+    w.page.type('a@example.org');
+    await w.page.press('Send me a code');
+    expect(ask).toHaveBeenCalledOnce();
+    expect(w.vouch.start).not.toHaveBeenCalled();
+    const over = await start({ vouch: refuses({ kind: 'expired' }) });
+    await over.toCode();
+    await over.page.sees('That code ran out. Ask for a new code.');
+    expect(over.root.querySelector<HTMLInputElement>('input[type=email]')?.value).toBe('a@example.org');
   });
 
   it('does not go on when a tapped word is wrong, and shows the words again on request', async () => {

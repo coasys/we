@@ -1,3 +1,5 @@
+import type { CaptchaAnswer } from './captcha';
+
 /**
  * The email check of a new identity, served by the identity services at `/api/vouch` on this site's
  * own host. A person gets a code by email, gives it back, and receives a one-use token that the store
@@ -15,7 +17,12 @@ export type VouchFailure =
   | { kind: 'tries' }
   | { kind: 'expired' }
   | { kind: 'already-vouched' }
-  | { kind: 'unavailable' };
+  | { kind: 'unavailable' }
+  /** The services want a captcha, and got none or a used one. */
+  | { kind: 'captcha-required' }
+  | { kind: 'captcha-invalid' }
+  | { kind: 'captcha-unavailable' }
+  | { kind: 'wait'; seconds: number };
 
 /** The service refused the code or could not be reached. A plain value, never a bare string. */
 export class VouchError extends Error {
@@ -34,7 +41,7 @@ export class VouchClient {
     private readonly http: typeof fetch = (...args) => fetch(...args),
   ) {}
 
-  private async post(route: string, body: Record<string, string>): Promise<Response> {
+  private async post(route: string, body: Record<string, unknown>): Promise<Response> {
     try {
       return await this.http(`${this.base}/${route}`, {
         method: 'POST',
@@ -46,10 +53,21 @@ export class VouchClient {
     }
   }
 
-  /** Asks for a code to be sent to `email` for the identity `did`. The service answers the same for every address. */
-  async start(email: string, did: string): Promise<void> {
-    const response = await this.post('email/start', { email, did });
-    if (response.status !== 202) throw new VouchError({ kind: 'unavailable' });
+  /**
+   * Asks for a code to be sent to `email` for the identity `did`. The service answers the same for every address.
+   * Whatever it answers, `captcha` is spent.
+   */
+  async start(email: string, did: string, captcha?: CaptchaAnswer): Promise<void> {
+    const response = await this.post('email/start', { email, did, captcha });
+    if (response.status === 202) return;
+    const { error } = (await response.json().catch(() => ({}))) as { error?: unknown };
+    if (error === 'captcha-required' || error === 'captcha-invalid' || error === 'captcha-unavailable') {
+      throw new VouchError({ kind: error });
+    }
+    if (response.status === 429) {
+      throw new VouchError({ kind: 'wait', seconds: Number(response.headers.get('retry-after')) || 60 });
+    }
+    throw new VouchError({ kind: 'unavailable' });
   }
 
   /** Gives the code back; returns the one-use token the store redeems with event #0. */
@@ -80,6 +98,14 @@ export function vouchMessage(failure: VouchFailure): string {
       return 'That code ran out. Ask for a new code.';
     case 'already-vouched':
       return 'This email address belongs to another ID.';
+    case 'captcha-required':
+      return 'The check was not done. Try it again.';
+    case 'captcha-invalid':
+      return 'That check ran out. Please do it again.';
+    case 'captcha-unavailable':
+      return 'The check is not available right now. Try again in a moment.';
+    case 'wait':
+      return `Too many tries. Wait ${failure.seconds} seconds.`;
     case 'unavailable':
       return 'The email check is not available right now. Try again in a moment.';
   }

@@ -59,6 +59,28 @@ describe('the email check', () => {
     ).rejects.toBeInstanceOf(VouchError);
   });
 
+  it.each([
+    [400, { error: 'captcha-required' }, { kind: 'captcha-required' }],
+    [403, { error: 'captcha-invalid' }, { kind: 'captcha-invalid' }],
+    [503, { error: 'captcha-unavailable' }, { kind: 'captcha-unavailable' }],
+    [503, { error: 'vouch-unavailable' }, { kind: 'unavailable' }],
+    [400, { error: { code: 'VALIDATION' } }, { kind: 'unavailable' }],
+  ])('names why no code was sent: %i %o', async (status, body, expected) => {
+    const http = vi.fn((_url: string, _init?: RequestInit) => reply(status, body)());
+    const captcha = { token: 't', nonce: 'n' };
+    const refused = await new VouchClient('/api/vouch', http as typeof fetch)
+      .start('a@b.test', 'd', captcha)
+      .catch((e) => e);
+    expect((refused as VouchError).failure).toEqual(expected);
+    expect(JSON.parse(http.mock.calls[0][1]!.body as string)).toMatchObject({ captcha });
+  });
+
+  it('says how long to wait after too many requests', async () => {
+    const http = async () => new Response('{}', { status: 429, headers: { 'retry-after': '17' } });
+    const refused = await new VouchClient('/api/vouch', http as typeof fetch).start('a@b.test', 'd').catch((e) => e);
+    expect(vouchMessage((refused as VouchError).failure)).toBe('Too many tries. Wait 17 seconds.');
+  });
+
   it('tells the person what to do for each failure', () => {
     expect(vouchMessage({ kind: 'code', triesLeft: 1 })).toContain('1 try left');
     expect(vouchMessage({ kind: 'code', triesLeft: 3 })).toContain('3 tries left');

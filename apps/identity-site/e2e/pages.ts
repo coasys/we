@@ -144,6 +144,7 @@ export async function createIdentity(page: Page, see: (name: string) => Promise<
   await expect(page.getByRole('heading', { name: 'What’s your email?' })).toBeVisible();
   await see('email');
   await page.getByLabel('Email address').fill('you@example.org');
+  await expect(page.getByText('Check complete.')).toBeVisible();
   await page.keyboard.press('Enter');
   await expect(page.getByRole('heading', { name: 'Enter the code' })).toBeVisible();
   await see('code');

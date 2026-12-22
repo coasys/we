@@ -23,7 +23,7 @@ import {
   typeWords,
 } from './pages.ts';
 import { startHost, startStore } from './programs.ts';
-import { embedder, listen, PORTS, SITE, siteWithVouch } from './servers.ts';
+import { embedder, listen, PORTS, SITE, siteWithVouch, startCaptcha } from './servers.ts';
 
 const { AD4M_IDENTITY_STORE, AD4M_EXECUTOR } = process.env;
 const EVIL = '<img src=x onerror="window.pwned=1">\u202eCellar';
@@ -58,6 +58,7 @@ test.beforeAll(async ({ browser }) => {
   const dist = path.join(dir, 'dist');
   buildSite(dist, store);
   servers = [
+    await startCaptcha(),
     await listen(PORTS.site, siteWithVouch(dist)),
     await listen(PORTS.app, (_req, res) => void res.writeHead(200, { 'content-type': 'text/html' }).end(embedder)),
   ];

@@ -1,5 +1,6 @@
 {
   "authDomain": "https://staging.coasys.id",
+  "captchaPage": "https://staging-check.coasys.id",
   "store": "https://store-staging.coasys.app",
   "apps": { "https://staging.coasys.app": "Coasys" },
   "pagesProject": "coasys-id",

@@ -26,6 +26,7 @@ export default defineConfig({
       store: site.store,
       storeKey: site.storeKey,
       identityServices: site.identityServices,
+      captchaPage: site.captchaPage,
       apps: site.apps,
     }),
   },

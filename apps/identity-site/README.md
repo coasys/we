@@ -103,6 +103,16 @@ The email check (`POST {identityServices}/api/vouch/email/start` and `/verify`, 
 - A token that ran out while the person was writing (`403 vouch`) asks for the email once more. The words stay the same and are not shown again.
 - A failed publish leaves nothing sealed, and the page offers to try again. The private record comes last and may fail: the identity stands without it.
 
+### The captcha before a code mail (`src/captcha.ts`)
+
+The identity services send no code without a solved captcha. The widget is a page of theirs on an origin of its own (`captchaPage` in `config/<env>.json`), which the email step frames, so that the provider's script never runs where a key is kept. The contract is in the captcha document of coasys/identity-services.
+
+- The frame gets a hash of the DID and a new nonce, never the DID, the nonce or the address. Its answer counts only from that origin, that frame and for that hash.
+- A token is good for one mail. Every way to a new code ("I got no code") therefore leads back to the email step, which makes a new frame.
+- If the frame does not load in 10 s, the page says so and lets the person send all the same. The services decide: they refuse it where they want a captcha (`captcha-required`). So this site also works with services that have none yet.
+- `frame-src` names the captcha's origin on `/create`, `/connect` and `/d`, the pages where a person can create an ID. No other page frames anything.
+- `e2e/captcha.spec.ts` runs it against a stand-in for the widget page (`e2e/servers.ts`), not against the provider.
+
 ## With the 12 words (`/restore`, `src/screens/restore.ts`, `src/rotation.ts`)
 
 The words name the identity (`GET /v1/keys/{first key}`), and its key log proves it. Then the page asks about the old phone.
@@ -181,7 +191,7 @@ The unit tests of `/connect` (`src/frame.test.ts`) run it over two fake windows 
 
 For `e2e`, `COASYS_E2E_ENDPOINTS` (JSON, the fields below) is merged over `config/e2e.json`: the live Connect suite in `apps/we-web/e2e-live` builds the site for ports it picks at run time.
 
-Each environment file holds: `authDomain`, `store`, `apps`, `pagesProject`, `pagesBranch`, and optionally `identityServices` (the origin of the identity services' `/api/vouch`; it defaults to `authDomain`). `apps` is a reviewed map from an app's origin to the name the consent line shows; only these origins are answered. The environments:
+Each environment file holds: `authDomain`, `captchaPage` (the origin of the captcha's page, never the site's own), `store`, `apps`, `pagesProject`, `pagesBranch`, and optionally `identityServices` (the origin of the identity services' `/api/vouch`; it defaults to `authDomain`). `apps` is a reviewed map from an app's origin to the name the consent line shows; only these origins are answered. The environments:
 
 | Environment   | Site                        | Store                              | App                          |
 | ------------- | --------------------------- | ---------------------------------- | ---------------------------- |

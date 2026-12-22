@@ -1,5 +1,6 @@
 import { createLog, masterWords, newMaster, recoveryKey } from '@coasys/identity-wasm';
 
+import type { CaptchaBox } from '../captcha';
 import { LIST_WAIT_MS, within } from '../hosts';
 import {
   actions,
@@ -36,6 +37,8 @@ export interface CreateDeps {
   vault: MasterVault;
   store: StoreClient;
   vouch: Pick<VouchClient, 'start' | 'verify'>;
+  /** The check before each code mail, for one DID. */
+  captcha: (did: string) => CaptchaBox;
   /** The person's list of devices, which starts with this browser. */
   record: Pick<PhoneRecord, 'begin'>;
   /** Which words the person is asked for, as 0-based positions of the 12; random by default. */
@@ -63,7 +66,7 @@ const messageOf = (failure: unknown): string =>
  * keeps nothing but the derived key until it is sealed.
  */
 export async function runCreate(deps: CreateDeps): Promise<void> {
-  const { stage, vault, store, vouch, record } = deps;
+  const { stage, vault, store, vouch, record, captcha } = deps;
   await ready();
 
   if ((await vault.load()) || (await vault.next())) {
@@ -90,13 +93,17 @@ export async function runCreate(deps: CreateDeps): Promise<void> {
   /** The person's paper is right: from here on the words are gone from the page. */
   let written = false;
 
-  const showEmail = (error?: string, typed = ''): void => {
+  /** Every way to a code mail leads here: each mail takes a new captcha. */
+  const showEmail = (error?: string, typed = '', note?: string): void => {
     const email = field('Email address', { type: 'email', inputMode: 'email', autocomplete: 'email', value: typed });
+    const human = captcha(log.did);
     const send = async (): Promise<void> => {
       const address = email.input.value.trim();
       if (!address.includes('@')) return showEmail('Enter your email address.', address);
+      // A check that cannot be done here is for the services to judge: they send nothing where they want one.
+      if (!human.answer() && !human.failed()) return human.ask();
       try {
-        await vouch.start(address, log.did);
+        await vouch.start(address, log.did, human.answer());
       } catch (failure) {
         return showEmail(messageOf(failure), address);
       }
@@ -108,8 +115,9 @@ export async function runCreate(deps: CreateDeps): Promise<void> {
       paragraph('One email address, one Coasys ID.'),
       quiet('It only checks that a person is here. It is not your login and can’t bring your ID back.'),
       quiet('We keep a fingerprint of the address, not the address itself.'),
+      ...(note ? [why(note)] : []),
       ...(error ? [problem(error)] : []),
-      form('Send me a code', send, email.label),
+      form('Send me a code', send, email.label, human.element),
       ...(written
         ? []
         : [
@@ -123,7 +131,7 @@ export async function runCreate(deps: CreateDeps): Promise<void> {
     if (error) email.input.focus();
   };
 
-  const showCode = (address: string, error?: string, note?: string): void => {
+  const showCode = (address: string, error?: string): void => {
     const code = field('Code', { inputMode: 'numeric', autocomplete: 'one-time-code', code: true });
     const verify = async (): Promise<void> => {
       let token: string;
@@ -133,29 +141,27 @@ export async function runCreate(deps: CreateDeps): Promise<void> {
         if (failure instanceof VouchError && failure.failure.kind === 'already-vouched') {
           return showUsed(address);
         }
+        // This code is over: only a new one helps.
+        if (failure instanceof VouchError && ['tries', 'expired'].includes(failure.failure.kind)) {
+          return showEmail(messageOf(failure), address);
+        }
         return showCode(address, messageOf(failure));
       }
       if (written) await publish(token);
       else showWords(token);
     };
-    const resend = async (): Promise<void> => {
-      try {
-        await vouch.start(address, log.did);
-        showCode(address, undefined, 'A new code is on its way.');
-      } catch (failure) {
-        showCode(address, messageOf(failure));
-      }
-    };
     stage.show(
       'Enter the code',
       step(1, 3, 'email'),
       paragraph('We sent it to ', bold(address), '.'),
-      ...(note ? [why(note)] : []),
       ...(error ? [problem(error)] : []),
       form('Continue', verify, code.label),
       actions(
-        button('Send a new code', resend, 'txt'),
-        button('Use another address', () => showEmail(undefined, address), 'txt'),
+        button(
+          'I got no code',
+          () => showEmail(undefined, address, 'Look in your spam folder, or send a new code.'),
+          'txt',
+        ),
       ),
     );
     if (error) code.input.focus();

@@ -1,4 +1,5 @@
 import { indexedDbBrowserKeyVault } from './browserKey';
+import { Captcha } from './captcha';
 import { browserName } from './link';
 import type { Stage } from './look/parts';
 import { indexedDbMasterVault } from './masterVault';
@@ -10,7 +11,7 @@ import { type RestoreFor, runRestore } from './screens/restore';
 import { StoreClient } from './store';
 import { VouchClient } from './vouch';
 
-declare const __ENDPOINTS__: { store: string; storeKey: string; identityServices: string };
+declare const __ENDPOINTS__: { store: string; storeKey: string; identityServices: string; captchaPage: string };
 
 /** What the entries share: the flows over this browser's own storage and this build's servers. */
 export const store = new StoreClient(__ENDPOINTS__.store, __ENDPOINTS__.storeKey);
@@ -32,6 +33,7 @@ export const createOn = (stage: Stage, goOn?: GoOn, onRestore?: () => void): Pro
     store,
     record,
     vouch: new VouchClient(`${__ENDPOINTS__.identityServices}/api/vouch`),
+    captcha: (did) => new Captcha(__ENDPOINTS__.captchaPage, did),
     goOn,
     onRestore,
   });

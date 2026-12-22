@@ -9,8 +9,8 @@ const ENVS = ['production', 'staging', 'development', 'e2e'];
  * `COASYS_STORE_KEY` supplies it for `production`, `staging` and `development`; `e2e` carries its own.
  * Each value is one place: the auth domain, the store, the apps that may connect (origin → name),
  * the Pages project and branch. The identity services (the email check) are served at
- * `<identityServices>/api`; `identityServices` is the auth domain unless the file names another. The
- * `e2e` build may take them from `COASYS_E2E_ENDPOINTS`, for ports chosen at run time.
+ * `<identityServices>/api`; `identityServices` is the auth domain unless the file names another. `captchaPage`
+ * is the origin of the captcha's page, never the site's own. The `e2e` build may take them from `COASYS_E2E_ENDPOINTS`, for ports chosen at run time.
  */
 export function endpoints(env = process.env.COASYS_ENV ?? 'staging', storeKey = process.env.COASYS_STORE_KEY) {
   if (!ENVS.includes(env)) throw new Error(`COASYS_ENV must be one of ${ENVS.join(', ')}, got "${env}"`);
@@ -27,6 +27,10 @@ export function endpoints(env = process.env.COASYS_ENV ?? 'staging', storeKey = 
     storeKey: live.storeKey ?? file.storeKey ?? storeKey,
   };
   result.identityServices ??= result.authDomain;
+  const { origin } = new URL(result.captchaPage);
+  if (origin !== result.captchaPage || origin === result.authDomain) {
+    throw new Error("captchaPage must be an exact origin that is not the site's own");
+  }
   if (!result.storeKey?.startsWith('did:key:')) {
     throw new Error("COASYS_STORE_KEY must name the store's head key as a did:key");
   }
