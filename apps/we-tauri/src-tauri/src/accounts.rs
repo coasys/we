@@ -922,6 +922,23 @@ mod tests {
     }
 
     #[test]
+    fn pruning_keeps_a_provisional_account_it_cannot_read() {
+        // `ad4m` is a file here, so listing it fails with something other than "not found".
+        let (root, default_path, registry) = temp_registry();
+        seed_ad4m_data(&default_path);
+        let created = PathBuf::from(registry.create().unwrap().id);
+        fs::create_dir_all(&created).unwrap();
+        fs::write(created.join("ad4m"), "").unwrap();
+        registry.select(default_path.to_str().unwrap()).unwrap();
+
+        registry.prune_abandoned();
+
+        assert!(created.exists());
+        assert!(registry.read().accounts.iter().any(|a| a.path == created));
+        fs::remove_dir_all(root).ok();
+    }
+
+    #[test]
     fn executor_settings_survive_an_account_write() {
         // Both hosts write this file for reasons that have nothing to do with these settings —
         // selecting an account, pruning an abandoned one. A rewrite that dropped the executor block
