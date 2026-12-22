@@ -54,6 +54,12 @@ export interface AvatarStackProps {
    * outside the faces, making them look bigger than their size.
    */
   edge?: string;
+  /**
+   * How each face's disc is filled: `vivid` for the strong generated colour with white letters
+   * (`fill` on `we-avatar`), where the faces should read at a glance, as a call's who-was-there does.
+   * Unset for the tinted disc.
+   */
+  fill?: '' | 'vivid';
   /** How thick that band is — a CSS length or a border-width step (`'200'`). Unset for the size's own default. */
   edgeWidth?: string;
   /** How thick each face's tone ring is — a CSS length or a border-width step. Unset for the size's own default. */
