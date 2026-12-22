@@ -49,11 +49,12 @@ export async function checkLive(
 
   const sample: Record<string, string> = {
     '/assets/*': '/' + Object.keys(manifest.files).find((f) => f.startsWith('assets/'))!,
-    '/.well-known/*': `/${manifestPath}`,
   };
   for (const { path: route, headers } of parseHeaders(readFileSync(path.join(dist, '_headers'), 'utf8'))) {
     const url = sample[route] ?? route;
     const response = await http(`${base}${url}`);
+    // A phone follows no redirect to these.
+    if (route.startsWith('/.well-known/') && response.status !== 200) problems.push(`${url}: ${response.status}`);
     for (const [name, value] of Object.entries(headers)) {
       if (response.headers.get(name) !== value)
         problems.push(`${url}: header ${name} is "${response.headers.get(name)}", expected "${value}"`);

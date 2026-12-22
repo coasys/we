@@ -5,6 +5,7 @@ import path from 'node:path';
 
 import type { Plugin } from 'vite';
 
+import { appLinkFiles } from './appLinks.ts';
 import { renderHeaders, renderNginxHeaders, type SiteEndpoints } from './headers.ts';
 import { LOGO } from './src/look/logo.ts';
 
@@ -55,6 +56,10 @@ export function siteOutputs(endpoints: SiteEndpoints & { authDomain: string }): 
       }
       writeFileSync(path.join(dist, '_headers'), renderHeaders(endpoints));
       writeFileSync(path.join(dist, 'nginx-headers.conf'), renderNginxHeaders(endpoints));
+      const links = appLinkFiles(endpoints.nativeApp);
+      mkdirSync(path.join(dist, '.well-known'), { recursive: true });
+      for (const [address, text] of Object.entries(links.files)) writeFileSync(path.join(dist, address), text);
+      for (const line of links.missing) console.warn(`not served: ${line}`);
       const files = Object.fromEntries(
         filesUnder(dist)
           .sort()
@@ -65,7 +70,6 @@ export function siteOutputs(endpoints: SiteEndpoints & { authDomain: string }): 
               .digest('hex'),
           ]),
       );
-      mkdirSync(path.join(dist, '.well-known'), { recursive: true });
       writeFileSync(
         path.join(dist, '.well-known/identity-site-build.json'),
         JSON.stringify(

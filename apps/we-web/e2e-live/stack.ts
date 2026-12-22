@@ -18,6 +18,7 @@ import http from 'node:http';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import readline from 'node:readline';
+import { pathToFileURL } from 'node:url';
 
 import { Ad4mClient } from '@coasys/ad4m';
 import { executorBinary } from '@we/e2e/env';
@@ -319,6 +320,25 @@ export async function refusalOf(executor: Executor, type: string, params: unknow
   } finally {
     socket.close();
   }
+}
+
+/** What the test build of `@coasys/identity-wasm` can do and the package cannot: sign any statement with the master key. */
+export interface Forgery {
+  signKeyStatement(words: string[], statement: Record<string, unknown>): unknown;
+}
+
+/**
+ * That build, from the folder `AD4M_IDENTITY_WASM_TEST` names: `identity-wasm/pkg-test` of an ad4m checkout, after
+ * `pnpm --filter @coasys/identity-wasm build:test-forgery` there. Undefined when it is not there.
+ */
+export async function loadForgery(): Promise<Forgery | undefined> {
+  const dir = process.env.AD4M_IDENTITY_WASM_TEST;
+  if (!dir || !existsSync(path.join(dir, 'identity.js'))) return undefined;
+  const built = (await import(pathToFileURL(path.join(dir, 'identity.js')).href)) as Forgery & {
+    default(from: { module_or_path: Buffer }): Promise<unknown>;
+  };
+  await built.default({ module_or_path: readFileSync(path.join(dir, 'identity_bg.wasm')) });
+  return built;
 }
 
 /** The scid of a `did:scid:...` (or the last segment of any DID the executor reports). */

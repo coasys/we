@@ -1,7 +1,7 @@
 {
   "authDomain": "https://coasys.id",
   "captchaPage": "https://check.coasys.id",
-  "emailReturns": [],
+  "nativeApp": { "name": "Coasys", "ids": ["org.coasys.app"], "androidCertificates": {}, "appleTeamId": null },
   "store": "https://store.coasys.id",
   "apps": { "https://coasys.app": "Coasys" },
   "pagesProject": "coasys-id",

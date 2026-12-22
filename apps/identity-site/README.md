@@ -5,6 +5,7 @@ The static site behind the Coasys identity domain. It serves these routes:
 - `/connect`: the Connect page. An app opens it as a top-level popup (`window.opener`); the person agrees, the master key signs a web login, and the page answers the app with a one-time code. It is never framed.
 - `/create`: makes a new identity: checks the email, shows the 12 words once, checks the person's paper, publishes the key log and seals the master key in this browser. **Phone only** (below).
 - `/email`: the email check for the Coasys app on this device, which cannot show the captcha. It holds no key and opens no vault.
+- `/email/done`: the address that a phone hands to the Coasys app with the answer of `/email`. The page itself shows only when no app took it.
 - `/restore`: puts an existing identity's master key in this browser with its 12 words. A lost phone is locked out on the way. `#change` changes the key on a phone that is still there; `#list` only opens the list of devices. **Phone only.**
 - `/link`: on a computer, links this browser to the person's identity with a QR code.
 - `/d`: on the phone, scans that code and approves the link. The code's own address.
@@ -122,10 +123,14 @@ The identity services send no code without a solved captcha. The widget is a pag
 
 The services send a code only after a captcha, and a native app has no page of this site to show it on. So the app opens this one in the system browser, and the token comes back to it.
 
-- **The app opens** `/email?did=<did:scid:coasys:1:…>&state=<random>&return=<address>`. `state` is 16 to 128 characters of `A-Z a-z 0-9 _ -`. Each of the three is there once. The page takes the query out of the address bar and keeps the request in memory only: a reload starts again from the app.
-- **`return` stays on the device** (`src/emailRequest.ts`). It is `http://127.0.0.1:<port>/<path>` or `http://[::1]:<port>/<path>`, with a port from 1024 up and a path of 1 to 4 plain parts (`A-Z a-z 0-9 _ -`), or exactly one of the app links in `emailReturns` (`config/<env>.json`; empty until the phone app has one). Every other address is refused, `localhost` and a query too.
-- **The answer** is the address in `return` with `?state=…&token=…`, or `?state=…&error=cancelled` when the person stops. A used address is not an answer: the person takes another one here. A person who closes the page gives no answer.
+- **The app opens** `/email?did=<did:scid:coasys:1:…>&state=<random>&return=<address>`. `state` is 16 to 128 characters of `A-Z a-z 0-9 _ -`. Each of the three is there once. The page takes the query out of the address bar and keeps the request in memory only: a reload starts again from the app. The app's name on the screen comes from `nativeApp` in `config/<env>.json`, never from the link.
+- **`return` stays on the device** (`src/emailRequest.ts`). Every other address is refused, `localhost` and a query too.
+  - **On a computer** it is `http://127.0.0.1:<port>/<path>` or `http://[::1]:<port>/<path>`, with a port from 1024 up and a path of 1 to 4 plain parts (`A-Z a-z 0-9 _ -`). The answer is in the query, and the page goes there by itself.
+  - **On a phone** it is exactly this site's `/email/done`, an address that only the Coasys app may take over. The answer is in the fragment, so that no server gets it, and the person taps "Open the Coasys app", because a browser opens an app only after a tap. If no app takes it, the page at that address drops the fragment unread and says what to do.
+- **The answer** is `state=…&token=…`, or `state=…&error=cancelled` when the person stops. A used address is not an answer: the person takes another one here. A person who closes the page gives no answer.
 - **Why `return` is the defence.** Anybody can send somebody a link with an ID of his own in it, and wants the token for that ID. The token is bound to the ID, so nothing about the ID helps, and PKCE does not either: whoever wrote the link would hold its secret too. But the token never leaves the person's own device. The plain path keeps another local program from being led to send it on.
+- **What lets a phone's app take the address** (`appLinks.ts`): the site serves `assetlinks.json` for Android and `apple-app-site-association` for iOS under `/.well-known/`, as JSON and with no redirect, for the app ids of this environment only. They need the SHA-256 fingerprints of the Android certificates (`nativeApp.androidCertificates`, by app id) and the Apple Team ID (`nativeApp.appleTeamId`). While one is not in the config, its file is not served, and the build prints what is missing.
+- **iOS opens no app for a link from the same domain** in Safari. So the iPhone app must open `/email` in an `ASWebAuthenticationSession` with an `https` callback. On Android, the app must claim `/email/done` and not `/email`, or Chrome stays in the browser.
 - **Nothing starts by itself.** The first screen says when to go on. Before that click the captcha's frame is not loaded and no request is made.
 - `/create` and this page share the step itself (`src/screens/email.ts`).
 

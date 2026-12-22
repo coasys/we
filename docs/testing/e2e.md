@@ -211,15 +211,16 @@ Each step leaves a full-page screenshot in `apps/we-web/e2e-live/screenshots/<sc
 (gitignored; the identity site's window is shot with it as `-popup`) and in the Playwright report
 (`apps/we-web/e2e-live/report`). A failed step also keeps what each process said.
 
-| Variable                                                              | Use                                                                                                                   |
-| --------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| `AD4M_TARGET_DIR`                                                     | A Cargo `target/<profile>` directory holding `ad4m-executor`, `identity-store`, `ad4m-custody` and `examples/holder`. |
-| `AD4M_EXECUTOR`, `AD4M_IDENTITY_STORE`, `AD4M_CUSTODY`, `AD4M_HOLDER` | One program each; they win over `AD4M_TARGET_DIR`.                                                                    |
-| `IDENTITY_SERVICES_DIR`                                               | The identity services checkout (default: a sibling `identity-services-vouch`).                                        |
-| `WE_LINK_SERVER`                                                      | The link server's address (default `http://127.0.0.1:3456`).                                                          |
-| `WE_SEED`                                                             | The seed to copy for the app (the suite writes a copy that names the link server).                                    |
-| `AD4M_SERVER_LINK_LANGUAGE`                                           | The bundle of ad4m's server link language, built with `AD4M_UNIVERSE=local`. Without it, `c2` is skipped.             |
-| `WE_CHROME`                                                           | The Chrome to drive.                                                                                                  |
+| Variable                                                              | Use                                                                                                                                                                  |
+| --------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `AD4M_TARGET_DIR`                                                     | A Cargo `target/<profile>` directory holding `ad4m-executor`, `identity-store`, `ad4m-custody` and `examples/holder`.                                                |
+| `AD4M_EXECUTOR`, `AD4M_IDENTITY_STORE`, `AD4M_CUSTODY`, `AD4M_HOLDER` | One program each; they win over `AD4M_TARGET_DIR`.                                                                                                                   |
+| `IDENTITY_SERVICES_DIR`                                               | The identity services checkout (default: a sibling `identity-services-vouch`).                                                                                       |
+| `WE_LINK_SERVER`                                                      | The link server's address (default `http://127.0.0.1:3456`).                                                                                                         |
+| `WE_SEED`                                                             | The seed to copy for the app (the suite writes a copy that names the link server).                                                                                   |
+| `AD4M_SERVER_LINK_LANGUAGE`                                           | The bundle of ad4m's server link language, built with `AD4M_UNIVERSE=local`. Without it, `c2` is skipped.                                                            |
+| `AD4M_IDENTITY_WASM_TEST`                                             | The `pkg-test` folder of ad4m's `identity-wasm`, written there by its `build:test-forgery` script. Without it, the native login by the master key in `d` is skipped. |
+| `WE_CHROME`                                                           | The Chrome to drive.                                                                                                                                                 |
 
 The custody service runs with no D-Bus session, so its vault is a file in a temporary folder: a run
 neither waits for nor writes to the keyring of whoever runs it.

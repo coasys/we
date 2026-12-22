@@ -6,8 +6,9 @@ import path from 'node:path';
 
 import { beforeAll, describe, expect, it } from 'vitest';
 
+import { appLinkFiles, type NativeApp } from '../appLinks.ts';
 import { endpoints } from '../config/endpoints.mjs';
-import { parseHeaders } from '../headers.ts';
+import { parseHeaders, renderHeaders, renderNginxHeaders } from '../headers.ts';
 import { checkLive, urlOf } from '../scripts/check-live.ts';
 
 const STORE_KEY = 'did:key:z6MkBuildTestOnly';
@@ -61,7 +62,18 @@ const directive = (csp: string, name: string) =>
 
 describe('dist/_headers', () => {
   it('has one rule for each spelling of each page, the assets and .well-known', () => {
-    const pages = ['/how-it-works', '/o', '/email', '/connect', '/create', '/restore', '/link', '/d', '/me'];
+    const pages = [
+      '/how-it-works',
+      '/o',
+      '/email',
+      '/email/done',
+      '/connect',
+      '/create',
+      '/restore',
+      '/link',
+      '/d',
+      '/me',
+    ];
     expect(rules(stagingDist).map((r) => r.path)).toEqual([
       '/',
       '/index.html',
@@ -70,7 +82,7 @@ describe('dist/_headers', () => {
       '/404/',
       '/404.html',
       '/assets/*',
-      '/.well-known/*',
+      '/.well-known/identity-site-build.json',
     ]);
   });
 
@@ -96,7 +108,8 @@ describe('dist/_headers', () => {
       '/d',
       '/me',
       '/assets/*',
-      '/.well-known/*',
+      '/email/done',
+      '/.well-known/identity-site-build.json',
     ]) {
       const headers = rule(stagingDist, p);
       expect(directive(headers['Content-Security-Policy'], 'frame-ancestors'), p).toBe("'none'");
@@ -199,12 +212,13 @@ function parseNginx(text: string) {
   return [...text.matchAll(/^location (.+?) \{\n([\s\S]*?)\n\}$/gm)].map(([, match, body]) => ({
     match,
     tryFiles: /try_files (.+?) =404;/.exec(body)?.[1],
-    headers: Object.fromEntries(
-      [...body.matchAll(/add_header (\S+) "((?:[^"\\]|\\.)*)" always;/g)].map(([, k, v]) => [
+    headers: Object.fromEntries([
+      ...[...body.matchAll(/add_header (\S+) "((?:[^"\\]|\\.)*)" always;/g)].map(([, k, v]) => [
         k,
         v.replace(/\\(.)/g, '$1'),
       ]),
-    ),
+      ...[...body.matchAll(/default_type (\S+);/g)].map(([, type]) => ['Content-Type', type]),
+    ]),
   }));
 }
 
@@ -239,6 +253,79 @@ describe('dist/nginx-headers.conf', () => {
   });
 });
 
+/** Made up for these tests: no config has values like them. */
+const PRINT = Array(32).fill('AB').join(':');
+const APP: NativeApp = {
+  name: 'App',
+  ids: ['org.test.one', 'org.test.two'],
+  androidCertificates: {},
+  appleTeamId: null,
+};
+
+describe('the files that let a phone’s app take /email/done', () => {
+  it('are left out, with the reason, while a value is missing', () => {
+    expect(appLinkFiles(APP)).toEqual({
+      files: {},
+      missing: [
+        '/.well-known/assetlinks.json: no Android certificate fingerprint for org.test.one',
+        '/.well-known/assetlinks.json: no Android certificate fingerprint for org.test.two',
+        '/.well-known/apple-app-site-association: no Apple Team ID',
+      ],
+    });
+  });
+
+  it('name each app that has its value, and this one address', () => {
+    const { files, missing } = appLinkFiles({
+      ...APP,
+      androidCertificates: { 'org.test.one': [PRINT] },
+      appleTeamId: 'TESTTEAM00',
+    });
+    expect(missing).toEqual(['/.well-known/assetlinks.json: no Android certificate fingerprint for org.test.two']);
+    expect(JSON.parse(files['/.well-known/assetlinks.json'])).toEqual([
+      {
+        relation: ['delegate_permission/common.handle_all_urls'],
+        target: { namespace: 'android_app', package_name: 'org.test.one', sha256_cert_fingerprints: [PRINT] },
+      },
+    ]);
+    expect(JSON.parse(files['/.well-known/apple-app-site-association'])).toEqual({
+      applinks: {
+        details: [
+          { appIDs: ['TESTTEAM00.org.test.one', 'TESTTEAM00.org.test.two'], components: [{ '/': '/email/done' }] },
+        ],
+      },
+    });
+  });
+
+  it('stop the build at a value that cannot be right', () => {
+    const values: Partial<NativeApp>[] = [
+      { appleTeamId: 'team' },
+      { androidCertificates: { 'org.test.one': [PRINT.toLowerCase()] } },
+      { androidCertificates: { 'org.test.one': ['AB:CD'] } },
+      { androidCertificates: { 'org.other': [PRINT] } },
+    ];
+    for (const wrong of values)
+      expect(() => appLinkFiles({ ...APP, ...wrong }), JSON.stringify(wrong)).toThrow(/nativeApp/);
+  });
+
+  it('are served as JSON, each at its one address, on both hosts', () => {
+    const e = {
+      ...endpoints('staging', STORE_KEY),
+      nativeApp: { ...APP, androidCertificates: { 'org.test.one': [PRINT] }, appleTeamId: 'TESTTEAM00' },
+    };
+    const served = parseHeaders(renderHeaders(e));
+    const nginx = parseNginx(renderNginxHeaders(e));
+    for (const address of ['/.well-known/assetlinks.json', '/.well-known/apple-app-site-association']) {
+      const { headers } = served.find((r) => r.path === address)!;
+      expect(headers['Content-Type']).toBe('application/json');
+      const location = nginx.find((l) => l.match === `= ${address}`)!;
+      expect(location.tryFiles).toBe(address);
+      expect(location.headers).toEqual(headers);
+    }
+    // A build without the values has no rule for them either.
+    expect(rules(stagingDist).some((r) => /assetlinks|apple-app/.test(r.path))).toBe(false);
+  });
+});
+
 describe('the built site', () => {
   it('lists the connecting apps in the bundle and names no platform API', () => {
     const scripts = filesUnder(stagingDist).filter((f) => f.endsWith('.js'));
@@ -267,6 +354,7 @@ describe('the built site', () => {
         'create/index.html',
         'restore/index.html',
         'email/index.html',
+        'email/done/index.html',
         'link/index.html',
         'd/index.html',
         'me/index.html',
@@ -287,6 +375,8 @@ describe('the built site', () => {
       const next = [...text.matchAll(/["'](?:\.\/|\/assets\/)([\w.-]+\.js)["']/g)].map(([, name]) => `assets/${name}`);
       return text + next.map(follow).join('');
     };
+    expect(follow('email/done/index.html')).not.toMatch(/indexedDB|localStorage|sessionStorage|fetch\(|\.wasm/);
+    seen.clear();
     const all = follow('email/index.html');
     expect(seen.size).toBeGreaterThan(1);
     expect(all).toContain('email/verify');
@@ -489,8 +579,10 @@ describe('endpoints', () => {
     expect(() => endpoints('staging', undefined)).toThrow(/COASYS_STORE_KEY/);
   });
 
-  it('answers /email to no app link yet, except in the test build', () => {
-    for (const env of ['production', 'staging', 'development'])
-      expect(endpoints(env, STORE_KEY).emailReturns, env).toEqual([]);
+  it('names the phone’s app of each environment, and no value that nobody gave', () => {
+    const app = (env: string) => endpoints(env, STORE_KEY).nativeApp;
+    expect(app('production').ids).toEqual(['org.coasys.app']);
+    expect(app('staging').ids).toEqual(['org.coasys.app.staging']);
+    expect(app('development').ids).toEqual(['org.coasys.app.dev', 'org.coasys.app.dev.debug']);
   });
 });

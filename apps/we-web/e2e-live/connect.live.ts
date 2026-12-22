@@ -31,6 +31,7 @@ import {
   Holder,
   LINK_SERVER,
   listen,
+  loadForgery,
   offerServerLinkLanguage,
   readLog,
   refusalOf,
@@ -443,26 +444,35 @@ test.describe('d. refusals, and the email check for a native app', () => {
   });
 
   test('a native login statement signed by the master key is refused by the host', async () => {
-    // The statement is `client: native`, signed by the identity's master key rather than a device key:
-    // only a device key logs in. Deriving the master key from the 12 words and signing needs functions
-    // that `@coasys/identity-wasm` does not export yet, so this is skipped until it does.
-    const wasm = await import('@coasys/identity-wasm');
-    const have = Object.keys(wasm);
-    const needed = ['masterFromWords', 'signKeyStatement'].filter((name) => !have.includes(name));
-    test.skip(needed.length > 0, `@coasys/identity-wasm does not export ${needed.join(' and ')}`);
+    // Only a device key logs in natively. The site's package cannot sign such a statement, so a test build of it does.
+    const forgery = await loadForgery();
+    test.skip(!forgery, 'AD4M_IDENTITY_WASM_TEST names no test build of identity-wasm (`build:test-forgery`)');
+    expect(state.words && state.scid, 'the web person has an ID that this host knows (a)').toBeTruthy();
     const anonymous = new Ad4mClient(host.url);
     try {
-      const challenge = await anonymous.agent.sessionChallenge();
-      const proof = await (wasm as unknown as Record<string, (...args: unknown[]) => unknown>).signKeyStatement(
-        state.words,
-        {
-          client: { kind: 'native' },
-          executor: challenge.executor,
-          challenge: challenge.challenge,
-          audience: host.url,
-        },
+      const { executor, challenge } = await anonymous.agent.sessionChallenge();
+      const proof = forgery!.signKeyStatement(state.words!, {
+        v: 1,
+        purpose: 'login',
+        scid: `did:scid:coasys:1:${state.scid}`,
+        executor,
+        audience: host.url,
+        challenge,
+        client: { kind: 'native' },
+        issuedAt: Math.floor(Date.now() / 1000),
+      });
+      const app = {
+        appName: 'WE live suite',
+        appDesc: 'a test',
+        appDomain: 'we-live.test',
+        capabilities: [{ with: { domain: '*', pointers: ['*'] }, can: ['READ'] }],
+      };
+      const refused = await anonymous.agent.loginWithKey(proof as never, app as never).then(
+        () => 'signed in',
+        (failure: Error) => failure,
       );
-      await expect(anonymous.agent.loginWithKey(proof as never, { appId: 'we-live' } as never)).rejects.toThrow();
+      // The reason is the key, so everything else in the statement was right.
+      expect(refused).toMatchObject({ status: 403, body: 'key' });
     } finally {
       anonymous.close();
     }

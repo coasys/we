@@ -117,7 +117,7 @@ test('a link that would bring the token anywhere else does nothing', async () =>
     `http://localhost:${PORTS.native}/email`,
     `http://127.0.0.1:${PORTS.native}@evil.example/email`,
     `http://127.0.0.1:${PORTS.native}//evil.example/x`,
-    'other-app://email',
+    'coasys://email',
   ]) {
     await page.goto(link({ return: address }));
     await expect(page.getByRole('heading', { name: 'This link does not work' }), address).toBeVisible();
@@ -130,15 +130,29 @@ test('a link that would bring the token anywhere else does nothing', async () =>
   expect(answers).toEqual([]);
 });
 
-test('an app of a phone gets it by its link, with a button where the browser wants a click', async () => {
-  await page.goto(link({ return: 'coasys-e2e://email' }));
+test('a phone brings the token to the app’s address in the fragment, after a tap, and the page there drops it', async () => {
+  const done = `${SITE}/email/done`;
+  const requests: string[] = [];
+  page.on('request', (request) => requests.push(request.url()));
+  await page.goto(link({ return: done }));
   await press('Go on');
   await sendCode('you@example.org');
   await press('Continue');
   await expect(page.getByRole('heading', { name: 'Your email is checked' })).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Open the Coasys app' })).toHaveAttribute(
-    'href',
-    `coasys-e2e://email?state=${STATE}&token=e2e`,
-  );
+  const open = page.getByRole('link', { name: 'Open the Coasys app' });
+  await expect(open).toHaveAttribute('href', `${done}#state=${STATE}&token=e2e`);
   await shot(page, '65-email-done');
+
+  // No app takes the address here.
+  await open.click();
+  await expect(page.getByRole('heading', { name: 'Open the Coasys app' })).toBeVisible();
+  expect(page.url()).toBe(`${done}/`);
+  expect(await page.content()).not.toMatch(/e2e|c3RhdGU/);
+  expect(
+    await page.evaluate(async () => [(await indexedDB.databases()).length, localStorage.length, sessionStorage.length]),
+  ).toEqual([0, 0, 0]);
+  expect(requests.some((url) => new URL(url).search.includes('token'))).toBe(false);
+  await shot(page, '66-email-app-not-open');
+  expect(answers).toEqual([]);
+  expect(problems).toEqual([]);
 });

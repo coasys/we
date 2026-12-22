@@ -11,6 +11,8 @@
  * popup: nothing may frame it, and its opener link is kept (`Cross-Origin-Opener-Policy: unsafe-none`).
  */
 
+import { appLinkFiles, DONE, type NativeApp } from './appLinks.ts';
+
 export interface SiteEndpoints {
   env: string;
   store: string;
@@ -18,11 +20,25 @@ export interface SiteEndpoints {
   identityServices: string;
   /** The origin of the captcha's page: the only page this site ever frames. */
   captchaPage: string;
+  /** The phone's Coasys app, for the files that let it take `/email/done`. */
+  nativeApp: NativeApp;
   /** Extra `connect-src` sources a local test build needs; empty in production and staging. */
   connectExtra: string[];
 }
 
-type Rule = { path: string; headers: Record<string, string> };
+type Rule = {
+  path: string;
+  headers: Record<string, string>;
+  /** A file with this one address, not a page with its spellings. */
+  file?: true;
+};
+
+/** A JSON file. Its type is said, because the address of one has no ending to tell it by. */
+const exact = ({ path, headers }: Rule): Rule => ({
+  path,
+  headers: { ...headers, 'Content-Type': 'application/json' },
+  file: true,
+});
 
 /** Only `/d` scans a QR code; no other page may ask for the camera. */
 const permissions = (camera: boolean) =>
@@ -78,7 +94,9 @@ function rule(path: string, e: SiteEndpoints, route: Route): Rule {
 
 /** Every rule of the site, in the order of the file. */
 function headerRules(e: SiteEndpoints): Rule[] {
-  return pageRules(e).flatMap((page) => spellings(page.path).map((path) => ({ ...page, path })));
+  return pageRules(e).flatMap((page) =>
+    (page.file ? [page.path] : spellings(page.path)).map((path) => ({ ...page, path })),
+  );
 }
 
 /**
@@ -99,6 +117,7 @@ function pageRules(e: SiteEndpoints): Rule[] {
     rule('/how-it-works', e, 'locked'),
     rule('/o', e, 'locked'),
     rule('/email', e, 'locked'),
+    rule(DONE, e, 'locked'),
     rule('/connect', e, 'connect'),
     rule('/create', e, 'wasm'),
     rule('/restore', e, 'wasm'),
@@ -107,7 +126,8 @@ function pageRules(e: SiteEndpoints): Rule[] {
     rule('/me', e, 'wasm'),
     rule(NOT_FOUND, e, 'locked'),
     rule('/assets/*', e, 'asset'),
-    rule('/.well-known/*', e, 'locked'),
+    exact(rule('/.well-known/identity-site-build.json', e, 'locked')),
+    ...Object.keys(appLinkFiles(e.nativeApp).files).map((path) => exact(rule(path, e, 'locked'))),
   ];
 }
 
@@ -141,9 +161,12 @@ function nginxLocation(path: string): { match: string; serve: string } {
  */
 export function renderNginxHeaders(e: SiteEndpoints): string {
   return headerRules(e)
-    .map(({ path, headers }) => {
-      const { match, serve } = nginxLocation(path);
-      const lines = Object.entries(headers).map(([k, v]) => `    add_header ${k} ${quoted(v)} always;`);
+    .map(({ path, headers, file }) => {
+      const { match, serve } = file ? { match: `= ${path}`, serve: path } : nginxLocation(path);
+      // `add_header` would send a second type beside nginx's own.
+      const lines = Object.entries(headers).map(([k, v]) =>
+        k === 'Content-Type' ? `    types {}\n    default_type ${v};` : `    add_header ${k} ${quoted(v)} always;`,
+      );
       return `location ${match} {\n    try_files ${serve} =404;\n${lines.join('\n')}\n}`;
     })
     .join('\n\n')
