@@ -9,6 +9,7 @@
  * when the preview opens, so the Feed has a Today and a Yesterday whenever it is drawn.
  */
 import type { Fixture, FixtureAgent, FixtureRecord, FixtureRun, FixtureShape } from '@we/template-fixtures';
+import { editorState } from '@we/template-fixtures';
 
 const ROOT = 'coasys-root';
 
@@ -138,6 +139,17 @@ const ACTIONS: [string, string, string, string, string, string][] = [
   ['budget', 'Budget sign-off', 'devon', 'done', 'venue', 'pilot-call-thursday'],
   ['deposit', 'Ask about the deposit', 'devon', 'done', 'venue', 'pilot-call-planning'],
   ['parking', 'Check parking', 'mara', 'done', 'access', 'pilot-call-walkthrough'],
+];
+
+/** When an action item is due, in days from today: what its inspector and its card say. */
+const DUE: Record<string, number> = { av: 3, signage: 7, hall: 2 };
+const inDays = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
+
+/** What people said under a record: `[record, who, minutes ago, words]`. */
+const COMMENTS: [string, string, number, string][] = [
+  ['pilot-action-av', 'devon', 60, 'Riverside can lend a projector, if that helps.'],
+  ['pilot-action-av', 'mara', 40, 'Handheld mics, not lapel ones — the hall echoes.'],
+  ['pilot-note-entrance', 'priya', 9 * 60, 'I’ll fold this into the signage — one at the stop, one on the gate.'],
 ];
 
 /**
@@ -400,7 +412,7 @@ export function pilotFixture(base: Fixture, me: string): Fixture {
     {
       entity: 'ActionItem',
       id: `pilot-action-${id}`,
-      fields: { title, ...(owner ? { owner: names[owner] } : {}) },
+      fields: { title, ...(owner ? { owner: names[owner] } : {}), ...(DUE[id] ? { dueDate: inDays(DUE[id]) } : {}) },
       relations: { about: `pilot-topic-${topic}` },
       author: owner ? who[owner] : mara,
       createdAt: ago((calls.find((call) => call.id === callId)?.hoursAgo ?? 30) - 0.2),
@@ -539,6 +551,19 @@ export function pilotFixture(base: Fixture, me: string): Fixture {
   const canvas = pilotCanvas(base, [me, ...PEOPLE.map((person) => person.did)]);
   const added = [
     ...feedCallRecords,
+    // A comment is a reply: a collection that answers the record.
+    ...COMMENTS.map(([, by, minutes, text], i): FixtureRecord => ({
+      entity: 'CollectionBlock',
+      id: `pilot-comment-${i}`,
+      fields: {
+        kind: 'reply',
+        mode: 'document',
+        textContent: text,
+        editorState: editorState([text], `pilot-comment-${i}`),
+      },
+      author: who[by],
+      createdAt: ago(minutes / 60),
+    })),
     ...topics,
     ...actions,
     ...messages,
@@ -547,12 +572,17 @@ export function pilotFixture(base: Fixture, me: string): Fixture {
     ...canvas.records,
     ...panels,
   ];
+  // A record answered holds its replies, as a reply written under it is linked.
+  for (const record of added as FixtureRecord[]) {
+    const said = COMMENTS.flatMap(([on], i) => (on === record.id ? [`pilot-comment-${i}`] : []));
+    if (said.length) record.relations = { ...record.relations, responses: said, thread: said };
+  }
   const records = (base.records ?? [])
     .filter((record) => !canvas.remove.has(record.id))
     .map((record) =>
       // The pilot's word for the canvas's one kind of connection, as its Tree reads it.
       record.id === 'rel-leads-to'
-        ? { ...record, fields: { ...record.fields, name: 'Led to', slug: 'led-to' } }
+        ? { ...record, fields: { ...record.fields, name: 'Led to', slug: 'led-to', inverseName: 'Led to by' } }
         : record.id === 'coasys-canvas'
           ? { ...record, relations: { ...record.relations, children: CANVAS_CARDS.map(([id]) => `pilot-pl-${id}`) } }
           : record.id === ROOT
