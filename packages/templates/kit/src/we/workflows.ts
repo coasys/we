@@ -1296,8 +1296,8 @@ const STEP_NAMES = `${DRAFT}.steps.map(s, s.name)`;
  */
 const DIAGRAM_NODES = `concat([{ id: 'start', kind: 'start', label: '' }], ${DRAFT}.steps.map(s, { id: 'step:' + s.name, kind: 'state', label: s.label, data: { name: s.name, color: s.final ? 'success' : (indexOf(${STEP_NAMES}, s.name) == 0 ? 'text-muted' : 'accent'), gated: count(s.requires) > 0 } }))`;
 
-/** A line from the start dot to the first step, and one per move; a move back up the line is a `back`. */
-const DIAGRAM_EDGES = `concat(count(${DRAFT}.steps) ? [{ id: 'start>', source: 'start', target: 'step:' + first(${STEP_NAMES}), type: 'start' }] : [], ${DRAFT}.moves.map(m, { id: m.id, source: 'step:' + m.from, target: 'step:' + m.to, type: indexOf(${STEP_NAMES}, m.to) < indexOf(${STEP_NAMES}, m.from) ? 'back' : 'move' }))`;
+/** A line from the start dot to the first step, and one per move. */
+const DIAGRAM_EDGES = `concat(count(${DRAFT}.steps) ? [{ id: 'start>', source: 'start', target: 'step:' + first(${STEP_NAMES}), type: 'start' }] : [], ${DRAFT}.moves.map(m, { id: m.id, source: 'step:' + m.from, target: 'step:' + m.to, type: 'move' }))`;
 
 /** Room to run the diagram across, as the panel's read view decides it; down a narrow panel. */
 const DIAGRAM_WIDE = 'surface.width >= 760';
@@ -1353,15 +1353,8 @@ const flowDiagram: SchemaNode = {
           { when: { kind: 'start' }, style: { shape: 'circle', size: 4, color: 'text-muted' } },
         ],
         edgeStyle: [
+          // Which faces a line joins is the layout's (`ports: 'spread'`): a way back arcs over the top.
           { style: { color: 'text-faint', curve: 'smooth' } },
-          // A way back leaves and meets the side, round the line it would otherwise run back along.
-          {
-            when: { type: 'back' },
-            style: {
-              sourceAnchor: { $: `${DIAGRAM_WIDE} ? 'n' : 'w'` },
-              targetAnchor: { $: `${DIAGRAM_WIDE} ? 'n' : 'w'` },
-            },
-          },
         ],
         controls: ['zoom-in', 'zoom-out', 'fit'],
         // `pan-zoom` last: it claims a press on the background, which `select` needs to clear the selection.

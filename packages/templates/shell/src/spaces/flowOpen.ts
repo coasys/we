@@ -59,7 +59,7 @@ const countsAs = (n: string) =>
 const NODES = `concat([{ id: 'start', kind: 'start', label: '' }], fx.states.filter(t, indexOf(fs.names, t.name) >= 0 || indexOf(fs.off, t.name) >= 0).map(t, { id: 'state:' + t.name, kind: 'state', label: t.label, data: { name: t.name, color: t.tone ? t.tone : 'text-muted', stopped: t.stopped } }))`;
 
 /** A line from the start dot, one along the main path, and one for every other way on. */
-const EDGES = `concat(count(fl.path) ? [{ id: 'start>', source: 'start', target: 'state:' + fs.names[0], type: 'start' }] : [], slice(fl.path, 1).map(p, { id: 'main:' + p.name, source: 'state:' + fs.names[indexOf(fs.names, p.name) - 1], target: 'state:' + p.name, label: p.move ?? '', type: 'move' }), flat(fl.path.map(p, p.forks.map(k, { id: p.name + '>' + k.name, source: 'state:' + p.name, target: 'state:' + k.name, label: k.move ?? '', type: indexOf(fs.names, k.name) >= 0 && indexOf(fs.names, k.name) < indexOf(fs.names, p.name) ? 'back' : 'move' }))))`;
+const EDGES = `concat(count(fl.path) ? [{ id: 'start>', source: 'start', target: 'state:' + fs.names[0], type: 'start' }] : [], slice(fl.path, 1).map(p, { id: 'main:' + p.name, source: 'state:' + fs.names[indexOf(fs.names, p.name) - 1], target: 'state:' + p.name, label: p.move ?? '', type: 'move' }), flat(fl.path.map(p, p.forks.map(k, { id: p.name + '>' + k.name, source: 'state:' + p.name, target: 'state:' + k.name, label: k.move ?? '', type: 'move' }))))`;
 
 const pick = (value: SchemaProp): SchemaProp => ({ $setLocal: 'flowState', value });
 
@@ -156,14 +156,7 @@ const diagram: SchemaNode = {
         ],
         edgeStyle: [
           { style: { color: 'text-faint', curve: 'smooth', showLabel: true, labelColor: 'text-muted' } },
-          /*
-            A way back up the path leaves and meets the side, round the line it would otherwise run
-            back along: the left docked, the top widened.
-          */
-          {
-            when: { type: 'back' },
-            style: { sourceAnchor: { $: `${WIDE} ? 'n' : 'w'` }, targetAnchor: { $: `${WIDE} ? 'n' : 'w'` } },
-          },
+          // Which faces a line joins is the layout's (`ports: 'spread'`): a way back arcs over the top.
           { when: { type: 'start' }, style: { showLabel: false } },
         ],
         behaviours: ['select', 'pan-zoom'],

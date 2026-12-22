@@ -73,6 +73,19 @@ describe('force layout', () => {
 });
 
 describe('tree layout', () => {
+  it('pins a line to the faces only when it runs forward, so none loops round behind a node', () => {
+    // a reaches b and c at once, so b and c share a rank and b→c runs within it; c→a runs back.
+    const result = treeLayout({ direction: 'right', ports: 'spread' }).init(
+      input([node('a'), node('b'), node('c')], [edge('a', 'b'), edge('a', 'c'), edge('b', 'c'), edge('c', 'a')]),
+    );
+    const route = (id: string) => result.routes?.get(id);
+    expect(route('a->b')).toMatchObject({ source: 'e', target: 'w' });
+    // Within a rank: left to the engine, which joins the faces the two turn to each other.
+    expect(route('b->c')).toBeUndefined();
+    // Back to an earlier rank: an arc over the top.
+    expect(route('c->a')).toEqual({ source: 'n', target: 'n' });
+  });
+
   it('puts each node on the level its shortest path reaches', () => {
     const result = treeLayout({ levelGap: 100 }).init(
       input([node('root'), node('a'), node('b')], [edge('root', 'a'), edge('a', 'b')]),

@@ -96,8 +96,9 @@ export interface TreeLayoutOptions {
    */
   align?: 'centre' | 'start';
   /**
-   * `spread`: every line leaves its source's far face and enters its target's near face, lines that
-   * share a face spread along it rather than meeting at one point. Pair with `curve: 'smooth'`.
+   * `spread`: a line to a later rank leaves its source's far face and enters its target's near face,
+   * lines that share a face spread along it rather than meeting at one point; a line back to an earlier
+   * rank arcs over the top, and one within a rank joins the faces that face. Pair with `curve: 'smooth'`.
    */
   ports?: 'spread';
 }
@@ -262,7 +263,7 @@ export function treeLayout(rawOptions?: Record<string, unknown>): Layout {
           });
         }
       }
-      const routes = options.ports === 'spread' ? spreadPorts(input, positions, right, across) : undefined;
+      const routes = options.ports === 'spread' ? spreadPorts(input, positions, right, across, ranks) : undefined;
       return {
         positions: keepFixed(positions, input),
         ...(regions.length ? { regions } : {}),
@@ -273,15 +274,22 @@ export function treeLayout(rawOptions?: Record<string, unknown>): Layout {
 }
 
 /**
- * Each line leaves its source's far face and enters its target's near face, and where several share a
- * face they are spread along it in the order of the nodes at their other ends, so none cross at the
- * face and none share a point on it.
+ * A line forward, to a later rank, leaves its source's far face and enters its target's near face, and
+ * where several share a face they are spread along it in the order of the nodes at their other ends, so
+ * none cross at the face and none share a point on it.
+ *
+ * Only forward. Pinned the same way, a line to a node in the same rank — or an earlier one — had to
+ * leave away from its target and turn all the way round to come in from the far side. A line within a
+ * rank is left unpinned, so the engine joins the faces the two nodes turn to each other; a line back to
+ * an earlier rank leaves and enters over the top (the left, running down), an arc clear of the ranks
+ * between rather than a loop through them.
  */
 function spreadPorts(
   input: LayoutInput,
   positions: Map<string, Placement>,
   right: boolean,
   across: (id: string) => number,
+  ranks: Map<string, number>,
 ): Map<string, LayoutRoute> {
   const routes = new Map<string, LayoutRoute>();
   const lateral = (id: string) => {
@@ -294,20 +302,26 @@ function spreadPorts(
     const pitch = sorted.length > 1 ? Math.min(7, room / (sorted.length - 1)) : 0;
     return new Map(sorted.map((s, i) => [s.edge, (i - (sorted.length - 1) / 2) * pitch]));
   };
+  const rankOf = (id: string) => ranks.get(id) ?? 0;
+  const forward = input.edges.filter((edge) => rankOf(edge.target) > rankOf(edge.source));
   const outgoing = new Map<string, { edge: string; other: string }[]>();
   const incoming = new Map<string, { edge: string; other: string }[]>();
-  for (const edge of input.edges) {
+  for (const edge of forward) {
     outgoing.set(edge.source, [...(outgoing.get(edge.source) ?? []), { edge: edge.id, other: edge.target }]);
     incoming.set(edge.target, [...(incoming.get(edge.target) ?? []), { edge: edge.id, other: edge.source }]);
   }
   const leave = new Map([...outgoing].flatMap(([node, ids]) => [...spread(ids, node)]));
   const enter = new Map([...incoming].flatMap(([node, ids]) => [...spread(ids, node)]));
-  for (const edge of input.edges) {
+  for (const edge of forward) {
     routes.set(edge.id, {
       source: right ? 'e' : 's',
       target: right ? 'w' : 'n',
       shift: { source: leave.get(edge.id) ?? 0, target: enter.get(edge.id) ?? 0 },
     });
+  }
+  for (const edge of input.edges) {
+    if (rankOf(edge.target) >= rankOf(edge.source)) continue;
+    routes.set(edge.id, { source: right ? 'n' : 'w', target: right ? 'n' : 'w' });
   }
   return routes;
 }
