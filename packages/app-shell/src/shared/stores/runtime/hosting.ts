@@ -35,7 +35,7 @@ import {
 } from './hostingRates';
 import { describeTransfer, reviewTransfer, TRANSFER_CONFIRMATION, type TransferReview } from './hostingTransfer';
 import { hostingUserRows, hostingUsersSummary } from './hostingUsersView';
-import { hostingWalletView } from './hostingWalletView';
+import { type HostingReadStatus, hostingWalletView } from './hostingWalletView';
 
 export type HostingMembers = Pick<
   RuntimeStore,
@@ -225,6 +225,13 @@ export interface HostingDeps {
 /** How often the open Hosting page re-reads hosted users and the wallet. */
 export const HOSTING_POLL_MS = 60_000;
 
+/**
+ * The waits before each re-read of a wallet that has not answered yet, about a minute in all: a node
+ * just started answers its users long before its ledger, whose cell is still starting. After them the
+ * page's own {@link HOSTING_POLL_MS} poll goes on asking.
+ */
+export const HOSTING_WALLET_RETRY_MS: readonly number[] = [2_000, 4_000, 8_000, 10_000, 10_000, 10_000, 10_000, 10_000];
+
 /** What a step that needs the ledger says on a node that has none. */
 export const NO_LEDGER = 'This node cannot charge for hosting: it has no ledger to join. It can still host for free.';
 
@@ -374,6 +381,15 @@ export function createHosting(deps: HostingDeps): HostingMembers {
   const [models, setModels] = r.signal<HostingModel[]>([]);
   const [rawHistory, setRawHistory] = r.signal<HostingHistory | null>(null);
   const [rawWallet, setRawWallet] = r.signal<HostingWallet | null>(null);
+  /**
+   * Where the balance and history reads stand, as `usersRead` does for the users: an empty balance is
+   * "none yet" only on 'ok'. A failed re-read keeps the last answer beside its 'failed'.
+   */
+  const [balanceStatus, setBalanceStatus] = r.signal<HostingReadStatus>('idle');
+  const [historyStatus, setHistoryStatus] = r.signal<HostingReadStatus>('idle');
+  /** The wait before the next re-read of an unanswered wallet, and how many were spent. */
+  let walletRetry: ReturnType<PlatformTimers['setTimeout']> | undefined;
+  let walletRetries = 0;
   const [payout, setPayout] = r.signal(deps.storage?.getItem(HOSTING_PAYOUT_ADDRESS_KEY) ?? '');
   const [transfer, setTransfer] = r.signal<TransferReview | null>(null);
   /** Where the last hosted-users read stands: a failed one is not "nobody signed up". */
@@ -574,6 +590,9 @@ export function createHosting(deps: HostingDeps): HostingMembers {
     setModels([]);
     setRawHistory(null);
     setRawWallet(null);
+    setBalanceStatus('idle');
+    setHistoryStatus('idle');
+    resetWalletRetry();
     setTransfer(null);
     usersStale = false;
     setPendingFree(new Map());
@@ -610,6 +629,7 @@ export function createHosting(deps: HostingDeps): HostingMembers {
     disposed = true;
     for (const cancel of [...detectionWaits]) cancel();
     settleWrites();
+    resetWalletRetry();
     session = null;
     credential?.clear();
   });
@@ -725,26 +745,115 @@ export function createHosting(deps: HostingDeps): HostingMembers {
     // connection's read order stays the newest issued.
     if (!current()) return;
     const seq = ++walletIssuedSeq;
-    const results = await Promise.allSettled([ledger.wallet(), ledger.history()]);
-    if (!current() || (seq <= walletAppliedSeq && seq <= historyAppliedSeq)) return;
-    const [walletResult, historyResult] = results;
-    if (walletResult.status === 'fulfilled' && seq > walletAppliedSeq) {
-      setRawWallet(walletResult.value);
-      // The structured balance too, so the dashboard's fields move with a successful wallet read.
-      setBalance(walletResult.value.balance);
-      walletAppliedSeq = seq;
-    }
-    if (historyResult.status === 'fulfilled' && seq > historyAppliedSeq) {
-      setRawHistory(historyResult.value);
-      historyAppliedSeq = seq;
-    }
-    if (walletResult.status === 'rejected' && seq > walletAppliedSeq) throw walletResult.reason;
-    if (historyResult.status === 'rejected' && seq > historyAppliedSeq) throw historyResult.reason;
+    // Each answer is shown when it lands: the node reads its ledger one call at a time, so a cold
+    // history read must not hold back a balance that is already here.
+    const [walletResult, historyResult] = await Promise.allSettled([
+      ledger.wallet().then((next) => {
+        if (!current() || seq <= walletAppliedSeq) return;
+        walletAppliedSeq = seq;
+        setRawWallet(next);
+        // The structured balance too, so the dashboard's fields move with a successful wallet read.
+        setBalance(next.balance);
+        setBalanceStatus('ok');
+      }),
+      ledger.history().then((next) => {
+        if (!current() || seq <= historyAppliedSeq) return;
+        historyAppliedSeq = seq;
+        setRawHistory(next);
+        setHistoryStatus('ok');
+      }),
+    ]);
+    if (!current() || (seq < walletAppliedSeq && seq < historyAppliedSeq)) return;
+    const walletFailed = walletResult.status === 'rejected' && seq > walletAppliedSeq;
+    const historyFailed = historyResult.status === 'rejected' && seq > historyAppliedSeq;
+    if (walletFailed) setBalanceStatus('failed');
+    if (historyFailed) setHistoryStatus('failed');
+    if (walletFailed) throw walletResult.reason;
+    if (historyFailed) throw historyResult.reason;
     // Only the newest read's clean answer clears the recorded failure — never an older one landing late.
     if (seq === walletIssuedSeq && readErrors.wallet !== undefined) {
       delete readErrors.wallet;
       syncDashboardError();
     }
+  }
+  /** A ledger-network read's answer: whether there is a wallet at all, and the balance it came with. */
+  function applySnapshot(next: HostingSnapshot | null): void {
+    setSnapshot(next);
+    if (next?.joined !== true) {
+      // No ledger, or a node outside its network: there is no wallet, and that is an answer.
+      setBalance(null);
+      setBalanceStatus('ok');
+      setHistoryStatus('ok');
+      return;
+    }
+    // A wallet nobody read yet, on a node that joined since: not "none yet" any more.
+    if (r.untrack(rawWallet) === null && r.untrack(balance) === null) setBalanceStatus('idle');
+    if (r.untrack(rawHistory) === null) setHistoryStatus('idle');
+    // The snapshot answers without a balance while the ledger's cell is still starting: that is no
+    // reading, so the last known balance stays and the wallet's own read says where it stands.
+    if (next.balance && (next.balance.amount !== null || r.untrack(balance) === null)) {
+      setBalance(next.balance);
+      if (next.balance.amount !== null) setBalanceStatus('ok');
+    }
+  }
+  function recordWalletError(e: unknown): void {
+    readErrors.wallet = e instanceof Error ? e.message : String(e);
+    syncDashboardError();
+  }
+  function resetWalletRetry(): void {
+    if (walletRetry !== undefined) deps.timers.clearTimeout(walletRetry);
+    walletRetry = undefined;
+    walletRetries = 0;
+  }
+  /**
+   * The wallet and its history outside `run`, for the poll and the retries. A node whose
+   * ledger-network read never answered is asked that first — without it nothing says there is a
+   * wallet to read.
+   */
+  async function refreshWallet(ledger: HostingLedgerPort, current: () => boolean): Promise<void> {
+    try {
+      if (r.untrack(snapshot) === null) {
+        const next = await ledger.snapshot();
+        if (!current()) return;
+        applySnapshot(next);
+        // The setup's join step reported the read that has now answered.
+        const { join: _answered, ...rest } = r.untrack(loadErrors);
+        setLoadErrors(rest);
+        syncDashboardError();
+      }
+      if (r.untrack(snapshot)?.joined === true) await readWallet(ledger, current);
+    } catch (e) {
+      if (!current()) return;
+      if (r.untrack(snapshot) === null) {
+        // The load that failed the same read already named it, on the join step.
+        setBalanceStatus('failed');
+        setHistoryStatus('failed');
+      } else recordWalletError(e);
+    }
+  }
+  /**
+   * Asks again soon while the open page has a wallet that never answered, rather than leaving it to
+   * the next poll. Ends once both reads answered, after {@link HOSTING_WALLET_RETRY_MS}, or with
+   * the page or the connection.
+   */
+  function retryWallet(): void {
+    const port = r.untrack(deps.port);
+    const ledger = port?.ledger;
+    const known = r.untrack(snapshot);
+    const answered =
+      known !== null && (!known.joined || (r.untrack(rawWallet) !== null && r.untrack(rawHistory) !== null));
+    if (!ledger || answered || disposed || walletRetry !== undefined) return;
+    if (!r.untrack(() => deps.live?.()) || walletRetries >= HOSTING_WALLET_RETRY_MS.length) return;
+    const conn = heldConn;
+    const current = () => !disposed && heldConn === conn && deps.port() === port;
+    walletRetry = deps.timers.setTimeout(() => {
+      walletRetry = undefined;
+      // An action in flight may be reading the wallet itself: look again after the next wait.
+      if (r.untrack(busy)) return retryWallet();
+      void refreshWallet(ledger, current).then(() => {
+        if (current()) retryWallet();
+      });
+    }, HOSTING_WALLET_RETRY_MS[walletRetries++]);
   }
   /** `HH:MM` on the device's clock, or `` without one. */
   function clockTime(): string {
@@ -862,6 +971,8 @@ export function createHosting(deps: HostingDeps): HostingMembers {
     recheckInBackground();
   });
   async function load(): Promise<void> {
+    // A fresh look at the page: an unanswered wallet gets its quick retries again.
+    resetWalletRetry();
     await run('Reading this node…', async (port, current) => {
       // Independent reads: an unjoined wallet must not hide host rates or the signup form.
       const account = session;
@@ -881,8 +992,10 @@ export function createHosting(deps: HostingDeps): HostingMembers {
       ]);
       if (!current()) return;
       if (answers[0].status === 'fulfilled') {
-        setSnapshot(answers[0].value);
-        setBalance(answers[0].value?.balance ?? null);
+        applySnapshot(answers[0].value);
+      } else if (r.untrack(snapshot) === null) {
+        setBalanceStatus('failed');
+        setHistoryStatus('failed');
       }
       if (answers[1].status === 'fulfilled') {
         setFree(answers[1].value);
@@ -935,6 +1048,7 @@ export function createHosting(deps: HostingDeps): HostingMembers {
       setErrorStep(null);
       setProgress('');
     });
+    retryWallet();
   }
   async function authenticate(kind: 'signup' | 'login', rawEmail: string, accepted = false): Promise<void> {
     await run(kind === 'signup' ? 'Creating index account…' : 'Signing in…', async (_, current) => {
@@ -1096,12 +1210,7 @@ export function createHosting(deps: HostingDeps): HostingMembers {
           if (current()) failUsersRead(seq, e, true);
         });
       const ledger = port.ledger;
-      if (ledger && r.untrack(snapshot)?.joined === true)
-        void readWallet(ledger, current).catch((e: unknown) => {
-          if (!current()) return;
-          readErrors.wallet = e instanceof Error ? e.message : String(e);
-          syncDashboardError();
-        });
+      if (ledger) void refreshWallet(ledger, current);
     }, HOSTING_POLL_MS);
     r.onCleanup(() => deps.timers.clearInterval(id));
   });
@@ -1390,16 +1499,14 @@ export function createHosting(deps: HostingDeps): HostingMembers {
         await ledger.join(provision, confirmation === 'REPLACE');
         if (!current()) return unconfirmed();
         const next = await ledger.snapshot();
+        // A still-installing node may have no wallet to read yet: the card says so and it is asked again.
         if (current()) {
-          setSnapshot(next);
-          setBalance(next.balance);
-        }
-        // A still-installing node may have no wallet to read yet; the card keeps what it had.
-        if (current()) {
+          applySnapshot(next);
           try {
             await readWallet(ledger, current);
           } catch {
-            // The wallet card answers on the next load.
+            resetWalletRetry();
+            retryWallet();
           }
         }
         if (!current()) return unconfirmed();
@@ -1456,10 +1563,7 @@ export function createHosting(deps: HostingDeps): HostingMembers {
         try {
           await readWallet(ledgerOf(port), current);
         } catch (e) {
-          if (current()) {
-            readErrors.wallet = e instanceof Error ? e.message : String(e);
-            syncDashboardError();
-          }
+          if (current()) recordWalletError(e);
           throw e;
         }
         if (current()) setProgress('Wallet refreshed.');
@@ -1481,6 +1585,7 @@ export function createHosting(deps: HostingDeps): HostingMembers {
         reachable: reachabilityOutcome() !== 'failure',
         earnings: page ? earnings() : null,
         balance: balance(),
+        balanceStatus: balanceStatus(),
         unit: unit(),
         // Without a clock nobody counts as online; every real platform has one.
         now: clock(),
@@ -1492,7 +1597,16 @@ export function createHosting(deps: HostingDeps): HostingMembers {
     hostingUsersRead: usersRead,
     hostingUserRows: userRows,
     hostingUsersSummary: r.memo(() => hostingUsersSummary(userRows())),
-    hostingWalletView: r.memo(() => hostingWalletView(rawWallet(), rawHistory(), users(), unit())),
+    // The balance is the newest one known, which the node's snapshot can answer before the wallet does.
+    hostingWalletView: r.memo(() =>
+      hostingWalletView(
+        { agentKey: rawWallet()?.agentKey ?? snapshot()?.agentKey ?? null, balance: balance() },
+        rawHistory(),
+        users(),
+        unit(),
+        { balance: balanceStatus(), history: historyStatus() },
+      ),
+    ),
     hostingSetUserFreeAccess: (did, on) =>
       run(on ? 'Giving free access…' : 'Ending free access…', async (port, current) => {
         if (!did) throw new Error('Choose a hosted user.');

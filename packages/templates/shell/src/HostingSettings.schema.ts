@@ -79,6 +79,30 @@ export const listRow = (children: SchemaNode[]): SchemaNode => ({
   props: { gap: 'peers', ay: 'center', ax: 'between', wrap: true, p: '300', r: '300', border: '1px solid border' },
   children,
 });
+/** A line that says something is still being read, with the design system's spinner beside it. */
+export const waiting = (text: string): SchemaNode => ({
+  type: 'Row',
+  props: { gap: 'related', ay: 'center' },
+  children: [{ type: 'we-animated-icon', props: { name: 'spinner', size: 'xs' } }, hint(text)],
+});
+/**
+ * The node's balance wherever a page shows it: `shown` once one is known, and before that whether it
+ * is still being read, could not be read, or was read and is not there. `view` is the member holding
+ * `balance` and `balanceStatus`.
+ */
+export const balanceReading = (
+  view: 'hostingWalletView' | 'hostingDashboard',
+  shown: SchemaNode,
+  none: SchemaNode,
+): SchemaNode[] => {
+  const at = `weApp.runtime.${view}`;
+  return [
+    when(`${at}.balance`, shown),
+    when(`!${at}.balance && ${at}.balanceStatus == 'idle'`, waiting('Loading balance…')),
+    when(`!${at}.balance && ${at}.balanceStatus == 'failed'`, waiting('Could not read the balance yet. Trying again…')),
+    when(`!${at}.balance && ${at}.balanceStatus == 'ok'`, none),
+  ];
+};
 export function button(
   label: string | ExpressionToken,
   action: string,
@@ -1060,15 +1084,19 @@ const historyRow: SchemaNode = stack(
 const walletBody: SchemaNode = card(
   'Wallet',
   [
-    {
-      type: 'we-text',
-      props: { variant: 'heading-lg', tag: 'p' },
-      children: [
-        {
-          $: "weApp.runtime.hostingWalletView.balance ? weApp.runtime.hostingWalletView.balance : 'No balance yet'",
-        },
-      ],
-    },
+    ...balanceReading(
+      'hostingWalletView',
+      {
+        type: 'we-text',
+        props: { variant: 'heading-lg', tag: 'p' },
+        children: [value('hostingWalletView.balance')],
+      },
+      { type: 'we-text', props: { variant: 'heading-lg', tag: 'p' }, children: ['No balance yet'] },
+    ),
+    when(
+      "weApp.runtime.hostingWalletView.balance && weApp.runtime.hostingWalletView.balanceStatus == 'failed'",
+      hint('This is the last known balance. The latest read failed; it is tried again.'),
+    ),
     when('weApp.runtime.hostingWalletView.proposed', body(value('hostingWalletView.proposed'))),
     when('weApp.runtime.hostingWalletView.feesOwed', body(value('hostingWalletView.feesOwed'))),
     // Totals over the loaded history page only — before a page is read they are not zero.
@@ -1078,7 +1106,18 @@ const walletBody: SchemaNode = card(
         $: '`In: ${weApp.runtime.hostingWalletView.incoming.total} (${weApp.runtime.hostingWalletView.incoming.count}) · Out: ${weApp.runtime.hostingWalletView.outgoing.total} (${weApp.runtime.hostingWalletView.outgoing.count})`',
       }),
     ),
-    hint(value('hostingWalletView.scope')),
+    when(
+      "weApp.runtime.hostingWalletView.historyRead || weApp.runtime.hostingWalletView.historyStatus == 'ok'",
+      hint(value('hostingWalletView.scope')),
+    ),
+    when(
+      "!weApp.runtime.hostingWalletView.historyRead && weApp.runtime.hostingWalletView.historyStatus == 'idle'",
+      waiting('Loading history…'),
+    ),
+    when(
+      "!weApp.runtime.hostingWalletView.historyRead && weApp.runtime.hostingWalletView.historyStatus == 'failed'",
+      waiting('Could not read the wallet history yet. Trying again…'),
+    ),
     hint('Incoming payments may include gifts or refunds. This is not a lifetime hosting-earnings statement.'),
     when(
       'weApp.runtime.hostingWalletView.address',
@@ -1096,6 +1135,7 @@ const walletBody: SchemaNode = card(
         'weApp.runtime.hostingWalletView.historyRead && !count(weApp.runtime.hostingWalletView.entries)',
         hint('No transactions on the loaded page.'),
       ),
+      when('!weApp.runtime.hostingWalletView.historyRead', hint('No history is loaded yet.')),
       {
         type: '$each',
         props: { items: value('hostingWalletView.entries'), as: 'entry' },

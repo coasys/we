@@ -18,6 +18,7 @@ import { HOST_MODES } from '@we/template-kit';
 
 import { hint, stack, when } from './HostingReachability.schema';
 import {
+  balanceReading,
   button,
   card,
   field,
@@ -35,23 +36,20 @@ import {
 
 const go = (path: string) => ({ $invoke: 'navigation.navigate', args: [path] });
 
+/** A dashboard number's box: what it counts, over what it says. */
+const statCard = (label: string, children: SchemaNode[]): SchemaNode => ({
+  type: 'Card',
+  props: { bg: 'surface', flex: '1', minWidth: '160px' },
+  children: [stack([hint(label), ...children], '100')],
+});
+const statValue = (value: SchemaNode['children']): SchemaNode => ({
+  type: 'we-text',
+  props: { variant: 'heading-md' },
+  children: value ?? [],
+});
 /** One number on the dashboard: what it counts, the number, and an optional line under it. */
-function stat(label: string, value: SchemaNode['children'], note?: SchemaNode): SchemaNode {
-  return {
-    type: 'Card',
-    props: { bg: 'surface', flex: '1', minWidth: '160px' },
-    children: [
-      stack(
-        [
-          hint(label),
-          { type: 'we-text', props: { variant: 'heading-md' }, children: value ?? [] },
-          ...(note ? [note] : []),
-        ],
-        '100',
-      ),
-    ],
-  };
-}
+const stat = (label: string, value: SchemaNode['children'], note?: SchemaNode): SchemaNode =>
+  statCard(label, [statValue(value), ...(note ? [note] : [])]);
 
 const dash = (path: string) => `weApp.runtime.hostingDashboard.${path}`;
 
@@ -133,9 +131,11 @@ const modeCard: SchemaNode = {
           hint({
             $: "count(weApp.runtime.hostingRates.rows) ? (count(weApp.runtime.hostingRates.rows) + ' operations priced in ' + (weApp.runtime.hostingLedger.unit ?? 'HoloFuel') + (weApp.runtime.hostingRates.unsaved ? ' · some prices not saved yet' : '')) : 'No prices set yet'",
           }),
-          hint({
-            $: "weApp.runtime.hostingDashboard.balance ? 'Balance: ' + weApp.runtime.hostingDashboard.balance : 'Balance not read yet'",
-          }),
+          ...balanceReading(
+            'hostingDashboard',
+            hint({ $: "'Balance: ' + weApp.runtime.hostingDashboard.balance" }),
+            hint('No balance yet'),
+          ),
         ]),
       },
     },
@@ -159,7 +159,13 @@ const dashboardPage: SchemaNode = stack(
           `!weApp.runtime.hostFree && ${dash('earned')}`,
           stat('Earned', [{ $: dash('earned') }], hint({ $: `'Loaded wallet page only. ' + ${dash('earnedScope')}` })),
         ),
-        when(`!weApp.runtime.hostFree && ${dash('balance')}`, stat('Wallet', [{ $: dash('balance') }])),
+        when(
+          '!weApp.runtime.hostFree',
+          statCard(
+            'Wallet',
+            balanceReading('hostingDashboard', statValue([{ $: dash('balance') }]), statValue(['No balance yet'])),
+          ),
+        ),
       ],
     },
     card('Online now', [
@@ -284,9 +290,10 @@ const manualPayoutCard: SchemaNode = card(
         },
       }),
     ]),
-    when(
-      '!weApp.runtime.hostingDashboard.balance',
-      hint('The wallet balance is not known yet, so there is nothing to send.'),
+    ...balanceReading(
+      'hostingDashboard',
+      hint({ $: "'Balance: ' + weApp.runtime.hostingDashboard.balance" }),
+      hint('The wallet has no balance yet, so there is nothing to send.'),
     ),
     // The shortcut fills the whole balance only in the ledger's unit: another unit's balance is
     // shown (in `balance`) but is not the amount — an amount typed by hand is always the ledger's.
