@@ -49,47 +49,64 @@ const text = (children: SchemaNode['children'], props: Record<string, SchemaProp
   children,
 });
 
-/** One of the three ways in. */
-const door = (key: string, icon: string, title: string, sub: string, also: SchemaProp[] = []): SchemaNode =>
-  pressCard(
-    `local.addViewDoor == '${key}'`,
+/**
+ * One of the three ways in: its glyph on a soft tile, its name and a line on what it does. The one
+ * chosen is lifted (the raised surface and the strong border) rather than lit: the lit card is the
+ * library's, the view picked.
+ */
+const door = (key: string, icon: string, title: string, sub: string, also: SchemaProp[] = []): SchemaNode => {
+  const on = `local.addViewDoor == '${key}'`;
+  return pressCard(
+    on,
     [{ $setLocal: 'addViewDoor', value: key }, ...also],
     [
       {
         type: 'Row',
-        props: { gap: 'peers', ay: 'start', p: '300' },
+        props: {
+          /* pinned: no family: the mock's sheet measure */ gap: '300',
+          ay: 'center',
+          /* pinned: no family: the mock's sheet measure */ py: '300',
+          px: '350',
+        },
         children: [
           {
             type: 'Column',
             props: {
               width: '2.25rem',
               height: '2.25rem',
-              r: 'tile',
+              r: '450',
               ax: 'center',
               ay: 'center',
               bg: 'accent-soft',
               color: 'accent-text',
               flexShrink: '0',
             },
-            children: [{ type: 'we-icon', props: { name: icon } }],
+            children: [{ type: 'we-icon', props: { name: icon, size: '450' } }],
           },
           {
             type: 'Column',
             props: { gap: '0', minWidth: '0' },
             children: [
-              text([title], { fontWeight: 'medium' }),
-              text([sub], { variant: 'footnote', color: 'text-muted' }),
+              text([title], { variant: 'title', fontSize: '200' }),
+              text([sub], { fontSize: '100', color: 'text-faint' }),
             ],
           },
         ],
       },
     ],
+    {
+      bg: { $: `(${on}) ? 'surface-raised' : 'surface'` },
+      border: { $: `(${on}) ? '1px solid border-strong' : '1px solid border'` },
+      shadow: 'none',
+      hoverProps: { borderColor: 'border-strong' },
+    },
   );
+};
 
 /** A chip of the library's filter. */
 const chip = (label: string, on: string, onClick: SchemaProp): SchemaNode => ({
   type: 'we-button',
-  props: { size: 'sm', r: 'pill', variant: { $: `(${on}) ? 'solid' : 'outline'` }, onClick },
+  props: { size: 'sm', r: 'pill', variant: 'outline', height: 'var(--we-size-650)', pressed: { $: on }, onClick },
   children: [label],
 });
 
@@ -100,22 +117,25 @@ const viewCard: SchemaNode = pressCard(
   [
     {
       type: 'Column',
-      props: { height: '88px', m: '200', r: 'tile', bg: 'sunken', ax: 'center', ay: 'center', color: 'text-muted' },
+      props: {
+        height: '92px',
+        mb: '150',
+        r: '450',
+        bg: 'surface-sunken',
+        ax: 'center',
+        ay: 'center',
+        color: 'text-muted',
+      },
       children: [{ type: 'we-icon', props: { name: { $: "view.icon ? view.icon : 'squares-four'" }, size: '700' } }],
     },
-    {
-      type: 'Column',
-      props: { gap: '0', px: 'item', pb: 'bar', minWidth: '0' },
-      children: [
-        text([{ $: 'view.name' }], { fontWeight: 'medium', truncate: true }),
-        text([{ $: "view.slotLabel + (view.fromSpace ? ' · this space' : '')" }], {
-          variant: 'footnote',
-          color: 'text-muted',
-          truncate: true,
-        }),
-      ],
-    },
+    text([{ $: 'view.name' }], { variant: 'title', fontSize: '200', truncate: true }),
+    text([{ $: "view.slotLabel + (view.fromSpace ? ' · this space' : '')" }], {
+      fontSize: '100',
+      color: 'text-faint',
+      truncate: true,
+    }),
   ],
+  { p: '200', /* pinned: no family: the mock's sheet measure */ gap: '50', r: '550' },
 );
 
 /** The line the Describe door is: what to build, sent to the assistant to read and send. */
@@ -129,9 +149,17 @@ function describeLine(opts: AddViewSheetOptions): SchemaNode {
   ];
   return {
     type: 'Row',
-    props: { gap: 'peers', ay: 'center', px: 'item', r: 'control', border: '1px solid border', bg: 'surface' },
+    props: {
+      /* pinned: no family: the mock's sheet measure */ gap: '200',
+      ay: 'center',
+      height: 'var(--we-size-1100)',
+      px: '250',
+      r: 'input',
+      border: '1px solid border',
+      bg: 'surface-sunken',
+    },
     children: [
-      { type: 'we-icon', props: { name: 'sparkle', color: 'accent-text' } },
+      { type: 'we-icon', props: { name: 'sparkle', size: '400', color: 'accent-text' } },
       {
         type: 'we-input',
         props: {
@@ -139,6 +167,7 @@ function describeLine(opts: AddViewSheetOptions): SchemaNode {
           bg: 'transparent',
           border: 'none',
           px: '0',
+          color: 'text-muted',
           value: { $: 'local.addViewWords' },
           placeholder: 'A board of decisions by the call they came from…',
           onInput: { $setLocal: 'addViewWords', value: { $: 'event.detail' } },
@@ -148,7 +177,7 @@ function describeLine(opts: AddViewSheetOptions): SchemaNode {
           },
         },
       },
-      text(['Enter'], { variant: 'footnote', color: 'text-faint', px: '150', r: '200', border: '1px solid border' }),
+      text(['Enter'], { fontSize: '50', color: 'text-faint', px: '100', r: '250', border: '1px solid border' }),
     ],
   };
 }
@@ -162,28 +191,23 @@ function toWords(to: string | { $: string }): string {
 function library(opts: AddViewSheetOptions): SchemaNode {
   return {
     type: 'Column',
-    props: { gap: 'peers', minHeight: '0' },
+    props: { /* pinned: no family: the mock's sheet measure */ gap: '400', minHeight: '0' },
     children: [
       {
         type: 'Row',
-        props: { ay: 'center', ax: 'between', gap: 'peers', wrap: true },
+        props: { ay: 'center', gap: '150', wrap: true },
         children: [
-          text(['From the library · fits what this space holds'], {
-            variant: 'footnote',
-            color: 'text-faint',
-            textTransform: 'uppercase',
-            letterSpacing: 'wide',
-          }),
+          text(['From the library · fits what this space holds'], { variant: 'overline', flex: '1' }),
           {
             type: 'Row',
-            props: { gap: 'tight' },
+            props: { gap: '150' },
             children: [
               chip('Suggested', '!local.addViewMine', { $setLocal: 'addViewMine', value: false }),
-              chip('Mine', 'local.addViewMine', { $setLocal: 'addViewMine', value: true }),
               chip('All views', 'false', [
                 { $setLocal: opts.open, value: false },
                 { $invoke: 'navigation.navigate', args: ['~/examples', { query: { show: opts.library ?? 'views' } }] },
               ]),
+              chip('Mine', 'local.addViewMine', { $setLocal: 'addViewMine', value: true }),
             ],
           },
         ],
@@ -194,7 +218,13 @@ function library(opts: AddViewSheetOptions): SchemaNode {
           condition: { $: `count(${SHOWN})` },
           then: {
             type: 'Grid',
-            props: { minChildWidth: '180px', gap: 'peers', maxHeight: '46vh', overflowY: 'auto', p: '50' },
+            props: {
+              columns: 3,
+              /* pinned: no family: the mock's sheet measure */ gap: '300',
+              maxHeight: '46vh',
+              overflowY: 'auto',
+              p: '50',
+            },
             children: [{ type: '$each', props: { items: { $: SHOWN }, as: 'view', key: 'row' }, children: [viewCard] }],
           },
           else: text(
@@ -257,32 +287,39 @@ export function addViewSheet(opts: AddViewSheetOptions): SchemaNode {
       condition: { $: `local.${opts.open}` },
       then: {
         type: 'we-modal',
-        props: { size: 'lg', close },
+        // The mock's 860px: three doors and three views to a row.
+        // Flush: the library scrolls itself, and the sheet's own scroller would take its gutter off the rows.
+        props: { size: 'lg', maxWidth: 'min(860px, calc(100dvw - 2rem))', flush: true, close },
         $localState: {
           addViewDoor: { type: 'string', initial: 'library' },
           addViewWords: { type: 'string', initial: '' },
           addViewMine: { type: 'boolean', initial: false },
-          addViewPicked: { type: 'string', initial: '' },
+          // The first that fits, so Preview and Add have something to act on from the start.
+          addViewPicked: { type: 'string', initial: { $: `first(${OPTIONS}).row ?? ''` } },
         },
         children: [
           {
             type: 'Column',
-            props: { gap: 'group', minWidth: '0' },
+            props: { /* pinned: no family: the mock's sheet measure */ gap: '400', minWidth: '0' },
             children: [
               {
                 type: 'Row',
-                props: { gap: 'related', ay: 'baseline', wrap: true },
+                // As tall as the sheet's close, which sits at its end.
+                props: { gap: '250', ay: 'baseline', wrap: true, pb: '150' },
                 children: [
-                  text(['Add a view'], { variant: 'heading-sm' }),
-                  text([{ $: `'to ' + (${to})` }], { color: 'text-muted' }),
+                  text(['Add a view'], { variant: 'heading', fontSize: '500' }),
+                  text([{ $: `'to ' + (${to}) + ' in ' + spaceSettings.currentSpace.name` }], {
+                    fontSize: '150',
+                    color: 'text-muted',
+                  }),
                 ],
               },
               {
                 type: 'Grid',
-                props: { minChildWidth: '200px', gap: 'peers' },
+                props: { columns: 3, gap: '250' },
                 children: [
                   door('describe', 'sparkle', 'Describe it', 'The assistant builds it here, with an Undo'),
-                  door('library', 'books', 'From the library', 'Views other spaces and apps use'),
+                  door('library', 'book-open', 'From the library', 'Views other spaces and apps use'),
                   door('blank', 'note-pencil', 'Start blank', 'Open the editor on an empty page'),
                 ],
               },
@@ -297,21 +334,39 @@ export function addViewSheet(opts: AddViewSheetOptions): SchemaNode {
               },
               {
                 type: 'Row',
-                props: { gap: 'peers', ay: 'center', pt: 'bar', borderTop: '1px solid border', wrap: true },
+                props: {
+                  /* pinned: no family: the mock's sheet measure */ gap: '200',
+                  ay: 'center',
+                  pt: '350',
+                  borderTop: '1px solid border',
+                  wrap: true,
+                },
                 children: [
-                  text(
-                    [
-                      {
-                        $: `${PICKED} ? ${PICKED_OPTION}.name + ' · ' + (${PICKED} in ${PLACED} ? 'already in the list; Add moves it to the end' : 'for ' + ${PICKED_OPTION}.slotLabel) : 'Pick a view, or describe one'`,
-                      },
+                  {
+                    type: 'Row',
+                    props: {
+                      /* pinned: no family: the mock's sheet measure */ gap: '100',
+                      ay: 'center',
+                      flex: '1',
+                      minWidth: '0',
+                      color: 'text-faint',
+                    },
+                    children: [
+                      { type: 'we-icon', props: { name: 'eye', size: '375' } },
+                      text(
+                        [
+                          {
+                            $: `${PICKED} ? ${PICKED_OPTION}.name + ' · ' + (${PICKED} in ${PLACED} ? 'already in the list; Add moves it to the end' : 'for ' + ${PICKED_OPTION}.slotLabel) : 'Pick a view, or describe one'`,
+                          },
+                        ],
+                        { fontSize: '100', color: 'text-faint', truncate: true },
+                      ),
                     ],
-                    { variant: 'footnote', color: 'text-muted', flex: '1', minWidth: '0', truncate: true },
-                  ),
+                  },
                   {
                     type: 'we-button',
                     props: {
                       variant: 'outline',
-                      size: 'sm',
                       disabled: { $: `!${PICKED}` },
                       // This reader's own choice for the slot, in the address: nothing changes for anybody else.
                       onClick: [
@@ -328,7 +383,6 @@ export function addViewSheet(opts: AddViewSheetOptions): SchemaNode {
                     type: 'we-button',
                     props: {
                       variant: 'solid',
-                      size: 'sm',
                       disabled: { $: `!${PICKED}` },
                       onClick: [
                         {
@@ -338,7 +392,10 @@ export function addViewSheet(opts: AddViewSheetOptions): SchemaNode {
                         close,
                       ],
                     },
-                    children: [{ type: 'we-icon', props: { name: 'plus' } }, text([{ $: `'Add to ' + (${to})` }])],
+                    children: [
+                      { type: 'we-icon', props: { name: 'plus', size: '375' } },
+                      text([{ $: `'Add to ' + (${to})` }]),
+                    ],
                   },
                 ],
               },

@@ -106,6 +106,17 @@ export const glowNextTheme: BundleTheme = {
         // The pip beside the space on screen is a 4x20 bar; the other spaces stand at full strength.
         parts: { pip: { width: '4px', height: '20px' }, place: { opacity: '1', saturation: '1' } },
       },
+      // The mock's sheets: on the page's own ground at the surface's corners, 20px by 22px in, over a
+      // darker scrim.
+      modal: {
+        fill: 'page',
+        radius: '22px',
+        padding: '20px 22px',
+        borderWidth: '1px',
+        border: 'border',
+        shadow: '0 24px 60px rgb(0 0 0 / 0.5)',
+        parts: { backdrop: { fill: 'rgb(5 6 20 / 0.55)' } },
+      },
       input: { iconSize: '400', sizes: { md: { height: '36px', padding: '0 10px' } } },
       /*
         Badges at the mock's two sizes. Extra small, 20px: a count at a row's or column's end, and the

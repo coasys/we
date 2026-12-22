@@ -253,7 +253,7 @@ export function listRow(opts: ListRowOptions): SchemaNode {
       ay: 'center',
       /* pinned: no family: a list row's inset */ px: '300',
       py: '250',
-      /* pinned: no family: a list row's height, its glyph set above its words' middle */ minHeight: '46px',
+      minHeight: 'var(--we-size-1150)',
       width: '100%',
       minWidth: '0',
       borderTop:

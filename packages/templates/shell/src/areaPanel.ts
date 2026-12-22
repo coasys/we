@@ -142,7 +142,7 @@ export function areaTile(area: PanelArea, nav: AreaNav): SchemaNode {
       transition: 'border-color 150',
     },
     children: [
-      { type: 'Column', props: { mb: '100' }, children: [areaChip(area.icon, '2rem', '400', '250')] },
+      { type: 'Column', props: { mb: '100' }, children: [areaChip(area.icon, '2rem', '400', '450')] },
       text([area.named ? { $: area.named } : area.label], { variant: 'title', fontSize: '200', truncate: true }),
       text([area.live ? { $: area.live } : area.sum], { fontSize: '100', color: 'text-faint', truncate: true }),
     ],
