@@ -1252,5 +1252,142 @@
       ],
       "next": []
     }
+  },
+  {
+    "name": "flowShape: a main path, forks with their names, and a state any step reaches",
+    "fn": "flowShape",
+    "input": {
+      "definition": {
+        "name": "Repairs",
+        "entities": ["TaskBlock"],
+        "states": [
+          {
+            "name": "Reported"
+          },
+          {
+            "name": "Quoted"
+          },
+          {
+            "name": "Approved"
+          },
+          {
+            "name": "Fixed"
+          },
+          {
+            "name": "Declined"
+          },
+          {
+            "name": "Blocked"
+          }
+        ],
+        "transitions": [
+          {
+            "from": "Reported",
+            "to": "Quoted"
+          },
+          {
+            "from": "Quoted",
+            "to": "Approved",
+            "name": "2 quotes"
+          },
+          {
+            "from": "Approved",
+            "to": "Fixed"
+          },
+          {
+            "from": "Quoted",
+            "to": "Declined",
+            "name": "turned down"
+          },
+          {
+            "from": "Quoted",
+            "to": "Reported",
+            "name": "needs another quote"
+          },
+          {
+            "from": "Reported",
+            "to": "Blocked"
+          },
+          {
+            "from": "Quoted",
+            "to": "Blocked"
+          },
+          {
+            "from": "Approved",
+            "to": "Blocked"
+          }
+        ]
+      }
+    },
+    "output": {
+      "rule": "next",
+      "main": ["Reported", "Quoted", "Approved", "Fixed"],
+      "forks": {
+        "Quoted": [
+          {
+            "to": "Declined",
+            "name": "turned down"
+          },
+          {
+            "to": "Reported",
+            "name": "needs another quote"
+          }
+        ]
+      },
+      "side": ["Blocked"]
+    }
+  },
+  {
+    "name": "flowShape: every step reaches every other, so nothing forks",
+    "fn": "flowShape",
+    "input": {
+      "definition": {
+        "name": "Chores",
+        "entities": ["TaskBlock"],
+        "states": [
+          {
+            "name": "To do"
+          },
+          {
+            "name": "Doing"
+          },
+          {
+            "name": "Done"
+          }
+        ],
+        "transitions": [
+          {
+            "from": "To do",
+            "to": "Doing"
+          },
+          {
+            "from": "To do",
+            "to": "Done"
+          },
+          {
+            "from": "Doing",
+            "to": "To do"
+          },
+          {
+            "from": "Doing",
+            "to": "Done"
+          },
+          {
+            "from": "Done",
+            "to": "To do"
+          },
+          {
+            "from": "Done",
+            "to": "Doing"
+          }
+        ]
+      }
+    },
+    "output": {
+      "rule": "any",
+      "main": ["To do", "Doing", "Done"],
+      "forks": {},
+      "side": []
+    }
   }
 ]

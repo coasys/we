@@ -512,7 +512,7 @@ const zTouchToken = z.object({ $touch: z.string().min(1) }).strict();
 const zResetLocalToken = z.object({ $resetLocal: z.string().min(1) }).strict();
 const zToggleLocalToken = z.object({ $toggleLocal: z.string().min(1) }).strict();
 const zToggleLocalInToken = z.object({ $toggleLocalIn: z.string().min(1), value: z.unknown() }).strict();
-const zCallLocalToken = z.object({ $callLocal: z.string().min(1) }).strict();
+const zCallLocalToken = z.object({ $callLocal: z.string().min(1), args: z.array(z.unknown()).optional() }).strict();
 
 // --- Validation rule Zod schemas ---
 const zRequiredRule = z.object({ rule: z.literal('required'), message: z.string().optional() }).strict();

@@ -952,7 +952,11 @@ export type ResetLocalToken = { $resetLocal: '$scope' | (string & {}) };
 export type ToggleLocalToken = { $toggleLocal: string };
 /** Add/remove one value in an array-typed field — per-row state whose rows come from data. */
 export type ToggleLocalInToken = { $toggleLocalIn: string; value: unknown };
-export type CallLocalToken = { $callLocal: string };
+export type CallLocalToken = {
+  $callLocal: string;
+  /** What to call it with, each evaluated as the handler fires; absent, the handler's own arguments. */
+  args?: SchemaProp[];
+};
 
 /** Descriptor returned by the shared resolver — pure data, no framework effects */
 export type QueryDescriptor = {

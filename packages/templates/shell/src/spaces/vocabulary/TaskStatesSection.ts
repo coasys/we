@@ -481,19 +481,33 @@ const stateRow: SchemaNode = {
   ],
 };
 
-export const taskStatesSection: SchemaNode = sectionCard({
-  title: SOCIAL_DNA_LABELS.states,
-  description:
-    'The stages work moves through here — "To do", "Blocked", "Shipped". Each becomes a column on the tasks board, and each says what it counts as so the rest of the app can still tell finished work from outstanding. A state can also ask for agreement, or for something to be there first: then a card dragged into it waits until enough people have approved, or is refused until it is.',
-  aside: adminOnly({
-    type: 'we-button',
-    props: { variant: 'soft', size: 'sm', onClick: { $setLocal: 'createTaskStateOpen', value: true } },
-    children: [
-      { type: 'we-icon', props: { name: 'plus' } },
-      { type: 'we-text', children: ['Add State'] },
-    ],
+/**
+ * The forms the list opens: a new state, one state's edit, and what it asks for first. Mount them
+ * once beside anything that opens them (`createTaskStateOpen`, `editTaskStateSlug`).
+ */
+export const taskStateModals: SchemaNode[] = [
+  createModal,
+  // One modal for the whole list, opened by whichever row's pencil was pressed — see `editModal`.
+  editModal,
+  evidenceModal({
+    open: { $: 'local.evidenceTaskStateSlug' },
+    close: { $setLocal: 'evidenceTaskStateSlug', value: '' },
+    // Into the edit form's list, which Save writes — not straight onto the state.
+    submit: () => ({
+      $setLocal: 'editTaskStateEvidence',
+      value: {
+        $: 'distinct(local.editTaskStateEvidence, [{ entity: local.evidenceEntity, via: local.evidenceVia, min: local.evidenceMin }])',
+      },
+    }),
   }),
-  children: [
+];
+
+/**
+ * The space's task states, to add, edit, order and withdraw: `withModals` false where they are
+ * mounted already, and `plain` for the list alone, inside a box that already says what they are.
+ */
+export const taskStatesEditor = (withModals = true, plain = false): SchemaNode => {
+  const children: SchemaNode[] = [
     {
       /*
         How a card may move between these states, in this order — the one setting about the states as
@@ -560,19 +574,24 @@ export const taskStatesSection: SchemaNode = sectionCard({
         },
       ],
     },
-    createModal,
-    // One modal for the whole list, opened by whichever row's pencil was pressed — see `editModal`.
-    editModal,
-    evidenceModal({
-      open: { $: 'local.evidenceTaskStateSlug' },
-      close: { $setLocal: 'evidenceTaskStateSlug', value: '' },
-      // Into the edit form's list, which Save writes — not straight onto the state.
-      submit: () => ({
-        $setLocal: 'editTaskStateEvidence',
-        value: {
-          $: 'distinct(local.editTaskStateEvidence, [{ entity: local.evidenceEntity, via: local.evidenceVia, min: local.evidenceMin }])',
-        },
-      }),
-    }),
-  ],
-});
+    ...(withModals ? taskStateModals : []),
+  ];
+  return plain
+    ? { type: 'Column', props: { gap: 'peers', width: '100%', minWidth: '0' }, children }
+    : sectionCard({
+        title: SOCIAL_DNA_LABELS.states,
+        description:
+          'The stages work moves through here — "To do", "Blocked", "Shipped". Each becomes a column on the tasks board, and each says what it counts as so the rest of the app can still tell finished work from outstanding. A state can also ask for agreement, or for something to be there first: then a card dragged into it waits until enough people have approved, or is refused until it is.',
+        aside: adminOnly({
+          type: 'we-button',
+          props: { variant: 'soft', size: 'sm', onClick: { $setLocal: 'createTaskStateOpen', value: true } },
+          children: [
+            { type: 'we-icon', props: { name: 'plus' } },
+            { type: 'we-text', children: ['Add State'] },
+          ],
+        }),
+        children,
+      });
+};
+
+export const taskStatesSection: SchemaNode = taskStatesEditor();
