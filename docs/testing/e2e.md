@@ -115,25 +115,40 @@ it measures and how it reads the numbers.
 plain ES modules with hand-written types and no build step. Import a piece from its own entry
 (`@we/e2e/executor`) or import everything from `@we/e2e`.
 
-| Entry       | Exports                                                                                                                                                                           |
-| ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `env`       | `ROOT`; `executorBinary()`: the binary `scripts/ad4m-executor.mjs --path` chooses; `chromePath(env?)` and `chromeCandidates()`                                                    |
-| `executor`  | `startExecutor(options?)`, `signUp(executor, email, password?)`, `registerLlm(admin, server)`, `registerTranscriber(admin, server)`, `freePort()`, `DATA_PREFIX`                  |
-| `app`       | `serveDist(dir, { seed?, host? })`: a built app served with the production CSP header; `productionCsp()`, `currentSeed()`                                                         |
-| `browser`   | `launchBrowser({ fakeAudio?, headless? })`, `device(browser, executor, account, { name?, viewport? })`: a signed-in browser context; `openConnections`, `sentTracks`, `videoFlow` |
-| `waits`     | `until(read, accept, { timeout?, interval?, what? })`, `within(promise, ms, what?)`, `sleep(ms)`                                                                                  |
-| `artifacts` | `artifactsDir({ dir?, prefix? })`, `captureFailure({ dir, name, pages, executor? })`, `capturing(capture, fn)`, `saveArtifact`, `slug`                                            |
-| `fake-ai`   | `fakeAiAdmin({ unlisted? })`: a stand-in for an admin client's `ai` calls that refuses them as the executor does, for unit tests of model setup                                   |
-| `mcp`       | `mcpSession(url, token)`: an MCP client session with `tools()` and `call(name, args)`                                                                                             |
+| Entry            | Exports                                                                                                                                                                           |
+| ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `env`            | `ROOT`; `executorBinary()`: the binary `scripts/ad4m-executor.mjs --path` chooses; `chromePath(env?)` and `chromeCandidates()`                                                    |
+| `executor`       | `startExecutor(options?)`, `registerLlm(admin, server)`, `registerTranscriber(admin, server)`, `freePort()`, `DATA_PREFIX`                                                        |
+| `tenants`        | `mintTenant(executor, label)`: a tenant that joins a multi-user executor with a key and is signed in                                                                              |
+| `identity-tools` | `identityProgram(name)`, `startIdentityStore(port)`, `Holder`: ad4m's `identity-store` and test holder, which `mintTenant` stands on                                              |
+| `app`            | `serveDist(dir, { seed?, host? })`: a built app served with the production CSP header; `productionCsp()`, `currentSeed()`                                                         |
+| `browser`        | `launchBrowser({ fakeAudio?, headless? })`, `device(browser, executor, account, { name?, viewport? })`: a signed-in browser context; `openConnections`, `sentTracks`, `videoFlow` |
+| `waits`          | `until(read, accept, { timeout?, interval?, what? })`, `within(promise, ms, what?)`, `sleep(ms)`                                                                                  |
+| `artifacts`      | `artifactsDir({ dir?, prefix? })`, `captureFailure({ dir, name, pages, executor? })`, `capturing(capture, fn)`, `saveArtifact`, `slug`                                            |
+| `fake-ai`        | `fakeAiAdmin({ unlisted? })`: a stand-in for an admin client's `ai` calls that refuses them as the executor does, for unit tests of model setup                                   |
+| `mcp`            | `mcpSession(url, token)`: an MCP client session with `tools()` and `call(name, args)`                                                                                             |
 
 `startExecutor` starts a fresh executor that is **multi-user** by default, the way a hosted node runs.
 It has fresh data in a temp directory named `we-live-web-…`, free ports, and no bootstrap, proxy or
 mDNS. It runs in ad4m's `local` universe (`init --universe local` and `run --universe local`), whose
 seed needs no bootstrap store gateway, so a test reaches no deployed universe. `mcp: true` turns on its MCP endpoint. Its `stop()` can be called more than once: it stops the
 process, writes the log to `logFile` when one is given, and removes the data. An exit guard stops an
-executor that a crashed run left behind. `signUp` creates an account on it and returns that
-account's token and DID, with no email step. This is how every live test signs in, so what passes
-also passes for a person on a hosted node.
+executor that a crashed run left behind.
+
+A host has no email and password sign-up: `user.create` and `user.login` are gone, and a tenant is a
+person's identity that joins with a key. `mintTenant(executor, label)` makes one, ported from ad4m's
+`TenantFactory`: it starts the person's own short-lived executor (one agent, no Holochain), makes the
+identity on it with ad4m's test holder, joins the host with `host.join`, signs a login with the
+person's device key (`loginWithKey`) and stops the person's executor. It returns the tenant's token,
+its DID on the host (`did`) and its identity (`didScid`). This is how every live test signs in, so what
+passes also passes for a person on a hosted node. A multi-user `startExecutor` starts an
+`identity-store` and points the host at it (`tenants: false` skips this); an executor that never
+syncs takes `holochain: false`.
+
+That needs ad4m's `identity-store` and the holder example. Set `AD4M_TARGET_DIR` to the `target/debug`
+or `target/release` folder of an ad4m build that has both, or `AD4M_IDENTITY_STORE` and `AD4M_HOLDER`
+to the programs. Nothing is built or fetched for you, and a live suite fails at start, naming the
+variable, when they are missing.
 
 `until` polls until the value is accepted, and on timeout says what it was waiting for and what it
 last saw. A wait longer than a minute prints one line each minute, so a CI no-output timeout does not
@@ -215,7 +230,7 @@ neither waits for nor writes to the keyring of whoever runs it.
   `*.live.ts` in `backend-system/ad4m/tests/live/`. It uses the account the setup provides
   (`inject('ad4mExecutor')`) and perspectives of its own.
 - **A person's path through the app** is a journey: a `*.e2e.mjs` in `apps/we-web/e2e/`, a vertical in
-  `coasys-spaces/` if it belongs to the product film. Use `startExecutor`, `signUp`, `serveDist` and
+  `coasys-spaces/` if it belongs to the product film. Use `startExecutor`, `mintTenant`, `serveDist` and
   `device` from `@we/e2e`. Select by role and accessible name. When one is missing, add a `label` to
   the product node rather than reaching for a CSS selector.
 

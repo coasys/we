@@ -17,8 +17,8 @@ import { ready } from './wasm';
  * 4. `signAdd` spends the claim; the `add` event goes to the store under the master key's request header.
  * 5. `host.joinStatus` until the host reports `active`.
  *
- * The master key is unsealed once for each step, never held across a wait. The master key itself
- * is never given to the host: a node offer carries no master key.
+ * The master key is unsealed once for each step, never held across a wait. The join does not
+ * give the host the master key: a node offer carries none.
  */
 
 /**

@@ -208,7 +208,7 @@ describe('two people messaging, and a stranger asking', () => {
   });
 
   step('Cleo, who shares no space with Ben, writes; Ben sees a request and accepts it', async () => {
-    const cleo = await h.signUp(executor, 'cleo@test.com');
+    const cleo = await h.mintTenant(executor, 'cleo');
     people.cleo = { name: 'Cleo', account: cleo, page: null };
     const ben = people.ben.account.did;
     const members = [cleo.did, ben].sort();

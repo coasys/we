@@ -1,11 +1,13 @@
-body {
-  margin: 0;
-  padding: 1.5rem;
-  font-family: system-ui, sans-serif;
-}
+/*
+  What the site adds to the identity window's look (`@coasys/identity-portal/style`, imported before
+  this file by every page): the tokens, the app's theme and the window's rules for headings,
+  buttons, fields and the QR code. Only what the window does not draw is here, from the same
+  variables.
+*/
 
 .origin {
   font-weight: 600;
+  color: var(--text);
 }
 
 .match {
@@ -25,31 +27,60 @@ body {
   background: transparent;
 }
 
-label {
-  display: block;
-  margin: 0.75rem 0;
-}
-
-label input,
-label textarea {
-  display: block;
-  margin-top: 0.25rem;
-  width: 100%;
-  max-width: 24rem;
+/* The window's fields are one line; the recovery phrase is 12 words. */
+textarea {
   box-sizing: border-box;
+  width: 100%;
+  min-height: 7rem;
   font: inherit;
+  color: var(--text);
+  background: var(--sunken);
+  border: var(--we-border-width, 1px) solid var(--border);
+  border-radius: var(--input-radius);
+  padding: 10px 14px;
 }
 
-button {
-  margin: 0.5rem 0.5rem 0.5rem 0;
+textarea:focus-visible {
+  outline: var(--we-focus-ring-width, 2px) solid var(--we-role-focus, var(--accent));
+  outline-offset: 2px;
 }
 
-.words {
-  columns: 2;
-  max-width: 20rem;
-  font-size: 1.1rem;
+/* The recovery words: a list drawn as the window draws its word grid. */
+ol.words {
+  list-style: none;
+  margin: 0;
+  padding: 0;
 }
 
-.problem {
-  font-weight: 600;
+/* A link drawn as the window's buttons. */
+a.action {
+  display: inline-flex;
+  align-items: center;
+  box-sizing: border-box;
+  min-height: var(--we-component-height-md);
+  padding: 0 var(--we-space-500);
+  border: var(--we-theme-button--outline-border-width, 1px) solid var(--we-theme-button--outline-border, var(--muted));
+  border-radius: var(--control-radius);
+  color: var(--text);
+  font-weight: var(--we-type-control-weight, var(--we-font-weight-semibold));
+  text-decoration: none;
+}
+
+a.action:hover {
+  background: var(--we-role-surface-hover);
+}
+
+a.action.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+}
+
+a.action.primary:hover {
+  background: var(--we-role-accent-hover, var(--accent));
+}
+
+a.action:focus-visible {
+  outline: var(--we-focus-ring-width, 2px) solid var(--we-role-focus, var(--accent));
+  outline-offset: 2px;
 }

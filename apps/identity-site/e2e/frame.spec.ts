@@ -3,8 +3,11 @@ import { expect, type Page, test } from '@playwright/test';
 import { APP_ORIGIN, SITE, startWorld, STRANGER_ORIGIN, type World } from './servers.ts';
 
 let world: World;
-test.beforeEach(async () => {
+test.beforeEach(async ({ context }) => {
   world = await startWorld('dist-e2e');
+  // These tests ride a desktop browser with no sealed master key: the development switch keeps
+  // `/connect` from showing the "open this on your phone" guidance a computer gets (`device.spec.ts`).
+  await context.addInitScript(() => window.localStorage.setItem('coasys-any-device', '1'));
 });
 test.afterEach(async () => {
   await world.close();

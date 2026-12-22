@@ -3,7 +3,7 @@ import { createLog, currentMaster, masterEntropyFromWords } from '@coasys/identi
 import { type MasterVault, sealMaster } from '../masterVault';
 import type { StoreClient } from '../store';
 import { ready } from '../wasm';
-import { button, field, paragraph, problem, reasonOf, show } from './form';
+import { button, field, paragraph, problem, reasonOf, row, show } from './form';
 
 export interface RestoreDeps {
   root: HTMLElement;
@@ -33,7 +33,7 @@ export async function runRestore(deps: RestoreDeps): Promise<void> {
       paragraph('Enter your 12-word recovery phrase.'),
       ...(error ? [problem(error)] : []),
       words.label,
-      button('Restore', () => void restore(words.input.value)),
+      row(button('Restore', () => void restore(words.input.value), true)),
     );
   };
 

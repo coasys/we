@@ -45,7 +45,7 @@ export class Screen {
    * for the host's address comes first; the answer is the address the person confirmed.
    */
   approve(onApprove: (host: string) => void, host?: string): void {
-    const button = node('button', 'Connect');
+    const button = node('button', 'Connect', 'primary');
     button.type = 'button';
     if (host) {
       button.addEventListener('click', () => onApprove(host), { once: true });

@@ -54,12 +54,12 @@ export async function device(browser, executor, account, { name, viewport = { wi
   const logs = [];
   const tab = async (label) => {
     const page = await context.newPage();
-    const tag = `${name ?? account.email}/${label}`;
+    const tag = `${name ?? account.label}/${label}`;
     page.on('console', (msg) => logs.push(`[${tag}] ${msg.type()}: ${msg.text()}`));
     page.on('pageerror', (err) => logs.push(`[${tag}] pageerror: ${err.message}`));
     return page;
   };
-  return { name: name ?? account.email, context, tab, logs, close: () => context.close() };
+  return { name: name ?? account.label, context, tab, logs, close: () => context.close() };
 }
 
 /** How many of a page's peer connections are not closed. */

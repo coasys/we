@@ -219,7 +219,7 @@ describe('adding a host’s device', () => {
     expect(executor.hostJoinStatus).toHaveBeenCalledWith('j1');
   });
 
-  it('never gives the master key to the host: the join call carries the offer string only', async () => {
+  it('does not give the master key to the host: the join call carries the offer string only', async () => {
     const { store } = claimingStore({ state: 'claimed', claim: {} });
     const { executor } = fakeExecutor();
     await addHostedDevice(await deps(store, executor, ops()));

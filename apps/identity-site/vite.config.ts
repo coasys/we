@@ -11,6 +11,8 @@ export default defineConfig({
   base: '/',
   plugins: [...portalPlugins(), siteOutputs(site)],
   define: {
+    // The development switch (`src/device.ts`) is compiled in only where tests need it: never in production or staging.
+    __DEV_SWITCH__: JSON.stringify(site.env === 'development' || site.env === 'e2e'),
     __ENDPOINTS__: JSON.stringify({
       store: site.store,
       storeKey: site.storeKey,

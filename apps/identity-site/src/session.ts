@@ -1,6 +1,6 @@
 import { Ad4mClient, type CapabilityInput, type SessionChallenge, type SignedKeyStatement } from '@coasys/ad4m';
 
-import type { ConnectRequest } from './protocol';
+import type { SiteRequest } from './request';
 
 /**
  * The executor calls a web sign-in makes, with no token: the person proves themself with a signed
@@ -14,7 +14,7 @@ export interface Executor {
   /** `pending`, `active`, `expired` or `failed` (`host.joinStatus`). */
   hostJoinStatus(joinHandle: string): Promise<{ state: string; reason: string | null }>;
   sessionChallenge(): Promise<SessionChallenge>;
-  loginWithKeyForWeb(proof: SignedKeyStatement, request: ConnectRequest): Promise<{ code: string }>;
+  loginWithKeyForWeb(proof: SignedKeyStatement, request: SiteRequest): Promise<{ code: string }>;
   close(): void;
 }
 

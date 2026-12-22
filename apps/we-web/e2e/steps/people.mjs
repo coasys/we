@@ -27,7 +27,7 @@ export async function useWeApp(page) {
  * can capture its tabs.
  */
 export async function openPerson({ browser, executor, appUrl, name, opened, viewport }) {
-  const account = await h.signUp(executor, `${name.toLowerCase()}@test.com`);
+  const account = await h.mintTenant(executor, name.toLowerCase());
   const device = await h.device(browser, executor, account, { name, viewport });
   opened.push(device);
   // This node carries letters; WE offers them only where told so (`directMessagesSwitchedOn`).

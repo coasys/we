@@ -13,7 +13,8 @@
     "@coasys/ad4m": "*",
     "@coasys/connect": "*",
     "@coasys/identity-portal": "workspace:*",
-    "@coasys/identity-wasm": "*"
+    "@coasys/identity-wasm": "*",
+    "qrcode-generator": "1.5.2"
   },
   "devDependencies": {
     "@playwright/test": "^1.56.0",

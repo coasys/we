@@ -1,9 +1,10 @@
 /**
- * A throwaway ad4m executor, and accounts on it.
+ * A throwaway ad4m executor, and tenants on it.
  *
  * Multi-user by default, as a hosted node runs: the main agent is made at start (it signs every
- * user's token), people sign up and log in through the client with no email step, and the admin
- * credential acts as the node's operator — the one that registers a model or grants free access.
+ * user's token), tenants join with a key (`mintTenant` in `tenants.mjs`; a host has no email and
+ * password sign-up), and the admin credential acts as the node's operator — the one that registers
+ * a model or grants free access.
  *
  * Isolated from anything else on the machine on purpose: a fresh data directory in the temp dir,
  * free ports for the API and for Holochain (whose defaults a desktop executor already running would
@@ -23,6 +24,7 @@ import { join } from 'node:path';
 import { Ad4mClient } from '@coasys/ad4m';
 
 import { executorBinary } from './env.mjs';
+import { startIdentityStore } from './identity-tools.mjs';
 import { sleep, within } from './waits.mjs';
 
 export { sleep };
@@ -64,6 +66,10 @@ export function freePort() {
  * - `multiUser` — a hosted node's mode (default). `false` runs one agent, as a desktop does.
  * - `mcp` — also serve the MCP endpoint, at the returned `mcpUrl`.
  * - `env` — added to the executor's environment.
+ * - `holochain` — run Holochain (default). `false` is for an executor that never syncs, such as the
+ *   one a minted tenant's identity is made on.
+ * - `tenants` — start an identity-store and point the executor at it, so `mintTenant` can join people
+ *   to it (default: with `multiUser`). Needs ad4m's `identity-store` (`identity-tools.mjs`).
  * - `binary` — the executor to run; default the one `scripts/ad4m-executor.mjs` chooses.
  * - `passphrase` — the main agent's.
  * - `logFile` — where its output is written when it stops; default `WE_LIVE_LOG`, else nowhere.
@@ -79,6 +85,8 @@ export async function startExecutor({
   multiUser = true,
   mcp = false,
   env = {},
+  holochain = true,
+  tenants = multiUser,
   binary = executorBinary(),
   passphrase = 'we-live',
   readyTimeout = 120_000,
@@ -94,6 +102,17 @@ export async function startExecutor({
   const [port, hcAdminPort, hcAppPort] = [await freePort(), await freePort(), await freePort()];
   const mcpPort = mcp ? await freePort() : null;
   const adminCredential = randomUUID();
+  let identityStore = null;
+  if (tenants) {
+    try {
+      identityStore = await startIdentityStore(await freePort());
+    } catch (error) {
+      rmSync(dataPath, { recursive: true, force: true });
+      rmSync(secretPath, { recursive: true, force: true });
+      throw error;
+    }
+  }
+  const tenantClients = [];
   // Kept, not printed: it is only worth reading when something went wrong, and then all of it is.
   const output = [];
 
@@ -109,6 +128,7 @@ export async function startExecutor({
   if (init.status !== 0) {
     rmSync(dataPath, { recursive: true, force: true });
     rmSync(secretPath, { recursive: true, force: true });
+    await identityStore?.stop();
     throw new Error(`ad4m-executor init failed: ${init.stderr || init.error}`);
   }
   const settings =
@@ -119,16 +139,24 @@ export async function startExecutor({
     writeFileSync(join(dir, 'settings.json'), JSON.stringify(value));
   }
 
+  // A host lets one address join ten times an hour; a suite's tenants all join from this machine.
+  const tenantEnv = identityStore ? { ...identityStore.executorEnv(), AD4M_JOINS_PER_HOUR: '100000' } : {};
+
   // prettier-ignore
   const child = spawn(binary, [
     'run', '--app-data-path', dataPath, '--universe', UNIVERSE, '--port', String(port),
     '--admin-credential', adminCredential,
     ...(multiUser ? ['--enable-multi-user', 'true'] : []),
-    '--hc-admin-port', String(hcAdminPort), '--hc-app-port', String(hcAppPort),
-    '--hc-use-bootstrap', 'false', '--hc-use-proxy', 'false', '--hc-use-local-proxy', 'false',
-    '--hc-use-mdns', 'false', '--run-dapp-server', 'false',
+    ...(holochain
+      ? [
+          '--hc-admin-port', String(hcAdminPort), '--hc-app-port', String(hcAppPort),
+          '--hc-use-bootstrap', 'false', '--hc-use-proxy', 'false', '--hc-use-local-proxy', 'false',
+          '--hc-use-mdns', 'false',
+        ]
+      : ['--run-holochain', 'false']),
+    '--run-dapp-server', 'false',
     ...(mcpPort ? ['--enable-mcp', 'true', '--mcp-port', String(mcpPort)] : []),
-  ], { stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, ...storageSecret, ...env } });
+  ], { stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, ...storageSecret, ...tenantEnv, ...env } });
   child.stdout.on('data', (chunk) => output.push(String(chunk)));
   child.stderr.on('data', (chunk) => output.push(String(chunk)));
   let exit = null;
@@ -153,6 +181,7 @@ export async function startExecutor({
       // The admin client reconnects its socket for ever once the executor has gone, which would keep
       // the test process alive after the last test.
       admin?.close?.();
+      for (const client of tenantClients) client.close?.();
       if (exit === null) {
         // It does not always honour SIGTERM, hence the escalation.
         child.kill('SIGTERM');
@@ -165,6 +194,7 @@ export async function startExecutor({
       // recreated behind it.
       rmSync(dataPath, { recursive: true, force: true });
       rmSync(secretPath, { recursive: true, force: true });
+      await identityStore?.stop();
     })());
 
   try {
@@ -189,25 +219,24 @@ export async function startExecutor({
     if (!status.isInitialized) await within(admin.agent.generate(passphrase), 120_000, 'agent.generate');
     const mcpUrl = mcpPort ? `http://127.0.0.1:${mcpPort}/mcp` : undefined;
     // `pid` lets a suite read the executor's own CPU and memory (`/proc/<pid>` on Linux).
-    return { url, adminCredential, admin, mcpUrl, multiUser, dataPath, pid: child.pid, output, log, stop };
+    return {
+      url,
+      adminCredential,
+      admin,
+      mcpUrl,
+      multiUser,
+      dataPath,
+      pid: child.pid,
+      output,
+      log,
+      stop,
+      identityStore,
+      tenantClients,
+    };
   } catch (error) {
     await stop();
     throw new Error(`${error.message}\n--- executor output ---\n${log().slice(-8_000)}`);
   }
-}
-
-/**
- * An account on a multi-user executor, signed in: what the email and password sign-in ends
- * with. No email is sent, and none is needed: the admin client grants the account free access,
- * keyed by the DID the account signs in as.
- */
-export async function signUp(executor, email, password = 'test123') {
-  await within(executor.admin.agent.createUser(email, password), 120_000, 'agent.createUser');
-  const token = await within(executor.admin.agent.loginUser(email, password), 60_000, 'agent.loginUser');
-  const client = new Ad4mClient(executor.url, token);
-  const { did } = await within(client.agent.me(), 60_000, 'agent.me');
-  await within(executor.admin.runtime.setUserFreeAccess(did, true), 60_000, 'runtime.setUserFreeAccess');
-  return { email, password, token, did, client };
 }
 
 /**

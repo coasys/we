@@ -34,12 +34,20 @@ const development = endpoints('development', STORE_KEY);
 let stagingDist = '';
 let productionDist = '';
 let developmentDist = '';
+let e2eDist = '';
 
 beforeAll(() => {
   stagingDist = build('staging');
   productionDist = build('production');
   developmentDist = build('development');
-}, 180_000);
+  e2eDist = build('e2e');
+}, 240_000);
+
+const scriptsOf = (dist: string) =>
+  filesUnder(dist)
+    .filter((f) => f.endsWith('.js'))
+    .map((f) => readFileSync(path.join(dist, f), 'utf8'))
+    .join('\n');
 
 const rules = (dist: string) => parseHeaders(readFileSync(path.join(dist, '_headers'), 'utf8'));
 const rule = (dist: string, p: string) => rules(dist).find((r) => r.path === p)!.headers;
@@ -191,6 +199,15 @@ describe('the built site', () => {
     const text = scripts.map((f) => readFileSync(path.join(stagingDist, f), 'utf8')).join('\n');
     expect(text).toContain('https://staging.coasys.app');
     expect(text).not.toMatch(/api\.coasys\.app|api-staging\.coasys\.app/);
+  });
+
+  it('has the show-everything-on-any-device switch in development and e2e builds only', () => {
+    // The switch's name (`ANY_DEVICE` in src/device.ts) is the one string every test of it uses.
+    const name = 'coasys-any-device';
+    expect(scriptsOf(developmentDist)).toContain(name);
+    expect(scriptsOf(e2eDist)).toContain(name);
+    expect(scriptsOf(stagingDist)).not.toContain(name);
+    expect(scriptsOf(productionDist)).not.toContain(name);
   });
 
   it('has the pages', () => {

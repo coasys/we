@@ -6,3 +6,6 @@ declare module 'virtual:we-identity-brand' {
   export default brand;
 }
 declare module 'virtual:we-identity-theme.css';
+
+/** Whether this build has the development switch (`src/device.ts`): development and e2e builds only. */
+declare const __DEV_SWITCH__: boolean;

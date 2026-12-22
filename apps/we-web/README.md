@@ -153,7 +153,14 @@ pnpm test:connect     # Coasys Connect, signing in to a host, with every service
 `COASYS_ENV=e2e` is that last suite's: a build for origins that exist only while it runs. It takes the two
 endpoints (`appOrigin`, `identityOrigin`) as JSON in `COASYS_E2E_ENDPOINTS`, takes
 `http` for `localhost` and `127.0.0.1` only, and lets the Content-Security-Policy allow that identity origin.
-Its screenshots land in `e2e-live/screenshots/`.
+Its screenshots land in `e2e-live/screenshots/`. The identity site only makes or restores an identity on a phone;
+the e2e build has a switch that shows those pages on any device (`/create?coasys-any-device=1`), which the suite
+uses on its desktop Chromium.
+
+The live suites make their users as a host does, by a key (`mintTenant` in `@we/e2e`): a host has no email
+and password sign-up. That needs ad4m's `identity-store` and holder program: set `AD4M_TARGET_DIR` to a
+`target/debug` or `target/release` folder of an ad4m build that has both (or `AD4M_IDENTITY_STORE` and
+`AD4M_HOLDER`).
 
 What the last four need, and how to run them with their builds, is in
 [`docs/testing/e2e.md`](../../docs/testing/e2e.md).

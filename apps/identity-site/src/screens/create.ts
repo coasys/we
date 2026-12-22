@@ -4,7 +4,7 @@ import { type MasterVault, sealMaster } from '../masterVault';
 import type { StoreClient } from '../store';
 import { type VouchClient, VouchError, vouchMessage } from '../vouch';
 import { ready } from '../wasm';
-import { button, field, paragraph, problem, reasonOf, show } from './form';
+import { button, field, paragraph, problem, reasonOf, row, show } from './form';
 
 export interface CreateDeps {
   root: HTMLElement;
@@ -57,6 +57,7 @@ export async function runCreate(deps: CreateDeps): Promise<void> {
     for (const word of words) {
       const item = document.createElement('li');
       item.textContent = word;
+      item.className = 'word';
       list.append(item);
     }
     show(
@@ -66,7 +67,7 @@ export async function runCreate(deps: CreateDeps): Promise<void> {
         'These 12 words are the only way to get your identity back. Write them on paper and keep them safe. We will not show them again.',
       ),
       list,
-      button('Continue', showConfirm),
+      row(button('Continue', () => showConfirm(), true)),
     );
   };
 
@@ -88,8 +89,7 @@ export async function runCreate(deps: CreateDeps): Promise<void> {
       paragraph('Enter these words from your recovery phrase.'),
       ...(typeof error === 'string' ? [problem(error)] : []),
       ...fields.map(({ label }) => label),
-      button('Check', check),
-      button('Show again', showWords),
+      row(button('Check', check, true), button('Show again', showWords)),
     );
   };
 
@@ -115,7 +115,7 @@ export async function runCreate(deps: CreateDeps): Promise<void> {
       paragraph('We send a code to this address to check that you are a person. It is not stored with your identity.'),
       ...(error ? [problem(error)] : []),
       email.label,
-      button('Send code', () => void send()),
+      row(button('Send code', () => void send(), true)),
     );
   };
 
@@ -146,9 +146,11 @@ export async function runCreate(deps: CreateDeps): Promise<void> {
       ...(note ? [paragraph(note)] : []),
       ...(error ? [problem(error)] : []),
       code.label,
-      button('Verify', () => void verify()),
-      button('Resend code', () => void resend()),
-      button('Change email', () => showEmail()),
+      row(
+        button('Verify', () => void verify(), true),
+        button('Resend code', () => void resend()),
+        button('Change email', () => showEmail()),
+      ),
     );
   };
 
@@ -161,7 +163,7 @@ export async function runCreate(deps: CreateDeps): Promise<void> {
         root,
         'Could not create your identity',
         problem(reasonOf(failure)),
-        button('Try again', () => void publish(token)),
+        row(button('Try again', () => void publish(token), true)),
       );
       return;
     }

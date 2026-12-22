@@ -1,15 +1,15 @@
 import type { CapabilityInput, SessionChallenge, SignedKeyStatement } from '@coasys/ad4m';
-
 import {
   type ConnectAnswer,
   type ConnectDenied,
   type ConnectReady,
   type ConnectRenew,
   type ConnectRenewed,
-  type ConnectRequest,
   originOf,
-} from './protocol';
+} from '@coasys/connect';
+
 import type { RegisteredApp, Registry } from './registry';
+import type { SiteRequest } from './request';
 import type { Screen } from './ui';
 import { pageVisibility } from './visibility';
 
@@ -19,7 +19,7 @@ const reasonOf = (failure: unknown): string =>
 
 /** What a web sign-in is asked to do: the frame has checked the origin, shown the consent line and checked the window is visible. */
 export interface LoginAsk {
-  request: ConnectRequest;
+  request: SiteRequest;
   /** This build's entry for the app (its name), never the page's own name. */
   app: RegisteredApp;
   /** The origin the browser reported for the request: the one the answer goes to. */
@@ -74,7 +74,7 @@ export interface FrameDeps {
    * from the query, answered by going to its `return` address with the answer in the fragment. Then no
    * messages are listened to.
    */
-  redirect?: { request: ConnectRequest; returnUrl: URL; go: (url: string) => void };
+  redirect?: { request: SiteRequest; returnUrl: URL; go: (url: string) => void };
   screen: Screen;
   registry: Registry;
   /** The master-key signer. Absent: the frame checks and shows the request, then answers `denied` (`no-signer`). */
@@ -121,7 +121,7 @@ export function describeCapabilities(capabilities: CapabilityInput[]): string {
   return [...capabilities.filter(full), ...capabilities.filter((c) => !full(c))].map(describe).join('; ');
 }
 
-function isRequest(m: Record<string, unknown>): m is ConnectRequest {
+function isRequest(m: Record<string, unknown>): m is SiteRequest {
   const app = m.app as Record<string, unknown> | undefined;
   return (
     isText(m.state) &&
@@ -151,7 +151,7 @@ export function startFrame(deps: FrameDeps): () => void {
   const approved = (host?: string) => new Promise<string>((resolve) => screen.approve(resolve, host));
 
   async function connect(
-    request: ConnectRequest,
+    request: SiteRequest,
     app: RegisteredApp,
     origin: string,
     capabilities: CapabilityInput[],
@@ -179,7 +179,7 @@ export function startFrame(deps: FrameDeps): () => void {
    * A sign-in request from `origin`, the one the browser vouches for (a message's `event.origin`, or
    * the origin of the redirect's `return` address): the request's own `origin` must agree with it.
    */
-  async function answer(request: ConnectRequest, origin: string, reply: Reply): Promise<void> {
+  async function answer(request: SiteRequest, origin: string, reply: Reply): Promise<void> {
     const app = deps.registry(origin);
     if (!app || originOf(request.origin) !== origin) {
       return screen.refused();
@@ -195,7 +195,7 @@ export function startFrame(deps: FrameDeps): () => void {
     }
   }
 
-  const onConnect = (event: MessageEvent, request: ConnectRequest): Promise<void> =>
+  const onConnect = (event: MessageEvent, request: SiteRequest): Promise<void> =>
     answer(request, event.origin, (message) => post(event.origin, message));
 
   /** A renewal asks nothing of the person: the app's own popup carries the executor's challenge and gets the signed statement. */
@@ -251,7 +251,7 @@ export const ANSWER_KEY = 'coasys-connect';
  * which the app sends when the browser blocked the popup; `host` is optional as in the message. Undefined
  * when the query is not one, `capabilities` is not JSON or `return` is not an http(s) address.
  */
-export function requestFromQuery(search: string): { request: ConnectRequest; returnUrl: URL } | undefined {
+export function requestFromQuery(search: string): { request: SiteRequest; returnUrl: URL } | undefined {
   const q = new URLSearchParams(search);
   let returnUrl: URL;
   let capabilities: unknown;

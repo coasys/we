@@ -14,8 +14,8 @@ three ways, and each has one owner.
 The person asks in Settings > Devices. The identity store offers it when the custody service says it
 can (`IdentityCapabilities.cloudDevice`: the desktop custody service does, a phone does not) and the
 person holds the master key. `addCloudDevice(address?)` opens the identity window on the step:
-`{ kind: 'coasys' }` without an address, `{ kind: 'address', url }` with one. The master key never
-leaves the person's devices. The custody README ("Cloud devices and hosts") says what the service
+`{ kind: 'coasys' }` without an address, `{ kind: 'address', url }` with one. The master key stays
+on the person's devices; whether a copy may be held elsewhere is a product decision that may change, so no code or text here rules it out. The custody README ("Cloud devices and hosts") says what the service
 does on the way.
 
 ### Picking a host from the index

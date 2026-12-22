@@ -219,7 +219,8 @@ test.describe('the people, one after the other', () => {
     // once, asks for three of them back, checks the email and publishes the log with the vouching token.
     const maker = await webContext.newPage();
     watch(maker);
-    await maker.goto(`${site.origin}/create`);
+    // A desktop browser is told to use a phone; the site's e2e build has a switch that shows the page on any device.
+    await maker.goto(`${site.origin}/create?coasys-any-device=1`);
     await expect(maker.getByText('Write down your recovery phrase')).toBeVisible();
     const words = (await maker.locator('ol li').allInnerTexts()).map((text) =>
       text.replace(/^\s*\d+[.)]?\s*/, '').trim(),

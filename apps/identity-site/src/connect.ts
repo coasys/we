@@ -1,8 +1,11 @@
+import '@coasys/identity-portal/style';
 import './page.css';
 
+import { offersIdentityPages } from './device';
 import { requestFromQuery, startFrame } from './frame';
 import { indexedDbMasterVault } from './masterVault';
 import { staticRegistry } from './registry';
+import { showComputerGuidance } from './screens/computer';
 import { ad4mExecutor } from './session';
 import { StoreClient } from './store';
 import { Screen } from './ui';
@@ -27,7 +30,12 @@ const deps = {
   }),
 };
 const redirect = window.opener ? undefined : requestFromQuery(window.location.search);
-if (window.top !== window) {
+// A computer with no sealed master key has nothing to sign with and cannot make one here: it is told to
+// use the phone, or to link this computer, instead of failing at the click. Guidance only (`device.ts`).
+const sealed = await indexedDbMasterVault.load().catch(() => undefined);
+if (!sealed && !offersIdentityPages()) {
+  showComputerGuidance(root, `${window.location.origin}/`);
+} else if (window.top !== window) {
   screen.message(
     'Open from an app',
     'This page is opened by an app that wants to connect. Go back to the app and connect from there.',
