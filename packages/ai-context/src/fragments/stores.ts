@@ -2670,7 +2670,7 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       canAddCloudDevice:
         'boolean — a cloud device can be added: canManage, and the backend can sign in to a host. Gate the Add a hosted device card on this',
       hostDirectory:
-        "{ state, hosts } — the hosting index's hosts, for picking one in Add a hosted device instead of typing its address. `state` is 'idle' (not asked yet: call findHosts when the card is drawn), 'loading', 'listed' or 'offline' (the index does not answer: say so in one line and keep the address field). `hosts` is { address, label, featured, detail }[], the hosts the index marks as run by Coasys (`featured`) first, and nothing the index does not list; `detail` is location, price and a private-network note on one line, and `address` is what addCloudDevice takes",
+        "{ state, hosts } — the hosting index's hosts, for picking one in Add a hosted device instead of typing its address. `state` is 'idle' (not asked yet: show a 'Find a host' button that calls findHosts, because findHosts runs only on a press), 'loading', 'listed' (with no hosts: say 'No hosts are listed yet.' and offer findHosts as 'Try again') or 'offline' (the index does not answer: say so in one line, offer 'Try again' and keep the address field). A row shows `address` under `label`, because a host picks its own name. `hosts` is { address, label, featured, detail }[], the hosts the index marks as run by Coasys (`featured`) first, and nothing the index does not list; `detail` is location, price and a private-network note on one line, and `address` is what addCloudDevice takes",
       canManage:
         'boolean — Link a device (scanDevice, addDevice, addBot), Rename, Unlink, Revoke and answering requests can be offered: this computer keeps the master key of the identity',
       canShowCode: 'boolean — "Show code" can be offered: this computer can join an identity and speaks for none yet',
@@ -2731,7 +2731,7 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       addCloudDevice:
         '(address?): adds a cloud device: the host at `address`, or Coasys cloud when it is empty (the Settings card sends no empty address on the beta: its add button waits for one; the empty path stays here until the custody follow-up removes it). The backend asks for an invite code where the host wants one, shows the match code, and signs the new device into the key log. Resolves with the outcome; the list is read again',
       findHosts:
-        "(): reads the hosting index's list into hostDirectory; again after it was offline. Does nothing while a read runs",
+        '(): "Find a host" / "Try again" — reads the hosting index\'s list into hostDirectory. Runs only on a press. Does nothing while a read runs',
       scanDevice:
         '(): "Enter link" — adds a device by the link it shows: the person pastes it, both show a match code, and the confirmation names the device and may let it keep the master key',
       showCode:
