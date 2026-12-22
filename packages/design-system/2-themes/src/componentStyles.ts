@@ -349,6 +349,7 @@ function writeOverride(
   set('minWidth', override.minWidth && resolveSize(override.minWidth));
   set('radius', override.radius && resolveRadius(override.radius));
   set('padding', override.padding && resolveSpace(override.padding));
+  set('paddingX', override.paddingX && resolveSpace(override.paddingX));
   set('gap', override.gap && resolveSpace(override.gap));
   set('borderWidth', override.borderWidth && resolveBorderWidth(override.borderWidth));
   // One component's words, where swapping its whole type role would say too much.
@@ -379,6 +380,7 @@ function writeOverride(
   if (fillImage) set('fillImage', fillImage);
   else set('fill', override.fill && roleColor(override.fill));
   set('border', override.border && roleColor(override.border));
+  set('icon', override.icon && roleColor(override.icon));
   // The role a component's words are set in, under the component's own type keys: `type: 'caption'`
   // with `fontWeight: 600` is the caption at 600.
   if (override.type) {

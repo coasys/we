@@ -176,6 +176,7 @@ describe('a node-scoped theme', () => {
       fill: 'accent',
       text: '#fff',
       border: 'border',
+      icon: 'text-faint',
       shadow: 'sm',
     };
     const one = Object.fromEntries(COMPONENT_THEME_KEYS.map((key) => [key, SAMPLE[key] ?? '1px'] as const));

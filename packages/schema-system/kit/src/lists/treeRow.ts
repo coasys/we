@@ -99,7 +99,13 @@ export function treeRow(opts: TreeRowOptions): SchemaNode {
           }),
         ]
       : opts.icon
-        ? [{ type: 'we-icon', props: { name: opts.icon, size: 'sm', color: opts.iconColor ?? 'text-faint' } }]
+        ? [
+            // Sized and coloured by the tree (its theme's iconSize, icon and selected.icon), unless the caller colours it.
+            {
+              type: 'we-icon',
+              props: { name: opts.icon, color: opts.iconColor ?? 'var(--we-tree-icon, var(--we-role-text-faint))' },
+            },
+          ]
         : [];
   const nested = opts.children ?? [];
   // A native box, since `we-sortable` reads the attribute from the DOM and a component's props are properties.

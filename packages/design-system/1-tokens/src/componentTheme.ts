@@ -183,8 +183,10 @@ export function typeRoleRead(role: TypeRoleName, key: TypeRoleKey, fallback?: st
  * `type` names a type role; `fill`, `text` and `border` name colour roles. The geometry keys take a
  * length or a token, as the family settings do; `height` is a fixed-height component's (a button's,
  * a badge's), most useful per size, and `minWidth` the least it is wide (a badge's floor, its height
- * unless set). `iconSize` is the glyph a component draws beside its words (a
- * field's magnifier), as a length or a size token. `borderStyle` and `borderSides` shape the border
+ * unless set). `paddingX` is the inset at a component's start and end where its start is worked out
+ * from something else as well (a tree row's, which adds the indent). `iconSize` is the glyph a component draws beside its words (a
+ * field's magnifier), as a length or a size token, and `icon` the colour role it is drawn in (a tree
+ * row's glyph, fainter than its words, and the accent on the row you are on). `borderStyle` and `borderSides` shape the border
  * the component draws itself: `'dashed'`, and which sides it is on (`'bottom'`, `'x'`, `'top bottom'`).
  * The type keys (`fontSize`, `fontWeight`, `letterSpacing`, `lineHeight`, `textTransform`,
  * `fontStyle`, `fontFamily`) set one component's words where swapping its whole `type` role would say
@@ -196,6 +198,7 @@ export const COMPONENT_THEME_KEYS = [
   'minWidth',
   'radius',
   'padding',
+  'paddingX',
   'gap',
   'borderWidth',
   'borderStyle',
@@ -214,6 +217,7 @@ export const COMPONENT_THEME_KEYS = [
   'fill',
   'text',
   'border',
+  'icon',
 ] as const;
 export type ComponentThemeKey = (typeof COMPONENT_THEME_KEYS)[number];
 
@@ -250,7 +254,7 @@ export const COMPONENT_THEME_STATES = [
  */
 export type ComponentChosenState = 'selected' | 'checked' | 'invalid';
 export type ComponentThemeState = (typeof COMPONENT_THEME_STATES)[number];
-export const COMPONENT_THEME_STATE_KEYS = ['fill', 'text', 'border', 'borderWidth', 'shadow'] as const;
+export const COMPONENT_THEME_STATE_KEYS = ['fill', 'text', 'border', 'icon', 'borderWidth', 'shadow'] as const;
 export type ComponentThemeStateKey = (typeof COMPONENT_THEME_STATE_KEYS)[number];
 
 /**

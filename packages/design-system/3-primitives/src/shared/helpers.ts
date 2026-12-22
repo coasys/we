@@ -331,6 +331,11 @@ const COMPONENT_CASCADE: Record<string, ComponentCascade> = {
     gapDefault: 'var(--we-badge-size-gap, 0)',
   },
   tag: { radiusGroup: '--we-theme-control-radius', nativePadding: true, typeRole: 'badge' },
+  /*
+    A tree's padding, radius and height are its rows' (components.tree, read by we-tree-item), not the
+    tree's own box: read for the box as well, a theme's row padding inset the whole tree a second time.
+  */
+  tree: { nativePadding: true },
   checkbox: { gapGroup: '--we-theme-control-gap', gapDefault: 'var(--we-space-200)' },
   radio: { gapGroup: '--we-theme-control-gap', gapDefault: 'var(--we-space-200)' },
   switch: { gapGroup: '--we-theme-control-gap', gapDefault: 'var(--we-space-200)' },

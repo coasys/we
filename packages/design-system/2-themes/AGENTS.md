@@ -93,7 +93,7 @@ Any other name is a type role of the theme's own, with the same keys:
 
 ### Components
 
-`components.<name>` and `components.<name>.variants.<variant>` take `height`, `minWidth`, `radius`, `padding`, `gap`, `borderWidth`, `borderStyle`, `borderSides`, `iconSize`, `shadow`, `glass`, `type`, `fontFamily`, `fontSize`, `fontWeight`, `letterSpacing`, `lineHeight`, `textTransform`, `fontStyle`, `fill`, `text`, `border`.
+`components.<name>` and `components.<name>.variants.<variant>` take `height`, `minWidth`, `radius`, `padding`, `paddingX`, `gap`, `borderWidth`, `borderStyle`, `borderSides`, `iconSize`, `shadow`, `glass`, `type`, `fontFamily`, `fontSize`, `fontWeight`, `letterSpacing`, `lineHeight`, `textTransform`, `fontStyle`, `fill`, `text`, `border`, `icon`.
 `<name>` is what the component registers: a primitive's tag without `we-` (`button`, `menu-item`),
 a component's own name (`card`, `icon-tile`); any such name is accepted, and one nothing reads does
 nothing. A variant may be any name, on every component that takes one (`we-link` included): one of the

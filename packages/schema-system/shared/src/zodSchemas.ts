@@ -83,6 +83,7 @@ const componentStateShape = {
   fill: z.string().optional(),
   text: z.string().optional(),
   border: z.string().optional(),
+  icon: z.string().optional(),
   borderWidth: z.string().optional(),
   shadow: z.string().optional(),
 };
@@ -92,6 +93,7 @@ const componentOverrideShape = {
   minWidth: z.string().optional(),
   radius: z.string().optional(),
   padding: z.string().optional(),
+  paddingX: z.string().optional(),
   gap: z.string().optional(),
   borderWidth: z.string().optional(),
   borderStyle: z.enum(['solid', 'dashed', 'dotted', 'double']).optional(),
@@ -118,6 +120,7 @@ const componentOverrideShape = {
   fill: z.string().optional(),
   text: z.string().optional(),
   border: z.string().optional(),
+  icon: z.string().optional(),
   hover: zComponentState,
   active: zComponentState,
   focus: zComponentState,
