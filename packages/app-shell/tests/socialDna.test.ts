@@ -205,6 +205,15 @@ describe('the social DNA registry', () => {
     expect(startsAs).toMatchObject({ looks: true, carries: true, design: true });
   });
 
+  it('marks the entry the app in use came in, and none under an app of no bundle', () => {
+    const fromApp = (app: ReturnType<typeof inApp>) =>
+      socialDnaList({ app, builtIn, seed: [seedStarter], installed: [] })
+        .filter((entry) => entry.fromApp)
+        .map((entry) => entry.id);
+    expect(fromApp(inApp('coasys'))).toEqual(['coasys']);
+    expect(fromApp(inApp())).toEqual([]);
+  });
+
   it('hands a template an entry without what installing it does', () => {
     const [first] = socialDnaList({ app: inApp(), builtIn, seed: undefined });
     const seen = socialDnaEntry(first);
@@ -213,6 +222,7 @@ describe('the social DNA registry', () => {
     expect(Object.keys(seen).sort()).toEqual([
       'counts',
       'description',
+      'fromApp',
       'hue',
       'icon',
       'id',

@@ -64,6 +64,8 @@ const listingItem = (a: string) =>
 /** The example every new space is offered first. */
 const OFFERED = 'hollyhock';
 
+/** The app's own entry, when it gives a space its look: what a space made inside the app starts as. */
+const APP_START = `find(${ENTRIES}, { fromApp: true, startsAs: true })`;
 /** What it starts as: a card's key, or '' for nothing. */
 const START = 'local.startsAs';
 /** The card it starts as, as a list of one, or none. */
@@ -1346,20 +1348,21 @@ export const createSpaceDialog: SchemaNode = {
       ],
     },
     /*
-      The start cards: Hollyhock, then what was picked from the library. Opened on one entry (an installed
-      design's "start a space from it"), that entry is a card too, and is what it starts as; opened on a
-      kit, the kit is ticked alone. Otherwise it starts as nothing.
+      The start cards: the app's own (a space made inside an app starts as that app's), Hollyhock, then
+      what was picked from the library. Opened on one entry (an installed design's "start a space from
+      it"), that entry is a card too, and is what it starts as; opened on a kit, the kit is ticked alone.
+      Otherwise it starts as the app's own, or as nothing under an app that brings none.
     */
     added: {
       type: 'array',
       initial: {
-        $: `concat(${EXAMPLES}.filter(e, e.id == '${OFFERED}' && e.id != weApp.chrome.createSpaceDna).map(e, ${exampleItem('e')}), ${ENTRIES}.filter(d, d.startsAs && d.id == weApp.chrome.createSpaceDna).map(d, ${dnaItem('d')}))`,
+        $: `concat(${ENTRIES}.filter(d, d.startsAs && d.fromApp && d.id != weApp.chrome.createSpaceDna).map(d, ${dnaItem('d')}), ${EXAMPLES}.filter(e, e.id == '${OFFERED}' && e.id != weApp.chrome.createSpaceDna).map(e, ${exampleItem('e')}), ${ENTRIES}.filter(d, d.startsAs && d.id == weApp.chrome.createSpaceDna).map(d, ${dnaItem('d')}))`,
       },
     },
     startsAs: {
       type: 'string',
       initial: {
-        $: `find(${ENTRIES}, { id: weApp.chrome.createSpaceDna }).startsAs ? 'dna:' + weApp.chrome.createSpaceDna : ''`,
+        $: `weApp.chrome.createSpaceDna ? (find(${ENTRIES}, { id: weApp.chrome.createSpaceDna }).startsAs ? 'dna:' + weApp.chrome.createSpaceDna : '') : (${APP_START} ? 'dna:' + ${APP_START}.id : '')`,
       },
     },
     alsoAdd: {

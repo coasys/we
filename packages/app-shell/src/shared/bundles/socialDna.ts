@@ -76,6 +76,11 @@ export interface SocialDnaEntry {
   hue: PaletteHue;
   /** Where it comes from: built into this deployment, or a design this agent installed from a library. */
   origin: 'built-in' | 'installed';
+  /**
+   * Whether it is the bundle the app in use came in: what a space made inside that app starts as, so
+   * the create dialog offers it first and picks it. False for every entry under an app of no bundle.
+   */
+  fromApp: boolean;
 }
 
 /** An entry with what installing it does. A template never handles these: it reads `SocialDnaEntry`. */
@@ -116,6 +121,7 @@ export function socialDnaList(facts: SocialDnaFacts): SocialDna[] {
       counts: counts(bundle.views?.length ?? 0, bundle.recordTypes.length, bundle.workflows.length),
       hue: nameHue(bundle.bundleId),
       origin: 'built-in',
+      fromApp: bundle.bundleId === appBundleId,
       bundleId: bundle.bundleId,
       ...(starter ? { starter } : {}),
     };
@@ -133,6 +139,7 @@ export function socialDnaList(facts: SocialDnaFacts): SocialDna[] {
         counts: counts(0, 0, 0),
         hue: nameHue(starter.id),
         origin: 'built-in',
+        fromApp: false,
         starter,
       }));
   const designs: SocialDna[] = appBrings
@@ -157,6 +164,7 @@ export function socialDnaList(facts: SocialDnaFacts): SocialDna[] {
             counts: counts(design.views?.length ?? 0, design.recordTypes?.length ?? 0, design.workflows?.length ?? 0),
             hue: nameHue(design.id),
             origin: 'installed',
+            fromApp: false,
             bundleId: design.id,
             starter,
           },
