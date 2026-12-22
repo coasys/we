@@ -20,6 +20,7 @@ import { weApp } from '@we/template-shell/app';
 import type { Cartridge } from '../cartridge.ts';
 import { coasysBrand } from '../coasys/brand.ts';
 import { coasys } from '../coasys/index.ts';
+import { BUNDLE_ID as PROJECT_MANAGEMENT } from '../project-management/id.ts';
 import { coasysNextSpace } from './space/template.ts';
 import { coasysNextTheme, glowNextTheme } from './themes.ts';
 
@@ -84,6 +85,11 @@ export const coasysNext: Cartridge = {
   modules: coasys.modules,
   // A space started from another template keeps it here; the rest are drawn the Coasys way.
   display: 'default',
-  starters: coasys.starters?.map((starter) => ({ ...starter, id: 'coasys-next-default', name: 'Coasys' })),
+  starters: coasys.starters?.map((starter) => ({
+    ...starter,
+    id: 'coasys-next-default',
+    name: 'Coasys',
+    kits: [PROJECT_MANAGEMENT],
+  })),
   sample: { ...coasys.sample, route: '/space/preview-coasys-next/canvas' },
 };

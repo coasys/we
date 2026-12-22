@@ -537,6 +537,11 @@ export function readBundle(
         }
         if (starter.records !== undefined && !Array.isArray(starter.records))
           problem(`${path}.records`, 'records must be a list');
+        if (
+          starter.kits !== undefined &&
+          !(Array.isArray(starter.kits) && starter.kits.every((k) => typeof k === 'string'))
+        )
+          problem(`${path}.kits`, 'kits must be a list of bundle ids');
       });
     }
   }

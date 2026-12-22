@@ -85,6 +85,11 @@ export interface SpaceStarter {
   /** The glyph beside it — what the kit is mostly about (`dna` for a starter that is Social DNA). */
   icon?: string;
   /**
+   * Kits that come with it, by bundle id: ticked beside it when a space is made, and each can be left
+   * out. Coasys comes with Project management.
+   */
+  kits?: string[];
+  /**
    * The `Space` record's fields, keyed by name. Lists of plain values are stored as JSON, as the
    * fields hold them; a reference or a list of references is a relation, written after the records.
    */
@@ -473,6 +478,7 @@ export const STARTER_KEYS: ReadonlySet<string> = new Set([
   'name',
   'description',
   'icon',
+  'kits',
   'settings',
   'records',
   'landmarks',

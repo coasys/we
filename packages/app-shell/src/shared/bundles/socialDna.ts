@@ -81,6 +81,8 @@ export interface SocialDnaEntry {
    * the create dialog offers it first and picks it. False for every entry under an app of no bundle.
    */
   fromApp: boolean;
+  /** The kits that come with it, by id (its starter's `kits`): ticked beside it until somebody unticks them. */
+  comesWith: string[];
 }
 
 /** An entry with what installing it does. A template never handles these: it reads `SocialDnaEntry`. */
@@ -125,6 +127,7 @@ export function socialDnaList(facts: SocialDnaFacts): SocialDna[] {
       hue: nameHue(bundle.bundleId),
       origin: 'built-in',
       fromApp,
+      comesWith: starter?.kits ?? [],
       bundleId: bundle.bundleId,
       ...(starter ? { starter } : {}),
     };
@@ -143,6 +146,7 @@ export function socialDnaList(facts: SocialDnaFacts): SocialDna[] {
         hue: nameHue(starter.id),
         origin: 'built-in',
         fromApp: false,
+        comesWith: starter.kits ?? [],
         starter,
       }));
   const designs: SocialDna[] = appBrings
@@ -168,6 +172,7 @@ export function socialDnaList(facts: SocialDnaFacts): SocialDna[] {
             hue: nameHue(design.id),
             origin: 'installed',
             fromApp: false,
+            comesWith: starter.kits ?? [],
             bundleId: design.id,
             starter,
           },
@@ -231,7 +236,9 @@ export function defaultSocialDna(facts: SocialDnaFacts, list: readonly SocialDna
   const appBundleId = facts.app?.source?.bundle;
   const app = appBundleId ? list.find((entry) => entry.bundleId === appBundleId) : undefined;
   const deployment = list.find((entry) => !entry.bundleId);
-  return [app?.id, app?.starter ? undefined : deployment?.id].filter((id): id is string => id !== undefined);
+  // And the kits the app's start comes with, where this deployment has them.
+  const kits = (app?.comesWith ?? []).filter((id) => list.some((entry) => entry.id === id));
+  return [app?.id, app?.starter ? undefined : deployment?.id, ...kits].filter((id): id is string => id !== undefined);
 }
 
 /**

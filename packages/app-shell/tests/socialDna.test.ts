@@ -214,12 +214,24 @@ describe('the social DNA registry', () => {
     expect(fromApp(inApp())).toEqual([]);
   });
 
+  it('ticks the kits the app’s start comes with', () => {
+    const facts = {
+      app: inApp('coasys'),
+      builtIn: builtIn.map((b) =>
+        b.bundleId === 'coasys' ? { ...b, starters: [{ ...b.starters![0], kits: ['project-management'] }] } : b,
+      ),
+      seed: undefined,
+    };
+    expect(defaultSocialDna(facts, socialDnaList(facts))).toEqual(['coasys', 'project-management']);
+  });
+
   it('hands a template an entry without what installing it does', () => {
     const [first] = socialDnaList({ app: inApp(), builtIn, seed: undefined });
     const seen = socialDnaEntry(first);
     expect(seen).not.toHaveProperty('starter');
     expect(seen).not.toHaveProperty('bundleId');
     expect(Object.keys(seen).sort()).toEqual([
+      'comesWith',
       'counts',
       'description',
       'fromApp',
