@@ -605,6 +605,7 @@ weApp.recordTypes (WE's own we://app/recordTypes contract, 0.1.0; needs WE):
   - identityOptions: { label, value }[] — "None" plus every named property of the open draft, for the identity picker. Built in the store because a schema can map options but cannot prepend one
   - nameOptions: { label, value }[] — "Work it out" (naming the field it worked out, "Work it out (title)") plus every named property of the open draft, for the naming-field picker. A different first entry from identityOptions on purpose: no identity means no dedup key, where no naming field means the name is DERIVED (a property called name or title, else whichever string is required or first) — there is no such thing as a record with no name
   - draftNameMember: string — the row id of the field that will name a record of the open draft: the one chosen, or the one worked out while the picker says Work it out. Empty when no field qualifies. For a badge on that field's row: { $: 'member.rowId == weApp.recordTypes.draftNameMember' }
+  - draftStage: 'start' | 'fill' — where the record type wizard is. A new record type opens on 'start' (name it, then describe it, start from one already here, or pick a first field); a stored one opens on 'fill', the field list
   - hintEditor: the hint editor state ({ entity, classHint, defaultClassHint, rows: { name, hint, defaultHint }[], customized }) or null while closed — non-nullness mounts the hint editor modal
   - hintBusy: boolean — the hint editor is loading or saving
   - expandedMembers: string[] — rowIds whose detail panel is open. Read with { $: 'member.rowId in weApp.recordTypes.expandedMembers' }; a new row and any row an error names open themselves. Generation leaves rows closed — a collapsed row shows its hint, so what was generated is readable without opening anything
@@ -616,6 +617,10 @@ weApp.recordTypes (WE's own we://app/recordTypes contract, 0.1.0; needs WE):
 - Actions:
   - cancelWizard(): closes the wizard, discarding the draft
   - setDraftField(field: 'name' | 'description' | 'icon' | 'classHint', value): sets one top-level draft field
+  - setDraftLabel(words): names the draft in plain words ("Book recommendation"). On a new record type the stored name follows (BookRecommendation) until setDraftField sets it by hand; an existing one keeps its stored name
+  - startDraft(door): leaves the start stage — 'blank' with nothing added, 'describe' to suggest the fields from the name and description, or a field kind to open with one field of it: a property type ('text', 'paragraph', 'link', 'number', 'boolean', 'date', 'select'), 'record' (a link to another record type), or content ('place', 'image', 'file' — a link to a LocationBlock, ImageBlock or FileBlock)
+  - startDraftFrom(shapeRecordId): leaves the start stage with the fields of a record type already in this space
+  - addField(kind): adds a field of a kind and opens it — the kinds startDraft takes
   - setIdentityMember(rowId): chooses which member identifies duplicates for AI interpretation; 'none' clears it. At most one, which is why it is a picker rather than a per-row flag
   - setNameMember(rowId): chooses which member NAMES an instance — the heading on a card, the caption on a canvas, the label on a drag chip; 'none' returns it to being worked out. Not the same question as setIdentityMember: a dedup key may be a composite nobody would recognise (an event's is its title and day joined), where this is the one short string every surface shows when it has room for one line
   - setInterpretable(on: boolean): allows or refuses an AI interpretation pass writing instances of the open draft. Its own action rather than a setDraftField case, because the value is a boolean and that field takes strings

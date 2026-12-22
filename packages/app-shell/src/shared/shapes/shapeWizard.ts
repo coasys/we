@@ -139,7 +139,9 @@ export const generatedOutputOf = (draft: ShapeDraft): GeneratedOutput => ({
 export function draftNameMemberOf(draft: ShapeDraft | null): string {
   if (!draft) return '';
   if (draft.nameMember) return draft.nameMember;
-  const lowered = draftToManifest(draft, 'preview');
+  // Over the properties alone: a name is a property, and a link still being filled in (no target
+  // yet) would fail the lowering and leave the record seeming to have no name at all.
+  const lowered = draftToManifest({ ...draft, members: draft.members.filter((m) => m.kind === 'property') }, 'preview');
   if (!lowered.ok) return '';
   const entity = Object.values(lowered.manifest.entities)[0];
   const field = entity ? namePropertyOf(entity) : '';

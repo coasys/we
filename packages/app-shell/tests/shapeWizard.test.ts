@@ -103,6 +103,13 @@ describe('naming a record', () => {
     expect(nameOptionsOf(draft, title.rowId)[0]).toEqual({ label: 'Work it out (title)', value: 'none' });
   });
 
+  it('works it out while a link is still being filled in', () => {
+    const title = draftMember({ name: 'title' });
+    const unfinished = draftMember({ kind: 'relationship', name: 'author' });
+    const draft = named('Book', { members: [title, unfinished] });
+    expect(draftNameMemberOf(draft)).toBe(title.rowId);
+  });
+
   it('keeps a chosen field, and the picker stops saying what it worked out', () => {
     const species = draftMember({ name: 'species' });
     const draft = named('Sighting', { members: [species], nameMember: species.rowId });

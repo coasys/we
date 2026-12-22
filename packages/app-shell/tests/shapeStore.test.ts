@@ -278,6 +278,59 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     expect(store.expandedMembers()).toEqual([]);
   });
 
+  it('opens a new kind on its start, named in plain words, and leaves it by a field kind', async () => {
+    const store = mount();
+    await flush();
+    store.openRecordTypeEditor();
+    expect(store.draftStage()).toBe('start');
+
+    store.setDraftLabel('Book recommendation');
+    expect(store.draft()).toMatchObject({ name: 'BookRecommendation', label: 'Book recommendation' });
+    store.setDraftLabel('Venue');
+    // One word reads as it is stored, so it keeps no label of its own.
+    expect(store.draft()).toMatchObject({ name: 'Venue', label: '' });
+    store.setDraftField('name', 'Place');
+    store.setDraftLabel('Venue for the day');
+    expect(store.draft()).toMatchObject({ name: 'Place', label: 'Venue for the day' });
+
+    store.startDraft('date');
+    expect(store.draftStage()).toBe('fill');
+    const [row] = store.draft()!.members;
+    expect(row).toMatchObject({ kind: 'property', type: 'date' });
+    expect(store.expandedMembers()).toEqual([row.rowId]);
+
+    store.addField('record');
+    expect(store.draft()!.members[1].kind).toBe('relationship');
+    // Content is a link to the block that holds it.
+    store.addField('place');
+    expect(store.draft()!.members[2]).toMatchObject({ kind: 'relationship', target: 'LocationBlock' });
+    // An event where a kind was meant adds nothing.
+    store.addField({} as never);
+    expect(store.draft()!.members).toHaveLength(3);
+  });
+
+  it('starts a new kind from the fields of one already here, under its own name and storage keys', async () => {
+    const store = mount();
+    await flush();
+    store.openRecordTypeEditor();
+    store.setDraftLabel('Bird spotting');
+    store.startDraftFrom('record-Sighting');
+    const draft = store.draft()!;
+    expect(store.draftStage()).toBe('fill');
+    expect(draft.name).toBe('BirdSpotting');
+    expect(draft.members.length).toBeGreaterThan(0);
+    expect(draft.members.every((m) => m.predicate === undefined)).toBe(true);
+  });
+
+  it('keeps a stored kind’s stored name when its plain-words name changes', async () => {
+    const store = mount();
+    await flush();
+    store.openRecordTypeEditor('record-Sighting');
+    expect(store.draftStage()).toBe('fill');
+    store.setDraftLabel('Bird seen');
+    expect(store.draft()).toMatchObject({ name: 'Sighting', label: 'Bird seen' });
+  });
+
   it('saves a new model: installs it, stores it, enrols it, and reads the list again', async () => {
     const enrolled: string[] = [];
     const store = mount();

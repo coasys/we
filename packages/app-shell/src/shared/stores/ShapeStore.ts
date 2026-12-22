@@ -58,15 +58,20 @@ import {
 import {
   additiveViolations,
   authoredFields,
+  draftCopiedFrom,
   draftFromDefinition,
+  draftMemberOfKind,
   draftToManifest,
   emptyDraftProperty,
   emptyDraftRelationship,
   emptyShapeDraft,
   type GeneratedOutput,
+  isFieldKind,
   manifestToDraft,
   type ShapeDraft,
+  type ShapeDraftFieldKind,
   type ShapeDraftMember,
+  storedNameOf,
   syncDerived,
 } from '../shapes/shapeDraft';
 import {
@@ -168,6 +173,27 @@ export interface ShapeStore {
   cancelWizard: () => void;
   /** Set a top-level draft field: 'name' | 'description' | 'icon' | 'classHint'. */
   setDraftField: (field: 'name' | 'description' | 'icon' | 'classHint', value: string) => void;
+  /**
+   * Name the draft in plain words ("Book recommendation"). On a new kind the stored name follows
+   * (`BookRecommendation`) until somebody sets that by hand; an existing kind's stored name is fixed,
+   * so only what people read changes.
+   */
+  setDraftLabel: (words: string) => void;
+  /**
+   * Where the wizard is: `start` asks what the kind is and offers the ways in (describe it, start
+   * from one already here, or pick its first field); `fill` is the field list. A stored kind opens
+   * on `fill`.
+   */
+  draftStage: Accessor<'start' | 'fill'>;
+  /**
+   * Leave the start: `blank` with nothing added, `describe` to have the fields suggested from the
+   * name and description, or a field kind to open with one field of it.
+   */
+  startDraft: (door: 'blank' | 'describe' | ShapeDraftFieldKind) => void;
+  /** Leave the start with the fields of a kind already in this space (by its record id). */
+  startDraftFrom: (shapeRecordId: string) => void;
+  /** Add a field of a kind and open it. */
+  addField: (kind: ShapeDraftFieldKind) => void;
   /** Choose which member is the interpretation dedup key; 'none' (or '') clears it. */
   setIdentityMember: (rowId: string) => void;
   /**
@@ -358,6 +384,12 @@ export function createShapeStore(deps: ShapeStoreDeps): ShapeStore {
     });
   const setShapesLoaded = setShapesDone;
   const [shapeDraft, setShapeDraft] = signal<ShapeDraft | null>(null);
+  const [draftStage, setDraftStage] = signal<'start' | 'fill'>('fill');
+  /**
+   * The stored name was set by hand, so the plain-words name no longer writes it. A plain variable:
+   * nothing draws from it, and it is read only when the plain-words name changes.
+   */
+  let storedNameSet = false;
 
   /**
    * The draft as it was when the wizard opened, serialised — for the discard guard on an *edit*.
@@ -625,9 +657,11 @@ export function createShapeStore(deps: ShapeStoreDeps): ShapeStore {
       // Batched: two separate writes mount the wizard with nothing expanded and then expand it, so
       // the starter row played its opening animation every time the modal was opened. Together they
       // are one update, and the row is simply open from the first frame.
+      storedNameSet = false;
       batch(() => {
         resetGenerationState();
         setEditingShapeId(null);
+        setDraftStage('start');
         setShapeDraft(draft);
         // The one starter row opens: it is about to be filled in.
         setExpandedMembers(draft.members.map((m) => m.rowId));
@@ -647,6 +681,7 @@ export function createShapeStore(deps: ShapeStoreDeps): ShapeStore {
     batch(() => {
       resetGenerationState();
       setEditingShapeId(recordId);
+      setDraftStage('fill');
       setShapeDraft(draft);
       // A stored model opens collapsed — the list is there to be read before it is edited.
       setExpandedMembers([]);
@@ -707,7 +742,53 @@ export function createShapeStore(deps: ShapeStoreDeps): ShapeStore {
       silently left every reactive reader stale: the generate button stayed disabled after a name
       was typed, then enabled when adding a row happened to republish the signal.
     */
-    if (draft) setShapeDraft({ ...draft, [field]: value });
+    if (!draft) return;
+    if (field === 'name') storedNameSet = true;
+    setShapeDraft({ ...draft, [field]: value });
+  }
+
+  function setDraftLabel(words: string): void {
+    const draft = untrack(shapeDraft);
+    if (!draft) return;
+    const derived = untrack(editingShapeId) || storedNameSet ? draft.name : storedNameOf(words);
+    // A label only where it says something the stored name does not: "Venue" stored as `Venue`
+    // needs none, and one kept anyway would outlive a later rename of the stored name.
+    const label = words.trim() && words.trim() !== derived ? words : '';
+    setShapeDraft({ ...draft, name: derived, label });
+  }
+
+  function startDraft(door: 'blank' | 'describe' | ShapeDraftFieldKind): void {
+    const draft = untrack(shapeDraft);
+    if (!draft) return;
+    if (door === 'describe') {
+      setDraftStage('fill');
+      requestGenerateFields();
+      return;
+    }
+    batch(() => {
+      setDraftStage('fill');
+      if (isFieldKind(door)) {
+        const row = draftMemberOfKind(door);
+        setShapeDraft({ ...draft, members: [...draft.members, row] });
+        setExpandedMembers([row.rowId]);
+      }
+    });
+  }
+
+  function startDraftFrom(shapeRecordId: string): void {
+    const draft = untrack(shapeDraft);
+    const view = untrack(spaceDefined).find((s) => s.id === shapeRecordId);
+    if (!draft || !view?.manifest) return;
+    const source = manifestToDraft(view.name, view.manifest, { description: view.description, icon: view.icon });
+    batch(() => {
+      setDraftStage('fill');
+      setShapeDraft(draftCopiedFrom(draft, source));
+      setExpandedMembers([]);
+    });
+  }
+
+  function addField(kind: ShapeDraftFieldKind): void {
+    if (isFieldKind(kind)) appendMember(draftMemberOfKind(kind));
   }
 
   function setIdentityMember(rowId: string): void {
@@ -1279,6 +1360,11 @@ export function createShapeStore(deps: ShapeStoreDeps): ShapeStore {
     openRecordTypeEditor,
     cancelWizard,
     setDraftField,
+    setDraftLabel,
+    draftStage,
+    startDraft,
+    startDraftFrom,
+    addField,
     setIdentityMember,
     setNameMember,
     setInterpretable,

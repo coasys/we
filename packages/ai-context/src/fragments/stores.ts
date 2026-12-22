@@ -657,6 +657,7 @@ export const storeEntries: StoreEntry[] = [
       identityOptions: { type: 'array', properties: ['label', 'value'] },
       nameOptions: { type: 'array', properties: ['label', 'value'] },
       draftNameMember: { type: 'string' },
+      draftStage: { type: 'string' },
       hintEditor: {
         type: 'object',
         properties: ['entity', 'classHint', 'defaultClassHint', 'rows', 'customized'],
@@ -672,6 +673,10 @@ export const storeEntries: StoreEntry[] = [
       'openRecordTypeEditor',
       'cancelWizard',
       'setDraftField',
+      'setDraftLabel',
+      'startDraft',
+      'startDraftFrom',
+      'addField',
       'setIdentityMember',
       'setNameMember',
       'addProperty',
@@ -2081,6 +2086,8 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
         '{ label, value }[] — "None" plus every named property of the open draft, for the identity picker. Built in the store because a schema can map options but cannot prepend one',
       nameOptions:
         '{ label, value }[] — "Work it out" (naming the field it worked out, "Work it out (title)") plus every named property of the open draft, for the naming-field picker. A different first entry from identityOptions on purpose: no identity means no dedup key, where no naming field means the name is DERIVED (a property called name or title, else whichever string is required or first) — there is no such thing as a record with no name',
+      draftStage:
+        "'start' | 'fill' — where the record type wizard is. A new record type opens on 'start' (name it, then describe it, start from one already here, or pick a first field); a stored one opens on 'fill', the field list",
       draftNameMember:
         "string — the row id of the field that will name a record of the open draft: the one chosen, or the one worked out while the picker says Work it out. Empty when no field qualifies. For a badge on that field's row: { $: 'member.rowId == weApp.recordTypes.draftNameMember' }",
       hintEditor:
@@ -2099,6 +2106,12 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
     actions: {
       cancelWizard: '(): closes the wizard, discarding the draft',
       setDraftField: "(field: 'name' | 'description' | 'icon' | 'classHint', value): sets one top-level draft field",
+      setDraftLabel:
+        '(words): names the draft in plain words ("Book recommendation"). On a new record type the stored name follows (BookRecommendation) until setDraftField sets it by hand; an existing one keeps its stored name',
+      startDraft:
+        "(door): leaves the start stage — 'blank' with nothing added, 'describe' to suggest the fields from the name and description, or a field kind to open with one field of it: a property type ('text', 'paragraph', 'link', 'number', 'boolean', 'date', 'select'), 'record' (a link to another record type), or content ('place', 'image', 'file' — a link to a LocationBlock, ImageBlock or FileBlock)",
+      startDraftFrom: '(shapeRecordId): leaves the start stage with the fields of a record type already in this space',
+      addField: '(kind): adds a field of a kind and opens it — the kinds startDraft takes',
       setIdentityMember:
         "(rowId): chooses which member identifies duplicates for AI interpretation; 'none' clears it. At most one, which is why it is a picker rather than a per-row flag",
       setNameMember:
