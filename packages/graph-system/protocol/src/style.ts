@@ -318,7 +318,8 @@ export interface NodeStyle {
    */
   scaleLabelWithZoom?: boolean;
   /**
-   * A Phosphor icon name. A card draws it before its label; a mark does not draw it. A field reference
+   * A Phosphor icon name. A card draws it before its label; a mark (`circle`, `rect`) draws it inside
+   * itself, with its label under it as ever — a round glyph and its name. A field reference
    * (`{ from: 'data.icon' }`) lets each node carry its own, as a colour can.
    */
   icon?: StyleValue<string>;

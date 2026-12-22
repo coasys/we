@@ -4486,6 +4486,10 @@ export function GraphView(props: GraphViewProps) {
                             <Show when={entry.visual.image}>
                               <img class="we-graph__image" src={entry.visual.image} alt="" />
                             </Show>
+                            {/* A mark with an icon draws it inside: a round glyph, its label under it. */}
+                            <Show when={!entry.visual.image && !entry.hasMore && entry.visual.icon}>
+                              <we-icon class="we-graph__dot-icon" name={entry.visual.icon} />
+                            </Show>
                             <Show when={!entry.visual.image && entry.hasMore}>
                               {/* An open node with more to give says so — otherwise a paged expansion looks
                             identical to one that returned everything. */}

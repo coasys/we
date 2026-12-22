@@ -634,6 +634,17 @@
   object-fit: cover;
 }
 
+/*
+  A mark's icon, inside it: half the mark across, in its border's colour — the kind a ring says, the
+  glyph says too. The mark's size is world units, so the glyph scales with it as the dot does.
+*/
+.we-graph__dot-icon {
+  --icon-size: calc(var(--node-size) * 0.5);
+
+  color: var(--node-border, var(--we-role-text));
+  pointer-events: none;
+}
+
 .we-graph__more {
   color: var(--we-color-white);
   font-size: 11px;
