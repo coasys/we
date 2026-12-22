@@ -67,6 +67,11 @@ export interface AreaPanelOptions extends AreaNav {
    * and its body is handed the height to fill (`flex: 1`) instead of growing to its content.
    */
   fill?: string;
+  /**
+   * Whether the open area's name heads it, widened: an expression. False while the area says where it
+   * is itself (a trail down to one thing in it). Absent, always.
+   */
+  titled?: string;
   /** Where the panel has nothing to open: under its top, `node` in place of the hub and the list. */
   unavailable?: { when: string; node: SchemaNode };
 }
@@ -320,7 +325,15 @@ export function areaPanel(opts: AreaPanelOptions): SchemaNode {
               ...(opts.fill && { flex: { $: `(${opts.fill}) ? '1' : 'none'` }, minHeight: '0' }),
             },
             children: [
-              text([{ $: label }], { fontSize: '500', fontWeight: 'semibold', tag: 'h1' }),
+              opts.titled
+                ? {
+                    type: '$if',
+                    props: {
+                      condition: { $: opts.titled },
+                      then: text([{ $: label }], { fontSize: '500', fontWeight: 'semibold', tag: 'h1' }),
+                    },
+                  }
+                : text([{ $: label }], { fontSize: '500', fontWeight: 'semibold', tag: 'h1' }),
               opts.wideBody ?? opts.body,
             ],
           },

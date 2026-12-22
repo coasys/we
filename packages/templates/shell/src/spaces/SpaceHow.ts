@@ -22,6 +22,8 @@ import {
   createSignalTypeModal,
   dnaAppFilter,
   dnaMap,
+  flowEditable,
+  flowEditor,
   FLOWS_LOCALS,
   fromApp,
   inApp,
@@ -382,45 +384,79 @@ const statesCard: SchemaNode = panelCard({
   ],
 });
 
-/**
- * A flow opened, or being written: the panel to itself, as an opened record type has it. Being
- * written, it is drawn on the page rather than in a card, and fills the panel: the diagram and the
- * step beside it are a workspace, and want all the height there is.
- */
-const flowOpenCard: SchemaNode = panelCard({
+/** A flow open as the editor: one being written, or a saved one that reads back as lanes. */
+export const FLOW_AS_EDITOR = `local.workflowEdit || (local.flow && ${flowEditable(LOCAL_FLOW)})`;
+
+/** Back to the area's lists: out of the flow, and out of any edit not saved. */
+const leaveFlow: SchemaProp = [
+  { $setLocal: 'workflowEdit', value: null },
+  { $setLocal: 'flowStep', value: '' },
+  LOCAL_FLOW.set(''),
+];
+
+/** One step of the trail: pressed, it goes back to the lists. */
+const crumb = (words: SchemaNode['children']): SchemaNode => ({
+  type: 'we-text',
   props: {
-    bg: { $: "local.workflowEdit ? 'transparent' : 'surface'" },
-    border: { $: "local.workflowEdit ? 'none' : '1px solid border'" },
-    p: { $: "local.workflowEdit ? '0' : '350'" },
-    flex: { $: "local.workflowEdit ? '1' : 'none'" },
+    role: 'button',
+    tabindex: 0,
+    cursor: 'pointer',
+    fontSize: '100',
+    color: 'text-faint',
+    hoverProps: { color: 'text' },
+    whiteSpace: 'nowrap',
+    onClick: leaveFlow,
+  },
+  children: words,
+});
+
+/** Where the flow is: the area, its flows, the flow. Pressing either of the first two goes back to the lists. */
+const flowTrail: SchemaNode = {
+  type: 'Row',
+  props: { gap: 'related', ay: 'center', minWidth: '0' },
+  children: [
+    crumb([{ $: HOW_NAME }]),
+    { type: 'we-icon', props: { name: 'caret-right', size: 'xs', color: 'text-faint' } },
+    crumb(['Flows']),
+    { type: 'we-icon', props: { name: 'caret-right', size: 'xs', color: 'text-faint' } },
+    {
+      type: 'we-text',
+      props: { fontSize: '100', truncate: true },
+      children: [{ $: "workflows.list.find(w, w.name == local.flow).label ?? 'New flow'" }],
+    },
+  ],
+};
+
+/**
+ * A flow opened, or being written: the panel to itself, as an opened record type has it. As the
+ * editor, it is drawn on the page rather than in a card, and fills the panel: the diagram and the
+ * step beside it are a workspace, and want all the height there is. A flow that does not read back
+ * as lanes (written by another app, all moves and no line) is read in a card, as before.
+ */
+const flowOpenCard: SchemaNode = {
+  type: 'Column',
+  props: {
+    gap: 'peers',
+    width: '100%',
+    minWidth: '0',
+    flex: { $: `(${FLOW_AS_EDITOR}) ? '1' : 'none'` },
     minHeight: '0',
   },
   children: [
+    flowTrail,
     {
-      type: 'Column',
-      props: { gap: 'peers', width: '100%', minWidth: '0', flex: '1', minHeight: '0' },
-      children: [
-        {
-          type: '$if',
-          props: {
-            condition: { $: 'local.workflowEdit' },
-            then: {
-              type: 'we-button',
-              props: {
-                variant: 'ghost',
-                size: 'sm',
-                alignSelf: 'start',
-                onClick: [{ $setLocal: 'workflowEdit', value: null }, LOCAL_FLOW.set('')],
-              },
-              children: [{ type: 'we-icon', props: { name: 'arrow-left', size: 'xs' } }, 'All flows'],
-            },
-          },
-        },
-        workflowPane(LOCAL_FLOW, undefined, openedFlow()),
-      ],
+      type: '$if',
+      props: {
+        condition: { $: FLOW_AS_EDITOR },
+        then: flowEditor(LOCAL_FLOW),
+        else: panelCard({
+          props: { minHeight: '0' },
+          children: [workflowPane(LOCAL_FLOW, undefined, openedFlow())],
+        }),
+      },
     },
   ],
-});
+};
 
 // ─── Taking part, Reactions, Topics ──────────────────────────────────────────────
 
@@ -897,7 +933,7 @@ export const spaceHowSection: SchemaNode = {
       props: {
         gap: 'peers',
         width: '100%',
-        flex: { $: "local.howView == 'map' || local.workflowEdit ? '1' : 'none'" },
+        flex: { $: `local.howView == 'map' || ${FLOW_AS_EDITOR} ? '1' : 'none'` },
         minHeight: '0',
       },
       $queries: HOW_QUERIES,

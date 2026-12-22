@@ -118,6 +118,9 @@ export {
   workflowInUse,
   workflowModals,
   workflowPane,
+  flowEditable,
+  flowEditor,
+  openedEdit,
   workflowsPage,
   workflowsSection,
 } from './we/workflows.ts';
