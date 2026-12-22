@@ -84,8 +84,6 @@ export interface HostRow {
   /** What `addCloudDevice` takes. */
   address: string;
   label: string;
-  /** Run by Coasys: listed first. */
-  featured: boolean;
   /** Where it is, what it costs and a private-network note, on one line. */
   detail: string;
 }
@@ -97,7 +95,7 @@ export interface HostList {
 }
 
 export function hostRow(host: DirectoryHost): HostRow {
-  return { address: host.address, label: host.label, featured: host.featured, detail: hostDetail(host) };
+  return { address: host.address, label: host.label, detail: hostDetail(host) };
 }
 
 export function sessionEndedMessage(ended: ServingSessionEnded): string {
@@ -190,7 +188,7 @@ export interface DeviceStore {
   /**
    * The hosting index's hosts, for picking one in "Add a hosted device" instead of typing its address:
    * `idle` until `findHosts` is called, `offline` when the index does not answer (the typed address
-   * still works). Only what the index lists, in `hostDirectory.ts`'s order (hosts it marks `runByCoasys`, `featured`, first).
+   * still works). Only what the index lists, in `hostDirectory.ts`'s order.
    */
   hostDirectory: Accessor<HostList>;
   /** Reads the index's list, again after it failed. Does nothing while a read runs. */

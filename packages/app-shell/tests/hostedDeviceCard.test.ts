@@ -80,7 +80,14 @@ describe('Add a hosted device card', () => {
 
   it('shows each listed host its address, because a host picks its own name', () => {
     const footnotes = nodes.filter((n) => n.type === 'we-text' && n.props?.variant === 'footnote');
-    expect(footnotes.some((n) => JSON.stringify(n.children) === JSON.stringify([{ $: 'listed.address' }]))).toBe(true);
+    const address = footnotes.find((n) => JSON.stringify(n.children) === JSON.stringify([{ $: 'listed.address' }]));
+    // Wrapped, never cut: a cut long address could show a trusted start and hide the real domain.
+    expect(address?.props).toMatchObject({ overflowWrap: 'anywhere' });
+    expect(address?.props?.truncate).toBeUndefined();
+  });
+
+  it('marks no listed host as run by Coasys: the index does not say so', () => {
+    expect(nodes.some((n) => n.type === 'we-badge' && text(n).includes('"Coasys"'))).toBe(false);
   });
 
   it('keeps the add button disabled while the trimmed address is empty', () => {

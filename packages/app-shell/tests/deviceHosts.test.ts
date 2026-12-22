@@ -42,7 +42,7 @@ describe.each(reactivityPorts)('device store host list under %s', (_name, makePo
     return { store, dispose };
   }
 
-  it('is idle until asked, then lists the featured host first with its words', async () => {
+  it('is idle until asked, then lists the hosts in the reader order with their words', async () => {
     const read = vi.fn(async () => LISTED);
     const { store, dispose } = mount(read);
     expect(store.hostDirectory()).toEqual({ state: 'idle', hosts: [] });
@@ -51,8 +51,8 @@ describe.each(reactivityPorts)('device store host list under %s', (_name, makePo
     const listed = store.hostDirectory();
     expect(listed.state).toBe('listed');
     expect(listed.hosts.map((h) => h.label)).toEqual(['Coasys cloud', 'Alpha', 'Zed']);
-    expect(listed.hosts[0]).toMatchObject({ address: 'https://cloud.example', featured: true, detail: 'Paris' });
-    expect(listed.hosts[2]).toMatchObject({ featured: false, detail: expect.stringMatching(/^Berlin · .+/) });
+    expect(listed.hosts[0]).toEqual({ address: 'https://cloud.example', label: 'Coasys cloud', detail: 'Paris' });
+    expect(listed.hosts[2]).toMatchObject({ detail: expect.stringMatching(/^Berlin · .+/) });
     dispose();
   });
 

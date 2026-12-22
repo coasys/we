@@ -164,10 +164,11 @@ const hostPicker: SchemaNode = {
                           props: { overflowWrap: 'anywhere' },
                           children: [{ $: 'listed.label' }],
                         },
-                        // A host picks its own name, so its address always shows.
+                        // A host picks its own name, so its address always shows, wrapped and never cut:
+                        // a cut address could show a trusted start and hide the real domain.
                         {
                           type: 'we-text',
-                          props: { variant: 'footnote', color: 'text-muted', truncate: true },
+                          props: { variant: 'footnote', color: 'text-muted', overflowWrap: 'anywhere' },
                           children: [{ $: 'listed.address' }],
                         },
                         {
@@ -182,13 +183,6 @@ const hostPicker: SchemaNode = {
                           },
                         },
                       ],
-                    },
-                    {
-                      type: '$if',
-                      props: {
-                        condition: { $: 'listed.featured' },
-                        then: { type: 'we-badge', props: { tone: 'success', size: 'sm' }, children: ['Coasys'] },
-                      },
                     },
                     {
                       type: 'we-button',

@@ -97,7 +97,9 @@ export function parseHostAddress(input: string): ParsedAddress {
   } catch {
     return { problem: 'not-an-address' };
   }
-  if (!url.hostname || url.username || url.password) return { problem: 'not-an-address' };
+  // 253 characters is the longest name DNS allows. A longer one is never a real host, and it can hide
+  // its registrable domain behind a trusted-looking start.
+  if (!url.hostname || url.hostname.length > 253 || url.username || url.password) return { problem: 'not-an-address' };
   let secure: boolean;
   if (url.protocol === 'https:' || url.protocol === 'wss:') secure = true;
   else if (url.protocol === 'http:' || url.protocol === 'ws:') secure = false;
