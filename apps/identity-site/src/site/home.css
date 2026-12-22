@@ -1,0 +1,1166 @@
+/* The landing page (`/`). */
+
+/*
+  A person whose identity is in this browser goes on to their own page (`/me`), and the browser says so
+  only to a script. Until it has, the page stays blank, so nobody sees the wrong one for a moment. Without a script, or if it fails to load, the visitor's page shows.
+*/
+@media (scripting: enabled) {
+  .home:not([data-who]) body {
+    animation: show-anyway 1ms 2s both;
+  }
+}
+
+[data-who='own'] body {
+  visibility: hidden;
+}
+
+@keyframes show-anyway {
+  from {
+    visibility: hidden;
+  }
+
+  to {
+    visibility: visible;
+  }
+}
+
+.home {
+  --dock: 88px;
+
+  scroll-behavior: smooth;
+  scroll-padding: 20px 0 140px;
+}
+
+.home body {
+  font-weight: 500;
+  line-height: 1.4;
+  overflow-x: clip;
+}
+
+.head {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 3;
+  height: 88px;
+  padding: 0 40px;
+}
+
+.logo {
+  font-size: 27px;
+}
+
+.logo svg {
+  width: 44px;
+  height: 44px;
+  margin-right: 11px;
+}
+
+/* The moment of a loss is warm. After it, the device is grey. */
+.lost {
+  --k: var(--loss);
+  --me: 0;
+}
+
+.lost.off {
+  --k: var(--off);
+}
+
+.lost .case {
+  transition: fill 0.3s;
+}
+
+/* You: a person whose shoulders widen into a layer across the page. */
+.copy {
+  position: relative;
+  overflow: clip;
+}
+
+.body {
+  position: relative;
+  display: block;
+  width: var(--bw);
+  margin: 0 auto;
+  overflow: visible;
+}
+
+.solid {
+  fill: var(--you);
+}
+
+/* Each key of yours is a line that follows your edge on the inside, in the hue of its device. */
+.key {
+  --o: 11;
+  --w: 6;
+
+  fill: none;
+}
+
+.key use {
+  stroke: var(--k);
+  stroke-width: calc((var(--o) + var(--w)) * 2px);
+  transition: stroke-width 0.6s cubic-bezier(0.22, 0.8, 0.24, 1);
+}
+
+.key .over {
+  stroke: var(--you);
+  stroke-width: calc(var(--o) * 2px);
+}
+
+.o1 {
+  --o: 9;
+}
+
+.o2 {
+  --o: 20;
+}
+
+.o3 {
+  --o: 31;
+}
+
+.o4 {
+  --o: 42;
+}
+
+.key.out {
+  --w: 0;
+}
+
+.slab {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  padding: 0.3em 20px 0.34em;
+  color: var(--ink);
+  font-size: var(--hf);
+}
+
+.say {
+  font-size: 1em;
+  font-weight: 700;
+  letter-spacing: -0.045em;
+  line-height: 0.95;
+  text-align: center;
+  text-wrap: balance;
+}
+
+.sub {
+  margin-top: 0.5em;
+  font-size: 27px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  line-height: 1.2;
+}
+
+/* All keys and words gone: an outline of you. The script adds this copy under the full one. */
+.fig {
+  --bw: 560px;
+  --hf: 120px;
+
+  position: relative;
+}
+
+/* You are nearer than what hangs from you: the shade says so. */
+.fig::after {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  left: 0;
+  height: 46px;
+  background: linear-gradient(rgb(14 6 52 / 34%), transparent);
+  content: '';
+}
+
+.copy.empty {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  display: none;
+}
+
+.drained .empty {
+  display: block;
+}
+
+.empty .solid {
+  fill: none;
+  stroke: var(--loss);
+  stroke-width: 6;
+}
+
+.empty .slab {
+  color: var(--loss);
+}
+
+.empty::after {
+  position: absolute;
+  inset: auto 0 0;
+  border-bottom: 3px solid var(--loss);
+  content: '';
+}
+
+/* What hangs from you. */
+.slots {
+  --th: 92px;
+  --k-size: 1.35px;
+
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  width: 100%;
+  max-width: 1080px;
+  height: calc(var(--th) + 112 * var(--k-size) + 12px);
+  margin: 0 auto;
+  list-style: none;
+  position: relative;
+  z-index: 1;
+}
+
+.slot {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 0;
+  transform-origin: top;
+}
+
+.t {
+  display: block;
+  flex: none;
+  width: 5px;
+  height: calc(var(--th) / 2);
+  background: var(--k);
+}
+
+.t.a {
+  transform-origin: top;
+}
+
+.t.b {
+  transform-origin: bottom;
+}
+
+.dev.phone {
+  width: calc(60 * var(--k-size));
+}
+
+.dev.laptop {
+  width: calc(140 * var(--k-size));
+}
+
+.dev.server {
+  width: calc(100 * var(--k-size));
+}
+
+.was .t.a {
+  background: var(--off);
+  transform: scaleY(0.3);
+}
+
+.was .dev {
+  transform: translateY(calc(var(--th) / 2 + 18px)) rotate(9deg);
+}
+
+.snip,
+.add {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.snip {
+  top: calc(var(--th) / 2 - 26px);
+  left: calc(50% + 1px);
+}
+
+.snip::before {
+  position: absolute;
+  inset: 6px;
+  border: 1.5px solid var(--off);
+  border-radius: 50%;
+  background: var(--deep);
+  content: '';
+  transition:
+    background-color 0.2s,
+    border-color 0.2s;
+}
+
+.snip .i {
+  position: relative;
+  width: 20px;
+  height: 20px;
+}
+
+.snip:active {
+  transform: scale(0.85) rotate(-10deg);
+}
+
+.snip:is(:hover, :focus-visible, :active)::before {
+  border-color: var(--loss);
+  background: var(--ember);
+}
+
+.add {
+  top: calc(var(--th) * 0.62);
+  left: calc(50% - 32px);
+  width: 64px;
+  height: 64px;
+  border: 2.5px dashed var(--off);
+}
+
+.add::before {
+  position: absolute;
+  bottom: 100%;
+  left: calc(50% - 1px);
+  height: calc(var(--th) * 0.62);
+  border-left: 2.5px dashed var(--off);
+  content: '';
+}
+
+.add:is(:hover, :focus-visible) {
+  border-color: var(--edge);
+  background: color-mix(in srgb, var(--you) 18%, transparent);
+}
+
+.btn {
+  min-height: 52px;
+  padding: 10px 26px;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+
+.btn:active {
+  transform: scale(0.97);
+}
+
+/* The first screen. */
+.hero {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  overflow: clip;
+  min-height: calc(100svh - var(--dock));
+  padding-top: 72px;
+  background: radial-gradient(70% 62% at 50% 10%, var(--glow), transparent) var(--deep);
+}
+
+.hero .slots {
+  touch-action: pan-y pinch-zoom;
+}
+
+/* The devices hang from threads: they sway, each in its own time. */
+.alive .slot.on {
+  animation: sway 5.2s ease-in-out infinite alternate;
+}
+
+.alive .slot.on:nth-child(2) {
+  animation-duration: 6.4s;
+  animation-direction: alternate-reverse;
+}
+
+.alive .slot.on:nth-child(3) {
+  animation-duration: 7.3s;
+}
+
+@keyframes sway {
+  from {
+    transform: rotate(-1.3deg);
+  }
+
+  to {
+    transform: rotate(1.3deg);
+  }
+}
+
+/* The lights of a server. */
+.led.b {
+  animation: blink 1.7s steps(2, jump-none) infinite alternate;
+}
+
+@keyframes blink {
+  to {
+    opacity: 0.25;
+  }
+}
+
+.hero .slab {
+  padding-bottom: 28px;
+}
+
+.hero.drained {
+  background: var(--ember);
+}
+
+.hang {
+  position: relative;
+}
+
+.hero .back {
+  position: absolute;
+  top: 24px;
+  left: 50%;
+  z-index: 2;
+  border-color: var(--paper);
+  background: var(--paper);
+  color: var(--ink);
+  translate: -50% 0;
+}
+
+/* Always in reach: your list so far, and the way in. */
+.dock {
+  position: sticky;
+  bottom: 0;
+  z-index: 5;
+  padding: 18px 0 calc(18px + env(safe-area-inset-bottom));
+  background: var(--page);
+  box-shadow: 0 -1px var(--line);
+  transition: background-color 0.3s;
+}
+
+.dock .wrap {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  max-width: 1240px;
+}
+
+.tape {
+  flex: 1;
+  min-width: 0;
+  margin: -5px 0;
+  padding: 5px 0;
+  border-radius: 20px;
+  text-decoration: none;
+}
+
+.tape ol {
+  display: flex;
+  list-style: none;
+}
+
+.tape li {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  margin-right: 12px;
+  border-radius: 50%;
+  background: var(--k);
+  color: var(--on-key);
+}
+
+.tape li + li::before {
+  position: absolute;
+  right: 100%;
+  width: 12px;
+  height: 3px;
+  background: var(--edge);
+  content: '';
+}
+
+.tape .kw {
+  box-shadow: inset 0 0 0 2px var(--off);
+}
+
+.tape .old {
+  background: var(--page);
+  box-shadow: inset 0 0 0 2px var(--off);
+  color: var(--muted);
+}
+
+.tape .cut::after {
+  position: absolute;
+  width: 32px;
+  height: 2.5px;
+  background: var(--loss);
+  content: '';
+  transform: rotate(-45deg);
+}
+
+.tape .i {
+  width: 21px;
+  height: 21px;
+}
+
+/* Once the page ends on you, so do the buttons. */
+.dock.on-you {
+  background: var(--you);
+  box-shadow: none;
+  color: var(--ink);
+}
+
+.on-you .btn {
+  border-color: var(--ink);
+  color: var(--ink);
+}
+
+.on-you .btn.main {
+  background: var(--ink);
+  color: #fff;
+}
+
+.on-you .tape .old {
+  background: none;
+  box-shadow: inset 0 0 0 2px var(--ink);
+  color: var(--ink);
+}
+
+.on-you .tape li + li::before,
+.on-you .tape .cut::after {
+  background: var(--ink);
+}
+
+.on-you :focus-visible {
+  outline-color: var(--ink);
+}
+
+/* Lost everything: the ground turns warm, and paper brings you back. */
+.lose {
+  padding: 96px 0 110px;
+  background: var(--page);
+  transition: background-color 0.7s;
+}
+
+.lose.drained {
+  background: var(--ember);
+}
+
+.lose .fig {
+  --bw: 440px;
+  --hf: min(80px, 5.4vw);
+}
+
+.under {
+  display: grid;
+  grid-template-columns: 1.2fr 1fr;
+  gap: 40px;
+  max-width: 1160px;
+  margin: 0 auto;
+  padding: 0 40px;
+}
+
+.lose .slots {
+  --th: 70px;
+  --k-size: 1.1px;
+
+  display: flex;
+  justify-content: space-around;
+  margin: 0;
+}
+
+.lose .slot:not(.on, .gone) {
+  display: none;
+}
+
+.under .slip {
+  justify-self: center;
+  margin-top: 30px;
+}
+
+.drained .slip .btn:is(:hover, :active) {
+  border-color: var(--ink);
+  background: var(--ink);
+}
+
+/* What flies between the parts. */
+.fly,
+.dot,
+.finger {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 9;
+  pointer-events: none;
+}
+
+.fly {
+  height: 24px;
+  fill: none;
+  stroke: var(--flying);
+  stroke-width: 3.4;
+  stroke-linecap: round;
+}
+
+.dot {
+  width: 16px;
+  height: 16px;
+  margin: -8px 0 0 -8px;
+  border-radius: 50%;
+  background: var(--k, var(--loss));
+}
+
+.finger {
+  width: 46px;
+  height: 46px;
+  margin: -23px 0 0 -23px;
+  border: 2.5px solid var(--text);
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--text) 26%, transparent);
+}
+
+/* The list, on paper from edge to edge. */
+.list {
+  padding: 120px 0 130px;
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.list .wrap {
+  display: grid;
+  grid-template-columns: 1fr 1.05fr;
+  gap: 80px;
+  align-items: center;
+  max-width: 1240px;
+}
+
+.list h2 {
+  font-size: 62px;
+  font-weight: 700;
+  letter-spacing: -0.035em;
+  line-height: 1.01;
+}
+
+.list .row {
+  margin-top: 34px;
+}
+
+.list .btn {
+  border-color: #5a45c4;
+  color: var(--ink);
+}
+
+.list :focus-visible {
+  outline-color: var(--ink);
+}
+
+.list .sheet {
+  padding: 0;
+  overflow: clip;
+}
+
+.log {
+  padding-bottom: 67px;
+}
+
+.log .forged {
+  margin-bottom: -67px;
+}
+
+/* One you, across many systems: you are the ground they stand on, and the page ends there. */
+.many {
+  --bw: 480px;
+
+  background: radial-gradient(60% 60% at 50% 40%, var(--glow), transparent) var(--deep);
+}
+
+.sky {
+  position: relative;
+  padding-top: clamp(120px, 17svh, 200px);
+}
+
+.systems {
+  position: absolute;
+  inset: 0;
+}
+
+.sys {
+  position: absolute;
+  bottom: -2px;
+  left: calc(50% + var(--x));
+  width: var(--sw);
+  height: var(--sh);
+  padding-top: 18px;
+  border: 3px dashed color-mix(in srgb, var(--you) 62%, var(--off));
+  border-bottom: 0;
+  border-radius: 26px 26px 0 0;
+  color: var(--muted);
+  font-size: 20px;
+  line-height: 1.15;
+  text-align: center;
+}
+
+.sys small {
+  display: block;
+  font-size: 17px;
+  font-weight: 500;
+}
+
+.sys.now {
+  --x: max(-500px, -48vw);
+  --sw: 236px;
+  --sh: 356px;
+
+  padding-top: 24px;
+  border: 0;
+  background: #5a3fd0;
+  color: #fff;
+  font-size: 32px;
+  font-weight: 700;
+}
+
+.mini {
+  --k-size: 0.86px;
+
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  align-items: center;
+  justify-content: center;
+  margin-top: 22px;
+}
+
+.s1 {
+  --x: -980px;
+  --sw: 200px;
+  --sh: 300px;
+
+  border-radius: 100px 100px 0 0;
+}
+
+.s2 {
+  --x: -740px;
+  --sw: 200px;
+  --sh: 250px;
+}
+
+.s3 {
+  --x: -210px;
+  --sw: 150px;
+  --sh: 370px;
+
+  border-radius: 75px 75px 0 0;
+}
+
+.s4 {
+  --x: 90px;
+  --sw: 190px;
+  --sh: 330px;
+
+  border-radius: 90px 12px 0 0;
+}
+
+.s5 {
+  --x: 312px;
+  --sw: 190px;
+  --sh: 300px;
+
+  padding-top: 40px;
+  border-radius: 95px 95px 0 0;
+}
+
+.s6 {
+  --x: 534px;
+  --sw: 230px;
+  --sh: 210px;
+
+  border-radius: 12px 80px 0 0;
+}
+
+.s7 {
+  --x: 796px;
+  --sw: 170px;
+  --sh: 330px;
+}
+
+/* They come up when the part is in view (`waits` is set by the script, so without it they stand). */
+.waits .sys {
+  opacity: 0;
+  transform: translateY(70px);
+  transition:
+    transform 0.8s cubic-bezier(0.2, 1.3, 0.4, 1),
+    opacity 0.4s;
+}
+
+.waits .sys.now {
+  transform: translateY(105%);
+}
+
+.risen .sys,
+.risen .sys.now {
+  opacity: 1;
+  transform: none;
+}
+
+.risen .sys:nth-child(even) {
+  transition-delay: 0.25s;
+}
+
+.risen .sys:nth-child(3n + 1) {
+  transition-delay: 0.42s;
+}
+
+.risen .sys.now {
+  transition-delay: 0s;
+}
+
+.many .say {
+  position: relative;
+  padding: 0.55em 20px 0.5em;
+  color: var(--ink);
+  font-size: min(150px, 10.2vw, 17svh);
+}
+
+.foot .wrap {
+  max-width: 1240px;
+}
+
+/* No room for this one's label beside AD4M. */
+@media (width < 1240px) {
+  .s2 span {
+    display: none;
+  }
+}
+
+@media (width >= 800px) and (height <= 800px) {
+  .fig {
+    --bw: 380px;
+    --hf: 92px;
+  }
+
+  .hero .slots {
+    --k-size: 1.05px;
+    --th: 70px;
+  }
+
+  .sub {
+    margin-top: 0.3em;
+    font-size: 23px;
+  }
+
+  .many {
+    --bw: 380px;
+  }
+}
+
+@media (width >= 800px) and (height <= 520px) {
+  .home {
+    --dock: 70px;
+  }
+
+  .head {
+    height: 64px;
+  }
+
+  .hero {
+    padding-top: 14px;
+  }
+
+  .hero .fig {
+    --bw: 190px;
+    --hf: 46px;
+  }
+
+  .hero .slots {
+    --k-size: 0.5px;
+    --th: 56px;
+  }
+
+  .hero .sub {
+    margin-top: 0.2em;
+    font-size: 17px;
+  }
+
+  .hero .slab {
+    padding-bottom: 9px;
+  }
+
+  .dock {
+    padding: 9px 0;
+  }
+}
+
+@media (width >= 1800px) and (height >= 950px) {
+  .hero .fig {
+    --bw: 680px;
+    --hf: 156px;
+  }
+
+  .hero .slots {
+    --k-size: 1.75px;
+    --th: 120px;
+
+    max-width: 1300px;
+  }
+}
+
+@media (width < 800px) {
+  .home {
+    --dock: 117px;
+  }
+
+  .wrap {
+    padding: 0 20px;
+  }
+
+  .head {
+    height: 60px;
+    padding: 0 20px;
+  }
+
+  .logo {
+    font-size: 22px;
+  }
+
+  .logo svg {
+    width: 36px;
+    height: 36px;
+    margin-right: 9px;
+  }
+
+  .hero {
+    padding-top: clamp(50px, 8svh, 80px);
+  }
+
+  .hero .fig {
+    --bw: min(84vw, 38svh);
+    --hf: clamp(42px, 15.4vw, 74px);
+  }
+
+  .slab {
+    padding: 0.34em 12px 0.36em;
+  }
+
+  .hero .slab {
+    padding-bottom: 18px;
+  }
+
+  .say span {
+    display: block;
+  }
+
+  .sub {
+    font-size: 21px;
+  }
+
+  .slots {
+    --th: clamp(54px, 14svh, 124px);
+    --k-size: clamp(0.5px, 0.175vw, 1px);
+
+    height: calc(var(--th) + 134 * var(--k-size) + 12px);
+  }
+
+  .dev.phone {
+    width: calc(74 * var(--k-size));
+  }
+
+  .dev.server {
+    width: calc(110 * var(--k-size));
+  }
+
+  .t {
+    width: 4px;
+  }
+
+  .key {
+    --w: 7;
+  }
+
+  .dock {
+    padding: 10px 0 calc(12px + env(safe-area-inset-bottom));
+  }
+
+  .dock .wrap {
+    flex-wrap: wrap;
+    gap: 9px 10px;
+  }
+
+  .tape {
+    flex: 1 0 100%;
+  }
+
+  .dock .btn {
+    flex: 1;
+    padding: 10px 12px;
+  }
+
+  .tape li {
+    width: 34px;
+    height: 34px;
+  }
+
+  .lose {
+    padding: 72px 0 84px;
+  }
+
+  .lose .fig {
+    --bw: 250px;
+    --hf: min(8.3vw, 46px);
+  }
+
+  .under {
+    display: block;
+    padding: 0;
+  }
+
+  .lose .slots {
+    --k-size: 0.7px;
+    --th: 40px;
+
+    padding: 0 24px;
+  }
+
+  .under .slip {
+    margin: 14px auto 0;
+  }
+
+  .list {
+    padding: 76px 0 84px;
+  }
+
+  .list .wrap {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 26px;
+  }
+
+  .list h2 {
+    font-size: min(44px, 11.2vw);
+  }
+
+  .lead {
+    display: contents;
+  }
+
+  .list .row {
+    order: 3;
+    margin: 0;
+  }
+
+  .list .btn {
+    flex: 1;
+    padding: 10px 12px;
+  }
+
+  .log {
+    padding-bottom: 59px;
+  }
+
+  .log .forged {
+    margin-bottom: -59px;
+  }
+
+  .many {
+    --bw: 210px;
+  }
+
+  .sky {
+    padding-top: 200px;
+  }
+
+  .sys {
+    padding-top: 12px;
+    font-size: 17px;
+  }
+
+  .sys small {
+    font-size: 15px;
+  }
+
+  .sys.now {
+    --x: max(-182px, -47vw);
+    --sw: 112px;
+    --sh: 250px;
+
+    padding-top: 14px;
+    font-size: 23px;
+  }
+
+  .mini {
+    --k-size: 0.48px;
+
+    gap: 9px;
+    margin-top: 12px;
+  }
+
+  .s1 {
+    --x: -330px;
+    --sw: 90px;
+    --sh: 200px;
+  }
+
+  .s2 {
+    --x: -226px;
+    --sw: 84px;
+    --sh: 180px;
+  }
+
+  .s3 {
+    --x: -62px;
+    --sw: 74px;
+    --sh: 270px;
+  }
+
+  .s4 {
+    --x: 20px;
+    --sw: 68px;
+    --sh: 225px;
+  }
+
+  .s5 {
+    --x: 96px;
+    --sw: 76px;
+    --sh: 180px;
+
+    padding-top: 26px;
+  }
+
+  .s6 {
+    --x: 180px;
+    --sw: 90px;
+    --sh: 130px;
+  }
+
+  .s7 {
+    --x: 280px;
+    --sw: 90px;
+    --sh: 210px;
+  }
+
+  .many .say {
+    padding: 0.62em 12px 0.4em;
+    font-size: min(16.6vw, 100px);
+  }
+}
+
+/* A low phone has no room for the list so far: the devices come first. */
+@media (width < 800px) and (height < 680px) {
+  .home {
+    --dock: 74px;
+  }
+
+  .tape {
+    display: none;
+  }
+}
+
+@media (scripting: none) {
+  .snip,
+  .add {
+    display: none;
+  }
+
+  .lose .was {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .home {
+    scroll-behavior: auto;
+  }
+
+  .alive .slot.on,
+  .led.b {
+    animation: none;
+  }
+}

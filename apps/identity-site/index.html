@@ -2,250 +2,459 @@
 <html lang="en" class="home">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Coasys ID: one identity, you hold the keys</title>
-    <meta name="description" content="Coasys ID joins the keys on your devices into one person: you." />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Coasys ID: you own your identity</title>
+    <meta name="description" content="One ID for all your devices. You sign it, and only you can change it." />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="Coasys ID" />
-    <meta property="og:title" content="Coasys ID: one identity, you hold the keys" />
-    <meta property="og:description" content="Coasys ID joins the keys on your devices into one person: you." />
+    <meta property="og:title" content="You own your identity." />
+    <meta property="og:description" content="One ID for all your devices. You sign it, and only you can change it." />
     <meta property="og:image" content="src/site/media/share.jpg" />
-    <meta property="og:image:alt" content="One identity. You hold the keys." />
+    <meta property="og:image:alt" content="You own your identity. One ID, all your devices." />
     <meta name="twitter:card" content="summary_large_image" />
     <!-- site:head -->
   </head>
   <body>
+    <svg class="sprite" aria-hidden="true">
+      <defs>
+        <!-- You: a person whose shoulders widen into a layer across the page. -->
+        <g id="shape">
+          <circle cx="280" cy="56" r="54" />
+          <path
+            d="M-4000 262H0C70 262 95 248 114 216C146 156 206 124 280 124S414 156 446 216C465 248 490 262 560 262H4560V3000H-4000Z"
+          />
+        </g>
+        <clipPath id="inside">
+          <circle cx="280" cy="56" r="54" />
+          <path
+            d="M-4000 262H0C70 262 95 248 114 216C146 156 206 124 280 124S414 156 446 216C465 248 490 262 560 262H4560V3000H-4000Z"
+          />
+        </clipPath>
+        <!-- The edge of you, open below: each key follows it on the inside. -->
+        <g id="edge">
+          <circle cx="280" cy="56" r="54" />
+          <path
+            d="M-4000 262H0C70 262 95 248 114 216C146 156 206 124 280 124S414 156 446 216C465 248 490 262 560 262H4560"
+          />
+        </g>
+        <symbol id="phone" viewBox="0 0 60 108">
+          <rect class="case" width="60" height="108" rx="13" />
+          <rect class="screen" x="5" y="5" width="50" height="98" rx="8.5" />
+          <g class="me">
+            <circle cx="30" cy="45" r="11" />
+            <path d="M5 86C19 84 13 62 30 62S41 84 55 86V94.500Q55 103 46.5 103H13.500Q5 103 5 94.500Z" />
+          </g>
+        </symbol>
+        <symbol id="laptop" viewBox="0 0 140 92">
+          <rect class="case" x="13" width="114" height="80" rx="10" />
+          <rect class="screen" x="19" y="6" width="102" height="68" rx="5" />
+          <rect class="case" y="83" width="140" height="9" rx="4.5" />
+          <g class="me">
+            <circle cx="70" cy="24" r="10" />
+            <path d="M19 62C50 61 44 40 70 40S90 61 121 62V69Q121 74 116 74H24Q19 74 19 69Z" />
+          </g>
+        </symbol>
+        <symbol id="server" viewBox="0 0 100 112">
+          <rect class="case" width="100" height="58" rx="8" />
+          <rect class="screen" x="5" y="5" width="90" height="48" rx="4" />
+          <g class="me">
+            <circle cx="50" cy="19" r="8.5" />
+            <path d="M5 46C32 45 28 31 50 31S68 45 95 46V49Q95 53 91 53H9Q5 53 5 49Z" />
+          </g>
+          <rect class="case" y="62" width="100" height="23" rx="6" />
+          <rect class="case" y="89" width="100" height="23" rx="6" />
+          <path class="slit" d="M52 73.500H88M52 100.500H88" />
+          <circle class="led" cx="14" cy="73.5" r="4.2" />
+          <circle class="led b" cx="28" cy="73.5" r="4.2" />
+          <circle class="led b" cx="14" cy="100.5" r="4.2" />
+          <circle class="led" cx="28" cy="100.5" r="4.2" />
+        </symbol>
+        <symbol id="i-phone" viewBox="0 0 24 24">
+          <rect x="7" y="2.5" width="10" height="19" rx="2.6" />
+          <path d="M11 18.400h2" />
+        </symbol>
+        <symbol id="i-laptop" viewBox="0 0 24 24">
+          <rect x="4.5" y="5" width="15" height="10.5" rx="1.6" />
+          <path d="M2.5 19h19" />
+        </symbol>
+        <symbol id="i-server" viewBox="0 0 24 24">
+          <rect x="4" y="4" width="16" height="7" rx="1.6" />
+          <rect x="4" y="13" width="16" height="7" rx="1.6" />
+          <path d="M7.5 7.500h.01M7.5 16.500h.01M13 7.500h3.500M13 16.500h3.5" />
+        </symbol>
+        <symbol id="i-words" viewBox="0 0 24 24">
+          <path d="M5 3h14v18H5zM8.5 7.500h7M8.5 11h7M8.5 14.500h7M8.5 18h3" />
+        </symbol>
+        <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" /></symbol>
+        <symbol id="i-cut" viewBox="0 0 24 24">
+          <circle cx="6" cy="6" r="3" />
+          <circle cx="6" cy="18" r="3" />
+          <path d="M20 4L8.1 15.900M14.5 14.500L20 20M8.1 8.100L12 12" />
+        </symbol>
+        <symbol id="i-ok" viewBox="0 0 24 24"><path d="M4.5 12.500l5 5L20 7" /></symbol>
+        <symbol id="i-no" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" /></symbol>
+        <symbol id="sig" viewBox="0 0 160 40">
+          <path
+            d="M6 30C16 4 30 0 28 14S12 36 22 32 40 10 44 14 36 32 44 30 56 12 60 16 54 32 62 29 74 8 80 6 72 34 82 30 92 16 98 18 96 32 106 27 128 14 154 20"
+          />
+        </symbol>
+        <symbol id="sig-x" viewBox="0 0 160 40">
+          <path d="M6 12L20 32 30 8 40 30 58 12 62 32 84 10 88 30 104 16 112 28 126 10 152 30" />
+        </symbol>
+      </defs>
+    </svg>
     <a class="skip" href="#main">Skip to the content</a>
-    <header class="wrap head">
+    <header class="head">
       <!-- site:logo-link -->
-      <nav aria-label="Main"><a href="/how-it-works">How it works</a></nav>
+      <span class="pill">Beta</span>
     </header>
-
     <main id="main">
-      <div class="hero">
-        <div class="wrap first">
-          <div>
-            <h1>One identity. <em>You hold the keys.</em></h1>
-            <p class="lead">
-              Every device you use has its own key. Coasys ID joins those keys into one person: you. It is
-              self-sovereign: it belongs to you, not to a company. Only you can change it. We can’t.
-            </p>
-            <div class="row">
-              <a class="btn main" href="/create">Create my ID</a><a class="btn" href="/restore">I already have one</a>
-            </div>
-            <div class="now">
-              <p>
-                <span class="pill">Beta</span><b>Today</b> it signs you in to the Coasys app and connects your devices
-                in AD4M, the open network under it. <b>Later</b> it can join keys from other systems too.
-              </p>
-              <p>
-                <b>Your key log:</b> today Coasys hosts it, so that others can find and check it; later it moves to a
-                peer-to-peer network, likely Holochain, and the central point goes away. It is already self-sovereign
-                now: the keys and signatures stay the same, and we can’t change your log.
-                <a href="/how-it-works#host">More on this</a>
-              </p>
+      <section class="hero stage" id="you">
+        <div class="fig">
+          <div class="copy">
+            <svg class="body" viewBox="0 0 560 262" aria-hidden="true">
+              <use class="solid" href="#shape" />
+              <g class="keys" clip-path="url(#inside)">
+                <g class="key k3 o3">
+                  <use href="#edge" />
+                  <use class="over" href="#edge" />
+                </g>
+                <g class="key k2 o2">
+                  <use href="#edge" />
+                  <use class="over" href="#edge" />
+                </g>
+                <g class="key k1 o1">
+                  <use href="#edge" />
+                  <use class="over" href="#edge" />
+                </g>
+              </g>
+            </svg>
+            <div class="slab">
+              <h1 class="say">You own <span>your identity.</span></h1>
+              <p class="sub">One ID, all your devices.</p>
             </div>
           </div>
-          <section class="example" aria-labelledby="example">
-            <header>
-              <h2 id="example">Mira’s key log</h2>
-              <span class="muted small">an example</span>
-            </header>
-            <ol class="strand">
-              <li
-                data-kind="start"
-                data-adds="phone"
-                data-name="Phone"
-                data-icon="phone"
-                data-note="Her ID starts with one device. The 12 words are on paper."
-              >
-                <div class="line"><strong>Mira creates her ID</strong><span>on her phone</span></div>
+        </div>
+        <div class="hang">
+          <ul class="slots" aria-label="Your devices">
+            <li class="slot on k1">
+              <i class="t a"></i><i class="t b"></i
+              ><svg class="dev phone k1" viewBox="0 0 60 108" aria-hidden="true"><use href="#phone" /></svg
+              ><span class="unseen">phone, counts as you</span>
+            </li>
+            <li class="slot on k2">
+              <i class="t a"></i><i class="t b"></i
+              ><svg class="dev laptop k2" viewBox="0 0 140 92" aria-hidden="true"><use href="#laptop" /></svg
+              ><span class="unseen">laptop, counts as you</span>
+            </li>
+            <li class="slot on k3">
+              <i class="t a"></i><i class="t b"></i
+              ><svg class="dev server k3" viewBox="0 0 100 112" aria-hidden="true"><use href="#server" /></svg
+              ><span class="unseen">server, counts as you</span>
+            </li>
+            <li class="slot was">
+              <i class="t a"></i
+              ><svg class="dev phone off" viewBox="0 0 60 108" aria-hidden="true"><use href="#phone" /></svg
+              ><span class="unseen">Lost phone, cut off</span>
+            </li>
+          </ul>
+          <button type="button" class="btn back" hidden>Use my 12 words</button>
+        </div>
+      </section>
+
+      <section class="lose stage" id="lose">
+        <div class="fig">
+          <div class="copy">
+            <svg class="body" viewBox="0 0 560 262" aria-hidden="true">
+              <use class="solid" href="#shape" />
+              <g class="keys" clip-path="url(#inside)">
+                <g class="key k3 o3">
+                  <use href="#edge" />
+                  <use class="over" href="#edge" />
+                </g>
+                <g class="key k2 o2">
+                  <use href="#edge" />
+                  <use class="over" href="#edge" />
+                </g>
+                <g class="key k1 o1">
+                  <use href="#edge" />
+                  <use class="over" href="#edge" />
+                </g>
+              </g>
+            </svg>
+            <div class="slab">
+              <h2 class="say">Lost everything? <span>12 words bring you back.</span></h2>
+            </div>
+          </div>
+        </div>
+        <div class="under">
+          <ul class="slots" aria-hidden="true">
+            <li class="slot on k1">
+              <i class="t a"></i><i class="t b"></i
+              ><svg class="dev phone k1" viewBox="0 0 60 108" aria-hidden="true"><use href="#phone" /></svg
+              ><span class="unseen">phone, counts as you</span>
+            </li>
+            <li class="slot on k2">
+              <i class="t a"></i><i class="t b"></i
+              ><svg class="dev laptop k2" viewBox="0 0 140 92" aria-hidden="true"><use href="#laptop" /></svg
+              ><span class="unseen">laptop, counts as you</span>
+            </li>
+            <li class="slot on k3">
+              <i class="t a"></i><i class="t b"></i
+              ><svg class="dev server k3" viewBox="0 0 100 112" aria-hidden="true"><use href="#server" /></svg
+              ><span class="unseen">server, counts as you</span>
+            </li>
+            <li class="slot was">
+              <i class="t a"></i
+              ><svg class="dev phone off" viewBox="0 0 60 108" aria-hidden="true"><use href="#phone" /></svg
+              ><span class="unseen">Lost phone, cut off</span>
+            </li>
+          </ul>
+          <div class="slip">
+            <ol class="words" aria-label="Twelve words, written by hand">
+              <li>
+                <svg class="word" viewBox="0 0 72 24" aria-hidden="true">
+                  <path
+                    d="M2 12q4 -9 8 2q4 -8 8 -2q3 -8 7 1q4 -16 9 -0q3 -12 6 0q3 -15 5 -1q4 -9 9 -1q4 -16 8 0q3 -17 6 1"
+                  />
+                </svg>
               </li>
-              <li
-                data-kind="add"
-                data-adds="laptop"
-                data-name="Laptop"
-                data-icon="laptop"
-                data-note="Now two devices are one person. Then she loses the phone."
-              >
-                <div class="line"><strong>Adds her laptop</strong><span>approved on the phone</span></div>
+              <li>
+                <svg class="word" viewBox="0 0 62 24" aria-hidden="true">
+                  <path d="M2 12q4 -7 8 -1q3 -14 6 -1q4 -11 9 -1q4 -15 9 2q3 -17 7 -0q4 -14 9 -1q4 -11 8 0" />
+                </svg>
               </li>
-              <li
-                data-kind="words"
-                data-note="The lost phone can no longer change her ID. Next, she takes it off the list."
-              >
-                <div class="line"><strong>Changes the lock</strong><span>with her 12 words</span></div>
+              <li>
+                <svg class="word" viewBox="0 0 72 24" aria-hidden="true">
+                  <path
+                    d="M2 12q3 -13 5 -1q4 -15 8 -0q3 -14 6 2q4 -13 9 -0q4 -13 7 -0q4 -12 8 1q4 -7 7 -2q3 -9 6 -0q4 -8 7 -1"
+                  />
+                </svg>
               </li>
-              <li
-                data-kind="remove"
-                data-ends="phone"
-                data-icon="phone"
-                data-note="Whoever has the old phone cannot act as Mira any more."
-              >
-                <div class="line"><strong>Removes the lost phone</strong><span>it stops counting as her</span></div>
+              <li>
+                <svg class="word" viewBox="0 0 80 24" aria-hidden="true">
+                  <path
+                    d="M2 12q3 -10 5 1q4 -17 8 2q3 -14 5 0q4 -14 9 2q4 -14 7 -1q3 -16 6 -1q4 -7 8 -1q3 -7 5 0q3 -15 7 0q4 -12 8 -0q3 -8 5 -2"
+                  />
+                </svg>
               </li>
-              <li
-                data-kind="add"
-                data-adds="new-phone"
-                data-name="New phone"
-                data-icon="phone"
-                data-note="Same Mira, new phone. Nobody had to be asked."
-              >
-                <div class="line"><strong>Adds her new phone</strong><span>same ID as before</span></div>
+              <li>
+                <svg class="word" viewBox="0 0 80 24" aria-hidden="true">
+                  <path
+                    d="M2 12q3 -15 6 2q4 -16 7 2q3 -15 7 -1q3 -13 5 -1q4 -11 9 -1q4 -7 7 1q3 -14 6 -0q4 -16 9 1q4 -15 7 2q4 -15 8 -0"
+                  />
+                </svg>
+              </li>
+              <li>
+                <svg class="word" viewBox="0 0 72 24" aria-hidden="true">
+                  <path
+                    d="M2 12q3 -9 5 -1q4 -17 7 -1q4 -10 7 1q3 -7 6 1q4 -14 9 -1q4 -12 8 1q3 -14 6 -1q4 -10 7 -1q3 -14 6 2"
+                  />
+                </svg>
+              </li>
+              <li>
+                <svg class="word" viewBox="0 0 80 24" aria-hidden="true">
+                  <path
+                    d="M2 12q3 -9 6 1q4 -7 8 2q4 -12 7 -1q4 -8 8 -0q4 -10 8 1q3 -9 6 0q4 -13 8 0q4 -11 8 1q3 -15 5 -0q4 -15 8 1"
+                  />
+                </svg>
+              </li>
+              <li>
+                <svg class="word" viewBox="0 0 52 24" aria-hidden="true">
+                  <path d="M2 12q4 -7 9 -1q4 -16 9 2q3 -12 7 -0q3 -10 6 -2q3 -10 6 -1q3 -7 6 1" />
+                </svg>
+              </li>
+              <li>
+                <svg class="word" viewBox="0 0 52 24" aria-hidden="true">
+                  <path d="M2 12q4 -12 8 2q4 -14 7 -1q4 -7 7 -1q3 -16 6 -0q4 -12 7 -0q3 -13 6 -0" />
+                </svg>
+              </li>
+              <li>
+                <svg class="word" viewBox="0 0 62 24" aria-hidden="true">
+                  <path d="M2 12q4 -11 9 -1q4 -17 9 -2q4 -11 7 -1q4 -8 8 -0q3 -15 7 -1q4 -13 9 2q4 -11 9 -1" />
+                </svg>
+              </li>
+              <li>
+                <svg class="word" viewBox="0 0 72 24" aria-hidden="true">
+                  <path
+                    d="M2 12q3 -13 7 -1q4 -12 9 -1q3 -16 7 0q3 -14 7 1q4 -17 8 0q3 -8 6 1q3 -14 6 -1q4 -14 9 0q3 -11 7 0"
+                  />
+                </svg>
+              </li>
+              <li>
+                <svg class="word" viewBox="0 0 52 24" aria-hidden="true">
+                  <path d="M2 12q3 -16 5 -1q4 -11 8 1q3 -14 5 1q4 -16 8 -2q4 -10 7 -2q4 -15 8 -0" />
+                </svg>
               </li>
             </ol>
-            <div class="time needs-script">
-              <label for="time">Go back in time</label
-              ><input id="time" type="range" min="0" max="4" step="1" value="4" />
+            <button type="button" class="btn act needs-script">Lose everything</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="list" id="list">
+        <div class="wrap">
+          <div class="lead">
+            <h2>A list only you can sign, and anyone can check.</h2>
+            <div class="row">
+              <button type="button" class="btn needs-script" id="fake">Fake a line</button
+              ><button type="button" class="btn needs-script" id="copy">Keep a copy</button
+              ><a class="txt" href="/how-it-works">How it works</a>
             </div>
-            <div class="counts" aria-live="polite">
-              <p>These count as Mira now</p>
-              <ul class="devices">
-                <li>Laptop</li>
-                <li>New phone</li>
-              </ul>
-              <p>Same Mira, new phone. Nobody had to be asked.</p>
+          </div>
+          <div class="sheet">
+            <p class="tag">Practice list</p>
+            <ol class="log">
+              <li class="k1">
+                <b>1</b><svg class="i sg" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-plus" /></svg
+                ><svg class="i kind" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-phone" /></svg
+                ><svg class="sig" viewBox="0 0 160 40" aria-hidden="true"><use href="#sig" /></svg
+                ><svg class="i ok" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-ok" /></svg
+                ><span class="unseen">Added phone, signed by you</span>
+              </li>
+              <li class="k2">
+                <b>2</b><svg class="i sg" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-plus" /></svg
+                ><svg class="i kind" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-laptop" /></svg
+                ><svg class="sig" viewBox="0 0 160 40" aria-hidden="true"><use href="#sig" /></svg
+                ><svg class="i ok" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-ok" /></svg
+                ><span class="unseen">Added laptop, signed by you</span>
+              </li>
+              <li class="k3">
+                <b>3</b><svg class="i sg" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-plus" /></svg
+                ><svg class="i kind" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-server" /></svg
+                ><svg class="sig" viewBox="0 0 160 40" aria-hidden="true"><use href="#sig" /></svg
+                ><svg class="i ok" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-ok" /></svg
+                ><span class="unseen">Added server, signed by you</span>
+              </li>
+            </ol>
+          </div>
+        </div>
+      </section>
+
+      <section class="host" id="host">
+        <figure class="now">
+          <svg class="scene" viewBox="0 0 320 226" aria-hidden="true">
+            <g class="paper-sheet">
+              <g transform="translate(115 6) scale(1.5)">
+                <rect width="60" height="76" rx="7" />
+                <path d="M12 20H48M12 34H48M12 48H48M12 62H34" />
+              </g>
+            </g>
+            <path class="plate" d="M40 126H280V206Q280 222 264 222H56Q40 222 40 206Z" />
+            <path
+              class="mark"
+              transform="translate(130 146)"
+              d="M60.8132 26.4402C60.8132 17.8176 54.0842 10.7408 45.5898 10.1311C43.1321 4.19363 37.2563 0 30.42 0C23.5837 0 17.7133 4.18829 15.2503 10.1257C6.73973 10.7248 0 17.8123 0 26.4402C0 31.7999 2.59716 36.5606 6.60022 39.5507C8.69297 50.9281 18.604 59.2832 30.42 59.2832C42.236 59.2832 52.1524 50.9067 54.2398 39.5293C58.2268 36.5445 60.8132 31.7892 60.8132 26.4402ZM41.9999 16.3573C41.9999 21.8829 38.0881 26.5098 32.883 27.6384C32.8401 27.2426 32.8186 26.8468 32.8186 26.4402C32.8186 20.9147 36.7305 16.2878 41.9355 15.1591C41.9784 15.555 41.9999 15.9508 41.9999 16.3573ZM30.4039 50.6553C28.4882 48.5477 27.4204 45.8144 27.4204 42.9206C27.4204 40.0267 28.5526 37.2399 30.4039 35.1912C32.2606 37.2399 33.3874 39.9519 33.3874 42.9206C33.3874 45.8893 32.3196 48.5531 30.4039 50.6553ZM18.8992 15.1698C24.0935 16.3092 27.9892 20.9307 27.9892 26.4456C27.9892 26.8468 27.9677 27.2426 27.9302 27.6384C22.7359 26.4991 18.8401 21.8775 18.8401 16.3627C18.8401 15.9615 18.8616 15.5657 18.8992 15.1698ZM21.8075 31.3774C23.4281 31.3774 24.9735 31.7144 26.374 32.3135C24.3564 35.7047 20.6431 37.9834 16.4093 37.9834C14.7834 37.9834 13.238 37.6464 11.8321 37.042C13.8873 33.5812 17.6596 31.372 21.8075 31.372V31.3774ZM34.4338 32.3135C35.8343 31.7144 37.3798 31.3774 39.0003 31.3774C43.1482 31.3774 46.9206 33.5865 48.9757 37.0473C47.5698 37.6518 46.0244 37.9888 44.4039 37.9888C40.1701 37.9888 36.4568 35.7101 34.4392 32.3135H34.4338ZM30.4146 4.81412C34.686 4.81412 38.4208 7.13025 40.4277 10.5697C36.2046 11.6181 32.6201 14.3033 30.3986 17.9085C28.1824 14.3086 24.6086 11.6288 20.3963 10.575C22.4032 7.1356 26.1379 4.81412 30.4146 4.81412ZM14.0536 15.1377C14.0214 15.5443 14.0053 15.9508 14.0053 16.3627C14.0053 20.4279 15.5078 24.1508 17.9762 27.0179C13.7961 28.0182 10.1633 30.6232 7.8827 34.2551C5.98312 32.1958 4.81869 29.4571 4.81869 26.4456C4.81869 20.8826 8.78419 16.2236 14.0483 15.1377H14.0536ZM12.3848 42.3054C13.6726 42.6317 15.0195 42.8029 16.4039 42.8029C18.6148 42.8029 20.7182 42.3643 22.6446 41.5726C22.6071 42.0219 22.5856 42.4712 22.5856 42.9259C22.5856 47.173 24.2115 51.1634 27.0984 54.1856C20.3963 53.0463 14.8478 48.5049 12.3848 42.3054ZM33.704 54.191C36.5963 51.1741 38.2169 47.1891 38.2169 42.9259C38.2169 42.4712 38.1954 42.0166 38.1578 41.5726C40.0842 42.3643 42.1931 42.8082 44.4039 42.8082C45.7991 42.8082 47.1513 42.6317 48.4445 42.3054C45.9761 48.5103 40.4062 53.057 33.7094 54.1963L33.704 54.191ZM52.9144 34.2605C50.6392 30.6339 47.0171 28.0289 42.8477 27.0233C45.3215 24.1562 46.824 20.4333 46.824 16.3627C46.824 15.9508 46.8025 15.5496 46.7757 15.1484C52.0236 16.245 55.9784 20.8933 55.9784 26.4456C55.9784 29.4571 54.814 32.2011 52.9144 34.2551V34.2605Z"
+            />
+          </svg>
+          <figcaption><span class="pill">Beta</span> Coasys hosts it.</figcaption>
+        </figure>
+        <figure class="then">
+          <svg class="scene" viewBox="0 0 320 226" aria-hidden="true">
+            <ellipse cx="160" cy="118" rx="112" ry="80" />
+            <g transform="translate(160 38) scale(0.72)">
+              <circle cy="-26" r="15" />
+              <path d="M-40 26C-20 26-24-4 0-4S20 26 40 26Z" />
+            </g>
+            <g transform="translate(267 93) scale(0.72)">
+              <circle cy="-26" r="15" />
+              <path d="M-40 26C-20 26-24-4 0-4S20 26 40 26Z" />
+            </g>
+            <g transform="translate(226 183) scale(0.72)">
+              <circle cy="-26" r="15" />
+              <path d="M-40 26C-20 26-24-4 0-4S20 26 40 26Z" />
+            </g>
+            <g transform="translate(94 183) scale(0.72)">
+              <circle cy="-26" r="15" />
+              <path d="M-40 26C-20 26-24-4 0-4S20 26 40 26Z" />
+            </g>
+            <g transform="translate(53 93) scale(0.72)">
+              <circle cy="-26" r="15" />
+              <path d="M-40 26C-20 26-24-4 0-4S20 26 40 26Z" />
+            </g>
+            <g transform="translate(136 82) scale(0.8)">
+              <rect width="60" height="76" rx="7" />
+              <path d="M12 20H48M12 34H48M12 48H48M12 62H34" />
+            </g>
+          </svg>
+          <figcaption><span class="pill soon">Later</span> Holochain. <small>Not built yet.</small></figcaption>
+        </figure>
+      </section>
+
+      <section class="many" id="many">
+        <div class="copy">
+          <div class="sky">
+            <div
+              class="systems"
+              role="img"
+              aria-label="Systems on top of your one identity. AD4M works today, others come later."
+            >
+              <div class="sys s1"></div>
+              <div class="sys s2"><span>Later</span></div>
+              <div class="sys now">
+                <span>AD4M<small>Today</small></span>
+                <div class="mini">
+                  <svg class="dev phone k1" viewBox="0 0 60 108" aria-hidden="true"><use href="#phone" /></svg
+                  ><svg class="dev laptop k2" viewBox="0 0 140 92" aria-hidden="true"><use href="#laptop" /></svg
+                  ><svg class="dev server k3" viewBox="0 0 100 112" aria-hidden="true"><use href="#server" /></svg>
+                </div>
+              </div>
+              <div class="sys s3"></div>
+              <div class="sys s4"></div>
+              <div class="sys s5"><span>Later</span></div>
+              <div class="sys s6"></div>
+              <div class="sys s7"></div>
             </div>
-          </section>
+            <svg class="body" viewBox="0 0 560 262" aria-hidden="true">
+              <use class="solid" href="#shape" />
+              <g class="keys" clip-path="url(#inside)">
+                <g class="key k3 o3">
+                  <use href="#edge" />
+                  <use class="over" href="#edge" />
+                </g>
+                <g class="key k2 o2">
+                  <use href="#edge" />
+                  <use class="over" href="#edge" />
+                </g>
+                <g class="key k1 o1">
+                  <use href="#edge" />
+                  <use class="over" href="#edge" />
+                </g>
+              </g>
+            </svg>
+          </div>
+          <h2 class="say">One you, <span>across many systems.</span></h2>
+        </div>
+      </section>
+
+      <div class="dock">
+        <div class="wrap">
+          <a class="tape" href="#list" aria-label="Your practice list so far"
+            ><ol>
+              <li class="k1">
+                <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-phone" /></svg>
+              </li>
+              <li class="k2">
+                <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-laptop" /></svg>
+              </li>
+              <li class="k3">
+                <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-server" /></svg>
+              </li></ol
+          ></a>
+          <a class="btn main" href="/create">Create my ID</a><a class="btn" href="/restore">I have one</a>
         </div>
       </div>
-      <section class="sec">
-        <div class="wrap two">
-          <div class="prose">
-            <h2>Two devices look like two strangers. Until you link them.</h2>
-            <p class="muted">
-              Peer-to-peer apps have no central account to log in to. They only see keys. Your phone has one key and
-              your laptop has another, so to the network they are two different people.
-            </p>
-            <p class="muted">Your Coasys ID is the short list that says: both of these are me.</p>
-          </div>
-          <a class="film" data-film="1" href="src/site/media/film-1.mp4"
-            ><img src="src/site/media/film-1.jpg" alt="" width="1120" height="630" loading="lazy" /><span
-              ><i class="play"></i
-              ><span>One you<small>Film: many devices, one person · 23 seconds, no sound</small></span></span
-            ></a
-          >
-        </div>
-      </section>
-      <section class="sec">
-        <div class="wrap two">
-          <div class="paper">
-            <h3>My 12 words</h3>
-            <ol>
-              <li>garden</li>
-              <li>violin</li>
-              <li>rocket</li>
-              <li>butter</li>
-              <li>window</li>
-              <li>camel</li>
-              <li>ladder</li>
-              <li>planet</li>
-              <li>orange</li>
-              <li>silver</li>
-              <li>tunnel</li>
-              <li>whale</li>
-            </ol>
-          </div>
-          <div class="prose">
-            <h2>Lose your phone, not yourself.</h2>
-            <p>
-              When you create your ID, you write 12 words on paper. They are your spare key. On a new phone they bring
-              your ID back, and they can shut out a device you no longer trust.
-            </p>
-            <p class="muted">
-              We show them once. Nobody can reset them for you, not even us. Anyone who has them is you, so keep the
-              paper somewhere safe.
-            </p>
-            <p class="muted">
-              When you bring your ID back, say that the old phone is lost. Its key then stops counting. Apps on it can
-              take several minutes to sign out.
-            </p>
-            <div class="row">
-              <a class="txt film-link" data-film="2" href="src/site/media/film-2.mp4">See it happen (27 s film)</a>
-            </div>
-          </div>
-        </div>
-      </section>
-      <section class="sec">
-        <div class="wrap">
-          <div class="prose">
-            <h2>Your identity is a list, and the list is yours.</h2>
-            <p>
-              We call it the key log. It has one line for every change, and each line is signed and locked to the one
-              before. That is all an identity is here.
-            </p>
-            <p class="muted">Coasys hosts the log for you today. Here is what that lets us do, and what it doesn’t.</p>
-          </div>
-          <div class="pair">
-            <div>
-              <h3>Coasys can’t</h3>
-              <ul>
-                <li>write or change a line in your log</li>
-                <li>make itself one of your devices</li>
-                <li>see your 12 words, or replace them</li>
-                <li>read the names of your devices</li>
-              </ul>
-            </div>
-            <div>
-              <h3>Coasys could</h3>
-              <ul>
-                <li>be offline, so that a change has to wait</li>
-                <li>hold back your newest line, and show an older log</li>
-                <li>refuse to store a new ID</li>
-              </ul>
-            </div>
-          </div>
-          <div class="own-copy">
-            <h3>Keep your own copy</h3>
-            <p>
-              So that you can carry your identity through new releases of our infrastructure, above all the move to
-              peer-to-peer. Your own page here saves the log as a file and checks it. Bringing your ID back from that
-              file is not built yet.
-            </p>
-          </div>
-          <div class="row">
-            <a class="btn" href="/how-it-works">See how it works</a
-            ><a class="txt film-link" data-film="3" href="src/site/media/film-3.mp4">Your key log (32 s film)</a>
-          </div>
-        </div>
-      </section>
-      <section class="sec">
-        <div class="wrap">
-          <div class="prose">
-            <h2>One you, across many systems.</h2>
-            <p class="muted">
-              Most systems keep their own list of who you are. Coasys ID is meant to lie across them, as one layer that
-              belongs to you. We start with the network we build ourselves.
-            </p>
-          </div>
-          <figure class="drawing" data-drawing="layer">
-            <ul>
-              <li>You, one person, hold one Coasys ID.</li>
-              <li>It joins your keys in AD4M: a phone, a laptop, a server. This works today.</li>
-              <li>Keys in other systems are planned, peer-to-peer first.</li>
-            </ul>
-          </figure>
-        </div>
-      </section>
-      <section class="sec end">
-        <div class="wrap">
-          <h2>You need a phone, an email address, and a piece of paper.</h2>
-          <p class="muted">Coasys ID is in beta. Things will still change.</p>
-          <div class="row"><a class="btn main" href="/create">Create my ID</a></div>
-        </div>
-      </section>
     </main>
     <footer class="foot">
       <div class="wrap">
-        <div>
-          <a href="/how-it-works">How it works</a
-          ><a href="https://github.com/coasys/ad4m/blob/dev/docs-src/identity/did-scid-coasys-1.md">Specification</a
-          ><a href="https://coasys.org">coasys.org</a
-          ><a href="src/look/fonts/BricolageGrotesque-OFL.txt" data-file>Font licence</a>
-        </div>
+        <a class="by" href="https://coasys.org">Built by Coasys</a>
+        <a href="/how-it-works">How it works</a
+        ><a href="https://github.com/coasys/ad4m/blob/dev/docs-src/identity/did-scid-coasys-1.md">Specification</a
+        ><a href="src/look/fonts/BricolageGrotesque-OFL.txt" data-file>Font licence</a>
         <span>© 2026 Coasys DAO LLC</span>
       </div>
     </footer>
+    <p class="unseen" id="live" aria-live="polite"></p>
     <script type="module" src="./src/home.ts"></script>
   </body>
 </html>
