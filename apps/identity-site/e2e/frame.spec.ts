@@ -37,7 +37,7 @@ test('a listed app is shown to the person by the build’s name; with no identit
   // The app named the host, so there is no field: no password, email or key to type.
   expect(await connect.locator('input').count()).toBe(0);
   await connect.getByRole('button', { name: 'Connect' }).click();
-  await expect(connect.getByRole('link', { name: 'Link this browser' })).toBeVisible();
+  await expect(connect.getByRole('link', { name: 'Link this computer' })).toBeVisible();
   await expect
     .poll(async () => (await log(page)).some((m) => m.data.type === 'denied'), { timeout: 20_000 })
     .toBe(true);

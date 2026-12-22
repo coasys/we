@@ -25,6 +25,8 @@ import { APP_ORIGIN, embedder, listen, PORTS, SITE, siteListener } from './serve
 const { AD4M_IDENTITY_STORE, AD4M_EXECUTOR, LINK_SHOTS } = process.env;
 const PHONE = { width: 390, height: 844 };
 const DESKTOP = { width: 1280, height: 800 };
+const IPHONE =
+  'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1';
 const DAY = 24 * 60 * 60 * 1000;
 
 test.describe.configure({ mode: 'serial', timeout: 180_000 });
@@ -45,7 +47,11 @@ let computer: BrowserContext;
 let scid = '';
 
 const log = async () =>
-  ((await (await fetch(`${store.url}/v1/logs/${scid}`)).json()) as { events: { op: string }[] }).events;
+  (
+    (await (await fetch(`${store.url}/v1/logs/${scid}`)).json()) as {
+      events: { op: string; add?: { kind?: string }[] }[];
+    }
+  ).events;
 
 test.beforeAll(async ({ browser }, info) => {
   test.setTimeout(300_000);
@@ -76,7 +82,12 @@ test.beforeAll(async ({ browser }, info) => {
         args: ['--use-fake-device-for-media-stream', `--use-file-for-fake-video-capture=${camera}`],
       })
     : browser;
-  phone = await phoneBrowser.newContext({ viewport: PHONE, permissions: chromium ? ['camera'] : [] });
+  // `isMobile` is what a phone's Chromium says of itself; Firefox and WebKit are told by the user agent.
+  phone = await phoneBrowser.newContext({
+    viewport: PHONE,
+    userAgent: IPHONE,
+    ...(chromium ? { isMobile: true, permissions: ['camera'] } : {}),
+  });
 
   // The person's identity exists already: its log is at the store, and the phone restores it from the words.
   loadWasm();
@@ -124,12 +135,12 @@ async function shot(page: Page, name: string): Promise<void> {
 /** The computer's page with its QR code on the screen. */
 async function showCode(page: Page): Promise<void> {
   await page.goto(`${SITE}/link`);
-  await expect(page.locator('.qr svg')).toBeVisible();
+  await expect(page.locator('img.qr')).toBeVisible();
 }
 
 /** What a camera in front of the computer sees: the pixels of the QR code on its screen. */
 async function picture(page: Page): Promise<{ size: number; data: Uint8ClampedArray }> {
-  const png = (await page.locator('.qr').screenshot()).toString('base64');
+  const png = (await page.locator('img.qr').screenshot()).toString('base64');
   const canvas = await computer.newPage();
   const { size, data } = await canvas.evaluate(async (base64) => {
     const image = new Image();
@@ -204,6 +215,8 @@ async function link(): Promise<void> {
   await mobile.getByRole('button', { name: 'Link this computer' }).click();
   await expect(mobile.getByText('Computer linked')).toBeVisible();
   await expect(pc.getByText('This browser is linked')).toBeVisible();
+  // The log marks the key as a browser's: a host takes no native login from it.
+  expect((await log()).at(-1)).toMatchObject({ op: 'add', add: [{ kind: 'browser' }] });
   await pc.close();
   await mobile.close();
 }
@@ -256,14 +269,30 @@ async function redeem(answer: Answer, verifier: string) {
   return { session, info };
 }
 
-test('a computer that is not linked is sent to the link page', async () => {
-  const { answer, popup, app } = await connect(computer, { typed: host.url });
-  expect(answer).toMatchObject({ type: 'denied', reason: 'There is no identity in this browser.' });
-  await shot(popup, '01-connect-needs-link');
-  await popup.getByRole('link', { name: 'Link this browser' }).click();
-  await expect(popup.locator('.qr svg')).toBeVisible();
+test('an app on a computer that is not linked leads to the link page', async () => {
+  const app = await computer.newPage();
+  await app.goto(`${APP_ORIGIN}/`);
+  const [popup] = await Promise.all([
+    app.waitForEvent('popup'),
+    app.evaluate(() => (window as unknown as { openConnect(): void }).openConnect()),
+  ]);
+  await expect(popup.getByText('Open Coasys on your phone')).toBeVisible();
+  await shot(popup, '01-connect-not-linked');
+  await popup.getByRole('link', { name: 'Link this computer' }).click();
+  await expect(popup.locator('img.qr')).toBeVisible();
+  await expect(popup.getByText('Waiting for your phone…')).toBeVisible();
   await app.close();
   await popup.close();
+});
+
+test('the phone’s start page leads to the scan page and the list', async () => {
+  const page = await phone.newPage();
+  await page.goto(`${SITE}/`);
+  await expect(page.getByRole('link', { name: 'Linked browsers' })).toBeVisible();
+  await shot(page, '10c-phone-start');
+  await page.getByRole('link', { name: 'Link a computer' }).click();
+  await expect(page.getByText('ANOTHER computer')).toBeVisible();
+  await page.close();
 });
 
 test('a new host needs the phone: the linked computer says so, and signs in once the phone has', async () => {
@@ -482,7 +511,7 @@ test('a linked browser can unlink itself, and a page with the master key needs n
   await expect(pc.getByText('This browser is unlinked')).toBeVisible();
   await shot(pc, '08a-computer-unlinked');
   await pc.reload();
-  await expect(pc.locator('.qr svg')).toBeVisible();
+  await expect(pc.locator('img.qr')).toBeVisible();
   await pc.getByRole('button', { name: 'Cancel' }).click();
   await expect(pc.getByText('Linking cancelled')).toBeVisible();
   await shot(pc, '09c-computer-cancelled');
