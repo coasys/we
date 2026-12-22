@@ -29,7 +29,9 @@
 import { foldingBody, foldingSectionLabel, formModal } from '@we/schema-kit';
 import type { SchemaNode, SchemaProp } from '@we/schema-shared';
 
+import { askLine } from './askLine.ts';
 import { CARD_ON_PARAM } from './cardOnParam.ts';
+import { KIND_STYLES_QUERY, kindGlyph } from './kindColour.ts';
 import { pressCard } from './pressCard.ts';
 import { evidenceModal, stepRequirementFields } from './stepRequirements.ts';
 import { WORKFLOW, WORKFLOW_LANES, WORKFLOW_MOVES } from './workflowView.ts';
@@ -1627,72 +1629,142 @@ const draftEditor = (f: FlowChoice): SchemaNode => ({
 /** A numbered question of the New flow dialog. */
 const question = (n: number, words: string): SchemaNode => ({
   type: 'Row',
-  props: { gap: 'peers', ay: 'center' },
+  props: { /* pinned: no family: the mock's question line */ gap: '200', ay: 'center' },
   children: [
     {
       type: 'Column',
       props: { width: '1.25rem', height: '1.25rem', r: 'full', ax: 'center', ay: 'center', bg: 'accent-soft' },
-      children: [text(String(n), { variant: 'footnote', color: 'accent-text' })],
+      children: [text(String(n), { fontSize: '50', color: 'accent-text' })],
     },
-    text(words, { variant: 'footnote', color: 'text-muted' }),
+    text(words, { fontSize: '100', color: 'text-faint' }),
   ],
 });
 
-/** A preset's steps, read from the draft it opens, so the chips are what the editor will hold. */
-const presetSteps = (preset: string) =>
-  `workflowDraftView({ edit: workflowDraftOpen({ preset: '${preset}', label: 'Preview' }) }).steps`;
+/** A question and what answers it, the question close above. */
+const asked = (n: number, words: string, answers: SchemaNode[]): SchemaNode => ({
+  type: 'Column',
+  props: { /* pinned: no family: the mock's question line */ gap: '150' },
+  children: [question(n, words), ...answers],
+});
 
-/** One way to start: a preset, named, with its steps as chips. */
-const presetCard = (preset: string, title: string, source: string): SchemaNode =>
-  pressCard(`local.workflowPreset == '${preset}'`, { $setLocal: 'workflowPreset', value: preset }, [
+/** A step under way: a touch of the accent in the raised fill, quieter than the accent's own tint. */
+const MID_FILL = 'color-mix(in oklab, var(--we-role-accent) 16%, var(--we-role-surface-raised))';
+
+/**
+ * A step as a small pill: a dot and its name, toned by where it sits. `tone` is an expression giving
+ * `'done'` for a step that ends the flow, `'mid'` for one under way, or anything else for where it starts.
+ */
+const stepPill = (label: string | { $: string }, tone: string): SchemaNode => ({
+  type: 'Row',
+  props: {
+    gap: 'tight',
+    ay: 'center',
+    height: 'var(--we-size-600)',
+    px: '200',
+    r: 'full',
+    bg: {
+      $: `(${tone}) == 'done' ? 'success-soft' : ((${tone}) == 'mid' ? '${MID_FILL}' : 'surface-raised')`,
+    },
+    color: { $: `(${tone}) == 'done' ? 'success' : 'text'` },
+    flexShrink: '0',
+  },
+  children: [
     {
       type: 'Column',
-      props: { gap: 'related', p: '300' },
-      children: [
-        {
-          type: 'Row',
-          props: { gap: 'related', ay: 'center' },
-          children: [
-            text(title, { fontWeight: 'medium', flex: '1' }),
-            text(source, { variant: 'footnote', color: 'text-faint' }),
-          ],
-        },
-        {
-          type: 'Row',
-          props: { gap: 'tight', wrap: true },
-          children: [
-            {
-              type: '$each',
-              props: { items: { $: presetSteps(preset) }, as: 'step' },
-              children: [chip({ $: 'step.label' })],
-            },
-          ],
-        },
-      ],
+      props: {
+        width: 'var(--we-size-175)',
+        height: 'var(--we-size-175)',
+        r: 'full',
+        bg: { $: `(${tone}) == 'done' ? 'success' : ((${tone}) == 'mid' ? 'accent' : 'text-faint')` },
+      },
     },
-  ]);
+    { type: 'we-text', props: { fontSize: '50', fontWeight: 'semibold', whiteSpace: 'nowrap' }, children: [label] },
+  ],
+});
 
-/** One kind of record a flow may be for. */
+/**
+ * A preset's main line of steps, read from the draft it opens, so the pills are what the editor will
+ * hold. The main line only: the steps off to the side (rejected, withdrawn) are what any flow can end
+ * in, and showing them made every preset look alike.
+ */
+const presetSteps = (preset: string) =>
+  `(first(workflowDraftView({ edit: workflowDraftOpen({ preset: '${preset}', label: 'Preview' }) }).lanes).steps ?? [])`;
+
+/** One way to start: a preset, named, with its steps as pills — or, for one with nothing to show, a line. */
+const presetCard = (preset: string, title: string, source: string, instead?: string): SchemaNode =>
+  pressCard(
+    `local.workflowPreset == '${preset}'`,
+    { $setLocal: 'workflowPreset', value: preset },
+    [
+      {
+        type: 'Row',
+        props: { gap: 'related', ay: 'center' },
+        children: [
+          text(title, { variant: 'title', fontSize: '200', flex: '1', truncate: true }),
+          text(source, { fontSize: '100', color: 'text-faint', whiteSpace: 'nowrap' }),
+        ],
+      },
+      instead !== undefined
+        ? text(instead, { fontSize: '100', color: 'text-faint' })
+        : {
+            type: 'Row',
+            props: { /* pinned: no family: the mock's pill row */ gap: '100', wrap: true },
+            children: [
+              {
+                type: '$each',
+                props: { items: { $: presetSteps(preset) }, as: 'step' },
+                children: [
+                  stepPill(
+                    { $: 'step.label' },
+                    `step.final ? 'done' : (step.name == first(${presetSteps(preset)}).name ? '' : 'mid')`,
+                  ),
+                ],
+              },
+            ],
+          },
+    ],
+    {
+      /* pinned: no family: the mock's start card */ gap: '200',
+      /* pinned: no family: the mock's sheet measure */ py: '300',
+      px: '350',
+    },
+  );
+
+/** One kind of record a flow may be for: its glyph in the kind's colour, and a check when chosen. */
 const entityCard = (
   selected: string,
   onClick: SchemaProp,
   icon: SchemaProp,
+  iconColor: SchemaProp,
   title: string | { $: string },
   sub: string | { $: string },
 ) =>
   pressCard(selected, onClick, [
     {
       type: 'Row',
-      props: { gap: 'peers', ay: 'center', p: '300' },
+      props: {
+        /* pinned: no family: the mock's shape card */ gap: '250',
+        ay: 'center',
+        py: '250',
+        /* pinned: no family: the mock's sheet measure */ px: '300',
+      },
       children: [
-        { type: 'we-icon', props: { name: icon, color: 'accent-text' } },
+        // The mock's 20px glyph, drawn 23px wide by the icon font it was measured in.
+        { type: 'we-icon', props: { name: icon, size: '575', color: iconColor } },
         {
           type: 'Column',
-          props: { gap: '0', minWidth: '0' },
+          props: { gap: '0', minWidth: '0', flex: '1' },
           children: [
-            { type: 'we-text', props: { fontWeight: 'medium', truncate: true }, children: [title] },
-            { type: 'we-text', props: { variant: 'footnote', color: 'text-muted', truncate: true }, children: [sub] },
+            { type: 'we-text', props: { variant: 'title', fontSize: '150', truncate: true }, children: [title] },
+            { type: 'we-text', props: { fontSize: '100', color: 'text-faint', truncate: true }, children: [sub] },
           ],
+        },
+        {
+          type: '$if',
+          props: {
+            condition: { $: selected },
+            then: { type: 'we-icon', props: { name: 'check-circle', size: '400', color: 'accent-text' } },
+          },
         },
       ],
     },
@@ -1724,80 +1796,101 @@ const newWorkflowModal: SchemaNode = formModal({
     },
   },
   title: 'New flow',
+  subtitle: { $: "'in ' + spaceSettings.currentSpace.name" },
   size: 'lg',
+  // Three kinds to a row, and two ways to start.
+  maxWidth: 'min(880px, calc(100dvw - 2rem))',
   localState: {
     workflowLabel: { type: 'string', initial: '' },
     workflowPreset: { type: 'string', initial: 'proposal' },
     workflowEntity: { type: 'string', initial: '' },
+    workflowWords: { type: 'string', initial: '' },
   },
+  // The space's colours by kind, for the kinds' glyphs.
+  queries: { typeStyles: KIND_STYLES_QUERY },
   children: [
     {
       type: 'Column',
-      props: { gap: 'group' },
+      props: { /* pinned: no family: the mock's sheet measure */ gap: '400' },
       children: [
-        {
-          type: 'Column',
-          props: { gap: 'related' },
-          children: [
-            question(1, 'What moves through it?'),
-            {
-              type: 'Grid',
-              props: { minChildWidth: '13rem', gap: 'related' },
-              children: [
-                entityCard(
-                  "local.workflowEntity == ''",
-                  { $setLocal: 'workflowEntity', value: '' },
-                  'squares-four',
-                  'Any record',
-                  'Whatever is started on it',
-                ),
-                {
-                  type: '$each',
-                  // The space's own kinds come first in `creatable`, then WE's blocks.
-                  props: { items: { $: 'slice(recordTypes.creatable, 0, 7)' }, as: 'kind' },
-                  children: [
-                    entityCard(
-                      'local.workflowEntity == kind.value',
-                      { $setLocal: 'workflowEntity', value: { $: 'kind.value' } },
-                      { $: "kind.icon ? kind.icon : 'cube'" },
-                      { $: 'kind.label' },
-                      { $: 'kind.group' },
-                    ),
-                  ],
-                },
-                pressCard('false', { $invoke: 'shell.openRecordTypeEditor' }, [
+        asked(1, 'What moves through it?', [
+          {
+            type: 'Grid',
+            props: { columns: 3, /* pinned: no family: the mock's sheet measure */ gap: '200' },
+            children: [
+              entityCard(
+                "local.workflowEntity == ''",
+                { $setLocal: 'workflowEntity', value: '' },
+                'squares-four',
+                'accent-text',
+                'Any record',
+                'Whatever is started on it',
+              ),
+              {
+                type: '$each',
+                // The space's own kinds come first in `creatable`, then WE's blocks: two rows, with the two cards beside.
+                props: { items: { $: 'slice(recordTypes.creatable, 0, 4)' }, as: 'kind' },
+                children: [
+                  entityCard(
+                    'local.workflowEntity == kind.value',
+                    { $setLocal: 'workflowEntity', value: { $: 'kind.value' } },
+                    { $: "kind.icon ? kind.icon : 'cube'" },
+                    { $: kindGlyph('kind.value') },
+                    { $: 'kind.label' },
+                    { $: 'kind.group' },
+                  ),
+                ],
+              },
+              pressCard(
+                'false',
+                { $invoke: 'shell.openRecordTypeEditor' },
+                [
                   {
                     type: 'Row',
-                    props: { gap: 'peers', ay: 'center', p: '300', height: '100%' },
+                    props: {
+                      gap: '250',
+                      ay: 'center',
+                      py: '250',
+                      /* pinned: no family: the mock's sheet measure */ px: '300',
+                      height: '100%',
+                    },
                     children: [
-                      { type: 'we-icon', props: { name: 'plus', color: 'text-muted' } },
-                      text('A new kind of record…', { color: 'text-muted' }),
+                      { type: 'we-icon', props: { name: 'plus', size: '575', color: 'text-muted' } },
+                      text('A new kind of record…', { fontSize: '150', color: 'text-muted' }),
                     ],
                   },
-                ]),
-              ],
-            },
-          ],
-        },
-        {
-          type: 'Column',
-          props: { gap: 'related' },
-          children: [
-            question(2, 'Start from'),
-            {
-              type: 'Grid',
-              props: { minChildWidth: '16rem', gap: 'related' },
-              children: [
-                presetCard('proposal', 'A proposal', 'WE · preset'),
-                presetCard('review', 'A review', 'WE · preset'),
-                presetCard('blank', 'Blank', 'WE'),
-              ],
-            },
-          ],
-        },
+                ],
+                { bg: 'transparent', border: '1px dashed border' },
+              ),
+            ],
+          },
+        ]),
+        asked(2, 'Start from', [
+          askLine({
+            words: 'workflowWords',
+            placeholder:
+              'Decisions get proposed in a call, need two people to second them, then go to the group for a week…',
+            send: [
+              { $setLocal: 'newWorkflowOpen', value: false },
+              {
+                $invoke: 'shell.openAssistantWith',
+                args: [{ $: "'Make a flow in this space: ' + trim(local.workflowWords)" }],
+              },
+            ],
+          }),
+          {
+            type: 'Grid',
+            props: { columns: 2, /* pinned: no family: the mock's sheet measure */ gap: '200', mt: '100' },
+            children: [
+              presetCard('proposal', 'A proposal', 'WE · preset'),
+              presetCard('review', 'A review', 'WE · preset'),
+              presetCard('blank', 'Blank', 'WE', 'One step, and you draw the rest'),
+            ],
+          },
+        ]),
         {
           type: 'Row',
-          props: { gap: 'peers', ay: 'center' },
+          props: { gap: '250', ay: 'center' },
           children: [
             question(3, 'Called'),
             {
@@ -1813,20 +1906,12 @@ const newWorkflowModal: SchemaNode = formModal({
             },
           ],
         },
-        {
-          type: 'Row',
-          props: { gap: 'tight', ay: 'center' },
-          children: [
-            { type: 'we-icon', props: { name: 'eye', size: 'sm', color: 'text-faint' } },
-            text('Opens in the editor. Nothing is saved until you press Save.', {
-              variant: 'footnote',
-              color: 'text-faint',
-            }),
-          ],
-        },
       ],
     },
   ],
+  note: 'Opens in the editor — nothing is saved until you press Save.',
+  // It saves nothing, so the close and the backdrop are the way out.
+  cancel: false,
   disabled: { $: '!trim(local.workflowLabel)' },
   submitLabel: 'Make the flow',
   submit: [

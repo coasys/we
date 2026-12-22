@@ -112,6 +112,8 @@ export const glowNextTheme: BundleTheme = {
         fill: 'page',
         radius: '22px',
         padding: '20px 22px',
+        // The mock's .modal: its title, its rows and its footer 16px apart.
+        gap: '16px',
         borderWidth: '1px',
         border: 'border',
         shadow: '0 24px 60px rgb(0 0 0 / 0.5)',

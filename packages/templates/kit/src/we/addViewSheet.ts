@@ -15,6 +15,7 @@
  */
 import type { SchemaNode, SchemaProp } from '@we/schema-shared';
 
+import { askLine } from './askLine.ts';
 import { pressCard } from './pressCard.ts';
 
 export interface AddViewSheetOptions {
@@ -147,39 +148,12 @@ function describeLine(opts: AddViewSheetOptions): SchemaNode {
       args: [{ $: "'Add a view to ' + (" + toWords(opts.to) + ") + ': ' + trim(local.addViewWords)" }],
     },
   ];
-  return {
-    type: 'Row',
-    props: {
-      /* pinned: no family: the mock's sheet measure */ gap: '200',
-      ay: 'center',
-      height: 'var(--we-size-1100)',
-      px: '250',
-      r: 'input',
-      border: '1px solid border',
-      bg: 'surface-sunken',
-    },
-    children: [
-      { type: 'we-icon', props: { name: 'sparkle', size: '400', color: 'accent-text' } },
-      {
-        type: 'we-input',
-        props: {
-          flex: '1',
-          bg: 'transparent',
-          border: 'none',
-          px: '0',
-          color: 'text-muted',
-          value: { $: 'local.addViewWords' },
-          placeholder: 'A board of decisions by the call they came from…',
-          onInput: { $setLocal: 'addViewWords', value: { $: 'event.detail' } },
-          onFocus: { $setLocal: 'addViewDoor', value: 'describe' },
-          onKeyDown: {
-            $if: { condition: { $: "arg.detail.key == 'Enter' && trim(local.addViewWords)" }, then: ask },
-          },
-        },
-      },
-      text(['Enter'], { fontSize: '50', color: 'text-faint', px: '100', r: '250', border: '1px solid border' }),
-    ],
-  };
+  return askLine({
+    words: 'addViewWords',
+    placeholder: 'A board of decisions by the call they came from…',
+    send: ask,
+    onFocus: { $setLocal: 'addViewDoor', value: 'describe' },
+  });
 }
 
 /** `to` as an expression, for building sentences with it. */
