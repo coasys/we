@@ -41,6 +41,12 @@ const coasysNextApp = {
     name: 'Coasys (new)',
     description: 'Coasys on WE’s own rail and panels, with the redesigned space.',
   },
+  // WE's sidebar, with the DNA mark on the way to a space's settings, as the space's own card has it.
+  children: (weApp.children ?? []).map((child) =>
+    typeof child === 'object' && 'type' in child && child.type === '$part' && child.props?.id === 'host.sidebar'
+      ? { ...child, props: { ...child.props, inputs: { spaceSettingsIcon: 'dna' } } }
+      : child,
+  ),
 };
 
 /** What the redesign calls each kind on a card and in a list: the short word, where the class name is long. */

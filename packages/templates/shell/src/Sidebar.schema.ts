@@ -170,6 +170,13 @@ const SHARED = 'space.spaceId != space.id';
 /** The space is muted now, as its notification settings say. */
 const MUTED = 'weApp.activity.spaceLevels[space.id].muted == true';
 
+/**
+ * The glyph on the way to a space's settings, beside each space and in its menu: the sidebar's input
+ * (`host.sidebar`'s `spaceSettingsIcon`), so an app placing it can draw its own (Coasys's DNA mark);
+ * the gear where nothing placed it with one.
+ */
+const SETTINGS_ICON: SchemaProp = { $: "spaceSettingsIcon ?? 'gear'" };
+
 /*
   A space's context menu: a right-click, a long press, Shift+F10 or the menu key on its tile. The
   things to do with a space without going there first, named by the space at the top since the menu
@@ -184,7 +191,7 @@ const spaceMenu: NonNullable<WeRailItemOptions['menu']> = {
   },
   placement: { $: "weApp.layout.narrowWindow ? 'bottom-start' : 'right-start'" },
   items: [
-    { id: 'settings', label: 'Space settings', icon: 'gear', hidden: { $: 'space.joinable' } },
+    { id: 'settings', label: 'Space settings', icon: SETTINGS_ICON, hidden: { $: 'space.joinable' } },
     { id: 'invite', label: 'Invite people', icon: 'user-plus', hidden: { $: `space.joinable || !(${SHARED})` } },
     { id: 'link', label: 'Copy link', icon: 'link', hidden: { $: `space.joinable || !(${SHARED})` } },
     {
@@ -589,7 +596,7 @@ const rail: SchemaNode = railShell({
                 nothing closes the panel on the way, so it opens there.
               */
               action: {
-                icon: 'gear',
+                icon: SETTINGS_ICON,
                 label: 'Space settings',
                 onClick: andClose([
                   { $invoke: 'navigation.navigateToSpace', args: [{ $: 'space.spaceId' }] },
