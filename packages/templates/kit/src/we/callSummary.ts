@@ -65,7 +65,14 @@ export function callSummaryCard(opts: CallSummaryCardOptions): SchemaNode {
           : []),
       ],
     },
-    ...(opts.faces ? [{ type: 'AvatarStack', props: { avatars: opts.faces, max: 5, size: 'xs' } } as SchemaNode] : []),
+    ...(opts.faces
+      ? [
+          {
+            type: 'AvatarStack',
+            props: { avatars: opts.faces, max: 5, size: 'xs', fill: 'vivid', edge: 'chrome', edgeWidth: '200' },
+          } as SchemaNode,
+        ]
+      : []),
   ]);
   // Tag, words, end mark: the tags as wide as the widest, and never narrower than "Decision" needs, so
   // two cards' words line up whichever tags each has; the words take the rest.
