@@ -275,5 +275,30 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       expect(shell.panelsHidden()).toBe(false);
       expect(shell.activeView()).toBe('');
     });
+
+    it('opens a panel that stays beside the overlay without closing it', () => {
+      hostStoreReleases.push(registerHostDockStore(STORE, { edge: () => 'right', float: () => false }));
+      const beside = `${STORE}:beside`;
+      dockRegistry.register({
+        id: beside,
+        moduleId: STORE,
+        edge: 'edge',
+        float: 'float',
+        node: { type: 'div' },
+        besideOverlays: true,
+      });
+      try {
+        const shell = mountShellStore();
+        shell.openView('settings');
+
+        shell.revealDock(beside);
+
+        // Your notes asked for from Home open beside Home; Home stays.
+        expect(shell.activeView()).toBe('settings');
+        expect(shell.dockGeometry()[beside].hidden).toBeFalsy();
+      } finally {
+        dockRegistry.remove(beside);
+      }
+    });
   });
 });

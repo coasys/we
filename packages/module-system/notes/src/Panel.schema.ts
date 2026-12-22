@@ -23,6 +23,9 @@ import type { SchemaNode, SchemaProp } from '@we/schema-shared';
 
 import { NOTE_KIND } from './entities';
 
+/** How many of the latest notes the quick note lists under its composer. */
+const QUICK_LATEST = 3;
+
 /**
  * How many notes the panel reads at a time.
  *
@@ -50,7 +53,13 @@ const personalKey = { $: `'p:' + ${PERSONAL}.id` };
  * note open at the top each hold their own `save()`: one function slot shared by both would call
  * whichever composer mounted last.
  */
-function editor(opts: { editorState?: SchemaProp; save: Record<string, SchemaProp>; cancel: SchemaProp }): SchemaNode {
+function editor(opts: {
+  editorState?: SchemaProp;
+  save: Record<string, SchemaProp>;
+  cancel: SchemaProp;
+  /** Without the block handles and their gutter: a small composer whose menu is a slash away. */
+  plain?: boolean;
+}): SchemaNode {
   return {
     type: 'Column',
     props: { gap: 'related', width: '100%' },
@@ -62,7 +71,7 @@ function editor(opts: { editorState?: SchemaProp; save: Record<string, SchemaPro
       {
         type: 'Column',
         // `pl` clears the composer's left gutter, where the slash-command affordance sits.
-        props: { width: '100%', bg: 'surface-raised', r: '300', p: '300', pl: '900' },
+        props: { width: '100%', bg: 'surface-raised', r: '300', p: '300', ...(!opts.plain && { pl: '900' }) },
         children: [
           {
             type: 'BlockComposer',
@@ -71,6 +80,7 @@ function editor(opts: { editorState?: SchemaProp; save: Record<string, SchemaPro
               // Stored files in a note are addresses in the personal space; without this the composer
               // would try to fetch them from whichever space is on screen, and draw broken pictures.
               dataset: personalHandle,
+              ...(opts.plain && { handles: false }),
               onReady: { $setLocal: 'saveNote', value: { $: 'event.save' } },
               onSave: [opts.save],
             },
@@ -430,12 +440,24 @@ export const quickNote: SchemaNode = {
   type: 'Column',
   props: { gap: 'related', width: '100%' },
   $localState: { noteRound: { type: 'number', initial: 0 } },
+  $queries: {
+    // The latest few, so a note saved here is seen landing, and is there after a reload.
+    latest: {
+      entity: 'CollectionBlock',
+      where: { kind: NOTE_KIND },
+      order: { createdAt: 'desc' },
+      limit: QUICK_LATEST,
+      dataset: PERSONAL,
+    },
+  },
   children: [
     {
       type: '$each',
       props: { items: { $: '[local.noteRound]' }, as: 'round' },
       children: [
         editor({
+          // No handles: a card on a page other panels squeeze, where a slash opens the menu.
+          plain: true,
           save: {
             $invoke: 'modules.notes.create',
             args: [{ $: 'arg' }],
@@ -453,6 +475,67 @@ export const quickNote: SchemaNode = {
           type: 'we-text',
           props: { variant: 'footnote', color: 'danger-text' },
           children: [{ $: 'modules.notes.lastError' }],
+        },
+      },
+    },
+    {
+      type: '$if',
+      props: {
+        condition: { $: 'count(local.latest) > 0' },
+        then: {
+          type: 'Column',
+          props: { gap: '0', width: '100%' },
+          children: [
+            {
+              type: '$each',
+              props: { items: { $: 'local.latest' }, as: 'note' },
+              children: [
+                {
+                  type: 'we-button',
+                  props: {
+                    variant: 'ghost',
+                    size: 'sm',
+                    width: '100%',
+                    ax: 'start',
+                    onClick: { $invoke: 'shell.launchModule', args: ['notes:main'] },
+                  },
+                  children: [
+                    {
+                      type: 'Row',
+                      props: { gap: 'related', ay: 'center', width: '100%', minWidth: '0' },
+                      children: [
+                        { type: 'we-icon', props: { name: 'note', size: 'xs', color: 'text-faint' } },
+                        {
+                          type: 'we-text',
+                          props: { truncate: true, flex: '1', minWidth: '0', fontSize: '200' },
+                          children: [{ $: "note.textContent ? note.textContent : 'Note'" }],
+                        },
+                        {
+                          type: 'we-timestamp',
+                          props: {
+                            value: { $: 'note.createdAt' },
+                            relative: true,
+                            fontSize: '100',
+                            color: 'text-faint',
+                          },
+                        },
+                      ],
+                    },
+                  ],
+                },
+              ],
+            },
+            {
+              type: 'we-button',
+              props: {
+                variant: 'ghost',
+                size: 'sm',
+                ax: 'start',
+                onClick: { $invoke: 'shell.launchModule', args: ['notes:main'] },
+              },
+              children: ['All notes'],
+            },
+          ],
         },
       },
     },
