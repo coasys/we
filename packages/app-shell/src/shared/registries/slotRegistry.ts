@@ -429,6 +429,12 @@ export function registerCoreSlots(): void {
   // Its theme twin, for the same reasons — and so a space's own list of themes can offer a fork that
   // only this dialog, not the template asking, can turn into a theme.
   slotRegistry.register({ id: 'core:themeNameDialog', anchor: 'overlay', node: themeNameDialog, order: 5 });
+  /*
+    The theme studio: the theme editor full screen, which WE's own app opens in place of the side
+    panel (`EditorSessionHost.themeStudio`). Its own component says whether it is up; the naming
+    dialog and every safety prompt open in the top layer, in front of it.
+  */
+  slotRegistry.register({ id: 'core:themeStudio', anchor: 'overlay', node: { type: 'ThemeStudioMount' }, order: 5 });
   // Last of the overlays, and deliberately: it is the only one raised by the app rather than by
   // something the user just did, so anything they *did* ask for belongs in front of it. Its own gate
   // (`profileStore.needsName`) is false until the app is ready and the profile fetch has answered,

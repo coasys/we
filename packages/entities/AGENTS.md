@@ -359,6 +359,7 @@ Space extends WeNode:
   - discovery: string = 'hidden' [we://discovery]
   - avatar: string [we://image]
   - coverImage: string [we://thumbnail]
+  - hue: number [we://hue]
   - defaultTemplateId: string [we://default_template_id]
   - defaultThemeId: string [we://default_theme_id]
   - enabledModules: json [we://enabled_modules]
@@ -866,6 +867,11 @@ An app installed at runtime brings its own, which this list does not show.
 
 - ops.core.setSpaceDefaultTheme — Choose the theme members see when they open the space.
   Params: space: string (required) — The space record’s id.; theme: string (required) — The theme’s id, as the host lists it; empty leaves the choice to each member’s own default.
+  Returns: nothing
+  Writes: edits a Space
+
+- ops.core.setSpaceHue — Choose the hue the space’s generated tile and cover are drawn in, or take it away so they are drawn in the hue its id gives.
+  Params: space: string (required) — The space record’s id.; hue: number — A hue, 0 to 359; absent takes it away.
   Returns: nothing
   Writes: edits a Space
 

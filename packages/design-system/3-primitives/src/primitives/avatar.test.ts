@@ -215,3 +215,68 @@ describe('a vivid fill', () => {
     expect(seededVivid('space').bg).toContain('var(--we-color-saturation');
   });
 });
+
+describe('a hue of its own', () => {
+  type Hued = HTMLElement & {
+    initials: string;
+    hash: string;
+    icon: string;
+    hue?: number;
+    fill: '' | 'vivid';
+    updateComplete: Promise<unknown>;
+  };
+  const mount = async (props: Partial<Hued>) => {
+    const avatar = Object.assign(document.createElement('we-avatar') as Hued, props);
+    document.body.append(avatar);
+    await avatar.updateComplete;
+    const base = avatar.shadowRoot!.querySelector<HTMLElement>('[part=base]')!;
+    return { avatar, base, bgImage: base.style.getPropertyValue('--we-avatar-bg-image') };
+  };
+
+  it('is drawn instead of the seed’s, in the vivid fill and the tinted one', () => {
+    expect(seededVivid('uuid-1', 200).bg).toContain(
+      'oklch(0.66 calc(var(--we-color-saturation, 75) / 100 * 0.19) 200)',
+    );
+    expect(seededVivid('uuid-1', 200).bg).toContain(' 175)');
+    expect(seededFill('uuid-1', 200).bg).toMatch(/\) 200\)$/);
+  });
+
+  it('leaves the seed’s hue exactly as it was when there is none', () => {
+    expect(seededVivid('uuid-1', undefined)).toEqual(seededVivid('uuid-1'));
+    expect(seededFill('uuid-1', undefined)).toEqual(seededFill('uuid-1'));
+  });
+
+  it('colours a vivid tile’s letters when it is set as a property', async () => {
+    const { avatar, bgImage } = await mount({ initials: 'Garden', hash: 'uuid-1', fill: 'vivid', hue: 200 });
+    expect(bgImage).toBe(seededVivid('uuid-1', 200).bg);
+    avatar.remove();
+  });
+
+  it('draws the vivid fill behind the glyph of a tile with a hue and nothing else', async () => {
+    const { avatar, base, bgImage } = await mount({ fill: 'vivid', hue: 40, icon: 'plus' });
+    expect(avatar.shadowRoot!.querySelector('[part=icon]')).not.toBeNull();
+    expect(bgImage).toBe(seededVivid('', 40).bg);
+    expect(base.style.color).not.toBe('');
+    avatar.remove();
+  });
+
+  it('is its colour alone, with no stand-in glyph, when it is given a hue and no glyph', async () => {
+    const { avatar, bgImage } = await mount({ fill: 'vivid', hue: 40 });
+    expect(bgImage).toBe(seededVivid('', 40).bg);
+    expect(avatar.shadowRoot!.querySelector('[part=icon]')).toBeNull();
+    avatar.remove();
+    // Without a hue it is a missing face as before, and draws the person glyph.
+    const plain = await mount({ fill: 'vivid' });
+    expect(plain.avatar.shadowRoot!.querySelector('[part=icon]')).not.toBeNull();
+    plain.avatar.remove();
+  });
+
+  it('leaves a glyph on the plain disc without a hue, and a pattern as it was', async () => {
+    const plain = await mount({ fill: 'vivid', icon: 'plus' });
+    expect(plain.bgImage).toBe('');
+    plain.avatar.remove();
+    const pattern = await mount({ fill: 'vivid', hash: 'did:key:z6Mk', hue: 40 });
+    expect(pattern.bgImage).toBe('');
+    pattern.avatar.remove();
+  });
+});

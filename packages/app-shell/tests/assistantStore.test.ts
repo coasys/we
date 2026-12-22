@@ -158,7 +158,7 @@ describe.each(reactivityPorts)('assistantStore, under %s', (_name, makePort) => 
 
     expect(messages.map((m) => [m.role, m.text])).toEqual([
       // The question it opened on, first, as its own line: the request is the answer to it.
-      ['assistant', 'What would you like to change?'],
+      ['assistant', 'What would you like to do in Allotment?'],
       ['user', 'We share an allotment'],
       ['assistant', 'On it.\n\nAdded a first job.'],
     ]);
@@ -202,7 +202,7 @@ describe.each(reactivityPorts)('assistantStore, under %s', (_name, makePort) => 
     await ask(store, 'We share an allotment');
     await ask(store, 'Is that right?');
     expect(seen[1].turns.map((t) => (t.role === 'tool' ? 'tool' : `${t.role}: ${t.text}`))).toEqual([
-      'assistant: What would you like to change?',
+      'assistant: What would you like to do in Allotment?',
       'user: We share an allotment',
       'assistant: A shared allotment, then.',
       'user: Is that right?',
@@ -276,6 +276,17 @@ describe.each(reactivityPorts)('assistantStore, under %s', (_name, makePort) => 
     // Built on: it docks at an edge instead.
     expect(store.assistantCentred()).toBe(false);
     expect(store.assistantEdge()).toBe('right');
+  });
+  it('docks beside a shell page over a new space, rather than centred under it', async () => {
+    const [overlay, setOverlay] = port.signal(false);
+    const store = mount({ isNew: () => true, deps: { overlayUp: overlay } });
+    await Promise.resolve();
+    expect(store.assistantCentred()).toBe(true);
+    setOverlay(true);
+    expect(store.assistantCentred()).toBe(false);
+    expect(store.assistantEdge()).toBe('right');
+    setOverlay(false);
+    expect(store.assistantCentred()).toBe(true);
   });
   it('never opens where the deployment does not offer it, not even over a new space', async () => {
     const store = mount({ isNew: () => true, deps: { offered: () => false } });

@@ -33,6 +33,7 @@ const shellMock = {
 const stores = {
   shellStore: {
     takePendingPath: () => shellMock.pending,
+    takeAskedPath: () => null,
     rememberShellPath: (path: string) => shellMock.remembered.push(path),
   },
 } as unknown as Partial<StoreRegistry>;

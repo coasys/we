@@ -235,7 +235,7 @@ const browseToggle = (localFlag: string, browser: SchemaNode): SchemaNode => ({
         {
           type: 'we-button',
           props: { variant: 'soft', size: 'sm', onClick: { $toggleLocal: localFlag } },
-          children: [{ $: `local.${localFlag} ? 'Hide' : 'Browse the marketplace'` }],
+          children: [{ $: `local.${localFlag} ? 'Hide' : 'Browse the Commons'` }],
         },
         { type: '$if', props: { condition: { $: `local.${localFlag}` }, then: browser } },
       ],

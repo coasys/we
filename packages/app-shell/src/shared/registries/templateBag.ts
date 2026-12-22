@@ -133,6 +133,26 @@ export function chromeBag(): Stores | null {
 }
 
 /*
+  The host's own stores, unbagged, for the one place outside the layout that draws a shell view: WE's
+  settings panel (`AppSettingsPanel`), which builds the view's router over them as the overlay does
+  (`ShellViewBody`). Host code only — no schema is ever drawn against this.
+*/
+let host: Stores | null = null;
+
+/** Publish the host's stores. Returns the take-back. */
+export function provideHostStores(stores: Stores): () => void {
+  host = stores;
+  return () => {
+    if (host === stores) host = null;
+  };
+}
+
+/** The host's stores, or `null` before the provider has composed them. */
+export function hostStores(): Stores | null {
+  return host;
+}
+
+/*
   The pre-sign-in bag, for an installed app's own sign-in screen.
 
   The screen is placed in the boot-screen slot, which is drawn with the chrome bag; the screen itself

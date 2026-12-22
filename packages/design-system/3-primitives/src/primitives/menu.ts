@@ -63,10 +63,23 @@ export default class Menu extends DesignSystemElement {
     const rows: HTMLElement[] = [];
     for (const host of this.querySelectorAll('we-menu-item')) {
       const row = host.shadowRoot?.querySelector<HTMLElement>('[role="menuitem"]');
-      // Skip a disabled or collapsed row rather than focusing something that cannot be activated.
-      if (row && row.offsetParent !== null) rows.push(row);
+      /*
+        Skip a disabled or collapsed row rather than focusing something that cannot be activated.
+        Asked with `checkVisibility`: `offsetParent` is null for every row of a menu in an
+        open panel, whose `popover` is fixed in the top layer, so it found no rows there at all.
+      */
+      const shown =
+        row && (typeof row.checkVisibility === 'function' ? row.checkVisibility() : row.offsetParent !== null);
+      if (row && shown) rows.push(row);
     }
     return rows;
+  }
+
+  /** Put focus on the first row that can be chosen: a menu opened from the keyboard starts there. */
+  focusFirst(): boolean {
+    const first = this._getItems()[0];
+    first?.focus();
+    return Boolean(first);
   }
 
   /** Which row currently has focus, given the event's target is the host and the row is inside it. */

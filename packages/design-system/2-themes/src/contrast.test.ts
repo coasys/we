@@ -539,3 +539,17 @@ describe('how close a theme\u2019s status colours come under colour-vision defic
     expect(rows.every((r) => !r.endsWith('unresolved'))).toBe(true);
   });
 });
+
+describe('a role that names a family hue', () => {
+  // Slate states its roles as drawn but names the hue, so the editor's accent and neutral controls
+  // move them; stated as numbers, changing the accent changed nothing a Slate theme drew.
+  const slate = THEME_PRESETS.slate.parameters as ThemeOverrides;
+  const accent = slate.roles!.accent!;
+
+  it('resolves to the hue the theme sets', () => {
+    const asDrawn = rgbToOklch(resolve(accent, slate)!);
+    const moved = rgbToOklch(resolve(accent, { ...slate, accentHue: 30 })!);
+    expect(Math.round(asDrawn.h)).toBe(255);
+    expect(Math.round(moved.h)).toBe(30);
+  });
+});

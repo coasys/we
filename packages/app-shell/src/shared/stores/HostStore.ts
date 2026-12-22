@@ -26,6 +26,8 @@ import type { Accessor, ReactivityPort } from '@we/reactivity';
 
 import {
   CHOICE_NEEDED,
+  hostFailure,
+  importNotice,
   type InviteRow,
   inviteRows,
   isHeld,
@@ -209,7 +211,10 @@ export function createHostStore({
       return await run(t);
     } catch (e) {
       if (isNotAdmitted(e)) setHeld(true);
-      else setError(`Can't reach ${hostName(hostUrl())}. Try again.`);
+      else {
+        const host = hostName(hostUrl());
+        setError(hostFailure(e, host, `Can't reach ${host}. Try again.`));
+      }
       console.warn('HostStore: the host did not answer', e);
       return undefined;
     } finally {
@@ -252,13 +257,18 @@ export function createHostStore({
           // The dialog may stay open past the store: a closed session must not log in again to fill it.
           if (disposed || since !== epoch)
             throw new Error('HostStore: the session ended while the save dialog was open');
-          return new Blob([new Uint8Array(await t.exportFile())], { type: 'application/gzip' });
+          // The SDK fills a buffer of its own for the file: the Blob takes it as it is, with no copy here.
+          const file = (await t.exportFile()) as Uint8Array<ArrayBuffer>;
+          return new Blob([file], { type: 'application/gzip' });
         },
       });
       return outcome === 'saved' || outcome === 'downloaded' ? outcome : false;
     } catch (e) {
       if (isNotAdmitted(e)) setHeld(true);
-      else setError(`Can't export from ${hostName(hostUrl())}. Try again.`);
+      else {
+        const host = hostName(hostUrl());
+        setError(hostFailure(e, host, `Can't export from ${host}. Try again.`));
+      }
       console.warn('HostStore: export failed', e);
       return false;
     } finally {
@@ -293,11 +303,7 @@ export function createHostStore({
     if (disposed || since !== epoch || port() !== hosts || hostUrl() !== destination) return false;
     const result = await onHost((t) => t.importFile(bytes), since);
     if (!result) return false;
-    setNotice(
-      result.linksInvalid > 0
-        ? `Imported ${result.linksWritten} items. ${result.linksInvalid} did not pass the signature check.`
-        : `Imported ${result.linksWritten} items`,
-    );
+    setNotice(importNotice(result));
     await refreshUsage(since);
     return true;
   }
@@ -419,7 +425,7 @@ export function createHostStore({
     isCoasysCloud: () => !address() && !!coasysUrl(),
     usage: memo(() => {
       const u = usage();
-      return u ? usageLines(u) : null;
+      return u ? usageLines(u, hostName(hostUrl())) : null;
     }),
     held,
     error,

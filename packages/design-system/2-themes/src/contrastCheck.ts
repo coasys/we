@@ -25,7 +25,8 @@ import { capitalise, chromaTaper, color, FILL_LIGHTNESS, PALETTE_HUES, type Pale
 import { namedColours } from './componentStyles';
 import type { ThemeOverrides, ThemeRole } from './overrides';
 import { themeSides, withThemeSide } from './sides';
-import { deriveRoleVars, FILL_LABELS, stateDelta } from './themeStyles';
+import { deriveRoleVars, FILL_LABELS, overCard, stateDelta } from './themeStyles';
+import { washRoles } from './tints';
 
 export const PAIRS: { fg: ThemeRole; bg: ThemeRole; level: ContrastLevel; what: string }[] = [
   { fg: 'text', bg: 'page', level: 'body', what: 'body text on the page' },
@@ -193,7 +194,8 @@ export function resolve(value: string, theme: ThemeOverrides): Rgba | null {
     /^oklch\((?:([\d.]+)%|calc\(var\(--we-([a-z]+)-lightness,\s*([\d.]+)\)\s*\*\s*1%\))\s+(.+?)\s+var\(--we-color-([a-z]+)-hue\)\s*(?:\/\s*([\d.%]+))?\)$/.exec(
       value.trim(),
     );
-  if (pinned) {
+  // Only the chroma forms the generators write; any other arithmetic is evaluated below, as written.
+  if (pinned && (/chroma-max/.test(pinned[4]) || /^[\d.]+$/.test(pinned[4]))) {
     const [, literalL, lightnessVar, fallbackL, chromaExpr, hueFamily, alpha] = pinned;
     const declaredL = !lightnessVar
       ? undefined
@@ -244,9 +246,119 @@ export function resolve(value: string, theme: ThemeOverrides): Rgba | null {
     return parseColor(`oklch(${l}% ${chroma.toFixed(4)} ${hue}${alpha ? ` / ${alpha}` : ''})`);
   }
 
-  return parseColor(value);
+  /*
+    Anything else: a colour written as arithmetic on the theme's settings, such as
+    `oklch(calc((var(--we-accent-lightness, 67) + 5) * 1%) calc(var(--we-color-accent-saturation) * 0.0025) var(--we-color-accent-hue))`.
+    Each setting is read as this theme sets it, as the browser reads it, and the arithmetic done.
+  */
+  return parseColor(withSettings(value, theme));
 }
 
+/** The value a setting variable has under `theme`, or undefined where it is unset (its fallback applies). */
+function settingValue(name: string, theme: ThemeOverrides): string | undefined {
+  const hue = /^--we-color-([a-z]+)-hue$/.exec(name);
+  if (hue) return String(hueOf(hue[1], theme));
+  if (name === '--we-color-saturation') return String(theme.saturation ?? 60);
+  if (name === '--we-color-neutral-saturation') return String(theme.neutralSaturation ?? 10);
+  if (name === '--we-color-palette-saturation') return theme.palette?.saturation?.toString();
+  if (name === '--we-color-palette-lightness') return theme.palette?.lightness?.toString();
+  const saturation = /^--we-color-([a-z]+)-saturation$/.exec(name);
+  if (saturation) {
+    const family = saturation[1];
+    const own = isPalette(family)
+      ? theme.palette?.hues?.[family]?.saturation
+      : (theme[`${family}Saturation` as keyof ThemeOverrides] as number | undefined);
+    if (own !== undefined) return String(own);
+    return isPalette(family)
+      ? String(theme.palette?.saturation ?? theme.saturation ?? 60)
+      : String(theme.saturation ?? 60);
+  }
+  const fill = /^--we-([a-z]+)-lightness$/.exec(name);
+  if (fill) {
+    const family = fill[1];
+    const own = isPalette(family)
+      ? theme.palette?.hues?.[family]?.lightness
+      : (theme[`${family}Lightness` as keyof ThemeOverrides] as number | undefined);
+    return own?.toString();
+  }
+  if (name === '--we-color-lightness-floor') return String(parseFloat(theme.lightnessFloor ?? '0%') / 100);
+  if (name === '--we-color-lightness-ceiling') return String(parseFloat(theme.lightnessCeiling ?? '100%') / 100);
+  return undefined;
+}
+
+/** A plain `calc()`, `min()` or `max()` of numbers, worked out; a percentage counts as a hundredth. */
+function evaluate(fn: string, body: string): string {
+  const tokens = body.match(/[\d.]+%?|[-+*/(),]/g) ?? [];
+  let at = 0;
+  const number = (): number => {
+    const token = tokens[at++];
+    if (token === '(') {
+      const inner = sum();
+      at++;
+      return inner;
+    }
+    if (token === '-') return -number();
+    return token.endsWith('%') ? parseFloat(token) / 100 : parseFloat(token);
+  };
+  const product = (): number => {
+    let value = number();
+    while (tokens[at] === '*' || tokens[at] === '/') value = tokens[at++] === '*' ? value * number() : value / number();
+    return value;
+  };
+  const sum = (): number => {
+    let value = product();
+    while (tokens[at] === '+' || tokens[at] === '-')
+      value = tokens[at++] === '+' ? value + product() : value - product();
+    return value;
+  };
+  const args = [sum()];
+  while (tokens[at] === ',') {
+    at++;
+    args.push(sum());
+  }
+  const result = fn === 'min' ? Math.min(...args) : fn === 'max' ? Math.max(...args) : args[0];
+  return String(Number(result.toFixed(6)));
+}
+
+/** `value` with every setting variable read under `theme` and every `calc()` over numbers worked out. */
+function withSettings(value: string, theme: ThemeOverrides): string {
+  // Inside out, a layer a pass: a fallback is read once what is inside it has been worked down.
+  for (let pass = 0; pass < 20; pass++) {
+    const next = workedOut(
+      value
+        .replace(/var\((--[a-z0-9-]+)(?:,\s*([^()]*?))?\)/g, (whole, name: string, fallback?: string) => {
+          return settingValue(name, theme) ?? fallback?.trim() ?? whole;
+        })
+        .replace(/\b(calc|min|max)\(/g, '\u0000$1('),
+    );
+    if (next === value) break;
+    value = next;
+  }
+  return value;
+}
+
+/** Each `calc()`, `min()` or `max()` (marked by a NUL before it) whose body is only numbers, evaluated. */
+function workedOut(marked: string): string {
+  let out = '';
+  for (let i = 0; i < marked.length; i++) {
+    if (marked[i] !== '\u0000') {
+      out += marked[i];
+      continue;
+    }
+    const open = marked.indexOf('(', i);
+    let depth = 0;
+    let close = open;
+    for (; close < marked.length; close++) {
+      if (marked[close] === '(') depth++;
+      else if (marked[close] === ')' && --depth === 0) break;
+    }
+    const fn = marked.slice(i + 1, open);
+    const body = marked.slice(open + 1, close);
+    out += /^[\d.%\s+\-*/(),]*$/.test(body) ? evaluate(fn, body) : `${fn}(${body.replaceAll('\u0000', '')})`;
+    i = close;
+  }
+  return out;
+}
 /**
  * `oklch(from var(…) calc(l ± n) c h)` — the elevation stack's relative form.
  *
@@ -345,9 +457,10 @@ function themeColors(theme: ThemeOverrides): Map<ThemeRole, Rgba> {
 
   // A pin as the writer writes it: a role or a ramp position by name becomes its variable.
   const named = namedColours(theme);
+  const washed = washRoles(theme);
   const declared = (name: ThemeRole): string | undefined => {
     const pin = theme.roles?.[name];
-    return pin !== undefined ? roleValueCss(pin, named) : (role as Record<string, string>)[name];
+    return pin !== undefined ? roleValueCss(pin, named) : (washed[name] ?? (role as Record<string, string>)[name]);
   };
 
   /*
@@ -395,6 +508,18 @@ function themeColors(theme: ThemeOverrides): Map<ThemeRole, Rgba> {
       return from && into ? mixOklab(from, into, parseFloat(share) / 100) : null;
     }
 
+    /*
+      A role at a share of another's opacity: a washed tint (`tints: 'wash'`) or a thinned label.
+      Read here from what it names as declared, so the legibility pass can measure text against a
+      tint; read again in pass 3 from where that landed, which is what the browser does.
+    */
+    const thinned = THINNED.exec(value.trim());
+    if (thinned) {
+      if (seen.has(name)) return null;
+      const from = resolveDeclared(roleOf(thinned[1]), new Set([...seen, name]));
+      return from ? { ...from, a: from.a * parseFloat(thinned[2]) } : null;
+    }
+
     const relative = RELATIVE.exec(value.trim());
     if (!relative) return resolve(value, theme);
 
@@ -428,16 +553,20 @@ function themeColors(theme: ThemeOverrides): Map<ThemeRole, Rgba> {
 
   // ── 2. The pipeline the runtime runs ──────────────────────────────────────────────────────────
   const written = deriveRoleVars(colors, theme, String(hueOf('neutral', theme)));
+  const derived = new Set<ThemeRole>();
   for (const [prop, value] of Object.entries(written)) {
     if (!prop.startsWith('--we-role-')) continue;
     const name = prop.slice('--we-role-'.length).replace(/-([a-z])/g, (_, c: string) => c.toUpperCase()) as ThemeRole;
     const parsed = parseColor(String(value));
-    if (parsed) colors.set(name, parsed);
+    if (parsed) {
+      colors.set(name, parsed);
+      derived.add(name);
+    }
   }
 
-  // ── 3. A label thinned, which depends on the label chosen above ────────────────────────────────
+  // ── 3. A role thinned, from where what it thins landed above: a label chosen, a fill moved ────
   for (const name of Object.keys(role) as ThemeRole[]) {
-    if (colors.has(name)) continue;
+    if (derived.has(name)) continue;
     const thinned = THINNED.exec(declared(name)?.trim() ?? '');
     const from = thinned && colors.get(roleOf(thinned[1]));
     if (from) colors.set(name, { ...from, a: from.a * parseFloat(thinned[2]) });
@@ -526,10 +655,7 @@ export function roleColor(name: ThemeRole, theme: ThemeOverrides): Rgba | null {
  */
 export function groundColor(name: ThemeRole, theme: ThemeOverrides): Rgba | null {
   const colour = roleColor(name, theme);
-  const card = roleColor('surface', theme);
-  if (!colour || colour.a >= 1 || !card) return colour;
-  const mix = (top: number, under: number) => top * colour.a + under * (1 - colour.a);
-  return { r: mix(colour.r, card.r), g: mix(colour.g, card.g), b: mix(colour.b, card.b), a: 1 };
+  return colour ? overCard(colour, roleColor('surface', theme) ?? undefined) : null;
 }
 
 /**

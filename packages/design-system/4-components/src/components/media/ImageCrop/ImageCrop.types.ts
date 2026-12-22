@@ -24,4 +24,23 @@ export interface ImageCropProps {
    * Use the returned ref to call getCroppedFile() imperatively.
    */
   onReady?: (ref: ImageCropRef) => void;
+  /**
+   * The frame's corners, as a fraction of its shorter side (0 square, 0.5 a circle): the shape the
+   * picture will be drawn in, so what is framed is what will show. Default: 0.04.
+   */
+  frameRadius?: number;
+  /**
+   * The picture as it will be shown, beside the frame and live as it moves: each a box `width` ×
+   * `height` px with corners `radius` (a fraction, as `frameRadius`), and words under it. Default: one
+   * at each of three sizes for a square crop, one wide one for a wide crop.
+   */
+  previews?: ImageCropPreview[];
+}
+
+/** One live preview of the crop. See `ImageCropProps.previews`. */
+export interface ImageCropPreview {
+  width: number;
+  height: number;
+  radius?: number;
+  label?: string;
 }

@@ -26,8 +26,12 @@ interface Props {
   onInstall?: () => void;
   /** Label for the install button. Defaults to "Install". */
   installLabel?: string;
+  /** What the card says once it is had. Defaults to "Installed"; the person's own library says "Kept". */
+  installedLabel?: string;
   /** Override the default deleteMarketplaceTemplate action. */
   onDelete?: () => void;
+  /** Whether its author may take it down from here. False where the card is not the marketplace's listing. */
+  deletable?: boolean;
   /** Override the internal install-loading check. Pass a reactive boolean for schema contexts. */
   isLoading?: boolean;
   /** What it looks like, drawn: shown in place of the screenshots, which a drawing makes redundant. */
@@ -157,7 +161,7 @@ export function TemplateCard(props: Props) {
             {props.template.name}
           </we-text>
         </Row>
-        <Show when={mode() === 'marketplace' && isOwnTemplate() && !!props.template.id}>
+        <Show when={mode() === 'marketplace' && props.deletable !== false && isOwnTemplate() && !!props.template.id}>
           <we-button
             variant="ghost"
             size="sm"
@@ -247,7 +251,7 @@ export function TemplateCard(props: Props) {
               when={hasUpdate()}
               fallback={
                 <we-badge tone="success" size="sm">
-                  Installed
+                  {props.installedLabel ?? 'Installed'}
                 </we-badge>
               }
             >

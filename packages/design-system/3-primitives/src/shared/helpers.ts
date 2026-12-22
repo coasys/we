@@ -165,8 +165,41 @@ const HOST_ATTR_STATES: Partial<Record<ElementState, string>> = {
 const TIER_LAYERS = TIERS.slice(1).map((tier) => `we-tier-${tier}`);
 const STATE_LAYERS = ELEMENT_STATES.map((state) => `we-state-${state}`);
 
-/** Every cascade layer a primitive's shadow root is arranged in, lowest first. */
-export const DS_LAYERS = ['we-base', ...TIER_LAYERS, ...STATE_LAYERS, 'we-overlay'] as const;
+/**
+ * Every cascade layer a primitive's shadow root is arranged in, lowest first.
+ *
+ * `we-own` is below everything: the element's reset of its own variables, so a component of the
+ * same kind around it does not reach it. See {@link ownVarReset}.
+ */
+export const DS_LAYERS = ['we-own', 'we-base', ...TIER_LAYERS, ...STATE_LAYERS, 'we-overlay'] as const;
+
+/**
+ * A component's own variables, reset on its element: the values set on an element stop there.
+ *
+ * A DS prop reaches a component as a custom property on its element (`--we-modal-height`), read in
+ * its shadow root. Custom properties inherit, so a component of the same kind nested inside it read
+ * every one it had not set itself from the one around it: a confirmation opened inside a sized
+ * dialog took the dialog's height, width and padding, and stretched to fill it. Its shadow root still
+ * inherits from its own element, which is how its parts read the values; only the element itself is
+ * reset. `initial` is the guaranteed-invalid value, so `var(name, fallback)` falls back exactly as it
+ * does when nothing is written.
+ *
+ * Lowest of all the layers: the element's own value, written inline, beats it; so does a value its
+ * own CSS gives it (`--we-text-host-display`), and one an outer root's rule gives the element (an
+ * avatar sizing the icon inside it). Only what inherits in from above is cut.
+ *
+ * The names are those the generated sheet (`getStaticDSStyles`) reads under the component's own
+ * prefix: the DS props, written per element. Not the component's authored CSS, which also reads
+ * tokens under that prefix (`--we-avatar-size-md`) that are set once for the page and must inherit.
+ * The same rule `dsInterop.ts` keeps for the Solid components' `--we-ds-*`.
+ */
+export function ownVarReset(component: string, generated: string): string {
+  const own = new RegExp(String.raw`var\(\s*(--we-${component}-[a-z0-9-]+)`, 'g');
+  const names = new Set<string>();
+  for (const match of generated.matchAll(own)) names.add(match[1]);
+  if (names.size === 0) return '';
+  return `@layer we-own {\n  :host {\n${[...names].map((name) => `    ${name}: initial;`).join('\n')}\n  }\n}`;
+}
 
 /**
  * The layer order statement. Placed at the top of every sheet a primitive adopts: order is fixed by
@@ -769,6 +802,27 @@ function syncBorderVars(el: HTMLElement, prefix: string, props: Partial<DesignSy
     setProperty(el, `${prefix}border-width`, resolveBorderWidth(props.borderWidth));
 }
 
+/**
+ * A `display` value split between the element and the box inside it — see `updateCustomVars`.
+ *
+ * `inline` is inline on both, since a block inside an inline element breaks the line around it. An
+ * `inline-flex`/`-grid`/`-block` sits on the line as one box (`inline-block`) and lays its content out
+ * as the rest of its name says. A table, a row or a group of rows holds the table's parts, so its base
+ * steps aside (`contents`) and the slotted cells are the table's own children; a cell or a caption
+ * keeps its base, which is the cell's content. `contents` and `none` place the element and leave its
+ * content as it was. Everything else is how the content is laid out, and stays on base.
+ */
+export function splitDisplay(display: string | undefined): { host?: string; base?: string } {
+  if (!display) return {};
+  if (display === 'inline') return { host: 'inline', base: 'inline' };
+  const inner = /^inline-(block|flex|grid)$/.exec(display);
+  if (inner) return { host: 'inline-block', base: inner[1] };
+  if (display === 'table-cell' || display === 'table-caption') return { host: display };
+  if (display.startsWith('table') || display === 'inline-table') return { host: display, base: 'contents' };
+  if (display === 'contents' || display === 'none') return { host: display };
+  return { base: display };
+}
+
 function updateCustomVars(
   el: HTMLElement,
   componentName: string,
@@ -930,9 +984,37 @@ function updateCustomVars(
     hasRadius && radiusExplicit ? getRadiusValues(props, cascadeRestFor(componentName, 'radius')) : undefined,
   );
 
-  // Layout on base. `lineClamp` needs a box that clamps — `-webkit-box`, hidden overflow — unless the
-  // element has said what it is itself.
-  setProperty(el, `${prefix}display`, props.display ?? (props.lineClamp ? '-webkit-box' : undefined));
+  /*
+    `display` is two questions, and each has its own box.
+
+    How the element sits among its neighbours — inline, as a table's row or cell, not at all — is the
+    element's own: those go on the host (`outer-display`, which `:host` reads ahead of the component's
+    own `host-display`). How its content is laid
+    out — flex, grid, block — is base's, where every layout prop already lands. Both went to base, so the
+    host stayed `block` around them: a table of `we-text` cells drew as a stack of lines, and an inline
+    `we-text` still broke its line.
+
+    Only a `display` somebody passed is split. A component's own default stays on base, where it was
+    written to go: `we-table` makes its base the table and its host `contents`, so the table layout sees
+    through every host to the rows and cells.
+
+    States and breakpoints split theirs the same way: their host rules read `outer-display` under their
+    prefix (see the tier and state layers), so `display: 'none'` below `md` and `'inline'` above it hide
+    and show the element itself. A state or breakpoint that names an inner kind gives the element back
+    its own display — the component's `host-display` — or `display: 'none'` with `smUpProps: { display:
+    'flex' }` would stay hidden at every size, its `flex` reaching only the box inside.
+
+    `lineClamp` needs a box that clamps — `-webkit-box`, hidden overflow — on base, unless the element has
+    said how its content is laid out itself.
+  */
+  const displayNamed = variant !== undefined || !rawExplicitProps || rawExplicitProps.display !== undefined;
+  const display = displayNamed ? splitDisplay(props.display) : { base: props.display };
+  setProperty(
+    el,
+    `${prefix}outer-display`,
+    display.host ?? (variant && display.base ? `var(--we-${componentName}-host-display, flex)` : undefined),
+  );
+  setProperty(el, `${prefix}display`, display.base ?? (props.lineClamp ? '-webkit-box' : undefined));
   setProperty(el, `${prefix}overflow`, props.overflow ?? (props.lineClamp ? 'hidden' : undefined));
   setProperty(el, `${prefix}scroll-snap`, props.scrollSnap);
   setProperty(el, `${prefix}user-select`, props.userSelect);
@@ -1755,6 +1837,41 @@ function applyComponentStateTheme(
  * @param chosenState Which keys that look reads: `selected`, or `checked` for a row that is ticked rather
  * than chosen.
  */
+/**
+ * The props that say one thing between them: an author who sets one of a family at rest has said
+ * what that family is, and a default state must not say otherwise for any of it.
+ */
+const PROP_FAMILIES: readonly (readonly string[])[] = [
+  ['border', 'borderColor', 'borderWidth', 'borderTop', 'borderRight', 'borderBottom', 'borderLeft'],
+  ['bg', 'bgImage'],
+];
+const familyOf = (key: string) => PROP_FAMILIES.find((family) => family.includes(key)) ?? [key];
+
+/**
+ * A component's default state, less what the author turned off at rest.
+ *
+ * A field's default `hoverProps` gives it a fill and a 1px border. An author who drew a field with
+ * no border and no fill (Hollyhock's composer: `border: 'none'`, `bg: 'transparent'`) still got
+ * both under the pointer: the box grew by the border, the words moved, and the border faded in from
+ * the text colour. A default state is the component's idea of its states for its own look; where the
+ * author has replaced the look at rest, it drops what it would have said about that, and keeps the
+ * rest (a focus ring that does not move anything, say). An author's own state bag is theirs and is
+ * left alone.
+ */
+function defaultStateLessRest(
+  stateProps: Partial<DesignSystemProps> | undefined,
+  bag: string,
+  rawExplicitProps: Partial<DesignSystemProps> | undefined,
+): Partial<DesignSystemProps> | undefined {
+  if (!stateProps || !rawExplicitProps || (rawExplicitProps as Record<string, unknown>)[bag] !== undefined)
+    return stateProps;
+  const rest = rawExplicitProps as Record<string, unknown>;
+  const kept = Object.entries(stateProps).filter(([key]) => !familyOf(key).some((k) => rest[k] !== undefined));
+  return kept.length === Object.keys(stateProps).length
+    ? stateProps
+    : (Object.fromEntries(kept) as Partial<DesignSystemProps>);
+}
+
 export function updateAllCustomVars(
   el: HTMLElement,
   componentName: string,
@@ -1772,7 +1889,11 @@ export function updateAllCustomVars(
   applyInlineStyles(el, props.styles);
   let hasState = false;
   ELEMENT_STATES.forEach((state) => {
-    const stateProps = props[`${state}Props`] ?? (state === 'current' && props.current ? CURRENT_LOOK : undefined);
+    const stateProps = defaultStateLessRest(
+      props[`${state}Props`] ?? (state === 'current' && props.current ? CURRENT_LOOK : undefined),
+      `${state}Props`,
+      rawExplicitProps,
+    );
     const given = state === 'disabled' ? withDisabledBorder(el, props, stateProps) : stateProps;
     // State props are always treated as explicit — no DEFAULT_PROPS fill state blocks.
     if (given && typeof given === 'object') {
@@ -2071,7 +2192,8 @@ export function getStaticDSStyles(
   // (width, height, margin) — these properties rarely animate and hosting a transition
   // here would add a redundant animation layer for every nested content primitive.
   const hostLines: string[] = [
-    `display: var(${p}host-display, flex);`,
+    // A `display` somebody passed for the element itself, then the component's own — see `splitDisplay`.
+    `display: var(${p}outer-display, var(${p}host-display, flex));`,
     ...VARIANT_AXES.map((axis) => `${p}variant-${axis}: initial;`),
     `${p}variant-icon-size: initial;`,
     ...variantPartKeys(componentName).map(
@@ -2135,7 +2257,8 @@ export function getStaticDSStyles(
   // by the state layers and the tier layers below, so a `we-icon` gets layout props at a breakpoint
   // and nothing it never accepted in the first place.
   const hostSpecs: PropSpec[] = [];
-  if (l.has('layout')) hostSpecs.push(...HOST_LAYOUT);
+  // The element's own `display`, which `:host` reads from `outer-display` — see `splitDisplay`.
+  if (l.has('layout')) hostSpecs.push(...HOST_LAYOUT, ['display', 'outer-display']);
 
   const baseSpecs: PropSpec[] = [];
   if (l.has('visual')) baseSpecs.push(...baseVisual);

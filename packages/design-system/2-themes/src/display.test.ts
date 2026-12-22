@@ -91,7 +91,8 @@ describe('the chokepoint', () => {
     const wrapper = document.createElement('div');
     document.body.append(wrapper);
     applyThemeVars(wrapper, { surfaceRadius: '4px' });
-    expect(wrapper.style.getPropertyValue('--we-theme-scoped-font-scale')).toBe('');
+    // Below the document an unset scale is reset rather than inherited — see `startFromDefaults`.
+    expect(wrapper.style.getPropertyValue('--we-theme-scoped-font-scale')).toBe('initial');
 
     setDisplayPreferences({ textSize: 1.25 });
     expect(wrapper.style.getPropertyValue('--we-theme-scoped-font-scale')).toBe('1.25');

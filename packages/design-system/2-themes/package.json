@@ -28,6 +28,10 @@
       "types": "./dist/sanitiseCss.d.ts",
       "import": "./dist/sanitiseCss.js"
     },
+    "./sides": {
+      "types": "./dist/sides.d.ts",
+      "import": "./dist/sides.js"
+    },
     "./light": "./dist/light/index.css",
     "./dark": "./dist/dark/index.css",
     "./black": "./dist/black/index.css",
