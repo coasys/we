@@ -32,6 +32,9 @@ const LOG_PAGE_EVENTS = 256;
 /** How long a signed read or claim stays good. */
 const AUTH_LIFE_SECONDS = 300;
 
+/** One path segment, encoded: a value with `/` or `?` in it stays one segment and cannot change the route. */
+const seg = encodeURIComponent;
+
 async function json<T>(response: Response): Promise<T | undefined> {
   if (response.status === 404) return undefined;
   if (!response.ok) throw new Error(`store answered ${response.status}`);
@@ -60,7 +63,7 @@ export class StoreClient {
     const events: unknown[] = [];
     for (;;) {
       const page = await json<{ events: unknown[] }>(
-        await this.http(`${this.base}/v1/logs/${scid}?from=${events.length}`, { cache: 'no-cache' }),
+        await this.http(`${this.base}/v1/logs/${seg(scid)}?from=${events.length}`, { cache: 'no-cache' }),
       );
       if (!page) throw new Error('the store has no log for this identity');
       events.push(...page.events);
@@ -103,7 +106,7 @@ export class StoreClient {
   }
 
   async ackInbox(key: BrowserKey, id: string): Promise<void> {
-    await this.preInbox(key, 'DELETE', `/v1/inbox/pre/${await this.address(key)}/${id}`);
+    await this.preInbox(key, 'DELETE', `/v1/inbox/pre/${await this.address(key)}/${seg(id)}`);
   }
 
   /** Claims the checked offer for this browser's key. The match code is what the holder compares. */
@@ -111,7 +114,7 @@ export class StoreClient {
     await ready();
     const coSig = await sign(key, claimBytes(ticket, key.signMultikey, key.encMultikey, false));
     const body: unknown = claim(ticket, key.signMultikey, key.encMultikey, false, hint, coSig);
-    const response = await this.http(`${this.base}/v1/offers/${ticket.scid}/${ticket.offerId}/claim`, {
+    const response = await this.http(`${this.base}/v1/offers/${seg(ticket.scid)}/${seg(ticket.offerId)}/claim`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify(body),
@@ -127,7 +130,7 @@ export class StoreClient {
   ): Promise<{ state: string } | undefined> {
     return json(
       await this.http(
-        `${this.base}/v1/offers/${scid}/${offerId}/state?key=${encodeURIComponent(deviceKey)}&wait=${waitSeconds}`,
+        `${this.base}/v1/offers/${seg(scid)}/${seg(offerId)}/state?key=${encodeURIComponent(deviceKey)}&wait=${waitSeconds}`,
       ),
     );
   }
@@ -141,7 +144,7 @@ export class StoreClient {
     await ready();
     const scid = chain.id();
     const { seq, hash } = chain.head() as { seq: number; hash: string };
-    const path = `/v1/private/${scid}`;
+    const path = `/v1/private/${seg(scid)}`;
     const req = {
       did: `did:scid:coasys:1:${scid}`,
       store: this.storeKey,

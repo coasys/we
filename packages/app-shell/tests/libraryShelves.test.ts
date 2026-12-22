@@ -48,12 +48,14 @@ describe('libraryViews', () => {
     const own = Object.keys(bundledViews);
     expect(views.slice(0, own.length).map((v) => v.id)).toEqual(own);
     expect(views.slice(0, own.length).every((v) => v.module === null)).toBe(true);
-    expect(views.find((v) => v.id === 'planner.week')).toEqual({
+    // With the view itself, which its card draws.
+    expect(views.find((v) => v.id === 'planner.week')).toMatchObject({
       id: 'planner.week',
       name: 'Week',
       description: 'The week ahead',
       icon: 'calendar',
       module: { id: 'planner', name: 'Planner', icon: 'calendar-dots' },
+      schema: { id: 'planner.week', type: 'Column' },
     });
   });
 

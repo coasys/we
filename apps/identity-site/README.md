@@ -14,7 +14,8 @@ The site has no backend. It talks to the identity store, the platform's app regi
 2. A browser without WebCrypto Ed25519 and X25519 sees "This browser is too old for Coasys". There is no fallback.
 3. A browser with no key makes one (non-extractable, kept in IndexedDB) and shows "Link this browser": a QR code and a device link (`https://<this site>/link#coasys:device:1:…`, the web form by which the holder lists the device as a browser), no password field. The holder opens the link; the offer ticket arrives in the browser's pre-join inbox. Once the offer is spent, the frame replays the key log for its own key id, and the picker waits until the holder has sealed the private record to it.
 4. The person picks a device from their own private record (only devices that run an executor at an address: a host). The frame asks that executor for a session challenge, signs a key statement (the page's origin, the app id and the capabilities it asks for, which the person sees on screen), logs in, and posts the answer to the app's exact origin.
-   The frame signs only while no page covers it (IntersectionObserver v2, Chromium); otherwise it answers `denied`.
+   Where the browser has IntersectionObserver v2 (Chromium), the frame signs only while no page covers it, and otherwise answers `denied`. A browser without it (Firefox, Safari) cannot tell, so the frame signs there and the consent line says that it could not check.
+   The picker shows each device's executor address, the one the login is signed for. The success line uses the registry's app name, as the consent line does.
 5. The app can renew (`renew`) and sign out (`sign-out`). A browser key older than 30 days is dropped.
 
 ## Layout

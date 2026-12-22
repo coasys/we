@@ -56,7 +56,14 @@ offers Export data and Leave only. Any other failure is worded as "Can't reach <
   is not encrypted, and the screen says so.
 - **Import** loads a file into new private spaces. Links that fail the signature check are written
   and counted, and the notice says how many. Joining the spaces the file names
-  (`neighbourhoodUrls`) is not done yet.
+  (`neighbourhoodUrls`) is not done yet, so the notice also says how many shared spaces came in as
+  private copies.
+- **A refusal** of the host shows in words (`hostFailure` in `hostRows.ts`, reading the code with
+  `readHostRefusal`): over its size limit, another export or import running, too many requests, a file
+  it cannot read. Only an error with no refusal reads "Can't reach <host>".
+- The **Leave** confirmation names the host by the address this computer dialled (`usage.address`),
+  beside the name the host gives itself. Removing a person and revoking an invite each ask first, and
+  say what goes: the person's kept data, or the invite.
 
 ## The operator view
 

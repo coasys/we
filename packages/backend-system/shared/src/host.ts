@@ -100,7 +100,7 @@ export interface HostImportView {
   linksWritten: number;
   /** Written with a failed signature check, and counted. */
   linksInvalid: number;
-  /** The spaces of the file, for the app to join. */
+  /** The shared spaces of the file. The import joins none of them: each comes in as a private copy. */
   neighbourhoodUrls: string[];
 }
 
@@ -141,6 +141,31 @@ export interface HostPort {
   operator?: OperatorHostPort;
   /** The host at `url`, as the person's own identity. Nothing is asked until the first call. */
   tenant(url: string): TenantHostPort;
+}
+
+/**
+ * Why a host refused a call. `code` is the first word of the executor's message (`too-large`, `busy`,
+ * `rate-limited`, `invalid`, …), `limitBytes` the limit a `too-large` names, and `retryAfterSecs` the
+ * wait a `rate-limited` asks for.
+ */
+export interface HostRefusal {
+  code: string;
+  limitBytes?: number;
+  retryAfterSecs?: number;
+}
+
+/** The refusal a call rejected with, or null when the error carries none (the host did not answer). */
+export function readHostRefusal(error: unknown): HostRefusal | null {
+  if (!(error instanceof Error)) return null;
+  const code = /^(?:RPC error \d+: )?([a-z]+(?:-[a-z]+)*):/.exec(error.message)?.[1];
+  if (!code) return null;
+  const limit = /over the limit of (\d+)/.exec(error.message)?.[1];
+  const retryAfter = (error as { data?: { retryAfter?: unknown } }).data?.retryAfter;
+  return {
+    code,
+    ...(limit ? { limitBytes: Number(limit) } : {}),
+    ...(typeof retryAfter === 'number' ? { retryAfterSecs: retryAfter } : {}),
+  };
 }
 
 /** The host refused a held tenant's call: the answer carries `not-admitted`. */

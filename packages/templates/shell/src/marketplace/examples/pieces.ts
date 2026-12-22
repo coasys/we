@@ -1,5 +1,5 @@
 /**
- * The small pieces the Examples source is built from: tags, frames a picture of a page sits in, a
+ * The small pieces the Built in source is built from: tags, frames a picture of a page sits in, a
  * theme's colours as a disc, a section's heading, and the switch between the library's sources.
  */
 import type { SchemaNode, SchemaProp } from '@we/schema-shared';
@@ -79,16 +79,16 @@ export function browserFrame(content: SchemaNode, props: Record<string, SchemaPr
   };
 }
 
-/** A phone holding a picture of a page. The bezel is hardware, the same in either mode. */
+/** A phone holding a picture of a page. The bezel is hardware: black in either mode, edged as the theme edges things. */
 export function phoneFrame(content: SchemaNode, props: Record<string, SchemaProp> = {}): SchemaNode {
   return {
     type: 'Column',
     props: {
-      bg: '#16181d',
+      bg: 'black',
       p: '100',
       r: '650',
       shadow: 'xl',
-      border: '1px solid #2c3038',
+      border: '1px solid border-strong',
       ...props,
     },
     children: [{ type: 'Column', props: { r: '550', overflow: 'hidden', bg: 'black' }, children: [content] }],
@@ -320,10 +320,12 @@ export function segmented(children: SchemaNode[], props: Record<string, SchemaPr
 }
 
 /**
- * Where the library's things come from: the person's own, the marketplace's, or WE's examples.
+ * Where the library's things come from: what the app is built with, the person's own, or what other
+ * communities share in the Commons. Built in comes first, since it is the one never empty.
  *
- * The first two are one browser reading two datasets (`local.shelf`); the examples are a catalog the
- * app ships, with pages of their own, so choosing one of the first two from there goes back to them.
+ * Mine and the Commons are one browser reading two datasets (`local.shelf`, whose Commons value is
+ * still `marketplace`); Built in is a catalog the app ships, with pages of its own (under
+ * `~/examples`), so choosing one of the other two from there goes back to them.
  */
 export function sourceSwitch(onExamples: boolean): SchemaNode {
   const fill = { flex: '1', smUpProps: { flex: 'none', /* pinned: no family: pill segment inset */ px: '400' } };
@@ -334,6 +336,14 @@ export function sourceSwitch(onExamples: boolean): SchemaNode {
   return segmented(
     [
       segment({
+        pressed: onExamples ? 'true' : 'false',
+        onClick: { $invoke: 'navigation.navigate', args: ['~/examples'] },
+        icon: 'sparkle',
+        label: 'Built in',
+        count: { $: EXAMPLES_TOTAL },
+        props: fill,
+      }),
+      segment({
         pressed: onExamples ? 'false' : "local.shelf == 'mine'",
         onClick: toShelf('mine'),
         icon: 'archive',
@@ -343,16 +353,8 @@ export function sourceSwitch(onExamples: boolean): SchemaNode {
       segment({
         pressed: onExamples ? 'false' : "local.shelf != 'mine'",
         onClick: toShelf('marketplace'),
-        icon: 'storefront',
-        label: 'Marketplace',
-        props: fill,
-      }),
-      segment({
-        pressed: onExamples ? 'true' : 'false',
-        onClick: { $invoke: 'navigation.navigate', args: ['~/examples'] },
-        icon: 'sparkle',
-        label: 'Examples',
-        count: { $: EXAMPLES_TOTAL },
+        icon: 'globe-hemisphere-west',
+        label: 'Commons',
         props: fill,
       }),
     ],
@@ -411,15 +413,11 @@ export function shelfTab(opts: { label: string; count?: string; selected: string
       text([opts.label], { fontSize: '200', whiteSpace: 'nowrap' }),
       ...(opts.count
         ? [
+            // A count badge: round for one or two figures, so the tabs' counts are one shape.
             {
-              type: 'Row',
-              props: {
-                px: '200',
-                r: 'pill',
-                bg: { $: `${selected} ? 'accent-soft' : 'item-hover'` },
-                color: { $: `${selected} ? 'accent-text' : 'text-faint'` },
-              },
-              children: [text([{ $: opts.count }], { fontSize: '100' })],
+              type: 'we-badge',
+              props: { size: 'xs', r: 'full', tone: { $: `${selected} ? 'accent' : 'neutral'` } },
+              children: [{ $: opts.count }],
             } as SchemaNode,
           ]
         : []),

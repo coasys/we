@@ -42,7 +42,8 @@ const NOW = world.now * 1000;
 async function setup(
   options: {
     supported?: boolean;
-    visible?: boolean;
+    /** `null`: the browser cannot check whether the window is covered. */
+    visible?: boolean | null;
     executorRefuses?: boolean;
     linked?: boolean;
     storeFor?: (store: FakeStore) => typeof fetch;
@@ -82,7 +83,7 @@ async function setup(
       hint: 'Browser',
       vault,
       supported: async () => options.supported ?? true,
-      visible: async () => options.visible ?? true,
+      visible: options.visible === null ? null : async () => options.visible ?? true,
       now: () => clock.now,
       executor: () => ({
         sessionChallenge: async () => executor.sessionChallenge(),
@@ -129,7 +130,8 @@ describe('the Connect frame', () => {
 
   it('refuses a request whose origin field differs from the browser-reported origin', async () => {
     const t = await setup();
-    t.send(request({ origin: APP }), 'https://evil.test');
+    // From the registered origin, so only the request's own field is wrong.
+    t.send(request({ origin: 'https://other.test' }), APP);
     await until(() => t.text().includes('Request refused'), 'the refusal');
     expect(t.posted()).toEqual([]);
   });
@@ -240,8 +242,9 @@ describe('the Connect frame', () => {
     expect(window.location.origin).toMatch(/^https?:\/\//);
     t.store.offer();
     await until(t.picker, 'the picker');
+    // The executor's address is on the button: it is what the login is signed for.
     expect([...t.root.querySelectorAll('.devices button')].map((b) => b.textContent)).toEqual([
-      'MacBook Pro · Computer',
+      `MacBook Pro · Computer · ${new URL(EXEC).host}`,
     ]);
   });
 
@@ -318,6 +321,29 @@ describe('the Connect frame', () => {
     ]);
   });
 
+  it('signs where the browser cannot check for a cover, and says so on the consent line', async () => {
+    const t = await setup({ linked: true, visible: null });
+    await t.connect();
+    expect(t.text()).toContain("This browser can't check that no other page covers this window.");
+    expect(t.executor.logins).toHaveLength(1);
+  });
+
+  it('does not say it could not check where the browser checks', async () => {
+    const t = await setup({ linked: true });
+    await t.connect();
+    expect(t.text()).not.toContain("can't check");
+  });
+
+  it('says which app is connected by the name the registry gives it, not the name the page sent', async () => {
+    const t = await setup({ linked: true });
+    t.send(request({ app: { appId: 'app1', name: 'Your bank', description: 'x' } }));
+    await until(t.picker, 'the picker');
+    t.root.querySelector<HTMLButtonElement>('.devices button')!.click();
+    await until(() => t.text().includes('is connected'), 'the success line');
+    expect(t.text()).toContain('Notes is connected.');
+    expect(t.text()).not.toContain('Your bank');
+  });
+
   it('signs only the capability fields it knows, and shows what the app asks for', async () => {
     const t = await setup({ linked: true });
     const asked = [{ with: { domain: '*', pointers: ['*'], extra: 1 }, can: ['READ'], sneaky: true }];
@@ -387,6 +413,15 @@ describe('the Connect frame', () => {
       });
       expect(answer.proof.statement.codeChallenge).toBeUndefined();
       expect(answer.proof.sig).toBe(browserSignature(statementBytes(answer.proof.statement)));
+    });
+
+    it('answers "denied" at the exact origin when it cannot sign the renew', async () => {
+      const t = await setup({ linked: true });
+      await t.connect();
+      t.host.postMessage.mockClear();
+      t.send(renew(t, { executor: 'not a url' }));
+      await until(() => t.posted().length > 0, 'the denial');
+      expect(t.posted()).toEqual([[{ type: 'denied', state: 'state-1', reason: expect.any(String) }, APP]]);
     });
 
     it('ignores a renew for a state it never opened', async () => {

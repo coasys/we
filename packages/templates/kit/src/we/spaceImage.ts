@@ -19,3 +19,9 @@ export const spaceImageChange = (field: 'avatar' | 'coverImage'): SchemaProp => 
     },
   ],
 });
+
+/** Take a space's picture or cover away: `ops.core.setSpaceImage` with no image clears the field. */
+export const spaceImageRemove = (field: 'avatar' | 'coverImage'): SchemaProp => ({
+  $invoke: 'ops.core.setSpaceImage',
+  args: [{ $: `{ space: spaceSettings.currentSpace.id, field: '${field}' }` }],
+});

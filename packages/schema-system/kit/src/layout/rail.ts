@@ -90,9 +90,15 @@ const FACE = '2rem';
  * proportion, so an icon tile and a space's tile beside it are one shape.
  */
 const TILE = '2.625rem';
+// The same 42px as a scale step, for the `size` props that take one.
+const TILE_STEP = '1050';
 const TILE_RADIUS = '30%';
-/** A person's face in a rail of tiles: smaller than a place's, so the two read as different things. */
-const PERSON = '1.875rem';
+/**
+ * A person's face in a rail of tiles. A circle is a different shape from the tiles around it, and
+ * that is enough to tell a person from a place: at 30px it also read as a smaller thing than the
+ * tiles. At 38px it lines up with a 42px rounded square, since a circle has no corners to fill.
+ */
+const PERSON = '950'; // 38px
 
 /** What a row's label leaves clear at its end for the row's own control — see `RailItemOptions.action`. */
 const ACTION_ROOM = '2rem';
@@ -148,8 +154,11 @@ interface RailShellBase {
    * background with whatever sits beside it, where the seam only draws a line nothing else needs.
    */
   border?: string;
-  /** Start open. Defaults to false. */
-  defaultExpanded?: boolean;
+  /**
+   * Start open. Defaults to false. An expression is read once, as the rail mounts: an app keeping
+   * whether its rail is pinned somewhere of its own seeds the rail from there.
+   */
+  defaultExpanded?: boolean | SchemaProp;
   /** Between rows, a space token or a length. Defaults to '200'; a rail of tiles wants a little more air. */
   gap?: string;
   /**
@@ -477,6 +486,8 @@ export interface RailItemOptions {
     src: SchemaProp;
     name: SchemaProp;
     hash?: SchemaProp;
+    /** A hue the space chose for itself, drawn instead of the one `hash` gives. */
+    hue?: SchemaProp;
     /**
      * A person rather than a place, for a `tile` face: a smaller round face in the person's tint
      * rather than a vivid tile, and no current ring. A row face draws both kinds alike.
@@ -536,6 +547,19 @@ export interface RailItemOptions {
    * drawn while the rail is closed, which is when a cue that something happened elsewhere is worth
    * most. Unlike `live` it marks icon rows too: a destination can have news as well as a place.
    */
+  /**
+   * A context menu on the row: a right-click, a long press, Shift+F10 or the menu key open it, while
+   * a press still goes where the row goes. Things to do with the row's place without going there
+   * first (a space's settings, its invite link, leaving it). A `DropdownMenu` with `trigger:
+   * 'context'`: `items` and `onSelect` are its own, and `heading` names the row above the entries,
+   * since a menu opened on one of a column of tiles should say which.
+   */
+  menu?: {
+    items: SchemaProp;
+    onSelect: SchemaProp;
+    heading?: SchemaProp;
+    placement?: SchemaProp;
+  };
   notice?: {
     when: SchemaProp;
     urgent?: SchemaProp;
@@ -549,15 +573,17 @@ export interface RailItemOptions {
    * How the row draws while the rail is shut.
    *
    * - `row` (the default): the face in a full-width row, whose label arrives as the rail opens.
-   * - `tile`: a square the rail centres. An icon sits on a filled square, the accent's fill while the
-   *   row is current, with a notice in the danger colour on its corner (`notice.count` as a number).
-   *   A place's avatar is a vivid rounded tile, ringed in the accent with a gap while current, its
-   *   notice a pill at the rail's edge and its `action` a small badge on the current tile's corner.
+   * - `tile`: a square the rail centres. An icon is a faint glyph that comes up on a fill under the
+   *   pointer, the accent's fill while the row is current, with a notice in the danger colour on its
+   *   corner (`notice.count` as a number). A place's avatar is a vivid rounded tile, dimmed unless it
+   *   is current or live and up to full under the pointer or the keyboard, its notice a pill at the
+   *   rail's edge and its `action` a small badge on the corner of whichever tile is hovered.
    *   A person's (`avatar.person`) is a smaller round face.
    *
    * A tile has no label, so it is for a rail that does not open under the pointer, named by its
    * `tooltip`. While such a rail is open (a phone's menu, where it covers the window) the row is
-   * drawn as a row again, labelled.
+   * drawn as a row again, labelled. A rail that wants its tiles kept as they are while open, names
+   * beside them, draws its own open rail around {@link railTile}.
    */
   face?: 'row' | 'tile';
 }
@@ -606,9 +632,34 @@ const isName = (label: Content): label is string | { $: string } =>
 /**
  * A row drawn as a tile — see `RailItemOptions.face`. The square is centred in a full-width box, so a
  * place's notice pill can sit at the rail's own edge, outside the tile.
+ *
+ * Exported for a rail that draws its tiles its own way while it is open, rather than as `railItem`'s
+ * labelled rows: the tile alone, with every cue it carries shut. `menu`, `id` and `face` are
+ * `railItem`'s and are ignored here.
  */
-function railTile(opts: RailItemOptions): SchemaNode {
+/** How a tile sits in a larger entry that draws round it (WE's sidebar, a name beside the tile). */
+export interface RailTileLayout {
+  /**
+   * Whether the tile is its own hover group. Off when the entry round it is one, so the pointer
+   * anywhere on the entry brings the tile up and shows its badge: a member answers its nearest group.
+   */
+  hoverGroup?: boolean;
+  /** When the action's corner badge is drawn, where the entry puts the action somewhere else at times. Default always. */
+  badgeWhen?: SchemaProp;
+  /**
+   * When the tile draws at a list's size, 32px rather than the rail's 42px: while an open sidebar
+   * names every tile, the entries are a list of names and their faces a row's. It eases between the
+   * two with the sidebar's opening. A tool's square then leaves the fill under the pointer to the row
+   * round it. Default never.
+   */
+  compact?: SchemaProp;
+}
+
+export function railTile(opts: RailItemOptions, layout: RailTileLayout = {}): SchemaNode {
   const active = opts.active ?? false;
+  const compact = layout.compact ?? false;
+  // A list's face: 32px, the shut rail's 42px otherwise. See `RailTileLayout.compact`.
+  const side = layout.compact === undefined ? TILE : expr`${compact} ? '2rem' : ${TILE}`;
   const avatar = opts.avatar;
   const name = isName(opts.label) ? { label: opts.label } : {};
 
@@ -631,7 +682,8 @@ function railTile(opts: RailItemOptions): SchemaNode {
               image: avatar.src,
               initials: avatar.name,
               ...(avatar.hash !== undefined && { hash: avatar.hash }),
-              size: PERSON,
+              ...(avatar.hue !== undefined && { hue: avatar.hue }),
+              size: layout.compact === undefined ? PERSON : expr`${compact} ? '800' : ${PERSON}`,
               shape: 'circle',
             },
           },
@@ -666,15 +718,21 @@ function railTile(opts: RailItemOptions): SchemaNode {
           type: 'we-button',
           props: {
             variant: 'bare',
-            width: TILE,
-            height: TILE,
+            width: side,
+            height: side,
             p: '0',
             r: TILE_RADIUS,
             /*
-            The current tile's ring stands off it by a band of the rail's own colour, so it reads as
-            a ring round the tile rather than a border on it.
-          */
-            ring: expr`${active} ? '0 0 0 2px var(--we-role-chrome), 0 0 0 4px var(--we-role-accent)' : ''`,
+              No ring on the space on screen: the pip at the rail's edge says which it is, and the
+              others step back. Dimmed and drained of some colour, they come up to full under the
+              pointer or the keyboard (the row's hover group), easing both ways. A space with a call
+              live in it is never dimmed, since its ring is the news. The strength is the theme's:
+              `--we-theme-rail-dim-opacity` and `--we-theme-rail-dim-saturation`.
+            */
+            opacity: expr`(${active}) || (${opts.live?.when ?? false}) ? 1 : 'var(--we-theme-rail-dim-opacity, 0.5)'`,
+            filter: expr`(${active}) || (${opts.live?.when ?? false}) ? 'none' : 'saturate(var(--we-theme-rail-dim-saturation, 0.55))'`,
+            transition: 'opacity 200, filter 200, width 200, height 200',
+            groupHoverProps: { opacity: 1, filter: 'none' },
             ...name,
             ...(opts.disabled !== undefined && { disabled: opts.disabled }),
             ...(opts.onClick !== undefined && { onClick: opts.onClick }),
@@ -686,7 +744,8 @@ function railTile(opts: RailItemOptions): SchemaNode {
                 image: avatar.src,
                 initials: avatar.name,
                 ...(avatar.hash !== undefined && { hash: avatar.hash }),
-                size: TILE,
+                ...(avatar.hue !== undefined && { hue: avatar.hue }),
+                size: layout.compact === undefined ? TILE_STEP : expr`${compact} ? '800' : ${TILE_STEP}`,
                 shape: 'tile',
                 fill: 'vivid',
                 ...(opts.live && {
@@ -701,8 +760,8 @@ function railTile(opts: RailItemOptions): SchemaNode {
           type: 'we-button',
           props: {
             variant: 'ghost',
-            width: TILE,
-            height: TILE,
+            width: side,
+            height: side,
             p: '0',
             r: TILE_RADIUS,
             ax: 'center',
@@ -710,13 +769,28 @@ function railTile(opts: RailItemOptions): SchemaNode {
             ...name,
             ...(opts.disabled !== undefined && { disabled: opts.disabled }),
             ...(opts.onClick !== undefined && { onClick: opts.onClick }),
-            // Filled at rest, and the accent's fill while current: a tile is a button, not a row.
-            bg: expr`${active} ? 'accent' : 'surface'`,
-            color: expr`${active} ? 'on-accent' : 'text-muted'`,
-            hoverProps: expr`${active} ? { bg: 'accent-hover', color: 'on-accent' } : { bg: 'surface-hover', color: 'text' }`,
+            /*
+              Quiet at rest: a faint glyph with no fill, so the rail's tools sit back as the spaces
+              not on screen do, and come up to the text colour on a fill under the pointer or the
+              keyboard. The accent's fill while current.
+            */
+            bg: expr`${active} ? 'accent' : 'transparent'`,
+            color: expr`${active} ? 'on-accent' : 'text-faint'`,
+            transition: 'color 200, background-color 200, width 200, height 200',
+            // In a list (`compact`) the row round the square takes the fill under the pointer.
+            hoverProps: expr`${active} ? { bg: 'accent-hover', color: 'on-accent' } : ${compact} ? { color: 'text' } : { bg: 'item-hover', color: 'text' }`,
+            focusProps: expr`${active} ? { color: 'on-accent' } : ${compact} ? { color: 'text' } : { bg: 'item-hover', color: 'text' }`,
             activeProps: expr`${active} ? { bg: 'accent-active', color: 'on-accent' } : { bg: 'surface-active', color: 'text' }`,
           },
-          children: [{ type: 'we-icon', props: { name: opts.icon ?? '', size: '1.25rem' } }],
+          children: [
+            {
+              type: 'we-icon',
+              props: {
+                name: opts.icon ?? '',
+                size: layout.compact === undefined ? '500' : expr`${compact} ? '450' : '500'`,
+              },
+            },
+          ],
         };
 
   const tooltipped: SchemaNode = opts.tooltip
@@ -828,8 +902,10 @@ function railTile(opts: RailItemOptions): SchemaNode {
       : [];
 
   /*
-    The row's own control, as a badge on the current tile's corner: a space's settings, reachable
-    from the tile of the space on screen. Only there, since another space's settings are that space's.
+    The row's own control, as a badge on the tile's corner: a space's settings. On any tile, while
+    the pointer or the keyboard is on it (the row's hover group), so every space's settings are one
+    press away and none are drawn at rest. Hidden rather than absent, so it is in place the moment
+    it is wanted; `visibility` keeps a hidden badge out of the tab order too.
   */
   const action = opts.action;
   const badge: SchemaNode[] = action
@@ -837,10 +913,18 @@ function railTile(opts: RailItemOptions): SchemaNode {
         {
           type: '$if',
           props: {
-            condition: active,
+            condition: layout.badgeWhen ?? true,
             then: {
               type: 'Column',
-              props: { position: 'absolute', right: '-5px', bottom: '-5px' },
+              props: {
+                position: 'absolute',
+                right: '-5px',
+                bottom: '-5px',
+                opacity: 0,
+                visibility: 'hidden',
+                transition: 'opacity 150, visibility 150',
+                groupHoverProps: { opacity: 1, visibility: 'visible' },
+              },
               children: [
                 {
                   type: 'we-tooltip',
@@ -850,19 +934,23 @@ function railTile(opts: RailItemOptions): SchemaNode {
                       type: 'we-button',
                       props: {
                         variant: 'bare',
-                        width: '18px',
-                        height: '18px',
+                        width: '1.25rem',
+                        height: '1.25rem',
                         p: '0',
                         r: 'pill',
                         ax: 'center',
                         ay: 'center',
-                        bg: 'accent',
-                        color: 'on-accent',
+                        // A small raised disc, ringed in the rail's colour so it reads against the tile.
+                        bg: 'surface-raised',
+                        color: 'text',
+                        border: '1px solid border',
                         ring: '0 0 0 2px var(--we-role-chrome)',
+                        shadow: 'sm',
+                        hoverProps: { color: 'accent-text' },
                         label: action.label,
                         onClick: action.onClick,
                       },
-                      children: [{ type: 'we-icon', props: { name: action.icon, size: '0.6875rem' } }],
+                      children: [{ type: 'we-icon', props: { name: action.icon, size: '300' } }],
                     },
                   ],
                 },
@@ -881,12 +969,33 @@ function railTile(opts: RailItemOptions): SchemaNode {
 
   return {
     type: 'Row',
-    props: { position: 'relative', width: '100%', ax: 'center' },
+    // A hover group: the pointer or the keyboard on the tile brings it up to full and shows its badge.
+    props: { position: 'relative', width: '100%', ax: 'center', hoverGroup: layout.hoverGroup ?? true },
     children: [...pill, faced],
   };
 }
 
 export function railItem(opts: RailItemOptions): SchemaNode {
+  if (opts.menu) {
+    // The menu round the row, and the reorder id round the menu: a sortable reads its items' ids.
+    const { menu, id, ...rest } = opts;
+    const menued: SchemaNode = {
+      type: 'DropdownMenu',
+      props: {
+        trigger: 'context',
+        placement: menu.placement ?? 'right-start',
+        // The rail's own scale: a md item's 32px glyph stands larger than the tile it was opened on.
+        itemSize: 'sm',
+        items: menu.items,
+        onSelect: menu.onSelect,
+        ...(menu.heading !== undefined && { heading: menu.heading }),
+      },
+      children: [railItem(rest)],
+    };
+    return id !== undefined
+      ? { type: 'div', props: { 'data-we-id': id, style: { width: '100%' } }, children: [menued] }
+      : menued;
+  }
   if (opts.face !== 'tile') return railRow(opts);
   /*
     The tile while the rail is shut, the labelled row while it is open — open, a rail of tiles is a
@@ -939,7 +1048,7 @@ function railRow(opts: RailItemOptions): SchemaNode {
   */
   const face: SchemaNode = unshrinking(
     avatar
-      ? badgedAvatar({ avatar: { src: avatar.src, name: avatar.name, hash: avatar.hash }, size: 'sm' })
+      ? badgedAvatar({ avatar: { src: avatar.src, name: avatar.name, hash: avatar.hash, hue: avatar.hue }, size: 'sm' })
       : {
           type: 'Row',
           props: { width: FACE, height: FACE, ax: 'center', ay: 'center' },

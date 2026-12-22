@@ -32,13 +32,19 @@ export function createAppFrame({ signal, untrack }: Pick<ReactivityPort, 'signal
    * Reached only on a narrow window: a `"window"` mark is not a cover on a wider one
    * (`windowCover.ts`), so the bands a wide window keeps are never the mark's to take — and the
    * surface measuring its tier never has it moved from under it.
+   *
+   * `open` is whether somebody has pinned the app's rail open (`layoutStore.railOpen`). On a wide
+   * window the frame's `open` bands are merged over it, so the page and the docks move over.
    */
   function declareAppFrame(
-    declared: (Partial<AppFrame> & { narrow?: Partial<AppFrame> }) | undefined,
+    declared: (Partial<AppFrame> & { narrow?: Partial<AppFrame>; open?: Partial<AppFrame> }) | undefined,
     narrow = false,
     covered = false,
+    open = false,
   ): void {
-    const bands = covered ? {} : narrow && declared?.narrow ? declared.narrow : declared;
+    // `open`: the rail pinned open on a wide window takes its room — see `TemplateMeta.frame.open`.
+    const wide = open && !narrow && declared?.open ? { ...declared, ...declared.open } : declared;
+    const bands = covered ? {} : narrow && declared?.narrow ? declared.narrow : wide;
     const next = bands
       ? { left: bands.left ?? 0, right: bands.right ?? 0, top: bands.top ?? 0, bottom: bands.bottom ?? 0 }
       : DEFAULT_APP_FRAME;

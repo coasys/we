@@ -194,7 +194,7 @@ const BUILT = [
 
 const IN_PROGRESS = [
   {
-    title: 'Module Marketplace',
+    title: 'The Commons',
     description: 'Discovery and publishing infrastructure for templates, themes, components, and block types.',
   },
   {

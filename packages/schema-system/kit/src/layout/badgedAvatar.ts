@@ -42,8 +42,9 @@ export interface BadgedAvatarOptions {
    * the initials, plus the identicon on the rows that have no initials to show. Give it an id, never
    * a name: a name-seeded avatar changes its colour when somebody renames the thing, which is
    * identity art contradicting the identity. It was `name` here, which is exactly what went wrong.
+   * `hue` is a hue the thing chose for itself (a space's), drawn instead of the one `hash` gives.
    */
-  avatar: { src?: SchemaProp; name?: SchemaProp; hash?: SchemaProp; icon?: SchemaProp };
+  avatar: { src?: SchemaProp; name?: SchemaProp; hash?: SchemaProp; hue?: SchemaProp; icon?: SchemaProp };
   /** Avatar size — a token, or any CSS length. Everything else here is derived from it. */
   size?: string;
   /** Ring the face in a tone. Omitted, there is no ring. */
@@ -85,6 +86,7 @@ export function badgedAvatar(opts: BadgedAvatarOptions): SchemaNode {
       ...(opts.avatar.src !== undefined && { image: opts.avatar.src }),
       ...(opts.avatar.name !== undefined && { initials: opts.avatar.name }),
       ...(opts.avatar.hash !== undefined && { hash: opts.avatar.hash }),
+      ...(opts.avatar.hue !== undefined && { hue: opts.avatar.hue }),
       ...(opts.avatar.icon !== undefined && { icon: opts.avatar.icon }),
       size,
       // Inside the face, so a live face is the size of an idle one — see `ringColor` on `we-avatar`.

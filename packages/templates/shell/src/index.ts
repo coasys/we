@@ -37,7 +37,7 @@ export { CHROME_RAIL_WIDTH, chromeRail } from './ChromeRail.schema';
 export { assistantHeader } from './AssistantHeader.schema';
 export { weApp } from './WeApp.schema';
 export { templateNameDialog, templatePicker, themeNameDialog, themePicker } from './DesignControls';
-export { profileTemplate } from './Profile.schema';
+export { profileTemplate, weProfileTemplate } from './Profile.schema';
 export { aiSection } from './AiSettings.schema';
 export { languagesLocalState, languagesSection } from './LanguageSettings.schema';
 export {
@@ -62,4 +62,8 @@ export { safeModeBanner } from './SafeModeBanner.schema';
 export { spaceGate, spaceGateInitialize, spaceGateJoin } from './spaceGate';
 export { screenSourcePrompt } from './ScreenSourcePrompt.schema.ts';
 export { spaceSettingsPanel } from './spaces/SpaceSettingsPanel.schema';
+export { themeSwatch } from './spaces/SpaceLookArea';
+export { appSettingsPanel } from './AppSettingsPanel.schema';
+export { homeTemplate } from './Home.schema';
+export { settingsPages } from './Settings.schema';
 export { PANEL_AREAS, spaceHubPanel, spacePanelBody } from './spaces/SpaceHub.schema';

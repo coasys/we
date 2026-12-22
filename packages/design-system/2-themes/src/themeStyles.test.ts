@@ -60,7 +60,8 @@ describe('applyThemeVars', () => {
 
     applyThemeVars(el, { polarity: 'light' });
 
-    expect(props.has('--we-color-accent-hue')).toBe(false);
+    // Not the document, so the hue goes back to the default rather than to whatever is around it.
+    expect(props.get('--we-color-accent-hue')).toBe('288');
     expect(props.get('--we-color-ramp-direction')).toBe('1');
   });
 

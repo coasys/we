@@ -32,7 +32,7 @@ function fakeWindow(supported = true) {
 describe('pageVisibility', () => {
   it('puts a probe over the window while it reads, tracking visibility, and takes it away after', async () => {
     const f = fakeWindow();
-    const answer = pageVisibility(document, f.win)();
+    const answer = pageVisibility(document, f.win)!();
     expect(document.querySelector('.probe')).not.toBeNull();
     expect(f.observers[0].options).toMatchObject({ trackVisibility: true, delay: 100 });
     f.report(true, 1, true);
@@ -43,7 +43,7 @@ describe('pageVisibility', () => {
 
   it('is true only while the probe is fully visible', async () => {
     const f = fakeWindow();
-    const visible = pageVisibility(document, f.win);
+    const visible = pageVisibility(document, f.win)!;
     for (const [intersecting, ratio, isVisible, expected] of [
       [true, 1, true, true],
       [true, 1, false, false], // covered or transparent
@@ -58,12 +58,12 @@ describe('pageVisibility', () => {
 
   it('counts the window as hidden when the browser gives no reading', async () => {
     const f = fakeWindow();
-    expect(await pageVisibility(document, f.win)()).toBe(false);
+    expect(await pageVisibility(document, f.win)!()).toBe(false);
     expect(f.observers[0].disconnected).toBe(true);
     expect(document.querySelector('.probe')).toBeNull();
   });
 
-  it('answers true where the browser has no IntersectionObserver v2', async () => {
-    expect(await pageVisibility(document, fakeWindow(false).win)()).toBe(true);
+  it('has no check where the browser has no IntersectionObserver v2', () => {
+    expect(pageVisibility(document, fakeWindow(false).win)).toBeNull();
   });
 });

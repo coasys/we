@@ -1,33 +1,37 @@
 import type { SchemaNode, SchemaProp } from '@we/schema-shared';
 import {
   closeWhenCompact,
+  confirmModal,
   GUEST_LOGOUT_FLAG,
-  railAccount,
-  railAddSpace,
-  railGroup,
-  railItem,
   railShell,
+  weRailAccount,
+  weRailAddSpace,
+  weRailGroup,
+  weRailItem,
+  type WeRailItemOptions,
 } from '@we/template-kit';
 
 import { activityQuickLook } from './Activity.schema';
 import { brandMark } from './brandMark';
+import { messagesQuickLook } from './Messages.schema';
 
 /**
  * Shell Sidebar
  *
  * Persistent app chrome sidebar that wraps around the active template: the assistant, the marketplace, the spaces
- * with the ways to create or join one beneath them (and each space's settings, a cog beside it while
- * the rail is open), installed apps, and at its foot Settings and the person, a menu behind their own
- * face. The foot and the ways to a new space are the Coasys rail's too, drawn from the same fragments
- * (`railAccount`, `railAddSpace`).
+ * with the ways to create or join one beneath them (and each space's settings, a badge on its tile
+ * under the pointer), installed apps, and at its foot Settings and the person, a menu behind their own
+ * face. Every entry is a tile; opening the sidebar puts each tile's name beside it and changes nothing
+ * else. The person's menu and the ways to a new space do what the Coasys rail's do, drawn as tiles.
  *
  * Registered in slotRegistry as `core:sidebar` (anchor: dock-left), alongside the boot screen and
  * template editor.
  * Only visible when the user is logged in (boot state === 'ready').
  *
- * Built from `@we/template-kit`'s `railShell`/`railGroup`/`railItem` fragments — the fragments
- * replaced this shell's original `CollapsibleSidebar` widget once they had been lived with; see
- * `packages/templates/kit/src/layout/rail.ts` for why a node tree is the right shape for a rail.
+ * Built from `@we/template-kit`'s `railShell` and WE's own entries inside it (`weRailItem`,
+ * `weRailGroup`: `packages/templates/kit/src/we/weRail.ts`), which have no second design for the open
+ * sidebar to fall back on. See `packages/schema-system/kit/src/layout/rail.ts` for why a node tree is
+ * the right shape for a rail.
  */
 
 /**
@@ -37,6 +41,8 @@ import { brandMark } from './brandMark';
  * it from here rather than restating it.
  */
 export const RAIL_WIDTH_PX = 72;
+/** The sidebar's width pinned open, which a wide window's frame gives it (`meta.frame.open`). */
+export const RAIL_OPEN_WIDTH_PX = 240;
 const COLLAPSED_WIDTH = `${RAIL_WIDTH_PX}px`;
 
 /**
@@ -44,9 +50,6 @@ const COLLAPSED_WIDTH = `${RAIL_WIDTH_PX}px`;
  * separate it from the next.
  */
 const TILE_GAP = '250';
-
-/** Every row of this rail is a tile, named by its tooltip — see `RailItemOptions.face`. */
-const tile = { face: 'tile' } as const;
 
 /** The rail's height on a phone while shut — the band `weApp`'s narrow frame declares on top. */
 const PHONE_BAR = '56px';
@@ -56,15 +59,42 @@ const PHONE_BAR = '56px';
  *
  * Below `NARROW_WINDOW_PX` the rail opens over the page rather than under the pointer (see
  * `compact` below), and a rail left open after somebody chose where to go covers the place they
- * chose. On a desktop the pointer leaving closes it, so this does nothing there. On each row rather
- * than once on the rail, because a press on a group heading folds the group and should leave the
- * rail open to show the fold.
+ * chose. On a desktop the sidebar stays as it was left, so this does nothing there. On each entry
+ * that goes somewhere rather than once on the rail, because a press that opens a menu (the person's)
+ * should leave the rail open under the menu.
  */
 const closeOnPhone = closeWhenCompact({ $: 'weApp.layout.narrowWindow' });
 const andClose = (onClick: SchemaProp): SchemaProp[] => [
   ...(Array.isArray(onClick) ? onClick : [onClick]),
   closeOnPhone,
 ];
+
+/**
+ * A rail button for a page, with a quick look at the page beside it. The look opens on hover and on
+ * keyboard focus (`we-popover`'s `hover` trigger), open or shut; a press goes to the page. In a
+ * phone's open menu, where there is no hover, the row goes to the page as every other row does.
+ */
+function quickLookRow(opts: {
+  key: string;
+  icon: string;
+  label: string;
+  active: SchemaProp;
+  go: SchemaProp[];
+  notice: WeRailItemOptions['notice'];
+  look: SchemaNode;
+}): SchemaNode {
+  return {
+    ...weRailItem({
+      icon: opts.icon,
+      label: opts.label,
+      active: opts.active,
+      notice: opts.notice,
+      onClick: andClose(opts.go),
+      look: { key: opts.key, content: opts.look },
+    }),
+    key: opts.key,
+  };
+}
 
 /**
  * The rail's top square: WE's mark, which opens the About page — or, on a phone, the menu bar.
@@ -131,11 +161,127 @@ const menuSquare: SchemaNode = {
   ],
 };
 
+/** Which space's Leave is being asked about: `{ id, name, shared }`, or null. */
+const LEAVING = 'leavingSpace';
+/** A space nobody else holds is deleted rather than left: `spaceId` is the dataset's own id. */
+const SHARED = 'space.spaceId != space.id';
+/** The space is muted now, as its notification settings say. */
+const MUTED = 'weApp.activity.spaceLevels[space.id].muted == true';
+
+/*
+  A space's context menu: a right-click, a long press, Shift+F10 or the menu key on its tile. The
+  things to do with a space without going there first, named by the space at the top since the menu
+  opens on one tile of a column of them. Entries the person cannot use are hidden rather than
+  greyed: a personal space has no one to invite and no link, a space with nothing unread has
+  nothing to mark, and a space to join is not yet one to leave. Leave goes through the same
+  question the space's own settings ask.
+*/
+const spaceMenu: NonNullable<WeRailItemOptions['menu']> = {
+  heading: {
+    $: '{ label: space.name, avatar: { image: space.avatar, hash: space.id, hue: space.hue, name: space.name } }',
+  },
+  placement: { $: "weApp.layout.narrowWindow ? 'bottom-start' : 'right-start'" },
+  items: [
+    { id: 'settings', label: 'Space settings', icon: 'gear', hidden: { $: 'space.joinable' } },
+    { id: 'invite', label: 'Invite people', icon: 'user-plus', hidden: { $: `space.joinable || !(${SHARED})` } },
+    { id: 'link', label: 'Copy link', icon: 'link', hidden: { $: `space.joinable || !(${SHARED})` } },
+    {
+      id: 'read',
+      label: 'Mark all as read',
+      icon: 'checks',
+      hidden: { $: '!weApp.activity.available || !(space.id in weApp.activity.unseenSpaces)' },
+    },
+    {
+      id: 'mute',
+      label: { $: `${MUTED} ? 'Unmute' : 'Mute until tomorrow'` },
+      icon: { $: `${MUTED} ? 'bell' : 'bell-slash'` },
+      hidden: { $: '!weApp.activity.available || space.joinable' },
+    },
+    { type: 'divider', hidden: { $: 'space.joinable' } },
+    {
+      id: 'leave',
+      label: { $: `${SHARED} ? 'Leave space' : 'Delete space'` },
+      icon: { $: `${SHARED} ? 'sign-out' : 'trash'` },
+      tone: 'danger',
+      hidden: { $: 'space.joinable' },
+    },
+  ],
+  onSelect: [
+    {
+      $if: {
+        condition: { $: "arg.id == 'settings'" },
+        then: andClose([
+          { $invoke: 'navigation.navigateToSpace', args: [{ $: 'space.spaceId' }] },
+          { $invoke: 'shell.openSpaceSettings' },
+        ]),
+      },
+    },
+    // Inviting is done from the space's people, where its links are.
+    {
+      $if: {
+        condition: { $: "arg.id == 'invite'" },
+        then: andClose([
+          { $invoke: 'navigation.navigateToSpace', args: [{ $: 'space.spaceId' }] },
+          { $invoke: 'shell.openSpaceSettings', args: ['people'] },
+        ]),
+      },
+    },
+    {
+      $if: {
+        condition: { $: "arg.id == 'link'" },
+        then: { $invoke: 'weApp.spaces.copyShareLink', args: [{ $: 'space.id' }] },
+      },
+    },
+    {
+      $if: {
+        condition: { $: "arg.id == 'read'" },
+        then: { $invoke: 'weApp.activity.markSeen', args: [{ $: 'space.id' }] },
+      },
+    },
+    {
+      $if: {
+        condition: { $: "arg.id == 'mute'" },
+        then: { $invoke: 'weApp.activity.muteSpace', args: [{ $: 'space.id' }, { $: `${MUTED} ? '' : 'tomorrow'` }] },
+      },
+    },
+    {
+      $if: {
+        condition: { $: "arg.id == 'leave'" },
+        then: { $setLocal: LEAVING, value: { $: `{ id: space.id, name: space.name, shared: ${SHARED} }` } },
+      },
+    },
+  ],
+};
+
+/** The question Leave asks, as the space's own settings ask it, for whichever space it was chosen on. */
+const leaveQuestion: SchemaNode = confirmModal({
+  open: { $: `local.${LEAVING} != null` },
+  close: { $setLocal: LEAVING, value: null },
+  title: {
+    $: `local.${LEAVING}.shared ? 'Leave “' + local.${LEAVING}.name + '”?' : 'Delete “' + local.${LEAVING}.name + '”?'`,
+  },
+  body: {
+    $: `local.${LEAVING}.shared ? 'It goes from this device. The other members keep their copies, and you can come back with an invite.' : 'The space and everything in it are removed from this device. It cannot be undone.'`,
+  },
+  confirmLabel: { $: `local.${LEAVING}.shared ? 'Leave' : 'Delete'` },
+  busyLocal: 'leavingBusy',
+  confirm: [
+    { $invoke: 'weApp.spaces.removeSpace', args: [{ $: `local.${LEAVING}.id` }] },
+    { $setLocal: LEAVING, value: null },
+  ],
+});
+
 const rail: SchemaNode = railShell({
   collapsedWidth: COLLAPSED_WIDTH,
+  expandedWidth: `${RAIL_OPEN_WIDTH_PX}px`,
   // Declared here because the *button* that sets it is a rail item, and a flag declared only above
   // the dialog would leave that button clicking into nothing. See the logout control below.
-  localState: { [GUEST_LOGOUT_FLAG]: { type: 'boolean', initial: false } },
+  localState: {
+    [GUEST_LOGOUT_FLAG]: { type: 'boolean', initial: false },
+    // The space whose Leave was chosen from its menu, while the question is up: see `spaceMenu`.
+    [LEAVING]: { type: 'object', initial: null },
+    leavingBusy: { type: 'boolean', initial: false },
+  },
   position: 'fixed',
   /*
     Above a docked module panel, which is what `chrome` means — see the z-index tokens.
@@ -154,6 +300,8 @@ const rail: SchemaNode = railShell({
     the menu button opens it as before, where each row is drawn labelled.
   */
   hoverExpand: false,
+  // Pinned open on this device, on a window wide enough: see the toggle above Settings.
+  defaultExpanded: { $: '!weApp.layout.narrowWindow && weApp.layout.railOpen' },
   gap: TILE_GAP,
   align: 'start',
   // The app's own furniture, not the plane a template renders on — see the `chrome` role.
@@ -211,9 +359,7 @@ const rail: SchemaNode = railShell({
         type: '$if',
         props: {
           condition: { $: 'weApp.session.devTools' },
-          then: railItem({
-            ...tile,
-            tooltip: 'Schema Tests',
+          then: weRailItem({
             icon: 'flask',
             label: 'Schema Tests',
             active: { $: "shell.activeView == 'schema-tests'" },
@@ -224,17 +370,49 @@ const rail: SchemaNode = railShell({
           }),
         },
       },
+      /*
+        Opening the sidebar, and shutting it again: the names of everything in it, on a window wide
+        enough to give them room. Pinned rather than hovered, so it is remembered on this device
+        (`weApp.layout.railOpen`), and the page and the panels beside it move over rather than
+        being covered. Not on a phone, where the menu button opens it over the page.
+
+        Ctrl/⌘+Shift+\ presses it from anywhere (`railToggleKey`). Ctrl/⌘+\ alone is already
+        "every panel away".
+      */
       {
-        ...railItem({
-          ...tile,
-          tooltip: 'Settings',
+        type: '$if',
+        props: {
+          condition: { $: '!weApp.layout.narrowWindow' },
+          then: {
+            type: 'div',
+            props: { 'data-we-rail-toggle': '', style: { width: '100%' } },
+            children: [
+              weRailItem({
+                tooltip: { $: "local.expanded ? 'Close sidebar' : 'Open sidebar · Ctrl+Shift+\\\\'" },
+                icon: 'sidebar-simple',
+                label: 'Close sidebar',
+                /*
+                  Saved, then followed. `expanded` starts from `railOpen` (`defaultExpanded`) and
+                  takes it again when it changes, so flipping it as well undid the save: the page
+                  moved on the first press and the rail only on the second. Setting it to what was
+                  just saved is right either way.
+                */
+                onClick: [
+                  { $invoke: 'weApp.layout.setRailOpen', args: [{ $: '!local.expanded' }] },
+                  { $setLocal: 'expanded', value: { $: 'weApp.layout.railOpen' } },
+                ],
+              }),
+            ],
+          },
+        },
+      },
+      {
+        ...weRailItem({
           icon: 'gear',
           label: 'Settings',
-          active: { $: "shell.activeView == 'settings'" },
-          onClick: andClose([
-            { $invoke: 'weApp.apps.deactivateApp' },
-            { $invoke: 'shell.openView', args: ['settings'] },
-          ]),
+          // A panel beside the space (`appSettingsPanel`): the gear puts it away again.
+          active: { $: 'shell.appSettingsOpen' },
+          onClick: andClose([{ $invoke: 'weApp.apps.deactivateApp' }, { $invoke: 'shell.toggleAppSettings' }]),
         }),
         // What the space's assistant points at it by (`point_at`'s `my_settings_button`).
         key: 'app-settings',
@@ -244,8 +422,7 @@ const rail: SchemaNode = railShell({
         a guest is asked first, since logging out ends a guest's account for good. No About in it:
         the mark at the top of the rail is the way to About.
       */
-      ...railAccount({
-        ...tile,
+      ...weRailAccount({
         // Their own availability: a green dot while they are available to others.
         present: { $: "presence.availability == 'available'" },
         onChoose: closeOnPhone,
@@ -262,93 +439,62 @@ const rail: SchemaNode = railShell({
       Conversations with people outside any space, where the app in use has Messages: offered even where
       the backend cannot carry them, so the person learns why rather than finding nothing.
     */
+    /*
+      Each one a page, with a quick look at it beside the rail: the pointer resting on the button
+      opens the look, and a press goes to the page. Looking reads nothing; opening the page is what
+      says it has been seen. In a phone's open menu, where there is no hover, the row goes to the
+      page, as every other row goes somewhere.
+    */
+    // Home: the person's page across every space, where WE opens. Above the places things wait.
+    {
+      ...weRailItem({
+        icon: 'house',
+        label: 'Home',
+        active: { $: "shell.activeView == 'home'" },
+        onClick: andClose([{ $invoke: 'weApp.apps.deactivateApp' }, { $invoke: 'shell.openView', args: ['home'] }]),
+      }),
+      key: 'home',
+    },
     {
       type: '$if',
       props: {
         condition: { $: 'weApp.messages.offered' },
-        then: {
-          ...railItem({
-            ...tile,
-            tooltip: 'Messages',
-            icon: 'chat-circle-dots',
-            label: 'Messages',
-            active: { $: "shell.activeView == 'messages'" },
-            onClick: andClose([
-              { $invoke: 'weApp.apps.deactivateApp' },
-              { $invoke: 'shell.openView', args: ['messages'] },
-            ]),
-            // How many conversations wait on the person, counting requests from people they don't know.
-            notice: {
-              // None where the person turned Messages off in their notifications.
-              when: {
-                $: 'weApp.activity.preferences.inWe.messages != false && (weApp.messages.unread > 0 || count(weApp.messages.requests) > 0)',
-              },
-              count: { $: 'weApp.messages.unread + count(weApp.messages.requests)' },
-            },
-          }),
+        then: quickLookRow({
           key: 'messages',
-        },
+          icon: 'chat-circle-dots',
+          label: 'Messages',
+          active: { $: "shell.activeView == 'messages'" },
+          go: [{ $invoke: 'weApp.apps.deactivateApp' }, { $invoke: 'shell.openView', args: ['messages'] }],
+          // How many conversations wait on the person, counting requests from people they don't know.
+          notice: {
+            // None where the person turned Messages off in their notifications.
+            when: {
+              $: 'weApp.activity.preferences.inWe.messages != false && (weApp.messages.unread > 0 || count(weApp.messages.requests) > 0)',
+            },
+            count: { $: 'weApp.messages.unread + count(weApp.messages.requests)' },
+          },
+          look: messagesQuickLook([closeOnPhone]),
+        }),
       },
     },
-    /*
-      What happened to the person across their spaces, where the app in use has Activity. The bell is a
-      quick look beside the rail, leaving the space where it is; the whole page is a press from there.
-      In the open rail (a phone's menu) the row goes to the page, as every other row goes somewhere.
-    */
     {
       type: '$if',
       props: {
         condition: { $: 'weApp.activity.available' },
-        then: {
-          type: 'Column',
+        then: quickLookRow({
           key: 'activity',
-          props: { width: '100%' },
-          children: [
-            {
-              type: 'Column',
-              props: { width: '100%', display: { $: "local.expanded ? 'flex' : 'none'" } },
-              children: [
-                railItem({
-                  tooltip: 'Activity',
-                  icon: 'bell',
-                  label: 'Activity',
-                  active: { $: "shell.activeView == 'activity'" },
-                  // Opening it is what says it has been seen, so the dot goes.
-                  onClick: andClose([
-                    { $invoke: 'weApp.apps.deactivateApp' },
-                    { $invoke: 'weApp.activity.markSeen' },
-                    { $invoke: 'shell.openView', args: ['activity'] },
-                  ]),
-                  notice: { when: { $: 'weApp.activity.unread > 0' } },
-                }),
-              ],
-            },
-            {
-              type: 'Row',
-              props: { width: '100%', ax: 'center', display: { $: "local.expanded ? 'none' : 'flex'" } },
-              children: [
-                {
-                  type: 'we-popover',
-                  props: { placement: 'right-start' },
-                  children: [
-                    {
-                      ...railItem({
-                        ...tile,
-                        tooltip: 'Activity',
-                        icon: 'bell',
-                        label: 'Activity',
-                        active: { $: "shell.activeView == 'activity'" },
-                        notice: { when: { $: 'weApp.activity.unread > 0' } },
-                      }),
-                      slot: 'trigger',
-                    },
-                    { type: 'div', slot: 'content', children: [activityQuickLook([closeOnPhone])] },
-                  ],
-                },
-              ],
-            },
+          icon: 'bell',
+          label: 'Activity',
+          active: { $: "shell.activeView == 'activity'" },
+          // Opening it is what says it has been seen, so the dot goes.
+          go: [
+            { $invoke: 'weApp.apps.deactivateApp' },
+            { $invoke: 'weApp.activity.markSeen' },
+            { $invoke: 'shell.openView', args: ['activity'] },
           ],
-        },
+          notice: { when: { $: 'weApp.activity.unread > 0' } },
+          look: activityQuickLook([closeOnPhone]),
+        }),
       },
     },
     /*
@@ -358,9 +504,7 @@ const rail: SchemaNode = railShell({
       carries the same dot on its face below.
     */
     {
-      ...railItem({
-        ...tile,
-        tooltip: 'Assistant',
+      ...weRailItem({
         icon: 'sparkle',
         label: 'Assistant',
         active: { $: 'shell.assistantOpen' },
@@ -380,9 +524,7 @@ const rail: SchemaNode = railShell({
       props: {
         condition: { $: 'weApp.spaces.marketplaceConfigured || count(weApp.bundles.examples) > 0' },
         then: {
-          ...railItem({
-            ...tile,
-            tooltip: 'Library',
+          ...weRailItem({
             icon: 'book-open',
             label: 'Library',
             active: { $: "shell.activeView == 'marketplace'" },
@@ -399,39 +541,43 @@ const rail: SchemaNode = railShell({
       },
     },
 
-    railGroup({
-      id: 'spaces',
-      label: 'Spaces',
+    // A rule above the spaces, open or shut, and no heading: the tiles say what they are.
+    weRailGroup({
+      key: 'spaces',
+      rule: true,
       reorderable: true,
-      // A rule above the spaces while the rail is shut, where the heading would only be empty room.
-      whileShut: 'divider',
       gap: TILE_GAP,
       // `$arg.detail` is where we-sortable puts the reordered ids. The event is `reorder`, which
       // Solid reaches from `onReorder` by lowercasing — a listener named `we-reorder` never fires.
       onReorder: { $invoke: 'shell.reorderSpaces', args: [{ $: 'arg.detail' }] },
       /*
-        The two ways a space gets into this list, as rows beneath it.
+        The two ways a space gets into this list, as tiles beneath it.
 
         Creating one used to mean going to Settings first, which is a long way round for the thing
         this group is a list of. Joining one was worse: on the web a share link is self-executing (the
         URL *is* the invitation), but a desktop build has no address bar and registers no protocol
         handler, so an address somebody was sent could only be used by knowing to look in Settings.
-        Rows rather than a + on the heading, which is only there while the rail is open; see
-        `railAddSpace`.
+        Tiles rather than a + on a heading, so they are there whether the sidebar is open or shut;
+        see `weRailAddSpace`.
       */
-      after: railAddSpace({ ...tile, onChoose: closeOnPhone }),
+      after: [...weRailAddSpace({ onChoose: closeOnPhone }), leaveQuestion],
       children: [
         {
           type: '$each',
           props: { items: { $: 'shell.spaces' }, as: 'space' },
           children: [
-            railItem({
-              ...tile,
-              tooltip: { $: 'space.name' },
+            weRailItem({
               id: { $: 'space.id' },
+              menu: spaceMenu,
               // Seeded by id, not name: the generated colour is this space's identity, so it
               // must not change when somebody renames it.
-              avatar: { src: { $: 'space.avatar' }, name: { $: 'space.name' }, hash: { $: 'space.id' } },
+              avatar: {
+                src: { $: 'space.avatar' },
+                name: { $: 'space.name' },
+                hash: { $: 'space.id' },
+                // The hue the space chose, where it chose one: its tile and its cover agree.
+                hue: { $: 'space.hue' },
+              },
               label: { $: 'space.name' },
               active: { $: 'space.spaceId == navigation.segments[1]' },
               onClick: andClose({ $invoke: 'navigation.navigateToSpace', args: [{ $: 'space.spaceId' }] }),
@@ -487,8 +633,8 @@ const rail: SchemaNode = railShell({
 
       Written the obvious way — counting the same list it iterates — the condition would be true in
       every deployment, since the sentinel is always there. That was the actual behaviour until now:
-      a deployment configuring no apps still got an "Apps" group containing a lone "WE" row, which
-      is a heading over a control that does nothing.
+      a deployment configuring no apps still got an apps group containing a lone "WE" row, a control
+      that does nothing.
 
       ## Why this is a condition rather than a deletion
 
@@ -506,19 +652,16 @@ const rail: SchemaNode = railShell({
       type: '$if',
       props: {
         condition: { $: 'count(weApp.apps.apps)' },
-        then: railGroup({
-          id: 'apps',
-          label: 'Apps',
-          whileShut: 'divider',
+        then: weRailGroup({
+          key: 'apps',
+          rule: true,
           gap: TILE_GAP,
           children: [
             {
               type: '$each',
               props: { items: { $: 'weApp.apps.appsWithWe' }, as: 'app' },
               children: [
-                railItem({
-                  ...tile,
-                  tooltip: { $: 'app.name' },
+                weRailItem({
                   avatar: { src: { $: 'app.image' }, name: { $: 'app.name' }, hash: { $: 'app.id' } },
                   label: { $: 'app.name' },
                   active: { $: "app.id == 'we' ? !weApp.apps.activeAppId : app.id == weApp.apps.activeAppId" },
@@ -553,9 +696,9 @@ export const sidebar: SchemaNode = {
       out of its way: it sits on the `chrome` layer, which outranks every panel outright, so it would
       otherwise be painted across a panel that had covered the ground it stands on.
 
-      `display: none` on a wrapper rather than an `$if` around the rail, because a rail that was
-      expanded with two groups collapsed should be in that state when full screen ends — an unmount
-      would reset everything the rail holds that is not persisted. A fixed-position child of a hidden
+      `display: none` on a wrapper rather than an `$if` around the rail, because a rail open as a
+      phone's menu, or scrolled down its spaces, should be so when full screen ends — an unmount would
+      reset everything the rail holds that is not persisted. A fixed-position child of a hidden
       box is not rendered either, so the wrapper generating no box of its own costs nothing.
     */
     then: {

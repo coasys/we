@@ -1,0 +1,58 @@
+{
+  "project": {
+    "name": "Coasys",
+    "version": "0.1.0",
+    "description": "The Coasys app: WE, whitelabelled by the Coasys cartridge",
+    "author": "Coasys"
+  },
+  "desktop": {
+    "productName": "Coasys",
+    "appId": "io.coasys.app",
+    "tauriId": "org.coasys.app",
+    "icon": "packages/templates/cartridges/src/coasys/assets/icon.svg"
+  },
+  "mobile": {
+    "productName": "Coasys",
+    "appId": "org.coasys.app"
+  },
+  "bundles": [
+    "coasys",
+    "project-management"
+  ],
+  "platformApiUrl": "http://localhost:8787",
+  "contentSecurity": {
+    "images": [
+      "https://coasys.org"
+    ],
+    "media": [
+      "https://coasys.org"
+    ]
+  },
+  "modules": [
+    "call",
+    "transcribe",
+    "feed",
+    "live",
+    "graph"
+  ],
+  "templates": [
+    "default",
+    "workshop"
+  ],
+  "views": [
+    "about",
+    "cards",
+    "graph",
+    "boards",
+    "calendar"
+  ],
+  "ad4m": {
+    "dataPath": "/tmp/e2e3/we-data",
+    "repoPath": "../ad4m"
+  },
+  "electron": {
+    "appDistPath": "dist",
+    "basePort": 8080
+  },
+  "apps": []
+}

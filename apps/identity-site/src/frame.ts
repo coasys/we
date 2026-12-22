@@ -12,7 +12,7 @@ import {
 import { type BrowserKey, currentKey, indexedDbVault, keysSupported, type KeyVault, makeKey } from './browserKey';
 import { deviceLink, qrSvg, runLink } from './link';
 import { type PickerDevice, pickerList } from './record';
-import type { Registry } from './registry';
+import type { RegisteredApp, Registry } from './registry';
 import { ad4mExecutor, type ExecutorFactory, loginStatement, renewStatement } from './session';
 import type { StoreClient } from './store';
 import { Screen, TOO_OLD } from './ui';
@@ -35,8 +35,11 @@ export interface FrameDeps {
   vault?: KeyVault;
   executor?: ExecutorFactory;
   supported?: () => Promise<boolean>;
-  /** Whether the person fully sees this window now; the frame signs only when it does. */
-  visible?: () => Promise<boolean>;
+  /**
+   * Whether the person fully sees this window now; the frame signs only when it does. `null`: this
+   * browser cannot tell, so the frame signs and the consent screen says it could not check.
+   */
+  visible?: (() => Promise<boolean>) | null;
   now?: () => number;
 }
 
@@ -101,7 +104,7 @@ export function startFrame(deps: FrameDeps): () => void {
   const vault = deps.vault ?? indexedDbVault;
   const executorFor = deps.executor ?? ad4mExecutor;
   const now = deps.now ?? Date.now;
-  const visible = deps.visible ?? pageVisibility();
+  const visible = deps.visible === undefined ? pageVisibility() : deps.visible;
   const sessions = new Map<string, Session>();
 
   const post = (origin: string, message: ConnectAnswer | ConnectRenewed | ConnectDenied) =>
@@ -131,13 +134,18 @@ export function startFrame(deps: FrameDeps): () => void {
     return new Promise((resolve) => screen.picker(devices, resolve));
   }
 
-  async function connect(request: ConnectRequest, origin: string, capabilities: CapabilityInput[]): Promise<void> {
+  async function connect(
+    request: ConnectRequest,
+    app: RegisteredApp,
+    origin: string,
+    capabilities: CapabilityInput[],
+  ): Promise<void> {
     const key = await ensureLinked();
     const devices = await pickerList(store, key, vault, key.keyId as string, key.scid as string);
     if (!devices.length) return screen.message('No device to connect to', 'None of your devices runs an executor.');
     const device = await pick(devices);
     // The person must see what they are agreeing to: a page that covers or hides the frame gets no signature.
-    if (!(await visible())) throw new Error('This window is covered or hidden');
+    if (visible && !(await visible())) throw new Error('This window is covered or hidden');
     const executor = executorFor(device.address);
     try {
       const challenge = await executor.sessionChallenge();
@@ -159,7 +167,8 @@ export function startFrame(deps: FrameDeps): () => void {
         code,
         did: `did:scid:coasys:1:${key.scid}`,
       });
-      screen.message('Connected', `${request.app.name} is connected.`);
+      // The name the person agreed to: the registry's, as on the consent line, never the page's own.
+      screen.message('Connected', `${app.name} is connected.`);
     } finally {
       executor.close();
     }
@@ -173,10 +182,10 @@ export function startFrame(deps: FrameDeps): () => void {
     }
     const capabilities = cleanCapabilities(request.capabilities);
     if (!capabilities) return post(event.origin, { type: 'denied', state: request.state, reason: 'no-capabilities' });
-    screen.askedBy(app.name, event.origin, describeCapabilities(capabilities));
+    screen.askedBy(app.name, event.origin, describeCapabilities(capabilities), !visible);
     if (!(await (deps.supported ?? keysSupported)())) return screen.message(TOO_OLD);
     try {
-      await connect(request, event.origin, capabilities);
+      await connect(request, app, event.origin, capabilities);
     } catch (failure) {
       post(event.origin, { type: 'denied', state: request.state, reason: reasonOf(failure) });
       screen.message('Could not connect', reasonOf(failure));
@@ -188,15 +197,20 @@ export function startFrame(deps: FrameDeps): () => void {
     if (!session || session.origin !== event.origin) return;
     const key = await currentKey(vault, now());
     if (!key?.scid) return post(session.origin, { type: 'denied', state: m.state, reason: 'no-key' });
-    const proof = await renewStatement(
-      key,
-      m.executor,
-      m.challenge,
-      session.origin,
-      m.grantId,
-      Math.floor(now() / 1000),
-    );
-    post(session.origin, { type: 'renewed', state: m.state, proof });
+    try {
+      const proof = await renewStatement(
+        key,
+        m.executor,
+        m.challenge,
+        session.origin,
+        m.grantId,
+        Math.floor(now() / 1000),
+      );
+      post(session.origin, { type: 'renewed', state: m.state, proof });
+    } catch (failure) {
+      // A challenge that is no session challenge, or an executor address that does not parse.
+      post(session.origin, { type: 'denied', state: m.state, reason: reasonOf(failure) });
+    }
   }
 
   function onMessage(event: MessageEvent): void {

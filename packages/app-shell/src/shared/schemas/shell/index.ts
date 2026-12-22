@@ -9,6 +9,7 @@
 export {
   bootScreen,
   activityTemplate,
+  homeTemplate,
   landingPageTemplate,
   marketplaceTemplate,
   messagesTemplate,
@@ -16,6 +17,7 @@ export {
   CHROME_RAIL_WIDTH,
   chromeRail,
   profileTemplate,
+  weProfileTemplate,
   settingsTemplate,
   sidebar,
   templateEditor,

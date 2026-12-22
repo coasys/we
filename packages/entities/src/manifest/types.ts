@@ -350,6 +350,7 @@ export interface SpaceRecord extends WeNodeRecord {
   discovery: string;
   avatar?: string;
   coverImage?: string;
+  hue?: number;
   defaultTemplateId: string;
   defaultThemeId: string;
   enabledModules?: unknown;

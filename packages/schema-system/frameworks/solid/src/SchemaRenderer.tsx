@@ -1,6 +1,6 @@
 import type { EntityClass, RendererStores } from '@we/backend-shared';
 import type { QueryAdapter } from '@we/query';
-import { combineEntityRows, entityNamesOf, routeQuery } from '@we/query';
+import { combineDatasetRows, combineEntityRows, entityNamesOf, routeQuery } from '@we/query';
 import { solidReactivity } from '@we/reactivity-solid';
 import type {
   LeaveGuardsBinding,
@@ -693,6 +693,51 @@ function createQuerySignal(
     const held = untrack(status).state;
     if (held === 'ready') setStatus({ state: 'stale' });
     else if (held === 'error') setStatus(LOADING);
+    // Several datasets: each asked the same question, the answers put together — see `datasetsOf`.
+    const several = datasetsOf(p);
+    if (several) {
+      const subscribe = resolveSubscribe(descriptor.subscribe, stores, context);
+      if (several.length === 0) {
+        setItems(reconcile([]));
+        setStatus(READY);
+        return;
+      }
+      /*
+        A dataset that does not hold the record type, or has not read its models yet, answers with no
+        rows rather than an error: across a person's spaces, most will not have every kind of record.
+        Its refusal is not reported for the same reason; one still waiting is asked again when its
+        models land, since that is read inside this effect.
+      */
+      const quiet = Object.create(stores, { $onError: { value: undefined } }) as RendererStores;
+      const answered = new Map<string, readonly Record<string, unknown>[]>();
+      const settle = (id: string, rows: readonly Record<string, unknown>[]) => {
+        answered.set(id, rows);
+        if (answered.size < several.length) return;
+        const combined = combineDatasetRows(
+          several.map(({ id: dataset }) => ({ dataset, rows: answered.get(dataset) ?? [] })),
+          { order: rawOptions.order as Record<string, unknown> | undefined, limit: rawOptions.limit },
+        );
+        setItems(reconcile(combined, { key: 'id', merge: true }));
+        setStatus(READY);
+      };
+      for (const { id, handle } of several) {
+        const started = runQuery({
+          ...entities,
+          dataset: handle,
+          options: rawOptions,
+          subscribe,
+          stores: quiet,
+          onRows: (rows) => settle(id, rows),
+          onError: (entity, err) => {
+            reportQueryError(stores, entity, err);
+            settle(id, []);
+          },
+        });
+        if (started !== 'started') settle(id, []);
+      }
+      return;
+    }
+
     const started = runQuery({
       ...entities,
       dataset: p,
@@ -2125,4 +2170,20 @@ function RenderNode(
       {solidElement}
     </div>
   );
+}
+
+/**
+ * The datasets a query names when it names several: a list of the host's dataset refs (`{ id, handle }`)
+ * or of bare handles, each with the id its rows are tagged with (`$dataset`). `null` for one dataset.
+ */
+function datasetsOf(value: unknown): { id: string; handle: unknown }[] | null {
+  if (!Array.isArray(value)) return null;
+  return (value as unknown[]).flatMap((entry, index) => {
+    if (!entry) return [];
+    if (typeof entry === 'object' && 'handle' in entry) {
+      const ref = entry as { id?: unknown; handle: unknown };
+      return ref.handle ? [{ id: typeof ref.id === 'string' ? ref.id : String(index), handle: ref.handle }] : [];
+    }
+    return [{ id: String(index), handle: entry }];
+  });
 }

@@ -25,6 +25,7 @@ describe('state precedence', () => {
 
   it('declares the layers lowest first, with every state above every breakpoint', () => {
     expect(DS_LAYERS).toEqual([
+      'we-own',
       'we-base',
       'we-tier-sm',
       'we-tier-md',

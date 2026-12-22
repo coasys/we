@@ -1187,6 +1187,7 @@ const sharedSpaceRow: SchemaNode = {
             image: { $: 's.avatar' },
             initials: { $: 's.name' },
             hash: { $: 's.id' },
+            hue: { $: 's.hue' },
             shape: 'tile',
             fill: 'vivid',
             size: '700',
@@ -1425,3 +1426,218 @@ export const messagesTemplate: TemplateSchema = {
     newMessage,
   ],
 };
+
+/** How many conversations a quick look shows before "Open Messages". */
+const QUICK = 4;
+
+/** A press in a quick look that goes to the page: it takes the popover with it (`data-popover-dismiss`). */
+const leaving = (node: SchemaNode): SchemaNode => ({
+  type: 'div',
+  props: { 'data-popover-dismiss': 'true', style: { display: 'contents' } },
+  children: [node],
+});
+
+/** What opens the page, on the conversation `key` when there is one, then whatever the rail asks after. */
+const toPage = (after: SchemaProp[], key?: string): SchemaProp[] => [
+  ...(key ? [{ $invoke: `${M}.open`, args: [{ $: key }] }] : []),
+  { $invoke: 'weApp.apps.deactivateApp' },
+  { $invoke: 'shell.openView', args: ['messages'] },
+  ...after,
+];
+
+/** One conversation in a quick look: the list's row, pressed to open it on the page. */
+const quickRow = (after: SchemaProp[]): SchemaNode =>
+  withPerson('c.others[0]', [
+    leaving({
+      type: 'we-button',
+      props: { variant: 'bare', width: '100%', onClick: toPage(after, 'c.key') },
+      children: [
+        {
+          type: 'Row',
+          props: {
+            width: '100%',
+            gap: 'peers',
+            px: '250',
+            py: '250',
+            ay: 'center',
+            textAlign: 'left',
+            r: '500',
+            hoverProps: { bg: 'surface-hover' },
+          },
+          children: [
+            {
+              type: '$if',
+              props: { condition: { $: GROUP('c') }, then: groupFace('c'), else: face('c.others[0]', '950') },
+            },
+            {
+              type: 'Column',
+              props: { flex: '1', minWidth: '0', gap: 'lines' },
+              children: [
+                {
+                  type: 'Row',
+                  props: { gap: 'related', ay: 'baseline' },
+                  children: [
+                    text([{ $: NAME_OF('c') }], { flex: '1', truncate: true, fontSize: '200', fontWeight: 'medium' }),
+                    {
+                      type: 'we-timestamp',
+                      props: { value: { $: 'c.lastSentAt' }, glance: true, fontSize: '50', color: 'text-faint' },
+                    },
+                  ],
+                },
+                lastLine('c'),
+              ],
+            },
+            { type: '$if', props: { condition: { $: 'c.unreadCount > 0' }, then: unreadPill('c.unreadCount') } },
+          ],
+        },
+      ],
+    }),
+  ]);
+
+/** Requests, as one row that opens them on the page: how many, and that they wait on an answer. */
+const quickRequests = (after: SchemaProp[]): SchemaNode => ({
+  type: '$if',
+  props: {
+    condition: { $: `count(${M}.requests) > 0` },
+    then: leaving({
+      type: 'we-button',
+      props: { variant: 'bare', width: '100%', onClick: toPage(after, `${M}.requests[0].key`) },
+      children: [
+        {
+          type: 'Row',
+          props: {
+            width: '100%',
+            gap: 'peers',
+            px: '250',
+            py: '250',
+            ay: 'center',
+            r: '500',
+            color: 'warning-text',
+            hoverProps: { bg: 'surface-hover' },
+          },
+          children: [
+            iconDisc({
+              icon: 'envelope-simple',
+              color: 'warning-text',
+              bg: 'warning-soft',
+              size: '38px',
+              iconSize: 'sm',
+            }),
+            text(
+              [
+                {
+                  $: `count(${M}.requests) == 1 ? '1 message request' : count(${M}.requests) + ' message requests'`,
+                },
+              ],
+              { flex: '1', fontSize: '200', fontWeight: 'medium' },
+            ),
+            icon('caret-right', { size: 'xs' }),
+          ],
+        },
+      ],
+    }),
+  },
+});
+
+/**
+ * Messages at a glance, beside the rail button that opens the page: the newest conversations, any
+ * requests, and the way to the page. A node that cannot carry messages says so, as the page does.
+ * Looking at it reads nothing: what waits stays waiting until the conversation is opened.
+ *
+ * `after` runs after any press that goes to the page (closing a phone's rail, say).
+ */
+export function messagesQuickLook(after: SchemaProp[] = []): SchemaNode {
+  return {
+    type: 'Column',
+    props: {
+      width: '420px',
+      maxHeight: '70vh',
+      bg: 'surface',
+      border: '1px solid border',
+      r: '600',
+      shadow: 'xl',
+      overflow: 'hidden',
+    },
+    children: [
+      {
+        type: 'Row',
+        props: {
+          gap: 'related',
+          ay: 'center',
+          px: 'bar',
+          py: 'bar',
+          borderBottom: '1px solid border',
+          flexShrink: '0',
+        },
+        children: [text(['Messages'], { flex: '1', fontSize: '300', fontWeight: 'medium' })],
+      },
+      {
+        type: '$if',
+        props: {
+          condition: { $: `!${M}.supported` },
+          then: {
+            type: 'Column',
+            props: { ax: 'center', gap: 'related', /* pinned: no family: empty-state box */ px: '500', py: '700' },
+            children: [
+              icon('chat-circle-slash', { size: 'lg', color: 'text-faint' }),
+              text(['Messages aren’t available on this node yet'], { fontSize: '200', fontWeight: 'medium' }),
+              text(['This node has no way to carry messages between people.'], {
+                fontSize: '200',
+                color: 'text-muted',
+                textAlign: 'center',
+              }),
+            ],
+          },
+          else: {
+            type: 'Column',
+            props: {
+              flex: '1',
+              minHeight: '0',
+              overflowY: 'auto',
+              px: '200',
+              /* pinned: no family: list well inset */ py: '200',
+              gap: 'lines',
+            },
+            children: [
+              quickRequests(after),
+              {
+                type: '$each',
+                props: { items: { $: `slice(${M}.conversations, 0, ${QUICK})` }, as: 'c' },
+                children: [quickRow(after)],
+              },
+              {
+                type: '$if',
+                props: {
+                  condition: { $: `count(${M}.conversations) + count(${M}.requests) == 0` },
+                  then: {
+                    type: 'Column',
+                    props: { ax: 'center', /* pinned: no family: empty-state box */ px: '500', py: '700' },
+                    children: [text(['No conversations yet.'], { fontSize: '200', color: 'text-muted' })],
+                  },
+                },
+              },
+            ],
+          },
+        },
+      },
+      {
+        type: 'Row',
+        props: { px: 'bar', py: 'bar', borderTop: '1px solid border', flexShrink: '0' },
+        children: [
+          leaving({
+            type: 'we-button',
+            props: {
+              variant: 'bare',
+              color: 'accent-text',
+              fontSize: '200',
+              gap: 'tight',
+              ay: 'center',
+              onClick: toPage(after),
+            },
+            children: ['Open Messages', { type: 'we-icon', props: { name: 'caret-right', size: 'xs' } }],
+          }),
+        ],
+      },
+    ],
+  };
+}

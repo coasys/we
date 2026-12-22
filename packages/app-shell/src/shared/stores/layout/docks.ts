@@ -488,6 +488,8 @@ export function createLayoutDocks(deps: {
             min: readDockKey(entry, entry.min) as DockMin | undefined,
             ...(entry.fullScreen && { fullScreen: entry.fullScreen }),
             ...(entry.phone && { phone: entry.phone }),
+            ...(entry.besideOverlays && { besideOverlays: true }),
+            ...(entry.holdsEdge !== undefined && { holdsEdge: entry.holdsEdge }),
           };
           /*
             A seat-mate of the panel being dragged has left its lane along with the leader.
@@ -507,6 +509,16 @@ export function createLayoutDocks(deps: {
         })
     );
   });
+
+  /*
+    What stays on screen while the panels are away for a shell page: the panels about the whole app
+    (`DockRequest.besideOverlays`, the assistant), which a person reaches for from the Library or
+    Settings as much as from a space. Their room is still taken, so the page lays out beside them and
+    resizes with them. Putting every panel away on purpose takes these too.
+  */
+  const besideOverlay = memo<DockRequest[]>(() =>
+    !panelsHiddenByUser() && activeView() !== '' ? dockRequests().filter((request) => request.besideOverlays) : [],
+  );
 
   /*
     A panel that comes open comes to the front of its seat — the settings opened from a gear, a panel
@@ -701,7 +713,18 @@ export function createLayoutDocks(deps: {
     );
     if (maximised.length === 0) return;
     event.preventDefault();
-    for (const request of maximised) writePlacement(request.id, { ...placementOf(request), maximised: false });
+    // As one move, as the titlebar's button makes it (`toggleMaximiseDock`).
+    page.morph(
+      () => {
+        for (const request of maximised) writePlacement(request.id, { ...placementOf(request), maximised: false });
+      },
+      maximised.map((request) => ({
+        selector: `[${DOCK_FRAME_ATTR}="${page.escape(request.id)}"]`,
+        anchor: String(placementOf(request).snap ?? request.edge).includes('right')
+          ? ('right' as const)
+          : ('left' as const),
+      })),
+    );
   };
   onCleanup(platform.listen('keydown', onKeyDown));
 
@@ -866,6 +889,7 @@ export function createLayoutDocks(deps: {
       laneMove: laneMove(),
       stowPending: stowPending(),
       away: awayPhase(),
+      stays: besideOverlay().map((request) => request.id),
       sections: laneSections(),
       fixed: Object.fromEntries(
         Object.entries(declarationFor()).map(([id, declared]) => [id, Boolean(declared.fixed)]),
@@ -880,7 +904,13 @@ export function createLayoutDocks(deps: {
 
   // Nothing taken while the panels are away: the overlay or the content gets the whole region, and
   // gets it back the moment they return, before they fade in.
-  const inset = memo(() => (panelsAway() ? { ...NO_INSET } : contentInset(dockRequests(), viewport())));
+  const inset = memo(() =>
+    panelsAway()
+      ? besideOverlay().length
+        ? contentInset(besideOverlay(), viewport())
+        : { ...NO_INSET }
+      : contentInset(dockRequests(), viewport()),
+  );
 
   /*
     The lanes the host draws at the window's edges — every lane pushing the content aside, its
@@ -899,7 +929,14 @@ export function createLayoutDocks(deps: {
   // And the chrome floating over the content — the call bar above all — which stays while the panels
   // are away, so a composer pinned to the bottom of a view can rise above it and settle when it goes.
   const covered = memo(() =>
-    withChromeCovered(panelsAway() ? { ...NO_INSET } : coveredInset(dockRequests(), viewport()), moduleChrome()),
+    withChromeCovered(
+      panelsAway()
+        ? besideOverlay().length
+          ? coveredInset(besideOverlay(), viewport())
+          : { ...NO_INSET }
+        : coveredInset(dockRequests(), viewport()),
+      moduleChrome(),
+    ),
   );
 
   /**

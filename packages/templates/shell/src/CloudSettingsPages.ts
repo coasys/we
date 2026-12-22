@@ -53,7 +53,7 @@ const usageRows: SchemaNode = {
   type: 'Column',
   props: { gap: 'related' },
   children: [
-    row('Host', { $: 'weApp.host.usage.host' }),
+    row('Host', { $: "weApp.host.usage.host + ' (' + weApp.host.usage.address + ')'" }),
     row('Cost', { $: 'weApp.host.usage.spend' }),
     row('Storage', { $: 'weApp.host.usage.storage' }),
     row('AI', { $: 'weApp.host.usage.aiRuns' }),
@@ -117,7 +117,9 @@ const leaveModal: SchemaNode = confirmModal({
   open: { $: 'local.leaveOpen' },
   close: { $setLocal: 'leaveOpen', value: false },
   title: { $: "'Leave ' + weApp.host.usage.host + '?'" },
-  body: 'Leaving applies to your whole account, on all your devices, not only this one.',
+  body: {
+    $: "'You leave ' + weApp.host.usage.address + ' with your whole account, on all your devices.'",
+  },
   children: [
     {
       type: 'we-checkbox',
@@ -193,7 +195,8 @@ export const cloudUsageCard: SchemaNode = comingSoon({
         {
           type: 'we-input',
           props: {
-            placeholder: 'Host address (optional)',
+            label: 'Host address',
+            placeholder: 'Empty for Coasys cloud',
             value: { $: 'local.hostAddress' },
             onInput: { $setLocal: 'hostAddress', value: { $: 'event.detail' } },
           },

@@ -1,7 +1,7 @@
 import type { TemplateSchema } from '@we/schema-shared';
 
 import { PHONE_TAB_BAR, phoneTabBar } from './PhoneTabBar.schema';
-import { RAIL_WIDTH_PX } from './Sidebar.schema';
+import { RAIL_OPEN_WIDTH_PX, RAIL_WIDTH_PX } from './Sidebar.schema';
 
 /**
  * WE's own app — the chrome around every space, as a template.
@@ -36,7 +36,7 @@ export const weApp: TemplateSchema = {
     icon: 'app-window',
     role: 'app',
     themeId: 'dark',
-    frame: { left: RAIL_WIDTH_PX, narrow: { top: 56, bottom: PHONE_TAB_BAR } },
+    frame: { left: RAIL_WIDTH_PX, open: { left: RAIL_OPEN_WIDTH_PX }, narrow: { top: 56, bottom: PHONE_TAB_BAR } },
     offersActivity: true,
     offersMessages: true,
   },
