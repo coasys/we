@@ -600,11 +600,8 @@ weApp.recordTypes (WE's own we://app/recordTypes contract, 0.1.0; needs WE):
   - aiAvailable: boolean — AI model generation is available (the backend has a language model to generate with)
   - generating: boolean — an AI generation is in flight
   - hintableTypes: { entity, source: 'core' | 'shape' }[] — record types offering AI-hint tuning in this space: core interpretable vocabulary (TaskBlock, EventBlock, Relationship) plus the space's own record types
-  - interpretationNeedsIdentity: boolean — the open draft would be interpreted into and has no field to recognise what it already wrote, so every pass duplicates everything. A warning to put beside the switch, not a refusal: the wizard saves either way
   - relationshipTargets: { label, value }[] — what a relationship may point at here, ready for a we-select: this space's own models, then block types, then other apps' models. Core infrastructure entities are deliberately absent
-  - identityOptions: { label, value }[] — "None" plus every named property of the open draft, for the identity picker. Built in the store because a schema can map options but cannot prepend one
-  - nameOptions: { label, value }[] — "Work it out" (naming the field it worked out, "Work it out (title)") plus every named property of the open draft, for the naming-field picker. A different first entry from identityOptions on purpose: no identity means no dedup key, where no naming field means the name is DERIVED (a property called name or title, else whichever string is required or first) — there is no such thing as a record with no name
-  - draftNameMember: string — the row id of the field that will name a record of the open draft: the one chosen, or the one worked out while the picker says Work it out. Empty when no field qualifies. For a badge on that field's row: { $: 'member.rowId == weApp.recordTypes.draftNameMember' }
+  - draftNameMember: string — the row id of the field that will name a record of the open draft: the one chosen, or the one worked out from the fields. Empty when no field qualifies. For a badge on that field's row: { $: 'member.rowId == weApp.recordTypes.draftNameMember' }
   - draftStage: 'start' | 'fill' — where the record type wizard is. A new record type opens on 'start' (name it, then describe it, start from one already here, or pick a first field); a stored one opens on 'fill', the field list
   - hintEditor: the hint editor state ({ entity, classHint, defaultClassHint, rows: { name, hint, defaultHint }[], customized }) or null while closed — non-nullness mounts the hint editor modal
   - hintBusy: boolean — the hint editor is loading or saving
@@ -624,8 +621,6 @@ weApp.recordTypes (WE's own we://app/recordTypes contract, 0.1.0; needs WE):
   - setIdentityMember(rowId): chooses which member identifies duplicates for AI interpretation; 'none' clears it. At most one, which is why it is a picker rather than a per-row flag
   - setNameMember(rowId): chooses which member NAMES an instance — the heading on a card, the caption on a canvas, the label on a drag chip; 'none' returns it to being worked out. Not the same question as setIdentityMember: a dedup key may be a composite nobody would recognise (an event's is its title and day joined), where this is the one short string every surface shows when it has room for one line
   - setInterpretable(on: boolean): allows or refuses an AI interpretation pass writing instances of the open draft. Its own action rather than a setDraftField case, because the value is a boolean and that field takes strings
-  - addProperty(): appends an empty property (scalar field) row to the draft
-  - addRelationship(): appends an empty relationship (edge to another model) row to the draft
   - removeMember(rowId): removes one member row
   - setMemberField(rowId, field, value): sets one field of one member row. 'options' takes the comma-separated string as typed
   - reorderMembers(rowIds: string[]): applies a drag-reorder. Pair with we-sortable's onReorder and pass { $: "arg.detail" } — order is the stored declaration order, not decoration

@@ -253,26 +253,20 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     expect(store.confirmDiscard()).toBe(true);
   });
 
-  it('keeps the name pickers and the expanded rows in step with the draft', async () => {
+  it('keeps the worked-out name, the identity and the expanded rows in step with the draft', async () => {
     const store = mount();
     await flush();
     store.openRecordTypeEditor();
-    store.addProperty();
-    const [row] = store.draft()!.members;
-    expect(store.expandedMembers()).toEqual([row.rowId]);
+    store.addField('text');
+    const [row] = store.draft()!.members.slice(-1);
+    expect(store.expandedMembers()).toContain(row.rowId);
     store.setMemberField(row.rowId, 'name', 'title');
     store.commitDraft();
-    expect(store.identityOptions()).toEqual([
-      { label: 'None', value: 'none' },
-      { label: 'title', value: row.rowId },
-    ]);
     store.setDraftField('name', 'Book');
     expect(store.draftNameMember()).toBe(row.rowId);
-    expect(store.nameOptions()[0].label).toBe('Work it out (title)');
     store.setInterpretable(true);
-    expect(store.interpretationNeedsIdentity()).toBe(true);
     store.setIdentityMember(row.rowId);
-    expect(store.interpretationNeedsIdentity()).toBe(false);
+    expect(store.draft()?.identityMember).toBe(row.rowId);
     store.removeMember(row.rowId);
     expect(store.draft()?.identityMember).toBe('');
     expect(store.expandedMembers()).toEqual([]);
@@ -338,7 +332,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     await flush();
     store.openRecordTypeEditor();
     store.setDraftField('name', 'Recipe');
-    store.addProperty();
+    store.addField('text');
     store.setMemberField(store.draft()!.members[0].rowId, 'name', 'title');
     store.setInterpretable(true);
     await store.saveShapeDraft();
@@ -381,7 +375,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     await flush();
     store.openRecordTypeEditor();
     store.setDraftField('name', 'Sighting');
-    store.addProperty();
+    store.addField('text');
     store.setMemberField(store.draft()!.members[0].rowId, 'name', 'title');
     await store.saveShapeDraft();
     expect(store.draftErrors()).toEqual(['"Sighting" already names a shape here — pick another name.']);
