@@ -181,6 +181,51 @@ const DECISION: FixtureShape = {
   },
 };
 
+/*
+  ── Work ────────────────────────────────────────────────────────────────────────────────────────
+  Delivery's board as the mockup's Action items page has it: made already (as the first press of the
+  Work row would), its cards in the mockup's order, and a lane of its own — "Waiting on Riverside" —
+  holding the step-free access check. Each call lists what was read out of it (`extracted`), which is
+  where a card's "Standup · today" comes from.
+*/
+
+/** Delivery's columns, in order: `[id, state (none for a lane), title, the cards placed in it]`. */
+const WORK_COLUMNS: [string, string, string, string[]][] = [
+  ['identified', 'identified', '', ['signage', 'dietary', 'av']],
+  ['committed', 'committed', '', ['hall', 'runsheet', 'invite']],
+  ['riverside', '', 'Waiting on Riverside', ['access']],
+  ['done', 'done', '', ['shortlist', 'budget', 'deposit', 'parking']],
+];
+
+/** Delivery's board and its landmark. */
+function workBoard(fixtureId: string, ago: (hours: number) => string): FixtureRecord[] {
+  const board = 'pilot-board-delivery';
+  return [
+    ...WORK_COLUMNS.map(([id, slug, title, cards]): FixtureRecord => ({
+      entity: 'CollectionBlock',
+      id: `${board}-${id}`,
+      fields: { kind: 'column', mode: 'feed', ...(slug ? { slug } : {}), ...(title ? { title } : {}) },
+      relations: { arranges: cards.map((card) => `pilot-action-${card}`) },
+      author: mara,
+      createdAt: ago(24 * 20),
+    })),
+    {
+      entity: 'CollectionBlock',
+      id: board,
+      fields: { kind: 'board', mode: 'feed', title: 'Delivery' },
+      relations: { children: WORK_COLUMNS.map(([id]) => `${board}-${id}`), gathers: `${fixtureId}-space` },
+      author: mara,
+      createdAt: ago(24 * 20),
+    },
+    {
+      entity: 'SpaceLandmark',
+      id: 'pilot-landmark-delivery',
+      fields: { name: 'flow:Delivery' },
+      relations: { node: board },
+    },
+  ];
+}
+
 /** The Coasys (new) sample (`base`, as the dev server builds it), filled out; `me` is the viewer. */
 export function pilotFixture(base: Fixture, me: string): Fixture {
   if (new URLSearchParams(window.location.search).get('pilot') === 'new') return newPilot(base);
@@ -200,6 +245,8 @@ export function pilotFixture(base: Fixture, me: string): Fixture {
           ...TOPICS.filter((topic) => topic[4] === call.id).map((topic) => `pilot-topic-${topic[0]}`),
           ...ACTIONS.filter((action) => action[5] === call.id).map((action) => `pilot-action-${action[0]}`),
         ],
+        // Work: what was read out of the call, for a card's "Standup · today".
+        extracted: ACTIONS.filter((action) => action[5] === call.id).map((action) => `pilot-action-${action[0]}`),
       },
       author: call.lines[0][0],
       createdAt: ago(call.hoursAgo),
@@ -346,15 +393,17 @@ export function pilotFixture(base: Fixture, me: string): Fixture {
         ...record.relations,
         participants: [...new Set(call.lines.map(([author]) => author))],
         extracted: [
-          ...((record.relations?.extracted as string[] | undefined) ?? []),
-          ...TOPICS.filter((topic) => topic[4] === call.id).map((topic) => `pilot-topic-${topic[0]}`),
-          ...ACTIONS.filter((action) => action[5] === call.id).map((action) => `pilot-action-${action[0]}`),
+          ...new Set([
+            ...((record.relations?.extracted as string[] | undefined) ?? []),
+            ...TOPICS.filter((topic) => topic[4] === call.id).map((topic) => `pilot-topic-${topic[0]}`),
+            ...ACTIONS.filter((action) => action[5] === call.id).map((action) => `pilot-action-${action[0]}`),
+          ]),
         ],
       },
     };
   });
 
-  const added = [...feedCallRecords, ...topics, ...actions, ...messages, ...review];
+  const added = [...feedCallRecords, ...topics, ...actions, ...messages, ...review, ...workBoard(base.id, ago)];
   const records = (base.records ?? []).map((record) =>
     record.id === ROOT
       ? {
@@ -367,6 +416,8 @@ export function pilotFixture(base: Fixture, me: string): Fixture {
               'pilot-msg-runsheet',
               'pilot-msg-riverside',
             ],
+            // Work: the dietary form was read out of the Feed's talk, for its card's "Feed · Mara".
+            extracted: ['pilot-action-dietary'],
           },
           createdAt: ago(24 * 21),
         }
